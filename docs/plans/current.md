@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **V1 spécifiée ; livraison L0 (socle durable) en cours. L0.1 fusionnée (PR 1), `main` protégée, serveur durci et installé ; PR 2 (exploitation et déploiement) en revue, puis premier déploiement HTTPS.** Dernière mise à jour : 11.12.2026 (session Claude Code).
+Étape : **V1 spécifiée ; livraison L0 (socle durable) en cours. L0.1 et L0.2 à L0.6 fusionnées (PR 1 et PR 2), `main` protégée, serveur durci, installé et équipé de la commande `fildeau` ; premier déploiement HTTPS en cours (PR 3 : correctif de `deploy-entry`).** Dernière mise à jour : 11.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -27,6 +27,9 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 - **`main` protégée (T043)** : PR obligatoire, `CI Success` (GitHub Actions) exigé et à jour, administrateurs compris, ni force push ni suppression ; vérifié par l'API : `{"admins":true,"approvals":0,"checks":[{"app_id":15368,"context":"CI Success"}],"deletions":false,"force_push":false,"pr_required":true,"strict":true}`.
 - **PR 2 (T047 à T057)**, exploitation : `deploy/compose.yaml`, Caddy et page de maintenance, commande `fildeau` (deploy, rollback, backup, restore-test, compose), porte SSH `deploy-entry`, minuteries systemd, `bootstrap.sh` (étapes `files` et `deploy-key`), `deploy.yml` (bouton), runbook réécrit.
 - Revue GStack de la PR 2 (11.12.2026) : 1 point bloquant et 2 mineurs, corrigés. Bloquant : après `migrate`, Django ajoute le type de contenu et les permissions d'un nouveau modèle ; ces métadonnées faisaient échouer la comparaison des empreintes (code 7) au premier déploiement d'un nouveau modèle. Elles sont exclues des empreintes (`DERIVED_TABLES`), test ajouté. Mineurs : le journal public du bouton ne montre plus que la ligne `RESULT` (pas de chemins de fichiers ni d'adresse) ; horodatages restic réalistes dans les tests. Second avis externe (Codex) : non installé.
+- **PR 2 fusionnée** (commit de fusion `435f551`) ; CI de `main` verte, image `sha-435f551…` publiée et attestée.
+- **T059 fait (11.12.2026)** : fichiers d'exploitation installés depuis `main` (`RESULT files ok 435f551…`) ; minuteries actives (sauvegarde chaque nuit à 02:30, test de restauration le dimanche à 03:30) ; environnement GitHub `dev-partage` limité à la branche `main`, secrets `DEPLOY_SSH_KEY`, `DEPLOY_HOST` et `DEPLOY_KNOWN_HOSTS` ; clé CI dédiée ed25519 (empreinte `SHA256:wW2hYpj5j/DsOgYy0JysmBLlyGJC3Q1FPo8llUbT17c`), installée en `restrict,command=` : une commande injectée est refusée (code 2, vérifié) ; clé privée supprimée du poste après envoi dans le secret.
+- **Premier essai du bouton (run 48877992894) : refusé par `deploy-entry` (code 2) avant toute action sur le serveur.** Cause probable : règle trop stricte sur le format du jeton de registre ; le motif n'apparaissait pas (journal public réduit à `RESULT`). Correctif en PR 3 : jeton opaque accepté (ASCII imprimable, jamais en argument), motif de refus journalisé (`journalctl -t deploy-entry`) et affiché dans le job.
 - Contenu de L0.1 : application Django (comptes, rôles, sessions, journal de sécurité, garde-fous contre toute remise à zéro, empreintes de données, purge), image unique, test de fumée, CI complète, Dependabot.
 - Revue GStack de la PR 1 (11.12.2026) : aucun point bloquant ; 3 points mineurs corrigés (valeur de `FILDEAU_DATA_PROTECTED` vérifiée strictement, tests des réglages protégés, `create_account` vérifie le compte avant le mot de passe).
 - Preuves locales (conteneur Linux, PostgreSQL 18) : 195 tests verts, couverture 98,9 % (seuil 85 %) ; 4 parcours E2E (téléphone et bureau) ; image construite, test de fumée 21/21 ; Trivy sans vulnérabilité HIGH ou CRITICAL corrigeable ; pip-audit sans vulnérabilité connue ; Bandit, ruff, shellcheck et Gitleaks propres. **CI GitHub verte sur la PR 1** (7 contrôles sur 7, avant les corrections de la revue).
@@ -42,10 +45,9 @@ Relevé par la revue de la PR 1, traité dans la PR 2 sauf le dernier point (vé
 
 ## Prochaines étapes (L0)
 
-1. PR 2 : revue GStack, CI verte, fusion (T058).
-2. Installer les fichiers d'exploitation sur le serveur, environnement GitHub `dev-partage` et clé de déploiement dédiée (T059).
-3. Premier déploiement HTTPS, test de restauration, second déploiement, compte Direction créé par JP (T060 à T063).
-4. Validation de la spec V1 par JP (T064).
+1. PR 3 (correctif `deploy-entry`) : revue, CI, fusion ; réinstaller les fichiers sur le serveur (`bootstrap.sh files`).
+2. Premier déploiement HTTPS, test de restauration, second déploiement, compte Direction créé par JP (T060 à T063).
+3. Validation de la spec V1 par JP (T064).
 
 Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), `cso` et `qa`.
 

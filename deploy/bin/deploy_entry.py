@@ -11,6 +11,7 @@ supprimée à la fin. La commande fildeau est appelée sans shell (contracts/ops
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -26,7 +27,9 @@ REGISTRY = "ghcr.io"
 FILDEAU = Path(__file__).resolve().with_name("fildeau")
 ALLOWED = re.compile(r"deploy sha256:[0-9a-f]{64}|rollback")
 USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
-TOKEN = re.compile(r"[A-Za-z0-9_.-]{20,255}")
+# Jeton opaque (son format change selon GitHub) : ASCII imprimable sans espace. Il ne passe
+# jamais par un shell ni en argument, seulement sur l'entrée standard de docker login.
+TOKEN = re.compile(r"[\x21-\x7e]{20,2048}")
 MAX_INPUT = 4096
 REFUSED = 2
 IMAGE_MISSING = 4
@@ -53,9 +56,23 @@ def read_credentials(stream: BinaryIO) -> tuple[str, str] | None:
         raise Refused("entrée standard illisible") from None
     if not lines:
         return None
-    if len(lines) != 2 or not USERNAME.fullmatch(lines[0]) or not TOKEN.fullmatch(lines[1]):
-        raise Refused("identifiants du registre attendus : utilisateur puis jeton")
+    # Messages fixes : aucune valeur reçue n'est répétée (journal public de la CI).
+    if len(lines) != 2:
+        raise Refused("identifiants du registre attendus : deux lignes, utilisateur puis jeton")
+    if not USERNAME.fullmatch(lines[0]):
+        raise Refused("utilisateur du registre non valide")
+    if not TOKEN.fullmatch(lines[1]):
+        raise Refused("jeton du registre non valide")
     return lines[0], lines[1]
+
+
+def log_refusal(message: str) -> None:
+    """Refus aussi dans le journal du serveur (journalctl -t deploy-entry)."""
+    with contextlib.suppress(ImportError, OSError):
+        import syslog
+
+        syslog.openlog("deploy-entry")
+        syslog.syslog(syslog.LOG_WARNING, message)
 
 
 def main(
@@ -72,6 +89,7 @@ def main(
         credentials = read_credentials(stdin)
     except Refused as error:
         print(f"refusé : {error}", file=sys.stderr)
+        log_refusal(f"refusé : {error}")
         return REFUSED
     docker_config = tempfile.mkdtemp(prefix="fildeau-registre-")
     env = {key: value for key, value in environ.items() if key != "SSH_ORIGINAL_COMMAND"}
@@ -90,6 +108,7 @@ def main(
             )
             if login.returncode != 0:
                 print("refusé : connexion au registre impossible", file=sys.stderr)
+                log_refusal("refusé : connexion au registre impossible")
                 return IMAGE_MISSING
         # Liste d'arguments, sans shell : la commande a été validée par parse_command.
         return run([str(FILDEAU), *args], env=env, check=False).returncode

@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **V1 spécifiée ; livraison L0 (socle durable) en cours. L0.1 et L0.2 à L0.6 fusionnées (PR 1 et PR 2), `main` protégée, serveur durci, installé et équipé de la commande `fildeau` ; premier déploiement HTTPS en cours (PR 3 : correctif de `deploy-entry`).** Dernière mise à jour : 11.12.2026 (session Claude Code).
+Étape : **V1 spécifiée ; L0 (socle durable) livrée côté technique le 11.12.2026 : `main` protégée, serveur durci, dev partagé en HTTPS déployé deux fois par le bouton, sauvegardes et test de restauration réussis. Restent deux actions de JP : créer le compte Direction et se connecter (T063), valider la spec V1 (T064).** Dernière mise à jour : 11.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -12,7 +12,7 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 - **GStack 1.110.3.0** global, mode team **required** ; partage d'apprentissages entre projets désactivé. Le garde-fou des commandes destructives (`destructive_guard`) est actif sur le poste : JP le juge inutile et peut le couper lui-même (`docs/engineering/bootstrap.md`) ; l'agent ne le coupe jamais.
 - **Spec Kit 1.5.0** ; constitution 1.0.0 **ratifiée par JP le 11.12.2026**.
 - Dépôt `https://github.com/jpfroud/fildeau` **public**, historique propre (sans document métier).
-- VPS dédié à Fildeau, réinstallé le 11.12.2026 avec la clé SSH `fildeau-ovh` (poste de JP) ; accès SSH par clé vérifié. Durci (T045 : SSH par clé seulement, pare-feu, mises à jour de sécurité automatiques) et installé (T046 : Docker, restic, utilisateur `deploy`, arborescence `/srv/fildeau`, dépôt restic) ; preuves dans la fiche « Exploitation » du Drive et `.local/`. Base PostgreSQL pas encore initialisée (au premier déploiement).
+- VPS dédié à Fildeau, réinstallé le 11.12.2026 avec la clé SSH `fildeau-ovh` (poste de JP) ; accès SSH par clé vérifié. Durci (T045 : SSH par clé seulement, pare-feu, mises à jour de sécurité automatiques) et installé (T046 : Docker, restic, utilisateur `deploy`, arborescence `/srv/fildeau`, dépôt restic) ; preuves dans la fiche « Exploitation » du Drive et `.local/`. Base PostgreSQL initialisée au premier déploiement (T060). Fiche « Exploitation » à jour (section « État au 11.12.2026 » : adresse, version en service, bouton, clé CI, minuteries, certificat, création du compte Direction).
 
 ## Validations et autorisations de JP (11.12.2026)
 
@@ -30,26 +30,30 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 - **PR 2 fusionnée** (commit de fusion `435f551`) ; CI de `main` verte, image `sha-435f551…` publiée et attestée.
 - **T059 fait (11.12.2026)** : fichiers d'exploitation installés depuis `main` (`RESULT files ok 435f551…`) ; minuteries actives (sauvegarde chaque nuit à 02:30, test de restauration le dimanche à 03:30) ; environnement GitHub `dev-partage` limité à la branche `main`, secrets `DEPLOY_SSH_KEY`, `DEPLOY_HOST` et `DEPLOY_KNOWN_HOSTS` ; clé CI dédiée ed25519 (empreinte `SHA256:wW2hYpj5j/DsOgYy0JysmBLlyGJC3Q1FPo8llUbT17c`), installée en `restrict,command=` : une commande injectée est refusée (code 2, vérifié) ; clé privée supprimée du poste après envoi dans le secret.
 - **Premier essai du bouton (run 48877992894) : refusé par `deploy-entry` (code 2) avant toute action sur le serveur.** Cause : depuis le 2 octobre 2026, les jetons d'installation GitHub `ghs_` (le `GITHUB_TOKEN` d'Actions en est un) font environ 520 caractères au lieu de 40 (changelog GitHub « Stateless GitHub App installation tokens rolled out ») ; la règle de `deploy-entry` s'arrêtait à 255. Établie par élimination (commande et digest valides, code 2 sans ligne `RESULT`, donc refus de l'entrée standard) ; le motif n'apparaissait pas (journal public réduit à `RESULT`). Correctif en PR 3 : jeton opaque accepté (ASCII imprimable, jamais en argument), motif de refus journalisé (`journalctl -t deploy-entry`) et affiché dans le job.
+- **PR 3 fusionnée** (commit de fusion `942a7f8`) : revue GStack, 1 point mineur (documentation) corrigé ; CI verte sur la PR (7 contrôles sur 7) puis sur `main` (run 48879939912). Fichiers réinstallés sur le serveur (`RESULT files ok 942a7f8…`).
+- **T060 fait** : premier déploiement par le bouton (run 48880240706), `RESULT deploy ok` sur le digest `sha256:a44ba6e8…` (commit `942a7f8`) ; durées en secondes : téléchargement 7, répétition 23, maintenance 0, sauvegarde 8, migration 6, démarrage 5. Certificat obtenu d'abord en test (Let's Encrypt staging), puis en production pour le nom OVH du VPS, sans repli (D-010) : émetteur « Let's Encrypt YE2 », valable jusqu'au 11.03.2027, renouvelé automatiquement par Caddy. Vérifié depuis le poste : HTTP redirigé vers HTTPS (308) ; `/connexion/` répond 200 (titre « Connexion · Fildeau », jeton CSRF) ; en-têtes HSTS, CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` et COOP présents ; cookie CSRF `Secure; SameSite=Lax` ; `/` renvoie vers la connexion ; `/healthz` répond 200 avec la version `942a7f8`. Sous Windows, Python 3.11 avec le magasin de certificats du système refuse cette chaîne (« certificate has expired ») alors qu'OpenSSL (bundle de Git) et PowerShell l'acceptent : particularité du client, vérifier avec l'un de ces deux.
+- **T061 fait** : sauvegarde à la demande (`RESULT backup ok 41870863…`, 9 s), puis `restore-test` : dernier instantané chargé dans une base temporaire, comptages et empreintes identiques au manifeste (`RESULT restore-test ok`, 6 tables, 7 s).
+- **T062 fait** : second déploiement par le bouton (run 48882089966), même digest : sauvegarde vérifiée avant (`356e35d4…`), répétition de la migration sur une copie, empreintes identiques avant et après (le déploiement s'arrête sinon, code 7 : CA-10) ; interruption du service 21 s (maintenance 1, sauvegarde 9, migration 6, démarrage 5), sous la cible de 2 minutes (SC-012). Étiquette `dev-partage` posée sur le digest en service (scan quotidien).
 - Contenu de L0.1 : application Django (comptes, rôles, sessions, journal de sécurité, garde-fous contre toute remise à zéro, empreintes de données, purge), image unique, test de fumée, CI complète, Dependabot.
 - Revue GStack de la PR 1 (11.12.2026) : aucun point bloquant ; 3 points mineurs corrigés (valeur de `FILDEAU_DATA_PROTECTED` vérifiée strictement, tests des réglages protégés, `create_account` vérifie le compte avant le mot de passe).
 - Preuves locales (conteneur Linux, PostgreSQL 18) : 195 tests verts, couverture 98,9 % (seuil 85 %) ; 4 parcours E2E (téléphone et bureau) ; image construite, test de fumée 21/21 ; Trivy sans vulnérabilité HIGH ou CRITICAL corrigeable ; pip-audit sans vulnérabilité connue ; Bandit, ruff, shellcheck et Gitleaks propres. **CI GitHub verte sur la PR 1** (7 contrôles sur 7, avant les corrections de la revue).
 
-Relevé par la revue de la PR 1, traité dans la PR 2 sauf le dernier point (vérifié au premier déploiement) :
+Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vérifié en partie au premier déploiement :
 
 - `deploy.yml` ne déploie qu'un digest dont l'attestation de provenance est vérifiée et dont « CI Success » a réussi pour le commit : l'image de `main` est publiée avant ses contrôles.
 - Empreintes avant et après un déploiement prises application arrêtée : le journal grandit à chaque connexion.
 - Port de l'application non publié sur l'hôte : seul Caddy l'atteint (l'adresse d'origine vient de X-Forwarded-For posé par Caddy).
 - `POSTGRES_DB` laissé à sa valeur par défaut (script `deploy/db-init`).
 - Dependabot `docker-compose` étendu à `/deploy`. Paquet GHCR : le serveur le tire avec le jeton du job, qu'il soit public ou privé.
-- Connexion en HTTPS vérifiée de bout en bout (cookie sécurisé, contrôle d'origine CSRF).
+- Connexion en HTTPS : page, cookie sécurisé et jeton CSRF vérifiés au premier déploiement ; une vraie connexion (contrôle d'origine CSRF à l'envoi du formulaire) reste à faire avec le compte Direction (T063).
 
-## Prochaines étapes (L0)
+## Prochaines étapes
 
-1. PR 3 (correctif `deploy-entry`) : revue, CI, fusion ; réinstaller les fichiers sur le serveur (`bootstrap.sh files`).
-2. Premier déploiement HTTPS, test de restauration, second déploiement, compte Direction créé par JP (T060 à T063).
-3. Validation de la spec V1 par JP (T064).
+1. JP crée le compte Direction et se connecte au dev partagé (T063) : commande dans le runbook (« Comptes ») et dans la fiche « Exploitation » du Drive. Il copie aussi le mot de passe restic dans son gestionnaire de mots de passe (runbook, « Secrets »).
+2. JP valide la spec V1 (T064) ; l'agent reporte ensuite ce statut dans la spec et ici.
+3. Puis L1 (T065 : détailler ses tâches au début de la livraison).
 
-Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), `cso` et `qa`.
+Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), restauration réelle scriptée et exercice chronométré (SC-006 : moins de 2 heures ; aujourd'hui seulement décrite dans le runbook), `cso` et `qa`. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 
 ## Économie de crédits et style (demandes de JP)
 
@@ -63,12 +67,13 @@ Avant les premières données réelles : stockage des sauvegardes hors du VPS (D
 
 Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro (D-005) ; rester chez OVH, en France (D-008) ; nom OVH du VPS en attendant le domaine du client (D-010) ; stockage externe des sauvegardes reporté, mais obligatoire avant les premières données réelles (D-009) ; JP responsable de maintenance pendant le développement et le pilote (D-013) ; VPS dédié et clé SSH dédiée (D-019) ; partage GStack entre projets désactivé (D-004).
 
-Attendu de JP : validation de la spec V1 (T064). Hors Fildeau : son accord pour publier la correction de la factory (garde-fou GStack laissé au choix de la personne), prête en local ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
+Attendu de JP : compte Direction et première connexion (T063), copie du mot de passe restic, validation de la spec V1 (T064). Hors Fildeau : son accord pour publier la correction de la factory (garde-fou GStack laissé au choix de la personne), prête en local ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
 
 ## État des tests et CI
 
 - Workflows : `Starter checks` (socle) et `CI` (`.github/workflows/ci.yml` : `quality`, `unit-integration`, `e2e`, `security`, `build`, gate `CI Success`).
 - PR 2, preuves locales (conteneur Linux) : 301 tests verts, couverture 96 % (`apps` et `deploy/bin` ; `fildeau.py` 93 %) ; ruff, Bandit, shellcheck propres ; `docker compose config` et `caddy validate` (image épinglée) valides ; `gh attestation verify` accepte l'image de `main` et refuse un autre commit.
+- PR 3, preuves locales : 312 tests verts, couverture 96,11 % ; ruff et Bandit propres ; CI verte sur la PR (7 contrôles sur 7) puis sur `main` (run 48879939912).
 - Contrôles du socle sous Windows : les lancer avec `PYTHONUTF8=1` (sinon `test_preflight_has_no_uncaught_error` échoue sur l'encodage de la console : défaut de la factory).
 
 Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.

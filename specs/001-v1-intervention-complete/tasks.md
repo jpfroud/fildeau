@@ -133,9 +133,9 @@ Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` 
 ### Mise en service (preuves de L0)
 
 - [x] T059 [US1] Installer les fichiers d'exploitation sur le VPS depuis `main` ; créer l'environnement GitHub `dev-partage` (limité à `main`) et ses secrets : clé de déploiement générée pour cet usage (D-019), hôte, empreinte de clé du serveur ; poser la clé publique avec `restrict,command="/srv/fildeau/bin/deploy-entry"`
-- [ ] T060 [US1] Premier déploiement par le bouton : environnement de test de Let's Encrypt, puis production (repli ZeroSSL ou D-010 en cas de refus) ; preuves : page de connexion servie en HTTPS, `http://` redirigé vers `https://` (SC-010), ligne `RESULT deploy ok`, consignées dans `docs/plans/current.md`
-- [ ] T061 [US1] Exécuter `fildeau restore-test` (durée consignée, SC-006 : moins de 2 heures) et vérifier les deux timers ; preuve consignée dans `docs/plans/current.md` (CA-11, sauf copie externe D-009)
-- [ ] T062 [US1] Second déploiement (même version ou suivante) : sauvegarde vérifiée, répétition, empreintes identiques (CA-10), interruption du service mesurée (SC-012 : moins de 2 minutes) ; preuve consignée dans `docs/plans/current.md`
+- [x] T060 [US1] Premier déploiement par le bouton : environnement de test de Let's Encrypt, puis production (repli ZeroSSL ou D-010 en cas de refus) ; preuves : page de connexion servie en HTTPS, `http://` redirigé vers `https://` (SC-010), ligne `RESULT deploy ok`, consignées dans `docs/plans/current.md`
+- [x] T061 [US1] Exécuter `fildeau restore-test` (durée consignée, SC-006 : moins de 2 heures) et vérifier les deux timers ; preuve consignée dans `docs/plans/current.md` (CA-11, sauf copie externe D-009)
+- [x] T062 [US1] Second déploiement (même version ou suivante) : sauvegarde vérifiée, répétition, empreintes identiques (CA-10), interruption du service mesurée (SC-012 : moins de 2 minutes) ; preuve consignée dans `docs/plans/current.md`
 - [ ] T063 [US1] Action humaine : JP crée le premier compte Direction avec `create_account` sur le serveur (mot de passe saisi par lui, jamais transmis ; procédure dans `docs/operations/runbook.md`)
 - [ ] T064 [US1] Action humaine : JP relit et valide la spec V1 (au moins la User Story 1 et les critères CA-10 à CA-12) ; l'agent reporte ensuite ce statut dans `specs/001-v1-intervention-complete/spec.md` et `docs/plans/current.md`, sans jamais le remplir à la place de JP (constitution I)
 

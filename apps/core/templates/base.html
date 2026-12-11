@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
+  <link rel="stylesheet" href="{% static 'core/site.css' %}">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="site-header">
+    <a class="brand" href="{% url 'home' %}">Fildeau</a>
+    {% if user.is_authenticated %}
+      <nav class="site-nav" aria-label="Navigation principale">
+        {% if user.role == "direction" %}<a href="{% url 'accounts:list' %}">Comptes</a>{% endif %}
+        <span class="who">{{ user.display_name }} · {{ user.get_role_display }}</span>
+        <form method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="button secondary">Se déconnecter</button>
+        </form>
+      </nav>
+    {% endif %}
+  </header>
+  <main id="contenu" class="content">
+    {% if messages %}
+      <ul class="messages" role="status">
+        {% for message in messages %}<li class="message {{ message.tags }}">{{ message }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

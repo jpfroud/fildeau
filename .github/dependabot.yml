@@ -1,5 +1,5 @@
-# Starter only: add the real package ecosystems after selecting the stack.
-# Security alerts / security updates require separate repository settings.
+# Mises à jour des dépendances : Dependabot est le seul pilote.
+# Les alertes et correctifs de sécurité se règlent aussi dans les paramètres du dépôt.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -10,3 +10,37 @@ updates:
     groups:
       actions-minor-patch:
         update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Django 5.2 LTS choisi (D-002) : seulement les correctifs 5.2.x.
+      - dependency-name: django
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      images:
+        patterns: ["*"]
+    ignore:
+      # Python 3.14 est fixé par pyproject.toml : changer de version se décide à part.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+    ignore:
+      # Une nouvelle version majeure de PostgreSQL demande une migration des données.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

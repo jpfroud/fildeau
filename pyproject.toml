@@ -1,0 +1,74 @@
+[project]
+name = "fildeau"
+version = "0.1.0"
+description = "Suivi des interventions de sanitaire, de la demande à la facturation."
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "argon2-cffi>=25.1",
+    "django>=5.2.20,<5.3",
+    "django-axes>=8.0",
+    "gunicorn>=23.0",
+    "psycopg[binary]>=3.2.10",
+    "whitenoise>=6.9",
+]
+
+[dependency-groups]
+dev = [
+    "bandit>=1.8",
+    "pip-audit>=2.9",
+    "pytest>=8.4",
+    "pytest-cov>=6.2",
+    "pytest-django>=4.11",
+    "pytest-playwright>=0.7",
+    "ruff>=0.13",
+]
+
+[tool.uv]
+required-version = ">=0.13.14"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+# Fichiers du socle AI Production Starter, maintenus par le socle.
+extend-exclude = [
+    ".claude",
+    ".gstack",
+    ".specify",
+    "scripts/check_ci_gate.py",
+    "scripts/check_starter.py",
+    "scripts/preflight.py",
+    "tests/starter",
+]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "DJ", "C4", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S311"]
+"**/migrations/*" = ["E501"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --ignore=tests/starter"
+markers = ["e2e: parcours dans un navigateur (Playwright) contre un serveur démarré"]
+# WhiteNoise signale l'absence de collectstatic, normale en test (stockage simple).
+filterwarnings = [
+    "ignore:No directory at:UserWarning",
+    # pytest-playwright 0.10 : fixture base_url de session définie en méthode (corrigé en amont).
+    "ignore:Session-scoped fixtures defined as instance methods are deprecated",
+]
+
+[tool.coverage.run]
+source = ["apps"]
+omit = ["*/migrations/*"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+
+[tool.bandit]
+exclude_dirs = ["tests"]

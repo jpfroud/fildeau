@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Comptes{% endblock %}
+{% block content %}
+  <h1>Comptes</h1>
+  <p><a class="button" href="{% url 'accounts:create' %}">Créer un compte</a></p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Nom</th>
+          <th scope="col">Identifiant</th>
+          <th scope="col">Rôle</th>
+          <th scope="col">Terrain</th>
+          <th scope="col">État</th>
+          <th scope="col">Dernière connexion</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for account in accounts %}
+          <tr{% if not account.is_active %} class="inactive"{% endif %}>
+            <td><a href="{% url 'accounts:detail' account.pk %}">{{ account.display_name }}</a></td>
+            <td>{{ account.username }}</td>
+            <td>{{ account.get_role_display }}</td>
+            <td>{{ account.is_field_worker|yesno:"Oui,Non" }}</td>
+            <td>{{ account.is_active|yesno:"Actif,Désactivé" }}</td>
+            <td>{{ account.last_login|date:"d.m.Y H:i"|default:"Jamais" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

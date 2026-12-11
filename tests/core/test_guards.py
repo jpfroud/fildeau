@@ -1,0 +1,106 @@
+"""Garde-fous contre la remise à zéro d'un environnement aux données réelles (FR-018)."""
+
+import io
+import json
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import connection
+
+from apps.core.guards import backwards_steps, data_protected
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def protected(monkeypatch):
+    monkeypatch.setenv("FILDEAU_DATA_PROTECTED", "1")
+
+
+@pytest.fixture
+def unprotected(monkeypatch):
+    monkeypatch.delenv("FILDEAU_DATA_PROTECTED", raising=False)
+
+
+def _run(*args) -> str:
+    out = io.StringIO()
+    call_command(*args, stdout=out, stderr=io.StringIO())
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [("1", True), (" 1 ", True), ("0", False), ("", False)]
+)
+def test_protection_flag(monkeypatch, value, expected):
+    monkeypatch.setenv("FILDEAU_DATA_PROTECTED", value)
+    assert data_protected() is expected
+
+
+def test_flush_is_refused_when_protected(protected, technicien):
+    with pytest.raises(CommandError, match="Refusé"):
+        call_command("flush", "--no-input")
+    assert get_user_model().objects.filter(pk=technicien.pk).exists()
+
+
+def test_flush_runs_on_a_local_database(unprotected, technicien):
+    call_command("flush", "--no-input")
+    assert not get_user_model().objects.exists()
+
+
+def test_seed_demo_is_refused_when_protected(protected):
+    with pytest.raises(CommandError, match="Refusé"):
+        call_command("seed_demo")
+    assert not get_user_model().objects.exists()
+
+
+def test_seed_demo_creates_fictitious_accounts(unprotected, monkeypatch):
+    monkeypatch.setenv("FILDEAU_DEMO_PASSWORD", "Demo-Fictif-2026!")
+    _run("seed_demo")
+    users = get_user_model().objects.order_by("username")
+    assert [u.username for u in users] == ["bureau.demo", "direction.demo", "technicien.demo"]
+    assert all(u.check_password("Demo-Fictif-2026!") for u in users)
+    assert users.get(username="technicien.demo").is_field_worker
+
+
+def test_seed_demo_prints_a_generated_password_when_none_is_given(unprotected, monkeypatch):
+    monkeypatch.delenv("FILDEAU_DEMO_PASSWORD", raising=False)
+    output = _run("seed_demo")
+    assert "Mot de passe fictif commun" in output
+
+
+def test_loaddata_is_refused_when_protected(protected, tmp_path):
+    fixture = tmp_path / "vide.json"
+    fixture.write_text(json.dumps([]), encoding="utf-8")
+    with pytest.raises(CommandError, match="Refusé"):
+        call_command("loaddata", str(fixture))
+
+
+def test_loaddata_runs_on_a_local_database(unprotected, tmp_path):
+    fixture = tmp_path / "vide.json"
+    fixture.write_text(json.dumps([]), encoding="utf-8")
+    # Django avertit qu'un fichier vide ne contient rien : la commande a bien été exécutée.
+    with pytest.warns(RuntimeWarning, match="No fixture data found"):
+        call_command("loaddata", str(fixture), stdout=io.StringIO(), stderr=io.StringIO())
+
+
+@pytest.mark.parametrize(("app", "target"), [("core", "zero"), ("accounts", "zero")])
+def test_backward_migration_is_refused_when_protected(protected, app, target):
+    with pytest.raises(CommandError, match="déferait des migrations"):
+        call_command("migrate", app, target, "--plan")
+
+
+def test_forward_migration_is_allowed_when_protected(protected):
+    _run("migrate", "--plan")
+    _run("migrate", "core", "0001", "--plan")
+
+
+def test_backward_migration_plan_runs_on_a_local_database(unprotected):
+    assert "core.0001_initial" in _run("migrate", "core", "zero", "--plan")
+
+
+def test_backwards_steps_lists_undone_migrations():
+    assert backwards_steps(connection, "core", "zero") == ["core.0001_initial"]
+    assert backwards_steps(connection, "core", "0001") == []
+    assert backwards_steps(connection, "core", "9999") == []

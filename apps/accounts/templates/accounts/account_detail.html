@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ account.display_name }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'accounts:list' %}">← Tous les comptes</a></p>
+  <h1>{{ account.display_name }}</h1>
+  <p>Identifiant : <strong>{{ account.username }}</strong> · {{ account.is_active|yesno:"Actif,Désactivé" }}</p>
+
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <button type="submit">Enregistrer</button>
+  </form>
+
+  <h2>Sécurité</h2>
+  <div class="actions">
+    <a class="button secondary" href="{% url 'accounts:password_reset' account.pk %}">Réinitialiser le mot de passe</a>
+    <form method="post" action="{% url 'accounts:close_sessions' account.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="secondary">Fermer toutes les sessions</button>
+    </form>
+    {% if account.pk != user.pk %}
+      {% if account.is_active %}
+        <form method="post" action="{% url 'accounts:deactivate' account.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="danger">Désactiver le compte</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'accounts:reactivate' account.pk %}">
+          {% csrf_token %}
+          <button type="submit">Réactiver le compte</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endblock %}

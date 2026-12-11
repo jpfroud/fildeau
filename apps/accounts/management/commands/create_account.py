@@ -40,6 +40,11 @@ class Command(BaseCommand):
             is_field_worker=options["role"] == Role.TECHNICIEN,
             must_change_password=options["provisional"],
         )
+        try:
+            # Mêmes contrôles que le formulaire de la Direction (caractères, longueurs, rôle).
+            user.full_clean(exclude=["password"])
+        except ValidationError as error:
+            raise CommandError("Compte non valide : " + " ".join(error.messages)) from error
         password = self._ask_password(user)
         user.set_password(password)
         with transaction.atomic():

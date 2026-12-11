@@ -13,7 +13,11 @@ PROTECTED_ENV = "FILDEAU_DATA_PROTECTED"
 
 
 def data_protected() -> bool:
-    return os.environ.get(PROTECTED_ENV, "").strip() == "1"
+    """Vrai sauf si la variable est absente, vide ou vaut 0 : une valeur inattendue protège.
+
+    Les réglages refusent déjà de démarrer avec une valeur inattendue (config/settings.py).
+    """
+    return os.environ.get(PROTECTED_ENV, "").strip() not in {"", "0"}
 
 
 def refuse_if_protected(action: str) -> None:

@@ -31,7 +31,9 @@ def _run(*args) -> str:
 
 
 @pytest.mark.parametrize(
-    ("value", "expected"), [("1", True), (" 1 ", True), ("0", False), ("", False)]
+    ("value", "expected"),
+    # Une valeur inattendue protège (échec fermé).
+    [("1", True), (" 1 ", True), ("0", False), ("", False), ("true", True), ("oui", True)],
 )
 def test_protection_flag(monkeypatch, value, expected):
     monkeypatch.setenv("FILDEAU_DATA_PROTECTED", value)

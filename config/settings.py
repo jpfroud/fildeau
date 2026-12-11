@@ -26,7 +26,14 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 # Environnement protégé : le dev partagé contient des données réelles (FR-018).
 # La variable est fixée dans deploy/compose.yaml, jamais dans un fichier .env.
-DATA_PROTECTED = os.environ.get("FILDEAU_DATA_PROTECTED", "").strip() == "1"
+# Seules les valeurs 1, 0 ou vide sont acceptées : une faute de frappe ne doit jamais
+# lever les garde-fous sans le dire.
+_data_protected_flag = os.environ.get("FILDEAU_DATA_PROTECTED", "").strip()
+if _data_protected_flag not in {"", "0", "1"}:
+    raise ImproperlyConfigured(
+        "FILDEAU_DATA_PROTECTED doit valoir 1 (données réelles), 0 ou rester vide."
+    )
+DATA_PROTECTED = _data_protected_flag == "1"
 
 DEBUG = env_bool("DJANGO_DEBUG")
 if DEBUG and DATA_PROTECTED:

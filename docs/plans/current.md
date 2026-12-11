@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **V1 spécifiée ; livraison L0 (socle durable) en cours. La tranche L0.1 (application et CI) est prête en local sur la branche `001-v1-intervention-complete`, pas encore poussée.** Dernière mise à jour : 11.12.2026 (session Claude Code).
+Étape : **V1 spécifiée ; livraison L0 (socle durable) en cours. La tranche L0.1 (application et CI) est dans la PR 1 (`001-v1-intervention-complete`), revue GStack faite, CI verte ; fusion sur `main` à faire.** Dernière mise à jour : 11.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -23,12 +23,22 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 ## Spec V1 et L0
 
 - Spec : `specs/001-v1-intervention-complete/` (specify, clarify, plan, revue `plan-eng-review`, checklist, tasks, analyze).
-- **L0.1 faite en local (T001 à T040), non commitée** : application Django (comptes, rôles, sessions, journal de sécurité, garde-fous contre toute remise à zéro, empreintes de données, purge), image unique, test de fumée, CI complète, Dependabot.
-- Preuves locales (conteneur Linux, PostgreSQL 18) : tous les tests verts, couverture 98,9 % (seuil 85 %) ; 4 parcours E2E (téléphone et bureau) ; image construite, test de fumée 21/21 ; Trivy sans vulnérabilité HIGH ou CRITICAL corrigeable ; pip-audit sans vulnérabilité connue ; Bandit, ruff, shellcheck et Gitleaks propres. **La CI n'a pas encore tourné sur GitHub.**
+- **L0.1 faite (T001 à T041)**, PR 1 : https://github.com/jpfroud/fildeau/pull/1. Contenu : application Django (comptes, rôles, sessions, journal de sécurité, garde-fous contre toute remise à zéro, empreintes de données, purge), image unique, test de fumée, CI complète, Dependabot.
+- Revue GStack de la PR 1 (11.12.2026) : aucun point bloquant ; 3 points mineurs corrigés (valeur de `FILDEAU_DATA_PROTECTED` vérifiée strictement, tests des réglages protégés, `create_account` vérifie le compte avant le mot de passe).
+- Preuves locales (conteneur Linux, PostgreSQL 18) : 195 tests verts, couverture 98,9 % (seuil 85 %) ; 4 parcours E2E (téléphone et bureau) ; image construite, test de fumée 21/21 ; Trivy sans vulnérabilité HIGH ou CRITICAL corrigeable ; pip-audit sans vulnérabilité connue ; Bandit, ruff, shellcheck et Gitleaks propres. **CI GitHub verte sur la PR 1** (7 contrôles sur 7, avant les corrections de la revue).
+
+À traiter dans la PR 2 (relevé par la revue de la PR 1) :
+
+- `deploy.yml` ne déploie qu'un digest dont l'attestation de provenance est vérifiée et dont « CI Success » a réussi pour le commit : l'image de `main` est publiée avant ses contrôles.
+- Empreintes avant et après un déploiement prises application arrêtée : le journal grandit à chaque connexion.
+- Port de l'application non publié sur l'hôte : seul Caddy l'atteint (l'adresse d'origine vient de X-Forwarded-For posé par Caddy).
+- `POSTGRES_DB` laissé à sa valeur par défaut (script `deploy/db-init`).
+- Visibilité du paquet GHCR ; Dependabot `docker-compose` étendu à `/deploy`.
+- Connexion en HTTPS vérifiée de bout en bout (cookie sécurisé, contrôle d'origine CSRF).
 
 ## Prochaines étapes (L0)
 
-1. Commit, push, PR 1 (spec + L0.1), revue GStack, fusion quand « CI Success » est vert ; protection de `main` (T042, T043).
+1. Fusion de la PR 1 quand « CI Success » est vert sur le dernier commit ; protection de `main` (T042, T043).
 2. Durcir puis installer le serveur (T044 à T046) : lire d'abord la fiche Exploitation du Drive.
 3. PR 2, exploitation (T047 à T058).
 4. Premier déploiement HTTPS, test de restauration, second déploiement, compte Direction créé par JP (T059 à T063).

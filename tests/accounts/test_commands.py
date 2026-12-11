@@ -65,3 +65,10 @@ def test_existing_account_is_refused(make_user):
 def test_empty_username_is_refused():
     with pytest.raises(CommandError, match="vide"):
         call_command("create_account", "--username", "  ", "--role", "bureau")
+
+
+def test_invalid_username_is_refused_before_the_password():
+    with mock.patch("getpass.getpass") as ask, pytest.raises(CommandError, match="non valide"):
+        call_command("create_account", "--username", "jean pierre", "--role", "bureau")
+    ask.assert_not_called()
+    assert not get_user_model().objects.exists()

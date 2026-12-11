@@ -2,6 +2,7 @@
 # Crée le rôle applicatif fildeau_app (non superutilisateur) et sa base (revue D10).
 # Exécuté une seule fois par l'image postgres, à l'initialisation d'un dossier de données vide.
 # Variables : FILDEAU_APP_DB_PASSWORD (obligatoire), FILDEAU_DB_NAME (par défaut fildeau).
+# POSTGRES_DB doit rester à sa valeur par défaut (postgres) : sinon la base existerait déjà.
 set -e
 
 if [ -z "${FILDEAU_APP_DB_PASSWORD:-}" ]; then

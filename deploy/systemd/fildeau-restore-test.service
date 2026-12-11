@@ -1,0 +1,20 @@
+# Test de restauration du dernier instantané, à part du service (contracts/ops.md, SC-006).
+[Unit]
+Description=Fildeau : test de restauration de la dernière sauvegarde
+Documentation=https://github.com/jpfroud/fildeau/blob/main/docs/operations/runbook.md
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+SyslogIdentifier=fildeau
+ExecStart=/srv/fildeau/bin/fildeau restore-test
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077

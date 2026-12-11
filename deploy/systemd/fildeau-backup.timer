@@ -1,0 +1,10 @@
+[Unit]
+Description=Fildeau : sauvegarde chaque nuit à 02:30
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+# Serveur arrêté à l'heure prévue : sauvegarde au démarrage suivant.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

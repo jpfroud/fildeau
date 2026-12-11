@@ -1,0 +1,129 @@
+"""deploy-entry (T050, lacune 12) : seule porte d'entrée SSH de la CI sur le serveur."""
+
+import io
+import json
+import signal
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tests.ops.fakes import DIGEST_B, deploy_entry
+
+TOKEN = "ghs_" + "x" * 36
+
+
+@pytest.fixture(autouse=True)
+def _keep_sighup():
+    previous = signal.getsignal(signal.SIGHUP)
+    yield
+    signal.signal(signal.SIGHUP, previous)
+
+
+class Recorder:
+    """Remplace subprocess.run : note chaque appel et vérifie la configuration Docker."""
+
+    def __init__(self, login_code=0, fildeau_code=0):
+        self.login_code = login_code
+        self.fildeau_code = fildeau_code
+        self.calls = []
+
+    def __call__(self, args, **kwargs):
+        self.calls.append((args, kwargs))
+        assert Path(kwargs["env"]["DOCKER_CONFIG"]).is_dir()
+        code = self.login_code if args[:2] == ["docker", "login"] else self.fildeau_code
+        return subprocess.CompletedProcess(args, code)
+
+
+def entry(command, stdin=b"", recorder=None):
+    environ = {"PATH": "/usr/bin:/bin", "HOME": "/home/deploy"}
+    if command is not None:
+        environ["SSH_ORIGINAL_COMMAND"] = command
+    return deploy_entry.main(environ=environ, stdin=io.BytesIO(stdin), run=recorder or Recorder())
+
+
+@pytest.mark.parametrize("command", [f"deploy {DIGEST_B}", "rollback"])
+def test_allowed_commands_go_to_fildeau_without_shell(command):
+    recorder = Recorder(fildeau_code=8)
+    assert entry(command, recorder=recorder) == 8
+    ((args, kwargs),) = recorder.calls
+    assert args == [str(deploy_entry.FILDEAU), *command.split(" ")]
+    assert "shell" not in kwargs
+    assert "SSH_ORIGINAL_COMMAND" not in kwargs["env"]
+    assert not Path(kwargs["env"]["DOCKER_CONFIG"]).exists()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        None,
+        "",
+        "deploy",
+        "rollback ",
+        " rollback",
+        "rollback\nid",
+        "deploy sha256:" + "A" * 64,
+        "deploy sha256:" + "a" * 63,
+        f"deploy {DIGEST_B} ; id",
+        f"deploy {DIGEST_B}\n",
+        f"deploy  {DIGEST_B}",
+        f"deploy {DIGEST_B} && rollback",
+        "deploy $(id)",
+        "backup",
+        "restore-test",
+        "compose down -v",
+    ],
+)
+def test_anything_else_is_refused(command, capsys):
+    recorder = Recorder()
+    assert entry(command, recorder=recorder) == 2
+    assert recorder.calls == []
+    assert "refusé" in capsys.readouterr().err
+
+
+def test_registry_token_is_read_on_stdin_never_in_arguments():
+    recorder = Recorder()
+    stdin = f"jpfroud\n{TOKEN}\n".encode()
+    assert entry(f"deploy {DIGEST_B}", stdin=stdin, recorder=recorder) == 0
+    (login, login_kwargs), (deploy, deploy_kwargs) = recorder.calls
+    assert login == ["docker", "login", "ghcr.io", "--username", "jpfroud", "--password-stdin"]
+    assert login_kwargs["input"] == TOKEN.encode()
+    assert all(TOKEN not in arg for args, _ in recorder.calls for arg in args)
+    assert TOKEN not in json.dumps(deploy_kwargs["env"])
+    config = login_kwargs["env"]["DOCKER_CONFIG"]
+    assert deploy_kwargs["env"]["DOCKER_CONFIG"] == config
+    assert not Path(config).exists()
+
+
+def test_failed_registry_login_stops_before_fildeau():
+    recorder = Recorder(login_code=1)
+    stdin = f"jpfroud\n{TOKEN}\n".encode()
+    assert entry(f"deploy {DIGEST_B}", stdin=stdin, recorder=recorder) == 4
+    ((login, kwargs),) = recorder.calls
+    assert login[:2] == ["docker", "login"]
+    assert not Path(kwargs["env"]["DOCKER_CONFIG"]).exists()
+
+
+@pytest.mark.parametrize(
+    "stdin",
+    [
+        b"jpfroud\n",
+        f"jpfroud\n{TOKEN}\nautre\n".encode(),
+        f"jp froud\n{TOKEN}\n".encode(),
+        b"jpfroud\ncourt\n",
+        f"jpfroud\n{TOKEN} $(id)\n".encode(),
+        b"\xff\xfe",
+        b"x" * 5000,
+    ],
+)
+def test_malformed_credentials_are_refused(stdin):
+    recorder = Recorder()
+    assert entry(f"deploy {DIGEST_B}", stdin=stdin, recorder=recorder) == 2
+    assert recorder.calls == []
+
+
+def test_no_credentials_means_no_registry_login():
+    recorder = Recorder()
+    assert entry("rollback", stdin=b"\n", recorder=recorder) == 0
+    ((args, _),) = recorder.calls
+    assert args[0] == str(deploy_entry.FILDEAU)

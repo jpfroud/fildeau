@@ -1,0 +1,21 @@
+# Dev partagé de Fildeau : HTTPS automatique (HTTP redirigé vers HTTPS) et page de
+# maintenance quand l'application est arrêtée (déploiement, retour arrière).
+{
+	# Let's Encrypt par défaut ; environnement de test possible (deploy/compose.yaml, runbook).
+	acme_ca {$FILDEAU_ACME_CA}
+}
+
+{$FILDEAU_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8000
+
+	handle_errors 502 503 504 {
+		root * /srv/maintenance
+		rewrite * /maintenance.html
+		header Cache-Control "no-store"
+		header Retry-After "120"
+		file_server {
+			status 503
+		}
+	}
+}

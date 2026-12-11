@@ -1,0 +1,4 @@
+# Scripts installés sur le serveur : Python 3.12 ou plus récent (contracts/ops.md),
+# bibliothèque standard seulement. Mêmes règles que le reste du dépôt.
+extend = "../../pyproject.toml"
+target-version = "py312"

@@ -1,5 +1,7 @@
 """Inventaire des routes : accès refusé par défaut (FR-001, lacune 4, revue D9)."""
 
+import re
+
 import pytest
 from django.test import Client
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
@@ -21,6 +23,16 @@ def _patterns(resolver=None, namespace=None):
 
 
 ROUTES = list(_patterns())
+
+# Valeurs d'exemple : un identifiant, un mot, un numéro d'intervention (AAAA-NNNN).
+SAMPLE_VALUES = (1, "demandeurs", "2026-0001")
+
+
+def _sample(converter):
+    for value in SAMPLE_VALUES:
+        if re.fullmatch(converter.regex, str(value)):
+            return value
+    raise AssertionError(f"Aucune valeur d'exemple pour {converter!r}")
 
 
 def test_every_route_is_named():
@@ -44,7 +56,7 @@ def test_public_routes_are_exactly_the_expected_ones():
 )
 def test_anonymous_visitor_is_sent_to_login(name):
     pattern = dict(ROUTES)[name]
-    kwargs = dict.fromkeys(pattern.pattern.converters, 1)
+    kwargs = {name: _sample(conv) for name, conv in pattern.pattern.converters.items()}
     url = reverse(name, kwargs=kwargs)
     for method in ("get", "post"):
         response = getattr(Client(), method)(url)

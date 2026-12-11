@@ -1,10 +1,22 @@
-"""Frontières entre apps : le socle (apps.core) ne dépend d'aucune app métier."""
+"""Frontières entre apps : les dépendances vont dans un seul sens (plan.md, Structure Decision).
+
+core ← accounts ← directory ← interventions ← exports : une app n'importe jamais une app
+qui dépend d'elle.
+"""
 
 import ast
 from pathlib import Path
 
-CORE = Path(__file__).resolve().parent.parent / "apps" / "core"
-FORBIDDEN_PREFIXES = ("apps.accounts",)
+import pytest
+
+APPS = Path(__file__).resolve().parent.parent / "apps"
+
+FORBIDDEN = {
+    "core": ("apps.accounts", "apps.directory", "apps.interventions", "apps.exports"),
+    "accounts": ("apps.directory", "apps.interventions", "apps.exports"),
+    "directory": ("apps.interventions", "apps.exports"),
+    "interventions": ("apps.exports",),
+}
 
 
 def _imports(path: Path):
@@ -16,11 +28,24 @@ def _imports(path: Path):
             yield node.module
 
 
-def test_core_does_not_import_business_apps():
+@pytest.mark.parametrize("app", sorted(FORBIDDEN))
+def test_apps_do_not_import_the_apps_that_depend_on_them(app):
+    root = APPS / app
+    assert root.is_dir(), app
     offenders = [
-        f"{path.relative_to(CORE.parent.parent)} → {name}"
-        for path in CORE.rglob("*.py")
+        f"{path.relative_to(APPS.parent)} → {name}"
+        for path in root.rglob("*.py")
         for name in _imports(path)
-        if name.startswith(FORBIDDEN_PREFIXES)
+        if name.startswith(FORBIDDEN[app])
     ]
     assert offenders == []
+
+
+def test_directory_does_not_even_name_intervention_routes():
+    """Ni les vues ni les gabarits du répertoire n'appellent les routes des demandes.
+
+    L'historique d'un lieu est fourni par l'app interventions (apps/directory/history.py).
+    """
+    for path in (APPS / "directory").rglob("*"):
+        if path.suffix in {".py", ".html"}:
+            assert "interventions:" not in path.read_text(encoding="utf-8"), path.name

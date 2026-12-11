@@ -1,0 +1,2 @@
+# AI Production Starter — projet généré
+Socle 0.2.1. Profil et agent actifs dans `starter.project.json`, politique dans `docs/engineering/active-profile.md`. Aucun code métier. Lis START-HERE.md pour démarrer. Les contrôles livrés ne prouvent que le socle, pas l'application. GStack et Spec Kit restent à installer et vérifier dans la session réelle. Les configurations Claude sont conservées pour portabilité ; elles ne s'exécutent pas dans Codex. Voir docs/references.md et docs/engineering/codex.md.

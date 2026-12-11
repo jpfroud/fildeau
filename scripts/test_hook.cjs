@@ -1,0 +1,14 @@
+'use strict';
+const {spawnSync} = require('node:child_process');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const hook = path.join(__dirname, '..', '.claude', 'hooks', 'enterprise-context.cjs');
+const input = JSON.stringify({hook_event_name:'UserPromptSubmit',prompt:'SECRET_SENTINEL_123'});
+const result = spawnSync(process.execPath,[hook],{input,encoding:'utf8',timeout:5000});
+assert.equal(result.status,0,result.stderr);
+const output = JSON.parse(result.stdout);
+assert.equal(output.hookSpecificOutput.hookEventName,'UserPromptSubmit');
+assert.match(output.hookSpecificOutput.additionalContext,/AGENTS\.md/);
+assert.ok(!result.stdout.includes('SECRET_SENTINEL_123'));
+assert.ok(!result.stderr.includes('SECRET_SENTINEL_123'));
+console.log('Hook output contract and prompt non-echo OK (standalone, not Claude runtime).');

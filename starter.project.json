@@ -1,0 +1,16 @@
+{
+  "starter_version": "0.2.1",
+  "starter_commit": "3ec0a93a75e05482ac4a1721c2381d37b755d699",
+  "profile": "production",
+  "stage": "starter",
+  "project_name": "fildeau",
+  "stack": null,
+  "hosting": null,
+  "tools": {
+    "gstack": "1.110.3.0 (garrytan/gstack be20e6f, installation globale, team required)",
+    "spec_kit": "1.5.0 (tag v1.5.0, integration claude, events false, scripts sh)",
+    "claude_code": "2.1.345 (application de bureau)",
+    "codex": null
+  },
+  "agent": "claude"
+}

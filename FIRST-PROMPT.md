@@ -1,0 +1,5 @@
+Lis AGENTS.md, starter.project.json, START-HERE.md et docs/engineering/active-profile.md. Initialise le starter pour l'agent actif et le profil déjà choisi, sans inventer ni développer l'application. Invoque le skill starter-bootstrap (ou lis son SKILL.md si la session ne l'a pas chargé).
+
+Vérifie les prérequis, installe GStack et Spec Kit après autorisation et vérification de leur provenance ; applique le mode d'intégration natif documenté. Préserve toutes les règles et le fichier de profil. Pour Codex, suis docs/engineering/codex.md, vérifie les skills et explique les limites de l'enforcement GStack ; pour Entreprise, demande mon accord explicite sur ce déficit avant tout code métier. Pour Claude Code, applique le mode team required et teste les hooks réels. La CI applicative sera créée après le choix de stack, pas simulée.
+
+Ne crée aucun dépôt distant, ne pousse ni ne déploie rien sans accord. Si des outils manquent ou nécessitent une approbation, donne-moi les actions précises. Une fois le bootstrap suffisamment établi, demande-moi de décrire mon application, puis reste en discovery jusqu'à la validation du premier incrément.

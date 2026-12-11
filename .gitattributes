@@ -1,0 +1,12 @@
+# Fins de ligne LF partout (CI, VPS et sessions cloud sous Linux)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.xlsx binary
+*.m4a binary
+*.woff2 binary

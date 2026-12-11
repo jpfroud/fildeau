@@ -1,0 +1,19 @@
+# Exemple NON ACTIF : placer le job dans le vrai workflow une fois ces IDs créés.
+# Adapter la liste needs et --required ensemble, après revue de la politique.
+# Les jobs requis doivent toujours tourner et ne jamais utiliser continue-on-error.
+jobs:
+  ci-success:
+    name: CI Success
+    if: ${{ always() }}
+    needs: [quality, unit-integration, e2e, security, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, vérifier actualité
+        with:
+          persist-credentials: false
+      - name: Require all product checks
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 scripts/check_ci_gate.py --required quality unit-integration e2e security build

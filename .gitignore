@@ -1,0 +1,29 @@
+# Secrets / local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.kdbx
+credentials.json
+secrets/
+.claude/settings.local.json
+.claude/*.bak
+.claude/settings.json.bak*
+.private/
+# Local working data (never real customer data in Git)
+.local/
+*.log
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+dist/
+build/
+.DS_Store

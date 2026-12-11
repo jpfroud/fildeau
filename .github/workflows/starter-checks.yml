@@ -1,0 +1,21 @@
+name: Starter checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  starter-structure:
+    name: Starter structure (not product CI)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_starter.py
+      - run: python3 -m unittest discover -s tests/starter -v
+      - name: Hook contract (standalone)
+        run: node scripts/test_hook.cjs

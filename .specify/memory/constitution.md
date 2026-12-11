@@ -114,4 +114,4 @@ MINEUR pour un principe ou une section ajouté ou nettement étendu, CORRECTIF p
 clarification. Chaque revue de PR vérifie la conformité et la complexité doit être justifiée. Guide
 d'exécution pour les agents : `AGENTS.md` et `CLAUDE.md`.
 
-**Version**: 1.0.0 | **Ratified**: TODO(RATIFICATION_DATE): à renseigner lors de l'accord de JP | **Last Amended**: 2026-12-11
+**Version**: 1.0.0 | **Ratified**: 2026-12-11 (accord de JP en session) | **Last Amended**: 2026-12-11

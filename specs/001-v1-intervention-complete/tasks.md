@@ -1,0 +1,273 @@
+---
+
+description: "Tâches de la V1 : L0 détaillée, L1 à L6 esquissées"
+---
+
+# Tasks: V1 — une intervention complète, de la demande à la facturation
+
+**Input**: Design documents from `specs/001-v1-intervention-complete/`
+
+**Prerequisites**: plan.md (revu le 11.12.2026), spec.md, research.md, data-model.md, contracts/
+
+**Tests**: demandés. TDD pour les garde-fous, les droits, les sessions et la commande `fildeau` : les tests sont écrits d'abord et doivent échouer avant l'implémentation.
+
+**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. Les User Stories 2 à 6 et la clôture (L6) sont esquissées et seront détaillées au début de chaque livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]** : peut se faire en parallèle (fichiers différents, aucune dépendance sur une tâche inachevée)
+- **[Story]** : User Story concernée (US1 à US6)
+- Chemins exacts dans chaque description
+
+## Path Conventions
+
+Projet unique à la racine : `config/`, `apps/<app>/` (gabarits dans `apps/<app>/templates/`, fichiers statiques dans `apps/core/static/` : `templates/` à la racine contient les modèles du socle), `tests/` (hors `tests/starter/`, propre au socle), `deploy/`, `.github/workflows/`.
+
+Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` du gate en dépend) ; `deploy/server/bootstrap.sh` est versionné et revu dans la PR 2 ; les gabarits sont rangés dans les apps (voir ci-dessus).
+
+---
+
+## Phase 1: Setup (PR 1)
+
+**Purpose**: projet Python/Django reproductible et outillage
+
+- [x] T001 Créer le projet : `pyproject.toml` (Python 3.14 ; Django 5.2.x, psycopg 3, gunicorn, argon2-cffi, django-axes, whitenoise ; groupe dev : pytest, pytest-django, pytest-cov, pytest-playwright, ruff, bandit, pip-audit), `uv.lock`, `manage.py`, `config/__init__.py`, `config/wsgi.py`, `apps/__init__.py`
+- [x] T002 [P] Configurer ruff (règles dont sécurité `S`), pytest (`DJANGO_SETTINGS_MODULE`, `--ignore=tests/starter`, marqueur `e2e`) et la couverture (`apps/`, migrations exclues, seuil 85 %) dans `pyproject.toml`
+- [x] T003 [P] Compléter `.gitignore` (`staticfiles/`, `media/`, `.coverage`, `htmlcov/`) et créer `.dockerignore`
+- [x] T004 [P] Créer `compose.yaml` (développement local : PostgreSQL 18, données fictives seulement) et `deploy/db-init/10-app-role.sh` (rôle `fildeau_app` propriétaire de la base, non superutilisateur ; revue D10, T8)
+- [x] T005 [P] Documenter la commande locale rapide et la commande complète dans `README.md` (section « Développer »)
+
+---
+
+## Phase 2: Foundational (PR 1)
+
+**Purpose**: socle Django commun à toutes les User Stories
+
+**⚠️ CRITICAL**: aucune User Story ne commence avant la fin de cette phase
+
+- [x] T006 Écrire `config/settings.py` piloté par variables d'environnement : base PostgreSQL (rôle `fildeau_app`), hachage Argon2 en tête, validateurs de mot de passe (12 caractères, courants, ressemblance, numérique), français et Europe/Zurich, `LoginRequiredMiddleware`, django-axes, whitenoise, sessions (7 jours glissants, cookies `Secure`, `HttpOnly`, `SameSite=Lax`), `SECURE_PROXY_SSL_HEADER`, HSTS 1 an sans sous-domaines ni preload, journalisation sur la sortie standard, sans `django.contrib.admin`
+- [x] T007 Créer `config/urls.py`, `apps/core/apps.py` et `apps/accounts/apps.py`
+- [x] T008 [P] Écrire les fixtures de test (comptes fictifs par rôle, client connecté, environnement protégé) dans `tests/conftest.py`
+- [x] T009 [P] Créer le gabarit de base en français, sans script en ligne, avec déconnexion sur chaque écran (FR-009), dans `apps/core/templates/base.html` et la feuille de style `apps/core/static/core/site.css` (contraste AA, cibles tactiles d'au moins 44 px : FR-051)
+
+**Checkpoint**: `manage.py check` passe, la page de connexion s'affiche en local
+
+---
+
+## Phase 3: User Story 1 - Accès sécurisé et données durables (Priority: P1) 🎯 MVP — L0
+
+**Goal**: comptes individuels par rôle, accès refusé par défaut, journal de sécurité ; données du dev partagé conservées, sauvegardées, restaurables ; déploiement par digest vérifié (CA-10 à CA-12).
+
+**Independent Test**: ouvrir l'adresse publique en HTTPS, se connecter avec un compte Direction, créer un compte Technicien, se connecter avec ce compte ; déployer une nouvelle version et vérifier que les comptages et empreintes sont identiques ; restaurer une sauvegarde sur une copie et comparer au manifeste (spec §US1, quickstart.md).
+
+### PR 1 — Tests de l'application (L0.1, écrits d'abord) ⚠️
+
+> **NOTE: écrire ces tests d'abord, s'assurer qu'ils ÉCHOUENT avant l'implémentation**
+
+- [x] T010 [P] [US1] Tests du modèle `User` (identifiant enregistré en minuscules et unique, rôle obligatoire, `is_field_worker` vrai par défaut pour un technicien ; data-model.md User.username, User.role, User.is_field_worker) dans `tests/accounts/test_models.py`
+- [x] T011 [P] [US1] Tests de connexion et de blocage : succès, échec, 5 échecs pour un même compte et une même origine → refus pendant 15 minutes avec message en français, autre origine non bloquée, remise à zéro après succès, origine = dernière valeur de `X-Forwarded-For` posée par Caddy (lacune 1), compte désactivé refusé (FR-006, FR-007) dans `tests/accounts/test_login.py`
+- [x] T012 [P] [US1] Tests de sessions : expiration après 7 jours sans utilisation, plafond de 30 jours après la connexion (lacune 2), refus d'une session antérieure à `sessions_revoked_at` (lacune 3), déconnexion (FR-009, revue D6) dans `tests/accounts/test_sessions.py`
+- [x] T013 [P] [US1] Tests du premier mot de passe imposé (`must_change_password`) et des validateurs (FR-006, FR-008) dans `tests/accounts/test_password.py`
+- [x] T014 [P] [US1] Tests de la gestion des comptes : réservée à la Direction (Bureau et Technicien → 403), création avec mot de passe provisoire, rôle, « intervient sur le terrain », désactivation, réactivation, réinitialisation, fermeture des sessions, pas d'auto-désactivation ni d'auto-rétrogradation de la Direction, journal sans mot de passe (FR-003, FR-004, FR-006, FR-010) dans `tests/accounts/test_account_management.py`
+- [x] T015 [P] [US1] Tests du journal de sécurité : connexion, déconnexion, échec, blocage ; identifiant inconnu noté « compte inconnu » sans le texte saisi (FR-010, revue D7) dans `tests/accounts/test_audit.py`
+- [x] T016 [P] [US1] Test d'inventaire des routes : chaque vue a une politique d'accès déclarée, pages publiques = liste attendue (connexion, santé), anonyme redirigé vers la connexion (lacune 4, FR-001, revue D9) dans `tests/test_access_inventory.py`
+- [x] T017 [P] [US1] Tests de `/healthz` (200 avec version, 503 si la base ne répond pas, aucune donnée ; lacune 5, contracts/health.md) et des en-têtes de sécurité (HSTS, CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy) dans `tests/core/test_health.py` et `tests/core/test_security_headers.py`
+- [x] T018 [P] [US1] Tests des garde-fous : `flush`, `seed_demo`, `loaddata` et toute migration arrière refusés avec `FILDEAU_DATA_PROTECTED=1`, permis sinon (FR-018) dans `tests/core/test_guards.py`
+- [x] T019 [P] [US1] Tests des empreintes : `data_fingerprint --json` (comptages hors `django_migrations` et tables volatiles, lacune 6 ; SHA-256 des fichiers) et `--compare` (table disparue, compte ou fichier différent = échec ; table ajoutée = accepté) (FR-017) dans `tests/core/test_fingerprint.py`
+- [x] T020 [P] [US1] Tests de sécurité des migrations (opérations destructives, champ obligatoire sans `db_default`, passage facultatif → obligatoire refusés sauf ligne de `deploy/approved-destructive-migrations.txt` ; lacune 7, revue D5, FR-019) et harnais « données intactes après migration » (CA-10) dans `tests/test_migration_safety.py` et `tests/test_data_intact.py`
+- [x] T021 [P] [US1] Test des frontières entre apps (`apps.core` n'importe pas `apps.accounts`) dans `tests/test_boundaries.py`
+- [x] T022 [P] [US1] Tests de `purge_expired` : sessions expirées et journaux django-axes de plus de 90 jours supprimés, aucune autre table touchée (data-model.md « Tables techniques ») dans `tests/core/test_purge.py`
+
+### PR 1 — Implémentation de l'application (L0.1)
+
+- [x] T023 [US1] Créer `accounts.User` et sa migration initiale (data-model.md User.username, User.first_name, User.last_name, User.role, User.is_field_worker, User.must_change_password, User.is_active, User.email, User.is_staff, User.is_superuser, User.sessions_revoked_at) dans `apps/accounts/models.py`
+- [x] T024 [P] [US1] Créer `core.AuditEntry`, sa migration et la fonction d'écriture dans la même transaction (data-model.md AuditEntry.at, AuditEntry.actor, AuditEntry.action, AuditEntry.object_type, AuditEntry.object_id, AuditEntry.field, AuditEntry.old_value, AuditEntry.new_value) dans `apps/core/models.py` et `apps/core/audit.py`
+- [x] T025 [US1] Écrire l'adresse d'origine (`client_ip` : dernière valeur de `X-Forwarded-For`, un seul proxy de confiance) dans `apps/core/http.py` et la politique d'accès (`access_policy` : `public`, `authenticated`, `office`, `direction`, `field` ; contracts/routes.md) dans `apps/core/policies.py` (revue F9, D9 ; dans `core` et non `accounts` pour respecter la frontière `core` → `accounts`)
+- [x] T026 [US1] Écrire connexion, déconnexion (POST), changement de mot de passe, page de blocage et accueil `/` (nom et rôle ; contracts/routes.md), formulaires et messages en français, dans `apps/accounts/views.py`, `apps/accounts/forms.py`, `apps/accounts/urls.py` et `apps/accounts/templates/accounts/`
+- [x] T027 [US1] Écrire le middleware unique de politique de session (plafond de 30 jours, `sessions_revoked_at`) et le middleware de premier mot de passe dans `apps/accounts/middleware.py` (revue D6, T12)
+- [x] T028 [US1] Écrire la gestion des comptes par la Direction (liste, création, modification, désactivation, réactivation, réinitialisation, fermeture des sessions) avec une entrée `AuditEntry` par action dans `apps/accounts/views_manage.py` et `apps/accounts/templates/accounts/`
+- [x] T029 [US1] Écrire les récepteurs de signaux de connexion, déconnexion, échec et blocage vers `AuditEntry` dans `apps/accounts/signals.py` (revue D7, T13)
+- [x] T030 [P] [US1] Écrire la commande `create_account` (mot de passe saisi au terminal, jamais en argument) dans `apps/accounts/management/commands/create_account.py`
+- [x] T031 [P] [US1] Écrire `/healthz` et le middleware d'en-têtes (CSP stricte, Permissions-Policy) dans `apps/core/views.py` et `apps/core/middleware.py`
+- [x] T032 [P] [US1] Écrire les garde-fous : commandes `flush`, `migrate`, `loaddata` surchargées dans `apps/core/guards.py` et `apps/core/management/commands/`, et `seed_demo` (comptes fictifs, refusé en mode protégé) dans `apps/accounts/management/commands/seed_demo.py`
+- [x] T033 [P] [US1] Écrire `data_fingerprint` (liste des tables volatiles dans une seule constante) dans `apps/core/fingerprint.py` et `apps/core/management/commands/data_fingerprint.py` (revue D4, T2)
+- [x] T034 [P] [US1] Écrire la commande `purge_expired` (`clearsessions` et journaux django-axes de plus de 90 jours) dans `apps/core/management/commands/purge_expired.py`
+- [x] T035 [P] [US1] Créer `deploy/approved-destructive-migrations.txt` (vide ; ajouter une ligne exige l'accord explicite de JP)
+- [x] T036 [US1] Écrire le `Dockerfile` multi-étapes (dépendances depuis `uv.lock` avec `--locked`, utilisateur non root, `collectstatic` à la construction, gunicorn, `FILDEAU_VERSION`, images de base épinglées par digest)
+- [x] T037 [P] [US1] Écrire les tests E2E en vue téléphone 390×844 et bureau 1280×800 (connexion, blocage, premier mot de passe, création d'un compte technicien, refus de `/comptes/` pour un technicien, déconnexion) dans `tests/e2e/test_access.py`
+- [x] T038 [P] [US1] Écrire le smoke test de l'image (migrate, `/healthz`, page de connexion, en-têtes, utilisateur non root) dans `scripts/smoke_image.py`
+- [x] T039 [US1] Écrire `.github/workflows/ci.yml` : `quality` (contrôles du socle avant `uv sync`, revue D14, T11), `unit-integration` (PostgreSQL 18 éphémère, couverture), `e2e`, `security` (pip-audit, Bandit, Gitleaks), `build` (PR : construction locale, Trivy, SBOM, smoke ; `main` : push GHCR puis Trivy, SBOM et smoke du digest poussé, attestation ; planifié : scan du digest déployé sans publication, revue D8, T4) et `CI Success` (`scripts/check_ci_gate.py`)
+- [x] T040 [P] [US1] Étendre `.github/dependabot.yml` aux écosystèmes `uv`, `docker` et `docker-compose` (Django limité aux correctifs 5.2.x, Python à 3.14, pas de version majeure de PostgreSQL)
+- [x] T041 [US1] Corriger le statut de validation de la spec dans `docs/plans/current.md` (revue F1, T15) et exécuter localement la commande complète
+- [ ] T042 [US1] Ouvrir la PR 1, faire la revue GStack (`/gstack-review`), corriger, fusionner quand `CI Success` est vert (accord L0 de JP) ; lien et résultat dans `docs/plans/current.md`
+- [ ] T043 [US1] Protéger `main` : PR obligatoire, `CI Success` exigé et à jour, pas de force push ni de suppression, règles appliquées aux administrateurs ; vérifier la configuration réelle par l'API ; preuve dans `docs/plans/current.md`
+
+**Checkpoint PR 1**: CI verte sur `main`, gate exigé, image `sha-<commit>` publiée avec attestation
+
+### Serveur — durcissement d'abord (L0.3)
+
+> `deploy/server/bootstrap.sh` est versionné et revu dans la PR 2 ; il est appliqué au serveur avant cette revue, dans le cadre de l'accord « Modifier le VPS » donné par JP.
+
+- [ ] T044 [US1] Écrire la partie durcissement de `deploy/server/bootstrap.sh` (idempotent, shellcheck) : `/etc/ssh/sshd_config.d/10-fildeau.conf` (clé seulement, pas de root, `AllowUsers`, `MaxAuthTries 3`), ufw (refus entrant, SSH limité, 80 et 443), unattended-upgrades (sécurité Ubuntu et dépôt Docker, redémarrage à 04:30), journal persistant (revue D12, T10)
+- [ ] T045 [US1] Appliquer le durcissement sur le VPS en gardant une session ouverte ; preuves `sshd -T`, connexion par mot de passe refusée, `ufw status`, consignées sur la fiche « Exploitation » du Drive (pas dans Git), état résumé sans hôte ni IP dans `docs/plans/current.md`
+- [ ] T046 [US1] Écrire puis appliquer la partie installation de `deploy/server/bootstrap.sh` : Docker officiel avec `live-restore`, restic, utilisateur `deploy` (sans sudo), `/srv/fildeau` (0750, `config/` 0600), secrets générés sur place et jamais affichés, marqueur `PROTECTED_DATA`, Python ≥ 3.12 vérifié (revue F7, F8, T10)
+
+### PR 2 — Tests de l'exploitation (L0.2, L0.4, L0.5, écrits d'abord) ⚠️
+
+- [ ] T047 [P] [US1] Test du contrat Compose : montages hôte (`/var/lib/postgresql`, `/data`, `/config`, fichiers), aucun volume Docker, seul `caddy` publie des ports, `FILDEAU_DATA_PROTECTED=1` fixé, application connectée avec `fildeau_app` (lacune 13, revue F2, T1) dans `tests/ops/test_compose_contract.py`
+- [ ] T048 [P] [US1] Tests de `fildeau deploy` et `rollback` avec `docker` simulé : ordre des étapes, codes 2 à 8, refus d'un volume Docker (lacune 8), répétition en échec sans arrêt du service, retour à la version précédente, premier déploiement laissé en maintenance (lacune 9), `state/current` écrit seulement en cas de succès (lacune 10), durées dans la ligne `RESULT` (revue D13, T16) dans `tests/ops/test_deploy.py`
+- [ ] T049 [P] [US1] Tests de `fildeau backup` et `restore-test` avec `docker` et `restic` simulés : M1 = M2 → instantané ; M1 ≠ M2 → reprise, 3 échecs → code 6 (lacune 11) ; dump en échec → aucun instantané ; sauvegarde « vérifiée » (revue F12) ; nettoyage limité à `restore-test/` ; rétention `forget` 7 quotidiennes, 4 hebdomadaires, 12 mensuelles avec `--prune` (FR-012) ; disque plein ou restic en échec → code 6, rien d'autre supprimé (cas limite de la spec) ; signal de surveillance envoyé seulement si une adresse est configurée, sans faire échouer la sauvegarde (FR-054) dans `tests/ops/test_backup.py`
+- [ ] T050 [P] [US1] Tests de `fildeau compose` (refus de `down -v`, `volume rm/prune`, `system prune --volumes`) et de `deploy-entry` (seulement `deploy sha256:<64 hexadécimaux>` et `rollback`, injection refusée, jeton lu sur l'entrée standard et jamais en argument ; lacune 12) dans `tests/ops/test_compose_guard.py` et `tests/ops/test_deploy_entry.py`
+
+### PR 2 — Implémentation de l'exploitation
+
+- [ ] T051 [US1] Écrire `deploy/compose.yaml` (caddy, app, db ; montages hôte sous `/srv/fildeau/data/` ; image transmise par `fildeau` ; `FILDEAU_DATA_PROTECTED=1` ; script d'initialisation du rôle ; journalisation limitée) (revue F2, F11, T1, T8)
+- [ ] T052 [P] [US1] Écrire `deploy/Caddyfile` et `deploy/maintenance.html` : `{$FILDEAU_DOMAIN}`, e-mail ACME facultatif, environnement de test de Let's Encrypt activable, `handle_errors` 502/503/504 → page de maintenance (revue D2, D11, T9)
+- [ ] T053 [US1] Écrire `deploy/bin/fildeau.py` (installé comme `fildeau`) : `deploy`, `rollback`, `backup`, `restore-test`, `compose` ; verrou, marqueur, contrôle des volumes, répétition, sauvegarde M1/M2 vérifiée, empreintes, santé, `state/current` seul propriétaire du digest, rétention 7/4/12 et signal de surveillance facultatif (FR-012, FR-054), codes de sortie de contracts/ops.md (revue D1, D3, D4, F6, F12, F13, T2, T5, T14, T16)
+- [ ] T054 [US1] Écrire `deploy/bin/deploy_entry.py` (installé comme `deploy-entry`, appelé par `restrict,command=` ; revue F4, T14)
+- [ ] T055 [P] [US1] Écrire les timers `deploy/systemd/fildeau-backup.service`, `deploy/systemd/fildeau-backup.timer` (02:30) et `deploy/systemd/fildeau-restore-test.service`, `deploy/systemd/fildeau-restore-test.timer` (dimanche 03:30), sous l'utilisateur `deploy` ; le service de sauvegarde lance d'abord `purge_expired` (data-model.md « Tables techniques »)
+- [ ] T056 [US1] Écrire `.github/workflows/deploy.yml` : `workflow_dispatch` sur `main`, entrée `commit` facultative, environnement `dev-partage`, un déploiement à la fois, `CI Success` exigé, digest obtenu par `gh attestation verify`, SSH vers `deploy-entry`, jeton sur l'entrée standard, déploiement GitHub enregistré avec le digest (revue F3, F10, T6)
+- [ ] T057 [P] [US1] Réécrire `docs/operations/runbook.md` (déployer, retour arrière, sauvegarde et restauration automatiques et manuelles, créer un compte, copier le mot de passe restic, certificat ou sauvegarde en échec, ce qu'il ne faut jamais faire) (L0.6)
+- [ ] T058 [US1] Ouvrir la PR 2, revue GStack (`/gstack-review`), corriger, fusionner quand `CI Success` est vert ; lien et résultat dans `docs/plans/current.md`
+
+### Mise en service (preuves de L0)
+
+- [ ] T059 [US1] Installer les fichiers d'exploitation sur le VPS depuis `main` ; créer l'environnement GitHub `dev-partage` (limité à `main`) et ses secrets : clé de déploiement générée pour cet usage (D-019), hôte, empreinte de clé du serveur ; poser la clé publique avec `restrict,command="/srv/fildeau/bin/deploy-entry"`
+- [ ] T060 [US1] Premier déploiement par le bouton : environnement de test de Let's Encrypt, puis production (repli ZeroSSL ou D-010 en cas de refus) ; preuves : page de connexion servie en HTTPS, `http://` redirigé vers `https://` (SC-010), ligne `RESULT deploy ok`, consignées dans `docs/plans/current.md`
+- [ ] T061 [US1] Exécuter `fildeau restore-test` (durée consignée, SC-006 : moins de 2 heures) et vérifier les deux timers ; preuve consignée dans `docs/plans/current.md` (CA-11, sauf copie externe D-009)
+- [ ] T062 [US1] Second déploiement (même version ou suivante) : sauvegarde vérifiée, répétition, empreintes identiques (CA-10), interruption du service mesurée (SC-012 : moins de 2 minutes) ; preuve consignée dans `docs/plans/current.md`
+- [ ] T063 [US1] Action humaine : JP crée le premier compte Direction avec `create_account` sur le serveur (mot de passe saisi par lui, jamais transmis ; procédure dans `docs/operations/runbook.md`)
+- [ ] T064 [US1] Action humaine : JP relit et valide la spec V1 (au moins la User Story 1 et les critères CA-10 à CA-12) ; l'agent reporte ensuite ce statut dans `specs/001-v1-intervention-complete/spec.md` et `docs/plans/current.md`, sans jamais le remplir à la place de JP (constitution I)
+
+**Checkpoint L0**: page de connexion en HTTPS, CI verte et gate exigé, restauration testée, déploiement à empreintes identiques, runbook relu, spec V1 validée par JP
+
+---
+
+## Phase 4: User Story 2 - Saisir une demande et alimenter le répertoire (Priority: P2) — L1 (esquisse)
+
+**Goal**: le bureau saisit une demande avec le PDF du bon et alimente le répertoire (spec §US2).
+
+**Independent Test**: créer une demande téléphonique complète avec un lieu et un contact inconnus en moins de 2 minutes (SC-001).
+
+- [ ] T065 [US2] Détailler les tâches de L1 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (tests d'abord : droits par objet, technicien exclu du répertoire (FR-005), doublons, pièces jointes servies après contrôle)
+- [ ] T066 [US2] Modèles du répertoire selon data-model.md (Requester.kind, Requester.name, Requester.phone, Requester.email, Requester.address, Requester.notes, Building.street, Building.number, Building.postal_code, Building.city, Building.normalized_key, Building.managing_agency, Location.building, Location.kind, Location.floor, Location.designation, Person.name, Person.phone, Person.email, Person.notes, Occupancy.location, Occupancy.person, Occupancy.start_date, Occupancy.end_date) dans `apps/directory/models.py`
+- [ ] T067 [US2] Modèles de l'intervention, du compteur annuel, des pièces jointes et des réglages selon data-model.md (Intervention.number, Intervention.requester, Intervention.location, Intervention.onsite_contact, Intervention.onsite_contact_role, Intervention.invoice_recipient, Intervention.work_order_ref, Intervention.description, Intervention.priority, Intervention.status, Intervention.created_by, Intervention.created_at, Intervention.updated_at, Intervention.version, Attachment.intervention, Attachment.file, Attachment.original_name, Attachment.content_type, Attachment.size, Attachment.sha256, Attachment.kind, Attachment.visible_to_field, Attachment.uploaded_by, Attachment.uploaded_at, Attachment.removed_at, Attachment.removed_by, SiteSettings.company_name, SiteSettings.logo) dans `apps/interventions/models.py` et `apps/core/models.py`
+
+---
+
+## Phase 5: User Story 3 - Planifier les interventions (Priority: P3) — L2 (esquisse)
+
+**Goal**: rendez-vous, affectations, planning de la semaine, « À planifier » (spec §US3).
+
+**Independent Test**: planifier une intervention avec deux intervenants et la retrouver dans le planning de la semaine.
+
+- [ ] T068 [US3] Détailler les tâches de L2 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md`
+- [ ] T069 [US3] Affectations et rendez-vous selon data-model.md (Assignment.intervention, Assignment.worker, Assignment.assigned_by, Assignment.assigned_at, Intervention.appointment_start_date, Intervention.appointment_end_date, Intervention.appointment_slot, Intervention.start_time, Intervention.end_time) dans `apps/interventions/models.py`
+
+---
+
+## Phase 6: User Story 4 - Le technicien traite l'intervention sur son téléphone (Priority: P4) — L3 (esquisse)
+
+**Goal**: vues du technicien, heures, matériel, photos, compte rendu, transitions (spec §US4).
+
+**Independent Test**: un technicien saisit heures, matériel, une photo et un compte rendu puis termine en moins de 3 minutes (SC-002) ; tests négatifs CA-4.
+
+- [ ] T070 [US4] Détailler les tâches de L3 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (QA GStack au jalon ; tests négatifs FR-005 ; écrans en moins de 2 s sur 4G, SC-008 ; ajout à l'écran d'accueil, FR-050)
+- [ ] T071 [US4] Heures, matériel et compte rendu selon data-model.md (TimeEntry.intervention, TimeEntry.worker, TimeEntry.day, TimeEntry.start_time, TimeEntry.end_time, TimeEntry.duration_minutes, TimeEntry.entered_by, TimeEntry.created_at, MaterialLine.intervention, MaterialLine.quantity, MaterialLine.unit, MaterialLine.label, MaterialLine.added_by, MaterialLine.created_at, Intervention.report, Intervention.continue_reason_kind, Intervention.continue_reason) dans `apps/interventions/models.py`
+
+---
+
+## Phase 7: User Story 5 - Contrôler et suivre la facturation (Priority: P5) — L4 (esquisse)
+
+**Goal**: corrections journalisées, « À facturer », « À reprogrammer », suivi, verrou optimiste (spec §US5).
+
+**Independent Test**: 100 % des interventions terminées et non facturées figurent dans « À facturer », et aucune autre (SC-003).
+
+- [ ] T072 [US5] Détailler les tâches de L4 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (tests négatifs FR-005 : aucun prix ni donnée de facturation pour un technicien)
+- [ ] T073 [US5] Facturation et clôture selon data-model.md (Intervention.invoice_ref, Intervention.closing_reason, Intervention.status, Intervention.version) dans `apps/interventions/models.py` et `apps/interventions/services.py`
+
+---
+
+## Phase 8: User Story 6 - Exporter la liste et le rapport d'intervention (Priority: P6) — L5 (esquisse)
+
+**Goal**: exports tableur et CSV de la liste filtrée, rapport PDF (spec §US6).
+
+**Independent Test**: les exports contiennent exactement la liste filtrée et le PDF tous les éléments prévus (SC-009).
+
+- [ ] T074 [US6] Détailler les tâches de L5 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (bibliothèques système de WeasyPrint dans l'image)
+
+---
+
+## Phase 9: Polish & Cross-Cutting Concerns — clôture (L6, esquisse)
+
+- [ ] T075 Mettre à jour `docs/plans/current.md`, `docs/quality/bootstrap-report.md` et `docs/security/controls.md` avec l'état réel et les preuves de L0
+- [ ] T076 Avant les premières données réelles : copie des sauvegardes hors du serveur avec restauration testée (FR-013, D-009) et alertes par e-mail (FR-054), dans `deploy/` et `docs/operations/runbook.md`
+- [ ] T077 Parcours de démonstration, preuve de conservation après mise à jour, QA GStack et revue de sécurité (`cso`) avant l'ouverture au client, consignés dans `docs/plans/current.md`
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)** → **Foundational (Phase 2)** → **US1 (Phase 3)**.
+- Dans US1 : tests de l'application (T010–T022) → implémentation (T023–T040) → T041–T043 (PR 1 fusionnée, `main` protégée) → serveur (T044–T046) → tests d'exploitation (T047–T050) → implémentation (T051–T057) → T058 (PR 2) → mise en service (T059–T064).
+- US2 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
+- Phase 9 : T075 à la fin de L0 ; T076 avant les premières données réelles ; T077 en L6.
+
+### User Story Dependencies
+
+- **US1** : aucune ; bloque toutes les autres (accès et durabilité).
+- **US2 à US6** : dépendent de US1 et de la précédente (L1 → L2 → L3 → L4 → L5).
+
+### Within Each User Story
+
+- Tests d'abord (doivent échouer), puis modèles, services, vues, intégration.
+- Le serveur est durci (T044–T045) avant toute installation (T046).
+
+### Parallel Opportunities
+
+- Phase 1 : T002 à T005.
+- Tests de l'application : T010 à T022 (fichiers distincts).
+- Implémentation : T024, T030 à T035, T037, T038, T040 une fois T023 et T025 faits.
+- Tests d'exploitation : T047 à T050 ; T052, T055, T057 en parallèle de T053.
+
+---
+
+## Parallel Example: User Story 1
+
+```bash
+# Tests de l'application, en parallèle :
+Task: "Tests de connexion et de blocage dans tests/accounts/test_login.py"
+Task: "Tests de sessions dans tests/accounts/test_sessions.py"
+Task: "Tests des garde-fous dans tests/core/test_guards.py"
+Task: "Tests des empreintes dans tests/core/test_fingerprint.py"
+
+# Tests d'exploitation, en parallèle :
+Task: "Test du contrat Compose dans tests/ops/test_compose_contract.py"
+Task: "Tests de fildeau deploy dans tests/ops/test_deploy.py"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Phases 1 et 2, puis PR 1 (application, CI, `Dockerfile`) et protection de `main`.
+2. Serveur durci, puis installé.
+3. PR 2 (exploitation), mise en service et preuves.
+4. **STOP et VALIDATION** : page de connexion en HTTPS, restauration testée, déploiement à empreintes identiques ; rapport à JP.
+
+### Incremental Delivery
+
+L1 à L5 ajoutent chacune un parcours testable de bout en bout, déployé par le bouton avec sauvegarde vérifiée ; L6 clôt la V1 (démonstration, copie externe des sauvegardes, alertes, QA, `cso`).
+
+---
+
+## Notes
+
+- [P] = fichiers différents, aucune dépendance ; [Story] = traçabilité vers la spec.
+- Aucune donnée réelle dans les tests ; aucune valeur propre au serveur dans Git.
+- Les preuves du serveur (sorties de commandes) vont sur la fiche « Exploitation » du Drive ou dans `docs/plans/current.md` sans hôte ni IP.
+- Committer après chaque tâche ou groupe logique ; s'arrêter à chaque checkpoint pour valider.

@@ -2,8 +2,8 @@
 
 | ID | Sujet | Statut (ouvert/proposé/validé/rejeté) | Options / preuve | Décision / justification | Validateur / date |
 |---|---|---|---|---|---|
-| D-001 | Périmètre et premier incrément | Proposé | `cadrage-v1.md` | Une intervention complète de la demande au suivi de facturation, rapport exportable, découpage L0–L6 | — |
-| D-002 | Stack, hébergement et architecture | Proposé | `cadrage-v1.md` §5 | Django 5.2 LTS + PostgreSQL + HTMX, Docker Compose, Caddy, restic ; à figer en ADR après validation | — |
+| D-001 | Périmètre et premier incrément | Validé | `cadrage-v1.md` | Une intervention complète de la demande au suivi de facturation, rapport exportable, découpage L0–L6 | JP (réponse en session Claude Code, 11.12.2026) |
+| D-002 | Stack, hébergement et architecture | Validé | `cadrage-v1.md` §5 | Django 5.2 LTS + PostgreSQL + HTMX, Docker Compose, Caddy, restic ; figé dans ADR-0001 ; mise en œuvre du déploiement et de la durabilité dans ADR-0002 (détails proposés par l'agent, relecture de JP en attente) | JP (réponse en session Claude Code, 11.12.2026) |
 | D-003 | Politique de confidentialité et accès IA | Proposé | Données personnelles (nLPD) | Aucune donnée réelle dans Git, tests, captures ou prompts ; les agents n'interrogent pas les données du dev partagé (contrôles par comptages et empreintes seulement) ; `.local/` pour les sources brutes | — |
 | D-004 | Stratégie de versions des outils agentiques | Partiellement décidé | GStack 1.110.3.0 installé globalement avec `auto_upgrade: true` (déjà choisi par JP) ; Spec Kit épinglé 1.5.0 | `cross_project_learnings: false` appliqué le 11.12.2026 ; `proactive` laissé à `true` ; Spec Kit mis à jour volontairement | JP (message du 11.12.2026) |
 | D-005 | Plateforme CI, visibilité du dépôt et promotion | Décidé par JP | GitHub gratuit : protection de branche et checks obligatoires gratuits seulement sur dépôt public | **Dépôt public** sans GitHub Pro : documents métier, noms du client et détails d'infrastructure hors Git (Drive privé) ; gate « CI Success » obligatoire par protection de branche ; le déploiement refuse une version dont la CI n'est pas verte | JP (messages du 11.12.2026) |
@@ -21,8 +21,8 @@
 | D-017 | Visibilité pour les techniciens | Proposé | Client : pas de prix ni de facturation pour les ouvriers [F38][F116] | Technicien : seulement ses interventions et leurs documents | — |
 | D-018 | Statuts d'intervention | Proposé | [F36] vs [E] | Statuts complets côté bureau, vue réduite côté technicien (`cadrage-v1.md` §2) | — |
 | D-019 | Accès au VPS par les agents | Partiellement décidé | VPS dédié à Fildeau (JP) ; clé SSH dédiée `fildeau-ovh` créée sur le poste de JP le 11.12.2026 | Clé privée copiée nulle part ; secours par l'espace client OVH (rescue ou KVM) ; clé de déploiement CI distincte (secret GitHub) en L0 ; hôte et accès décrits sur le Drive privé, jamais dans Git | JP (message du 11.12.2026) |
-| D-020 | Documents visibles par le technicien | Proposé | Entretien : bon de régie réservé au bureau par défaut, montré au technicien au cas par cas (B-76) ; modifie CA-2 et précise D-017 | Case « visible par le technicien » sur chaque pièce jointe, décochée par défaut pour le bon de régie | — |
-| D-021 | Priorité urgente en V1 | Proposé | B-80 ; circuit d'urgence complet (premier volontaire, B-42) en backlog | Indicateur normal/urgent en V1 (badge et tri) ; circuit d'urgence en backlog (D-015) | — |
-| D-022 | Signature du client | Proposé | Client : « si possible » (B-35) | Après V1, en tête du backlog | — |
+| D-020 | Documents visibles par le technicien | Validé | Entretien : bon de régie réservé au bureau par défaut, montré au technicien au cas par cas (B-76) ; modifie CA-2 et précise D-017 | Case « visible par le technicien » sur chaque pièce jointe, décochée par défaut pour le bon de régie | JP (réponse en session Claude Code, 11.12.2026) |
+| D-021 | Priorité urgente en V1 | Validé | B-80 ; circuit d'urgence complet (premier volontaire, B-42) en backlog | Indicateur normal/urgent en V1 (badge et tri) ; circuit d'urgence en backlog (D-015) | JP (réponse en session Claude Code, 11.12.2026) |
+| D-022 | Signature du client | Validé | Client : « si possible » (B-35) | Après V1, en tête du backlog | JP (réponse en session Claude Code, 11.12.2026) |
 
 Les décisions techniques structurantes deviennent un ADR. Ne jamais remplir le validateur au nom de l'utilisateur.

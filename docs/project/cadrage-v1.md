@@ -1,6 +1,6 @@
 # Cadrage du premier incrément — « une intervention complète »
 
-Statut : **proposé par Claude le 11.12.2026, à valider par JP** (puis présenté au client). Rien n'est développé. Besoins détaillés et provenance : discovery sur le Drive privé.
+Statut : **validé par JP le 11.12.2026** (D-001, avec D-020 à D-022), à présenter au client. Spécification : `specs/001-v1-intervention-complete/spec.md`. Besoins détaillés et provenance : discovery sur le Drive privé.
 
 ## 1. Valeur visée et critère de succès
 
@@ -16,7 +16,7 @@ La direction sait, sans téléphoner ni fouiller les messageries : ce qui est **
 6. **Bureau — facturation dans bexio** : le bureau saisit le numéro de facture bexio → « Facturée » ; ou « Non facturable » avec motif.
 7. **Rapport exportable** : export Excel (et CSV) des interventions filtrées (à facturer, période, demandeur) et **rapport PDF d'intervention** (infos, heures, matériel, compte rendu, photos) à joindre à la facture ou à envoyer à la régie.
 
-Statuts : À planifier → Planifiée → En cours → À poursuivre / Terminée → Facturée ou Non facturable (+ Annulée). Le technicien ne voit que Planifiée, En cours, À poursuivre et Terminée.
+Priorité normale ou urgente choisie à la création : badge et tri (D-021). Statuts : À planifier → Planifiée → En cours → À poursuivre / Terminée → Facturée ou Non facturable (+ Annulée). Le technicien ne voit que Planifiée, En cours, À poursuivre et Terminée.
 
 ## 3. Rôles et droits (contrôlés côté serveur, testés par des cas négatifs)
 
@@ -31,7 +31,7 @@ Hors V1 : sous-traitants (accès externe limité), double authentification (pré
 ## 4. Critères d'acceptation (à transformer en spec Spec Kit)
 
 - CA-1 Une demande téléphonique complète se saisit en moins de 2 minutes ; un lieu ou contact inconnu est créé sans écran supplémentaire.
-- CA-2 Une pièce jointe (PDF ou image, 20 Mo max.) est visible par le bureau et les seuls techniciens affectés.
+- CA-2 Une pièce jointe (PDF ou image, 20 Mo max.) est visible par le bureau et, si elle est marquée « visible par le technicien » (décoché par défaut pour le bon de régie, D-020), par les seuls techniciens affectés.
 - CA-3 Une intervention à plusieurs techniciens apparaît dans le planning et sur le téléphone de chacun.
 - CA-4 Un technicien ne peut ni lister ni ouvrir (URL directe) une intervention d'un autre, une page bureau ou une donnée de facturation.
 - CA-5 Sur téléphone, un technicien saisit heures, matériel, photos et compte rendu puis termine en peu d'actions, sans formation.

@@ -38,3 +38,7 @@
 - Surveillance de disponibilité et de fraîcheur des sauvegardes ; bilan de maintenance mensuel en langage simple (routine planifiée).
 - « Mode client » dans `CLAUDE.md` et guide `docs/client/` (demander une évolution, vérifier, déployer).
 - Contribution générique au starter : test du lanceur dépendant de l'encodage Windows (`read_text()` sans `encoding`), sans données client.
+- Rendre public le paquet GHCR de l'image (le dépôt l'est déjà) : plus de jeton à transmettre au serveur pour tirer l'image. Décision et accord de JP requis (publication). Après le premier déploiement (revue technique V1, D16).
+- Ajouter CodeQL (Python et workflows) : d'abord non bloquant après L0, puis dans le gate une fois stable ; vérifier son comportement sur les PR Dependabot (revue technique V1, D17).
+- Nettoyer les anciennes images GHCR (garder les plus récentes et celles déployées) si GitHub annonce une facturation du stockage (préavis d'un mois promis) (revue technique V1, D18).
+- Si l'empreinte des fichiers dépasse 20 s pendant un déploiement (ligne `RESULT`), la limiter au chemin et à la taille pendant le déploiement et garder le SHA-256 complet dans les sauvegardes (revue technique V1, D19).

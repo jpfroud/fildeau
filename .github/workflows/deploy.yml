@@ -121,8 +121,9 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
           if [ "$ACTION" = deploy ]; then command="deploy $DIGEST"; else command=rollback; fi
           set +e
-          # Journal public : seule la ligne RESULT (étape, durées, digest) y figure, jamais le
-          # détail du serveur (chemins de fichiers, adresses) : sudo journalctl -t fildeau.
+          # Journal public : seule la ligne RESULT (étape, durées, digest) ou le motif de refus
+          # de deploy-entry y figure, jamais le détail du serveur (chemins de fichiers,
+          # adresses) : sudo journalctl -t fildeau -t deploy-entry.
           printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | ssh -T \
             -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
@@ -144,7 +145,7 @@ jobs:
             echo "$result"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" != 0 ]; then
-            echo "::error::Échec sur le serveur (code $code) : runbook, puis sudo journalctl -t fildeau."
+            echo "::error::Échec sur le serveur (code $code) : runbook, puis sudo journalctl -t fildeau -t deploy-entry."
             exit 1
           fi
           deployed="$(sed -nE 's/^RESULT (deploy|rollback) ok (sha256:[0-9a-f]{64}) .*/\2/p' <<<"$result")"

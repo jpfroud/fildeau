@@ -49,6 +49,7 @@
 - Chaque incrément part de critères d'acceptation. Développer par parcours complets, non par couches massives sans validation. Vérifier la spec et les tests de bout en bout. Aucun backlog fictivement déclaré terminé.
 - Séparer les tâches d'écriture et de revue ; profils read-only de ce dépôt ou autre session avec contexte indépendant. Les revues IA ne remplacent pas la validation métier/sécurité humaine.
 - Avant changement de session, consigner l'état réel dans `docs/plans/current.md` (sans secrets). Après compaction/reprise, relire le plan et `git status` avant d'éditer. Ne pas écraser les modifications humaines.
+- Ne pas interrompre la personne sans nécessité : en local, préférer des ressources jetables qui ne demandent aucune confirmation (conteneurs `--rm` arrêtés par `docker stop`, nouvelle base de test plutôt que `dropdb` ou `docker rm -f`) et modifier les fichiers avec les outils d'édition de l'agent plutôt qu'avec des scripts shell.
 
 ## Architecture, tests et qualité
 

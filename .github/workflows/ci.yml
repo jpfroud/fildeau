@@ -1,0 +1,314 @@
+# CI de Fildeau (docs/engineering/ci-contract.md). Le gate « CI Success » est le seul check
+# requis par la protection de main : il échoue si un job requis manque, échoue ou est ignoré.
+# Actions et images épinglées par SHA ou digest ; aucun secret n'est exposé au code des PR.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Chaque jour : nouvelles vulnérabilités sur l'image déployée et les dépendances (revue D8).
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.13.14"
+  PYTHON_VERSION: "3.14"
+  IMAGE: ghcr.io/${{ github.repository }}
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Contrôles du socle (avant toute installation, revue D14)
+        run: |
+          python3 scripts/check_starter.py
+          python3 -m unittest discover -s tests/starter
+          node scripts/test_hook.cjs
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Lint et format
+        run: |
+          uv run ruff check --output-format=github .
+          uv run ruff format --check .
+      - name: Contrôles Django
+        run: uv run python manage.py check --fail-level WARNING
+      - name: Scripts shell
+        run: shellcheck deploy/db-init/*.sh
+
+  unit-integration:
+    name: unit-integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_PASSWORD: ci-seulement
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      FILDEAU_DB_HOST: localhost
+      FILDEAU_DB_USER: postgres
+      FILDEAU_DB_PASSWORD: ci-seulement
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Tests unitaires et d'intégration (PostgreSQL 18 éphémère, couverture)
+        run: uv run pytest -m "not e2e" --cov --cov-report=term --cov-report=xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: couverture
+          path: coverage.xml
+          retention-days: 14
+          if-no-files-found: ignore
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_PASSWORD: ci-seulement
+          POSTGRES_DB: fildeau_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      FILDEAU_DB_HOST: localhost
+      FILDEAU_DB_NAME: fildeau_e2e
+      FILDEAU_DB_USER: postgres
+      FILDEAU_DB_PASSWORD: ci-seulement
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Navigateur Chromium (Playwright)
+        run: uv run playwright install --with-deps chromium
+      - name: Démarrer l'application comme en production (gunicorn, statiques collectés)
+        run: |
+          demo_password="Demo-$(python3 -c 'import secrets; print(secrets.token_urlsafe(12))')"
+          echo "::add-mask::${demo_password}"
+          echo "FILDEAU_DEMO_PASSWORD=${demo_password}" >> "$GITHUB_ENV"
+          export FILDEAU_DEMO_PASSWORD="${demo_password}"
+          export DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+          export FILDEAU_STATIC_ROOT="$RUNNER_TEMP/static"
+          uv run python manage.py migrate --noinput
+          uv run python manage.py seed_demo
+          uv run python manage.py collectstatic --noinput -v 0
+          uv run gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --daemon \
+            --pid "$RUNNER_TEMP/gunicorn.pid" --error-logfile "$RUNNER_TEMP/gunicorn.log" --no-control-socket
+          for _ in $(seq 1 30); do
+            curl -fsS -H "Host: localhost" http://127.0.0.1:8000/healthz && exit 0
+            sleep 1
+          done
+          echo "Le serveur ne répond pas." >&2
+          exit 1
+      - name: Parcours E2E (téléphone 390×844 et bureau 1280×800)
+        env:
+          E2E_BASE_URL: http://localhost:8000
+          E2E_REQUIRED: "1"
+        run: uv run pytest tests/e2e -m e2e --tracing retain-on-failure --output test-results
+      - name: Journal du serveur
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/gunicorn.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: traces-e2e
+          path: test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  security:
+    name: security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Dépendances vulnérables (pip-audit, toutes les dépendances verrouillées)
+        run: |
+          uv export --locked --all-groups --no-emit-project --format requirements.txt -q \
+            -o "$RUNNER_TEMP/requirements.txt"
+          uv run pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+      - name: Analyse statique de sécurité (Bandit)
+        # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py)
+        # sont exclus comme pour ruff et vérifiés par les contrôles du socle.
+        run: uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py -q
+      - name: Secrets dans tout l'historique (Gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+            "$GITLEAKS_IMAGE" git --no-banner --redact --verbose /repo
+
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Digest déployé sur le dev partagé (scan planifié, revue D8)
+        id: deployed
+        if: github.event_name == 'schedule'
+        run: |
+          digest="$(docker buildx imagetools inspect "$IMAGE:dev-partage" --format '{{.Manifest.Digest}}' 2>/dev/null || true)"
+          if [ -n "$digest" ]; then
+            echo "ref=$IMAGE@$digest" >> "$GITHUB_OUTPUT"
+          else
+            echo "Aucune image déployée : construction et contrôle de main."
+          fi
+      - name: Construire l'image (sans publication)
+        if: env.PUBLISH != 'true' && steps.deployed.outputs.ref == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: fildeau:ci
+          build-args: FILDEAU_VERSION=${{ github.sha }}
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Construire et publier l'image (main)
+        id: publish
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+          build-args: FILDEAU_VERSION=${{ github.sha }}
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Image à contrôler
+        id: ref
+        env:
+          DEPLOYED: ${{ steps.deployed.outputs.ref }}
+          PUBLISHED_DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          if [ -n "$DEPLOYED" ]; then ref="$DEPLOYED"
+          elif [ -n "$PUBLISHED_DIGEST" ]; then ref="$IMAGE@$PUBLISHED_DIGEST"
+          else ref="fildeau:ci"; fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Image contrôlée : $ref"
+      - name: Récupérer l'image publiée ou déployée
+        if: steps.ref.outputs.ref != 'fildeau:ci'
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: docker pull "$REF"
+      - name: Vulnérabilités et secrets de l'image (Trivy)
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache" "$TRIVY_IMAGE" image --no-progress \
+            --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$REF"
+      - name: Inventaire des composants (SBOM SPDX)
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/sbom"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache" -v "$RUNNER_TEMP/sbom:/out" "$TRIVY_IMAGE" \
+            image --no-progress --format spdx-json --output /out/fildeau.spdx.json "$REF"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/sbom/fildeau.spdx.json
+          retention-days: 90
+      - name: Test de fumée de l'image (migrations, santé, en-têtes, non root)
+        if: github.event_name != 'schedule' || steps.deployed.outputs.ref == ''
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: python3 scripts/smoke_image.py "$REF" --version "$GITHUB_SHA"
+      - name: Attestation de provenance (main, après tous les contrôles de l'image)
+        if: env.PUBLISH == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true
+
+  ci-success:
+    name: CI Success
+    if: ${{ always() }}
+    needs: [quality, unit-integration, e2e, security, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tous les contrôles du produit sont requis
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 scripts/check_ci_gate.py --required quality unit-integration e2e security build

@@ -1,0 +1,213 @@
+"""Réglages de Fildeau.
+
+Toute valeur propre à un environnement vient des variables d'environnement :
+aucun secret ni détail d'infrastructure dans le dépôt.
+"""
+
+import os
+from datetime import timedelta
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def env_bool(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name, "").strip().lower()
+    if not value:
+        return default
+    return value in {"1", "true", "yes", "on"}
+
+
+def env_list(name: str, default: str = "") -> list[str]:
+    return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
+
+
+# Environnement protégé : le dev partagé contient des données réelles (FR-018).
+# La variable est fixée dans deploy/compose.yaml, jamais dans un fichier .env.
+# Seules les valeurs 1, 0 ou vide sont acceptées : une faute de frappe ne doit jamais
+# lever les garde-fous sans le dire.
+_data_protected_flag = os.environ.get("FILDEAU_DATA_PROTECTED", "").strip()
+if _data_protected_flag not in {"", "0", "1"}:
+    raise ImproperlyConfigured(
+        "FILDEAU_DATA_PROTECTED doit valoir 1 (données réelles), 0 ou rester vide."
+    )
+DATA_PROTECTED = _data_protected_flag == "1"
+
+DEBUG = env_bool("DJANGO_DEBUG")
+if DEBUG and DATA_PROTECTED:
+    raise ImproperlyConfigured("DJANGO_DEBUG est interdit sur un environnement protégé.")
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if DATA_PROTECTED:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY est obligatoire sur un environnement protégé."
+        )
+    # Poste local et tests seulement : refusé ci-dessus dès que les données sont protégées.
+    SECRET_KEY = "django-insecure-poste-local-et-tests-uniquement"  # noqa: S105  # nosec B105
+
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
+
+# Commit de l'image, affiché par /healthz.
+FILDEAU_VERSION = os.environ.get("FILDEAU_VERSION", "unknown")
+
+INSTALLED_APPS = [
+    # Les apps du projet d'abord : leurs commandes remplacent celles de Django (garde-fous).
+    "apps.core",
+    "apps.accounts",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "axes",
+]
+# Pas de django.contrib.admin : l'administration Django n'est pas utilisée.
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "apps.core.middleware.SecurityHeadersMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "apps.accounts.middleware.SessionPolicyMiddleware",
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "apps.accounts.middleware.PasswordChangeRequiredMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "axes.middleware.AxesMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "HOST": os.environ.get("FILDEAU_DB_HOST", "localhost"),
+        "PORT": os.environ.get("FILDEAU_DB_PORT", "5432"),
+        "NAME": os.environ.get("FILDEAU_DB_NAME", "fildeau"),
+        "USER": os.environ.get("FILDEAU_DB_USER", "fildeau_app"),
+        "PASSWORD": os.environ.get("FILDEAU_DB_PASSWORD", ""),
+        # Chaque requête est une transaction : une modification et son entrée de journal
+        # sont enregistrées ensemble ou pas du tout.
+        "ATOMIC_REQUESTS": True,
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
+    }
+}
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_USER_MODEL = "accounts.User"
+
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
+
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LOGIN_URL = "accounts:login"
+LOGIN_REDIRECT_URL = "home"
+LOGOUT_REDIRECT_URL = "accounts:login"
+
+# Sessions : 7 jours sans utilisation (renouvelées à chaque requête) ; plafond de 30 jours
+# et fermeture à distance appliqués par apps.accounts.middleware.SessionPolicyMiddleware.
+SESSION_COOKIE_AGE = 7 * 24 * 60 * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SAMESITE = "Lax"
+
+# Derrière Caddy, seul proxy de confiance, qui pose X-Forwarded-Proto et X-Forwarded-For.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Caddy redirige déjà HTTP vers HTTPS ; /healthz reste joignable en interne.
+SECURE_SSL_REDIRECT = False
+SECURE_HSTS_SECONDS = 0 if DEBUG else 365 * 24 * 60 * 60
+# Nom de domaine provisoire : ni sous-domaines ni preload (plan L0.1).
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+SILENCED_SYSTEM_CHECKS = [
+    "security.W005",  # includeSubDomains volontairement absent (nom provisoire)
+    "security.W008",  # redirection HTTPS faite par Caddy
+    "security.W021",  # preload volontairement absent
+]
+
+# django-axes : 5 échecs pour un même compte depuis une même origine → refus pendant 15 minutes.
+AXES_ENABLED = True
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = "accounts/lockout.html"
+AXES_CLIENT_IP_CALLABLE = "apps.core.http.client_ip"
+AXES_USERNAME_CALLABLE = "apps.accounts.auth.axes_username"
+# Le journal de sécurité est tenu par AuditEntry ; axes ne garde que les tentatives
+# nécessaires au blocage et n'écrit pas les identifiants saisis dans les journaux.
+AXES_DISABLE_ACCESS_LOG = True
+AXES_ENABLE_ACCESS_FAILURE_LOG = False
+AXES_VERBOSE = False
+
+LANGUAGE_CODE = "fr"
+TIME_ZONE = "Europe/Zurich"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "/static/"
+STATIC_ROOT = Path(os.environ.get("FILDEAU_STATIC_ROOT", BASE_DIR / "staticfiles"))
+MEDIA_ROOT = Path(os.environ.get("FILDEAU_MEDIA_ROOT", BASE_DIR / "media"))
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {"format": "{asctime} {levelname} {name} {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+}

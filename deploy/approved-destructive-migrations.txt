@@ -1,0 +1,6 @@
+# Migrations destructives ou sur les données approuvées (FR-019, revue D5).
+# Lu par tests/test_migration_safety.py. Une ligne par migration :
+#   <app>.<migration>  # date, raison, accord explicite de JP
+# Ajouter une ligne exige l'accord explicite de JP. Une suppression se fait en deux temps :
+# d'abord le code n'utilise plus la donnée (version déployée), ensuite la migration qui la retire,
+# après une sauvegarde vérifiée.

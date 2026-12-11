@@ -1,0 +1,66 @@
+"""Fixtures communes. Uniquement des comptes et des données fictifs."""
+
+import pytest
+from django.test import Client
+
+PASSWORD = "Robinet-Fuite-2026!"
+LOGIN_URL = "/connexion/"
+# Plages d'adresses réservées à la documentation (RFC 5737) : aucune adresse réelle.
+CADDY_PEER = "172.18.0.2"
+ORIGIN = "203.0.113.10"
+
+
+@pytest.fixture(autouse=True)
+def _plain_static_storage(settings):
+    """Les tests n'exécutent pas collectstatic : stockage statique simple."""
+    settings.STORAGES = {
+        **settings.STORAGES,
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
+
+@pytest.fixture
+def make_user(db, django_user_model):
+    def make(username, role="bureau", password=PASSWORD, **extra):
+        return django_user_model.objects.create_user(
+            username=username, password=password, role=role, **extra
+        )
+
+    return make
+
+
+@pytest.fixture
+def direction(make_user):
+    return make_user("direction.test", role="direction", first_name="Dana", last_name="Direction")
+
+
+@pytest.fixture
+def bureau(make_user):
+    return make_user("bureau.test", role="bureau", first_name="Basile", last_name="Bureau")
+
+
+@pytest.fixture
+def technicien(make_user):
+    return make_user("technicien.test", role="technicien", first_name="Tom", last_name="Terrain")
+
+
+@pytest.fixture
+def login_client():
+    """Client déjà connecté (passe par django.contrib.auth.login et ses signaux)."""
+
+    def make(user):
+        client = Client()
+        client.force_login(user)
+        return client
+
+    return make
+
+
+def post_login(client, username, password, origin=ORIGIN, claimed="198.51.100.7"):
+    """Connexion telle que Caddy la transmet : la dernière valeur de X-Forwarded-For compte."""
+    return client.post(
+        LOGIN_URL,
+        {"username": username, "password": password},
+        HTTP_X_FORWARDED_FOR=f"{claimed}, {origin}",
+        REMOTE_ADDR=CADDY_PEER,
+    )

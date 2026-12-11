@@ -1,0 +1,24 @@
+# Développement local : PostgreSQL seulement, données fictives.
+# Le dev partagé utilise deploy/compose.yaml, jamais ce fichier.
+name: fildeau-local
+
+services:
+  db:
+    image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_PASSWORD: ${FILDEAU_LOCAL_ADMIN_PASSWORD:-local-seulement}
+      FILDEAU_APP_DB_PASSWORD: ${FILDEAU_DB_PASSWORD:-local-seulement}
+      FILDEAU_DB_NAME: fildeau
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./deploy/db-init:/docker-entrypoint-initdb.d:ro
+      - local-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  local-db:

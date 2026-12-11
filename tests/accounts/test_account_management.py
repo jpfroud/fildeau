@@ -1,0 +1,218 @@
+"""Gestion des comptes par la Direction (FR-003, FR-004, FR-006, FR-010)."""
+
+import pytest
+from django.contrib.auth import get_user_model
+
+from apps.core.models import AuditEntry
+from tests.conftest import PASSWORD
+
+pytestmark = pytest.mark.django_db
+
+User = get_user_model()
+PROVISIONAL = "Provisoire-Vanne-2026!"
+
+
+def _create(client, **overrides):
+    data = {
+        "username": "Nouveau.Tech",
+        "first_name": "Noa",
+        "last_name": "Nouveau",
+        "role": "technicien",
+        "password1": PROVISIONAL,
+        "password2": PROVISIONAL,
+    }
+    data.update(overrides)
+    return client.post("/comptes/nouveau/", data)
+
+
+def _audit_text() -> str:
+    return " ".join(
+        f"{e.action} {e.object_id} {e.field} {e.old_value} {e.new_value}"
+        for e in AuditEntry.objects.all()
+    )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/comptes/",
+        "/comptes/nouveau/",
+        "/comptes/{pk}/",
+        "/comptes/{pk}/mot-de-passe/",
+    ],
+)
+@pytest.mark.parametrize("role_fixture", ["bureau", "technicien"])
+def test_account_pages_are_refused_to_other_roles(request, login_client, path, role_fixture):
+    user = request.getfixturevalue(role_fixture)
+    response = login_client(user).get(path.format(pk=user.pk))
+    assert response.status_code == 403
+    assert "Accès refusé" in response.content.decode()
+
+
+@pytest.mark.parametrize("action", ["desactiver", "reactiver", "mot-de-passe", "fermer-sessions"])
+def test_account_actions_are_refused_to_the_office(bureau, technicien, login_client, action):
+    response = login_client(bureau).post(f"/comptes/{technicien.pk}/{action}/")
+    assert response.status_code == 403
+    technicien.refresh_from_db()
+    assert technicien.is_active
+    assert technicien.sessions_revoked_at is None
+
+
+def test_direction_sees_the_account_list(direction, technicien, login_client):
+    response = login_client(direction).get("/comptes/")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "technicien.test" in content
+    assert "Créer un compte" in content
+
+
+def test_create_technician_with_provisional_password(direction, login_client):
+    response = _create(login_client(direction))
+    assert response.status_code == 302
+    created = User.objects.get(username="nouveau.tech")
+    assert created.role == "technicien"
+    assert created.is_field_worker is True
+    assert created.must_change_password is True
+    assert created.check_password(PROVISIONAL)
+    entry = AuditEntry.objects.get(action="account.create")
+    assert entry.actor == direction
+    assert entry.object_id == str(created.pk)
+    assert PROVISIONAL not in _audit_text()
+
+
+def test_office_account_is_not_a_field_worker_by_default(direction, login_client):
+    _create(login_client(direction), username="nouveau.bureau", role="bureau")
+    assert User.objects.get(username="nouveau.bureau").is_field_worker is False
+
+
+def test_office_cannot_create_an_account(bureau, login_client):
+    response = _create(login_client(bureau))
+    assert response.status_code == 403
+    assert not User.objects.filter(username="nouveau.tech").exists()
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"username": "TECHNICIEN.test"}, "Cet identifiant existe déjà."),
+        ({"password2": "Autre-Vanne-2026!"}, "ne sont pas identiques"),
+        ({"password1": "court", "password2": "court"}, "trop court"),
+        ({"role": "patron"}, "Sélectionnez un choix valide"),
+    ],
+)
+def test_invalid_account_creation_is_refused(
+    direction, technicien, login_client, overrides, message
+):
+    count = User.objects.count()
+    response = _create(login_client(direction), **overrides)
+    assert response.status_code == 200
+    assert message in response.content.decode()
+    assert User.objects.count() == count
+
+
+def test_role_change_is_logged_with_before_and_after(direction, bureau, login_client):
+    response = login_client(direction).post(
+        f"/comptes/{bureau.pk}/",
+        {"first_name": "Basile", "last_name": "Bureau", "role": "direction"},
+    )
+    assert response.status_code == 302
+    bureau.refresh_from_db()
+    assert bureau.role == "direction"
+    entry = AuditEntry.objects.get(action="account.role_change")
+    assert (entry.field, entry.old_value, entry.new_value) == ("role", "bureau", "direction")
+    assert entry.actor == direction
+
+
+def test_field_worker_flag_can_be_changed(direction, bureau, login_client):
+    login_client(direction).post(
+        f"/comptes/{bureau.pk}/",
+        {"first_name": "Basile", "last_name": "Bureau", "role": "bureau", "is_field_worker": "on"},
+    )
+    bureau.refresh_from_db()
+    assert bureau.is_field_worker is True
+    assert AuditEntry.objects.filter(action="account.update", field="is_field_worker").exists()
+
+
+def test_direction_cannot_change_its_own_role(direction, login_client):
+    client = login_client(direction)
+    client.post(
+        f"/comptes/{direction.pk}/",
+        {"first_name": "Dana", "last_name": "Direction", "role": "technicien"},
+    )
+    direction.refresh_from_db()
+    assert direction.role == "direction"
+    assert not AuditEntry.objects.filter(action="account.role_change").exists()
+
+
+def test_deactivation_blocks_login_and_open_sessions(direction, technicien, login_client):
+    technician_client = login_client(technicien)
+    response = login_client(direction).post(f"/comptes/{technicien.pk}/desactiver/")
+    assert response.status_code == 302
+    technicien.refresh_from_db()
+    assert technicien.is_active is False
+    assert technicien.sessions_revoked_at is not None
+    assert technician_client.get("/").status_code == 302
+    assert AuditEntry.objects.filter(action="account.deactivate").count() == 1
+
+
+def test_direction_cannot_deactivate_itself(direction, login_client):
+    client = login_client(direction)
+    response = client.post(f"/comptes/{direction.pk}/desactiver/", follow=True)
+    direction.refresh_from_db()
+    assert direction.is_active is True
+    assert "Vous ne pouvez pas désactiver votre propre compte." in response.content.decode()
+
+
+def test_reactivation(direction, technicien, login_client):
+    technicien.is_active = False
+    technicien.save()
+    login_client(direction).post(f"/comptes/{technicien.pk}/reactiver/")
+    technicien.refresh_from_db()
+    assert technicien.is_active is True
+    assert AuditEntry.objects.filter(action="account.reactivate").count() == 1
+
+
+def test_password_reset_forces_a_change_and_closes_sessions(direction, technicien, login_client):
+    technician_client = login_client(technicien)
+    client = login_client(direction)
+    assert client.get(f"/comptes/{technicien.pk}/mot-de-passe/").status_code == 200
+    response = client.post(
+        f"/comptes/{technicien.pk}/mot-de-passe/",
+        {"password1": PROVISIONAL, "password2": PROVISIONAL},
+    )
+    assert response.status_code == 302
+    technicien.refresh_from_db()
+    assert technicien.check_password(PROVISIONAL)
+    assert technicien.must_change_password is True
+    assert technician_client.get("/").status_code == 302
+    assert AuditEntry.objects.filter(action="account.password_reset").count() == 1
+    assert PROVISIONAL not in _audit_text()
+    assert PASSWORD not in _audit_text()
+
+
+def test_weak_reset_password_is_refused(direction, technicien, login_client):
+    response = login_client(direction).post(
+        f"/comptes/{technicien.pk}/mot-de-passe/",
+        {"password1": "court", "password2": "court"},
+    )
+    assert response.status_code == 200
+    technicien.refresh_from_db()
+    assert technicien.check_password(PASSWORD)
+
+
+def test_close_sessions(direction, technicien, login_client):
+    technician_client = login_client(technicien)
+    response = login_client(direction).post(f"/comptes/{technicien.pk}/fermer-sessions/")
+    assert response.status_code == 302
+    assert technician_client.get("/").status_code == 302
+    assert AuditEntry.objects.filter(action="account.sessions_closed").count() == 1
+
+
+@pytest.mark.parametrize("action", ["desactiver", "reactiver", "fermer-sessions"])
+def test_state_changing_actions_require_post(direction, technicien, login_client, action):
+    response = login_client(direction).get(f"/comptes/{technicien.pk}/{action}/")
+    assert response.status_code == 405
+
+
+def test_unknown_account_returns_404(direction, login_client):
+    assert login_client(direction).get("/comptes/999999/").status_code == 404

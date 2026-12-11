@@ -1,6 +1,6 @@
 # Brief produit — Fildeau (nom de travail)
 
-Statut : **brief public consolidé le 11.12.2026 ; premier incrément proposé (`cadrage-v1.md`), non encore validé.** Ne pas commencer l'implémentation avant validation. Le contexte métier détaillé (client, sources, citations, coûts) est dans le dossier Drive privé « Fildeau — documents métier » et n'est jamais copié dans ce dépôt public.
+Statut : **brief public consolidé le 11.12.2026 ; premier incrément validé par JP le 11.12.2026 (`cadrage-v1.md`, D-001).** Le contexte métier détaillé (client, sources, citations, coûts) est dans le dossier Drive privé « Fildeau — documents métier » et n'est jamais copié dans ce dépôt public.
 
 - **Problème et résultat attendu** : une PME de sanitaire et gaz reçoit ses demandes d'intervention par e-mail, téléphone, papier et messagerie ; des informations se perdent et des travaux risquent de ne pas être facturés. Résultat attendu : chaque intervention est suivie de la demande à la facturation ; la direction sait ce qui est à planifier, qui intervient, ce qui a été fait et ce qui reste à facturer.
 - **Utilisateurs et rôles** : une dizaine d'utilisateurs internes — direction, secrétariat, techniciens ; sous-traitants ponctuels plus tard. Rôles V1 : Direction, Bureau, Technicien (`cadrage-v1.md` §3).
@@ -16,4 +16,4 @@ Statut : **brief public consolidé le 11.12.2026 ; premier incrément proposé (
 - **Questions ouvertes** : `decisions.md`.
 - **Vision à long terme (non engagée)** : proposer l'outil à d'autres entreprises du bâtiment avec leur logo et leurs couleurs.
 
-Validation humaine (identité/date/périmètre) : non encore obtenue.
+Validation humaine : JP, 11.12.2026, cadrage V1 et stack (D-001, D-002) ; validation métier par le client à obtenir lors de la présentation de L1.

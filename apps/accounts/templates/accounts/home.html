@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Accueil{% endblock %}
+{% block content %}
+  <h1>Bonjour {{ user.first_name|default:user.username }}</h1>
+  <p>Vous êtes connecté avec le rôle <strong>{{ user.get_role_display }}</strong>.</p>
+  {% if user.role == "direction" %}
+    <p><a class="button" href="{% url 'accounts:list' %}">Gérer les comptes</a></p>
+  {% endif %}
+  <p><a href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></p>
+{% endblock %}

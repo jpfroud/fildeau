@@ -1,0 +1,77 @@
+"""Mot de passe provisoire imposé et règles de mot de passe (FR-006, FR-008)."""
+
+import pytest
+
+from apps.core.models import AuditEntry
+from tests.conftest import PASSWORD
+
+pytestmark = pytest.mark.django_db
+
+NEW_PASSWORD = "Nouveau-Siphon-2027!"
+
+
+def _change(client, old, new1, new2=None):
+    return client.post(
+        "/mot-de-passe/",
+        {"old_password": old, "new_password1": new1, "new_password2": new2 or new1},
+    )
+
+
+def test_passwords_are_hashed_with_argon2(technicien):
+    assert technicien.password.startswith("argon2")
+    assert PASSWORD not in technicien.password
+
+
+def test_provisional_password_must_be_changed_first(make_user, login_client):
+    user = make_user("nouveau.tech", role="technicien", must_change_password=True)
+    client = login_client(user)
+    response = client.get("/")
+    assert response.status_code == 302
+    assert response.url == "/mot-de-passe/"
+    assert client.get("/comptes/").url == "/mot-de-passe/"
+    page = client.get("/mot-de-passe/")
+    assert page.status_code == 200
+    assert "provisoire" in page.content.decode()
+
+    response = _change(client, PASSWORD, NEW_PASSWORD)
+    assert response.status_code == 302
+    user.refresh_from_db()
+    assert user.must_change_password is False
+    assert user.check_password(NEW_PASSWORD)
+    assert client.get("/").status_code == 200
+    assert AuditEntry.objects.filter(action="account.password_change").exists()
+
+
+def test_logout_stays_possible_with_a_provisional_password(make_user, login_client):
+    user = make_user("nouveau.tech", role="technicien", must_change_password=True)
+    response = login_client(user).post("/deconnexion/")
+    assert response.status_code == 302
+    assert response.url == "/connexion/"
+
+
+@pytest.mark.parametrize(
+    ("candidate", "reason"),
+    [
+        ("Court-1!", "trop court"),
+        ("qwerty123456", "trop courant"),
+        ("123456789012345", "uniquement des chiffres"),
+        ("technicien.test", "trop proche de l'identifiant"),
+    ],
+)
+def test_weak_passwords_are_refused(technicien, login_client, candidate, reason):
+    client = login_client(technicien)
+    response = _change(client, PASSWORD, candidate)
+    assert response.status_code == 200, reason
+    technicien.refresh_from_db()
+    assert technicien.check_password(PASSWORD)
+
+
+def test_changing_password_keeps_the_current_session(technicien, login_client):
+    client = login_client(technicien)
+    assert _change(client, PASSWORD, NEW_PASSWORD).status_code == 302
+    assert client.get("/").status_code == 200
+
+
+def test_public_pages_stay_reachable_with_a_provisional_password(make_user, login_client):
+    user = make_user("nouveau.tech", role="technicien", must_change_password=True)
+    assert login_client(user).get("/healthz").status_code == 200

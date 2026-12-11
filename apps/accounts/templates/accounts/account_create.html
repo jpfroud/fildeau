@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Créer un compte{% endblock %}
+{% block content %}
+  <h1>Créer un compte</h1>
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <p class="who">Un technicien est enregistré comme intervenant sur le terrain ; c'est modifiable ensuite.</p>
+    <div class="actions">
+      <button type="submit">Créer le compte</button>
+      <a class="button secondary" href="{% url 'accounts:list' %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

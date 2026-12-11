@@ -4,11 +4,14 @@ import io
 import json
 
 import pytest
+from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
 
 from apps.core.fingerprint import (
+    DERIVED_TABLES,
     IGNORED_TABLES,
     VOLATILE_TABLES,
     compare,
@@ -90,6 +93,25 @@ BEFORE = {
 )
 def test_compare(after, expected):
     assert compare(BEFORE, after) == expected
+
+
+def test_metadata_added_by_migrate_for_a_new_model_is_not_a_data_change(technicien, tmp_path):
+    """Après `migrate`, Django ajoute le type de contenu et les permissions d'un nouveau
+    modèle (post_migrate) : le déploiement ne doit pas y voir une modification des données."""
+    before = manifest(media_root=tmp_path)
+    new_model = ContentType.objects.create(app_label="essai", model="nouveaumodele")
+    Permission.objects.create(
+        content_type=new_model, codename="view_nouveaumodele", name="Can view nouveau modele"
+    )
+    after = manifest(media_root=tmp_path)
+    assert compare(before, after) == []
+    assert not DERIVED_TABLES & after["tables"].keys()
+
+    # Une donnée métier modifiée reste détectée.
+    technicien.delete()
+    assert "accounts_user : 1 ligne(s) avant, 0 après" in compare(
+        before, manifest(media_root=tmp_path)
+    )
 
 
 def test_command_writes_and_compares_manifests(technicien, tmp_path, settings):

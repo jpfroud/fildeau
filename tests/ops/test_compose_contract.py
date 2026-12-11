@@ -137,3 +137,55 @@ def test_no_host_or_address_in_deploy_files():
         content = path.read_text(encoding="utf-8")
         assert set(address.findall(content)) <= {"127.0.0.1"}, path
         assert "ovh" not in content.lower(), path
+
+
+# --- Bouton de déploiement (.github/workflows/deploy.yml) ------------------------------------
+
+WORKFLOW = DEPLOY.parent / ".github" / "workflows" / "deploy.yml"
+
+
+@pytest.fixture(scope="module")
+def workflow():
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def steps(workflow, job: str) -> dict:
+    return {step.get("id") or step.get("name"): step for step in workflow["jobs"][job]["steps"]}
+
+
+def test_deploy_runs_on_main_only_with_minimal_rights(workflow):
+    # PyYAML lit la clé « on » comme le booléen True.
+    assert set(workflow[True]) == {"workflow_dispatch"}
+    assert workflow["permissions"] == {}
+    deploy = workflow["jobs"]["deploy"]
+    assert deploy["if"] == "github.ref == 'refs/heads/main'"
+    assert deploy["environment"] == "dev-partage"
+    assert set(deploy["permissions"].values()) == {"read"}
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+
+
+def test_deployed_image_is_the_attested_ci_image(workflow):
+    image = steps(workflow, "deploy")["image"]["run"]
+    for option in (
+        "--signer-workflow",
+        "--source-ref refs/heads/main",
+        '--source-digest "$COMMIT"',
+        "--deny-self-hosted-runners",
+    ):
+        assert option in image
+    assert "CI%20Success" in steps(workflow, "deploy")["commit"]["run"]
+
+
+def test_server_details_stay_out_of_the_public_log(workflow):
+    """Journal public : la sortie du serveur va dans un fichier, seule la ligne RESULT sort."""
+    server = steps(workflow, "deploy")["server"]["run"]
+    assert '> "$RUNNER_TEMP/server.log" 2>&1' in server
+    assert "tee" not in server
+    assert "grep '^RESULT '" in server
+
+
+def test_inputs_and_secrets_never_go_straight_into_scripts():
+    """Entrées et secrets passent par des variables d'environnement, jamais dans le script."""
+    for job in yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"].values():
+        for step in job["steps"]:
+            assert "${{" not in step.get("run", ""), step.get("name")

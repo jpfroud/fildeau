@@ -225,7 +225,10 @@ class FakeServer:
             "paths": paths,
         }
         minute = 30 + len(self.snapshots)
-        self.snapshots.append({"id": snapshot, "time": f"2026-12-11T02:{minute:02d}:00+01:00"})
+        # Format de restic (RFC 3339, nanosecondes).
+        self.snapshots.append(
+            {"id": snapshot, "time": f"2026-12-11T02:{minute:02d}:00.123456789+01:00"}
+        )
         lines = [
             {"message_type": "status", "percent_done": 1},
             {"message_type": "summary", "snapshot_id": snapshot},

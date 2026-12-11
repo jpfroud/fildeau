@@ -21,7 +21,11 @@ VOLATILE_TABLES = frozenset(
         "axes_accessattemptexpiration",
     }
 )
-IGNORED_TABLES = VOLATILE_TABLES | {"django_migrations"}
+# Métadonnées que Django recrée depuis le code après chaque `migrate` (signal post_migrate) :
+# un nouveau modèle y ajoute des lignes. Pas des données métier ; les attributions de droits
+# qui en dépendent restent comptées dans leurs propres tables.
+DERIVED_TABLES = frozenset({"django_content_type", "auth_permission"})
+IGNORED_TABLES = VOLATILE_TABLES | DERIVED_TABLES | {"django_migrations"}
 
 
 def table_counts(connection) -> dict[str, int]:

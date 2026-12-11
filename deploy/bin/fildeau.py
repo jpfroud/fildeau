@@ -153,7 +153,10 @@ def image_ref(digest: str) -> str:
 
 
 def compare_manifests(before: dict, after: dict) -> list[str]:
-    """Écarts entre deux manifestes de data_fingerprint (tables volatiles déjà exclues).
+    """Écarts entre deux manifestes de data_fingerprint.
+
+    Les tables volatiles et les métadonnées recréées par Django sont déjà exclues des manifestes
+    (IGNORED_TABLES dans apps/core/fingerprint.py, seule liste tenue).
 
     Même règle que apps/core/fingerprint.py : une table ajoutée par une migration est
     acceptée ; une table disparue, un comptage ou une empreinte de fichiers différents comptent.

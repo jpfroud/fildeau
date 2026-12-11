@@ -121,21 +121,29 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
           if [ "$ACTION" = deploy ]; then command="deploy $DIGEST"; else command=rollback; fi
           set +e
+          # Journal public : seule la ligne RESULT (étape, durées, digest) y figure, jamais le
+          # détail du serveur (chemins de fichiers, adresses) : sudo journalctl -t fildeau.
           printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | ssh -T \
             -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
             -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
-            "deploy@$DEPLOY_HOST" "$command" 2>&1 | tee "$RUNNER_TEMP/server.log"
+            "deploy@$DEPLOY_HOST" "$command" > "$RUNNER_TEMP/server.log" 2>&1
           code="${PIPESTATUS[1]}"
           set -e
           result="$(grep '^RESULT ' "$RUNNER_TEMP/server.log" | tail -n 1 || true)"
+          rm -f "$RUNNER_TEMP/server.log"
+          if [ -z "$result" ] && [ "$code" = 255 ]; then
+            result="Connexion SSH impossible (code 255) : secrets DEPLOY_*, empreinte du serveur ou réseau."
+          fi
+          result="${result:-Aucune ligne RESULT (code $code) : contracts/ops.md.}"
+          echo "$result"
           {
             echo "### Dev partagé : $ACTION"
             echo
-            echo "${result:-Aucune ligne RESULT (code $code) : voir le runbook.}"
+            echo "$result"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" != 0 ]; then
-            echo "::error::Échec sur le serveur (code $code) : voir docs/operations/runbook.md."
+            echo "::error::Échec sur le serveur (code $code) : runbook, puis sudo journalctl -t fildeau."
             exit 1
           fi
           deployed="$(sed -nE 's/^RESULT (deploy|rollback) ok (sha256:[0-9a-f]{64}) .*/\2/p' <<<"$result")"

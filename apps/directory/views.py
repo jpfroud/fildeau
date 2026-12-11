@@ -1,0 +1,172 @@
+"""Répertoire : recherche, fiches et corrections (FR-023, FR-029, FR-053).
+
+Réservé au Bureau et à la Direction (FR-005). Chaque correction est journalisée ; les
+coordonnées le sont sans leurs valeurs (D-027).
+"""
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from apps.core.policies import access_policy
+
+from . import history, search, services
+from .forms import BuildingForm, LocationForm, OccupantForm, PersonForm, RequesterForm
+from .models import Building, Location, Person, Requester
+
+office = access_policy("office")
+
+SEARCH_RESULTS = 20
+
+
+def _edit(request, obj, form_class, *, object_type: str):
+    """Correction d'une fiche : enregistrée et journalisée élément par élément."""
+    before = services.snapshot(obj, form_class.Meta.fields)
+    form = form_class(request.POST or None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        if services.journal_changes(obj, before, actor=request.user, object_type=object_type):
+            messages.success(request, "Modifications enregistrées.")
+        else:
+            messages.info(request, "Aucune modification.")
+        return form, True
+    return form, False
+
+
+@office
+@require_GET
+def index(request):
+    query = request.GET.get("q", "").strip()[:100]
+    results = None
+    if query:
+        people = list(search.persons(query)[:SEARCH_RESULTS])
+        results = {
+            "requesters": search.requesters(query)[:SEARCH_RESULTS],
+            "buildings": search.buildings(query)[:SEARCH_RESULTS],
+            "persons": people,
+            "places": search.current_places(people),
+        }
+    return render(request, "directory/index.html", {"query": query, "results": results})
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def requester(request, pk):
+    requester = get_object_or_404(Requester, pk=pk)
+    form, saved = _edit(request, requester, RequesterForm, object_type="requester")
+    if saved:
+        return redirect("directory:requester", pk=requester.pk)
+    buildings = requester.managed_buildings.order_by("normalized_key")
+    context = {"requester": requester, "form": form, "buildings": buildings}
+    return render(request, "directory/requester.html", context)
+
+
+@office
+@require_GET
+def building(request, pk):
+    building = get_object_or_404(Building.objects.select_related("managing_agency"), pk=pk)
+    context = {
+        "building": building,
+        "locations": search.locations(building),
+        "history": history.blocks(request, building=building),
+    }
+    return render(request, "directory/building.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def building_update(request, pk):
+    building = get_object_or_404(Building, pk=pk)
+    form, saved = _edit(request, building, BuildingForm, object_type="building")
+    if saved:
+        return redirect("directory:building", pk=building.pk)
+    return render(request, "directory/building_form.html", {"building": building, "form": form})
+
+
+@office
+@require_GET
+def location(request, pk):
+    location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
+    context = {
+        "location": location,
+        "occupancies": location.occupancies.select_related("person").order_by("-start_date", "-pk"),
+        "history": history.blocks(request, location=location),
+    }
+    return render(request, "directory/location.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def location_update(request, pk):
+    location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
+    form, saved = _edit(request, location, LocationForm, object_type="location")
+    if saved:
+        return redirect("directory:location", pk=location.pk)
+    return render(request, "directory/location_form.html", {"location": location, "form": form})
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def occupant(request, pk):
+    """Nouvel occupant d'un logement (D-024) ; un appel ne remplace jamais l'occupant."""
+    location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
+    if not location.is_logement:
+        raise Http404
+    initial = {"start_date": timezone.localdate()}
+    if (person_id := request.GET.get("personne", "")).isdigit():
+        initial["person"] = Person.objects.filter(pk=person_id).first()
+    form = OccupantForm(request.POST or None, location=location, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            with transaction.atomic():
+                person = (
+                    data["person"]
+                    or services.find_or_create_person(
+                        name=data["name"],
+                        phone=data["phone"],
+                        location=location,
+                        actor=request.user,
+                    )[0]
+                )
+                services.record_occupant(
+                    location=location,
+                    person=person,
+                    start_date=data["start_date"],
+                    actor=request.user,
+                )
+        except ValidationError as error:
+            form.add_error("start_date", error)
+        else:
+            messages.success(request, f"Occupant enregistré : {person.name}.")
+            return redirect("directory:location", pk=location.pk)
+    current = services.current_occupancy(location)
+    context = {"location": location, "form": form, "current": current}
+    return render(request, "directory/occupant_form.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def person(request, pk):
+    person = get_object_or_404(Person, pk=pk)
+    form, saved = _edit(request, person, PersonForm, object_type="person")
+    if saved:
+        return redirect("directory:person", pk=person.pk)
+    occupancies = person.occupancies.select_related("location__building").order_by(
+        "-start_date", "-pk"
+    )
+    context = {"person": person, "form": form, "occupancies": occupancies}
+    return render(request, "directory/person.html", context)
+
+
+@office
+@require_POST
+def person_erase(request, pk):
+    person = get_object_or_404(Person, pk=pk)
+    services.erase_person_details(person, actor=request.user)
+    messages.success(request, "Coordonnées effacées : le nom et les demandes liées restent.")
+    return redirect("directory:person", pk=person.pk)

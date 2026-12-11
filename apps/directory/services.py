@@ -1,0 +1,241 @@
+"""Règles du répertoire : reprise des éléments connus (D-023), occupants (D-024), journal (D-027).
+
+À appeler dans une transaction (requête atomique) : chaque création ou correction est
+journalisée en même temps qu'elle est enregistrée.
+"""
+
+from datetime import date
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
+
+from apps.core.audit import record
+
+from . import normalize
+from .models import Building, Location, LocationKind, Occupancy, Person, Requester
+
+# Coordonnées : le journal note l'élément modifié, jamais ses valeurs (D-027).
+CONTACT_DETAILS = frozenset({"phone", "email", "address", "notes"})
+
+NAMESAKES = "Plusieurs demandeurs portent ce nom : choisissez le bon dans les propositions."
+
+
+def display_value(obj, name: str, value) -> str:
+    """Valeur lisible pour le journal : libellé d'un choix, nom d'un élément lié."""
+    if value is None:
+        return ""
+    choices = dict(obj._meta.get_field(name).flatchoices)
+    return str(choices.get(value, value))
+
+
+def snapshot(obj, fields) -> dict:
+    return {name: getattr(obj, name) for name in fields}
+
+
+def journal_changes(obj, before: dict, *, actor, object_type: str) -> list[str]:
+    """Une entrée par élément modifié ; sans valeurs pour les coordonnées (D-027)."""
+    changed = []
+    for name, old in before.items():
+        new = getattr(obj, name)
+        if old == new:
+            continue
+        hidden = name in CONTACT_DETAILS
+        record(
+            f"{object_type}.update",
+            actor=actor,
+            object_type=object_type,
+            object_id=obj.pk,
+            field=name,
+            old_value="" if hidden else display_value(obj, name, old),
+            new_value="" if hidden else display_value(obj, name, new),
+        )
+        changed.append(name)
+    return changed
+
+
+def _complete(obj, *, actor, object_type: str, **details) -> None:
+    """Coordonnées saisies pour un élément repris : complètent, ne remplacent jamais (D-023)."""
+    missing = {
+        name: value.strip()
+        for name, value in details.items()
+        if value and value.strip() and not getattr(obj, name)
+    }
+    if not missing:
+        return
+    before = snapshot(obj, missing)
+    for name, value in missing.items():
+        setattr(obj, name, value)
+    obj.save(update_fields=list(missing))
+    journal_changes(obj, before, actor=actor, object_type=object_type)
+
+
+def namesakes(kind: str, name: str) -> int:
+    """Nombre de demandeurs de ce type portant ce nom normalisé (0, 1 ou 2 pour « plusieurs »)."""
+    key = normalize.text(name)
+    return Requester.objects.filter(kind=kind, name_key=key).count() if key else 0
+
+
+def find_or_create_requester(*, kind, name, actor, phone="", email=""):
+    """Demandeur repris s'il est le seul de ce type et de ce nom, sinon créé (D-023)."""
+    matches = list(Requester.objects.filter(kind=kind, name_key=normalize.text(name))[:2])
+    if len(matches) > 1:
+        raise ValidationError(NAMESAKES)
+    if matches:
+        _complete(matches[0], actor=actor, object_type="requester", phone=phone, email=email)
+        return matches[0], False
+    requester = Requester.objects.create(
+        kind=kind, name=name.strip(), phone=phone.strip(), email=email.strip()
+    )
+    record(
+        "requester.create",
+        actor=actor,
+        object_type="requester",
+        object_id=requester.pk,
+        new_value=f"{requester.name} ({requester.get_kind_display()})",
+    )
+    return requester, True
+
+
+def find_or_create_building(*, street, number, postal_code, city, actor, managing_agency=None):
+    """Immeuble repris s'il a la même adresse normalisée ; jamais modifié par une saisie (D-025)."""
+    key = normalize.building_key(street, number, postal_code, city)
+    building, created = Building.objects.get_or_create(
+        normalized_key=key,
+        defaults={
+            "street": street.strip(),
+            "number": number.strip(),
+            "postal_code": postal_code.strip(),
+            "city": city.strip(),
+            "managing_agency": managing_agency,
+        },
+    )
+    if created:
+        record(
+            "building.create",
+            actor=actor,
+            object_type="building",
+            object_id=building.pk,
+            new_value=str(building),
+        )
+    return building, created
+
+
+def find_or_create_location(*, building, kind, floor, designation, actor):
+    """Lieu repris s'il a la même nature, le même étage et la même désignation normalisés."""
+    location, created = Location.objects.get_or_create(
+        building=building,
+        kind=kind,
+        floor_key=normalize.floor_key(floor),
+        designation_key=normalize.designation_key(designation),
+        defaults={"floor": floor.strip(), "designation": designation.strip()},
+    )
+    if created:
+        record(
+            "location.create",
+            actor=actor,
+            object_type="location",
+            object_id=location.pk,
+            new_value=str(location),
+        )
+    return location, created
+
+
+def create_person(*, name, actor, phone="", email="") -> Person:
+    person = Person.objects.create(name=name.strip(), phone=phone.strip(), email=email.strip())
+    record(
+        "person.create",
+        actor=actor,
+        object_type="person",
+        object_id=person.pk,
+        new_value=person.name,
+    )
+    return person
+
+
+def find_or_create_person(*, name, location, actor, phone="", email="", also_known=None):
+    """Personne reprise si elle porte le même nom parmi les occupants du lieu, sinon créée.
+
+    ``also_known`` : autres personnes connues pour ce lieu (par exemple les contacts des
+    demandes précédentes de l'immeuble), fournies par l'app qui les connaît (D-023).
+    """
+    known = Q(occupancies__location=location)
+    if also_known is not None:
+        known |= Q(pk__in=also_known)
+    person = (
+        Person.objects.filter(known, name_key=normalize.text(name))
+        .distinct()
+        .order_by("pk")
+        .first()
+    )
+    if person:
+        _complete(person, actor=actor, object_type="person", phone=phone, email=email)
+        return person, False
+    return create_person(name=name, actor=actor, phone=phone, email=email), True
+
+
+def current_occupancy(location) -> Occupancy | None:
+    return location.occupancies.filter(end_date__isnull=True).select_related("person").first()
+
+
+def check_new_occupant(location, start_date: date) -> None:
+    """Refus d'un nouvel occupant arrivé avant l'occupant actuel (D-024)."""
+    if location.kind != LocationKind.LOGEMENT:
+        raise ValidationError("Seul un logement a des occupants.")
+    current = current_occupancy(location)
+    if current and start_date < current.start_date:
+        raise ValidationError(
+            "La date d'entrée ne peut pas précéder celle de l'occupant actuel "
+            f"({current.start_date:%d.%m.%Y})."
+        )
+
+
+@transaction.atomic
+def record_occupant(*, location, person, start_date: date, actor) -> Occupancy:
+    """Nouvel occupant : l'occupation en cours est close à sa date d'entrée (D-024)."""
+    # Le logement verrouillé : deux enregistrements simultanés ne s'entremêlent pas.
+    location = Location.objects.select_for_update().get(pk=location.pk)
+    check_new_occupant(location, start_date)
+    current = current_occupancy(location)
+    if current and current.person_id == person.pk:
+        return current
+    if current:
+        current.end_date = start_date
+        current.save(update_fields=["end_date"])
+        record(
+            "occupancy.end",
+            actor=actor,
+            object_type="occupancy",
+            object_id=current.pk,
+            field="end_date",
+            new_value=f"{start_date:%d.%m.%Y}",
+        )
+    occupancy = Occupancy.objects.create(location=location, person=person, start_date=start_date)
+    record(
+        "occupancy.start",
+        actor=actor,
+        object_type="occupancy",
+        object_id=occupancy.pk,
+        new_value=f"{person.name}, {location} ({start_date:%d.%m.%Y})",
+    )
+    return occupancy
+
+
+def occupy_if_vacant(*, location, person, start_date: date, actor) -> None:
+    """Contact « occupant » d'un logement sans occupant : il en devient l'occupant (D-024)."""
+    if location.kind == LocationKind.LOGEMENT and current_occupancy(location) is None:
+        record_occupant(location=location, person=person, start_date=start_date, actor=actor)
+
+
+def erase_person_details(person: Person, *, actor) -> None:
+    """Efface téléphone, e-mail et notes ; le nom et les liens restent (FR-053, D-027)."""
+    erased = [name for name in ("phone", "email", "notes") if getattr(person, name)]
+    person.phone = person.email = person.notes = ""
+    person.save(update_fields=["phone", "email", "notes"])
+    record(
+        "person.erase",
+        actor=actor,
+        object_type="person",
+        object_id=person.pk,
+        field=",".join(erased),
+    )

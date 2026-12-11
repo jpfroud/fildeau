@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Nouvel occupant{% endblock %}
+{% block content %}
+  <p><a href="{% url 'directory:location' location.pk %}">← {{ location.place }}</a></p>
+  <h1>Nouvel occupant</h1>
+  <p>{{ location }}</p>
+  {% if current %}
+    <p>Occupant actuel : <strong>{{ current.person.name }}</strong>, depuis le {{ current.start_date|date:"d.m.Y" }}. Son occupation sera close à la date d'entrée du nouvel occupant ; elle reste dans l'historique.</p>
+  {% endif %}
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% if form.initial.person %}
+      <p>Nouvel occupant : <strong>{{ form.initial.person.name }}</strong></p>
+      <input type="hidden" name="person" value="{{ form.initial.person.pk }}">
+      {% for field in form.visible_fields %}{% if field.name == "start_date" %}
+        <div class="field{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>
+      {% endif %}{% endfor %}
+      {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    {% else %}
+      {% include "core/form.html" %}
+    {% endif %}
+    <button type="submit">Enregistrer le nouvel occupant</button>
+  </form>
+{% endblock %}

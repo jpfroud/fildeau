@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Demande {{ intervention.number }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'interventions:list' %}">← Demandes</a></p>
+  <h1>Demande {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</h1>
+  <p>{{ intervention.get_status_display }} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
+  <p><a class="button" href="{% url 'interventions:update' intervention.number %}">Modifier</a></p>
+
+  {% if other_occupant %}
+    <div class="notice" role="note">
+      <p>{{ intervention.onsite_contact.name }} n'est pas l'occupant enregistré de ce logement ({{ occupancy.person.name }}, depuis le {{ occupancy.start_date|date:"d.m.Y" }}).
+        S'il y a emménagé, enregistrez-le : <a href="{% url 'directory:occupant' intervention.location.pk %}?personne={{ intervention.onsite_contact.pk }}">Nouvel occupant</a>.</p>
+    </div>
+  {% endif %}
+
+  <dl class="details">
+    <dt>Demandeur</dt>
+    <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a> <span class="hint">· {{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %} · {{ intervention.requester.phone }}{% endif %}</span></dd>
+    <dt>Lieu</dt>
+    <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a><br>
+      <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
+    <dt>Contact sur place</dt>
+    <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a> <span class="hint">· {{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %} · {{ intervention.onsite_contact.phone }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
+    <dt>Description</dt>
+    <dd>{{ intervention.description|linebreaksbr }}</dd>
+    <dt>Priorité</dt>
+    <dd>{{ intervention.get_priority_display }}</dd>
+    <dt>Référence du bon</dt>
+    <dd>{{ intervention.work_order_ref|default:"Pas encore reçue" }}</dd>
+    <dt>Facture à</dt>
+    <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a> <span class="hint">· {{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
+  </dl>
+{% endblock %}

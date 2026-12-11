@@ -9,4 +9,6 @@ urlpatterns = [
     path("", account_views.home, name="home"),
     path("healthz", core_views.healthz, name="healthz"),
     path("", include("apps.accounts.urls")),
+    path("", include("apps.directory.urls")),
+    path("interventions/", include("apps.interventions.urls")),
 ]

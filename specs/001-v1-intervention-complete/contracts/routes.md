@@ -49,7 +49,7 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/reglages/` | GET, POST | direction | Nom et logo de l'entreprise (FR-052) |
 | `/reglages/logo/` | GET | authenticated | Logo affiché en tête des pages |
 
-Les fichiers ne sont jamais servis par une adresse sous `/media/`. Les fiches de l'immeuble et du logement (historique) sont des vues de l'app `interventions`, pour respecter la frontière `directory` ← `interventions`.
+Les fichiers ne sont jamais servis par une adresse sous `/media/`. Les fiches de l'immeuble et du lieu sont des vues du répertoire ; leur historique est fourni par l'app `interventions`, qui s'enregistre au démarrage auprès du répertoire : `directory` n'importe ni n'appelle jamais `interventions` (frontière vérifiée par `tests/test_boundaries.py`).
 
 ## L2 à L5 (prévisionnel, précisé à chaque livraison)
 

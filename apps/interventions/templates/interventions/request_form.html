@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+  {% if intervention %}<p><a href="{% url 'interventions:detail' intervention.number %}">← Demande {{ intervention.number }}</a></p>{% endif %}
+  <h1>{{ title }}</h1>
+  <form method="post" class="request-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    {% elif form.errors %}
+      <div class="errors" role="alert"><p>La demande n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+    {% endif %}
+    {% if intervention %}<input type="hidden" name="version" value="{{ form.version.value }}">{% endif %}
+
+    <fieldset class="section">
+      <legend>Demandeur</legend>
+      {% include pickers.requester.template with picker=pickers.requester %}
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Lieu</legend>
+      {% include pickers.building.template with picker=pickers.building %}
+      {% include pickers.location.template with picker=pickers.location %}
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Contact sur place</legend>
+      {% include pickers.contact.template with picker=pickers.contact %}
+      <div class="field">{{ form.contact_role.as_field_group }}</div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Demande</legend>
+      <div class="field{% if form.description.errors %} has-error{% endif %}">{{ form.description.as_field_group }}</div>
+      <div class="field{% if form.priority.errors %} has-error{% endif %}">{{ form.priority.as_field_group }}</div>
+      <div class="field{% if form.work_order_ref.errors %} has-error{% endif %}">{{ form.work_order_ref.as_field_group }}</div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Facture</legend>
+      <p class="hint">Par défaut, la facture va au demandeur. Pour un autre destinataire, indiquez-le ici.</p>
+      {% include pickers.invoice.template with picker=pickers.invoice %}
+    </fieldset>
+
+    <datalist id="common-places">{% for place in common_places %}<option value="{{ place }}">{% endfor %}</datalist>
+    <div class="actions">
+      <button type="submit">Enregistrer la demande</button>
+      {% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a>{% endif %}
+    </div>
+  </form>
+{% endblock %}

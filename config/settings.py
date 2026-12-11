@@ -58,12 +58,16 @@ INSTALLED_APPS = [
     # Les apps du projet d'abord : leurs commandes remplacent celles de Django (garde-fous).
     "apps.core",
     "apps.accounts",
+    "apps.directory",
+    "apps.interventions",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "axes",
+    # HTMX 2 servi localement (fichier statique) et sa balise {% htmx_script %}.
+    "django_htmx",
 ]
 # Pas de django.contrib.admin : l'administration Django n'est pas utilisée.
 

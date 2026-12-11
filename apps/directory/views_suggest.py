@@ -1,0 +1,129 @@
+"""Fragments HTMX : propositions pendant la frappe et sélecteurs (US2-2, FR-024, research.md R4).
+
+Réservés au Bureau et à la Direction, comme tout le répertoire (FR-005). Seuls les types
+et préfixes connus sont acceptés : tout autre est refusé (404).
+"""
+
+from django.http import Http404
+from django.shortcuts import render
+from django.views.decorators.http import require_GET
+
+from apps.core.policies import access_policy
+
+from . import normalize, pickers, search
+from .models import Building, Location, Person, Requester
+from .services import current_occupancy
+
+MAX_SUGGESTIONS = 8
+
+
+def _int(value) -> int | None:
+    return int(value) if value and str(value).isdigit() else None
+
+
+def _requester_prefix(request) -> str:
+    prefix = request.GET.get("prefixe", "")
+    if prefix not in pickers.REQUESTER_PREFIXES:
+        raise Http404
+    return prefix
+
+
+def _suggestions(request, prefix, items, *, empty=""):
+    context = {
+        "prefix": prefix,
+        "choose_url": pickers.choose_url(prefix),
+        "items": items,
+        "empty": empty,
+    }
+    return render(request, "directory/pickers/suggestions.html", context)
+
+
+@access_policy("office")
+@require_GET
+def suggest(request, kind):
+    params = request.GET
+    if kind == "demandeurs":
+        prefix = _requester_prefix(request)
+        typed = params.get(f"{prefix}_name", "")
+        found = search.requesters(typed)[:MAX_SUGGESTIONS]
+        items = [search.Suggestion(r.pk, r.name, r.get_kind_display()) for r in found]
+        unknown = "Aucun demandeur connu à ce nom : il sera ajouté au répertoire."
+        return _suggestions(request, prefix, items, empty=_if_typed(typed, unknown))
+    if kind == "immeubles":
+        typed = f"{params.get('street', '')} {params.get('number', '')}"
+        items = [
+            search.Suggestion(
+                b.pk, str(b), f"Régie : {b.managing_agency}" if b.managing_agency else ""
+            )
+            for b in search.buildings(typed)[:MAX_SUGGESTIONS]
+        ]
+        unknown = "Adresse inconnue : l'immeuble sera ajouté au répertoire."
+        return _suggestions(request, "building", items, empty=_if_typed(typed, unknown))
+    if kind == "lieux":
+        building = Building.objects.filter(pk=_int(params.get("building_id"))).first()
+        found = (
+            search.locations(
+                building, floor=params.get("floor", ""), designation=params.get("designation", "")
+            )[:MAX_SUGGESTIONS]
+            if building
+            else []
+        )
+        items = [search.Suggestion(location.pk, location.place) for location in found]
+        return _suggestions(request, "location", items)
+    if kind == "personnes":
+        location = Location.objects.filter(pk=_int(params.get("location_id"))).first()
+        typed = params.get("contact_name", "")
+        found = list(search.persons(typed, location=location)[:MAX_SUGGESTIONS])
+        places = search.current_places(found)
+        items = [
+            search.Suggestion(p.pk, p.name, places[p.pk].place if p.pk in places else "")
+            for p in found
+        ]
+        return _suggestions(request, "contact", items)
+    raise Http404
+
+
+def _if_typed(typed: str, message: str) -> str:
+    """Message « élément inconnu » seulement une fois assez de lettres tapées."""
+    return message if search.enough(normalize.tokens(typed)) else ""
+
+
+def _pickers(request, *items):
+    return render(request, "directory/pickers/fragment.html", {"pickers": items})
+
+
+@access_policy("office")
+@require_GET
+def choose(request, kind):
+    pk = _int(request.GET.get("id"))
+    if kind == "demandeurs":
+        prefix = _requester_prefix(request)
+        selected = Requester.objects.filter(pk=pk).first() if pk else None
+        return _pickers(request, pickers.requester_picker(prefix, selected=selected))
+    if kind == "immeubles":
+        selected = (
+            Building.objects.select_related("managing_agency").filter(pk=pk).first() if pk else None
+        )
+        # Le lieu dépend de l'immeuble : son sélecteur est remplacé en même temps (hors bande).
+        return _pickers(
+            request,
+            pickers.building_picker(selected=selected),
+            pickers.location_picker(building=selected, oob=True),
+        )
+    if kind == "lieux":
+        selected = Location.objects.select_related("building").filter(pk=pk).first() if pk else None
+        building = (
+            selected.building
+            if selected
+            else Building.objects.filter(pk=_int(request.GET.get("building_id"))).first()
+        )
+        result = [pickers.location_picker(building=building, selected=selected)]
+        # Logement choisi : son occupant actuel est proposé comme contact (US2-2).
+        occupancy = current_occupancy(selected) if selected and selected.is_logement else None
+        if occupancy:
+            result.append(pickers.contact_picker(selected=occupancy.person, oob=True))
+        return _pickers(request, *result)
+    if kind == "personnes":
+        selected = Person.objects.filter(pk=pk).first() if pk else None
+        return _pickers(request, pickers.contact_picker(selected=selected))
+    raise Http404

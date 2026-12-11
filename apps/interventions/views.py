@@ -1,0 +1,124 @@
+"""Écrans du bureau : « Nouvelle demande », « Demandes », fiche et correction (US2).
+
+Réservés au Bureau et à la Direction (FR-005) ; chaque lecture passe par
+``interventions_visible_to`` (droits par objet).
+"""
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Case, IntegerField, Value, When
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_GET, require_http_methods
+
+from apps.core.policies import access_policy
+from apps.directory.models import COMMON_PLACES
+from apps.directory.services import current_occupancy
+
+from . import services
+from .access import interventions_visible_to
+from .forms import RequestForm, RequestUpdateForm
+from .models import ContactRole, Priority
+
+office = access_policy("office")
+
+PAGE_SIZE = 50
+URGENT_FIRST = Case(
+    When(priority=Priority.URGENT, then=Value(0)), default=Value(1), output_field=IntegerField()
+)
+
+
+def _visible(request, number):
+    queryset = interventions_visible_to(request.user).select_related(
+        "requester",
+        "invoice_recipient",
+        "location__building__managing_agency",
+        "onsite_contact",
+        "created_by",
+    )
+    return get_object_or_404(queryset, number=number)
+
+
+def _form_page(request, form, **context):
+    context |= {"form": form, "pickers": form.pickers(), "common_places": COMMON_PLACES}
+    return render(request, "interventions/request_form.html", context)
+
+
+@office
+@require_GET
+def intervention_list(request):
+    """Urgentes d'abord, puis les plus anciennes (FR-030, D-021)."""
+    interventions = (
+        interventions_visible_to(request.user)
+        .select_related("requester", "location__building")
+        .order_by(URGENT_FIRST, "created_at", "pk")
+    )
+    page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
+    return render(request, "interventions/list.html", {"page": page})
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def create(request):
+    form = RequestForm(request.POST or None, initial=RequestForm.INITIAL)
+    if request.method == "POST" and form.is_valid():
+        try:
+            intervention = services.submit_request(form.cleaned_data, actor=request.user)
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, f"Demande {intervention.number} enregistrée.")
+            return redirect("interventions:detail", number=intervention.number)
+    return _form_page(request, form, title="Nouvelle demande")
+
+
+@office
+@require_GET
+def detail(request, number):
+    intervention = _visible(request, number)
+    location, contact = intervention.location, intervention.onsite_contact
+    occupancy = current_occupancy(location) if location.is_logement else None
+    # Un appel ne remplace jamais l'occupant : le bureau le fait sur la fiche du logement (D-024).
+    other_occupant = (
+        contact is not None
+        and intervention.onsite_contact_role == ContactRole.OCCUPANT
+        and occupancy is not None
+        and occupancy.person_id != contact.pk
+    )
+    context = {
+        "intervention": intervention,
+        "occupancy": occupancy,
+        "other_occupant": other_occupant,
+    }
+    return render(request, "interventions/detail.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def update(request, number):
+    intervention = _visible(request, number)
+    form = RequestUpdateForm(
+        request.POST or None, initial=RequestUpdateForm.initial_for(intervention)
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            changed = services.update_request(
+                intervention,
+                form.cleaned_data,
+                version=form.cleaned_data["version"],
+                actor=request.user,
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            if changed:
+                messages.success(request, f"Demande {intervention.number} enregistrée.")
+            else:
+                messages.info(request, "Aucune modification.")
+            return redirect("interventions:detail", number=intervention.number)
+    return _form_page(
+        request,
+        form,
+        title=f"Modifier la demande {intervention.number}",
+        intervention=intervention,
+    )

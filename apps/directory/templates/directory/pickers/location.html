@@ -1,0 +1,35 @@
+<div id="picker-location"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}">
+  {% if picker.selected %}
+    <input type="hidden" name="location_id" value="{{ picker.selected.pk }}">
+    <p class="chosen-item"><strong>{{ picker.selected.place }}</strong></p>
+    {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
+    <button type="button" class="secondary" hx-get="{% url 'directory:choose' 'lieux' %}?building_id={{ picker.building.pk }}" hx-target="#picker-location" hx-swap="outerHTML">Changer<span class="visually-hidden"> de lieu</span></button>
+  {% else %}
+    <input type="hidden" name="location_id" value="">
+    {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
+    {% if picker.building %}
+      <p class="hint">Lieux connus de cet immeuble : choisissez-en un, ou décrivez-en un nouveau ci-dessous.</p>
+      <div id="suggest-location" class="suggestions" aria-live="polite">{% include "directory/pickers/suggestions.html" with items=picker.options prefix="location" choose_url=picker.choose_url empty="Aucun lieu connu dans cet immeuble." %}</div>
+    {% endif %}
+    <fieldset class="choices">
+      <legend class="label">Nature du lieu</legend>
+      {% for value, label in picker.location_kinds %}
+        <label class="choice"><input type="radio" name="location_kind" value="{{ value }}"{% if picker.kind == value %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <div class="field-row">
+      <div class="field narrow{% if picker.errors.floor %} has-error{% endif %}">
+        <label for="id_floor">Étage</label>
+        {% include "directory/pickers/errors.html" with errors=picker.errors.floor %}
+        <input type="text" id="id_floor" name="floor" value="{{ picker.values.floor }}" maxlength="50" autocomplete="off"{% if picker.errors.floor %} aria-invalid="true"{% endif %}{% if picker.building %}
+          hx-get="{% url 'directory:suggest' 'lieux' %}?building_id={{ picker.building.pk }}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-location" hx-sync="this:replace"{% endif %}>
+      </div>
+      <div class="field grow{% if picker.errors.designation %} has-error{% endif %}">
+        <label for="id_designation">N° ou désignation du logement, ou emplacement de la partie commune</label>
+        {% include "directory/pickers/errors.html" with errors=picker.errors.designation %}
+        <input type="text" id="id_designation" name="designation" value="{{ picker.values.designation }}" maxlength="100" autocomplete="off" list="common-places"{% if picker.errors.designation %} aria-invalid="true"{% endif %}{% if picker.building %}
+          hx-get="{% url 'directory:suggest' 'lieux' %}?building_id={{ picker.building.pk }}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-location" hx-sync="this:replace"{% endif %}>
+      </div>
+    </div>
+  {% endif %}
+</div>

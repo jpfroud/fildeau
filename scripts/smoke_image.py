@@ -63,6 +63,19 @@ def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return result
 
 
+def pull(image: str, attempts: int = 3) -> None:
+    """Télécharge une image absente ; le registre public échoue parfois (délai dépassé)."""
+    if docker("image", "inspect", image, check=False).returncode == 0:
+        return
+    for attempt in range(1, attempts + 1):
+        result = docker("pull", "--quiet", image, check=False)
+        if result.returncode == 0:
+            return
+        if attempt < attempts:
+            time.sleep(15 * attempt)
+    raise SmokeFailure(f"docker pull : échec après {attempts} essais\n{result.stderr[-2000:]}")
+
+
 def http_get(port: int, path: str, headers: dict[str, str] | None = None):
     request = urllib.request.Request(
         f"http://127.0.0.1:{port}{path}", headers={"Host": HOST, **(headers or {})}
@@ -95,6 +108,7 @@ def check(condition: bool, message: str) -> None:
 
 
 def run_smoke(image: str, expected_version: str | None) -> None:
+    pull(POSTGRES_IMAGE)
     suffix = secrets.token_hex(4)
     network, db, app = (
         f"fildeau-smoke-{suffix}",

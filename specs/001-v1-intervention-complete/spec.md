@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-11
 
-**Status**: Rédigée d'après le cadrage validé par JP le 11.12.2026 (D-001) et les décisions validées D-002 et D-020 à D-022 ; relecture de la spec elle-même par JP en attente ; choix par défaut listés dans « Assumptions », à revoir pendant les itérations
+**Status**: Validée par JP le 11.12.2026 (T064). Rédigée d'après le cadrage validé par JP le 11.12.2026 (D-001) et les décisions validées D-002 et D-020 à D-022 ; choix par défaut listés dans « Assumptions », à revoir pendant les itérations
 
 **Input**: User description: « V1 de Fildeau : suivre une intervention de sanitaire de la demande jusqu'à la facturation, d'après `docs/project/cadrage-v1.md` (validé par JP le 11.12.2026) et les décisions D-002 et D-020 à D-022 de `docs/project/decisions.md`. »
 

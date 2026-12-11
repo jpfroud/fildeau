@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **V1 spécifiée ; L0 (socle durable) livrée côté technique le 11.12.2026 : `main` protégée, serveur durci, dev partagé en HTTPS déployé deux fois par le bouton, sauvegardes et test de restauration réussis. Restent deux actions de JP : créer le compte Direction et se connecter (T063), valider la spec V1 (T064).** Dernière mise à jour : 11.12.2026 (session Claude Code).
+Étape : **V1 spécifiée ; L0 (socle durable) livrée côté technique le 11.12.2026 : `main` protégée, serveur durci, dev partagé en HTTPS déployé deux fois par le bouton, sauvegardes et test de restauration réussis. Spec V1 validée par JP (T064). Reste une action de JP : créer le compte Direction et se connecter (T063). L1 démarrera quand JP la lancera.** Dernière mise à jour : 11.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -9,7 +9,7 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 ## État vérifié
 
 - Projet généré par AI Production Starter **0.2.1** (commit `3ec0a93`), profil **production**, agent **claude**.
-- **GStack 1.110.3.0** global, mode team **required** ; partage d'apprentissages entre projets désactivé. Le garde-fou des commandes destructives (`destructive_guard`) est actif sur le poste : JP le juge inutile et peut le couper lui-même (`docs/engineering/bootstrap.md`) ; l'agent ne le coupe jamais.
+- **GStack 1.110.3.0** global, mode team **required** ; partage d'apprentissages entre projets désactivé. Le garde-fou des commandes destructives (`destructive_guard`) est coupé sur le poste depuis le 11.12.2026, par JP lui-même (`docs/engineering/bootstrap.md`) ; l'agent ne change jamais ce réglage.
 - **Spec Kit 1.5.0** ; constitution 1.0.0 **ratifiée par JP le 11.12.2026**.
 - Dépôt `https://github.com/jpfroud/fildeau` **public**, historique propre (sans document métier).
 - VPS dédié à Fildeau, réinstallé le 11.12.2026 avec la clé SSH `fildeau-ovh` (poste de JP) ; accès SSH par clé vérifié. Durci (T045 : SSH par clé seulement, pare-feu, mises à jour de sécurité automatiques) et installé (T046 : Docker, restic, utilisateur `deploy`, arborescence `/srv/fildeau`, dépôt restic) ; preuves dans la fiche « Exploitation » du Drive et `.local/`. Base PostgreSQL initialisée au premier déploiement (T060). Fiche « Exploitation » à jour (section « État au 11.12.2026 » : adresse, version en service, bouton, clé CI, minuteries, certificat, création du compte Direction).
@@ -17,8 +17,8 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 ## Validations et autorisations de JP (11.12.2026)
 
 - Validés : cadrage V1 (D-001), stack (D-002), pièces jointes (D-020), indicateur urgent (D-021), signature après V1 (D-022) ; constitution ratifiée.
-- **La spec V1 elle-même attend encore la validation de JP (T064).**
-- Autorisations limitées à L0 : pousser et ouvrir des PR ; fusionner sur `main` avec la CI verte et une revue GStack faite, protection de `main` comprise ; modifier le VPS (Docker, SSH par clé seulement, pare-feu, mises à jour de sécurité automatiques, volumes, restic ; ne jamais supprimer de données) ; déployer sur le dev partagé (bouton, même image que la CI, sauvegarde d'abord, clé de déploiement dédiée en secret GitHub, aucun coût).
+- Spec V1 validée (T064).
+- Autorisations données pour L0, puis étendues par JP à L1 jusqu'à L5, aux mêmes conditions : pousser et ouvrir des PR ; fusionner sur `main` avec la CI verte et une revue GStack faite, protection de `main` comprise ; modifier le VPS (Docker, SSH par clé seulement, pare-feu, mises à jour de sécurité automatiques, volumes, restic ; ne jamais supprimer de données) ; déployer sur le dev partagé (bouton, même image que la CI, sauvegarde d'abord, clé de déploiement dédiée en secret GitHub, aucun coût). Une migration destructive demande toujours son accord explicite, en deux temps.
 
 ## Spec V1 et L0
 
@@ -50,8 +50,7 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 ## Prochaines étapes
 
 1. JP crée le compte Direction et se connecte au dev partagé (T063) : commande dans le runbook (« Comptes ») et dans la fiche « Exploitation » du Drive. Il copie aussi le mot de passe restic dans son gestionnaire de mots de passe (runbook, « Secrets »).
-2. JP valide la spec V1 (T064) ; l'agent reporte ensuite ce statut dans la spec et ici.
-3. Puis L1 (T065 : détailler ses tâches au début de la livraison).
+2. L1, quand JP la lance (il a répondu « pas maintenant » le 11.12.2026) : T065, détailler ses tâches au début de la livraison. C'est la première livraison qui donne au client un écran utile ; avant qu'il y saisisse de vraies données, faire les points ci-dessous.
 
 Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), restauration réelle scriptée et exercice chronométré (SC-006 : moins de 2 heures ; aujourd'hui seulement décrite dans le runbook), `cso` et `qa`. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 
@@ -67,7 +66,7 @@ Avant les premières données réelles : stockage des sauvegardes hors du VPS (D
 
 Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro (D-005) ; rester chez OVH, en France (D-008) ; nom OVH du VPS en attendant le domaine du client (D-010) ; stockage externe des sauvegardes reporté, mais obligatoire avant les premières données réelles (D-009) ; JP responsable de maintenance pendant le développement et le pilote (D-013) ; VPS dédié et clé SSH dédiée (D-019) ; partage GStack entre projets désactivé (D-004).
 
-Attendu de JP : compte Direction et première connexion (T063), copie du mot de passe restic, validation de la spec V1 (T064). Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
+Attendu de JP : compte Direction et première connexion (T063), copie du mot de passe restic, feu vert pour lancer L1. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
 
 ## État des tests et CI
 

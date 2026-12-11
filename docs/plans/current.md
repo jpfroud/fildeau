@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **V1 spécifiée ; L0 (socle durable) livrée côté technique le 11.12.2026 : `main` protégée, serveur durci, dev partagé en HTTPS déployé deux fois par le bouton, sauvegardes et test de restauration réussis. Spec V1 validée par JP (T064). Reste une action de JP : créer le compte Direction et se connecter (T063). L1 démarrera quand JP la lancera.** Dernière mise à jour : 11.12.2026 (session Claude Code).
+Étape : **V1 spécifiée ; L0 (socle durable) livrée côté technique le 11.12.2026 : `main` protégée, serveur durci, dev partagé en HTTPS déployé deux fois par le bouton, sauvegardes et test de restauration réussis. Spec V1 validée par JP (T064). Compte Direction créé et première connexion réussie par JP (T063). L1 démarrera quand JP la lancera.** Dernière mise à jour : 11.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -45,11 +45,11 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 - Port de l'application non publié sur l'hôte : seul Caddy l'atteint (l'adresse d'origine vient de X-Forwarded-For posé par Caddy).
 - `POSTGRES_DB` laissé à sa valeur par défaut (script `deploy/db-init`).
 - Dependabot `docker-compose` étendu à `/deploy`. Paquet GHCR : le serveur le tire avec le jeton du job, qu'il soit public ou privé.
-- Connexion en HTTPS : page, cookie sécurisé et jeton CSRF vérifiés au premier déploiement ; une vraie connexion (contrôle d'origine CSRF à l'envoi du formulaire) reste à faire avec le compte Direction (T063).
+- Connexion en HTTPS : page, cookie sécurisé et jeton CSRF vérifiés au premier déploiement ; vraie connexion réussie par JP le 11.12.2026 avec le compte Direction (T063), donc contrôle d'origine CSRF passé à l'envoi du formulaire. Seuls l'accueil, la gestion des comptes et le changement de mot de passe existent à ce stade, comme prévu pour L0.
 
 ## Prochaines étapes
 
-1. JP crée le compte Direction et se connecte au dev partagé (T063) : commande dans le runbook (« Comptes ») et dans la fiche « Exploitation » du Drive. Il copie aussi le mot de passe restic dans son gestionnaire de mots de passe (runbook, « Secrets »).
+1. JP copie le mot de passe restic dans son gestionnaire de mots de passe (runbook, « Secrets »). Compte Direction et première connexion : faits (T063).
 2. L1, quand JP la lance (il a répondu « pas maintenant » le 11.12.2026) : T065, détailler ses tâches au début de la livraison. C'est la première livraison qui donne au client un écran utile ; avant qu'il y saisisse de vraies données, faire les points ci-dessous.
 
 Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), restauration réelle scriptée et exercice chronométré (SC-006 : moins de 2 heures ; aujourd'hui seulement décrite dans le runbook), `cso` et `qa`. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
@@ -66,7 +66,7 @@ Avant les premières données réelles : stockage des sauvegardes hors du VPS (D
 
 Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro (D-005) ; rester chez OVH, en France (D-008) ; nom OVH du VPS en attendant le domaine du client (D-010) ; stockage externe des sauvegardes reporté, mais obligatoire avant les premières données réelles (D-009) ; JP responsable de maintenance pendant le développement et le pilote (D-013) ; VPS dédié et clé SSH dédiée (D-019) ; partage GStack entre projets désactivé (D-004).
 
-Attendu de JP : compte Direction et première connexion (T063), copie du mot de passe restic, feu vert pour lancer L1. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
+Attendu de JP : copie du mot de passe restic, feu vert pour lancer L1. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
 
 ## État des tests et CI
 

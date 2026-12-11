@@ -1,0 +1,23 @@
+# Sauvegarde vérifiée du dev partagé (contracts/ops.md, runbook). Lancé par fildeau-backup.timer.
+[Unit]
+Description=Fildeau : sauvegarde vérifiée du dev partagé (restic)
+Documentation=https://github.com/jpfroud/fildeau/blob/main/docs/operations/runbook.md
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+SyslogIdentifier=fildeau
+# D'abord les tables techniques seulement (sessions expirées, traces de connexion de plus de
+# 90 jours) ; un échec ici n'empêche pas la sauvegarde.
+ExecStartPre=-/srv/fildeau/bin/fildeau compose run --rm --no-deps -T app python manage.py purge_expired
+ExecStart=/srv/fildeau/bin/fildeau backup
+TimeoutStartSec=1h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077

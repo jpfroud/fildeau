@@ -1,0 +1,98 @@
+# Dev partagé de Fildeau (contracts/ops.md). Lancé seulement par la commande fildeau, qui
+# fournit l'image de l'application (FILDEAU_IMAGE, digest de /srv/fildeau/state/current) et
+# le fichier /srv/fildeau/config/.env (domaine et secrets, générés sur le serveur).
+#
+# Données réelles : uniquement des montages de l'hôte sous /srv/fildeau/data, jamais de
+# volume Docker. Seul Caddy publie des ports (Docker contourne ufw pour les ports publiés).
+
+name: fildeau
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      FILDEAU_DOMAIN: ${FILDEAU_DOMAIN:?domaine absent de config/.env}
+      # Let's Encrypt par défaut. Environnement de test (certificat non reconnu) :
+      # FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory dans config/.env
+      FILDEAU_ACME_CA: ${FILDEAU_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+      - type: bind
+        source: ./maintenance.html
+        target: /srv/maintenance/maintenance.html
+        read_only: true
+      - type: bind
+        source: /srv/fildeau/data/caddy/data
+        target: /data
+      - type: bind
+        source: /srv/fildeau/data/caddy/config
+        target: /config
+    networks: [frontend]
+    logging: *logging
+
+  app:
+    image: ${FILDEAU_IMAGE:?image fournie par la commande fildeau}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Garde-fous contre toute remise à zéro (FR-018) : fixé ici, jamais dans le .env.
+      FILDEAU_DATA_PROTECTED: "1"
+      FILDEAU_DB_HOST: db
+      FILDEAU_DB_NAME: fildeau
+      FILDEAU_DB_USER: fildeau_app
+      FILDEAU_DB_PASSWORD: ${FILDEAU_APP_DB_PASSWORD:?}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+      DJANGO_ALLOWED_HOSTS: ${FILDEAU_DOMAIN:?}
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://${FILDEAU_DOMAIN:?}
+    volumes:
+      - type: bind
+        source: /srv/fildeau/data/media
+        target: /data/media
+    networks: [frontend, backend]
+    logging: *logging
+
+  db:
+    image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      # Rôle applicatif non superutilisateur, créé à l'initialisation (deploy/db-init).
+      FILDEAU_APP_DB_PASSWORD: ${FILDEAU_APP_DB_PASSWORD:?}
+      FILDEAU_DB_NAME: fildeau
+    volumes:
+      - type: bind
+        source: /srv/fildeau/data/postgres
+        target: /var/lib/postgresql
+      - type: bind
+        source: ./db-init
+        target: /docker-entrypoint-initdb.d
+        read_only: true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+    logging: *logging
+
+networks:
+  frontend: {}
+  # La base n'a besoin d'aucun accès extérieur.
+  backend:
+    internal: true

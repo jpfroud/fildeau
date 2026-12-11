@@ -1,0 +1,173 @@
+"""Commandes fildeau backup et restore-test (T049) : docker et restic simulés."""
+
+import json
+
+import pytest
+
+from tests.ops.fakes import MANIFEST, assert_in_order, changed, result_line, run
+
+MONITOR = "https://surveillance.exemple.test/ping/fildeau"
+
+
+def set_monitor(root, url):
+    env = root / "config" / ".env"
+    content = env.read_text(encoding="utf-8") + f"MONITOR_BACKUP_URL={url}\n"
+    env.write_text(content, encoding="utf-8")
+
+
+def calls_for(server, operation):
+    return [call for call, op in zip(server.calls, server.ops, strict=True) if op == operation]
+
+
+def test_backup_is_one_verified_snapshot_with_retention(in_service, server_root, capsys):
+    assert run("backup", server=in_service) == 0
+    assert in_service.ops.count("restic-backup") == 1
+    assert_in_order(
+        in_service.ops,
+        [
+            "fingerprint", "dump", "check-dump", "restic-backup", "fingerprint",
+            "restic-ls", "restic-dump", "check-dump", "restic-forget",
+        ],
+    )  # fmt: skip
+    staging = server_root / "backups" / "staging"
+    backup = in_service.call_for("restic-backup")
+    for path in (
+        staging / "fildeau.dump",
+        staging / "manifest.json",
+        server_root / "data" / "media",
+        server_root / "config",
+    ):
+        assert str(path) in backup
+    # Le manifeste M1 est dans l'instantané.
+    assert json.loads(in_service.backed_up["snap1"]["manifest"]) == MANIFEST
+    # FR-012 : rétention 7 quotidiennes, 4 hebdomadaires, 12 mensuelles.
+    retention = in_service.call_for("restic-forget")
+    assert retention[-7:] == [
+        "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12", "--prune",
+    ]  # fmt: skip
+    assert list(staging.iterdir()) == []
+    assert result_line(capsys).startswith("RESULT backup ok snap1 durations=backup=")
+
+
+def test_data_changed_during_the_backup_is_saved_again(in_service):
+    in_service.manifests = [MANIFEST, changed(MANIFEST, accounts_user=3)] + [
+        changed(MANIFEST, accounts_user=3)
+    ] * 2
+    assert run("backup", server=in_service) == 0
+    assert in_service.ops.count("restic-backup") == 2
+    discarded, retention = calls_for(in_service, "restic-forget")
+    assert discarded[-2:] == ["forget", "snap1"]
+    assert "--prune" in retention
+
+
+def test_three_changing_backups_fail(in_service, capsys):
+    in_service.manifests = [changed(MANIFEST, accounts_user=n) for n in range(6)]
+    assert run("backup", server=in_service) == 6
+    assert in_service.ops.count("restic-backup") == 3
+    assert all("--prune" not in call for call in calls_for(in_service, "restic-forget"))
+    assert "RESULT backup failed step=backup" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("problem", ["dump-fails", "empty-dump"])
+def test_bad_dump_makes_no_snapshot(in_service, problem):
+    if problem == "dump-fails":
+        in_service.fail["dump"] = 1
+    else:
+        in_service.empty_dump = True
+    assert run("backup", server=in_service) == 6
+    assert "restic-backup" not in in_service.ops
+
+
+def test_restic_failure_deletes_nothing_else(in_service, server_root):
+    """Disque plein ou restic en échec : code 6, rien d'autre n'est supprimé."""
+    in_service.fail["restic-backup"] = 1
+    assert run("backup", server=in_service) == 6
+    assert "restic-forget" not in in_service.ops
+    assert (server_root / "data" / "media" / "devis.pdf").exists()
+    assert (server_root / "config" / ".env").exists()
+    assert list((server_root / "backups" / "staging").iterdir()) == []
+
+
+def test_snapshot_without_manifest_is_not_verified(in_service):
+    in_service.hide_manifest = True
+    assert run("backup", server=in_service) == 6
+    assert "restic-forget" not in in_service.ops
+
+
+def test_backup_needs_a_version_in_service(server):
+    assert run("backup", server=server) == 2
+    assert "restic-backup" not in server.ops
+
+
+def test_extra_tag_is_kept_and_checked(in_service):
+    assert run("backup", "--tag", "avant-l1", server=in_service) == 0
+    assert "avant-l1" in in_service.call_for("restic-backup")
+    assert run("backup", "--tag", "avant migration", server=in_service) == 2
+
+
+def test_monitor_is_told_about_success(in_service, server_root):
+    set_monitor(server_root, MONITOR)
+    assert run("backup", server=in_service) == 0
+    assert in_service.notified == [MONITOR]
+
+
+def test_monitor_is_told_about_failure(in_service, server_root):
+    set_monitor(server_root, MONITOR)
+    in_service.fail["restic-backup"] = 1
+    assert run("backup", server=in_service) == 6
+    assert in_service.notified == [MONITOR + "/fail"]
+
+
+def test_unreachable_monitor_does_not_fail_the_backup(in_service, server_root):
+    """FR-054 : un signal impossible à envoyer ne fait pas échouer la sauvegarde."""
+    set_monitor(server_root, MONITOR)
+    in_service.notify_error = OSError("réseau indisponible")
+    assert run("backup", server=in_service) == 0
+    assert in_service.notified == [MONITOR]
+
+
+@pytest.mark.parametrize("url", [None, "http://surveillance.exemple.test/ping"])
+def test_monitor_needs_an_https_address(in_service, server_root, url):
+    if url:
+        set_monitor(server_root, url)
+    assert run("backup", server=in_service) == 0
+    assert in_service.notified == []
+
+
+def test_restore_test_compares_the_restored_data_with_the_manifest(in_service, server_root, capsys):
+    assert run("backup", server=in_service) == 0
+    capsys.readouterr()
+    assert run("restore-test", server=in_service) == 0
+    assert result_line(capsys).startswith(
+        "RESULT restore-test ok snap1 tables=2 files=1 durations=restore-test="
+    )
+    check = in_service.call_for("temp-fingerprint")
+    assert check[check.index("--network") + 1].startswith("fildeau-temp-")
+    assert any(arg.endswith(":/data/media:ro") for arg in check)
+    # Restauration à part : ni arrêt, ni migration, ni dump de la vraie base.
+    after_backup = in_service.ops[in_service.ops.index("restic-forget") + 1 :]
+    assert {"stop-app", "migrate", "dump", "up-app"}.isdisjoint(after_backup)
+    # Nettoyage limité à restore-test/ ; base et réseau temporaires supprimés.
+    assert list((server_root / "restore-test").iterdir()) == []
+    assert (server_root / "data" / "media" / "devis.pdf").exists()
+    assert {"temp-stop", "network-rm"} <= set(after_backup)
+
+
+def test_restore_test_uses_the_latest_snapshot(in_service):
+    assert run("backup", server=in_service) == 0
+    assert run("backup", server=in_service) == 0
+    assert run("restore-test", server=in_service) == 0
+    assert in_service.call_for("restic-restore")[6] == "snap2"
+
+
+def test_restore_different_from_the_manifest_fails(in_service, server_root, capsys):
+    assert run("backup", server=in_service) == 0
+    in_service.restored_manifest = changed(MANIFEST, accounts_user=1)
+    assert run("restore-test", server=in_service) == 6
+    assert "RESULT restore-test failed" in capsys.readouterr().out
+    assert list((server_root / "restore-test").iterdir()) == []
+
+
+def test_restore_test_without_snapshot_fails(in_service):
+    assert run("restore-test", server=in_service) == 6
+    assert "restic-restore" not in in_service.ops

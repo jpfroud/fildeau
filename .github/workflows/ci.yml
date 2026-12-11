@@ -53,7 +53,28 @@ jobs:
       - name: Contrôles Django
         run: uv run python manage.py check --fail-level WARNING
       - name: Scripts shell
-        run: shellcheck deploy/db-init/*.sh
+        run: shellcheck deploy/db-init/*.sh deploy/server/*.sh
+      - name: Fichiers du dev partagé (Compose et Caddy validés par Docker)
+        env:
+          FILDEAU_IMAGE: ghcr.io/${{ github.repository }}@sha256:0000000000000000000000000000000000000000000000000000000000000000
+        run: |
+          printf '%s\n' FILDEAU_DOMAIN=fildeau.exemple.test DJANGO_SECRET_KEY=ci \
+            POSTGRES_PASSWORD=ci FILDEAU_APP_DB_PASSWORD=ci > "$RUNNER_TEMP/deploy.env"
+          compose=(docker compose --project-name fildeau --file deploy/compose.yaml
+            --env-file "$RUNNER_TEMP/deploy.env")
+          "${compose[@]}" config --quiet
+          caddy="$("${compose[@]}" config --format json \
+            | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["caddy"]["image"])')"
+          # Docker Hub dépasse parfois son délai : trois essais pour l'image épinglée.
+          for attempt in 1 2 3; do
+            if docker pull --quiet "$caddy"; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((20 * attempt))
+          done
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e FILDEAU_DOMAIN=fildeau.exemple.test \
+            -e FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory \
+            "$caddy" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   unit-integration:
     name: unit-integration
@@ -184,7 +205,7 @@ jobs:
       - name: Analyse statique de sécurité (Bandit)
         # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py)
         # sont exclus comme pour ruff et vérifiés par les contrôles du socle.
-        run: uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py -q
+        run: uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py deploy/bin -q
       - name: Secrets dans tout l'historique (Gitleaks)
         run: |
           docker run --rm -v "$PWD:/repo" \

@@ -1,0 +1,172 @@
+# Déploiement du dev partagé (contracts/ops.md, docs/operations/runbook.md) : bouton
+# « Run workflow » sur main. Même image que la CI, désignée par son digest et vérifiée par son
+# attestation de provenance ; sur le serveur, la commande fildeau sauvegarde avant tout
+# changement. Aucun hôte ni adresse ici : ils sont dans les secrets de l'environnement
+# dev-partage (DEPLOY_HOST, DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY), réservé à main.
+name: Déployer le dev partagé
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy : installer une version ; rollback : remettre la version précédente"
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      commit:
+        description: "Commit de main à déployer (40 caractères ; vide : le dernier commit de main)"
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+# Un seul déploiement à la fois ; celui en cours n'est jamais annulé.
+concurrency:
+  group: deploy-dev-partage
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Déployer
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: dev-partage
+    permissions:
+      contents: read
+      checks: read
+      packages: read
+      attestations: read
+    outputs:
+      digest: ${{ steps.server.outputs.digest }}
+    steps:
+      - name: Commit à déployer (sur main, CI Success vert)
+        id: commit
+        if: inputs.action == 'deploy'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+        run: |
+          commit="${INPUT_COMMIT:-$GITHUB_SHA}"
+          if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Commit attendu : 40 caractères hexadécimaux."
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$GITHUB_SHA" --jq .status)"
+          if [ "$status" != identical ] && [ "$status" != ahead ]; then
+            echo "::error::Ce commit n'est pas sur main."
+            exit 1
+          fi
+          # CI Success de GitHub Actions (app 15368), le gate exigé par la protection de main.
+          conclusion="$(gh api \
+            "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=CI%20Success&filter=latest" \
+            --jq '[.check_runs[] | select(.app.id == 15368)][0].conclusion // "absent"')"
+          if [ "$conclusion" != success ]; then
+            echo "::error::CI Success n'est pas vert pour ce commit ($conclusion)."
+            exit 1
+          fi
+          echo "sha=$commit" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: inputs.action == 'deploy'
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: inputs.action == 'deploy'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Digest de l'image et provenance vérifiée
+        id: image
+        if: inputs.action == 'deploy'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.commit.outputs.sha }}
+        run: |
+          digest="$(docker buildx imagetools inspect "$IMAGE:sha-$COMMIT" --format '{{.Manifest.Digest}}')"
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Image introuvable pour ce commit."
+            exit 1
+          fi
+          # Image construite et contrôlée par ci.yml sur main, pour ce commit exactement.
+          gh attestation verify "oci://$IMAGE@$digest" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+            --source-ref refs/heads/main \
+            --source-digest "$COMMIT" \
+            --deny-self-hosted-runners
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Image vérifiée : $IMAGE@$digest (commit $COMMIT)"
+      - name: Sur le serveur (sauvegarde vérifiée d'abord)
+        id: server
+        env:
+          ACTION: ${{ inputs.action }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          # Lecture seule, valable le temps du job ; transmis sur l'entrée standard.
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          ssh_dir="$RUNNER_TEMP/ssh"
+          mkdir -p "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          if [ "$ACTION" = deploy ]; then command="deploy $DIGEST"; else command=rollback; fi
+          set +e
+          # Journal public : seule la ligne RESULT (étape, durées, digest) y figure, jamais le
+          # détail du serveur (chemins de fichiers, adresses) : sudo journalctl -t fildeau.
+          printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | ssh -T \
+            -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            "deploy@$DEPLOY_HOST" "$command" > "$RUNNER_TEMP/server.log" 2>&1
+          code="${PIPESTATUS[1]}"
+          set -e
+          result="$(grep '^RESULT ' "$RUNNER_TEMP/server.log" | tail -n 1 || true)"
+          rm -f "$RUNNER_TEMP/server.log"
+          if [ -z "$result" ] && [ "$code" = 255 ]; then
+            result="Connexion SSH impossible (code 255) : secrets DEPLOY_*, empreinte du serveur ou réseau."
+          fi
+          result="${result:-Aucune ligne RESULT (code $code) : contracts/ops.md.}"
+          echo "$result"
+          {
+            echo "### Dev partagé : $ACTION"
+            echo
+            echo "$result"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" != 0 ]; then
+            echo "::error::Échec sur le serveur (code $code) : runbook, puis sudo journalctl -t fildeau."
+            exit 1
+          fi
+          deployed="$(sed -nE 's/^RESULT (deploy|rollback) ok (sha256:[0-9a-f]{64}) .*/\2/p' <<<"$result")"
+          echo "digest=$deployed" >> "$GITHUB_OUTPUT"
+
+  tag:
+    name: Étiquette dev-partage (scan quotidien de l'image en service)
+    needs: deploy
+    if: needs.deploy.outputs.digest != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Étiquette dev-partage sur l'image en service (ci.yml la scanne chaque jour)
+        env:
+          DIGEST: ${{ needs.deploy.outputs.digest }}
+        run: |
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$IMAGE:dev-partage" "$IMAGE@$DIGEST"

@@ -21,6 +21,8 @@ dev = [
     "pytest-cov>=6.2",
     "pytest-django>=4.11",
     "pytest-playwright>=0.7",
+    # Lecture du fichier Compose du dev partagé dans les tests d'exploitation.
+    "pyyaml>=6.0",
     "ruff>=0.13",
 ]
 
@@ -61,7 +63,8 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["apps"]
+# Application et commandes d'exploitation du serveur (deploy/bin).
+source = ["apps", "deploy/bin"]
 omit = ["*/migrations/*"]
 branch = true
 

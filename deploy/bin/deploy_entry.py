@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Porte d'entrée SSH du déploiement : commande forcée de l'utilisateur deploy.
+
+authorized_keys : restrict,command="/srv/fildeau/bin/deploy-entry" <clé publique>
+
+N'accepte que « deploy sha256:<64 hexadécimaux> » ou « rollback » (SSH_ORIGINAL_COMMAND).
+Les identifiants du registre arrivent sur l'entrée standard (utilisateur puis jeton, une
+ligne chacun), jamais en argument ; la configuration Docker temporaire qui les reçoit est
+supprimée à la fin. La commande fildeau est appelée sans shell (contracts/ops.md).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import signal
+import subprocess  # Appels à docker et fildeau seulement, sans shell.  # nosec B404
+import sys
+import tempfile
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import BinaryIO
+
+REGISTRY = "ghcr.io"
+FILDEAU = Path(__file__).resolve().with_name("fildeau")
+ALLOWED = re.compile(r"deploy sha256:[0-9a-f]{64}|rollback")
+USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
+TOKEN = re.compile(r"[A-Za-z0-9_.-]{20,255}")
+MAX_INPUT = 4096
+REFUSED = 2
+IMAGE_MISSING = 4
+
+
+class Refused(Exception):
+    pass
+
+
+def parse_command(text: str | None) -> list[str]:
+    if text is None or not ALLOWED.fullmatch(text):
+        raise Refused("seulement « deploy sha256:<64 hexadécimaux> » ou « rollback »")
+    return text.split(" ")
+
+
+def read_credentials(stream: BinaryIO) -> tuple[str, str] | None:
+    """Utilisateur et jeton du registre lus sur l'entrée standard ; rien : pas de connexion."""
+    data = stream.read(MAX_INPUT + 1)
+    if len(data) > MAX_INPUT:
+        raise Refused("entrée standard trop longue")
+    try:
+        lines = [line.strip() for line in data.decode("ascii").splitlines() if line.strip()]
+    except UnicodeDecodeError:
+        raise Refused("entrée standard illisible") from None
+    if not lines:
+        return None
+    if len(lines) != 2 or not USERNAME.fullmatch(lines[0]) or not TOKEN.fullmatch(lines[1]):
+        raise Refused("identifiants du registre attendus : utilisateur puis jeton")
+    return lines[0], lines[1]
+
+
+def main(
+    environ: Mapping[str, str] | None = None,
+    stdin: BinaryIO | None = None,
+    run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+) -> int:
+    environ = os.environ if environ is None else environ
+    stdin = sys.stdin.buffer if stdin is None else stdin
+    # Connexion perdue pendant un déploiement : fildeau va jusqu'au bout (signal hérité).
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    try:
+        args = parse_command(environ.get("SSH_ORIGINAL_COMMAND"))
+        credentials = read_credentials(stdin)
+    except Refused as error:
+        print(f"refusé : {error}", file=sys.stderr)
+        return REFUSED
+    docker_config = tempfile.mkdtemp(prefix="fildeau-registre-")
+    env = {key: value for key, value in environ.items() if key != "SSH_ORIGINAL_COMMAND"}
+    env["DOCKER_CONFIG"] = docker_config
+    try:
+        if credentials is not None:
+            user, token = credentials
+            # Sans shell ; jeton sur l'entrée standard de docker login, jamais en argument.
+            login = run(
+                ["docker", "login", REGISTRY, "--username", user, "--password-stdin"],
+                input=token.encode("ascii"),
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            if login.returncode != 0:
+                print("refusé : connexion au registre impossible", file=sys.stderr)
+                return IMAGE_MISSING
+        # Liste d'arguments, sans shell : la commande a été validée par parse_command.
+        return run([str(FILDEAU), *args], env=env, check=False).returncode
+    finally:
+        shutil.rmtree(docker_config, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

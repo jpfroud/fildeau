@@ -67,13 +67,14 @@ Avant les premières données réelles : stockage des sauvegardes hors du VPS (D
 
 Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro (D-005) ; rester chez OVH, en France (D-008) ; nom OVH du VPS en attendant le domaine du client (D-010) ; stockage externe des sauvegardes reporté, mais obligatoire avant les premières données réelles (D-009) ; JP responsable de maintenance pendant le développement et le pilote (D-013) ; VPS dédié et clé SSH dédiée (D-019) ; partage GStack entre projets désactivé (D-004).
 
-Attendu de JP : compte Direction et première connexion (T063), copie du mot de passe restic, validation de la spec V1 (T064). Hors Fildeau : son accord pour publier la correction de la factory (garde-fou GStack laissé au choix de la personne), prête en local ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
+Attendu de JP : compte Direction et première connexion (T063), copie du mot de passe restic, validation de la spec V1 (T064). Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
 
 ## État des tests et CI
 
 - Workflows : `Starter checks` (socle) et `CI` (`.github/workflows/ci.yml` : `quality`, `unit-integration`, `e2e`, `security`, `build`, gate `CI Success`).
 - PR 2, preuves locales (conteneur Linux) : 301 tests verts, couverture 96 % (`apps` et `deploy/bin` ; `fildeau.py` 93 %) ; ruff, Bandit, shellcheck propres ; `docker compose config` et `caddy validate` (image épinglée) valides ; `gh attestation verify` accepte l'image de `main` et refuse un autre commit.
 - PR 3, preuves locales : 312 tests verts, couverture 96,11 % ; ruff et Bandit propres ; CI verte sur la PR (7 contrôles sur 7) puis sur `main` (run 48879939912).
+- PR 4 (documentation seulement) : CI verte sur la PR (7 contrôles sur 7) puis sur `main` (run 48884973288).
 - Contrôles du socle sous Windows : les lancer avec `PYTHONUTF8=1` (sinon `test_preflight_has_no_uncaught_error` échoue sur l'encodage de la console : défaut de la factory).
 
 Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.

@@ -37,7 +37,8 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker-compose
-    directory: "/"
+    # Base locale (compose.yaml) et dev partagé (deploy/compose.yaml : Caddy, PostgreSQL).
+    directories: ["/", "/deploy"]
     schedule:
       interval: weekly
     ignore:

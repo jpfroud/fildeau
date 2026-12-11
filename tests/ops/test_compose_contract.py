@@ -181,7 +181,7 @@ def test_server_details_stay_out_of_the_public_log(workflow):
     server = steps(workflow, "deploy")["server"]["run"]
     assert '> "$RUNNER_TEMP/server.log" 2>&1' in server
     assert "tee" not in server
-    assert "grep '^RESULT '" in server
+    assert "grep -E '^(RESULT |refusé : )'" in server
 
 
 def test_inputs_and_secrets_never_go_straight_into_scripts():

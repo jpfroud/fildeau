@@ -4,6 +4,7 @@ import io
 import json
 import signal
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -112,14 +113,55 @@ def test_failed_registry_login_stops_before_fildeau():
         f"jp froud\n{TOKEN}\n".encode(),
         b"jpfroud\ncourt\n",
         f"jpfroud\n{TOKEN} $(id)\n".encode(),
+        f"jpfroud\n{TOKEN}\tx\n".encode(),
+        f"jpfroud\n{'x' * 2049}\n".encode(),
         b"\xff\xfe",
         b"x" * 5000,
     ],
 )
-def test_malformed_credentials_are_refused(stdin):
+def test_malformed_credentials_are_refused(stdin, capsys):
     recorder = Recorder()
     assert entry(f"deploy {DIGEST_B}", stdin=stdin, recorder=recorder) == 2
     assert recorder.calls == []
+    # Message fixe : aucune valeur reçue n'est répétée (journal public de la CI).
+    assert TOKEN not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        TOKEN,
+        "ghs_" + "Ab9_-" * 120,  # jeton long (format susceptible de changer)
+        "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJyZXBvIn0.c2lnbmF0dXJl+/=",  # jeton à points
+    ],
+)
+def test_opaque_registry_tokens_are_accepted(token):
+    recorder = Recorder()
+    stdin = f"jpfroud\n{token}\n".encode()
+    assert entry(f"deploy {DIGEST_B}", stdin=stdin, recorder=recorder) == 0
+    (login, kwargs), _ = recorder.calls
+    assert kwargs["input"] == token.encode()
+    assert token not in login
+
+
+def test_refusals_are_logged_on_the_server(monkeypatch):
+    messages = []
+
+    class FakeSyslog:
+        LOG_WARNING = 4
+
+        @staticmethod
+        def openlog(ident):
+            messages.append(("ident", ident))
+
+        @staticmethod
+        def syslog(priority, message):
+            messages.append((priority, message))
+
+    monkeypatch.setitem(sys.modules, "syslog", FakeSyslog)
+    assert entry("compose down -v", recorder=Recorder()) == 2
+    assert messages[0] == ("ident", "deploy-entry")
+    assert messages[1][1].startswith("refusé : ")
 
 
 def test_no_credentials_means_no_registry_login():

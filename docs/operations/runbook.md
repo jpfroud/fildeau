@@ -12,7 +12,7 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 | Version en service | `/srv/fildeau/state/current` (précédente : `state/previous`) |
 | Sauvegardes | dépôt restic `/srv/fildeau/backups/restic` : chaque nuit à 02:30, avant chaque déploiement ; rétention 7 jours, 4 semaines, 12 mois |
 | Test de restauration | chaque dimanche à 03:30, à part, sans toucher au service |
-| Journal | `sudo journalctl -t fildeau` |
+| Journal | `sudo journalctl -t fildeau -t deploy-entry` (`deploy-entry` : refus de la porte SSH du bouton) |
 
 **Copie hors du serveur (D-009)** : pas encore en place. Elle est **obligatoire avant les premières données réelles** ; tant qu'elle manque, une panne du disque emporte aussi les sauvegardes.
 
@@ -69,7 +69,7 @@ Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changem
 
 | Situation | Que faire |
 |---|---|
-| Déploiement en échec | Lire la ligne `RESULT … failed step=<étape>` et `sudo journalctl -t fildeau`. L'ancienne version tourne ; la sauvegarde « avant » est dans restic. Corriger, puis redéployer. |
+| Déploiement en échec | Lire la ligne `RESULT … failed step=<étape>` (ou le motif `refusé : …` de la porte SSH, rien n'a alors été touché) et `sudo journalctl -t fildeau -t deploy-entry`. L'ancienne version tourne ; la sauvegarde « avant » est dans restic. Corriger, puis redéployer. |
 | Service arrêté après une interruption | Si aucun déploiement ne tourne : `fildeau compose up --detach app` relance la version en service, ou `fildeau rollback`. |
 | Certificat non obtenu | `fildeau compose logs --tail 100 caddy`. Premier essai conseillé avec l'environnement de test de Let's Encrypt : ajouter `FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` à `config/.env`, déployer, vérifier, retirer la ligne puis `fildeau compose up --detach caddy`. Si Let's Encrypt refuse le nom du serveur (limites), passer à un nom du domaine du client (D-010) : enregistrement DNS, `FILDEAU_DOMAIN` dans `config/.env`, puis `fildeau compose up --detach`. |
 | Sauvegarde en échec | `systemctl status fildeau-backup`, `sudo journalctl -t fildeau`, place disque (`df -h /srv`). Relancer `fildeau backup`. Aucun déploiement tant qu'elle échoue. |

@@ -46,7 +46,7 @@ Enveloppe de `docker compose` pour l'exploitation manuelle (projet, fichier et i
 
 ## `deploy-entry` (commande forcée SSH de l'utilisateur `deploy`)
 
-Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <clé publique>`. Lit `SSH_ORIGINAL_COMMAND` ; accepte uniquement `deploy sha256:<64 caractères hexadécimaux>` ou `rollback` ; lit sur l'entrée standard deux lignes, l'utilisateur puis le jeton de registre (jamais en argument ; 4 Ko au plus ; rien pour `rollback`), puis `docker login --password-stdin` dans une configuration Docker temporaire supprimée à la fin (échec : code 4) ; appelle `fildeau` sans shell. Tout autre texte : refus, code 2.
+Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <clé publique>`. Lit `SSH_ORIGINAL_COMMAND` ; accepte uniquement `deploy sha256:<64 caractères hexadécimaux>` ou `rollback` ; lit sur l'entrée standard deux lignes, l'utilisateur puis le jeton de registre (jeton opaque : ASCII imprimable sans espace, 20 à 2048 caractères, les jetons d'installation GitHub `ghs_` faisant environ 520 caractères depuis octobre 2026 ; jamais en argument ; 4 Ko au plus ; rien pour `rollback`), puis `docker login --password-stdin` dans une configuration Docker temporaire supprimée à la fin (échec : code 4) ; appelle `fildeau` sans shell. Tout autre texte : refus, code 2, avec un motif fixe qui ne répète aucune valeur reçue, sur la sortie d'erreur (affiché par le bouton) et dans le journal (`journalctl -t deploy-entry`).
 
 ## Codes de sortie
 

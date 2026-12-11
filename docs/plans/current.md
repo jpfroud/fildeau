@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **V1 spécifiée ; livraison L0 (socle durable) en cours. La tranche L0.1 (application et CI) est dans la PR 1 (`001-v1-intervention-complete`), revue GStack faite, CI verte ; fusion sur `main` à faire.** Dernière mise à jour : 11.12.2026 (session Claude Code).
+Étape : **V1 spécifiée ; livraison L0 (socle durable) en cours. L0.1 fusionnée (PR 1), `main` protégée, serveur durci et installé ; PR 2 (exploitation et déploiement) en revue, puis premier déploiement HTTPS.** Dernière mise à jour : 11.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -12,7 +12,7 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 - **GStack 1.110.3.0** global, mode team **required** ; partage d'apprentissages entre projets désactivé. Le garde-fou des commandes destructives (`destructive_guard`) est actif sur le poste : JP le juge inutile et peut le couper lui-même (`docs/engineering/bootstrap.md`) ; l'agent ne le coupe jamais.
 - **Spec Kit 1.5.0** ; constitution 1.0.0 **ratifiée par JP le 11.12.2026**.
 - Dépôt `https://github.com/jpfroud/fildeau` **public**, historique propre (sans document métier).
-- VPS dédié à Fildeau, réinstallé le 11.12.2026 avec la clé SSH `fildeau-ovh` (poste de JP) ; accès SSH par clé vérifié. Durcissement à faire en L0 (fiche « Exploitation » sur le Drive).
+- VPS dédié à Fildeau, réinstallé le 11.12.2026 avec la clé SSH `fildeau-ovh` (poste de JP) ; accès SSH par clé vérifié. Durci (T045 : SSH par clé seulement, pare-feu, mises à jour de sécurité automatiques) et installé (T046 : Docker, restic, utilisateur `deploy`, arborescence `/srv/fildeau`, dépôt restic) ; preuves dans la fiche « Exploitation » du Drive et `.local/`. Base PostgreSQL pas encore initialisée (au premier déploiement).
 
 ## Validations et autorisations de JP (11.12.2026)
 
@@ -23,26 +23,28 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 ## Spec V1 et L0
 
 - Spec : `specs/001-v1-intervention-complete/` (specify, clarify, plan, revue `plan-eng-review`, checklist, tasks, analyze).
-- **L0.1 faite (T001 à T041)**, PR 1 : https://github.com/jpfroud/fildeau/pull/1. Contenu : application Django (comptes, rôles, sessions, journal de sécurité, garde-fous contre toute remise à zéro, empreintes de données, purge), image unique, test de fumée, CI complète, Dependabot.
+- **L0.1 faite et fusionnée (T001 à T042)**, PR 1 : https://github.com/jpfroud/fildeau/pull/1, commit de fusion `36d2e33` ; CI de `main` verte, image `sha-36d2e33…` publiée avec son attestation de provenance.
+- **`main` protégée (T043)** : PR obligatoire, `CI Success` (GitHub Actions) exigé et à jour, administrateurs compris, ni force push ni suppression ; vérifié par l'API : `{"admins":true,"approvals":0,"checks":[{"app_id":15368,"context":"CI Success"}],"deletions":false,"force_push":false,"pr_required":true,"strict":true}`.
+- **PR 2 (T047 à T057)**, exploitation : `deploy/compose.yaml`, Caddy et page de maintenance, commande `fildeau` (deploy, rollback, backup, restore-test, compose), porte SSH `deploy-entry`, minuteries systemd, `bootstrap.sh` (étapes `files` et `deploy-key`), `deploy.yml` (bouton), runbook réécrit.
+- Contenu de L0.1 : application Django (comptes, rôles, sessions, journal de sécurité, garde-fous contre toute remise à zéro, empreintes de données, purge), image unique, test de fumée, CI complète, Dependabot.
 - Revue GStack de la PR 1 (11.12.2026) : aucun point bloquant ; 3 points mineurs corrigés (valeur de `FILDEAU_DATA_PROTECTED` vérifiée strictement, tests des réglages protégés, `create_account` vérifie le compte avant le mot de passe).
 - Preuves locales (conteneur Linux, PostgreSQL 18) : 195 tests verts, couverture 98,9 % (seuil 85 %) ; 4 parcours E2E (téléphone et bureau) ; image construite, test de fumée 21/21 ; Trivy sans vulnérabilité HIGH ou CRITICAL corrigeable ; pip-audit sans vulnérabilité connue ; Bandit, ruff, shellcheck et Gitleaks propres. **CI GitHub verte sur la PR 1** (7 contrôles sur 7, avant les corrections de la revue).
 
-À traiter dans la PR 2 (relevé par la revue de la PR 1) :
+Relevé par la revue de la PR 1, traité dans la PR 2 sauf le dernier point (vérifié au premier déploiement) :
 
 - `deploy.yml` ne déploie qu'un digest dont l'attestation de provenance est vérifiée et dont « CI Success » a réussi pour le commit : l'image de `main` est publiée avant ses contrôles.
 - Empreintes avant et après un déploiement prises application arrêtée : le journal grandit à chaque connexion.
 - Port de l'application non publié sur l'hôte : seul Caddy l'atteint (l'adresse d'origine vient de X-Forwarded-For posé par Caddy).
 - `POSTGRES_DB` laissé à sa valeur par défaut (script `deploy/db-init`).
-- Visibilité du paquet GHCR ; Dependabot `docker-compose` étendu à `/deploy`.
+- Dependabot `docker-compose` étendu à `/deploy`. Paquet GHCR : le serveur le tire avec le jeton du job, qu'il soit public ou privé.
 - Connexion en HTTPS vérifiée de bout en bout (cookie sécurisé, contrôle d'origine CSRF).
 
 ## Prochaines étapes (L0)
 
-1. Fusion de la PR 1 quand « CI Success » est vert sur le dernier commit ; protection de `main` (T042, T043).
-2. Durcir puis installer le serveur (T044 à T046) : lire d'abord la fiche Exploitation du Drive.
-3. PR 2, exploitation (T047 à T058).
-4. Premier déploiement HTTPS, test de restauration, second déploiement, compte Direction créé par JP (T059 à T063).
-5. Validation de la spec V1 par JP (T064).
+1. PR 2 : revue GStack, CI verte, fusion (T058).
+2. Installer les fichiers d'exploitation sur le serveur, environnement GitHub `dev-partage` et clé de déploiement dédiée (T059).
+3. Premier déploiement HTTPS, test de restauration, second déploiement, compte Direction créé par JP (T060 à T063).
+4. Validation de la spec V1 par JP (T064).
 
 Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), `cso` et `qa`.
 
@@ -63,6 +65,7 @@ Attendu de JP : validation de la spec V1 (T064). Hors Fildeau : son accord pour 
 ## État des tests et CI
 
 - Workflows : `Starter checks` (socle) et `CI` (`.github/workflows/ci.yml` : `quality`, `unit-integration`, `e2e`, `security`, `build`, gate `CI Success`).
+- PR 2, preuves locales (conteneur Linux) : 301 tests verts, couverture 96 % (`apps` et `deploy/bin` ; `fildeau.py` 93 %) ; ruff, Bandit, shellcheck propres ; `docker compose config` et `caddy validate` (image épinglée) valides ; `gh attestation verify` accepte l'image de `main` et refuse un autre commit.
 - Contrôles du socle sous Windows : les lancer avec `PYTHONUTF8=1` (sinon `test_preflight_has_no_uncaught_error` échoue sur l'encodage de la console : défaut de la factory).
 
 Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.

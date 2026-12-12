@@ -56,8 +56,12 @@ def _time_input():
     return forms.TimeInput(attrs={"type": "time"}, format="%H:%M")
 
 
-class TimeEntryForm(FieldForm):
-    """Heures d'un jour : un début et une fin, ou une durée (FR-037, D-036)."""
+class HoursForm(forms.Form):
+    """Heures d'un jour : un début et une fin, ou une durée (FR-037, D-036).
+
+    Commun au terrain et aux corrections du bureau (D-047) ; les règles métier sont revérifiées
+    par les services.
+    """
 
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -71,26 +75,6 @@ class TimeEntryForm(FieldForm):
         help_text="En heures : par exemple 1:30 ou 1,5. Sans début ni fin.",
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
-    workers = WorkerField(
-        label="Pour",
-        queryset=get_user_model().objects.none(),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
-        error_messages={"required": "Choisissez au moins un intervenant."},
-    )
-    from_timer = forms.BooleanField(required=False, widget=forms.HiddenInput)
-
-    def __init__(self, *args, intervention, user, **kwargs):
-        super().__init__(*args, **kwargs)
-        field = self.fields["workers"]
-        # Les intervenants affectés qui travaillent encore sur le terrain (D-036).
-        field.queryset = (
-            get_user_model()
-            .objects.filter(
-                assignments__intervention=intervention, is_active=True, is_field_worker=True
-            )
-            .order_by("last_name", "first_name", "username")
-        )
-        field.user = user
 
     def clean_duration(self) -> int | None:
         text = self.cleaned_data["duration"].strip().replace(",", ".")
@@ -133,20 +117,52 @@ class TimeEntryForm(FieldForm):
             raise ValidationError("Indiquez le début et la fin, ou une durée.")
         return cleaned
 
-    def hours(self) -> dict:
+    def times(self) -> dict:
+        """Jour et heures, tels que les services les attendent."""
         data = self.cleaned_data
         return {
             "day": data["day"],
-            "workers": list(data["workers"]),
             "start_time": data["start_time"],
             "end_time": data["end_time"],
             "duration_minutes": data["duration"],
+        }
+
+
+class TimeEntryForm(FieldForm, HoursForm):
+    """Heures du terrain, pour soi et des collègues affectés (FR-037, D-036)."""
+
+    workers = WorkerField(
+        label="Pour",
+        queryset=get_user_model().objects.none(),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
+        error_messages={"required": "Choisissez au moins un intervenant."},
+    )
+    from_timer = forms.BooleanField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, intervention, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["workers"]
+        # Les intervenants affectés qui travaillent encore sur le terrain (D-036).
+        field.queryset = (
+            get_user_model()
+            .objects.filter(
+                assignments__intervention=intervention, is_active=True, is_field_worker=True
+            )
+            .order_by("last_name", "first_name", "username")
+        )
+        field.user = user
+
+    def hours(self) -> dict:
+        data = self.cleaned_data
+        return {
+            **self.times(),
+            "workers": list(data["workers"]),
             "from_timer": data["from_timer"],
         }
 
 
-class MaterialForm(FieldForm):
-    """Une ligne de matériel, jamais de prix (FR-038, D-037)."""
+class MaterialFields(forms.Form):
+    """Une ligne de matériel, jamais de prix (FR-038, D-037) ; commune au terrain et au bureau."""
 
     quantity = forms.CharField(
         label="Quantité",
@@ -180,6 +196,10 @@ class MaterialForm(FieldForm):
         if value != value.quantize(CENTS):
             raise ValidationError("Quantité : deux décimales au plus.")
         return value
+
+
+class MaterialForm(FieldForm, MaterialFields):
+    """Matériel noté sur le terrain."""
 
 
 class PhotoForm(FieldForm):

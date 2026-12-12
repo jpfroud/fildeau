@@ -354,9 +354,9 @@ def test_office_home_shows_the_summary_before_the_week(office, bureau, technicie
     for label in ("À planifier", "Urgentes", "Aujourd'hui", "À reprogrammer", "À facturer"):
         assert label in page, label
     assert f'href="{reverse("planning:to_plan")}"' in page
-    # Pas d'écran avant L4 : compteurs sans lien, aucun écran factice.
-    links = re.findall(r"<a [^>]*>(.*?)</a>", page, flags=re.DOTALL)
-    assert not [text for text in links if "À reprogrammer" in text or "À facturer" in text]
+    # Depuis L4, les deux derniers compteurs mènent à leurs listes (D-049).
+    assert f'href="{reverse("billing:to_reschedule")}"' in page
+    assert f'href="{reverse("billing:to_invoice")}"' in page
 
 
 def test_summary_counts_are_on_the_home_page(office, bureau):

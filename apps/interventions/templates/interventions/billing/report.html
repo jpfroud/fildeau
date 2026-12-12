@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Compte rendu · Demande {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/billing/_back.html" %}
+  <h1>Corriger le compte rendu</h1>
+  {% if intervention.status == "facturee" %}<p class="notice">Cette intervention est facturée : une correction ici ne change pas la facture. Corrigez aussi la facture dans bexio.</p>{% endif %}
+  {% if conflict %}
+    <section class="notice" aria-labelledby="version-actuelle">
+      <h2 id="version-actuelle">Version actuelle</h2>
+      {% if intervention.report_updated_by %}<p class="hint">Modifiée par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
+      <p>{{ intervention.report|default:"(vide)"|linebreaksbr }}</p>
+    </section>
+  {% endif %}
+  <form method="post" class="request-form" novalidate>
+    {% csrf_token %}
+    {% include "interventions/billing/_errors.html" %}
+    {{ form.version }}
+    <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
+    <p class="hint">Le journal garde le texte d'avant et celui d'après.</p>
+    <div class="actions"><button type="submit">Enregistrer le compte rendu</button></div>
+  </form>
+{% endblock %}

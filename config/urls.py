@@ -14,6 +14,7 @@ urlpatterns = [
     path("", include("apps.accounts.urls")),
     path("", include("apps.directory.urls")),
     path("", include("apps.interventions.urls_planning")),
+    path("", include("apps.interventions.urls_billing")),
     path("interventions/", include("apps.interventions.urls")),
     path("mes-interventions/", include("apps.interventions.urls_field")),
     path("pieces-jointes/", include("apps.interventions.urls_attachments")),

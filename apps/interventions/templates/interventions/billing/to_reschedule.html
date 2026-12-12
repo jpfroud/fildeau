@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}À reprogrammer{% endblock %}
+{% block content %}
+  <h1>À reprogrammer</h1>
+  <p>Les interventions que le terrain a mises « À poursuivre ». Reprogrammées avec un jour et au moins un intervenant, elles repassent « Planifiée ».</p>
+  {% if page.object_list %}
+    <p class="hint">Les urgentes d'abord, puis les plus anciennes.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Numéro</th>
+            <th scope="col">Lieu</th>
+            <th scope="col">Motif</th>
+            <th scope="col">Dernier rendez-vous</th>
+            <th scope="col">Intervenants</th>
+            <th scope="col"><span class="visually-hidden">Action</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for intervention in page.object_list %}
+            <tr>
+              <td class="number"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+              <td>{{ intervention.location.building.street_line }}<br><span class="hint">{{ intervention.location.place }}</span></td>
+              <td>{{ intervention.continue_reason_display }}</td>
+              <td>{{ intervention.appointment.label|default:"Sans date" }}</td>
+              <td>{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</td>
+              <td><a class="button secondary" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer<span class="visually-hidden"> la demande {{ intervention.number }}</span></a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "interventions/billing/_pages.html" %}
+  {% else %}
+    <p>Aucune intervention à reprogrammer.</p>
+  {% endif %}
+{% endblock %}

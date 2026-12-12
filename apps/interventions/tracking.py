@@ -1,0 +1,161 @@
+"""Vue de suivi : filtre et colonnes, partagés avec l'export de L5 (US5-7, FR-046, D-050).
+
+L'export de la liste filtrée (L5) reprend ``TrackingForm``, ``filter_interventions``,
+``COLUMNS`` et ``row`` : le fichier aura exactement la liste et les colonnes affichées (CA-8).
+Casse, accents et abréviations des rues ne comptent pas (D-023).
+"""
+
+from dataclasses import dataclass
+
+from django import forms
+from django.db.models import Q
+from django.db.models.functions import Coalesce, TruncDate
+
+from apps.directory import normalize
+from apps.directory.models import Occupancy, Person
+from apps.directory.search import starting_with
+
+from .models import Priority, Status
+
+TO_PROCESS = "a_traiter"
+ALL = "toutes"
+# « À traiter » : tout sauf ce qui est clos (D-050) ; la page le signale.
+HIDDEN_BY_DEFAULT = (Status.FACTUREE, Status.NON_FACTURABLE, Status.ANNULEE)
+STATES = [(TO_PROCESS, "À traiter"), (ALL, "Toutes"), *Status.choices]
+UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
+BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
+DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
+
+COLUMNS = ("Numéro", "Date", "Demandeur", "Adresse et lieu", "État", "Référence de facture")
+
+# Date de l'intervention : premier jour du rendez-vous, sinon jour de réception à Zurich.
+INTERVENTION_DATE = Coalesce("appointment_start_date", TruncDate("created_at"))
+
+
+def _date_field(label):
+    return forms.DateField(
+        label=label,
+        required=False,
+        input_formats=DATE_FORMATS,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        error_messages={"invalid": BAD_DATE},
+    )
+
+
+class TrackingForm(forms.Form):
+    """Filtres de la vue de suivi ; tous facultatifs, lus dans l'adresse de la page."""
+
+    etat = forms.ChoiceField(
+        label="État",
+        choices=STATES,
+        required=False,
+        error_messages={"invalid_choice": UNKNOWN_CHOICE},
+    )
+    demandeur = forms.CharField(label="Demandeur", required=False, max_length=100)
+    du = _date_field("Du")
+    au = _date_field("Au")
+    priorite = forms.ChoiceField(
+        label="Priorité",
+        choices=[("", "Toutes"), *Priority.choices],
+        required=False,
+        error_messages={"invalid_choice": UNKNOWN_CHOICE},
+    )
+    adresse = forms.CharField(
+        label="Adresse",
+        required=False,
+        max_length=200,
+        help_text="Une partie de l'adresse de l'immeuble.",
+    )
+    q = forms.CharField(
+        label="Rechercher",
+        required=False,
+        max_length=100,
+        help_text="Numéro, adresse, demandeur, occupant, contact sur place, référence du bon "
+        "ou de la facture.",
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("du"), cleaned.get("au")
+        if start and end and end < start:
+            self.add_error("au", "La fin de la période doit suivre son début.")
+        return cleaned
+
+
+def _search(text: str) -> Q:
+    """Numéro, références, demandeur, occupant (actuel ou ancien), contact ou adresse."""
+    condition = (
+        Q(number__icontains=text)
+        | Q(work_order_ref__icontains=text)
+        | Q(invoice_ref__icontains=text)
+    )
+    if words := normalize.tokens(text):
+        people = Person.objects.filter(starting_with("name_key", words))
+        lived_there = Occupancy.objects.filter(person__in=people).values("location")
+        condition |= (
+            starting_with("requester__name_key", words)
+            | Q(onsite_contact__in=people)
+            | Q(location__in=lived_there)
+        )
+    if words := normalize.address_tokens(text):
+        condition |= starting_with("location__building__normalized_key", words)
+    return condition
+
+
+def filter_interventions(queryset, filters: dict):
+    """La liste de la vue de suivi, la plus récente d'abord : une seule fonction (CA-8)."""
+    state = filters.get("etat") or TO_PROCESS
+    found = queryset.annotate(intervention_date=INTERVENTION_DATE)
+    if state == TO_PROCESS:
+        found = found.exclude(status__in=HIDDEN_BY_DEFAULT)
+    elif state != ALL:
+        found = found.filter(status=state)
+    if words := normalize.tokens(filters.get("demandeur")):
+        found = found.filter(starting_with("requester__name_key", words))
+    if start := filters.get("du"):
+        found = found.filter(intervention_date__gte=start)
+    if end := filters.get("au"):
+        found = found.filter(intervention_date__lte=end)
+    if priority := filters.get("priorite"):
+        found = found.filter(priority=priority)
+    if words := normalize.address_tokens(filters.get("adresse")):
+        found = found.filter(starting_with("location__building__normalized_key", words))
+    if text := (filters.get("q") or "").strip():
+        found = found.filter(_search(text))
+    return found.select_related("requester", "location__building").order_by(
+        "-intervention_date", "-created_at", "-pk"
+    )
+
+
+def row(intervention) -> tuple[str, ...]:
+    """Valeurs d'une ligne, dans l'ordre de ``COLUMNS`` : affichées, puis exportées (L5)."""
+    location = intervention.location
+    return (
+        intervention.number,
+        f"{intervention.intervention_date:%d.%m.%Y}",
+        intervention.requester.name,
+        f"{location.building}\n{location.place}",
+        intervention.get_status_display(),
+        intervention.invoice_ref,
+    )
+
+
+@dataclass(frozen=True)
+class Tracking:
+    """Filtres lus, et la liste ; aucune liste si un filtre est invalide (D-050)."""
+
+    form: TrackingForm
+    interventions: object = None
+    hides_closed: bool = False
+
+
+def tracked(params, *, queryset) -> Tracking:
+    form = TrackingForm(params)
+    if not form.is_valid():
+        return Tracking(form)
+    state = form.cleaned_data.get("etat") or TO_PROCESS
+    return Tracking(
+        form,
+        filter_interventions(queryset, form.cleaned_data),
+        hides_closed=state == TO_PROCESS,
+    )

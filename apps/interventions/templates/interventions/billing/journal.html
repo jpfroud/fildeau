@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Journal · Demande {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/billing/_back.html" %}
+  <h1>Journal de la demande {{ intervention.number }}</h1>
+  <p class="hint">Toutes les modifications de la demande et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
+  {% if rows %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Journal, défilement horizontal">
+      <table class="journal">
+        <thead>
+          <tr><th scope="col">Date</th><th scope="col">Qui</th><th scope="col">Action</th><th scope="col">Élément</th><th scope="col">Avant</th><th scope="col">Après</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr><td>{{ row.at|date:"d.m.Y H:i" }}</td><td>{{ row.who }}</td><td>{{ row.action }}</td><td>{{ row.field }}</td><td>{{ row.old|linebreaksbr }}</td><td>{{ row.new|linebreaksbr }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "interventions/billing/_pages.html" %}
+  {% else %}
+    <p>Le journal est vide.</p>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,276 @@
+"""Vue de suivi : filtres, recherche, colonnes et pages (T148 ; US5-7, FR-045, FR-046, D-050).
+
+Le filtre et les colonnes sont une seule fonction (``tracking``), que l'export de L5 reprendra :
+le fichier aura exactement la liste et les colonnes affichées (CA-8).
+"""
+
+import re
+from datetime import UTC, date, datetime
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+from apps.directory.models import Occupancy
+from apps.interventions import tracking, views_billing
+from apps.interventions.models import Intervention
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+URL = "/suivi/"
+ROW_NUMBER = re.compile(r'<td class="number"><a href="[^"]+">(\d{4}-\d{4,})</a>')
+
+
+@pytest.fixture
+def office(login_client, bureau):
+    return login_client(bureau)
+
+
+def _planned(bureau, worker, day, status, *, requester, street, number, closing=None, **extra):
+    location = factories.location(factories.building(street=street, number=number))
+    intervention = factories.planned(
+        bureau, [worker], day, requester_=requester, location_=location, **extra
+    )
+    factories.force_status(intervention, status, **(closing or {}))
+    intervention.refresh_from_db()
+    return intervention
+
+
+@pytest.fixture
+def world(bureau, technicien):
+    """Cinq interventions fictives, une par cas de filtre."""
+    alpha = factories.requester("Régie Alpha")
+    beta = factories.requester("Régie Beta SA")
+    gamma = factories.requester("Gérance Gamma", kind="regie")
+    lac = _planned(
+        bureau,
+        technicien,
+        date(2026, 12, 14),
+        "planifiee",
+        requester=alpha,
+        street="Rue du Lac",
+        number="3",
+        work_order_ref="BT-100",
+    )
+    past = factories.person("Camille Occupante")
+    Occupancy.objects.create(
+        location=lac.location,
+        person=past,
+        start_date=date(2020, 1, 1),
+        end_date=date(2025, 6, 30),
+    )
+    contact = factories.person("Dominique Contact")
+    pins = _planned(
+        bureau,
+        technicien,
+        date(2026, 12, 7),
+        "terminee",
+        requester=beta,
+        street="Avenue des Pins",
+        number="12",
+        priority="urgent",
+        onsite_contact=contact,
+        onsite_contact_role="concierge",
+    )
+    billed = _planned(
+        bureau,
+        technicien,
+        date(2026, 12, 1),
+        "facturee",
+        requester=gamma,
+        street="Chemin Vert",
+        number="5",
+        closing={"invoice_ref": "FA-555"},
+    )
+    warranty = _planned(
+        bureau,
+        technicien,
+        date(2026, 11, 30),
+        "non_facturable",
+        requester=gamma,
+        street="Chemin Vert",
+        number="7",
+    )
+    cancelled = factories.intervention(
+        bureau,
+        requester_=alpha,
+        location_=factories.location(factories.building(street="Rue Haute", number="1")),
+    )
+    # Reçue le 21.11 à Zurich (23 h 30 le 20.11 en UTC) : jamais planifiée, puis annulée.
+    Intervention.objects.filter(pk=cancelled.pk).update(
+        created_at=datetime(2026, 11, 20, 23, 30, tzinfo=UTC)
+    )
+    factories.force_status(cancelled, "annulee")
+    return {
+        "lac": lac.number,
+        "pins": pins.number,
+        "billed": billed.number,
+        "warranty": warranty.number,
+        "cancelled": cancelled.number,
+    }
+
+
+def _found(client, **params) -> list[str]:
+    response = client.get(URL, params)
+    assert response.status_code == 200
+    return ROW_NUMBER.findall(response.content.decode())
+
+
+def test_default_shows_what_is_still_to_process(office, world):
+    response = office.get(URL)
+    page = response.content.decode()
+    assert ROW_NUMBER.findall(page) == [world["lac"], world["pins"]]
+    assert "Facturée, Non facturable et Annulée sont masquées" in page
+
+
+def test_all_states_most_recent_first(office, world):
+    assert _found(office, etat="toutes") == [
+        world["lac"],
+        world["pins"],
+        world["billed"],
+        world["warranty"],
+        world["cancelled"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("state", "key"),
+    [
+        ("planifiee", "lac"),
+        ("terminee", "pins"),
+        ("facturee", "billed"),
+        ("non_facturable", "warranty"),
+        ("annulee", "cancelled"),
+    ],
+)
+def test_one_state(office, world, state, key):
+    assert _found(office, etat=state) == [world[key]]
+
+
+def test_requester_part_of_the_name_accents_ignored(office, world):
+    assert _found(office, etat="toutes", demandeur="alpha") == [world["lac"], world["cancelled"]]
+    assert _found(office, etat="toutes", demandeur="GERANCE") == [
+        world["billed"],
+        world["warranty"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("params", "keys"),
+    [
+        ({"du": "2026-12-05", "au": "2026-12-10"}, ["pins"]),
+        ({"du": "2026-12-01"}, ["lac", "pins", "billed"]),
+        ({"au": "2026-11-30"}, ["warranty", "cancelled"]),
+        ({"du": "2026-11-21", "au": "2026-11-21"}, ["cancelled"]),
+        ({"du": "2026-11-20", "au": "2026-11-20"}, []),
+        ({"du": "07.12.2026", "au": "07.12.2026"}, ["pins"]),
+    ],
+)
+def test_period_uses_the_intervention_date_in_zurich(office, world, params, keys):
+    assert _found(office, etat="toutes", **params) == [world[key] for key in keys]
+
+
+def test_priority(office, world):
+    assert _found(office, etat="toutes", priorite="urgent") == [world["pins"]]
+
+
+@pytest.mark.parametrize("typed", ["pins", "Av. des Pins", "avenue des pins 12"])
+def test_address_part_with_street_abbreviations(office, world, typed):
+    assert _found(office, etat="toutes", adresse=typed) == [world["pins"]]
+
+
+@pytest.mark.parametrize(
+    ("typed", "key"),
+    [
+        ("FA-555", "billed"),
+        ("fa-555", "billed"),
+        ("BT-100", "lac"),
+        ("camille", "lac"),
+        ("Dominique", "pins"),
+        ("beta", "pins"),
+        ("rue haute", "cancelled"),
+    ],
+)
+def test_search_numbers_addresses_people_and_references(office, world, typed, key):
+    assert _found(office, etat="toutes", q=typed) == [world[key]]
+
+
+def test_search_by_number(office, world):
+    assert _found(office, etat="toutes", q=world["warranty"]) == [world["warranty"]]
+
+
+def test_columns(office, world):
+    page = office.get(URL, {"etat": "toutes"}).content.decode()
+    headers = re.findall(r'<th scope="col">([^<]+)</th>', page)
+    assert headers == list(tracking.COLUMNS)
+    assert "FA-555" in page and "Urgent" in page and "Avenue des Pins 12" in page
+
+
+@pytest.mark.parametrize(
+    ("params", "field", "message"),
+    [
+        ({"du": "2026-13-45"}, "du", "Date"),
+        ({"au": "hier"}, "au", "Date"),
+        ({"du": "2026-12-10", "au": "2026-12-01"}, "au", "suivre"),
+        ({"etat": "perdue"}, "etat", "choix"),
+        ({"priorite": "haute"}, "priorite", "choix"),
+    ],
+)
+def test_invalid_filter_shows_no_misleading_list(office, world, params, field, message):
+    response = office.get(URL, params)
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert ROW_NUMBER.findall(page) == []
+    assert message in page
+    assert "Aucune liste" in page
+
+
+def test_pages_of_fifty_with_count(office, world, monkeypatch):
+    monkeypatch.setattr(views_billing, "PAGE_SIZE", 2)
+    first = office.get(URL, {"etat": "toutes"}).content.decode()
+    assert "5 interventions" in first
+    assert len(ROW_NUMBER.findall(first)) == 2
+    assert "etat=toutes" in first and "page=2" in first
+    third = office.get(URL, {"etat": "toutes", "page": 3}).content.decode()
+    assert ROW_NUMBER.findall(third) == [world["cancelled"]]
+
+
+def test_no_result(office, world):
+    page = office.get(URL, {"q": "introuvable"}).content.decode()
+    assert "Aucune intervention ne correspond" in page
+
+
+def _queries(client, params) -> int:
+    with CaptureQueriesContext(connection) as queries:
+        assert client.get(URL, params).status_code == 200
+    return len(queries)
+
+
+def test_bounded_number_of_queries(office, world, bureau, technicien):
+    few = _queries(office, {"etat": "toutes"})
+    for number in range(4):
+        _planned(
+            bureau,
+            technicien,
+            date(2026, 12, 2),
+            "terminee",
+            requester=factories.requester(f"Régie {number}"),
+            street="Rue Neuve",
+            number=str(number + 1),
+        )
+    assert _queries(office, {"etat": "toutes"}) == few
+
+
+def test_one_filter_function_for_the_page_and_the_export(office, world):
+    params = {"etat": "toutes", "demandeur": "regie"}
+    form = tracking.TrackingForm(params)
+    assert form.is_valid()
+    found = list(tracking.filter_interventions(Intervention.objects.all(), form.cleaned_data))
+    assert [i.number for i in found] == _found(office, **params)
+    page = office.get(URL, params).content.decode()
+    for intervention in found:
+        cells = tracking.row(intervention)
+        assert len(cells) == len(tracking.COLUMNS)
+        for cell in cells:
+            assert str(cell).split("\n")[0] in page

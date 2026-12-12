@@ -18,7 +18,7 @@ class Suggestion:
     hint: str = ""
 
 
-def _starting_with(field: str, words: list[str]) -> Q:
+def starting_with(field: str, words: list[str]) -> Q:
     """Chaque mot tapé doit commencer un mot de la clé normalisée."""
     condition = Q()
     for word in words:
@@ -34,7 +34,7 @@ def requesters(typed: str):
     words = normalize.tokens(typed)
     if not enough(words):
         return Requester.objects.none()
-    return Requester.objects.filter(_starting_with("name_key", words)).order_by("name_key", "pk")
+    return Requester.objects.filter(starting_with("name_key", words)).order_by("name_key", "pk")
 
 
 def buildings(typed: str):
@@ -42,7 +42,7 @@ def buildings(typed: str):
     if not enough(words):
         return Building.objects.none()
     return (
-        Building.objects.filter(_starting_with("normalized_key", words))
+        Building.objects.filter(starting_with("normalized_key", words))
         .select_related("managing_agency")
         .order_by("normalized_key")
     )
@@ -53,7 +53,7 @@ def persons(typed: str, *, location=None):
     words = normalize.tokens(typed)
     if not enough(words):
         return Person.objects.none()
-    found = Person.objects.filter(_starting_with("name_key", words))
+    found = Person.objects.filter(starting_with("name_key", words))
     if location is None:
         return found.order_by("name_key", "pk")
     lives_here = Occupancy.objects.filter(person=OuterRef("pk"), location=location)
@@ -66,7 +66,7 @@ def locations(building, *, floor: str = "", designation: str = ""):
     if floor_key := normalize.floor_key(floor):
         found = found.filter(floor_key__startswith=floor_key)
     if words := normalize.designation_key(designation).split():
-        found = found.filter(_starting_with("designation_key", words))
+        found = found.filter(starting_with("designation_key", words))
     return found.order_by("kind", "floor_key", "designation_key", "pk")
 
 

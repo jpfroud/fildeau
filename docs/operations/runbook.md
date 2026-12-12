@@ -9,7 +9,7 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 - **Sauvegarder** : automatique chaque nuit et avant chaque déploiement, copiée hors du serveur. Une alerte par e-mail arrive si une sauvegarde échoue ou manque depuis 26 h, ou si l'application ne répond plus depuis 5 minutes. À la demande : `fildeau backup --tag <motif>`.
 - **Vérifier la restauration** : automatique chaque dimanche depuis la copie hors du serveur (`restore-test`), sans toucher aux données en service. À la demande : `fildeau restore-test`.
 - **Restaurer pour de vrai** : seulement avec ton accord explicite, en deux temps, jamais par un agent seul (« Restauration réelle »). Serveur perdu : « Restauration complète sur un nouveau serveur », chemin jamais répété en entier (essai proposé sur un serveur temporaire, coût à accepter).
-- **Fichiers du serveur** (`deploy/`) : le bouton ne livre que l'image. Après une fusion qui change `deploy/` (par exemple `compose.yaml` en L6), lancer l'étape `files` (commande en tête de `deploy/server/bootstrap.sh`), puis appliquer comme dit dans « Secrets » (dernier point).
+- **Fichiers du serveur** (`deploy/`) : le bouton ne livre que l'image. Après une fusion qui change `deploy/` (par exemple `compose.yaml` en L6), lancer l'étape `files` (commande en tête de `deploy/server/bootstrap.sh`), puis appliquer comme dit dans « Secrets » (dernier point). Pour la PR 14 : `files`, puis `fildeau compose up --detach app`, qui crée le volume `/tmp` de l'application (`fildeau_tmp`).
 - **Ce qu'il ne faut jamais faire** : voir « Interdits ». Nom du serveur, adresse et accès : fiche « Exploitation » du Drive privé.
 
 ## Vue d'ensemble
@@ -17,7 +17,7 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 | Élément | Où |
 |---|---|
 | Services | `deploy/compose.yaml` : Caddy (HTTPS automatique, page de maintenance), application, PostgreSQL 18 |
-| Données | `/srv/fildeau/data/` (base, fichiers, certificats), montages de l'hôte : aucun volume Docker |
+| Données | `/srv/fildeau/data/` (base, fichiers, certificats), montages de l'hôte : aucun volume Docker pour les données. Seul volume Docker : `fildeau_tmp`, le `/tmp` de l'application (fichiers temporaires des envois, sur le disque, jamais sauvegardé, D-067) |
 | Configuration et secrets | `/srv/fildeau/config/.env` et `restic-password` (0600, hors Git) |
 | Version en service | `/srv/fildeau/state/current` (précédente : `state/previous`) |
 | Sauvegardes | dépôt restic `/srv/fildeau/backups/restic` : chaque nuit à 02:30, avant chaque déploiement ; rétention 7 jours, 4 semaines, 12 mois |
@@ -116,7 +116,7 @@ Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changem
 - **Mot de passe restic** : sans lui, les sauvegardes sont illisibles. JP le copie une fois dans son gestionnaire de mots de passe : `sudo cat /srv/fildeau/config/restic-password`. Ne jamais le coller dans une conversation ni un ticket.
 - **Clé de déploiement de la CI** : secrets `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` de l'environnement GitHub `dev-partage` (réservé à `main`). Côté serveur, elle ne peut lancer que `deploy sha256:…` ou `rollback`. Remplacement : nouvelle clé dans le secret, puis `bootstrap.sh deploy-key '<clé publique>'`, qui remplace l'ancienne.
 - **Clés S3 de la copie hors du serveur** (`config/offsite.env`) et **adresses de signal** (`config/monitor.env`) : saisies au clavier par `offsite-setup` et `monitor-setup`, jamais collées dans une conversation. Perdues : en créer de nouvelles (espace client OVHcloud, Healthchecks.io) et relancer la commande.
-- Mise à jour des fichiers d'exploitation du serveur depuis `main` : commande en tête de `deploy/server/bootstrap.sh` (étape `files`). **Le bouton de déploiement ne livre que l'image** : cette étape suit toute modification de `deploy/` fusionnée sur `main` (`compose.yaml`, `Caddyfile`, commande `fildeau`, timers). Si `Caddyfile` a changé : `fildeau compose restart caddy` ensuite (quelques secondes d'interruption). Si le service `app` de `compose.yaml` a changé (par exemple ses limites de mémoire et ses droits, D-067) : `fildeau compose up --detach app` recrée l'application avec les nouveaux réglages (quelques secondes d'interruption), ou le prochain déploiement par le bouton le fait.
+- Mise à jour des fichiers d'exploitation du serveur depuis `main` : commande en tête de `deploy/server/bootstrap.sh` (étape `files`). **Le bouton de déploiement ne livre que l'image** : cette étape suit toute modification de `deploy/` fusionnée sur `main` (`compose.yaml`, `Caddyfile`, commande `fildeau`, timers). Si `Caddyfile` a changé : `fildeau compose restart caddy` ensuite (quelques secondes d'interruption). Si le service `app` de `compose.yaml` a changé (par exemple ses limites de mémoire et ses droits, D-067) : `fildeau compose up --detach app` recrée l'application avec les nouveaux réglages (quelques secondes d'interruption), ou le prochain déploiement par le bouton le fait. Depuis la PR 14, cette commande crée aussi, la première fois, le volume `fildeau_tmp` monté sur `/tmp` (sur le disque, hors de la limite de mémoire) ; la commande `fildeau` n'admet que ce volume Docker.
 
 ## Incidents
 

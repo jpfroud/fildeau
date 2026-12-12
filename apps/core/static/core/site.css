@@ -260,3 +260,23 @@ dl.details dd { margin: 0; }
 .pagination a { min-height: 44px; display: inline-flex; align-items: center; }
 
 .history { margin-top: 2rem; }
+
+/* Logo de l'entreprise en tête (FR-052) : décoratif, à côté du nom. */
+.brand { gap: 0.5rem; }
+.brand img { max-height: 2.25rem; max-width: 8rem; width: auto; object-fit: contain; }
+
+/* Pièces jointes d'une demande */
+.attachments { list-style: none; padding: 0; margin: 0 0 1rem; }
+.attachments > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.attachments > li form { margin: 0; }
+.attachments .removed { color: var(--muted); }
+.attachments .name { flex: 1 1 14rem; overflow-wrap: anywhere; }
+input[type="file"] { min-height: 44px; max-width: 100%; }
+.logo-preview { max-height: 4rem; max-width: 12rem; vertical-align: middle; border: 1px solid var(--border); }

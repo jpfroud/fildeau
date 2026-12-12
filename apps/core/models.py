@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 
@@ -41,3 +42,28 @@ class AuditEntry(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("Une entrée de journal n'est jamais supprimée.")
+
+
+class SiteSettings(models.Model):
+    """Réglages de l'entreprise (FR-052) : une seule ligne, identifiant 1.
+
+    Créée au premier enregistrement de /reglages/, jamais à la lecture.
+    """
+
+    company_name = models.CharField("nom de l'entreprise", max_length=100)
+    logo = models.FileField("logo", max_length=200, blank=True)
+
+    class Meta:
+        verbose_name = "réglages"
+        verbose_name_plural = "réglages"
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="core_sitesettings_single_row"),
+        ]
+
+    def __str__(self) -> str:
+        return self.company_name
+
+    @property
+    def logo_version(self) -> str:
+        """Change avec chaque logo (nom généré) : l'adresse du logo peut être gardée en cache."""
+        return self.logo.name.rsplit("/", 1)[-1].split(".", 1)[0][:12] if self.logo else ""

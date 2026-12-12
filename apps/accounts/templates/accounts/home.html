@@ -11,7 +11,10 @@
     </div>
   {% endif %}
   {% if user.role == "direction" %}
-    <p><a class="button secondary" href="{% url 'accounts:list' %}">Gérer les comptes</a></p>
+    <div class="actions">
+      <a class="button secondary" href="{% url 'accounts:list' %}">Gérer les comptes</a>
+      <a class="button secondary" href="{% url 'site_settings' %}">Réglages de l'entreprise</a>
+    </div>
   {% endif %}
   <p><a href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></p>
 {% endblock %}

@@ -3,12 +3,15 @@
 {% block content %}
   {% if intervention %}<p><a href="{% url 'interventions:detail' intervention.number %}">← Demande {{ intervention.number }}</a></p>{% endif %}
   <h1>{{ title }}</h1>
-  <form method="post" class="request-form" novalidate>
+  <form method="post" class="request-form" novalidate{% if attachment_form %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
-    {% if form.non_field_errors %}
-      <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
-    {% elif form.errors %}
+    {% if form.non_field_errors or attachment_form.non_field_errors %}
+      <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% for error in attachment_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    {% elif form.errors or attachment_form.errors %}
       <div class="errors" role="alert"><p>La demande n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+    {% endif %}
+    {% if attachment_form.sent_files %}
+      <p class="notice">Joignez à nouveau vos fichiers : le navigateur ne les garde pas quand la page revient avec une erreur.</p>
     {% endif %}
     {% if intervention %}<input type="hidden" name="version" value="{{ form.version.value }}">{% endif %}
 
@@ -35,6 +38,15 @@
       <div class="field{% if form.priority.errors %} has-error{% endif %}">{{ form.priority.as_field_group }}</div>
       <div class="field{% if form.work_order_ref.errors %} has-error{% endif %}">{{ form.work_order_ref.as_field_group }}</div>
     </fieldset>
+
+    {% if attachment_form %}
+      <fieldset class="section">
+        <legend>Pièces jointes</legend>
+        <p class="hint">Facultatives : elles peuvent aussi être ajoutées plus tard, sur la fiche de la demande.</p>
+        <div class="field{% if attachment_form.work_order_file.errors %} has-error{% endif %}">{{ attachment_form.work_order_file.as_field_group }}</div>
+        <div class="field{% if attachment_form.documents.errors %} has-error{% endif %}">{{ attachment_form.documents.as_field_group }}</div>
+      </fieldset>
+    {% endif %}
 
     <fieldset class="section">
       <legend>Facture</legend>

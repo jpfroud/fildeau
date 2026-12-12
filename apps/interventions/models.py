@@ -5,7 +5,10 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
+
+MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 
 
 class Priority(models.TextChoices):
@@ -130,3 +133,81 @@ class Intervention(models.Model):
     def bill_to(self) -> Requester:
         """Destinataire de la facture : le demandeur par défaut (US2-3)."""
         return self.invoice_recipient or self.requester
+
+
+class AttachmentKind(models.TextChoices):
+    BON = "bon", "Bon de travail"
+    PHOTO = "photo", "Photo"  # à partir de L3 (photos du terrain)
+    DOCUMENT = "document", "Document"
+
+
+class Attachment(models.Model):
+    """Pièce jointe d'une intervention : PDF ou image de 20 Mo au plus (FR-026, D-026).
+
+    Jamais supprimée : un retrait efface le fichier du disque et garde la ligne (FR-028).
+    Servie seulement par la vue qui vérifie les droits (FR-027), jamais sous /media/.
+    """
+
+    intervention = models.ForeignKey(
+        Intervention,
+        verbose_name="intervention",
+        on_delete=models.PROTECT,
+        related_name="attachments",
+    )
+    file = models.FileField("fichier", max_length=200)
+    original_name = models.CharField("nom d'origine", max_length=120)
+    content_type = models.CharField("type", max_length=30)
+    size = models.PositiveIntegerField("taille (octets)")
+    sha256 = models.CharField("empreinte SHA-256", max_length=64)
+    kind = models.CharField("nature", max_length=10, choices=AttachmentKind.choices)
+    visible_to_field = models.BooleanField(
+        "visible par le technicien",
+        help_text="Décochée par défaut pour le bon, cochée pour les autres documents (D-020).",
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ajoutée par",
+        on_delete=models.PROTECT,
+        related_name="uploaded_attachments+",
+    )
+    uploaded_at = models.DateTimeField("ajoutée le", default=timezone.now)
+    removed_at = models.DateTimeField("retirée le", null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retirée par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="removed_attachments+",
+    )
+
+    class Meta:
+        verbose_name = "pièce jointe"
+        verbose_name_plural = "pièces jointes"
+        ordering = ["uploaded_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=AttachmentKind.values),
+                name="interventions_attachment_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(content_type__in=sorted(EXTENSIONS)),
+                name="interventions_attachment_content_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(size__gt=0) & Q(size__lte=MAX_ATTACHMENT_SIZE),
+                name="interventions_attachment_size_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(removed_at__isnull=True, removed_by__isnull=True)
+                | Q(removed_at__isnull=False, removed_by__isnull=False),
+                name="interventions_attachment_removal_complete",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.original_name
+
+    @property
+    def is_removed(self) -> bool:
+        return self.removed_at is not None

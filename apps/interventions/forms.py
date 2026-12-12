@@ -12,7 +12,8 @@ from apps.directory import services as directory
 from apps.directory.forms import clean_postal_code
 from apps.directory.models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
-from .models import ContactRole, Priority
+from . import attachments
+from .models import AttachmentKind, ContactRole, Priority
 
 KIND_CHOICES = [("", "Choisir…"), *RequesterKind.choices]
 GONE = "{} n'est plus dans le répertoire : recherchez-le à nouveau."
@@ -255,3 +256,87 @@ class RequestUpdateForm(RequestForm):
             "work_order_ref": intervention.work_order_ref,
             "version": intervention.version,
         }
+
+
+# Pièces jointes ----------------------------------------------------------------------------
+
+ACCEPTED_FILES = "application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+FILES_HINT = "PDF ou image JPEG, PNG ou WebP ; 20 Mo au plus par fichier."
+
+
+class MultipleFileInput(forms.FileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    """Plusieurs fichiers dans un seul champ ; liste vide si aucun."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"accept": ACCEPTED_FILES}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        items = data if isinstance(data, (list, tuple)) else [data]
+        return [super(MultipleFileField, self).clean(item, initial) for item in items if item]
+
+
+class AttachmentForm(forms.Form):
+    """Bon de travail et autres documents (FR-025, FR-026), reconnus d'après leur contenu.
+
+    Rien n'est écrit sur le disque tant que tous les fichiers de l'envoi ne sont pas acceptés.
+    """
+
+    work_order_file = forms.FileField(
+        label="Bon de travail",
+        required=False,
+        help_text=f"{FILES_HINT} Non visible par le technicien, sauf si vous le décidez.",
+        widget=forms.FileInput(attrs={"accept": ACCEPTED_FILES}),
+    )
+    documents = MultipleFileField(
+        label="Autres documents",
+        required=False,
+        help_text=f"{FILES_HINT} Visibles par le technicien, sauf si vous le décidez.",
+    )
+
+    def __init__(self, *args, require_file: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.require_file = require_file
+
+    def clean(self):
+        cleaned = super().clean()
+        uploads = []
+        if work_order := cleaned.get("work_order_file"):
+            uploads.append(("work_order_file", AttachmentKind.BON, work_order))
+        uploads += [("documents", AttachmentKind.DOCUMENT, d) for d in cleaned.get("documents", [])]
+        if len(uploads) > attachments.MAX_FILES:
+            raise ValidationError(f"Envoyez {attachments.MAX_FILES} fichiers au plus à la fois.")
+        if self.require_file and not uploads:
+            raise ValidationError("Choisissez au moins un fichier.")
+        checked = []
+        for name, kind, uploaded in uploads:
+            try:
+                checked.append((kind, uploaded, attachments.check(uploaded)))
+            except ValidationError as error:
+                self.add_error(name, error)
+        cleaned["files"] = checked
+        return cleaned
+
+    @property
+    def sent_files(self) -> bool:
+        """Des fichiers ont été envoyés : le navigateur ne les garde pas si la page revient."""
+        return self.is_bound and bool(self.files)
+
+
+class LaterWorkOrderForm(AttachmentForm):
+    """Ajout sur la fiche : le bon reçu plus tard et sa référence (FR-025, US2-7)."""
+
+    work_order_ref = forms.CharField(
+        label="Référence du bon",
+        required=False,
+        max_length=100,
+        help_text="Facultative ; remplace la référence actuelle si vous en saisissez une.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, require_file=True, **kwargs)
+        self.order_fields(["work_order_file", "work_order_ref", "documents"])

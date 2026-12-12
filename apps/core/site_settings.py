@@ -11,7 +11,7 @@ from django.db import transaction
 
 from .audit import record
 from .models import SiteSettings
-from .uploads import IMAGES, MEGABYTE, check_file, generated_name
+from .uploads import IMAGES, MEGABYTE, check_file, generated_name, save_upload
 
 MAX_LOGO_SIZE = 2 * MEGABYTE
 LOGO_FOLDER = "reglages"
@@ -75,9 +75,7 @@ def save_settings(data: dict, *, actor) -> bool:
     new_logo = ""
     try:
         if data.get("logo"):
-            logo = data["logo"]
-            logo.seek(0)
-            new_logo = default_storage.save(generated_name(LOGO_FOLDER, data["checked_logo"]), logo)
+            new_logo = save_upload(generated_name(LOGO_FOLDER, data["checked_logo"]), data["logo"])
             current.logo = new_logo
             _journal("logo", "", "remplacé" if old_logo else "ajouté", actor=actor)
             changed.append("logo")

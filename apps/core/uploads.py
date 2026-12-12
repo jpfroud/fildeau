@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
 from django.utils import timezone
 from PIL import Image
 
@@ -128,3 +129,16 @@ def content_type_for(stored_name: str) -> str:
 def generated_name(folder: str, checked: CheckedFile) -> str:
     """Chemin sous MEDIA_ROOT : dossier, année, nom aléatoire et extension du type reconnu."""
     return f"{folder}/{timezone.localdate():%Y}/{uuid.uuid4().hex}{checked.extension}"
+
+
+def save_upload(name: str, uploaded) -> str:
+    """Écrit le fichier sous ce nom généré ; un fichier à moitié écrit (disque plein) est effacé.
+
+    Django n'efface pas un fichier dont l'écriture échoue en cours de route.
+    """
+    uploaded.seek(0)
+    try:
+        return default_storage.save(name, uploaded)
+    except Exception:
+        default_storage.delete(name)
+        raise

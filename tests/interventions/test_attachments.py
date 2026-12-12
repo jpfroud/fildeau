@@ -3,9 +3,12 @@
 FR-025, FR-026, FR-028, CA-2, US2-5 à US2-7, D-020, D-026. Fichiers fictifs seulement.
 """
 
+import errno
 import hashlib
+import os
 
 import pytest
+from django.core.files.storage import FileSystemStorage
 from django.urls import reverse
 
 from apps.core.models import AuditEntry
@@ -249,3 +252,20 @@ def test_unchanged_visibility_writes_no_journal(office, request_, bureau):
     attachment = attachments.add_attachment(request_, files.pdf(), kind="bon", actor=bureau)
     office.post(reverse("attachments:visibility", args=[attachment.pk]), {"visible": "0"})
     assert not AuditEntry.objects.filter(action="attachment.visibility").exists()
+
+
+def test_a_half_written_file_is_erased(request_, bureau, media, monkeypatch):
+    """Disque plein pendant l'écriture : Django laisse le début du fichier, Fildeau l'efface."""
+
+    def disk_full(storage, name, content):
+        path = storage.path(name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as partial:
+            partial.write(files.PDF[:5])
+        raise OSError(errno.ENOSPC, "plus de place sur le disque")
+
+    monkeypatch.setattr(FileSystemStorage, "_save", disk_full)
+    with pytest.raises(OSError):
+        attachments.add_attachment(request_, files.pdf(), kind="bon", actor=bureau)
+    assert files.stored_files(media) == []
+    assert not Attachment.objects.exists()

@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
-from apps.core.uploads import CheckedFile, check_file, generated_name
+from apps.core.uploads import CheckedFile, check_file, generated_name, save_upload
 
 from .access import interventions_visible_to
 from .models import MAX_ATTACHMENT_SIZE, Attachment, AttachmentKind
@@ -27,14 +27,20 @@ def check(uploaded) -> CheckedFile:
 
 
 def attachments_visible_to(user):
-    """Pièces jointes que cette personne peut ouvrir (L1 : Bureau et Direction)."""
-    return Attachment.objects.filter(intervention__in=interventions_visible_to(user))
+    """Pièces jointes que cette personne peut ouvrir.
+
+    Le bureau : toutes celles des demandes qu'il voit. Les autres (technicien, à partir de L2) :
+    seulement celles marquées « visible par le technicien » et non retirées (D-020).
+    """
+    queryset = Attachment.objects.filter(intervention__in=interventions_visible_to(user))
+    if user.is_authenticated and user.allows("office"):
+        return queryset
+    return queryset.filter(visible_to_field=True, removed_at__isnull=True)
 
 
 def add_attachment(intervention, uploaded, *, kind, actor, checked=None) -> Attachment:
     checked = checked or check(uploaded)
-    uploaded.seek(0)
-    name = default_storage.save(generated_name(FOLDER, checked), uploaded)
+    name = save_upload(generated_name(FOLDER, checked), uploaded)
     try:
         with transaction.atomic():
             attachment = Attachment.objects.create(

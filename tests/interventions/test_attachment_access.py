@@ -10,6 +10,7 @@ import pytest
 from django.urls import get_resolver, reverse
 
 from apps.interventions import attachments
+from apps.interventions.models import Intervention
 from tests import factories, files
 
 pytestmark = pytest.mark.django_db
@@ -83,3 +84,21 @@ def test_file_name_is_sanitised(login_client, bureau, sent):
     header = _serve(login_client(bureau), attachment)["Content-Disposition"]
     assert not re.search(r'[\r\n\\/"\u202e]', header.split("filename", 1)[1].strip('="'))
     assert header.endswith('.pdf"') or header.endswith(".pdf")
+
+
+def test_without_office_rights_only_visible_attachments_are_open(technicien, bureau, monkeypatch):
+    """Filet pour L2 : le technicien qui verra ses interventions ne verra pas le bon caché."""
+    request_ = factories.intervention(bureau)
+    hidden = attachments.add_attachment(request_, files.pdf("bon.pdf"), kind="bon", actor=bureau)
+    shown = attachments.add_attachment(
+        request_, files.image("plan.png"), kind="document", actor=bureau
+    )
+    removed = attachments.add_attachment(
+        request_, files.image("ancien.png"), kind="document", actor=bureau
+    )
+    attachments.remove_attachment(removed, actor=bureau)
+    monkeypatch.setattr(
+        attachments, "interventions_visible_to", lambda user: Intervention.objects.all()
+    )
+    assert list(attachments.attachments_visible_to(technicien)) == [shown]
+    assert set(attachments.attachments_visible_to(bureau)) == {hidden, shown, removed}

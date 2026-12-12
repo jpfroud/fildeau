@@ -211,7 +211,3 @@ class Attachment(models.Model):
     @property
     def is_removed(self) -> bool:
         return self.removed_at is not None
-
-    @property
-    def is_image(self) -> bool:
-        return self.content_type.startswith("image/")

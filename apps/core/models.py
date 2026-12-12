@@ -44,9 +44,6 @@ class AuditEntry(models.Model):
         raise ValueError("Une entrée de journal n'est jamais supprimée.")
 
 
-DEFAULT_COMPANY_NAME = "Fildeau"
-
-
 class SiteSettings(models.Model):
     """Réglages de l'entreprise (FR-052) : une seule ligne, identifiant 1.
 

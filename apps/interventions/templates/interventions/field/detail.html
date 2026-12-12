@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Intervention {{ intervention.number }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'field:planning' %}?semaine={{ intervention.appointment_start_date|date:'Y-m-d' }}">← Mon planning</a></p>
+  <h1>Intervention {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</h1>
+  <p>{{ intervention.field_status_display }}</p>
+  <dl class="details">
+    <dt>Rendez-vous</dt>
+    <dd>{{ intervention.appointment.label }}</dd>
+    <dt>Lieu</dt>
+    <dd>{{ intervention.location.building }}<br>{{ intervention.location.place }}</dd>
+    <dt>Contact sur place</dt>
+    <dd>{% if intervention.onsite_contact %}{{ intervention.onsite_contact.name }} <span class="hint">· {{ intervention.get_onsite_contact_role_display }}</span>{% if intervention.onsite_contact.phone %}<br><a href="tel:{{ intervention.onsite_contact.phone|cut:' ' }}">{{ intervention.onsite_contact.phone }}</a>{% endif %}{% else %}Aucun{% endif %}</dd>
+    <dt>Description</dt>
+    <dd>{{ intervention.description|linebreaksbr }}</dd>
+    <dt>Intervenants</dt>
+    <dd>{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if assignment.worker_id == user.pk %} (vous){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+  </dl>
+  <section aria-labelledby="documents">
+    <h2 id="documents">Documents</h2>
+    {% if files %}
+      <ul class="attachments">
+        {% for attachment in files %}
+          <li><a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a> <span class="hint">{{ attachment.get_kind_display }} · {{ attachment.size|filesizeformat }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun document.</p>
+    {% endif %}
+  </section>
+{% endblock %}

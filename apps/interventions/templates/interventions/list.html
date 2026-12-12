@@ -25,7 +25,7 @@
               <td>{{ intervention.requester.name }}</td>
               <td>{{ intervention.description|truncatechars:80 }}</td>
               <td>{{ intervention.created_at|date:"d.m.Y" }}</td>
-              <td>{{ intervention.get_status_display }}</td>
+              <td>{{ intervention.get_status_display }}{% if intervention.appointment %}<br><span class="hint">{{ intervention.appointment.label }}</span>{% endif %}</td>
             </tr>
           {% endfor %}
         </tbody>

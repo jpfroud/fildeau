@@ -36,12 +36,6 @@ logout_view = access_policy("authenticated")(LogoutView.as_view())
 
 
 @access_policy("authenticated")
-@require_http_methods(["GET"])
-def home(request):
-    return render(request, "accounts/home.html")
-
-
-@access_policy("authenticated")
 @require_http_methods(["GET", "POST"])
 def password_change(request):
     user = request.user

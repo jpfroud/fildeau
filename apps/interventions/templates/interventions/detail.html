@@ -4,7 +4,10 @@
   <p><a href="{% url 'interventions:list' %}">← Demandes</a></p>
   <h1>Demande {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</h1>
   <p>{{ intervention.get_status_display }} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
-  <p><a class="button" href="{% url 'interventions:update' intervention.number %}">Modifier</a></p>
+  <div class="actions">
+    {% if plannable %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
+    <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
+  </div>
 
   {% if other_occupant %}
     <div class="notice" role="note">
@@ -14,6 +17,10 @@
   {% endif %}
 
   <dl class="details">
+    <dt>Rendez-vous</dt>
+    <dd>{{ intervention.appointment.label|default:"Pas encore planifiée" }}</dd>
+    <dt>Intervenants</dt>
+    <dd>{% for assignment in workers %}{{ assignment.worker.display_name }}{% if not assignment.worker.is_active %} <span class="hint">(compte désactivé)</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
     <dt>Demandeur</dt>
     <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a> <span class="hint">· {{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %} · {{ intervention.requester.phone }}{% endif %}</span></dd>
     <dt>Lieu</dt>

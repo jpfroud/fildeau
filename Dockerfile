@@ -4,6 +4,10 @@
 
 FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
+# Base de l'image finale : Debian 13 « distroless », sans shell ni gestionnaire de paquets
+# (glibc, OpenSSL, zlib, zstd, bibliothèques C et C++, certificats, fuseaux horaires).
+FROM gcr.io/distroless/cc-debian13:latest@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a AS distroless
+
 FROM python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
@@ -19,22 +23,51 @@ COPY apps ./apps
 RUN /app/.venv/bin/python -m compileall -q config apps \
     && FILDEAU_STATIC_ROOT=/app/staticfiles /app/.venv/bin/python manage.py collectstatic --noinput -v 0
 
-FROM python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS runtime
+# Fichiers de l'image finale, préparés ici avec un shell qu'elle n'a pas : CPython de l'image
+# officielle, bibliothèques absentes de la base, utilisateur et dossier des fichiers envoyés.
+FROM python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS runtime-files
+COPY --from=distroless /etc/passwd /etc/group /rootfs/etc/
+# pip est inutile à l'exécution (environnement installé par uv) : retiré de l'image, comme les
+# fichiers de compilation. Modules compilés retirés : ceux dont les bibliothèques ne sont pas
+# dans l'image (SQLite, ncurses, readline, Berkeley DB, GDBM, Tk, libuuid ; l'application
+# n'utilise que PostgreSQL et uuid fonctionne sans _uuid) et ceux des tests de CPython.
+RUN python -m pip uninstall --yes --quiet pip \
+    && rm -rf /usr/local/lib/python3.14/ensurepip/_bundled /usr/local/include \
+       /usr/local/lib/pkgconfig /usr/local/bin/python*-config \
+    && cd /usr/local/lib/python3.14/lib-dynload \
+    && rm _curses*.so _dbm.*.so _gdbm.*.so _sqlite3.*.so _tkinter.*.so _uuid.*.so \
+       readline.*.so _test*.so _ctypes_test.*.so _xxtestfuzz.*.so xx*.so
+# Bibliothèques chargées par les modules restants et absentes de la base (bz2, ctypes, lzma) :
+# copiées avec leur licence et leur fiche dpkg, pour que Trivy et l'inventaire (SBOM) les voient.
+# Paramètres régionaux C.UTF-8 (données de la glibc, même version que la base) : LANG garde
+# le même effet qu'avec l'image python officielle.
+RUN set -eu; \
+    mkdir -p /rootfs/var/lib/dpkg/status.d; \
+    for package in libbz2-1.0 libffi8 liblzma5; do \
+        dpkg-query --status "$package" > "/rootfs/var/lib/dpkg/status.d/$package"; \
+        for file in $(dpkg-query --listfiles "$package"); do \
+            case "$file" in */lib/*.so*|*/doc/*/copyright) cp -a --parents "$file" /rootfs ;; esac; \
+        done; \
+    done; \
+    cp -a --parents /usr/lib/locale/C.utf8 /rootfs
+# Utilisateur de l'application (uid et gid 10001, propriétaire des fichiers envoyés sur le
+# serveur) ajouté à ceux de la base.
+RUN echo 'fildeau:x:10001:10001::/nonexistent:/usr/sbin/nologin' >> /rootfs/etc/passwd \
+    && echo 'fildeau:x:10001:' >> /rootfs/etc/group \
+    && mkdir -p /rootfs/data/media \
+    && chown 10001:10001 /rootfs/data/media
+
+FROM distroless AS runtime
 ARG FILDEAU_VERSION=unknown
 ENV PATH="/app/.venv/bin:${PATH}" \
+    LANG=C.UTF-8 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     FILDEAU_VERSION=${FILDEAU_VERSION} \
     FILDEAU_STATIC_ROOT=/app/staticfiles \
     FILDEAU_MEDIA_ROOT=/data/media
-# pip est inutile à l'exécution (environnement installé par uv) : retiré de l'image.
-RUN python -m pip uninstall --yes --quiet pip \
-    && rm -rf /usr/local/lib/python3.14/ensurepip/_bundled \
-    && groupadd --system --gid 10001 fildeau \
-    && useradd --system --uid 10001 --gid fildeau --no-create-home --home-dir /nonexistent \
-       --shell /usr/sbin/nologin fildeau \
-    && mkdir -p /data/media \
-    && chown fildeau:fildeau /data/media
+COPY --from=runtime-files /usr/local /usr/local
+COPY --from=runtime-files /rootfs /
 WORKDIR /app
 # Code en lecture seule pour l'application (propriétaire root).
 COPY --from=build /app /app

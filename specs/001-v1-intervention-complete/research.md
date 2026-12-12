@@ -4,7 +4,7 @@ Recherches du 11.12.2026 (PyPI, Docker Hub, GitHub, Public Suffix List consulté
 
 ## R1. Versions
 
-- **Décision** : Python 3.14 (`python:3.14-slim-trixie`, 3.14.11), Django **5.2.20** (LTS, support jusqu'en avril 2028), PostgreSQL **18** (18.7), Caddy **2.11** (2.11.9), psycopg 3.3, gunicorn 27, django-axes 9.1 (compatible Django 5.2), whitenoise 6.12, uv pour le verrouillage. Images épinglées par digest, mises à jour par Dependabot.
+- **Décision** : Python 3.14 (`python:3.14-slim-trixie`, 3.14.11 ; image d'exécution distroless Debian 13 depuis T112), Django **5.2.20** (LTS, support jusqu'en avril 2028), PostgreSQL **18** (18.7), Caddy **2.11** (2.11.9), psycopg 3.3, gunicorn 27, django-axes 9.1 (compatible Django 5.2), whitenoise 6.12, uv pour le verrouillage. Images épinglées par digest, mises à jour par Dependabot.
 - **Raison** : Django 5.2.20 déclare Python 3.10 à 3.14 ; PostgreSQL 18 a un an de correctifs alors que 19.0 vient de sortir ; versions LTS ou stables maintenues (constitution V).
 - **Alternatives** : Django 6.1 (plus récent mais support court, la LTS suivante 6.2 est attendue en 2027 : migration prévue au backlog) ; Python 3.15 (non déclaré par Django 5.2) ; PostgreSQL 19.0 (trop récent pour des données durables).
 

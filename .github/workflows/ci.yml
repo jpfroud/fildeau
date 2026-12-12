@@ -285,17 +285,18 @@ jobs:
         env:
           REF: ${{ steps.ref.outputs.ref }}
         run: docker pull "$REF"
+      # Bloquant même sans correctif : la politique interdit ignore-unfixed comme mécanisme
+      # global (docs/security/policy.md). Une faille sans correctif ne passe que par une
+      # exception écrite, motivée et datée (docs/security/controls.md, SEC-05 et SEC-08).
       - name: Vulnérabilités et secrets de l'image (Trivy)
         env:
           REF: ${{ steps.ref.outputs.ref }}
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             -v "$RUNNER_TEMP/trivy-cache:/root/.cache" "$TRIVY_IMAGE" image --no-progress \
-            --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$REF"
-      # La politique interdit ignore-unfixed comme mécanisme global (docs/security/policy.md) :
-      # ce relevé montre aussi les failles sans correctif, chacune soumise à une décision
-      # explicite avec échéance (docs/security/controls.md, SEC-08). Non bloquant tant que ces
-      # décisions sont en attente ; le passage ci-dessus bloque dès qu'un correctif existe.
+            --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "$REF"
+      # Tableau lisible dans le résumé du job, avec la version corrigée quand elle existe ;
+      # affiché aussi quand le contrôle bloquant ci-dessus échoue.
       - name: Relevé des failles élevées et critiques, même sans correctif (visible, non bloquant)
         if: ${{ !cancelled() && steps.ref.outputs.ref != '' }}
         env:

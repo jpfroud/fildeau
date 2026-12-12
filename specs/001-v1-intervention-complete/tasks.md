@@ -11,7 +11,7 @@ description: "Tâches de la V1 : L0 à L4 détaillées, L5 et L6 esquissées"
 
 **Tests**: demandés. TDD pour les garde-fous, les droits, les sessions et la commande `fildeau` : les tests sont écrits d'abord et doivent échouer avant l'implémentation.
 
-**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. **L2 (US3) est détaillée** depuis le 12.12.2026 (T093) : une PR, puis la mise en service. **L3 (US4) est détaillée** depuis le 12.12.2026 (T095) : une PR, une QA GStack, puis la mise en service. **L4 (US5) est détaillée** depuis le 12.12.2026 (T097) : une PR, puis la mise en service. La User Story 6 et la clôture (L6) sont esquissées et seront détaillées au début de chaque livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
+**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. **L2 (US3) est détaillée** depuis le 12.12.2026 (T093) : une PR, puis la mise en service. **L3 (US4) est détaillée** depuis le 12.12.2026 (T095) : une PR, une QA GStack, puis la mise en service. **L4 (US5) est détaillée** depuis le 12.12.2026 (T097) : une PR, puis la mise en service. **L5 (US6) est détaillée** depuis le 12.12.2026 (T099) : une PR, puis la mise en service. La clôture (L6) est esquissée et sera détaillée au début de sa livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -326,13 +326,39 @@ Détaillée le 12.12.2026 (T097). Une seule PR (une revue GStack), en petites tr
 
 ---
 
-## Phase 8: User Story 6 - Exporter la liste et le rapport d'intervention (Priority: P6) — L5 (esquisse)
+## Phase 8: User Story 6 - Exporter la liste et le rapport d'intervention (Priority: P6) — L5
 
 **Goal**: exports tableur et CSV de la liste filtrée, rapport PDF (spec §US6).
 
-**Independent Test**: les exports contiennent exactement la liste filtrée et le PDF tous les éléments prévus (SC-009).
+**Independent Test**: filtrer la vue de suivi sur « Terminée » et un mois, exporter en tableur et en CSV, comparer avec la liste affichée ; produire le PDF d'une intervention avec photos (spec §US6) ; les exports contiennent exactement la liste filtrée et le PDF tous les éléments prévus (SC-009).
 
-- [ ] T099 [US6] Détailler les tâches de L5 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (bibliothèques système de WeasyPrint dans l'image)
+Détaillée le 12.12.2026 (T099). Une seule PR (une revue GStack), en petites tranches : tests d'abord, puis implémentation. Choix proposés par l'agent et consignés (D-052 à D-056) : bibliothèque du rapport PDF (D-052, ADR-0003 : ReportLab, en pur Python, à la place de WeasyPrint et de ses bibliothèques système, pour garder l'image minimale sans faille élevée ni critique), export de la liste filtrée (D-053), CSV pour Excel en français et cellules neutralisées (D-054), contenu du rapport (D-055), exports journalisés (D-056) ; routes dans `contracts/routes.md`. Nouvelle app `apps/exports`, qui dépend de `interventions` et jamais l'inverse (`tests/test_boundaries.py`). Aucune migration : `LAST_DEPLOYED` reste l'état en service (L4, `interventions` `0005_billing`), vérifié au début de la livraison. Toutes les nouvelles routes sont `office` : aucune nouvelle route mixte, donc le test qui réserve `office_or_field` à l'ouverture d'une pièce jointe reste tel quel. Pas de `qa` GStack à ce jalon (prévue en L3 et L6) : les E2E et le parcours de l'agent dans un vrai navigateur, en local, en tiennent lieu.
+
+- [x] T099 [US6] Détailler les tâches de L5 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (bibliothèque du PDF et image : D-052, ADR-0003)
+
+### Tranche L5 — tests écrits d'abord ⚠️
+
+> Écrire ces tests d'abord et vérifier qu'ils ÉCHOUENT avant l'implémentation.
+
+- [x] T158 [P] [US6] Tests des fichiers de la liste (D-053, D-054) : cellules qui commencent par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot neutralisées par une apostrophe, les autres inchangées ; CSV en UTF-8 avec BOM, point-virgule, fins de ligne CRLF, champs avec `;`, `"` ou saut de ligne entre guillemets, accents intacts ; tableur : une ligne d'en-têtes (`tracking.COLUMNS`), dates réelles affichées JJ.MM.AAAA, retour à la ligne de « Adresse et lieu », aucune formule, propriétés du document sans nom de personne ; noms des fichiers sans donnée personnelle dans `tests/exports/test_spreadsheet.py`
+- [x] T159 [P] [US6] Tests de l'export de la liste (US6-1, US6-4, FR-048, CA-8, SC-009, D-053) : mêmes filtres que `/suivi/` (« À traiter » par défaut, « Toutes », un statut, demandeur, période, priorité, adresse, recherche), toutes les pages (plus de 50 interventions), même ordre, mêmes colonnes et mêmes valeurs que l'écran (`tracking.tracked`, `tracking.COLUMNS`, `tracking.row`), cellules neutralisées ; filtre invalide ⇒ retour au suivi avec le message, aucun fichier ; liste vide ⇒ en-têtes seuls ; `Cache-Control: no-store`, `Content-Disposition` avec `suivi-AAAA-MM-JJ` ; nombre de requêtes borné ; boutons de la vue de suivi seulement quand la liste est valide et non vide, avec les filtres affichés ; journal (D-056) dans `tests/exports/test_list_export.py`
+- [x] T160 [P] [US6] Tests du rapport PDF (US6-2, FR-049, B-36, SC-009, D-055), texte et images relus avec pypdf : nom et logo de l'entreprise, numéro, état vu du terrain, demandeur, lieu, référence du bon, rendez-vous, intervenants, description, heures par intervenant et par jour (lignes retirées exclues, totaux par intervenant et total), matériel actif, compte rendu, photos visibles seulement (une photo masquée ou retirée n'y est jamais ; nombre d'images) ; jamais de prix, de référence de facture, de « Facturée », « Non facturable » ou « À facturer », de motif de clôture, de coordonnées ni de journal ; accents et caractères suisses ; balises des textes rendues telles quelles (ni image ni lien injectés) ; textes très longs sur plusieurs pages ; logo ou photo illisibles ⇒ rapport produit quand même, avec une mention ; intervention sans saisie ; `no-store`, `rapport-AAAA-NNNN.pdf` ; journal (D-056) dans `tests/exports/test_report.py` et `tests/exports/test_pdf.py`
+- [x] T161 [P] [US6] Tests de droits (US6-3, FR-004, FR-005, CA-4, SC-004) : un technicien, affecté ou non, reçoit 403 sur les trois routes, en GET comme en POST, par adresse directe, sans fichier ni entrée de journal ; Bureau et Direction obtiennent les fichiers ; aucune nouvelle route mixte (`office_or_field` toujours réservé à l'ouverture d'une pièce jointe) ; `apps/exports` dépend de `interventions`, jamais l'inverse, dans `tests/exports/test_export_rights.py`, `tests/test_access_inventory.py` et `tests/test_boundaries.py`
+- [x] T162 [P] [US6] Test de fumée de l'image : l'image finale produit un vrai PDF (police embarquée, accents, photo JPEG) et un tableur, sans base de données, dans `scripts/smoke_image.py`
+- [x] T163 [US6] Parcours E2E (bureau 1280×800, téléphone 390×844), suite du scénario de L4 : le technicien termine au téléphone une intervention avec heures, matériel, compte rendu et une photo ; le bureau ouvre « À facturer », puis le suivi filtré sur « Terminée » et le mois courant ; il exporte la liste en tableur et en CSV, chaque fichier est relu et comparé à l'écran ; il produit le rapport PDF de l'intervention, relu (numéro, demandeur, description, heures, matériel, compte rendu, une photo) ; le technicien reçoit 403 sur les trois adresses ; contrôle d'accessibilité axe de la vue de suivi avec ses boutons et de la fiche avec « Rapport PDF », aux deux tailles, dans `tests/e2e/test_exports.py`
+
+### Tranche L5 — implémentation
+
+- [x] T164 [US6] Bibliothèques (D-052, ADR-0003) : `reportlab` et `openpyxl` (exécution), `pypdf` (tests) dans `pyproject.toml` et `uv.lock` ; police DejaVu Sans (normale et grasse) du paquet Debian `fonts-dejavu-core`, avec sa licence et sa provenance, dans `apps/exports/fonts/` ; `*.ttf` binaire dans `.gitattributes` ; aucune bibliothèque système ajoutée à l'image (Trivy local)
+- [x] T165 [US6] Export de la liste : `apps/exports/spreadsheet.py` (neutralisation, CSV, tableur), `apps/exports/views.py` et `apps/exports/urls.py` (espace `exports`, inclus dans `config/urls.py`), app déclarée dans `config/settings.py` ; boutons « Exporter » de `apps/interventions/templates/interventions/billing/tracking.html` (FR-048, D-053, D-054, D-056)
+- [x] T166 [US6] Rapport PDF : données du rapport dans `apps/exports/report.py` (lignes actives, photos visibles réduites, logo et nom des réglages) et mise en page dans `apps/exports/pdf.py` (ReportLab, textes échappés, en-tête, pied de page « page x sur y ») ; bouton « Rapport PDF » et mention des photos sur `apps/interventions/templates/interventions/detail.html` ; libellés du journal dans `apps/interventions/views_billing.py` (FR-049, D-055, D-056)
+- [ ] T167 [US6] Documentation : `contracts/routes.md` (routes de L5), `plan.md` (L5, dépendances), Assumptions de la spec, `docs/project/decisions.md` (D-052 à D-056), `docs/adr/0003-rapport-pdf.md`, `docs/security/controls.md` (SEC-04, SEC-05, SEC-11) ; ouvrir la PR, une seule revue GStack (`/gstack-review`) dans un contexte indépendant, corriger chaque point critique avec un test, fusionner quand `CI Success` est vert ; résultat dans `docs/plans/current.md`
+
+### Mise en service de L5
+
+- [ ] T168 [US6] Déployer par le bouton (même image que la CI ; sauvegarde vérifiée et répétition de la migration par `fildeau`) ; vérifier `RESULT deploy ok`, `/healthz` (nouvelle version) et que les nouvelles adresses renvoient vers la connexion, sans lire de données ; `LAST_DEPLOYED` à l'état de L5 dans `tests/test_data_intact.py` (inchangé : L5 n'a pas de migration) ; preuves dans `docs/plans/current.md`
+
+**Checkpoint L5**: le bureau exporte la liste filtrée (tableur et CSV identiques à l'écran, cellules neutralisées) et produit le rapport PDF d'une intervention (photos visibles, ni prix ni donnée de facturation) ; le technicien n'obtient aucun export (tests négatifs) ; l'image reste sans faille élevée ni critique ; déployée par le bouton après une sauvegarde vérifiée
 
 ---
 
@@ -372,7 +398,7 @@ Détaillée le 12.12.2026 (T097). Une seule PR (une revue GStack), en petites tr
 - Dans US3 : tests (T113–T119) → implémentation (T094 d'abord, puis T120–T125) → T126 (PR) → T127 (déploiement).
 - Dans US4 : tests (T128–T134) → implémentation (T096 d'abord, puis T135–T140) → T141 (QA) → T142 (déploiement).
 - Dans US5 : tests (T143–T151) → implémentation (T098 d'abord, puis T152–T155) → T156 (PR) → T157 (déploiement).
-- US6 : après US5 (même parcours métier), détaillée au début de sa livraison.
+- Dans US6 : tests (T158–T163) → implémentation (T164 d'abord, puis T165 et T166) → T167 (PR) → T168 (déploiement).
 - Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client (fait le 12.12.2026) ; T111 avant les premières données réelles (décidée sur délégation de JP, faite le 12.12.2026) ; T112 (image minimale) à la suite de T111 ; T102 en L6.
 
 ### User Story Dependencies
@@ -394,6 +420,7 @@ Détaillée le 12.12.2026 (T097). Une seule PR (une revue GStack), en petites tr
 - L1 : tests T066 à T074, puis T083 à T086 (fichiers distincts) ; T078 et T080 en parallèle de T079 une fois T075 à T077 faits.
 - L2 : tests T113 à T119 (fichiers distincts) ; T122 et T123 en parallèle une fois T094, T120 et T121 faits ; T124 à tout moment.
 - L4 : tests T143 à T151 (fichiers distincts) ; T153 et T154 en parallèle une fois T098 et T152 faits.
+- L5 : tests T158 à T162 (fichiers distincts) ; T165 et T166 en parallèle une fois T164 fait.
 
 ---
 

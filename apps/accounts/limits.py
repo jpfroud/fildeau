@@ -14,6 +14,12 @@ compte s'est déjà connecté (cookie d'appareil signé) échappe à ces deux li
 attaquant ne peut pas empêcher la personne de se connecter depuis ses appareils habituels.
 Ce cookie ne vaut plus après une fermeture des sessions ou une réinitialisation du mot de
 passe par la Direction (``sessions_revoked_at``).
+
+Limites connues : un cookie d'appareil copié depuis le navigateur rend à son détenteur la
+seule limite d'axes pour ce compte (5 échecs par adresse) ; il est signé, HttpOnly, envoyé
+à la seule page de connexion et expire après 90 jours. Le comptage n'est pas atomique : des
+essais simultanés peuvent dépasser un seuil d'autant de requêtes que le serveur en traite
+à la fois (12), une fois par période.
 """
 
 from datetime import UTC, datetime

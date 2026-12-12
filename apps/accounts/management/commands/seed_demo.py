@@ -11,6 +11,8 @@ DEMO_ACCOUNTS = [
     ("direction.demo", Role.DIRECTION, "Direction"),
     ("bureau.demo", Role.BUREAU, "Bureau"),
     ("technicien.demo", Role.TECHNICIEN, "Technicien"),
+    # Second intervenant : une intervention à deux se planifie dans les tests E2E (CA-3).
+    ("technicien2.demo", Role.TECHNICIEN, "Technicien 2"),
 ]
 
 

@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
+from django.db.migrations.loader import MigrationLoader
 
 from apps.core.guards import backwards_steps, data_protected
 
@@ -93,9 +94,13 @@ def test_backward_migration_is_refused_when_protected(protected, app, target):
         call_command("migrate", app, target, "--plan")
 
 
+def _latest(app: str) -> str:
+    return MigrationLoader(connection).graph.leaf_nodes(app)[0][1]
+
+
 def test_forward_migration_is_allowed_when_protected(protected):
     _run("migrate", "--plan")
-    _run("migrate", "core", "0001", "--plan")
+    _run("migrate", "core", _latest("core"), "--plan")
 
 
 def test_backward_migration_plan_runs_on_a_local_database(unprotected):
@@ -103,6 +108,11 @@ def test_backward_migration_plan_runs_on_a_local_database(unprotected):
 
 
 def test_backwards_steps_lists_undone_migrations():
-    assert backwards_steps(connection, "core", "zero") == ["core.0001_initial"]
-    assert backwards_steps(connection, "core", "0001") == []
+    undone = backwards_steps(connection, "core", "zero")
+    # Les plus récentes d'abord, jusqu'à la première.
+    assert undone == sorted(undone, reverse=True)
+    assert undone[-1] == "core.0001_initial"
+    assert "core.0002_sitesettings" in undone
+    assert backwards_steps(connection, "core", "0001") == undone[:-1]
+    assert backwards_steps(connection, "core", _latest("core")) == []
     assert backwards_steps(connection, "core", "9999") == []

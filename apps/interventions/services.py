@@ -176,6 +176,29 @@ def submit_request(data: dict, *, actor) -> Intervention:
     )
 
 
+@transaction.atomic
+def set_work_order_ref(intervention, reference: str, *, actor) -> bool:
+    """Référence du bon reçu plus tard, sur la même intervention (FR-025, US2-7)."""
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    reference = reference.strip()
+    if not reference or current.work_order_ref == reference:
+        return False
+    before = current.work_order_ref
+    current.work_order_ref = reference
+    current.version += 1
+    current.save(update_fields=["work_order_ref", "version", "updated_at"])
+    record(
+        "intervention.update",
+        actor=actor,
+        object_type="intervention",
+        object_id=current.pk,
+        field="work_order_ref",
+        old_value=before,
+        new_value=reference,
+    )
+    return True
+
+
 def _shown(intervention, name, value) -> str:
     return directory.display_value(intervention, name, value)
 

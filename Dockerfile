@@ -43,5 +43,8 @@ LABEL org.opencontainers.image.title="fildeau" \
       org.opencontainers.image.revision="${FILDEAU_VERSION}"
 USER 10001:10001
 EXPOSE 8000
+# Fils d'exécution (gthread) : l'envoi lent d'un fichier de 20 Mo depuis un téléphone n'arrête
+# pas le processus au bout du délai (D-028) ; 3 processus × 4 fils.
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", \
+     "--worker-class", "gthread", "--threads", "4", \
      "--timeout", "60", "--graceful-timeout", "30", "--no-control-socket"]

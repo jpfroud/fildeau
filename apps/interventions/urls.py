@@ -1,6 +1,6 @@
 from django.urls import path, register_converter
 
-from . import views
+from . import views, views_attachments
 
 
 class NumberConverter:
@@ -24,4 +24,5 @@ urlpatterns = [
     path("nouvelle/", views.create, name="create"),
     path("<numero:number>/", views.detail, name="detail"),
     path("<numero:number>/modifier/", views.update, name="update"),
+    path("<numero:number>/pieces-jointes/", views_attachments.add, name="attachments_add"),
 ]

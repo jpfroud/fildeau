@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Réglages{% endblock %}
+{% block content %}
+  <h1>Réglages de l'entreprise</h1>
+  <p class="hint">Le nom et le logo s'affichent en tête des pages, une fois connecté. La page de connexion reste neutre.</p>
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="errors" role="alert"><p>Les réglages ne sont pas enregistrés : corrigez les éléments signalés.</p></div>
+    {% endif %}
+    {% if form.logo.value or form.errors.logo %}
+      <p class="notice">Joignez à nouveau le logo : le navigateur ne le garde pas quand la page revient avec une erreur.</p>
+    {% endif %}
+    <div class="field{% if form.company_name.errors %} has-error{% endif %}">{{ form.company_name.as_field_group }}</div>
+    {% if current.logo %}
+      <p>Logo actuel : <img src="{% url 'site_logo' %}?v={{ current.logo_version }}" alt="Logo actuel" class="logo-preview"></p>
+    {% endif %}
+    <div class="field{% if form.logo.errors %} has-error{% endif %}">{{ form.logo.as_field_group }}</div>
+    {% if current.logo %}<div class="field">{{ form.remove_logo.as_field_group }}</div>{% endif %}
+    <div class="actions"><button type="submit">Enregistrer</button></div>
+  </form>
+{% endblock %}

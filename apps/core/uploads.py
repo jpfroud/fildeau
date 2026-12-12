@@ -1,0 +1,130 @@
+"""Contrôle des fichiers envoyés : type reconnu sur le contenu, taille, nom (FR-026, D-026).
+
+Le type annoncé par le navigateur et l'extension ne sont jamais crus : un PDF commence par
+« %PDF- », une image est reconnue par Pillow. L'extension du nom doit correspondre au
+contenu (une image nommée « bon.pdf » est refusée). Le fichier est enregistré sous un nom
+généré ; le nom d'origine, assaini, ne sert qu'à l'affichage et au téléchargement.
+"""
+
+import hashlib
+import unicodedata
+import uuid
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from PIL import Image
+
+MEGABYTE = 1024 * 1024
+PDF = "application/pdf"
+IMAGES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+# Extensions admises pour chaque type, et celle des fichiers enregistrés.
+EXTENSIONS = {
+    PDF: (".pdf",),
+    "image/jpeg": (".jpg", ".jpeg"),
+    "image/png": (".png",),
+    "image/webp": (".webp",),
+}
+NAME_LENGTH = 100
+_FORBIDDEN_IN_NAMES = set('"<>:|?*')
+
+
+@dataclass(frozen=True)
+class CheckedFile:
+    content_type: str
+    size: int
+    sha256: str
+    original_name: str
+
+    @property
+    def extension(self) -> str:
+        return EXTENSIONS[self.content_type][0]
+
+
+def _sniff(uploaded, name: str, *, images_only: bool) -> str | None:
+    """Type reconnu sur le contenu ; les images ne sont jamais décodées (en-têtes seulement)."""
+    uploaded.seek(0)
+    if not images_only and uploaded.read(5) == b"%PDF-":
+        return PDF
+    uploaded.seek(0)
+    too_large = ValidationError(f"L'image « {name} » est trop grande (dimensions).")
+    try:
+        # Seuls ces trois formats sont essayés : aucun autre décodeur de Pillow n'est exposé.
+        with Image.open(uploaded, formats=list(IMAGES)) as image:
+            # Au-delà de la limite de Pillow (environ 89 millions de points) : refusée. Pillow
+            # le signale seulement par un avertissement ; ici, c'est un refus explicite.
+            if image.width * image.height > Image.MAX_IMAGE_PIXELS:
+                raise too_large
+            found = image.format
+            image.verify()
+    except Image.DecompressionBombError:
+        raise too_large from None
+    except ValidationError:
+        raise
+    except Exception:  # noqa: BLE001 — tout défaut de lecture : ce n'est pas une image admise.
+        return None
+    finally:
+        uploaded.seek(0)
+    return IMAGES.get(found)
+
+
+def _digest(uploaded) -> str:
+    uploaded.seek(0)
+    digest = hashlib.sha256()
+    for chunk in uploaded.chunks():
+        digest.update(chunk)
+    uploaded.seek(0)
+    return digest.hexdigest()
+
+
+def safe_name(name: str) -> str:
+    """Nom d'affichage sans chemin, caractères de contrôle ni guillemets, 100 caractères au plus."""
+    base = str(name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    kept = "".join(
+        char
+        for char in base
+        if not unicodedata.category(char).startswith("C") and char not in _FORBIDDEN_IN_NAMES
+    )
+    kept = " ".join(kept.split())
+    stem, dot, extension = kept.rpartition(".")
+    if not dot:
+        stem, extension = kept, ""
+    stem = stem.strip(" .")[:NAME_LENGTH] or "document"
+    return f"{stem}.{extension.lower()}" if extension else stem
+
+
+def check_file(uploaded, *, max_size: int, images_only: bool = False) -> CheckedFile:
+    """Fichier accepté, ou ValidationError en français simple."""
+    name = safe_name(uploaded.name)
+    size = uploaded.size or 0
+    limit = f"{max_size // MEGABYTE} Mo"
+    if size == 0:
+        raise ValidationError(f"Le fichier « {name} » est vide.")
+    if size > max_size:
+        raise ValidationError(f"Le fichier « {name} » dépasse {limit}.")
+    content_type = _sniff(uploaded, name, images_only=images_only)
+    if content_type is None:
+        if images_only:
+            raise ValidationError(f"« {name} » n'est pas une image PNG, JPEG ou WebP.")
+        raise ValidationError(
+            f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP."
+        )
+    if PurePosixPath(name.lower()).suffix not in EXTENSIONS[content_type]:
+        raise ValidationError(
+            f"Le nom du fichier « {name} » ne correspond pas à son contenu "
+            f"({'PDF' if content_type == PDF else 'image'}) : vérifiez le fichier choisi."
+        )
+    return CheckedFile(content_type, size, _digest(uploaded), name)
+
+
+def content_type_for(stored_name: str) -> str:
+    """Type d'un fichier enregistré : son extension vient du contenu reconnu à l'envoi."""
+    suffix = PurePosixPath(stored_name).suffix.lower()
+    found = (kind for kind, suffixes in EXTENSIONS.items() if suffixes[0] == suffix)
+    return next(found, "application/octet-stream")
+
+
+def generated_name(folder: str, checked: CheckedFile) -> str:
+    """Chemin sous MEDIA_ROOT : dossier, année, nom aléatoire et extension du type reconnu."""
+    return f"{folder}/{timezone.localdate():%Y}/{uuid.uuid4().hex}{checked.extension}"

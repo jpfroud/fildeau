@@ -159,6 +159,7 @@ jobs:
           uv run python manage.py seed_demo
           uv run python manage.py collectstatic --noinput -v 0
           uv run gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --daemon \
+            --worker-class gthread --threads 4 \
             --pid "$RUNNER_TEMP/gunicorn.pid" --error-logfile "$RUNNER_TEMP/gunicorn.log" --no-control-socket
           for _ in $(seq 1 30); do
             curl -fsS -H "Host: localhost" http://127.0.0.1:8000/healthz && exit 0

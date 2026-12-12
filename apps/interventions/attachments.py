@@ -1,0 +1,121 @@
+"""Pièces jointes : ajout, visibilité et retrait (FR-025 à FR-028, D-020, D-026).
+
+Chaque action est journalisée sur l'intervention (le journal d'une demande se lit d'une seule
+requête). Le fichier est écrit sous un nom généré ; si l'enregistrement échoue ensuite, il
+est effacé aussitôt. Un retrait efface le fichier seulement après la validation de la
+transaction : en cas d'échec, la pièce et son fichier restent intacts.
+"""
+
+from django.core.files.storage import default_storage
+from django.db import transaction
+from django.utils import timezone
+
+from apps.core.audit import record
+from apps.core.uploads import CheckedFile, check_file, generated_name
+
+from .access import interventions_visible_to
+from .models import MAX_ATTACHMENT_SIZE, Attachment, AttachmentKind
+
+FOLDER = "pieces-jointes"
+MAX_FILES = 10
+YES_NO = {True: "oui", False: "non"}
+
+
+def check(uploaded) -> CheckedFile:
+    """Contenu reconnu (PDF ou image JPEG, PNG, WebP) et 20 Mo au plus, ou ValidationError."""
+    return check_file(uploaded, max_size=MAX_ATTACHMENT_SIZE)
+
+
+def attachments_visible_to(user):
+    """Pièces jointes que cette personne peut ouvrir (L1 : Bureau et Direction)."""
+    return Attachment.objects.filter(intervention__in=interventions_visible_to(user))
+
+
+def add_attachment(intervention, uploaded, *, kind, actor, checked=None) -> Attachment:
+    checked = checked or check(uploaded)
+    uploaded.seek(0)
+    name = default_storage.save(generated_name(FOLDER, checked), uploaded)
+    try:
+        with transaction.atomic():
+            attachment = Attachment.objects.create(
+                intervention=intervention,
+                file=name,
+                original_name=checked.original_name,
+                content_type=checked.content_type,
+                size=checked.size,
+                sha256=checked.sha256,
+                kind=kind,
+                # Bon réservé au bureau par défaut, autres documents visibles (D-020).
+                visible_to_field=kind != AttachmentKind.BON,
+                uploaded_by=actor,
+            )
+            record(
+                "attachment.add",
+                actor=actor,
+                object_type="intervention",
+                object_id=intervention.pk,
+                field=kind,
+                new_value=checked.original_name,
+            )
+    except Exception:
+        default_storage.delete(name)
+        raise
+    return attachment
+
+
+def add_all(intervention, checked_files, *, actor) -> list[Attachment]:
+    """Fichiers déjà contrôlés ; un échec efface aussi ceux de cet envoi déjà écrits."""
+    added: list[Attachment] = []
+    try:
+        for kind, uploaded, checked in checked_files:
+            added.append(
+                add_attachment(intervention, uploaded, kind=kind, actor=actor, checked=checked)
+            )
+    except Exception:
+        for attachment in added:
+            default_storage.delete(attachment.file.name)
+        raise
+    return added
+
+
+@transaction.atomic
+def set_visibility(attachment, visible: bool, *, actor) -> bool:
+    """Case « visible par le technicien » (D-020) ; journalisée avec avant et après."""
+    attachment = Attachment.objects.select_for_update().get(pk=attachment.pk)
+    if attachment.is_removed or attachment.visible_to_field == visible:
+        return False
+    before = attachment.visible_to_field
+    attachment.visible_to_field = visible
+    attachment.save(update_fields=["visible_to_field"])
+    record(
+        "attachment.visibility",
+        actor=actor,
+        object_type="intervention",
+        object_id=attachment.intervention_id,
+        field=attachment.original_name[:100],
+        old_value=YES_NO[before],
+        new_value=YES_NO[visible],
+    )
+    return True
+
+
+@transaction.atomic
+def remove_attachment(attachment, *, actor) -> bool:
+    """Retrait d'une pièce ajoutée par erreur (FR-028) : la ligne et le journal restent."""
+    attachment = Attachment.objects.select_for_update().get(pk=attachment.pk)
+    if attachment.is_removed:
+        return False
+    attachment.removed_at = timezone.now()
+    attachment.removed_by = actor
+    attachment.save(update_fields=["removed_at", "removed_by"])
+    record(
+        "attachment.remove",
+        actor=actor,
+        object_type="intervention",
+        object_id=attachment.intervention_id,
+        field=attachment.kind,
+        new_value=attachment.original_name,
+    )
+    name = attachment.file.name
+    transaction.on_commit(lambda: default_storage.delete(name))
+    return True

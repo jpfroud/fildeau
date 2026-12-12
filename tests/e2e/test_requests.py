@@ -13,6 +13,8 @@ import pytest
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
+from tests import files
+
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
@@ -150,3 +152,109 @@ def test_technician_sees_neither_requests_nor_directory(page: Page, screen: str)
     for path in ("/interventions/", "/interventions/nouvelle/", "/repertoire/"):
         response = page.goto(f"{BASE_URL}{path}")
         assert response is not None and response.status == 403, path
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_attachments_of_a_request(page: Page, screen: str, tmp_path):
+    """Bon et document joints à la saisie, visibilité, refus expliqués, retrait (US2-5 à US2-7)."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    work_order = tmp_path / f"bon-{token}.pdf"
+    work_order.write_bytes(files.PDF)
+    plan = tmp_path / f"plan-{token}.png"
+    plan.write_bytes(files.image_bytes("PNG"))
+    heavy = tmp_path / "gros.pdf"
+    heavy.write_bytes(files.PDF + b"0" * (21 * 1024 * 1024))
+    notes = tmp_path / "notes.txt"
+    notes.write_bytes(b"Simple texte d'essai.")
+
+    _login(page, "bureau.demo")
+    page.get_by_role("link", name="Nouvelle demande").first.click()
+    page.get_by_label(_label("Nom ou raison sociale")).fill(f"Propriétaire Essai {token}")
+    page.locator("#id_requester_kind").select_option("proprietaire")
+    page.get_by_label(_label("Rue")).fill(f"Chemin {token}")
+    page.get_by_label(_label("N°")).fill("3")
+    page.get_by_label(_label("NPA")).fill("1000")
+    page.get_by_label(_label("Localité")).fill("Exempleville")
+    page.get_by_label(_label("Étage")).fill("1er")
+    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("A")
+    page.get_by_label(_label("Description de la demande")).fill("Contrôle d'essai du boiler.")
+    page.get_by_label(_label("Bon de travail")).set_input_files(work_order)
+    page.get_by_label(_label("Autres documents")).set_input_files(plan)
+    assert _no_horizontal_scroll(page)
+    page.get_by_role("button", name="Enregistrer la demande").click()
+
+    expect(page).to_have_url(NUMBER)
+    number = NUMBER.search(page.url).group(1)
+    expect(
+        page.get_by_text(f"Demande {number} enregistrée, avec 2 pièces jointes.")
+    ).to_be_visible()
+    rows = page.locator("ul.attachments > li")
+    bon_row, plan_row = rows.filter(has_text=work_order.name), rows.filter(has_text=plan.name)
+    expect(bon_row).to_contain_text("Non visible par le technicien")
+    expect(plan_row).to_contain_text("Visible par le technicien")
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+
+    # Le bon devient visible par le technicien (D-020).
+    bon_row.get_by_role("button", name=re.compile("^Montrer au technicien")).click()
+    expect(page.locator("ul.attachments > li").filter(has_text=work_order.name)).to_contain_text(
+        "Visible par le technicien"
+    )
+
+    # Le fichier n'est servi qu'après contrôle des droits, tel qu'il a été envoyé.
+    href = page.get_by_role("link", name=work_order.name, exact=True).get_attribute("href")
+    served = page.request.get(f"{BASE_URL}{href}")
+    assert served.status == 200
+    assert served.headers["content-type"] == "application/pdf"
+    assert served.body() == files.PDF
+
+    # Refus expliqués, rien n'est ajouté ; le navigateur ne garde pas les fichiers.
+    page.get_by_label(_label("Bon de travail")).set_input_files(heavy)
+    page.get_by_label(_label("Autres documents")).set_input_files(notes)
+    page.get_by_role("button", name="Ajouter").click()
+    expect(page.get_by_text("dépasse 20 Mo")).to_be_visible()
+    expect(page.get_by_text("ni un PDF ni une image")).to_be_visible()
+    expect(page.get_by_text("Joignez à nouveau vos fichiers")).to_be_visible()
+    expect(page.locator("ul.attachments > li")).to_have_count(2)
+    _accessible(page)
+
+    # Retrait du plan joint par erreur : confirmation, fichier effacé, trace gardée.
+    page.goto(f"{BASE_URL}/interventions/{number}/")
+    plan_href = page.get_by_role("link", name=plan.name, exact=True).get_attribute("href")
+    page.get_by_role("link", name=re.compile(rf"^Retirer {re.escape(plan.name)}")).click()
+    expect(page.get_by_role("heading", name=f"Retirer « {plan.name} » ?")).to_be_visible()
+    _accessible(page)
+    page.get_by_role("button", name="Retirer la pièce jointe").click()
+    expect(page.get_by_text(f"Pièce jointe « {plan.name} » retirée.")).to_be_visible()
+    expect(page.locator("ul.attachments > li.removed")).to_contain_text("Retirée le")
+    assert page.request.get(f"{BASE_URL}{plan_href}").status == 404
+    assert _no_horizontal_scroll(page)
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_company_name_and_logo(page: Page, screen: str, tmp_path):
+    """La Direction règle le nom et le logo ; ils s'affichent en tête, jamais avant la connexion."""
+    name = f"Entreprise Essai {secrets.token_hex(3)}"
+    logo = tmp_path / "logo.png"
+    logo.write_bytes(files.image_bytes("PNG", size=(120, 40)))
+
+    _login(page, "direction.demo")
+    page.get_by_role("link", name="Réglages", exact=True).click()
+    expect(page.get_by_role("heading", name="Réglages de l'entreprise")).to_be_visible()
+    _accessible(page)
+    page.get_by_label(_label("Nom de l'entreprise")).fill(name)
+    page.get_by_label(_label("Logo")).set_input_files(logo)
+    page.get_by_role("button", name="Enregistrer").click()
+
+    expect(page.get_by_text("Réglages enregistrés.")).to_be_visible()
+    brand = page.locator("header .brand")
+    expect(brand).to_contain_text(name)
+    expect(brand.locator("img")).to_be_visible()
+    assert brand.locator("img").evaluate("img => img.naturalWidth") == 120
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+
+    page.get_by_role("button", name="Se déconnecter").click()
+    expect(page.get_by_text(name)).to_have_count(0)
+    _login(page, "technicien.demo")
+    expect(page.locator("header .brand")).to_contain_text(name)

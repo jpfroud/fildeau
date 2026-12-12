@@ -15,9 +15,9 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES
 from apps.directory.services import current_occupancy
 
-from . import services
+from . import attachments, services
 from .access import interventions_visible_to
-from .forms import RequestForm, RequestUpdateForm
+from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .models import ContactRole, Priority
 
 office = access_policy("office")
@@ -28,7 +28,7 @@ URGENT_FIRST = Case(
 )
 
 
-def _visible(request, number):
+def visible_intervention(request, number):
     queryset = interventions_visible_to(request.user).select_related(
         "requester",
         "invoice_recipient",
@@ -61,21 +61,31 @@ def intervention_list(request):
 @require_http_methods(["GET", "POST"])
 def create(request):
     form = RequestForm(request.POST or None, initial=RequestForm.INITIAL)
-    if request.method == "POST" and form.is_valid():
+    files = AttachmentForm(request.POST or None, request.FILES or None)
+    # Les deux formulaires sont contrôlés : toutes les erreurs s'affichent en une fois.
+    if request.method == "POST" and all([form.is_valid(), files.is_valid()]):
         try:
             intervention = services.submit_request(form.cleaned_data, actor=request.user)
         except ValidationError as error:
             form.add_error(None, error)
         else:
-            messages.success(request, f"Demande {intervention.number} enregistrée.")
+            added = attachments.add_all(
+                intervention, files.cleaned_data["files"], actor=request.user
+            )
+            message = f"Demande {intervention.number} enregistrée"
+            messages.success(request, f"{message}{with_attachments(len(added))}.")
             return redirect("interventions:detail", number=intervention.number)
-    return _form_page(request, form, title="Nouvelle demande")
+    return _form_page(request, form, attachment_form=files, title="Nouvelle demande")
 
 
-@office
-@require_GET
-def detail(request, number):
-    intervention = _visible(request, number)
+def with_attachments(count: int) -> str:
+    if count == 0:
+        return ""
+    return f", avec {count} pièce{'s' if count > 1 else ''} jointe{'s' if count > 1 else ''}"
+
+
+def detail_page(request, intervention, *, add_form=None):
+    """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
     location, contact = intervention.location, intervention.onsite_contact
     occupancy = current_occupancy(location) if location.is_logement else None
     # Un appel ne remplace jamais l'occupant : le bureau le fait sur la fiche du logement (D-024).
@@ -89,14 +99,22 @@ def detail(request, number):
         "intervention": intervention,
         "occupancy": occupancy,
         "other_occupant": other_occupant,
+        "attachments": intervention.attachments.select_related("uploaded_by", "removed_by"),
+        "add_form": add_form or LaterWorkOrderForm(),
     }
     return render(request, "interventions/detail.html", context)
 
 
 @office
+@require_GET
+def detail(request, number):
+    return detail_page(request, visible_intervention(request, number))
+
+
+@office
 @require_http_methods(["GET", "POST"])
 def update(request, number):
-    intervention = _visible(request, number)
+    intervention = visible_intervention(request, number)
     form = RequestUpdateForm(
         request.POST or None, initial=RequestUpdateForm.initial_for(intervention)
     )

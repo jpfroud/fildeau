@@ -30,4 +30,50 @@
     <dt>Facture à</dt>
     <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a> <span class="hint">· {{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
   </dl>
+
+  <section aria-labelledby="pieces-jointes">
+    <h2 id="pieces-jointes">Pièces jointes</h2>
+    {% if attachments %}
+      <ul class="attachments">
+        {% for attachment in attachments %}
+          {% if attachment.is_removed %}
+            <li class="removed">
+              <span class="name">{{ attachment.original_name }}</span>
+              <span class="hint">Retirée le {{ attachment.removed_at|date:"d.m.Y à H:i" }} par {{ attachment.removed_by.display_name }}</span>
+            </li>
+          {% else %}
+            <li>
+              <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
+              <span class="hint">{{ attachment.get_kind_display }} · {{ attachment.size|filesizeformat }} · {% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+              <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="visible" value="{{ attachment.visible_to_field|yesno:'0,1' }}">
+                <button type="submit" class="secondary">{% if attachment.visible_to_field %}Masquer au technicien{% else %}Montrer au technicien{% endif %}<span class="visually-hidden"> : {{ attachment.original_name }}</span></button>
+              </form>
+              <a class="button secondary" href="{% url 'attachments:remove' attachment.pk %}">Retirer<span class="visually-hidden"> {{ attachment.original_name }}</span></a>
+            </li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucune pièce jointe.</p>
+    {% endif %}
+
+    <h3>Ajouter des pièces jointes</h3>
+    <form method="post" action="{% url 'interventions:attachments_add' intervention.number %}" enctype="multipart/form-data" class="request-form" novalidate>
+      {% csrf_token %}
+      {% if add_form.non_field_errors %}
+        <div class="errors" role="alert">{% for error in add_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+      {% elif add_form.errors %}
+        <div class="errors" role="alert"><p>Rien n'est ajouté : corrigez les éléments signalés.</p></div>
+      {% endif %}
+      {% if add_form.sent_files %}
+        <p class="notice">Joignez à nouveau vos fichiers : le navigateur ne les garde pas quand la page revient avec une erreur.</p>
+      {% endif %}
+      <div class="field{% if add_form.work_order_file.errors %} has-error{% endif %}">{{ add_form.work_order_file.as_field_group }}</div>
+      <div class="field{% if add_form.work_order_ref.errors %} has-error{% endif %}">{{ add_form.work_order_ref.as_field_group }}</div>
+      <div class="field{% if add_form.documents.errors %} has-error{% endif %}">{{ add_form.documents.as_field_group }}</div>
+      <div class="actions"><button type="submit">Ajouter</button></div>
+    </form>
+  </section>
 {% endblock %}

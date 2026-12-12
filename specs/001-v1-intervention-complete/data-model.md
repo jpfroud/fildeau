@@ -74,7 +74,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 | `description` | texte | Obligatoire |
 | `priority` | choix `normal`, `urgent` | Défaut `normal` |
 | `status` | choix (voir états) | Défaut `a_planifier` |
-| `appointment_start_date`, `appointment_end_date` | dates, nullables (L2) | Toutes deux vides (pas de rendez-vous) ou toutes deux remplies ; fin ≥ début (un seul jour : fin = début) |
+| `appointment_start_date`, `appointment_end_date` | dates, nullables (L2) | Toutes deux vides (pas de rendez-vous) ou toutes deux remplies ; fin ≥ début (un seul jour : fin = début) ; 31 jours au plus (contrôle du service, D-032) |
 | `appointment_slot` | choix `heure`, `matin`, `apres_midi`, `journee`, ou vide (L2 ; vide par défaut en base) | Vide ⇔ pas de date ; `heure` impose `start_time` < `end_time` ; les autres créneaux n'ont pas d'heures. Le créneau ou les heures valent pour chaque jour de la période (D-032) |
 | `start_time`, `end_time` | heures, nullables (L2) | Seulement avec le créneau `heure` |
 | `report` | texte (L3) | Compte rendu commun |

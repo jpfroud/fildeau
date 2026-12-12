@@ -8,12 +8,13 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Q
+from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models.functions import ExtractHour, ExtractMinute
 from django.utils import timezone
 
-from .access import worker_note
-from .appointments import Appointment, long_date, overlapping_days
-from .models import IN_PLANNING, Assignment, Intervention, Priority, Status
+from .access import interventions_assigned_to, worker_note
+from .appointments import NOON, WEEKDAYS, Appointment, AppointmentSlot, long_date, overlapping_days
+from .models import FIELD_OPEN, IN_PLANNING, Assignment, Intervention, Priority, Status
 
 __all__ = ["Appointment", "overlapping_days"]
 
@@ -23,6 +24,8 @@ BUSY = (Status.PLANIFIEE, Status.EN_COURS)
 OPEN = (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE)
 # Semaines demandées dans l'adresse : hors de ces années, la semaine en cours.
 YEARS = range(2000, 2101)
+# « Mon planning » : les prochaines interventions montrées (D-035).
+UPCOMING = 20
 
 
 def today() -> date:
@@ -98,11 +101,24 @@ def find_conflicts(intervention) -> list[Conflict]:
 # Semaines -----------------------------------------------------------------------------------
 
 
+def short_date(day: date) -> str:
+    """« lundi 14.12 » : jour de la semaine en français et date sans l'année."""
+    return f"{WEEKDAYS[day.weekday()]} {day:%d.%m}"
+
+
 @dataclass(frozen=True)
 class Entry:
     intervention: Intervention
     when: str
     order: tuple
+
+    @property
+    def days(self) -> str:
+        """Jours du rendez-vous en abrégé : « lundi 14.12 » ou « du lundi 14.12 au mardi 15.12 »."""
+        appointment = Appointment.of(self.intervention)
+        if appointment.start_date == appointment.end_date:
+            return short_date(appointment.start_date)
+        return f"du {short_date(appointment.start_date)} au {short_date(appointment.end_date)}"
 
 
 def _entry(intervention) -> Entry:
@@ -235,11 +251,54 @@ def worker_week(worker, monday: date) -> WorkerWeek:
     return WorkerWeek(monday=monday, days=days)
 
 
+# Minute de début de chaque jour du rendez-vous, calculée par la base (ordre de « À venir »).
+START_MINUTE = Case(
+    When(appointment_slot=AppointmentSlot.APRES_MIDI, then=Value(NOON)),
+    When(
+        appointment_slot=AppointmentSlot.HEURE,
+        then=ExtractHour("start_time") * 60 + ExtractMinute("start_time"),
+    ),
+    default=Value(0),
+    output_field=IntegerField(),
+)
+
+
+@dataclass
+class WorkerLists:
+    """« Mon planning » de l'intervenant (US4-1, FR-035, D-035)."""
+
+    today: list[Entry]
+    upcoming: list[Entry]
+    late: list[Entry]
+
+
+def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
+    """Aujourd'hui (tout statut), les prochaines, et celles passées qui ne sont pas finies."""
+    day = today or _current_day()
+    mine = interventions_assigned_to(worker).select_related("location__building")
+    current = mine.filter(appointment_start_date__lte=day, appointment_end_date__gte=day)
+    upcoming = (
+        mine.filter(appointment_start_date__gt=day)
+        .annotate(start_minute=START_MINUTE)
+        .order_by("appointment_start_date", "start_minute", "number")[:UPCOMING]
+    )
+    late = (
+        mine.filter(appointment_end_date__lt=day, status__in=FIELD_OPEN)
+        .annotate(start_minute=START_MINUTE)
+        .order_by("appointment_start_date", "start_minute", "number")
+    )
+    return WorkerLists(
+        today=sorted((_entry(i) for i in current), key=_order),
+        upcoming=[_entry(i) for i in upcoming],
+        late=[_entry(i) for i in late],
+    )
+
+
 # Résumé de l'accueil du bureau ------------------------------------------------------------
 
 
 def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
-    """Vrais comptages (D-034) ; « À reprogrammer » et « À facturer » restent à zéro avant L3."""
+    """Vrais comptages (D-034) ; « À reprogrammer » et « À facturer » viennent du terrain (L3)."""
     day = today or _current_day()
     queryset = Intervention.objects.all() if interventions is None else interventions
     return queryset.aggregate(

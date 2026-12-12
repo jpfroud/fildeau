@@ -1,0 +1,25 @@
+{# « Mon planning » de l'intervenant (D-035) : jamais de demandeur ni de facturation. #}
+<{{ heading }} id="aujourdhui">Aujourd'hui</{{ heading }}>
+{% if field_lists.today %}
+  <ul class="field-list">
+    {% for entry in field_lists.today %}{% include "interventions/field/_entry.html" %}{% endfor %}
+  </ul>
+{% else %}
+  <p>Rien de prévu aujourd'hui.</p>
+{% endif %}
+{% if field_lists.late %}
+  <{{ heading }} id="pas-terminees">Pas encore terminées</{{ heading }}>
+  <p class="hint">Rendez-vous passé : terminez-les, ou mettez-les « À poursuivre ».</p>
+  <ul class="field-list">
+    {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+  </ul>
+{% endif %}
+<{{ heading }} id="a-venir">À venir</{{ heading }}>
+{% if field_lists.upcoming %}
+  <ul class="field-list">
+    {% for entry in field_lists.upcoming %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+  </ul>
+{% else %}
+  <p>Rien de prévu pour l'instant.</p>
+{% endif %}
+<p><a class="button secondary" href="{% url 'field:week' %}">Voir ma semaine</a></p>

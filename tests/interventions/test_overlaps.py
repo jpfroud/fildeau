@@ -10,7 +10,7 @@ from datetime import date, time
 import pytest
 
 from apps.interventions import planning, services
-from apps.interventions.models import Intervention, Status
+from apps.interventions.models import Status
 from apps.interventions.planning import Appointment
 from tests import factories
 
@@ -114,7 +114,7 @@ def test_the_intervention_itself_and_other_workers_are_ignored(bureau, technicie
 )
 def test_only_planned_or_ongoing_interventions_count(bureau, technicien, status, counted):
     other = factories.planned(bureau, [technicien], MONDAY, "journee")
-    Intervention.objects.filter(pk=other.pk).update(status=status)
+    factories.force_status(other, status)
     planned = factories.planned(bureau, [technicien], MONDAY, "matin")
     assert bool(planning.find_conflicts(planned)) is counted
 

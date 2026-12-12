@@ -242,7 +242,7 @@ def test_intervention_that_can_no_longer_be_planned_is_explained(
     office, bureau, technicien, method
 ):
     request_ = factories.planned(bureau, [technicien], MONDAY)
-    Intervention.objects.filter(pk=request_.pk).update(status="en_cours")
+    Intervention.objects.filter(pk=request_.pk).update(status="terminee")
     if method == "get":
         response = office.get(_plan_url(request_))
     else:
@@ -251,7 +251,7 @@ def test_intervention_that_can_no_longer_be_planned_is_explained(
     assert response.url == reverse("interventions:detail", args=[request_.number])
     assert "ne se planifie plus" in office.get(response.url).content.decode()
     request_.refresh_from_db()
-    assert request_.status == "en_cours"
+    assert request_.status == "terminee"
     assert Appointment.of(request_).start_date == MONDAY
 
 

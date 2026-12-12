@@ -162,11 +162,12 @@ def test_simultaneous_change_is_refused_without_overwriting(
 
 
 @pytest.mark.parametrize(
-    "status", ["en_cours", "a_poursuivre", "terminee", "facturee", "non_facturable", "annulee"]
+    "status", ["a_poursuivre", "terminee", "facturee", "non_facturable", "annulee"]
 )
-def test_only_interventions_to_plan_or_planned_are_planned_in_l2(bureau, technicien, status):
+def test_finished_or_cancelled_interventions_are_not_planned(bureau, technicien, status):
+    """« En cours » se replanifie depuis L3 (D-043, test_office_fieldwork) ; les autres non."""
     request_ = factories.planned(bureau, [technicien], MONDAY)
-    Intervention.objects.filter(pk=request_.pk).update(status=status)
+    factories.force_status(request_, status)
     with pytest.raises(services.NotPlannableError, match="ne se planifie plus"):
         _plan(request_, bureau, Appointment(), [])
     request_.refresh_from_db()

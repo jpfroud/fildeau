@@ -8,7 +8,7 @@ from django.utils import timezone
 from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
-from .appointments import Appointment, AppointmentSlot
+from .appointments import Appointment, AppointmentSlot, long_date
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 
@@ -43,6 +43,16 @@ IN_PLANNING = (
 )
 # Statuts de facturation, montrés « Terminée » à l'intervenant (FR-004, D-031).
 BILLING_STATUSES = (Status.FACTUREE, Status.NON_FACTURABLE)
+# Seules ces interventions se modifient sur le terrain ; ensuite, plus rien (FR-039, D-035).
+FIELD_OPEN = (Status.PLANIFIEE, Status.EN_COURS)
+
+
+class ContinueReason(models.TextChoices):
+    """Motif d'une intervention « À poursuivre » (US4-9, D-035)."""
+
+    PIECE_MANQUANTE = "piece_manquante", "Pièce manquante"
+    ACCES_IMPOSSIBLE = "acces_impossible", "Accès impossible"
+    AUTRE = "autre", "Autre"
 
 
 class ContactRole(models.TextChoices):
@@ -128,6 +138,26 @@ class Intervention(models.Model):
     )
     start_time = models.TimeField("heure de début", null=True, blank=True)
     end_time = models.TimeField("heure de fin", null=True, blank=True)
+    # Terrain (US4, D-035, D-039) : compte rendu commun et motif de « À poursuivre ».
+    report = models.TextField("compte rendu", blank=True, default="", db_default="")
+    report_updated_at = models.DateTimeField("compte rendu modifié le", null=True, blank=True)
+    report_updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="compte rendu modifié par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    continue_reason_kind = models.CharField(
+        "motif",
+        max_length=20,
+        choices=ContinueReason.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    continue_reason = models.TextField("précision du motif", blank=True, default="", db_default="")
 
     class Meta:
         verbose_name = "intervention"
@@ -185,6 +215,19 @@ class Intervention(models.Model):
                 condition=~Q(status=Status.PLANIFIEE) | Q(appointment_start_date__isnull=False),
                 name="interventions_intervention_planned_has_date",
             ),
+            models.CheckConstraint(
+                condition=Q(continue_reason_kind__in=["", *ContinueReason.values]),
+                name="interventions_intervention_continue_kind_valid",
+            ),
+            # « À poursuivre » : toujours un motif, et une précision pour « Autre » (D-035).
+            models.CheckConstraint(
+                condition=~Q(status=Status.A_POURSUIVRE)
+                | (
+                    ~Q(continue_reason_kind="")
+                    & (~Q(continue_reason_kind=ContinueReason.AUTRE) | ~Q(continue_reason=""))
+                ),
+                name="interventions_intervention_continue_reason_given",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -209,6 +252,21 @@ class Intervention(models.Model):
     def bill_to(self) -> Requester:
         """Destinataire de la facture : le demandeur par défaut (US2-3)."""
         return self.invoice_recipient or self.requester
+
+    @property
+    def is_field_open(self) -> bool:
+        """L'intervenant peut encore la modifier : « Planifiée » ou « En cours » (D-035)."""
+        return self.status in FIELD_OPEN
+
+    @property
+    def continue_reason_display(self) -> str:
+        """Motif de « À poursuivre » en toutes lettres, avec sa précision."""
+        if not self.continue_reason_kind:
+            return ""
+        label = ContinueReason(self.continue_reason_kind).label
+        if self.continue_reason_kind == ContinueReason.AUTRE:
+            return self.continue_reason
+        return f"{label} : {self.continue_reason}" if self.continue_reason else label
 
 
 class AttachmentKind(models.TextChoices):
@@ -315,6 +373,8 @@ class Assignment(models.Model):
         related_name="made_assignments+",
     )
     assigned_at = models.DateTimeField("affecté le", default=timezone.now)
+    # « Démarrer » (L3, D-035) : repris par « Terminer » pour préremplir les heures.
+    started_at = models.DateTimeField("démarrée le", null=True, blank=True)
 
     class Meta:
         verbose_name = "affectation"
@@ -327,3 +387,205 @@ class Assignment(models.Model):
 
     def __str__(self) -> str:
         return f"{self.intervention} : {self.worker}"
+
+
+REMOVAL_COMPLETE = Q(removed_at__isnull=True, removed_by__isnull=True) | Q(
+    removed_at__isnull=False, removed_by__isnull=False
+)
+MAX_DAY_MINUTES = 24 * 60
+
+
+class TimeEntry(models.Model):
+    """Heures d'un intervenant sur une intervention (FR-037, D-036).
+
+    Un début et une fin, ou une durée seule. Jamais supprimée : un retrait garde la ligne,
+    marquée retirée, et le journal (data-model).
+    """
+
+    intervention = models.ForeignKey(
+        Intervention,
+        verbose_name="intervention",
+        on_delete=models.PROTECT,
+        related_name="time_entries",
+    )
+    worker = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="intervenant",
+        on_delete=models.PROTECT,
+        related_name="time_entries",
+    )
+    day = models.DateField("jour")
+    start_time = models.TimeField("début", null=True, blank=True)
+    end_time = models.TimeField("fin", null=True, blank=True)
+    duration_minutes = models.PositiveIntegerField("durée (minutes)", null=True, blank=True)
+    entered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="saisi par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("saisi le", default=timezone.now)
+    removed_at = models.DateTimeField("retiré le", null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retiré par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "heures"
+        verbose_name_plural = "heures"
+        ordering = ["day", "start_time", "pk"]
+        indexes = [models.Index(fields=["worker", "day"], name="interventions_time_worker_day")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    start_time__isnull=False,
+                    end_time__isnull=False,
+                    duration_minutes__isnull=True,
+                    end_time__gt=F("start_time"),
+                )
+                | Q(
+                    start_time__isnull=True,
+                    end_time__isnull=True,
+                    # Une comparaison avec NULL laisserait passer une ligne sans durée.
+                    duration_minutes__isnull=False,
+                    duration_minutes__gte=1,
+                    duration_minutes__lte=MAX_DAY_MINUTES,
+                ),
+                name="interventions_timeentry_hours_or_duration",
+            ),
+            models.CheckConstraint(
+                condition=REMOVAL_COMPLETE, name="interventions_timeentry_removal_complete"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.worker} : {self.label}"
+
+    @property
+    def is_removed(self) -> bool:
+        return self.removed_at is not None
+
+    @property
+    def minutes(self) -> int:
+        if self.duration_minutes is not None:
+            return self.duration_minutes
+        start = self.start_time.hour * 60 + self.start_time.minute
+        return self.end_time.hour * 60 + self.end_time.minute - start
+
+    @property
+    def hours_label(self) -> str:
+        """« 08:00–10:30 (2 h 30) » ou « 1 h 30 » pour une durée seule."""
+        if self.duration_minutes is not None:
+            return duration_label(self.duration_minutes)
+        span = f"{self.start_time:%H:%M}–{self.end_time:%H:%M}"
+        return f"{span} ({duration_label(self.minutes)})"
+
+    @property
+    def label(self) -> str:
+        """Jour et heures, tels qu'ils sont montrés et journalisés."""
+        return f"{long_date(self.day)}, {self.hours_label}"
+
+
+def duration_label(minutes: int) -> str:
+    """« 2 h », « 2 h 30 » ou « 45 min »."""
+    hours, rest = divmod(minutes, 60)
+    if not hours:
+        return f"{rest} min"
+    return f"{hours} h {rest:02d}" if rest else f"{hours} h"
+
+
+class MaterialLine(models.Model):
+    """Matériel utilisé (FR-038, D-037) : quantité, unité et libellé, jamais de prix."""
+
+    intervention = models.ForeignKey(
+        Intervention,
+        verbose_name="intervention",
+        on_delete=models.PROTECT,
+        related_name="material_lines",
+    )
+    quantity = models.DecimalField("quantité", max_digits=9, decimal_places=2)
+    unit = models.CharField("unité", max_length=20)
+    label = models.CharField("libellé", max_length=200)
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="ajouté par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("ajouté le", default=timezone.now)
+    removed_at = models.DateTimeField("retiré le", null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retiré par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "ligne de matériel"
+        verbose_name_plural = "matériel"
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantity__gt=0), name="interventions_materialline_quantity_positive"
+            ),
+            models.CheckConstraint(
+                condition=~Q(unit="") & ~Q(label=""),
+                name="interventions_materialline_unit_label_given",
+            ),
+            models.CheckConstraint(
+                condition=REMOVAL_COMPLETE, name="interventions_materialline_removal_complete"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.quantity_display} {self.unit} · {self.label}"
+
+    @property
+    def is_removed(self) -> bool:
+        return self.removed_at is not None
+
+    @property
+    def quantity_display(self) -> str:
+        """« 2 », « 1,5 » ou « 0,25 » : sans zéros inutiles, virgule décimale."""
+        text = f"{self.quantity:f}"
+        if "." in text:
+            text = text.rstrip("0").rstrip(".")
+        return text.replace(".", ",")
+
+
+class FieldSubmission(models.Model):
+    """Jeton d'envoi d'un formulaire du terrain (D-040).
+
+    Écrit dans la transaction de la saisie qu'il accompagne : un formulaire renvoyé après une
+    réponse perdue est reconnu et n'enregistre rien deux fois.
+    """
+
+    token = models.UUIDField("jeton", primary_key=True)
+    intervention = models.ForeignKey(
+        Intervention,
+        verbose_name="intervention",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="envoyé par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("reçu le", default=timezone.now)
+
+    class Meta:
+        verbose_name = "envoi du terrain"
+        verbose_name_plural = "envois du terrain"
+
+    def __str__(self) -> str:
+        return str(self.token)

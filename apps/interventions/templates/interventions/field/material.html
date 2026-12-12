@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Matériel · Intervention {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/field/_back.html" %}
+  <h1>Matériel</h1>
+  <form method="post" action="{% url 'field:material' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+    {% csrf_token %}
+    {% include "interventions/field/_errors.html" %}
+    {{ form.token }}
+    <div class="field-row">
+      <div class="field narrow{% if form.quantity.errors %} has-error{% endif %}">{{ form.quantity.as_field_group }}</div>
+      <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
+    </div>
+    <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
+    <datalist id="unites">{% for unit in units %}<option value="{{ unit }}">{% endfor %}</datalist>
+    <datalist id="libelles">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
+    {% include "interventions/field/_send.html" %}
+    <div class="actions"><button type="submit">Ajouter le matériel</button></div>
+  </form>
+
+  <section aria-labelledby="lignes">
+    <h2 id="lignes">Matériel de l'intervention</h2>
+    {% if lines %}
+      <ul class="attachments">
+        {% for line, removable in lines %}
+          <li>
+            <span class="name">{{ line }}</span>
+            {% if removable %}{% url 'field:material_remove' intervention.number line.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=line.label %}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun matériel noté.</p>
+    {% endif %}
+  </section>
+{% endblock %}

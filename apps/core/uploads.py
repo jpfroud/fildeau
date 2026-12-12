@@ -29,6 +29,13 @@ EXTENSIONS = {
 }
 NAME_LENGTH = 100
 _FORBIDDEN_IN_NAMES = set('"<>:|?*')
+# Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
+HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})
+HEIF_ADVICE = (
+    "« {name} » est une photo HEIC (format de l'iPhone), que Fildeau ne lit pas. Envoyez-la "
+    "depuis le téléphone avec « Choisir des photos » : l'iPhone la convertit alors en JPEG. "
+    "Ou réglez l'iPhone sur « Le plus compatible » (Réglages > Appareil photo > Formats)."
+)
 
 
 @dataclass(frozen=True)
@@ -70,6 +77,14 @@ def _sniff(uploaded, name: str, *, images_only: bool) -> str | None:
     return IMAGES.get(found)
 
 
+def _is_heif(uploaded) -> bool:
+    """Boîte « ftyp » d'un fichier HEIF (octets 4 à 12), sans rien décoder."""
+    uploaded.seek(0)
+    head = uploaded.read(12)
+    uploaded.seek(0)
+    return head[4:8] == b"ftyp" and head[8:12] in HEIF_BRANDS
+
+
 def _digest(uploaded) -> str:
     uploaded.seek(0)
     digest = hashlib.sha256()
@@ -106,6 +121,8 @@ def check_file(uploaded, *, max_size: int, images_only: bool = False) -> Checked
         raise ValidationError(f"Le fichier « {name} » dépasse {limit}.")
     content_type = _sniff(uploaded, name, images_only=images_only)
     if content_type is None:
+        if _is_heif(uploaded):
+            raise ValidationError(HEIF_ADVICE.format(name=name))
         if images_only:
             raise ValidationError(f"« {name} » n'est pas une image PNG, JPEG ou WebP.")
         raise ValidationError(

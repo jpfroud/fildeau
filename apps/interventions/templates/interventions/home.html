@@ -23,10 +23,10 @@
       <h2 id="semaine">Planning de la semaine</h2>
       {% include "interventions/planning/_week.html" %}
     </section>
-  {% elif field_week %}
+  {% elif field_lists %}
     <section aria-labelledby="mon-planning">
       <h2 id="mon-planning">Mon planning</h2>
-      {% include "interventions/field/_week.html" with day_heading="h3" %}
+      {% include "interventions/field/_lists.html" with heading="h3" %}
     </section>
   {% else %}
     <p>Vous êtes connecté avec le rôle <strong>{{ user.get_role_display }}</strong>.</p>

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Ma semaine{% endblock %}
+{% block content %}
+  <p><a href="{% url 'field:planning' %}">← Mon planning</a></p>
+  <h1>Ma semaine</h1>
+  {% include "interventions/field/_week.html" with day_heading="h2" %}
+{% endblock %}

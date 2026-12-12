@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Compte rendu · Intervention {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/field/_back.html" %}
+  <h1>Compte rendu</h1>
+  {% if conflict %}
+    <div class="errors" role="alert"><p>{{ conflict.message }}</p></div>
+    <section class="notice" aria-labelledby="autre-version">
+      <h2 id="autre-version">Version enregistrée par {{ conflict.updated_by.display_name }}{% if conflict.updated_at %}, le {{ conflict.updated_at|date:"d.m.Y à H:i" }}{% endif %}</h2>
+      <p>{{ conflict.current|linebreaksbr|default:"(vide)" }}</p>
+    </section>
+  {% endif %}
+  <form method="post" action="{% url 'field:report' intervention.number %}" class="request-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+    {% csrf_token %}
+    {% if not conflict %}{% include "interventions/field/_errors.html" %}{% endif %}
+    {{ form.token }}{{ form.base }}
+    <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
+    {% include "interventions/field/_send.html" %}
+    <div class="actions"><button type="submit">Enregistrer le compte rendu</button></div>
+  </form>
+{% endblock %}

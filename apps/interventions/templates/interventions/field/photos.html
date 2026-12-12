@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Photos · Intervention {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/field/_back.html" %}
+  <h1>Photos</h1>
+  {# Envoi plus long que les autres saisies : jusqu'à 10 photos sur un réseau faible. #}
+  <form method="post" action="{% url 'field:photos' intervention.number %}" enctype="multipart/form-data" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
+    {% csrf_token %}
+    {% include "interventions/field/_errors.html" %}
+    {% if form.sent_files and form.errors %}
+      <p class="notice">Choisissez à nouveau vos photos : le navigateur ne les garde pas quand la page revient avec une erreur.</p>
+    {% endif %}
+    {{ form.token }}
+    <div class="field{% if form.camera.errors %} has-error{% endif %}">{{ form.camera.as_field_group }}</div>
+    <div class="field{% if form.gallery.errors %} has-error{% endif %}">{{ form.gallery.as_field_group }}</div>
+    <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
+    {% include "interventions/field/_send.html" %}
+    <div class="actions"><button type="submit">Envoyer les photos</button></div>
+  </form>
+
+  <section aria-labelledby="photos-envoyees">
+    <h2 id="photos-envoyees">Photos de l'intervention</h2>
+    {% if photos %}
+      <ul class="attachments">
+        {% for photo, removable in photos %}
+          <li>
+            <a class="name" href="{% url 'attachments:serve' photo.pk %}">{{ photo.original_name }}</a>
+            <span class="hint">ajoutée par {{ photo.uploaded_by.display_name }} · {{ photo.size|filesizeformat }}</span>
+            {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=photo.original_name %}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucune photo.</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -9,6 +9,7 @@ sont donc écrites ici directement.
 """
 
 import hashlib
+import uuid
 from datetime import date, time
 from pathlib import Path
 
@@ -113,6 +114,7 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
     )
     if (assignment_model := _model(historical_apps, "interventions", "Assignment")) is not None:
         assignment_model.objects.create(intervention=intervention, worker=worker, assigned_by=actor)
+    _create_fictitious_l3_data(historical_apps, intervention, worker=worker)
     if (attachment_model := _model(historical_apps, "interventions", "Attachment")) is not None:
         name = "pieces-jointes/2026/fictif.pdf"
         path = media_root / name
@@ -131,6 +133,26 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
         )
     if (settings_model := _model(historical_apps, "core", "SiteSettings")) is not None:
         settings_model.objects.create(pk=1, company_name="Entreprise Fictive")
+
+
+def _create_fictitious_l3_data(historical_apps, intervention, *, worker) -> None:
+    """Heures, matériel et jeton d'envoi fictifs du terrain, si ces modèles existent."""
+    if (time_model := _model(historical_apps, "interventions", "TimeEntry")) is None:
+        return
+    time_model.objects.create(
+        intervention=intervention,
+        worker=worker,
+        entered_by=worker,
+        day=date(2026, 12, 14),
+        start_time=time(8),
+        end_time=time(10),
+    )
+    _model(historical_apps, "interventions", "MaterialLine").objects.create(
+        intervention=intervention, quantity=2, unit="pce", label="Joint fictif", added_by=worker
+    )
+    _model(historical_apps, "interventions", "FieldSubmission").objects.create(
+        token=uuid.UUID(int=1), intervention=intervention, actor=worker
+    )
 
 
 @pytest.mark.django_db(transaction=True)
@@ -152,8 +174,8 @@ def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_fictitious_data_covers_the_models_of_l1_and_l2(tmp_path):
-    """Le jeu fictif remplit chaque modèle de L1 et L2, fichier compris : L3 partira de là."""
+def test_fictitious_data_covers_the_models_of_l1_to_l3(tmp_path):
+    """Le jeu fictif remplit chaque modèle de L1 à L3, fichier compris : L4 partira de là."""
     loader = MigrationExecutor(connection).loader
     head_apps = loader.project_state(loader.graph.leaf_nodes()).apps
     _create_fictitious_data(head_apps, tmp_path)
@@ -163,6 +185,9 @@ def test_fictitious_data_covers_the_models_of_l1_and_l2(tmp_path):
         "interventions_intervention",
         "interventions_attachment",
         "interventions_assignment",
+        "interventions_timeentry",
+        "interventions_materialline",
+        "interventions_fieldsubmission",
         "core_sitesettings",
     ):
         assert found["tables"][table] == 1, table

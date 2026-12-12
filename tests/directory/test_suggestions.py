@@ -130,7 +130,9 @@ def test_pages_load_htmx_from_the_site_without_inline_script(office):
     page = office.get(reverse("interventions:create")).content.decode()
     scripts = re.findall(r"<script[^>]*>", page)
     assert scripts, "HTMX doit être chargé"
-    assert all('src="/static/django_htmx/htmx-2' in tag for tag in scripts), scripts
+    # Seulement des fichiers servis par le site (HTMX, et core/field.js depuis L3).
+    assert all('src="/static/' in tag for tag in scripts), scripts
+    assert any('src="/static/django_htmx/htmx-2' in tag for tag in scripts), scripts
     assert '"allowEval":false' in page.replace(" ", "")
     assert "<style" not in page
 

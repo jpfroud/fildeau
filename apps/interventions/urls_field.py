@@ -1,4 +1,7 @@
-"""Écrans de l'intervenant : son planning et ses interventions (L2 en lecture, D-031)."""
+"""Écrans de l'intervenant : son planning, ses interventions et les saisies du terrain.
+
+L2 en lecture (D-031) ; L3 ajoute les saisies sur les mêmes adresses (D-035, contracts/routes.md).
+"""
 
 from django.urls import path
 
@@ -7,7 +10,19 @@ from .converters import NUMBER
 
 app_name = "field"
 
+ONE = f"<{NUMBER}:number>/"
+
 urlpatterns = [
     path("", views_field.my_planning, name="planning"),
-    path(f"<{NUMBER}:number>/", views_field.detail, name="detail"),
+    path("semaine/", views_field.week, name="week"),
+    path(ONE, views_field.detail, name="detail"),
+    path(f"{ONE}demarrer/", views_field.start, name="start"),
+    path(f"{ONE}heures/", views_field.hours, name="hours"),
+    path(f"{ONE}heures/<int:pk>/retirer/", views_field.hours_remove, name="hours_remove"),
+    path(f"{ONE}materiel/", views_field.material, name="material"),
+    path(f"{ONE}materiel/<int:pk>/retirer/", views_field.material_remove, name="material_remove"),
+    path(f"{ONE}photos/", views_field.photos, name="photos"),
+    path(f"{ONE}photos/<int:pk>/retirer/", views_field.photo_remove, name="photo_remove"),
+    path(f"{ONE}compte-rendu/", views_field.report, name="report"),
+    path(f"{ONE}fin/", views_field.end, name="end"),
 ]

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Heures · Intervention {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/field/_back.html" %}
+  <h1>Saisir des heures</h1>
+  {% if timer %}
+    <p class="notice">Début repris de « Démarrer », fin à l'heure actuelle : corrigez-les si besoin.</p>
+  {% endif %}
+  <form method="post" action="{% url 'field:hours' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+    {% csrf_token %}
+    {% include "interventions/field/_errors.html" %}
+    {{ form.token }}{{ form.from_timer }}
+    <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
+    <div class="field-row">
+      <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
+      <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
+    </div>
+    <div class="field{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
+    <div class="field{% if form.workers.errors %} has-error{% endif %}">{{ form.workers.as_field_group }}</div>
+    {% include "interventions/field/_send.html" %}
+    <div class="actions"><button type="submit">Enregistrer les heures</button></div>
+  </form>
+
+  <section aria-labelledby="saisies">
+    <h2 id="saisies">Heures saisies</h2>
+    {% if entries %}
+      <ul class="attachments">
+        {% for entry, removable in entries %}
+          <li>
+            <span class="name">{{ entry.worker.display_name }} · {{ entry.label }}{% if entry.entered_by_id != entry.worker_id %} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</span>
+            {% if removable %}{% url 'field:hours_remove' intervention.number entry.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=entry.label %}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="hint">Pour corriger des heures : retirez-les, puis saisissez-les à nouveau.</p>
+    {% else %}
+      <p>Aucune heure saisie.</p>
+    {% endif %}
+  </section>
+{% endblock %}

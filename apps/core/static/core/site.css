@@ -337,6 +337,44 @@ table.planning .when { display: block; font-size: 0.9rem; }
   table.planning td::before { content: attr(data-day); display: block; font-weight: 600; }
 }
 
+/* Terrain (L3, D-035) : une action par écran, de grandes cibles pour le pouce. */
+.badge.state { border: 1px solid var(--border); color: var(--text); font-weight: 600; }
+.field-actions { margin: 1rem 0; }
+.field-actions form { margin: 0; }
+.field-actions .button, .field-actions button { width: 100%; max-width: 24rem; font-size: 1.1rem; }
+.field-menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+}
+.details .button { margin-top: 0.5rem; }
+details.remove summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 2px solid var(--danger);
+  border-radius: 4px;
+  color: var(--danger);
+  font-weight: 600;
+  cursor: pointer;
+}
+details.remove[open] summary { margin-bottom: 0.5rem; }
+/* Envoi en cours (classe ajoutée par HTMX) et échec de l'envoi (core/field.js, D-040). */
+.sending { display: none; color: var(--muted); margin: 0.5rem 0; }
+form.htmx-request .sending { display: block; }
+.send-error {
+  color: var(--danger);
+  font-weight: 600;
+  border-left: 4px solid var(--danger);
+  background: var(--surface);
+  padding: 0.5rem 1rem;
+  margin: 0.5rem 0;
+}
+table.totals { max-width: 24rem; margin-top: 0.75rem; }
+table.totals caption { text-align: left; font-weight: 600; padding: 0.25rem 0; }
+
 .field-list { list-style: none; padding: 0; margin: 0 0 1rem; }
 .field-list > li { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
 /* Un seul élément dans le lien : les espaces du texte restent (affichage et lecteur d'écran). */

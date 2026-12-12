@@ -1,0 +1,268 @@
+"""Formulaires du terrain (L3) : heures, matériel, photos, compte rendu et fin.
+
+Chacun porte un jeton d'envoi à usage unique (D-040) : un formulaire renvoyé après une réponse
+perdue n'enregistre rien deux fois. Les règles métier sont revérifiées par ``fieldwork``.
+"""
+
+import re
+import uuid
+from decimal import Decimal, InvalidOperation
+
+from django import forms
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+
+from . import attachments, photos
+from .fieldwork import MAX_QUANTITY, MAX_REASON, MAX_REPORT
+from .forms import MultipleFileField, MultipleFileInput
+from .models import MAX_DAY_MINUTES, ContinueReason
+
+UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
+# JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
+PHOTO_TYPES = "image/jpeg,image/png,image/webp"
+INCOMPLETE = "Ce formulaire est incomplet : rechargez la page, puis recommencez."
+DURATION = re.compile(r"(\d{1,2}):([0-5]\d)")
+CENTS = Decimal("0.01")
+
+
+class FieldForm(forms.Form):
+    """Formulaire du terrain : un jeton d'envoi neuf à chaque affichage."""
+
+    token = forms.UUIDField(
+        widget=forms.HiddenInput,
+        error_messages={"required": INCOMPLETE, "invalid": INCOMPLETE},
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.initial.setdefault("token", uuid.uuid4())
+
+
+class StartForm(FieldForm):
+    pass
+
+
+class WorkerField(forms.ModelMultipleChoiceField):
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def label_from_instance(self, worker):
+        return f"{worker.display_name} (vous)" if worker == self.user else worker.display_name
+
+
+def _time_input():
+    return forms.TimeInput(attrs={"type": "time"}, format="%H:%M")
+
+
+class TimeEntryForm(FieldForm):
+    """Heures d'un jour : un début et une fin, ou une durée (FR-037, D-036)."""
+
+    day = forms.DateField(
+        label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+    )
+    start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
+    end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
+    duration = forms.CharField(
+        label="Ou une durée",
+        required=False,
+        max_length=10,
+        help_text="En heures : par exemple 1:30 ou 1,5. Sans début ni fin.",
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
+    workers = WorkerField(
+        label="Pour",
+        queryset=get_user_model().objects.none(),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
+        error_messages={"required": "Choisissez au moins un intervenant."},
+    )
+    from_timer = forms.BooleanField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, intervention, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["workers"]
+        # Les intervenants affectés qui travaillent encore sur le terrain (D-036).
+        field.queryset = (
+            get_user_model()
+            .objects.filter(
+                assignments__intervention=intervention, is_active=True, is_field_worker=True
+            )
+            .order_by("last_name", "first_name", "username")
+        )
+        field.user = user
+
+    def clean_duration(self) -> int | None:
+        text = self.cleaned_data["duration"].strip().replace(",", ".")
+        if not text:
+            return None
+        if match := DURATION.fullmatch(text):
+            minutes = int(match.group(1)) * 60 + int(match.group(2))
+        else:
+            try:
+                hours = Decimal(text)
+            except InvalidOperation:
+                hours = None
+            if hours is None or not hours.is_finite():
+                raise ValidationError("Durée : en heures, par exemple 1:30 ou 1,5.")
+            minutes = int((hours * 60).to_integral_value())
+        if not 1 <= minutes <= MAX_DAY_MINUTES:
+            raise ValidationError("Durée : entre 1 minute et 24 heures.")
+        return minutes
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("start_time"), cleaned.get("end_time")
+        duration = cleaned.get("duration")
+        if {"start_time", "end_time", "duration"} & set(self.errors):
+            return cleaned
+        if start is not None or end is not None:
+            if start is None or end is None:
+                raise ValidationError("Indiquez le début et la fin, ou une durée.")
+            if duration is not None:
+                raise ValidationError("Indiquez le début et la fin, ou une durée, pas les deux.")
+            if end <= start:
+                self.add_error(
+                    "end_time",
+                    "La fin doit suivre le début. Pour un travail de nuit, saisissez une durée.",
+                )
+        elif duration is None:
+            raise ValidationError("Indiquez le début et la fin, ou une durée.")
+        return cleaned
+
+    def hours(self) -> dict:
+        data = self.cleaned_data
+        return {
+            "day": data["day"],
+            "workers": list(data["workers"]),
+            "start_time": data["start_time"],
+            "end_time": data["end_time"],
+            "duration_minutes": data["duration"],
+            "from_timer": data["from_timer"],
+        }
+
+
+class MaterialForm(FieldForm):
+    """Une ligne de matériel, jamais de prix (FR-038, D-037)."""
+
+    quantity = forms.CharField(
+        label="Quantité",
+        max_length=12,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
+    unit = forms.CharField(
+        label="Unité",
+        max_length=20,
+        initial=UNITS[0],
+        widget=forms.TextInput(attrs={"list": "unites", "autocomplete": "off"}),
+    )
+    label = forms.CharField(
+        label="Libellé",
+        max_length=200,
+        widget=forms.TextInput(attrs={"list": "libelles", "autocomplete": "off"}),
+    )
+
+    def clean_quantity(self) -> Decimal:
+        text = self.cleaned_data["quantity"].strip().replace(",", ".").replace("'", "")
+        try:
+            value = Decimal(text.replace(" ", ""))
+        except InvalidOperation:
+            value = None
+        if value is None or not value.is_finite():
+            raise ValidationError("Quantité : un nombre, par exemple 2 ou 1,5.")
+        if value <= 0:
+            raise ValidationError("La quantité doit être plus grande que 0.")
+        if value > MAX_QUANTITY:
+            raise ValidationError("Cette quantité est trop grande.")
+        if value != value.quantize(CENTS):
+            raise ValidationError("Quantité : deux décimales au plus.")
+        return value
+
+
+class PhotoForm(FieldForm):
+    """Photos de l'appareil photo (une à la fois) ou de la galerie (plusieurs) (D-038)."""
+
+    camera = forms.FileField(
+        label="Prendre une photo",
+        required=False,
+        widget=forms.FileInput(attrs={"accept": PHOTO_TYPES, "capture": "environment"}),
+    )
+    gallery = MultipleFileField(
+        label="Choisir des photos",
+        required=False,
+        widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES}),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        uploads = [("camera", cleaned["camera"])] if cleaned.get("camera") else []
+        uploads += [("gallery", uploaded) for uploaded in cleaned.get("gallery", [])]
+        if not uploads:
+            if not self.errors:
+                raise ValidationError("Choisissez au moins une photo.")
+            return cleaned
+        if len(uploads) > attachments.MAX_FILES:
+            raise ValidationError(f"Envoyez {attachments.MAX_FILES} photos au plus à la fois.")
+        reduced = []
+        for name, uploaded in uploads:
+            try:
+                reduced.append(photos.reduce(uploaded))
+            except ValidationError as error:
+                self.add_error(name, error)
+        cleaned["photos"] = reduced
+        return cleaned
+
+    @property
+    def sent_files(self) -> bool:
+        """Des photos ont été envoyées : le navigateur ne les garde pas si la page revient."""
+        return self.is_bound and bool(self.files)
+
+
+class ReportForm(FieldForm):
+    """Compte rendu commun ; « base » est l'empreinte du texte affiché à l'ouverture (D-039)."""
+
+    text = forms.CharField(
+        label="Compte rendu",
+        required=False,
+        max_length=MAX_REPORT,
+        strip=False,
+        widget=forms.Textarea(attrs={"rows": 10}),
+        help_text="Commun aux intervenants de cette intervention.",
+    )
+    base = forms.CharField(
+        widget=forms.HiddenInput,
+        max_length=64,
+        error_messages={"required": INCOMPLETE},
+    )
+
+
+OUTCOMES = (("terminee", "Intervention terminée"), ("a_poursuivre", "À poursuivre"))
+
+
+class EndForm(FieldForm):
+    """« Intervention terminée » ou « À poursuivre » avec un motif (US4-9, D-035)."""
+
+    outcome = forms.ChoiceField(choices=OUTCOMES, widget=forms.HiddenInput)
+    kind = forms.ChoiceField(
+        label="Motif",
+        required=False,
+        choices=ContinueReason.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+    )
+    reason = forms.CharField(
+        label="Précision",
+        required=False,
+        max_length=MAX_REASON,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Obligatoire pour « Autre ».",
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("outcome") == "a_poursuivre":
+            kind = cleaned.get("kind")
+            if not kind:
+                self.add_error("kind", "Choisissez le motif.")
+            elif kind == ContinueReason.AUTRE and not cleaned.get("reason", "").strip():
+                self.add_error("reason", "Précisez le motif.")
+        return cleaned

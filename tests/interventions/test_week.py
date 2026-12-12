@@ -157,7 +157,7 @@ def test_summary_counts_by_status(bureau, technicien):
     factories.planned(bureau, [technicien], NEXT_MONDAY)  # pas aujourd'hui
     for status in ("a_poursuivre", "terminee", "annulee"):
         other = factories.intervention(bureau, priority="urgent")
-        Intervention.objects.filter(pk=other.pk).update(status=status)
+        factories.force_status(other, status)
     assert planned_today.status == "planifiee"
     assert planning.summary(today=today) == {
         "a_planifier": 2,

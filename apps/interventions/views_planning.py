@@ -2,7 +2,7 @@
 
 Les écrans du planning sont réservés au Bureau et à la Direction (FR-005) ; chaque lecture
 passe par ``interventions_visible_to``. L'accueil s'adapte au compte : le bureau voit son
-résumé et la semaine, l'intervenant son planning (D-031).
+résumé et la semaine, l'intervenant son planning (D-031, D-035).
 """
 
 from django.contrib import messages
@@ -41,7 +41,8 @@ def home(request):
         context["summary"] = planning.summary(interventions=interventions_visible_to(user))
         context["week"] = planning.office_week(monday)
     elif user.allows("field"):
-        context["field_week"] = planning.worker_week(user, monday)
+        # Intervenant du terrain : son planning, comme sur /mes-interventions/ (D-035).
+        context["field_lists"] = planning.worker_lists(user)
     return render(request, "interventions/home.html", context)
 
 
@@ -76,6 +77,10 @@ def _report(request, intervention, result) -> None:
     intervention.refresh_from_db()
     if intervention.status == Status.PLANIFIEE:
         messages.success(request, f"Demande {intervention.number} planifiée.")
+    elif intervention.status == Status.EN_COURS:
+        messages.success(
+            request, f"Demande {intervention.number} enregistrée : elle reste « En cours »."
+        )
     else:
         missing = []
         if not intervention.appointment:

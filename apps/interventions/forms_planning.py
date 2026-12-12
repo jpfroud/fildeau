@@ -59,11 +59,14 @@ class PlanForm(forms.Form):
     def __init__(self, *args, intervention, **kwargs):
         appointment = Appointment.of(intervention)
         assigned = list(intervention.assignments.values_list("worker", flat=True))
+        # Rendez-vous d'un jour : « Dernier jour » laissé vide, pour qu'un nouveau premier jour
+        # suffise à le déplacer, plus tôt comme plus tard (QA de L6, ISSUE-001, D-058).
+        single_day = appointment.end_date == appointment.start_date
         kwargs.setdefault(
             "initial",
             {
                 "start_date": appointment.start_date,
-                "end_date": appointment.end_date,
+                "end_date": None if single_day else appointment.end_date,
                 "slot": appointment.slot,
                 "start_time": appointment.start_time,
                 "end_time": appointment.end_time,

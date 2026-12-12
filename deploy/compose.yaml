@@ -3,7 +3,8 @@
 # le fichier /srv/fildeau/config/.env (domaine et secrets, générés sur le serveur).
 #
 # Données réelles : uniquement des montages de l'hôte sous /srv/fildeau/data, jamais de
-# volume Docker. Seul Caddy publie des ports (Docker contourne ufw pour les ports publiés).
+# volume Docker (le seul volume, /tmp de l'application, ne garde aucune donnée : D-067).
+# Seul Caddy publie des ports (Docker contourne ufw pour les ports publiés).
 
 name: fildeau
 
@@ -64,6 +65,19 @@ services:
       - type: bind
         source: /srv/fildeau/data/media
         target: /data/media
+      # Fichiers temporaires (envois de plus de 2,5 Mo, verrou du décodage des photos) : sur le
+      # disque, hors de la limite de mémoire et hors sauvegarde (revue de la PR 14, D-067).
+      - type: volume
+        source: tmp
+        target: /tmp
+    # Limites et droits réduits (revue de sécurité de L6, B4, D-067) : une surcharge de
+    # l'application ne prive ni PostgreSQL ni Caddy de mémoire, et restart la relance si elle
+    # atteint sa limite. Code en lecture seule : seuls /tmp et les pièces jointes s'écrivent.
+    mem_limit: 2g
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
     networks: [frontend, backend]
     logging: *logging
 
@@ -96,3 +110,8 @@ networks:
   # La base n'a besoin d'aucun accès extérieur.
   backend:
     internal: true
+
+volumes:
+  # /tmp de l'application, créé par « fildeau compose up --detach app » : fichiers temporaires
+  # seulement, jamais sauvegardé, sans perte s'il est recréé.
+  tmp: {}

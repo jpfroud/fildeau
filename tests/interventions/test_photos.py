@@ -3,8 +3,11 @@
 US4-7, FR-026, CA-2, D-026, D-038. Images fictives produites par Pillow.
 """
 
+import fcntl
 import hashlib
 import io
+import struct
+import time
 import uuid
 from datetime import date
 
@@ -13,7 +16,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404
-from PIL import Image, ImageOps
+from PIL import Image, ImageFile, ImageOps, WebPImagePlugin
 
 from apps.core.models import AuditEntry
 from apps.interventions import attachments, fieldwork, photos
@@ -106,15 +109,273 @@ def test_the_photo_is_reduced_before_it_is_turned(monkeypatch):
 
 
 def test_a_png_or_webp_too_large_to_decode_whole_is_refused(monkeypatch):
-    """PNG et WebP se décodent en entier : plafond de points plus bas que pour le JPEG, décodé
-    directement à taille réduite (revue de la PR 11)."""
-    monkeypatch.setattr(photos, "MAX_FULL_DECODE_PIXELS", 30 * 20 - 1)
+    """PNG et WebP se décodent en entier : plafond de points propre à chaque format, plus bas
+    que pour le JPEG, décodé directement à taille réduite (revues de la PR 11 et de la PR 14)."""
+    monkeypatch.setattr(photos, "MAX_PNG_PIXELS", 30 * 20 - 1)
+    monkeypatch.setattr(photos, "MAX_WEBP_PIXELS", 30 * 20 - 1)
     with pytest.raises(ValidationError, match="« plan.png » est trop grande"):
         photos.reduce(files.image("plan.png", "PNG", (30, 20)))
     with pytest.raises(ValidationError, match="« vue.webp » est trop grande"):
         photos.reduce(files.image("vue.webp", "WEBP", (30, 20)))
     assert photos.reduce(files.image("petit.png", "PNG", (20, 10))).content
-    assert photos.reduce(_jpeg((30, 20))).content
+    # Depuis la revue de L6 (M1), un plafond vaut aussi pour un JPEG que draft() ne réduit pas.
+    monkeypatch.setattr(photos, "MAX_FULL_DECODE_PIXELS", 30 * 20 - 1)
+    with pytest.raises(ValidationError, match="« photo.jpg » est trop grande"):
+        photos.reduce(_jpeg((30, 20)))
+
+
+class Decoding(Exception):
+    """Levée à la place du décodage : la photo est allée jusque-là."""
+
+
+def _replace_decoding(monkeypatch, load):
+    # Le WebP décode dans son propre load(), avant celui d'ImageFile (revue de la PR 14).
+    monkeypatch.setattr(ImageFile.ImageFile, "load", load)
+    monkeypatch.setattr(WebPImagePlugin.WebPImageFile, "load", load)
+
+
+@pytest.fixture
+def no_decoding(monkeypatch):
+    """Tout décodage échoue : un refus doit venir de l'en-tête seul (revue de L6, M1)."""
+
+    def load(image):
+        raise AssertionError("une image a été décodée")
+
+    _replace_decoding(monkeypatch, load)
+
+
+@pytest.fixture
+def decoding_reached(monkeypatch):
+    def load(image):
+        raise Decoding
+
+    _replace_decoding(monkeypatch, load)
+
+
+def _crafted(width, height, **options):
+    return SimpleUploadedFile("photo.jpg", files.jpeg_header(width, height, **options))
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "options", "expected"),
+    [
+        # Très allongée (89 Mpx) : draft() ne la réduirait pas, décodée en entier (1 Go).
+        (43_690, 2_047, {}, "trop grande"),
+        # Progressive de plus de 24 Mpx : ses coefficients restent en pleine taille.
+        (6_000, 5_000, {"progressive": True}, "trop grande"),
+        # Non entrelacée (premier balayage d'une seule composante) : de même ; + 384 Mo et
+        # + 335 Mo mesurés (revue de la PR 14).
+        (13_000, 3_076, {"interleaved": False}, "trop grande"),
+        (8_192, 6_100, {"interleaved": False}, "trop grande"),
+        # CMJN, même petite.
+        (640, 480, {"mode": "CMYK"}, "CMJN"),
+        # Plus de 50 Mpx.
+        (10_000, 6_000, {}, "trop grande"),
+    ],
+)
+def test_a_crafted_jpeg_is_refused_before_any_decoding(
+    no_decoding, width, height, options, expected
+):
+    uploaded = _crafted(width, height, **options)
+    assert uploaded.size < 2_000  # quelques centaines d'octets, aucun gros fichier
+    with pytest.raises(ValidationError, match=expected):
+        photos.check(uploaded)
+    with pytest.raises(ValidationError, match=expected):
+        photos.reduce(uploaded)
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        # Quelques dizaines d'octets, + 682 Mo au décodage (revue de la PR 14).
+        pytest.param("vue.webp", files.webp_announcing(6_324, 6_324, alpha=True), id="webp-40"),
+        pytest.param("vue.webp", files.webp_announcing(3_163, 3_163), id="webp-10,004"),
+        # PNG avec transparence (+ 373 Mo à 40 Mpx) : 10 Mpx au plus.
+        pytest.param("plan.png", files.png_announcing(6_324, 6_324, mode="RGBA"), id="rgba-40"),
+        pytest.param("plan.png", files.png_announcing(3_163, 3_163, mode="RGBA"), id="rgba-10"),
+        pytest.param("plan.png", files.png_announcing(4_000, 3_000, mode="LA"), id="la-12"),
+        pytest.param(
+            "plan.png", files.png_announcing(4_000, 3_000, mode="P", transparency=0), id="p-12"
+        ),
+        pytest.param(
+            "plan.png", files.png_announcing(4_000, 3_000, transparency=(0, 0, 0)), id="trns-12"
+        ),
+        # PNG sans transparence : 20 Mpx au plus.
+        pytest.param("plan.png", files.png_announcing(5_000, 4_001), id="rgb-20,005"),
+    ],
+)
+def test_a_crafted_png_or_webp_is_refused_before_any_decoding(no_decoding, name, data):
+    uploaded = SimpleUploadedFile(name, data)
+    assert uploaded.size < 2_000
+    with pytest.raises(ValidationError, match=f"« {name} » est trop grande : envoyez-la en JPEG"):
+        photos.check(uploaded)
+    with pytest.raises(ValidationError, match="trop grande"):
+        photos.reduce(uploaded)
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        pytest.param("vue.webp", files.webp_announcing(3_162, 3_162, alpha=True), id="webp-10"),
+        pytest.param("plan.png", files.png_announcing(3_162, 3_162, mode="RGBA"), id="rgba-10"),
+        pytest.param("plan.png", files.png_announcing(5_000, 4_000), id="rgb-20"),
+        pytest.param("plan.png", files.png_announcing(5_000, 4_000, mode="L"), id="l-20"),
+    ],
+)
+def test_a_png_or_webp_within_its_limit_goes_on_to_decoding(decoding_reached, name, data):
+    uploaded = SimpleUploadedFile(name, data)
+    assert photos.check(uploaded).original_name == name
+    with pytest.raises(Decoding):
+        photos.reduce(uploaded)
+
+
+def test_a_jpeg_that_draft_cannot_reduce_is_refused_before_decoding(no_decoding):
+    """48 Mpx en bande de 2000 points : admise par l'en-tête, mais draft() ne la réduit pas ;
+    plus de 40 Mpx à décoder en entier : refusée avant."""
+    uploaded = _crafted(24_000, 2_000)
+    assert photos.check(uploaded).content_type == "image/jpeg"
+    with pytest.raises(ValidationError, match="trop grande"):
+        photos.reduce(uploaded)
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "options"),
+    [
+        (8_064, 6_048, {}),  # 48 Mpx : décodée à moitié taille par draft()
+        (4_000, 3_000, {"progressive": True}),  # 12 Mpx progressive, comme un téléphone
+        (4_000, 3_000, {"mode": "L"}),  # noir et blanc
+        (5_656, 4_243, {"interleaved": False}),  # non entrelacée de 24 Mpx au plus
+    ],
+)
+def test_ordinary_photos_go_on_to_decoding(decoding_reached, width, height, options):
+    uploaded = _crafted(width, height, **options)
+    assert photos.check(uploaded).content_type == "image/jpeg"
+    with pytest.raises(Decoding):
+        photos.reduce(uploaded)
+
+
+def _markers(scanned: int, *, before_scan: bytes = b"", frame: bytes = b"\xff\xc0") -> bytes:
+    """JPEG réduit à ses marqueurs : image de 3 composantes, puis ``before_scan``, puis un
+    premier balayage de ``scanned`` composantes."""
+    sof = frame + struct.pack(">HBHHB", 17, 8, 16, 16, 3) + bytes([1, 17, 0, 2, 17, 0, 3, 17, 0])
+    sos = b"\xff\xda" + struct.pack(">HB", 6 + 2 * scanned, scanned)
+    sos += bytes([1, 0] * scanned) + b"\x00\x3f\x00"
+    return b"\xff\xd8" + sof + before_scan + sos
+
+
+# Octets parasites, donnée échappée (FF00), marqueurs sans longueur (RST0, TEM), FF de
+# remplissage, puis un segment APP1 : ignorés comme par libjpeg.
+NOISE = b"\x00bruit" + b"\xff\x00" + b"\xff\xd0" + b"\xff\x01" + b"\xff\xff\xe1\x00\x04ab"
+
+
+@pytest.mark.parametrize(
+    ("data", "kept"),
+    [
+        pytest.param(_markers(3), False, id="entrelacé"),  # décodé en une passe
+        pytest.param(_markers(3, before_scan=NOISE), False, id="entrelacé-bruit"),
+        pytest.param(_markers(1), True, id="non-entrelacé"),
+        pytest.param(_markers(2, before_scan=NOISE), True, id="non-entrelacé-bruit"),
+        pytest.param(_markers(3, frame=b"\xff\xc2"), True, id="progressif"),
+        pytest.param(_markers(3, frame=b"\xff\xc9"), False, id="arithmétique-entrelacé"),
+        # Illisible ou inattendu : le plafond le plus bas s'applique.
+        pytest.param(b"GIF89a", True, id="pas-un-jpeg"),
+        pytest.param(_markers(3)[:-14], True, id="sans-balayage"),
+        pytest.param(_markers(3)[:8], True, id="en-tête-coupé"),
+        pytest.param(b"\xff\xd8\xff\xe1\x00", True, id="longueur-coupée"),
+        pytest.param(b"\xff\xd8\xff\xe1\x00\x01" + _markers(3)[2:], True, id="longueur-1"),
+        pytest.param(_markers(3, before_scan=b"\xff\xd9"), True, id="fin-avant-balayage"),
+        pytest.param(_markers(3, before_scan=b"\xff\xd8"), True, id="second-début"),
+        pytest.param(_markers(3, before_scan=_markers(3)[2:21]), True, id="deux-en-têtes"),
+        pytest.param(b"\xff\xd8" + _markers(3)[21:], True, id="balayage-sans-en-tête"),
+        pytest.param(_markers(3)[:25], True, id="balayage-coupé"),
+    ],
+)
+def test_jpeg_markers_are_read_like_libjpeg_up_to_the_first_scan(data, kept):
+    """Revue de la PR 14 : libjpeg garde tous les coefficients si le premier balayage a moins
+    de composantes que l'image ; seuls les marqueurs sont lus, rien n'est décodé."""
+    assert photos._keeps_all_coefficients(io.BytesIO(data)) is kept
+
+
+def test_a_small_progressive_photo_is_reduced():
+    buffer = io.BytesIO()
+    Image.new("RGB", (640, 480), "white").save(buffer, format="JPEG", progressive=True)
+    uploaded = SimpleUploadedFile("IMG_0004.jpg", buffer.getvalue())
+    with _opened(photos.reduce(uploaded)) as image:
+        assert image.size == (640, 480)
+
+
+@pytest.fixture
+def lock(monkeypatch, tmp_path):
+    """Verrou du décodage propre au test : il n'attend ni ne bloque aucun autre test."""
+    path = tmp_path / "decodage.lock"
+    monkeypatch.setattr(photos, "DECODING_LOCK", path)
+    return path
+
+
+def _held_elsewhere(path) -> bool:
+    """Le verrou est-il tenu ? Essai par une autre ouverture du fichier, comme un autre
+    processus de l'application."""
+    with open(path, "a", encoding="utf-8") as other:
+        try:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(other, fcntl.LOCK_UN)
+        return False
+
+
+def test_one_photo_is_decoded_at_a_time_in_the_container(monkeypatch, lock):
+    """Revue de la PR 14 (D-065) : les fils du processus attendent au sémaphore, les autres
+    processus au verrou de fichier ; les deux sont tenus pendant tout le décodage."""
+    held = []
+
+    def load(image):
+        free = photos.DECODING.acquire(blocking=False)
+        if free:
+            photos.DECODING.release()
+        held.append((not free, _held_elsewhere(lock)))
+        raise Decoding
+
+    _replace_decoding(monkeypatch, load)
+    with pytest.raises(Decoding):
+        photos.reduce(_jpeg((3000, 2000)))
+    assert held == [(True, True)]
+    # Rendus après l'erreur : la photo suivante se décode.
+    assert not _held_elsewhere(lock)
+    assert photos.DECODING.acquire(blocking=False)
+    photos.DECODING.release()
+
+
+def test_a_photo_waits_its_turn_then_gives_up_with_a_clear_message(monkeypatch, lock):
+    monkeypatch.setattr(photos, "DECODING_WAIT", 0.2)
+    with open(lock, "a", encoding="utf-8") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)  # un autre processus décode
+        started = time.monotonic()
+        with pytest.raises(ValidationError, match="« photo.jpg » n'a pas pu être traitée") as busy:
+            photos.reduce(_jpeg())
+        assert time.monotonic() - started >= 0.2
+    assert busy.value.code == photos.BUSY
+    assert "Réessayez dans une minute." in busy.value.messages[0]
+    # Sémaphore rendu, verrou libéré : la photo passe.
+    assert photos.reduce(_jpeg()).content
+
+
+def test_another_thread_decoding_makes_the_photo_wait_too(monkeypatch, lock):
+    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    assert photos.DECODING.acquire(blocking=False)  # un autre fil du processus décode
+    try:
+        with pytest.raises(ValidationError, match="Réessayez dans une minute"):
+            photos.reduce(_jpeg())
+    finally:
+        photos.DECODING.release()
+    assert photos.reduce(_jpeg()).content
+
+
+def test_without_file_locks_the_process_semaphore_still_applies(monkeypatch, lock):
+    """Poste Windows, sans fcntl : un seul décodage à la fois par processus."""
+    monkeypatch.setattr(photos, "fcntl", None)
+    assert photos.reduce(_jpeg()).content
+    assert not lock.exists()
 
 
 def test_png_and_webp_become_jpeg_on_white():

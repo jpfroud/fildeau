@@ -20,8 +20,8 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé : 80e0a69 (PR 12, L4, déployée le 12.12.2026).
-# Seule migration ajoutée depuis L3 : interventions 0005_billing.
+# Version en service sur le dev partagé : f131bb5 (PR 13, L5, déployée le 12.12.2026).
+# Aucune migration depuis L4 : la dernière reste interventions 0005_billing (PR 12).
 LAST_DEPLOYED = [
     ("accounts", "0001_initial"),
     ("core", "0002_sitesettings"),

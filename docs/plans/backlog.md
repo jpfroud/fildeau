@@ -1,6 +1,6 @@
 # Backlog priorisé
 
-État au 11.12.2026. Les livraisons V1 sont ordonnées ; l'ordre après V1 est **une proposition à décider avec le client**. Chaque élément significatif passe par le cycle Spec Kit (`docs/engineering/workflow.md`). Les identifiants B-xx renvoient à la discovery (Drive privé). Rien n'est commencé.
+État au 12.12.2026. **V1 livrée** : L0 à L5 fusionnées et déployées sur le dev partagé, L6 (clôture) en PR ; premier usage réel par le client ensuite (T092). L'ordre après V1 est **une proposition à décider avec le client**. Chaque élément significatif passe par le cycle Spec Kit (`docs/engineering/workflow.md`). Les identifiants B-xx renvoient à la discovery (Drive privé).
 
 ## V1 — une intervention complète (cadrage : `docs/project/cadrage-v1.md`)
 
@@ -14,7 +14,25 @@
 | L5 | Rapport exportable | Export Excel/CSV filtré ; rapport PDF d'intervention avec photos | Fichiers utilisables dans bexio | B-36, B-74 |
 | L6 | Clôture V1 | Parcours de démonstration complet, preuve de conservation après mise à jour, instructions déployer/sauvegarder/restaurer, limites connues, propositions pour le client | Démo de bout en bout | CA-1 à CA-12 |
 
+## Limites connues de la V1 (12.12.2026, L6)
+
+Reprogrammation d'un rendez-vous d'un jour (ISSUE-001) : corrigée en L6 (D-058), retirée de cette liste.
+
+À dire au client avant le premier usage ; le guide du client les reprend en mots simples.
+
+| Limite | Effet pour le client | Proposition |
+|---|---|---|
+| Photos envoyées en taille réelle, réduites sur le serveur | Sur une 4G faible, une photo de téléphone met de longues secondes à partir (mesure dans `current.md`) | Réduire la photo dans le téléphone avant l'envoi, si l'essai le demande (D-061) |
+| Photo HEIC d'iPhone refusée avec un conseil ; appareil photo et écran d'accueil jamais essayés sur de vrais téléphones | Réglage « Le plus compatible » de l'iPhone à conseiller | Vérifier au premier usage (T092) |
+| CSV : sur un poste en français de France, les dates restent du texte dans Excel ; numéros `AAAA-NNNN` intacts (essai Excel du 12.12.2026) | Trier par date dans Excel avec le CSV ne marche pas | Utiliser le fichier tableur (.xlsx), qui garde de vraies dates ; vérifier sur le poste du client (D-060) |
+| Pas de double authentification | Un mot de passe deviné ou réutilisé suffit (limites d'essais en place) | Avant la production (ci-dessous) ; risque à accepter par JP pour l'essai (D-063) |
+| Un seul serveur ; restauration sur un nouveau serveur jamais répétée en entier ; retour arrière exercé seulement en tests | Après une panne grave, la reprise dépend de JP | Essai sur un serveur temporaire (coût à accepter par JP) ; exercice du retour arrière par le bouton, sans coût |
+| Points bas reportés : `HEAD` refusé (405), logo absent du disque affiché cassé, pas d'icône d'onglet, choix vide « --------- » du rôle, journal modifiable par le rôle de l'application (B3 de la revue de sécurité de L6 : à changer en deux temps sur la base réelle, avant la production, D-070 ; exception EXC-01 proposée, au plus tard le 31.03.2027), index du journal par intervention ; compléments facultatifs de la revue de L6 : plafond de plages d'heures par intervenant et par jour (B1, le rapport PDF ne bloque plus), limite de mémoire du service `db` (B4), logo décodé hors du tour des photos (Direction seulement, 16 Mpx au plus, D-065) | Aucun effet visible au quotidien | Lot technique après V1 (D-059) ; le conteneur `app` est borné depuis L6 (D-067) |
+| Signature du client, urgences, import des e-mails, chronométrage avancé, API bexio : hors V1 | Ces besoins restent sur papier ou à la main | Ordre proposé ci-dessous |
+
 ## Après V1 — ordre proposé, à décider avec le client
+
+Proposition de L6 (D-064) : d'abord un **petit lot de stabilisation** issu du premier usage (retours de T092, photo réduite dans le téléphone si besoin, rôles de la base pour le journal, D-070), puis l'ordre ci-dessous, inchangé ; la double authentification et la préproduction avant tout passage en production.
 
 | Rang proposé | Élément | Pourquoi à ce rang | Besoins |
 |---|---|---|---|

@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.interventions import planning, services
+from apps.interventions.forms_planning import PlanForm
 from apps.interventions.models import Intervention, Status
 from apps.interventions.planning import Appointment
 from tests import factories
@@ -140,6 +141,36 @@ def test_invalid_appointment_is_explained_in_french(office, bureau, technicien, 
     request_.refresh_from_db()
     assert request_.status == Status.A_PLANIFIER
     assert not request_.assignments.exists()
+
+
+def test_a_one_day_appointment_leaves_the_last_day_empty(bureau, technicien):
+    """QA de L6, ISSUE-001 : le « Dernier jour » n'est prérempli que s'il diffère du premier."""
+    one_day = factories.planned(bureau, [technicien], MONDAY)
+    assert PlanForm(intervention=one_day).initial["end_date"] is None
+    assert PlanForm(intervention=one_day).initial["start_date"] == MONDAY
+    friday = MONDAY + timedelta(days=4)
+    several = factories.planned(bureau, [technicien], MONDAY, end=friday)
+    assert PlanForm(intervention=several).initial["end_date"] == friday
+
+
+def test_rescheduling_a_one_day_appointment_to_a_later_day(office, bureau, technicien):
+    """« À poursuivre » : seul le premier jour change, comme le bureau remplit l'écran affiché
+    (QA de L6, ISSUE-001 : le dernier jour gardait l'ancienne date, l'envoi était refusé)."""
+    intervention = factories.planned(bureau, [technicien], MONDAY)
+    factories.force_status(intervention, Status.A_POURSUIVRE)
+    page = office.get(_plan_url(intervention)).content.decode()
+    assert "Reprogrammer la demande" in page
+    assert 'name="start_date" value="2026-12-14"' in page
+    assert 'name="end_date" value=' not in page
+    later = MONDAY + timedelta(days=7)
+    response = _post(office, intervention, start_date=later.isoformat(), workers=[technicien.pk])
+    assert response.status_code == 302
+    intervention.refresh_from_db()
+    assert intervention.status == Status.PLANIFIEE
+    assert (intervention.appointment_start_date, intervention.appointment_end_date) == (
+        later,
+        later,
+    )
 
 
 def test_clearing_the_date_removes_the_appointment(office, bureau, technicien):

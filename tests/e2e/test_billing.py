@@ -9,7 +9,7 @@ passage invente ses propres demandes et sa propre référence de facture.
 import re
 import secrets
 import string
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -158,12 +158,17 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     office.get_by_role("link", name=f"Reprogrammer la demande {second}").click()
     _checked(office, f"Reprogrammer la demande {second}")
     expect(office.get_by_label(TECHNICIAN, exact=True)).to_be_checked()
+    # Rendez-vous d'un jour, déplacé plus tard : seul le premier jour change, le dernier est
+    # resté vide (QA de L6, ISSUE-001).
+    expect(office.get_by_label(_label("Premier jour"))).to_have_value(_today())
+    expect(office.get_by_label(_label("Dernier jour"))).to_have_value("")
     office.get_by_label(_label("Premier jour")).fill(_tomorrow())
-    office.get_by_label(_label("Dernier jour")).fill(_tomorrow())
     office.get_by_label("Matin", exact=True).check()
     office.get_by_role("button", name="Enregistrer le planning").click()
     _message(office, f"Demande {second} planifiée.")
     expect(office.locator("main")).to_contain_text("Planifiée")
+    tomorrow = date.fromisoformat(_tomorrow())
+    expect(office.locator("main")).to_contain_text(f"{tomorrow:%d.%m.%Y}, le matin")
     _tile(office, "À reprogrammer")
     expect(_row(office, second)).to_have_count(0)
     _logout(office)

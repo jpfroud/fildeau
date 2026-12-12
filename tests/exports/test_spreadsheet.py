@@ -68,7 +68,10 @@ def test_csv_opens_in_french_excel():
     content = spreadsheet.csv_bytes(COLUMNS, ROWS)
     assert content.startswith(b"\xef\xbb\xbf")  # BOM : Excel lit les accents
     text = content.decode("utf-8-sig")
-    assert text.startswith("Numéro;Date;Demandeur;Adresse et lieu;État;Référence de facture\r\n")
+    # Toutes les valeurs entre guillemets (revue de sécurité de L6, B2, D-066).
+    assert text.startswith(
+        '"Numéro";"Date";"Demandeur";"Adresse et lieu";"État";"Référence de facture"\r\n'
+    )
     assert text.endswith("\r\n")
     # Le séparateur et les guillemets d'une valeur sont protégés ; le saut de ligne reste dedans.
     assert '"Régie Zürich & Fils ; « Genève »"' in text
@@ -104,6 +107,50 @@ def test_csv_neutralizes_every_cell():
         "'+41",
         "'-",
     ]
+
+
+@pytest.mark.parametrize("separator", [",", "\t", ";"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "Régie,=1+1",
+        "Régie\t=1+1",
+        "Régie, @SOMME(A1)",
+        "Régie\n=1+1",
+        "Régie,\t-1",
+        "Régie;=1+1",
+        # Guillemet entre le séparateur et la formule (revue de la PR 14).
+        'Régie,"=1+1,',
+        'Régie\t"=1+1',
+    ],
+)
+def test_no_csv_cell_starts_a_formula_whatever_the_separator(separator, value):
+    """Revue de sécurité de L6, B2, et revue de la PR 14 (D-066) : relu avec la virgule, la
+    tabulation ou le point-virgule comme séparateur, aucune cellule ne commence une formule."""
+    rows = [
+        ("2026-0004", date(2026, 12, 3), value, "Rue du Lac 3, 1000 Exempleville\nCave", "Terminée")
+    ]
+    text = spreadsheet.csv_bytes(COLUMNS[:5], rows).decode("utf-8-sig")
+    cells = [
+        cell
+        for row in csv.reader(io.StringIO(text, newline=""), delimiter=separator)
+        for cell in row
+    ]
+    assert cells
+    assert [cell for cell in cells if cell.startswith(("=", "+", "-", "@"))] == []
+
+
+def test_csv_keeps_the_value_readable_with_the_semicolon():
+    """Lu avec le point-virgule (Excel en français de Suisse, D-054) : seule une apostrophe est
+    ajoutée devant le caractère de formule ; une virgule ordinaire ne change rien."""
+    rows = [("2026-0005", date(2026, 12, 4), "Régie,=1+1", "Rue du Lac 3, 1000 Exempleville")]
+    assert _csv_rows(spreadsheet.csv_bytes(COLUMNS[:4], rows))[1] == [
+        "2026-0005",
+        "04.12.2026",
+        "Régie,'=1+1",
+        "Rue du Lac 3, 1000 Exempleville",
+    ]
+    assert spreadsheet.csv_text("Dupont, Jean-Pierre") == "Dupont, Jean-Pierre"
 
 
 def test_csv_with_no_row_has_its_headers():

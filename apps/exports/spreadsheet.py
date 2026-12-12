@@ -4,6 +4,12 @@ Fonctions pures, sans Django : des en-têtes et des lignes en entrée, les octet
 sortie. Une valeur qui commencerait une formule (=, +, -, @, tabulation, retour chariot) reçoit
 une apostrophe devant, dans le CSV comme dans le tableur, où elle est de plus écrite comme du
 texte : un nom ou une adresse ne s'exécute jamais (OWASP, « CSV Injection »).
+
+Le CSV peut aussi être lu avec la virgule ou la tabulation comme séparateur (Excel dans une
+autre langue, autre tableur) : toutes ses valeurs sont entre guillemets, et un caractère de
+formule après une virgule, une tabulation ou un saut de ligne, même précédé d'espaces ou de
+guillemets, reçoit lui aussi une apostrophe (revue de sécurité de L6, B2, et revue de la PR 14,
+D-066).
 """
 
 import csv
@@ -18,6 +24,10 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+# Dans le CSV : un caractère de formule qui commencerait une cellule si le fichier était coupé
+# aux virgules, aux tabulations ou aux sauts de ligne (B2), même après des guillemets : relu avec
+# la virgule comme séparateur, le nom Régie,"=1+1, donnait une cellule =1+1 (revue de la PR 14).
+AFTER_SEPARATOR = re.compile(r'([,\t\r\n][\s"]*)([=+\-@])')
 # Caractères de contrôle qu'un fichier .xlsx (XML) ne peut pas contenir ; invisibles à l'écran.
 UNWRITABLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 DATE_FORMAT = "DD.MM.YYYY"
@@ -46,12 +56,18 @@ def cell_text(value: Cell) -> str:
     return neutralize(UNWRITABLE.sub("", value))
 
 
+def csv_text(value: Cell) -> str:
+    """Valeur du CSV : comme dans le tableur, et neutralisée aussi après un séparateur (B2)."""
+    return AFTER_SEPARATOR.sub(r"\1'\2", cell_text(value))
+
+
 def csv_bytes(columns: Sequence[str], rows: Iterable[Sequence[Cell]]) -> bytes:
-    """CSV pour Excel en français : UTF-8 avec BOM, point-virgule, fins de ligne CRLF."""
+    """CSV pour Excel en français : UTF-8 avec BOM, point-virgule, valeurs entre guillemets,
+    fins de ligne CRLF."""
     buffer = io.StringIO(newline="")
-    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
-    writer.writerow([cell_text(column) for column in columns])
-    writer.writerows([cell_text(value) for value in row] for row in rows)
+    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n", quoting=csv.QUOTE_ALL)
+    writer.writerow([csv_text(column) for column in columns])
+    writer.writerows([csv_text(value) for value in row] for row in rows)
     return ("\ufeff" + buffer.getvalue()).encode("utf-8")  # BOM : Excel lit l'UTF-8
 
 

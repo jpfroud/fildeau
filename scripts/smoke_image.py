@@ -4,7 +4,8 @@
 Démarre l'image comme sur le serveur (mode protégé, rôle de base non superutilisateur), avec
 une base PostgreSQL jetable, puis vérifie : migrations, contrôles Django de déploiement,
 garde-fou contre les données de démonstration, /healthz, page de connexion, fichiers statiques,
-en-têtes de sécurité, utilisateur non root et code en lecture seule.
+en-têtes de sécurité, utilisateur non root, code en lecture seule et bibliothèques des modules
+compilés présentes (image sans shell : contrôles faits avec Python).
 
 Usage : python3 scripts/smoke_image.py IMAGE [--version COMMIT]
 Réseau, base et conteneurs jetables, supprimés à la fin. Aucune donnée réelle.
@@ -36,6 +37,20 @@ EXPECTED_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
 }
+# Contrôles exécutés par Python dans le conteneur : l'image n'a ni shell ni outils système.
+UID_SCRIPT = "import os; print(os.getuid())"
+WRITE_SCRIPT = "import pathlib; pathlib.Path('/app/essai').touch()"
+# Chaque module compilé de Python et de l'environnement trouve ses bibliothèques (chargement
+# immédiat, sans exécuter le module) : la base distroless et l'image python sont mises à jour
+# séparément, une bibliothèque manquante n'apparaîtrait sinon qu'à l'usage.
+MODULES_SCRIPT = """\
+import ctypes, pathlib, sys
+roots = [pathlib.Path(p) for p in sys.path if p.endswith(("lib-dynload", "site-packages"))]
+modules = [p for r in roots for p in r.rglob("*.so") if not p.parent.name.endswith(".libs")]
+for module in modules:
+    ctypes.CDLL(str(module))
+print(len(modules))
+"""
 
 
 class SmokeFailure(Exception):
@@ -211,10 +226,18 @@ def run_smoke(image: str, expected_version: str | None) -> None:
                 user not in {"", "0", "root"} and not user.startswith(("0:", "root")),
                 f"utilisateur non root ({user})",
             )
-            uid = docker("exec", app, "id", "-u").stdout.strip()
-            check(uid != "0", f"processus non root (uid {uid})")
-            write = docker("exec", app, "sh", "-c", "touch /app/essai", check=False)
-            check(write.returncode != 0, "code de l'application en lecture seule")
+            uid = docker("exec", app, "python", "-c", UID_SCRIPT).stdout.strip()
+            check(uid.isdigit() and uid != "0", f"processus non root (uid {uid})")
+            write = docker("exec", app, "python", "-c", WRITE_SCRIPT, check=False)
+            check(
+                write.returncode != 0 and "PermissionError" in write.stderr,
+                "code de l'application en lecture seule",
+            )
+            modules = docker("exec", app, "python", "-c", MODULES_SCRIPT).stdout.strip()
+            check(
+                modules.isdigit() and int(modules) > 0,
+                f"bibliothèques des modules compilés présentes ({modules} modules)",
+            )
         except SmokeFailure:
             logs = docker("logs", "--tail", "60", app, check=False)
             if logs.returncode == 0:

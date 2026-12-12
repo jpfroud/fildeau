@@ -1,6 +1,8 @@
 # Rapport de bootstrap — Fildeau
 
-Mis à jour le 11.12.2026 (fin de L0). Socle L0 sur `main` ; CI applicative et protection de `main` vérifiées. Les preuves ci-dessous distinguent configuré, exécuté et bloquant.
+Mis à jour le 12.12.2026 (clôture de V1, L6). Le tableau ci-dessous est l'état du socle à la fin de L0 (11.12.2026) ; l'état de V1 suit. Les preuves distinguent configuré, exécuté et bloquant.
+
+État de V1 au 12.12.2026 : L0 à L5 fusionnées et déployées sur le dev partagé par le bouton, chacune après une sauvegarde vérifiée ; L6 en PR. Tests : 1478 verts et 21 parcours E2E (couverture 96,76 %) ; CI verte sur chaque PR et sur `main` (runs dans `docs/plans/current.md`). QA GStack de bout en bout sur l'image de `main` : aucun point critique ni élevé. Contrôles de sécurité et leurs preuves : `docs/security/controls.md` (SEC-08 exécuté par la CI planifiée) ; modèle de menaces : `docs/security/threat-model.md` ; critères CA-1 à CA-12 et preuve de conservation des données (CA-10) : `docs/plans/current.md`, section « L6 ». Socle : GStack 1.110.3.0 et Spec Kit 1.5.0 inchangés depuis L0.
 
 | Contrôle | Version / preuve | État |
 |---|---|---|

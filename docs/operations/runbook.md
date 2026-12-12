@@ -2,6 +2,15 @@
 
 Le dev partagé reçoit des **données réelles durables**. Règle absolue : jamais de remise à zéro, de suppression de volume ou de données de démonstration ; une sauvegarde vérifiée précède chaque déploiement. Le nom du serveur, son adresse et les accès sont dans la fiche « Exploitation » du dossier Drive privé, jamais dans ce dépôt public. Détail des commandes et des codes de sortie : [`contracts/ops.md`](../../specs/001-v1-intervention-complete/contracts/ops.md).
 
+## Pour JP : l'essentiel (responsable de la maintenance)
+
+- **Déployer** : GitHub → Actions → « Déployer le dev partagé » → `main`, action `deploy`. Rien d'autre à faire : la CI doit être verte, l'image est vérifiée, une sauvegarde vérifiée est faite avant toute migration, et l'ancienne version revient seule en cas d'échec. Lire la ligne `RESULT deploy ok …` du résumé (détail : « Déployer »).
+- **Revenir en arrière** : même bouton, action `rollback` (sauvegarde d'abord, aucune migration arrière). Jamais exercé sur le serveur, seulement en tests : à essayer une fois, sans coût, à un moment calme (`rollback`, puis `deploy` de la version en service).
+- **Sauvegarder** : automatique chaque nuit et avant chaque déploiement, copiée hors du serveur. Une alerte par e-mail arrive si une sauvegarde échoue ou manque depuis 26 h, ou si l'application ne répond plus depuis 5 minutes. À la demande : `fildeau backup --tag <motif>`.
+- **Vérifier la restauration** : automatique chaque dimanche depuis la copie hors du serveur (`restore-test`), sans toucher aux données en service. À la demande : `fildeau restore-test`.
+- **Restaurer pour de vrai** : seulement avec ton accord explicite, en deux temps, jamais par un agent seul (« Restauration réelle »). Serveur perdu : « Restauration complète sur un nouveau serveur », chemin jamais répété en entier (essai proposé sur un serveur temporaire, coût à accepter).
+- **Ce qu'il ne faut jamais faire** : voir « Interdits ». Nom du serveur, adresse et accès : fiche « Exploitation » du Drive privé.
+
 ## Vue d'ensemble
 
 | Élément | Où |

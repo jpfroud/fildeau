@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée. Préparatifs avant les premières données réelles (PR 7 : copie des sauvegardes hors du serveur, alertes, restauration complète chronométrée) fusionnés et déployés le 12.12.2026 ; revue de sécurité et QA faites (T110) ; corrections de sécurité T111 (PR 8, sur délégation de JP) fusionnées et déployées le 12.12.2026 ; image d'exécution minimale (T112, PR 9 : plus aucune faille élevée ou critique) fusionnée et déployée le 12.12.2026. Copie des sauvegardes chez OVHcloud et alertes Healthchecks.io en place le 12.12.2026 (T108) ; restauration complète depuis la copie réussie et alerte d'essai reçue par JP (T109). Demande de JP le 12.12.2026 : ne donner l'application au client qu'avec un scénario métier de bout en bout (L2 à L5, puis clôture L6), livré en autonomie (section « Objectif : scénario de bout en bout »). L2 (planifier les interventions) fusionnée (PR 10) et déployée par le bouton le 12.12.2026, après une sauvegarde vérifiée. L3 (le technicien traite l'intervention sur son téléphone) fusionnée (PR 11) et déployée par le bouton le 12.12.2026, après une sauvegarde vérifiée. L4 (le bureau contrôle et facture) fusionnée (PR 12) et déployée par le bouton le 12.12.2026, après une sauvegarde vérifiée. L5 (exporter la liste et le rapport d'intervention) fusionnée (PR 13) et déployée par le bouton le 12.12.2026, après une sauvegarde vérifiée ; la clôture (L6) suit.** Dernière mise à jour : 12.12.2026 (session Claude Code).
+Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée. Préparatifs avant les premières données réelles (PR 7 : copie des sauvegardes hors du serveur, alertes, restauration complète chronométrée) fusionnés et déployés le 12.12.2026 ; revue de sécurité et QA faites (T110) ; corrections de sécurité T111 (PR 8, sur délégation de JP) fusionnées et déployées le 12.12.2026 ; image d'exécution minimale (T112, PR 9 : plus aucune faille élevée ou critique) fusionnée et déployée le 12.12.2026. Copie des sauvegardes chez OVHcloud et alertes Healthchecks.io en place le 12.12.2026 (T108) ; restauration complète depuis la copie réussie et alerte d'essai reçue par JP (T109). Demande de JP le 12.12.2026 : ne donner l'application au client qu'avec un scénario métier de bout en bout (L2 à L5, puis clôture L6), livré en autonomie (section « Objectif : scénario de bout en bout »). L2 (planifier les interventions) fusionnée (PR 10) et déployée par le bouton le 12.12.2026, après une sauvegarde vérifiée. L3 (le technicien traite l'intervention sur son téléphone) fusionnée (PR 11) et déployée par le bouton le 12.12.2026, après une sauvegarde vérifiée. L4 (le bureau contrôle et facture) fusionnée (PR 12) et déployée par le bouton le 12.12.2026, après une sauvegarde vérifiée. L5 (exporter la liste et le rapport d'intervention) fusionnée (PR 13) et déployée par le bouton le 12.12.2026, après une sauvegarde vérifiée. L6 (clôture de V1 : QA de bout en bout, mesures, preuves CA-1 à CA-12, modèle de menaces, guide du client) en PR le 12.12.2026 ; fusion et déploiement par la session pilote, puis premier usage réel par le client (T092).** Dernière mise à jour : 12.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -112,6 +112,41 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
   - Vu de l'extérieur : `/healthz` répond « ok » avec la version `f131bb5` ; les nouvelles adresses (`/exports/liste.xlsx`, `/exports/liste.csv`, `/interventions/<numéro>/rapport.pdf`) renvoient vers la connexion, alors qu'elles répondaient 404 juste avant le déploiement (version `80e0a69`) ; aucune donnée lue.
   - `LAST_DEPLOYED` reste à l'état de L4 (`interventions` `0005_billing`) : L5 n'a pas de migration ; seul son commentaire passe à la version en service.
 
+## L6 : clôture de V1 (12.12.2026)
+
+Faite en autonomie par un agent ; une PR « L6 : clôture de V1 », sans code applicatif ni migration (`LAST_DEPLOYED` reste à L4). Fusion et déploiement par la session pilote ; la revue de sécurité (autre agent) et la revue GStack de la PR (agent indépendant) sont faites à part, leurs points repris par T182.
+
+- **Spec** : `/speckit-converge` (2 manques, 11 partiels) puis tâches T169 à T184 et `/speckit-analyze` (commit `e96a8a1`).
+- **QA GStack** (une passe, image construite depuis `main` `f131bb5`, instance locale jetable, comptes fictifs `seed_demo`, jamais le dev partagé) : scénario de bout en bout passé ; score 99/100 ; **aucun point critique ni élevé** ; 1 moyen, ISSUE-001 (reprogrammer un rendez-vous d'un jour : le « Dernier jour » garde l'ancienne date ; contournement dans le guide ; correction proposée D-058). « Non facturable » couvert par l'E2E. Rapport hors Git : `.local/qa/run-20261212T205046Z/`.
+- **Mesures** sur la même image : 21 parcours E2E verts (52,8 s). SC-008 : 9 écrans du technicien × 15 ouvertures à froid en « 4G lente » : p95 de 443 à 448 ms (objectif 2 s). SC-002, approché : 13 gestes et 5 champs pour tout le parcours, partie réseau 6,3 s ; le temps d'un vrai technicien se mesure en T092. Photo de 12 Mpx (9,1 Mo, pire cas) en « 4G lente » : 95 s (limite connue, D-061).
+- **Excel** (T179, Excel 16, poste fr-FR) : numéros `AAAA-NNNN` gardés en texte, adresse multiligne sans décalage ; dates du CSV lues comme du texte, dates du .xlsx vraies dates : le guide conseille le .xlsx (D-060).
+- **Documents** : modèle de menaces rempli (`docs/security/threat-model.md`, risques résiduels à accepter par JP, D-063) ; `controls.md` (SEC-06 à L6, SEC-08 exécuté par la CI planifiée, run 49010621189) ; runbook, section « Pour JP : l'essentiel » ; limites connues et propositions dans `backlog.md` (D-064) ; rapport de bootstrap.
+- **Guide du client** : [Fildeau — guide de démarrage (version 1)](https://docs.google.com/document/d/1qePGk0rrAqa1dA73AftlJYbdliZiEhgflYBq9mI8eqo/edit), Google Doc du dossier Drive privé, à partager par JP ; rôle par rôle, limites et vérifications du premier usage ; texte seul (D-062). L'adresse de l'application y figure, jamais dans Git.
+- **Décisions proposées** : D-058 à D-064 (`decisions.md`), à revoir avec JP ou le client.
+
+### Critères d'acceptation CA-1 à CA-12
+
+| CA | Preuve | Reste à observer (T092) |
+|---|---|---|
+| CA-1 saisie en moins de 2 min, lieu ou contact inconnu sans écran de plus | Un seul écran (QA L6 : immeuble et occupant inconnus créés, puis réutilisés sans doublon) ; `tests/interventions`, `tests/directory`, E2E `test_requests.py` | Chronométrer une vraie saisie (SC-001) |
+| CA-2 pièce jointe, bon masqué au technicien par défaut | QA L6 (bon masqué, « Montrer au technicien ») ; `test_attachments.py`, `test_attachment_access.py` ; E2E `test_requests.py`, `test_planning.py` | Ouvrir un PDF sur un vrai téléphone |
+| CA-3 plusieurs techniciens, planning et téléphone de chacun | QA L6 (deux intervenants, chacun la voit) ; E2E `test_planning.py` | — |
+| CA-4 technicien : ni autre intervention, ni bureau, ni facturation | QA L6 (403 sur sept écrans du bureau, aucun terme de facturation) ; `test_access_inventory.py`, `test_rights.py`, `test_field_views.py` ; E2E `test_access.py` | — |
+| CA-5 saisies au téléphone en peu d'actions | QA L6 (parcours complet au téléphone) ; E2E `test_field.py` ; SC-008 p95 ≤ 448 ms ; SC-002 approché (13 gestes, 5 champs) | Temps d'un vrai technicien (< 3 min), vrais téléphones, photo HEIC |
+| CA-6 correction tracée (qui, quand, avant/après) | QA L6 (« Heures corrigées » par le bureau au journal) ; `test_office_corrections.py` ; E2E `test_billing.py` | — |
+| CA-7 « À facturer » exact, référence bexio ⇒ « Facturée » | QA L6 (compteurs exacts ; FA-… ⇒ « Facturée ») ; `test_billing_service.py`, `test_billing_views.py` ; E2E `test_billing.py` (« Non facturable » compris) | Rapprochement mensuel avec bexio (SC-011) |
+| CA-8 exports et PDF, aucune donnée d'ailleurs | QA L6 (.xlsx, CSV, PDF en pièce jointe, `no-store`) ; `tests/exports` ; E2E `test_exports.py` ; Excel (T179) | Exports ouverts sur le poste du client |
+| CA-9 historique de l'immeuble et du logement | `tests/directory` (historique, changement d'occupant) ; E2E `test_requests.py` | Point 6 de « Premiers essais (T092) » |
+| CA-10 données intactes après une mise à jour avec migration | Harnais `tests/test_data_intact.py` en CI (`LAST_DEPLOYED`) ; preuve sur le dev partagé ci-dessous | — |
+| CA-11 sauvegarde hors du serveur, restauration vérifiée, exercice documenté | T108, T109 : copie chez OVHcloud, restauration complète depuis elle (15 tables, 10 s), alertes reçues ; runbook | Premier test automatique du dimanche (13.12.2026, 03:30) ; restauration sur un nouveau serveur jamais répétée (T177) |
+| CA-12 HTTPS, connexion obligatoire, comptes individuels, blocage après échecs | Caddy (HTTP redirigé) ; refus par défaut (`test_access_inventory.py`) ; limites d'essais (T111, `tests/accounts`) ; E2E `test_access.py` | — |
+
+### Preuve de conservation des données (CA-10, SC-005)
+
+- **En CI**, sur chaque PR : `tests/test_data_intact.py` crée une intervention et ses pièces jointes à l'état des migrations en service (`LAST_DEPLOYED` : `interventions` `0005_billing`), migre jusqu'à la dernière version et vérifie qu'elles sont intactes.
+- **Sur le dev partagé**, chaque déploiement par le bouton : sauvegarde vérifiée, répétition de la migration sur une copie de la base, puis empreintes avant/après comparées (code 7 et retour à l'ancienne version si elles diffèrent). `RESULT deploy ok` obtenu à chaque livraison : L0 (T062, empreintes identiques, 21 s d'interruption), L1 (T091, run 48907741740, sauvegarde `b11c9ac9…`), L2 (T127, run 48986365901, `7a414543…`, migration 0003), L3 (T142, run 48998642148, `1319bffc…`, 0004), L4 (T157, run 49009004823, `eca01b30…`, 0005), L5 (T168, run 49023011830, `0c98e2df…`, sans migration).
+- **Restaurations** : T061 (`restore-test ok`, 6 tables, 7 s) ; 12.12.2026 depuis le dépôt local (`b11c9ac9…`, 6 tables, 12 s) ; T109 depuis la copie hors du serveur (`b5534ce3…`, 15 tables, 10 s).
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».
@@ -135,8 +170,14 @@ Points à observer pendant ces premières vraies saisies :
 6. Répertoire : historique de l'immeuble et du logement ; « Nouvel occupant » sur la fiche du logement.
 7. « Réglages de l'entreprise » : nom et logo, visibles en haut des pages après la connexion (la page de connexion reste neutre).
 8. Les mêmes saisies sur le téléphone.
+9. Planifier une vraie demande sur deux techniciens : elle apparaît dans le planning et sur le téléphone de chacun.
+10. Sur de vrais téléphones (iPhone et Android) : ajout à l'écran d'accueil, « Démarrer », « Terminer » (heures préremplies), matériel, une photo de l'appareil photo et une de la galerie (réglage HEIC de l'iPhone), compte rendu, « Terminée » ; **chronométrer** le parcours d'un technicien qui découvre l'application (cible : moins de 3 minutes, SC-002) et noter le temps d'envoi des photos.
+11. Une intervention « À poursuivre », puis reprogrammée (contournement d'ISSUE-001 : changer aussi le « Dernier jour »).
+12. « À facturer » : une correction d'heures (visible au journal), une référence bexio puis « Facturée », une « Non facturable » avec motif.
+13. « Suivi » : un export .xlsx et un CSV ouverts dans Excel sur le poste du bureau (numéros `AAAA-NNNN` intacts, dates lisibles) ; un rapport PDF.
+14. Après un mois : « À facturer » rapproché des factures de bexio (SC-011).
 
-Noter ce qui gêne ou manque. Les choix D-023 à D-029 (`docs/project/decisions.md`) seront revus avec JP après ces premiers essais ; ce ne sont pas des préalables.
+Noter ce qui gêne ou manque. Les choix D-023 à D-029, D-052 à D-057 et D-058 à D-064 (`docs/project/decisions.md`) seront revus avec JP après ces premiers essais ; ce ne sont pas des préalables. Le guide du client (section « L6 ») reprend ces points.
 
 ## Préparatifs avant les premières données réelles (12.12.2026, PR 7)
 
@@ -209,7 +250,7 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
    - T109 fait le 12.12.2026 : restauration complète depuis la copie réussie (10 s) ; alerte d'essai : e-mails DOWN puis UP reçus par JP. Premier test planifié depuis la copie le dimanche 13.12.2026 à 03:30 : à vérifier avec le scan SEC-08.
    - Fiche « Exploitation » du Drive complétée le 12.12.2026 (section « État au 12.12.2026 ») : nom, région et adresse S3 du conteneur, réglages, accès, alertes, version en service et ce qu'il faut si le serveur est perdu.
    - Les 11 failles sans correctif de l'image (SEC-08) : supprimées par l'image d'exécution minimale (T112, PR 9 : base distroless Debian 13, sans shell ni outils système), déployée le 12.12.2026 ; aucune décision à demander à JP. Le contrôle Trivy bloquant n'utilise plus `--ignore-unfixed`.
-   - Scan planifié de la version en service (SEC-08) : GitHub n'a pas déclenché le premier, prévu le 12.12.2026 à 03:23 UTC. Vérifier que celui du 13.12.2026 a tourné : il scanne désormais l'image minimale, avec le contrôle strict. D'ici là, le dernier scan du digest en service est celui de la CI de `main`, juste avant son déploiement (12.12.2026, run 48961684253).
+   - Scan planifié de la version en service (SEC-08) : exécuté le 12.12.2026 à 18:33 UTC (run 49010621189, CI planifiée, 0 faille sur le digest de L4, constaté en L6). Avant : GitHub n'avait pas déclenché le premier, prévu le 12.12.2026 à 03:23 UTC. Vérifier que celui du 13.12.2026 a tourné : il scanne désormais l'image minimale, avec le contrôle strict. D'ici là, le dernier scan du digest en service est celui de la CI de `main`, juste avant son déploiement (12.12.2026, run 48961684253).
    - Le relevé du déploiement de la PR 8 est entré sur `main` avec la PR 9 ; celui de la PR 9, de T108 et de T109 y est entré avec la PR 10 ; celui de la PR 10 (L2) y est entré avec la PR 11 (L3) ; celui de la PR 11 y est entré avec la PR 12 (L4) ; celui de la PR 12 y est entré avec la PR 13 (L5) ; celui de la PR 13 y entrera avec la première PR de L6.
 2. Scénario de bout en bout (section « Objectif ») : L2, L3, L4, L5 puis L6, une session par livraison.
 3. L2, L3, L4 et L5 faites (PR 10, 11, 12 et 13, fusionnées et déployées le 12.12.2026, sections « L2 » à « L5 »). Suivante : L6, la clôture, détaillée au début de sa livraison :
@@ -220,7 +261,9 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
    - `LAST_DEPLOYED` reste à l'état de L4 (L5 n'a pas de migration) : le harnais CA-10 la vérifie avant toute migration de L6 ;
    - à surveiller : le journal d'une intervention filtre `AuditEntry` sans index par objet ; un index (migration additive) si la table grossit ;
    - D-052 à D-057 (exports), proposées par l'agent, à revoir avec JP ou le client.
-4. Premiers essais (T092) après L6 : le client mène le scénario avec ses vraies demandes ; D-023 à D-029 revus avec JP après ces essais.
+   - **Fait le 12.12.2026** (section « L6 ») : QA et mesures, Excel, modèle de menaces, preuves, guide du client, limites et propositions. Restent : les points de la revue de sécurité de L6 (T182, dès qu'ils arrivent), la revue GStack de la PR, la fusion et le déploiement par la session pilote.
+4. Premiers essais (T092) après le déploiement de L6 : JP partage le guide, crée le premier compte Direction s'il n'existe pas, et le client mène le scénario avec ses vraies demandes ; D-023 à D-029 et D-052 à D-064 revus avec JP après ces essais.
+5. Propositions à JP, sans urgence : accepter les risques résiduels du modèle de menaces pour l'essai (D-063) ; exercer une fois le retour arrière par le bouton (sans coût, T178) ; répéter la restauration sur un serveur temporaire (coût à accepter, T177) ; vérifier le premier test automatique de restauration du dimanche 13.12.2026 et le scan de nuit (SEC-08).
 
 Avant les premières données réelles : copie hors du VPS et restauration testée depuis elle (D-009, SC-006), alertes (FR-054), corrections de sécurité T111 déployées. Tout est fait le 12.12.2026. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 
@@ -256,6 +299,7 @@ Attendu de JP : rien. Feu vert donné le 12.12.2026 pour aller jusqu'au scénari
 - PR 11 (L3) : 1044 tests verts, 15 ignorés (les E2E, lancés à part), couverture 96,08 %, 15 parcours E2E (dont le profil « 4G lente ») ; ruff, Bandit et `makemigrations --check` propres ; CI verte sur la PR (run 48997967522) puis sur `main` (run 48998297182).
 - PR 12 (L4) : 1349 tests verts, 18 ignorés (les E2E, lancés à part), couverture 96,5 %, 18 parcours E2E ; ruff, Bandit et `makemigrations --check` propres ; CI verte sur la PR (run 49007642182) puis sur `main` (run 49008201323).
 - PR 13 (L5) : 1478 tests verts, 21 ignorés (les E2E, lancés à part), couverture 96,76 %, 21 parcours E2E ; ruff, Bandit, pip-audit et `makemigrations --check` propres ; image construite en local : test de fumée (un vrai PDF et un tableur produits dans l'image) et Trivy strict sans faille élevée ou critique ; CI verte sur la PR (run 49018061177) puis sur `main` (run 49018588073).
+- PR L6 (clôture, documentation seulement) : 1478 tests verts avant et après, 21 ignorés (les E2E, lancés à part), couverture 96,76 % (conteneur local) ; aucun code applicatif modifié ; contrôles du socle propres ; 21 parcours E2E verts contre l'image construite depuis `main` (`f131bb5`), mesures SC-008 et SC-002 (section « L6 »).
 - Contrôles du socle sous Windows : les lancer avec `PYTHONUTF8=1` (sinon `test_preflight_has_no_uncaught_error` échoue sur l'encodage de la console : défaut de la factory).
 
 Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.

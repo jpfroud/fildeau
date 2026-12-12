@@ -130,7 +130,7 @@ def test_upcoming_is_limited(field, bureau, technicien, today, monkeypatch):
 
 
 def test_status_is_shown_without_billing(field, planned):
-    Intervention.objects.filter(pk=planned.pk).update(status=Status.FACTUREE)
+    factories.force_status(planned, Status.FACTUREE)
     page = _page(field.get(reverse("field:planning")))
     assert "Terminée" in page
     assert "Factur" not in page

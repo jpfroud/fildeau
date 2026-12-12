@@ -241,8 +241,11 @@ def _locked_workers(current, workers) -> list:
     return sorted(fresh.values(), key=name_order)
 
 
-def _check_worker_day(worker, day, start_time, end_time, minutes) -> None:
+def _check_worker_day(worker, day, start_time, end_time, minutes, *, exclude=None) -> None:
+    """Pas de chevauchement ni plus de 24 heures ce jour-là ; ``exclude`` : la ligne corrigée."""
     others = TimeEntry.objects.filter(worker=worker, day=day, removed_at__isnull=True)
+    if exclude is not None:
+        others = others.exclude(pk=exclude)
     if start_time is not None:
         clash = (
             others.filter(start_time__lt=end_time, end_time__gt=start_time)

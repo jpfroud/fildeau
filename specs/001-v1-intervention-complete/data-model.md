@@ -81,8 +81,8 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 | `report_updated_at`, `report_updated_by` | horodatage et FK User, nullables (L3) | Dernière modification du compte rendu : affichée, et montrée en cas de conflit (D-039) |
 | `continue_reason_kind` | choix `piece_manquante`, `acces_impossible`, `autre`, ou vide (L3 ; vide par défaut en base) | Obligatoire pour « À poursuivre » (contrainte en base) ; gardé ensuite, le journal garde les précédents |
 | `continue_reason` | texte (L3 ; vide par défaut en base) | Précision du motif : obligatoire avec `autre` (contrainte en base), facultative sinon (D-035) |
-| `invoice_ref` | texte (L4) | Non vide ⇔ `facturee` |
-| `closing_reason` | texte (L4) | Obligatoire pour `non_facturable` et `annulee` |
+| `invoice_ref` | texte de 40 caractères au plus (L4 ; vide par défaut en base) | Référence de la facture bexio : non vide ⇔ `facturee` (contrainte en base) ; 1 à 40 caractères, lettres, chiffres, espaces et `- / . _ #`, commençant par une lettre ou un chiffre, espaces en trop retirés (contrôle du service) ; doublons permis et signalés (D-045) |
+| `closing_reason` | texte (L4 ; vide par défaut en base) | Motif de « Non facturable » ou de « Annulée » (libellés distincts à l'écran) : non vide ⇔ `non_facturable` ou `annulee` (contrainte en base) ; 1 000 caractères au plus ; effacé quand l'intervention quitte ces statuts, le journal le garde (D-044, D-046) |
 | `created_by`, `created_at`, `updated_at` | | |
 | `version` | entier | Verrou optimiste (FR-047) : incrémenté à chaque enregistrement ; vérifié par l'écran de modification dès L1 |
 
@@ -132,29 +132,37 @@ Journal (L1) : les actions sur une demande et ses pièces jointes portent `objec
 a_planifier ──planifier──▶ planifiee ──démarrer──▶ en_cours ──terminer──▶ terminee ──réf. facture──▶ facturee
      ▲            │  ▲            │                   │                       │
      └─retirer RDV┘  └─reprogrammer── a_poursuivre ◀──┘(motif)                 └──motif──▶ non_facturable
-toute étape non finale ──motif──▶ annulee ──réactiver──▶ a_planifier
+toute étape avant terminee ──motif──▶ annulee ──réactiver──▶ a_planifier
+bureau : terminee ──rouvrir──▶ en_cours ; planifiee, en_cours, a_poursuivre ──terminer──▶ terminee ; facturee, non_facturable ──retour──▶ terminee
 ```
 
 | Transition | Qui | Conditions |
 |---|---|---|
 | `a_planifier` → `planifiee` | Bureau, Direction | Rendez-vous complet et au moins un intervenant |
 | `planifiee` → `a_planifier` | Bureau, Direction | Rendez-vous ou tous les intervenants retirés |
-| `planifiee` → `en_cours` | Intervenant affecté, Bureau, Direction | « Démarrer » ou première saisie d'heures |
-| `planifiee`/`en_cours` → `terminee` | Intervenant affecté, Bureau, Direction | — |
-| `planifiee`/`en_cours` → `a_poursuivre` | Intervenant affecté, Bureau, Direction | Motif obligatoire |
-| `a_poursuivre` → `planifiee` | Bureau, Direction | Nouveau rendez-vous |
-| `terminee` → `facturee` | Bureau, Direction | Référence de facture non vide |
+| `planifiee` → `en_cours` | Intervenant affecté | « Démarrer » ou première saisie d'heures |
+| `planifiee`/`en_cours` → `terminee` | Intervenant affecté ; Bureau, Direction (D-044) | Démarrages effacés |
+| `planifiee`/`en_cours` → `a_poursuivre` | Intervenant affecté | Motif obligatoire ; le bureau, lui, reprogramme ou termine (D-044) |
+| `a_poursuivre` → `planifiee` | Bureau, Direction | « Planifier » avec un jour et au moins un intervenant ; sinon rien n'est enregistré (D-044) |
+| `a_poursuivre` → `terminee` | Bureau, Direction | Démarrages effacés (D-044) |
+| `terminee` → `facturee` | Bureau, Direction | Référence de facture valide (D-045) |
+| `facturee` → `facturee` | Bureau, Direction | Référence corrigée |
+| `facturee` → `terminee` | Bureau, Direction | Référence effacée |
 | `terminee` → `non_facturable` | Bureau, Direction | Motif obligatoire |
-| `facturee` → `terminee` | Bureau, Direction | Référence effacée (journalisé) |
-| non final → `annulee` | Bureau, Direction | Motif obligatoire |
-| `annulee` → `a_planifier` | Bureau, Direction | Réactivation |
-| tout retour en arrière | Bureau, Direction | Journalisé |
+| `non_facturable` → `terminee` | Bureau, Direction | Motif effacé |
+| `terminee` → `en_cours` | Bureau, Direction | « Rouvrir » : l'intervenant peut de nouveau saisir (D-044) |
+| `a_planifier`/`planifiee`/`en_cours`/`a_poursuivre` → `annulee` | Bureau, Direction | Motif obligatoire ; démarrages effacés (D-046) |
+| `annulee` → `a_planifier` | Bureau, Direction | « Réactiver » : motif effacé, rendez-vous et intervenants gardés (D-046) |
 
-Après `terminee`, un intervenant ne modifie plus l'intervention. Le technicien voit `facturee` et `non_facturable` comme « Terminée ». « À facturer » = `status = terminee` ; « À reprogrammer » = `status = a_poursuivre`.
+Toute transition est journalisée (statut, référence et motif avant et après) dans la même transaction, sous le verrou de l'intervention, avec la version vérifiée (D-048). Aucune autre transition n'existe (D-044).
+
+Après `terminee`, un intervenant ne modifie plus l'intervention, sauf si le bureau la rouvre. Le technicien voit `facturee` et `non_facturable` comme « Terminée » ; il ne voit plus une intervention `annulee` (404, D-046). « À facturer » = `status = terminee` ; « À reprogrammer » = `status = a_poursuivre`.
 
 L2 (D-032) : la planification partielle (date sans intervenant, ou intervenant sans date) reste `a_planifier` ; le rendez-vous et les intervenants ne se modifient que pour `a_planifier` et `planifiee` (`en_cours` en L3, `a_poursuivre` → `planifiee` en L4).
 
 L3 (D-035, D-043) : un intervenant affecté passe son intervention de `planifiee` à `en_cours` (« Démarrer » ou première saisie d'heures), puis de `planifiee` ou `en_cours` à `terminee` ou `a_poursuivre` ; il ne saisit, ne retire et ne démarre que sur une intervention `planifiee` ou `en_cours`. Le bureau modifie le rendez-vous et les intervenants d'une intervention `en_cours` en gardant une date et au moins un intervenant : elle reste `en_cours`. Un intervenant voit une intervention qui lui est affectée à partir de `planifiee` (tous les statuts sauf `a_planifier` et `annulee`, D-031).
+
+L4 (D-044 à D-048) : le bureau corrige les heures et le matériel en marquant la ligne d'origine retirée et en la remplaçant par une nouvelle, en une seule action et une seule entrée de journal (`time_entry.update`, `material.update` : ancienne et nouvelle valeur) ; ajouts (`time_entry.add`, `material.add`) et retraits (`time_entry.remove`, `material.remove`) comme au terrain, à tout statut ; mêmes contrôles des heures qu'au terrain (D-036), pour un intervenant affecté ou qui a déjà des heures sur l'intervention. Le compte rendu corrigé garde avant et après au journal. Toute correction ou transition du bureau augmente `version` et vérifie celle de l'écran ; rien n'est jamais supprimé.
 
 ## Empreintes (CA-10, FR-017)
 

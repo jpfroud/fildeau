@@ -45,6 +45,8 @@ IN_PLANNING = (
 BILLING_STATUSES = (Status.FACTUREE, Status.NON_FACTURABLE)
 # Seules ces interventions se modifient sur le terrain ; ensuite, plus rien (FR-039, D-035).
 FIELD_OPEN = (Status.PLANIFIEE, Status.EN_COURS)
+# Clôturées avec un motif (D-044, D-046) ; la vue de suivi les masque par défaut (D-050).
+CLOSED = (Status.NON_FACTURABLE, Status.ANNULEE)
 
 
 class ContinueReason(models.TextChoices):
@@ -158,6 +160,22 @@ class Intervention(models.Model):
         db_default="",
     )
     continue_reason = models.TextField("précision du motif", blank=True, default="", db_default="")
+    # Contrôle et facturation (L4, D-044 à D-046) : jamais montrés à l'intervenant (FR-005).
+    invoice_ref = models.CharField(
+        "référence de facture",
+        max_length=40,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="Numéro de la facture faite dans bexio (D-045).",
+    )
+    closing_reason = models.TextField(
+        "motif",
+        blank=True,
+        default="",
+        db_default="",
+        help_text="Pourquoi elle est « Non facturable » ou « Annulée » (D-044, D-046).",
+    )
 
     class Meta:
         verbose_name = "intervention"
@@ -227,6 +245,18 @@ class Intervention(models.Model):
                     & (~Q(continue_reason_kind=ContinueReason.AUTRE) | ~Q(continue_reason=""))
                 ),
                 name="interventions_intervention_continue_reason_given",
+            ),
+            # Une référence de facture exactement quand « Facturée » (D-045).
+            models.CheckConstraint(
+                condition=(Q(status=Status.FACTUREE) & ~Q(invoice_ref=""))
+                | (~Q(status=Status.FACTUREE) & Q(invoice_ref="")),
+                name="interventions_intervention_invoice_ref_when_invoiced",
+            ),
+            # Un motif exactement quand « Non facturable » ou « Annulée » (D-044, D-046).
+            models.CheckConstraint(
+                condition=(Q(status__in=CLOSED) & ~Q(closing_reason=""))
+                | (~Q(status__in=CLOSED) & Q(closing_reason="")),
+                name="interventions_intervention_closing_reason_when_closed",
             ),
         ]
 

@@ -6,7 +6,6 @@ import pytest
 from django.utils import timezone
 
 from apps.interventions import planning, services
-from apps.interventions.models import Intervention
 from apps.interventions.planning import Appointment
 from tests import factories
 
@@ -124,7 +123,7 @@ def test_to_plan_and_cancelled_interventions_are_not_in_the_planning(bureau, tec
         actor=bureau,
     )
     cancelled = factories.planned(bureau, [technicien], MONDAY)
-    Intervention.objects.filter(pk=cancelled.pk).update(status="annulee")
+    factories.force_status(cancelled, "annulee")
     [row] = planning.office_week(MONDAY).rows
     assert all(not cell for cell in row.cells)
 

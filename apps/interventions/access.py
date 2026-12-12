@@ -5,9 +5,16 @@ lui sont affectées, à partir de « Planifiée » et jamais une annulée (FR-00
 affectation sans date ne lui montre rien.
 """
 
+from django.core.exceptions import PermissionDenied
 from django.db.models import Exists, OuterRef
 
 from .models import IN_PLANNING, Assignment, Intervention
+
+
+def check_office(actor) -> None:
+    """Le service refuse lui-même tout compte qui n'est pas du bureau (FR-005, D-044)."""
+    if not (actor is not None and actor.is_authenticated and actor.allows("office")):
+        raise PermissionDenied
 
 
 def interventions_assigned_to(user):

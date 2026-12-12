@@ -5,14 +5,15 @@ FR-047 (aucune modification simultanée écrasée en silence), D-032, D-033.
 """
 
 import threading
-from datetime import date, time
+import uuid
+from datetime import UTC, date, datetime, time
 
 import pytest
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
 
 from apps.core.models import AuditEntry
-from apps.interventions import services
+from apps.interventions import fieldwork, services
 from apps.interventions.models import Assignment, Intervention, Status
 from apps.interventions.planning import Appointment
 from tests import factories
@@ -161,11 +162,9 @@ def test_simultaneous_change_is_refused_without_overwriting(
     assert _workers(request_) == {technicien.pk}
 
 
-@pytest.mark.parametrize(
-    "status", ["a_poursuivre", "terminee", "facturee", "non_facturable", "annulee"]
-)
+@pytest.mark.parametrize("status", ["terminee", "facturee", "non_facturable", "annulee"])
 def test_finished_or_cancelled_interventions_are_not_planned(bureau, technicien, status):
-    """« En cours » se replanifie depuis L3 (D-043, test_office_fieldwork) ; les autres non."""
+    """« En cours » se replanifie depuis L3 (D-043), « À poursuivre » depuis L4 (D-044)."""
     request_ = factories.planned(bureau, [technicien], MONDAY)
     factories.force_status(request_, status)
     with pytest.raises(services.NotPlannableError, match="ne se planifie plus"):
@@ -201,6 +200,100 @@ def test_a_worker_already_assigned_can_stay_after_deactivation(bureau, technicie
     _plan(request_, bureau, Appointment(TUESDAY, TUESDAY, "matin"), [technicien])
     request_.refresh_from_db()
     assert request_.status == Status.PLANIFIEE
+    assert _workers(request_) == {technicien.pk}
+
+
+# Reprogrammer une « À poursuivre » (T146 ; US5-5, D-044) -------------------------------------
+
+
+def _to_continue(bureau, technicien):
+    """Intervention du lundi que le terrain a mise « À poursuivre », avec des heures."""
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    Intervention.objects.filter(pk=request_.pk).update(
+        created_at=datetime(2026, 12, 10, 9, tzinfo=UTC)
+    )
+    fieldwork.record_hours(
+        request_,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=MONDAY,
+        workers=[technicien],
+        duration_minutes=60,
+    )
+    fieldwork.to_continue(
+        request_, actor=technicien, token=uuid.uuid4(), kind="piece_manquante", reason="Vanne"
+    )
+    request_.refresh_from_db()
+    return request_
+
+
+@pytest.mark.parametrize("account", ["technicien", "bureau inactif"])
+def test_planning_is_refused_to_an_account_outside_the_office(
+    account, bureau, technicien, make_user, monkeypatch
+):
+    """Le service refuse lui-même un compte hors du bureau (D-044 ; revue GStack de L4)."""
+    monkeypatch.setattr(fieldwork, "today", lambda: date(2026, 12, 16))
+    actor = technicien
+    if account == "bureau inactif":
+        actor = make_user("bureau.inactif", role="bureau", is_active=False)
+    request_ = _to_continue(bureau, technicien)
+    before = (request_.status, request_.version, request_.appointment_start_date)
+    with pytest.raises(PermissionDenied):
+        _plan(request_, actor, Appointment(TUESDAY, TUESDAY, "matin"), [technicien])
+    request_.refresh_from_db()
+    assert (request_.status, request_.version, request_.appointment_start_date) == before
+    fresh = factories.intervention(bureau)
+    with pytest.raises(PermissionDenied):
+        _plan(fresh, actor, MORNING, [technicien])
+    fresh.refresh_from_db()
+    assert fresh.status == Status.A_PLANIFIER and not fresh.assignments.exists()
+
+
+def test_rescheduling_to_continue_makes_it_planned_again(bureau, technicien, monkeypatch):
+    monkeypatch.setattr(fieldwork, "today", lambda: date(2026, 12, 16))
+    request_ = _to_continue(bureau, technicien)
+    next_week = Appointment(date(2026, 12, 21), date(2026, 12, 21), "matin")
+    result = _plan(request_, bureau, next_week, [technicien])
+    request_.refresh_from_db()
+    assert result.changed
+    assert request_.status == Status.PLANIFIEE
+    assert Appointment.of(request_) == next_week
+    # Le motif et les heures restent (D-035).
+    assert (request_.continue_reason_kind, request_.continue_reason) == ("piece_manquante", "Vanne")
+    assert request_.time_entries.filter(removed_at__isnull=True).count() == 1
+    status = _journal(request_, "intervention.status")[-1]
+    assert (status.old_value, status.new_value) == ("À poursuivre", "Planifiée")
+    # Le terrain peut de nouveau saisir.
+    fieldwork.record_hours(
+        request_,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=date(2026, 12, 16),
+        workers=[technicien],
+        duration_minutes=30,
+    )
+
+
+def test_same_appointment_and_workers_still_reschedule(bureau, technicien, monkeypatch):
+    monkeypatch.setattr(fieldwork, "today", lambda: date(2026, 12, 16))
+    request_ = _to_continue(bureau, technicien)
+    _plan(request_, bureau, Appointment.of(request_), [technicien])
+    request_.refresh_from_db()
+    assert request_.status == Status.PLANIFIEE
+
+
+@pytest.mark.parametrize("missing", ["date", "intervenants"])
+def test_rescheduling_needs_a_day_and_a_worker(bureau, technicien, monkeypatch, missing):
+    monkeypatch.setattr(fieldwork, "today", lambda: date(2026, 12, 16))
+    request_ = _to_continue(bureau, technicien)
+    version, journal = request_.version, len(_journal(request_))
+    appointment = Appointment() if missing == "date" else MORNING
+    workers = [] if missing == "intervenants" else [technicien]
+    with pytest.raises(ValidationError, match="reste « À poursuivre »"):
+        _plan(request_, bureau, appointment, workers)
+    request_.refresh_from_db()
+    assert (request_.status, request_.version) == (Status.A_POURSUIVRE, version)
+    assert len(_journal(request_)) == journal
     assert _workers(request_) == {technicien.pk}
 
 

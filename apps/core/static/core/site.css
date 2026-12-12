@@ -381,3 +381,11 @@ table.totals caption { text-align: left; font-weight: 600; padding: 0.25rem 0; }
 .field-list a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
 .field-list .hint { display: block; }
 h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
+
+/* Contrôle et facturation du bureau (L4, D-044 à D-051). */
+section.section { border-top: 1px solid var(--border); margin-top: 1.25rem; padding-top: 0.25rem; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start; }
+.row-actions details.remove { margin: 0; }
+.plain-list .removed { color: var(--muted); }
+table.journal td { vertical-align: top; overflow-wrap: anywhere; min-width: 6rem; }
+form.filters .field-row > .field.narrow { flex: 1 1 9rem; }

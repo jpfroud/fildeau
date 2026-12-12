@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Heures · Demande {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/billing/_back.html" %}
+  <h1>Corriger les heures</h1>
+  {% include "interventions/billing/_invoiced.html" %}
+  <section aria-labelledby="saisies">
+    <h2 id="saisies">Heures saisies</h2>
+    {% if entries %}
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Heures de la demande {{ intervention.number }}</caption>
+          <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr>
+                <td>{{ entry.worker.display_name }}</td>
+                <td>{{ entry.day|date:"d.m.Y" }}</td>
+                <td>{{ entry.hours_label }}</td>
+                <td>{{ entry.entered_by.display_name }}</td>
+                <td class="row-actions">
+                  <a class="button secondary" href="{% url 'interventions:hours_correct' intervention.number entry.pk %}">Corriger<span class="visually-hidden"> {{ entry.worker.display_name }}, {{ entry.label }}</span></a>
+                  {% url 'interventions:hours_remove' intervention.number entry.pk as remove_url %}
+                  {% with label=entry.worker.display_name|add:", "|add:entry.label %}{% include "interventions/billing/_remove.html" with url=remove_url %}{% endwith %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>Aucune heure saisie.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="ajouter">
+    <h2 id="ajouter">Ajouter des heures</h2>
+    {% if form.fields.worker.queryset.exists %}
+      <form method="post" action="{% url 'interventions:hours' intervention.number %}" class="request-form" novalidate>
+        {% csrf_token %}
+        {% include "interventions/billing/_errors.html" %}
+        {{ form.version }}
+        <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
+        <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
+        <div class="field-row">
+          <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
+          <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
+        </div>
+        <div class="field{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
+        <div class="actions"><button type="submit">Ajouter les heures</button></div>
+      </form>
+    {% else %}
+      <p>Aucun intervenant n'est affecté : planifiez d'abord la demande.</p>
+    {% endif %}
+  </section>
+
+  {% if removed %}
+    <section aria-labelledby="retirees">
+      <h2 id="retirees">Heures retirées ou corrigées</h2>
+      <ul class="plain-list">
+        {% for entry in removed %}<li class="removed">{{ entry.worker.display_name }} · {{ entry.label }} <span class="hint">· retirées le {{ entry.removed_at|date:"d.m.Y à H:i" }} par {{ entry.removed_by.display_name }}</span></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  <p><a href="{% url 'interventions:journal' intervention.number %}">Voir le journal</a></p>
+{% endblock %}

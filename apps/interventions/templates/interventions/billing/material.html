@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Matériel · Demande {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/billing/_back.html" %}
+  <h1>Corriger le matériel</h1>
+  {% include "interventions/billing/_invoiced.html" %}
+  <section aria-labelledby="notes">
+    <h2 id="notes">Matériel noté</h2>
+    {% if lines %}
+      <ul class="attachments">
+        {% for line in lines %}
+          <li>
+            <span class="name">{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span></span>
+            <a class="button secondary" href="{% url 'interventions:material_correct' intervention.number line.pk %}">Corriger<span class="visually-hidden"> {{ line }}</span></a>
+            {% url 'interventions:material_remove' intervention.number line.pk as remove_url %}
+            {% include "interventions/billing/_remove.html" with url=remove_url label=line %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun matériel noté.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="ajouter">
+    <h2 id="ajouter">Ajouter du matériel</h2>
+    <form method="post" action="{% url 'interventions:material' intervention.number %}" class="request-form" novalidate>
+      {% csrf_token %}
+      {% include "interventions/billing/_errors.html" %}
+      {{ form.version }}
+      <div class="field-row">
+        <div class="field narrow{% if form.quantity.errors %} has-error{% endif %}">{{ form.quantity.as_field_group }}</div>
+        <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
+        <div class="field grow{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
+      </div>
+      {% include "interventions/billing/_datalists.html" %}
+      <div class="actions"><button type="submit">Ajouter le matériel</button></div>
+    </form>
+  </section>
+
+  {% if removed %}
+    <section aria-labelledby="retire">
+      <h2 id="retire">Matériel retiré ou corrigé</h2>
+      <ul class="plain-list">
+        {% for line in removed %}<li class="removed">{{ line }} <span class="hint">· retiré le {{ line.removed_at|date:"d.m.Y à H:i" }} par {{ line.removed_by.display_name }}</span></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  <p><a href="{% url 'interventions:journal' intervention.number %}">Voir le journal</a></p>
+{% endblock %}

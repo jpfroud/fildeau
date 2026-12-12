@@ -11,7 +11,6 @@ import pytest
 from django.urls import reverse
 
 from apps.interventions import attachments, services
-from apps.interventions.models import Intervention
 from apps.interventions.planning import Appointment
 from tests import factories, files
 
@@ -127,7 +126,7 @@ def test_other_interventions_are_not_found(field, bureau, technicien, technicien
         without_date, appointment=Appointment(), workers=[technicien], version=1, actor=bureau
     )
     cancelled = factories.planned(bureau, [technicien], MONDAY)
-    Intervention.objects.filter(pk=cancelled.pk).update(status="annulee")
+    factories.force_status(cancelled, "annulee")
     for intervention in (someone_else, without_date, cancelled):
         assert field.get(_detail(intervention)).status_code == 404, intervention.status
     assert field.get(reverse("field:detail", args=["2099-9999"])).status_code == 404

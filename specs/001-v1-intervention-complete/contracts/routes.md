@@ -90,11 +90,33 @@ Toutes les nouvelles routes sont `field` : l'intervenant affecté, sur une inter
 
 Les photos s'ouvrent par `/pieces-jointes/<id>/` (`office_or_field`, L2), qui reste la seule route mixte (un test l'impose). La fiche de la demande du bureau (`/interventions/<numéro>/`) montre les saisies du terrain, en lecture jusqu'à L4.
 
-## L4 et L5 (prévisionnel, précisé à chaque livraison)
+## L4 (détaillé le 12.12.2026)
+
+Toutes les nouvelles routes sont `office` (Bureau et Direction) : un technicien reçoit 403, en lecture comme en écriture, et rien n'est modifié (FR-005, US5-8). Aucune nouvelle route mixte : `office_or_field` reste réservé à `/pieces-jointes/<id>/` (un test l'impose). Chaque formulaire porte la version de l'intervention affichée ; une version périmée n'enregistre rien, montre l'état actuel et garde la saisie (FR-047, D-048).
+
+| Route | Méthodes | Politique | Comportement |
+|---|---|---|---|
+| `/` | GET | authenticated | Comme en L3 ; les compteurs « À reprogrammer » et « À facturer » du bureau mènent à leurs listes (D-049) |
+| `/a-facturer/` | GET | office | Interventions « Terminée » : urgentes d'abord, puis les plus anciennes ; date, demandeur, destinataire de la facture, lieu, total des heures ; pages de 50 (US5-1, FR-042, CA-7, D-049) |
+| `/a-reprogrammer/` | GET | office | Interventions « À poursuivre » : urgentes d'abord, puis les plus anciennes ; motif, dernier rendez-vous, intervenants, lien « Reprogrammer » ; pages de 50 (US5-5, D-049) |
+| `/suivi/` | GET | office | Vue de suivi : filtres état (« À traiter » par défaut), demandeur, période (`du`, `au`), priorité, adresse, et recherche (`q`) ; colonnes numéro, date, demandeur, adresse, état, référence de facture ; la plus récente d'abord ; pages de 50 ; filtre invalide ⇒ message, aucune liste (US5-7, FR-045, FR-046, D-050) |
+| `/interventions/<numéro>/statut/` | GET, POST | office | « Statut et facturation » : seulement les transitions permises par le statut actuel (D-044 à D-046) : facturer avec la référence bexio, corriger ou effacer la référence, « Non facturable » avec un motif, revenir à « Terminée », terminer, rouvrir, annuler avec un motif, réactiver |
+| `/interventions/<numéro>/heures/` | GET, POST | office | Heures actives de l'intervention, par intervenant ; ajout pour un intervenant affecté ou qui a déjà des heures (D-047) |
+| `/interventions/<numéro>/heures/<id>/corriger/` | GET, POST | office | Corriger une ligne : marquée retirée et remplacée, une entrée de journal avant et après |
+| `/interventions/<numéro>/heures/<id>/retirer/` | POST | office | Retirer une ligne (marque de retrait, journal) |
+| `/interventions/<numéro>/materiel/` | GET, POST | office | Matériel actif de l'intervention ; ajout d'une ligne (D-047) |
+| `/interventions/<numéro>/materiel/<id>/corriger/` | GET, POST | office | Corriger une ligne de matériel, comme les heures |
+| `/interventions/<numéro>/materiel/<id>/retirer/` | POST | office | Retirer une ligne de matériel |
+| `/interventions/<numéro>/compte-rendu/` | GET, POST | office | Corriger le compte rendu ; avant et après au journal |
+| `/interventions/<numéro>/journal/` | GET | office | Journal de l'intervention et de ses pièces jointes : date, qui, action, élément, avant, après ; le plus récent d'abord ; 100 par page (US5-4, CA-6, D-051) |
+| `/interventions/<numéro>/planifier/` | GET, POST | office | Comme en L3, et aussi pour une « À poursuivre » : un jour et au moins un intervenant ⇒ « Planifiée » (reprogrammer, US5-5) ; sinon rien n'est enregistré et elle reste « À poursuivre » (D-044) |
+
+Sur les routes `<id>`, une ligne d'une autre intervention répond 404 ; une ligne déjà retirée ou corrigée renvoie à la liste avec un message, sans rien changer (D-048). La fiche de la demande (`/interventions/<numéro>/`) montre le statut, la référence de facture ou le motif, et les liens vers ces écrans.
+
+## L5 (prévisionnel, précisé à sa livraison)
 
 | Route | Politique | Livraison |
 |---|---|---|
-| `/a-facturer/`, `/a-reprogrammer/`, `/suivi/`, `/interventions/<numéro>/journal/` | office | L4 |
-| `/exports/liste.xlsx`, `/exports/liste.csv`, `/interventions/<numéro>/rapport.pdf` | office | L5 |
+| `/exports/liste.xlsx`, `/exports/liste.csv`, `/interventions/<numéro>/rapport.pdf` | office | L5 (la liste exportée reprend le filtre et les colonnes de `/suivi/`, D-050) |
 
 Tests négatifs exigés pour chaque route `office` et `direction` avec un compte technicien, et pour chaque route `field` avec un intervenant non affecté (CA-4).

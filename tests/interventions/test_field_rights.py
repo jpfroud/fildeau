@@ -15,7 +15,7 @@ from django.utils import timezone
 from PIL import Image
 
 from apps.interventions import fieldwork, photos
-from apps.interventions.models import Intervention, MaterialLine, TimeEntry
+from apps.interventions.models import MaterialLine, TimeEntry
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -163,8 +163,9 @@ def test_a_colleague_cannot_be_given_hours_on_an_intervention_he_is_not_on(
 
 @pytest.mark.parametrize("status", ["a_planifier", "annulee"])
 def test_interventions_outside_the_planning_are_not_found(login_client, technicien, mine, status):
-    Intervention.objects.filter(pk=mine.pk).update(
-        status=status,
+    factories.force_status(
+        mine,
+        status,
         **(
             {"appointment_start_date": None, "appointment_end_date": None, "appointment_slot": ""}
             if status == "a_planifier"
@@ -219,7 +220,7 @@ def test_photo_of_another_intervention_is_not_served(login_client, technicien, e
 @pytest.mark.parametrize("name", GET_ROUTES)
 @pytest.mark.parametrize("status", ["planifiee", "terminee", "facturee", "non_facturable"])
 def test_no_billing_or_price_on_field_screens(login_client, technicien, mine, name, status):
-    Intervention.objects.filter(pk=mine.pk).update(status=status)
+    factories.force_status(mine, status)
     response = login_client(technicien).get(_url(name, mine), follow=True)
     page = response.content.decode()
     for text in HIDDEN:
@@ -228,7 +229,7 @@ def test_no_billing_or_price_on_field_screens(login_client, technicien, mine, na
 
 def test_planning_pages_show_no_billing(login_client, technicien, mine):
     client = login_client(technicien)
-    Intervention.objects.filter(pk=mine.pk).update(status="facturee")
+    factories.force_status(mine, "facturee")
     for url in (reverse("field:planning"), reverse("field:week"), "/"):
         page = client.get(url).content.decode()
         for text in HIDDEN:

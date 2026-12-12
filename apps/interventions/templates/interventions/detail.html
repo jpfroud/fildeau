@@ -3,10 +3,12 @@
 {% block content %}
   <p><a href="{% url 'interventions:list' %}">← Demandes</a></p>
   <h1>Demande {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</h1>
-  <p>{{ intervention.get_status_display }} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
+  <p><strong>{{ intervention.get_status_display }}</strong>{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
   <div class="actions">
-    {% if plannable %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
+    {% if intervention.status == "a_poursuivre" %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
+    <a class="button{% if plannable %} secondary{% endif %}" href="{% url 'interventions:status' intervention.number %}">Statut et facturation</a>
     <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
+    <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
   </div>
 
   {% if other_occupant %}
@@ -21,8 +23,16 @@
     <dd>{{ intervention.appointment.label|default:"Pas encore planifiée" }}</dd>
     <dt>Intervenants</dt>
     <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
+    {% if intervention.invoice_ref %}
+      <dt>Référence de facture</dt>
+      <dd>{{ intervention.invoice_ref }}</dd>
+    {% endif %}
+    {% if intervention.closing_reason %}
+      <dt>{% if intervention.status == "annulee" %}Motif de l'annulation{% else %}Motif de « Non facturable »{% endif %}</dt>
+      <dd>{{ intervention.closing_reason|linebreaksbr }}</dd>
+    {% endif %}
     {% if intervention.continue_reason_kind %}
-      <dt>Motif de « À poursuivre »</dt>
+      <dt>{% if intervention.status == "a_poursuivre" %}Motif de « À poursuivre »{% else %}Dernier motif de « À poursuivre »{% endif %}</dt>
       <dd>{{ intervention.continue_reason_display }}</dd>
     {% endif %}
     <dt>Demandeur</dt>
@@ -42,9 +52,10 @@
     <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a> <span class="hint">· {{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
   </dl>
 
-  {# Saisies du terrain (US4-10) : en lecture jusqu'au contrôle du bureau (L4). #}
+  {# Saisies du terrain (US4-10), corrigées par le bureau sur leurs pages (L4, D-047). #}
   <section aria-labelledby="heures">
     <h2 id="heures">Heures</h2>
+    <p><a href="{% url 'interventions:hours' intervention.number %}">Corriger les heures</a></p>
     {% if hours %}
       <div class="table-wrap">
         <table>
@@ -75,6 +86,7 @@
 
   <section aria-labelledby="materiel">
     <h2 id="materiel">Matériel</h2>
+    <p><a href="{% url 'interventions:material' intervention.number %}">Corriger le matériel</a></p>
     {% if material %}
       <ul class="plain-list">{% for line in material %}<li>{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span></li>{% endfor %}</ul>
     {% else %}
@@ -84,6 +96,7 @@
 
   <section aria-labelledby="compte-rendu">
     <h2 id="compte-rendu">Compte rendu</h2>
+    <p><a href="{% url 'interventions:report' intervention.number %}">Corriger le compte rendu</a></p>
     {% if intervention.report %}
       <p>{{ intervention.report|linebreaksbr }}</p>
       {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}

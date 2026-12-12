@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}À facturer{% endblock %}
+{% block content %}
+  <h1>À facturer</h1>
+  <p>Les interventions terminées, ni facturées ni non facturables. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
+  {% if rows %}
+    <p class="hint">Les urgentes d'abord, puis les plus anciennes.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Numéro</th>
+            <th scope="col">Date</th>
+            <th scope="col">Demandeur</th>
+            <th scope="col">Facture à</th>
+            <th scope="col">Lieu</th>
+            <th scope="col">Heures</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for intervention, total in rows %}
+            <tr>
+              <td class="number"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+              <td>{{ intervention.intervention_date|date:"d.m.Y" }}</td>
+              <td>{{ intervention.requester.name }}</td>
+              <td>{{ intervention.bill_to.name }}</td>
+              <td>{{ intervention.location.building.street_line }}<br><span class="hint">{{ intervention.location.place }}</span></td>
+              <td>{{ total|default:"Aucune heure" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "interventions/billing/_pages.html" %}
+  {% else %}
+    <p>Aucune intervention à facturer.</p>
+  {% endif %}
+{% endblock %}

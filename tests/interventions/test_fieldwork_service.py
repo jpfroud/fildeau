@@ -429,7 +429,7 @@ def test_nothing_changes_after_the_end(planned, technicien, ending):
             planned, actor=technicien, token=_token(), kind=ContinueReason.ACCES_IMPOSSIBLE
         )
     else:
-        Intervention.objects.filter(pk=planned.pk).update(status=ending)
+        factories.force_status(planned, ending)
     journal = len(_journal(planned))
     expected = Http404 if ending == "annulee" else fieldwork.FieldLockedError
     for write in _every_write(planned, technicien, entry, line, photo):
@@ -441,7 +441,7 @@ def test_nothing_changes_after_the_end(planned, technicien, ending):
 
 
 def test_locked_message_never_shows_a_billing_status(planned, technicien):
-    Intervention.objects.filter(pk=planned.pk).update(status=Status.FACTUREE)
+    factories.force_status(planned, Status.FACTUREE)
     with pytest.raises(fieldwork.FieldLockedError) as locked:
         fieldwork.finish(planned, actor=technicien, token=_token())
     message = locked.value.message

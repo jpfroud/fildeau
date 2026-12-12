@@ -30,6 +30,9 @@
           <a href="{% url 'interventions:list' %}">Demandes</a>
           <a href="{% url 'planning:to_plan' %}">À planifier</a>
           <a href="{% url 'planning:week' %}">Planning</a>
+          <a href="{% url 'billing:to_reschedule' %}">À reprogrammer</a>
+          <a href="{% url 'billing:to_invoice' %}">À facturer</a>
+          <a href="{% url 'billing:tracking' %}">Suivi</a>
           <a href="{% url 'directory:index' %}">Répertoire</a>
         {% endif %}
         {% if user.is_field_worker %}<a href="{% url 'field:planning' %}">Mon planning</a>{% endif %}

@@ -1,0 +1,240 @@
+"""Le bureau contrôle, corrige, facture et suit ; « À poursuivre » se reprogramme (US5, T155).
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py. Parcours complet : le
+bureau sur un écran de 1280×800, le technicien sur un téléphone de 390×844. Chaque écran
+nouveau de L4 est aussi contrôlé aux deux tailles (axe, aucun défilement horizontal). Chaque
+passage invente ses propres demandes et sa propre référence de facture.
+"""
+
+import re
+import secrets
+import string
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.test_field import DESKTOP, PHONE, TECHNICIAN, _field_url, _message, _open
+from tests.e2e.test_planning import (
+    BASE_URL,
+    VIEWPORTS,
+    _accessible,
+    _label,
+    _login,
+    _logout,
+    _new_request,
+    _no_horizontal_scroll,
+    _plan,
+    _today,
+)
+
+pytestmark = pytest.mark.e2e
+
+
+def _tomorrow() -> str:
+    return (datetime.now(ZoneInfo("Europe/Zurich")).date() + timedelta(days=1)).isoformat()
+
+
+def _token() -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+
+
+def _checked(page: Page, heading: str) -> None:
+    """Écran affiché, lisible au téléphone comme au bureau, sans violation grave d'axe."""
+    expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+
+
+def _tile(page: Page, name: str) -> None:
+    """Depuis l'accueil du bureau, le compteur devenu lien (D-049)."""
+    page.goto(f"{BASE_URL}/")
+    page.locator(".summary a.tile").filter(has_text=name).click()
+    _checked(page, name)
+
+
+def _row(page: Page, number: str):
+    return page.locator("tbody tr").filter(has=page.get_by_role("link", name=number, exact=True))
+
+
+def _detail(page: Page, number: str) -> None:
+    page.goto(f"{BASE_URL}/interventions/{number}/")
+    expect(page.get_by_role("heading", name=re.compile(rf"{re.escape(number)}"))).to_be_visible()
+
+
+def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
+    token = _token()
+    reference = f"FA-{token}"
+    office = new_context(viewport=DESKTOP).new_page()
+    phone = new_context(viewport=PHONE).new_page()
+
+    # Demande, puis planification pour aujourd'hui : le matin et l'après-midi.
+    _login(office, "bureau.demo")
+    first = _new_request(office, token)
+    _plan(office, first, slot="Matin", check=[TECHNICIAN], day=_today())
+    second = _new_request(office, f"{token}b")
+    _plan(office, second, slot="Après-midi", check=[TECHNICIAN], day=_today())
+
+    # Au téléphone : la première est terminée, la seconde mise « À poursuivre ».
+    _login(phone, "technicien.demo")
+    _open(phone, first)
+    phone.get_by_role("link", name="Saisir des heures", exact=True).click()
+    phone.get_by_label(_label("Ou une durée")).fill("1:30")
+    phone.get_by_role("button", name="Enregistrer les heures").click()
+    _message(phone, "Heures enregistrées.")
+    phone.get_by_role("link", name="Fin de l'intervention", exact=True).click()
+    phone.get_by_role("button", name="Intervention terminée").click()
+    _message(phone, f"Intervention {first} terminée.")
+    _open(phone, second)
+    phone.get_by_role("link", name="Fin de l'intervention", exact=True).click()
+    phone.get_by_label("Pièce manquante", exact=True).check()
+    phone.get_by_label(_label("Précision")).fill(f"Vanne {token}")
+    phone.get_by_role("button", name="Mettre « À poursuivre »").click()
+    _message(phone, f"Intervention {second} mise « À poursuivre ».")
+
+    # Le bureau la trouve dans « À facturer » ; la seconde n'y est pas.
+    _tile(office, "À facturer")
+    expect(_row(office, first)).to_contain_text("1 h 30")
+    expect(_row(office, second)).to_have_count(0)
+    _row(office, first).get_by_role("link", name=first, exact=True).click()
+
+    # Il corrige une heure : la ligne d'origine reste, marquée retirée.
+    office.get_by_role("link", name="Corriger les heures", exact=True).click()
+    _checked(office, "Corriger les heures")
+    office.get_by_role("link", name=re.compile(rf"^Corriger {TECHNICIAN},")).click()
+    _checked(office, "Corriger des heures")
+    expect(office.get_by_label(_label("Ou une durée"))).to_have_value("1:30")
+    office.get_by_label(_label("Ou une durée")).fill("2:00")
+    office.get_by_role("button", name="Enregistrer la correction").click()
+    _message(office, "Heures corrigées.")
+    expect(office.locator("section[aria-labelledby=saisies] table")).to_contain_text("2 h")
+    expect(office.locator("section[aria-labelledby=retirees]")).to_contain_text("1 h 30")
+
+    # Il saisit la référence bexio : « Facturée ».
+    _detail(office, first)
+    office.get_by_role("link", name="Statut et facturation", exact=True).click()
+    _checked(office, "Statut et facturation")
+    office.get_by_label(_label("Référence de la facture bexio")).fill(reference)
+    office.get_by_role("button", name="Marquer « Facturée »").click()
+    _message(office, f"Demande {first} : « Facturée ».")
+    expect(office.locator("main")).to_contain_text("Facturée")
+    expect(office.get_by_text(reference, exact=True)).to_be_visible()
+    _accessible(office)
+
+    # Visible dans la vue de suivi, filtrée par état et par référence.
+    office.locator(".site-nav").get_by_role("link", name="Suivi", exact=True).click()
+    _checked(office, "Suivi des interventions")
+    office.get_by_label(_label("État")).select_option("facturee")
+    office.get_by_label(_label("Rechercher")).fill(reference)
+    office.get_by_role("button", name="Filtrer").click()
+    expect(office.get_by_role("status")).to_contain_text("1 intervention")
+    expect(office.locator("tbody tr")).to_have_count(1)
+    expect(_row(office, first)).to_contain_text("Facturée")
+    expect(_row(office, first)).to_contain_text(reference)
+    _accessible(office)
+
+    # Le journal garde qui, quand, l'élément, l'avant et l'après (CA-6).
+    _detail(office, first)
+    office.get_by_role("link", name="Journal", exact=True).click()
+    _checked(office, f"Journal de la demande {first}")
+    journal = office.locator("table.journal")
+    for text in ("Heures corrigées", "Référence de facture", reference, "Facturée", "Démo Bureau"):
+        expect(journal).to_contain_text(text)
+
+    # Le technicien la voit seulement « Terminée » ; aucun écran de facturation (FR-005).
+    phone.goto(_field_url(first))
+    expect(phone.get_by_text("Terminée", exact=True)).to_be_visible()
+    expect(phone.locator("body")).not_to_contain_text("Facturée")
+    expect(phone.locator("body")).not_to_contain_text(reference)
+    for path in ("/a-facturer/", "/suivi/", f"/interventions/{first}/statut/"):
+        assert phone.goto(f"{BASE_URL}{path}").status == 403, path
+    phone.goto(f"{BASE_URL}/")
+    _logout(phone)
+
+    # « À poursuivre » ⇒ « À reprogrammer » ⇒ nouveau rendez-vous ⇒ « Planifiée ».
+    _tile(office, "À reprogrammer")
+    expect(_row(office, second)).to_contain_text(f"Pièce manquante : Vanne {token}")
+    office.get_by_role("link", name=f"Reprogrammer la demande {second}").click()
+    _checked(office, f"Reprogrammer la demande {second}")
+    expect(office.get_by_label(TECHNICIAN, exact=True)).to_be_checked()
+    office.get_by_label(_label("Premier jour")).fill(_tomorrow())
+    office.get_by_label(_label("Dernier jour")).fill(_tomorrow())
+    office.get_by_label("Matin", exact=True).check()
+    office.get_by_role("button", name="Enregistrer le planning").click()
+    _message(office, f"Demande {second} planifiée.")
+    expect(office.locator("main")).to_contain_text("Planifiée")
+    _tile(office, "À reprogrammer")
+    expect(_row(office, second)).to_have_count(0)
+    _logout(office)
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_every_new_office_screen(page: Page, screen: str):
+    """Listes, suivi, statut, corrections et journal : lisibles et accessibles (T155)."""
+    token = _token()
+    _login(page, "bureau.demo")
+    number = _new_request(page, token)
+    _plan(page, number, slot="Matin", check=[TECHNICIAN], day=_today())
+
+    for name in ("À facturer", "À reprogrammer"):
+        _tile(page, name)
+    page.goto(f"{BASE_URL}/suivi/")
+    _checked(page, "Suivi des interventions")
+    page.goto(f"{BASE_URL}/suivi/?du=31.02.2026")
+    expect(page.get_by_role("alert")).to_contain_text("corrigez le filtre signalé")
+    _accessible(page)
+
+    # Heures ajoutées par le bureau, puis corrigées, puis retirées en deux gestes.
+    _detail(page, number)
+    page.get_by_role("link", name="Corriger les heures", exact=True).click()
+    _checked(page, "Corriger les heures")
+    page.get_by_label(TECHNICIAN, exact=True).check()
+    page.get_by_label(_label("Jour")).fill(_today())
+    page.get_by_label(_label("Ou une durée")).fill("0:30")
+    page.get_by_role("button", name="Ajouter les heures").click()
+    _message(page, "Heures ajoutées.")
+    page.get_by_role("link", name=re.compile(rf"^Corriger {TECHNICIAN},")).click()
+    _checked(page, "Corriger des heures")
+    page.get_by_label(_label("Ou une durée")).fill("0:45")
+    page.get_by_role("button", name="Enregistrer la correction").click()
+    _message(page, "Heures corrigées.")
+    page.locator("details.remove summary").first.click()
+    page.get_by_role("button", name=re.compile("^Confirmer le retrait")).first.click()
+    _message(page, "Heures retirées.")
+    _accessible(page)
+
+    # Matériel ajouté, puis corrigé.
+    _detail(page, number)
+    page.get_by_role("link", name="Corriger le matériel", exact=True).click()
+    _checked(page, "Corriger le matériel")
+    page.get_by_label(_label("Quantité")).fill("1")
+    page.get_by_label(_label("Libellé")).fill(f"Joint {token}")
+    page.get_by_role("button", name="Ajouter le matériel").click()
+    _message(page, "Matériel ajouté.")
+    page.get_by_role("link", name=re.compile(rf"^Corriger 1 pce · Joint {token}")).click()
+    _checked(page, "Corriger du matériel")
+    page.get_by_label(_label("Quantité")).fill("2")
+    page.get_by_role("button", name="Enregistrer la correction").click()
+    _message(page, "Matériel corrigé.")
+    expect(page.locator(".attachments .name")).to_contain_text(f"2 pce · Joint {token}")
+    expect(page.locator("section[aria-labelledby=retire]")).to_contain_text(
+        f"1 pce · Joint {token}"
+    )
+
+    # Compte rendu, statut et journal.
+    _detail(page, number)
+    page.get_by_role("link", name="Corriger le compte rendu", exact=True).click()
+    _checked(page, "Corriger le compte rendu")
+    page.get_by_label(_label("Compte rendu")).fill(f"Joint {token} changé.")
+    page.get_by_role("button", name="Enregistrer le compte rendu").click()
+    _message(page, "Compte rendu enregistré.")
+    page.get_by_role("link", name="Statut et facturation", exact=True).click()
+    _checked(page, "Statut et facturation")
+    page.get_by_role("button", name="Annuler la demande").click()
+    expect(page.get_by_text("Indiquez le motif.")).to_be_visible()
+    _accessible(page)
+    _detail(page, number)
+    page.get_by_role("link", name="Journal", exact=True).click()
+    _checked(page, f"Journal de la demande {number}")
+    _logout(page)

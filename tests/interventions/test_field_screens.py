@@ -427,6 +427,17 @@ def test_end_page_warns_then_finishes(field, planned):
     assert "vous ne pouvez plus la modifier" in detail
 
 
+def test_end_page_counts_material_lines_in_french(field, technicien, planned):
+    """« 0 ligne » et « 1 ligne », mais « 2 lignes » (QA de L3, ISSUE-002)."""
+    for count in (0, 1, 2):
+        page = _page(field.get(_url("end", planned)))
+        expected = f"{count} ligne" + ("s" if count > 1 else "")
+        assert f"<dd>{expected}</dd>" in page
+        fieldwork.add_material(
+            planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label="Joint"
+        )
+
+
 @pytest.mark.parametrize(
     ("data", "expected"),
     [

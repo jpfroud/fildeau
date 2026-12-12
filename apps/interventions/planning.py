@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from .access import worker_note
 from .appointments import Appointment, long_date, overlapping_days
 from .models import IN_PLANNING, Assignment, Intervention, Priority, Status
 
@@ -128,8 +129,8 @@ class Row:
     cells: list[Cell]
 
     @property
-    def inactive(self) -> bool:
-        return not self.worker.is_active
+    def note(self) -> str:
+        return worker_note(self.worker)
 
 
 @dataclass

@@ -20,7 +20,7 @@
     <dt>Rendez-vous</dt>
     <dd>{{ intervention.appointment.label|default:"Pas encore planifiée" }}</dd>
     <dt>Intervenants</dt>
-    <dd>{% for assignment in workers %}{{ assignment.worker.display_name }}{% if not assignment.worker.is_active %} <span class="hint">(compte désactivé)</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
+    <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
     <dt>Demandeur</dt>
     <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a> <span class="hint">· {{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %} · {{ intervention.requester.phone }}{% endif %}</span></dd>
     <dt>Lieu</dt>

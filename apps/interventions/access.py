@@ -18,6 +18,15 @@ def interventions_assigned_to(user):
     return Intervention.objects.filter(Exists(assigned), status__in=IN_PLANNING)
 
 
+def worker_note(worker) -> str:
+    """Pourquoi un intervenant affecté ne voit plus ses interventions ; vide s'il les voit."""
+    if not worker.is_active:
+        return "compte désactivé"
+    if not worker.allows("field"):
+        return "n'intervient plus sur le terrain"
+    return ""
+
+
 def interventions_visible_to(user):
     if user.is_authenticated and user.allows("office"):
         return Intervention.objects.all()

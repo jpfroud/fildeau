@@ -195,6 +195,23 @@ def test_deactivated_worker_stays_offered_while_assigned(office, bureau, technic
     )
 
 
+def test_worker_no_longer_on_the_field_is_named_as_such(office, bureau, technicien):
+    """Compte actif sans « intervient sur le terrain » : il ne voit plus l'intervention (D-033)."""
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    technicien.is_field_worker = False
+    technicien.save()
+    pages = {
+        "planifier": office.get(_plan_url(request_)),
+        "fiche": office.get(reverse("interventions:detail", args=[request_.number])),
+        "planning": office.get(reverse("planning:week"), {"semaine": "2026-12-14"}),
+    }
+    for screen, response in pages.items():
+        page = response.content.decode()
+        assert "Tom Terrain" in page, screen
+        assert "(n&#x27;intervient plus sur le terrain)" in page, screen
+        assert "compte désactivé" not in page, screen
+
+
 def test_status_changed_meanwhile_is_explained(office, bureau, monkeypatch):
     """Statut changé entre l'ouverture et l'enregistrement (FR-047) : rien n'est écrit."""
     request_ = factories.intervention(bureau)

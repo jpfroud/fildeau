@@ -17,7 +17,7 @@
       <tbody>
         {% for row in week.rows %}
           <tr>
-            <th scope="row">{{ row.worker.display_name }}{% if row.inactive %} <span class="hint">(compte désactivé)</span>{% endif %}</th>
+            <th scope="row">{{ row.worker.display_name }}{% if row.note %} <span class="hint">({{ row.note }})</span>{% endif %}</th>
             {% for cell in row.cells %}
               <td data-day="{{ cell.day|date:'l d.m' }}"{% if not cell %} class="empty"{% elif cell.day == week.today %} class="today"{% endif %}>
                 {% for entry in cell %}

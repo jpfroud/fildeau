@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
 from .planning import name_order
 
@@ -13,9 +14,8 @@ APPOINTMENT_FIELDS = ("start_date", "end_date", "slot", "start_time", "end_time"
 
 class WorkerChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, worker):
-        if worker.is_active and worker.is_field_worker:
-            return worker.display_name
-        return f"{worker.display_name} (compte désactivé)"
+        note = worker_note(worker)
+        return f"{worker.display_name} ({note})" if note else worker.display_name
 
 
 def _date_input():

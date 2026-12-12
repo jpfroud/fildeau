@@ -252,6 +252,17 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 - [ ] T101 Avant les premières données réelles : copie des sauvegardes hors du serveur avec restauration testée (FR-013, D-009) et alertes par e-mail (FR-054), dans `deploy/` et `docs/operations/runbook.md`
 - [ ] T102 Parcours de démonstration, preuve de conservation après mise à jour, QA GStack et revue de sécurité (`cso`) avant l'ouverture au client, consignés dans `docs/plans/current.md`
 
+### Préparatifs avant les premières données réelles (PR 7, détail de T101 et T102, 12.12.2026) : tests écrits d'abord ⚠️
+
+- [x] T103 [P] Tests de la copie hors du serveur dans `tests/ops/test_offsite.py` : copie après la sauvegarde locale vérifiée, même rétention, `restic check`, clés S3 par l'environnement seulement ; échec : code 9, alerte, sauvegarde locale gardée ; `offsite-setup` (entrées contrôlées avant toute question, clés sans écho, `init --copy-chunker-params`, `offsite.env` en 0600, rien d'enregistré en cas de refus) ; restauration depuis la copie
+- [x] T104 [P] Tests de la restauration complète (SC-006) dans `tests/ops/test_backup.py` : application de l'image démarrée sur la base restaurée (réseau interne, aucun port, fichiers en lecture seule), `/healthz` avec la bonne version, étapes chronométrées, échec signalé à la surveillance, nettoyage
+- [x] T105 [P] Tests de la surveillance (FR-054) dans `tests/ops/test_watch.py`, `tests/ops/test_system.py` et `tests/ops/test_compose_contract.py` : `watch` (signal seulement si `/healthz` répond), `monitor-setup`, service `fildeau-watch`, plafond des envois dans Caddy (D-028)
+- [x] T106 Implémentation dans `deploy/bin/fildeau.py` (`offsite-setup`, `monitor-setup`, `watch`, `restore-test --source`), `deploy/systemd/fildeau-watch.service`, `deploy/server/bootstrap.sh` (étape `files`) et `deploy/Caddyfile` ; contrat `contracts/ops.md`, runbook, D-009, D-028, D-030, SEC-10, SEC-12
+- [ ] T107 PR 7 : revue GStack, CI verte, fusion, déploiement par le bouton, étape `files` sur le serveur, `fildeau compose restart caddy` ; service `fildeau-watch` et minuteries actifs
+- [ ] T108 Action humaine (JP) : bucket OVHcloud Object Storage et utilisateur S3, puis `fildeau offsite-setup` ; compte Healthchecks.io et deux contrôles, puis `fildeau monitor-setup` (runbook)
+- [ ] T109 Restauration complète depuis la copie hors du serveur (`fildeau restore-test`), résultat et durée consignés (SC-006, SEC-10) ; première alerte d'essai reçue par JP (FR-054)
+- [ ] T110 Revue de sécurité `/gstack-cso` sur le code et la configuration déployés, QA `/gstack-qa` sur une instance locale seulement (aucune donnée d'essai sur le dev partagé) ; résultats dans `docs/plans/current.md` et `docs/security/controls.md` (SEC-06)
+
 ---
 
 ## Dependencies & Execution Order
@@ -262,7 +273,7 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 - Dans US1 : tests de l'application (T010–T022) → implémentation (T023–T040) → T041–T043 (PR 1 fusionnée, `main` protégée) → serveur (T044–T046) → tests d'exploitation (T047–T050) → implémentation (T051–T057) → T058 (PR 2) → mise en service (T059–T064).
 - Dans US2 : tests de L1.1 (T066–T074) → implémentation (T075–T081, T075 et T076 d'abord) → T082 (PR 5) → tests de L1.2 (T083–T086) → implémentation (T087–T089) → T090 (PR 6) → T091 (déploiement) → T092 (essai de JP).
 - US3 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
-- Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles ; T102 en L6.
+- Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client ; T102 en L6.
 
 ### User Story Dependencies
 

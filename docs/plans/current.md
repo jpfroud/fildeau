@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée ; à essayer par JP (T092, liste ci-dessous). L2 démarrera quand JP la lancera.** Dernière mise à jour : 12.12.2026 (session Claude Code).
+Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée ; à essayer par JP (T092, liste ci-dessous). Préparatifs avant les premières données réelles en cours (PR 7) : copie des sauvegardes hors du serveur, alertes, restauration complète chronométrée ; deux mises en place restent à faire par JP. L2 démarrera quand JP la lancera.** Dernière mise à jour : 12.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -43,6 +43,14 @@ Avec le compte Direction, sur le dev partagé, et **uniquement des données inve
 
 Noter ce qui gêne ou manque, et valider ou corriger les choix D-023 à D-029 (`docs/project/decisions.md`).
 
+## Préparatifs avant les premières données réelles (12.12.2026, PR 7)
+
+- Décidés par JP le 12.12.2026 (« Oui, enchaîne ») ; tâches T103 à T110 (`tasks.md`).
+- **Copie des sauvegardes hors du serveur (D-009, OVHcloud Object Storage)**, prête dans le code : `fildeau offsite-setup` (clés S3 saisies sans écho sur le serveur, jamais dans une conversation), puis copie après chaque sauvegarde vérifiée, même rétention, `restic check` ; restauration depuis la copie. **À faire par JP** : bucket et utilisateur S3 dans l'espace client, puis la commande (runbook, « Copie hors du serveur »).
+- **Alertes par e-mail (FR-054, D-030)** : Healthchecks.io, offre gratuite ; `fildeau monitor-setup` et service `fildeau-watch` (`/healthz` vu de l'extérieur chaque minute). **À faire par JP** : compte et deux contrôles, puis la commande (runbook, « Surveillance et alertes »).
+- **Restauration complète chronométrée (SC-006)** : `fildeau restore-test` restaure la dernière sauvegarde à part, démarre l'application dessus (aucun port ouvert), vérifie `/healthz` et les empreintes, et chronomètre chaque étape ; depuis la copie hors du serveur dès qu'elle est configurée. Essai sur le serveur le 12.12.2026 avec la commande de la branche (dépôt local) : `restore-test ok`, 12 s au total. Serveur perdu : marche à suivre dans le runbook.
+- Plafond des envois dans Caddy : 220 Mo (D-028) ; essai local avec Caddy 2.11.9 : envoi sous la limite transmis, envoi trop gros refusé (413) avant l'application.
+
 ## Spec V1 et L0
 
 - Spec : `specs/001-v1-intervention-complete/` (specify, clarify, plan, revue `plan-eng-review`, checklist, tasks, analyze).
@@ -73,11 +81,10 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 ## Prochaines étapes
 
 1. JP : essayer L1 (T092, liste ci-dessus) et valider ou corriger D-023 à D-029.
-2. Préparatifs avant les premières données réelles, décidés par JP le 12.12.2026 (« Oui, enchaîne ») et en cours : sauvegardes hors du serveur chez OVH (D-009), alertes (FR-054), restauration complète chronométrée (SC-006), `cso` sur la version déployée, `qa` sur une instance locale. Le relevé du déploiement de L1 entre sur `main` avec leur première PR.
+2. Préparatifs avant les premières données réelles (section ci-dessus) : PR 7 (revue, CI, fusion, déploiement, étape `files`), puis mises en place par JP (D-009, FR-054), restauration depuis la copie (T109), `cso` sur la version déployée et `qa` sur une instance locale (T110). Le relevé du déploiement de L1 entre sur `main` avec la PR 7.
 3. L2 (planifier les interventions), quand JP la lance : détailler ses tâches au début de la livraison, comme T065. Le technicien verra alors ses interventions, et seulement les pièces jointes visibles et non retirées : c'est déjà appliqué côté serveur et testé.
-4. Plafond de taille des requêtes dans Caddy (`request_body`), relevé par la revue de la PR 6 : aujourd'hui, une requête anonyme très volumineuse est lue (fichiers temporaires) avant d'être refusée, ce qui peut remplir le disque ; défaut présent depuis L0. À faire au plus tard avec les photos du terrain (L3, D-028), avec l'étape `bootstrap.sh files` sur le serveur.
 
-Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), restauration réelle scriptée et exercice chronométré (SC-006 : moins de 2 heures ; aujourd'hui seulement décrite dans le runbook), `cso` et `qa`. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
+Avant les premières données réelles : copie hors du VPS configurée par JP et restauration testée depuis elle (D-009, SC-006), alertes configurées par JP (FR-054), `cso` et `qa` (T110). Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 
 ## Économie de crédits et style (demandes de JP)
 
@@ -90,11 +97,11 @@ Avant les premières données réelles : stockage des sauvegardes hors du VPS (D
 
 ## Décisions et bloquants
 
-Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro (D-005) ; rester chez OVH, en France (D-008) ; nom OVH du VPS en attendant le domaine du client (D-010) ; stockage externe des sauvegardes reporté, mais obligatoire avant les premières données réelles (D-009) ; JP responsable de maintenance pendant le développement et le pilote (D-013) ; VPS dédié et clé SSH dédiée (D-019) ; partage GStack entre projets désactivé (D-004).
+Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro (D-005) ; rester chez OVH, en France (D-008) ; nom OVH du VPS en attendant le domaine du client (D-010) ; stockage externe des sauvegardes obligatoire avant les premières données réelles (D-009 ; le 12.12.2026, JP choisit OVHcloud Object Storage) ; JP responsable de maintenance pendant le développement et le pilote (D-013) ; VPS dédié et clé SSH dédiée (D-019) ; partage GStack entre projets désactivé (D-004).
 
-Proposés par l'agent en L1 (12.12.2026), à valider par JP : D-023 (doublons du répertoire), D-024 (changement d'occupant), D-025 (régie d'un nouvel immeuble), D-026 (formats des pièces jointes), D-027 (journal des coordonnées des personnes), D-028 (envois longs de fichiers), D-029 (nom et logo seulement après la connexion).
+Proposés par l'agent en L1 (12.12.2026), à valider par JP : D-023 (doublons du répertoire), D-024 (changement d'occupant), D-025 (régie d'un nouvel immeuble), D-026 (formats des pièces jointes), D-027 (journal des coordonnées des personnes), D-028 (envois longs de fichiers), D-029 (nom et logo seulement après la connexion). Choisi par l'agent sur délégation de JP (12.12.2026) : D-030 (alertes par Healthchecks.io, gratuit).
 
-Attendu de JP : essai de L1 (T092), validation de D-023 à D-029, feu vert pour L2. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
+Attendu de JP : essai de L1 (T092), validation de D-023 à D-029, mises en place de D-009 et FR-054 (T108), feu vert pour L2. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
 
 ## État des tests et CI
 

@@ -1,6 +1,6 @@
 # Contrat des commandes d'exploitation (serveur)
 
-Une seule commande `fildeau` (Python, bibliothèque standard, compatible 3.12+) et la porte d'entrée SSH `deploy-entry`, installées par `deploy/server/bootstrap.sh` dans `/srv/fildeau/bin/`. Elles tournent sous l'utilisateur `deploy`, propriétaire de `/srv/fildeau` (0750). Aucune valeur propre au serveur dans le dépôt : `/srv/fildeau/config/.env` (0600, hors Git) fournit le domaine et les secrets. Pas d'e-mail ACME : Let's Encrypt n'envoie plus d'avis d'expiration depuis 2025 et Caddy renouvelle seul ; `FILDEAU_ACME_CA` (facultatif) choisit l'environnement de test de Let's Encrypt pour un premier essai. **Le digest en service n'est que dans `/srv/fildeau/state/current`** (le précédent dans `state/previous`) ; `fildeau` le transmet à Compose à chaque appel. Chaque sous-commande écrit un journal horodaté (`journalctl -t fildeau`), sort avec un code non nul en cas d'échec et termine par une ligne `RESULT`.
+Une seule commande `fildeau` (Python, bibliothèque standard, compatible 3.12+) et la porte d'entrée SSH `deploy-entry`, installées par `deploy/server/bootstrap.sh` dans `/srv/fildeau/bin/`. Elles tournent sous l'utilisateur `deploy`, propriétaire de `/srv/fildeau` (0750). Aucune valeur propre au serveur dans le dépôt : `/srv/fildeau/config/.env` (0600, hors Git) fournit le domaine et les secrets ; `config/offsite.env` (copie hors du serveur) et `config/monitor.env` (surveillance), 0600 aussi, sont écrits par `offsite-setup` et `monitor-setup` à partir de valeurs saisies au clavier sans écho. Pas d'e-mail ACME : Let's Encrypt n'envoie plus d'avis d'expiration depuis 2025 et Caddy renouvelle seul ; `FILDEAU_ACME_CA` (facultatif) choisit l'environnement de test de Let's Encrypt pour un premier essai. **Le digest en service n'est que dans `/srv/fildeau/state/current`** (le précédent dans `state/previous`) ; `fildeau` le transmet à Compose à chaque appel. Chaque sous-commande écrit un journal horodaté (`journalctl -t fildeau`), sort avec un code non nul en cas d'échec et termine par une ligne `RESULT`.
 
 ## Données protégées
 
@@ -32,13 +32,38 @@ Redémarre le digest de `state/previous` sans migration arrière (les migrations
 
 ## `fildeau backup [--tag <étiquette>]`
 
-Empreinte M1 → `pg_dump -Fc` dans un fichier temporaire (0700), contrôlé avant l'instantané → **un seul** instantané restic : dump, fichiers `media`, `config`, manifeste M1 → empreinte M2. Si M1 ≠ M2 (écriture pendant la sauvegarde), la sauvegarde est refaite (3 essais) puis signalée en échec ; les tables volatiles (sessions, journaux d'axes) sont exclues des comparaisons. Pendant un déploiement l'application est arrêtée et M1 suffit. **Vérifiée** = restic sans erreur, `restic dump` de la base lu par `pg_restore --list`, manifeste présent dans l'instantané. Puis rétention 7/4/12 (`forget --prune`) et signal de surveillance si configuré. Sortie : `RESULT backup ok <id instantané>` ; échec : code 6.
+Empreinte M1 → `pg_dump -Fc` dans un fichier temporaire (0700), contrôlé avant l'instantané → **un seul** instantané restic : dump, fichiers `media`, `config`, manifeste M1 → empreinte M2. Si M1 ≠ M2 (écriture pendant la sauvegarde), la sauvegarde est refaite (3 essais) puis signalée en échec ; les tables volatiles (sessions, journaux d'axes) sont exclues des comparaisons. Pendant un déploiement l'application est arrêtée et M1 suffit. **Vérifiée** = restic sans erreur, `restic dump` de la base lu par `pg_restore --list`, manifeste présent dans l'instantané. Puis rétention 7/4/12 (`forget --prune`), copie hors du serveur si elle est configurée, et signal de surveillance si configuré. Sortie : `RESULT backup ok <id instantané> offsite=<ok|none> durations=backup=<s>[,offsite=<s>]` (`none` : copie pas encore configurée, rappel D-009 au journal) ; échec de la sauvegarde : code 6.
 
-Rétention après chaque sauvegarde réussie : `restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune` (FR-012). Signal de surveillance facultatif : si `MONITOR_BACKUP_URL` est renseigné dans la configuration du serveur, `fildeau backup` signale sa réussite ou son échec ; un signal impossible à envoyer ne fait pas échouer la sauvegarde (FR-054).
+Rétention après chaque sauvegarde réussie : `restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune` (FR-012).
 
-## `fildeau restore-test`
+**Copie hors du serveur (D-009)**, seulement si `config/offsite.env` existe, après la sauvegarde locale vérifiée de `fildeau backup` (la nuit ou à la demande ; celle d'un déploiement ou d'un retour arrière part avec la copie suivante, qui reprend tous les instantanés manquants : un stockage injoignable ne bloque jamais un déploiement) : `restic copy` du dépôt local vers le dépôt distant (S3) des instantanés étiquetés `fildeau` qui y manquent, même rétention sur le distant (`forget --prune`), puis contrôle : l'instantané du jour est présent dans le distant (`snapshots --json`, champ `original`) et `restic check` passe. Clés S3 par l'environnement de restic seulement (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`), jamais en argument ni au journal ; même mot de passe restic que le dépôt local. Échec, ou `offsite.env` incomplet : code 9, `RESULT backup failed step=offsite`, alerte ; l'instantané local, vérifié, reste et le journal le dit.
 
-Sous le verrou, comme `deploy`. Restaure le dernier instantané sous `/srv/fildeau/restore-test/<horodatage>/`, démarre un PostgreSQL temporaire (même image, données en mémoire, réseau Docker interne), `pg_restore`, calcule les empreintes avec l'image de l'application (fichiers restaurés montés en lecture seule) et les compare au manifeste ; différence ou aucun instantané : code 6 ; nettoie uniquement sous ce répertoire. Sortie : `RESULT restore-test ok <id instantané> tables=<n> files=<n>`.
+**Signal de surveillance (FR-054)** : si `MONITOR_BACKUP_URL` (`config/monitor.env`, ou `config/.env`) est une adresse `https://`, `fildeau backup` signale sa réussite, copie comprise, ou son échec (`<adresse>/fail`) ; un signal impossible à envoyer ne fait pas échouer la sauvegarde.
+
+## `fildeau restore-test [--source local|offsite]`
+
+Restauration complète, à part et chronométrée (SC-006), sans toucher au service ni à ses données. Sous le verrou, comme `deploy`. Source : la copie hors du serveur si elle est configurée, sinon le dépôt local ; `--source offsite` sans copie configurée : code 2. Étapes chronométrées :
+
+| Étape | Contenu |
+|---|---|
+| `restore` | Dernier instantané restauré sous `/srv/fildeau/restore-test/<horodatage>/` ; manifeste lu |
+| `database` | PostgreSQL temporaire (même image, données en mémoire, réseau Docker interne), `pg_restore` |
+| `app` | Image en service démarrée sur cette base (gunicorn, fichiers restaurés en lecture seule, réseau interne, aucun port publié, `DJANGO_SECRET_KEY` aléatoire) ; `/healthz` doit répondre `ok` avec la version de l'image |
+| `check` | Empreintes calculées avec l'image et comparées au manifeste |
+
+Différence, application qui ne répond pas ou aucun instantané : code 6 (code 9 si la copie hors du serveur est injoignable) et signal d'échec à la surveillance ; conteneurs, réseau et fichiers temporaires toujours supprimés (seulement sous ce répertoire). Réussite : aucun signal (seules les sauvegardes réussies l'alimentent). Sortie : `RESULT restore-test ok <id instantané> source=<offsite|local> tables=<n> files=<n> durations=restore=<s>,database=<s>,app=<s>,check=<s>,restore-test=<total>`. Objectif : total sous 2 heures.
+
+## `fildeau offsite-setup --endpoint https://<adresse S3> --region <région> --bucket <nom>` (D-009)
+
+Lancée une fois par JP sur le serveur, avec un terminal. Contrôle l'adresse (`https://`, nom d'hôte seul), la région (minuscules, chiffres, tirets) et le nom du bucket (règles S3) avant de rien demander : sinon code 2. Demande la clé d'accès et la clé secrète sans écho (ASCII imprimable sans espace ; sinon code 2, rien d'enregistré). Sous le verrou : dernier instantané local (aucun : code 6) ; accès au dépôt distant `s3:<adresse>/<bucket>/fildeau` (`restic cat config`) ; dépôt absent : `restic init` avec le mot de passe et les paramètres de découpage du dépôt local (`--copy-chunker-params`, la copie déduplique) ; refus ou stockage injoignable : code 9, rien d'enregistré. Puis écrit `config/offsite.env` (0600) et fait la première copie avec son contrôle. Relancée avec de nouvelles clés : les remplace. Sortie : `RESULT offsite-setup ok snapshots=<n> durations=offsite=<s>`.
+
+## `fildeau monitor-setup` (FR-054)
+
+Lancée une fois par JP sur le serveur, avec un terminal. Demande sans écho l'adresse de signal des sauvegardes puis celle de l'application (`https://`, sans espace, différentes ; sinon code 2, rien d'enregistré), écrit `config/monitor.env` (0600 : `MONITOR_BACKUP_URL`, `MONITOR_APP_URL`) et envoie tout de suite un premier signal de l'application si elle répond. Sortie : `RESULT monitor-setup ok app=<ok|down>`.
+
+## `fildeau watch [--once]` (FR-054)
+
+Lancée en continu par le service systemd `fildeau-watch` (utilisateur `deploy`, relancé s'il s'arrête). Chaque minute : `GET https://<FILDEAU_DOMAIN>/healthz` (certificat vérifié, 15 s au plus) ; seulement si la réponse est `{"status": "ok", …}`, signal à `MONITOR_APP_URL`. Le service externe alerte par e-mail après 5 minutes sans signal (application, Caddy, base ou serveur en panne). Journal : seulement les changements (« application joignable », « injoignable », « surveillance non configurée ») ; un signal impossible à envoyer ne l'arrête pas. Sans `MONITOR_APP_URL` : ne contrôle rien. `--once` : un seul contrôle, `RESULT watch <ok|down|off>`. Arrêt (SIGTERM) : code 143.
 
 ## `fildeau compose <arguments docker compose>`
 
@@ -53,11 +78,12 @@ Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <c
 | Code | Sens |
 |---|---|
 | 0 | Succès |
-| 2 | Refus : environnement non reconnu, entrée invalide ou volume Docker |
+| 2 | Refus : environnement non reconnu, entrée invalide (digest, adresse, clé, région, bucket) ou volume Docker |
 | 3 | Verrou déjà pris |
 | 4 | Image introuvable |
 | 5 | Répétition de la migration en échec |
 | 6 | Sauvegarde en échec ou non vérifiée |
 | 7 | Migration ou comparaison des empreintes en échec |
 | 8 | Nouvelle version en mauvaise santé |
+| 9 | Copie hors du serveur en échec ou mal configurée (la sauvegarde locale vérifiée reste) |
 | 143 | Arrêt demandé (SIGTERM) : version en service remise en marche |

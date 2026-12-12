@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée ; à essayer par JP (T092, liste ci-dessous). Préparatifs avant les premières données réelles en cours (PR 7) : copie des sauvegardes hors du serveur, alertes, restauration complète chronométrée ; deux mises en place restent à faire par JP. L2 démarrera quand JP la lancera.** Dernière mise à jour : 12.12.2026 (session Claude Code).
+Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée. Préparatifs avant les premières données réelles (PR 7 : copie des sauvegardes hors du serveur, alertes, restauration complète chronométrée) fusionnés et déployés le 12.12.2026 ; revue de sécurité et QA faites (T110) ; corrections de sécurité T111 dans la PR 8, sur délégation de JP. Restent : deux mises en place par JP (T108), puis la restauration depuis la copie (T109). Rien n'est saisi sur le dev partagé avant T108, T109 et T111 ; ensuite, le client y saisit directement ses vraies demandes (T092). L2 démarrera quand JP la lancera.** Dernière mise à jour : 12.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -25,14 +25,16 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 - Lancée à la demande de JP. Tâches détaillées (T065) ; analyse de cohérence (`/speckit-analyze`, US2) : aucun point critique ; corrections appliquées aux tâches, à la spec et au plan.
 - **PR 5 fusionnée** (L1.1, commit de fusion `4c82658`) : répertoire (demandeurs, immeubles, lieux, personnes, occupants), saisie d'une demande sur un seul écran avec suggestions pendant la frappe, numéros `AAAA-NNNN`, liste « Demandes » (urgentes d'abord), historiques d'un immeuble et d'un logement, fiches corrigeables ; le technicien est refusé partout. Revue GStack : 1 point critique corrigé (deux appels simultanés pour un logement vide pouvaient remplacer l'occupant juste enregistré : logement verrouillé avant la vérification, test à deux connexions), 3 mineurs corrigés, 1 accepté (homonymes permis, D-023). CI verte sur la PR (run 48903245158) puis sur `main` (run 48903506509).
 - **PR 6 fusionnée** (L1.2, commit de fusion `eee928c`) : pièces jointes (bon, photos, documents ; PDF, JPEG, PNG ou WebP, type reconnu sur le contenu ; 20 Mo au plus, 10 par envoi ; servies seulement après contrôle des droits), bon ajouté plus tard avec sa référence, case « visible par le technicien », retrait journalisé ; réglages de l'entreprise (nom et logo, Direction seulement, affichés après la connexion). gunicorn en fils d'exécution pour les envois lents (D-028). Revue GStack : aucun point critique ; 3 mineurs corrigés avec tests (dès L2, un non-bureau ne verra que les pièces visibles et non retirées ; fichier à moitié écrit effacé si le disque est plein ; code inutilisé) ; 1 reporté (plafond de taille des requêtes, voir « Prochaines étapes »). CI verte sur la PR (run 48907246157, 7 contrôles sur 7) puis sur `main` (run 48907531197).
-- Preuves locales (conteneur Linux, PostgreSQL 18) : 552 tests verts, couverture 96,26 % ; 12 parcours E2E (téléphone et bureau, contrôle d'accessibilité axe) ; ruff, Bandit et pip-audit propres ; un PDF fictif envoyé dans un vrai navigateur s'affiche malgré la politique de sécurité du contenu. QA réelle des parcours touchés (constitution) sans `qa` GStack, prévu en L3 et L6 : ces E2E, le parcours de l'agent dans un navigateur en local et l'essai de JP (T092) la remplacent.
+- Preuves locales (conteneur Linux, PostgreSQL 18) : 552 tests verts, couverture 96,26 % ; 12 parcours E2E (téléphone et bureau, contrôle d'accessibilité axe) ; ruff, Bandit et pip-audit propres ; un PDF fictif envoyé dans un vrai navigateur s'affiche malgré la politique de sécurité du contenu. QA réelle des parcours touchés (constitution) sans `qa` GStack, prévu en L3 et L6 : ces E2E, le parcours de l'agent dans un navigateur en local et le premier usage réel par le client (T092) la remplacent.
 - **T091 fait** : déploiement par le bouton (run 48907741740), `RESULT deploy ok` sur le digest `sha256:c471a2d8…` (commit `eee928c`, provenance vérifiée) ; sauvegarde vérifiée avant (`b11c9ac9…`), répétition de la migration sur une copie, empreintes identiques avant et après ; durées en secondes : téléchargement 5, répétition 8, maintenance 1, sauvegarde 8, migration 6, démarrage 5 (interruption du service : 20 s). Étiquette `dev-partage` posée sur ce digest. Vérifié depuis le poste, sans lire de données : `/healthz` répond 200 avec la version `eee928c` ; les nouveaux écrans (demandes, nouvelle demande, répertoire, suggestions, réglages, logo, pièces jointes) renvoient vers la connexion et une adresse inconnue donne 404 ; `/connexion/` répond 200. `LAST_DEPLOYED` passé à l'état de L1 dans `tests/test_data_intact.py`.
 
-## À essayer par JP (T092)
+## Premiers essais (T092)
 
-Avec le compte Direction, sur le dev partagé, et **uniquement des données inventées** (par exemple des noms commençant par « ESSAI ») : pas de donnée réelle tant que manquent la copie des sauvegardes hors du serveur (D-009), les alertes (FR-054) et l'exercice de restauration (SC-006). Ce qui est saisi reste : le dev partagé n'est jamais remis à zéro.
+**Aucune donnée inventée sur le dev partagé** (règle de JP : jamais de données de démonstration). Ce qui y est saisi y reste pour toujours : répertoire, numéros des demandes, futurs exports bexio. Tant que T108, T109 et T111 ne sont pas faits, on n'y saisit rien. Ensuite, le client y saisit directement ses vraies demandes : ce premier usage réel tient lieu d'essai (T092). Pour essayer plus tôt, seulement une instance locale jetable, avec des données fictives.
 
-1. « Nouvelle demande » : appel d'une régie inventée pour un immeuble et un occupant inconnus, sur un seul écran ; **chronométrer** la saisie (cible : moins de 2 minutes, SC-001).
+Points à observer pendant ces premières vraies saisies :
+
+1. « Nouvelle demande » : un appel pour un immeuble et un occupant encore inconnus, sur un seul écran ; **chronométrer** la saisie (cible : moins de 2 minutes, SC-001).
 2. Une deuxième demande au même logement : régie, immeuble, logement et occupant proposés dès les premières lettres.
 3. Une demande pour une partie commune (buanderie, cave…), avec un destinataire de la facture autre que le demandeur.
 4. Une demande urgente : badge « Urgent », en tête de la liste « Demandes ».
@@ -41,7 +43,7 @@ Avec le compte Direction, sur le dev partagé, et **uniquement des données inve
 7. « Réglages de l'entreprise » : nom et logo, visibles en haut des pages après la connexion (la page de connexion reste neutre).
 8. Les mêmes saisies sur le téléphone.
 
-Noter ce qui gêne ou manque, et valider ou corriger les choix D-023 à D-029 (`docs/project/decisions.md`).
+Noter ce qui gêne ou manque. Les choix D-023 à D-029 (`docs/project/decisions.md`) seront revus avec JP après ces premiers essais ; ce ne sont pas des préalables.
 
 ## Préparatifs avant les premières données réelles (12.12.2026, PR 7)
 
@@ -50,6 +52,28 @@ Noter ce qui gêne ou manque, et valider ou corriger les choix D-023 à D-029 (`
 - **Alertes par e-mail (FR-054, D-030)** : Healthchecks.io, offre gratuite ; `fildeau monitor-setup` et service `fildeau-watch` (`/healthz` vu de l'extérieur chaque minute). **À faire par JP** : compte et deux contrôles, puis la commande (runbook, « Surveillance et alertes »).
 - **Restauration complète chronométrée (SC-006)** : `fildeau restore-test` restaure la dernière sauvegarde à part, démarre l'application dessus (aucun port ouvert), vérifie `/healthz` et les empreintes, et chronomètre chaque étape ; depuis la copie hors du serveur dès qu'elle est configurée. Essai sur le serveur le 12.12.2026 avec la commande de la branche (dépôt local) : `restore-test ok`, 12 s au total. Serveur perdu : marche à suivre dans le runbook.
 - Plafond des envois dans Caddy : 220 Mo (D-028) ; essai local avec Caddy 2.11.9 : envoi sous la limite transmis, envoi trop gros refusé (413) avant l'application.
+- **T107 fait : PR 7 fusionnée et déployée (12.12.2026)** : https://github.com/jpfroud/fildeau/pull/7, commit de fusion `03ca3ed`. Une seule revue GStack (5 points mineurs, corrigés). CI verte sur la PR (run 48912434352), après un premier échec de Gitleaks sur les fausses clés S3 des tests, corrigé (SEC-03), puis sur `main` (run 48912853920).
+  - Bouton (run 48913421308) : `RESULT deploy ok` sur `sha256:fabf6b75…`, provenance vérifiée ; sauvegarde vérifiée avant (`dcc537bd…`). Durées en secondes : téléchargement 4, répétition 7, maintenance 1, sauvegarde 9, migration 6, démarrage 5.
+  - Étape `files` (`RESULT files ok 03ca3ed…`), puis redémarrage de Caddy.
+  - Vérifié sur le serveur :
+    - `/healthz` répond 200 avec la version `03ca3ed` ;
+    - le service `fildeau-watch` est actif ; il journalise « surveillance non configurée » jusqu'à `monitor-setup` ;
+    - les minuteries sont actives ;
+    - une commande `fildeau` lancée en root est refusée (code 2) ;
+    - un envoi annoncé de 230 Mo est refusé par Caddy (413) en quelques millisecondes, alors qu'un envoi normal atteint l'application.
+- Sauvegarde de la nuit du 12.12.2026 (02:30, encore avec l'ancienne commande) : `RESULT backup ok d8e08fc7…`, 9 s.
+- **T110 fait (12.12.2026), sur la version déployée** :
+  - **Revue de sécurité.** `/gstack-cso` n'est fourni par aucun pack de la version de GStack installée. Revue dédiée à la place (AGENTS.md : « cso si disponible ou revue dédiée ») : lecture seule, par un agent indépendant, selon les phases 2 à 11 de `cso` ; les constats ont été vérifiés dans le code. **Aucun constat critique ni élevé.**
+    - Un moyen : la connexion n'est limitée que par le couple compte + adresse (5 échecs, 15 minutes). Un attaquant qui change d'adresse essaie sans limite. Beaucoup d'identifiants essayés depuis une même adresse font calculer autant de hachages Argon2 au serveur.
+    - Bas : le mot de passe provisoire peut être gardé au changement imposé ; le journal reste modifiable par le rôle de l'application, propriétaire des tables ; Trivy tourne avec `--ignore-unfixed` sans exception écrite, contrairement à la politique ; les pages connectées ne portent pas `Cache-Control: no-store` ; le conteneur `app` n'a ni limites ni `cap_drop`.
+    - Points prioritaires sans constat : isolement du technicien, pièces jointes, IDOR, CSRF et sessions, commande forcée SSH, commande `fildeau`. Le domaine n'a pas d'adresse IPv6 : les clients arrivent tous en IPv4, avec leur propre adresse. Détail : SEC-06.
+  - **QA locale** (`/gstack-qa`, instance jetable, données fictives) : score 98/100, aucun problème critique ni élevé. Quatre points bas reportés : les pages refusent HEAD (405) ; un logo dont le fichier manque s'affiche comme une image cassée ; pas d'icône d'onglet ; « --------- » comme choix vide du rôle. Rapport hors Git, dans `.local/qa/`.
+- **T111 (PR 8, 12.12.2026), décidée sur délégation de JP** (« fais les choix recommandés », « ne bloque pas sur des questions ») :
+  - Connexion : en plus du couple compte + adresse (5 échecs), deux limites plus larges, sur les échecs des 15 dernières minutes : 10 par compte, toutes adresses confondues, et 30 par adresse, tous comptes confondus (le bureau partage sans doute une adresse publique). Au-delà, refus sans vérifier le mot de passe, jusqu'à 15 minutes après le dernier échec : un ralentissement, jamais un blocage définitif. Un navigateur où le compte s'est déjà connecté n'est pas concerné (cookie signé, 90 jours, envoyé à la seule page de connexion) : un attaquant ne peut pas empêcher la personne de se connecter depuis ses appareils habituels. Fermer les sessions du compte ou réinitialiser son mot de passe annule ce cookie. Limite connue : un cookie copié depuis le navigateur ne laisse plus que la limite d'axes pour ce compte. En IPv6, une adresse compte pour son bloc /64.
+  - Le mot de passe actuel, provisoire compris, est refusé comme nouveau mot de passe.
+  - Pages produites par l'application : `Cache-Control: no-store` (le logo garde son cache de 24 heures).
+  - Trivy : relevé visible et non bloquant sans `--ignore-unfixed`, dans le résumé du job `build`. Sur l'image déployée (`dev-partage`, 12.12.2026) : aucune faille critique ; 11 failles élevées, toutes dans des paquets système de l'image de base Debian 13, sans correctif publié et que l'application n'utilise pas. Exceptions proposées à JP dans `docs/security/controls.md` ; d'ici sa décision, le passage bloquant garde `--ignore-unfixed` et bloque dès qu'un correctif paraît.
+  - Reportés à L2 ou plus tard, comme prévu : limites et `cap_drop` du conteneur `app` ; rôle de base qui ne peut pas modifier le journal ; points bas de la QA.
 
 ## Spec V1 et L0
 
@@ -80,11 +104,14 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 
 ## Prochaines étapes
 
-1. JP : essayer L1 (T092, liste ci-dessus) et valider ou corriger D-023 à D-029.
-2. Préparatifs avant les premières données réelles (section ci-dessus) : PR 7 (revue, CI, fusion, déploiement, étape `files`), puis mises en place par JP (D-009, FR-054), restauration depuis la copie (T109), `cso` sur la version déployée et `qa` sur une instance locale (T110). Le relevé du déploiement de L1 entre sur `main` avec la PR 7.
+1. Préparatifs avant les premières données réelles (section ci-dessus).
+   - Faits : PR 7 fusionnée et déployée (T107) ; `cso`, par une revue dédiée, et `qa` (T110) ; corrections de sécurité (T111, PR 8).
+   - Restent : les mises en place par JP (T108, D-009 et FR-054) ; dès qu'elles sont faites, la restauration depuis la copie et une alerte d'essai (T109) ; la décision de JP sur les 11 failles sans correctif de l'image (exceptions proposées, SEC-08).
+   - Le relevé du déploiement de la PR 8 entre sur `main` avec la prochaine PR.
+2. Premiers essais (T092, section ci-dessus) : rien sur le dev partagé avant T108, T109 et T111 ; ensuite, le client saisit ses vraies demandes ; D-023 à D-029 revus avec JP après ces essais.
 3. L2 (planifier les interventions), quand JP la lance : détailler ses tâches au début de la livraison, comme T065. Le technicien verra alors ses interventions, et seulement les pièces jointes visibles et non retirées : c'est déjà appliqué côté serveur et testé.
 
-Avant les premières données réelles : copie hors du VPS configurée par JP et restauration testée depuis elle (D-009, SC-006), alertes configurées par JP (FR-054), `cso` et `qa` (T110). Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
+Avant les premières données réelles : copie hors du VPS configurée par JP et restauration testée depuis elle (D-009, SC-006), alertes configurées par JP (FR-054), corrections de sécurité T111 déployées. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 
 ## Économie de crédits et style (demandes de JP)
 
@@ -99,9 +126,9 @@ Avant les premières données réelles : copie hors du VPS configurée par JP et
 
 Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro (D-005) ; rester chez OVH, en France (D-008) ; nom OVH du VPS en attendant le domaine du client (D-010) ; stockage externe des sauvegardes obligatoire avant les premières données réelles (D-009 ; le 12.12.2026, JP choisit OVHcloud Object Storage) ; JP responsable de maintenance pendant le développement et le pilote (D-013) ; VPS dédié et clé SSH dédiée (D-019) ; partage GStack entre projets désactivé (D-004).
 
-Proposés par l'agent en L1 (12.12.2026), à valider par JP : D-023 (doublons du répertoire), D-024 (changement d'occupant), D-025 (régie d'un nouvel immeuble), D-026 (formats des pièces jointes), D-027 (journal des coordonnées des personnes), D-028 (envois longs de fichiers), D-029 (nom et logo seulement après la connexion). Choisi par l'agent sur délégation de JP (12.12.2026) : D-030 (alertes par Healthchecks.io, gratuit).
+Proposés par l'agent en L1 (12.12.2026), à revoir avec JP après les premiers essais du client : D-023 (doublons du répertoire), D-024 (changement d'occupant), D-025 (régie d'un nouvel immeuble), D-026 (formats des pièces jointes), D-027 (journal des coordonnées des personnes), D-028 (envois longs de fichiers), D-029 (nom et logo seulement après la connexion). Choisi par l'agent sur délégation de JP (12.12.2026) : D-030 (alertes par Healthchecks.io, gratuit).
 
-Attendu de JP : essai de L1 (T092), validation de D-023 à D-029, mises en place de D-009 et FR-054 (T108), feu vert pour L2. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
+Attendu de JP : mises en place de D-009 et FR-054 (T108) ; décision sur les 11 failles élevées sans correctif de l'image (exceptions proposées dans `docs/security/controls.md`) ; feu vert pour L2. Après les premiers essais du client : revue de D-023 à D-029. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
 
 ## État des tests et CI
 
@@ -111,6 +138,7 @@ Attendu de JP : essai de L1 (T092), validation de D-023 à D-029, mises en place
 - PR 4 (documentation seulement) : CI verte sur la PR (7 contrôles sur 7) puis sur `main` (run 48884973288).
 - PR 5 (L1.1) : 486 tests verts, couverture 96 %, 8 parcours E2E en local ; CI verte sur la PR (run 48903245158) puis sur `main` (run 48903506509).
 - PR 6 (L1.2) : 552 tests verts, couverture 96,26 %, 12 parcours E2E en local ; CI verte sur la PR (run 48907246157) puis sur `main` (run 48907531197). Le job `e2e` lance gunicorn en fils d'exécution, comme l'image (D-028).
+- PR 7 (préparatifs avant les données réelles) : 599 tests verts, 12 ignorés, couverture 96,40 % (`fildeau.py` 94 %) ; ruff, Bandit, shellcheck et Gitleaks (local) propres ; CI verte sur la PR (run 48912434352) puis sur `main` (run 48912853920).
 - Contrôles du socle sous Windows : les lancer avec `PYTHONUTF8=1` (sinon `test_preflight_has_no_uncaught_error` échoue sur l'encodage de la console : défaut de la factory).
 
 Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.

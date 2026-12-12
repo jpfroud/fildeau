@@ -1,10 +1,16 @@
 from django import forms
 from django.contrib.auth import password_validation
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 
+from . import limits
 from .models import Role, User, normalize_username
 
 INVALID_LOGIN = "Identifiant ou mot de passe incorrect."
+LIMITED_LOGIN = (
+    "Trop d'essais de connexion. Pour votre sécurité, réessayez dans 15 minutes, "
+    "ou depuis un appareil où vous vous êtes déjà connecté."
+)
+SAME_AS_CURRENT = "Le nouveau mot de passe doit être différent de l'actuel."
 
 
 class LoginForm(AuthenticationForm):
@@ -17,6 +23,23 @@ class LoginForm(AuthenticationForm):
 
     def clean_username(self):
         return normalize_username(self.cleaned_data.get("username"))
+
+    def get_invalid_login_error(self):
+        if limits.was_limited(self.request):
+            return forms.ValidationError(LIMITED_LOGIN, code="limited")
+        return super().get_invalid_login_error()
+
+
+class NewPasswordForm(PasswordChangeForm):
+    """Changement de mot de passe : jamais le mot de passe actuel, provisoire compris."""
+
+    def clean(self):
+        cleaned = super().clean()
+        new = cleaned.get("new_password2")
+        # old_password n'est dans cleaned_data que s'il est le bon mot de passe actuel.
+        if new and new == cleaned.get("old_password"):
+            self.add_error("new_password2", SAME_AS_CURRENT)
+        return cleaned
 
 
 class ProvisionalPasswordForm(forms.Form):

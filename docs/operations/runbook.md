@@ -121,6 +121,7 @@ Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changem
 | Alerte « sauvegarde » sans échec signalé (rien depuis 26 h) | Serveur éteint ou minuterie arrêtée : `systemctl list-timers 'fildeau-*'`, `systemctl status fildeau-backup`, puis `fildeau backup`. |
 | Alerte « application » (injoignable depuis 5 min) | Depuis le poste : `https://<domaine>/healthz`. Sur le serveur : `fildeau compose ps`, `fildeau compose logs --tail 100 app caddy`, `sudo journalctl -t fildeau -n 50`. Application arrêtée : `fildeau compose up --detach app` ; nouvelle version en cause : `fildeau rollback`. Serveur injoignable : console et redémarrage depuis l'espace client OVHcloud. |
 | Disque presque plein | Ne rien supprimer dans `data/` ni `backups/`. Agrandir le disque ou réduire la rétention avec l'accord de JP. |
+| Diagnostic dans le conteneur de l'application | L'image n'a ni shell ni outils système (T112) : pas de `sh`. Utiliser `fildeau compose exec app python manage.py shell -c "…"` ou `fildeau compose exec app python -c "…"`, `fildeau compose logs --tail 100 app` pour les journaux et `fildeau compose cp` pour copier un fichier. |
 
 ## Interdits
 

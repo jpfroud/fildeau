@@ -266,8 +266,9 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
   - limitation des connexions au-delà du couple compte + adresse (constat moyen) : 10 échecs par compte, toutes adresses confondues, et 30 par adresse, tous comptes confondus, sur 15 minutes ; au-delà, refus sans vérifier le mot de passe jusqu'à 15 minutes après le dernier échec (ralentir, jamais bloquer définitivement) ; un navigateur où le compte s'est déjà connecté (cookie d'appareil signé) n'est pas concerné ; en IPv6, une adresse compte pour son bloc /64 (`apps/accounts/limits.py`, `tests/accounts/test_login_limits.py`) ;
   - refus du mot de passe actuel, provisoire compris, comme nouveau mot de passe, avec des tests ;
   - `Cache-Control: no-store` sur les pages produites par l'application ;
-  - passage Trivy visible et non bloquant sans `--ignore-unfixed` (résumé du job `build`) ; 11 failles élevées sans correctif dans l'image de base : exceptions proposées à JP dans `docs/security/controls.md` ;
+  - passage Trivy visible et non bloquant sans `--ignore-unfixed` (résumé du job `build`) ; 11 failles élevées sans correctif dans l'image de base, supprimées ensuite par T112 plutôt que par des exceptions ;
   - reportés à L2 ou plus tard : limites et `cap_drop` du conteneur `app` ; rôle de base sans droit de modifier le journal ; points bas de la QA (HEAD refusé, logo manquant, icône d'onglet, choix vide du rôle).
+- [ ] T112 Image d'exécution minimale, à la demande de JP (12.12.2026), plutôt que des exceptions pour les 11 failles élevées sans correctif de l'image de base. Base distroless Debian 13, sans shell ni gestionnaire de paquets ; CPython et les seules bibliothèques nécessaires copiés depuis `python:3.14-slim-trixie` ; utilisateur 10001 gardé. Test de fumée sans shell, qui charge aussi tous les modules compilés. Contrôle Trivy bloquant sans `--ignore-unfixed` (`docs/security/policy.md`). PR 9
 
 ---
 
@@ -279,7 +280,7 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 - Dans US1 : tests de l'application (T010–T022) → implémentation (T023–T040) → T041–T043 (PR 1 fusionnée, `main` protégée) → serveur (T044–T046) → tests d'exploitation (T047–T050) → implémentation (T051–T057) → T058 (PR 2) → mise en service (T059–T064).
 - Dans US2 : tests de L1.1 (T066–T074) → implémentation (T075–T081, T075 et T076 d'abord) → T082 (PR 5) → tests de L1.2 (T083–T086) → implémentation (T087–T089) → T090 (PR 6) → T091 (déploiement) → T092 (premier usage réel par le client, après T108, T109 et T111).
 - US3 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
-- Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client (fait le 12.12.2026) ; T111 avant les premières données réelles (décidée sur délégation de JP, faite le 12.12.2026) ; T102 en L6.
+- Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client (fait le 12.12.2026) ; T111 avant les premières données réelles (décidée sur délégation de JP, faite le 12.12.2026) ; T112 (image minimale) à la suite de T111 ; T102 en L6.
 
 ### User Story Dependencies
 

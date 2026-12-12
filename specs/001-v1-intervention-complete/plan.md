@@ -12,7 +12,7 @@ Ce plan couvre toute la V1 ; **L0 (socle durable, CA-10 à CA-12) est détaillé
 
 ## Technical Context
 
-**Language/Version**: Python 3.14 (image `python:3.14-slim-trixie`, épinglée par digest) ; Django 5.2.x LTS (5.2.20 au 11.12.2026, support jusqu'en avril 2028)
+**Language/Version**: Python 3.14 (CPython de l'image `python:3.14-slim-trixie`, exécuté depuis T112 sur une base `gcr.io/distroless/cc-debian13` sans shell ; images épinglées par digest) ; Django 5.2.x LTS (5.2.20 au 11.12.2026, support jusqu'en avril 2028)
 
 **Primary Dependencies**: Django, psycopg 3, gunicorn, argon2-cffi (hachage), django-axes (blocage après échecs), whitenoise (fichiers statiques) ; à partir de L1 : django-htmx et HTMX (fichier servi localement, pas de CDN), Pillow ; L5 : openpyxl, WeasyPrint. Gestion des dépendances par **uv** (`pyproject.toml` + `uv.lock`).
 

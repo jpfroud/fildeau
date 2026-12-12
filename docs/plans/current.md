@@ -106,7 +106,8 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 
 1. Préparatifs avant les premières données réelles (section ci-dessus).
    - Faits : PR 7 fusionnée et déployée (T107) ; `cso`, par une revue dédiée, et `qa` (T110) ; corrections de sécurité (T111, PR 8, fusionnée et déployée).
-   - Restent : les mises en place par JP (T108, D-009 et FR-054) ; dès qu'elles sont faites, la restauration depuis la copie et une alerte d'essai (T109) ; la décision de JP sur les 11 failles sans correctif de l'image (exceptions proposées, SEC-08).
+   - Restent : T108 (D-009 et FR-054), réduite à ce que seul JP peut faire, à sa demande du 12.12.2026 : ne le solliciter que pour payer, pour ses comptes et pour ses clés. JP crée le stockage OVHcloud (payant) et le compte Healthchecks, puis colle les clés dans un script préparé, hors Git (`.local/preparatifs/sauvegarde-et-alertes.ps1`, sur son poste). Le script fait le reste : il crée les deux contrôles Healthchecks par leur API, configure le serveur (`offsite-setup`, `monitor-setup`) sans afficher les clés, puis fait la première copie. Ensuite, la restauration depuis la copie et une alerte d'essai (T109).
+   - Les 11 failles sans correctif de l'image (SEC-08) : une image d'exécution minimale est en préparation pour les supprimer. La décision de JP n'est demandée que s'il en reste.
    - Scan planifié de la version en service (SEC-08) : GitHub n'a pas déclenché le premier, prévu le 12.12.2026 à 03:23 UTC. Vérifier que celui du 13.12.2026 a tourné. D'ici là, le dernier scan du digest en service est celui de la CI de `main`, juste avant son déploiement (12.12.2026, 02:36 UTC).
    - Le relevé du déploiement de la PR 8 entre sur `main` avec la prochaine PR.
 2. Premiers essais (T092, section ci-dessus) : rien sur le dev partagé avant T108 et T109 (T111 est déployée) ; ensuite, le client saisit ses vraies demandes ; D-023 à D-029 revus avec JP après ces essais.
@@ -129,7 +130,7 @@ Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro 
 
 Proposés par l'agent en L1 (12.12.2026), à revoir avec JP après les premiers essais du client : D-023 (doublons du répertoire), D-024 (changement d'occupant), D-025 (régie d'un nouvel immeuble), D-026 (formats des pièces jointes), D-027 (journal des coordonnées des personnes), D-028 (envois longs de fichiers), D-029 (nom et logo seulement après la connexion). Choisi par l'agent sur délégation de JP (12.12.2026) : D-030 (alertes par Healthchecks.io, gratuit).
 
-Attendu de JP : mises en place de D-009 et FR-054 (T108) ; décision sur les 11 failles élevées sans correctif de l'image (exceptions proposées dans `docs/security/controls.md`) ; feu vert pour L2. Après les premiers essais du client : revue de D-023 à D-029. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
+Attendu de JP : T108, par le script préparé (créer le stockage OVHcloud et le compte Healthchecks, puis coller les clés) ; feu vert pour L2. Les 11 failles sans correctif : image minimale en préparation ; une décision de JP seulement s'il en reste. Après les premiers essais du client : revue de D-023 à D-029. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
 
 ## État des tests et CI
 

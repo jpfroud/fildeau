@@ -27,6 +27,14 @@
   {% if listed %}
     <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
     {% if rows %}
+      {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : #}
+      {# le serveur demande le téléchargement ; une session terminée mène à la connexion. #}
+      <div class="actions">
+        <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}">Exporter en tableur (.xlsx)</a>
+        <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}">Exporter en CSV</a>
+      </div>
+      <p class="hint">Pour Excel, préférez le tableur (.xlsx) : il garde chaque valeur telle quelle. Le CSV est un format brut, pour d'autres logiciels.</p>
+      {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ page.paginator.count }} interventions), pas seulement cette page.</p>{% endif %}
       <p class="hint">La plus récente d'abord (premier jour du rendez-vous, sinon jour de réception).</p>
       <div class="table-wrap">
         <table>

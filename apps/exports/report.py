@@ -1,0 +1,191 @@
+"""Données du rapport PDF d'une intervention (US6-2, FR-049, FR-052, D-055).
+
+Ce que le terrain voit, et rien d'autre : heures et matériel actifs, compte rendu, photos de
+nature « photo » visibles par le technicien et non retirées. Jamais : prix, référence de facture,
+statut ou motif de facturation, motif d'annulation ou de « À poursuivre », journal, coordonnées
+des personnes, contact sur place, occupant, destinataire de la facture : ``pdf.Report`` n'a pas
+de place pour eux. Les photos sont décodées une à une et réduites ; une photo ou un logo
+illisible laisse une mention ou rien, jamais une erreur, et un avertissement dans les journaux
+techniques. Le logo réduit est gardé en mémoire : décodé une fois par processus (D-057).
+"""
+
+import functools
+import io
+import logging
+from collections import defaultdict
+
+from django.core.files.storage import default_storage
+from django.utils import timezone
+from PIL import Image
+
+from apps.core.site_settings import MAX_LOGO_PIXELS, current_settings
+from apps.core.uploads import IMAGES
+from apps.interventions.appointments import long_date
+from apps.interventions.models import AttachmentKind, duration_label
+from apps.interventions.planning import name_order
+
+from . import pdf
+
+logger = logging.getLogger(__name__)
+
+# Photos réduites pour un fichier léger à envoyer par e-mail ; logo assez fin pour l'impression.
+PHOTO_LONGEST_SIDE = 1280
+PHOTO_QUALITY = 80
+LOGO_LONGEST_SIDE = 600
+# Au-delà, une photo demanderait trop de mémoire au décodage (même limite que les photos, L3) ;
+# le logo a sa propre limite, vérifiée dès l'envoi (MAX_LOGO_PIXELS, D-057).
+MAX_PIXELS = 40_000_000
+
+
+class ImageTooLarge(ValueError):
+    """Image écartée avant tout décodage : trop de points pour la mémoire du serveur."""
+
+
+UNREADABLE = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
+
+
+def _reduced(stream, *, longest: int, transparent: bool, max_pixels: int) -> tuple[bytes, int, int]:
+    """Image réduite (JPEG, ou PNG qui garde la transparence) et ses dimensions.
+
+    Seuls JPEG, PNG et WebP sont essayés, comme à l'envoi : aucun autre décodeur de Pillow n'est
+    exposé. Lève une erreur de ``UNREADABLE`` si l'image ne peut pas être lue.
+    """
+    with Image.open(stream, formats=list(IMAGES)) as image:
+        if image.width * image.height > max_pixels:
+            raise ImageTooLarge(f"{image.width} × {image.height} points")
+        image.draft("RGB", (longest, longest))  # JPEG : décodé directement plus petit
+        keeps_alpha = transparent and (
+            image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+        )
+        picture = image.convert("RGBA" if keeps_alpha else "RGB")
+    picture.thumbnail((longest, longest))
+    buffer = io.BytesIO()
+    if transparent:
+        picture.save(buffer, format="PNG")
+    else:
+        picture.save(buffer, format="JPEG", quality=PHOTO_QUALITY)
+    return buffer.getvalue(), picture.width, picture.height
+
+
+def _unreadable(what: str, error: Exception) -> None:
+    logger.warning(
+        "Rapport PDF : image illisible, laissée de côté (%s, %s).", what, type(error).__name__
+    )
+
+
+def _photo(attachment) -> tuple[bytes, int, int] | None:
+    try:
+        with attachment.file.open("rb") as stream:
+            return _reduced(
+                stream, longest=PHOTO_LONGEST_SIDE, transparent=False, max_pixels=MAX_PIXELS
+            )
+    except UNREADABLE as error:
+        _unreadable(f"photo de la pièce jointe {attachment.pk}", error)
+        return None
+
+
+@functools.lru_cache(maxsize=2)
+def _logo(name: str) -> bytes:
+    """Logo réduit, gardé en mémoire par nom de fichier : décodé une fois par processus, pas à
+    chaque rapport. Un nouveau logo a toujours un nouveau nom (nom généré, D-029) ; une erreur
+    n'est jamais gardée (``lru_cache`` ne retient que les résultats)."""
+    with default_storage.open(name, "rb") as stream:
+        logo, _, _ = _reduced(
+            stream, longest=LOGO_LONGEST_SIDE, transparent=True, max_pixels=MAX_LOGO_PIXELS
+        )
+    return logo
+
+
+def _company() -> tuple[str, bytes | None]:
+    settings = current_settings()
+    if settings is None:
+        return "", None
+    logo = None
+    if settings.logo:
+        try:
+            logo = _logo(settings.logo.name)
+        except UNREADABLE as error:
+            _unreadable("logo", error)
+    return settings.company_name, logo
+
+
+def _hours(intervention):
+    """Une ligne par jour et par intervenant (lignes actives), puis les totaux (D-055)."""
+    entries = intervention.time_entries.filter(removed_at__isnull=True).select_related("worker")
+    days: dict[tuple, list] = defaultdict(list)
+    workers = {}
+    for entry in entries:
+        days[(entry.day, entry.worker_id)].append(entry)
+        workers[entry.worker_id] = entry.worker
+    rows = []
+    totals: dict[int, int] = defaultdict(int)
+    for day, worker_id in sorted(days, key=lambda key: (key[0], name_order(workers[key[1]]))):
+        found = days[(day, worker_id)]
+        timed = sorted((entry for entry in found if entry.start_time), key=lambda e: e.start_time)
+        minutes = sum(entry.minutes for entry in found)
+        totals[worker_id] += minutes
+        spans = ", ".join(f"{e.start_time:%H:%M}–{e.end_time:%H:%M}" for e in timed)
+        rows.append(
+            pdf.HoursRow(
+                long_date(day),
+                workers[worker_id].display_name,
+                spans or "—",
+                duration_label(minutes),
+            )
+        )
+    ordered = sorted(totals, key=lambda worker_id: name_order(workers[worker_id]))
+    return (
+        tuple(rows),
+        tuple(pdf.Total(workers[w].display_name, duration_label(totals[w])) for w in ordered),
+        duration_label(sum(totals.values())) if totals else "",
+    )
+
+
+def _photos(intervention) -> tuple[pdf.Photo, ...]:
+    """Photos visibles par le technicien et non retirées, dans l'ordre d'ajout (D-020, D-055)."""
+    shown = intervention.attachments.filter(
+        kind=AttachmentKind.PHOTO, visible_to_field=True, removed_at__isnull=True
+    ).select_related("uploaded_by")
+    photos = []
+    for number, attachment in enumerate(shown.order_by("uploaded_at", "pk"), start=1):
+        added = timezone.localtime(attachment.uploaded_at)
+        caption = (
+            f"Photo {number} · ajoutée le {added:%d.%m.%Y} par "
+            f"{attachment.uploaded_by.display_name}"
+        )
+        photos.append(pdf.Photo(caption, *(_photo(attachment) or (None, 0, 0))))
+    return tuple(photos)
+
+
+def build(intervention, *, produced_at) -> pdf.Report:
+    """Le rapport d'une intervention, établi à ``produced_at`` (heure de Zurich)."""
+    company, logo = _company()
+    hours, hour_totals, hours_total = _hours(intervention)
+    location = intervention.location
+    assignments = intervention.assignments.select_related("worker")
+    return pdf.Report(
+        number=intervention.number,
+        produced_on=f"{timezone.localtime(produced_at):%d.%m.%Y à %H:%M}",
+        company=company,
+        logo=logo,
+        status=intervention.field_status_display,
+        requester=intervention.requester.name,
+        building=str(location.building),
+        place=location.place,
+        work_order_ref=intervention.work_order_ref,
+        appointment=intervention.appointment.label(),
+        workers=tuple(
+            worker.display_name
+            for worker in sorted((a.worker for a in assignments), key=name_order)
+        ),
+        description=intervention.description,
+        hours=hours,
+        hour_totals=hour_totals,
+        hours_total=hours_total,
+        material=tuple(
+            pdf.MaterialRow(line.quantity_display, line.unit, line.label)
+            for line in intervention.material_lines.filter(removed_at__isnull=True)
+        ),
+        report=intervention.report,
+        photos=_photos(intervention),
+    )

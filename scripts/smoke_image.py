@@ -51,6 +51,40 @@ for module in modules:
     ctypes.CDLL(str(module))
 print(len(modules))
 """
+# Les exports de L5 fonctionnent dans l'image (ADR-0003) : un vrai rapport PDF, avec la police
+# embarquée (accents et caractères suisses), une photo JPEG et un logo PNG décodés par Pillow,
+# puis un tableur (openpyxl écrit dans un fichier temporaire), par l'utilisateur non root.
+EXPORTS_SCRIPT = """\
+import io
+from PIL import Image
+from apps.exports import pdf, spreadsheet
+
+def image(kind, color):
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 48), color).save(buffer, format=kind)
+    return buffer.getvalue()
+
+def need(condition, what):
+    if not condition:
+        raise SystemExit(f"absent : {what}")
+
+report = pdf.Report(
+    number="2026-0001",
+    produced_on="14.12.2026 à 10:00",
+    company="Entreprise d'essai",
+    logo=image("PNG", (20, 60, 120)),
+    requester="Régie Zürich",
+    description="Genève, Neuchâtel – « œ » č ł ş ½",
+    photos=(pdf.Photo("Photo 1", image("JPEG", (200, 120, 40)), 64, 48),),
+)
+data = pdf.render(report)
+need(data.startswith(b"%PDF-") and b"%%EOF" in data[-32:], "PDF complet")
+for marker in (b"/FontFile2", b"/ToUnicode", b"/DCTDecode"):
+    need(marker in data, marker.decode())
+sheet = spreadsheet.xlsx_bytes(("Numéro", "Demandeur"), [("2026-0001", "=1+1")])
+need(sheet.startswith(b"PK"), "tableur")
+print(len(data))
+"""
 
 
 class SmokeFailure(Exception):
@@ -237,6 +271,14 @@ def run_smoke(image: str, expected_version: str | None) -> None:
             check(
                 modules.isdigit() and int(modules) > 0,
                 f"bibliothèques des modules compilés présentes ({modules} modules)",
+            )
+            exports = docker("exec", app, "python", "-c", EXPORTS_SCRIPT, check=False)
+            size = exports.stdout.strip()
+            check(
+                exports.returncode == 0 and size.isdigit(),
+                f"rapport PDF et tableur produits dans l'image (PDF de {size} octets)"
+                if exports.returncode == 0
+                else f"exports dans l'image : échec\n{exports.stderr[-2000:]}",
             )
         except SmokeFailure:
             logs = docker("logs", "--tail", "60", app, check=False)

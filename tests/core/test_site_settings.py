@@ -4,9 +4,13 @@ Réservés à la Direction ; une seule ligne, créée au premier enregistrement,
 lecture ; chaque modification est journalisée.
 """
 
+import io
+
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.urls import reverse
+from PIL import Image
 
 from apps.core.models import AuditEntry, SiteSettings
 from tests import files
@@ -87,6 +91,26 @@ def test_logo_must_be_a_small_image(boss, upload, message):
         return
     assert response.status_code == 200
     assert message in response.content.decode()
+    assert not SiteSettings.objects.exists()
+
+
+def _light_png(size) -> SimpleUploadedFile:
+    """PNG noir et blanc : beaucoup de points, quelques kilo-octets."""
+    buffer = io.BytesIO()
+    Image.new("1", size).save(buffer, format="PNG")
+    return SimpleUploadedFile("logo.png", buffer.getvalue(), content_type="image/png")
+
+
+@pytest.mark.parametrize(("size", "accepted"), [((4_000, 4_000), True), ((5_000, 4_000), False)])
+def test_a_logo_has_at_most_16_million_points(boss, size, accepted):
+    """D-057 : un logo plus grand est refusé dès l'envoi (le rapport PDF le décode)."""
+    response = boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": _light_png(size)})
+    if accepted:
+        assert response.status_code == 302
+        assert SiteSettings.objects.get().logo
+        return
+    assert response.status_code == 200
+    assert "Logo trop grand : 16 millions de points au plus" in response.content.decode()
     assert not SiteSettings.objects.exists()
 
 

@@ -113,10 +113,16 @@ Toutes les nouvelles routes sont `office` (Bureau et Direction) : un technicien 
 
 Sur les routes `<id>`, une ligne d'une autre intervention répond 404 ; une ligne déjà retirée ou corrigée renvoie à la liste avec un message, sans rien changer (D-048). La fiche de la demande (`/interventions/<numéro>/`) montre le statut, la référence de facture ou le motif, et les liens vers ces écrans.
 
-## L5 (prévisionnel, précisé à sa livraison)
+## L5 (détaillé le 12.12.2026)
 
-| Route | Politique | Livraison |
-|---|---|---|
-| `/exports/liste.xlsx`, `/exports/liste.csv`, `/interventions/<numéro>/rapport.pdf` | office | L5 (la liste exportée reprend le filtre et les colonnes de `/suivi/`, D-050) |
+Toutes les nouvelles routes sont `office` (Bureau et Direction) et en lecture seule (GET) : un technicien reçoit 403, même par l'adresse directe, sans fichier ni entrée de journal (FR-005, US6-3). Aucune nouvelle route mixte. Chaque téléchargement est une pièce jointe (`Content-Disposition: attachment`) jamais mise en cache (`Cache-Control: no-store`), au nom sans donnée personnelle, et laisse une entrée de journal (D-056).
+
+| Route | Méthodes | Politique | Comportement |
+|---|---|---|---|
+| `/exports/liste.xlsx` | GET | office | Mêmes paramètres que `/suivi/` (sauf `page`, ignoré) : toute la liste filtrée, dans l'ordre de l'écran, avec ses colonnes et ses valeurs ; feuille « Suivi », dates JJ.MM.AAAA ; fichier `suivi-AAAA-MM-JJ.xlsx` ; filtre invalide ⇒ retour à `/suivi/` avec les mêmes paramètres, aucun fichier (US6-1, CA-8, D-053, D-054) |
+| `/exports/liste.csv` | GET | office | Comme le tableur ; UTF-8 avec BOM, point-virgule, fins de ligne CRLF ; fichier `suivi-AAAA-MM-JJ.csv` (D-054) |
+| `/interventions/<numéro>/rapport.pdf` | GET | office | Rapport d'intervention A4, à tout statut : entreprise, numéro, demandeur, lieu, description, heures par intervenant et par jour, matériel, compte rendu, photos visibles par le technicien et non retirées ; jamais de prix ni de facturation ; fichier `rapport-AAAA-NNNN.pdf` (US6-2, FR-049, D-055) |
+
+La vue de suivi montre « Exporter en tableur (.xlsx) » et « Exporter en CSV » quand la liste est valide et non vide, avec le conseil de préférer le tableur pour Excel (D-054) ; la fiche de la demande montre « Rapport PDF ». Ce sont des liens ordinaires : le serveur demande le téléchargement ; si la session a pris fin, le lien mène à la connexion.
 
 Tests négatifs exigés pour chaque route `office` et `direction` avec un compte technicien, et pour chaque route `field` avec un intervenant non affecté (CA-4).

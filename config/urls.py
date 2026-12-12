@@ -18,4 +18,6 @@ urlpatterns = [
     path("interventions/", include("apps.interventions.urls")),
     path("mes-interventions/", include("apps.interventions.urls_field")),
     path("pieces-jointes/", include("apps.interventions.urls_attachments")),
+    # Exports de L5 : /exports/liste.xlsx, /exports/liste.csv, /interventions/<numéro>/rapport.pdf
+    path("", include("apps.exports.urls")),
 ]

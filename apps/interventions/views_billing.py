@@ -501,6 +501,7 @@ ACTIONS = {
     "attachment.add": "Pièce jointe ajoutée",
     "attachment.visibility": "Visibilité d'une pièce jointe",
     "attachment.remove": "Pièce jointe retirée",
+    "export.report_pdf": "Rapport PDF produit",  # L5, D-056
 }
 FIELDS = {
     "status": "Statut",

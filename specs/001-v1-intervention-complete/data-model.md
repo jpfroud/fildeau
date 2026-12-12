@@ -122,7 +122,7 @@ Photos du terrain (L3, D-038) : des `Attachment` de nature `photo`, visibles par
 
 ### core.SiteSettings (réglages, L1)
 
-Instance unique (identifiant 1, contrainte en base) : `company_name`, `logo` (image PNG, JPEG ou WebP de 2 Mo au plus, nom de fichier généré). Créée au premier enregistrement de `/reglages/`, jamais à la lecture.
+Instance unique (identifiant 1, contrainte en base) : `company_name`, `logo` (image PNG, JPEG ou WebP de 2 Mo et 16 millions de points au plus (D-057), nom de fichier généré). Créée au premier enregistrement de `/reglages/`, jamais à la lecture.
 
 Journal (L1) : les actions sur une demande et ses pièces jointes portent `object_type = intervention` et l'identifiant de la demande (le journal d'une intervention se lit d'une seule requête, L4) ; celles du répertoire portent le type de la fiche (`requester`, `building`, `location`, `person`, `occupancy`).
 

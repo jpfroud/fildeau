@@ -9,6 +9,7 @@
     <a class="button{% if plannable %} secondary{% endif %}" href="{% url 'interventions:status' intervention.number %}">Statut et facturation</a>
     <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
     <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
+    <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
   </div>
 
   {% if other_occupant %}
@@ -107,6 +108,7 @@
 
   <section aria-labelledby="pieces-jointes">
     <h2 id="pieces-jointes">Pièces jointes</h2>
+    <p class="hint">Rapport PDF : seules les photos visibles par le technicien y figurent.</p>
     {% if attachments %}
       <ul class="attachments">
         {% for attachment in attachments %}

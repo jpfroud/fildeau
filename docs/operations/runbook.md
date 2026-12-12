@@ -24,6 +24,8 @@ Les commandes du serveur se lancent depuis le compte d'administration, sous l'ut
 sudo -iu deploy /srv/fildeau/bin/fildeau <commande>   # noté « fildeau <commande> » ci-dessous
 ```
 
+Lancé en root (`sudo` sans `-iu deploy`), `fildeau` refuse (code 2) : les fichiers qu'il écrirait seraient illisibles par les sauvegardes et la surveillance, qui tournent sous `deploy`.
+
 ## Déployer
 
 1. GitHub → Actions → « Déployer le dev partagé » → Run workflow, branche `main`, action `deploy`. Commit vide : le dernier commit de `main`. Ou : `gh workflow run deploy.yml --ref main -f action=deploy`.
@@ -53,7 +55,7 @@ Remplacer les données en service est une opération destructive : en deux temps
 
 Mise en place, une fois, par JP (aucune clé ne passe par une conversation) :
 
-1. Espace client OVHcloud, Public Cloud, Object Storage : créer un conteneur d'objets S3, classe **Standard**, déploiement **1-AZ**, dans une région en France **autre que celle du serveur** ; activer le versionnement (un fichier effacé reste récupérable). Noter son nom, sa région et son adresse S3 (endpoint), affichés sur sa page.
+1. Espace client OVHcloud, Public Cloud, Object Storage : créer un conteneur d'objets S3, classe **Standard**, déploiement **1-AZ**, dans une région en France **autre que celle du serveur** ; activer le versionnement (un fichier effacé reste récupérable) et, si la console le propose, une règle de cycle de vie qui efface les anciennes versions après 30 jours (sinon les données élaguées chaque nuit par restic restent stockées et facturées). Noter son nom, sa région et son adresse S3 (endpoint), affichés sur sa page.
 2. Créer un utilisateur Object Storage avec le droit de lecture et d'écriture sur ce conteneur, et ses clés (clé d'accès, clé secrète).
 3. Sur le serveur : `sudo -iu deploy /srv/fildeau/bin/fildeau offsite-setup --endpoint https://<adresse S3> --region <région> --bucket <nom>`. Les deux clés sont demandées au clavier ; rien ne s'affiche. La commande vérifie l'accès, crée le dépôt restic distant (même mot de passe restic, même découpage que le dépôt local), copie les instantanés et vérifie la copie : `RESULT offsite-setup ok snapshots=<n>`. Clés refusées ou stockage injoignable : rien n'est enregistré, code 9.
 4. Puis `fildeau restore-test` : restauration complète depuis la copie.

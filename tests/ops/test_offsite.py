@@ -12,8 +12,8 @@ from tests.ops.fakes import MANIFEST, assert_in_order, result_line, run
 ENDPOINT = "https://s3.exemple.test"
 BUCKET = "sauvegardes-fictives"
 REPOSITORY = f"s3:{ENDPOINT}/{BUCKET}/fildeau"
-ACCESS_KEY = "CLEFICTIVE0123456789ABCD"
-SECRET_KEY = "secret-fictif-0123456789-abcdefghij"
+ACCESS_KEY = "acces-fictif-acces-fictif"
+SECRET_KEY = "secret-fictif-secret-fictif"
 MONITOR = "https://surveillance.exemple.test/ping/sauvegarde"
 
 
@@ -160,6 +160,33 @@ def test_setup_creates_the_offsite_repository_and_copies(in_service, server_root
     assert result_line(capsys).startswith("RESULT offsite-setup ok snapshots=1 ")
 
 
+def test_setup_accepts_an_address_ending_with_a_slash(in_service, server_root):
+    """Adresse copiée telle quelle depuis la console du stockage."""
+    assert run("backup", server=in_service) == 0
+    in_service.answers = [ACCESS_KEY, SECRET_KEY]
+    assert run(
+        "offsite-setup", "--endpoint", ENDPOINT + "/", "--region", "fictive", "--bucket", BUCKET,
+        server=in_service,
+    ) == 0  # fmt: skip
+    content = (server_root / "config" / "offsite.env").read_text(encoding="utf-8")
+    assert f"OFFSITE_REPOSITORY={REPOSITORY}\n" in content
+
+
+@pytest.mark.parametrize("command", [["offsite-setup", "--endpoint", ENDPOINT, "--region",
+                                      "fictive", "--bucket", BUCKET], ["monitor-setup"],
+                                     ["backup"], ["compose", "ps"]])  # fmt: skip
+def test_commands_refuse_to_run_as_root(in_service, server_root, capsys, command):
+    """sudo sans -iu deploy : des fichiers de root que les services de deploy ne liraient pas."""
+    in_service.root_user = True
+    in_service.answers = [ACCESS_KEY, SECRET_KEY]
+    assert run(*command, server=in_service) == 2
+    assert in_service.prompts == []
+    assert in_service.ops == []
+    assert in_service.passthrough_calls == []
+    assert not (server_root / "config" / "offsite.env").exists()
+    assert result_line(capsys) == f"RESULT {command[0]} failed step=user durations="
+
+
 def test_setup_reuses_an_existing_repository(in_service):
     assert run("backup", server=in_service) == 0
     in_service.offsite_ready = True
@@ -233,6 +260,17 @@ def test_restore_test_can_still_check_the_local_repository(in_service, server_ro
     capsys.readouterr()
     assert run("restore-test", "--source", "local", server=in_service) == 0
     assert "offsite-restore" not in in_service.ops
+    assert " source=local " in result_line(capsys)
+
+
+def test_local_restore_test_ignores_broken_offsite_settings(in_service, server_root, capsys):
+    """Copie mal configurée : le dépôt local reste vérifiable."""
+    assert run("backup", server=in_service) == 0
+    (server_root / "config" / "offsite.env").write_text(
+        f"OFFSITE_REPOSITORY={REPOSITORY}\n", encoding="utf-8"
+    )
+    capsys.readouterr()
+    assert run("restore-test", "--source", "local", server=in_service) == 0
     assert " source=local " in result_line(capsys)
 
 

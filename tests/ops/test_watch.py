@@ -5,6 +5,7 @@ manque plus de 5 minutes (période 1 minute, délai de grâce 5 minutes). Ici : 
 fildeau watch ne signale que ce qu'elle a constaté. Adresses fictives (RFC 6761).
 """
 
+import http.client
 import stat
 
 import pytest
@@ -46,9 +47,12 @@ def test_watch_without_address_does_nothing(server, capsys):
     assert result_line(capsys) == "RESULT watch off"
 
 
-def test_unreachable_monitor_does_not_stop_the_watch(server, server_root):
+@pytest.mark.parametrize(
+    "error", [OSError("réseau indisponible"), http.client.BadStatusLine("réponse mal formée")]
+)
+def test_unreachable_monitor_does_not_stop_the_watch(server, server_root, error):
     set_monitor(server_root, MONITOR_APP_URL=APP_URL)
-    server.notify_error = OSError("réseau indisponible")
+    server.notify_error = error
     assert run("watch", "--once", server=server) == 0
     assert server.notified == [APP_URL]
 

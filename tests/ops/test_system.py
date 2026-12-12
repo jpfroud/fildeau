@@ -11,6 +11,9 @@ class HealthHandler(http.server.BaseHTTPRequestHandler):
     """/ok répond comme /healthz en service, /ko comme une base injoignable."""
 
     def do_GET(self):  # noqa: N802 (nom imposé par http.server)
+        if self.path == "/casse":
+            self.wfile.write(b"PAS HTTP\r\n\r\n")  # ligne d'état mal formée
+            return
         answers = {"/ok": (200, b'{"status": "ok"}'), "/ko": (503, b'{"status": "unavailable"}')}
         status, body = answers.get(self.path, (404, b"pas de page"))
         self.send_response(status)
@@ -31,6 +34,7 @@ def test_probe_is_true_only_for_a_healthy_answer():
         assert system.probe(base + "/ok") is True
         assert system.probe(base + "/ko") is False
         assert system.probe(base + "/autre") is False
+        assert system.probe(base + "/casse") is False
     finally:
         server.shutdown()
         server.server_close()

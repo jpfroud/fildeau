@@ -16,6 +16,7 @@ import argparse
 import contextlib
 import functools
 import getpass
+import http.client
 import json
 import os
 import re
@@ -160,9 +161,12 @@ class System:
         try:
             with urllib.request.urlopen(request, timeout=15) as response:  # noqa: S310  # nosec B310
                 health = json.loads(response.read(4096).decode("utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):
             return False
         return isinstance(health, dict) and health.get("status") == "ok"
+
+    def is_root(self) -> bool:
+        return getattr(os, "geteuid", lambda: -1)() == 0
 
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)
@@ -808,6 +812,7 @@ class Ops:
 
     def offsite_setup(self, endpoint: str, region: str, bucket: str) -> int:
         """Mise en place par JP (D-009) : clés saisies au clavier, gardées si elles marchent."""
+        endpoint = endpoint.removesuffix("/")
         if not ENDPOINT.fullmatch(endpoint):
             raise OpsError(REFUSED, "adresse S3 non valide : https://<nom>, sans chemin")
         if not REGION.fullmatch(region):
@@ -847,7 +852,7 @@ class Ops:
         """Signal au service de surveillance (FR-054) : son échec ne fait jamais échouer."""
         try:
             self.system.notify(url)
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             self.log(f"signal de surveillance impossible : {error}")
 
     def signal_monitor(self, ok: bool) -> None:
@@ -1023,13 +1028,16 @@ class Ops:
 
     def restore_source(self, source: str | None) -> tuple[str, Callable[..., Result], int]:
         """Dépôt à restaurer : la copie hors du serveur si elle est configurée, sinon le local."""
-        settings = self.offsite_settings()
-        source = source or ("offsite" if settings is not None else "local")
         if source == "local":
             return source, self.restic, BACKUP_FAILED
+        settings = self.offsite_settings()
         if settings is None:
-            raise OpsError(REFUSED, "copie hors du serveur non configurée : fildeau offsite-setup")
-        return source, functools.partial(self.offsite_restic, settings), OFFSITE_FAILED
+            if source == "offsite":
+                raise OpsError(
+                    REFUSED, "copie hors du serveur non configurée : fildeau offsite-setup"
+                )
+            return "local", self.restic, BACKUP_FAILED
+        return "offsite", functools.partial(self.offsite_restic, settings), OFFSITE_FAILED
 
     def restore_test(self, source: str | None) -> tuple[str, str, int, int]:
         """Restauration complète à part (SC-006) : fichiers, base, application, empreintes."""
@@ -1169,6 +1177,11 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
 def main(argv: Sequence[str] | None = None, system: System | None = None) -> int:
     args = build_parser().parse_args(argv)
     ops = Ops(Path(os.environ.get("FILDEAU_ROOT", "/srv/fildeau")), system or System())
+    if ops.system.is_root():
+        # Fichiers de root illisibles par deploy : sauvegardes et surveillance en panne.
+        ops.log("refusé en root : sudo -iu deploy /srv/fildeau/bin/fildeau <commande>")
+        emit(f"RESULT {args.command} failed step=user durations=", sys.stdout)
+        return REFUSED
     if args.command == "compose":
         try:
             return ops.compose_passthrough(args.args)

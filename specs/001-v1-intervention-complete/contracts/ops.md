@@ -1,6 +1,6 @@
 # Contrat des commandes d'exploitation (serveur)
 
-Une seule commande `fildeau` (Python, bibliothèque standard, compatible 3.12+) et la porte d'entrée SSH `deploy-entry`, installées par `deploy/server/bootstrap.sh` dans `/srv/fildeau/bin/`. Elles tournent sous l'utilisateur `deploy`, propriétaire de `/srv/fildeau` (0750). Aucune valeur propre au serveur dans le dépôt : `/srv/fildeau/config/.env` (0600, hors Git) fournit le domaine et les secrets ; `config/offsite.env` (copie hors du serveur) et `config/monitor.env` (surveillance), 0600 aussi, sont écrits par `offsite-setup` et `monitor-setup` à partir de valeurs saisies au clavier sans écho. Pas d'e-mail ACME : Let's Encrypt n'envoie plus d'avis d'expiration depuis 2025 et Caddy renouvelle seul ; `FILDEAU_ACME_CA` (facultatif) choisit l'environnement de test de Let's Encrypt pour un premier essai. **Le digest en service n'est que dans `/srv/fildeau/state/current`** (le précédent dans `state/previous`) ; `fildeau` le transmet à Compose à chaque appel. Chaque sous-commande écrit un journal horodaté (`journalctl -t fildeau`), sort avec un code non nul en cas d'échec et termine par une ligne `RESULT`.
+Une seule commande `fildeau` (Python, bibliothèque standard, compatible 3.12+) et la porte d'entrée SSH `deploy-entry`, installées par `deploy/server/bootstrap.sh` dans `/srv/fildeau/bin/`. Elles tournent sous l'utilisateur `deploy`, propriétaire de `/srv/fildeau` (0750) ; lancé en root, `fildeau` refuse toute sous-commande (code 2, `RESULT <commande> failed step=user`), car les fichiers écrits doivent rester lisibles par les services de `deploy`. Aucune valeur propre au serveur dans le dépôt : `/srv/fildeau/config/.env` (0600, hors Git) fournit le domaine et les secrets ; `config/offsite.env` (copie hors du serveur) et `config/monitor.env` (surveillance), 0600 aussi, sont écrits par `offsite-setup` et `monitor-setup` à partir de valeurs saisies au clavier sans écho. Pas d'e-mail ACME : Let's Encrypt n'envoie plus d'avis d'expiration depuis 2025 et Caddy renouvelle seul ; `FILDEAU_ACME_CA` (facultatif) choisit l'environnement de test de Let's Encrypt pour un premier essai. **Le digest en service n'est que dans `/srv/fildeau/state/current`** (le précédent dans `state/previous`) ; `fildeau` le transmet à Compose à chaque appel. Chaque sous-commande écrit un journal horodaté (`journalctl -t fildeau`), sort avec un code non nul en cas d'échec et termine par une ligne `RESULT`.
 
 ## Données protégées
 
@@ -55,7 +55,7 @@ Différence, application qui ne répond pas ou aucun instantané : code 6 (code 
 
 ## `fildeau offsite-setup --endpoint https://<adresse S3> --region <région> --bucket <nom>` (D-009)
 
-Lancée une fois par JP sur le serveur, avec un terminal. Contrôle l'adresse (`https://`, nom d'hôte seul), la région (minuscules, chiffres, tirets) et le nom du bucket (règles S3) avant de rien demander : sinon code 2. Demande la clé d'accès et la clé secrète sans écho (ASCII imprimable sans espace ; sinon code 2, rien d'enregistré). Sous le verrou : dernier instantané local (aucun : code 6) ; accès au dépôt distant `s3:<adresse>/<bucket>/fildeau` (`restic cat config`) ; dépôt absent : `restic init` avec le mot de passe et les paramètres de découpage du dépôt local (`--copy-chunker-params`, la copie déduplique) ; refus ou stockage injoignable : code 9, rien d'enregistré. Puis écrit `config/offsite.env` (0600) et fait la première copie avec son contrôle. Relancée avec de nouvelles clés : les remplace. Sortie : `RESULT offsite-setup ok snapshots=<n> durations=offsite=<s>`.
+Lancée une fois par JP sur le serveur, avec un terminal. Contrôle l'adresse (`https://`, nom d'hôte seul ; une barre finale est retirée), la région (minuscules, chiffres, tirets) et le nom du bucket (règles S3) avant de rien demander : sinon code 2. Demande la clé d'accès et la clé secrète sans écho (ASCII imprimable sans espace ; sinon code 2, rien d'enregistré). Sous le verrou : dernier instantané local (aucun : code 6) ; accès au dépôt distant `s3:<adresse>/<bucket>/fildeau` (`restic cat config`) ; dépôt absent : `restic init` avec le mot de passe et les paramètres de découpage du dépôt local (`--copy-chunker-params`, la copie déduplique) ; refus ou stockage injoignable : code 9, rien d'enregistré. Puis écrit `config/offsite.env` (0600) et fait la première copie avec son contrôle. Relancée avec de nouvelles clés : les remplace. Sortie : `RESULT offsite-setup ok snapshots=<n> durations=offsite=<s>`.
 
 ## `fildeau monitor-setup` (FR-054)
 
@@ -78,7 +78,7 @@ Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <c
 | Code | Sens |
 |---|---|
 | 0 | Succès |
-| 2 | Refus : environnement non reconnu, entrée invalide (digest, adresse, clé, région, bucket) ou volume Docker |
+| 2 | Refus : environnement non reconnu, entrée invalide (digest, adresse, clé, région, bucket), volume Docker ou lancement en root |
 | 3 | Verrou déjà pris |
 | 4 | Image introuvable |
 | 5 | Répétition de la migration en échec |

@@ -106,6 +106,7 @@ class FakeServer:
         self.probes: list[str] = []
         self.temp_app_digest: str | None = None
         self.stop_after_sleeps: int | None = None
+        self.root_user = False
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -135,6 +136,9 @@ class FakeServer:
     def probe(self, url: str) -> bool:
         self.probes.append(url)
         return self.app_up
+
+    def is_root(self) -> bool:
+        return self.root_user
 
     def passthrough(self, args, *, env) -> int:
         self.passthrough_calls.append((list(args), env.get("FILDEAU_IMAGE")))

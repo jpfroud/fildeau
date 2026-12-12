@@ -514,6 +514,27 @@ def test_a_resent_form_says_already_recorded(field, technicien, planned, today):
 # Envoi par HTMX et réseau faible (D-040) ----------------------------------------------------
 
 
+REFUSED = [
+    ("hours", {"start_time": "10:00", "end_time": "09:00"}),
+    ("material", {"quantity": "0", "unit": "pce", "label": "Joint"}),
+    ("photos", {}),
+    ("report", {"text": "Ma version.", "base": "0" * 64}),
+    ("end", {"outcome": "a_poursuivre"}),
+]
+
+
+@pytest.mark.parametrize(("name", "data"), REFUSED)
+def test_a_refused_send_keeps_the_address(field, planned, name, data):
+    """HTMX 2.0.10 ignore hx-push-url="false" sur un formulaire « boosté » : sans l'en-tête,
+    un envoi refusé ajoute l'adresse du formulaire à l'historique et perd « ?terminer=1 »
+    (QA de L3)."""
+    response = _post(field, name, planned, data, htmx=True)
+    assert response.status_code == 200
+    assert "HX-Redirect" not in response
+    assert response["HX-Push-Url"] == "false"
+    assert "HX-Push-Url" not in _post(field, name, planned, data)
+
+
 @pytest.mark.parametrize("name", WRITES[1:])
 def test_field_forms_are_sent_by_htmx_with_a_message_on_failure(field, planned, name):
     page = _page(field.get(_url(name, planned)))

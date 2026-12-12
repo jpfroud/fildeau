@@ -7,8 +7,8 @@ statut de facturation, ni prix. Une saisie n'est possible que sur une interventi
 « Planifiée » ou « En cours » ; chaque écriture passe par ``fieldwork``, qui revérifie tout.
 
 Les formulaires partent par HTMX (D-040) : en cas de succès, la réponse redirige par l'en-tête
-HX-Redirect ; en cas d'erreur, la page revient avec la saisie gardée. Sans JavaScript, ce sont
-de simples envois suivis d'une redirection.
+HX-Redirect ; en cas d'erreur, la page revient avec la saisie gardée, et l'adresse ne change pas
+(en-tête HX-Push-Url). Sans JavaScript, ce sont de simples envois suivis d'une redirection.
 """
 
 from functools import partial
@@ -20,7 +20,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
-from django_htmx.http import HttpResponseClientRedirect
+from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
 
@@ -82,6 +82,18 @@ def _back(request, intervention):
     if request.htmx:
         return HttpResponseClientRedirect(url)
     return redirect(url)
+
+
+def _form_page(request, template, context):
+    """Page d'un formulaire de saisie ; revenue par HTMX (envoi refusé), l'adresse reste la même.
+
+    HTMX 2.0.10 ignore ``hx-push-url="false"`` sur un formulaire « boosté » : sans l'en-tête,
+    l'envoi refusé ajouterait l'adresse du formulaire à l'historique et perdrait « ?terminer=1 ».
+    """
+    response = render(request, template, context)
+    if request.htmx:
+        push_url(response, False)
+    return response
 
 
 def _closed(request, intervention):
@@ -255,7 +267,7 @@ def hours(request, number):
         "entries": _removable_entries(intervention, request.user),
         "timer": bool(request.GET.get("terminer") and started),
     }
-    return render(request, "interventions/field/hours.html", context)
+    return _form_page(request, "interventions/field/hours.html", context)
 
 
 def _removal(request, intervention, remove, message):
@@ -324,7 +336,7 @@ def material(request, number):
         "suggestions": fieldwork.material_suggestions(request.user),
         "units": UNITS,
     }
-    return render(request, "interventions/field/material.html", context)
+    return _form_page(request, "interventions/field/material.html", context)
 
 
 @field
@@ -378,7 +390,7 @@ def photos(request, number):
             (photo, photo.uploaded_by_id == request.user.pk) for photo in _photos(intervention)
         ],
     }
-    return render(request, "interventions/field/photos.html", context)
+    return _form_page(request, "interventions/field/photos.html", context)
 
 
 @field
@@ -433,7 +445,7 @@ def report(request, number):
         elif not intervention.is_field_open:
             return _closed(request, intervention)
     context = {"intervention": intervention, "form": form, "conflict": conflict}
-    return render(request, "interventions/field/report.html", context)
+    return _form_page(request, "interventions/field/report.html", context)
 
 
 # Fin de l'intervention ----------------------------------------------------------------------
@@ -487,4 +499,4 @@ def end(request, number):
         "material_count": intervention.material_lines.filter(removed_at__isnull=True).count(),
         "photo_count": _photos(intervention).count(),
     }
-    return render(request, "interventions/field/end.html", context)
+    return _form_page(request, "interventions/field/end.html", context)

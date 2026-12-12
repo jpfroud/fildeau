@@ -19,6 +19,8 @@ from .models import COMMON_PLACES, LocationKind, RequesterKind
 
 REQUESTER_PREFIXES = ("requester", "invoice")
 OPTIONS_SHOWN = 8
+# Au-delà, aucun identifiant de la base (entier sur 64 bits) : inutile de le convertir.
+MAX_ID_DIGITS = 18
 
 _TEMPLATES = {
     "requester": "directory/pickers/requester.html",
@@ -35,6 +37,14 @@ KINDS = {
     "location": "lieux",
     "contact": "personnes",
 }
+
+
+def parse_id(value) -> int | None:
+    """Identifiant envoyé par le navigateur : chiffres ASCII seulement, sinon rien (jamais 500)."""
+    text = str(value or "")
+    if text.isascii() and text.isdigit() and len(text) <= MAX_ID_DIGITS:
+        return int(text)
+    return None
 
 
 def choose_url(prefix: str) -> str:

@@ -15,10 +15,7 @@ from .models import Building, Location, Person, Requester
 from .services import current_occupancy
 
 MAX_SUGGESTIONS = 8
-
-
-def _int(value) -> int | None:
-    return int(value) if value and str(value).isdigit() else None
+_int = pickers.parse_id
 
 
 def _requester_prefix(request) -> str:

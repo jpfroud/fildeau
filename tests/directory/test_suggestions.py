@@ -140,3 +140,16 @@ def test_choosing_a_contact_fills_the_picker(office):
     page = _choose(office, "personnes", id=person.pk)
     assert f'name="contact_id" value="{person.pk}"' in page
     assert "Contact Choisi" in page
+
+
+# Identifiants qui ne sont pas des nombres ordinaires : exposant, chiffres hors ASCII, très
+# long nombre. Ils sont ignorés, jamais une erreur serveur.
+ODD_IDS = ["²", "٣", "1" * 30, "9" * 5000, "-1", " 1"]
+
+
+@pytest.mark.parametrize("odd", ODD_IDS)
+def test_odd_identifiers_are_ignored(office, odd):
+    page = _choose(office, "immeubles", id=odd)
+    assert 'name="building_id" value=""' in page
+    _suggest(office, "lieux", building_id=odd, designation="A")
+    _suggest(office, "personnes", location_id=odd, contact_name="Camille")

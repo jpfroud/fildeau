@@ -47,6 +47,13 @@ _DESIGNATION_PREFIXES = {
 }
 _HOUSE_NUMBER = re.compile(r"\d+[a-z]?")
 
+# Longueur des clés en base : « œ » devient « oe », une saisie très longue est donc coupée
+# ici, pour que la recherche d'un élément connu et l'enregistrement utilisent la même clé.
+NAME_KEY_LENGTH = 255
+BUILDING_KEY_LENGTH = 400
+FLOOR_KEY_LENGTH = 60
+DESIGNATION_KEY_LENGTH = 120
+
 
 def text(value) -> str:
     """Minuscules, sans accents ; ponctuation et espaces réduits à une seule espace."""
@@ -55,6 +62,11 @@ def text(value) -> str:
     decomposed = unicodedata.normalize("NFKD", str(value).translate(_LIGATURES))
     plain = "".join(char for char in decomposed if not unicodedata.combining(char))
     return " ".join(re.findall(r"[a-z0-9]+", plain.casefold()))
+
+
+def name_key(value) -> str:
+    """Clé d'un nom de demandeur ou de personne."""
+    return text(value)[:NAME_KEY_LENGTH]
 
 
 def tokens(value) -> list[str]:
@@ -85,7 +97,8 @@ def building_key(street, number, postal_code, city) -> str:
         elif street_words[-1] == number:
             street_words.pop()
     postal = re.sub(r"\D", "", str(postal_code or ""))
-    return " ".join(part for part in (*street_words, number, postal, *address_tokens(city)) if part)
+    parts = (*street_words, number, postal, *address_tokens(city))
+    return " ".join(part for part in parts if part)[:BUILDING_KEY_LENGTH]
 
 
 def floor_key(value) -> str:
@@ -100,7 +113,7 @@ def floor_key(value) -> str:
         return "ss"
     if ordinal := _ORDINAL_FLOOR.fullmatch(words):
         return ordinal.group(1)
-    return words
+    return words[:FLOOR_KEY_LENGTH]
 
 
 def designation_key(value) -> str:
@@ -108,4 +121,5 @@ def designation_key(value) -> str:
     words = tokens(value)
     while len(words) > 1 and words[0] in _DESIGNATION_PREFIXES:
         words = words[1:]
-    return re.sub(r"\b(\d+) ([a-z])\b", r"\1\2", " ".join(words))
+    key = re.sub(r"\b(\d+) ([a-z])\b", r"\1\2", " ".join(words))
+    return key[:DESIGNATION_KEY_LENGTH]

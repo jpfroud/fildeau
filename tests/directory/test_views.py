@@ -171,6 +171,13 @@ def test_new_occupant_chosen_from_a_request_contact(office, bureau):
     assert Person.objects.filter(name="Contact Devenu Occupant").count() == 1
 
 
+@pytest.mark.parametrize("odd", ["²", "1" * 30])
+def test_odd_person_identifier_is_ignored_on_the_occupant_page(office, odd):
+    logement = factories.location()
+    url = reverse("directory:occupant", args=[logement.pk])
+    assert office.get(url, {"personne": odd}).status_code == 200
+
+
 def test_new_occupant_needs_a_name(office):
     logement = factories.location()
     response = office.post(
@@ -220,3 +227,15 @@ def test_unchanged_record_writes_no_journal(office):
     )
     assert "Aucune modification." in response.content.decode()
     assert not AuditEntry.objects.filter(action="requester.update").exists()
+
+
+def test_refused_correction_shows_the_saved_name(office):
+    requester = factories.requester(name="Régie Enregistrée")
+    response = office.post(
+        reverse("directory:requester", args=[requester.pk]),
+        {"kind": requester.kind, "name": "Nom Pas Enregistré", "email": "pas-une-adresse"},
+    )
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert "<h1>Régie Enregistrée</h1>" in page
+    assert 'value="Nom Pas Enregistré"' in page  # la saisie reste à corriger

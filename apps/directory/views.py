@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.policies import access_policy
 
-from . import history, search, services
+from . import history, pickers, search, services
 from .forms import BuildingForm, LocationForm, OccupantForm, PersonForm, RequesterForm
 from .models import Building, Location, Person, Requester
 
@@ -27,13 +27,16 @@ def _edit(request, obj, form_class, *, object_type: str):
     """Correction d'une fiche : enregistrée et journalisée élément par élément."""
     before = services.snapshot(obj, form_class.Meta.fields)
     form = form_class(request.POST or None, instance=obj)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        if services.journal_changes(obj, before, actor=request.user, object_type=object_type):
-            messages.success(request, "Modifications enregistrées.")
-        else:
-            messages.info(request, "Aucune modification.")
-        return form, True
+    if request.method == "POST":
+        if form.is_valid():
+            form.save()
+            if services.journal_changes(obj, before, actor=request.user, object_type=object_type):
+                messages.success(request, "Modifications enregistrées.")
+            else:
+                messages.info(request, "Aucune modification.")
+            return form, True
+        # La validation a déjà recopié la saisie dans la fiche : la page montre l'enregistré.
+        obj.refresh_from_db()
     return form, False
 
 
@@ -117,7 +120,7 @@ def occupant(request, pk):
     if not location.is_logement:
         raise Http404
     initial = {"start_date": timezone.localdate()}
-    if (person_id := request.GET.get("personne", "")).isdigit():
+    if person_id := pickers.parse_id(request.GET.get("personne")):
         initial["person"] = Person.objects.filter(pk=person_id).first()
     form = OccupantForm(request.POST or None, location=location, initial=initial)
     if request.method == "POST" and form.is_valid():

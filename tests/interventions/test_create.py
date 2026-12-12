@@ -305,3 +305,28 @@ def test_concierge_of_the_building_is_reused_for_its_other_places(office):
     elsewhere = _created(_post(office, contact_name="Concierge Fictif", contact_role="concierge"))
     assert second.onsite_contact == first.onsite_contact
     assert elsewhere.onsite_contact != first.onsite_contact
+
+
+def test_longest_entries_are_recognised_the_second_time(office):
+    """« œ » s'écrit « oe » dans les clés : elles restent sous leur longueur maximale."""
+    longest = {
+        "requester_name": "œ" * 200,
+        "street": "œ" * 200,
+        "number": "œ" * 20,
+        "city": "œ" * 100,
+        "floor": "œ" * 50,
+        "designation": "œ" * 100,
+        "contact_name": "œ" * 200,
+    }
+    first = _created(_post(office, **longest))
+    second = _created(_post(office, **longest))
+    assert second.requester == first.requester
+    assert second.location == first.location
+    assert second.onsite_contact == first.onsite_contact
+
+
+@pytest.mark.parametrize("odd", ["²", "1" * 30, "9" * 5000])
+def test_odd_identifiers_are_refused_without_server_error(office, odd):
+    response = _post(office, building_id=odd, location_id=odd, contact_id=odd, requester_id=odd)
+    assert response.status_code == 200
+    assert not Intervention.objects.exists()

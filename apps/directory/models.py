@@ -29,7 +29,9 @@ class Requester(models.Model):
 
     kind = models.CharField("type", max_length=20, choices=RequesterKind.choices)
     name = models.CharField("nom", max_length=200)
-    name_key = models.CharField("nom normalisé", max_length=255, editable=False, db_index=True)
+    name_key = models.CharField(
+        "nom normalisé", max_length=normalize.NAME_KEY_LENGTH, editable=False, db_index=True
+    )
     phone = models.CharField("téléphone", max_length=50, blank=True)
     email = models.EmailField("e-mail", blank=True)
     address = models.TextField("adresse", blank=True)
@@ -49,7 +51,7 @@ class Requester(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
-        self.name_key = normalize.text(self.name)[:255]
+        self.name_key = normalize.name_key(self.name)
         kwargs["update_fields"] = _with_keys(kwargs.get("update_fields"), ["name"], ["name_key"])
         super().save(*args, **kwargs)
 
@@ -62,7 +64,10 @@ class Building(models.Model):
     postal_code = models.CharField("NPA", max_length=5)
     city = models.CharField("localité", max_length=100)
     normalized_key = models.CharField(
-        "adresse normalisée", max_length=400, unique=True, editable=False
+        "adresse normalisée",
+        max_length=normalize.BUILDING_KEY_LENGTH,
+        unique=True,
+        editable=False,
     )
     managing_agency = models.ForeignKey(
         Requester,
@@ -132,9 +137,14 @@ class Location(models.Model):
     )
     floor = models.CharField("étage", max_length=50, blank=True)
     designation = models.CharField("désignation", max_length=100, blank=True)
-    floor_key = models.CharField("étage normalisé", max_length=60, blank=True, editable=False)
+    floor_key = models.CharField(
+        "étage normalisé", max_length=normalize.FLOOR_KEY_LENGTH, blank=True, editable=False
+    )
     designation_key = models.CharField(
-        "désignation normalisée", max_length=120, blank=True, editable=False
+        "désignation normalisée",
+        max_length=normalize.DESIGNATION_KEY_LENGTH,
+        blank=True,
+        editable=False,
     )
 
     class Meta:
@@ -165,8 +175,8 @@ class Location(models.Model):
         return f"{self.building} — {self.place}"
 
     def save(self, *args, **kwargs):
-        self.floor_key = normalize.floor_key(self.floor)[:60]
-        self.designation_key = normalize.designation_key(self.designation)[:120]
+        self.floor_key = normalize.floor_key(self.floor)
+        self.designation_key = normalize.designation_key(self.designation)
         kwargs["update_fields"] = _with_keys(
             kwargs.get("update_fields"),
             ["floor", "designation"],
@@ -190,7 +200,9 @@ class Person(models.Model):
     """Occupant ou contact sur place. Coordonnées corrigeables ou effaçables (FR-053)."""
 
     name = models.CharField("nom", max_length=200)
-    name_key = models.CharField("nom normalisé", max_length=255, editable=False, db_index=True)
+    name_key = models.CharField(
+        "nom normalisé", max_length=normalize.NAME_KEY_LENGTH, editable=False, db_index=True
+    )
     phone = models.CharField("téléphone", max_length=50, blank=True)
     email = models.EmailField("e-mail", blank=True)
     notes = models.TextField("notes", blank=True)
@@ -203,7 +215,7 @@ class Person(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
-        self.name_key = normalize.text(self.name)[:255]
+        self.name_key = normalize.name_key(self.name)
         kwargs["update_fields"] = _with_keys(kwargs.get("update_fields"), ["name"], ["name_key"])
         super().save(*args, **kwargs)
 

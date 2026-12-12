@@ -72,13 +72,13 @@ def _complete(obj, *, actor, object_type: str, **details) -> None:
 
 def namesakes(kind: str, name: str) -> int:
     """Nombre de demandeurs de ce type portant ce nom normalisé (0, 1 ou 2 pour « plusieurs »)."""
-    key = normalize.text(name)
+    key = normalize.name_key(name)
     return Requester.objects.filter(kind=kind, name_key=key).count() if key else 0
 
 
 def find_or_create_requester(*, kind, name, actor, phone="", email=""):
     """Demandeur repris s'il est le seul de ce type et de ce nom, sinon créé (D-023)."""
-    matches = list(Requester.objects.filter(kind=kind, name_key=normalize.text(name))[:2])
+    matches = list(Requester.objects.filter(kind=kind, name_key=normalize.name_key(name))[:2])
     if len(matches) > 1:
         raise ValidationError(NAMESAKES)
     if matches:
@@ -163,7 +163,7 @@ def find_or_create_person(*, name, location, actor, phone="", email="", also_kno
     if also_known is not None:
         known |= Q(pk__in=also_known)
     person = (
-        Person.objects.filter(known, name_key=normalize.text(name))
+        Person.objects.filter(known, name_key=normalize.name_key(name))
         .distinct()
         .order_by("pk")
         .first()
@@ -221,9 +221,14 @@ def record_occupant(*, location, person, start_date: date, actor) -> Occupancy:
     return occupancy
 
 
+@transaction.atomic
 def occupy_if_vacant(*, location, person, start_date: date, actor) -> None:
     """Contact « occupant » d'un logement sans occupant : il en devient l'occupant (D-024)."""
-    if location.kind == LocationKind.LOGEMENT and current_occupancy(location) is None:
+    if location.kind != LocationKind.LOGEMENT:
+        return
+    # Vérifié sous le verrou du logement : un appel simultané ne remplace pas l'occupant.
+    location = Location.objects.select_for_update().get(pk=location.pk)
+    if current_occupancy(location) is None:
         record_occupant(location=location, person=person, start_date=start_date, actor=actor)
 
 

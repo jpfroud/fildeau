@@ -175,8 +175,8 @@ class RequestForm(forms.Form):
         return "" if value is None else str(value)
 
     def _chosen(self, queryset, name: str):
-        pk = self._submitted(name)
-        return queryset.filter(pk=pk).first() if pk.isdigit() else None
+        pk = pickers.parse_id(self._submitted(name))
+        return queryset.filter(pk=pk).first() if pk else None
 
     def _picker_errors(self, **names) -> dict:
         if not self.is_bound:

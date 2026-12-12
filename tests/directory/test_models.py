@@ -1,10 +1,12 @@
 """Répertoire : types, unicité des lieux, occupants successifs (FR-022, FR-023, US2-9, D-024)."""
 
+import threading
+import time
 from datetime import date
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 
 from apps.core.models import AuditEntry
 from apps.directory import services
@@ -247,3 +249,53 @@ def test_details_typed_for_a_known_requester_complete_but_never_replace(bureau):
         "",
         "",
     )
+
+
+def _wait_until_a_connection_waits_for_a_lock(deadline: float = 10.0) -> None:
+    """Attente active bornée (pas de pause fixe) : une connexion attend un verrou."""
+    end = time.monotonic() + deadline
+    with connection.cursor() as cursor:
+        while time.monotonic() < end:
+            cursor.execute(
+                "SELECT count(*) FROM pg_stat_activity"
+                " WHERE wait_event_type = 'Lock' AND datname = current_database()"
+            )
+            if cursor.fetchone()[0]:
+                return
+    pytest.fail("Le second appel n'attend pas le verrou du logement.")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_calls_never_replace_the_occupant_just_recorded(bureau):
+    """Deux appels en même temps pour un logement vide : le second ne remplace pas le premier."""
+    logement = factories.location()
+    first, second = factories.person(name="Premier Appel"), factories.person(name="Second Appel")
+    inside, release = threading.Event(), threading.Event()
+    errors = []
+
+    def call(person, hold):
+        try:
+            with transaction.atomic():
+                services.occupy_if_vacant(
+                    location=logement, person=person, start_date=date(2026, 12, 1), actor=bureau
+                )
+                if hold:
+                    inside.set()
+                    release.wait(timeout=10)
+        except Exception as error:  # remonté par l'assertion ci-dessous
+            errors.append(error)
+        finally:
+            connection.close()
+
+    holder = threading.Thread(target=call, args=(first, True))
+    holder.start()
+    assert inside.wait(timeout=10)
+    latecomer = threading.Thread(target=call, args=(second, False))
+    latecomer.start()
+    _wait_until_a_connection_waits_for_a_lock()
+    release.set()
+    for thread in (holder, latecomer):
+        thread.join(timeout=30)
+
+    assert errors == []
+    assert [occupancy.person for occupancy in logement.occupancies.all()] == [first]

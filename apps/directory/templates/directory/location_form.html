@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Corriger {{ location.place }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'directory:location' location.pk %}">← {{ location.place }}</a></p>
+  <h1>Corriger le lieu</h1>
+  <p>{{ location.building }} · {{ location.get_kind_display }}</p>
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <button type="submit">Enregistrer</button>
+  </form>
+{% endblock %}

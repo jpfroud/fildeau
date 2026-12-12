@@ -1,0 +1,118 @@
+"""Sélecteurs du répertoire dans un formulaire : un élément choisi, ou la saisie d'un nouveau.
+
+Les gabarits de ``directory/pickers/`` rendent ces sélecteurs ; la saisie d'une demande et
+les fragments HTMX (views_suggest) les partagent. Noms des champs envoyés :
+
+- demandeur et destinataire de la facture : ``<préfixe>_id``, ``_name``, ``_kind``,
+  ``_phone``, ``_email`` (préfixes ``requester`` et ``invoice``) ;
+- immeuble : ``building_id``, ``street``, ``number``, ``postal_code``, ``city`` ;
+- lieu : ``location_id``, ``location_kind``, ``floor``, ``designation`` ;
+- contact sur place : ``contact_id``, ``contact_name``, ``contact_phone``.
+"""
+
+from dataclasses import dataclass, field
+
+from django.urls import reverse
+
+from . import search
+from .models import COMMON_PLACES, LocationKind, RequesterKind
+
+REQUESTER_PREFIXES = ("requester", "invoice")
+OPTIONS_SHOWN = 8
+# Au-delà, aucun identifiant de la base (entier sur 64 bits) : inutile de le convertir.
+MAX_ID_DIGITS = 18
+
+_TEMPLATES = {
+    "requester": "directory/pickers/requester.html",
+    "invoice": "directory/pickers/requester.html",
+    "building": "directory/pickers/building.html",
+    "location": "directory/pickers/location.html",
+    "contact": "directory/pickers/contact.html",
+}
+# Type d'élément du répertoire dans les adresses des fragments (contracts/routes.md).
+KINDS = {
+    "requester": "demandeurs",
+    "invoice": "demandeurs",
+    "building": "immeubles",
+    "location": "lieux",
+    "contact": "personnes",
+}
+
+
+def parse_id(value) -> int | None:
+    """Identifiant envoyé par le navigateur : chiffres ASCII seulement, sinon rien (jamais 500)."""
+    text = str(value or "")
+    if text.isascii() and text.isdigit() and len(text) <= MAX_ID_DIGITS:
+        return int(text)
+    return None
+
+
+def choose_url(prefix: str) -> str:
+    """Adresse qui remplit le sélecteur avec l'élément choisi (identifiant ajouté à la fin)."""
+    url = reverse("directory:choose", args=[KINDS[prefix]])
+    if prefix in REQUESTER_PREFIXES:
+        return f"{url}?prefixe={prefix}&id="
+    return f"{url}?id="
+
+
+@dataclass
+class Picker:
+    prefix: str
+    selected: object = None
+    values: dict = field(default_factory=dict)
+    errors: dict = field(default_factory=dict)
+    building: object = None
+    options: list = field(default_factory=list)
+    oob: bool = False
+
+    @property
+    def template(self) -> str:
+        return _TEMPLATES[self.prefix]
+
+    @property
+    def choose_url(self) -> str:
+        return choose_url(self.prefix)
+
+    @property
+    def requester_kinds(self):
+        return RequesterKind.choices
+
+    @property
+    def location_kinds(self):
+        return LocationKind.choices
+
+    @property
+    def kind(self) -> str:
+        """Nature du lieu saisi ; logement par défaut."""
+        return self.values.get("kind") or LocationKind.LOGEMENT
+
+
+def requester_picker(prefix, *, selected=None, values=None, errors=None, oob=False) -> Picker:
+    if prefix not in REQUESTER_PREFIXES:
+        raise ValueError(prefix)
+    return Picker(prefix, selected, values or {}, errors or {}, oob=oob)
+
+
+def building_picker(*, selected=None, values=None, errors=None, oob=False) -> Picker:
+    return Picker("building", selected, values or {}, errors or {}, oob=oob)
+
+
+def location_picker(*, building=None, selected=None, values=None, errors=None, oob=False):
+    """Lieu : choisi, ou à saisir avec les lieux connus de l'immeuble choisi."""
+    if selected is not None:
+        building = selected.building
+    options = []
+    if building is not None and selected is None:
+        options = [
+            search.Suggestion(location.pk, location.place)
+            for location in search.locations(building)[:OPTIONS_SHOWN]
+        ]
+    return Picker("location", selected, values or {}, errors or {}, building, options, oob)
+
+
+def contact_picker(*, selected=None, values=None, errors=None, oob=False) -> Picker:
+    return Picker("contact", selected, values or {}, errors or {}, oob=oob)
+
+
+def common_places() -> tuple[str, ...]:
+    return COMMON_PLACES

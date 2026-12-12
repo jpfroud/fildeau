@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ person.name }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'directory:index' %}">← Répertoire</a></p>
+  <h1>{{ person.name }}</h1>
+
+  {% if occupancies %}
+    <h2>Logements</h2>
+    <ul class="plain-list">
+      {% for occupancy in occupancies %}
+        <li><a href="{% url 'directory:location' occupancy.location.pk %}">{{ occupancy.location }}</a>
+          <span class="hint">· depuis le {{ occupancy.start_date|date:"d.m.Y" }}{% if occupancy.end_date %} jusqu'au {{ occupancy.end_date|date:"d.m.Y" }}{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <h2>Corriger</h2>
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <button type="submit">Enregistrer</button>
+  </form>
+
+  <h2>Effacer les coordonnées</h2>
+  <p>Le téléphone, l'e-mail et les notes sont effacés ; le nom et les demandes liées restent.</p>
+  <form method="post" action="{% url 'directory:person_erase' person.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="danger">Effacer les coordonnées</button>
+  </form>
+{% endblock %}

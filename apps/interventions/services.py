@@ -1,0 +1,213 @@
+"""Création et modification d'une demande (FR-021 à FR-025, FR-044, FR-047).
+
+Les éléments inconnus du répertoire sont créés à l'enregistrement (D-023 à D-025) ; tout est
+journalisé dans la même transaction que la modification.
+"""
+
+from datetime import date
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from apps.core.audit import record
+from apps.directory import services as directory
+from apps.directory.models import RequesterKind
+
+from .models import ContactRole, Intervention, InterventionCounter, Priority
+
+STALE = (
+    "Cette demande a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
+    "Rechargez la page pour voir la dernière version, puis refaites votre correction."
+)
+
+# Éléments d'une demande modifiables en L1, journalisés avec avant et après (FR-044).
+EDITABLE = (
+    "requester",
+    "location",
+    "onsite_contact",
+    "onsite_contact_role",
+    "invoice_recipient",
+    "work_order_ref",
+    "description",
+    "priority",
+)
+
+
+class StaleVersionError(ValidationError):
+    """La demande a changé depuis l'ouverture de l'écran (FR-047)."""
+
+
+def allocate_number(day: date | None = None) -> str:
+    """Numéro « AAAA-NNNN » : année du jour à Zurich, suite propre à chaque année."""
+    day = day or timezone.localdate()
+    with transaction.atomic():
+        # Ligne de l'année verrouillée : deux créations simultanées ont deux numéros distincts.
+        counter, _ = InterventionCounter.objects.select_for_update().get_or_create(year=day.year)
+        counter.last_number += 1
+        counter.save(update_fields=["last_number"])
+    return f"{day.year}-{counter.last_number:04d}"
+
+
+@transaction.atomic
+def create_intervention(
+    *,
+    actor,
+    requester,
+    location,
+    description,
+    priority=Priority.NORMAL,
+    onsite_contact=None,
+    onsite_contact_role="",
+    invoice_recipient=None,
+    work_order_ref="",
+) -> Intervention:
+    intervention = Intervention.objects.create(
+        number=allocate_number(),
+        requester=requester,
+        location=location,
+        onsite_contact=onsite_contact,
+        onsite_contact_role=onsite_contact_role if onsite_contact else "",
+        invoice_recipient=invoice_recipient,
+        work_order_ref=work_order_ref.strip(),
+        description=description.strip(),
+        priority=priority,
+        created_by=actor,
+    )
+    record(
+        "intervention.create",
+        actor=actor,
+        object_type="intervention",
+        object_id=intervention.pk,
+        new_value=intervention.number,
+    )
+    return intervention
+
+
+def _contact(data: dict, location, actor):
+    """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble."""
+    if data["contact"] is not None:
+        return data["contact"]
+    if not data["contact_name"]:
+        return None
+    known = Intervention.objects.filter(location__building=location.building).values(
+        "onsite_contact"
+    )
+    return directory.find_or_create_person(
+        name=data["contact_name"],
+        phone=data["contact_phone"],
+        location=location,
+        also_known=known,
+        actor=actor,
+    )[0]
+
+
+def resolve_parties(data: dict, *, actor) -> dict:
+    """Demandeur, lieu, contact et destinataire : choisis, repris ou créés (D-023 à D-025)."""
+    requester = (
+        data["requester"]
+        or (
+            directory.find_or_create_requester(
+                kind=data["requester_kind"],
+                name=data["requester_name"],
+                phone=data["requester_phone"],
+                email=data["requester_email"],
+                actor=actor,
+            )[0]
+        )
+    )
+    location = data["location"]
+    if location is None:
+        building = (
+            data["building"]
+            or (
+                directory.find_or_create_building(
+                    street=data["street"],
+                    number=data["number"],
+                    postal_code=data["postal_code"],
+                    city=data["city"],
+                    # Nouvel immeuble demandé par une régie : géré par elle (D-025).
+                    managing_agency=requester if requester.kind == RequesterKind.REGIE else None,
+                    actor=actor,
+                )[0]
+            )
+        )
+        location = directory.find_or_create_location(
+            building=building,
+            kind=data["location_kind"],
+            floor=data["floor"],
+            designation=data["designation"],
+            actor=actor,
+        )[0]
+    contact = _contact(data, location, actor)
+    role = (data["contact_role"] or ContactRole.AUTRE) if contact else ""
+    if contact and role == ContactRole.OCCUPANT:
+        # Logement sans occupant : le contact « occupant » le devient (D-024).
+        directory.occupy_if_vacant(
+            location=location, person=contact, start_date=timezone.localdate(), actor=actor
+        )
+    invoice = data["invoice"]
+    if invoice is None and data["invoice_name"]:
+        invoice = directory.find_or_create_requester(
+            kind=data["invoice_kind"],
+            name=data["invoice_name"],
+            phone=data["invoice_phone"],
+            email=data["invoice_email"],
+            actor=actor,
+        )[0]
+    return {
+        "requester": requester,
+        "location": location,
+        "onsite_contact": contact,
+        "onsite_contact_role": role,
+        "invoice_recipient": None if invoice == requester else invoice,
+    }
+
+
+@transaction.atomic
+def submit_request(data: dict, *, actor) -> Intervention:
+    """Nouvelle demande saisie sur un seul écran (FR-021, FR-024)."""
+    return create_intervention(
+        actor=actor,
+        description=data["description"],
+        priority=data["priority"],
+        work_order_ref=data["work_order_ref"],
+        **resolve_parties(data, actor=actor),
+    )
+
+
+def _shown(intervention, name, value) -> str:
+    return directory.display_value(intervention, name, value)
+
+
+@transaction.atomic
+def update_request(intervention, data: dict, *, version: int, actor) -> list[str]:
+    """Correction d'une demande, journalisée élément par élément ; jamais d'écrasement."""
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    if current.version != version:
+        raise StaleVersionError(STALE)
+    before = {name: getattr(current, name) for name in EDITABLE}
+    changes = resolve_parties(data, actor=actor)
+    changes.update(
+        work_order_ref=data["work_order_ref"].strip(),
+        description=data["description"].strip(),
+        priority=data["priority"],
+    )
+    for name, value in changes.items():
+        setattr(current, name, value)
+    changed = [name for name in EDITABLE if getattr(current, name) != before[name]]
+    if not changed:
+        return []
+    current.version += 1
+    current.save()
+    for name in changed:
+        record(
+            "intervention.update",
+            actor=actor,
+            object_type="intervention",
+            object_id=current.pk,
+            field=name,
+            old_value=_shown(current, name, before[name]),
+            new_value=_shown(current, name, getattr(current, name)),
+        )
+    return changed

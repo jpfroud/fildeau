@@ -1,0 +1,257 @@
+"""Saisie et correction d'une demande sur un seul écran (FR-021, FR-024, CA-1).
+
+Chaque élément du répertoire est soit choisi dans les propositions (identifiant), soit saisi :
+il est alors repris s'il est déjà connu, ou créé à l'enregistrement (D-023 à D-025).
+"""
+
+from django import forms
+from django.core.exceptions import ValidationError
+
+from apps.directory import normalize, pickers
+from apps.directory import services as directory
+from apps.directory.forms import clean_postal_code
+from apps.directory.models import Building, Location, LocationKind, Person, Requester, RequesterKind
+
+from .models import ContactRole, Priority
+
+KIND_CHOICES = [("", "Choisir…"), *RequesterKind.choices]
+GONE = "{} n'est plus dans le répertoire : recherchez-le à nouveau."
+REQUESTER_DETAILS = ("name", "kind", "phone", "email")
+
+
+class RequestForm(forms.Form):
+    requester_id = forms.IntegerField(required=False, min_value=1)
+    requester_name = forms.CharField(required=False, max_length=200)
+    requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
+    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_email = forms.EmailField(required=False)
+    building_id = forms.IntegerField(required=False, min_value=1)
+    street = forms.CharField(required=False, max_length=200)
+    number = forms.CharField(required=False, max_length=20)
+    postal_code = forms.CharField(required=False, max_length=10)
+    city = forms.CharField(required=False, max_length=100)
+    location_id = forms.IntegerField(required=False, min_value=1)
+    location_kind = forms.ChoiceField(required=False, choices=LocationKind.choices)
+    floor = forms.CharField(required=False, max_length=50)
+    designation = forms.CharField(required=False, max_length=100)
+    contact_id = forms.IntegerField(required=False, min_value=1)
+    contact_name = forms.CharField(required=False, max_length=200)
+    contact_phone = forms.CharField(required=False, max_length=50)
+    contact_role = forms.ChoiceField(
+        label="Rôle du contact",
+        required=False,
+        choices=ContactRole.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+    )
+    description = forms.CharField(
+        label="Description de la demande",
+        max_length=5000,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        error_messages={"required": "Décrivez la demande."},
+    )
+    priority = forms.ChoiceField(
+        label="Priorité",
+        choices=Priority.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+    )
+    work_order_ref = forms.CharField(
+        label="Référence du bon",
+        required=False,
+        max_length=100,
+        help_text="Facultative : elle peut être complétée plus tard.",
+    )
+
+    invoice_id = forms.IntegerField(required=False, min_value=1)
+    invoice_name = forms.CharField(required=False, max_length=200)
+    invoice_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
+    invoice_phone = forms.CharField(required=False, max_length=50)
+    invoice_email = forms.EmailField(required=False)
+
+    INITIAL = {
+        "location_kind": LocationKind.LOGEMENT,
+        "contact_role": ContactRole.OCCUPANT,
+        "priority": Priority.NORMAL,
+    }
+
+    def clean(self):
+        cleaned = super().clean()
+        self._clean_requester("requester", required=True)
+        self._clean_place()
+        self._clean_contact()
+        self._clean_requester("invoice", required=False)
+        return cleaned
+
+    # Contrôles -----------------------------------------------------------------------------
+
+    def _typed(self, name: str) -> bool:
+        return bool(str(self.data.get(name, "")).strip())
+
+    def _existing(self, queryset, name: str, what: str):
+        pk = self.cleaned_data.get(name)
+        if not pk:
+            return None
+        found = queryset.filter(pk=pk).first()
+        if found is None:
+            self.add_error(name, GONE.format(what))
+        return found
+
+    def _clean_requester(self, prefix: str, *, required: bool) -> None:
+        data = self.cleaned_data
+        data[prefix] = self._existing(Requester.objects, f"{prefix}_id", "Ce demandeur")
+        if data[prefix] or self._typed(f"{prefix}_id"):
+            return
+        name = data.get(f"{prefix}_name", "")
+        if not normalize.text(name):
+            data[f"{prefix}_name"] = ""
+            if required:
+                self.add_error(f"{prefix}_name", "Indiquez le demandeur.")
+            return
+        kind = data.get(f"{prefix}_kind")
+        if not kind:
+            self.add_error(
+                f"{prefix}_kind",
+                "Choisissez le type de demandeur."
+                if prefix == "requester"
+                else "Choisissez le type du destinataire de la facture.",
+            )
+        elif directory.namesakes(kind, name) > 1:
+            self.add_error(f"{prefix}_name", directory.NAMESAKES)
+
+    def _clean_place(self) -> None:
+        data = self.cleaned_data
+        building = self._existing(Building.objects, "building_id", "Cet immeuble")
+        location = self._existing(
+            Location.objects.select_related("building"), "location_id", "Ce lieu"
+        )
+        if location and building and location.building_id != building.pk:
+            self.add_error("location_id", "Ce lieu n'appartient pas à l'immeuble choisi.")
+        if location and not building and not self._typed("building_id"):
+            building = location.building
+        data["building"], data["location"] = building, location
+        if not building and not self._typed("building_id"):
+            self._clean_new_building()
+        if not location and not self._typed("location_id"):
+            self._clean_new_location()
+
+    def _clean_new_building(self) -> None:
+        data = self.cleaned_data
+        for name, message in (
+            ("street", "Indiquez la rue."),
+            ("postal_code", "Indiquez le NPA."),
+            ("city", "Indiquez la localité."),
+        ):
+            if not normalize.text(data.get(name)):
+                self.add_error(name, message)
+        if data.get("postal_code"):
+            try:
+                data["postal_code"] = clean_postal_code(data["postal_code"])
+            except ValidationError as error:
+                self.add_error("postal_code", error)
+
+    def _clean_new_location(self) -> None:
+        data = self.cleaned_data
+        kind = data.get("location_kind") or LocationKind.LOGEMENT
+        data["location_kind"] = kind
+        floor_key = normalize.floor_key(data.get("floor"))
+        designation_key = normalize.designation_key(data.get("designation"))
+        if kind == LocationKind.PARTIE_COMMUNE and not designation_key:
+            self.add_error("designation", "Indiquez l'emplacement de la partie commune.")
+        elif kind == LocationKind.LOGEMENT and not floor_key and not designation_key:
+            self.add_error("floor", "Indiquez l'étage ou le logement (n° ou désignation).")
+
+    def _clean_contact(self) -> None:
+        data = self.cleaned_data
+        data["contact"] = self._existing(Person.objects, "contact_id", "Ce contact")
+        if not normalize.text(data.get("contact_name")):
+            data["contact_name"] = ""
+
+    # Sélecteurs ----------------------------------------------------------------------------
+
+    def _submitted(self, name: str) -> str:
+        if self.is_bound:
+            value = self.data.get(name, "")
+        else:
+            value = self.initial.get(name, self.fields[name].initial)
+        return "" if value is None else str(value)
+
+    def _chosen(self, queryset, name: str):
+        pk = pickers.parse_id(self._submitted(name))
+        return queryset.filter(pk=pk).first() if pk else None
+
+    def _picker_errors(self, **names) -> dict:
+        if not self.is_bound:
+            return {}
+        return {short: self.errors.get(name, []) for short, name in names.items()}
+
+    def _requester_picker(self, prefix: str):
+        return pickers.requester_picker(
+            prefix,
+            selected=self._chosen(Requester.objects, f"{prefix}_id"),
+            values={name: self._submitted(f"{prefix}_{name}") for name in REQUESTER_DETAILS},
+            errors=self._picker_errors(
+                id=f"{prefix}_id", **{name: f"{prefix}_{name}" for name in REQUESTER_DETAILS}
+            ),
+        )
+
+    def pickers(self) -> dict:
+        """État des sélecteurs pour l'affichage : choisis, saisis, avec leurs erreurs."""
+        building = self._chosen(Building.objects.select_related("managing_agency"), "building_id")
+        location = self._chosen(Location.objects.select_related("building"), "location_id")
+        if location and building and location.building_id != building.pk:
+            location = None
+        building_fields = ("street", "number", "postal_code", "city")
+        return {
+            "requester": self._requester_picker("requester"),
+            "invoice": self._requester_picker("invoice"),
+            "building": pickers.building_picker(
+                selected=building,
+                values={name: self._submitted(name) for name in building_fields},
+                errors=self._picker_errors(
+                    id="building_id", **{name: name for name in building_fields}
+                ),
+            ),
+            "location": pickers.location_picker(
+                building=building,
+                selected=location,
+                values={
+                    "kind": self._submitted("location_kind"),
+                    "floor": self._submitted("floor"),
+                    "designation": self._submitted("designation"),
+                },
+                errors=self._picker_errors(
+                    id="location_id", kind="location_kind", floor="floor", designation="designation"
+                ),
+            ),
+            "contact": pickers.contact_picker(
+                selected=self._chosen(Person.objects, "contact_id"),
+                values={
+                    "name": self._submitted("contact_name"),
+                    "phone": self._submitted("contact_phone"),
+                },
+                errors=self._picker_errors(
+                    id="contact_id", name="contact_name", phone="contact_phone"
+                ),
+            ),
+        }
+
+
+class RequestUpdateForm(RequestForm):
+    """Correction : la version vue à l'ouverture de l'écran est vérifiée (FR-047)."""
+
+    version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+    @staticmethod
+    def initial_for(intervention) -> dict:
+        return {
+            "requester_id": intervention.requester_id,
+            "invoice_id": intervention.invoice_recipient_id,
+            "building_id": intervention.location.building_id,
+            "location_id": intervention.location_id,
+            "location_kind": intervention.location.kind,
+            "contact_id": intervention.onsite_contact_id,
+            "contact_role": intervention.onsite_contact_role or ContactRole.OCCUPANT,
+            "description": intervention.description,
+            "priority": intervention.priority,
+            "work_order_ref": intervention.work_order_ref,
+            "version": intervention.version,
+        }

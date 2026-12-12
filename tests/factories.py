@@ -1,0 +1,49 @@
+"""Fabriques de données fictives pour les tests du répertoire et des demandes.
+
+Noms, adresses et numéros inventés : aucune donnée réelle (AGENTS.md).
+"""
+
+import itertools
+
+from apps.directory.models import Building, Location, Person, Requester
+from apps.interventions import services
+
+# Numéros de rue distincts : chaque immeuble fabriqué a sa propre adresse.
+_street_numbers = itertools.count(1)
+
+
+def requester(name="Régie Fictive SA", kind="regie", **extra) -> Requester:
+    return Requester.objects.create(name=name, kind=kind, **extra)
+
+
+def building(
+    street="Rue des Essais", number=None, postal_code="1000", city="Exempleville", **extra
+):
+    number = str(next(_street_numbers)) if number is None else number
+    return Building.objects.create(
+        street=street, number=number, postal_code=postal_code, city=city, **extra
+    )
+
+
+def location(building_=None, kind="logement", floor="1", designation="A", **extra) -> Location:
+    return Location.objects.create(
+        building=building_ or building(),
+        kind=kind,
+        floor=floor,
+        designation=designation,
+        **extra,
+    )
+
+
+def person(name="Camille Exemple", phone="000 000 00 00", **extra) -> Person:
+    return Person.objects.create(name=name, phone=phone, **extra)
+
+
+def intervention(actor, requester_=None, location_=None, **extra):
+    extra.setdefault("description", "Fuite d'essai sous l'évier.")
+    return services.create_intervention(
+        actor=actor,
+        requester=requester_ or requester(),
+        location=location_ or location(),
+        **extra,
+    )

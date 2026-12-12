@@ -66,6 +66,18 @@ wheels = [
 ]
 
 [[package]]
+name = "axe-playwright-python"
+version = "0.1.10"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "playwright" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/80/40/25c4238341464e8851bce14b6fe97a3f685019dc9f84fa24b74fd5d5ae6e/axe_playwright_python-0.1.10.tar.gz", hash = "sha256:f72b928a98a292e9ca5d21b0838184d1c6f26733e96b5b84e8ac3073a2c2d5e1", size = 224331, upload-time = "2026-11-30T18:06:57.238Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9a/6d/8538927e66f3aefeafd2d16c14c81d6a0ba3e9b9d36c0b03f97f9acd8205/axe_playwright_python-0.1.10-py3-none-any.whl", hash = "sha256:be9f860ad03b6568399f42123e798549f28ae771f1d64b0cab274c7f124d31f4", size = 189995, upload-time = "2026-11-30T18:06:55.853Z" },
+]
+
+[[package]]
 name = "bandit"
 version = "1.9.4"
 source = { registry = "https://pypi.org/simple" }
@@ -317,6 +329,19 @@ wheels = [
 ]
 
 [[package]]
+name = "django-htmx"
+version = "1.29.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "asgiref" },
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/66/cc/b0619004ed73a4a2bfa50d14b00a8228407b01994df73613584523ab3056/django_htmx-1.29.0.tar.gz", hash = "sha256:337dfa35b8da13fd68bf968f2b9cc9a4144a4e71f06c204d7ff10f7343988102", size = 204340, upload-time = "2026-08-05T23:42:09.457Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ec/72/1f5f35d719b355e5c051378ae4859586f59c9db08708f02fea358376c130/django_htmx-1.29.0-py3-none-any.whl", hash = "sha256:0ec5be1645ed71e6787bd75e0250624f00274ac3bb1730f07b6629a95688929b", size = 224954, upload-time = "2026-08-05T23:42:08.142Z" },
+]
+
+[[package]]
 name = "fildeau"
 version = "0.1.0"
 source = { virtual = "." }
@@ -324,6 +349,7 @@ dependencies = [
     { name = "argon2-cffi" },
     { name = "django" },
     { name = "django-axes" },
+    { name = "django-htmx" },
     { name = "gunicorn" },
     { name = "psycopg", extra = ["binary"] },
     { name = "whitenoise" },
@@ -331,6 +357,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "axe-playwright-python" },
     { name = "bandit" },
     { name = "pip-audit" },
     { name = "pytest" },
@@ -346,6 +373,7 @@ requires-dist = [
     { name = "argon2-cffi", specifier = ">=25.1" },
     { name = "django", specifier = ">=5.2.20,<5.3" },
     { name = "django-axes", specifier = ">=8.0" },
+    { name = "django-htmx", specifier = ">=1.29" },
     { name = "gunicorn", specifier = ">=23.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.10" },
     { name = "whitenoise", specifier = ">=6.9" },
@@ -353,6 +381,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "axe-playwright-python", specifier = ">=0.1.10" },
     { name = "bandit", specifier = ">=1.8" },
     { name = "pip-audit", specifier = ">=2.9" },
     { name = "pytest", specifier = ">=8.4" },

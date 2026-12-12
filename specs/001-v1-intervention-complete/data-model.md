@@ -39,34 +39,36 @@ Sessions Django (base), tables de django-axes (tentatives et échecs, purge auto
 
 ## L1 — Demandes et répertoire
 
+Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents, ponctuation et espaces réduits ; abréviations courantes des rues développées (« av. » → avenue, « ch. » → chemin, « rte » → route, « bd » → boulevard, « pl. » → place, « st » → saint…) ; étages ramenés à un chiffre ou à « rez ». Les clés normalisées sont calculées à l'enregistrement, jamais saisies.
+
 ### directory.Requester (demandeur)
 
-`kind` (`regie`, `proprietaire`, `particulier`, `administration`), `name`, `phone`, `email` (facultatif), `address` (texte libre facultatif), `notes`. Index de recherche sur le nom normalisé (minuscules, sans accents).
+`kind` (`regie`, `proprietaire`, `particulier`, `administration`), `name`, `name_key` (nom normalisé, indexé : recherche et reprise d'un demandeur existant de même type et même nom, D-023), `phone`, `email` (facultatif), `address` (texte libre facultatif), `notes`.
 
 ### directory.Building (immeuble)
 
-`street`, `number`, `postal_code`, `city`, `normalized_key` (unique : rue + numéro + code postal + localité normalisés), `managing_agency` (FK Requester de type `regie`, nullable).
+`street`, `number` (facultatif), `postal_code` (4 ou 5 chiffres), `city`, `normalized_key` (unique : rue + numéro + code postal + localité normalisés ; sert aussi à la recherche), `managing_agency` (FK Requester de type `regie`, nullable ; pour un nouvel immeuble, le demandeur s'il est une régie, D-025).
 
 ### directory.Location (logement ou partie commune)
 
-`building` (FK), `kind` (`logement`, `partie_commune`), `floor` (texte, facultatif), `designation` (texte : n° ou désignation du logement, ou emplacement de la partie commune), clé unique (`building`, `kind`, `floor` normalisé, `designation` normalisée).
+`building` (FK), `kind` (`logement`, `partie_commune`), `floor` (texte, facultatif), `designation` (texte : n° ou désignation du logement, ou emplacement de la partie commune, proposé ou libre), `floor_key` et `designation_key` (normalisés) ; clé unique (`building`, `kind`, `floor_key`, `designation_key`). Un logement a un étage ou une désignation ; une partie commune a un emplacement.
 
 ### directory.Person (occupant ou contact)
 
-`name`, `phone`, `email` (facultatif), `notes`. Coordonnées corrigeables ou effaçables (FR-053) sans supprimer la personne liée aux interventions.
+`name`, `name_key` (nom normalisé, indexé), `phone`, `email` (facultatif), `notes`. Coordonnées corrigeables ou effaçables (FR-053) sans supprimer la personne liée aux interventions ; le journal note l'élément modifié sans ses valeurs (D-027).
 
 ### directory.Occupancy (occupation)
 
-`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable). Invariant : au plus une occupation sans date de fin par logement ; l'enregistrement d'un nouvel occupant clôt l'occupation courante.
+`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle de l'occupant actuel (D-024).
 
 ### interventions.Intervention
 
 | Champ | Type | Règles |
 |---|---|---|
-| `number` | texte unique `AAAA-NNNN` | Attribué à la création par un compteur annuel verrouillé (`InterventionCounter`) |
+| `number` | texte unique `AAAA-NNNN` | Attribué à la création par le compteur annuel verrouillé `InterventionCounter` ; année du jour à Zurich |
 | `requester` | FK Requester | Obligatoire |
 | `location` | FK Location | Obligatoire |
-| `onsite_contact` | FK Person, nullable | + `onsite_contact_role` (occupant, concierge, autre) |
+| `onsite_contact` | FK Person, nullable | + `onsite_contact_role` (`occupant`, `concierge`, `autre`) |
 | `invoice_recipient` | FK Requester, nullable | Nul = le demandeur |
 | `work_order_ref` | texte, facultatif | Référence du bon (complétable plus tard, B-78) |
 | `description` | texte | Obligatoire |
@@ -80,7 +82,13 @@ Sessions Django (base), tables de django-axes (tentatives et échecs, purge auto
 | `invoice_ref` | texte (L4) | Non vide ⇔ `facturee` |
 | `closing_reason` | texte (L4) | Obligatoire pour `non_facturable` et `annulee` |
 | `created_by`, `created_at`, `updated_at` | | |
-| `version` | entier | Verrou optimiste (FR-047) : incrémenté à chaque enregistrement |
+| `version` | entier | Verrou optimiste (FR-047) : incrémenté à chaque enregistrement ; vérifié par l'écran de modification dès L1 |
+
+Les choix de `status` sont tous déclarés dès L1 (contrainte en base) ; seules les transitions arrivent avec leurs livraisons.
+
+### interventions.InterventionCounter (compteur annuel, L1)
+
+`year` (entier, clé primaire), `last_number` (entier). Ligne verrouillée (`SELECT … FOR UPDATE`) pendant l'attribution : deux créations simultanées reçoivent deux numéros distincts.
 
 ### interventions.Assignment (affectation, L2)
 
@@ -96,11 +104,13 @@ Sessions Django (base), tables de django-axes (tentatives et échecs, purge auto
 
 ### interventions.Attachment (pièce jointe, L1/L3)
 
-`intervention`, `file` (chemin sous `media/`, nom généré), `original_name`, `content_type` (PDF ou image, vérifié sur le contenu), `size` (≤ 20 Mo), `sha256`, `kind` (`bon`, `photo`, `document`), `visible_to_field` (défaut : faux pour `bon`, vrai sinon), `uploaded_by`, `uploaded_at`, `removed_at`, `removed_by`. Retrait : fichier effacé du disque, ligne conservée avec métadonnées et entrée de journal. Servie uniquement par une vue qui vérifie les droits.
+`intervention`, `file` (chemin sous `media/`, nom généré), `original_name`, `content_type` (PDF ou image JPEG, PNG ou WebP, vérifié sur le contenu, D-026), `size` (≤ 20 Mo), `sha256`, `kind` (`bon`, `photo`, `document` ; `photo` à partir de L3), `visible_to_field` (défaut : faux pour `bon`, vrai sinon), `uploaded_by`, `uploaded_at`, `removed_at`, `removed_by`. Retrait : fichier effacé du disque, ligne conservée avec métadonnées et entrée de journal. Servie uniquement par une vue qui vérifie les droits (L1 : Bureau et Direction ; à partir de L2 : intervenant affecté, si visible).
 
 ### core.SiteSettings (réglages, L1)
 
-Instance unique : `company_name`, `logo` (image).
+Instance unique (identifiant 1, contrainte en base) : `company_name`, `logo` (image PNG, JPEG ou WebP de 2 Mo au plus, nom de fichier généré). Créée au premier enregistrement de `/reglages/`, jamais à la lecture.
+
+Journal (L1) : les actions sur une demande et ses pièces jointes portent `object_type = intervention` et l'identifiant de la demande (le journal d'une intervention se lit d'une seule requête, L4) ; celles du répertoire portent le type de la fiche (`requester`, `building`, `location`, `person`, `occupancy`).
 
 ## États d'une intervention
 

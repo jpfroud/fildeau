@@ -1,0 +1,31 @@
+<section class="history" aria-labelledby="history-title">
+  <h2 id="history-title">Historique des demandes</h2>
+  {% if interventions %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Numéro</th>
+            <th scope="col">Reçue le</th>
+            {% if show_place %}<th scope="col">Lieu</th>{% endif %}
+            <th scope="col">Demande</th>
+            <th scope="col">Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for intervention in interventions %}
+            <tr>
+              <td><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+              <td>{{ intervention.created_at|date:"d.m.Y" }}</td>
+              {% if show_place %}<td>{{ intervention.location.place }}</td>{% endif %}
+              <td>{{ intervention.description|truncatechars:80 }}</td>
+              <td>{{ intervention.get_status_display }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="hint">Aucune demande pour ce lieu.</p>
+  {% endif %}
+</section>

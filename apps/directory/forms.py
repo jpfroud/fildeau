@@ -1,0 +1,130 @@
+"""Formulaires des fiches du répertoire (FR-023, FR-053, D-024)."""
+
+import re
+
+from django import forms
+
+from . import normalize, services
+from .models import Building, Location, LocationKind, Person, Requester, RequesterKind
+
+POSTAL_CODE = "Le NPA compte 4 chiffres (5 en France)."
+
+
+def clean_postal_code(value: str) -> str:
+    value = re.sub(r"\s", "", value or "")
+    if not re.fullmatch(r"\d{4,5}", value):
+        raise forms.ValidationError(POSTAL_CODE)
+    return value
+
+
+class RequesterForm(forms.ModelForm):
+    class Meta:
+        model = Requester
+        fields = ["kind", "name", "phone", "email", "address", "notes"]
+        labels = {"kind": "Type", "name": "Nom ou raison sociale", "address": "Adresse"}
+        widgets = {
+            "address": forms.Textarea(attrs={"rows": 3}),
+            "notes": forms.Textarea(attrs={"rows": 3}),
+        }
+        error_messages = {
+            "kind": {"required": "Choisissez le type de demandeur."},
+            "name": {"required": "Indiquez le nom."},
+        }
+
+
+class BuildingForm(forms.ModelForm):
+    class Meta:
+        model = Building
+        fields = ["street", "number", "postal_code", "city", "managing_agency"]
+        labels = {"postal_code": "NPA", "managing_agency": "Régie"}
+        error_messages = {
+            "street": {"required": "Indiquez la rue."},
+            "postal_code": {"required": "Indiquez le NPA."},
+            "city": {"required": "Indiquez la localité."},
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        agency = self.fields["managing_agency"]
+        agency.queryset = Requester.objects.filter(kind=RequesterKind.REGIE).order_by("name_key")
+        agency.empty_label = "Aucune"
+
+    def clean_postal_code(self):
+        return clean_postal_code(self.cleaned_data.get("postal_code"))
+
+    def clean(self):
+        cleaned = super().clean()
+        parts = [cleaned.get(name, "") for name in ("street", "number", "postal_code", "city")]
+        if all(parts[i] for i in (0, 2, 3)):
+            key = normalize.building_key(*parts)
+            if Building.objects.filter(normalized_key=key).exclude(pk=self.instance.pk).exists():
+                raise forms.ValidationError(
+                    "Cette adresse existe déjà dans le répertoire : corrigez plutôt cet immeuble."
+                )
+        return cleaned
+
+
+class LocationForm(forms.ModelForm):
+    class Meta:
+        model = Location
+        fields = ["floor", "designation"]
+        labels = {"designation": "N° ou désignation du logement, ou emplacement"}
+
+    def clean(self):
+        cleaned = super().clean()
+        floor_key = normalize.floor_key(cleaned.get("floor", ""))
+        designation_key = normalize.designation_key(cleaned.get("designation", ""))
+        if self.instance.kind == LocationKind.PARTIE_COMMUNE and not designation_key:
+            self.add_error("designation", "Indiquez l'emplacement de la partie commune.")
+        elif not floor_key and not designation_key:
+            self.add_error("floor", "Indiquez l'étage ou le logement (n° ou désignation).")
+        elif (
+            Location.objects.filter(
+                building=self.instance.building,
+                kind=self.instance.kind,
+                floor_key=floor_key,
+                designation_key=designation_key,
+            )
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise forms.ValidationError("Ce lieu existe déjà dans cet immeuble.")
+        return cleaned
+
+
+class PersonForm(forms.ModelForm):
+    class Meta:
+        model = Person
+        fields = ["name", "phone", "email", "notes"]
+        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+        error_messages = {"name": {"required": "Indiquez le nom."}}
+
+
+class OccupantForm(forms.Form):
+    """Nouvel occupant d'un logement : l'occupation en cours est close à sa date d'entrée."""
+
+    person = forms.ModelChoiceField(
+        queryset=Person.objects.all(), required=False, widget=forms.HiddenInput
+    )
+    name = forms.CharField(label="Nom", max_length=200, required=False)
+    phone = forms.CharField(label="Téléphone", max_length=50, required=False)
+    start_date = forms.DateField(
+        label="Date d'entrée",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        error_messages={"required": "Indiquez la date d'entrée."},
+    )
+
+    def __init__(self, *args, location, **kwargs):
+        self.location = location
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get("person") and not normalize.text(cleaned.get("name")):
+            self.add_error("name", "Indiquez le nom du nouvel occupant.")
+        if start_date := cleaned.get("start_date"):
+            try:
+                services.check_new_occupant(self.location, start_date)
+            except forms.ValidationError as error:
+                self.add_error("start_date", error)
+        return cleaned

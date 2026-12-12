@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Répertoire{% endblock %}
+{% block content %}
+  <h1>Répertoire</h1>
+  <form method="get" role="search" class="search">
+    <label for="id_q">Rechercher un demandeur, une adresse ou une personne</label>
+    <div class="search-row">
+      <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" aria-describedby="hint-q">
+      <button type="submit">Rechercher</button>
+    </div>
+    <p id="hint-q" class="hint">Les premières lettres des mots suffisent, sans accents ni majuscules.</p>
+  </form>
+
+  {% if results %}
+    <h2>Demandeurs</h2>
+    {% if results.requesters %}
+      <ul class="plain-list">
+        {% for requester in results.requesters %}
+          <li><a href="{% url 'directory:requester' requester.pk %}">{{ requester.name }}</a> <span class="hint">· {{ requester.get_kind_display }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="hint">Aucun demandeur trouvé.</p>{% endif %}
+
+    <h2>Immeubles</h2>
+    {% if results.buildings %}
+      <ul class="plain-list">
+        {% for building in results.buildings %}
+          <li><a href="{% url 'directory:building' building.pk %}">{{ building }}</a>{% if building.managing_agency %} <span class="hint">· Régie : {{ building.managing_agency }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="hint">Aucun immeuble trouvé.</p>{% endif %}
+
+    <h2>Personnes</h2>
+    {% if results.persons %}
+      <ul class="plain-list">
+        {% for person in results.persons %}
+          <li><a href="{% url 'directory:person' person.pk %}">{{ person.name }}</a>{% for pk, place in results.places.items %}{% if pk == person.pk %} <span class="hint">· {{ place }}</span>{% endif %}{% endfor %}</li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="hint">Aucune personne trouvée.</p>{% endif %}
+  {% elif query %}
+    <p>Tapez au moins deux lettres.</p>
+  {% endif %}
+{% endblock %}

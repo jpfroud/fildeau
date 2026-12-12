@@ -1,10 +1,15 @@
-{% load static %}<!doctype html>
+{% load static django_htmx %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
+  {% if user.is_authenticated %}
+    {# HTMX servi par le site, sans eval ni style en ligne : CSP inchangée (research.md R4). La page de connexion reste sans script. #}
+    <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true}'>
+    {% htmx_script %}
+  {% endif %}
 </head>
 <body>
   <a class="skip" href="#contenu">Aller au contenu</a>
@@ -12,6 +17,11 @@
     <a class="brand" href="{% url 'home' %}">Fildeau</a>
     {% if user.is_authenticated %}
       <nav class="site-nav" aria-label="Navigation principale">
+        {% if user.is_office %}
+          <a href="{% url 'interventions:create' %}">Nouvelle demande</a>
+          <a href="{% url 'interventions:list' %}">Demandes</a>
+          <a href="{% url 'directory:index' %}">Répertoire</a>
+        {% endif %}
         {% if user.role == "direction" %}<a href="{% url 'accounts:list' %}">Comptes</a>{% endif %}
         <span class="who">{{ user.display_name }} · {{ user.get_role_display }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
@@ -23,9 +33,11 @@
   </header>
   <main id="contenu" class="content">
     {% if messages %}
-      <ul class="messages" role="status">
-        {% for message in messages %}<li class="message {{ message.tags }}">{{ message }}</li>{% endfor %}
-      </ul>
+      <div role="status">
+        <ul class="messages">
+          {% for message in messages %}<li class="message {{ message.tags }}">{{ message }}</li>{% endfor %}
+        </ul>
+      </div>
     {% endif %}
     {% block content %}{% endblock %}
   </main>

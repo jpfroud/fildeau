@@ -25,6 +25,7 @@ Recherches du 11.12.2026 (PyPI, Docker Hub, GitHub, Public Suffix List consulté
 - **Décision** : pages rendues côté serveur, HTMX servi localement (pas de CDN, compatible avec une CSP stricte), CSS écrit à la main (contraste AA, cibles de 44 px), manifeste pour l'ajout à l'écran d'accueil. Version de HTMX choisie en L1 (4.0 vient de sortir).
 - **Raison** : D-002 ; pas de chaîne JavaScript à maintenir.
 - **Alternatives** : SPA (plus de pièces à maintenir), framework CSS (dépendance de plus pour peu d'écrans).
+- **Version (L1, 12.12.2026, PyPI consulté ce jour-là)** : **HTMX 2.0.10**, fichier embarqué par **django-htmx 1.29.0** (5 août 2026, compatible Django 5.2) et servi par whitenoise : aucun téléchargement à part, mise à jour par Dependabot (`uv`). Configuration : `allowEval` et `allowScriptTags` désactivés, pas de style d'indicateur en ligne, aucun historique en `localStorage` (données personnelles) ; la CSP reste inchangée. HTMX n'est chargé que pour une personne connectée : la page de connexion reste sans script. Les suggestions sont des fragments rendus par le serveur ; sans JavaScript, le formulaire fonctionne encore (reprise par nom exact, D-023). **Alternatives** : HTMX 4.0 (aussi embarqué, mais trop récent pour des données durables ; à réévaluer), petit script maison (combobox à maintenir et à tester), `<datalist>` natif (tout le répertoire dans chaque page, pas de choix dépendants comme les logements d'un immeuble). Pillow **13.0.0** pour contrôler les images (D-026).
 
 ## R5. Fichiers statiques et en-têtes
 
@@ -68,6 +69,7 @@ Recherches du 11.12.2026 (PyPI, Docker Hub, GitHub, Public Suffix List consulté
 - **Décision** : Playwright (pytest-playwright) contre un serveur équivalent à la production (gunicorn, `DEBUG=0`, statiques collectés, PostgreSQL) en vue téléphone et bureau ; l'image elle-même est vérifiée par le smoke test du job `build`. Vérification automatique d'accessibilité (axe) à partir de L1, quand les premiers écrans métier existent.
 - **Raison** : contrat CI (« artefact ou serveur équivalent ») sans transférer l'image entre jobs.
 - **Alternatives** : E2E contre l'image (transfert d'artefact de plusieurs centaines de Mo à chaque run).
+- **Accessibilité (L1, 12.12.2026)** : **axe-playwright-python 0.1.10** (30 novembre 2026, axe-core 4.14.1 embarqué, groupe de développement seulement) lancé par les parcours E2E sur chaque nouvel écran ; aucune violation « serious » ou « critical » admise.
 
 ## R12. Serveur
 

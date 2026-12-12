@@ -77,5 +77,10 @@ class User(AbstractUser):
         return False
 
     @property
+    def is_office(self) -> bool:
+        """Bureau ou Direction : écrans du bureau (demandes, répertoire)."""
+        return self.allows("office")
+
+    @property
     def display_name(self) -> str:
         return self.get_full_name() or self.username

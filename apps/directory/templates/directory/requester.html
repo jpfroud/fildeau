@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ requester.name }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'directory:index' %}">← Répertoire</a></p>
+  <h1>{{ requester.name }}</h1>
+  <p>{{ requester.get_kind_display }}</p>
+
+  {% if buildings %}
+    <h2>Immeubles gérés</h2>
+    <ul class="plain-list">
+      {% for building in buildings %}<li><a href="{% url 'directory:building' building.pk %}">{{ building }}</a></li>{% endfor %}
+    </ul>
+  {% endif %}
+
+  <h2>Corriger</h2>
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <button type="submit">Enregistrer</button>
+  </form>
+{% endblock %}

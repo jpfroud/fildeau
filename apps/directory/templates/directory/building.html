@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ building.street_line }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'directory:index' %}">← Répertoire</a></p>
+  <h1>{{ building }}</h1>
+  <p>Régie :
+    {% if building.managing_agency %}<a href="{% url 'directory:requester' building.managing_agency.pk %}">{{ building.managing_agency }}</a>{% else %}aucune{% endif %}
+  </p>
+  <p><a class="button secondary" href="{% url 'directory:building_update' building.pk %}">Corriger l'adresse ou la régie</a></p>
+
+  <h2>Logements et parties communes</h2>
+  {% if locations %}
+    <ul class="plain-list">
+      {% for location in locations %}<li><a href="{% url 'directory:location' location.pk %}">{{ location.place }}</a></li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">Aucun lieu enregistré : ils sont ajoutés à la saisie d'une demande.</p>
+  {% endif %}
+
+  {% for block in history %}{{ block }}{% endfor %}
+{% endblock %}

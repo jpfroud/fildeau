@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-11
 
-**Status**: Rédigée d'après le cadrage validé par JP le 11.12.2026 (D-001) et les décisions validées D-002 et D-020 à D-022 ; relecture de la spec elle-même par JP en attente ; choix par défaut listés dans « Assumptions », à revoir pendant les itérations
+**Status**: Validée par JP le 11.12.2026 (T064). Rédigée d'après le cadrage validé par JP le 11.12.2026 (D-001) et les décisions validées D-002 et D-020 à D-022 ; choix par défaut listés dans « Assumptions », à revoir pendant les itérations
 
 **Input**: User description: « V1 de Fildeau : suivre une intervention de sanitaire de la demande jusqu'à la facturation, d'après `docs/project/cadrage-v1.md` (validé par JP le 11.12.2026) et les décisions D-002 et D-020 à D-022 de `docs/project/decisions.md`. »
 
@@ -319,7 +319,8 @@ Choix par défaut retenus sans question (consigne de JP du 11.12.2026 : avancer 
 - Les techniciens ont un téléphone récent avec données mobiles ; pas de mode hors ligne en V1 (réseau parfois faible : messages clairs et saisie conservée à l'écran).
 - Volume : quelques dizaines d'interventions par semaine, une dizaine d'utilisateurs, photos de 2 à 5 Mo.
 - Les données sont conservées sans limite de durée en V1 ; la correction ou l'effacement des coordonnées d'une personne se fait à la main par le bureau (nLPD), un outil dédié viendra plus tard.
-- Fusion des doublons du répertoire hors V1.
+- Fusion des doublons du répertoire hors V1. Reprise des éléments connus du répertoire et changement d'occupant : règles proposées D-023 à D-025 (`decisions.md`).
+- Tri des urgences (FR-030) : les listes de travail (« Demandes », « À planifier », planning) mettent les urgentes d'abord ; l'historique d'un lieu reste chronologique, la plus récente d'abord, avec le badge « Urgent ».
 - Le dev partagé reçoit des données réelles et durables ; aucune donnée réelle n'y est saisie avant la copie des sauvegardes hors du serveur (D-009).
 - Hébergement en France (D-008), adresse provisoire fournie par l'hébergeur en attendant un sous-domaine du client (D-010).
 - Hors V1 (backlog) : signature du client (D-022, en tête), circuit d'urgence (D-015), import des e-mails, chronométrage avancé, intégration bexio, chantiers, congés, récurrences, sous-traitants, stocks, géolocalisation, messagerie.

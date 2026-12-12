@@ -1,6 +1,6 @@
 ---
 
-description: "Tâches de la V1 : L0 détaillée, L1 à L6 esquissées"
+description: "Tâches de la V1 : L0 et L1 détaillées, L2 à L6 esquissées"
 ---
 
 # Tasks: V1 — une intervention complète, de la demande à la facturation
@@ -11,7 +11,7 @@ description: "Tâches de la V1 : L0 détaillée, L1 à L6 esquissées"
 
 **Tests**: demandés. TDD pour les garde-fous, les droits, les sessions et la commande `fildeau` : les tests sont écrits d'abord et doivent échouer avant l'implémentation.
 
-**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. Les User Stories 2 à 6 et la clôture (L6) sont esquissées et seront détaillées au début de chaque livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
+**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. Les User Stories 3 à 6 et la clôture (L6) sont esquissées et seront détaillées au début de chaque livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -136,22 +136,70 @@ Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` 
 - [x] T060 [US1] Premier déploiement par le bouton : environnement de test de Let's Encrypt, puis production (repli ZeroSSL ou D-010 en cas de refus) ; preuves : page de connexion servie en HTTPS, `http://` redirigé vers `https://` (SC-010), ligne `RESULT deploy ok`, consignées dans `docs/plans/current.md`
 - [x] T061 [US1] Exécuter `fildeau restore-test` (durée consignée, SC-006 : moins de 2 heures) et vérifier les deux timers ; preuve consignée dans `docs/plans/current.md` (CA-11, sauf copie externe D-009)
 - [x] T062 [US1] Second déploiement (même version ou suivante) : sauvegarde vérifiée, répétition, empreintes identiques (CA-10), interruption du service mesurée (SC-012 : moins de 2 minutes) ; preuve consignée dans `docs/plans/current.md`
-- [ ] T063 [US1] Action humaine : JP crée le premier compte Direction avec `create_account` sur le serveur (mot de passe saisi par lui, jamais transmis ; procédure dans `docs/operations/runbook.md`)
-- [ ] T064 [US1] Action humaine : JP relit et valide la spec V1 (au moins la User Story 1 et les critères CA-10 à CA-12) ; l'agent reporte ensuite ce statut dans `specs/001-v1-intervention-complete/spec.md` et `docs/plans/current.md`, sans jamais le remplir à la place de JP (constitution I)
+- [x] T063 [US1] Action humaine : JP crée le premier compte Direction avec `create_account` sur le serveur (mot de passe saisi par lui, jamais transmis ; procédure dans `docs/operations/runbook.md`)
+- [x] T064 [US1] Action humaine : JP relit et valide la spec V1 (au moins la User Story 1 et les critères CA-10 à CA-12) ; l'agent reporte ensuite ce statut dans `specs/001-v1-intervention-complete/spec.md` et `docs/plans/current.md`, sans jamais le remplir à la place de JP (constitution I)
 
 **Checkpoint L0**: page de connexion en HTTPS, CI verte et gate exigé, restauration testée, déploiement à empreintes identiques, runbook relu, spec V1 validée par JP
 
 ---
 
-## Phase 4: User Story 2 - Saisir une demande et alimenter le répertoire (Priority: P2) — L1 (esquisse)
+## Phase 4: User Story 2 - Saisir une demande et alimenter le répertoire (Priority: P2) — L1
 
 **Goal**: le bureau saisit une demande avec le PDF du bon et alimente le répertoire (spec §US2).
 
-**Independent Test**: créer une demande téléphonique complète avec un lieu et un contact inconnus en moins de 2 minutes (SC-001).
+**Independent Test**: saisir une demande téléphonique complète avec un immeuble et un occupant inconnus, puis une deuxième au même logement : le lieu est proposé ; consulter l'historique du logement (spec §US2). SC-001 (moins de 2 minutes) se mesure avec une personne du bureau : l'E2E vérifie seulement que tout se fait sur un seul écran (CA-1).
 
-- [ ] T065 [US2] Détailler les tâches de L1 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (tests d'abord : droits par objet, technicien exclu du répertoire (FR-005), doublons, pièces jointes servies après contrôle)
-- [ ] T066 [US2] Modèles du répertoire selon data-model.md (Requester.kind, Requester.name, Requester.phone, Requester.email, Requester.address, Requester.notes, Building.street, Building.number, Building.postal_code, Building.city, Building.normalized_key, Building.managing_agency, Location.building, Location.kind, Location.floor, Location.designation, Person.name, Person.phone, Person.email, Person.notes, Occupancy.location, Occupancy.person, Occupancy.start_date, Occupancy.end_date) dans `apps/directory/models.py`
-- [ ] T067 [US2] Modèles de l'intervention, du compteur annuel, des pièces jointes et des réglages selon data-model.md (Intervention.number, Intervention.requester, Intervention.location, Intervention.onsite_contact, Intervention.onsite_contact_role, Intervention.invoice_recipient, Intervention.work_order_ref, Intervention.description, Intervention.priority, Intervention.status, Intervention.created_by, Intervention.created_at, Intervention.updated_at, Intervention.version, Attachment.intervention, Attachment.file, Attachment.original_name, Attachment.content_type, Attachment.size, Attachment.sha256, Attachment.kind, Attachment.visible_to_field, Attachment.uploaded_by, Attachment.uploaded_at, Attachment.removed_at, Attachment.removed_by, SiteSettings.company_name, SiteSettings.logo) dans `apps/interventions/models.py` et `apps/core/models.py`
+Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul déploiement. Choix proposés par l'agent et consignés : doublons (D-023), occupants (D-024), régie d'un nouvel immeuble (D-025), formats des pièces jointes (D-026), journal des coordonnées (D-027) ; HTMX 2 servi par django-htmx (research.md R4) ; routes précises dans `contracts/routes.md`. Les affectations (`Assignment`) restent en L2 : en L1, un technicien n'accède à aucune intervention ni pièce jointe, et la case « visible par le technicien » est enregistrée et modifiable, appliquée dès L2.
+
+- [x] T065 [US2] Détailler les tâches de L1 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (tests d'abord : droits par objet, technicien exclu du répertoire (FR-005), doublons, pièces jointes servies après contrôle (D-020), indicateur urgent (D-021))
+
+### Tranche L1.1 — Répertoire et saisie de la demande (PR 5) : tests écrits d'abord ⚠️
+
+> Écrire ces tests d'abord et vérifier qu'ils ÉCHOUENT avant l'implémentation.
+
+- [x] T066 [P] [US2] Tests de normalisation : noms (casse, accents, espaces, ponctuation), adresses (abréviations courantes « av. », « ch. », « rte », « bd », « pl. », « st » ; « 12 A » = « 12a »), étages (« 2e », « 2ème étage » = « 2 » ; « rez », « rdc », « rez-de-chaussée » = « rez ») (FR-023, D-023) dans `tests/directory/test_normalize.py`
+- [x] T067 [P] [US2] Tests des modèles et des fiches du répertoire : quatre types de demandeur (FR-022) ; immeuble unique par adresse normalisée (deux orthographes → un immeuble, contrainte en base), lieu unique par immeuble, nature, étage et désignation normalisés, logement avec étage ou désignation, une seule occupation en cours par logement (contrainte en base), occupation réservée aux logements, sortie postérieure à l'entrée ; fiches : nouvel occupant (l'ancien garde ses dates, date d'entrée antérieure refusée), adresse corrigée vers une adresse déjà connue refusée, coordonnées d'une personne corrigées ou effacées sans toucher à ses liens, journal sans valeurs pour les coordonnées (FR-023, FR-053, US2-9, D-024, D-027) dans `tests/directory/test_models.py` et `tests/directory/test_views.py`
+- [x] T068 [P] [US2] Tests de la numérotation : `AAAA-NNNN`, suite propre à chaque année, année du jour à Zurich et non en UTC, deux créations simultanées → deux numéros distincts (FR-021) dans `tests/interventions/test_numbering.py`
+- [x] T069 [P] [US2] Tests de la création d'une demande : tout inconnu → demandeur, immeuble, logement et personne créés, intervention « À planifier » ; même adresse autrement orthographiée → immeuble repris ; demandeur repris (même type et même nom) ; destinataire de la facture = le demandeur par défaut, ou un autre ; partie commune à emplacement proposé ou libre ; contact « occupant » d'un logement sans occupant → occupation ouverte ; régie du nouvel immeuble ; champs obligatoires et messages en français ; entrées de journal (FR-021 à FR-024, US2-1 à US2-4, D-023 à D-025) dans `tests/interventions/test_create.py`
+- [x] T070 [P] [US2] Tests de droits : chaque route de L1 refusée au technicien (403, répertoire et suggestions compris : FR-005), permise au Bureau et à la Direction ; numéro ou fiche inconnus → 404 ; inventaire des routes complété d'une valeur d'exemple par convertisseur (FR-004, CA-4, SC-004) dans `tests/interventions/test_rights.py` et `tests/test_access_inventory.py`
+- [x] T071 [P] [US2] Tests des suggestions (fragments HTMX) : dès les premières lettres, sans tenir compte des accents ni de la casse, mots dans le désordre, 8 au plus ; logements de l'immeuble choisi ; occupant actuel proposé comme contact (US2-2) dans `tests/directory/test_suggestions.py`
+- [x] T072 [P] [US2] Tests des listes et historiques : « Demandes » (pages de 50) avec badge « Urgent », urgentes d'abord puis les plus anciennes (FR-030, D-021, US2-8) ; historique d'un immeuble et d'un logement avec les interventions des anciens occupants, badge « Urgent » et ordre chronologique, la plus récente d'abord (FR-029, CA-9, US2-9) dans `tests/interventions/test_lists.py`
+- [x] T073 [P] [US2] Tests de la modification d'une demande : référence du bon complétée plus tard (FR-025, B-78), journal par élément avec avant et après, modification simultanée refusée sans rien écraser (FR-047 pour cet écran) dans `tests/interventions/test_edit.py`
+- [x] T074 [P] [US2] Étendre `tests/test_boundaries.py` : `apps.core` n'importe aucune app métier, `apps.accounts` ni `directory` ni `interventions`, `apps.directory` pas `interventions` (plan.md, Structure Decision)
+
+### Tranche L1.1 — Implémentation
+
+- [x] T075 [US2] Normalisation dans `apps/directory/normalize.py`, modèles du répertoire et leur migration selon data-model.md (Requester.kind, Requester.name, Requester.name_key, Requester.phone, Requester.email, Requester.address, Requester.notes, Building.street, Building.number, Building.postal_code, Building.city, Building.normalized_key, Building.managing_agency, Location.building, Location.kind, Location.floor, Location.designation, Location.floor_key, Location.designation_key, Person.name, Person.name_key, Person.phone, Person.email, Person.notes, Occupancy.location, Occupancy.person, Occupancy.start_date, Occupancy.end_date) dans `apps/directory/models.py`
+- [x] T076 [US2] Modèles de l'intervention et du compteur annuel et leur migration selon data-model.md (Intervention.number, Intervention.requester, Intervention.location, Intervention.onsite_contact, Intervention.onsite_contact_role, Intervention.invoice_recipient, Intervention.work_order_ref, Intervention.description, Intervention.priority, Intervention.status, Intervention.created_by, Intervention.created_at, Intervention.updated_at, Intervention.version, InterventionCounter.year, InterventionCounter.last_number) dans `apps/interventions/models.py` ; droits par objet par `interventions_visible_to(user)` (Bureau et Direction : toutes ; terrain : aucune avant les affectations de L2) dans `apps/interventions/access.py`
+- [x] T077 [US2] Services de création et de modification d'une demande (reprise ou création des éléments du répertoire selon D-023 à D-025, numéro, journal dans la même transaction, version) dans `apps/interventions/services.py`
+- [x] T078 [US2] HTMX 2 servi localement par django-htmx (research.md R4 ; configuration sans `eval` ni style en ligne, CSP inchangée) ; suggestions et sélecteurs du répertoire dans `apps/directory/views_suggest.py` et `apps/directory/templates/directory/pickers/`
+- [x] T079 [US2] Écrans « Nouvelle demande », « Demandes », fiche et modification d'une demande dans `apps/interventions/forms.py`, `apps/interventions/views.py`, `apps/interventions/urls.py` et `apps/interventions/templates/interventions/` ; navigation et accueil du bureau dans `apps/core/templates/base.html` et `apps/accounts/templates/accounts/home.html`
+- [x] T080 [US2] Répertoire : recherche, fiches et corrections (demandeur, immeuble, lieu avec ses occupants successifs, personne avec effacement des coordonnées, nouvel occupant) dans `apps/directory/views.py` et `apps/directory/templates/directory/` ; historique des demandes d'un immeuble ou d'un lieu fourni par `apps/interventions/history.py`, enregistré au démarrage auprès de `apps/directory/history.py` (le répertoire n'importe jamais les demandes) (FR-023, FR-029, FR-053)
+- [x] T081 [US2] Parcours E2E (bureau 1280×800 et téléphone 390×844) : demande complète avec immeuble et contact inconnus sur un seul écran (CA-1), seconde demande au même logement par les suggestions, historique du logement, badge « Urgent » ; contrôle automatique d'accessibilité des nouveaux écrans (research.md R11) dans `tests/e2e/test_requests.py`. Avec le parcours de l'agent dans un vrai navigateur en local et l'essai de JP (T092), c'est la QA réelle des parcours touchés exigée par la constitution, `qa` GStack restant prévu en L3 et L6 (économie de crédits, choix de JP)
+- [ ] T082 [US2] Ouvrir la PR 5, revue GStack (`/gstack-review`), corriger, fusionner quand `CI Success` est vert ; résultat dans `docs/plans/current.md`
+
+**Checkpoint L1.1**: le bureau saisit une demande et alimente le répertoire ; le technicien est refusé partout (tests négatifs) ; CI verte
+
+### Tranche L1.2 — Pièces jointes et réglages (PR 6) : tests écrits d'abord ⚠️
+
+- [ ] T083 [P] [US2] Tests des pièces jointes : PDF et images JPEG, PNG ou WebP acceptés d'après leur contenu ; plus de 20 Mo, autre type ou extension trompeuse refusés avec un message clair (FR-026, CA-2, D-026) ; « visible par le technicien » décochée par défaut pour le bon, cochée sinon, modifiable et journalisée (D-020, US2-5) ; bon joint plus tard à la même intervention avec sa référence, sans doublon (FR-025, US2-7) ; retrait : fichier effacé du disque, ligne et journal conservés (FR-028) ; échec pendant l'enregistrement → aucun fichier laissé sur le disque (cas limite « téléversement interrompu ») dans `tests/interventions/test_attachments.py`
+- [ ] T084 [P] [US2] Tests du service des fichiers : servis seulement par la vue, après contrôle (Bureau et Direction ; technicien 403 ; pièce retirée ou inconnue 404 ; rien sous `/media/`), type vérifié, `nosniff`, `no-store`, nom de fichier assaini (FR-027, SC-004) dans `tests/interventions/test_attachment_access.py`
+- [ ] T085 [P] [US2] Tests des réglages : `/reglages/` réservé à la Direction (Bureau et technicien 403), nom et logo (image de 2 Mo au plus) affichés en tête des pages, modifications journalisées (FR-052) dans `tests/core/test_site_settings.py`
+- [ ] T086 [P] [US2] Étendre le harnais CA-10 aux modèles de L1 (répertoire, demandes, pièces jointes et fichiers fictifs) ; `LAST_DEPLOYED` reste l'état de L0 jusqu'au déploiement de L1 (FR-017, SC-005) dans `tests/test_data_intact.py`
+
+### Tranche L1.2 — Implémentation
+
+- [ ] T087 [US2] Pièces jointes et leur migration selon data-model.md (Attachment.intervention, Attachment.file, Attachment.original_name, Attachment.content_type, Attachment.size, Attachment.sha256, Attachment.kind, Attachment.visible_to_field, Attachment.uploaded_by, Attachment.uploaded_at, Attachment.removed_at, Attachment.removed_by) : contrôle du contenu (PDF, images par Pillow) dans `apps/core/uploads.py`, ajout à la création et sur la fiche, service, visibilité et retrait dans `apps/interventions/views_attachments.py`
+- [ ] T088 [US2] Réglages selon data-model.md (SiteSettings.company_name, SiteSettings.logo) dans `apps/core/models.py`, écran `/reglages/` et logo dans `apps/core/views_settings.py`, nom et logo en tête par `apps/core/context_processors.py`
+- [ ] T089 [US2] E2E : bon PDF fictif joint à la création puis rendu visible, document retiré, fichier trop lourd ou d'un autre type refusé dans `tests/e2e/test_requests.py`
+- [ ] T090 [US2] Ouvrir la PR 6, revue GStack (`/gstack-review`), corriger, fusionner quand `CI Success` est vert ; résultat dans `docs/plans/current.md`
+
+### Mise en service de L1
+
+- [ ] T091 [US2] Déployer par le bouton (même image que la CI ; sauvegarde vérifiée et répétition de la migration par `fildeau`) ; vérifier `/healthz` (version) et que les nouveaux écrans répondent, sans lire de données ; passer `LAST_DEPLOYED` à l'état de L1 dans `tests/test_data_intact.py` ; preuves dans `docs/plans/current.md`
+- [ ] T092 [US2] Action humaine : JP essaie le parcours de L1 avec son compte Direction et des données d'essai inventées (aucune donnée réelle avant D-009, FR-054 et SC-006), et chronomètre une saisie téléphonique (SC-001) ; ce qu'il faut essayer est listé dans `docs/plans/current.md`
+
+**Checkpoint L1**: demande saisie avec pièces jointes et répertoire alimenté sur le dev partagé, déployée par le bouton après une sauvegarde vérifiée ; JP sait quoi essayer
 
 ---
 
@@ -161,8 +209,8 @@ Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` 
 
 **Independent Test**: planifier une intervention avec deux intervenants et la retrouver dans le planning de la semaine.
 
-- [ ] T068 [US3] Détailler les tâches de L2 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md`
-- [ ] T069 [US3] Affectations et rendez-vous selon data-model.md (Assignment.intervention, Assignment.worker, Assignment.assigned_by, Assignment.assigned_at, Intervention.appointment_start_date, Intervention.appointment_end_date, Intervention.appointment_slot, Intervention.start_time, Intervention.end_time) dans `apps/interventions/models.py`
+- [ ] T093 [US3] Détailler les tâches de L2 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (accès du technicien affecté aux pièces jointes visibles de ses interventions, FR-027, D-020 ; `/pieces-jointes/<id>/` passe alors en politique « field » contrôlée par objet)
+- [ ] T094 [US3] Affectations et rendez-vous selon data-model.md (Assignment.intervention, Assignment.worker, Assignment.assigned_by, Assignment.assigned_at, Intervention.appointment_start_date, Intervention.appointment_end_date, Intervention.appointment_slot, Intervention.start_time, Intervention.end_time) dans `apps/interventions/models.py`
 
 ---
 
@@ -172,8 +220,8 @@ Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` 
 
 **Independent Test**: un technicien saisit heures, matériel, une photo et un compte rendu puis termine en moins de 3 minutes (SC-002) ; tests négatifs CA-4.
 
-- [ ] T070 [US4] Détailler les tâches de L3 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (QA GStack au jalon ; tests négatifs FR-005 ; écrans en moins de 2 s sur 4G, SC-008 ; ajout à l'écran d'accueil, FR-050)
-- [ ] T071 [US4] Heures, matériel et compte rendu selon data-model.md (TimeEntry.intervention, TimeEntry.worker, TimeEntry.day, TimeEntry.start_time, TimeEntry.end_time, TimeEntry.duration_minutes, TimeEntry.entered_by, TimeEntry.created_at, MaterialLine.intervention, MaterialLine.quantity, MaterialLine.unit, MaterialLine.label, MaterialLine.added_by, MaterialLine.created_at, Intervention.report, Intervention.continue_reason_kind, Intervention.continue_reason) dans `apps/interventions/models.py`
+- [ ] T095 [US4] Détailler les tâches de L3 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (QA GStack au jalon ; tests négatifs FR-005 ; écrans en moins de 2 s sur 4G, SC-008 ; ajout à l'écran d'accueil, FR-050)
+- [ ] T096 [US4] Heures, matériel et compte rendu selon data-model.md (TimeEntry.intervention, TimeEntry.worker, TimeEntry.day, TimeEntry.start_time, TimeEntry.end_time, TimeEntry.duration_minutes, TimeEntry.entered_by, TimeEntry.created_at, MaterialLine.intervention, MaterialLine.quantity, MaterialLine.unit, MaterialLine.label, MaterialLine.added_by, MaterialLine.created_at, Intervention.report, Intervention.continue_reason_kind, Intervention.continue_reason) dans `apps/interventions/models.py`
 
 ---
 
@@ -183,8 +231,8 @@ Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` 
 
 **Independent Test**: 100 % des interventions terminées et non facturées figurent dans « À facturer », et aucune autre (SC-003).
 
-- [ ] T072 [US5] Détailler les tâches de L4 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (tests négatifs FR-005 : aucun prix ni donnée de facturation pour un technicien)
-- [ ] T073 [US5] Facturation et clôture selon data-model.md (Intervention.invoice_ref, Intervention.closing_reason, Intervention.status, Intervention.version) dans `apps/interventions/models.py` et `apps/interventions/services.py`
+- [ ] T097 [US5] Détailler les tâches de L4 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (tests négatifs FR-005 : aucun prix ni donnée de facturation pour un technicien)
+- [ ] T098 [US5] Facturation et clôture selon data-model.md (Intervention.invoice_ref, Intervention.closing_reason, Intervention.status, Intervention.version) dans `apps/interventions/models.py` et `apps/interventions/services.py`
 
 ---
 
@@ -194,15 +242,15 @@ Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` 
 
 **Independent Test**: les exports contiennent exactement la liste filtrée et le PDF tous les éléments prévus (SC-009).
 
-- [ ] T074 [US6] Détailler les tâches de L5 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (bibliothèques système de WeasyPrint dans l'image)
+- [ ] T099 [US6] Détailler les tâches de L5 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (bibliothèques système de WeasyPrint dans l'image)
 
 ---
 
 ## Phase 9: Polish & Cross-Cutting Concerns — clôture (L6, esquisse)
 
-- [ ] T075 Mettre à jour `docs/plans/current.md`, `docs/quality/bootstrap-report.md` et `docs/security/controls.md` avec l'état réel et les preuves de L0
-- [ ] T076 Avant les premières données réelles : copie des sauvegardes hors du serveur avec restauration testée (FR-013, D-009) et alertes par e-mail (FR-054), dans `deploy/` et `docs/operations/runbook.md`
-- [ ] T077 Parcours de démonstration, preuve de conservation après mise à jour, QA GStack et revue de sécurité (`cso`) avant l'ouverture au client, consignés dans `docs/plans/current.md`
+- [ ] T100 Mettre à jour `docs/plans/current.md`, `docs/quality/bootstrap-report.md` et `docs/security/controls.md` avec l'état réel et les preuves de L0
+- [ ] T101 Avant les premières données réelles : copie des sauvegardes hors du serveur avec restauration testée (FR-013, D-009) et alertes par e-mail (FR-054), dans `deploy/` et `docs/operations/runbook.md`
+- [ ] T102 Parcours de démonstration, preuve de conservation après mise à jour, QA GStack et revue de sécurité (`cso`) avant l'ouverture au client, consignés dans `docs/plans/current.md`
 
 ---
 
@@ -212,8 +260,9 @@ Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` 
 
 - **Setup (Phase 1)** → **Foundational (Phase 2)** → **US1 (Phase 3)**.
 - Dans US1 : tests de l'application (T010–T022) → implémentation (T023–T040) → T041–T043 (PR 1 fusionnée, `main` protégée) → serveur (T044–T046) → tests d'exploitation (T047–T050) → implémentation (T051–T057) → T058 (PR 2) → mise en service (T059–T064).
-- US2 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
-- Phase 9 : T075 à la fin de L0 ; T076 avant les premières données réelles ; T077 en L6.
+- Dans US2 : tests de L1.1 (T066–T074) → implémentation (T075–T081, T075 et T076 d'abord) → T082 (PR 5) → tests de L1.2 (T083–T086) → implémentation (T087–T089) → T090 (PR 6) → T091 (déploiement) → T092 (essai de JP).
+- US3 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
+- Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles ; T102 en L6.
 
 ### User Story Dependencies
 
@@ -231,6 +280,7 @@ Plan aligné le 11.12.2026 : le `Dockerfile` entre dans la PR 1 (le job `build` 
 - Tests de l'application : T010 à T022 (fichiers distincts).
 - Implémentation : T024, T030 à T035, T037, T038, T040 une fois T023 et T025 faits.
 - Tests d'exploitation : T047 à T050 ; T052, T055, T057 en parallèle de T053.
+- L1 : tests T066 à T074, puis T083 à T086 (fichiers distincts) ; T078 et T080 en parallèle de T079 une fois T075 à T077 faits.
 
 ---
 

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Corriger {{ building.street_line }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'directory:building' building.pk %}">← {{ building }}</a></p>
+  <h1>Corriger l'immeuble</h1>
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <button type="submit">Enregistrer</button>
+  </form>
+{% endblock %}

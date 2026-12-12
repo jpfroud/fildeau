@@ -212,6 +212,7 @@ Page de connexion servie en HTTPS sur le dev partagé ; CI verte sur `main` et `
 | Facturation future du registre GHCR (gratuit aujourd'hui, préavis d'un mois promis par GitHub) | Exécutions planifiées sans publication ; rétention des anciennes images au backlog |
 | Clé de déploiement compromise | Commande forcée (`deploy-entry`, `restrict`) n'acceptant qu'un digest du dépôt, utilisateur sans sudo, environnement GitHub limité à `main` ; rotation documentée |
 | Fin du support Django 5.2 (avril 2028) | Passage à la LTS suivante (6.2, prévue en 2027) inscrit au backlog technique |
+| Fichier de 20 Mo envoyé sur une connexion lente : gunicorn (travailleurs synchrones, délai de 60 s) peut couper la requête (analyse de L1, 12.12.2026) | Temps d'envoi mesuré en L1 ; en L3, quand les photos du terrain arrivent : tampon de requête dans Caddy ou travailleurs adaptés |
 
 ## Complexity Tracking
 

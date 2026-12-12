@@ -1,0 +1,9 @@
+{% if items %}
+<ul class="suggestion-list">
+  {% for item in items %}
+  <li><button type="button" class="suggestion" hx-get="{{ choose_url }}{{ item.pk }}" hx-target="#picker-{{ prefix }}" hx-swap="outerHTML">{{ item.label }}{% if item.hint %}<span class="hint"> · {{ item.hint }}</span>{% endif %}</button></li>
+  {% endfor %}
+</ul>
+{% elif empty %}
+<p class="hint">{{ empty }}</p>
+{% endif %}

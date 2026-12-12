@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Demandes{% endblock %}
+{% block content %}
+  <h1>Demandes</h1>
+  <p><a class="button" href="{% url 'interventions:create' %}">Nouvelle demande</a></p>
+  {% if page.object_list %}
+    <p class="hint">Les demandes urgentes d'abord, puis les plus anciennes.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Numéro</th>
+            <th scope="col">Lieu</th>
+            <th scope="col">Demandeur</th>
+            <th scope="col">Demande</th>
+            <th scope="col">Reçue le</th>
+            <th scope="col">Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for intervention in page.object_list %}
+            <tr>
+              <td class="number"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+              <td>{{ intervention.location.building.street_line }}<br><span class="hint">{{ intervention.location.place }}</span></td>
+              <td>{{ intervention.requester.name }}</td>
+              <td>{{ intervention.description|truncatechars:80 }}</td>
+              <td>{{ intervention.created_at|date:"d.m.Y" }}</td>
+              <td>{{ intervention.get_status_display }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page.has_other_pages %}
+      <nav class="pagination" aria-label="Pages">
+        {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Précédente</a>{% endif %}
+        <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivante →</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p>Aucune demande pour le moment.</p>
+  {% endif %}
+{% endblock %}

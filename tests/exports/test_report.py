@@ -268,14 +268,24 @@ def test_a_missing_photo_file_leaves_a_mention(done, company):
     assert kept.caption.startswith("Photo 1 · ")
 
 
-def test_a_broken_photo_file_leaves_a_mention(done, company):
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (_jpeg()[:400], "OSError"),
+        # Seuls JPEG, PNG et WebP sont essayés, comme à l'envoi : un GIF n'est jamais décodé.
+        (files.image_bytes("GIF", (40, 30)), "UnidentifiedImageError"),
+        (files.png_header(8_000, 6_000), "ImageTooLarge"),  # 48 millions de points
+    ],
+)
+def test_a_broken_photo_file_leaves_a_mention(done, company, content, reason, caplog):
     visible = Attachment.objects.get(
         intervention=done, kind="photo", visible_to_field=True, removed_at__isnull=True
     )
     with default_storage.open(visible.file.name, "wb") as stream:
-        stream.write(_jpeg()[:400])
+        stream.write(content)
     (kept,) = report.build(done, produced_at=PRODUCED).photos
     assert kept.image is None
+    assert f"laissée de côté (photo de la pièce jointe {visible.pk}, {reason})" in caplog.text
 
 
 def test_the_logo_is_given_as_png(done, company):
@@ -286,20 +296,56 @@ def test_the_logo_is_given_as_png(done, company):
 
 
 @pytest.mark.parametrize(
-    "content",
+    ("content", "reason"),
     [
-        b"",
-        b"pas une image",
-        files.png_header(8_000, 6_000),  # 48 millions de points : trop pour le décoder
-        files.png_header(50_000, 50_000),  # refusé par Pillow lui-même
+        (b"", "UnidentifiedImageError"),
+        (b"pas une image", "UnidentifiedImageError"),
+        (files.image_bytes("GIF", (40, 30)), "UnidentifiedImageError"),  # jamais décodé
+        # Plus de 16 millions de points (D-057) : écarté avant tout décodage.
+        (files.png_header(5_000, 4_000), "ImageTooLarge"),
+        (files.png_header(50_000, 50_000), "DecompressionBombError"),  # refusé par Pillow
     ],
 )
-def test_a_broken_logo_is_left_out(done, company, content):
+def test_a_broken_logo_is_left_out(done, company, content, reason, caplog):
     with default_storage.open(company.logo.name, "wb") as stream:
         stream.write(content)
     data = report.build(done, produced_at=PRODUCED)
+    assert f"image illisible, laissée de côté (logo, {reason})" in caplog.text
     assert data.logo is None
     assert data.company == "Sanitaires Fictifs Sàrl"
+
+
+def test_the_logo_is_decoded_once_per_process(done, company):
+    """D-057 : le logo réduit est gardé en mémoire ; deux rapports, un seul décodage."""
+    first = report.build(done, produced_at=PRODUCED).logo
+    second = report.build(done, produced_at=PRODUCED).logo
+    assert first is not None
+    assert second == first
+    info = report._logo.cache_info()
+    assert (info.misses, info.hits) == (1, 1)
+
+
+def test_a_new_logo_is_used_by_the_next_report(done, company):
+    """Un nouveau logo a un nouveau nom (D-029) : jamais l'ancien logo gardé en mémoire."""
+    report.build(done, produced_at=PRODUCED)
+    other = io.BytesIO()
+    Image.new("RGBA", (300, 300), (200, 30, 30, 255)).save(other, format="PNG")
+    SiteSettings.objects.filter(pk=1).update(logo=_stored(other.getvalue(), "png", "reglages"))
+    data = report.build(done, produced_at=PRODUCED)
+    with Image.open(io.BytesIO(data.logo)) as image:
+        assert image.size == (300, 300)
+
+
+def test_a_broken_logo_is_not_kept_in_memory(done, company):
+    """Une erreur n'est pas gardée : le logo réparé sous le même nom revient au rapport suivant."""
+    with default_storage.open(company.logo.name, "rb") as stream:
+        good = stream.read()
+    with default_storage.open(company.logo.name, "wb") as stream:
+        stream.write(b"pas une image")
+    assert report.build(done, produced_at=PRODUCED).logo is None
+    default_storage.delete(company.logo.name)
+    default_storage.save(company.logo.name, ContentFile(good))
+    assert report.build(done, produced_at=PRODUCED).logo is not None
 
 
 def test_a_company_without_logo_has_its_name_only(done, company):
@@ -412,6 +458,8 @@ def test_the_report_does_not_query_row_by_row(office, done, company, django_asse
 
 def test_the_detail_page_offers_the_report(office, done):
     page = office.get(f"/interventions/{done.number}/").content.decode()
-    assert f'<a class="button secondary" href="/interventions/{done.number}/rapport.pdf"' in page
+    # Un lien ordinaire : le serveur demande le téléchargement (Content-Disposition) ; si la
+    # session a pris fin, le navigateur affiche la connexion au lieu d'en faire un fichier.
+    assert f'<a class="button secondary" href="/interventions/{done.number}/rapport.pdf">' in page
     assert "Rapport PDF" in page
     assert "seules les photos visibles par le technicien" in page

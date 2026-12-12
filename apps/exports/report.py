@@ -5,17 +5,21 @@ nature « photo » visibles par le technicien et non retirées. Jamais : prix, r
 statut ou motif de facturation, motif d'annulation ou de « À poursuivre », journal, coordonnées
 des personnes, contact sur place, occupant, destinataire de la facture : ``pdf.Report`` n'a pas
 de place pour eux. Les photos sont décodées une à une et réduites ; une photo ou un logo
-illisible laisse une mention ou rien, jamais une erreur.
+illisible laisse une mention ou rien, jamais une erreur, et un avertissement dans les journaux
+techniques. Le logo réduit est gardé en mémoire : décodé une fois par processus (D-057).
 """
 
+import functools
 import io
 import logging
 from collections import defaultdict
 
+from django.core.files.storage import default_storage
 from django.utils import timezone
 from PIL import Image
 
-from apps.core.site_settings import current_settings
+from apps.core.site_settings import MAX_LOGO_PIXELS, current_settings
+from apps.core.uploads import IMAGES
 from apps.interventions.appointments import long_date
 from apps.interventions.models import AttachmentKind, duration_label
 from apps.interventions.planning import name_order
@@ -28,16 +32,27 @@ logger = logging.getLogger(__name__)
 PHOTO_LONGEST_SIDE = 1280
 PHOTO_QUALITY = 80
 LOGO_LONGEST_SIDE = 600
-# Au-delà, une image demanderait trop de mémoire au décodage (même limite que les photos, L3).
+# Au-delà, une photo demanderait trop de mémoire au décodage (même limite que les photos, L3) ;
+# le logo a sa propre limite, vérifiée dès l'envoi (MAX_LOGO_PIXELS, D-057).
 MAX_PIXELS = 40_000_000
+
+
+class ImageTooLarge(ValueError):
+    """Image écartée avant tout décodage : trop de points pour la mémoire du serveur."""
+
+
 UNREADABLE = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
 
 
-def _reduced(fieldfile, *, longest: int, transparent: bool) -> tuple[bytes, int, int] | None:
-    """Image réduite (JPEG, ou PNG qui garde la transparence) et ses dimensions ; ou None."""
-    with fieldfile.open("rb") as stream, Image.open(stream) as image:
-        if image.width * image.height > MAX_PIXELS:
-            return None
+def _reduced(stream, *, longest: int, transparent: bool, max_pixels: int) -> tuple[bytes, int, int]:
+    """Image réduite (JPEG, ou PNG qui garde la transparence) et ses dimensions.
+
+    Seuls JPEG, PNG et WebP sont essayés, comme à l'envoi : aucun autre décodeur de Pillow n'est
+    exposé. Lève une erreur de ``UNREADABLE`` si l'image ne peut pas être lue.
+    """
+    with Image.open(stream, formats=list(IMAGES)) as image:
+        if image.width * image.height > max_pixels:
+            raise ImageTooLarge(f"{image.width} × {image.height} points")
         image.draft("RGB", (longest, longest))  # JPEG : décodé directement plus petit
         keeps_alpha = transparent and (
             image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
@@ -52,17 +67,33 @@ def _reduced(fieldfile, *, longest: int, transparent: bool) -> tuple[bytes, int,
     return buffer.getvalue(), picture.width, picture.height
 
 
-def _readable(attachment_or_settings, fieldfile, **options):
+def _unreadable(what: str, error: Exception) -> None:
+    logger.warning(
+        "Rapport PDF : image illisible, laissée de côté (%s, %s).", what, type(error).__name__
+    )
+
+
+def _photo(attachment) -> tuple[bytes, int, int] | None:
     try:
-        return _reduced(fieldfile, **options)
+        with attachment.file.open("rb") as stream:
+            return _reduced(
+                stream, longest=PHOTO_LONGEST_SIDE, transparent=False, max_pixels=MAX_PIXELS
+            )
     except UNREADABLE as error:
-        logger.warning(
-            "Rapport PDF : image illisible (%s %s, %s).",
-            type(attachment_or_settings).__name__,
-            attachment_or_settings.pk,
-            type(error).__name__,
-        )
+        _unreadable(f"photo de la pièce jointe {attachment.pk}", error)
         return None
+
+
+@functools.lru_cache(maxsize=2)
+def _logo(name: str) -> bytes:
+    """Logo réduit, gardé en mémoire par nom de fichier : décodé une fois par processus, pas à
+    chaque rapport. Un nouveau logo a toujours un nouveau nom (nom généré, D-029) ; une erreur
+    n'est jamais gardée (``lru_cache`` ne retient que les résultats)."""
+    with default_storage.open(name, "rb") as stream:
+        logo, _, _ = _reduced(
+            stream, longest=LOGO_LONGEST_SIDE, transparent=True, max_pixels=MAX_LOGO_PIXELS
+        )
+    return logo
 
 
 def _company() -> tuple[str, bytes | None]:
@@ -71,8 +102,10 @@ def _company() -> tuple[str, bytes | None]:
         return "", None
     logo = None
     if settings.logo:
-        reduced = _readable(settings, settings.logo, longest=LOGO_LONGEST_SIDE, transparent=True)
-        logo = reduced[0] if reduced else None
+        try:
+            logo = _logo(settings.logo.name)
+        except UNREADABLE as error:
+            _unreadable("logo", error)
     return settings.company_name, logo
 
 
@@ -120,10 +153,7 @@ def _photos(intervention) -> tuple[pdf.Photo, ...]:
             f"Photo {number} · ajoutée le {added:%d.%m.%Y} par "
             f"{attachment.uploaded_by.display_name}"
         )
-        reduced = _readable(
-            attachment, attachment.file, longest=PHOTO_LONGEST_SIDE, transparent=False
-        )
-        photos.append(pdf.Photo(caption, *(reduced or (None, 0, 0))))
+        photos.append(pdf.Photo(caption, *(_photo(attachment) or (None, 0, 0))))
     return tuple(photos)
 
 

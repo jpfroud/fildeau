@@ -263,10 +263,14 @@ def test_the_export_does_not_query_row_by_row(office, many, django_assert_max_nu
 
 def test_the_screen_offers_both_exports_with_its_filters(office, world):
     page = office.get(TRACKING, {"demandeur": "Alpha", "page": "1"}).content.decode()
-    assert '<a class="button secondary" href="/exports/liste.xlsx?demandeur=Alpha"' in page
-    assert '<a class="button secondary" href="/exports/liste.csv?demandeur=Alpha"' in page
+    # Liens ordinaires (sans attribut download) : si la session a pris fin, la connexion
+    # s'affiche au lieu d'être enregistrée comme un fichier.
+    assert '<a class="button secondary" href="/exports/liste.xlsx?demandeur=Alpha">' in page
+    assert '<a class="button secondary" href="/exports/liste.csv?demandeur=Alpha">' in page
     assert "Exporter en tableur (.xlsx)" in page
     assert "Exporter en CSV" in page
+    # Le CSV est un format brut : Excel peut y lire un numéro comme une date (D-054).
+    assert "Pour Excel, préférez le tableur (.xlsx)" in page
     unfiltered = office.get(TRACKING).content.decode()
     assert 'href="/exports/liste.xlsx"' in unfiltered
 

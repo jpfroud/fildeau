@@ -9,7 +9,7 @@
     <a class="button{% if plannable %} secondary{% endif %}" href="{% url 'interventions:status' intervention.number %}">Statut et facturation</a>
     <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
     <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
-    <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}" download>Rapport PDF</a>
+    <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
   </div>
 
   {% if other_occupant %}

@@ -123,6 +123,6 @@ Toutes les nouvelles routes sont `office` (Bureau et Direction) et en lecture se
 | `/exports/liste.csv` | GET | office | Comme le tableur ; UTF-8 avec BOM, point-virgule, fins de ligne CRLF ; fichier `suivi-AAAA-MM-JJ.csv` (D-054) |
 | `/interventions/<numéro>/rapport.pdf` | GET | office | Rapport d'intervention A4, à tout statut : entreprise, numéro, demandeur, lieu, description, heures par intervenant et par jour, matériel, compte rendu, photos visibles par le technicien et non retirées ; jamais de prix ni de facturation ; fichier `rapport-AAAA-NNNN.pdf` (US6-2, FR-049, D-055) |
 
-La vue de suivi montre « Exporter en tableur (.xlsx) » et « Exporter en CSV » quand la liste est valide et non vide ; la fiche de la demande montre « Rapport PDF ».
+La vue de suivi montre « Exporter en tableur (.xlsx) » et « Exporter en CSV » quand la liste est valide et non vide, avec le conseil de préférer le tableur pour Excel (D-054) ; la fiche de la demande montre « Rapport PDF ». Ce sont des liens ordinaires : le serveur demande le téléchargement ; si la session a pris fin, le lien mène à la connexion.
 
 Tests négatifs exigés pour chaque route `office` et `direction` avec un compte technicien, et pour chaque route `field` avec un intervenant non affecté (CA-4).

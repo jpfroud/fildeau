@@ -8,12 +8,20 @@ n'est effacé qu'après la validation de la transaction.
 from django import forms
 from django.core.files.storage import default_storage
 from django.db import transaction
+from PIL import Image
 
 from .audit import record
 from .models import SiteSettings
 from .uploads import IMAGES, MEGABYTE, check_file, generated_name, save_upload
 
 MAX_LOGO_SIZE = 2 * MEGABYTE
+# Assez pour l'impression (4 000 × 4 000, par exemple), sans excès de mémoire quand le rapport
+# PDF le décode (D-057) ; un logo plus grand est refusé dès l'envoi, avec un message.
+MAX_LOGO_PIXELS = 16_000_000
+LOGO_TOO_LARGE = (
+    "Logo trop grand : 16 millions de points au plus (par exemple 4 000 × 4 000). "
+    "Réduisez l'image, puis envoyez-la de nouveau."
+)
 LOGO_FOLDER = "reglages"
 
 
@@ -30,7 +38,7 @@ class SiteSettingsForm(forms.Form):
     logo = forms.FileField(
         label="Logo",
         required=False,
-        help_text="Image PNG, JPEG ou WebP ; 2 Mo au plus.",
+        help_text="Image PNG, JPEG ou WebP ; 2 Mo et 16 millions de points au plus.",
         widget=forms.FileInput(attrs={"accept": ",".join(sorted(IMAGES.values()))}),
     )
     remove_logo = forms.BooleanField(label="Retirer le logo actuel", required=False)
@@ -42,10 +50,23 @@ class SiteSettingsForm(forms.Form):
         cleaned = super().clean()
         if logo := cleaned.get("logo"):
             try:
-                cleaned["checked_logo"] = check_file(logo, max_size=MAX_LOGO_SIZE, images_only=True)
+                checked = check_file(logo, max_size=MAX_LOGO_SIZE, images_only=True)
+                if _pixels(logo) > MAX_LOGO_PIXELS:
+                    raise forms.ValidationError(LOGO_TOO_LARGE)
+                cleaned["checked_logo"] = checked
             except forms.ValidationError as error:
                 self.add_error("logo", error)
         return cleaned
+
+
+def _pixels(uploaded) -> int:
+    """Nombre de points annoncé par l'en-tête d'une image déjà reconnue (jamais décodée)."""
+    uploaded.seek(0)
+    try:
+        with Image.open(uploaded, formats=list(IMAGES)) as image:
+            return image.width * image.height
+    finally:
+        uploaded.seek(0)
 
 
 def _journal(field: str, old_value: str, new_value: str, *, actor) -> None:

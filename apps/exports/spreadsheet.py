@@ -52,7 +52,7 @@ def csv_bytes(columns: Sequence[str], rows: Iterable[Sequence[Cell]]) -> bytes:
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
     writer.writerow([cell_text(column) for column in columns])
     writer.writerows([cell_text(value) for value in row] for row in rows)
-    return ("﻿" + buffer.getvalue()).encode("utf-8")
+    return ("\ufeff" + buffer.getvalue()).encode("utf-8")  # BOM : Excel lit l'UTF-8
 
 
 def _cell(sheet, value: Cell, *, wrapped: bool) -> WriteOnlyCell:

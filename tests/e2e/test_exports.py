@@ -207,4 +207,10 @@ def test_the_export_buttons_at_both_sizes(page: Page, screen: str, tmp_path):
     _accessible(page)
     _, content = _download(page, "Rapport PDF", tmp_path)
     assert content.startswith(b"%PDF-")
-    _logout(page)
+
+    # Session terminée entre-temps : le bouton mène à la connexion, jamais à un fichier HTML.
+    page.goto(f"{BASE_URL}/suivi/?q={number}")
+    page.context.clear_cookies()
+    page.get_by_role("link", name="Exporter en CSV", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/connexion/\?next=/exports/liste\.csv"))
+    expect(page.get_by_role("button", name="Se connecter")).to_be_visible()

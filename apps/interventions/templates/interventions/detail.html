@@ -21,6 +21,10 @@
     <dd>{{ intervention.appointment.label|default:"Pas encore planifiée" }}</dd>
     <dt>Intervenants</dt>
     <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
+    {% if intervention.continue_reason_kind %}
+      <dt>Motif de « À poursuivre »</dt>
+      <dd>{{ intervention.continue_reason_display }}</dd>
+    {% endif %}
     <dt>Demandeur</dt>
     <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a> <span class="hint">· {{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %} · {{ intervention.requester.phone }}{% endif %}</span></dd>
     <dt>Lieu</dt>
@@ -38,6 +42,56 @@
     <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a> <span class="hint">· {{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
   </dl>
 
+  {# Saisies du terrain (US4-10) : en lecture jusqu'au contrôle du bureau (L4). #}
+  <section aria-labelledby="heures">
+    <h2 id="heures">Heures</h2>
+    {% if hours %}
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Heures saisies sur le terrain</caption>
+          <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th></tr></thead>
+          <tbody>
+            {% for entry in hours %}
+              <tr><td>{{ entry.worker.display_name }}</td><td>{{ entry.day|date:"d.m.Y" }}</td><td>{{ entry.hours_label }}</td><td>{{ entry.entered_by.display_name }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table class="totals">
+          <caption>Total par intervenant</caption>
+          <tbody>
+            {% for worker, total in hour_totals %}
+              <tr><th scope="row">{{ worker.display_name }}</th><td>{{ total }}</td></tr>
+            {% endfor %}
+            <tr><th scope="row">Total</th><td>{{ hours_total }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>Aucune heure saisie.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="materiel">
+    <h2 id="materiel">Matériel</h2>
+    {% if material %}
+      <ul class="plain-list">{% for line in material %}<li>{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span></li>{% endfor %}</ul>
+    {% else %}
+      <p>Aucun matériel noté.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="compte-rendu">
+    <h2 id="compte-rendu">Compte rendu</h2>
+    {% if intervention.report %}
+      <p>{{ intervention.report|linebreaksbr }}</p>
+      {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
+    {% else %}
+      <p>Pas encore de compte rendu.</p>
+    {% endif %}
+  </section>
+
   <section aria-labelledby="pieces-jointes">
     <h2 id="pieces-jointes">Pièces jointes</h2>
     {% if attachments %}
@@ -51,7 +105,7 @@
           {% else %}
             <li>
               <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
-              <span class="hint">{{ attachment.get_kind_display }} · {{ attachment.size|filesizeformat }} · {% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+              <span class="hint">{{ attachment.get_kind_display }}{% if attachment.kind == "photo" %} · ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %} · {{ attachment.size|filesizeformat }} · {% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
               <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="visible" value="{{ attachment.visible_to_field|yesno:'0,1' }}">

@@ -1,0 +1,9 @@
+{# Retrait en deux gestes, sans JavaScript : « Retirer… », puis « Confirmer le retrait ». #}
+<details class="remove">
+  <summary>Retirer<span class="visually-hidden"> {{ label }}</span></summary>
+  <form method="post" action="{{ url }}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+    {% csrf_token %}
+    <button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> {{ label }}</span></button>
+    {% include "interventions/field/_send.html" %}
+  </form>
+</details>

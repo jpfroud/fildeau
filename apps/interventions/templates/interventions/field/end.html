@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Fin · Intervention {{ intervention.number }}{% endblock %}
+{% block content %}
+  {% include "interventions/field/_back.html" %}
+  <h1>Fin de l'intervention</h1>
+  <section aria-labelledby="recapitulatif">
+    <h2 id="recapitulatif">Récapitulatif</h2>
+    <dl class="details">
+      <dt>Heures</dt>
+      <dd>{{ hours_total }}</dd>
+      <dt>Matériel</dt>
+      {# En français, 0 et 1 prennent le singulier. #}
+      <dd>{{ material_count }} ligne{% if material_count > 1 %}s{% endif %}</dd>
+      <dt>Photos</dt>
+      <dd>{{ photo_count }}</dd>
+      <dt>Compte rendu</dt>
+      <dd>{% if intervention.report %}{{ intervention.report|linebreaksbr }}{% else %}Vide{% endif %}</dd>
+    </dl>
+  </section>
+  {% if warnings %}
+    <div class="notice" role="note">
+      <ul class="plain-list">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{% url 'field:end' intervention.number %}" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+    {% csrf_token %}
+    {% include "interventions/field/_errors.html" with form=finish_form %}
+    {{ finish_form.token }}
+    <input type="hidden" name="outcome" value="terminee">
+    <p>Tout est fait : ensuite, plus rien ne se modifie.</p>
+    {% include "interventions/field/_send.html" %}
+    <div class="actions"><button type="submit">Intervention terminée</button></div>
+  </form>
+
+  <form method="post" action="{% url 'field:end' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+    {% csrf_token %}
+    <fieldset class="section">
+      <legend>À poursuivre</legend>
+      <p class="hint">Il faut revenir : le bureau reprogrammera l'intervention.</p>
+      {% include "interventions/field/_errors.html" with form=continue_form %}
+      {{ continue_form.token }}
+      <input type="hidden" name="outcome" value="a_poursuivre">
+      <div class="field{% if continue_form.kind.errors %} has-error{% endif %}">{{ continue_form.kind.as_field_group }}</div>
+      <div class="field{% if continue_form.reason.errors %} has-error{% endif %}">{{ continue_form.reason.as_field_group }}</div>
+      {% include "interventions/field/_send.html" %}
+      <div class="actions"><button type="submit" class="secondary">Mettre « À poursuivre »</button></div>
+    </fieldset>
+  </form>
+{% endblock %}

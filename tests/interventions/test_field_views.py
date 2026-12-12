@@ -1,4 +1,4 @@
-"""Écrans de l'intervenant en L2 : son planning et ses interventions, en lecture (T118).
+"""Écrans de l'intervenant en L2 : sa semaine et ses interventions, en lecture (T118).
 
 FR-004, FR-005, CA-4, SC-004, D-031 : seulement les interventions qui lui sont affectées, à
 partir de « Planifiée » ; jamais le demandeur, la facturation, la référence du bon ni un
@@ -111,7 +111,7 @@ def test_detail_lists_only_the_visible_attachments(field, bureau, assigned):
     "status", ["en_cours", "a_poursuivre", "terminee", "facturee", "non_facturable"]
 )
 def test_later_statuses_stay_visible_without_billing(field, assigned, status):
-    Intervention.objects.filter(pk=assigned.pk).update(status=status)
+    factories.force_status(assigned, status)
     response = field.get(_detail(assigned))
     assert response.status_code == 200
     page = response.content.decode()
@@ -156,7 +156,7 @@ def test_my_planning_shows_my_week_only(field, bureau, technicien, technicien_b,
     )
     someone_else = factories.planned(bureau, [technicien_b], MONDAY)
     next_week = factories.planned(bureau, [technicien], date(2026, 12, 21))
-    page = field.get(reverse("field:planning"), {"semaine": "2026-12-16"}).content.decode()
+    page = field.get(reverse("field:week"), {"semaine": "2026-12-16"}).content.decode()
     assert "Semaine du 14.12.2026 au 20.12.2026" in page
     assert _detail(assigned) in page
     assert _detail(later) in page
@@ -169,7 +169,7 @@ def test_my_planning_shows_my_week_only(field, bureau, technicien, technicien_b,
 
 
 def test_empty_week_says_so(field):
-    page = field.get(reverse("field:planning"), {"semaine": "2026-12-14"}).content.decode()
+    page = field.get(reverse("field:week"), {"semaine": "2026-12-14"}).content.decode()
     assert "Aucune intervention prévue cette semaine." in page
 
 
@@ -197,6 +197,6 @@ def test_direction_on_the_field_sees_only_their_own(login_client, make_user, bur
     client = login_client(boss)
     assert client.get(_detail(own)).status_code == 200
     assert client.get(_detail(assigned)).status_code == 404
-    page = client.get(reverse("field:planning"), {"semaine": "2026-12-14"}).content.decode()
+    page = client.get(reverse("field:week"), {"semaine": "2026-12-14"}).content.decode()
     assert own.number in page
     assert assigned.number not in page

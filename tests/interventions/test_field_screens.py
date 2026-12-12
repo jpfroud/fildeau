@@ -1,0 +1,652 @@
+"""Écrans du terrain en L3 : Mon planning, fiche, heures, matériel, photos, compte rendu, fin.
+
+T131 ; US4-1 à US4-11, FR-035 à FR-040, FR-050, SC-008, D-035 à D-042. Les dates suivent le
+jour réel du serveur (Zurich) : les heures se saisissent entre la création et aujourd'hui.
+"""
+
+import io
+import re
+import uuid
+from datetime import timedelta
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
+
+from apps.interventions import attachments, fieldwork, planning
+from apps.interventions.models import (
+    Assignment,
+    Attachment,
+    Intervention,
+    MaterialLine,
+    Status,
+    TimeEntry,
+)
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile"
+ANDROID = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+HEIC = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64
+# Requêtes à la base par écran : bornées, pour les 2 s sur 4G (SC-008, D-042).
+MAX_QUERIES = 16
+
+
+@pytest.fixture(autouse=True)
+def media(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path / "media"
+    return settings.MEDIA_ROOT
+
+
+@pytest.fixture
+def today():
+    return timezone.localdate()
+
+
+@pytest.fixture
+def field(login_client, technicien):
+    return login_client(technicien)
+
+
+@pytest.fixture
+def planned(bureau, technicien, technicien_b, today):
+    """Intervention d'aujourd'hui, le matin, à deux, avec un contact qui a un téléphone."""
+    return factories.planned(
+        bureau,
+        [technicien, technicien_b],
+        today,
+        onsite_contact=factories.person(name="Camille Contact", phone="000 222 22 22"),
+        onsite_contact_role="occupant",
+    )
+
+
+def _url(name, intervention, *args):
+    return reverse(f"field:{name}", args=[intervention.number, *args])
+
+
+def _token():
+    return str(uuid.uuid4())
+
+
+def _post(client, name, intervention, data=None, *, htmx=False, args=(), **extra):
+    data = {"token": _token(), **(data or {})}
+    if htmx:
+        extra["HTTP_HX_REQUEST"] = "true"
+    return client.post(_url(name, intervention, *args), data, **extra)
+
+
+def _page(response):
+    return response.content.decode()
+
+
+def _messages(client, response):
+    """Messages affichés après la redirection."""
+    return _page(client.get(response.url))
+
+
+def _status(intervention):
+    intervention.refresh_from_db()
+    return intervention.status
+
+
+# Mon planning -------------------------------------------------------------------------------
+
+
+def test_my_planning_lists_today_upcoming_and_unfinished(
+    field, bureau, technicien, technicien_b, planned, today
+):
+    tomorrow = factories.planned(bureau, [technicien], today + timedelta(days=1))
+    later = factories.planned(bureau, [technicien], today + timedelta(days=9), "apres_midi")
+    late = factories.planned(bureau, [technicien], today - timedelta(days=1))
+    done = factories.planned(bureau, [technicien], today - timedelta(days=2))
+    Intervention.objects.filter(pk=done.pk).update(status=Status.TERMINEE)
+    someone_else = factories.planned(bureau, [technicien_b], today)
+    page = _page(field.get(reverse("field:planning")))
+    sections = re.split(r"<h2[^>]*>", page)
+    today_part = next(s for s in sections if s.startswith("Aujourd'hui"))
+    upcoming_part = next(s for s in sections if s.startswith("À venir"))
+    late_part = next(s for s in sections if s.startswith("Pas encore terminées"))
+    assert planned.number in today_part
+    assert f"Matin · {planned.number}" in today_part
+    assert tomorrow.number in upcoming_part and later.number in upcoming_part
+    assert upcoming_part.index(tomorrow.number) < upcoming_part.index(later.number)
+    assert late.number in late_part
+    assert done.number not in page
+    assert someone_else.number not in page
+    assert f'href="{reverse("field:week")}"' in page
+
+
+def test_upcoming_is_limited(field, bureau, technicien, today, monkeypatch):
+    monkeypatch.setattr(planning, "UPCOMING", 2)
+    numbers = [
+        factories.planned(bureau, [technicien], today + timedelta(days=n)).number for n in (3, 1, 2)
+    ]
+    page = _page(field.get(reverse("field:planning")))
+    assert numbers[1] in page and numbers[2] in page
+    assert numbers[0] not in page
+
+
+def test_status_is_shown_without_billing(field, planned):
+    Intervention.objects.filter(pk=planned.pk).update(status=Status.FACTUREE)
+    page = _page(field.get(reverse("field:planning")))
+    assert "Terminée" in page
+    assert "Factur" not in page
+
+
+def test_home_of_a_field_worker_is_my_planning(field, planned):
+    page = _page(field.get("/"))
+    assert "Bonjour Tom" in page
+    assert "Aujourd'hui" in page
+    assert f"Matin · {planned.number}" in page
+
+
+def test_nothing_planned(field):
+    page = _page(field.get(reverse("field:planning")))
+    assert "Rien de prévu aujourd'hui." in page
+    assert "Rien de prévu pour l'instant." in page
+    assert "Pas encore terminées" not in page
+
+
+# Fiche --------------------------------------------------------------------------------------
+
+
+def test_detail_offers_the_actions_while_open(field, planned):
+    page = _page(field.get(_url("detail", planned)))
+    assert f'action="{_url("start", planned)}"' in page
+    for name in ("hours", "material", "photos", "report", "end"):
+        assert f'href="{_url(name, planned)}"' in page, name
+    assert 'href="tel:0002222222"' in page
+    assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
+
+
+def test_route_opens_apple_maps_on_an_iphone(login_client, technicien, planned):
+    page = _page(login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=IPHONE))
+    assert "https://maps.apple.com/?daddr=" in page
+    assert "google.com/maps" not in page
+    android = login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=ANDROID)
+    assert "google.com/maps" in _page(android)
+
+
+def test_detail_shows_what_was_entered(field, technicien, technicien_b, planned, today):
+    fieldwork.record_hours(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=today,
+        workers=[technicien, technicien_b],
+        duration_minutes=90,
+    )
+    fieldwork.add_material(
+        planned, actor=technicien_b, token=uuid.uuid4(), quantity=2, unit="pce", label="Joint"
+    )
+    planned.refresh_from_db()
+    fieldwork.save_report(
+        planned,
+        actor=technicien_b,
+        token=uuid.uuid4(),
+        text="Joint changé.",
+        base=fieldwork.fingerprint(""),
+    )
+    page = _page(field.get(_url("detail", planned)))
+    assert "1 h 30" in page
+    assert "Lou Lavabo" in page
+    assert "saisi par Tom Terrain" in page
+    assert "2 pce · Joint" in page
+    assert "Joint changé." in page
+    assert "modifié par Lou Lavabo" in page
+
+
+# Démarrer et heures -------------------------------------------------------------------------
+
+
+def test_start_then_finish_prefills_the_hours(field, technicien, planned):
+    response = _post(field, "start", planned)
+    assert response.status_code == 302
+    assert response.url == _url("detail", planned)
+    assert _status(planned) == Status.EN_COURS
+    started = Assignment.objects.get(intervention=planned, worker=technicien).started_at
+    page = _messages(field, response)
+    assert f"démarrée à {timezone.localtime(started):%H:%M}" in page
+    assert f'href="{_url("hours", planned)}?terminer=1"' in page
+    form = _page(field.get(_url("hours", planned), {"terminer": "1"}))
+    assert f'value="{timezone.localtime(started):%H:%M}"' in form
+    assert 'name="from_timer"' in form
+
+
+def test_htmx_success_redirects_by_header(field, planned, today):
+    data = {"day": today.isoformat(), "start_time": "08:00", "end_time": "09:30"}
+    data["workers"] = [planned.assignments.get(worker__last_name="Terrain").worker_id]
+    response = _post(field, "hours", planned, data, htmx=True)
+    assert response.status_code == 200
+    assert response["HX-Redirect"] == _url("detail", planned)
+    assert TimeEntry.objects.get(intervention=planned).minutes == 90
+
+
+def test_invalid_hours_keep_the_input(field, technicien, planned, today):
+    data = {"day": today.isoformat(), "start_time": "10:00", "end_time": "09:00"}
+    response = _post(field, "hours", planned, {**data, "workers": [technicien.pk]}, htmx=True)
+    assert response.status_code == 200
+    assert "HX-Redirect" not in response
+    page = _page(response)
+    assert "La fin doit suivre le début." in page
+    assert 'value="10:00"' in page and 'value="09:00"' in page
+    assert not TimeEntry.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        ({"start_time": "08:00"}, "début et la fin"),
+        ({"duration": "1:30", "start_time": "08:00", "end_time": "09:00"}, "pas les deux"),
+        ({}, "Indiquez le début et la fin, ou une durée."),
+        ({"duration": "abc"}, "Durée"),
+        ({"duration": "25"}, "24 heures"),
+        # Exposants démesurés : refusés avant tout calcul, sans erreur 500 (revue de la PR 11).
+        ({"duration": "1e999999"}, "Durée : entre 1 minute et 24 heures."),
+        ({"duration": "-1e999999"}, "Durée : entre 1 minute et 24 heures."),
+    ],
+)
+def test_hours_form_explains_mistakes(field, technicien, planned, today, data, expected):
+    payload = {"day": today.isoformat(), "workers": [technicien.pk], **data}
+    page = _page(_post(field, "hours", planned, payload))
+    assert expected in page
+    assert not TimeEntry.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("typed", "minutes"), [("1:30", 90), ("1,5", 90), ("2", 120), ("0:45", 45)]
+)
+def test_duration_can_be_typed_in_several_ways(field, technicien, planned, today, typed, minutes):
+    payload = {"day": today.isoformat(), "workers": [technicien.pk], "duration": typed}
+    assert _post(field, "hours", planned, payload).status_code == 302
+    assert TimeEntry.objects.get().minutes == minutes
+
+
+def test_hours_for_a_colleague_then_removed(field, technicien, technicien_b, planned, today):
+    payload = {
+        "day": today.isoformat(),
+        "start_time": "08:00",
+        "end_time": "10:00",
+        "workers": [technicien.pk, technicien_b.pk],
+    }
+    _post(field, "hours", planned, payload)
+    assert TimeEntry.objects.filter(intervention=planned).count() == 2
+    page = _page(field.get(_url("hours", planned)))
+    colleague = TimeEntry.objects.get(worker=technicien_b)
+    remove = _url("hours_remove", planned, colleague.pk)
+    assert f'action="{remove}"' in page
+    response = field.post(remove)
+    assert response.status_code == 302
+    colleague.refresh_from_db()
+    assert colleague.is_removed
+    assert "Heures retirées." in _messages(field, response)
+
+
+# Matériel -----------------------------------------------------------------------------------
+
+
+def test_material_with_suggestions(field, bureau, technicien, technicien_b, planned, today):
+    other = factories.planned(bureau, [technicien], today)
+    for intervention in (other, planned):
+        fieldwork.add_material(
+            intervention,
+            actor=technicien_b if intervention == planned else technicien,
+            token=uuid.uuid4(),
+            quantity=1,
+            unit="pce",
+            label="Siphon PVC 40",
+        )
+    page = _page(field.get(_url("material", planned)))
+    assert '<option value="Siphon PVC 40">' in page
+    assert 'inputmode="decimal"' in page
+    response = _post(field, "material", planned, {"quantity": "1,5", "unit": "m", "label": "Tube"})
+    assert response.status_code == 302
+    line = MaterialLine.objects.get(label="Tube")
+    assert (str(line.quantity), line.unit, line.added_by) == ("1.50", "m", technicien)
+
+
+@pytest.mark.parametrize(("quantity", "expected"), [("0", "plus grande que 0"), ("abc", "nombre")])
+def test_material_mistakes_keep_the_input(field, planned, quantity, expected):
+    response = _post(
+        field, "material", planned, {"quantity": quantity, "unit": "pce", "label": "Té"}
+    )
+    page = _page(response)
+    assert expected in page
+    assert 'value="Té"' in page
+    assert not MaterialLine.objects.exists()
+
+
+def test_own_material_is_removed(field, technicien, planned):
+    _post(field, "material", planned, {"quantity": "2", "unit": "pce", "label": "Joint"})
+    line = MaterialLine.objects.get()
+    response = field.post(_url("material_remove", planned, line.pk))
+    assert response.status_code == 302
+    line.refresh_from_db()
+    assert line.is_removed
+
+
+# Photos -------------------------------------------------------------------------------------
+
+
+def _jpeg(name="photo.jpg", size=(64, 48)):
+    buffer = io.BytesIO()
+    Image.new("RGB", size, "white").save(buffer, format="JPEG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
+
+
+def test_photo_inputs_for_the_camera_and_the_gallery(field, planned):
+    page = _page(field.get(_url("photos", planned)))
+    assert re.search(r'<input[^>]*name="camera"[^>]*capture="environment"', page)
+    assert re.search(r'<input[^>]*name="gallery"[^>]*multiple', page)
+    assert 'accept="image/jpeg,' in page
+    assert 'enctype="multipart/form-data"' in page
+
+
+def test_photos_from_the_camera_and_the_gallery(field, technicien, planned):
+    data = {"camera": _jpeg("camera.jpg"), "gallery": [_jpeg("a.jpg"), _jpeg("b.jpg")]}
+    response = _post(field, "photos", planned, data)
+    assert response.status_code == 302
+    added = Attachment.objects.filter(intervention=planned, kind="photo")
+    assert sorted(a.original_name for a in added) == ["a.jpg", "b.jpg", "camera.jpg"]
+    assert "3 photos ajoutées." in _messages(field, response)
+
+
+def test_heic_photo_is_refused_with_advice(field, planned):
+    data = {"gallery": [SimpleUploadedFile("IMG_0005.HEIC", HEIC), _jpeg()]}
+    page = _page(_post(field, "photos", planned, data))
+    assert "IMG_0005.heic" in page and "HEIC" in page
+    assert not Attachment.objects.exists()
+
+
+def test_at_most_ten_photos_at_once(field, planned):
+    data = {"gallery": [_jpeg(f"{n}.jpg") for n in range(11)]}
+    assert "10 photos au plus" in _page(_post(field, "photos", planned, data))
+    assert "Choisissez au moins une photo." in _page(_post(field, "photos", planned, {}))
+    assert not Attachment.objects.exists()
+
+
+def test_own_photo_is_removed(field, technicien, planned, django_capture_on_commit_callbacks):
+    _post(field, "photos", planned, {"camera": _jpeg()})
+    photo = Attachment.objects.get()
+    page = _page(field.get(_url("photos", planned)))
+    assert f'action="{_url("photo_remove", planned, photo.pk)}"' in page
+    assert reverse("attachments:serve", args=[photo.pk]) in page
+    with django_capture_on_commit_callbacks(execute=True):
+        response = field.post(_url("photo_remove", planned, photo.pk))
+    assert response.status_code == 302
+    photo.refresh_from_db()
+    assert photo.is_removed
+
+
+def test_a_photo_hidden_by_the_office_is_gone_from_the_field(field, bureau, planned):
+    """Le bureau masque une photo du terrain (D-020) : ni montrée, ni comptée, ni retirable par
+    son auteur (FR-027 ; revue de la PR 11)."""
+    _post(field, "photos", planned, {"camera": _jpeg("cachee.jpg")})
+    photo = Attachment.objects.get()
+    attachments.set_visibility(photo, False, actor=bureau)
+    assert "cachee.jpg" not in _page(field.get(_url("photos", planned)))
+    assert re.search(r"<dt>Photos</dt>\s*<dd>0</dd>", _page(field.get(_url("end", planned))))
+    response = field.post(_url("photo_remove", planned, photo.pk))
+    assert response.status_code == 404
+    photo.refresh_from_db()
+    assert not photo.is_removed
+
+
+# Compte rendu -------------------------------------------------------------------------------
+
+
+def test_report_is_saved(field, technicien, planned):
+    page = _page(field.get(_url("report", planned)))
+    base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)
+    response = _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    assert response.status_code == 302
+    planned.refresh_from_db()
+    assert planned.report == "Fuite réparée."
+
+
+def test_simultaneous_report_keeps_my_text(field, technicien_b, planned):
+    page = _page(field.get(_url("report", planned)))
+    base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)
+    planned.refresh_from_db()
+    fieldwork.save_report(
+        planned, actor=technicien_b, token=uuid.uuid4(), text="Version de Lou.", base=base
+    )
+    response = _post(field, "report", planned, {"text": "Ma version.", "base": base})
+    assert response.status_code == 200
+    page = _page(response)
+    assert "rien n&#x27;est enregistré" in page
+    assert "Version de Lou." in page and "Lou Lavabo" in page
+    assert "Ma version.</textarea>" in page
+    planned.refresh_from_db()
+    assert planned.report == "Version de Lou."
+    # La nouvelle empreinte est proposée : un second envoi enregistre le texte repris.
+    new_base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)
+    assert new_base == fieldwork.fingerprint("Version de Lou.")
+
+
+# Fin de l'intervention ----------------------------------------------------------------------
+
+
+def test_end_page_warns_then_finishes(field, planned):
+    page = _page(field.get(_url("end", planned)))
+    assert "Aucune heure n&#x27;est saisie." in page
+    assert "Le compte rendu est vide." in page
+    response = _post(field, "end", planned, {"outcome": "terminee"})
+    assert response.status_code == 302
+    assert _status(planned) == Status.TERMINEE
+    detail = _messages(field, response)
+    assert f"Intervention {planned.number} terminée." in detail
+    assert _url("hours", planned) not in detail
+    assert _url("start", planned) not in detail
+    assert "vous ne pouvez plus la modifier" in detail
+
+
+def test_end_page_names_a_colleague_who_started_without_hours(
+    field, technicien, technicien_b, planned, today
+):
+    """« Terminée » efface les démarrages de tous : celui d'un collègue qui n'a pas saisi ses
+    heures est signalé, sans rien empêcher (D-035 ; revue de la PR 11)."""
+    fieldwork.start(planned, actor=technicien_b, token=uuid.uuid4())
+    fieldwork.record_hours(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=today,
+        workers=[technicien],
+        duration_minutes=60,
+    )
+    started = Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
+    page = _page(field.get(_url("end", planned)))
+    assert (
+        f"Lou Lavabo a démarré à {timezone.localtime(started):%H:%M} sans saisir ses heures" in page
+    )
+    assert "Vous avez démarré" not in page
+    assert _post(field, "end", planned, {"outcome": "terminee"}).status_code == 302
+
+
+def test_end_page_counts_material_lines_in_french(field, technicien, planned):
+    """« 0 ligne » et « 1 ligne », mais « 2 lignes » (QA de L3, ISSUE-002)."""
+    for count in (0, 1, 2):
+        page = _page(field.get(_url("end", planned)))
+        expected = f"{count} ligne" + ("s" if count > 1 else "")
+        assert f"<dd>{expected}</dd>" in page
+        fieldwork.add_material(
+            planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label="Joint"
+        )
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        ({}, "Choisissez le motif."),
+        ({"kind": "autre", "reason": ""}, "Précisez le motif."),
+    ],
+)
+def test_to_continue_needs_a_reason(field, planned, data, expected):
+    page = _page(_post(field, "end", planned, {"outcome": "a_poursuivre", **data}))
+    assert expected in page
+    assert _status(planned) == Status.PLANIFIEE
+
+
+def test_to_continue_with_a_reason(field, planned):
+    data = {"outcome": "a_poursuivre", "kind": "acces_impossible", "reason": "Porte fermée"}
+    response = _post(field, "end", planned, data)
+    assert _status(planned) == Status.A_POURSUIVRE
+    detail = _messages(field, response)
+    assert "Accès impossible : Porte fermée" in detail
+
+
+WRITES = ["start", "hours", "material", "photos", "report", "end"]
+
+
+@pytest.mark.parametrize("name", WRITES)
+def test_nothing_is_editable_after_the_end(field, technicien, planned, today, name):
+    _post(field, "material", planned, {"quantity": "1", "unit": "pce", "label": "Joint"})
+    _post(field, "end", planned, {"outcome": "terminee"})
+    before = (TimeEntry.objects.count(), MaterialLine.objects.count())
+    if name != "start":
+        response = field.get(_url(name, planned))
+        assert response.status_code == 302
+        assert response.url == _url("detail", planned)
+    data = {
+        "day": today.isoformat(),
+        "duration": "1",
+        "workers": [technicien.pk],
+        "quantity": "1",
+        "unit": "pce",
+        "label": "Té",
+        "text": "Encore",
+        "base": fieldwork.fingerprint(""),
+        "outcome": "a_poursuivre",
+        "kind": "autre",
+        "reason": "Texte",
+        "camera": _jpeg(),
+    }
+    response = _post(field, name, planned, data)
+    assert response.status_code == 302
+    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    assert (TimeEntry.objects.count(), MaterialLine.objects.count()) == before
+    assert not Attachment.objects.exists()
+    assert _status(planned) == Status.TERMINEE
+    line = MaterialLine.objects.get()
+    field.post(_url("material_remove", planned, line.pk))
+    line.refresh_from_db()
+    assert not line.is_removed
+
+
+def test_a_resent_form_says_already_recorded(field, technicien, planned, today):
+    data = {
+        "token": _token(),
+        "day": today.isoformat(),
+        "duration": "1",
+        "workers": [technicien.pk],
+    }
+    field.post(_url("hours", planned), data)
+    response = field.post(_url("hours", planned), data)
+    assert response.status_code == 302
+    assert "Déjà enregistré" in _messages(field, response)
+    assert TimeEntry.objects.count() == 1
+
+
+# Envoi par HTMX et réseau faible (D-040) ----------------------------------------------------
+
+
+REFUSED = [
+    ("hours", {"start_time": "10:00", "end_time": "09:00"}),
+    ("material", {"quantity": "0", "unit": "pce", "label": "Joint"}),
+    ("photos", {}),
+    ("report", {"text": "Ma version.", "base": "0" * 64}),
+    ("end", {"outcome": "a_poursuivre"}),
+]
+
+
+@pytest.mark.parametrize(("name", "data"), REFUSED)
+def test_a_refused_send_keeps_the_address(field, planned, name, data):
+    """HTMX 2.0.10 ignore hx-push-url="false" sur un formulaire « boosté » : sans l'en-tête,
+    un envoi refusé ajoute l'adresse du formulaire à l'historique et perd « ?terminer=1 »
+    (QA de L3)."""
+    response = _post(field, name, planned, data, htmx=True)
+    assert response.status_code == 200
+    assert "HX-Redirect" not in response
+    assert response["HX-Push-Url"] == "false"
+    assert "HX-Push-Url" not in _post(field, name, planned, data)
+
+
+@pytest.mark.parametrize("name", WRITES[1:])
+def test_field_forms_are_sent_by_htmx_with_a_message_on_failure(field, planned, name):
+    page = _page(field.get(_url(name, planned)))
+    assert 'hx-boost="true"' in page
+    assert "data-send-error" in page
+    assert 'name="token"' in page
+    assert "core/field.js" in page
+
+
+def test_field_script_is_served_and_needs_no_eval():
+    from django.contrib.staticfiles import finders
+
+    script = open(finders.find("core/field.js"), encoding="utf-8").read()  # noqa: SIM115
+    assert "htmx:sendError" in script and "htmx:timeout" in script
+    assert "eval(" not in script and "innerHTML" not in script
+
+
+# Écran d'accueil du téléphone (FR-050, D-041) -----------------------------------------------
+
+
+def test_pages_point_to_the_manifest_and_the_touch_icon(client, field):
+    for page in (_page(client.get(reverse("accounts:login"))), _page(field.get("/"))):
+        assert re.search(
+            r'<link rel="manifest" href="/static/core/manifest[^"]*\.webmanifest">', page
+        )
+        assert re.search(r'<link rel="apple-touch-icon" href="/static/core/icons/apple-touch', page)
+        assert '<meta name="apple-mobile-web-app-title" content="Fildeau">' in page
+
+
+def test_manifest_and_icons_are_complete():
+    import json
+
+    from django.contrib.staticfiles import finders
+
+    with open(finders.find("core/manifest.webmanifest"), encoding="utf-8") as source:
+        manifest = json.load(source)
+    assert manifest["name"] == "Fildeau" and manifest["lang"] == "fr"
+    assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
+    sizes = {"icons/icon-192.png": (192, 192), "icons/icon-512.png": (512, 512)}
+    assert {icon["src"] for icon in manifest["icons"]} == set(sizes)
+    for name, size in {**sizes, "icons/apple-touch-icon.png": (180, 180)}.items():
+        with Image.open(finders.find(f"core/{name}")) as icon:
+            assert icon.format == "PNG" and icon.size == size
+            assert icon.mode == "RGB"  # opaque : iOS remplirait la transparence de noir
+
+
+# Écrans légers (SC-008, D-042) --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["detail", *WRITES[1:]])
+def test_each_screen_reads_few_queries(
+    field, technicien, planned, today, name, django_assert_max_num_queries
+):
+    fieldwork.record_hours(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=today,
+        workers=[technicien],
+        duration_minutes=60,
+    )
+    fieldwork.add_material(
+        planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label="Joint"
+    )
+    with django_assert_max_num_queries(MAX_QUERIES):
+        assert field.get(_url(name, planned)).status_code == 200
+
+
+def test_planning_reads_few_queries(
+    field, bureau, technicien, today, django_assert_max_num_queries
+):
+    for offset in range(-2, 6):
+        factories.planned(bureau, [technicien], today + timedelta(days=offset))
+    with django_assert_max_num_queries(MAX_QUERIES):
+        assert field.get(reverse("field:planning")).status_code == 200

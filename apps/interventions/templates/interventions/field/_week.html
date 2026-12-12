@@ -1,8 +1,8 @@
 {# Semaine de l'intervenant, jour par jour (D-031) : jamais de demandeur ni de facturation. #}
 <nav class="week-nav" aria-label="Semaines">
-  <a href="{% url 'field:planning' %}?semaine={{ field_week.previous|date:'Y-m-d' }}">← Semaine précédente</a>
+  <a href="{% url 'field:week' %}?semaine={{ field_week.previous|date:'Y-m-d' }}">← Semaine précédente</a>
   <strong>{{ field_week.label }}</strong>
-  <a href="{% url 'field:planning' %}?semaine={{ field_week.next|date:'Y-m-d' }}">Semaine suivante →</a>
+  <a href="{% url 'field:week' %}?semaine={{ field_week.next|date:'Y-m-d' }}">Semaine suivante →</a>
 </nav>
 {% for day in field_week.days %}
   <{{ day_heading }} class="day">{{ day.day|date:"l d.m.Y"|capfirst }}</{{ day_heading }}>

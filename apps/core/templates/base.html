@@ -5,10 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
+  {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. #}
+  <link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
+  <meta name="theme-color" content="#0b4f8a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fildeau">
   {% if user.is_authenticated %}
     {# HTMX servi par le site, sans eval ni style en ligne : CSP inchangée (research.md R4). La page de connexion reste sans script. #}
     <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true}'>
     {% htmx_script %}
+    <script src="{% static 'core/field.js' %}" defer></script>
   {% endif %}
 </head>
 <body>

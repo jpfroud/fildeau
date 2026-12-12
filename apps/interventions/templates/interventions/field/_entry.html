@@ -1,0 +1,5 @@
+{# Une intervention de « Mon planning » ; le lien ne contient que du texte (espaces gardés). #}
+<li>
+  <a href="{% url 'field:detail' entry.intervention.number %}">{% if show_days %}{{ entry.days|capfirst }} · {{ entry.when }}{% else %}{{ entry.when|capfirst }}{% endif %} · {{ entry.intervention.number }}</a>{% if entry.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if entry.intervention.status != "planifiee" %} <span class="badge state">{{ entry.intervention.field_status_display }}</span>{% endif %}
+  <span class="hint">{{ entry.intervention.location.building }} · {{ entry.intervention.location.place }}</span>
+</li>

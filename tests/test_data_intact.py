@@ -9,7 +9,8 @@ sont donc écrites ici directement.
 """
 
 import hashlib
-from datetime import date, time
+import uuid
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 
 import pytest
@@ -19,17 +20,17 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé : 63972ad (PR 9, déployée le 12.12.2026). Ses
-# migrations sont celles de L1 (eee928c) : les PR 7 à 9 n'en ont ajouté aucune (vérifié le
-# 12.12.2026 en comparant apps/*/migrations des deux commits).
+# Version en service sur le dev partagé : 7baed57 (PR 10, L2, déployée le 12.12.2026).
+# Seule migration ajoutée depuis L1 : interventions 0003_planning.
 LAST_DEPLOYED = [
     ("accounts", "0001_initial"),
     ("core", "0002_sitesettings"),
     ("directory", "0001_initial"),
-    ("interventions", "0002_attachment"),
+    ("interventions", "0003_planning"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"
+FICTITIOUS_JPEG = b"\xff\xd8\xff\xe0 photo fictive \xff\xd9"
 
 
 def _model(historical_apps, app_label: str, name: str):
@@ -114,6 +115,7 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
     )
     if (assignment_model := _model(historical_apps, "interventions", "Assignment")) is not None:
         assignment_model.objects.create(intervention=intervention, worker=worker, assigned_by=actor)
+    _create_fictitious_l3_data(historical_apps, media_root, intervention, worker=worker)
     if (attachment_model := _model(historical_apps, "interventions", "Attachment")) is not None:
         name = "pieces-jointes/2026/fictif.pdf"
         path = media_root / name
@@ -132,6 +134,54 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
         )
     if (settings_model := _model(historical_apps, "core", "SiteSettings")) is not None:
         settings_model.objects.create(pk=1, company_name="Entreprise Fictive")
+
+
+def _create_fictitious_l3_data(historical_apps, media_root: Path, intervention, *, worker) -> None:
+    """Heures, matériel, compte rendu, motif, démarrage, jeton d'envoi et photo fictifs du
+    terrain, si ces modèles existent (T134)."""
+    if (time_model := _model(historical_apps, "interventions", "TimeEntry")) is None:
+        return
+    at = datetime(2026, 12, 14, 7, 30, tzinfo=UTC)
+    # Le motif reste après une reprogrammation (D-035) : permis sur une intervention planifiée.
+    type(intervention).objects.filter(pk=intervention.pk).update(
+        report="Compte rendu fictif.",
+        report_updated_at=at,
+        report_updated_by=worker,
+        continue_reason_kind="autre",
+        continue_reason="Motif fictif.",
+    )
+    _model(historical_apps, "interventions", "Assignment").objects.filter(
+        intervention=intervention, worker=worker
+    ).update(started_at=at)
+    name = "pieces-jointes/2026/photo-fictive.jpg"
+    path = media_root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(FICTITIOUS_JPEG)
+    _model(historical_apps, "interventions", "Attachment").objects.create(
+        intervention=intervention,
+        file=name,
+        original_name="photo.jpg",
+        content_type="image/jpeg",
+        size=len(FICTITIOUS_JPEG),
+        sha256=hashlib.sha256(FICTITIOUS_JPEG).hexdigest(),
+        kind="photo",
+        visible_to_field=True,
+        uploaded_by=worker,
+    )
+    time_model.objects.create(
+        intervention=intervention,
+        worker=worker,
+        entered_by=worker,
+        day=date(2026, 12, 14),
+        start_time=time(8),
+        end_time=time(10),
+    )
+    _model(historical_apps, "interventions", "MaterialLine").objects.create(
+        intervention=intervention, quantity=2, unit="pce", label="Joint fictif", added_by=worker
+    )
+    _model(historical_apps, "interventions", "FieldSubmission").objects.create(
+        token=uuid.UUID(int=1), intervention=intervention, actor=worker
+    )
 
 
 @pytest.mark.django_db(transaction=True)
@@ -153,8 +203,8 @@ def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_fictitious_data_covers_the_models_of_l1_and_l2(tmp_path):
-    """Le jeu fictif remplit chaque modèle de L1 et L2, fichier compris : L3 partira de là."""
+def test_fictitious_data_covers_the_models_of_l1_to_l3(tmp_path):
+    """Le jeu fictif remplit chaque modèle de L1 à L3, fichier compris : L4 partira de là."""
     loader = MigrationExecutor(connection).loader
     head_apps = loader.project_state(loader.graph.leaf_nodes()).apps
     _create_fictitious_data(head_apps, tmp_path)
@@ -162,9 +212,18 @@ def test_fictitious_data_covers_the_models_of_l1_and_l2(tmp_path):
     for table in (
         "directory_occupancy",
         "interventions_intervention",
-        "interventions_attachment",
         "interventions_assignment",
+        "interventions_timeentry",
+        "interventions_materialline",
+        "interventions_fieldsubmission",
         "core_sitesettings",
     ):
         assert found["tables"][table] == 1, table
-    assert found["files"]["count"] == 1
+    # Le bon de L1 et une photo du terrain, chacun avec son fichier (T134).
+    assert found["tables"]["interventions_attachment"] == 2
+    assert found["files"]["count"] == 2
+    # Compte rendu, motif et démarrage de L3 (T134).
+    intervention = head_apps.get_model("interventions", "Intervention").objects.get()
+    assert intervention.report and intervention.report_updated_by_id
+    assert intervention.continue_reason_kind == "autre" and intervention.continue_reason
+    assert head_apps.get_model("interventions", "Assignment").objects.get().started_at

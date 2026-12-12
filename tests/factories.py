@@ -7,6 +7,7 @@ import itertools
 
 from apps.directory.models import Building, Location, Person, Requester
 from apps.interventions import services
+from apps.interventions.models import Intervention
 from apps.interventions.planning import Appointment
 
 # Numéros de rue distincts : chaque immeuble fabriqué a sa propre adresse.
@@ -48,6 +49,15 @@ def intervention(actor, requester_=None, location_=None, **extra):
         location=location_ or location(),
         **extra,
     )
+
+
+REASON = {"continue_reason_kind": "autre", "continue_reason": "Motif fictif"}
+
+
+def force_status(intervention_, status: str) -> None:
+    """Statut posé directement en base ; « À poursuivre » a toujours un motif (L3, D-035)."""
+    extra = REASON if status == "a_poursuivre" else {}
+    Intervention.objects.filter(pk=intervention_.pk).update(status=status, **extra)
 
 
 def planned(

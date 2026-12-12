@@ -48,8 +48,12 @@ STALE_PLANNING = (
     "Cette demande a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
     "Rouvrez « Planifier » pour voir la dernière version, puis refaites votre planification."
 )
-# En L2, seul le rendez-vous d'une demande à planifier ou planifiée se modifie (D-032).
-PLANNABLE = (Status.A_PLANIFIER, Status.PLANIFIEE)
+# Rendez-vous modifiable : à planifier, planifiée, ou en cours (D-032, D-043).
+PLANNABLE = (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS)
+IN_PROGRESS_KEEPS = (
+    "Une intervention « En cours » garde au moins un jour et un intervenant. Pour l'arrêter, "
+    "l'intervenant la met « À poursuivre »."
+)
 
 
 class StaleVersionError(ValidationError):
@@ -285,8 +289,10 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
     """Rendez-vous et intervenants d'une demande, journalisés (FR-031, FR-034, D-032, D-033).
 
     Planifiée dès qu'elle a une date et au moins un intervenant ; sinon, ou si on retire la
-    date ou tous les intervenants, elle est (ou redevient) « À planifier » (FR-041). Les
-    chevauchements sont rendus comme des alertes : ils ne bloquent pas (FR-033).
+    date ou tous les intervenants, elle est (ou redevient) « À planifier » (FR-041). Une
+    intervention « En cours » le reste et garde une date et un intervenant (D-043) ; les heures
+    déjà saisies restent, même celles d'un intervenant retiré. Les chevauchements sont rendus
+    comme des alertes : ils ne bloquent pas (FR-033).
     """
     appointment.validate()
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
@@ -307,7 +313,12 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
     # Un compte déjà affecté puis désactivé peut rester ; un nouveau doit pouvoir intervenir.
     _check_new_workers(added)
     before = Appointment.of(current)
-    status = Status.PLANIFIEE if appointment and wanted else Status.A_PLANIFIER
+    if current.status == Status.EN_COURS:
+        if not appointment or not wanted:
+            raise ValidationError(IN_PROGRESS_KEEPS)
+        status = Status.EN_COURS
+    else:
+        status = Status.PLANIFIEE if appointment and wanted else Status.A_PLANIFIER
     if appointment == before and not added and not removed and status == current.status:
         return PlanningResult(changed=False)
 
@@ -355,5 +366,5 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
         journal("assignment.add", "worker", new=worker.display_name)
     if status != old_status:
         journal("intervention.status", "status", Status(old_status).label, Status(status).label)
-    conflicts = planning.find_conflicts(current) if status == Status.PLANIFIEE else []
+    conflicts = planning.find_conflicts(current) if status in planning.BUSY else []
     return PlanningResult(changed=True, conflicts=conflicts)

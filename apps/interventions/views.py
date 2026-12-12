@@ -18,7 +18,8 @@ from apps.directory.services import current_occupancy
 from . import attachments, services
 from .access import interventions_visible_to, worker_note
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
-from .models import ContactRole, Priority
+from .models import ContactRole, Priority, duration_label
+from .planning import name_order
 from .services import PLANNABLE
 
 office = access_policy("office")
@@ -109,8 +110,35 @@ def detail_page(request, intervention, *, add_form=None):
             )
         ],
         "plannable": intervention.status in PLANNABLE,
+        **fieldwork_summary(intervention),
     }
     return render(request, "interventions/detail.html", context)
+
+
+def fieldwork_summary(intervention) -> dict:
+    """Saisies du terrain sur la fiche du bureau (US4-10) : heures et totaux, matériel.
+
+    Les heures d'un intervenant retiré ou désactivé restent, à son nom (D-033, D-043).
+    """
+    entries = list(
+        intervention.time_entries.filter(removed_at__isnull=True).select_related(
+            "worker", "entered_by"
+        )
+    )
+    totals: dict[int, list] = {}
+    for entry in entries:
+        totals.setdefault(entry.worker_id, [entry.worker, 0])[1] += entry.minutes
+    return {
+        "hours": entries,
+        "hour_totals": [
+            (worker, duration_label(minutes))
+            for worker, minutes in sorted(totals.values(), key=lambda row: name_order(row[0]))
+        ],
+        "hours_total": duration_label(sum(entry.minutes for entry in entries)) if entries else "",
+        "material": intervention.material_lines.filter(removed_at__isnull=True).select_related(
+            "added_by"
+        ),
+    }
 
 
 @office

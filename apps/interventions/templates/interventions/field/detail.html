@@ -1,31 +1,94 @@
 {% extends "base.html" %}
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'field:planning' %}?semaine={{ intervention.appointment_start_date|date:'Y-m-d' }}">← Mon planning</a></p>
+  <p><a href="{% url 'field:planning' %}">← Mon planning</a></p>
   <h1>Intervention {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</h1>
   <p>{{ intervention.field_status_display }}</p>
+  {% if intervention.status == "a_poursuivre" and intervention.continue_reason_display %}
+    <p>Motif : {{ intervention.continue_reason_display }}</p>
+  {% endif %}
+
+  {% if intervention.is_field_open %}
+    <div class="field-actions">
+      {% if started_at %}
+        <p>Démarrée à {{ started_at|time:"H:i" }}.</p>
+        <a class="button" href="{% url 'field:hours' intervention.number %}?terminer=1">Terminer</a>
+      {% else %}
+        <form method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+          {% csrf_token %}
+          {{ start_form.token }}
+          <button type="submit">Démarrer</button>
+          {% include "interventions/field/_send.html" %}
+        </form>
+      {% endif %}
+    </div>
+    <nav class="field-menu" aria-label="Saisies de l'intervention">
+      <a class="button secondary" href="{% url 'field:hours' intervention.number %}">Saisir des heures</a>
+      <a class="button secondary" href="{% url 'field:material' intervention.number %}">Matériel</a>
+      <a class="button secondary" href="{% url 'field:photos' intervention.number %}">Photos</a>
+      <a class="button secondary" href="{% url 'field:report' intervention.number %}">Compte rendu</a>
+      <a class="button secondary" href="{% url 'field:end' intervention.number %}">Fin de l'intervention</a>
+    </nav>
+  {% else %}
+    <p class="notice">{{ locked_message }}</p>
+  {% endif %}
+
   <dl class="details">
     <dt>Rendez-vous</dt>
     <dd>{{ intervention.appointment.label }}</dd>
     <dt>Lieu</dt>
-    <dd>{{ intervention.location.building }}<br>{{ intervention.location.place }}</dd>
+    <dd>{{ intervention.location.building }}<br>{{ intervention.location.place }}<br>
+      <a class="button secondary" href="{{ route }}" target="_blank" rel="noopener noreferrer">Itinéraire<span class="visually-hidden"> (ouvre le service de cartes)</span></a></dd>
     <dt>Contact sur place</dt>
-    <dd>{% if intervention.onsite_contact %}{{ intervention.onsite_contact.name }} <span class="hint">· {{ intervention.get_onsite_contact_role_display }}</span>{% if intervention.onsite_contact.phone %}<br><a href="tel:{{ intervention.onsite_contact.phone|cut:' ' }}">{{ intervention.onsite_contact.phone }}</a>{% endif %}{% else %}Aucun{% endif %}</dd>
+    <dd>{% if intervention.onsite_contact %}{{ intervention.onsite_contact.name }} <span class="hint">· {{ intervention.get_onsite_contact_role_display }}</span>{% if intervention.onsite_contact.phone %}<br><a class="button secondary" href="tel:{{ intervention.onsite_contact.phone|cut:' ' }}">Appeler le {{ intervention.onsite_contact.phone }}</a>{% endif %}{% else %}Aucun{% endif %}</dd>
     <dt>Description</dt>
     <dd>{{ intervention.description|linebreaksbr }}</dd>
     <dt>Intervenants</dt>
     <dd>{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if assignment.worker_id == user.pk %} (vous){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
   </dl>
+
+  <section aria-labelledby="heures">
+    <h2 id="heures">Heures</h2>
+    {% if entries %}
+      <ul class="plain-list">
+        {% for entry in entries %}
+          <li>{{ entry.worker.display_name }} · {{ entry.label }}{% if entry.entered_by_id != entry.worker_id %} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucune heure saisie.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="materiel">
+    <h2 id="materiel">Matériel</h2>
+    {% if material %}
+      <ul class="plain-list">{% for line in material %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% else %}
+      <p>Aucun matériel noté.</p>
+    {% endif %}
+  </section>
+
   <section aria-labelledby="documents">
-    <h2 id="documents">Documents</h2>
+    <h2 id="documents">Photos et documents</h2>
     {% if files %}
       <ul class="attachments">
         {% for attachment in files %}
-          <li><a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a> <span class="hint">{{ attachment.get_kind_display }} · {{ attachment.size|filesizeformat }}</span></li>
+          <li><a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a> <span class="hint">{{ attachment.get_kind_display }}{% if attachment.kind == "photo" %} · ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %} · {{ attachment.size|filesizeformat }}</span></li>
         {% endfor %}
       </ul>
     {% else %}
       <p>Aucun document.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="compte-rendu">
+    <h2 id="compte-rendu">Compte rendu</h2>
+    {% if intervention.report %}
+      <p>{{ intervention.report|linebreaksbr }}</p>
+      {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
+    {% else %}
+      <p>Pas encore de compte rendu.</p>
     {% endif %}
   </section>
 {% endblock %}

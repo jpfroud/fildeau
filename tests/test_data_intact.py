@@ -19,7 +19,9 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# L1, déployée sur le dev partagé le 12.12.2026 (commit eee928c).
+# Version en service sur le dev partagé : 63972ad (PR 9, déployée le 12.12.2026). Ses
+# migrations sont celles de L1 (eee928c) : les PR 7 à 9 n'en ont ajouté aucune (vérifié le
+# 12.12.2026 en comparant apps/*/migrations des deux commits).
 LAST_DEPLOYED = [
     ("accounts", "0001_initial"),
     ("core", "0002_sitesettings"),

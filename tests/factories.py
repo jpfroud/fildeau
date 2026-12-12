@@ -7,6 +7,7 @@ import itertools
 
 from apps.directory.models import Building, Location, Person, Requester
 from apps.interventions import services
+from apps.interventions.planning import Appointment
 
 # Numéros de rue distincts : chaque immeuble fabriqué a sa propre adresse.
 _street_numbers = itertools.count(1)
@@ -47,3 +48,29 @@ def intervention(actor, requester_=None, location_=None, **extra):
         location=location_ or location(),
         **extra,
     )
+
+
+def planned(
+    actor,
+    workers,
+    day,
+    slot="matin",
+    *,
+    end=None,
+    start_time=None,
+    end_time=None,
+    intervention_=None,
+    **extra,
+):
+    """Intervention planifiée par le service, comme le ferait le bureau (US3)."""
+    intervention_ = intervention_ or intervention(actor, **extra)
+    intervention_.refresh_from_db()
+    services.plan_intervention(
+        intervention_,
+        appointment=Appointment(day, end or day, slot, start_time, end_time),
+        workers=list(workers),
+        version=intervention_.version,
+        actor=actor,
+    )
+    intervention_.refresh_from_db()
+    return intervention_

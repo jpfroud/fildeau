@@ -9,7 +9,7 @@ sont donc écrites ici directement.
 """
 
 import hashlib
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 import pytest
@@ -50,11 +50,25 @@ def _create_fictitious_data(historical_apps, media_root: Path) -> None:
         )
         audit_model.objects.create(at=timezone.now(), actor=user, action="test.fictif")
         users.append(user)
-    _create_fictitious_l1_data(historical_apps, media_root, actor=users[1])
+    _create_fictitious_l1_data(historical_apps, media_root, actor=users[1], worker=users[2])
 
 
-def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor) -> None:
-    """Répertoire, demande, pièce jointe et réglages fictifs, si ces modèles existent."""
+def _appointment(historical_apps) -> dict:
+    """Rendez-vous fictif de L2, si cet état des migrations le connaît."""
+    if _model(historical_apps, "interventions", "Assignment") is None:
+        return {"status": "a_planifier"}
+    return {
+        "status": "planifiee",
+        "appointment_start_date": date(2026, 12, 14),
+        "appointment_end_date": date(2026, 12, 15),
+        "appointment_slot": "heure",
+        "start_time": time(7, 30),
+        "end_time": time(12),
+    }
+
+
+def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, worker) -> None:
+    """Répertoire, demande, pièce jointe, réglages et planning fictifs, si ces modèles existent."""
     if (requester_model := _model(historical_apps, "directory", "Requester")) is None:
         return
     requester = requester_model.objects.create(
@@ -95,9 +109,11 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor) -> N
         onsite_contact_role="occupant",
         description="Demande fictive.",
         priority="normal",
-        status="a_planifier",
         created_by=actor,
+        **_appointment(historical_apps),
     )
+    if (assignment_model := _model(historical_apps, "interventions", "Assignment")) is not None:
+        assignment_model.objects.create(intervention=intervention, worker=worker, assigned_by=actor)
     if (attachment_model := _model(historical_apps, "interventions", "Attachment")) is not None:
         name = "pieces-jointes/2026/fictif.pdf"
         path = media_root / name
@@ -137,8 +153,8 @@ def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_fictitious_data_covers_the_models_of_l1(tmp_path):
-    """Le jeu fictif remplit chaque modèle de L1, fichier compris : L2 partira de cet état."""
+def test_fictitious_data_covers_the_models_of_l1_and_l2(tmp_path):
+    """Le jeu fictif remplit chaque modèle de L1 et L2, fichier compris : L3 partira de là."""
     loader = MigrationExecutor(connection).loader
     head_apps = loader.project_state(loader.graph.leaf_nodes()).apps
     _create_fictitious_data(head_apps, tmp_path)
@@ -147,6 +163,7 @@ def test_fictitious_data_covers_the_models_of_l1(tmp_path):
         "directory_occupancy",
         "interventions_intervention",
         "interventions_attachment",
+        "interventions_assignment",
         "core_sitesettings",
     ):
         assert found["tables"][table] == 1, table

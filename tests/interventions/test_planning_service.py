@@ -1,0 +1,276 @@
+"""Planifier une intervention : rendez-vous, intervenants, statut et journal (US3, T114).
+
+FR-031, FR-034 (l'ancien rendez-vous reste dans le journal), FR-041 (À planifier ⇄ Planifiée),
+FR-047 (aucune modification simultanée écrasée en silence), D-032, D-033.
+"""
+
+import threading
+from datetime import date, time
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.db import connection
+
+from apps.core.models import AuditEntry
+from apps.interventions import services
+from apps.interventions.models import Assignment, Intervention, Status
+from apps.interventions.planning import Appointment
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+MONDAY = date(2026, 12, 14)
+TUESDAY = date(2026, 12, 15)
+MORNING = Appointment(MONDAY, MONDAY, "matin")
+
+
+def _plan(intervention, actor, appointment=MORNING, workers=(), version=None):
+    intervention.refresh_from_db()
+    return services.plan_intervention(
+        intervention,
+        appointment=appointment,
+        workers=list(workers),
+        version=intervention.version if version is None else version,
+        actor=actor,
+    )
+
+
+def _journal(intervention, action=None):
+    entries = AuditEntry.objects.filter(object_type="intervention", object_id=str(intervention.pk))
+    if action:
+        entries = entries.filter(action=action)
+    return list(entries.order_by("pk"))
+
+
+def _workers(intervention):
+    return set(intervention.assignments.values_list("worker", flat=True))
+
+
+def test_date_slot_and_one_worker_make_it_planned(bureau, technicien):
+    request_ = factories.intervention(bureau)
+    result = _plan(request_, bureau, workers=[technicien])
+    request_.refresh_from_db()
+    assert result.changed
+    assert request_.status == Status.PLANIFIEE
+    assert Appointment.of(request_) == MORNING
+    assignment = Assignment.objects.get(intervention=request_)
+    assert (assignment.worker, assignment.assigned_by) == (technicien, bureau)
+    assert assignment.assigned_at is not None
+    assert request_.version == 2
+
+
+def test_two_workers_share_the_intervention(bureau, technicien, technicien_b):
+    request_ = factories.intervention(bureau)
+    _plan(request_, bureau, workers=[technicien, technicien_b])
+    assert _workers(request_) == {technicien.pk, technicien_b.pk}
+
+
+def test_hours_over_several_days(bureau, technicien):
+    request_ = factories.intervention(bureau)
+    several = Appointment(MONDAY, date(2026, 12, 16), "heure", time(7, 30), time(12))
+    _plan(request_, bureau, several, [technicien])
+    request_.refresh_from_db()
+    assert Appointment.of(request_) == several
+    assert request_.status == Status.PLANIFIEE
+
+
+@pytest.mark.parametrize("partial", ["date-sans-intervenant", "intervenant-sans-date"])
+def test_partial_planning_stays_to_plan(bureau, technicien, partial):
+    request_ = factories.intervention(bureau)
+    if partial == "date-sans-intervenant":
+        result = _plan(request_, bureau, MORNING, [])
+    else:
+        result = _plan(request_, bureau, Appointment(), [technicien])
+    request_.refresh_from_db()
+    assert result.changed
+    assert request_.status == Status.A_PLANIFIER
+    assert not _journal(request_, "intervention.status")
+
+
+@pytest.mark.parametrize("removed", ["date", "intervenants"])
+def test_removing_the_date_or_every_worker_goes_back_to_planning(bureau, technicien, removed):
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    if removed == "date":
+        _plan(request_, bureau, Appointment(), [technicien])
+    else:
+        _plan(request_, bureau, MORNING, [])
+    request_.refresh_from_db()
+    assert request_.status == Status.A_PLANIFIER
+    status = _journal(request_, "intervention.status")[-1]
+    assert (status.old_value, status.new_value) == ("Planifiée", "À planifier")
+
+
+def test_first_planning_is_journaled_in_order(bureau, technicien):
+    request_ = factories.intervention(bureau)
+    _plan(request_, bureau, workers=[technicien])
+    entries = [
+        (e.action, e.field, e.old_value, e.new_value, e.actor)
+        for e in _journal(request_)
+        if e.action != "intervention.create"
+    ]
+    assert entries == [
+        ("intervention.appointment", "appointment", "", "lundi 14.12.2026, le matin", bureau),
+        ("assignment.add", "worker", "", "Tom Terrain", bureau),
+        ("intervention.status", "status", "À planifier", "Planifiée", bureau),
+    ]
+
+
+def test_moving_and_removing_a_worker_keep_the_old_appointment_in_the_journal(
+    bureau, technicien, technicien_b
+):
+    request_ = factories.planned(bureau, [technicien, technicien_b], MONDAY)
+    _plan(request_, bureau, Appointment(TUESDAY, TUESDAY, "apres_midi"), [technicien])
+    request_.refresh_from_db()
+    assert request_.status == Status.PLANIFIEE
+    moved = _journal(request_, "intervention.appointment")[-1]
+    assert moved.old_value == "lundi 14.12.2026, le matin"
+    assert moved.new_value == "mardi 15.12.2026, l'après-midi"
+    removed = _journal(request_, "assignment.remove")
+    assert [(e.field, e.old_value, e.new_value) for e in removed] == [("worker", "Lou Lavabo", "")]
+    assert _workers(request_) == {technicien.pk}
+    # Le lien est supprimé, rien d'autre (D-033).
+    assert Assignment.objects.count() == 1
+
+
+def test_saving_without_change_writes_nothing(bureau, technicien):
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    entries = AuditEntry.objects.count()
+    result = _plan(request_, bureau, MORNING, [technicien])
+    request_.refresh_from_db()
+    assert not result.changed
+    assert AuditEntry.objects.count() == entries
+    assert request_.version == 2
+
+
+def test_simultaneous_change_is_refused_without_overwriting(
+    bureau, direction, technicien, technicien_b
+):
+    request_ = factories.intervention(bureau)
+    seen = request_.version
+    _plan(request_, direction, workers=[technicien])
+    with pytest.raises(services.StaleVersionError):
+        _plan(
+            request_,
+            bureau,
+            Appointment(TUESDAY, TUESDAY, "journee"),
+            [technicien_b],
+            version=seen,
+        )
+    request_.refresh_from_db()
+    assert Appointment.of(request_) == MORNING
+    assert _workers(request_) == {technicien.pk}
+
+
+@pytest.mark.parametrize(
+    "status", ["en_cours", "a_poursuivre", "terminee", "facturee", "non_facturable", "annulee"]
+)
+def test_only_interventions_to_plan_or_planned_are_planned_in_l2(bureau, technicien, status):
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    Intervention.objects.filter(pk=request_.pk).update(status=status)
+    with pytest.raises(services.NotPlannableError, match="ne se planifie plus"):
+        _plan(request_, bureau, Appointment(), [])
+    request_.refresh_from_db()
+    assert request_.status == status
+    assert Appointment.of(request_) == MORNING
+
+
+def test_a_new_worker_must_be_an_active_field_worker(bureau, make_user):
+    request_ = factories.intervention(bureau)
+    office_only = make_user("bureau.seul", role="bureau")
+    inactive = make_user("ancien.tech", role="technicien", is_active=False)
+    for worker in (office_only, inactive):
+        with pytest.raises(ValidationError, match="ne peut pas être affecté"):
+            _plan(request_, bureau, workers=[worker])
+    assert not request_.assignments.exists()
+    request_.refresh_from_db()
+    assert request_.version == 1
+
+
+def test_direction_who_works_on_site_can_be_assigned(bureau, make_user):
+    request_ = factories.intervention(bureau)
+    boss = make_user("patron.terrain", role="direction", is_field_worker=True)
+    _plan(request_, bureau, workers=[boss])
+    assert _workers(request_) == {boss.pk}
+
+
+def test_a_worker_already_assigned_can_stay_after_deactivation(bureau, technicien):
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    technicien.is_active = False
+    technicien.save()
+    _plan(request_, bureau, Appointment(TUESDAY, TUESDAY, "matin"), [technicien])
+    request_.refresh_from_db()
+    assert request_.status == Status.PLANIFIEE
+    assert _workers(request_) == {technicien.pk}
+
+
+@pytest.mark.parametrize(
+    "appointment",
+    [
+        Appointment(MONDAY, MONDAY, "heure", time(10), time(9)),
+        Appointment(MONDAY, date(2026, 12, 13), "matin"),
+        Appointment(MONDAY, MONDAY, ""),
+        Appointment(MONDAY, date(2027, 1, 30), "journee"),
+        Appointment(MONDAY, None, "matin"),
+        Appointment(None, None, "matin"),
+    ],
+    ids=[
+        "heures-inversees",
+        "fin-avant-debut",
+        "sans-creneau",
+        "plus-de-31-jours",
+        "sans-dernier-jour",
+        "creneau-sans-date",
+    ],
+)
+def test_invalid_appointment_is_refused_before_any_change(bureau, technicien, appointment):
+    request_ = factories.intervention(bureau)
+    with pytest.raises(ValidationError):
+        _plan(request_, bureau, appointment, [technicien])
+    request_.refresh_from_db()
+    assert request_.status == Status.A_PLANIFIER
+    assert not request_.assignments.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_simultaneous_plannings_do_not_mix(bureau, direction, technicien, technicien_b):
+    request_ = factories.intervention(bureau)
+    seen = request_.version
+    barrier = threading.Barrier(2)
+    outcomes, errors = [], []
+
+    def plan(actor, worker, slot):
+        try:
+            barrier.wait(timeout=10)
+            services.plan_intervention(
+                Intervention.objects.get(pk=request_.pk),
+                appointment=Appointment(MONDAY, MONDAY, slot),
+                workers=[worker],
+                version=seen,
+                actor=actor,
+            )
+            outcomes.append(slot)
+        except services.StaleVersionError:
+            outcomes.append("refusé")
+        except Exception as error:  # remonté par l'assertion ci-dessous
+            errors.append(error)
+        finally:
+            connection.close()
+
+    threads = [
+        threading.Thread(target=plan, args=(bureau, technicien, "matin")),
+        threading.Thread(target=plan, args=(direction, technicien_b, "apres_midi")),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert errors == []
+    assert len(outcomes) == 2
+    assert outcomes.count("refusé") == 1
+    request_.refresh_from_db()
+    winner = next(slot for slot in outcomes if slot != "refusé")
+    assert request_.appointment_slot == winner
+    expected = technicien if winner == "matin" else technicien_b
+    assert _workers(request_) == {expected.pk}
+    assert request_.version == 2

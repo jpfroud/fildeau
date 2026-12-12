@@ -1,0 +1,373 @@
+"""Écrans du bureau : « Planifier », « À planifier », planning de la semaine, accueil (T117).
+
+US3-1 à US3-7, FR-030, FR-032, FR-033, FR-047, D-032, D-034.
+"""
+
+import re
+from datetime import date, timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.interventions import planning, services
+from apps.interventions.models import Intervention, Status
+from apps.interventions.planning import Appointment
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+MONDAY = date(2026, 12, 14)
+
+
+@pytest.fixture
+def office(login_client, bureau):
+    return login_client(bureau)
+
+
+def _plan_url(intervention):
+    return reverse("interventions:plan", args=[intervention.number])
+
+
+def _post(client, intervention, **data):
+    intervention.refresh_from_db()
+    payload = {
+        "start_date": "2026-12-14",
+        "end_date": "",
+        "slot": "matin",
+        "start_time": "",
+        "end_time": "",
+        "workers": [],
+        "version": intervention.version,
+    }
+    payload.update(data)
+    return client.post(_plan_url(intervention), payload)
+
+
+def _aged(intervention, days):
+    Intervention.objects.filter(pk=intervention.pk).update(
+        created_at=timezone.now() - timedelta(days=days)
+    )
+    return intervention
+
+
+def _order(page, interventions):
+    return sorted(interventions, key=lambda item: page.index(item.number))
+
+
+# --- « Planifier » --------------------------------------------------------------------------
+
+
+def test_plan_form_offers_active_field_workers_only(
+    office, bureau, technicien, technicien_b, make_user
+):
+    make_user("bureau.seul", role="bureau", first_name="Béa", last_name="Bureau")
+    make_user(
+        "ancien.tech", role="technicien", is_active=False, first_name="Ali", last_name="Ancien"
+    )
+    request_ = factories.intervention(bureau, description="Chasse qui coule sans arrêt.")
+    page = office.get(_plan_url(request_)).content.decode()
+    assert "Tom Terrain" in page
+    assert "Lou Lavabo" in page
+    assert "Béa Bureau" not in page
+    assert "Ali Ancien" not in page
+    assert 'name="version"' in page
+    assert "Chasse qui coule sans arrêt." in page
+
+
+def test_planning_on_two_workers_from_the_form(office, bureau, technicien, technicien_b):
+    request_ = factories.intervention(bureau)
+    response = _post(office, request_, workers=[technicien.pk, technicien_b.pk])
+    detail = reverse("interventions:detail", args=[request_.number])
+    assert response.status_code == 302
+    assert response.url == detail
+    request_.refresh_from_db()
+    assert request_.status == Status.PLANIFIEE
+    # Un seul jour quand le dernier jour est laissé vide.
+    assert request_.appointment_end_date == MONDAY
+    page = office.get(detail).content.decode()
+    assert f"Demande {request_.number} planifiée" in page
+    assert "lundi 14.12.2026, le matin" in page
+    assert "Tom Terrain" in page
+    assert "Lou Lavabo" in page
+
+
+def test_hours_slot_from_the_form(office, bureau, technicien):
+    request_ = factories.intervention(bureau)
+    _post(
+        office,
+        request_,
+        slot="heure",
+        start_time="07:30",
+        end_time="09:00",
+        end_date="2026-12-15",
+        workers=[technicien.pk],
+    )
+    request_.refresh_from_db()
+    assert Appointment.of(request_).label() == (
+        "du lundi 14.12.2026 au mardi 15.12.2026, de 07:30 à 09:00 chaque jour"
+    )
+
+
+@pytest.mark.parametrize(
+    ("data", "error"),
+    [
+        ({"slot": ""}, "Choisissez un créneau."),
+        ({"slot": "heure"}, "Indiquez l&#x27;heure de début et l&#x27;heure de fin."),
+        (
+            {"slot": "heure", "start_time": "10:00", "end_time": "09:00"},
+            "L&#x27;heure de fin doit suivre l&#x27;heure de début.",
+        ),
+        (
+            {"slot": "matin", "start_time": "08:00", "end_time": "09:00"},
+            "Ces heures ne servent qu&#x27;avec « Heures précises »",
+        ),
+        ({"end_date": "2026-12-13"}, "Le dernier jour ne peut pas précéder le premier."),
+        ({"end_date": "2027-01-30"}, "31 jours au plus"),
+        ({"start_date": "", "end_date": "2026-12-15"}, "Indiquez le premier jour"),
+        (
+            {"start_date": "", "slot": "heure", "start_time": "08:00", "end_time": "09:00"},
+            "Indiquez le premier jour",
+        ),
+        ({"start_date": "pas-une-date"}, "Saisissez une date valide."),
+    ],
+)
+def test_invalid_appointment_is_explained_in_french(office, bureau, technicien, data, error):
+    request_ = factories.intervention(bureau)
+    response = _post(office, request_, workers=[technicien.pk], **data)
+    assert response.status_code == 200
+    assert error in response.content.decode()
+    request_.refresh_from_db()
+    assert request_.status == Status.A_PLANIFIER
+    assert not request_.assignments.exists()
+
+
+def test_clearing_the_date_removes_the_appointment(office, bureau, technicien):
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    response = _post(office, request_, start_date="", workers=[technicien.pk])
+    assert response.status_code == 302
+    request_.refresh_from_db()
+    assert request_.status == Status.A_PLANIFIER
+    assert Appointment.of(request_) == Appointment()
+    page = office.get(response.url).content.decode()
+    assert "reste à planifier" in page
+
+
+def test_partial_planning_says_what_is_missing(office, bureau):
+    request_ = factories.intervention(bureau)
+    response = _post(office, request_)
+    page = office.get(response.url).content.decode()
+    assert f"Demande {request_.number} enregistrée : elle reste à planifier" in page
+    assert "il manque un intervenant" in page
+
+
+def test_simultaneous_change_is_shown_and_nothing_is_overwritten(
+    office, bureau, direction, technicien, technicien_b
+):
+    request_ = factories.intervention(bureau)
+    seen = request_.version
+    factories.planned(direction, [technicien], MONDAY, intervention_=request_)
+    response = _post(office, request_, version=seen, slot="journee", workers=[technicien_b.pk])
+    assert response.status_code == 200
+    assert "modifiée par quelqu&#x27;un d&#x27;autre" in response.content.decode()
+    request_.refresh_from_db()
+    assert request_.appointment_slot == "matin"
+    assert set(request_.assignments.values_list("worker", flat=True)) == {technicien.pk}
+
+
+def test_saving_the_same_planning_changes_nothing(office, bureau, technicien):
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    response = _post(office, request_, workers=[technicien.pk])
+    assert "Aucune modification." in office.get(response.url).content.decode()
+    request_.refresh_from_db()
+    assert request_.version == 2
+
+
+def test_deactivated_worker_stays_offered_while_assigned(office, bureau, technicien):
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    technicien.is_active = False
+    technicien.save()
+    page = office.get(_plan_url(request_)).content.decode()
+    assert "Tom Terrain (compte désactivé)" in page
+    assert (
+        "compte désactivé"
+        in office.get(reverse("interventions:detail", args=[request_.number])).content.decode()
+    )
+
+
+def test_status_changed_meanwhile_is_explained(office, bureau, monkeypatch):
+    """Statut changé entre l'ouverture et l'enregistrement (FR-047) : rien n'est écrit."""
+    request_ = factories.intervention(bureau)
+
+    def started_meanwhile(intervention, **kwargs):
+        raise services.NotPlannableError(services.not_plannable_message(intervention))
+
+    monkeypatch.setattr(services, "plan_intervention", started_meanwhile)
+    response = _post(office, request_)
+    assert response.status_code == 302
+    assert "ne se planifie plus" in office.get(response.url).content.decode()
+
+
+def test_overlap_is_a_warning_after_saving(office, bureau, technicien):
+    first = factories.planned(bureau, [technicien], MONDAY, "matin")
+    request_ = factories.intervention(bureau)
+    response = _post(office, request_, slot="journee", workers=[technicien.pk])
+    assert response.status_code == 302
+    page = office.get(response.url).content.decode()
+    assert f"Attention : Tom Terrain a déjà la demande {first.number}" in page
+    assert 'class="message warning"' in page
+    request_.refresh_from_db()
+    assert request_.status == Status.PLANIFIEE
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_intervention_that_can_no_longer_be_planned_is_explained(
+    office, bureau, technicien, method
+):
+    request_ = factories.planned(bureau, [technicien], MONDAY)
+    Intervention.objects.filter(pk=request_.pk).update(status="en_cours")
+    if method == "get":
+        response = office.get(_plan_url(request_))
+    else:
+        response = _post(office, request_, start_date="")
+    assert response.status_code == 302
+    assert response.url == reverse("interventions:detail", args=[request_.number])
+    assert "ne se planifie plus" in office.get(response.url).content.decode()
+    request_.refresh_from_db()
+    assert request_.status == "en_cours"
+    assert Appointment.of(request_).start_date == MONDAY
+
+
+def test_detail_shows_the_appointment_workers_and_plan_button(office, bureau, technicien):
+    planned = factories.planned(bureau, [technicien], MONDAY)
+    unplanned = factories.intervention(bureau)
+    page = office.get(reverse("interventions:detail", args=[planned.number])).content.decode()
+    assert "lundi 14.12.2026, le matin" in page
+    assert "Tom Terrain" in page
+    assert _plan_url(planned) in page
+    page = office.get(reverse("interventions:detail", args=[unplanned.number])).content.decode()
+    assert "Pas encore planifiée" in page
+    assert _plan_url(unplanned) in page
+
+
+# --- « À planifier » ------------------------------------------------------------------------
+
+
+def test_to_plan_lists_urgent_first_then_the_oldest(office, bureau, technicien):
+    old = _aged(factories.intervention(bureau, description="Ancienne"), 10)
+    recent = _aged(factories.intervention(bureau, description="Récente"), 1)
+    urgent = _aged(factories.intervention(bureau, priority="urgent", description="Urgente"), 2)
+    planned = factories.planned(bureau, [technicien], MONDAY)
+    page = office.get(reverse("planning:to_plan")).content.decode()
+    assert _order(page, [old, recent, urgent]) == [urgent, old, recent]
+    assert planned.number not in page
+    assert page.count('class="badge urgent"') == 1
+    assert _plan_url(old) in page
+
+
+def test_to_plan_shows_partial_planning(office, bureau, technicien):
+    date_only = factories.intervention(bureau)
+    services.plan_intervention(
+        date_only,
+        appointment=Appointment(MONDAY, MONDAY, "matin"),
+        workers=[],
+        version=1,
+        actor=bureau,
+    )
+    worker_only = factories.intervention(bureau)
+    services.plan_intervention(
+        worker_only, appointment=Appointment(), workers=[technicien], version=1, actor=bureau
+    )
+    page = office.get(reverse("planning:to_plan")).content.decode()
+    assert "lundi 14.12.2026, le matin" in page
+    assert "Sans intervenant" in page
+    assert "Tom Terrain" in page
+    assert "Sans date" in page
+
+
+def test_to_plan_is_paginated_by_fifty(office, bureau):
+    location = factories.location()
+    requester = factories.requester()
+    for _ in range(51):
+        factories.intervention(bureau, requester_=requester, location_=location)
+    first = office.get(reverse("planning:to_plan")).content.decode()
+    second = office.get(reverse("planning:to_plan"), {"page": 2}).content.decode()
+    assert first.count('class="number"') == 50
+    assert second.count('class="number"') == 1
+
+
+# --- Planning de la semaine -----------------------------------------------------------------
+
+
+def test_week_planning_page(office, bureau, technicien, technicien_b):
+    shared = factories.planned(bureau, [technicien, technicien_b], MONDAY, "matin")
+    page = office.get(reverse("planning:week"), {"semaine": "2026-12-16"}).content.decode()
+    assert "Semaine du 14.12.2026 au 20.12.2026" in page
+    assert page.count(f">{shared.number}<") == 2
+    assert "Tom Terrain" in page
+    assert "Lou Lavabo" in page
+    assert "?semaine=2026-12-07" in page
+    assert "?semaine=2026-12-21" in page
+
+
+def test_week_planning_marks_a_deactivated_worker(office, bureau, technicien):
+    factories.planned(bureau, [technicien], MONDAY)
+    technicien.is_active = False
+    technicien.save()
+    page = office.get(reverse("planning:week"), {"semaine": "2026-12-14"}).content.decode()
+    assert "Tom Terrain" in page
+    assert "compte désactivé" in page
+
+
+def test_week_planning_without_field_workers_explains_why(office):
+    page = office.get(reverse("planning:week")).content.decode()
+    assert "Aucun intervenant" in page
+    assert "intervient sur le terrain" in page
+
+
+# --- Accueil du bureau ----------------------------------------------------------------------
+
+
+def test_office_home_shows_the_summary_before_the_week(office, bureau, technicien):
+    factories.intervention(bureau)
+    today_planned = factories.planned(bureau, [technicien], planning.today())
+    page = office.get("/").content.decode()
+    assert page.index('class="summary"') < page.index('class="planning"')
+    assert today_planned.number in page
+    for label in ("À planifier", "Urgentes", "Aujourd'hui", "À reprogrammer", "À facturer"):
+        assert label in page, label
+    assert f'href="{reverse("planning:to_plan")}"' in page
+    # Pas d'écran avant L4 : compteurs sans lien, aucun écran factice.
+    links = re.findall(r"<a [^>]*>(.*?)</a>", page, flags=re.DOTALL)
+    assert not [text for text in links if "À reprogrammer" in text or "À facturer" in text]
+
+
+def test_summary_counts_are_on_the_home_page(office, bureau):
+    factories.intervention(bureau)
+    factories.intervention(bureau)
+    page = office.get("/").content.decode()
+    assert re.search(r'<span class="count">2</span>\s*<span class="label">À planifier', page)
+
+
+def test_office_navigation_links(office):
+    page = office.get("/").content.decode()
+    assert f'href="{reverse("planning:to_plan")}"' in page
+    assert f'href="{reverse("planning:week")}"' in page
+
+
+def test_field_worker_home_is_their_planning(login_client, bureau, technicien):
+    planned = factories.planned(bureau, [technicien], planning.today())
+    page = login_client(technicien).get("/").content.decode()
+    assert "Bonjour Tom" in page
+    assert "Mon planning" in page
+    assert planned.number in page
+    assert "À facturer" not in page
+    assert 'class="summary"' not in page
+
+
+def test_basic_home_for_an_account_without_field_work(login_client, make_user):
+    user = make_user("tech.bureau", role="technicien", is_field_worker=False, first_name="Sam")
+    page = login_client(user).get("/").content.decode()
+    assert "Bonjour Sam" in page
+    assert "Mon planning" not in page
+    assert 'class="summary"' not in page

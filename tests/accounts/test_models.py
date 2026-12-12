@@ -54,6 +54,11 @@ def test_field_worker_defaults_to_true_for_technicians_only(role, expected):
         (Role.TECHNICIEN, True, "field", True),
         (Role.BUREAU, False, "field", False),
         (Role.DIRECTION, True, "field", True),
+        # Ouvrir une pièce jointe (L2) : le bureau, ou un intervenant (filtre par objet ensuite).
+        (Role.BUREAU, False, "office_or_field", True),
+        (Role.DIRECTION, False, "office_or_field", True),
+        (Role.TECHNICIEN, True, "office_or_field", True),
+        (Role.TECHNICIEN, False, "office_or_field", False),
         (Role.TECHNICIEN, True, "authenticated", True),
         (Role.DIRECTION, False, "inconnue", False),
     ],

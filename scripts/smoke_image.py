@@ -5,8 +5,9 @@ Démarre l'image comme sur le serveur (mode protégé, rôle de base non superut
 limites et droits réduits que le service ``app`` de deploy/compose.yaml), avec une base
 PostgreSQL jetable, puis vérifie : migrations, contrôles Django de déploiement, garde-fou
 contre les données de démonstration, /healthz, page de connexion, fichiers statiques, en-têtes
-de sécurité, utilisateur non root, code en lecture seule, envoi de 20 Mo écrit dans /tmp et
-bibliothèques des modules compilés présentes (image sans shell : contrôles faits avec Python).
+de sécurité, utilisateur non root, code en lecture seule, /tmp sur le disque et envoi de 20 Mo
+écrit dedans, bibliothèques des modules compilés présentes (image sans shell : contrôles faits
+avec Python).
 
 Usage : python3 scripts/smoke_image.py IMAGE [--version COMMIT]
 Réseau, base et conteneurs jetables, supprimés à la fin. Aucune donnée réelle.
@@ -39,14 +40,21 @@ EXPECTED_HEADERS = {
     "Referrer-Policy": "same-origin",
 }
 # Limites et droits du service app de deploy/compose.yaml (revue de sécurité de L6, B4) :
-# l'image doit fonctionner ainsi (tests/ops/test_compose_contract.py vérifie le fichier).
+# l'image doit fonctionner ainsi (tests/ops/test_compose_contract.py vérifie le fichier). /tmp :
+# volume sur le disque, comme le volume tmp du serveur (revue de la PR 14, D-067).
 HARDENING = [
     "--memory", "2g", "--pids-limit", "256", "--cap-drop", "ALL",
     "--security-opt", "no-new-privileges:true", "--read-only",
-    "--tmpfs", "/tmp:size=512m",  # Montage dans le conteneur.  # noqa: S108  # nosec B108
+    "--volume", "/tmp",  # Volume anonyme du conteneur.  # noqa: S108  # nosec B108
 ]  # fmt: skip
 # Contrôles exécutés par Python dans le conteneur : l'image n'a ni shell ni outils système.
 UID_SCRIPT = "import os; print(os.getuid())"
+# Système de fichiers de /tmp : un volume sur le disque, pas la mémoire (tmpfs), comptée dans
+# la limite du conteneur (revue de la PR 14).
+TMP_SCRIPT = """\
+mounts = dict(line.split()[1:3] for line in open("/proc/mounts", encoding="utf-8"))
+print(mounts.get("/tmp", "absent"))
+"""
 WRITE_SCRIPT = "import pathlib; pathlib.Path('/app/essai').touch()"
 # Un envoi de plus de 2,5 Mo passe par un fichier temporaire de Django : avec le système de
 # fichiers en lecture seule, il doit pouvoir s'écrire dans /tmp (20 Mo, la taille admise).
@@ -293,6 +301,11 @@ def run_smoke(image: str, expected_version: str | None) -> None:
                 and ("PermissionError" in write.stderr or "Read-only file system" in write.stderr),
                 "code de l'application en lecture seule",
             )
+            filesystem = docker("exec", app, "python", "-c", TMP_SCRIPT).stdout.strip()
+            check(
+                filesystem not in {"tmpfs", "absent"},
+                f"dossier /tmp sur le disque, hors de la limite de mémoire ({filesystem})",
+            )
             upload = docker("exec", app, "python", "-c", UPLOAD_SCRIPT, check=False)
             check(
                 upload.returncode == 0 and upload.stdout.strip() == str(20 * 1024 * 1024),
@@ -320,7 +333,7 @@ def run_smoke(image: str, expected_version: str | None) -> None:
                 print(logs.stdout[-6000:], logs.stderr[-6000:], file=sys.stderr)
             raise
         finally:
-            docker("rm", "-f", app, db, check=False)
+            docker("rm", "--force", "--volumes", app, db, check=False)
             docker("network", "rm", network, check=False)
 
 

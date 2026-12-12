@@ -7,8 +7,9 @@ texte : un nom ou une adresse ne s'exécute jamais (OWASP, « CSV Injection »).
 
 Le CSV peut aussi être lu avec la virgule ou la tabulation comme séparateur (Excel dans une
 autre langue, autre tableur) : toutes ses valeurs sont entre guillemets, et un caractère de
-formule après une virgule, une tabulation ou un saut de ligne reçoit lui aussi une apostrophe
-(revue de sécurité de L6, B2, D-066).
+formule après une virgule, une tabulation ou un saut de ligne, même précédé d'espaces ou de
+guillemets, reçoit lui aussi une apostrophe (revue de sécurité de L6, B2, et revue de la PR 14,
+D-066).
 """
 
 import csv
@@ -24,8 +25,9 @@ from openpyxl.utils import get_column_letter
 
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 # Dans le CSV : un caractère de formule qui commencerait une cellule si le fichier était coupé
-# aux virgules, aux tabulations ou aux sauts de ligne (B2).
-AFTER_SEPARATOR = re.compile(r"([,\t\r\n]\s*)([=+\-@])")
+# aux virgules, aux tabulations ou aux sauts de ligne (B2), même après des guillemets : relu avec
+# la virgule comme séparateur, le nom Régie,"=1+1, donnait une cellule =1+1 (revue de la PR 14).
+AFTER_SEPARATOR = re.compile(r'([,\t\r\n][\s"]*)([=+\-@])')
 # Caractères de contrôle qu'un fichier .xlsx (XML) ne peut pas contenir ; invisibles à l'écran.
 UNWRITABLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 DATE_FORMAT = "DD.MM.YYYY"

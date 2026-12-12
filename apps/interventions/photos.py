@@ -8,16 +8,21 @@ réenregistrée en JPEG : ni position GPS ni autre métadonnée n'est gardée, n
 (Assumptions de la spec). Seul le profil de couleur est conservé, pour des couleurs justes.
 
 Décoder une image demande de la mémoire : une photo fabriquée pouvait en demander 1 Go
-(revue de sécurité de L6, M1, D-065). D'où les plafonds lus dans l'en-tête, un seul décodage
-à la fois par processus, et aucun décodage avant le jeton d'envoi et le contrôle
-« intervention ouverte » (``fieldwork.add_photos_from``).
+(revue de sécurité de L6, M1), puis encore 680 Mo avec 38 octets de WebP (revue de la PR 14).
+D'où des plafonds par format lus dans l'en-tête, calculés sur le coût réel du décodage, un
+seul décodage à la fois dans tout le conteneur, et aucun décodage avant le jeton d'envoi et le
+contrôle « intervention ouverte » (``fieldwork.add_photos_from``) (D-065).
 """
 
+import contextlib
 import hashlib
 import io
+import tempfile
 import threading
+import time
+from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -27,22 +32,48 @@ from apps.core.uploads import IMAGES, CheckedFile, check_file
 
 from .models import MAX_ATTACHMENT_SIZE
 
+try:
+    import fcntl  # Serveur, conteneurs et CI (Linux).
+except ImportError:  # pragma: no cover — poste Windows : verrou du processus seulement
+    fcntl = None
+
 LONGEST_SIDE = 2048
 QUALITY = 82
 JPEG = "image/jpeg"
-# Points décodés en entier au plus : PNG et WebP toujours, un JPEG quand draft() ne peut pas le
-# réduire (ses deux côtés ne dépassent pas 4096 points). Au-delà, une seule photo demanderait
-# plus de 160 Mo (revues de la PR 11 et de L6).
-MAX_FULL_DECODE_PIXELS = 40_000_000
-# Lus dans l'en-tête, avant tout décodage (revue de sécurité de L6, M1). Une photo de 48 Mpx
-# (8064 × 6048) reste admise. Un JPEG progressif garde tous ses coefficients en pleine taille,
-# quel que soit draft() : plafond plus bas.
+# Plafonds lus dans l'en-tête, avant tout décodage (revue de sécurité de L6, M1, et revue de la
+# PR 14, mesures dans l'image : D-065).
+#
+# JPEG : décodé directement à une taille proche de la cible par draft() quand ses deux côtés
+# dépassent 4096 points. Une photo de téléphone de 48 Mpx (8064 × 6048) reste admise.
 MAX_PIXELS = 50_000_000
+# Un JPEG progressif, ou dont le premier balayage ne couvre pas toutes les composantes (non
+# entrelacé), garde tous ses coefficients en pleine taille quel que soit draft() (environ
+# 6 octets par point) : plafond plus bas.
 MAX_PROGRESSIVE_PIXELS = 24_000_000
+# Un JPEG que draft() ne peut pas réduire (un côté de moins de 4096 points) est décodé en entier.
+MAX_FULL_DECODE_PIXELS = 40_000_000
+# PNG et WebP se décodent toujours en entier. Mesuré à 40 Mpx : WebP + 682 Mo (décodeur
+# d'animations de libwebp, environ 17 octets par point), PNG avec transparence + 373 Mo, PNG
+# sans transparence + 219 Mo.
+MAX_WEBP_PIXELS = 10_000_000
+MAX_PNG_PIXELS = 20_000_000
+MAX_PNG_ALPHA_PIXELS = 10_000_000
 # Couleurs ordinaires d'une photo ; le CMJN (et le YCCK, lu en CMJN) coûte plus à décoder.
 JPEG_MODES = ("RGB", "L")
-# Un seul décodage à la fois par processus : des envois simultanés ne s'additionnent pas.
+# Marqueurs JPEG d'en-tête d'image (SOF) ; C4, C8 et CC sont d'autres segments.
+FRAME_MARKERS = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
+PROGRESSIVE_MARKERS = frozenset({0xC2, 0xC6, 0xCA, 0xCE})
+START_OF_SCAN = 0xDA
+# Un seul décodage à la fois dans le conteneur : les fils d'un processus attendent leur tour
+# (sémaphore), les processus se le passent par un verrou de fichier dans /tmp. La mémoire du
+# décodage ne dépend plus du nombre de processus ni d'envois simultanés.
 DECODING = threading.BoundedSemaphore(1)
+DECODING_LOCK = Path(tempfile.gettempdir()) / "fildeau-decodage.lock"
+# Attente de son tour au plus, en secondes : une photo se décode en moins d'une seconde
+# d'ordinaire. Au-delà, l'envoi est refusé avec un message, sans rien enregistrer.
+DECODING_WAIT = 30.0
+DECODING_POLL = 0.05
+BUSY = "busy"
 
 
 @dataclass(frozen=True)
@@ -56,9 +87,13 @@ class ReducedPhoto:
         return ContentFile(self.content, name=self.checked.original_name)
 
 
+def _transparent(image: Image.Image) -> bool:
+    return image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+
+
 def _on_white(image: Image.Image) -> Image.Image:
     """Image RGB ; une partie transparente devient blanche (le JPEG n'a pas de transparence)."""
-    if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
+    if _transparent(image):
         rgba = image.convert("RGBA")
         flat = Image.new("RGB", rgba.size, "white")
         flat.paste(rgba, mask=rgba.getchannel("A"))
@@ -79,11 +114,74 @@ def _too_large_jpeg(name: str) -> ValidationError:
     )
 
 
-def _check_header(image: Image.Image, name: str) -> None:
-    """Refus d'après l'en-tête seul : rien n'est décodé (revue de sécurité de L6, M1)."""
+def _busy(name: str) -> ValidationError:
+    return ValidationError(
+        f"La photo « {name} » n'a pas pu être traitée : le serveur traite d'autres photos en ce "
+        "moment. Réessayez dans une minute.",
+        code=BUSY,
+    )
+
+
+def _next_marker(stream) -> int | None:
+    """Code du marqueur JPEG suivant, lu comme libjpeg le lit : octets parasites, FF de
+    remplissage et donnée échappée (FF00) ignorés. None à la fin du fichier."""
+    while True:
+        byte = stream.read(1)
+        while byte and byte != b"\xff":
+            byte = stream.read(1)
+        while byte == b"\xff":
+            byte = stream.read(1)
+        if not byte:
+            return None
+        if byte != b"\x00":
+            return byte[0]
+
+
+def _keeps_all_coefficients(stream) -> bool:
+    """Vrai si libjpeg gardera en mémoire tous les coefficients du JPEG, en pleine taille :
+    JPEG progressif, ou premier balayage qui ne couvre pas toutes les composantes de l'image
+    (JPEG non entrelacé ; règle de libjpeg pour décoder en plusieurs passes).
+
+    Seuls les marqueurs sont lus, jusqu'au premier balayage : rien n'est décodé. Marqueurs
+    illisibles ou inattendus : vrai, le plafond le plus bas s'applique.
+    """
+    stream.seek(0)
+    if stream.read(2) != b"\xff\xd8":
+        return True
+    components = None
+    while (marker := _next_marker(stream)) is not None:
+        if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+            continue  # marqueurs sans longueur (TEM, RSTn)
+        size = stream.read(2)
+        length = int.from_bytes(size, "big")
+        if marker in (0xD8, 0xD9) or len(size) < 2 or length < 2:
+            return True  # second début d'image, fin avant le premier balayage, fichier coupé
+        end = stream.tell() + length - 2
+        if marker in FRAME_MARKERS:
+            frame = stream.read(6)  # précision, hauteur, largeur, nombre de composantes
+            if marker in PROGRESSIVE_MARKERS or components is not None or len(frame) < 6:
+                return True
+            components = frame[5]
+        elif marker == START_OF_SCAN:
+            scan = stream.read(1)
+            return components is None or not scan or scan[0] < components
+        stream.seek(end)
+    return True
+
+
+def _png_or_webp_limit(image: Image.Image) -> int:
+    """Points admis pour une image décodée en entier, selon son format et sa transparence."""
+    if image.format == "PNG":
+        return MAX_PNG_ALPHA_PIXELS if _transparent(image) else MAX_PNG_PIXELS
+    return MAX_WEBP_PIXELS
+
+
+def _check_header(image: Image.Image, stream, name: str) -> None:
+    """Refus d'après l'en-tête seul : rien n'est décodé (revue de sécurité de L6, M1, et revue
+    de la PR 14)."""
     pixels = image.width * image.height
     if image.format != "JPEG":
-        if pixels > MAX_FULL_DECODE_PIXELS:
+        if pixels > _png_or_webp_limit(image):
             raise ValidationError(
                 f"La photo « {name} » est trop grande : envoyez-la en JPEG, ou en plus petit."
             )
@@ -93,7 +191,11 @@ def _check_header(image: Image.Image, name: str) -> None:
             f"Les couleurs de la photo « {name} » ne sont pas celles d'une photo ordinaire "
             "(CMJN) : envoyez une photo prise avec un téléphone."
         )
-    if pixels > MAX_PIXELS or (image.info.get("progressive") and pixels > MAX_PROGRESSIVE_PIXELS):
+    if pixels > MAX_PIXELS:
+        raise _too_large_jpeg(name)
+    if pixels > MAX_PROGRESSIVE_PIXELS and (
+        image.info.get("progressive") or _keeps_all_coefficients(stream)
+    ):
         raise _too_large_jpeg(name)
 
 
@@ -103,7 +205,7 @@ def check(uploaded) -> CheckedFile:
     uploaded.seek(0)
     try:
         with Image.open(uploaded, formats=list(IMAGES)) as image:
-            _check_header(image, checked.original_name)
+            _check_header(image, uploaded, checked.original_name)
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
         raise _damaged(checked.original_name) from error
     finally:
@@ -111,33 +213,62 @@ def check(uploaded) -> CheckedFile:
     return checked
 
 
+@contextlib.contextmanager
+def _decoding_turn(name: str) -> Iterator[None]:
+    """Tour de décodage : un seul à la fois dans le conteneur. Après DECODING_WAIT secondes
+    d'attente, ValidationError : le serveur est occupé."""
+    deadline = time.monotonic() + DECODING_WAIT
+    if not DECODING.acquire(timeout=DECODING_WAIT):
+        raise _busy(name)
+    try:
+        if fcntl is None:
+            yield
+            return
+        with open(DECODING_LOCK, "a", encoding="utf-8") as lock:
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise _busy(name) from None
+                    time.sleep(DECODING_POLL)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+    finally:
+        DECODING.release()
+
+
 def reduce(uploaded) -> ReducedPhoto:
     """Photo contrôlée puis réduite, ou ValidationError en français simple."""
     checked = check(uploaded)
     name = f"{PurePosixPath(checked.original_name).stem}.jpg"
     buffer = io.BytesIO()
-    uploaded.seek(0)
-    try:
-        with DECODING, Image.open(uploaded, formats=list(IMAGES)) as image:
-            profile = image.info.get("icc_profile")
-            # JPEG : décodé directement à une taille proche de la cible (moins de mémoire).
-            image.draft("RGB", (LONGEST_SIDE, LONGEST_SIDE))
-            if image.width * image.height > MAX_FULL_DECODE_PIXELS:
-                # JPEG très allongé : draft() ne le réduit pas, il serait décodé en entier.
-                raise _too_large_jpeg(checked.original_name)
-            # Réduite d'abord, tournée ensuite : le cadre est carré, le résultat est le même, et
-            # seule l'image réduite est copiée.
-            image.thumbnail((LONGEST_SIDE, LONGEST_SIDE), Image.Resampling.LANCZOS)
-            upright = ImageOps.exif_transpose(image)
-            flat = _on_white(upright)
-            # Nouvelle image sans les informations de l'originale (EXIF, GPS, XMP…).
-            flat.info = {}
-            options = {"icc_profile": profile} if profile else {}
-            flat.save(buffer, format="JPEG", quality=QUALITY, optimize=True, **options)
-    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
-        raise _damaged(checked.original_name) from error
-    finally:
+    with _decoding_turn(checked.original_name):
         uploaded.seek(0)
+        try:
+            with Image.open(uploaded, formats=list(IMAGES)) as image:
+                profile = image.info.get("icc_profile")
+                # JPEG : décodé directement à une taille proche de la cible (moins de mémoire).
+                image.draft("RGB", (LONGEST_SIDE, LONGEST_SIDE))
+                if image.width * image.height > MAX_FULL_DECODE_PIXELS:
+                    # JPEG très allongé : draft() ne le réduit pas, il serait décodé en entier.
+                    raise _too_large_jpeg(checked.original_name)
+                # Réduite d'abord, tournée ensuite : le cadre est carré, le résultat est le
+                # même, et seule l'image réduite est copiée.
+                image.thumbnail((LONGEST_SIDE, LONGEST_SIDE), Image.Resampling.LANCZOS)
+                upright = ImageOps.exif_transpose(image)
+                flat = _on_white(upright)
+                # Nouvelle image sans les informations de l'originale (EXIF, GPS, XMP…).
+                flat.info = {}
+                options = {"icc_profile": profile} if profile else {}
+                flat.save(buffer, format="JPEG", quality=QUALITY, optimize=True, **options)
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+            raise _damaged(checked.original_name) from error
+        finally:
+            uploaded.seek(0)
     content = buffer.getvalue()
     return ReducedPhoto(
         content, CheckedFile(JPEG, len(content), hashlib.sha256(content).hexdigest(), name)

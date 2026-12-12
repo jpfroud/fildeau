@@ -30,12 +30,17 @@ def test_three_services(compose):
     assert set(compose["services"]) == {"caddy", "app", "db"}
 
 
-def test_no_docker_volume_only_host_mounts(compose):
-    assert "volumes" not in compose
+def test_data_are_host_mounts_and_only_tmp_is_a_docker_volume(compose):
+    """Données en montages de l'hôte, jamais en volume Docker (lacune 8). Seule exception :
+    /tmp de l'application, fichiers temporaires sans donnée durable (revue de la PR 14, D-067)."""
+    assert compose["volumes"] == {"tmp": {}}
     for name, service in compose["services"].items():
         for mount in service.get("volumes", []):
             assert isinstance(mount, dict), f"{name} : syntaxe longue obligatoire"
-            assert mount["type"] == "bind", name
+            if (name, mount["target"]) == ("app", "/tmp"):  # noqa: S108 — montage du conteneur
+                assert mount == {"type": "volume", "source": "tmp", "target": "/tmp"}  # noqa: S108
+            else:
+                assert mount["type"] == "bind", name
 
 
 def test_real_data_lives_under_srv_fildeau_data(compose):
@@ -69,14 +74,16 @@ def test_app_is_protected_and_uses_the_application_role(compose):
 
 def test_app_is_limited_and_has_no_extra_privilege(compose):
     """Revue de sécurité de L6, B4 (D-067) : mémoire et processus bornés, aucun droit ajouté,
-    code en lecture seule ; seuls /tmp (en mémoire, borné) et les pièces jointes s'écrivent."""
+    code en lecture seule ; seuls /tmp et les pièces jointes s'écrivent. /tmp est sur le disque,
+    hors de la limite de mémoire : trois envois de 200 Mo y tiennent (revue de la PR 14)."""
     app = compose["services"]["app"]
     assert app["mem_limit"] == "2g"
     assert app["pids_limit"] == 256
     assert app["cap_drop"] == ["ALL"]
     assert app["security_opt"] == ["no-new-privileges:true"]
     assert app["read_only"] is True
-    assert app["tmpfs"] == ["/tmp:size=512m"]  # noqa: S108 — montage dans le conteneur
+    assert "tmpfs" not in app
+    assert mounts(app)["/tmp"]["type"] == "volume"  # noqa: S108 — montage dans le conteneur
     assert app["restart"] == "unless-stopped"
     assert "cap_add" not in app
     assert "privileged" not in app

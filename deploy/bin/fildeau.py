@@ -35,6 +35,10 @@ from pathlib import Path
 
 IMAGE_REPOSITORY = "ghcr.io/jpfroud/fildeau"
 PROJECT = "fildeau"
+# Seul volume Docker admis : /tmp de l'application, fichiers temporaires sans donnée durable
+# (revue de la PR 14, D-067). Les données restent des montages de l'hôte.
+TEMPORARY_DIR = "/tmp"  # dossier du conteneur  # noqa: S108  # nosec B108
+TEMPORARY_VOLUME = {"Type": "volume", "Name": f"{PROJECT}_tmp", "Destination": TEMPORARY_DIR}
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 TAG = re.compile(r"[A-Za-z0-9._-]{1,64}")
 BACKUP_ATTEMPTS = 3
@@ -183,6 +187,11 @@ class System:
 
                 syslog.openlog("fildeau")
                 syslog.syslog(message)
+
+
+def is_temporary_volume(mount: dict) -> bool:
+    """Le volume /tmp de l'application (D-067), seul volume Docker admis."""
+    return all(mount.get(key) == value for key, value in TEMPORARY_VOLUME.items())
 
 
 def image_ref(digest: str) -> str:
@@ -473,7 +482,7 @@ class Ops:
             except ValueError:
                 raise OpsError(REFUSED, "montages des conteneurs illisibles") from None
             for mount in mounts:
-                if mount.get("Type") == "volume":
+                if mount.get("Type") == "volume" and not is_temporary_volume(mount):
                     destination = mount.get("Destination", "?")
                     raise OpsError(
                         REFUSED,

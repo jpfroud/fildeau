@@ -97,16 +97,41 @@ def test_unrecognised_environment_is_refused(in_service, server_root, argv):
     assert in_service.ops == []
 
 
-def test_docker_volume_is_refused(in_service, server_root):
+TMP_VOLUME = {"Type": "volume", "Name": "fildeau_tmp", "Destination": "/tmp"}  # noqa: S108
+
+
+@pytest.mark.parametrize(
+    "volume",
+    [
+        {"Type": "volume", "Destination": "/data/media"},
+        {"Type": "volume", "Name": "fildeau_media", "Destination": "/data/media"},
+        # Un autre volume sur /tmp, ou le volume /tmp ailleurs : refusés aussi (D-067).
+        {**TMP_VOLUME, "Name": "fildeau_autre"},
+        {**TMP_VOLUME, "Destination": "/data/media"},
+    ],
+)
+def test_docker_volume_is_refused(in_service, server_root, volume):
     """Lacune 8 : les données doivent être des montages de l'hôte."""
     in_service.containers = ["db1", "app1"]
     in_service.mounts = [
         [{"Type": "bind", "Destination": "/var/lib/postgresql"}],
-        [{"Type": "volume", "Destination": "/data/media"}],
+        [volume],
     ]
     assert run("deploy", DIGEST_B, server=in_service) == 2
     assert in_service.ops == ["ps", "inspect"]
     assert state(server_root, "current") == DIGEST_A
+
+
+def test_only_the_tmp_volume_of_the_application_is_accepted(in_service, server_root):
+    """Le volume /tmp de l'application : sur le disque, sans donnée durable (revue de la PR 14,
+    D-067)."""
+    in_service.containers = ["db1", "app1"]
+    in_service.mounts = [
+        [{"Type": "bind", "Destination": "/var/lib/postgresql"}],
+        [{"Type": "bind", "Destination": "/data/media"}, TMP_VOLUME],
+    ]
+    assert run("deploy", DIGEST_B, server=in_service) == 0
+    assert state(server_root, "current") == DIGEST_B
 
 
 def test_held_lock_means_another_operation_is_running(in_service, server_root):

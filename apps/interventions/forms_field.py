@@ -238,7 +238,8 @@ class PhotoForm(FieldForm):
         """Photos réduites ; décodées seulement ici, une fois le jeton d'envoi et le contrôle
         « intervention ouverte » passés (revue de sécurité de L6, M1, D-065).
 
-        Une photo illisible : ValidationError par champ, que la vue remet sous ce champ.
+        Une photo illisible : ValidationError par champ, que la vue remet sous ce champ. Serveur
+        occupé (un décodage à la fois, D-065) : les photos suivantes ne sont pas essayées.
         """
         reduced, errors = [], {}
         for name, uploaded in self.cleaned_data["uploads"]:
@@ -246,6 +247,8 @@ class PhotoForm(FieldForm):
                 reduced.append(photos.reduce(uploaded))
             except ValidationError as error:
                 errors.setdefault(name, []).extend(error.error_list)
+                if getattr(error, "code", None) == photos.BUSY:
+                    break  # serveur occupé : chaque photo suivante attendrait autant
         if errors:
             raise ValidationError(errors)
         return reduced

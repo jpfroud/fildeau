@@ -4,6 +4,7 @@ T131 ; US4-1 à US4-11, FR-035 à FR-040, FR-050, SC-008, D-035 à D-042. Les da
 jour réel du serveur (Zurich) : les heures se saisissent entre la création et aujourd'hui.
 """
 
+import fcntl
 import io
 import re
 import threading
@@ -434,6 +435,34 @@ def test_photos_are_decoded_without_locking_the_intervention(field, planned, mon
     assert response.status_code == 302
     assert seen == [("libre", 0), ("libre", 0)]
     assert Attachment.objects.count() == 2
+
+
+def test_a_busy_server_is_explained_once_for_the_whole_sending(
+    field, planned, monkeypatch, tmp_path
+):
+    """Un seul décodage à la fois dans le conteneur (revue de la PR 14, D-065) : si le tour ne
+    vient pas, l'envoi est refusé avec un message sous le champ, après une seule attente pour
+    toutes ses photos, et rien n'est enregistré."""
+    lock = tmp_path / "decodage.lock"
+    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
+    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    reduce, tried = photos.reduce, []
+
+    def counted(uploaded):
+        tried.append(uploaded.name)
+        return reduce(uploaded)
+
+    monkeypatch.setattr(photos, "reduce", counted)
+    with open(lock, "a", encoding="utf-8") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)  # un autre processus de l'application décode
+        data = {"gallery": [_jpeg("a.jpg"), _jpeg("b.jpg"), _jpeg("c.jpg")]}
+        response = _post(field, "photos", planned, data)
+    assert response.status_code == 200
+    assert tried == ["a.jpg"]
+    (error,) = response.context["form"].errors["gallery"]
+    assert "« a.jpg » n'a pas pu être traitée" in error
+    assert "Réessayez dans une minute." in _page(response)
+    assert not Attachment.objects.exists()
 
 
 def test_a_damaged_photo_is_explained_under_its_field(field, planned):

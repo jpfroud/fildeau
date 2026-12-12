@@ -112,11 +112,21 @@ def test_csv_neutralizes_every_cell():
 @pytest.mark.parametrize("separator", [",", "\t", ";"])
 @pytest.mark.parametrize(
     "value",
-    ["Régie,=1+1", "Régie\t=1+1", "Régie, @SOMME(A1)", "Régie\n=1+1", "Régie,\t-1", "Régie;=1+1"],
+    [
+        "Régie,=1+1",
+        "Régie\t=1+1",
+        "Régie, @SOMME(A1)",
+        "Régie\n=1+1",
+        "Régie,\t-1",
+        "Régie;=1+1",
+        # Guillemet entre le séparateur et la formule (revue de la PR 14).
+        'Régie,"=1+1,',
+        'Régie\t"=1+1',
+    ],
 )
 def test_no_csv_cell_starts_a_formula_whatever_the_separator(separator, value):
-    """Revue de sécurité de L6, B2 (D-066) : relu avec la virgule, la tabulation ou le
-    point-virgule comme séparateur, aucune cellule ne commence une formule."""
+    """Revue de sécurité de L6, B2, et revue de la PR 14 (D-066) : relu avec la virgule, la
+    tabulation ou le point-virgule comme séparateur, aucune cellule ne commence une formule."""
     rows = [
         ("2026-0004", date(2026, 12, 3), value, "Rue du Lac 3, 1000 Exempleville\nCave", "Terminée")
     ]

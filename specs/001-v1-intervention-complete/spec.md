@@ -24,7 +24,7 @@ Réponses par défaut : l'option recommandée a été appliquée sans attendre J
 
 ## User Scenarios & Testing *(mandatory)*
 
-Les parcours suivent l'ordre des livraisons L0 à L5 du backlog (`docs/plans/backlog.md`) ; L6 (clôture) vérifie l'ensemble. Chaque parcours est démontrable seul, sur le dev partagé.
+Les parcours suivent l'ordre des livraisons L0 à L5 du backlog (`docs/plans/backlog.md`) ; L6 (clôture) vérifie l'ensemble. Chaque parcours est démontrable seul, sur une instance locale avec des données fictives ; le dev partagé ne reçoit que de vraies données, à partir du premier usage par le client (T092), jamais de démonstration (US1-7).
 
 ### User Story 1 - Accès sécurisé et données durables (Priority: P1) — livraison L0
 

@@ -1,6 +1,6 @@
 ---
 
-description: "Tâches de la V1 : L0 à L4 détaillées, L5 et L6 esquissées"
+description: "Tâches de la V1 : L0 à L6 détaillées"
 ---
 
 # Tasks: V1 — une intervention complète, de la demande à la facturation
@@ -11,7 +11,7 @@ description: "Tâches de la V1 : L0 à L4 détaillées, L5 et L6 esquissées"
 
 **Tests**: demandés. TDD pour les garde-fous, les droits, les sessions et la commande `fildeau` : les tests sont écrits d'abord et doivent échouer avant l'implémentation.
 
-**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. **L2 (US3) est détaillée** depuis le 12.12.2026 (T093) : une PR, puis la mise en service. **L3 (US4) est détaillée** depuis le 12.12.2026 (T095) : une PR, une QA GStack, puis la mise en service. **L4 (US5) est détaillée** depuis le 12.12.2026 (T097) : une PR, puis la mise en service. **L5 (US6) est détaillée** depuis le 12.12.2026 (T099) : une PR, puis la mise en service. La clôture (L6) est esquissée et sera détaillée au début de sa livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
+**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. **L2 (US3) est détaillée** depuis le 12.12.2026 (T093) : une PR, puis la mise en service. **L3 (US4) est détaillée** depuis le 12.12.2026 (T095) : une PR, une QA GStack, puis la mise en service. **L4 (US5) est détaillée** depuis le 12.12.2026 (T097) : une PR, puis la mise en service. **L5 (US6) est détaillée** depuis le 12.12.2026 (T099) : une PR, puis la mise en service. **La clôture (L6) est détaillée** depuis le 12.12.2026 : `/speckit-converge` (Phase 10 : T169 à T181), puis T100 à T102 et T182 à T184 (Phase 9) ; une PR. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -362,11 +362,20 @@ Détaillée le 12.12.2026 (T099). Une seule PR (une revue GStack), en petites tr
 
 ---
 
-## Phase 9: Polish & Cross-Cutting Concerns — clôture (L6, esquisse)
+## Phase 9: Polish & Cross-Cutting Concerns — clôture (L6)
 
-- [ ] T100 Mettre à jour `docs/plans/current.md`, `docs/quality/bootstrap-report.md` et `docs/security/controls.md` avec l'état réel et les preuves de L0
-- [ ] T101 Avant les premières données réelles : copie des sauvegardes hors du serveur avec restauration testée (FR-013, D-009) et alertes par e-mail (FR-054), dans `deploy/` et `docs/operations/runbook.md`
-- [ ] T102 Parcours de démonstration, preuve de conservation après mise à jour, QA GStack et revue de sécurité (`cso`) avant l'ouverture au client, consignés dans `docs/plans/current.md`
+**Goal**: le scénario de bout en bout (L1 à L5) vérifié sur une instance neuve, les preuves de CA-1 à CA-12 rassemblées, la documentation d'exploitation à jour pour JP et un guide du scénario pour le client, avant son premier usage réel (T092).
+
+Détaillée le 12.12.2026, au début de L6, à partir de `/speckit-converge` (Phase 10 : T169 à T181). Une seule PR, sans migration : `LAST_DEPLOYED` reste l'état en service (L4, `interventions` `0005_billing`). Faits ailleurs : la revue de sécurité (`cso`, par un agent indépendant, en parallèle ; ses points sont repris par T182), la revue GStack de la PR (un agent indépendant, après la PR) et la fusion avec le déploiement (session pilote). Rien n'est saisi ni lu sur le dev partagé. Choix proposés par l'agent : D-058 et suivantes.
+
+- [ ] T100 Mettre à jour `docs/plans/current.md`, `docs/quality/bootstrap-report.md` et `docs/security/controls.md` avec l'état réel et les preuves de V1 (L0 à L6) : détaillée en T175, T176 et T183
+- [x] T101 Avant les premières données réelles : copie des sauvegardes hors du serveur avec restauration testée (FR-013, D-009) et alertes par e-mail (FR-054), dans `deploy/` et `docs/operations/runbook.md`. Détaillée en T103 à T109, faite le 12.12.2026 (PR 7, T108 et T109)
+- [ ] T102 Parcours de démonstration, preuve de conservation après mise à jour, QA GStack et revue de sécurité (`cso`) avant l'ouverture au client, consignés dans `docs/plans/current.md` : détaillée en T169 à T174, T177 à T182 et T184
+- [ ] T182 Reprendre les points de la revue de sécurité indépendante de L6 (`cso`, autre agent) : chaque point critique ou élevé corrigé avec un test avant la fusion, le reste consigné (`docs/security/controls.md`, SEC-06 ; limites connues)
+- [ ] T183 Consigner les choix de L6 (D-058 et suivantes, « Proposé (agent) ») dans `docs/project/decisions.md`, les Assumptions de la spec si le comportement attendu change, et l'état réel dans `docs/plans/current.md` (QA, mesures, CA-1 à CA-12, lien du guide sans l'adresse de l'application)
+- [ ] T184 Ouvrir la PR « L6 : clôture de V1 » vers `main` (description en français) ; `CI Success` vert ; une revue GStack par un agent indépendant ; fusion et déploiement par la session pilote, hors de cette livraison ; ensuite le premier usage réel par le client (T092)
+
+**Checkpoint L6**: le scénario complet passe sur une instance neuve (QA sans point critique ni haut ouvert) ; CA-1 à CA-12 ont chacun une preuve ou une limite écrite ; le runbook suffit à JP pour déployer, sauvegarder et restaurer ; le client a son guide ; ce qui reste à observer au premier usage est listé
 
 ### Préparatifs avant les premières données réelles (PR 7, détail de T101 et T102, 12.12.2026) : tests écrits d'abord ⚠️
 
@@ -400,6 +409,7 @@ Détaillée le 12.12.2026 (T099). Une seule PR (une revue GStack), en petites tr
 - Dans US5 : tests (T143–T151) → implémentation (T098 d'abord, puis T152–T155) → T156 (PR) → T157 (déploiement).
 - Dans US6 : tests (T158–T163) → implémentation (T164 d'abord, puis T165 et T166) → T167 (PR) → T168 (déploiement).
 - Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client (fait le 12.12.2026) ; T111 avant les premières données réelles (décidée sur délégation de JP, faite le 12.12.2026) ; T112 (image minimale) à la suite de T111 ; T102 en L6.
+- L6 (Phase 9 et Phase 10) : T169 et T170 (QA et mesures sur l'image de `main`, corrections avec leurs tests) → T182 (points de la revue de sécurité, dès qu'ils arrivent) → T172 à T181 (preuves, documents, limites ; en parallèle) → T171 (guide, après la QA, qui en fixe les écrans) → T183 → T184 (PR). T092 après la fusion et le déploiement de L6.
 
 ### User Story Dependencies
 
@@ -461,3 +471,19 @@ L1 à L5 ajoutent chacune un parcours testable de bout en bout, déployé par le
 - Aucune donnée réelle dans les tests ; aucune valeur propre au serveur dans Git.
 - Les preuves du serveur (sorties de commandes) vont sur la fiche « Exploitation » du Drive ou dans `docs/plans/current.md` sans hôte ni IP.
 - Committer après chaque tâche ou groupe logique ; s'arrêter à chaque checkpoint pour valider.
+
+## Phase 10: Convergence
+
+- [ ] T169 Vérifier d'une traite le scénario de bout en bout (demande avec pièce jointe, planification sur deux techniciens, saisies au téléphone et « Terminée », une autre « À poursuivre », « À facturer », correction journalisée, référence bexio puis « Facturée », « Non facturable », « À reprogrammer » puis « Planifiée », export tableur et CSV, rapport PDF) sur une instance locale neuve et jetable, avec l'image construite depuis `main` et les comptes fictifs de `seed_demo` : une passe `/gstack-qa`, Direction et Bureau en 1280×800, technicien en 390×844 ; corriger chaque point critique ou haut avec un test, consigner le reste ; rapport dans `.local/qa/` per T102, US1 à US6 (partial)
+- [ ] T170 Mesurer SC-002 (le technicien saisit heures, matériel, une photo et un compte rendu, puis termine) et SC-008 (écrans du technicien en « 4G lente », 95 % des ouvertures sous 2 s) sur l'image construite depuis `main` ; la mesure par un vrai technicien qui découvre l'application reste au premier usage (T092) per SC-002, SC-008 (partial)
+- [ ] T171 Écrire le guide du client en français simple, rôle par rôle (Direction, Bureau, technicien au téléphone), avec ce qu'il faut savoir et ce qu'il faut vérifier au premier usage ; Google Doc dans le dossier Drive privé, lien dans `docs/plans/current.md` sans l'adresse de l'application per FR-050, plan L6 « instructions » (missing)
+- [ ] T172 Remplir le modèle de menaces, proportionné (actifs, acteurs, frontières, menaces STRIDE, contrôles et tests qui les couvrent, risques résiduels et responsable, à valider par JP) dans `docs/security/threat-model.md` per Constitution III, profil Production (missing)
+- [ ] T173 Rassembler la preuve de conservation des données après mise à jour : déploiements de L1 à L5 (sauvegarde vérifiée, répétition des migrations sur une copie, empreintes identiques), harnais `LAST_DEPLOYED` en CI, restaurations (T061, T109) per CA-10, SC-005 (partial)
+- [ ] T174 Dresser le tableau CA-1 à CA-12, chaque critère avec sa preuve (tests, E2E, QA, déploiements) et ce qui reste à observer au premier usage per spec « Correspondance avec le cadrage » (partial)
+- [ ] T175 Mettre à jour `docs/quality/bootstrap-report.md`, `docs/security/controls.md` (SEC-06 à L6 ; SEC-08 exécuté par le scan planifié du 12.12.2026, run 49010621189), le runbook (« déployer, sauvegarder, restaurer » pour JP, sans hôte ni IP) et l'exception D-009 de `plan.md` (close par T108 et T109) per T100, FR-014, Constitution Governance (partial)
+- [ ] T176 Écrire les limites connues de la V1 et les propositions au client (ordre après V1) dans `docs/plans/backlog.md` per backlog L6 (partial)
+- [ ] T177 Consigner comme limite connue que la restauration complète sur un nouveau serveur n'a jamais été répétée, et proposer à JP l'essai sur un serveur temporaire (coût à accepter par lui) per SC-006, CA-11 (partial)
+- [ ] T178 Consigner que le retour arrière n'a été exercé qu'en tests (commande simulée) et proposer à JP un exercice sans coût par le bouton (`rollback`, puis `deploy` de la version en service) per Constitution VI (partial)
+- [ ] T179 Ouvrir un CSV fictif dans Excel si Excel est installé sur le poste (un numéro `AAAA-NNNN` peut-il devenir une date ?), sinon le reporter au premier usage per D-054, FR-048 (partial)
+- [ ] T180 Reporter au premier usage, sur de vrais téléphones, la photo HEIC d'un iPhone, l'appareil photo et l'ajout à l'écran d'accueil, et les inscrire dans le guide per D-038, D-041, FR-050 (partial)
+- [ ] T181 Traiter les points bas reportés (T110, T111, revue de L4) : HEAD refusé (405), logo manquant affiché cassé, icône d'onglet, choix vide « --------- » du rôle, limites et `cap_drop` du conteneur `app`, journal modifiable par le rôle de l'application, index du journal par intervention ; corriger ce qui est simple et sûr avec un test, sinon limite connue per SEC-06, T111 (partial)

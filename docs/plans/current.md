@@ -107,6 +107,7 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 1. Préparatifs avant les premières données réelles (section ci-dessus).
    - Faits : PR 7 fusionnée et déployée (T107) ; `cso`, par une revue dédiée, et `qa` (T110) ; corrections de sécurité (T111, PR 8, fusionnée et déployée).
    - Restent : les mises en place par JP (T108, D-009 et FR-054) ; dès qu'elles sont faites, la restauration depuis la copie et une alerte d'essai (T109) ; la décision de JP sur les 11 failles sans correctif de l'image (exceptions proposées, SEC-08).
+   - Scan planifié de la version en service (SEC-08) : GitHub n'a pas déclenché le premier, prévu le 12.12.2026 à 03:23 UTC. Vérifier que celui du 13.12.2026 a tourné. D'ici là, le dernier scan du digest en service est celui de la CI de `main`, juste avant son déploiement (12.12.2026, 02:36 UTC).
    - Le relevé du déploiement de la PR 8 entre sur `main` avec la prochaine PR.
 2. Premiers essais (T092, section ci-dessus) : rien sur le dev partagé avant T108 et T109 (T111 est déployée) ; ensuite, le client saisit ses vraies demandes ; D-023 à D-029 revus avec JP après ces essais.
 3. L2 (planifier les interventions), quand JP la lance : détailler ses tâches au début de la livraison, comme T065. Le technicien verra alors ses interventions, et seulement les pièces jointes visibles et non retirées : c'est déjà appliqué côté serveur et testé.

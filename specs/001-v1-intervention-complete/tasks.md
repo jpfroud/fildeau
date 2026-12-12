@@ -268,7 +268,7 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
   - `Cache-Control: no-store` sur les pages produites par l'application ;
   - passage Trivy visible et non bloquant sans `--ignore-unfixed` (résumé du job `build`) ; 11 failles élevées sans correctif dans l'image de base, supprimées ensuite par T112 plutôt que par des exceptions ;
   - reportés à L2 ou plus tard : limites et `cap_drop` du conteneur `app` ; rôle de base sans droit de modifier le journal ; points bas de la QA (HEAD refusé, logo manquant, icône d'onglet, choix vide du rôle).
-- [ ] T112 Image d'exécution minimale, à la demande de JP (12.12.2026), plutôt que des exceptions pour les 11 failles élevées sans correctif de l'image de base. Base distroless Debian 13, sans shell ni gestionnaire de paquets ; CPython et les seules bibliothèques nécessaires copiés depuis `python:3.14-slim-trixie` ; utilisateur 10001 gardé. Test de fumée sans shell, qui charge aussi tous les modules compilés. Contrôle Trivy bloquant sans `--ignore-unfixed` (`docs/security/policy.md`). PR 9
+- [x] T112 Image d'exécution minimale, à la demande de JP (12.12.2026), plutôt que des exceptions pour les 11 failles élevées sans correctif de l'image de base. Base distroless Debian 13, sans shell ni gestionnaire de paquets ; CPython et les seules bibliothèques nécessaires copiés depuis `python:3.14-slim-trixie` ; utilisateur 10001 gardé. Test de fumée sans shell, qui charge aussi tous les modules compilés. Contrôle Trivy bloquant sans `--ignore-unfixed` (`docs/security/policy.md`). PR 9, fusionnée et déployée le 12.12.2026 (déploiement : run 48961903439) ; aucune faille élevée ou critique sur l'image en service
 
 ---
 

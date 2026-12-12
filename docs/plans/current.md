@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée. Préparatifs avant les premières données réelles (PR 7 : copie des sauvegardes hors du serveur, alertes, restauration complète chronométrée) fusionnés et déployés le 12.12.2026 ; revue de sécurité et QA faites (T110) ; corrections de sécurité T111 (PR 8, sur délégation de JP) fusionnées et déployées le 12.12.2026. Restent : deux mises en place par JP (T108), puis la restauration depuis la copie (T109). Rien n'est saisi sur le dev partagé avant T108 et T109 ; ensuite, le client y saisit directement ses vraies demandes (T092). L2 démarrera quand JP la lancera.** Dernière mise à jour : 12.12.2026 (session Claude Code).
+Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée. Préparatifs avant les premières données réelles (PR 7 : copie des sauvegardes hors du serveur, alertes, restauration complète chronométrée) fusionnés et déployés le 12.12.2026 ; revue de sécurité et QA faites (T110) ; corrections de sécurité T111 (PR 8, sur délégation de JP) fusionnées et déployées le 12.12.2026 ; image d'exécution minimale (T112, PR 9 : plus aucune faille élevée ou critique) fusionnée et déployée le 12.12.2026. Restent : deux mises en place par JP (T108), puis la restauration depuis la copie (T109). Rien n'est saisi sur le dev partagé avant T108 et T109 ; ensuite, le client y saisit directement ses vraies demandes (T092). L2 démarrera quand JP la lancera.** Dernière mise à jour : 12.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -74,6 +74,12 @@ Noter ce qui gêne ou manque. Les choix D-023 à D-029 (`docs/project/decisions.
   - Pages produites par l'application : `Cache-Control: no-store` (le logo garde son cache de 24 heures).
   - Trivy : relevé visible et non bloquant sans `--ignore-unfixed`, dans le résumé du job `build`. Sur l'image déployée (`dev-partage`, 12.12.2026) : aucune faille critique ; 11 failles élevées, toutes dans des paquets système de l'image de base Debian 13, sans correctif publié et que l'application n'utilise pas. Plutôt que de faire accepter des exceptions par JP, l'image d'exécution minimale (T112, PR 9) retire ces paquets : plus aucune faille élevée ou critique, et le contrôle bloquant n'utilise plus `--ignore-unfixed`.
   - Reportés à L2 ou plus tard, comme prévu : limites et `cap_drop` du conteneur `app` ; rôle de base qui ne peut pas modifier le journal ; points bas de la QA.
+- **T112 fait : PR 9 fusionnée et déployée (12.12.2026)**, à la demande de JP (moins de travail pour lui : pas d'exceptions à lui faire accepter) : https://github.com/jpfroud/fildeau/pull/9, commit de fusion `63972ad`.
+  - Image d'exécution minimale : base distroless Debian 13, sans shell ni gestionnaire de paquets ; 17 paquets système au lieu de 87 ; 206 Mo au lieu de 337.
+  - Une seule revue GStack : un point mineur, corrigé (l'exception Trivy décrite n'était pas branchée dans la CI).
+  - CI verte sur la PR (run 48961505287) : contrôle Trivy bloquant sans `--ignore-unfixed`, aucune faille élevée ou critique ; test de fumée sans shell, 67 modules compilés chargés ; 634 tests, couverture 96,55 % ; 12 parcours E2E.
+  - CI verte sur `main` (run 48961684253) : image publiée, même contrôle Trivy strict passé, attestation de provenance.
+  - Déploiement par le bouton (run 48961903439) : image vérifiée par son attestation (`81ed39b1…`), sauvegarde vérifiée avant tout changement (`702d5bd5`), répétition puis bascule, aucune nouvelle migration. Vu de l'extérieur : `/healthz` répond « ok » avec la version `63972ad` ; en-têtes de sécurité et `no-store` présents. Étiquette `dev-partage` posée sur l'image en service.
 
 ## Spec V1 et L0
 
@@ -105,11 +111,11 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 ## Prochaines étapes
 
 1. Préparatifs avant les premières données réelles (section ci-dessus).
-   - Faits : PR 7 fusionnée et déployée (T107) ; `cso`, par une revue dédiée, et `qa` (T110) ; corrections de sécurité (T111, PR 8, fusionnée et déployée).
+   - Faits : PR 7 fusionnée et déployée (T107) ; `cso`, par une revue dédiée, et `qa` (T110) ; corrections de sécurité (T111, PR 8, fusionnée et déployée) ; image d'exécution minimale (T112, PR 9, fusionnée et déployée).
    - Restent : T108 (D-009 et FR-054), réduite à ce que seul JP peut faire, à sa demande du 12.12.2026 : ne le solliciter que pour payer, pour ses comptes et pour ses clés. JP crée le stockage OVHcloud (payant) et le compte Healthchecks, puis colle les clés dans un script préparé, hors Git (`.local/preparatifs/sauvegarde-et-alertes.ps1`, sur son poste). Le script fait le reste : il crée les deux contrôles Healthchecks par leur API, configure le serveur (`offsite-setup`, `monitor-setup`) sans afficher les clés, puis fait la première copie. Ensuite, la restauration depuis la copie et une alerte d'essai (T109).
-   - Les 11 failles sans correctif de l'image (SEC-08) : supprimées par l'image d'exécution minimale (T112, PR 9 : base distroless Debian 13, sans shell ni outils système) ; aucune décision à demander à JP. Le contrôle Trivy bloquant n'utilise plus `--ignore-unfixed`.
-   - Scan planifié de la version en service (SEC-08) : GitHub n'a pas déclenché le premier, prévu le 12.12.2026 à 03:23 UTC. Vérifier que celui du 13.12.2026 a tourné. D'ici là, le dernier scan du digest en service est celui de la CI de `main`, juste avant son déploiement (12.12.2026, 02:36 UTC).
-   - Le relevé du déploiement de la PR 8 entre sur `main` avec la prochaine PR.
+   - Les 11 failles sans correctif de l'image (SEC-08) : supprimées par l'image d'exécution minimale (T112, PR 9 : base distroless Debian 13, sans shell ni outils système), déployée le 12.12.2026 ; aucune décision à demander à JP. Le contrôle Trivy bloquant n'utilise plus `--ignore-unfixed`.
+   - Scan planifié de la version en service (SEC-08) : GitHub n'a pas déclenché le premier, prévu le 12.12.2026 à 03:23 UTC. Vérifier que celui du 13.12.2026 a tourné : il scanne désormais l'image minimale, avec le contrôle strict. D'ici là, le dernier scan du digest en service est celui de la CI de `main`, juste avant son déploiement (12.12.2026, run 48961684253).
+   - Le relevé du déploiement de la PR 8 est entré sur `main` avec la PR 9 ; celui de la PR 9 y entrera avec la prochaine PR.
 2. Premiers essais (T092, section ci-dessus) : rien sur le dev partagé avant T108 et T109 (T111 est déployée) ; ensuite, le client saisit ses vraies demandes ; D-023 à D-029 revus avec JP après ces essais.
 3. L2 (planifier les interventions), quand JP la lance : détailler ses tâches au début de la livraison, comme T065. Le technicien verra alors ses interventions, et seulement les pièces jointes visibles et non retirées : c'est déjà appliqué côté serveur et testé.
 
@@ -142,6 +148,7 @@ Attendu de JP : T108, par le script préparé (créer le stockage OVHcloud et le
 - PR 6 (L1.2) : 552 tests verts, couverture 96,26 %, 12 parcours E2E en local ; CI verte sur la PR (run 48907246157) puis sur `main` (run 48907531197). Le job `e2e` lance gunicorn en fils d'exécution, comme l'image (D-028).
 - PR 7 (préparatifs avant les données réelles) : 599 tests verts, 12 ignorés, couverture 96,40 % (`fildeau.py` 94 %) ; ruff, Bandit, shellcheck et Gitleaks (local) propres ; CI verte sur la PR (run 48912434352) puis sur `main` (run 48912853920).
 - PR 8 (T111) : 634 tests verts, 12 ignorés, couverture 96,55 % ; ruff et Bandit propres ; CI verte sur la PR (run 48919842703) puis sur `main` (run 48920153122) ; relevé Trivy visible (job `build`) : 47 lignes, 11 failles distinctes, toutes élevées et sans correctif.
+- PR 9 (T112, image minimale) : 634 tests verts, 12 ignorés, couverture 96,55 %, 12 parcours E2E ; ruff et Bandit propres ; CI verte sur la PR (run 48961505287) puis sur `main` (run 48961684253) ; contrôle Trivy bloquant sans `--ignore-unfixed` : relevé vide, aucune faille élevée ou critique ; test de fumée sans shell : 22 contrôles, 67 modules compilés chargés.
 - Contrôles du socle sous Windows : les lancer avec `PYTHONUTF8=1` (sinon `test_preflight_has_no_uncaught_error` échoue sur l'encodage de la console : défaut de la factory).
 
 Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.

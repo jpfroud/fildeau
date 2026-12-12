@@ -67,11 +67,33 @@ Un intervenant est un compte qui « intervient sur le terrain » (technicien, ou
 
 Les autres routes des pièces jointes (`visibilite/`, `retirer/`) et toutes celles de L1 restent `office`.
 
-## L3 à L5 (prévisionnel, précisé à chaque livraison)
+## L3 (détaillé le 12.12.2026)
+
+Toutes les nouvelles routes sont `field` : l'intervenant affecté, sur une intervention planifiée ; sinon 404, sans dire si elle existe (403 pour un compte qui n'intervient pas sur le terrain). Une écriture exige en plus une intervention « Planifiée » ou « En cours » : sinon, message et rien n'est modifié (FR-041, D-035). Formulaires : jeton CSRF et jeton d'envoi à usage unique (D-040) ; envoyés par HTMX, ils reçoivent en cas de succès une redirection par l'en-tête `HX-Redirect` ; sans JavaScript, une redirection classique.
+
+| Route | Méthodes | Politique | Comportement |
+|---|---|---|---|
+| `/` | GET | authenticated | Intervenant du terrain qui n'est pas du bureau : « Mon planning » (comme `/mes-interventions/`) ; le reste comme en L2 |
+| `/mes-interventions/` | GET | field | « Mon planning » : « Aujourd'hui », « À venir » (les 20 suivantes) et « Pas encore terminées » (US4-1, FR-035, D-035) |
+| `/mes-interventions/semaine/` | GET | field | Ses interventions de la semaine, jour par jour ; `?semaine=AAAA-MM-JJ` ; semaines passées (FR-035 ; vue de L2, déplacée ici) |
+| `/mes-interventions/<numéro>/` | GET | field (affecté, planifiée) | Fiche de L2, plus l'itinéraire, l'appel du contact, les heures, le matériel, les photos, le compte rendu et le motif ; les actions seulement si l'intervention est modifiable (US4-2, FR-036) |
+| `/mes-interventions/<numéro>/demarrer/` | POST | field (modifiable) | « Démarrer » : heure notée, « En cours » au premier démarrage (US4-3) |
+| `/mes-interventions/<numéro>/heures/` | GET, POST | field (modifiable) | Saisie d'heures pour soi ou un collègue affecté ; `?terminer=1` reprend l'heure du démarrage (FR-037, D-036) |
+| `/mes-interventions/<numéro>/heures/<id>/retirer/` | POST | field (modifiable) | Retire des heures qu'il a saisies ou qui le concernent ; sinon 404 |
+| `/mes-interventions/<numéro>/materiel/` | GET, POST | field (modifiable) | Matériel de l'intervention et ajout d'une ligne, avec suggestions (FR-038, D-037) |
+| `/mes-interventions/<numéro>/materiel/<id>/retirer/` | POST | field (modifiable) | Retire une de ses lignes ; sinon 404 |
+| `/mes-interventions/<numéro>/photos/` | GET, POST | field (modifiable) | Photos depuis l'appareil photo ou la galerie, réduites (US4-7, D-038) |
+| `/mes-interventions/<numéro>/photos/<id>/retirer/` | POST | field (modifiable) | Retire une de ses photos ; sinon 404 |
+| `/mes-interventions/<numéro>/compte-rendu/` | GET, POST | field (modifiable) | Compte rendu commun ; une modification simultanée est montrée, rien n'est écrasé (US4-8, D-039) |
+| `/mes-interventions/<numéro>/fin/` | GET, POST | field (modifiable) | Récapitulatif et avertissements, puis « Intervention terminée » ou « À poursuivre » avec un motif (US4-9, FR-039) |
+| `/interventions/<numéro>/planifier/` | GET, POST | office | Comme en L2, et aussi pour une intervention « En cours » : une date et un intervenant gardés, elle reste « En cours » (D-043) |
+
+Les photos s'ouvrent par `/pieces-jointes/<id>/` (`office_or_field`, L2), qui reste la seule route mixte (un test l'impose). La fiche de la demande du bureau (`/interventions/<numéro>/`) montre les saisies du terrain, en lecture jusqu'à L4.
+
+## L4 et L5 (prévisionnel, précisé à chaque livraison)
 
 | Route | Politique | Livraison |
 |---|---|---|
-| `/mes-interventions/`, `/mes-interventions/<numéro>/` (+ heures, matériel, photos, compte rendu, fin ; « Aujourd'hui » et « À venir ») | field (affecté uniquement) | L3, sur les routes en lecture seule de L2 |
 | `/a-facturer/`, `/a-reprogrammer/`, `/suivi/`, `/interventions/<numéro>/journal/` | office | L4 |
 | `/exports/liste.xlsx`, `/exports/liste.csv`, `/interventions/<numéro>/rapport.pdf` | office | L5 |
 

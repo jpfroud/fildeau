@@ -77,8 +77,10 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 | `appointment_start_date`, `appointment_end_date` | dates, nullables (L2) | Toutes deux vides (pas de rendez-vous) ou toutes deux remplies ; fin ≥ début (un seul jour : fin = début) ; 31 jours au plus (contrôle du service, D-032) |
 | `appointment_slot` | choix `heure`, `matin`, `apres_midi`, `journee`, ou vide (L2 ; vide par défaut en base) | Vide ⇔ pas de date ; `heure` impose `start_time` < `end_time` ; les autres créneaux n'ont pas d'heures. Le créneau ou les heures valent pour chaque jour de la période (D-032) |
 | `start_time`, `end_time` | heures, nullables (L2) | Seulement avec le créneau `heure` |
-| `report` | texte (L3) | Compte rendu commun |
-| `continue_reason_kind`, `continue_reason` | choix + texte (L3) | Obligatoires pour « À poursuivre » |
+| `report` | texte (L3 ; vide par défaut en base) | Compte rendu commun aux intervenants affectés (D-039) |
+| `report_updated_at`, `report_updated_by` | horodatage et FK User, nullables (L3) | Dernière modification du compte rendu : affichée, et montrée en cas de conflit (D-039) |
+| `continue_reason_kind` | choix `piece_manquante`, `acces_impossible`, `autre`, ou vide (L3 ; vide par défaut en base) | Obligatoire pour « À poursuivre » (contrainte en base) ; gardé ensuite, le journal garde les précédents |
+| `continue_reason` | texte (L3 ; vide par défaut en base) | Précision du motif : obligatoire avec `autre` (contrainte en base), facultative sinon (D-035) |
 | `invoice_ref` | texte (L4) | Non vide ⇔ `facturee` |
 | `closing_reason` | texte (L4) | Obligatoire pour `non_facturable` et `annulee` |
 | `created_by`, `created_at`, `updated_at` | | |
@@ -94,13 +96,25 @@ Les choix de `status` sont tous déclarés dès L1 (contrainte en base) ; seules
 
 `intervention` (FK), `worker` (FK User, `is_field_worker` vrai), `assigned_by`, `assigned_at` ; unique (`intervention`, `worker`). Seul un compte actif qui intervient sur le terrain peut être ajouté (contrôle du service). L'affectation est un lien : retirer un intervenant supprime la ligne, et le journal de l'intervention garde qui l'a retiré, quand et le nom de l'intervenant (D-033). Un compte désactivé, ou qui n'intervient plus sur le terrain, garde ses affectations (historique, planning du bureau).
 
+`started_at` (horodatage, nullable, L3) : heure à laquelle l'intervenant a touché « Démarrer » ; reprise par « Terminer » pour préremplir ses heures, puis effacée ; effacée aussi quand l'intervention devient « Terminée » ou « À poursuivre » (D-035).
+
 ### interventions.TimeEntry (heures, L3)
 
-`intervention`, `worker`, `day`, `start_time` et `end_time` ou `duration_minutes`, `entered_by`, `created_at`. Règles : fin > début, durée > 0, pas de chevauchement pour un même intervenant le même jour (contrôle applicatif + test) ; `worker` doit être affecté à l'intervention.
+`intervention`, `worker`, `day`, `start_time` et `end_time` ou `duration_minutes`, `entered_by`, `created_at`, `removed_at`, `removed_by`. Règles (D-036) :
+
+- en base : début et fin, la fin après le début, sans durée ; ou une durée de 1 à 1 440 minutes, sans début ni fin ; retrait complet (date et auteur ensemble) ;
+- dans le service : `worker` affecté à l'intervention et qui intervient encore sur le terrain ; jour entre la création de la demande et aujourd'hui (Zurich) ; pas de chevauchement avec les autres heures actives du même intervenant ce jour-là, toutes interventions confondues (les durées n'ont pas de place dans la journée) ; 24 h au plus au total dans la journée ; intervenants verrouillés pendant l'enregistrement (test à deux connexions) ;
+- retrait par l'auteur de la saisie ou par l'intervenant concerné, tant que l'intervention est « Planifiée » ou « En cours » : la ligne reste, marquée retirée, avec une entrée de journal.
 
 ### interventions.MaterialLine (matériel, L3)
 
-`intervention`, `quantity` (décimal > 0), `unit` (texte court), `label`, `added_by`, `created_at`. Suggestions : libellés distincts déjà saisis. Aucun prix.
+`intervention`, `quantity` (décimal > 0, deux décimales), `unit` (texte court, non vide), `label` (non vide), `added_by`, `created_at`, `removed_at`, `removed_by` (retrait complet en base). Aucun prix. Suggestions (D-037) : libellés actifs employés sur au moins deux interventions différentes, plus ceux de l'intervenant lui-même. Retrait par son auteur seulement, avant la fin de l'intervention.
+
+### interventions.FieldSubmission (jeton d'envoi, L3)
+
+`token` (UUID, clé primaire), `intervention`, `actor`, `created_at`. Écrit dans la même transaction que la saisie du terrain qu'il accompagne : un formulaire renvoyé (réponse perdue sur un réseau faible) est reconnu et n'enregistre rien deux fois (D-040).
+
+Photos du terrain (L3, D-038) : des `Attachment` de nature `photo`, visibles par le technicien, enregistrées après réduction (JPEG, 2048 px au plus, sans métadonnées).
 
 ### interventions.Attachment (pièce jointe, L1/L3)
 
@@ -138,7 +152,9 @@ toute étape non finale ──motif──▶ annulee ──réactiver──▶ a
 
 Après `terminee`, un intervenant ne modifie plus l'intervention. Le technicien voit `facturee` et `non_facturable` comme « Terminée ». « À facturer » = `status = terminee` ; « À reprogrammer » = `status = a_poursuivre`.
 
-L2 (D-032) : la planification partielle (date sans intervenant, ou intervenant sans date) reste `a_planifier` ; le rendez-vous et les intervenants ne se modifient que pour `a_planifier` et `planifiee` (`en_cours` en L3, `a_poursuivre` → `planifiee` en L4). Un intervenant voit une intervention qui lui est affectée à partir de `planifiee` (tous les statuts sauf `a_planifier` et `annulee`, D-031).
+L2 (D-032) : la planification partielle (date sans intervenant, ou intervenant sans date) reste `a_planifier` ; le rendez-vous et les intervenants ne se modifient que pour `a_planifier` et `planifiee` (`en_cours` en L3, `a_poursuivre` → `planifiee` en L4).
+
+L3 (D-035, D-043) : un intervenant affecté passe son intervention de `planifiee` à `en_cours` (« Démarrer » ou première saisie d'heures), puis de `planifiee` ou `en_cours` à `terminee` ou `a_poursuivre` ; il ne saisit, ne retire et ne démarre que sur une intervention `planifiee` ou `en_cours`. Le bureau modifie le rendez-vous et les intervenants d'une intervention `en_cours` en gardant une date et au moins un intervenant : elle reste `en_cours`. Un intervenant voit une intervention qui lui est affectée à partir de `planifiee` (tous les statuts sauf `a_planifier` et `annulee`, D-031).
 
 ## Empreintes (CA-10, FR-017)
 

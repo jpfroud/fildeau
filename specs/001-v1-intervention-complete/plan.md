@@ -195,7 +195,7 @@ Page de connexion servie en HTTPS sur le dev partagé ; CI verte sur `main` et `
 |---|---|---|
 | L1 Demande et répertoire | `directory` (Requester, Building, Location, Person, Occupancy), `interventions` (Intervention, numérotation annuelle, pièces jointes servies après contrôle), HTMX pour les suggestions, réglages (nom, logo) | Doublons (adresse normalisée), visibilité D-020, taille et type des fichiers vérifiés côté serveur, harnais CA-10 étendu aux interventions et fichiers |
 | L2 Planification | rendez-vous et affectations, planning semaine, « À planifier », accueil ; vue de l'intervenant en lecture seule (D-031). Détaillée le 12.12.2026 : tasks.md T093, T094, T113 à T127 ; règles D-032 à D-034 | Fuseau Europe/Zurich, chevauchements, droits Bureau ; intervenant limité à ses interventions planifiées (`interventions_visible_to`), pièces jointes en `office_or_field` contrôlées par objet |
-| L3 Téléphone | vues intervenant, Démarrer/Terminer, heures, matériel, photos (réduction côté serveur), compte rendu, transitions | Tests négatifs CA-4, téléversement interrompu, cibles tactiles, 2 s sur 4G ; `qa` GStack au jalon |
+| L3 Téléphone | vues intervenant, Démarrer/Terminer, heures, matériel, photos (réduction côté serveur), compte rendu, transitions. Détaillée le 12.12.2026 : tasks.md T095, T096, T128 à T142 ; règles D-035 à D-043 | Tests négatifs CA-4, téléversement interrompu, cibles tactiles, 2 s sur 4G ; `qa` GStack au jalon ; service du terrain (`fieldwork.py`) : intervention verrouillée, affectée et modifiable, intervenants verrouillés pour les heures, jeton d'envoi contre les doublons |
 | L4 Contrôle et facturation | journal des corrections, « À facturer », « À reprogrammer », vue de suivi, verrou optimiste | Exactitude CA-7, aucune suppression, conflits |
 | L5 Exports | tableur (openpyxl), CSV, PDF (WeasyPrint) | Pas de prix ; contenu = liste filtrée ; bibliothèques système de WeasyPrint dans l'image |
 | L6 Clôture | parcours de démonstration, preuve de conservation après mise à jour, instructions, limites | `qa` GStack ; `cso` avant ouverture au client ; stockage externe des sauvegardes et alertes (D-009, FR-054) |
@@ -212,7 +212,7 @@ Page de connexion servie en HTTPS sur le dev partagé ; CI verte sur `main` et `
 | Facturation future du registre GHCR (gratuit aujourd'hui, préavis d'un mois promis par GitHub) | Exécutions planifiées sans publication ; rétention des anciennes images au backlog |
 | Clé de déploiement compromise | Commande forcée (`deploy-entry`, `restrict`) n'acceptant qu'un digest du dépôt, utilisateur sans sudo, environnement GitHub limité à `main` ; rotation documentée |
 | Fin du support Django 5.2 (avril 2028) | Passage à la LTS suivante (6.2, prévue en 2027) inscrit au backlog technique |
-| Fichier de 20 Mo envoyé sur une connexion lente : gunicorn (travailleurs synchrones, délai de 60 s) peut couper la requête (analyse de L1, 12.12.2026) | Temps d'envoi mesuré en L1 ; en L3, quand les photos du terrain arrivent : tampon de requête dans Caddy ou travailleurs adaptés |
+| Fichier de 20 Mo envoyé sur une connexion lente : gunicorn (travailleurs synchrones, délai de 60 s) peut couper la requête (analyse de L1, 12.12.2026) | Traité en L1 (D-028) : gunicorn en fils d'exécution et plafond de 220 Mo dans Caddy, soit 10 photos de 20 Mo par envoi en L3 ; photos réduites sur le serveur après l'envoi (D-038) |
 
 ## Complexity Tracking
 

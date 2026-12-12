@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
-from apps.interventions import fieldwork, planning
+from apps.interventions import attachments, fieldwork, planning
 from apps.interventions.models import (
     Assignment,
     Attachment,
@@ -244,6 +244,9 @@ def test_invalid_hours_keep_the_input(field, technicien, planned, today):
         ({}, "Indiquez le début et la fin, ou une durée."),
         ({"duration": "abc"}, "Durée"),
         ({"duration": "25"}, "24 heures"),
+        # Exposants démesurés : refusés avant tout calcul, sans erreur 500 (revue de la PR 11).
+        ({"duration": "1e999999"}, "Durée : entre 1 minute et 24 heures."),
+        ({"duration": "-1e999999"}, "Durée : entre 1 minute et 24 heures."),
     ],
 )
 def test_hours_form_explains_mistakes(field, technicien, planned, today, data, expected):
@@ -378,6 +381,20 @@ def test_own_photo_is_removed(field, technicien, planned, django_capture_on_comm
     assert photo.is_removed
 
 
+def test_a_photo_hidden_by_the_office_is_gone_from_the_field(field, bureau, planned):
+    """Le bureau masque une photo du terrain (D-020) : ni montrée, ni comptée, ni retirable par
+    son auteur (FR-027 ; revue de la PR 11)."""
+    _post(field, "photos", planned, {"camera": _jpeg("cachee.jpg")})
+    photo = Attachment.objects.get()
+    attachments.set_visibility(photo, False, actor=bureau)
+    assert "cachee.jpg" not in _page(field.get(_url("photos", planned)))
+    assert re.search(r"<dt>Photos</dt>\s*<dd>0</dd>", _page(field.get(_url("end", planned))))
+    response = field.post(_url("photo_remove", planned, photo.pk))
+    assert response.status_code == 404
+    photo.refresh_from_db()
+    assert not photo.is_removed
+
+
 # Compte rendu -------------------------------------------------------------------------------
 
 
@@ -425,6 +442,29 @@ def test_end_page_warns_then_finishes(field, planned):
     assert _url("hours", planned) not in detail
     assert _url("start", planned) not in detail
     assert "vous ne pouvez plus la modifier" in detail
+
+
+def test_end_page_names_a_colleague_who_started_without_hours(
+    field, technicien, technicien_b, planned, today
+):
+    """« Terminée » efface les démarrages de tous : celui d'un collègue qui n'a pas saisi ses
+    heures est signalé, sans rien empêcher (D-035 ; revue de la PR 11)."""
+    fieldwork.start(planned, actor=technicien_b, token=uuid.uuid4())
+    fieldwork.record_hours(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=today,
+        workers=[technicien],
+        duration_minutes=60,
+    )
+    started = Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
+    page = _page(field.get(_url("end", planned)))
+    assert (
+        f"Lou Lavabo a démarré à {timezone.localtime(started):%H:%M} sans saisir ses heures" in page
+    )
+    assert "Vous avez démarré" not in page
+    assert _post(field, "end", planned, {"outcome": "terminee"}).status_code == 302
 
 
 def test_end_page_counts_material_lines_in_french(field, technicien, planned):

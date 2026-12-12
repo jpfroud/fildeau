@@ -149,8 +149,9 @@ def _my_start(intervention, user):
 
 
 def _photos(intervention):
+    """Photos que le terrain voit : celles que le bureau a masquées n'y sont pas (D-020)."""
     return intervention.attachments.filter(
-        kind=AttachmentKind.PHOTO, removed_at__isnull=True
+        kind=AttachmentKind.PHOTO, visible_to_field=True, removed_at__isnull=True
     ).select_related("uploaded_by")
 
 

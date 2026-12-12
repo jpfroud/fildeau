@@ -105,6 +105,9 @@ class TimeEntryForm(FieldForm):
                 hours = None
             if hours is None or not hours.is_finite():
                 raise ValidationError("Durée : en heures, par exemple 1:30 ou 1,5.")
+            # Bornée avant tout calcul : « 1e999999 » ferait déborder le décimal (erreur 500).
+            if not 0 < hours <= MAX_DAY_MINUTES // 60:
+                raise ValidationError("Durée : entre 1 minute et 24 heures.")
             minutes = int((hours * 60).to_integral_value())
         if not 1 <= minutes <= MAX_DAY_MINUTES:
             raise ValidationError("Durée : entre 1 minute et 24 heures.")

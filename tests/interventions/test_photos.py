@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404
-from PIL import Image
+from PIL import Image, ImageOps
 
 from apps.core.models import AuditEntry
 from apps.interventions import attachments, fieldwork, photos
@@ -87,6 +87,34 @@ def test_the_photo_is_turned_upright_and_loses_its_metadata():
         kept = image.getexif()
         assert ORIENTATION not in kept
         assert not kept.get_ifd(GPS_IFD)
+
+
+def test_the_photo_is_reduced_before_it_is_turned(monkeypatch):
+    """Tourner l'image réduite, pas l'image entière : pas de copie de plusieurs centaines de Mo
+    pour un grand PNG ou WebP (revue de la PR 11). Le cadre est carré : même résultat."""
+    seen = []
+    transpose = ImageOps.exif_transpose
+
+    def spy(image, **options):
+        seen.append(image.size)
+        return transpose(image, **options)
+
+    monkeypatch.setattr(photos.ImageOps, "exif_transpose", spy)
+    with _opened(photos.reduce(files.image("grand.png", "PNG", (3000, 2000)))) as image:
+        assert image.size == (2048, 1365)
+    assert seen == [(2048, 1365)]
+
+
+def test_a_png_or_webp_too_large_to_decode_whole_is_refused(monkeypatch):
+    """PNG et WebP se décodent en entier : plafond de points plus bas que pour le JPEG, décodé
+    directement à taille réduite (revue de la PR 11)."""
+    monkeypatch.setattr(photos, "MAX_FULL_DECODE_PIXELS", 30 * 20 - 1)
+    with pytest.raises(ValidationError, match="« plan.png » est trop grande"):
+        photos.reduce(files.image("plan.png", "PNG", (30, 20)))
+    with pytest.raises(ValidationError, match="« vue.webp » est trop grande"):
+        photos.reduce(files.image("vue.webp", "WEBP", (30, 20)))
+    assert photos.reduce(files.image("petit.png", "PNG", (20, 10))).content
+    assert photos.reduce(_jpeg((30, 20))).content
 
 
 def test_png_and_webp_become_jpeg_on_white():
@@ -170,6 +198,19 @@ def test_only_the_author_removes_a_photo(
     assert photo.removed_by == technicien
     assert not default_storage.exists(photo.file.name)
     assert Attachment.objects.filter(pk=photo.pk).exists()
+
+
+def test_a_photo_hidden_by_the_office_is_not_removed_by_its_author(
+    planned, bureau, technicien, media
+):
+    """Masquée par le bureau (D-020), elle n'existe plus pour le terrain (revue de la PR 11)."""
+    (photo,) = _add(planned, technicien, _jpeg())
+    attachments.set_visibility(photo, False, actor=bureau)
+    with pytest.raises(Http404):
+        fieldwork.remove_photo(planned, photo.pk, actor=technicien)
+    photo.refresh_from_db()
+    assert not photo.is_removed
+    assert default_storage.exists(photo.file.name)
 
 
 def test_nothing_is_left_on_disk_when_saving_fails(planned, technicien, media, monkeypatch):

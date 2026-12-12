@@ -10,7 +10,7 @@ sont donc écrites ici directement.
 
 import hashlib
 import uuid
-from datetime import date, time
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 
 import pytest
@@ -30,6 +30,7 @@ LAST_DEPLOYED = [
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"
+FICTITIOUS_JPEG = b"\xff\xd8\xff\xe0 photo fictive \xff\xd9"
 
 
 def _model(historical_apps, app_label: str, name: str):
@@ -114,7 +115,7 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
     )
     if (assignment_model := _model(historical_apps, "interventions", "Assignment")) is not None:
         assignment_model.objects.create(intervention=intervention, worker=worker, assigned_by=actor)
-    _create_fictitious_l3_data(historical_apps, intervention, worker=worker)
+    _create_fictitious_l3_data(historical_apps, media_root, intervention, worker=worker)
     if (attachment_model := _model(historical_apps, "interventions", "Attachment")) is not None:
         name = "pieces-jointes/2026/fictif.pdf"
         path = media_root / name
@@ -135,10 +136,38 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
         settings_model.objects.create(pk=1, company_name="Entreprise Fictive")
 
 
-def _create_fictitious_l3_data(historical_apps, intervention, *, worker) -> None:
-    """Heures, matériel et jeton d'envoi fictifs du terrain, si ces modèles existent."""
+def _create_fictitious_l3_data(historical_apps, media_root: Path, intervention, *, worker) -> None:
+    """Heures, matériel, compte rendu, motif, démarrage, jeton d'envoi et photo fictifs du
+    terrain, si ces modèles existent (T134)."""
     if (time_model := _model(historical_apps, "interventions", "TimeEntry")) is None:
         return
+    at = datetime(2026, 12, 14, 7, 30, tzinfo=UTC)
+    # Le motif reste après une reprogrammation (D-035) : permis sur une intervention planifiée.
+    type(intervention).objects.filter(pk=intervention.pk).update(
+        report="Compte rendu fictif.",
+        report_updated_at=at,
+        report_updated_by=worker,
+        continue_reason_kind="autre",
+        continue_reason="Motif fictif.",
+    )
+    _model(historical_apps, "interventions", "Assignment").objects.filter(
+        intervention=intervention, worker=worker
+    ).update(started_at=at)
+    name = "pieces-jointes/2026/photo-fictive.jpg"
+    path = media_root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(FICTITIOUS_JPEG)
+    _model(historical_apps, "interventions", "Attachment").objects.create(
+        intervention=intervention,
+        file=name,
+        original_name="photo.jpg",
+        content_type="image/jpeg",
+        size=len(FICTITIOUS_JPEG),
+        sha256=hashlib.sha256(FICTITIOUS_JPEG).hexdigest(),
+        kind="photo",
+        visible_to_field=True,
+        uploaded_by=worker,
+    )
     time_model.objects.create(
         intervention=intervention,
         worker=worker,
@@ -183,7 +212,6 @@ def test_fictitious_data_covers_the_models_of_l1_to_l3(tmp_path):
     for table in (
         "directory_occupancy",
         "interventions_intervention",
-        "interventions_attachment",
         "interventions_assignment",
         "interventions_timeentry",
         "interventions_materialline",
@@ -191,4 +219,11 @@ def test_fictitious_data_covers_the_models_of_l1_to_l3(tmp_path):
         "core_sitesettings",
     ):
         assert found["tables"][table] == 1, table
-    assert found["files"]["count"] == 1
+    # Le bon de L1 et une photo du terrain, chacun avec son fichier (T134).
+    assert found["tables"]["interventions_attachment"] == 2
+    assert found["files"]["count"] == 2
+    # Compte rendu, motif et démarrage de L3 (T134).
+    intervention = head_apps.get_model("interventions", "Intervention").objects.get()
+    assert intervention.report and intervention.report_updated_by_id
+    assert intervention.continue_reason_kind == "autre" and intervention.continue_reason
+    assert head_apps.get_model("interventions", "Assignment").objects.get().started_at

@@ -23,6 +23,9 @@ from .models import MAX_ATTACHMENT_SIZE
 LONGEST_SIDE = 2048
 QUALITY = 82
 JPEG = "image/jpeg"
+# PNG et WebP se décodent en entier, contrairement au JPEG : au-delà, la mémoire demandée par
+# une seule photo (plus de 160 Mo) pourrait gêner le serveur (revue de la PR 11).
+MAX_FULL_DECODE_PIXELS = 40_000_000
 
 
 @dataclass(frozen=True)
@@ -54,11 +57,18 @@ def reduce(uploaded) -> ReducedPhoto:
     uploaded.seek(0)
     try:
         with Image.open(uploaded, formats=list(IMAGES)) as image:
+            if image.format != "JPEG" and image.width * image.height > MAX_FULL_DECODE_PIXELS:
+                raise ValidationError(
+                    f"La photo « {checked.original_name} » est trop grande : "
+                    "envoyez-la en JPEG, ou en plus petit."
+                )
             profile = image.info.get("icc_profile")
             # JPEG : décodé directement à une taille proche de la cible (moins de mémoire).
             image.draft("RGB", (LONGEST_SIDE, LONGEST_SIDE))
+            # Réduite d'abord, tournée ensuite : le cadre est carré, le résultat est le même, et
+            # seule l'image réduite est copiée.
+            image.thumbnail((LONGEST_SIDE, LONGEST_SIDE), Image.Resampling.LANCZOS)
             upright = ImageOps.exif_transpose(image)
-            upright.thumbnail((LONGEST_SIDE, LONGEST_SIDE), Image.Resampling.LANCZOS)
             flat = _on_white(upright)
             # Nouvelle image sans les informations de l'originale (EXIF, GPS, XMP…).
             flat.info = {}

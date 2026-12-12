@@ -433,11 +433,23 @@ def add_photos(intervention, photos, *, actor, token) -> Outcome:
 
 @transaction.atomic
 def remove_photo(intervention, attachment_id, *, actor) -> bool:
-    """Retrait d'une photo par son auteur ; le fichier est effacé, la ligne reste (FR-028)."""
+    """Retrait d'une photo par son auteur ; le fichier est effacé, la ligne reste (FR-028).
+
+    Une photo que le bureau a masquée n'existe plus pour le terrain (D-020) : 404. La ligne est
+    verrouillée, comme dans ``attachments.set_visibility``, pour que les deux ne se croisent pas.
+    """
     current = _lock(intervention, actor)
-    photo = Attachment.objects.filter(
-        pk=attachment_id, intervention=current, kind=AttachmentKind.PHOTO, uploaded_by=actor
-    ).first()
+    photo = (
+        Attachment.objects.select_for_update()
+        .filter(
+            pk=attachment_id,
+            intervention=current,
+            kind=AttachmentKind.PHOTO,
+            uploaded_by=actor,
+            visible_to_field=True,
+        )
+        .first()
+    )
     if photo is None:
         raise Http404("Photo introuvable.")
     _check_open(current)
@@ -484,18 +496,32 @@ def save_report(intervention, *, actor, token, text, base) -> Outcome:
 def end_warnings(intervention, actor) -> list[str]:
     """Avertissements de « Fin de l'intervention » (D-035) : ils n'empêchent rien."""
     warnings = []
-    active = intervention.time_entries.filter(removed_at__isnull=True)
-    started = (
-        Assignment.objects.filter(intervention=intervention, worker=actor)
-        .values_list("started_at", flat=True)
-        .first()
-    )
-    if started is not None and not active.filter(worker=actor).exists():
-        warnings.append(
-            f"Vous avez démarré à {timezone.localtime(started):%H:%M} sans saisir vos heures : "
-            "« Terminer », sur la fiche, les prépare."
+    with_hours = set(
+        intervention.time_entries.filter(removed_at__isnull=True).values_list(
+            "worker_id", flat=True
         )
-    if not active.exists():
+    )
+    # « Terminée » et « À poursuivre » effacent les démarrages de tous : chacun est signalé,
+    # celui d'un collègue compris (revue de la PR 11).
+    starts = (
+        Assignment.objects.filter(intervention=intervention, started_at__isnull=False)
+        .exclude(worker_id__in=with_hours)
+        .select_related("worker")
+        .order_by("started_at")
+    )
+    for assignment in starts:
+        at = f"{timezone.localtime(assignment.started_at):%H:%M}"
+        if assignment.worker_id == actor.pk:
+            warnings.append(
+                f"Vous avez démarré à {at} sans saisir vos heures : "
+                "« Terminer », sur la fiche, les prépare."
+            )
+        else:
+            warnings.append(
+                f"{assignment.worker.display_name} a démarré à {at} sans saisir ses heures : "
+                "saisissez-les avant de terminer, sinon l'heure de démarrage sera perdue."
+            )
+    if not with_hours:
         warnings.append("Aucune heure n'est saisie.")
     if not intervention.report.strip():
         warnings.append("Le compte rendu est vide.")

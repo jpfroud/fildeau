@@ -1,6 +1,6 @@
 ---
 
-description: "Tâches de la V1 : L0 à L3 détaillées, L4 à L6 esquissées"
+description: "Tâches de la V1 : L0 à L4 détaillées, L5 et L6 esquissées"
 ---
 
 # Tasks: V1 — une intervention complète, de la demande à la facturation
@@ -11,7 +11,7 @@ description: "Tâches de la V1 : L0 à L3 détaillées, L4 à L6 esquissées"
 
 **Tests**: demandés. TDD pour les garde-fous, les droits, les sessions et la commande `fildeau` : les tests sont écrits d'abord et doivent échouer avant l'implémentation.
 
-**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. **L2 (US3) est détaillée** depuis le 12.12.2026 (T093) : une PR, puis la mise en service. **L3 (US4) est détaillée** depuis le 12.12.2026 (T095) : une PR, une QA GStack, puis la mise en service. Les User Stories 5 et 6 et la clôture (L6) sont esquissées et seront détaillées au début de chaque livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
+**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. **L2 (US3) est détaillée** depuis le 12.12.2026 (T093) : une PR, puis la mise en service. **L3 (US4) est détaillée** depuis le 12.12.2026 (T095) : une PR, une QA GStack, puis la mise en service. **L4 (US5) est détaillée** depuis le 12.12.2026 (T097) : une PR, puis la mise en service. La User Story 6 et la clôture (L6) sont esquissées et seront détaillées au début de chaque livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -285,14 +285,44 @@ Détaillée le 12.12.2026 (T095). Une seule PR (une revue GStack), en petites tr
 
 ---
 
-## Phase 7: User Story 5 - Contrôler et suivre la facturation (Priority: P5) — L4 (esquisse)
+## Phase 7: User Story 5 - Contrôler et suivre la facturation (Priority: P5) — L4
 
 **Goal**: corrections journalisées, « À facturer », « À reprogrammer », suivi, verrou optimiste (spec §US5).
 
-**Independent Test**: 100 % des interventions terminées et non facturées figurent dans « À facturer », et aucune autre (SC-003).
+**Independent Test**: terminer une intervention sur le téléphone, la retrouver dans « À facturer », corriger une heure, saisir la référence de la facture bexio, vérifier le journal et la vue de suivi (spec §US5) ; 100 % des interventions terminées et non facturées figurent dans « À facturer », et aucune autre (SC-003).
 
-- [ ] T097 [US5] Détailler les tâches de L4 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (tests négatifs FR-005 : aucun prix ni donnée de facturation pour un technicien)
-- [ ] T098 [US5] Facturation et clôture selon data-model.md (Intervention.invoice_ref, Intervention.closing_reason, Intervention.status, Intervention.version) dans `apps/interventions/models.py` et `apps/interventions/services.py`
+Détaillée le 12.12.2026 (T097). Une seule PR (une revue GStack), en petites tranches : tests d'abord, puis implémentation. Choix proposés par l'agent et consignés (D-044 à D-051) : statuts et transitions du bureau (D-044), référence de la facture bexio (D-045), annulation et réactivation (D-046), corrections du bureau (D-047), modifications simultanées au bureau (D-048), « À facturer », « À reprogrammer » et accueil (D-049), vue de suivi (D-050), journal d'une intervention (D-051) ; routes dans `contracts/routes.md`. Migration seulement additive (FR-019). Toutes les nouvelles routes sont `office` : aucune nouvelle route mixte, donc le test qui réserve `office_or_field` à l'ouverture d'une pièce jointe reste tel quel. Pas de `qa` GStack à ce jalon (prévue en L3 et L6) : les E2E et le parcours de l'agent dans un vrai navigateur, en local, en tiennent lieu.
+
+- [x] T097 [US5] Détailler les tâches de L4 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (tests négatifs FR-005 : aucun prix ni donnée de facturation pour un technicien)
+
+### Tranche L4 — tests écrits d'abord ⚠️
+
+> Écrire ces tests d'abord et vérifier qu'ils ÉCHOUENT avant l'implémentation.
+
+- [ ] T143 [P] [US5] Tests du modèle : référence de facture non vide ⇔ « Facturée » ; motif de clôture non vide ⇔ « Non facturable » ou « Annulée » (contraintes en base) ; valeurs vides par défaut en base (`db_default`), pour que la version précédente puisse encore écrire (data-model.md, D-044, D-045) dans `tests/interventions/test_billing_model.py`
+- [ ] T144 [P] [US5] Tests du service de contrôle : chaque transition du bureau permise depuis ses seuls statuts, refusée ailleurs avec un message (D-044) : « Facturée » avec une référence (format, espaces retirés, doublon signalé sans blocage, D-045), « Non facturable » et « Annulée » avec un motif obligatoire (US5-3, US5-6, FR-043), « Terminée » décidée par le bureau, « Rouvrir », retour à « Terminée », « Réactiver » ; référence corrigée, ou effacée avec retour à « Terminée » (FR-041) ; journal dans la même transaction : statut, référence et motif avant et après, auteur (CA-6) ; version augmentée ; version périmée ⇒ rien de modifié (US5-9, FR-047) ; démarrages effacés à l'annulation et à la fin ; rien n'est jamais supprimé : heures, matériel, photos et pièces gardés (B-77, FR-045) ; compte qui n'est pas du bureau refusé par le service même dans `tests/interventions/test_billing_service.py`
+- [ ] T145 [P] [US5] Tests des corrections du bureau (US5-4, FR-044, D-047) : heures ajoutées, corrigées ou retirées pour un intervenant affecté ou qui a déjà des heures sur l'intervention, compte désactivé compris ; mêmes règles qu'au terrain (jour, chevauchement sans compter la ligne corrigée, 24 h par jour, D-036) ; corriger = ancienne ligne marquée retirée et nouvelle ligne, en une entrée de journal avec l'ancienne et la nouvelle valeur ; matériel ajouté, corrigé ou retiré ; compte rendu corrigé ; chaque correction journalisée (qui, quand, élément, avant, après) et version augmentée ; modification simultanée refusée sans rien écraser ; intervention « Facturée » : correction faite, avec un rappel de corriger aussi la facture dans bexio dans `tests/interventions/test_office_corrections.py`
+- [ ] T146 [P] [US5] Tests de « Reprogrammer » : une intervention « À poursuivre » planifiée avec un jour et au moins un intervenant repasse « Planifiée » et quitte « À reprogrammer » (US5-5) ; sans jour ou sans intervenant, refusé, elle reste « À poursuivre » ; le motif reste (D-035), les heures aussi ; le terrain peut de nouveau saisir dans `tests/interventions/test_planning_service.py`
+- [ ] T147 [P] [US5] Tests des listes et de l'accueil : « À facturer » contient exactement les interventions « Terminée », ni facturées ni non facturables, quel que soit le statut des autres (CA-7, SC-003, FR-042), urgentes d'abord puis les plus anciennes, avec le destinataire de la facture et le total des heures ; « À reprogrammer » contient exactement les « À poursuivre », avec le motif et le dernier rendez-vous ; les compteurs « À reprogrammer » et « À facturer » de l'accueil deviennent des liens (D-034, D-049) ; liens de navigation du bureau dans `tests/interventions/test_billing_lists.py`
+- [ ] T148 [P] [US5] Tests de la vue de suivi (US5-7, FR-045, FR-046, D-050) : filtres état (« À traiter » par défaut, « Toutes », chaque statut), demandeur, période (date de l'intervention, à Zurich), priorité et adresse ; recherche par numéro, adresse, demandeur, occupant, référence du bon et référence de facture ; colonnes numéro, date, demandeur, adresse, état et référence de facture ; filtres invalides expliqués, aucune liste trompeuse ; pages de 50 ; nombre de requêtes borné ; une seule fonction de filtre, réutilisable par l'export de L5 dans `tests/interventions/test_tracking.py`
+- [ ] T149 [P] [US5] Tests des écrans du bureau : fiche avec statut, référence ou motif, et actions selon le statut ; « Statut et facturation » (formulaires selon le statut, erreurs en français ; conflit de version montré avec l'état actuel, saisie gardée, nouvel envoi accepté après lecture, US5-9, D-048) ; pages « Heures », « Matériel » et « Compte rendu » du bureau ; journal de l'intervention : qui, quand, action, élément, avant et après, le plus récent d'abord, libellés en français (US5-4, CA-6, D-051) dans `tests/interventions/test_billing_views.py`
+- [ ] T150 [P] [US5] Tests de droits (FR-004, FR-005, US5-8, CA-4, SC-004) : chaque nouvelle route refusée au technicien (403), en lecture et en écriture, sans rien changer ; pages du terrain d'une intervention « Facturée » ou « Non facturable » : « Terminée » seulement, ni référence de facture, ni motif, ni « Facturée », « Non facturable » ou « À facturer » ; intervention annulée : 404 pour l'intervenant (D-046) ; inventaire des routes : `office_or_field` toujours réservé à l'ouverture d'une pièce jointe dans `tests/interventions/test_billing_rights.py` et `tests/test_access_inventory.py`
+- [ ] T151 [P] [US5] Étendre le harnais CA-10 aux champs de L4 (intervention facturée avec sa référence, annulée avec son motif) ; `LAST_DEPLOYED` reste l'état en service (L3) jusqu'au déploiement de L4 (FR-017, SC-005) dans `tests/test_data_intact.py` ; `force_status` pose la référence ou le motif que la nouvelle contrainte exige, et les tests qui posaient ces statuts en base l'utilisent, dans `tests/factories.py`
+
+### Tranche L4 — implémentation
+
+- [ ] T098 [US5] Facturation et clôture selon data-model.md (Intervention.invoice_ref, Intervention.closing_reason, Intervention.status, Intervention.version) dans `apps/interventions/models.py`, et leur migration `0005`, seulement additive : champs vides par défaut en base (`db_default`), contraintes vérifiées par les données existantes (aucune intervention facturée, non facturable ou annulée avant L4) ; service de contrôle dans `apps/interventions/billing.py` (transitions, référence, motif, journal, version, verrou de l'intervention) (FR-041, FR-043, FR-045, FR-047, D-044 à D-046, D-048)
+- [ ] T152 [US5] Corrections du bureau dans `apps/interventions/corrections.py` (heures, matériel et compte rendu ; contrôles partagés avec `apps/interventions/fieldwork.py`) et reprogrammation d'une « À poursuivre » dans `apps/interventions/services.py` (`plan_intervention`) (FR-044, US5-5, D-044, D-047)
+- [ ] T153 [US5] Vue de suivi : filtre et colonnes réutilisables dans `apps/interventions/tracking.py` (FR-046, D-050) ; listes « À facturer » et « À reprogrammer », « Statut et facturation », corrections et journal dans `apps/interventions/views_billing.py`, `apps/interventions/forms_billing.py`, `apps/interventions/urls.py`, `apps/interventions/urls_planning.py` et `apps/interventions/templates/interventions/billing/` (US5-1 à US5-9, D-049, D-051)
+- [ ] T154 [US5] Fiche de la demande (statut, référence ou motif, actions du bureau, « Reprogrammer », « Journal »), accueil (compteurs en liens) et navigation du bureau dans `apps/interventions/templates/interventions/detail.html`, `apps/interventions/views.py`, `apps/interventions/templates/interventions/home.html`, `apps/core/templates/base.html` et `apps/core/static/core/site.css`
+- [ ] T155 [US5] Parcours E2E (téléphone 390×844 et bureau 1280×800) : le bureau saisit et planifie une demande ; le technicien la termine au téléphone ; le bureau la trouve dans « À facturer » depuis l'accueil, corrige une heure, saisit la référence bexio ⇒ « Facturée » ; elle quitte « À facturer », figure dans la vue de suivi avec sa référence et au journal (avant et après) ; le technicien voit « Terminée », sans référence ; une seconde demande « À poursuivre » ⇒ « À reprogrammer » ⇒ nouveau rendez-vous ⇒ « Planifiée », de nouveau chez le technicien ; contrôle d'accessibilité axe sur chaque nouvel écran dans `tests/e2e/test_billing.py`. Avec le parcours de l'agent dans un vrai navigateur, en local, c'est la QA réelle des parcours touchés (constitution) ; `qa` GStack au jalon L6
+- [ ] T156 [US5] Documentation : `contracts/routes.md` (routes de L4), `data-model.md` (référence, motif, transitions du bureau), Assumptions de la spec, `docs/project/decisions.md` (D-044 à D-051), `docs/security/controls.md` (SEC-04) ; ouvrir la PR, une seule revue GStack (`/gstack-review`) dans un contexte indépendant, corriger chaque point critique avec un test, fusionner quand `CI Success` est vert ; résultat dans `docs/plans/current.md`
+
+### Mise en service de L4
+
+- [ ] T157 [US5] Déployer par le bouton (même image que la CI ; sauvegarde vérifiée et répétition de la migration par `fildeau`) ; vérifier `RESULT deploy ok`, `/healthz` (nouvelle version) et que les nouvelles adresses renvoient vers la connexion, sans lire de données ; passer `LAST_DEPLOYED` à l'état de L4 dans `tests/test_data_intact.py` ; preuves dans `docs/plans/current.md`
+
+**Checkpoint L4**: le bureau contrôle et corrige le dossier (journal avant et après), facture avec la référence bexio ou marque « Non facturable », reprogramme les « À poursuivre » et suit tout dans une vue filtrable ; « À facturer » est exacte (tests sur chaque statut) ; le technicien ne voit jamais de facturation (tests négatifs) ; déployée par le bouton après une sauvegarde vérifiée
 
 ---
 
@@ -340,7 +370,9 @@ Détaillée le 12.12.2026 (T095). Une seule PR (une revue GStack), en petites tr
 - Dans US1 : tests de l'application (T010–T022) → implémentation (T023–T040) → T041–T043 (PR 1 fusionnée, `main` protégée) → serveur (T044–T046) → tests d'exploitation (T047–T050) → implémentation (T051–T057) → T058 (PR 2) → mise en service (T059–T064).
 - Dans US2 : tests de L1.1 (T066–T074) → implémentation (T075–T081, T075 et T076 d'abord) → T082 (PR 5) → tests de L1.2 (T083–T086) → implémentation (T087–T089) → T090 (PR 6) → T091 (déploiement) → T092 (premier usage réel par le client, après T108, T109 et T111).
 - Dans US3 : tests (T113–T119) → implémentation (T094 d'abord, puis T120–T125) → T126 (PR) → T127 (déploiement).
-- US4 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
+- Dans US4 : tests (T128–T134) → implémentation (T096 d'abord, puis T135–T140) → T141 (QA) → T142 (déploiement).
+- Dans US5 : tests (T143–T151) → implémentation (T098 d'abord, puis T152–T155) → T156 (PR) → T157 (déploiement).
+- US6 : après US5 (même parcours métier), détaillée au début de sa livraison.
 - Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client (fait le 12.12.2026) ; T111 avant les premières données réelles (décidée sur délégation de JP, faite le 12.12.2026) ; T112 (image minimale) à la suite de T111 ; T102 en L6.
 
 ### User Story Dependencies
@@ -361,6 +393,7 @@ Détaillée le 12.12.2026 (T095). Une seule PR (une revue GStack), en petites tr
 - Tests d'exploitation : T047 à T050 ; T052, T055, T057 en parallèle de T053.
 - L1 : tests T066 à T074, puis T083 à T086 (fichiers distincts) ; T078 et T080 en parallèle de T079 une fois T075 à T077 faits.
 - L2 : tests T113 à T119 (fichiers distincts) ; T122 et T123 en parallèle une fois T094, T120 et T121 faits ; T124 à tout moment.
+- L4 : tests T143 à T151 (fichiers distincts) ; T153 et T154 en parallèle une fois T098 et T152 faits.
 
 ---
 

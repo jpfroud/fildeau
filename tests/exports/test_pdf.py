@@ -175,6 +175,22 @@ def test_line_breaks_are_kept_and_control_characters_dropped():
     assert any(line.startswith("Fin") and "réparée" in line for line in lines)
 
 
+def _clock(minute: int) -> str:
+    return f"{minute // 60 % 24:02d}:{minute % 60:02d}"
+
+
+def test_a_day_with_very_many_time_ranges_runs_over_pages():
+    """Revue de sécurité de L6, B1 : une cellule plus haute qu'une page se coupe entre deux
+    pages au lieu de faire échouer le rapport (1440 plages d'une minute le même jour)."""
+    spans = ", ".join(f"{_clock(m)}–{_clock(m + 1)}" for m in range(1440))
+    row = pdf.HoursRow("lundi 14.12.2026", "Tom Terrain", spans, "24 h")
+    reader = read(pdf.render(report(hours=(row,), photos=())))
+    assert len(reader.pages) > 2
+    content = text(reader)
+    for expected in ("00:00–00:01", "12:00–12:01", "23:59–00:00", "Total : 5 h"):
+        assert expected in content, expected
+
+
 def test_a_long_report_runs_over_pages_with_the_footer_on_each():
     long = "\n".join(f"Ligne {n} de la description, assez longue pour remplir." for n in range(200))
     reader = read(pdf.render(report(description=long, report=long)))

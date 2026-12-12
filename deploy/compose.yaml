@@ -64,6 +64,17 @@ services:
       - type: bind
         source: /srv/fildeau/data/media
         target: /data/media
+    # Limites et droits réduits (revue de sécurité de L6, B4, D-067) : une surcharge de
+    # l'application ne prive ni PostgreSQL ni Caddy de mémoire, et restart la relance si elle
+    # atteint sa limite. Code en lecture seule : seuls /tmp (envois de plus de 2,5 Mo, en
+    # mémoire, compté dans la limite) et les pièces jointes s'écrivent.
+    mem_limit: 2g
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
     networks: [frontend, backend]
     logging: *logging
 

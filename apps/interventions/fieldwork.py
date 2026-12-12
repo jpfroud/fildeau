@@ -24,6 +24,7 @@ from django.db.models import Count, Q
 from django.http import Http404
 from django.utils import timezone
 
+from apps.accounts.models import Role
 from apps.core.audit import record
 
 from . import attachments
@@ -174,6 +175,9 @@ def start(intervention, *, actor, token) -> Outcome:
     if assignment.started_at is None:
         assignment.started_at = timezone.now()
         assignment.save(update_fields=["started_at"])
+        # L'heure notée est journalisée (revue de sécurité de L6, R3, D-069).
+        started = f"{timezone.localtime(assignment.started_at):%H:%M}"
+        _journal("assignment.start", current, actor, actor.display_name, new=started)
         changed = True
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
@@ -390,14 +394,17 @@ def remove_material(intervention, line_id, *, actor) -> bool:
 def material_suggestions(user) -> list[str]:
     """Libellés proposés, sans rien d'une autre intervention (D-037).
 
-    Ceux employés sur au moins deux interventions différentes, plus ceux de la personne ; les
-    lignes retirées ne comptent pas. Le texte seul : ni numéro, ni lieu, ni quantité, ni auteur.
+    Ceux que des comptes Technicien ont employés sur au moins deux interventions différentes,
+    plus ceux de la personne ; les lignes retirées ne comptent pas. Le texte seul : ni numéro,
+    ni lieu, ni quantité, ni auteur. Un libellé écrit par le bureau ou la Direction, même sur
+    l'écran du terrain, n'est jamais proposé aux autres : il pourrait contenir un montant
+    (revue de sécurité de L6, R1, D-068).
     """
     rows = (
         MaterialLine.objects.filter(removed_at__isnull=True)
         .values("label")
         .annotate(
-            uses=Count("intervention", distinct=True),
+            uses=Count("intervention", distinct=True, filter=Q(added_by__role=Role.TECHNICIEN)),
             mine=Count("pk", filter=Q(added_by=user)),
         )
         .filter(Q(uses__gte=2) | Q(mine__gte=1))
@@ -407,6 +414,20 @@ def material_suggestions(user) -> list[str]:
 
 
 # Photos -------------------------------------------------------------------------------------
+
+
+def add_photos_from(intervention, reduce, *, actor, token) -> Outcome:
+    """Photos décodées seulement pour un formulaire neuf et une intervention ouverte (D-065).
+
+    ``reduce`` décode et réduit les photos (``PhotoForm.reduce``) : il n'est appelé qu'après
+    ces deux contrôles, faits sous verrou (revue de sécurité de L6, M1). Appelé hors d'une
+    transaction (la vue des photos), le décodage se fait verrou rendu ; ``add_photos`` refait
+    les contrôles à l'enregistrement.
+    """
+    with transaction.atomic():
+        if _prepare(intervention, actor, token)[1]:
+            return REPLAYED
+    return add_photos(intervention, reduce(), actor=actor, token=token)
 
 
 @transaction.atomic

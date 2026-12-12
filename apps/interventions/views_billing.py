@@ -492,6 +492,7 @@ ACTIONS = {
     "intervention.appointment": "Rendez-vous",
     "assignment.add": "Intervenant ajouté",
     "assignment.remove": "Intervenant retiré",
+    "assignment.start": "Démarrage noté",  # « Démarrer » sur le terrain (L6, R3, D-069)
     "time_entry.add": "Heures ajoutées",
     "time_entry.update": "Heures corrigées",
     "time_entry.remove": "Heures retirées",

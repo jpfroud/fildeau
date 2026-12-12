@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Test de fumée de l'image Fildeau (T038).
 
-Démarre l'image comme sur le serveur (mode protégé, rôle de base non superutilisateur), avec
-une base PostgreSQL jetable, puis vérifie : migrations, contrôles Django de déploiement,
-garde-fou contre les données de démonstration, /healthz, page de connexion, fichiers statiques,
-en-têtes de sécurité, utilisateur non root, code en lecture seule et bibliothèques des modules
-compilés présentes (image sans shell : contrôles faits avec Python).
+Démarre l'image comme sur le serveur (mode protégé, rôle de base non superutilisateur, mêmes
+limites et droits réduits que le service ``app`` de deploy/compose.yaml), avec une base
+PostgreSQL jetable, puis vérifie : migrations, contrôles Django de déploiement, garde-fou
+contre les données de démonstration, /healthz, page de connexion, fichiers statiques, en-têtes
+de sécurité, utilisateur non root, code en lecture seule, envoi de 20 Mo écrit dans /tmp et
+bibliothèques des modules compilés présentes (image sans shell : contrôles faits avec Python).
 
 Usage : python3 scripts/smoke_image.py IMAGE [--version COMMIT]
 Réseau, base et conteneurs jetables, supprimés à la fin. Aucune donnée réelle.
@@ -37,9 +38,31 @@ EXPECTED_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
 }
+# Limites et droits du service app de deploy/compose.yaml (revue de sécurité de L6, B4) :
+# l'image doit fonctionner ainsi (tests/ops/test_compose_contract.py vérifie le fichier).
+HARDENING = [
+    "--memory", "2g", "--pids-limit", "256", "--cap-drop", "ALL",
+    "--security-opt", "no-new-privileges:true", "--read-only",
+    "--tmpfs", "/tmp:size=512m",  # Montage dans le conteneur.  # noqa: S108  # nosec B108
+]  # fmt: skip
 # Contrôles exécutés par Python dans le conteneur : l'image n'a ni shell ni outils système.
 UID_SCRIPT = "import os; print(os.getuid())"
 WRITE_SCRIPT = "import pathlib; pathlib.Path('/app/essai').touch()"
+# Un envoi de plus de 2,5 Mo passe par un fichier temporaire de Django : avec le système de
+# fichiers en lecture seule, il doit pouvoir s'écrire dans /tmp (20 Mo, la taille admise).
+UPLOAD_SCRIPT = """\
+import os
+import django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from django.core.files.uploadedfile import TemporaryUploadedFile
+upload = TemporaryUploadedFile("photo.jpg", "image/jpeg", 0, None)
+for _ in range(20):
+    upload.write(bytes(1024 * 1024))
+upload.flush()
+print(os.path.getsize(upload.temporary_file_path()))
+upload.close()
+"""
 # Chaque module compilé de Python et de l'environnement trouve ses bibliothèques (chargement
 # immédiat, sans exécuter le module) : la base distroless et l'image python sont mises à jour
 # séparément, une bibliothèque manquante n'apparaîtrait sinon qu'à l'usage.
@@ -183,7 +206,9 @@ def run_smoke(image: str, expected_version: str | None) -> None:
             encoding="utf-8",
         )
         env_file.chmod(0o600)
-        run_app = ["run", "--rm", "--network", network, "--env-file", str(env_file), image]
+        run_app = [
+            "run", "--rm", "--network", network, "--env-file", str(env_file), *HARDENING, image,
+        ]  # fmt: skip
         try:
             docker("network", "create", network)
             docker(
@@ -218,7 +243,7 @@ def run_smoke(image: str, expected_version: str | None) -> None:
 
             docker(
                 "run", "-d", "--name", app, "--network", network, "--env-file", str(env_file),
-                "-p", "127.0.0.1::8000", image,
+                "-p", "127.0.0.1::8000", *HARDENING, image,
             )  # fmt: skip
             port = int(
                 docker("port", app, "8000/tcp").stdout.strip().splitlines()[0].rsplit(":", 1)[1]
@@ -264,8 +289,16 @@ def run_smoke(image: str, expected_version: str | None) -> None:
             check(uid.isdigit() and uid != "0", f"processus non root (uid {uid})")
             write = docker("exec", app, "python", "-c", WRITE_SCRIPT, check=False)
             check(
-                write.returncode != 0 and "PermissionError" in write.stderr,
+                write.returncode != 0
+                and ("PermissionError" in write.stderr or "Read-only file system" in write.stderr),
                 "code de l'application en lecture seule",
+            )
+            upload = docker("exec", app, "python", "-c", UPLOAD_SCRIPT, check=False)
+            check(
+                upload.returncode == 0 and upload.stdout.strip() == str(20 * 1024 * 1024),
+                "envoi de 20 Mo écrit dans /tmp malgré la lecture seule"
+                if upload.returncode == 0
+                else f"envoi de 20 Mo : échec\n{upload.stderr[-2000:]}",
             )
             modules = docker("exec", app, "python", "-c", MODULES_SCRIPT).stdout.strip()
             check(

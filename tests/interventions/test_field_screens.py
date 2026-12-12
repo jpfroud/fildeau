@@ -6,16 +6,18 @@ jour réel du serveur (Zurich) : les heures se saisissent entre la création et 
 
 import io
 import re
+import threading
 import uuid
 from datetime import timedelta
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import DatabaseError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageFile
 
-from apps.interventions import attachments, fieldwork, planning
+from apps.interventions import attachments, fieldwork, photos, planning
 from apps.interventions.models import (
     Assignment,
     Attachment,
@@ -365,6 +367,87 @@ def test_at_most_ten_photos_at_once(field, planned):
     data = {"gallery": [_jpeg(f"{n}.jpg") for n in range(11)]}
     assert "10 photos au plus" in _page(_post(field, "photos", planned, data))
     assert "Choisissez au moins une photo." in _page(_post(field, "photos", planned, {}))
+    assert not Attachment.objects.exists()
+
+
+def _forbid_decoding(monkeypatch):
+    """Tout décodage d'image échoue : rien ne doit être décodé (revue de sécurité de L6, M1)."""
+
+    def load(image):
+        raise AssertionError("une photo a été décodée")
+
+    monkeypatch.setattr(ImageFile.ImageFile, "load", load)
+
+
+def test_no_photo_is_decoded_for_a_closed_intervention(field, planned, monkeypatch):
+    factories.force_status(planned, Status.TERMINEE)
+    _forbid_decoding(monkeypatch)
+    response = _post(field, "photos", planned, {"camera": _jpeg()})
+    assert response.status_code == 302
+    assert "vous ne pouvez plus la modifier" in _messages(field, response)
+    assert not Attachment.objects.exists()
+
+
+def test_no_photo_is_decoded_without_a_token(field, planned, monkeypatch):
+    _forbid_decoding(monkeypatch)
+    response = field.post(_url("photos", planned), {"camera": _jpeg()})
+    assert response.status_code == 200
+    assert not Attachment.objects.exists()
+
+
+def test_no_photo_is_decoded_for_a_form_already_received(field, planned, monkeypatch):
+    token = _token()
+    first = field.post(_url("photos", planned), {"token": token, "camera": _jpeg()})
+    assert first.status_code == 302
+    _forbid_decoding(monkeypatch)
+    again = field.post(_url("photos", planned), {"token": token, "camera": _jpeg()})
+    assert again.status_code == 302
+    assert "Déjà enregistré" in _messages(field, again)
+    assert Attachment.objects.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_photos_are_decoded_without_locking_the_intervention(field, planned, monkeypatch):
+    """Pendant le décodage, l'intervention n'est pas verrouillée : un collègue peut y écrire
+    (revue de sécurité de L6, M1, D-065). Rien n'est enregistré avant la fin du décodage."""
+    reduce = photos.reduce
+    seen = []
+
+    def probe():
+        try:
+            with transaction.atomic():
+                Intervention.objects.select_for_update(nowait=True).get(pk=planned.pk)
+            seen.append(("libre", Attachment.objects.count()))
+        except DatabaseError:
+            seen.append(("verrouillée", None))
+        finally:
+            connection.close()
+
+    def reduce_while_probing(uploaded):
+        other = threading.Thread(target=probe)  # autre connexion à la base, comme un collègue
+        other.start()
+        other.join()
+        return reduce(uploaded)
+
+    monkeypatch.setattr(photos, "reduce", reduce_while_probing)
+    response = _post(field, "photos", planned, {"gallery": [_jpeg("a.jpg"), _jpeg("b.jpg")]})
+    assert response.status_code == 302
+    assert seen == [("libre", 0), ("libre", 0)]
+    assert Attachment.objects.count() == 2
+
+
+def test_a_damaged_photo_is_explained_under_its_field(field, planned):
+    """Illisible au décodage, qui vient après le jeton : l'erreur reste sous le champ."""
+    buffer = io.BytesIO()
+    Image.effect_noise((400, 300), 64).convert("RGB").save(buffer, format="JPEG")
+    data = buffer.getvalue()  # coupé au milieu : en-têtes lisibles, pas les points
+    damaged = SimpleUploadedFile("abime.jpg", data[: len(data) // 2])
+    response = _post(field, "photos", planned, {"gallery": [_jpeg("a.jpg"), damaged]})
+    assert response.status_code == 200
+    errors = response.context["form"].errors
+    assert list(errors) == ["gallery"]
+    assert "« abime.jpg » est abîmée ou incomplète" in errors["gallery"][0]
+    assert "« abime.jpg » est abîmée ou incomplète" in _page(response)
     assert not Attachment.objects.exists()
 
 

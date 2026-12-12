@@ -220,7 +220,9 @@ def _table(header, rows, widths, *, right=()) -> Table:
         [_paragraph(text, CELL_RIGHT if index in right else CELL) for index, text in enumerate(row)]
         for row in rows
     ]
-    table = Table(data, colWidths=widths, repeatRows=1)
+    # Une ligne plus haute qu'une page se coupe entre deux pages au lieu de faire échouer le
+    # rapport (revue de sécurité de L6, B1 : beaucoup de plages d'heures le même jour).
+    table = Table(data, colWidths=widths, repeatRows=1, splitInRow=1)
     table.setStyle(TableStyle(GRID + HEADER_ROW))
     return table
 

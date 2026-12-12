@@ -36,6 +36,23 @@ def png_header(width: int, height: int) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IEND", b"")
 
 
+def jpeg_header(width: int, height: int, *, mode="RGB", progressive=False) -> bytes:
+    """Petit JPEG dont l'en-tête (SOF) annonce d'autres dimensions : quelques centaines d'octets,
+    jamais décodés en entier (revue de sécurité de L6, M1 ; aucun gros fichier dans Git)."""
+    buffer = io.BytesIO()
+    Image.new(mode, (16, 16)).save(buffer, format="JPEG", progressive=progressive)
+    data = bytearray(buffer.getvalue())
+    offset = 2  # après SOI ; chaque segment : FF, marqueur, longueur sur deux octets
+    while offset + 4 <= len(data):
+        marker = data[offset + 1]
+        (length,) = struct.unpack_from(">H", data, offset + 2)
+        if marker in (0xC0, 0xC1, 0xC2):
+            struct.pack_into(">HH", data, offset + 5, height, width)
+            return bytes(data)
+        offset += 2 + length
+    raise AssertionError("en-tête SOF introuvable")
+
+
 def big_pdf(megabytes=21) -> SimpleUploadedFile:
     return pdf("gros.pdf", PDF + b"0" * (megabytes * 1024 * 1024))
 

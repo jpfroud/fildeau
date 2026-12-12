@@ -67,6 +67,21 @@ def test_app_is_protected_and_uses_the_application_role(compose):
     assert "FILDEAU_DOMAIN" in app["environment"]["DJANGO_ALLOWED_HOSTS"]
 
 
+def test_app_is_limited_and_has_no_extra_privilege(compose):
+    """Revue de sécurité de L6, B4 (D-067) : mémoire et processus bornés, aucun droit ajouté,
+    code en lecture seule ; seuls /tmp (en mémoire, borné) et les pièces jointes s'écrivent."""
+    app = compose["services"]["app"]
+    assert app["mem_limit"] == "2g"
+    assert app["pids_limit"] == 256
+    assert app["cap_drop"] == ["ALL"]
+    assert app["security_opt"] == ["no-new-privileges:true"]
+    assert app["read_only"] is True
+    assert app["tmpfs"] == ["/tmp:size=512m"]  # noqa: S108 — montage dans le conteneur
+    assert app["restart"] == "unless-stopped"
+    assert "cap_add" not in app
+    assert "privileged" not in app
+
+
 def test_database_is_created_by_the_init_script(compose):
     environment = compose["services"]["db"]["environment"]
     # POSTGRES_DB par défaut : sinon la base existerait avant deploy/db-init.

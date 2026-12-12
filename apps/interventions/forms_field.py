@@ -226,14 +226,29 @@ class PhotoForm(FieldForm):
             return cleaned
         if len(uploads) > attachments.MAX_FILES:
             raise ValidationError(f"Envoyez {attachments.MAX_FILES} photos au plus à la fois.")
-        reduced = []
         for name, uploaded in uploads:
+            try:
+                photos.check(uploaded)  # contenu et en-tête seulement : rien n'est décodé
+            except ValidationError as error:
+                self.add_error(name, error)
+        cleaned["uploads"] = uploads
+        return cleaned
+
+    def reduce(self) -> list[photos.ReducedPhoto]:
+        """Photos réduites ; décodées seulement ici, une fois le jeton d'envoi et le contrôle
+        « intervention ouverte » passés (revue de sécurité de L6, M1, D-065).
+
+        Une photo illisible : ValidationError par champ, que la vue remet sous ce champ.
+        """
+        reduced, errors = [], {}
+        for name, uploaded in self.cleaned_data["uploads"]:
             try:
                 reduced.append(photos.reduce(uploaded))
             except ValidationError as error:
-                self.add_error(name, error)
-        cleaned["photos"] = reduced
-        return cleaned
+                errors.setdefault(name, []).extend(error.error_list)
+        if errors:
+            raise ValidationError(errors)
+        return reduced
 
     @property
     def sent_files(self) -> bool:

@@ -14,9 +14,10 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db import connection
 from django.http import Http404
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
-from apps.interventions import fieldwork, photos, services
+from apps.interventions import corrections, fieldwork, photos, services
 from apps.interventions.models import (
     Assignment,
     ContinueReason,
@@ -112,6 +113,20 @@ def test_starting_again_keeps_the_first_time(planned, technicien, technicien_b):
     fieldwork.start(planned, actor=technicien_b, token=_token())
     assert Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
     assert len(_journal(planned, "intervention.status")) == 2  # À planifier → Planifiée → En cours
+
+
+def test_the_time_noted_by_start_is_journalised(planned, technicien, technicien_b):
+    """Revue de sécurité de L6, R3 (D-069) : qui a démarré, à quelle heure ; une seule fois."""
+    fieldwork.start(planned, actor=technicien, token=_token())
+    fieldwork.start(planned, actor=technicien, token=_token())
+    fieldwork.start(planned, actor=technicien_b, token=_token())
+    entries = _journal(planned, "assignment.start")
+    assert [(entry.actor, entry.field) for entry in entries] == [
+        (technicien, "Tom Terrain"),
+        (technicien_b, "Lou Lavabo"),
+    ]
+    started = Assignment.objects.get(intervention=planned, worker=technicien).started_at
+    assert entries[0].new_value == f"{timezone.localtime(started):%H:%M}"
 
 
 # Heures -------------------------------------------------------------------------------------
@@ -327,6 +342,44 @@ def test_suggestions_reveal_nothing_of_other_interventions(
     assert all(isinstance(label, str) for label in suggestions)
     # Le libellé employé une seule fois par un autre n'est proposé qu'à son auteur.
     assert "Clé de Mme Exemple" in fieldwork.material_suggestions(technicien_b)
+
+
+def test_a_label_written_by_the_office_is_never_suggested_to_the_field(
+    bureau, make_user, planned, other, technicien, technicien_b
+):
+    """Revue de sécurité de L6, R1 (D-068) : un montant écrit par le bureau, même sur deux
+    interventions et même sur l'écran du terrain par un compte du bureau qui y travaille,
+    n'apparaît jamais chez un technicien. Le bureau garde ses propres libellés."""
+    priced = "Joint 1/2 à 12,50 CHF"
+    for intervention in (planned, other):
+        corrections.add_material(
+            intervention,
+            actor=bureau,
+            version=Intervention.objects.get(pk=intervention.pk).version,
+            quantity=Decimal("1"),
+            unit="pce",
+            label=priced,
+        )
+    boss = make_user(
+        "direction.terrain",
+        role="direction",
+        is_field_worker=True,
+        first_name="Dom",
+        last_name="Chef",
+    )
+    for intervention in (planned, other):
+        Assignment.objects.create(intervention=intervention, worker=boss, assigned_by=bureau)
+        _material(intervention, boss, label="Robinet 45 CHF")
+    for user in (technicien, technicien_b):
+        suggestions = fieldwork.material_suggestions(user)
+        assert priced not in suggestions
+        assert "Robinet 45 CHF" not in suggestions
+    assert priced in fieldwork.material_suggestions(bureau)
+    assert "Robinet 45 CHF" in fieldwork.material_suggestions(boss)
+    # Les saisies des techniciens restent partagées.
+    _material(planned, technicien, label="Siphon 32")
+    _material(other, technicien, label="Siphon 32")
+    assert "Siphon 32" in fieldwork.material_suggestions(technicien_b)
 
 
 # Compte rendu -------------------------------------------------------------------------------

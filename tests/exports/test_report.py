@@ -421,6 +421,18 @@ def test_the_office_downloads_the_report(office, done, company):
         assert expected in content, expected
 
 
+def test_many_time_ranges_on_one_day_still_give_the_report(office, bureau, technicien):
+    """Revue de sécurité de L6, B1 : 140 plages d'une minute d'un intervenant le même jour
+    (vers 120, le rapport répondait 500)."""
+    intervention = factories.planned(bureau, [technicien], MONDAY)
+    for minute in range(8 * 60, 8 * 60 + 140):
+        start, end = (f"{m // 60:02d}:{m % 60:02d}" for m in (minute, minute + 1))
+        _hours(intervention, technicien, MONDAY, start, end)
+    content = _text(_pdf(office.get(_url(intervention))))
+    for expected in ("08:00–08:01", "10:19–10:20", "Total : 2 h 20"):
+        assert expected in content, expected
+
+
 def test_the_report_never_shows_billing_contacts_or_the_journal(office, done, company):
     content = _text(_pdf(office.get(_url(done))))
     for hidden in NEVER:

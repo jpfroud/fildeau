@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -356,25 +357,32 @@ def material_remove(request, number, pk):
 
 
 @field
+@transaction.non_atomic_requests
 @require_http_methods(["GET", "POST"])
 def photos(request, number):
-    """Photos de l'appareil photo ou de la galerie, réduites avant l'enregistrement (D-038)."""
+    """Photos de l'appareil photo ou de la galerie, réduites avant l'enregistrement (D-038).
+
+    Le formulaire ne lit que les en-têtes ; les photos ne sont décodées qu'après le jeton
+    d'envoi et le contrôle « intervention ouverte » (revue de sécurité de L6, M1, D-065).
+    Hors de la transaction de la requête : le verrou de ces contrôles est rendu avant le
+    décodage, qui peut durer quelques secondes ; un collègue n'attend pas pour écrire sur la
+    même intervention. ``fieldwork.add_photos`` refait les contrôles et enregistre tout ou rien.
+    """
     intervention = _intervention(request, number)
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
     form = PhotoForm(request.POST or None, request.FILES or None)
     if request.method == "POST":
         if form.is_valid():
-            reduced = form.cleaned_data["photos"]
-            count = len(reduced)
+            count = len(form.cleaned_data["uploads"])
             response = _write(
                 request,
                 intervention,
                 form,
                 partial(
-                    fieldwork.add_photos,
+                    fieldwork.add_photos_from,
                     intervention,
-                    reduced,
+                    form.reduce,
                     actor=request.user,
                     token=_token(form),
                 ),

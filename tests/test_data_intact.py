@@ -26,7 +26,7 @@ LAST_DEPLOYED = [
     ("accounts", "0001_initial"),
     ("core", "0002_sitesettings"),
     ("directory", "0001_initial"),
-    ("interventions", "0004_fieldwork"),
+    ("interventions", "0005_billing"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"

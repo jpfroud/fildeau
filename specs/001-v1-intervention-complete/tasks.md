@@ -197,7 +197,7 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 ### Mise en service de L1
 
 - [x] T091 [US2] Déployer par le bouton (même image que la CI ; sauvegarde vérifiée et répétition de la migration par `fildeau`) ; vérifier `/healthz` (version) et que les nouveaux écrans répondent, sans lire de données ; passer `LAST_DEPLOYED` à l'état de L1 dans `tests/test_data_intact.py` ; preuves dans `docs/plans/current.md`
-- [ ] T092 [US2] Action humaine : premier usage réel de L1, qui tient lieu d'essai. Rien n'est saisi sur le dev partagé avant T108, T109 et T111 (aucune donnée inventée : ce qui y est saisi y reste) ; ensuite, le client y saisit directement ses vraies demandes, dont une saisie téléphonique chronométrée (SC-001). Points à observer dans `docs/plans/current.md`. Pour essayer plus tôt : une instance locale jetable seulement (décision de JP transmise le 12.12.2026)
+- [ ] T092 [US2] Action humaine : premier usage réel de L1, qui tient lieu d'essai. Rien n'est saisi sur le dev partagé avant T108, T109 et T111 (aucune donnée inventée : ce qui y est saisi y reste) ; ensuite, le client y saisit directement ses vraies demandes, dont une saisie téléphonique chronométrée (SC-001). Points à observer dans `docs/plans/current.md`. Pour essayer plus tôt : une instance locale jetable seulement (décision de JP transmise le 12.12.2026). Demande de JP le 12.12.2026 : l'application n'est donnée au client qu'avec le scénario de bout en bout, donc après L2 à L5 et la clôture L6 (`docs/plans/current.md`, « Objectif »)
 
 **Checkpoint L1**: demande saisie avec pièces jointes et répertoire alimenté sur le dev partagé, déployée par le bouton après une sauvegarde vérifiée ; JP sait quoi essayer
 

@@ -1,6 +1,6 @@
 ---
 
-description: "Tâches de la V1 : L0 et L1 détaillées, L2 à L6 esquissées"
+description: "Tâches de la V1 : L0 à L2 détaillées, L3 à L6 esquissées"
 ---
 
 # Tasks: V1 — une intervention complète, de la demande à la facturation
@@ -11,7 +11,7 @@ description: "Tâches de la V1 : L0 et L1 détaillées, L2 à L6 esquissées"
 
 **Tests**: demandés. TDD pour les garde-fous, les droits, les sessions et la commande `fildeau` : les tests sont écrits d'abord et doivent échouer avant l'implémentation.
 
-**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. Les User Stories 3 à 6 et la clôture (L6) sont esquissées et seront détaillées au début de chaque livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
+**Organization**: une phase par User Story. **L0 (US1) est détaillée** dans l'ordre retenu par la revue technique (D15) : PR 1 (application et CI), protection de `main`, serveur durci d'abord, PR 2 (exploitation), mise en service. **L1 (US2) est détaillée** depuis le 12.12.2026 (T065) : PR 5 (répertoire et saisie), PR 6 (pièces jointes et réglages), mise en service. **L2 (US3) est détaillée** depuis le 12.12.2026 (T093) : une PR, puis la mise en service. Les User Stories 4 à 6 et la clôture (L6) sont esquissées et seront détaillées au début de chaque livraison. Les tâches T1 à T17 et les lacunes de test 1 à 13 de la revue (plan.md) sont reprises et citées.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -203,14 +203,44 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 
 ---
 
-## Phase 5: User Story 3 - Planifier les interventions (Priority: P3) — L2 (esquisse)
+## Phase 5: User Story 3 - Planifier les interventions (Priority: P3) — L2
 
-**Goal**: rendez-vous, affectations, planning de la semaine, « À planifier » (spec §US3).
+**Goal**: rendez-vous, affectations, planning de la semaine, « À planifier », accueil avec résumé (spec §US3).
 
-**Independent Test**: planifier une intervention avec deux intervenants et la retrouver dans le planning de la semaine.
+**Independent Test**: planifier une intervention avec deux intervenants et la retrouver dans le planning de la semaine des deux, et dans « Mon planning » de chacun ; elle quitte « À planifier » (spec §US3).
 
-- [ ] T093 [US3] Détailler les tâches de L2 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (accès du technicien affecté aux pièces jointes visibles de ses interventions, FR-027, D-020 ; `/pieces-jointes/<id>/` passe alors en politique « field » contrôlée par objet)
-- [ ] T094 [US3] Affectations et rendez-vous selon data-model.md (Assignment.intervention, Assignment.worker, Assignment.assigned_by, Assignment.assigned_at, Intervention.appointment_start_date, Intervention.appointment_end_date, Intervention.appointment_slot, Intervention.start_time, Intervention.end_time) dans `apps/interventions/models.py`
+Détaillée le 12.12.2026 (T093). Une seule PR (une revue GStack), en petites tranches : tests d'abord, puis implémentation. Choix proposés par l'agent et consignés : vue de l'intervenant en lecture seule dès L2 (D-031), règles du rendez-vous (D-032), affectation retirée (D-033), résumé de l'accueil (D-034) ; routes précises dans `contracts/routes.md`. Migration seulement additive (FR-019). Les compteurs « À reprogrammer » et « À facturer » de l'accueil comptent les vrais statuts (zéro tant que L3 et L4 n'existent pas), sans lien ni écran factice.
+
+- [x] T093 [US3] Détailler les tâches de L2 au début de la livraison dans `specs/001-v1-intervention-complete/tasks.md` (accès du technicien affecté aux pièces jointes visibles de ses interventions, FR-027, D-020 ; `/pieces-jointes/<id>/` passe alors à la politique `office_or_field`, contrôlée par objet)
+
+### Tranche L2 — tests écrits d'abord ⚠️
+
+> Écrire ces tests d'abord et vérifier qu'ils ÉCHOUENT avant l'implémentation.
+
+- [ ] T113 [P] [US3] Tests du modèle : affectation unique par intervention et intervenant (contrainte en base) ; rendez-vous : sans date ⇒ ni fin, ni créneau, ni heures ; avec date ⇒ fin ≥ début et créneau connu ; créneau « heure » ⇔ début < fin, autres créneaux sans heures ; « Planifiée » ⇒ date (contraintes en base) ; libellé lisible du rendez-vous (jour, période, créneau ou heures) (FR-031, D-032) dans `tests/interventions/test_planning_model.py`
+- [ ] T114 [P] [US3] Tests du service de planification : date, créneau et un ou deux intervenants ⇒ « Planifiée » (US3-1, US3-2, CA-3) ; planification partielle (date sans intervenant, intervenant sans date) ⇒ reste « À planifier » ; retirer la date ou tous les intervenants ⇒ « À planifier » ; déplacer le rendez-vous, retirer un intervenant (US3-7) ; journal dans la même transaction : ancien et nouveau rendez-vous, intervenant ajouté ou retiré, statut avant et après (FR-034) ; version augmentée et modification simultanée refusée sans rien écraser (FR-047) ; intervention hors « À planifier » ou « Planifiée » refusée (D-032) ; compte inactif ou qui n'intervient pas sur le terrain refusé comme nouvel intervenant ; deux enregistrements simultanés ⇒ affectations cohérentes (verrou de l'intervention) dans `tests/interventions/test_planning_service.py`
+- [ ] T115 [P] [US3] Tests des chevauchements (FR-033, US3-4) : heures qui se croisent, matin, après-midi, journée, rendez-vous sur plusieurs jours ; heures qui se touchent sans se croiser, autre intervenant, même intervention et interventions non planifiées ignorés ; avertissement après l'enregistrement, qui n'empêche jamais l'affectation dans `tests/interventions/test_overlaps.py`
+- [ ] T116 [P] [US3] Tests de la semaine et du fuseau : semaine du lundi au dimanche, « aujourd'hui » à Zurich et non en UTC (23 h 30 UTC un dimanche), paramètre `semaine` invalide ⇒ semaine courante, rendez-vous sur plusieurs jours affiché chaque jour de la semaine qu'il couvre (plan.md, vigilance « fuseau Europe/Zurich ») dans `tests/interventions/test_week.py`
+- [ ] T117 [P] [US3] Tests des écrans du bureau : « Planifier » depuis la fiche (formulaire, intervenants actifs qui interviennent sur le terrain, erreurs en français, conflit de version, avertissement de chevauchement après l'enregistrement) ; « À planifier » : toutes les interventions « À planifier », urgentes d'abord puis les plus anciennes, pages de 50, planification partielle affichée (US3-5, FR-030) ; planning de la semaine par intervenant : créneaux et heures, intervention à deux intervenants dans les deux lignes, semaines précédente et suivante, intervenant désactivé encore affecté (US3-1 à US3-3) ; accueil du bureau : résumé (à planifier, urgentes, aujourd'hui, à reprogrammer, à facturer) avant le planning de la semaine, « à reprogrammer » et « à facturer » sans lien (US3-6, D-034) dans `tests/interventions/test_planning_views.py`
+- [ ] T118 [P] [US3] Tests de droits (FR-004, FR-005, FR-027, CA-4, SC-004) : planning, « À planifier » et « Planifier » refusés au technicien (403) ; « Mon planning » et fiche de l'intervenant : seulement ses interventions planifiées (autre intervenant ou intervention non planifiée ⇒ 404 ; Bureau qui n'intervient pas sur le terrain ⇒ 403) ; aucun demandeur, destinataire ou référence de facture, référence du bon, prix, « Facturée », « Non facturable » ni « À facturer » dans ses pages (« Facturée » et « Non facturable » montrées « Terminée », D-018, D-031) ; pièces jointes : seulement visibles et non retirées, de ses interventions (bon masqué, pièce retirée ou autre intervention ⇒ 404) ; intervenant retiré ⇒ plus d'accès à la requête suivante (cas limite de la spec) ; inventaire des routes complété (`office_or_field`) dans `tests/interventions/test_rights.py`, `tests/interventions/test_attachment_access.py`, `tests/interventions/test_field_views.py` et `tests/test_access_inventory.py`
+- [ ] T119 [P] [US3] Étendre le harnais CA-10 aux modèles de L2 (rendez-vous et affectations fictifs) ; `LAST_DEPLOYED` reste l'état en service (L1) jusqu'au déploiement de L2 (FR-017, SC-005) dans `tests/test_data_intact.py`
+
+### Tranche L2 — implémentation
+
+- [ ] T094 [US3] Affectations et rendez-vous selon data-model.md (Assignment.intervention, Assignment.worker, Assignment.assigned_by, Assignment.assigned_at, Intervention.appointment_start_date, Intervention.appointment_end_date, Intervention.appointment_slot, Intervention.start_time, Intervention.end_time) dans `apps/interventions/models.py`, et leur migration `0003`, seulement additive : champs facultatifs, créneau vide par défaut en base (`db_default`), contraintes vérifiées par les données existantes (« À planifier » sans rendez-vous)
+- [ ] T120 [US3] Règles du planning dans `apps/interventions/planning.py` (semaine, créneaux en intervalles, chevauchements, compteurs de l'accueil) et service `plan_intervention` dans `apps/interventions/services.py` (transitions « À planifier » ⇄ « Planifiée », journal, version, verrou de l'intervention) (FR-031, FR-033, FR-034, FR-041, D-032 à D-034)
+- [ ] T121 [US3] Droits par objet : `interventions_visible_to` (terrain : ses interventions planifiées, D-031) et `interventions_assigned_to` dans `apps/interventions/access.py` ; politique `office_or_field` (Bureau, Direction ou intervenant) dans `apps/core/policies.py` et `apps/accounts/models.py` ; `/pieces-jointes/<id>/` à l'intervenant affecté, pièce visible et non retirée (FR-027, D-020) dans `apps/interventions/views_attachments.py`
+- [ ] T122 [US3] Écrans du bureau : « Planifier » (fiche de la demande), « À planifier », planning de la semaine, accueil avec résumé et planning ; la vue d'accueil passe dans `interventions` (frontière `accounts` ← `interventions` respectée) dans `apps/interventions/forms_planning.py`, `apps/interventions/views_planning.py`, `apps/interventions/urls_planning.py`, `apps/interventions/templates/interventions/planning/`, `config/urls.py`, `apps/core/templates/base.html` et `apps/core/static/core/site.css` (FR-032, US3-1 à US3-7)
+- [ ] T123 [US3] Écrans de l'intervenant, en lecture seule (D-031) : « Mon planning » (accueil et `/mes-interventions/`, semaine par semaine) et fiche `/mes-interventions/<numéro>/` (rendez-vous, adresse, lieu, contact, description, collègues affectés, pièces visibles) dans `apps/interventions/views_field.py`, `apps/interventions/urls_field.py` et `apps/interventions/templates/interventions/field/` (US3-3, FR-034)
+- [ ] T124 [US3] Second technicien fictif dans `seed_demo` pour l'E2E à deux intervenants (refusé en environnement protégé, comme le reste de la commande) dans `apps/accounts/management/commands/seed_demo.py` et `tests/core/test_guards.py`
+- [ ] T125 [US3] Parcours E2E (bureau 1280×800 et téléphone 390×844) : planifier une demande sur deux techniciens (aujourd'hui, matin) ; elle quitte « À planifier », apparaît dans le planning de la semaine sur les deux lignes et dans « Mon planning » de chacun ; deuxième rendez-vous qui chevauche ⇒ avertissement, affectation gardée ; déplacement et retrait d'un technicien à jour chez lui ; accueil avec résumé ; pièce masquée absente de la fiche du technicien ; contrôle d'accessibilité axe sur chaque nouvel écran dans `tests/e2e/test_planning.py`. Avec le parcours de l'agent dans un vrai navigateur en local, c'est la QA réelle des parcours touchés (constitution) ; `qa` GStack au jalon L3
+- [ ] T126 [US3] Documentation : `contracts/routes.md` (routes de L2), `data-model.md` (rendez-vous, affectation retirée), `docs/project/decisions.md` (D-031 à D-034), `docs/security/controls.md` (SEC-04) ; ouvrir la PR, une seule revue GStack (`/gstack-review`) dans un contexte indépendant, corriger chaque point critique avec un test, fusionner quand `CI Success` est vert ; résultat dans `docs/plans/current.md`
+
+### Mise en service de L2
+
+- [ ] T127 [US3] Déployer par le bouton (même image que la CI ; sauvegarde vérifiée et répétition de la migration par `fildeau`) ; vérifier `RESULT deploy ok`, `/healthz` (nouvelle version) et que les nouveaux écrans renvoient vers la connexion, sans lire de données ; passer `LAST_DEPLOYED` à l'état de L2 dans `tests/test_data_intact.py` ; preuves dans `docs/plans/current.md`
+
+**Checkpoint L2**: le bureau planifie une demande sur un ou deux intervenants et la retrouve dans le planning ; chaque intervenant voit ses interventions planifiées, et seulement elles (tests négatifs) ; déployée par le bouton après une sauvegarde vérifiée
 
 ---
 
@@ -279,7 +309,8 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 - **Setup (Phase 1)** → **Foundational (Phase 2)** → **US1 (Phase 3)**.
 - Dans US1 : tests de l'application (T010–T022) → implémentation (T023–T040) → T041–T043 (PR 1 fusionnée, `main` protégée) → serveur (T044–T046) → tests d'exploitation (T047–T050) → implémentation (T051–T057) → T058 (PR 2) → mise en service (T059–T064).
 - Dans US2 : tests de L1.1 (T066–T074) → implémentation (T075–T081, T075 et T076 d'abord) → T082 (PR 5) → tests de L1.2 (T083–T086) → implémentation (T087–T089) → T090 (PR 6) → T091 (déploiement) → T092 (premier usage réel par le client, après T108, T109 et T111).
-- US3 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
+- Dans US3 : tests (T113–T119) → implémentation (T094 d'abord, puis T120–T125) → T126 (PR) → T127 (déploiement).
+- US4 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
 - Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client (fait le 12.12.2026) ; T111 avant les premières données réelles (décidée sur délégation de JP, faite le 12.12.2026) ; T112 (image minimale) à la suite de T111 ; T102 en L6.
 
 ### User Story Dependencies
@@ -299,6 +330,7 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 - Implémentation : T024, T030 à T035, T037, T038, T040 une fois T023 et T025 faits.
 - Tests d'exploitation : T047 à T050 ; T052, T055, T057 en parallèle de T053.
 - L1 : tests T066 à T074, puis T083 à T086 (fichiers distincts) ; T078 et T080 en parallèle de T079 une fois T075 à T077 faits.
+- L2 : tests T113 à T119 (fichiers distincts) ; T122 et T123 en parallèle une fois T094, T120 et T121 faits ; T124 à tout moment.
 
 ---
 

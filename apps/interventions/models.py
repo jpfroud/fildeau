@@ -1,12 +1,14 @@
-"""Demandes d'intervention (FR-021, FR-030, FR-047) et compteur annuel des numéros."""
+"""Demandes d'intervention (FR-021, FR-030, FR-047), compteur des numéros et planning (US3)."""
 
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
+
+from .appointments import Appointment, AppointmentSlot
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 
@@ -27,6 +29,20 @@ class Status(models.TextChoices):
     FACTUREE = "facturee", "Facturée"
     NON_FACTURABLE = "non_facturable", "Non facturable"
     ANNULEE = "annulee", "Annulée"
+
+
+# Interventions qui figurent au planning : à partir de « Planifiée », jamais les annulées
+# (D-031, D-034). Ce sont aussi les seules qu'un intervenant affecté peut ouvrir.
+IN_PLANNING = (
+    Status.PLANIFIEE,
+    Status.EN_COURS,
+    Status.A_POURSUIVRE,
+    Status.TERMINEE,
+    Status.FACTUREE,
+    Status.NON_FACTURABLE,
+)
+# Statuts de facturation, montrés « Terminée » à l'intervenant (FR-004, D-031).
+BILLING_STATUSES = (Status.FACTUREE, Status.NON_FACTURABLE)
 
 
 class ContactRole(models.TextChoices):
@@ -99,6 +115,19 @@ class Intervention(models.Model):
     version = models.PositiveIntegerField(
         "version", default=1, help_text="Augmentée à chaque modification (FR-047)."
     )
+    # Rendez-vous (US3, D-032) : tout vide tant que la demande n'a pas de date.
+    appointment_start_date = models.DateField("premier jour", null=True, blank=True)
+    appointment_end_date = models.DateField("dernier jour", null=True, blank=True)
+    appointment_slot = models.CharField(
+        "créneau",
+        max_length=10,
+        choices=AppointmentSlot.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    start_time = models.TimeField("heure de début", null=True, blank=True)
+    end_time = models.TimeField("heure de fin", null=True, blank=True)
 
     class Meta:
         verbose_name = "intervention"
@@ -120,6 +149,42 @@ class Intervention(models.Model):
                 condition=Q(onsite_contact_role__in=["", *ContactRole.values]),
                 name="interventions_intervention_contact_role_valid",
             ),
+            models.CheckConstraint(
+                condition=Q(appointment_slot__in=["", *AppointmentSlot.values]),
+                name="interventions_intervention_slot_valid",
+            ),
+            # Rendez-vous complet ou vide : premier et dernier jour dans l'ordre, et un créneau.
+            # Chaque partie est testée sans NULL : une comparaison avec NULL laisserait passer.
+            models.CheckConstraint(
+                condition=Q(
+                    appointment_start_date__isnull=True,
+                    appointment_end_date__isnull=True,
+                    appointment_slot="",
+                )
+                | (
+                    Q(appointment_start_date__isnull=False, appointment_end_date__isnull=False)
+                    & Q(appointment_end_date__gte=F("appointment_start_date"))
+                    & ~Q(appointment_slot="")
+                ),
+                name="interventions_intervention_appointment_complete",
+            ),
+            # Heures précises : début et fin, la fin après le début ; aucun autre créneau n'en a.
+            models.CheckConstraint(
+                condition=(
+                    Q(appointment_slot=AppointmentSlot.HEURE)
+                    & Q(start_time__isnull=False, end_time__isnull=False)
+                    & Q(end_time__gt=F("start_time"))
+                )
+                | (
+                    ~Q(appointment_slot=AppointmentSlot.HEURE)
+                    & Q(start_time__isnull=True, end_time__isnull=True)
+                ),
+                name="interventions_intervention_hours_valid",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=Status.PLANIFIEE) | Q(appointment_start_date__isnull=False),
+                name="interventions_intervention_planned_has_date",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -128,6 +193,17 @@ class Intervention(models.Model):
     @property
     def is_urgent(self) -> bool:
         return self.priority == Priority.URGENT
+
+    @property
+    def appointment(self) -> Appointment:
+        return Appointment.of(self)
+
+    @property
+    def field_status_display(self) -> str:
+        """Statut montré à l'intervenant : jamais un statut de facturation (D-031)."""
+        if self.status in BILLING_STATUSES:
+            return Status.TERMINEE.label
+        return self.get_status_display()
 
     @property
     def bill_to(self) -> Requester:
@@ -211,3 +287,43 @@ class Attachment(models.Model):
     @property
     def is_removed(self) -> bool:
         return self.removed_at is not None
+
+
+class Assignment(models.Model):
+    """Intervenant affecté à une intervention (US3, CA-3).
+
+    Retirer un intervenant supprime ce lien ; le journal de l'intervention garde qui l'a fait,
+    quand et le nom de l'intervenant (D-033). Un compte désactivé garde ses affectations.
+    """
+
+    intervention = models.ForeignKey(
+        Intervention,
+        verbose_name="intervention",
+        on_delete=models.PROTECT,
+        related_name="assignments",
+    )
+    worker = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="intervenant",
+        on_delete=models.PROTECT,
+        related_name="assignments",
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="affecté par",
+        on_delete=models.PROTECT,
+        related_name="made_assignments+",
+    )
+    assigned_at = models.DateTimeField("affecté le", default=timezone.now)
+
+    class Meta:
+        verbose_name = "affectation"
+        verbose_name_plural = "affectations"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["intervention", "worker"], name="interventions_assignment_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.intervention} : {self.worker}"

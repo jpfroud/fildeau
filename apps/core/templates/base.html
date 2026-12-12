@@ -20,8 +20,11 @@
         {% if user.is_office %}
           <a href="{% url 'interventions:create' %}">Nouvelle demande</a>
           <a href="{% url 'interventions:list' %}">Demandes</a>
+          <a href="{% url 'planning:to_plan' %}">À planifier</a>
+          <a href="{% url 'planning:week' %}">Planning</a>
           <a href="{% url 'directory:index' %}">Répertoire</a>
         {% endif %}
+        {% if user.is_field_worker %}<a href="{% url 'field:planning' %}">Mon planning</a>{% endif %}
         {% if user.role == "direction" %}<a href="{% url 'accounts:list' %}">Comptes</a> <a href="{% url 'site_settings' %}">Réglages</a>{% endif %}
         <span class="who">{{ user.display_name }} · {{ user.get_role_display }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">

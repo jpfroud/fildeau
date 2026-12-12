@@ -74,9 +74,9 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 | `description` | texte | Obligatoire |
 | `priority` | choix `normal`, `urgent` | Défaut `normal` |
 | `status` | choix (voir états) | Défaut `a_planifier` |
-| `appointment_start_date`, `appointment_end_date` | dates, nullables (L2) | Fin ≥ début |
-| `appointment_slot` | choix `heure`, `matin`, `apres_midi`, `journee` (L2) | `heure` impose `start_time` < `end_time` |
-| `start_time`, `end_time` | heures, nullables (L2) | |
+| `appointment_start_date`, `appointment_end_date` | dates, nullables (L2) | Toutes deux vides (pas de rendez-vous) ou toutes deux remplies ; fin ≥ début (un seul jour : fin = début) ; 31 jours au plus (contrôle du service, D-032) |
+| `appointment_slot` | choix `heure`, `matin`, `apres_midi`, `journee`, ou vide (L2 ; vide par défaut en base) | Vide ⇔ pas de date ; `heure` impose `start_time` < `end_time` ; les autres créneaux n'ont pas d'heures. Le créneau ou les heures valent pour chaque jour de la période (D-032) |
+| `start_time`, `end_time` | heures, nullables (L2) | Seulement avec le créneau `heure` |
 | `report` | texte (L3) | Compte rendu commun |
 | `continue_reason_kind`, `continue_reason` | choix + texte (L3) | Obligatoires pour « À poursuivre » |
 | `invoice_ref` | texte (L4) | Non vide ⇔ `facturee` |
@@ -84,7 +84,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 | `created_by`, `created_at`, `updated_at` | | |
 | `version` | entier | Verrou optimiste (FR-047) : incrémenté à chaque enregistrement ; vérifié par l'écran de modification dès L1 |
 
-Les choix de `status` sont tous déclarés dès L1 (contrainte en base) ; seules les transitions arrivent avec leurs livraisons.
+Les choix de `status` sont tous déclarés dès L1 (contrainte en base) ; seules les transitions arrivent avec leurs livraisons. Depuis L2, une contrainte en base impose une date de rendez-vous à une intervention « Planifiée ».
 
 ### interventions.InterventionCounter (compteur annuel, L1)
 
@@ -92,7 +92,7 @@ Les choix de `status` sont tous déclarés dès L1 (contrainte en base) ; seules
 
 ### interventions.Assignment (affectation, L2)
 
-`intervention` (FK), `worker` (FK User, `is_field_worker` vrai), `assigned_by`, `assigned_at` ; unique (`intervention`, `worker`).
+`intervention` (FK), `worker` (FK User, `is_field_worker` vrai), `assigned_by`, `assigned_at` ; unique (`intervention`, `worker`). Seul un compte actif qui intervient sur le terrain peut être ajouté (contrôle du service). L'affectation est un lien : retirer un intervenant supprime la ligne, et le journal de l'intervention garde qui l'a retiré, quand et le nom de l'intervenant (D-033). Un compte désactivé, ou qui n'intervient plus sur le terrain, garde ses affectations (historique, planning du bureau).
 
 ### interventions.TimeEntry (heures, L3)
 
@@ -137,6 +137,8 @@ toute étape non finale ──motif──▶ annulee ──réactiver──▶ a
 | tout retour en arrière | Bureau, Direction | Journalisé |
 
 Après `terminee`, un intervenant ne modifie plus l'intervention. Le technicien voit `facturee` et `non_facturable` comme « Terminée ». « À facturer » = `status = terminee` ; « À reprogrammer » = `status = a_poursuivre`.
+
+L2 (D-032) : la planification partielle (date sans intervenant, ou intervenant sans date) reste `a_planifier` ; le rendez-vous et les intervenants ne se modifient que pour `a_planifier` et `planifiee` (`en_cours` en L3, `a_poursuivre` → `planifiee` en L4). Un intervenant voit une intervention qui lui est affectée à partir de `planifiee` (tous les statuts sauf `a_planifier` et `annulee`, D-031).
 
 ## Empreintes (CA-10, FR-017)
 

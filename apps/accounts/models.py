@@ -74,6 +74,8 @@ class User(AbstractUser):
             return self.role in {Role.DIRECTION, Role.BUREAU}
         if policy == "field":
             return self.is_field_worker
+        if policy == "office_or_field":
+            return self.allows("office") or self.allows("field")
         return False
 
     @property

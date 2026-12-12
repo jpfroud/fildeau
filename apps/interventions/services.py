@@ -1,9 +1,10 @@
-"""Création et modification d'une demande (FR-021 à FR-025, FR-044, FR-047).
+"""Création, modification et planification d'une demande (FR-021 à FR-025, FR-031, FR-044, FR-047).
 
 Les éléments inconnus du répertoire sont créés à l'enregistrement (D-023 à D-025) ; tout est
 journalisé dans la même transaction que la modification.
 """
 
+from dataclasses import dataclass, field
 from datetime import date
 
 from django.core.exceptions import ValidationError
@@ -14,7 +15,16 @@ from apps.core.audit import record
 from apps.directory import services as directory
 from apps.directory.models import RequesterKind
 
-from .models import ContactRole, Intervention, InterventionCounter, Priority
+from . import planning
+from .appointments import Appointment
+from .models import (
+    Assignment,
+    ContactRole,
+    Intervention,
+    InterventionCounter,
+    Priority,
+    Status,
+)
 
 STALE = (
     "Cette demande a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
@@ -34,8 +44,27 @@ EDITABLE = (
 )
 
 
+STALE_PLANNING = (
+    "Cette demande a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
+    "Rouvrez « Planifier » pour voir la dernière version, puis refaites votre planification."
+)
+# En L2, seul le rendez-vous d'une demande à planifier ou planifiée se modifie (D-032).
+PLANNABLE = (Status.A_PLANIFIER, Status.PLANIFIEE)
+
+
 class StaleVersionError(ValidationError):
     """La demande a changé depuis l'ouverture de l'écran (FR-047)."""
+
+
+class NotPlannableError(ValidationError):
+    """La demande a passé l'étape du planning (en cours, terminée, annulée…)."""
+
+
+def not_plannable_message(intervention) -> str:
+    return (
+        f"La demande {intervention.number} ne se planifie plus : "
+        f"elle est « {intervention.get_status_display()} »."
+    )
 
 
 def allocate_number(day: date | None = None) -> str:
@@ -234,3 +263,97 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
             new_value=_shown(current, name, getattr(current, name)),
         )
     return changed
+
+
+@dataclass(frozen=True)
+class PlanningResult:
+    changed: bool
+    conflicts: list = field(default_factory=list)
+
+
+def _check_new_workers(workers) -> None:
+    for worker in workers:
+        if not worker.allows("field"):
+            raise ValidationError(
+                f"{worker.display_name} ne peut pas être affecté : ce compte est désactivé "
+                "ou n'intervient pas sur le terrain."
+            )
+
+
+@transaction.atomic
+def plan_intervention(intervention, *, appointment, workers, version, actor) -> PlanningResult:
+    """Rendez-vous et intervenants d'une demande, journalisés (FR-031, FR-034, D-032, D-033).
+
+    Planifiée dès qu'elle a une date et au moins un intervenant ; sinon, ou si on retire la
+    date ou tous les intervenants, elle est (ou redevient) « À planifier » (FR-041). Les
+    chevauchements sont rendus comme des alertes : ils ne bloquent pas (FR-033).
+    """
+    appointment.validate()
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    if current.version != version:
+        raise StaleVersionError(STALE_PLANNING)
+    if current.status not in PLANNABLE:
+        raise NotPlannableError(not_plannable_message(current))
+    assigned = {a.worker_id: a for a in current.assignments.select_related("worker")}
+    wanted = {worker.pk: worker for worker in workers}
+    added = sorted(
+        (worker for pk, worker in wanted.items() if pk not in assigned),
+        key=planning.name_order,
+    )
+    removed = sorted(
+        (a for pk, a in assigned.items() if pk not in wanted),
+        key=lambda a: planning.name_order(a.worker),
+    )
+    # Un compte déjà affecté puis désactivé peut rester ; un nouveau doit pouvoir intervenir.
+    _check_new_workers(added)
+    before = Appointment.of(current)
+    status = Status.PLANIFIEE if appointment and wanted else Status.A_PLANIFIER
+    if appointment == before and not added and not removed and status == current.status:
+        return PlanningResult(changed=False)
+
+    old_status = current.status
+    current.appointment_start_date = appointment.start_date
+    current.appointment_end_date = appointment.end_date
+    current.appointment_slot = appointment.slot
+    current.start_time = appointment.start_time
+    current.end_time = appointment.end_time
+    current.status = status
+    current.version += 1
+    current.save(
+        update_fields=[
+            "appointment_start_date",
+            "appointment_end_date",
+            "appointment_slot",
+            "start_time",
+            "end_time",
+            "status",
+            "version",
+            "updated_at",
+        ]
+    )
+    Assignment.objects.filter(pk__in=[a.pk for a in removed]).delete()
+    Assignment.objects.bulk_create(
+        Assignment(intervention=current, worker=worker, assigned_by=actor) for worker in added
+    )
+
+    def journal(action, name, old="", new=""):
+        record(
+            action,
+            actor=actor,
+            object_type="intervention",
+            object_id=current.pk,
+            field=name,
+            old_value=old,
+            new_value=new,
+        )
+
+    if appointment != before:
+        journal("intervention.appointment", "appointment", before.label(), appointment.label())
+    for assignment in removed:
+        journal("assignment.remove", "worker", old=assignment.worker.display_name)
+    for worker in added:
+        journal("assignment.add", "worker", new=worker.display_name)
+    if status != old_status:
+        journal("intervention.status", "status", Status(old_status).label, Status(status).label)
+    conflicts = planning.find_conflicts(current) if status == Status.PLANIFIEE else []
+    return PlanningResult(changed=True, conflicts=conflicts)

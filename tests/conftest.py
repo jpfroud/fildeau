@@ -45,6 +45,12 @@ def technicien(make_user):
 
 
 @pytest.fixture
+def technicien_b(make_user):
+    """Second technicien : une intervention à deux intervenants (CA-3)."""
+    return make_user("technicien.b.test", role="technicien", first_name="Lou", last_name="Lavabo")
+
+
+@pytest.fixture
 def login_client():
     """Client déjà connecté (passe par django.contrib.auth.login et ses signaux)."""
 

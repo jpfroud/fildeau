@@ -1,0 +1,40 @@
+{# Planning du bureau : une ligne par intervenant, du lundi au dimanche (FR-032, D-034). #}
+<nav class="week-nav" aria-label="Semaines">
+  <a href="{% url 'planning:week' %}?semaine={{ week.previous|date:'Y-m-d' }}">← Semaine précédente</a>
+  <strong>{{ week.label }}</strong>
+  <a href="{% url 'planning:week' %}?semaine={{ week.next|date:'Y-m-d' }}">Semaine suivante →</a>
+</nav>
+{% if week.rows %}
+  <div class="table-wrap">
+    <table class="planning">
+      <caption class="visually-hidden">{{ week.label }} : interventions de chaque intervenant, jour par jour</caption>
+      <thead>
+        <tr>
+          <th scope="col">Intervenant</th>
+          {% for day in week.days %}<th scope="col"{% if day == week.today %} class="today"{% endif %}>{{ day|date:"l" }}<br>{{ day|date:"d.m" }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in week.rows %}
+          <tr>
+            <th scope="row">{{ row.worker.display_name }}{% if row.note %} <span class="hint">({{ row.note }})</span>{% endif %}</th>
+            {% for cell in row.cells %}
+              <td data-day="{{ cell.day|date:'l d.m' }}"{% if not cell %} class="empty"{% elif cell.day == week.today %} class="today"{% endif %}>
+                {% for entry in cell %}
+                  <div class="entry">
+                    <a href="{% url 'interventions:detail' entry.intervention.number %}">{{ entry.intervention.number }}</a>{% if entry.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}
+                    <span class="when">{{ entry.when }}</span>
+                    <span class="hint">{{ entry.intervention.location.building.street_line }}</span>
+                  </div>
+                {% endfor %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if not week.has_entries %}<p class="hint">Aucune intervention planifiée cette semaine.</p>{% endif %}
+{% else %}
+  <p>Aucun intervenant pour le moment : un compte figure ici quand la Direction indique qu'il « intervient sur le terrain ».</p>
+{% endif %}

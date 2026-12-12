@@ -194,7 +194,7 @@ Page de connexion servie en HTTPS sur le dev partagé ; CI verte sur `main` et `
 | Livraison | Apps / éléments principaux | Points de vigilance |
 |---|---|---|
 | L1 Demande et répertoire | `directory` (Requester, Building, Location, Person, Occupancy), `interventions` (Intervention, numérotation annuelle, pièces jointes servies après contrôle), HTMX pour les suggestions, réglages (nom, logo) | Doublons (adresse normalisée), visibilité D-020, taille et type des fichiers vérifiés côté serveur, harnais CA-10 étendu aux interventions et fichiers |
-| L2 Planification | rendez-vous et affectations, planning semaine, « À planifier », accueil | Fuseau Europe/Zurich, chevauchements, droits Bureau |
+| L2 Planification | rendez-vous et affectations, planning semaine, « À planifier », accueil ; vue de l'intervenant en lecture seule (D-031). Détaillée le 12.12.2026 : tasks.md T093, T094, T113 à T127 ; règles D-032 à D-034 | Fuseau Europe/Zurich, chevauchements, droits Bureau ; intervenant limité à ses interventions planifiées (`interventions_visible_to`), pièces jointes en `office_or_field` contrôlées par objet |
 | L3 Téléphone | vues intervenant, Démarrer/Terminer, heures, matériel, photos (réduction côté serveur), compte rendu, transitions | Tests négatifs CA-4, téléversement interrompu, cibles tactiles, 2 s sur 4G ; `qa` GStack au jalon |
 | L4 Contrôle et facturation | journal des corrections, « À facturer », « À reprogrammer », vue de suivi, verrou optimiste | Exactitude CA-7, aucune suppression, conflits |
 | L5 Exports | tableur (openpyxl), CSV, PDF (WeasyPrint) | Pas de prix ; contenu = liste filtrée ; bibliothèques système de WeasyPrint dans l'image |

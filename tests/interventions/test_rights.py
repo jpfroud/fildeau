@@ -1,12 +1,13 @@
-"""Droits de L1 vérifiés côté serveur : le technicien n'a ni demandes ni répertoire.
+"""Droits vérifiés côté serveur : le technicien n'a ni demandes, ni répertoire, ni planning.
 
 FR-004, FR-005, CA-4, SC-004. Les visiteurs non connectés sont couverts par
-tests/test_access_inventory.py.
+tests/test_access_inventory.py ; les écrans de l'intervenant par test_field_views.py.
 """
 
 from datetime import date
 
 import pytest
+from django.contrib.auth.models import AnonymousUser
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from apps.directory import services as directory_services
@@ -40,6 +41,9 @@ def _get_routes(sample):
         reverse("interventions:create"),
         reverse("interventions:detail", args=[number]),
         reverse("interventions:update", args=[number]),
+        reverse("interventions:plan", args=[number]),
+        reverse("planning:week"),
+        reverse("planning:to_plan"),
         reverse("directory:building", args=[sample["building"].pk]),
         reverse("directory:location", args=[sample["location"].pk]),
         reverse("directory:index"),
@@ -58,6 +62,7 @@ def _post_routes(sample):
     return [
         reverse("interventions:create"),
         reverse("interventions:update", args=[number]),
+        reverse("interventions:plan", args=[number]),
         reverse("directory:requester", args=[sample["requester"].pk]),
         reverse("directory:building_update", args=[sample["building"].pk]),
         reverse("directory:location_update", args=[sample["location"].pk]),
@@ -76,6 +81,9 @@ def test_technician_is_refused_everywhere(login_client, technicien, sample):
     sample["person"].refresh_from_db()
     assert sample["person"].phone == "000 000 00 00"
     assert sample["person"].name == "Occupant Fictif"
+    sample["intervention"].refresh_from_db()
+    assert sample["intervention"].version == 1
+    assert not sample["intervention"].assignments.exists()
 
 
 @pytest.mark.parametrize("role", ["bureau", "direction"])
@@ -90,6 +98,7 @@ def test_unknown_objects_are_not_found(login_client, bureau):
     for url in (
         reverse("interventions:detail", args=["2099-9999"]),
         reverse("interventions:update", args=["2099-9999"]),
+        reverse("interventions:plan", args=["2099-9999"]),
         reverse("directory:building", args=[999999]),
         reverse("directory:location", args=[999999]),
         reverse("directory:requester", args=[999999]),
@@ -106,20 +115,37 @@ def _namespace_routes(namespace):
                     yield pattern
 
 
-@pytest.mark.parametrize("namespace", ["interventions", "directory"])
-def test_every_l1_route_is_reserved_to_the_office(namespace):
+@pytest.mark.parametrize(
+    ("namespace", "policy"),
+    [
+        ("interventions", "office"),
+        ("directory", "office"),
+        ("planning", "office"),
+        ("field", "field"),
+    ],
+)
+def test_every_route_of_a_screen_family_has_its_policy(namespace, policy):
     routes = list(_namespace_routes(namespace))
     assert routes
     assert {pattern.name: pattern.callback.access_policy for pattern in routes} == {
-        pattern.name: "office" for pattern in routes
+        pattern.name: policy for pattern in routes
     }
 
 
-def test_object_rights_go_through_a_filtered_query(bureau, direction, technicien, sample):
+def test_object_rights_go_through_a_filtered_query(
+    bureau, direction, technicien, technicien_b, sample
+):
     assert list(interventions_visible_to(bureau)) == [sample["intervention"]]
     assert list(interventions_visible_to(direction)) == [sample["intervention"]]
-    # Pas d'affectation avant L2 : un technicien ne voit aucune intervention.
+    # Sans affectation, un technicien ne voit aucune intervention ; avec, seulement la sienne.
     assert list(interventions_visible_to(technicien)) == []
+    planned = factories.planned(bureau, [technicien], date(2026, 12, 14))
+    assert list(interventions_visible_to(technicien)) == [planned]
+    assert list(interventions_visible_to(technicien_b)) == []
+    technicien.is_field_worker = False
+    technicien.save()
+    assert list(interventions_visible_to(technicien)) == []
+    assert list(interventions_visible_to(AnonymousUser())) == []
 
 
 def test_office_menu_is_hidden_from_technicians(login_client, bureau, technicien):

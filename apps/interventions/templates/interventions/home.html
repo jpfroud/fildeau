@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Accueil{% endblock %}
+{% block content %}
+  <h1>Bonjour {{ user.first_name|default:user.username }}</h1>
+  {% if summary %}
+    <section aria-labelledby="resume">
+      <h2 id="resume" class="visually-hidden">Résumé</h2>
+      <ul class="summary">
+        <li><a class="tile" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
+        <li><a class="tile" href="{% url 'interventions:list' %}"><span class="count">{{ summary.urgentes }}</span> <span class="label">Urgentes</span></a></li>
+        <li><a class="tile" href="{% url 'planning:week' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Aujourd'hui</span></a></li>
+        {# Écrans de L4 : compteurs sans lien tant qu'ils n'existent pas (D-034). #}
+        <li><span class="tile"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></span></li>
+        <li><span class="tile"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></span></li>
+      </ul>
+    </section>
+    <div class="actions">
+      <a class="button" href="{% url 'interventions:create' %}">Nouvelle demande</a>
+      <a class="button secondary" href="{% url 'interventions:list' %}">Demandes</a>
+      <a class="button secondary" href="{% url 'directory:index' %}">Répertoire</a>
+    </div>
+    <section aria-labelledby="semaine">
+      <h2 id="semaine">Planning de la semaine</h2>
+      {% include "interventions/planning/_week.html" %}
+    </section>
+  {% elif field_week %}
+    <section aria-labelledby="mon-planning">
+      <h2 id="mon-planning">Mon planning</h2>
+      {% include "interventions/field/_week.html" with day_heading="h3" %}
+    </section>
+  {% else %}
+    <p>Vous êtes connecté avec le rôle <strong>{{ user.get_role_display }}</strong>.</p>
+  {% endif %}
+  {% if user.role == "direction" %}
+    <div class="actions">
+      <a class="button secondary" href="{% url 'accounts:list' %}">Gérer les comptes</a>
+      <a class="button secondary" href="{% url 'site_settings' %}">Réglages de l'entreprise</a>
+    </div>
+  {% endif %}
+  <p><a href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></p>
+{% endblock %}

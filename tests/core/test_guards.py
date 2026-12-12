@@ -61,10 +61,20 @@ def test_seed_demo_is_refused_when_protected(protected):
 def test_seed_demo_creates_fictitious_accounts(unprotected, monkeypatch):
     monkeypatch.setenv("FILDEAU_DEMO_PASSWORD", "Demo-Fictif-2026!")
     _run("seed_demo")
-    users = get_user_model().objects.order_by("username")
-    assert [u.username for u in users] == ["bureau.demo", "direction.demo", "technicien.demo"]
+    users = get_user_model().objects.all()
+    # Trié en Python : l'ordre de la base dépend de sa collation.
+    assert sorted(u.username for u in users) == [
+        "bureau.demo",
+        "direction.demo",
+        "technicien.demo",
+        "technicien2.demo",
+    ]
     assert all(u.check_password("Demo-Fictif-2026!") for u in users)
-    assert users.get(username="technicien.demo").is_field_worker
+    # Deux intervenants : une intervention à deux se planifie dans les tests E2E (CA-3).
+    assert sorted(u.username for u in users if u.is_field_worker) == [
+        "technicien.demo",
+        "technicien2.demo",
+    ]
 
 
 def test_seed_demo_prints_a_generated_password_when_none_is_given(unprotected, monkeypatch):

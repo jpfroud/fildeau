@@ -110,7 +110,8 @@ form.stack { max-width: 28rem; }
 .field .helptext, .field div[id$="_helptext"] { color: var(--muted); font-size: 0.9rem; }
 
 input[type="text"], input[type="password"], input[type="email"], input[type="tel"],
-input[type="search"], input[type="date"], input[type="number"], select, textarea {
+input[type="search"], input[type="date"], input[type="time"], input[type="number"], select,
+textarea {
   width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
@@ -150,7 +151,8 @@ input[type="search"], input[type="date"], input[type="number"], select, textarea
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
 .actions form { margin: 0; }
 
-.table-wrap { overflow-x: auto; }
+/* Position relative : un texte masqué d'une cellule reste dans la zone qui défile. */
+.table-wrap { overflow-x: auto; position: relative; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--border); }
 th { background: var(--surface); }
@@ -184,7 +186,7 @@ textarea { font-family: inherit; line-height: 1.5; }
 
 /* Saisie d'une demande : un seul écran, des sections. */
 form.request-form { max-width: 44rem; }
-fieldset.section {
+fieldset.section, div.section {
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 0.75rem 1rem 0.25rem;
@@ -280,3 +282,64 @@ dl.details dd { margin: 0; }
 .attachments .name { flex: 1 1 14rem; overflow-wrap: anywhere; }
 input[type="file"] { min-height: 44px; max-width: 100%; }
 .logo-preview { max-height: 4rem; max-width: 12rem; vertical-align: middle; border: 1px solid var(--border); }
+
+/* Chevauchement signalé après l'enregistrement (FR-033) : un avertissement, pas une erreur. */
+.message.warning { border-left-color: var(--focus); }
+
+/* Accueil du bureau : résumé (D-034). */
+.summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+.summary .tile {
+  display: block;
+  min-height: 44px;
+  height: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+.summary .count { display: block; font-size: 1.5rem; font-weight: 700; }
+.summary a.tile .label { color: var(--primary); text-decoration: underline; }
+
+/* Planning de la semaine et semaine de l'intervenant (FR-032). */
+.week-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+.week-nav a { min-height: 44px; display: inline-flex; align-items: center; }
+table.planning { table-layout: fixed; }
+table.planning th, table.planning td { vertical-align: top; overflow-wrap: anywhere; }
+table.planning th[scope="row"] { width: 9rem; }
+table.planning .today { background: #fff7e0; }
+table.planning .entry + .entry { margin-top: 0.5rem; border-top: 1px dotted var(--border); }
+table.planning .entry a { min-height: 44px; }
+table.planning .when { display: block; font-size: 0.9rem; }
+@media (max-width: 48rem) {
+  /* Au téléphone : une carte par intervenant, ses jours occupés l'un sous l'autre. */
+  table.planning, table.planning tbody, table.planning tr, table.planning th,
+  table.planning td { display: block; width: 100%; }
+  table.planning thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.planning tr { margin-bottom: 1rem; border: 1px solid var(--border); border-radius: 4px; }
+  table.planning th[scope="row"] { width: 100%; }
+  table.planning td.empty { display: none; }
+  table.planning td::before { content: attr(data-day); display: block; font-weight: 600; }
+}
+
+.field-list { list-style: none; padding: 0; margin: 0 0 1rem; }
+.field-list > li { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+/* Un seul élément dans le lien : les espaces du texte restent (affichage et lecteur d'écran). */
+.field-list a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
+.field-list .hint { display: block; }
+h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }

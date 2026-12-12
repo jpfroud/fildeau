@@ -16,9 +16,10 @@ from apps.directory.models import COMMON_PLACES
 from apps.directory.services import current_occupancy
 
 from . import attachments, services
-from .access import interventions_visible_to
+from .access import interventions_visible_to, worker_note
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .models import ContactRole, Priority
+from .services import PLANNABLE
 
 office = access_policy("office")
 
@@ -101,6 +102,13 @@ def detail_page(request, intervention, *, add_form=None):
         "other_occupant": other_occupant,
         "attachments": intervention.attachments.select_related("uploaded_by", "removed_by"),
         "add_form": add_form or LaterWorkOrderForm(),
+        "workers": [
+            (assignment.worker, worker_note(assignment.worker))
+            for assignment in intervention.assignments.select_related("worker").order_by(
+                "worker__last_name", "worker__first_name", "worker__username"
+            )
+        ],
+        "plannable": intervention.status in PLANNABLE,
     }
     return render(request, "interventions/detail.html", context)
 

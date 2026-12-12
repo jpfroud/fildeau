@@ -64,6 +64,12 @@ def test_anonymous_visitor_is_sent_to_login(name):
         assert response.url.startswith("/connexion/?next="), (name, method)
 
 
+def test_mixed_policy_only_opens_files():
+    """« office_or_field » sert seulement à ouvrir une pièce jointe ; le filtre par objet décide."""
+    mixed = {name for name, p in ROUTES if p.callback.access_policy == "office_or_field"}
+    assert mixed == {"attachments:serve"}
+
+
 def test_unknown_policy_is_rejected():
     with pytest.raises(ValueError, match="inconnue"):
         access_policy("tout-le-monde")

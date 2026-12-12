@@ -1,15 +1,39 @@
 from django.urls import path
 
-from . import views, views_attachments, views_planning
+from . import views, views_attachments, views_billing, views_planning
 from .converters import NUMBER
 
 app_name = "interventions"
 
+ONE = f"<{NUMBER}:number>"
+
 urlpatterns = [
     path("", views.intervention_list, name="list"),
     path("nouvelle/", views.create, name="create"),
-    path(f"<{NUMBER}:number>/", views.detail, name="detail"),
-    path(f"<{NUMBER}:number>/modifier/", views.update, name="update"),
-    path(f"<{NUMBER}:number>/planifier/", views_planning.plan, name="plan"),
-    path(f"<{NUMBER}:number>/pieces-jointes/", views_attachments.add, name="attachments_add"),
+    path(f"{ONE}/", views.detail, name="detail"),
+    path(f"{ONE}/modifier/", views.update, name="update"),
+    path(f"{ONE}/planifier/", views_planning.plan, name="plan"),
+    path(f"{ONE}/pieces-jointes/", views_attachments.add, name="attachments_add"),
+    # Contrôle et facturation (L4, contracts/routes.md) : bureau seulement.
+    path(f"{ONE}/statut/", views_billing.status, name="status"),
+    path(f"{ONE}/heures/", views_billing.hours, name="hours"),
+    path(
+        f"{ONE}/heures/<int:entry_id>/corriger/",
+        views_billing.hours_correct,
+        name="hours_correct",
+    ),
+    path(f"{ONE}/heures/<int:entry_id>/retirer/", views_billing.hours_remove, name="hours_remove"),
+    path(f"{ONE}/materiel/", views_billing.material, name="material"),
+    path(
+        f"{ONE}/materiel/<int:line_id>/corriger/",
+        views_billing.material_correct,
+        name="material_correct",
+    ),
+    path(
+        f"{ONE}/materiel/<int:line_id>/retirer/",
+        views_billing.material_remove,
+        name="material_remove",
+    ),
+    path(f"{ONE}/compte-rendu/", views_billing.report, name="report"),
+    path(f"{ONE}/journal/", views_billing.journal, name="journal"),
 ]

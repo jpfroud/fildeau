@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Corriger des heures · Demande {{ intervention.number }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'interventions:hours' intervention.number %}">← Heures de la demande {{ intervention.number }}</a></p>
+  <h1>Corriger des heures</h1>
+  <p>{{ entry.worker.display_name }} · {{ entry.label }} <span class="hint">· saisi par {{ entry.entered_by.display_name }}</span></p>
+  <p class="hint">La ligne actuelle sera marquée retirée et remplacée ; le journal garde l'ancienne et la nouvelle valeur.</p>
+  <form method="post" class="request-form" novalidate>
+    {% csrf_token %}
+    {% include "interventions/billing/_errors.html" %}
+    {{ form.version }}
+    <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
+    <div class="field-row">
+      <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
+      <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
+    </div>
+    <div class="field{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
+    <div class="actions"><button type="submit">Enregistrer la correction</button></div>
+  </form>
+{% endblock %}

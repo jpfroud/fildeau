@@ -1,0 +1,9 @@
+{# Retrait en deux gestes, sans JavaScript : « Retirer… », puis « Confirmer le retrait ». #}
+<details class="remove">
+  <summary>Retirer<span class="visually-hidden"> {{ label }}</span></summary>
+  <form method="post" action="{{ url }}">
+    {% csrf_token %}
+    <input type="hidden" name="version" value="{{ intervention.version }}">
+    <button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> {{ label }}</span></button>
+  </form>
+</details>

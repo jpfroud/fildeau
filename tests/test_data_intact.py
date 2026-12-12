@@ -116,6 +116,7 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
     if (assignment_model := _model(historical_apps, "interventions", "Assignment")) is not None:
         assignment_model.objects.create(intervention=intervention, worker=worker, assigned_by=actor)
     _create_fictitious_l3_data(historical_apps, media_root, intervention, worker=worker)
+    _create_fictitious_l4_data(historical_apps, intervention)
     if (attachment_model := _model(historical_apps, "interventions", "Attachment")) is not None:
         name = "pieces-jointes/2026/fictif.pdf"
         path = media_root / name
@@ -184,6 +185,30 @@ def _create_fictitious_l3_data(historical_apps, media_root: Path, intervention, 
     )
 
 
+def _create_fictitious_l4_data(historical_apps, intervention) -> None:
+    """Une intervention facturée avec sa référence et une annulée avec son motif, si ces champs
+    existent (T151, D-044 à D-046)."""
+    model = type(intervention)
+    if not any(field.name == "invoice_ref" for field in model._meta.get_fields()):
+        return
+    common = {
+        "requester_id": intervention.requester_id,
+        "location_id": intervention.location_id,
+        "description": "Demande fictive.",
+        "priority": "normal",
+        "created_by_id": intervention.created_by_id,
+    }
+    model.objects.create(
+        number="2026-0002", status="facturee", invoice_ref="FA-FICTIVE-1", **common
+    )
+    model.objects.create(
+        number="2026-0003", status="annulee", closing_reason="Motif fictif.", **common
+    )
+    _model(historical_apps, "interventions", "InterventionCounter").objects.filter(
+        year=2026
+    ).update(last_number=3)
+
+
 @pytest.mark.django_db(transaction=True)
 def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
     head = MigrationExecutor(connection).loader.graph.leaf_nodes()
@@ -203,15 +228,14 @@ def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_fictitious_data_covers_the_models_of_l1_to_l3(tmp_path):
-    """Le jeu fictif remplit chaque modèle de L1 à L3, fichier compris : L4 partira de là."""
+def test_fictitious_data_covers_the_models_of_l1_to_l4(tmp_path):
+    """Le jeu fictif remplit chaque modèle de L1 à L4, fichier compris : L5 partira de là."""
     loader = MigrationExecutor(connection).loader
     head_apps = loader.project_state(loader.graph.leaf_nodes()).apps
     _create_fictitious_data(head_apps, tmp_path)
     found = manifest(media_root=tmp_path)
     for table in (
         "directory_occupancy",
-        "interventions_intervention",
         "interventions_assignment",
         "interventions_timeentry",
         "interventions_materialline",
@@ -223,7 +247,12 @@ def test_fictitious_data_covers_the_models_of_l1_to_l3(tmp_path):
     assert found["tables"]["interventions_attachment"] == 2
     assert found["files"]["count"] == 2
     # Compte rendu, motif et démarrage de L3 (T134).
-    intervention = head_apps.get_model("interventions", "Intervention").objects.get()
+    interventions = head_apps.get_model("interventions", "Intervention").objects
+    intervention = interventions.get(number="2026-0001")
     assert intervention.report and intervention.report_updated_by_id
     assert intervention.continue_reason_kind == "autre" and intervention.continue_reason
     assert head_apps.get_model("interventions", "Assignment").objects.get().started_at
+    # Facturée avec sa référence, annulée avec son motif (L4, T151).
+    assert found["tables"]["interventions_intervention"] == 3
+    assert interventions.get(status="facturee").invoice_ref == "FA-FICTIVE-1"
+    assert interventions.get(status="annulee").closing_reason == "Motif fictif."

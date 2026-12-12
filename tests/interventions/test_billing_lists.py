@@ -1,0 +1,189 @@
+"""« À facturer », « À reprogrammer », accueil et navigation du bureau (T147).
+
+US5-1, US5-5 ; FR-042, CA-7 et SC-003 (exactement les terminées, ni facturées ni non
+facturables) ; FR-030 (urgentes d'abord) ; D-034, D-049.
+"""
+
+import re
+from datetime import date, time
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+
+from apps.interventions import views_billing
+from apps.interventions.models import Status, TimeEntry
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+MONDAY = date(2026, 12, 14)
+ROW_NUMBER = re.compile(r'<td class="number"><a href="[^"]+">(\d{4}-\d{4,})</a>')
+
+
+@pytest.fixture
+def office(login_client, bureau):
+    return login_client(bureau)
+
+
+def _numbers(response) -> list[str]:
+    assert response.status_code == 200
+    return ROW_NUMBER.findall(response.content.decode())
+
+
+def _at(bureau, worker, status, day=MONDAY, **extra):
+    intervention = factories.planned(bureau, [worker], day, **extra)
+    factories.force_status(intervention, status)
+    intervention.refresh_from_db()
+    return intervention
+
+
+def _hours(intervention, worker, **values):
+    return TimeEntry.objects.create(
+        intervention=intervention, worker=worker, entered_by=worker, day=MONDAY, **values
+    )
+
+
+# « À facturer » -----------------------------------------------------------------------------
+
+
+def test_to_invoice_lists_exactly_the_completed_ones(office, bureau, technicien):
+    completed = []
+    for status in Status.values:
+        for _ in range(2):
+            intervention = _at(bureau, technicien, status)
+            if status == Status.TERMINEE:
+                completed.append(intervention.number)
+    found = _numbers(office.get(reverse("billing:to_invoice")))
+    assert sorted(found) == sorted(completed)
+
+
+def test_to_invoice_urgent_first_then_oldest(office, bureau, technicien):
+    recent = _at(bureau, technicien, "terminee", date(2026, 12, 14))
+    urgent = _at(bureau, technicien, "terminee", date(2026, 12, 16), priority="urgent")
+    oldest = _at(bureau, technicien, "terminee", date(2026, 12, 7))
+    assert _numbers(office.get(reverse("billing:to_invoice"))) == [
+        urgent.number,
+        oldest.number,
+        recent.number,
+    ]
+
+
+def test_to_invoice_shows_bill_to_and_hours_total(office, bureau, technicien, technicien_b):
+    agency = factories.requester("Régie Facture SA")
+    intervention = _at(bureau, technicien, "terminee", invoice_recipient=agency)
+    _hours(intervention, technicien, start_time=time(8), end_time=time(10))
+    _hours(intervention, technicien_b, duration_minutes=30)
+    removed = _hours(intervention, technicien, duration_minutes=600)
+    TimeEntry.objects.filter(pk=removed.pk).update(removed_at=removed.created_at, removed_by=bureau)
+    page = office.get(reverse("billing:to_invoice")).content.decode()
+    assert "Régie Facture SA" in page
+    assert "2 h 30" in page
+    assert "12 h 30" not in page
+    assert f'href="{reverse("billing:tracking")}?etat=terminee"' in page
+
+
+def test_to_invoice_empty(office):
+    page = office.get(reverse("billing:to_invoice")).content.decode()
+    assert "Aucune intervention à facturer." in page
+
+
+def test_to_invoice_has_pages(office, bureau, technicien, monkeypatch):
+    monkeypatch.setattr(views_billing, "PAGE_SIZE", 2)
+    for _ in range(3):
+        _at(bureau, technicien, "terminee")
+    assert len(_numbers(office.get(reverse("billing:to_invoice")))) == 2
+    assert len(_numbers(office.get(reverse("billing:to_invoice"), {"page": 2}))) == 1
+
+
+def _queries(client, url) -> int:
+    with CaptureQueriesContext(connection) as queries:
+        assert client.get(url).status_code == 200
+    return len(queries)
+
+
+@pytest.mark.parametrize("name", ["billing:to_invoice", "billing:to_reschedule"])
+def test_lists_read_a_bounded_number_of_queries(office, bureau, technicien, technicien_b, name):
+    status = "terminee" if name == "billing:to_invoice" else "a_poursuivre"
+    first = _at(bureau, technicien, status)
+    _hours(first, technicien, duration_minutes=60)
+    few = _queries(office, reverse(name))
+    for _ in range(4):
+        other = _at(bureau, technicien_b, status, invoice_recipient=factories.requester("Tiers"))
+        _hours(other, technicien_b, duration_minutes=30)
+    assert _queries(office, reverse(name)) == few
+
+
+# « À reprogrammer » -------------------------------------------------------------------------
+
+
+def test_to_reschedule_lists_exactly_the_ones_to_continue(office, bureau, technicien):
+    expected = []
+    for status in Status.values:
+        intervention = _at(bureau, technicien, status)
+        if status == Status.A_POURSUIVRE:
+            expected.append(intervention.number)
+    assert _numbers(office.get(reverse("billing:to_reschedule"))) == expected
+
+
+def test_to_reschedule_shows_reason_appointment_workers_and_action(
+    office, bureau, technicien, technicien_b
+):
+    late = _at(bureau, technicien, "a_poursuivre", date(2026, 12, 7))
+    urgent = factories.planned(bureau, [technicien_b], MONDAY, priority="urgent")
+    factories.force_status(
+        urgent, "a_poursuivre", continue_reason_kind="piece_manquante", continue_reason="Vanne"
+    )
+    response = office.get(reverse("billing:to_reschedule"))
+    assert _numbers(response) == [urgent.number, late.number]
+    page = response.content.decode()
+    assert "Pièce manquante : Vanne" in page and "Motif fictif" in page
+    assert "lundi 07.12.2026" in page or "07.12.2026" in page
+    assert "Lou Lavabo" in page and "Tom Terrain" in page
+    assert reverse("interventions:plan", args=[urgent.number]) in page
+    assert "Reprogrammer" in page
+
+
+def test_to_reschedule_empty(office):
+    page = office.get(reverse("billing:to_reschedule")).content.decode()
+    assert "Aucune intervention à reprogrammer." in page
+
+
+# Accueil et navigation ----------------------------------------------------------------------
+
+
+def test_home_counters_link_to_the_lists(office, bureau, technicien):
+    _at(bureau, technicien, "terminee")
+    _at(bureau, technicien, "terminee")
+    _at(bureau, technicien, "a_poursuivre")
+    _at(bureau, technicien, "facturee")
+    page = office.get(reverse("home")).content.decode()
+    to_invoice = re.search(
+        rf'<a class="tile" href="{reverse("billing:to_invoice")}"><span class="count">(\d+)</span>',
+        page,
+    )
+    to_reschedule = re.search(
+        rf'<a class="tile" href="{reverse("billing:to_reschedule")}"><span class="count">(\d+)',
+        page,
+    )
+    assert to_invoice and to_invoice.group(1) == "2"
+    assert to_reschedule and to_reschedule.group(1) == "1"
+
+
+def test_office_navigation_has_the_new_screens(office):
+    page = office.get(reverse("home")).content.decode()
+    nav = page[page.index('<nav class="site-nav"') : page.index("</nav>")]
+    for name, label in (
+        ("billing:to_invoice", "À facturer"),
+        ("billing:to_reschedule", "À reprogrammer"),
+        ("billing:tracking", "Suivi"),
+    ):
+        assert f'<a href="{reverse(name)}">{label}</a>' in nav
+
+
+def test_technician_navigation_has_none_of_them(login_client, technicien):
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    for name in ("billing:to_invoice", "billing:to_reschedule", "billing:tracking"):
+        assert reverse(name) not in page
+    assert "À facturer" not in page and "Suivi" not in page

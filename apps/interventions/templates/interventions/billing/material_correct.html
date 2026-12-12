@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Corriger du matériel · Demande {{ intervention.number }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'interventions:material' intervention.number %}">← Matériel de la demande {{ intervention.number }}</a></p>
+  <h1>Corriger du matériel</h1>
+  <p>{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span></p>
+  <p class="hint">La ligne actuelle sera marquée retirée et remplacée ; le journal garde l'ancienne et la nouvelle valeur.</p>
+  <form method="post" class="request-form" novalidate>
+    {% csrf_token %}
+    {% include "interventions/billing/_errors.html" %}
+    {{ form.version }}
+    <div class="field-row">
+      <div class="field narrow{% if form.quantity.errors %} has-error{% endif %}">{{ form.quantity.as_field_group }}</div>
+      <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
+      <div class="field grow{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
+    </div>
+    {% include "interventions/billing/_datalists.html" %}
+    <div class="actions"><button type="submit">Enregistrer la correction</button></div>
+  </form>
+{% endblock %}

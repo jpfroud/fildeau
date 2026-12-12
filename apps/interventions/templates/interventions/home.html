@@ -9,14 +9,14 @@
         <li><a class="tile" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
         <li><a class="tile" href="{% url 'interventions:list' %}"><span class="count">{{ summary.urgentes }}</span> <span class="label">Urgentes</span></a></li>
         <li><a class="tile" href="{% url 'planning:week' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Aujourd'hui</span></a></li>
-        {# Écrans de L4 : compteurs sans lien tant qu'ils n'existent pas (D-034). #}
-        <li><span class="tile"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></span></li>
-        <li><span class="tile"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></span></li>
+        <li><a class="tile" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
+        <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
       </ul>
     </section>
     <div class="actions">
       <a class="button" href="{% url 'interventions:create' %}">Nouvelle demande</a>
       <a class="button secondary" href="{% url 'interventions:list' %}">Demandes</a>
+      <a class="button secondary" href="{% url 'billing:tracking' %}">Suivi</a>
       <a class="button secondary" href="{% url 'directory:index' %}">Répertoire</a>
     </div>
     <section aria-labelledby="semaine">

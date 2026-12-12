@@ -1,0 +1,261 @@
+"""Corrections du bureau : heures, matériel et compte rendu (US5-4, FR-044, D-047, D-048).
+
+Mêmes contrôles qu'au terrain (D-036, D-037), à tout statut. Chaque correction suit le même
+ordre, dans une transaction :
+
+1. seul un compte du bureau corrige : le service refuse lui-même les autres ;
+2. l'intervention est verrouillée ; une ligne d'une autre intervention répond 404, une ligne
+   déjà retirée ou corrigée est signalée, sans rien changer ;
+3. si l'intervention a changé depuis l'ouverture de l'écran, rien n'est enregistré (D-048) ;
+4. la valeur est contrôlée, écrite et journalisée (avant, après), et la version augmentée.
+
+Corriger une ligne la marque retirée et la remplace par une nouvelle, en une seule entrée de
+journal ; rien n'est jamais supprimé. Le bureau ne change pas le statut en corrigeant.
+"""
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
+from django.utils import timezone
+
+from apps.core.audit import record
+
+from . import fieldwork
+from .billing import check_office
+from .models import Intervention, MaterialLine, TimeEntry
+from .planning import name_order
+from .services import StaleVersionError
+
+STALE_CORRECTION = (
+    "Cette intervention a changé pendant que vous la corrigiez : rien n'est enregistré. Voici "
+    "son état actuel ; votre saisie est gardée. Vérifiez, puis renvoyez si elle est toujours juste."
+)
+HOURS_GONE = "Ces heures ont été retirées ou corrigées entre-temps : rien n'est changé."
+MATERIAL_GONE = "Ce matériel a été retiré ou corrigé entre-temps : rien n'est changé."
+BEXIO_REMINDER = "Cette intervention est facturée : corrigez aussi la facture dans bexio."
+
+
+class LineGoneError(ValidationError):
+    """La ligne a été retirée ou corrigée entre-temps : rien n'est changé (D-048)."""
+
+
+def _journal(action, current, actor, field, old="", new="") -> None:
+    record(
+        action,
+        actor=actor,
+        object_type="intervention",
+        object_id=current.pk,
+        field=field[:100],
+        old_value=old,
+        new_value=new,
+    )
+
+
+def _locked(intervention, actor) -> Intervention:
+    check_office(actor)
+    return Intervention.objects.select_for_update().get(pk=intervention.pk)
+
+
+def _check_version(current, version) -> None:
+    if current.version != version:
+        raise StaleVersionError(STALE_CORRECTION)
+
+
+def _bump(current, *fields) -> None:
+    current.version += 1
+    current.save(update_fields=["version", "updated_at", *fields])
+
+
+def _line(model, current, line_id, gone):
+    line = model.objects.select_for_update().filter(pk=line_id, intervention=current).first()
+    if line is None:
+        raise Http404("Ligne introuvable.")
+    if line.is_removed:
+        raise LineGoneError(gone)
+    return line
+
+
+def _remove(line, actor) -> None:
+    line.removed_at = timezone.now()
+    line.removed_by = actor
+    line.save(update_fields=["removed_at", "removed_by"])
+
+
+# Heures -------------------------------------------------------------------------------------
+
+
+def eligible_workers(intervention) -> list:
+    """Intervenants affectés, ou qui ont déjà des heures ici, comptes désactivés compris."""
+    users = (
+        get_user_model()
+        .objects.filter(
+            Q(assignments__intervention=intervention) | Q(time_entries__intervention=intervention)
+        )
+        .distinct()
+    )
+    return sorted(users, key=name_order)
+
+
+def _locked_worker(current, worker):
+    """Intervenant de cette intervention, verrouillé comme au terrain (D-036)."""
+    if worker is None or worker.pk not in {user.pk for user in eligible_workers(current)}:
+        name = worker.display_name if worker is not None else "Cette personne"
+        raise ValidationError(
+            f"{name} n'est pas un intervenant de cette intervention : rien n'est enregistré."
+        )
+    return get_user_model().objects.select_for_update().get(pk=worker.pk)
+
+
+@transaction.atomic
+def add_hours(
+    intervention,
+    *,
+    actor,
+    version,
+    worker,
+    day,
+    start_time=None,
+    end_time=None,
+    duration_minutes=None,
+) -> TimeEntry:
+    current = _locked(intervention, actor)
+    _check_version(current, version)
+    minutes = fieldwork._minutes(start_time, end_time, duration_minutes)
+    fieldwork._check_day(current, day)
+    worker = _locked_worker(current, worker)
+    fieldwork._check_worker_day(worker, day, start_time, end_time, minutes)
+    entry = TimeEntry.objects.create(
+        intervention=current,
+        worker=worker,
+        day=day,
+        start_time=start_time,
+        end_time=end_time,
+        duration_minutes=None if start_time is not None else duration_minutes,
+        entered_by=actor,
+    )
+    _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
+    _bump(current)
+    return entry
+
+
+@transaction.atomic
+def correct_hours(
+    intervention,
+    entry_id,
+    *,
+    actor,
+    version,
+    day,
+    start_time=None,
+    end_time=None,
+    duration_minutes=None,
+) -> TimeEntry | None:
+    """Nouvelle ligne à la place de l'ancienne, marquée retirée ; None si rien ne change."""
+    current = _locked(intervention, actor)
+    old = _line(TimeEntry, current, entry_id, HOURS_GONE)
+    _check_version(current, version)
+    minutes = fieldwork._minutes(start_time, end_time, duration_minutes)
+    duration = None if start_time is not None else duration_minutes
+    if (old.day, old.start_time, old.end_time, old.duration_minutes) == (
+        day,
+        start_time,
+        end_time,
+        duration,
+    ):
+        return None
+    fieldwork._check_day(current, day)
+    worker = get_user_model().objects.select_for_update().get(pk=old.worker_id)
+    fieldwork._check_worker_day(worker, day, start_time, end_time, minutes, exclude=old.pk)
+    _remove(old, actor)
+    new = TimeEntry.objects.create(
+        intervention=current,
+        worker=worker,
+        day=day,
+        start_time=start_time,
+        end_time=end_time,
+        duration_minutes=duration,
+        entered_by=actor,
+    )
+    _journal("time_entry.update", current, actor, worker.display_name, old.label, new.label)
+    _bump(current)
+    return new
+
+
+@transaction.atomic
+def remove_hours(intervention, entry_id, *, actor, version) -> None:
+    current = _locked(intervention, actor)
+    entry = _line(TimeEntry, current, entry_id, HOURS_GONE)
+    _check_version(current, version)
+    _remove(entry, actor)
+    _journal("time_entry.remove", current, actor, entry.worker.display_name, old=entry.label)
+    _bump(current)
+
+
+# Matériel -----------------------------------------------------------------------------------
+
+
+@transaction.atomic
+def add_material(intervention, *, actor, version, quantity, unit, label) -> MaterialLine:
+    current = _locked(intervention, actor)
+    _check_version(current, version)
+    quantity, unit, label = fieldwork._check_material(quantity, unit, label)
+    line = MaterialLine.objects.create(
+        intervention=current, quantity=quantity, unit=unit, label=label, added_by=actor
+    )
+    _journal("material.add", current, actor, label, new=str(line))
+    _bump(current)
+    return line
+
+
+@transaction.atomic
+def correct_material(
+    intervention, line_id, *, actor, version, quantity, unit, label
+) -> MaterialLine | None:
+    """Nouvelle ligne à la place de l'ancienne, marquée retirée ; None si rien ne change."""
+    current = _locked(intervention, actor)
+    old = _line(MaterialLine, current, line_id, MATERIAL_GONE)
+    _check_version(current, version)
+    quantity, unit, label = fieldwork._check_material(quantity, unit, label)
+    if (old.quantity, old.unit, old.label) == (quantity, unit, label):
+        return None
+    _remove(old, actor)
+    new = MaterialLine.objects.create(
+        intervention=current, quantity=quantity, unit=unit, label=label, added_by=actor
+    )
+    _journal("material.update", current, actor, old.label, str(old), str(new))
+    _bump(current)
+    return new
+
+
+@transaction.atomic
+def remove_material(intervention, line_id, *, actor, version) -> None:
+    current = _locked(intervention, actor)
+    line = _line(MaterialLine, current, line_id, MATERIAL_GONE)
+    _check_version(current, version)
+    _remove(line, actor)
+    _journal("material.remove", current, actor, line.label, old=str(line))
+    _bump(current)
+
+
+# Compte rendu -------------------------------------------------------------------------------
+
+
+@transaction.atomic
+def save_report(intervention, *, actor, version, text) -> bool:
+    """Compte rendu corrigé par le bureau ; faux s'il est inchangé."""
+    current = _locked(intervention, actor)
+    _check_version(current, version)
+    text = fieldwork.clean_report(text)
+    if len(text) > fieldwork.MAX_REPORT:
+        raise ValidationError(f"Le compte rendu fait {fieldwork.MAX_REPORT} caractères au plus.")
+    if text == current.report:
+        return False
+    before = current.report
+    current.report = text
+    current.report_updated_at = timezone.now()
+    current.report_updated_by = actor
+    _bump(current, "report", "report_updated_at", "report_updated_by")
+    _journal("intervention.update", current, actor, "report", before, text)
+    return True

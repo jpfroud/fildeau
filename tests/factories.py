@@ -52,12 +52,24 @@ def intervention(actor, requester_=None, location_=None, **extra):
 
 
 REASON = {"continue_reason_kind": "autre", "continue_reason": "Motif fictif"}
+INVOICE_REF = "FA-2026-0042"
+CLOSING_REASON = "Motif de clôture fictif"
 
 
-def force_status(intervention_, status: str) -> None:
-    """Statut posé directement en base ; « À poursuivre » a toujours un motif (L3, D-035)."""
-    extra = REASON if status == "a_poursuivre" else {}
-    Intervention.objects.filter(pk=intervention_.pk).update(status=status, **extra)
+def force_status(intervention_, status: str, **extra) -> None:
+    """Statut posé directement en base, avec ce que ses contraintes exigent.
+
+    « À poursuivre » a toujours un motif (L3, D-035) ; « Facturée » une référence de facture
+    (D-045) ; « Non facturable » et « Annulée » un motif de clôture (D-044, D-046).
+    """
+    fields = {"invoice_ref": "", "closing_reason": ""}
+    if status == "a_poursuivre":
+        fields |= REASON
+    elif status == "facturee":
+        fields["invoice_ref"] = INVOICE_REF
+    elif status in ("non_facturable", "annulee"):
+        fields["closing_reason"] = CLOSING_REASON
+    Intervention.objects.filter(pk=intervention_.pk).update(status=status, **fields | extra)
 
 
 def planned(

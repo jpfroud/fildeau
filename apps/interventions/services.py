@@ -48,11 +48,16 @@ STALE_PLANNING = (
     "Cette demande a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
     "Rouvrez « Planifier » pour voir la dernière version, puis refaites votre planification."
 )
-# Rendez-vous modifiable : à planifier, planifiée, ou en cours (D-032, D-043).
-PLANNABLE = (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS)
+# Rendez-vous modifiable : à planifier, planifiée, en cours (D-032, D-043), ou à poursuivre,
+# pour la reprogrammer (D-044).
+PLANNABLE = (Status.A_PLANIFIER, Status.PLANIFIEE, Status.EN_COURS, Status.A_POURSUIVRE)
 IN_PROGRESS_KEEPS = (
     "Une intervention « En cours » garde au moins un jour et un intervenant. Pour l'arrêter, "
     "l'intervenant la met « À poursuivre »."
+)
+RESCHEDULE_NEEDS = (
+    "Pour la reprogrammer, choisissez un jour et au moins un intervenant : rien n'est "
+    "enregistré, elle reste « À poursuivre »."
 )
 
 
@@ -291,8 +296,10 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
     Planifiée dès qu'elle a une date et au moins un intervenant ; sinon, ou si on retire la
     date ou tous les intervenants, elle est (ou redevient) « À planifier » (FR-041). Une
     intervention « En cours » le reste et garde une date et un intervenant (D-043) ; les heures
-    déjà saisies restent, même celles d'un intervenant retiré. Les chevauchements sont rendus
-    comme des alertes : ils ne bloquent pas (FR-033).
+    déjà saisies restent, même celles d'un intervenant retiré. Une « À poursuivre » est
+    reprogrammée : avec une date et un intervenant, elle repasse « Planifiée », sinon rien n'est
+    enregistré ; son motif reste (D-035, D-044). Les chevauchements sont rendus comme des
+    alertes : ils ne bloquent pas (FR-033).
     """
     appointment.validate()
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
@@ -317,6 +324,10 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
         if not appointment or not wanted:
             raise ValidationError(IN_PROGRESS_KEEPS)
         status = Status.EN_COURS
+    elif current.status == Status.A_POURSUIVRE:
+        if not appointment or not wanted:
+            raise ValidationError(RESCHEDULE_NEEDS)
+        status = Status.PLANIFIEE
     else:
         status = Status.PLANIFIEE if appointment and wanted else Status.A_PLANIFIER
     if appointment == before and not added and not removed and status == current.status:

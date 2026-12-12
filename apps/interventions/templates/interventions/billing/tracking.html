@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Suivi{% endblock %}
+{% block content %}
+  <h1>Suivi des interventions</h1>
+  {% with form=tracking.form %}
+    <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" novalidate>
+      {% if form.errors %}
+        <div class="errors" role="alert"><p>Aucune liste n'est affichée : corrigez le filtre signalé.</p></div>
+      {% endif %}
+      <div class="field-row">
+        <div class="field{% if form.etat.errors %} has-error{% endif %}">{{ form.etat.as_field_group }}</div>
+        <div class="field{% if form.priorite.errors %} has-error{% endif %}">{{ form.priorite.as_field_group }}</div>
+        <div class="field narrow{% if form.du.errors %} has-error{% endif %}">{{ form.du.as_field_group }}</div>
+        <div class="field narrow{% if form.au.errors %} has-error{% endif %}">{{ form.au.as_field_group }}</div>
+      </div>
+      <div class="field-row">
+        <div class="field{% if form.demandeur.errors %} has-error{% endif %}">{{ form.demandeur.as_field_group }}</div>
+        <div class="field{% if form.adresse.errors %} has-error{% endif %}">{{ form.adresse.as_field_group }}</div>
+      </div>
+      <div class="field{% if form.q.errors %} has-error{% endif %}">{{ form.q.as_field_group }}</div>
+      <div class="actions">
+        <button type="submit">Filtrer</button>
+        <a class="button secondary" href="{% url 'billing:tracking' %}">Effacer les filtres</a>
+      </div>
+    </form>
+  {% endwith %}
+  {% if listed %}
+    <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
+    {% if rows %}
+      <p class="hint">La plus récente d'abord (premier jour du rendez-vous, sinon jour de réception).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+            {% for intervention, cells in rows %}
+              <tr>
+                <td class="number"><a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+                <td>{{ cells.1 }}</td>
+                <td>{{ cells.2 }}</td>
+                <td>{{ cells.3|linebreaksbr }}</td>
+                <td>{{ cells.4 }}</td>
+                <td>{{ cells.5 }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include "interventions/billing/_pages.html" %}
+    {% else %}
+      <p>Aucune intervention ne correspond à ces filtres.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

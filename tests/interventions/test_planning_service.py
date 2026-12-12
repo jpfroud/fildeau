@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, date, datetime, time
 
 import pytest
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
 
 from apps.core.models import AuditEntry
@@ -225,6 +225,28 @@ def _to_continue(bureau, technicien):
     )
     request_.refresh_from_db()
     return request_
+
+
+@pytest.mark.parametrize("account", ["technicien", "bureau inactif"])
+def test_planning_is_refused_to_an_account_outside_the_office(
+    account, bureau, technicien, make_user, monkeypatch
+):
+    """Le service refuse lui-même un compte hors du bureau (D-044 ; revue GStack de L4)."""
+    monkeypatch.setattr(fieldwork, "today", lambda: date(2026, 12, 16))
+    actor = technicien
+    if account == "bureau inactif":
+        actor = make_user("bureau.inactif", role="bureau", is_active=False)
+    request_ = _to_continue(bureau, technicien)
+    before = (request_.status, request_.version, request_.appointment_start_date)
+    with pytest.raises(PermissionDenied):
+        _plan(request_, actor, Appointment(TUESDAY, TUESDAY, "matin"), [technicien])
+    request_.refresh_from_db()
+    assert (request_.status, request_.version, request_.appointment_start_date) == before
+    fresh = factories.intervention(bureau)
+    with pytest.raises(PermissionDenied):
+        _plan(fresh, actor, MORNING, [technicien])
+    fresh.refresh_from_db()
+    assert fresh.status == Status.A_PLANIFIER and not fresh.assignments.exists()
 
 
 def test_rescheduling_to_continue_makes_it_planned_again(bureau, technicien, monkeypatch):

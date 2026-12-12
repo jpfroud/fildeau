@@ -23,7 +23,7 @@ from django.utils import timezone
 from apps.core.audit import record
 
 from . import fieldwork
-from .billing import check_office
+from .access import check_office
 from .models import Intervention, MaterialLine, TimeEntry
 from .planning import name_order
 from .services import StaleVersionError

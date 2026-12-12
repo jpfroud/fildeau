@@ -16,12 +16,13 @@ ses intervenants, ses heures, son matériel et ses pièces jointes.
 import re
 from dataclasses import dataclass
 
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.core.audit import record
 
 from . import fieldwork
+from .access import check_office
 from .models import Intervention, Status
 from .services import StaleVersionError
 
@@ -178,12 +179,6 @@ def not_allowed_message(transition, intervention) -> str:
         f"« {transition.label} » n'est pas possible : l'intervention {intervention.number} est "
         f"« {intervention.get_status_display()} »."
     )
-
-
-def check_office(actor) -> None:
-    """Le service refuse lui-même tout compte qui n'est pas du bureau (FR-005)."""
-    if not (actor is not None and actor.is_authenticated and actor.allows("office")):
-        raise PermissionDenied
 
 
 def lock(intervention, version) -> Intervention:

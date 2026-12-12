@@ -16,6 +16,7 @@ from apps.directory import services as directory
 from apps.directory.models import RequesterKind
 
 from . import planning
+from .access import check_office
 from .appointments import Appointment
 from .models import (
     Assignment,
@@ -301,6 +302,7 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
     enregistré ; son motif reste (D-035, D-044). Les chevauchements sont rendus comme des
     alertes : ils ne bloquent pas (FR-033).
     """
+    check_office(actor)
     appointment.validate()
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
     if current.version != version:

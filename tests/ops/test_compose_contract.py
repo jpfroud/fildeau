@@ -120,6 +120,26 @@ def test_timers_and_services():
     )
 
 
+def test_watch_service_signals_every_minute_and_restarts():
+    """FR-054 : surveillance lancée en continu, relancée si elle s'arrête, sous deploy."""
+    unit = text("systemd", "fildeau-watch.service")
+    assert "ExecStart=/srv/fildeau/bin/fildeau watch\n" in unit
+    assert "Restart=always" in unit
+    assert "User=deploy" in unit
+    assert "SyslogIdentifier=fildeau" in unit
+    assert "WantedBy=multi-user.target" in unit
+    bootstrap = text("server", "bootstrap.sh")
+    assert "systemctl enable --quiet fildeau-watch.service" in bootstrap
+    assert "systemctl restart fildeau-watch.service" in bootstrap
+
+
+def test_caddy_refuses_oversized_requests():
+    """D-028 : un envoi démesuré, même anonyme, est refusé par Caddy avant l'application."""
+    caddyfile = text("Caddyfile")
+    assert "max_size 220MB" in caddyfile
+    assert caddyfile.index("request_body") < caddyfile.index("reverse_proxy app:8000")
+
+
 def test_no_host_or_address_in_deploy_files():
     """Dépôt public : ni adresse IP ni nom d'hôte du serveur dans deploy/."""
     address = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")

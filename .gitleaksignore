@@ -1,0 +1,5 @@
+# Faux positifs de Gitleaks : clés S3 fictives des tests (tests/ops/test_offsite.py, commit
+# 05705d5), remplacées le 12.12.2026 par des valeurs sans forme de clé. Empreintes exactes
+# seulement : toute autre valeur, même au même endroit, reste détectée (SEC-03).
+05705d5f84eaeba5876bb8fc7b521103ffd1d560:tests/ops/test_offsite.py:generic-api-key:15
+05705d5f84eaeba5876bb8fc7b521103ffd1d560:tests/ops/test_offsite.py:generic-api-key:16

@@ -46,7 +46,7 @@ def test_backup_is_one_verified_snapshot_with_retention(in_service, server_root,
         "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12", "--prune",
     ]  # fmt: skip
     assert list(staging.iterdir()) == []
-    assert result_line(capsys).startswith("RESULT backup ok snap1 durations=backup=")
+    assert result_line(capsys).startswith("RESULT backup ok snap1 offsite=none durations=backup=")
 
 
 def test_data_changed_during_the_backup_is_saved_again(in_service):
@@ -138,9 +138,11 @@ def test_restore_test_compares_the_restored_data_with_the_manifest(in_service, s
     assert run("backup", server=in_service) == 0
     capsys.readouterr()
     assert run("restore-test", server=in_service) == 0
-    assert result_line(capsys).startswith(
-        "RESULT restore-test ok snap1 tables=2 files=1 durations=restore-test="
-    )
+    line = result_line(capsys)
+    assert line.startswith("RESULT restore-test ok snap1 source=local tables=2 files=1 durations=")
+    # SC-006 : chaque étape chronométrée, puis la durée totale.
+    for step in ("restore=", "database=", "app=", "check=", "restore-test="):
+        assert step in line
     check = in_service.call_for("temp-fingerprint")
     assert check[check.index("--network") + 1].startswith("fildeau-temp-")
     assert any(arg.endswith(":/data/media:ro") for arg in check)
@@ -171,3 +173,45 @@ def test_restore_different_from_the_manifest_fails(in_service, server_root, caps
 def test_restore_test_without_snapshot_fails(in_service):
     assert run("restore-test", server=in_service) == 6
     assert "restic-restore" not in in_service.ops
+
+
+def test_restore_test_serves_the_restored_application(in_service, server_root):
+    """SC-006 : restauration complète à part : l'application démarre sur les données restaurées."""
+    assert run("backup", server=in_service) == 0
+    assert run("restore-test", server=in_service) == 0
+    serve = in_service.call_for("temp-app")
+    network = serve[serve.index("--network") + 1]
+    assert network.startswith("fildeau-temp-")
+    assert any(arg.endswith(":/data/media:ro") for arg in serve)
+    assert "--publish" not in serve and "-p" not in serve
+    assert serve[-1].startswith("ghcr.io/jpfroud/fildeau@sha256:")
+    assert_in_order(
+        in_service.ops,
+        ["restic-restore", "temp-db", "temp-restore", "temp-app", "temp-health",
+         "temp-fingerprint", "temp-stop", "temp-stop", "network-rm"],
+    )  # fmt: skip
+
+
+def test_restored_application_that_never_answers_fails(in_service, server_root):
+    assert run("backup", server=in_service) == 0
+    in_service.unhealthy = True
+    assert run("restore-test", server=in_service) == 6
+    assert in_service.ops.count("temp-stop") == 2
+    assert list((server_root / "restore-test").iterdir()) == []
+
+
+def test_failed_restore_test_alerts_the_monitor(in_service, server_root):
+    """FR-054 : une restauration en échec prévient, comme une sauvegarde en échec."""
+    assert run("backup", server=in_service) == 0
+    set_monitor(server_root, MONITOR)
+    in_service.restored_manifest = changed(MANIFEST, accounts_user=1)
+    assert run("restore-test", server=in_service) == 6
+    assert in_service.notified == [MONITOR + "/fail"]
+
+
+def test_successful_restore_test_sends_no_backup_signal(in_service, server_root):
+    """Seule une sauvegarde réussie prouve qu'une sauvegarde a eu lieu (absence > 26 h)."""
+    assert run("backup", server=in_service) == 0
+    set_monitor(server_root, MONITOR)
+    assert run("restore-test", server=in_service) == 0
+    assert in_service.notified == []

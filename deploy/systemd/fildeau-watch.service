@@ -1,0 +1,25 @@
+# Surveillance de l'application (FR-054, contracts/ops.md, runbook) : chaque minute, signal au
+# service de surveillance externe si /healthz répond vu de l'extérieur. Sans signal pendant plus
+# de 5 minutes, ce service alerte par e-mail. Sans adresse configurée (monitor-setup), ne fait rien.
+[Unit]
+Description=Fildeau : surveillance de l'application (signal chaque minute)
+Documentation=https://github.com/jpfroud/fildeau/blob/main/docs/operations/runbook.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+SyslogIdentifier=fildeau
+ExecStart=/srv/fildeau/bin/fildeau watch
+Restart=always
+RestartSec=30
+# Arrêt demandé (SIGTERM) : sortie 143, normale.
+SuccessExitStatus=143
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

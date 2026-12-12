@@ -94,6 +94,19 @@ class FakeServer:
         self.passthrough_calls: list[tuple[list[str], str | None]] = []
         self.logs: list[str] = []
         self.clock = 0.0
+        # Copie hors du serveur (D-009) : dépôt restic S3 simulé.
+        self.envs: list[dict | None] = []
+        self.offsite_ready = False
+        self.offsite: list[dict] = []
+        self.offsite_drops_copies = False
+        # Saisies au clavier (sans écho), surveillance de l'application (FR-054).
+        self.answers: list[str] = []
+        self.prompts: list[str] = []
+        self.app_up = True
+        self.probes: list[str] = []
+        self.temp_app_digest: str | None = None
+        self.stop_after_sleeps: int | None = None
+        self.root_user = False
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -106,11 +119,26 @@ class FakeServer:
 
     def sleep(self, seconds: float) -> None:
         self.clock += seconds
+        if self.stop_after_sleeps is not None:
+            self.stop_after_sleeps -= 1
+            if self.stop_after_sleeps < 0:
+                raise fildeau.Interrupted(fildeau.INTERRUPTED, "arrêt simulé")
 
     def notify(self, url: str) -> None:
         self.notified.append(url)
         if self.notify_error is not None:
             raise self.notify_error
+
+    def ask_secret(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.answers.pop(0) if self.answers else ""
+
+    def probe(self, url: str) -> bool:
+        self.probes.append(url)
+        return self.app_up
+
+    def is_root(self) -> bool:
+        return self.root_user
 
     def passthrough(self, args, *, env) -> int:
         self.passthrough_calls.append((list(args), env.get("FILDEAU_IMAGE")))
@@ -123,6 +151,7 @@ class FakeServer:
         self.calls.append(args)
         self.ops.append(operation)
         self.images.append(image)
+        self.envs.append(env)
         if operation in self.raise_on:
             raise self.raise_on[operation]
         if operation in self.fail:
@@ -138,7 +167,8 @@ class FakeServer:
     def classify(args: list[str]) -> str:
         words = set(args)
         if args[0] == "restic":
-            return "restic-" + args[5]
+            # Dépôt hors du serveur : stockage S3 (D-009).
+            return ("offsite-" if args[2].startswith("s3:") else "restic-") + args[5]
         if args[:2] == ["docker", "compose"]:
             sub = args[8:]
             if sub[0] == "up":
@@ -161,9 +191,12 @@ class FakeServer:
             if kind == "network":
                 return "network-" + args[2]
             if kind == "run" and "--detach" in words:
-                return "temp-db"
+                serves_app = any(arg.startswith(fildeau.IMAGE_REPOSITORY) for arg in args)
+                return "temp-app" if serves_app else "temp-db"
             if kind == "run":
                 return "temp-fingerprint" if "data_fingerprint" in words else "temp-migrate"
+            if "-c" in words:
+                return "temp-health"
             return "temp-ready" if "pg_isready" in words else "temp-restore"
         if kind == "stop":
             return "temp-stop"
@@ -261,6 +294,47 @@ class FakeServer:
         (staging / "fildeau.dump").write_bytes(DUMP)
         (media / "devis.pdf").write_bytes(b"%PDF fictif")
         return self.ok()
+
+    # --- Application servie sur la base temporaire (restore-test) ----------------------
+
+    def do_temp_app(self, args, **_):
+        image = next(arg for arg in args if arg.startswith(fildeau.IMAGE_REPOSITORY))
+        self.temp_app_digest = image.split("@", 1)[1]
+        return self.ok("conteneur\n")
+
+    def do_temp_health(self, args, **_):
+        if self.unhealthy:
+            return fildeau.Result(1, "", "Connection refused")
+        return self.ok(json.dumps({"status": "ok", "version": REVISIONS[self.temp_app_digest]}))
+
+    # --- Dépôt restic hors du serveur (D-009) -----------------------------------------
+
+    def do_offsite_cat(self, args, **_):
+        if not self.offsite_ready:
+            return fildeau.Result(10, "", "Fatal: repository does not exist")
+        return self.ok("{}")
+
+    def do_offsite_init(self, args, **_):
+        self.offsite_ready = True
+        return self.ok()
+
+    def do_offsite_copy(self, args, **_):
+        if self.offsite_drops_copies:
+            return self.ok()
+        for snapshot in self.snapshots:
+            if not any(copy["original"] == snapshot["id"] for copy in self.offsite):
+                self.offsite.append(
+                    {"id": "copie-" + snapshot["id"], "original": snapshot["id"],
+                     "time": snapshot["time"]}
+                )  # fmt: skip
+        return self.ok()
+
+    def do_offsite_snapshots(self, args, **_):
+        return self.ok(json.dumps(self.offsite))
+
+    def do_offsite_restore(self, args, **kwargs):
+        copy = next(item for item in self.offsite if item["id"] == args[6])
+        return self.do_restic_restore([*args[:6], copy["original"], *args[7:]], **kwargs)
 
     # --- Aides aux assertions ----------------------------------------------------------
 

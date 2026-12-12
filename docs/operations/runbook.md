@@ -11,16 +11,20 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 | Configuration et secrets | `/srv/fildeau/config/.env` et `restic-password` (0600, hors Git) |
 | Version en service | `/srv/fildeau/state/current` (précédente : `state/previous`) |
 | Sauvegardes | dépôt restic `/srv/fildeau/backups/restic` : chaque nuit à 02:30, avant chaque déploiement ; rétention 7 jours, 4 semaines, 12 mois |
-| Test de restauration | chaque dimanche à 03:30, à part, sans toucher au service |
+| Copie hors du serveur (D-009) | dépôt restic sur un stockage objet S3 (OVHcloud, classe Standard, dans un autre centre de données que le serveur) : copie après chaque sauvegarde de la nuit, même rétention ; adresse et clés dans `config/offsite.env` (0600) |
+| Test de restauration | chaque dimanche à 03:30 : restauration complète à part, depuis la copie hors du serveur (sinon le dépôt local) : base, fichiers, application démarrée, empreintes ; chronométrée, sans toucher au service |
+| Surveillance (FR-054) | Healthchecks.io (offre gratuite) : alerte par e-mail si une sauvegarde échoue ou manque depuis plus de 26 h, ou si l'application ne répond plus depuis plus de 5 min ; adresses de signal dans `config/monitor.env` (0600) ; service `fildeau-watch` |
 | Journal | `sudo journalctl -t fildeau -t deploy-entry` (`deploy-entry` : refus de la porte SSH du bouton) |
 
-**Copie hors du serveur (D-009)** : pas encore en place. Elle est **obligatoire avant les premières données réelles** ; tant qu'elle manque, une panne du disque emporte aussi les sauvegardes.
+**Copie hors du serveur (D-009)** : **obligatoire avant les premières données réelles** ; tant qu'elle n'est pas faite (`RESULT backup ok … offsite=none`), une panne du disque emporte aussi les sauvegardes. Mise en place : section « Copie hors du serveur ».
 
 Les commandes du serveur se lancent depuis le compte d'administration, sous l'utilisateur `deploy` :
 
 ```bash
 sudo -iu deploy /srv/fildeau/bin/fildeau <commande>   # noté « fildeau <commande> » ci-dessous
 ```
+
+Lancé en root (`sudo` sans `-iu deploy`), `fildeau` refuse (code 2) : les fichiers qu'il écrirait seraient illisibles par les sauvegardes et la surveillance, qui tournent sous `deploy`.
 
 ## Déployer
 
@@ -37,16 +41,54 @@ Bouton « Déployer le dev partagé » avec l'action `rollback`, ou `fildeau rol
 
 ## Sauvegarder et vérifier
 
-- Sauvegarde à la demande (par exemple avant une intervention) : `fildeau backup --tag avant-intervention`.
-- Test de restauration à la demande : `fildeau restore-test`. Il restaure le dernier instantané dans `/srv/fildeau/restore-test/`, le charge dans une base temporaire en mémoire et compare comptages et empreintes au manifeste. Résultat : `RESULT restore-test ok <instantané> tables=<n> files=<n>`. Objectif : moins de 2 heures (SC-006).
-- Minuteries : `systemctl list-timers 'fildeau-*'` ; dernier passage : `systemctl status fildeau-backup fildeau-restore-test`.
-- Surveillance (facultatif) : une adresse `https://` dans `MONITOR_BACKUP_URL` (`config/.env`) reçoit la réussite ou l'échec (`/fail`) de chaque sauvegarde.
+- Sauvegarde à la demande (par exemple avant une intervention) : `fildeau backup --tag avant-intervention`. Elle est ensuite copiée hors du serveur, comme celle de la nuit : `RESULT backup ok <instantané> offsite=ok`. Copie en échec : code 9 et alerte ; l'instantané local, vérifié, reste.
+- Test de restauration à la demande : `fildeau restore-test` (copie hors du serveur si elle est configurée ; `--source local` pour le dépôt du serveur). Il restaure le dernier instantané dans `/srv/fildeau/restore-test/`, le charge dans un PostgreSQL temporaire en mémoire, y démarre l'application de la version en service (réseau Docker interne, aucun port ouvert), attend `/healthz`, puis compare comptages et empreintes au manifeste. Résultat : `RESULT restore-test ok <instantané> source=<offsite|local> tables=<n> files=<n> durations=restore=…,database=…,app=…,check=…,restore-test=<total en s>`. En échec : alerte. Objectif : moins de 2 heures (SC-006) ; mesuré le 12.12.2026 sur le serveur : 12 s.
+- Minuteries et services : `systemctl list-timers 'fildeau-*'` ; dernier passage : `systemctl status fildeau-backup fildeau-restore-test fildeau-watch`.
 
 **Perte de données maximale** : depuis la dernière sauvegarde, donc au plus un jour, sauf sauvegarde faite avant une intervention.
 
 ### Restauration réelle
 
 Remplacer les données en service est une opération destructive : en deux temps, **avec l'accord explicite de JP**, jamais par un agent seul. Elle n'est pas encore scriptée. Principe : application arrêtée (page de maintenance) ; sauvegarde de l'état actuel si la base répond ; instantané choisi restauré dans une **nouvelle** base à côté de l'actuelle et vérifié contre son manifeste ; bascule, fichiers remis en place, redémarrage ; l'ancienne base est gardée jusqu'à validation.
+
+## Copie hors du serveur (D-009)
+
+Mise en place, une fois, par JP (aucune clé ne passe par une conversation) :
+
+1. Espace client OVHcloud, Public Cloud, Object Storage : créer un conteneur d'objets S3, classe **Standard**, déploiement **1-AZ**, dans une région en France **autre que celle du serveur** ; activer le versionnement (un fichier effacé reste récupérable) et, si la console le propose, une règle de cycle de vie qui efface les anciennes versions après 30 jours (sinon les données élaguées chaque nuit par restic restent stockées et facturées). Noter son nom, sa région et son adresse S3 (endpoint), affichés sur sa page.
+2. Créer un utilisateur Object Storage avec le droit de lecture et d'écriture sur ce conteneur, et ses clés (clé d'accès, clé secrète).
+3. Sur le serveur : `sudo -iu deploy /srv/fildeau/bin/fildeau offsite-setup --endpoint https://<adresse S3> --region <région> --bucket <nom>`. Les deux clés sont demandées au clavier ; rien ne s'affiche. La commande vérifie l'accès, crée le dépôt restic distant (même mot de passe restic, même découpage que le dépôt local), copie les instantanés et vérifie la copie : `RESULT offsite-setup ok snapshots=<n>`. Clés refusées ou stockage injoignable : rien n'est enregistré, code 9.
+4. Puis `fildeau restore-test` : restauration complète depuis la copie.
+
+Changer de clés : relancer `offsite-setup` avec les nouvelles. Coût : moins de 1 € HT par mois pour ces volumes (stockage facturé au Go, trafic sortant et requêtes gratuits).
+
+Limite connue : les clés sont sur le serveur. Un serveur compromis pourrait effacer la copie ; le versionnement protège d'un effacement simple, pas d'un attaquant qui supprime aussi les anciennes versions. Mesure plus forte, à étudier : verrouillage des objets (Object Lock) ou clé sans droit d'effacement.
+
+## Surveillance et alertes (FR-054)
+
+Service externe : Healthchecks.io, offre gratuite (20 contrôles). Les alertes partent par e-mail vers le responsable de maintenance (JP, D-013). Deux contrôles :
+
+| Contrôle | Réglage | Alerte |
+|---|---|---|
+| Fildeau sauvegarde | période 1 jour, délai de grâce 2 heures | aucune sauvegarde réussie depuis plus de 26 h ; tout de suite si une sauvegarde, sa copie hors du serveur ou un test de restauration échouent (signal `/fail`) |
+| Fildeau application | période 1 minute, délai de grâce 5 minutes | l'application ne répond plus depuis plus de 5 min, ou le serveur est arrêté (plus aucun signal) |
+
+Mise en place, une fois, par JP : créer le compte et les deux contrôles, puis sur le serveur `sudo -iu deploy /srv/fildeau/bin/fildeau monitor-setup`. Les deux adresses de signal (`https://hc-ping.com/…`) sont demandées au clavier, rien ne s'affiche, et sont rangées dans `config/monitor.env` (0600) : `RESULT monitor-setup ok app=ok`. Le contrôle des sauvegardes reçoit son premier signal à la sauvegarde de la nuit suivante.
+
+Le service `fildeau-watch` interroge chaque minute `https://<domaine>/healthz` depuis le serveur (HTTPS, certificat et Caddy compris) et n'envoie le signal que si l'application répond « ok ». Le journal ne note que les changements (« application joignable », « injoignable »). Limite : une panne du seul réseau entrant du serveur, rare, n'est pas vue. Un serveur arrêté l'est : il n'envoie plus aucun signal.
+
+## Restauration complète sur un nouveau serveur (serveur perdu, SC-006)
+
+Objectif : service rendu en moins de 2 heures. La partie données (récupérer la sauvegarde, recharger la base et les fichiers, démarrer l'application, vérifier) est répétée chaque dimanche par `restore-test`, depuis la copie hors du serveur. **Le chemin complet ci-dessous n'a pas encore été répété** : le faire une fois sur un serveur temporaire (quelques heures de VPS, accord de JP pour le coût).
+
+Il faut : la clé SSH de JP, le mot de passe restic et les clés S3 (gestionnaire de mots de passe de JP ; à défaut, de nouvelles clés S3 dans l'espace client), le nom, la région et l'adresse S3 du bucket (fiche « Exploitation » du Drive), et le digest de la version en service avant la panne (dernière ligne `RESULT deploy ok` de l'action GitHub « Déployer le dev partagé »).
+
+1. Nouveau VPS (JP, espace client OVHcloud, avec sa clé SSH), puis `bootstrap.sh harden`, `bootstrap.sh install --domain <nom du nouveau serveur>` et l'étape `files` (en tête de `deploy/server/bootstrap.sh`).
+2. Sous l'utilisateur `deploy`, récupérer la dernière sauvegarde à part : `read -rs AWS_ACCESS_KEY_ID`, `read -rs AWS_SECRET_ACCESS_KEY` (rien ne s'affiche), `export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION=<région>`, puis `restic --repo s3:https://<adresse S3>/<bucket>/fildeau restore latest --target /srv/fildeau/restore-test/recuperation` (mot de passe restic demandé au clavier).
+3. En administrateur, dans `/srv/fildeau` : remplacer les fichiers de `config/` (`.env`, `restic-password`, `offsite.env`, `monitor.env`) par ceux récupérés (0600, propriétaire `deploy`), puis remettre `FILDEAU_DOMAIN` au nom du nouveau serveur dans `config/.env` ; copier les fichiers de `data/media/` récupérés (propriétaire `10001:deploy`, comme le dossier). Le dépôt restic local créé par l'installation porte le mot de passe généré à l'installation : le mettre de côté (`mv backups/restic backups/restic-installation`) et en créer un, sous `deploy`, avec l'ancien : `restic init --repo /srv/fildeau/backups/restic --password-file /srv/fildeau/config/restic-password`.
+4. Base, sous `deploy` : écrire le digest dans `state/current` (`sha256:<64 caractères>`), puis `fildeau compose up --detach db` (base vide ; rôle applicatif créé avec l'ancien mot de passe) et `fildeau compose exec -T db pg_restore --username postgres --dbname fildeau --exit-on-error < /srv/fildeau/restore-test/recuperation/srv/fildeau/backups/staging/fildeau.dump`.
+5. Bouton de déploiement : nouvelle clé de déploiement (`bootstrap.sh deploy-key`), secrets `DEPLOY_HOST` et `DEPLOY_KNOWN_HOSTS` de l'environnement GitHub `dev-partage` mis à jour ; puis « Déployer le dev partagé » sur le commit de ce digest (sauvegarde, empreintes, démarrage de l'application et de Caddy, certificat).
+6. Contrôles : `/healthz`, `fildeau backup` (copie hors du serveur comprise), `fildeau restore-test`, connexion de JP. Garder `restore-test/recuperation` jusqu'à la validation de JP, puis le supprimer (il contient des données et des secrets).
 
 ## Comptes
 
@@ -63,7 +105,8 @@ Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changem
 
 - **Mot de passe restic** : sans lui, les sauvegardes sont illisibles. JP le copie une fois dans son gestionnaire de mots de passe : `sudo cat /srv/fildeau/config/restic-password`. Ne jamais le coller dans une conversation ni un ticket.
 - **Clé de déploiement de la CI** : secrets `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` de l'environnement GitHub `dev-partage` (réservé à `main`). Côté serveur, elle ne peut lancer que `deploy sha256:…` ou `rollback`. Remplacement : nouvelle clé dans le secret, puis `bootstrap.sh deploy-key '<clé publique>'`, qui remplace l'ancienne.
-- Mise à jour des fichiers d'exploitation du serveur depuis `main` : commande en tête de `deploy/server/bootstrap.sh` (étape `files`).
+- **Clés S3 de la copie hors du serveur** (`config/offsite.env`) et **adresses de signal** (`config/monitor.env`) : saisies au clavier par `offsite-setup` et `monitor-setup`, jamais collées dans une conversation. Perdues : en créer de nouvelles (espace client OVHcloud, Healthchecks.io) et relancer la commande.
+- Mise à jour des fichiers d'exploitation du serveur depuis `main` : commande en tête de `deploy/server/bootstrap.sh` (étape `files`). Si `Caddyfile` a changé : `fildeau compose restart caddy` ensuite (quelques secondes d'interruption).
 
 ## Incidents
 
@@ -74,6 +117,9 @@ Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changem
 | Certificat non obtenu | `fildeau compose logs --tail 100 caddy`. Premier essai conseillé avec l'environnement de test de Let's Encrypt : ajouter `FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` à `config/.env`, déployer, vérifier, retirer la ligne puis `fildeau compose up --detach caddy`. Si Let's Encrypt refuse le nom du serveur (limites), passer à un nom du domaine du client (D-010) : enregistrement DNS, `FILDEAU_DOMAIN` dans `config/.env`, puis `fildeau compose up --detach`. |
 | Sauvegarde en échec | `systemctl status fildeau-backup`, `sudo journalctl -t fildeau`, place disque (`df -h /srv`). Relancer `fildeau backup`. Aucun déploiement tant qu'elle échoue. |
 | Test de restauration en échec | Prévenir JP : les sauvegardes ne sont plus prouvées. Garder l'instantané en cause, ne rien supprimer. |
+| Copie hors du serveur en échec (`step=offsite`, code 9, alerte) | La sauvegarde locale du jour est faite et vérifiée (le journal le dit). `sudo journalctl -t fildeau` : clés refusées ou expirées, en créer de nouvelles dans l'espace client puis `fildeau offsite-setup` ; stockage injoignable, relancer `fildeau backup` plus tard (la copie reprend tous les instantanés manquants). |
+| Alerte « sauvegarde » sans échec signalé (rien depuis 26 h) | Serveur éteint ou minuterie arrêtée : `systemctl list-timers 'fildeau-*'`, `systemctl status fildeau-backup`, puis `fildeau backup`. |
+| Alerte « application » (injoignable depuis 5 min) | Depuis le poste : `https://<domaine>/healthz`. Sur le serveur : `fildeau compose ps`, `fildeau compose logs --tail 100 app caddy`, `sudo journalctl -t fildeau -n 50`. Application arrêtée : `fildeau compose up --detach app` ; nouvelle version en cause : `fildeau rollback`. Serveur injoignable : console et redémarrage depuis l'espace client OVHcloud. |
 | Disque presque plein | Ne rien supprimer dans `data/` ni `backups/`. Agrandir le disque ou réduire la rétention avec l'accord de JP. |
 
 ## Interdits

@@ -127,6 +127,8 @@ AUTH_USER_MODEL = "accounts.User"
 
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
+    # Limites par compte et par adresse, avant toute vérification du mot de passe (T111).
+    "apps.accounts.limits.LoginLimitsBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
 
@@ -177,20 +179,29 @@ SILENCED_SYSTEM_CHECKS = [
     "security.W021",  # preload volontairement absent
 ]
 
-# django-axes : 5 échecs pour un même compte depuis une même origine → refus pendant 15 minutes.
+# django-axes : 5 échecs pour un même compte depuis une même origine → refus pendant 15 minutes
+# après le dernier échec.
 AXES_ENABLED = True
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = "accounts/lockout.html"
-AXES_CLIENT_IP_CALLABLE = "apps.core.http.client_ip"
+# Une adresse IPv6 compte pour son bloc /64 (apps.core.http.client_network).
+AXES_CLIENT_IP_CALLABLE = "apps.core.http.client_network"
 AXES_USERNAME_CALLABLE = "apps.accounts.auth.axes_username"
 # Le journal de sécurité est tenu par AuditEntry ; axes ne garde que les tentatives
 # nécessaires au blocage et n'écrit pas les identifiants saisis dans les journaux.
 AXES_DISABLE_ACCESS_LOG = True
 AXES_ENABLE_ACCESS_FAILURE_LOG = False
 AXES_VERBOSE = False
+
+# Limites plus larges, comptées sur les mêmes tentatives (apps.accounts.limits, T111) :
+# au-delà, connexion refusée jusqu'à 15 minutes après le dernier échec, sauf depuis un
+# navigateur où le compte s'est déjà connecté (cookie d'appareil, valable 90 jours).
+LOGIN_FAILURES_PER_ACCOUNT = 10
+LOGIN_FAILURES_PER_ADDRESS = 30
+LOGIN_DEVICE_AGE = timedelta(days=90)
 
 LANGUAGE_CODE = "fr"
 TIME_ZONE = "Europe/Zurich"

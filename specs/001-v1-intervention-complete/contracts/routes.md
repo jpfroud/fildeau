@@ -6,7 +6,7 @@ Chaque route déclare une politique ; un test échoue si une route n'en a pas. R
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
-| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (15 min) avec message dédié |
+| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (15 min) avec message dédié ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) |
 | `/deconnexion/` | POST | authenticated | Ferme la session, retour à la connexion |
 | `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai |
 | `/` | GET | authenticated | Accueil selon le rôle (L0 : page d'accueil simple avec nom et rôle ; L2 : résumé + planning ; intervenant : « Aujourd'hui ») |

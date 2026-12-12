@@ -1,12 +1,51 @@
 """En-têtes de sécurité (FR-015) et adresse d'origine derrière Caddy."""
 
 import pytest
+from django.http import HttpResponse
 from django.test import Client, RequestFactory
 
-from apps.core.http import client_ip
-from apps.core.middleware import CONTENT_SECURITY_POLICY
+from apps.core.http import client_ip, client_network
+from apps.core.middleware import CONTENT_SECURITY_POLICY, SecurityHeadersMiddleware
 
 pytestmark = pytest.mark.django_db
+
+
+def test_signed_in_pages_are_never_stored(technicien, login_client):
+    client = login_client(technicien)
+    assert client.get("/")["Cache-Control"] == "no-store"
+    assert client.get("/comptes/")["Cache-Control"] == "no-store"  # page « Accès refusé »
+
+
+def test_login_page_is_never_stored():
+    assert "no-store" in Client().get("/connexion/")["Cache-Control"]
+
+
+def test_a_view_keeps_its_own_cache_policy():
+    own = HttpResponse()
+    own["Cache-Control"] = "private, max-age=86400"
+    response = SecurityHeadersMiddleware(lambda request: own)(RequestFactory().get("/"))
+    assert response["Cache-Control"] == "private, max-age=86400"
+
+
+@pytest.mark.parametrize(
+    ("forwarded", "expected"),
+    [
+        ("203.0.113.10", "203.0.113.10"),
+        ("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::"),
+        ("2001:db8:1:2::ff", "2001:db8:1:2::"),
+        ("::ffff:203.0.113.10", "203.0.113.10"),
+        ("pas-une-adresse", "172.18.0.2"),
+    ],
+)
+def test_client_network_counts_an_ipv6_block_as_one_origin(forwarded, expected):
+    request = RequestFactory().get("/", HTTP_X_FORWARDED_FOR=forwarded, REMOTE_ADDR="172.18.0.2")
+    assert client_network(request) == expected
+
+
+def test_client_network_without_any_address_is_empty():
+    request = RequestFactory().get("/")
+    request.META.pop("REMOTE_ADDR", None)
+    assert client_network(request) == ""
 
 
 def test_security_headers_on_https_pages():

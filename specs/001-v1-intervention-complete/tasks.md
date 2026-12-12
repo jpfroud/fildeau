@@ -175,7 +175,7 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 - [x] T078 [US2] HTMX 2 servi localement par django-htmx (research.md R4 ; configuration sans `eval` ni style en ligne, CSP inchangée) ; suggestions et sélecteurs du répertoire dans `apps/directory/views_suggest.py` et `apps/directory/templates/directory/pickers/`
 - [x] T079 [US2] Écrans « Nouvelle demande », « Demandes », fiche et modification d'une demande dans `apps/interventions/forms.py`, `apps/interventions/views.py`, `apps/interventions/urls.py` et `apps/interventions/templates/interventions/` ; navigation et accueil du bureau dans `apps/core/templates/base.html` et `apps/accounts/templates/accounts/home.html`
 - [x] T080 [US2] Répertoire : recherche, fiches et corrections (demandeur, immeuble, lieu avec ses occupants successifs, personne avec effacement des coordonnées, nouvel occupant) dans `apps/directory/views.py` et `apps/directory/templates/directory/` ; historique des demandes d'un immeuble ou d'un lieu fourni par `apps/interventions/history.py`, enregistré au démarrage auprès de `apps/directory/history.py` (le répertoire n'importe jamais les demandes) (FR-023, FR-029, FR-053)
-- [x] T081 [US2] Parcours E2E (bureau 1280×800 et téléphone 390×844) : demande complète avec immeuble et contact inconnus sur un seul écran (CA-1), seconde demande au même logement par les suggestions, historique du logement, badge « Urgent » ; contrôle automatique d'accessibilité des nouveaux écrans (research.md R11) dans `tests/e2e/test_requests.py`. Avec le parcours de l'agent dans un vrai navigateur en local et l'essai de JP (T092), c'est la QA réelle des parcours touchés exigée par la constitution, `qa` GStack restant prévu en L3 et L6 (économie de crédits, choix de JP)
+- [x] T081 [US2] Parcours E2E (bureau 1280×800 et téléphone 390×844) : demande complète avec immeuble et contact inconnus sur un seul écran (CA-1), seconde demande au même logement par les suggestions, historique du logement, badge « Urgent » ; contrôle automatique d'accessibilité des nouveaux écrans (research.md R11) dans `tests/e2e/test_requests.py`. Avec le parcours de l'agent dans un vrai navigateur en local et le premier usage réel par le client (T092), c'est la QA réelle des parcours touchés exigée par la constitution, `qa` GStack restant prévu en L3 et L6 (économie de crédits, choix de JP)
 - [x] T082 [US2] Ouvrir la PR 5, revue GStack (`/gstack-review`), corriger, fusionner quand `CI Success` est vert ; résultat dans `docs/plans/current.md`
 
 **Checkpoint L1.1**: le bureau saisit une demande et alimente le répertoire ; le technicien est refusé partout (tests négatifs) ; CI verte
@@ -197,7 +197,7 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 ### Mise en service de L1
 
 - [x] T091 [US2] Déployer par le bouton (même image que la CI ; sauvegarde vérifiée et répétition de la migration par `fildeau`) ; vérifier `/healthz` (version) et que les nouveaux écrans répondent, sans lire de données ; passer `LAST_DEPLOYED` à l'état de L1 dans `tests/test_data_intact.py` ; preuves dans `docs/plans/current.md`
-- [ ] T092 [US2] Action humaine : JP essaie le parcours de L1 avec son compte Direction et des données d'essai inventées (aucune donnée réelle avant D-009, FR-054 et SC-006), et chronomètre une saisie téléphonique (SC-001) ; ce qu'il faut essayer est listé dans `docs/plans/current.md`
+- [ ] T092 [US2] Action humaine : premier usage réel de L1, qui tient lieu d'essai. Rien n'est saisi sur le dev partagé avant T108, T109 et T111 (aucune donnée inventée : ce qui y est saisi y reste) ; ensuite, le client y saisit directement ses vraies demandes, dont une saisie téléphonique chronométrée (SC-001). Points à observer dans `docs/plans/current.md`. Pour essayer plus tôt : une instance locale jetable seulement (décision de JP transmise le 12.12.2026)
 
 **Checkpoint L1**: demande saisie avec pièces jointes et répertoire alimenté sur le dev partagé, déployée par le bouton après une sauvegarde vérifiée ; JP sait quoi essayer
 
@@ -262,11 +262,11 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 - [ ] T108 Action humaine (JP) : bucket OVHcloud Object Storage et utilisateur S3, puis `fildeau offsite-setup` ; compte Healthchecks.io et deux contrôles, puis `fildeau monitor-setup` (runbook)
 - [ ] T109 Restauration complète depuis la copie hors du serveur (`fildeau restore-test`), résultat et durée consignés (SC-006, SEC-10) ; première alerte d'essai reçue par JP (FR-054)
 - [x] T110 Revue de sécurité `/gstack-cso` sur le code et la configuration déployés, QA `/gstack-qa` sur une instance locale seulement (aucune donnée d'essai sur le dev partagé) ; résultats dans `docs/plans/current.md` et `docs/security/controls.md` (SEC-06). Fait le 12.12.2026 : `cso` absent de la version de GStack installée, remplacé par une revue dédiée selon ses phases ; aucun constat critique ni élevé ; QA 98/100
-- [ ] T111 Corrections de sécurité avant les premières données réelles (revue de T110), à valider par JP :
-  - limitation des connexions au-delà du couple compte + adresse : règles par adresse et par compte avec des seuils plus hauts, ou limite de débit sur `/connexion/` (constat moyen) ;
-  - refus du mot de passe provisoire au changement imposé, avec un test ;
-  - `Cache-Control: no-store` sur les pages connectées ;
-  - passage Trivy non bloquant sans `--ignore-unfixed`, ou exception datée dans `docs/security/controls.md` (politique) ;
+- [ ] T111 Corrections de sécurité avant les premières données réelles (revue de T110), décidées sur délégation de JP le 12.12.2026 (« fais les choix recommandés ») et faites dans la PR 8 :
+  - limitation des connexions au-delà du couple compte + adresse (constat moyen) : 10 échecs par compte, toutes adresses confondues, et 30 par adresse, tous comptes confondus, sur 15 minutes ; au-delà, refus sans vérifier le mot de passe jusqu'à 15 minutes après le dernier échec (ralentir, jamais bloquer définitivement) ; un navigateur où le compte s'est déjà connecté (cookie d'appareil signé) n'est pas concerné ; en IPv6, une adresse compte pour son bloc /64 (`apps/accounts/limits.py`, `tests/accounts/test_login_limits.py`) ;
+  - refus du mot de passe actuel, provisoire compris, comme nouveau mot de passe, avec des tests ;
+  - `Cache-Control: no-store` sur les pages produites par l'application ;
+  - passage Trivy visible et non bloquant sans `--ignore-unfixed` (résumé du job `build`) ; 11 failles élevées sans correctif dans l'image de base : exceptions proposées à JP dans `docs/security/controls.md` ;
   - reportés à L2 ou plus tard : limites et `cap_drop` du conteneur `app` ; rôle de base sans droit de modifier le journal ; points bas de la QA (HEAD refusé, logo manquant, icône d'onglet, choix vide du rôle).
 
 ---
@@ -277,9 +277,9 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 
 - **Setup (Phase 1)** → **Foundational (Phase 2)** → **US1 (Phase 3)**.
 - Dans US1 : tests de l'application (T010–T022) → implémentation (T023–T040) → T041–T043 (PR 1 fusionnée, `main` protégée) → serveur (T044–T046) → tests d'exploitation (T047–T050) → implémentation (T051–T057) → T058 (PR 2) → mise en service (T059–T064).
-- Dans US2 : tests de L1.1 (T066–T074) → implémentation (T075–T081, T075 et T076 d'abord) → T082 (PR 5) → tests de L1.2 (T083–T086) → implémentation (T087–T089) → T090 (PR 6) → T091 (déploiement) → T092 (essai de JP).
+- Dans US2 : tests de L1.1 (T066–T074) → implémentation (T075–T081, T075 et T076 d'abord) → T082 (PR 5) → tests de L1.2 (T083–T086) → implémentation (T087–T089) → T090 (PR 6) → T091 (déploiement) → T092 (premier usage réel par le client, après T108, T109 et T111).
 - US3 à US6 : chacune après la précédente (même parcours métier), chacune détaillée au début de sa livraison.
-- Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client (fait le 12.12.2026) ; T111 avant les premières données réelles, après l'accord de JP ; T102 en L6.
+- Phase 9 : T100 à la fin de L0 ; T101 avant les premières données réelles, détaillée en T103–T109 (T103–T105 → T106 → T107 → T108 par JP → T109) ; T110 avant l'ouverture au client (fait le 12.12.2026) ; T111 avant les premières données réelles (décidée sur délégation de JP le 12.12.2026) ; T102 en L6.
 
 ### User Story Dependencies
 

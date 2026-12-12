@@ -66,6 +66,24 @@ def test_weak_passwords_are_refused(technicien, login_client, candidate, reason)
     assert technicien.check_password(PASSWORD)
 
 
+def test_provisional_password_cannot_be_kept_at_the_forced_change(make_user, login_client):
+    user = make_user("nouveau.tech", role="technicien", must_change_password=True)
+    client = login_client(user)
+    response = _change(client, PASSWORD, PASSWORD)
+    assert response.status_code == 200
+    assert "doit être différent" in response.content.decode()
+    user.refresh_from_db()
+    assert user.must_change_password is True
+    assert client.get("/").url == "/mot-de-passe/"
+    assert not AuditEntry.objects.filter(action="account.password_change").exists()
+
+
+def test_voluntary_change_also_refuses_the_current_password(technicien, login_client):
+    response = _change(login_client(technicien), PASSWORD, PASSWORD)
+    assert response.status_code == 200
+    assert "doit être différent" in response.content.decode()
+
+
 def test_changing_password_keeps_the_current_session(technicien, login_client):
     client = login_client(technicien)
     assert _change(client, PASSWORD, NEW_PASSWORD).status_code == 302

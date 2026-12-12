@@ -19,14 +19,13 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé : 63972ad (PR 9, déployée le 12.12.2026). Ses
-# migrations sont celles de L1 (eee928c) : les PR 7 à 9 n'en ont ajouté aucune (vérifié le
-# 12.12.2026 en comparant apps/*/migrations des deux commits).
+# Version en service sur le dev partagé : 7baed57 (PR 10, L2, déployée le 12.12.2026).
+# Seule migration ajoutée depuis L1 : interventions 0003_planning.
 LAST_DEPLOYED = [
     ("accounts", "0001_initial"),
     ("core", "0002_sitesettings"),
     ("directory", "0001_initial"),
-    ("interventions", "0002_attachment"),
+    ("interventions", "0003_planning"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"

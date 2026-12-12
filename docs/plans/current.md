@@ -73,8 +73,9 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 ## Prochaines étapes
 
 1. JP : essayer L1 (T092, liste ci-dessus) et valider ou corriger D-023 à D-029.
-2. L2 (planifier les interventions), quand JP la lance : détailler ses tâches au début de la livraison, comme T065. Le technicien verra alors ses interventions, et seulement les pièces jointes visibles et non retirées : c'est déjà appliqué côté serveur et testé.
-3. Plafond de taille des requêtes dans Caddy (`request_body`), relevé par la revue de la PR 6 : aujourd'hui, une requête anonyme très volumineuse est lue (fichiers temporaires) avant d'être refusée, ce qui peut remplir le disque ; défaut présent depuis L0. À faire au plus tard avec les photos du terrain (L3, D-028), avec l'étape `bootstrap.sh files` sur le serveur.
+2. Préparatifs avant les premières données réelles, décidés par JP le 12.12.2026 (« Oui, enchaîne ») et en cours : sauvegardes hors du serveur chez OVH (D-009), alertes (FR-054), restauration complète chronométrée (SC-006), `cso` sur la version déployée, `qa` sur une instance locale. Le relevé du déploiement de L1 entre sur `main` avec leur première PR.
+3. L2 (planifier les interventions), quand JP la lance : détailler ses tâches au début de la livraison, comme T065. Le technicien verra alors ses interventions, et seulement les pièces jointes visibles et non retirées : c'est déjà appliqué côté serveur et testé.
+4. Plafond de taille des requêtes dans Caddy (`request_body`), relevé par la revue de la PR 6 : aujourd'hui, une requête anonyme très volumineuse est lue (fichiers temporaires) avant d'être refusée, ce qui peut remplir le disque ; défaut présent depuis L0. À faire au plus tard avec les photos du terrain (L3, D-028), avec l'étape `bootstrap.sh files` sur le serveur.
 
 Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), restauration réelle scriptée et exercice chronométré (SC-006 : moins de 2 heures ; aujourd'hui seulement décrite dans le runbook), `cso` et `qa`. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 
@@ -82,6 +83,7 @@ Avant les premières données réelles : stockage des sauvegardes hors du VPS (D
 
 - Pas d'`office-hours` ni d'`autoplan` ; une seule revue de plan pour V1 (faite).
 - `review` sur chaque PR ; `qa` aux jalons L3 et L6 ; `cso` une fois avant d'ouvrir le dev partagé au client.
+- Relevé du déploiement d'une livraison (L2 à L5) : pas de PR à part ; il entre sur `main` avec la première PR du travail suivant, et `LAST_DEPLOYED` dans son premier commit (sa CI teste la migration depuis l'état réellement déployé). D'ici là, la branche poussée garde l'état réel.
 - Lire les documents utiles à la tâche, pas tout le dépôt ni les sources brutes (synthèse dans la discovery du Drive).
 - Réponses courtes et directes ; ne demander à JP que ce qui exige sa confirmation ou sa validation, en un seul message groupé.
 - Éviter les commandes qui demandent une confirmation à JP (voir `AGENTS.md`, « Cycle de travail »).

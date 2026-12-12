@@ -16,6 +16,8 @@ FORBIDDEN = {
     "accounts": ("apps.directory", "apps.interventions", "apps.exports"),
     "directory": ("apps.interventions", "apps.exports"),
     "interventions": ("apps.exports",),
+    # Dernière couche (L5) : elle lit les autres apps, aucune ne dépend d'elle.
+    "exports": (),
 }
 
 

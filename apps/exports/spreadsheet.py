@@ -1,0 +1,99 @@
+"""Tableur et CSV de la liste filtrée (US6-1, CA-8, D-053, D-054).
+
+Fonctions pures, sans Django : des en-têtes et des lignes en entrée, les octets du fichier en
+sortie. Une valeur qui commencerait une formule (=, +, -, @, tabulation, retour chariot) reçoit
+une apostrophe devant, dans le CSV comme dans le tableur, où elle est de plus écrite comme du
+texte : un nom ou une adresse ne s'exécute jamais (OWASP, « CSV Injection »).
+"""
+
+import csv
+import io
+import re
+from collections.abc import Iterable, Sequence
+from datetime import date
+
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.styles import Alignment, Font
+from openpyxl.utils import get_column_letter
+
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+# Caractères de contrôle qu'un fichier .xlsx (XML) ne peut pas contenir ; invisibles à l'écran.
+UNWRITABLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+DATE_FORMAT = "DD.MM.YYYY"
+SHEET_TITLE = "Suivi"
+DOCUMENT_TITLE = "Suivi des interventions"
+XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+CSV_TYPE = "text/csv; charset=utf-8"
+# Largeurs des colonnes du tableur, en caractères (numéro, date, demandeur, adresse, état…).
+WIDTHS = (12, 12, 32, 48, 16, 22)
+HEADER_FONT = Font(bold=True)
+TOP = Alignment(vertical="top")
+WRAPPED = Alignment(vertical="top", wrap_text=True)
+
+type Cell = str | date
+
+
+def neutralize(value: str) -> str:
+    """Apostrophe devant une valeur qu'un tableur prendrait pour une formule."""
+    return f"'{value}" if value.startswith(FORMULA_STARTS) else value
+
+
+def cell_text(value: Cell) -> str:
+    """Valeur écrite : une date comme à l'écran (JJ.MM.AAAA), un texte nettoyé puis neutralisé."""
+    if isinstance(value, date):
+        return f"{value:%d.%m.%Y}"
+    return neutralize(UNWRITABLE.sub("", value))
+
+
+def csv_bytes(columns: Sequence[str], rows: Iterable[Sequence[Cell]]) -> bytes:
+    """CSV pour Excel en français : UTF-8 avec BOM, point-virgule, fins de ligne CRLF."""
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
+    writer.writerow([cell_text(column) for column in columns])
+    writer.writerows([cell_text(value) for value in row] for row in rows)
+    return ("﻿" + buffer.getvalue()).encode("utf-8")
+
+
+def _cell(sheet, value: Cell, *, wrapped: bool) -> WriteOnlyCell:
+    if isinstance(value, date):
+        cell = WriteOnlyCell(sheet, value=value)
+        cell.number_format = DATE_FORMAT
+    else:
+        cell = WriteOnlyCell(sheet, value=cell_text(value) or None)
+        if cell.value is not None:
+            cell.data_type = "s"  # toujours du texte, jamais une formule
+    cell.alignment = WRAPPED if wrapped else TOP
+    return cell
+
+
+def xlsx_bytes(columns: Sequence[str], rows: Iterable[Sequence[Cell]]) -> bytes:
+    """Tableur d'une feuille « Suivi » : en-têtes figés avec filtre, dates triables."""
+    workbook = Workbook(write_only=True)
+    workbook.properties.creator = "Fildeau"
+    workbook.properties.lastModifiedBy = "Fildeau"
+    workbook.properties.title = DOCUMENT_TITLE
+    sheet = workbook.create_sheet(SHEET_TITLE)
+    # Avant la première ligne : le mode d'écriture en continu écrit d'abord la vue et les colonnes.
+    sheet.freeze_panes = "A2"
+    for index, width in enumerate(WIDTHS[: len(columns)], start=1):
+        sheet.column_dimensions[get_column_letter(index)].width = width
+    header = []
+    for column in columns:
+        cell = WriteOnlyCell(sheet, value=cell_text(column))
+        cell.font = HEADER_FONT
+        header.append(cell)
+    sheet.append(header)
+    count = 0
+    for row in rows:
+        sheet.append([_cell(sheet, value, wrapped="\n" in str(value)) for value in row])
+        count += 1
+    sheet.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{count + 1}"
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+def filename(extension: str, day: date) -> str:
+    """« suivi-AAAA-MM-JJ.xlsx » : le jour de l'export, jamais un filtre ni un nom."""
+    return f"suivi-{day:%Y-%m-%d}.{extension}"

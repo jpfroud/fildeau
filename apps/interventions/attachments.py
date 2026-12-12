@@ -29,8 +29,9 @@ def check(uploaded) -> CheckedFile:
 def attachments_visible_to(user):
     """Pièces jointes que cette personne peut ouvrir.
 
-    Le bureau : toutes celles des demandes qu'il voit. Les autres (technicien, à partir de L2) :
-    seulement celles marquées « visible par le technicien » et non retirées (D-020).
+    Le bureau : toutes celles des demandes qu'il voit. Un intervenant : seulement celles
+    marquées « visible par le technicien », non retirées, des interventions planifiées qui lui
+    sont affectées (D-020, D-031).
     """
     queryset = Attachment.objects.filter(intervention__in=interventions_visible_to(user))
     if user.is_authenticated and user.allows("office"):

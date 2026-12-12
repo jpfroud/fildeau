@@ -1,13 +1,24 @@
-"""Droits par objet : toute lecture d'une intervention passe par cette requête filtrée.
+"""Droits par objet : toute lecture d'une intervention passe par ces requêtes filtrées.
 
-Bureau et Direction voient toutes les interventions. Un technicien ne verra que celles qui
-lui sont affectées, à partir des affectations de L2 ; en L1, il n'en voit aucune (FR-004).
+Bureau et Direction voient toutes les interventions. Un intervenant ne voit que celles qui
+lui sont affectées, à partir de « Planifiée » et jamais une annulée (FR-004, D-031) ; une
+affectation sans date ne lui montre rien.
 """
 
-from .models import Intervention
+from django.db.models import Exists, OuterRef
+
+from .models import IN_PLANNING, Assignment, Intervention
+
+
+def interventions_assigned_to(user):
+    """Interventions qu'un intervenant peut ouvrir sur le terrain, même s'il est du bureau."""
+    if not (user.is_authenticated and user.allows("field")):
+        return Intervention.objects.none()
+    assigned = Assignment.objects.filter(intervention=OuterRef("pk"), worker=user)
+    return Intervention.objects.filter(Exists(assigned), status__in=IN_PLANNING)
 
 
 def interventions_visible_to(user):
     if user.is_authenticated and user.allows("office"):
         return Intervention.objects.all()
-    return Intervention.objects.none()
+    return interventions_assigned_to(user)

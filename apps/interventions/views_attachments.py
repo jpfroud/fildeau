@@ -1,8 +1,9 @@
 """Pièces jointes d'une demande : ajout, ouverture, visibilité et retrait (FR-025 à FR-028).
 
-Réservé au Bureau et à la Direction en L1 ; chaque accès passe par la requête filtrée des
-droits. Les fichiers ne sont jamais servis sous /media/ : seulement ici, après le contrôle des
-droits, sans mise en cache et avec le type reconnu à l'envoi (jamais deviné par le navigateur).
+Réservé au Bureau et à la Direction, sauf l'ouverture d'un fichier : un intervenant ouvre
+aussi ceux qui lui sont visibles (L2). Chaque accès passe par la requête filtrée des droits.
+Les fichiers ne sont jamais servis sous /media/ : seulement ici, après le contrôle des droits,
+sans mise en cache et avec le type reconnu à l'envoi (jamais deviné par le navigateur).
 """
 
 from django.contrib import messages
@@ -46,7 +47,7 @@ def add(request, number):
     return redirect("interventions:detail", number=intervention.number)
 
 
-@office
+@access_policy("office_or_field")
 @require_GET
 def serve(request, pk):
     attachment = _attachment(request, pk)

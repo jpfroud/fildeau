@@ -7,6 +7,11 @@
 
 {$FILDEAU_DOMAIN} {
 	encode zstd gzip
+	# Au plus 10 pièces jointes de 20 Mio par envoi (D-026), soit 210 Mo avec le formulaire :
+	# un envoi plus gros, même anonyme, est refusé (413) avant l'application (D-028).
+	request_body {
+		max_size 220MB
+	}
 	reverse_proxy app:8000
 
 	handle_errors 502 503 504 {

@@ -350,6 +350,9 @@ install_files() {
         systemctl daemon-reload
     fi
     systemctl enable --now --quiet fildeau-backup.timer fildeau-restore-test.timer
+    # Surveillance (FR-054) : relancée pour prendre la nouvelle commande fildeau.
+    systemctl enable --quiet fildeau-watch.service
+    systemctl restart fildeau-watch.service
     if [ -n "$revision" ]; then
         printf '%s\n' "$revision" >"$ROOT_DIR/deploy/REVISION"
         chmod 0644 "$ROOT_DIR/deploy/REVISION"

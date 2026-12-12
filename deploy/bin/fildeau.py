@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Commande d'exploitation du dev partagé de Fildeau.
 
-Sous-commandes : deploy, rollback, backup, restore-test et compose (contrat :
+Sous-commandes : deploy, rollback, backup, restore-test, compose, offsite-setup,
+monitor-setup et watch (contrat :
 specs/001-v1-intervention-complete/contracts/ops.md ; mode d'emploi :
 docs/operations/runbook.md). Tourne sous l'utilisateur deploy, bibliothèque standard
 seulement (Python 3.12+). Chaque sous-commande journalise (journalctl -t fildeau), sort avec
@@ -13,6 +14,8 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
+import getpass
 import json
 import os
 import re
@@ -24,7 +27,7 @@ import sys
 import tempfile
 import time
 import urllib.request
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +41,21 @@ HEALTH_TIMEOUT = 120
 DATABASE_TIMEOUT = 90
 WAIT_TIMEOUT = "180"
 RETENTION = ("--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12")
+WATCH_INTERVAL = 60
+# Copie hors du serveur (D-009) : stockage S3, adresse et clés dans config/offsite.env.
+ENDPOINT = re.compile(r"https://[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?")
+REGION = re.compile(r"[a-z][a-z0-9-]{0,31}")
+BUCKET = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")
+S3_KEY = re.compile(r"[!-~]{8,256}")
+OFFSITE_KEYS = (
+    "OFFSITE_REPOSITORY",
+    "AWS_DEFAULT_REGION",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+)
+# Surveillance (FR-054) : adresses de signal du service externe, dans config/monitor.env.
+MONITOR_URL = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[!-~]*)?")
+RESTIC_NO_REPOSITORY = 10  # code de sortie de restic : dépôt inexistant
 
 # Codes de sortie (contracts/ops.md).
 OK = 0
@@ -48,6 +66,7 @@ REHEARSAL_FAILED = 5
 BACKUP_FAILED = 6
 MIGRATION_FAILED = 7
 UNHEALTHY = 8
+OFFSITE_FAILED = 9
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le domaine autorisé.
@@ -131,6 +150,20 @@ class System:
         with urllib.request.urlopen(request, timeout=10):  # noqa: S310  # nosec B310
             pass
 
+    def ask_secret(self, prompt: str) -> str:
+        # Clés et adresses de signal : saisies au clavier sans écho, jamais en argument.
+        return getpass.getpass(prompt)
+
+    def probe(self, url: str) -> bool:
+        """/healthz vu de l'extérieur (HTTPS, certificat vérifié) : vrai s'il répond « ok »."""
+        request = urllib.request.Request(url, headers={"User-Agent": "fildeau"})  # noqa: S310
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:  # noqa: S310  # nosec B310
+                health = json.loads(response.read(4096).decode("utf-8"))
+        except (OSError, ValueError):
+            return False
+        return isinstance(health, dict) and health.get("status") == "ok"
+
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)
 
@@ -213,6 +246,29 @@ def write_private(path: Path, values: dict[str, str]) -> None:
         handle.writelines(f"{key}={value}\n" for key, value in values.items())
 
 
+def read_env(path: Path) -> dict[str, str]:
+    """Fichier KEY=valeur du serveur ; absent : vide."""
+    values: dict[str, str] = {}
+    with contextlib.suppress(FileNotFoundError):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip()
+    return values
+
+
+def is_healthy(output: str, version: str) -> bool:
+    with contextlib.suppress(ValueError):
+        health = json.loads(output)
+        return (
+            isinstance(health, dict)
+            and health.get("status") == "ok"
+            and health.get("version") == version
+        )
+    return False
+
+
 @dataclass
 class Ops:
     root: Path
@@ -253,6 +309,22 @@ class Ops:
     @property
     def restore_dir(self) -> Path:
         return self.root / "restore-test"
+
+    @property
+    def local_repository(self) -> Path:
+        return self.root / "backups" / "restic"
+
+    @property
+    def password_file(self) -> Path:
+        return self.config_dir / "restic-password"
+
+    @property
+    def offsite_file(self) -> Path:
+        return self.config_dir / "offsite.env"
+
+    @property
+    def monitor_file(self) -> Path:
+        return self.config_dir / "monitor.env"
 
     # --- Outils ---------------------------------------------------------------------------
 
@@ -317,20 +389,47 @@ class Ops:
         )
 
     def restic(self, *args: str, code: int = BACKUP_FAILED, **kwargs) -> Result:
-        password = self.config_dir / "restic-password"
-        repository = self.root / "backups" / "restic"
-        command = ["restic", "--repo", str(repository), "--password-file", str(password), *args]
+        command = [
+            "restic", "--repo", str(self.local_repository),
+            "--password-file", str(self.password_file), *args,
+        ]  # fmt: skip
         return self.run(command, what=f"restic {args[0]}", code=code, **kwargs)
 
+    def offsite_restic(
+        self, settings: dict[str, str], *args: str, code: int = OFFSITE_FAILED, **kwargs
+    ) -> Result:
+        """restic sur la copie hors du serveur : clés S3 par l'environnement, jamais en argument."""
+        env = {**os.environ, **{key: settings[key] for key in OFFSITE_KEYS[1:]}}
+        command = [
+            "restic", "--repo", settings["OFFSITE_REPOSITORY"],
+            "--password-file", str(self.password_file), *args,
+        ]  # fmt: skip
+        return self.run(
+            command, what=f"restic {args[0]} hors du serveur", code=code, env=env, **kwargs
+        )
+
     def server_settings(self) -> dict[str, str]:
-        values: dict[str, str] = {}
-        with contextlib.suppress(FileNotFoundError):
-            for line in self.env_file.read_text(encoding="utf-8").splitlines():
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    key, value = line.split("=", 1)
-                    values[key.strip()] = value.strip()
-        return values
+        return read_env(self.env_file)
+
+    def monitor_settings(self) -> dict[str, str]:
+        # config/monitor.env (monitor-setup) ; config/.env accepté aussi pour MONITOR_BACKUP_URL.
+        legacy = {
+            key: value
+            for key, value in self.server_settings().items()
+            if key.startswith("MONITOR_")
+        }
+        return {**legacy, **read_env(self.monitor_file)}
+
+    def offsite_settings(self) -> dict[str, str] | None:
+        """Copie hors du serveur (D-009), ou None tant que offsite-setup n'a pas été fait."""
+        if not self.offsite_file.exists():
+            return None
+        values = read_env(self.offsite_file)
+        if any(not values.get(key) for key in OFFSITE_KEYS):
+            raise OpsError(
+                OFFSITE_FAILED, "config/offsite.env incomplet : relancer fildeau offsite-setup"
+            )
+        return {key: values[key] for key in OFFSITE_KEYS}
 
     # --- État et contrôles ----------------------------------------------------------------
 
@@ -529,6 +628,12 @@ class Ops:
         media: Path | None = None,
     ) -> Result:
         """Lance l'image de l'application contre une base temporaire, jamais la base réelle."""
+        args = ["run", "--rm", *self.temporary_app_options(database, work)]
+        if media is not None:
+            args += ["--volume", f"{media}:/data/media:ro"]
+        return self.docker(*args, image_ref(digest), *command, code=code)
+
+    def temporary_app_options(self, database: TemporaryDatabase, work: Path) -> list[str]:
         env_file = work / "app.env"
         write_private(
             env_file,
@@ -543,13 +648,39 @@ class Ops:
             },
         )
         # Utilisateur deploy : les fichiers restaurés lui appartiennent.
-        args = [
-            "run", "--rm", "--network", database.name, "--env-file", str(env_file),
+        return [
+            "--network", database.name, "--env-file", str(env_file),
             "--user", f"{os.getuid()}:{os.getgid()}",
         ]  # fmt: skip
-        if media is not None:
-            args += ["--volume", f"{media}:/data/media:ro"]
-        return self.docker(*args, image_ref(digest), *command, code=code)
+
+    @contextlib.contextmanager
+    def serve_app(
+        self, digest: str, database: TemporaryDatabase, work: Path, media: Path, code: int
+    ) -> Iterator[str]:
+        """Application de l'image (gunicorn) sur la base temporaire : réseau interne, aucun port."""
+        name = f"{database.name}-app"
+        self.docker(
+            "run", "--detach", "--rm", "--name", name,
+            *self.temporary_app_options(database, work),
+            "--volume", f"{media}:/data/media:ro", image_ref(digest),
+            code=code,
+        )  # fmt: skip
+        try:
+            yield name
+        finally:
+            self.docker("stop", name, code=code, check=False)
+
+    def wait_temporary_app(self, name: str, version: str, code: int) -> None:
+        deadline = self.system.now() + HEALTH_TIMEOUT
+        while True:
+            result = self.docker(
+                "exec", name, "python", "-c", HEALTH_SCRIPT, "localhost", code=code, check=False
+            )
+            if result.returncode == 0 and is_healthy(result.stdout, version):
+                return
+            if self.system.now() >= deadline:
+                raise OpsError(code, "application restaurée : /healthz ne répond pas")
+            self.system.sleep(3)
 
     def wait_healthy(self, digest: str, version: str, code: int = UNHEALTHY) -> None:
         domain = self.server_settings().get("FILDEAU_DOMAIN", "")
@@ -559,15 +690,8 @@ class Ops:
                 "exec", "-T", "app", "python", "-c", HEALTH_SCRIPT, domain,
                 digest=digest, code=code, check=False,
             )  # fmt: skip
-            if result.returncode == 0:
-                with contextlib.suppress(ValueError):
-                    health = json.loads(result.stdout)
-                    if (
-                        isinstance(health, dict)
-                        and health.get("status") == "ok"
-                        and health.get("version") == version
-                    ):
-                        return
+            if result.returncode == 0 and is_healthy(result.stdout, version):
+                return
             if self.system.now() >= deadline:
                 raise OpsError(code, f"/healthz ne répond pas avec la version {version}")
             self.system.sleep(3)
@@ -640,26 +764,144 @@ class Ops:
             for name in ("fildeau.dump", "manifest.json", "verify.dump"):
                 (self.staging / name).unlink(missing_ok=True)
 
-    def backup_command(self, tag: str | None) -> str:
+    def backup_command(self, tag: str | None) -> tuple[str, str]:
+        """Sauvegarde vérifiée, puis copie hors du serveur si elle est configurée (D-009)."""
         self.check_environment()
         with self.locked():
             digest = self.require_current()
             with self.step("backup"):
                 snapshot, _ = self.backup(digest, tag)
-        return snapshot
+            self.log(f"instantané local {snapshot} vérifié")
+            if self.offsite_settings() is None:
+                self.log("copie hors du serveur non configurée (D-009) : fildeau offsite-setup")
+                return snapshot, "none"
+            with self.step("offsite"):
+                self.offsite_copy(self.offsite_settings(), snapshot)
+        return snapshot, "ok"
+
+    def list_snapshots(self, restic: Callable[..., Result], code: int) -> list[dict]:
+        output = restic("snapshots", "--json", "--tag", PROJECT, code=code).stdout
+        try:
+            snapshots = json.loads(output)
+        except ValueError:
+            raise OpsError(code, "liste des instantanés illisible") from None
+        if not isinstance(snapshots, list):
+            raise OpsError(code, "liste des instantanés illisible")
+        return [item for item in snapshots if isinstance(item, dict)]
+
+    def offsite_copy(self, settings: dict[str, str], snapshot: str) -> int:
+        """Copie les instantanés manquants, même rétention, puis vérifie la copie."""
+        self.offsite_restic(
+            settings, "copy", "--from-repo", str(self.local_repository),
+            "--from-password-file", str(self.password_file), "--tag", PROJECT,
+        )  # fmt: skip
+        self.offsite_restic(settings, "forget", "--tag", PROJECT, *RETENTION, "--prune")
+        copies = self.list_snapshots(
+            functools.partial(self.offsite_restic, settings), OFFSITE_FAILED
+        )
+        if not any(snapshot in (item.get("id"), item.get("original")) for item in copies):
+            raise OpsError(
+                OFFSITE_FAILED, f"instantané {snapshot} absent de la copie hors du serveur"
+            )
+        self.offsite_restic(settings, "check")
+        return len(copies)
+
+    def offsite_setup(self, endpoint: str, region: str, bucket: str) -> int:
+        """Mise en place par JP (D-009) : clés saisies au clavier, gardées si elles marchent."""
+        if not ENDPOINT.fullmatch(endpoint):
+            raise OpsError(REFUSED, "adresse S3 non valide : https://<nom>, sans chemin")
+        if not REGION.fullmatch(region):
+            raise OpsError(REFUSED, "région non valide : minuscules, chiffres et tirets")
+        if not BUCKET.fullmatch(bucket) or ".." in bucket:
+            raise OpsError(REFUSED, "nom de bucket non valide : minuscules, chiffres, . et -")
+        access = self.system.ask_secret("Clé d'accès S3 (rien ne s'affiche) : ").strip()
+        secret = self.system.ask_secret("Clé secrète S3 (rien ne s'affiche) : ").strip()
+        if not S3_KEY.fullmatch(access) or not S3_KEY.fullmatch(secret):
+            raise OpsError(REFUSED, "clé vide ou non valide : rien n'est enregistré")
+        settings = {
+            "OFFSITE_REPOSITORY": f"s3:{endpoint}/{bucket}/{PROJECT}",
+            "AWS_DEFAULT_REGION": region,
+            "AWS_ACCESS_KEY_ID": access,
+            "AWS_SECRET_ACCESS_KEY": secret,
+        }
+        self.check_environment()
+        with self.locked():
+            snapshot = self.latest_snapshot(self.restic, BACKUP_FAILED)
+            found = self.offsite_restic(settings, "cat", "config", check=False)
+            if found.returncode == RESTIC_NO_REPOSITORY:
+                # Mêmes paramètres de découpage que le dépôt local : la copie déduplique.
+                self.offsite_restic(
+                    settings, "init", "--from-repo", str(self.local_repository),
+                    "--from-password-file", str(self.password_file), "--copy-chunker-params",
+                )  # fmt: skip
+            elif found.returncode != 0:
+                raise OpsError(
+                    OFFSITE_FAILED,
+                    "stockage injoignable ou clés refusées : rien n'est enregistré",
+                )
+            write_private(self.offsite_file, settings)
+            with self.step("offsite"):
+                return self.offsite_copy(settings, snapshot)
+
+    def send_signal(self, url: str) -> None:
+        """Signal au service de surveillance (FR-054) : son échec ne fait jamais échouer."""
+        try:
+            self.system.notify(url)
+        except (OSError, ValueError) as error:
+            self.log(f"signal de surveillance impossible : {error}")
 
     def signal_monitor(self, ok: bool) -> None:
-        """Signal de surveillance facultatif (FR-054) : son échec ne fait pas échouer."""
-        url = self.server_settings().get("MONITOR_BACKUP_URL", "")
+        """Résultat d'une sauvegarde : réussite, ou échec (/fail) qui alerte tout de suite."""
+        url = self.monitor_settings().get("MONITOR_BACKUP_URL", "")
         if not url:
             return
         if not url.startswith("https://"):
             self.log("MONITOR_BACKUP_URL ignorée : adresse https:// attendue")
             return
-        try:
-            self.system.notify(url if ok else url.rstrip("/") + "/fail")
-        except (OSError, ValueError) as error:
-            self.log(f"signal de surveillance impossible : {error}")
+        self.send_signal(url if ok else url.rstrip("/") + "/fail")
+
+    def watch_once(self) -> str:
+        """Signal de l'application seulement si /healthz répond vu de l'extérieur (FR-054)."""
+        url = self.monitor_settings().get("MONITOR_APP_URL", "")
+        if not url.startswith("https://"):
+            return "off"
+        domain = self.server_settings().get("FILDEAU_DOMAIN", "")
+        if domain and self.system.probe(f"https://{domain}/healthz"):
+            self.send_signal(url)
+            return "ok"
+        # Pas de signal : le service externe alerte après 5 minutes sans signal.
+        return "down"
+
+    def watch(self, once: bool) -> str:
+        previous = None
+        while True:
+            status = self.watch_once()
+            if status != previous:
+                messages = {
+                    "ok": "application joignable",
+                    "down": "application injoignable de l'extérieur (/healthz)",
+                    "off": "surveillance non configurée : fildeau monitor-setup",
+                }
+                self.log(messages[status])
+                previous = status
+            if once:
+                return status
+            self.system.sleep(WATCH_INTERVAL)
+
+    def monitor_setup(self) -> str:
+        """Mise en place par JP (FR-054) : deux adresses de signal saisies sans écho."""
+        backup = self.system.ask_secret("Adresse de signal des sauvegardes (rien ne s'affiche) : ")
+        app = self.system.ask_secret("Adresse de signal de l'application (rien ne s'affiche) : ")
+        backup, app = backup.strip(), app.strip()
+        if not MONITOR_URL.fullmatch(backup) or not MONITOR_URL.fullmatch(app):
+            raise OpsError(
+                REFUSED, "adresse non valide (https://…, sans espace) : rien n'est enregistré"
+            )
+        if backup == app:
+            raise OpsError(REFUSED, "deux adresses différentes attendues : rien n'est enregistré")
+        write_private(self.monitor_file, {"MONITOR_BACKUP_URL": backup, "MONITOR_APP_URL": app})
+        # Premier signal de l'application tout de suite ; celui des sauvegardes cette nuit.
+        return self.watch_once()
 
     # --- Déploiement ---------------------------------------------------------------------
 
@@ -771,44 +1013,69 @@ class Ops:
 
     # --- Test de restauration ------------------------------------------------------------
 
-    def latest_snapshot(self) -> str:
-        output = self.restic("snapshots", "--json", "--tag", PROJECT).stdout
+    def latest_snapshot(self, restic: Callable[..., Result], code: int) -> str:
         try:
-            snapshots = json.loads(output)
+            snapshots = self.list_snapshots(restic, code)
             latest = max(snapshots, key=lambda item: datetime.fromisoformat(item["time"]))
             return str(latest["id"])
         except (ValueError, KeyError, TypeError):
             raise OpsError(BACKUP_FAILED, "aucun instantané à restaurer") from None
 
-    def restore_test(self) -> tuple[str, int, int]:
+    def restore_source(self, source: str | None) -> tuple[str, Callable[..., Result], int]:
+        """Dépôt à restaurer : la copie hors du serveur si elle est configurée, sinon le local."""
+        settings = self.offsite_settings()
+        source = source or ("offsite" if settings is not None else "local")
+        if source == "local":
+            return source, self.restic, BACKUP_FAILED
+        if settings is None:
+            raise OpsError(REFUSED, "copie hors du serveur non configurée : fildeau offsite-setup")
+        return source, functools.partial(self.offsite_restic, settings), OFFSITE_FAILED
+
+    def restore_test(self, source: str | None) -> tuple[str, str, int, int]:
+        """Restauration complète à part (SC-006) : fichiers, base, application, empreintes."""
         with self.locked():
             digest = self.require_current()
-            snapshot = self.latest_snapshot()
-            with self.workspace("restauration") as work:
-                target = work / "fichiers"
-                self.restic("restore", snapshot, "--target", str(target))
-                staging = target / self.staging.relative_to(self.staging.anchor)
-                media = target / self.media_dir.relative_to(self.media_dir.anchor)
-                try:
-                    text = (staging / "manifest.json").read_text(encoding="utf-8")
-                except FileNotFoundError:
-                    raise OpsError(BACKUP_FAILED, "manifeste absent de la restauration") from None
-                manifest = parse_manifest(text, BACKUP_FAILED)
-                with self.temporary_database(
-                    staging / "fildeau.dump", digest, work, BACKUP_FAILED
-                ) as database:
+            source, restic, code = self.restore_source(source)
+            snapshot = self.latest_snapshot(restic, code)
+            version = self.pull(digest)
+            with self.workspace("restauration") as work, contextlib.ExitStack() as running:
+                with self.step("restore"):
+                    target = work / "fichiers"
+                    restic("restore", snapshot, "--target", str(target), code=code)
+                    staging = target / self.staging.relative_to(self.staging.anchor)
+                    media = target / self.media_dir.relative_to(self.media_dir.anchor)
+                    try:
+                        text = (staging / "manifest.json").read_text(encoding="utf-8")
+                    except FileNotFoundError:
+                        raise OpsError(
+                            BACKUP_FAILED, "manifeste absent de la restauration"
+                        ) from None
+                    manifest = parse_manifest(text, BACKUP_FAILED)
+                with self.step("database"):
+                    database = running.enter_context(
+                        self.temporary_database(
+                            staging / "fildeau.dump", digest, work, BACKUP_FAILED
+                        )
+                    )
+                with self.step("app"):
+                    app = running.enter_context(
+                        self.serve_app(digest, database, work, media, BACKUP_FAILED)
+                    )
+                    self.wait_temporary_app(app, version, BACKUP_FAILED)
+                with self.step("check"):
                     output = self.run_app(
                         digest, database, work,
                         ["python", "manage.py", "data_fingerprint"],
                         BACKUP_FAILED, media=media,
                     ).stdout  # fmt: skip
-                problems = compare_manifests(manifest, parse_manifest(output, BACKUP_FAILED))
-                if problems:
-                    raise OpsError(
-                        BACKUP_FAILED,
-                        "restauration différente du manifeste : " + "; ".join(problems),
-                    )
-        return snapshot, len(manifest["tables"]), int(manifest["files"].get("count", 0))
+                    problems = compare_manifests(manifest, parse_manifest(output, BACKUP_FAILED))
+                    if problems:
+                        raise OpsError(
+                            BACKUP_FAILED,
+                            "restauration différente du manifeste : " + "; ".join(problems),
+                        )
+        files = int(manifest["files"].get("count", 0))
+        return snapshot, source, len(manifest["tables"]), files
 
     # --- Exploitation manuelle -----------------------------------------------------------
 
@@ -832,13 +1099,33 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("rollback", help="remettre la version précédente")
     backup = commands.add_parser("backup", help="sauvegarde vérifiée (restic)")
     backup.add_argument("--tag", help="étiquette restic supplémentaire")
-    commands.add_parser(
-        "restore-test", help="restaurer le dernier instantané à part et le vérifier"
+    restore = commands.add_parser(
+        "restore-test",
+        help="restaurer la dernière sauvegarde à part, y démarrer l'application et la vérifier",
+    )
+    restore.add_argument(
+        "--source",
+        choices=("local", "offsite"),
+        help="dépôt restauré (par défaut : la copie hors du serveur si elle est configurée)",
     )
     compose = commands.add_parser(
         "compose", help="docker compose du projet, sans remise à zéro", add_help=False
     )
     compose.add_argument("args", nargs=argparse.REMAINDER)
+    offsite = commands.add_parser(
+        "offsite-setup",
+        help="copie des sauvegardes hors du serveur (D-009) ; clés S3 saisies au clavier",
+    )
+    offsite.add_argument("--endpoint", required=True, help="adresse S3 : https://<nom>")
+    offsite.add_argument("--region", required=True, help="région du stockage")
+    offsite.add_argument("--bucket", required=True, help="nom du bucket")
+    commands.add_parser(
+        "monitor-setup", help="adresses de signal de la surveillance (FR-054), saisies au clavier"
+    )
+    watch = commands.add_parser(
+        "watch", help="signale chaque minute que l'application répond (FR-054)"
+    )
+    watch.add_argument("--once", action="store_true", help="un seul contrôle")
     return parser
 
 
@@ -856,15 +1143,27 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         return f"RESULT rollback ok {digest} backup={snapshot}"
     if command == "backup":
         try:
-            snapshot = ops.backup_command(args.tag)
+            snapshot, offsite = ops.backup_command(args.tag)
         except OpsError:
             ops.signal_monitor(ok=False)
             raise
         ops.signal_monitor(ok=True)
-        return f"RESULT backup ok {snapshot}"
-    with ops.step("restore-test"):
-        snapshot, tables, files = ops.restore_test()
-    return f"RESULT restore-test ok {snapshot} tables={tables} files={files}"
+        return f"RESULT backup ok {snapshot} offsite={offsite}"
+    if command == "offsite-setup":
+        count = ops.offsite_setup(args.endpoint, args.region, args.bucket)
+        return f"RESULT offsite-setup ok snapshots={count}"
+    if command == "monitor-setup":
+        return f"RESULT monitor-setup ok app={ops.monitor_setup()}"
+    if command == "watch":
+        return f"RESULT watch {ops.watch(args.once)}"
+    try:
+        with ops.step("restore-test"):
+            snapshot, source, tables, files = ops.restore_test(args.source)
+    except OpsError as error:
+        if error.code not in (REFUSED, LOCKED):
+            ops.signal_monitor(ok=False)
+        raise
+    return f"RESULT restore-test ok {snapshot} source={source} tables={tables} files={files}"
 
 
 def main(argv: Sequence[str] | None = None, system: System | None = None) -> int:
@@ -892,7 +1191,7 @@ def main(argv: Sequence[str] | None = None, system: System | None = None) -> int
         for sig, handler in previous.items():
             signal.signal(sig, handler)
     ops.log(f"{args.command} terminé")
-    emit(f"{line} durations={ops.durations_text()}", sys.stdout)
+    emit(f"{line} durations={ops.durations_text()}" if ops.durations else line, sys.stdout)
     return OK
 
 

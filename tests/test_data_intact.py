@@ -19,7 +19,13 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-LAST_DEPLOYED = [("accounts", "0001_initial"), ("core", "0001_initial")]
+# L1, déployée sur le dev partagé le 12.12.2026 (commit eee928c).
+LAST_DEPLOYED = [
+    ("accounts", "0001_initial"),
+    ("core", "0002_sitesettings"),
+    ("directory", "0001_initial"),
+    ("interventions", "0002_attachment"),
+]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"
 
@@ -130,7 +136,7 @@ def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
 
 @pytest.mark.django_db(transaction=True)
 def test_fictitious_data_covers_the_models_of_l1(tmp_path):
-    """Le jeu fictif sait déjà remplir les modèles de L1 : prêt pour LAST_DEPLOYED = L1."""
+    """Le jeu fictif remplit chaque modèle de L1, fichier compris : L2 partira de cet état."""
     loader = MigrationExecutor(connection).loader
     head_apps = loader.project_state(loader.graph.leaf_nodes()).apps
     _create_fictitious_data(head_apps, tmp_path)

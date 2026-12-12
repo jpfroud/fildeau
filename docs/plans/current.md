@@ -1,6 +1,6 @@
 # Plan actif et passage de relais
 
-Étape : **V1 spécifiée ; L0 (socle durable) livrée côté technique le 11.12.2026 : `main` protégée, serveur durci, dev partagé en HTTPS déployé deux fois par le bouton, sauvegardes et test de restauration réussis. Spec V1 validée par JP (T064). Compte Direction créé et première connexion réussie par JP (T063). L1 démarrera quand JP la lancera.** Dernière mise à jour : 11.12.2026 (session Claude Code).
+Étape : **L0 (socle durable) livrée le 11.12.2026. L1 (saisir une demande et alimenter le répertoire, avec pièces jointes et réglages de l'entreprise) fusionnée sur `main` et déployée par le bouton sur le dev partagé le 12.12.2026, après une sauvegarde vérifiée ; à essayer par JP (T092, liste ci-dessous). L2 démarrera quand JP la lancera.** Dernière mise à jour : 12.12.2026 (session Claude Code).
 
 ## Règle du dépôt public
 
@@ -19,6 +19,29 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 - Validés : cadrage V1 (D-001), stack (D-002), pièces jointes (D-020), indicateur urgent (D-021), signature après V1 (D-022) ; constitution ratifiée.
 - Spec V1 validée (T064).
 - Autorisations données pour L0, puis étendues par JP à L1 jusqu'à L5, aux mêmes conditions : pousser et ouvrir des PR ; fusionner sur `main` avec la CI verte et une revue GStack faite, protection de `main` comprise ; modifier le VPS (Docker, SSH par clé seulement, pare-feu, mises à jour de sécurité automatiques, volumes, restic ; ne jamais supprimer de données) ; déployer sur le dev partagé (bouton, même image que la CI, sauvegarde d'abord, clé de déploiement dédiée en secret GitHub, aucun coût). Une migration destructive demande toujours son accord explicite, en deux temps.
+
+## L1 : saisir une demande et alimenter le répertoire (12.12.2026)
+
+- Lancée à la demande de JP. Tâches détaillées (T065) ; analyse de cohérence (`/speckit-analyze`, US2) : aucun point critique ; corrections appliquées aux tâches, à la spec et au plan.
+- **PR 5 fusionnée** (L1.1, commit de fusion `4c82658`) : répertoire (demandeurs, immeubles, lieux, personnes, occupants), saisie d'une demande sur un seul écran avec suggestions pendant la frappe, numéros `AAAA-NNNN`, liste « Demandes » (urgentes d'abord), historiques d'un immeuble et d'un logement, fiches corrigeables ; le technicien est refusé partout. Revue GStack : 1 point critique corrigé (deux appels simultanés pour un logement vide pouvaient remplacer l'occupant juste enregistré : logement verrouillé avant la vérification, test à deux connexions), 3 mineurs corrigés, 1 accepté (homonymes permis, D-023). CI verte sur la PR (run 48903245158) puis sur `main` (run 48903506509).
+- **PR 6 fusionnée** (L1.2, commit de fusion `eee928c`) : pièces jointes (bon, photos, documents ; PDF, JPEG, PNG ou WebP, type reconnu sur le contenu ; 20 Mo au plus, 10 par envoi ; servies seulement après contrôle des droits), bon ajouté plus tard avec sa référence, case « visible par le technicien », retrait journalisé ; réglages de l'entreprise (nom et logo, Direction seulement, affichés après la connexion). gunicorn en fils d'exécution pour les envois lents (D-028). Revue GStack : aucun point critique ; 3 mineurs corrigés avec tests (dès L2, un non-bureau ne verra que les pièces visibles et non retirées ; fichier à moitié écrit effacé si le disque est plein ; code inutilisé) ; 1 reporté (plafond de taille des requêtes, voir « Prochaines étapes »). CI verte sur la PR (run 48907246157, 7 contrôles sur 7) puis sur `main` (run 48907531197).
+- Preuves locales (conteneur Linux, PostgreSQL 18) : 552 tests verts, couverture 96,26 % ; 12 parcours E2E (téléphone et bureau, contrôle d'accessibilité axe) ; ruff, Bandit et pip-audit propres ; un PDF fictif envoyé dans un vrai navigateur s'affiche malgré la politique de sécurité du contenu. QA réelle des parcours touchés (constitution) sans `qa` GStack, prévu en L3 et L6 : ces E2E, le parcours de l'agent dans un navigateur en local et l'essai de JP (T092) la remplacent.
+- **T091 fait** : déploiement par le bouton (run 48907741740), `RESULT deploy ok` sur le digest `sha256:c471a2d8…` (commit `eee928c`, provenance vérifiée) ; sauvegarde vérifiée avant (`b11c9ac9…`), répétition de la migration sur une copie, empreintes identiques avant et après ; durées en secondes : téléchargement 5, répétition 8, maintenance 1, sauvegarde 8, migration 6, démarrage 5 (interruption du service : 20 s). Étiquette `dev-partage` posée sur ce digest. Vérifié depuis le poste, sans lire de données : `/healthz` répond 200 avec la version `eee928c` ; les nouveaux écrans (demandes, nouvelle demande, répertoire, suggestions, réglages, logo, pièces jointes) renvoient vers la connexion et une adresse inconnue donne 404 ; `/connexion/` répond 200. `LAST_DEPLOYED` passé à l'état de L1 dans `tests/test_data_intact.py`.
+
+## À essayer par JP (T092)
+
+Avec le compte Direction, sur le dev partagé, et **uniquement des données inventées** (par exemple des noms commençant par « ESSAI ») : pas de donnée réelle tant que manquent la copie des sauvegardes hors du serveur (D-009), les alertes (FR-054) et l'exercice de restauration (SC-006). Ce qui est saisi reste : le dev partagé n'est jamais remis à zéro.
+
+1. « Nouvelle demande » : appel d'une régie inventée pour un immeuble et un occupant inconnus, sur un seul écran ; **chronométrer** la saisie (cible : moins de 2 minutes, SC-001).
+2. Une deuxième demande au même logement : régie, immeuble, logement et occupant proposés dès les premières lettres.
+3. Une demande pour une partie commune (buanderie, cave…), avec un destinataire de la facture autre que le demandeur.
+4. Une demande urgente : badge « Urgent », en tête de la liste « Demandes ».
+5. Pièces jointes : un PDF de bon et une photo ; un fichier refusé (plus de 20 Mo, ou d'un autre type) ; le bon ajouté plus tard avec sa référence ; une pièce montrée puis masquée au technicien ; une pièce retirée.
+6. Répertoire : historique de l'immeuble et du logement ; « Nouvel occupant » sur la fiche du logement.
+7. « Réglages de l'entreprise » : nom et logo, visibles en haut des pages après la connexion (la page de connexion reste neutre).
+8. Les mêmes saisies sur le téléphone.
+
+Noter ce qui gêne ou manque, et valider ou corriger les choix D-023 à D-029 (`docs/project/decisions.md`).
 
 ## Spec V1 et L0
 
@@ -49,7 +72,9 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 
 ## Prochaines étapes
 
-1. L1, quand JP la lance (il a répondu « pas maintenant » le 11.12.2026) : T065, détailler ses tâches au début de la livraison. C'est la première livraison qui donne au client un écran utile ; avant qu'il y saisisse de vraies données, faire les points ci-dessous.
+1. JP : essayer L1 (T092, liste ci-dessus) et valider ou corriger D-023 à D-029.
+2. L2 (planifier les interventions), quand JP la lance : détailler ses tâches au début de la livraison, comme T065. Le technicien verra alors ses interventions, et seulement les pièces jointes visibles et non retirées : c'est déjà appliqué côté serveur et testé.
+3. Plafond de taille des requêtes dans Caddy (`request_body`), relevé par la revue de la PR 6 : aujourd'hui, une requête anonyme très volumineuse est lue (fichiers temporaires) avant d'être refusée, ce qui peut remplir le disque ; défaut présent depuis L0. À faire au plus tard avec les photos du terrain (L3, D-028), avec l'étape `bootstrap.sh files` sur le serveur.
 
 Avant les premières données réelles : stockage des sauvegardes hors du VPS (D-009), alertes (FR-054), restauration réelle scriptée et exercice chronométré (SC-006 : moins de 2 heures ; aujourd'hui seulement décrite dans le runbook), `cso` et `qa`. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 
@@ -65,7 +90,9 @@ Avant les premières données réelles : stockage des sauvegardes hors du VPS (D
 
 Décidé par JP le 11.12.2026 (`decisions.md`) : dépôt public sans GitHub Pro (D-005) ; rester chez OVH, en France (D-008) ; nom OVH du VPS en attendant le domaine du client (D-010) ; stockage externe des sauvegardes reporté, mais obligatoire avant les premières données réelles (D-009) ; JP responsable de maintenance pendant le développement et le pilote (D-013) ; VPS dédié et clé SSH dédiée (D-019) ; partage GStack entre projets désactivé (D-004).
 
-Attendu de JP : feu vert pour lancer L1. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
+Proposés par l'agent en L1 (12.12.2026), à valider par JP : D-023 (doublons du répertoire), D-024 (changement d'occupant), D-025 (régie d'un nouvel immeuble), D-026 (formats des pièces jointes), D-027 (journal des coordonnées des personnes), D-028 (envois longs de fichiers), D-029 (nom et logo seulement après la connexion).
+
+Attendu de JP : essai de L1 (T092), validation de D-023 à D-029, feu vert pour L2. Hors Fildeau, la correction de la factory (garde-fou GStack laissé au choix de la personne) est publiée avec l'accord de JP : PR 1 d'`ai-production-starter`, CI verte, fusionnée le 11.12.2026 ; la même correction est déjà dans ce dépôt (`AGENTS.md`, `docs/engineering/bootstrap.md`).
 
 ## État des tests et CI
 
@@ -73,6 +100,8 @@ Attendu de JP : feu vert pour lancer L1. Hors Fildeau, la correction de la facto
 - PR 2, preuves locales (conteneur Linux) : 301 tests verts, couverture 96 % (`apps` et `deploy/bin` ; `fildeau.py` 93 %) ; ruff, Bandit, shellcheck propres ; `docker compose config` et `caddy validate` (image épinglée) valides ; `gh attestation verify` accepte l'image de `main` et refuse un autre commit.
 - PR 3, preuves locales : 312 tests verts, couverture 96,11 % ; ruff et Bandit propres ; CI verte sur la PR (7 contrôles sur 7) puis sur `main` (run 48879939912).
 - PR 4 (documentation seulement) : CI verte sur la PR (7 contrôles sur 7) puis sur `main` (run 48884973288).
+- PR 5 (L1.1) : 486 tests verts, couverture 96 %, 8 parcours E2E en local ; CI verte sur la PR (run 48903245158) puis sur `main` (run 48903506509).
+- PR 6 (L1.2) : 552 tests verts, couverture 96,26 %, 12 parcours E2E en local ; CI verte sur la PR (run 48907246157) puis sur `main` (run 48907531197). Le job `e2e` lance gunicorn en fils d'exécution, comme l'image (D-028).
 - Contrôles du socle sous Windows : les lancer avec `PYTHONUTF8=1` (sinon `test_preflight_has_no_uncaught_error` échoue sur l'encodage de la console : défaut de la factory).
 
 Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.

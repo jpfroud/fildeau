@@ -192,11 +192,11 @@ Détaillée le 12.12.2026 (T065). Deux tranches, une PR chacune, puis un seul d�
 - [x] T087 [US2] Pièces jointes et leur migration selon data-model.md (Attachment.intervention, Attachment.file, Attachment.original_name, Attachment.content_type, Attachment.size, Attachment.sha256, Attachment.kind, Attachment.visible_to_field, Attachment.uploaded_by, Attachment.uploaded_at, Attachment.removed_at, Attachment.removed_by) : contrôle du contenu (PDF, images par Pillow) dans `apps/core/uploads.py`, ajout à la création et sur la fiche, service, visibilité et retrait dans `apps/interventions/views_attachments.py`
 - [x] T088 [US2] Réglages selon data-model.md (SiteSettings.company_name, SiteSettings.logo) dans `apps/core/models.py`, écran `/reglages/` et logo dans `apps/core/views_settings.py`, nom et logo en tête par `apps/core/context_processors.py`
 - [x] T089 [US2] E2E : bon PDF fictif joint à la création puis rendu visible, document retiré, fichier trop lourd ou d'un autre type refusé dans `tests/e2e/test_requests.py` ; réglages (nom et logo en tête, page de connexion neutre) dans le même fichier
-- [ ] T090 [US2] Ouvrir la PR 6, revue GStack (`/gstack-review`), corriger, fusionner quand `CI Success` est vert ; résultat dans `docs/plans/current.md`
+- [x] T090 [US2] Ouvrir la PR 6, revue GStack (`/gstack-review`), corriger, fusionner quand `CI Success` est vert ; résultat dans `docs/plans/current.md`
 
 ### Mise en service de L1
 
-- [ ] T091 [US2] Déployer par le bouton (même image que la CI ; sauvegarde vérifiée et répétition de la migration par `fildeau`) ; vérifier `/healthz` (version) et que les nouveaux écrans répondent, sans lire de données ; passer `LAST_DEPLOYED` à l'état de L1 dans `tests/test_data_intact.py` ; preuves dans `docs/plans/current.md`
+- [x] T091 [US2] Déployer par le bouton (même image que la CI ; sauvegarde vérifiée et répétition de la migration par `fildeau`) ; vérifier `/healthz` (version) et que les nouveaux écrans répondent, sans lire de données ; passer `LAST_DEPLOYED` à l'état de L1 dans `tests/test_data_intact.py` ; preuves dans `docs/plans/current.md`
 - [ ] T092 [US2] Action humaine : JP essaie le parcours de L1 avec son compte Direction et des données d'essai inventées (aucune donnée réelle avant D-009, FR-054 et SC-006), et chronomètre une saisie téléphonique (SC-001) ; ce qu'il faut essayer est listé dans `docs/plans/current.md`
 
 **Checkpoint L1**: demande saisie avec pièces jointes et répertoire alimenté sur le dev partagé, déployée par le bouton après une sauvegarde vérifiée ; JP sait quoi essayer

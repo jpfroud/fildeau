@@ -11,22 +11,33 @@ from django.contrib.auth.models import AnonymousUser
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from apps.directory import services as directory_services
+from apps.interventions.absences import add_absence
 from apps.interventions.access import interventions_visible_to
+from apps.interventions.models import Absence
 from tests import factories
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def sample(bureau):
+def sample(bureau, technicien_b):
     logement = factories.location(floor="1", designation="11")
     occupant = factories.person(name="Occupant Fictif")
     directory_services.record_occupant(
         location=logement, person=occupant, start_date=date(2026, 1, 1), actor=bureau
     )
     intervention = factories.intervention(bureau, location_=logement)
+    absence = add_absence(
+        worker=technicien_b,
+        start_date=date(2026, 12, 14),
+        end_date=date(2026, 12, 14),
+        period="journee",
+        reason="conge",
+        actor=bureau,
+    ).absence
     return {
         "intervention": intervention,
+        "absence": absence,
         "requester": intervention.requester,
         "building": logement.building,
         "location": logement,
@@ -43,6 +54,9 @@ def _get_routes(sample):
         reverse("interventions:update", args=[number]),
         reverse("interventions:plan", args=[number]),
         reverse("planning:week"),
+        reverse("planning:month"),
+        reverse("planning:day"),
+        reverse("planning:absences"),
         reverse("planning:to_plan"),
         reverse("directory:building", args=[sample["building"].pk]),
         reverse("directory:location", args=[sample["location"].pk]),
@@ -63,6 +77,8 @@ def _post_routes(sample):
         reverse("interventions:create"),
         reverse("interventions:update", args=[number]),
         reverse("interventions:plan", args=[number]),
+        reverse("planning:absences"),
+        reverse("planning:absence_remove", args=[sample["absence"].pk]),
         reverse("directory:requester", args=[sample["requester"].pk]),
         reverse("directory:building_update", args=[sample["building"].pk]),
         reverse("directory:location_update", args=[sample["location"].pk]),
@@ -84,6 +100,8 @@ def test_technician_is_refused_everywhere(login_client, technicien, sample):
     sample["intervention"].refresh_from_db()
     assert sample["intervention"].version == 1
     assert not sample["intervention"].assignments.exists()
+    # Ni absence ajoutée, ni absence retirée (FR-021, SC-005).
+    assert list(Absence.objects.values_list("pk", "removed_at")) == [(sample["absence"].pk, None)]
 
 
 @pytest.mark.parametrize("role", ["bureau", "direction"])
@@ -105,6 +123,7 @@ def test_unknown_objects_are_not_found(login_client, bureau):
         reverse("directory:person", args=[999999]),
     ):
         assert client.get(url).status_code == 404, url
+    assert client.post(reverse("planning:absence_remove", args=[999999])).status_code == 404
 
 
 def _namespace_routes(namespace):

@@ -213,7 +213,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .site-nav a[href="/interventions/nouvelle/"] { --icon: var(--i-plus); }
 .site-nav a[href="/interventions/"] { --icon: var(--i-list); }
 .site-nav a[href="/a-planifier/"] { --icon: var(--i-calendar-plus); }
-.site-nav a[href="/planning/"] { --icon: var(--i-calendar); }
+.site-nav a[href="/planning/mois/"] { --icon: var(--i-calendar); }
 .site-nav a[href="/a-reprogrammer/"] { --icon: var(--i-refresh); }
 .site-nav a[href="/a-facturer/"] { --icon: var(--i-receipt); }
 .site-nav a[href="/suivi/"] { --icon: var(--i-chart); }
@@ -756,7 +756,7 @@ dl.details dd { margin: 0; }
 }
 .summary a[href="/a-planifier/"] { --icon: var(--i-calendar-plus); }
 .summary a[href="/interventions/"] { --icon: var(--i-alert); }
-.summary a[href="/planning/"] { --icon: var(--i-calendar); }
+.summary a[href="/planning/jour/"] { --icon: var(--i-calendar); }
 .summary a[href="/a-reprogrammer/"] { --icon: var(--i-refresh); }
 .summary a[href="/a-facturer/"] { --icon: var(--i-receipt); }
 
@@ -793,6 +793,122 @@ table.planning .when { display: block; font-size: 0.9rem; }
   table.planning td.empty { display: none; }
   table.planning td::before { content: attr(data-day); display: block; font-weight: 700; }
   .content > .table-wrap:has(table.planning) { border: 0; background: none; box-shadow: none; }
+}
+
+/* Onglets du planning (FR-005) : Mois, Semaine, Jour, Absences. */
+.tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tabs a:hover { border-color: var(--accent); }
+.tabs a[aria-current="page"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 -3px 0 var(--accent); }
+
+/* Repères des intervenants (FR-009, FR-010, D-073) : couleur claire et texte sombre, jamais la
+   couleur seule. Plein : en intervention ; pointillé : absent. Chaque clé de la palette
+   (apps/interventions/models.py, PlanningColor) a sa ligne ; un test calcule les contrastes. */
+.chip {
+  --chip: var(--muted);
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.35rem;
+  border: 2px solid var(--chip);
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--bg);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.chip--absent { border-style: dashed; background: transparent; color: var(--chip); }
+.chip-name { display: none; }
+.chip--blue { --chip: #8ab8ff; }
+.chip--orange { --chip: #ffb067; }
+.chip--green { --chip: #6fd88f; }
+.chip--pink { --chip: #ff9ec7; }
+.chip--yellow { --chip: #f2d45c; }
+.chip--purple { --chip: #c5a3ff; }
+.chip--teal { --chip: #4fd8c0; }
+.chip--red { --chip: #ff8f85; }
+.chip--lime { --chip: #b8e05a; }
+.chip--indigo { --chip: #a3a8ff; }
+.chip--sand { --chip: #e2c290; }
+.chip--cyan { --chip: #6cd3f5; }
+table.planning th[scope="row"] .chip { margin-right: 0.3rem; }
+
+/* Mois (FR-001 à FR-006) : sept colonnes, toute la case mène au jour ; au téléphone, les
+   initiales, deux par ligne ; au bureau, le nom court. */
+table.month { table-layout: fixed; }
+table.month th, table.month td { padding: 0; border: 1px solid var(--border); text-align: left; }
+table.month thead th { padding: 0.4rem 0.2rem; text-align: center; letter-spacing: 0; text-transform: none; }
+table.month td { height: 1px; vertical-align: top; }
+table.month .day-link {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
+  height: 100%;
+  min-height: 4.75rem;
+  padding: 0.3rem 0.2rem;
+  color: var(--text);
+  font-weight: 400;
+  text-decoration: none;
+}
+table.month .day-link:hover { background: rgba(255, 255, 255, 0.05); }
+table.month .day-number { font-size: 0.9rem; font-weight: 700; }
+table.month .chips { display: flex; flex-wrap: wrap; gap: 2px; }
+table.month .chip { padding: 0 0.15rem; font-size: 0.7rem; }
+table.month .more, table.month .closed-label { color: var(--muted); font-size: 0.72rem; font-weight: 700; }
+table.month td.other { background: var(--bg-deep); }
+table.month td.other .day-number { color: var(--muted); font-weight: 400; }
+table.month td.closed {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.04) 6px 12px);
+}
+table.month td.closed .day-number { color: var(--muted); }
+table.month td.today { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+@media (min-width: 64rem) {
+  table.month .day-link { min-height: 6rem; padding: 0.4rem; }
+  table.month .chips { flex-direction: column; }
+  table.month .chip { padding: 0 0.3rem; font-size: 0.75rem; }
+  table.month .chip-initials { display: none; }
+  table.month .chip-name { display: inline; }
+}
+.legend ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 0.4rem; }
+
+/* Jour (FR-007, FR-017) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant. */
+.appointments, .availability { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.appointments > li, .availability > li {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.appointments > li { border-left: 4px solid var(--accent); }
+.appointments .when { font-weight: 800; }
+.people { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
+.people li, .availability .who { display: inline-flex; align-items: center; gap: 0.4rem; }
+.availability .who { font-weight: 700; }
+.availability ul { margin: 0.35rem 0 0; padding-left: 1.25rem; }
+.availability .available { color: var(--success); font-weight: 700; }
+
+/* Horaires de l'entreprise : un bloc par jour, deux plages. */
+.day-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 1rem; }
+.day-hours > legend { grid-column: 1 / -1; }
+@media (min-width: 48rem) {
+  .day-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Terrain (L3, D-035) : une action par écran, de grandes cibles pour le pouce. */
@@ -893,6 +1009,7 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
     forced-color-adjust: none;
     background-color: CanvasText;
   }
+  .chip { border-color: CanvasText; }
 }
 
 /* Impression : fond blanc et texte noir, sans menu. */
@@ -922,4 +1039,6 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   .page.signed-in { display: block; }
   .site-nav, .account, .skip, .site-header::after { display: none; }
   .site-header, .signed-in .site-header { position: static; height: auto; border: 0; }
+  .chip { border-color: #000000; background: #ffffff; color: #000000; }
+  .tabs { display: none; }
 }

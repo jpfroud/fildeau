@@ -3,6 +3,7 @@
 {% block content %}
   <h1>Réglages de l'entreprise</h1>
   <p class="hint">Le nom et le logo s'affichent en tête des pages, une fois connecté. La page de connexion reste neutre.</p>
+  <p><a class="button secondary" href="{% url 'working_hours' %}">Horaires de l'entreprise</a></p>
   <form method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
     {% if form.errors %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Planning du {{ view.label }}{% endblock %}
+{% block content %}
+  <h1>Planning</h1>
+  {% include "interventions/planning/_tabs.html" %}
+  <nav class="week-nav" aria-label="Jours">
+    {% if view.previous %}<a href="{% url 'planning:day' %}?jour={{ view.previous|date:'Y-m-d' }}">← Jour précédent</a>{% endif %}
+    <strong>{{ view.label|capfirst }}</strong>
+    {% if view.next %}<a href="{% url 'planning:day' %}?jour={{ view.next|date:'Y-m-d' }}">Jour suivant →</a>{% endif %}
+    {% if not view.is_today %}<a href="{% url 'planning:day' %}">Aujourd'hui</a>{% endif %}
+  </nav>
+  {% if view.closed %}<p class="notice">Jour fermé selon les horaires de l'entreprise.</p>{% endif %}
+
+  <section aria-labelledby="rendez-vous">
+    <h2 id="rendez-vous">Rendez-vous</h2>
+    {% if view.visits %}
+      <ol class="appointments">
+        {% for visit in view.visits %}
+          <li>
+            <p><strong class="when">{{ visit.when }}</strong> · <a href="{% url 'interventions:detail' visit.intervention.number %}">{{ visit.intervention.number }}</a>{% if visit.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %} <span class="badge state">{{ visit.intervention.get_status_display }}</span></p>
+            <p class="hint">{{ visit.intervention.location.building.street_line }}</p>
+            <ul class="people">
+              {% for marker in visit.people %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
+            </ul>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="hint">Aucun rendez-vous ce jour.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="disponibilites">
+    <h2 id="disponibilites">Qui est disponible</h2>
+    {% if not view.hours_set %}
+      <p class="notice">Horaires non renseignés : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Saisir les horaires</a>{% else %}La Direction les saisit dans « Réglages ».{% endif %}</p>
+    {% elif not view.tracked %}
+      <p class="notice">Absences non confirmées : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Confirmer dans les réglages</a>{% else %}La Direction le confirme dans « Réglages ».{% endif %}</p>
+    {% endif %}
+    {% if view.workers %}
+      <ul class="availability">
+        {% for worker in view.workers %}
+          <li>
+            <p class="who">{% with marker=worker.marker %}{% include "interventions/planning/_chip.html" %} <strong>{{ marker.name }}</strong>{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}{% endwith %}</p>
+            <ul>
+              {% for line in worker.lines %}
+                <li class="{{ line.kind }}">{% if line.number %}{{ line.text }} · <a href="{% url 'interventions:detail' line.number %}">{{ line.number }}</a>{% else %}{{ line.text }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun intervenant pour le moment : un compte figure ici quand la Direction indique qu'il « intervient sur le terrain ».</p>
+    {% endif %}
+    <p class="actions"><a class="button secondary" href="{% url 'planning:absences' %}?jour={{ view.day|date:'Y-m-d' }}">Ajouter une absence</a></p>
+  </section>
+{% endblock %}

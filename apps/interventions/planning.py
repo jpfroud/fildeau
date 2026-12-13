@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from .access import interventions_assigned_to, worker_note
 from .appointments import NOON, WEEKDAYS, Appointment, AppointmentSlot, long_date, overlapping_days
+from .colors import markers
 from .models import FIELD_OPEN, IN_PLANNING, Assignment, Intervention, Priority, Status
 
 __all__ = ["Appointment", "overlapping_days"]
@@ -143,6 +144,7 @@ class Cell(list):
 class Row:
     worker: object
     cells: list[Cell]
+    marker: object = None  # couleur et initiales en tête de ligne (FR-022 de 002)
 
     @property
     def note(self) -> str:
@@ -201,6 +203,7 @@ def office_week(monday: date, *, today: date | None = None) -> OfficeWeek:
     for assignment in assignments:
         workers.setdefault(assignment.worker_id, assignment.worker)
     cells = {pk: [Cell(day) for day in week.days] for pk in workers}
+    marks = markers(workers.values())
     for assignment in assignments:
         appointment = Appointment.of(assignment.intervention)
         for cell in cells[assignment.worker_id]:
@@ -209,7 +212,7 @@ def office_week(monday: date, *, today: date | None = None) -> OfficeWeek:
     for worker in sorted(workers.values(), key=name_order):
         for cell in cells[worker.pk]:
             cell.sort(key=_order)
-        week.rows.append(Row(worker=worker, cells=cells[worker.pk]))
+        week.rows.append(Row(worker=worker, cells=cells[worker.pk], marker=marks[worker.pk]))
     return week
 
 

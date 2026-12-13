@@ -42,12 +42,18 @@ Proposition de L6 (D-064) : d'abord un **petit lot de stabilisation** issu du pr
 | 4 | Chronométrage avancé : 8 h/jour, durée prévue, chronomètre commun, urgences sans double comptage, validation hebdomadaire | Fiabilise les heures facturables | B-32, B-40, B-41 |
 | 5 | Intégration API bexio (contacts, brouillon de facture) | Évite la double saisie ; demande des accès bexio | B-58 |
 | 6 | Chantiers en plusieurs phases | Gros module ; après stabilisation des dépannages | B-50 |
-| 7 | Congés, absences, jours fériés | Planning réaliste | B-43, B-52 |
+| 7 | Congés, absences, jours fériés — **en partie fait** (lot 002, planning par mois et par jour, 13.12.2026) : absences (congé, formation, autre) et horaires de l'entreprise faits ; restent les jours fériés et les suites ci-dessous | Planning réaliste | B-43, B-52 |
 | 8 | Récurrences (entretiens périodiques) | | B-10 |
 | 9 | Accès sous-traitants | Droits externes à concevoir | B-59 |
 | 10 | Dépôt / gestion des stocks | | B-56 |
 | 11 | Géolocalisation (téléphone ou traceurs) | Questions de vie privée des employés | B-53 |
 | — | Groupes de discussion, Tableaux/Excel, rapport rédigé par IA, thèmes de couleurs, marque blanche / multi-entreprises, applications des stores | À réévaluer selon l'usage réel | B-54, B-55, B-60, B-72, B-73 |
+
+### Suites du planning par mois et par jour (spécification 002, à décider avec le client)
+
+- **Effacement des absences anciennes** : rien n'est effacé aujourd'hui ; durée de conservation à fixer avec le client (question 6 de la spécification, D-075), puis effacement automatique et journalisé.
+- **Choix manuel des couleurs d'un intervenant par la Direction** : aujourd'hui automatique et stable (D-073) ; à faire si le client le demande (question 3).
+- **Horaires par intervenant (temps partiels, jours fixes)** : aujourd'hui une absence ou un jour fermé en tient lieu (D-076).
 
 ## Technique et exploitation (hors fonctionnalités)
 

@@ -19,6 +19,7 @@ Aucun document métier, nom de client, donnée réelle ni détail d'infrastructu
 - Validés : cadrage V1 (D-001), stack (D-002), pièces jointes (D-020), indicateur urgent (D-021), signature après V1 (D-022) ; constitution ratifiée.
 - Spec V1 validée (T064).
 - Autorisations données pour L0, puis étendues par JP à L1 jusqu'à L5, aux mêmes conditions : pousser et ouvrir des PR ; fusionner sur `main` avec la CI verte et une revue GStack faite, protection de `main` comprise ; modifier le VPS (Docker, SSH par clé seulement, pare-feu, mises à jour de sécurité automatiques, volumes, restic ; ne jamais supprimer de données) ; déployer sur le dev partagé (bouton, même image que la CI, sauvegarde d'abord, clé de déploiement dédiée en secret GitHub, aucun coût). Une migration destructive demande toujours son accord explicite, en deux temps.
+- 13.12.2026 : exigence D-071 (déploiements sans interruption) ; exception `deploy-maintenance` approuvée, avec son accord explicite à chaque utilisation ; lot planning lancé (premiers retours du client : vue du mois puis du jour, une couleur par intervenant, absences, horaires), avec le déroulement habituel et aux conditions de L1 à L5.
 
 ## L1 : saisir une demande et alimenter le répertoire (12.12.2026)
 
@@ -214,13 +215,31 @@ Lot court demandé par la session pilote avant le premier essai du client : rend
 
 Lot demandé par la session pilote : mettre en place l'exigence D-071 de JP. Tâche risquée (données, exploitation) : cycle Spec Kit court, ADR-0004 qui révise ADR-0002, tâches T187 à T191.
 
-- **Fonctionnement** (ADR-0004, runbook « Déployer », contrat `ops.md`) : la nouvelle version démarre à côté de l'ancienne (`app-next`), reçoit les requêtes une fois saine, l'ancienne termine ses requêtes et s'arrête, puis `app` repart sur la nouvelle version. Caddy aiguille par fichiers (`state/switch/`), sans rechargement, et retient une requête qui ne joint aucune application. Sauvegarde vérifiée application en marche ; empreintes comparées sur la répétition ; migration incompatible refusée (code 10) sauf `deploy-maintenance`, hors des heures de travail. Retour arrière par la même bascule.
+- **Fonctionnement** (ADR-0004, runbook « Déployer », contrat `ops.md`) : la nouvelle version démarre à côté de l'ancienne (`app-next`), reçoit les requêtes une fois saine, l'ancienne termine ses requêtes et s'arrête, puis `app` repart sur la nouvelle version. Caddy aiguille par fichiers (`state/switch/`), sans rechargement, et retient une requête qui ne joint aucune application. Sauvegarde vérifiée application en marche ; empreintes comparées sur la répétition ; migration incompatible refusée (code 10) sauf `deploy-maintenance`, hors des heures de travail et avec l'accord de JP à chaque fois. Retour arrière par la même bascule.
 - **Preuve sur une instance locale jetable** (Docker dans Docker : Compose du dépôt, registre local, `fildeau` du dépôt ; données fictives) : une ancienne image (`main` avant ce lot) et une nouvelle (ce lot, plus une migration d'essai qui ajoute une colonne facultative, hors Git) ;
   - premier déploiement de l'ancienne : chemin « maintenance » (aucune version en service), 51 s ;
   - puis charge continue pendant 112 s : un lecteur (accueil, liste des demandes), un auteur (formulaire puis envoi d'une « Nouvelle demande » avec un repère unique), `/healthz` toutes les 200 ms ; pendant ce temps, déploiement de la nouvelle image avec sa migration (30 s : `backup=12,rehearsal=6,migrate=2,switch=9`), puis retour arrière (21 s : `backup=12,switch=9`) ;
   - résultat : **0 erreur** sur 879 lectures, 316 formulaires, 316 envois et 539 sondes ; temps de réponse le plus long 0,35 s ; version vue par `/healthz` : nouvelle à 43,9 s, ancienne à 85,2 s ;
   - **aucun envoi perdu** : les 316 envois réussis sont en base, sans doublon.
 - **Tests** : section « État des tests et CI ».
+- **Revue GStack** (`/gstack-review`, inline ; contrôle du contrat réussi) : 2 points informatifs, aucun critique, corrigés dans la PR (`ccbb611`) :
+  - la règle de compatibilité des migrations (CI et déploiement) ignorait les opérations sur la base d'un `SeparateDatabaseAndState` et les colonnes rétrécies (type, longueur, précision, valeur unique) ; complétée et testée ; les contraintes ajoutées restent admises (celles de L2 à L5 portent sur des valeurs nouvelles), noté dans ADR-0004 ;
+  - risque résiduel consigné dans ADR-0004 : une page chargée pile pendant un aiguillage peut s'afficher sans sa feuille de style (nom haché de l'autre version) ; un rechargement suffit.
+  - Relus en plus avant la revue et corrigés avec un test : redéployer à la main la version bloquée par une migration incompatible est refusé, comme le retour arrière ; une page de maintenance restée affichée peut être réparée par `deploy-maintenance` à toute heure (le service est déjà coupé).
+
+### Mise en service de D-071 (13.12.2026, dimanche soir)
+
+Faite et vérifiée par la session du lot (T191), hors des heures de travail.
+
+- PR 17 fusionnée après la revue GStack, commit de fusion `cd2fb4d` (`cd2fb4d70d6cc8e3a3ca5df9c85e26567632b5c4`) ; CI verte sur la PR (run 49152140564) puis sur `main` (CI 49152560533, starter 49152560645).
+- Étape `files` vers 20:20, depuis `main` à `cd2fb4d` : `fildeau`, `deploy-entry`, `compose.yaml`, `caddy/Caddyfile` et `caddy/maintenance.html` installés, dossier `state/switch` créé (`RESULT files ok cd2fb4d…`) ; configuration de Caddy validée avec l'image épinglée.
+- Recréation de Caddy (`fildeau compose up --detach caddy`, 20:22:57, après un essai à blanc qui ne recréait que Caddy) : nouveaux montages en lecture seule (`/etc/caddy`, `/srv/switch`), certificats gardés (mêmes dossiers de données). Sonde externe pendant l'opération : 79 requêtes, toutes en 200, une retardée de 1,2 s.
+- Déploiement par le bouton (`deploy`, run 49152987746, 20:24) : `RESULT deploy ok sha256:01121340a5ae…` (complet : `sha256:01121340a5aee1a4357e48db04f247745e0d9ad136e4fc77599d5a2ea9f8de02`), sauvegarde vérifiée prise application en marche, aucune migration en attente ; durées `pull=6,services=1,backup=14,rehearsal=8,migrate=3,switch=10` (42 s).
+- **Sonde externe** (poste de l'agent, `/healthz` toutes les 200 ms, de 20:24:25 à 20:25:55) : **378 requêtes, toutes en 200**, aucune erreur ni page de maintenance ; médiane 24 ms, la plus lente 446 ms pendant l'aiguillage ; version `e517938` puis `cd2fb4d` à 20:25:35.
+- État vérifié sur le serveur : `app` sur la nouvelle image, `app-next` arrêté proprement (code 0), Caddy et la base en marche ; `current` = `sha256:01121340a5ae…`, `previous` = `sha256:a028533e964f…` (retour arrière possible), pas de `rollback-blocked`, aiguillage vide ; aucun avertissement dans le journal.
+- Vu de l'extérieur, sans lire de données : `/`, `/planning/`, `/a-facturer/` et `/suivi/` renvoient 302 vers `/connexion/?next=…` ; page de connexion et feuille de style en 200.
+- Règle d'attente levée dans `AGENTS.md` : le bouton (`deploy`, `rollback`) sert à toute heure ; restent hors des heures de travail `deploy-maintenance` et toute recréation d'un service à la main.
+- Ce relevé, poussé sur la branche `001-v1-intervention-complete` sans PR, entrera sur `main` avec la prochaine PR.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
@@ -340,7 +359,8 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 4. Premiers essais du client (T092) : V1 prête, avec sa nouvelle apparence (PR 15, section « Apparence »). Ce que JP doit faire lui-même : « Attendu de JP » (section « Décisions et bloquants ») ; points à observer : section « Premiers essais (T092) » et guide du client.
 5. Contrôles du 13.12.2026, faits : test de restauration planifié depuis la copie hors du serveur réussi à 03:30 (19 tables, 12 s) ; scan SEC-08 de la version en service fait à 18:00 UTC, avec environ 15 h de retard comme la veille : 0 faille élevée ou critique.
 6. Propositions facultatives à JP : exercer le retour arrière par le bouton (T178, sans coût) ; restaurer sur un serveur temporaire (T177, avec un coût à accepter par lui).
-7. **Déploiements sans interruption** (D-071, exigence de JP du 13.12.2026) : inscrite dans `AGENTS.md`, la constitution (1.1.0), le runbook et le backlog. Mise en œuvre : ADR-0004, PR 17 (section « Déploiements sans interruption »). Jusqu'à sa mise en service sur le serveur : déployer hors des heures de travail (en semaine avant 7 h ou après 19 h, ou le week-end), sauf correctif urgent ; une livraison prête en journée attend ce créneau.
+7. **Déploiements sans interruption** (D-071, exigence de JP du 13.12.2026) : inscrite dans `AGENTS.md`, la constitution (1.1.0), le runbook et le backlog. Mise en œuvre : ADR-0004, PR 17, **en service depuis le 13.12.2026** (section « Déploiements sans interruption ») : le bouton déploie et revient en arrière à toute heure. Restent hors des heures de travail (en semaine avant 7 h ou après 19 h, ou le week-end) : `deploy-maintenance` et toute recréation d'un service à la main. Exception de `deploy-maintenance` au principe VI approuvée par JP le 13.12.2026, avec son accord à chaque utilisation ; reste la relecture d'ADR-0004 par JP, non bloquante.
+8. **Planning par mois et par jour** (premiers retours du client du 13.12.2026 ; lancement accordé par JP le même jour) : nouvelle fonctionnalité Spec Kit, menée dans sa propre session.
 
 Avant les premières données réelles : copie hors du VPS et restauration testée depuis elle (D-009, SC-006), alertes (FR-054), corrections de sécurité T111 déployées. Tout est fait le 12.12.2026. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 

@@ -2,6 +2,7 @@
 {% block title %}Planning{% endblock %}
 {% block content %}
   <h1>Planning</h1>
+  {% include "interventions/planning/_tabs.html" %}
   <p class="actions"><a class="button secondary" href="{% url 'planning:to_plan' %}">À planifier</a></p>
   {% include "interventions/planning/_week.html" %}
 {% endblock %}

@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 
@@ -52,6 +52,13 @@ class SiteSettings(models.Model):
 
     company_name = models.CharField("nom de l'entreprise", max_length=100)
     logo = models.FileField("logo", max_length=200, blank=True)
+    # db_default : la version encore en service, qui ignore la colonne, crée la ligne sans elle.
+    absences_tracked = models.BooleanField(
+        "absences tenues dans Fildeau",
+        default=False,
+        db_default=False,
+        help_text="La Direction confirme que les absences de l'équipe sont saisies (FR-016).",
+    )
 
     class Meta:
         verbose_name = "réglages"
@@ -67,3 +74,50 @@ class SiteSettings(models.Model):
     def logo_version(self) -> str:
         """Change avec chaque logo (nom généré) : l'adresse du logo peut être gardée en cache."""
         return self.logo.name.rsplit("/", 1)[-1].split(".", 1)[0][:12] if self.logo else ""
+
+
+class WorkingDay(models.Model):
+    """Horaires de l'entreprise pour un jour de la semaine (FR-016, D-076).
+
+    Les sept lignes sont créées au premier enregistrement des horaires ; avant, les horaires
+    ne sont pas renseignés. Un jour sans aucune plage est fermé. Rien n'est prérempli.
+    """
+
+    weekday = models.PositiveSmallIntegerField(
+        "jour de la semaine", primary_key=True, help_text="0 pour lundi, 6 pour dimanche."
+    )
+    morning_start = models.TimeField("début du matin", null=True, blank=True)
+    morning_end = models.TimeField("fin du matin", null=True, blank=True)
+    afternoon_start = models.TimeField("début de l'après-midi", null=True, blank=True)
+    afternoon_end = models.TimeField("fin de l'après-midi", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "horaires d'un jour"
+        verbose_name_plural = "horaires de l'entreprise"
+        ordering = ["weekday"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(weekday__gte=0, weekday__lte=6), name="core_workingday_weekday_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(morning_start__isnull=True, morning_end__isnull=True)
+                | Q(morning_start__isnull=False, morning_end__isnull=False)
+                & Q(morning_start__lt=F("morning_end")),
+                name="core_workingday_morning_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(afternoon_start__isnull=True, afternoon_end__isnull=True)
+                | Q(afternoon_start__isnull=False, afternoon_end__isnull=False)
+                & Q(afternoon_start__lt=F("afternoon_end")),
+                name="core_workingday_afternoon_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(morning_end__isnull=True)
+                | Q(afternoon_start__isnull=True)
+                | Q(afternoon_start__gte=F("morning_end")),
+                name="core_workingday_order_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"jour {self.weekday}"

@@ -43,10 +43,14 @@ OFFICE_ROUTES = [
     ("interventions:list", []),
     ("interventions:create", []),
     ("planning:week", []),
+    ("planning:month", []),
+    ("planning:day", []),
+    ("planning:absences", []),
     ("planning:to_plan", []),
     ("directory:index", []),
     ("accounts:list", []),
     ("site_settings", []),
+    ("working_hours", []),
 ]
 
 

@@ -398,9 +398,11 @@ def test_summary_counts_are_on_the_home_page(office, bureau):
 
 
 def test_office_navigation_links(office):
+    """« Planning » ouvre le mois et la tuile « Aujourd'hui » le jour (002, FR-005, R9)."""
     page = office.get("/").content.decode()
     assert f'href="{reverse("planning:to_plan")}"' in page
-    assert f'href="{reverse("planning:week")}"' in page
+    assert f'href="{reverse("planning:month")}"' in page
+    assert f'href="{reverse("planning:day")}"' in page
 
 
 def test_field_worker_home_is_their_planning(login_client, bureau, technicien):

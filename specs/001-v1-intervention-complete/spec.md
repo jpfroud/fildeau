@@ -22,6 +22,10 @@ Réponses par défaut : l'option recommandée a été appliquée sans attendre J
 - Q: Une courte interruption du service pendant une mise à jour est-elle acceptable ? → A: Oui, moins de 2 minutes, de préférence hors des heures de travail ; pas d'engagement formel de disponibilité pendant le pilote (un seul serveur).
 - Q: Comment nomme-t-on les personnes qui travaillent sur une intervention ? → A: « Intervenant » : tout compte affecté à une intervention, technicien ou membre de la Direction qui intervient sur le terrain ; « Technicien » désigne le rôle et ses restrictions.
 
+### Session 2026-12-13
+
+- Q: Une mise à jour peut-elle encore interrompre le travail ? → A: Non (exigence de JP, D-071) : un déploiement ou un retour arrière ne doit pas interrompre le travail (ni page de maintenance, ni saisie perdue, ni déconnexion). Seule une migration incompatible, exceptionnelle, se déploie hors des heures de travail avec la page de maintenance (ADR-0004). Remplace la réponse du 11.12.2026 sur les interruptions courtes ; voir SC-012.
+
 ## User Scenarios & Testing *(mandatory)*
 
 Les parcours suivent l'ordre des livraisons L0 à L5 du backlog (`docs/plans/backlog.md`) ; L6 (clôture) vérifie l'ensemble. Chaque parcours est démontrable seul, sur une instance locale avec des données fictives ; le dev partagé ne reçoit que de vraies données, à partir du premier usage par le client (T092), jamais de démonstration (US1-7).
@@ -283,7 +287,7 @@ Le bureau exporte une liste filtrée (à facturer, période, demandeur) en fichi
 - **SC-009**: Les exports contiennent exactement les interventions de la liste filtrée (100 % de concordance) et le rapport PDF contient tous les éléments prévus (CA-8).
 - **SC-010**: 0 connexion possible sans chiffrement ; blocage effectif après 5 échecs ; 0 compte partagé (CA-12).
 - **SC-011**: Aucune intervention terminée n'est oubliée dans la facturation pendant le pilote : le rapprochement mensuel entre « À facturer », « Facturée » et les factures bexio ne montre aucun écart non expliqué.
-- **SC-012**: Une mise à jour interrompt le service moins de 2 minutes ; une sauvegarde en échec ou une indisponibilité de plus de 5 minutes est signalée par e-mail au responsable de maintenance (dès la mise en place de la surveillance, avant les premières données réelles).
+- **SC-012**: Une mise à jour ou un retour arrière n'interrompt pas le travail (D-071, ADR-0004 : aucune requête en erreur vue de l'extérieur pendant le déploiement) ; seule une migration incompatible, déployée hors des heures de travail avec la page de maintenance, interrompt le service, moins de 2 minutes ; une sauvegarde en échec ou une indisponibilité de plus de 5 minutes est signalée par e-mail au responsable de maintenance (dès la mise en place de la surveillance, avant les premières données réelles).
 
 ### Correspondance avec le cadrage
 

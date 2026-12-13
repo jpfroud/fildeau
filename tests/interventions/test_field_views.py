@@ -175,7 +175,8 @@ def test_empty_week_says_so(field):
 def test_field_navigation_leads_to_my_planning(field):
     page = field.get("/").content.decode()
     assert f'href="{reverse("field:planning")}"' in page
-    assert f'href="{reverse("planning:week")}"' not in page
+    for name in ("planning:week", "planning:month", "planning:day", "planning:absences"):
+        assert f'href="{reverse(name)}' not in page, name
 
 
 def test_office_accounts_without_field_work_are_refused(login_client, bureau, assigned):

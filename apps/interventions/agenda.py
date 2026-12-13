@@ -1,0 +1,361 @@
+"""Planning du bureau par mois et par jour (US1, US2, FR-001 à FR-008, FR-017, D-072).
+
+Lectures en nombre fixe, comme la semaine : intervenants actifs du terrain, affectations des
+interventions au planning qui touchent la période, absences en vigueur, couleurs, horaires et
+confirmation des absences ; les jours sont parcourus en mémoire. Les jours sont ceux de Zurich.
+Les règles de disponibilité sont dans ``availability`` (fonctions pures).
+"""
+
+import re
+from calendar import monthrange
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+
+from apps.core.working_hours import absences_tracked, company_hours
+
+from . import planning
+from .absences import in_force
+from .appointments import WEEKDAYS, Appointment, long_date
+from .availability import DayAbsence, DayHours, DayWork, Line, lines_for
+from .colors import Marker, markers
+from .models import IN_PLANNING, Assignment, Intervention
+
+MONTHS = (
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+)
+SHORT_WEEKDAYS = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
+# Repères montrés dans une case du mois ; au-delà, « +N » (FR-003).
+MAX_CHIPS = 4
+
+
+def month_from(value, *, today: date | None = None) -> date:
+    """Premier jour du mois demandé (``?mois=AAAA-MM``), sinon du mois en cours (FR-024)."""
+    first = None
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}", value):
+        try:
+            first = date(int(value[:4]), int(value[5:]), 1)
+        except ValueError:
+            first = None
+    if first is None or first.year not in planning.YEARS:
+        first = (today or planning.today()).replace(day=1)
+    return first
+
+
+def day_from(value, *, today: date | None = None) -> date:
+    """Jour demandé (``?jour=AAAA-MM-JJ``), sinon aujourd'hui (FR-024)."""
+    day = None
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        try:
+            day = date.fromisoformat(value)
+        except ValueError:
+            day = None
+    if day is None or day.year not in planning.YEARS:
+        day = today or planning.today()
+    return day
+
+
+def _shift_month(first: date, months: int) -> date | None:
+    """Premier jour d'un autre mois ; None hors des années admises (aucun lien au-delà)."""
+    index = first.year * 12 + first.month - 1 + months
+    shifted = date(index // 12, index % 12 + 1, 1)
+    return shifted if shifted.year in planning.YEARS else None
+
+
+def _within_years(day: date) -> date | None:
+    return day if day.year in planning.YEARS else None
+
+
+def _covered(appointment, start: date, end: date):
+    """Jours d'un rendez-vous ou d'une absence compris entre ``start`` et ``end``."""
+    day = max(start, appointment.start_date)
+    last = min(end, appointment.end_date)
+    while day <= last:
+        yield day
+        day += timedelta(days=1)
+
+
+def _in_planning(start: date, end: date):
+    """Affectations des interventions au planning qui touchent ces jours (statuts de la semaine)."""
+    return Assignment.objects.filter(
+        intervention__status__in=IN_PLANNING,
+        intervention__appointment_start_date__lte=end,
+        intervention__appointment_end_date__gte=start,
+    )
+
+
+def _hours() -> dict[int, DayHours]:
+    """Horaires de chaque jour de la semaine ; vide tant que la Direction ne les a pas saisis."""
+    days = company_hours()
+    if len(days) != 7:
+        return {}
+    return {day.weekday: DayHours.of(day) for day in days}
+
+
+def _by_name(found) -> list[Marker]:
+    return sorted(found, key=lambda marker: planning.name_order(marker.worker))
+
+
+# Mois ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Chip:
+    """Repère d'une case du mois : plein (en intervention) ou en pointillé (absent)."""
+
+    marker: Marker
+    absent: bool = False
+
+    @property
+    def color(self) -> str:
+        return self.marker.color
+
+    @property
+    def initials(self) -> str:
+        return self.marker.initials
+
+    @property
+    def short_name(self) -> str:
+        return self.marker.short_name
+
+
+@dataclass
+class MonthDay:
+    day: date
+    in_month: bool
+    today: bool
+    closed: bool
+    busy: list[Marker] = field(default_factory=list)
+    absent: list[Marker] = field(default_factory=list)
+
+    @property
+    def chips(self) -> list[Chip]:
+        found = [Chip(marker) for marker in self.busy]
+        found += [Chip(marker, absent=True) for marker in self.absent]
+        return found[:MAX_CHIPS]
+
+    @property
+    def more(self) -> int:
+        return max(0, len(self.busy) + len(self.absent) - MAX_CHIPS)
+
+    @property
+    def sentence(self) -> str:
+        """Ce que lit un lecteur d'écran : le jour, puis chaque personne et son état (FR-002)."""
+        head = long_date(self.day) + (", jour fermé" if self.closed else "")
+        details = []
+        if self.busy:
+            details.append("en intervention : " + ", ".join(m.name for m in self.busy))
+        if self.absent:
+            label = "absences : " if len(self.absent) > 1 else "absence : "
+            details.append(label + ", ".join(m.name for m in self.absent))
+        if not details:
+            return f"{head} : aucune intervention ni absence."
+        return f"{head} : {' ; '.join(details)}."
+
+
+@dataclass
+class Month:
+    first: date
+    today: date
+    weeks: list[list[MonthDay]]
+    legend: list[Marker]
+    hours_set: bool
+    weekdays: list[tuple[str, str]] = field(
+        default_factory=lambda: list(zip(SHORT_WEEKDAYS, WEEKDAYS, strict=True))
+    )
+
+    @property
+    def label(self) -> str:
+        return f"{MONTHS[self.first.month - 1]} {self.first.year}"
+
+    @property
+    def previous(self) -> date | None:
+        return _shift_month(self.first, -1)
+
+    @property
+    def next(self) -> date | None:
+        return _shift_month(self.first, 1)
+
+    @property
+    def is_current(self) -> bool:
+        return self.first == self.today.replace(day=1)
+
+    @property
+    def tab_day(self) -> date:
+        """Jour des onglets : aujourd'hui dans le mois en cours, sinon le premier du mois."""
+        return self.today if self.is_current else self.first
+
+
+def month(first: date, *, today: date | None = None) -> Month:
+    """La grille du lundi au dimanche qui couvre le mois, avec les repères de chaque jour."""
+    today = today or planning.today()
+    last = first.replace(day=monthrange(first.year, first.month)[1])
+    start = planning.monday_of(first)
+    end = last + timedelta(days=6 - last.weekday())
+    days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+    busy = {day: set() for day in days}
+    absent = {day: set() for day in days}
+    people = {}
+    for assignment in _in_planning(start, end).select_related("worker", "intervention"):
+        people[assignment.worker_id] = assignment.worker
+        for day in _covered(Appointment.of(assignment.intervention), start, end):
+            busy[day].add(assignment.worker_id)
+    for absence in in_force(start, end):
+        people[absence.worker_id] = absence.worker
+        for day in _covered(absence.span(), start, end):
+            absent[day].add(absence.worker_id)
+    marks = markers(people.values())
+    hours = _hours()
+    weeks = [
+        [
+            MonthDay(
+                day=day,
+                in_month=day.month == first.month,
+                today=day == today,
+                closed=bool(hours) and hours[day.weekday()].closed,
+                busy=_by_name(marks[pk] for pk in busy[day]),
+                # Occupé et absent le même jour (une demi-journée) : un seul repère, plein.
+                absent=_by_name(marks[pk] for pk in absent[day] - busy[day]),
+            )
+            for day in days[index : index + 7]
+        ]
+        for index in range(0, len(days), 7)
+    ]
+    return Month(first, today, weeks, _by_name(marks.values()), hours_set=bool(hours))
+
+
+# Jour ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Visit:
+    """Un rendez-vous du jour, avec ses intervenants (FR-007)."""
+
+    intervention: Intervention
+    when: str
+    people: list[Marker]
+    order: tuple
+
+
+@dataclass(frozen=True)
+class WorkerDay:
+    marker: Marker
+    lines: list[Line]
+
+
+@dataclass
+class DayView:
+    day: date
+    today: date
+    visits: list[Visit]
+    workers: list[WorkerDay]
+    hours_set: bool
+    tracked: bool
+    closed: bool
+
+    @property
+    def label(self) -> str:
+        return long_date(self.day)
+
+    @property
+    def previous(self) -> date | None:
+        return _within_years(self.day - timedelta(days=1))
+
+    @property
+    def next(self) -> date | None:
+        return _within_years(self.day + timedelta(days=1))
+
+    @property
+    def is_today(self) -> bool:
+        return self.day == self.today
+
+    @property
+    def tab_day(self) -> date:
+        return self.day
+
+
+def _work(intervention) -> DayWork:
+    appointment = Appointment.of(intervention)
+    start, end = appointment.minutes()
+    return DayWork(intervention.number, appointment.slot, start, end)
+
+
+def day(day: date, *, today: date | None = None) -> DayView:
+    """Les rendez-vous d'un jour dans l'ordre, puis l'état de chaque intervenant (FR-017)."""
+    today = today or planning.today()
+    assignments = list(
+        _in_planning(day, day).select_related("worker", "intervention__location__building")
+    )
+    absences = list(in_force(day, day))
+    people = {
+        worker.pk: worker
+        for worker in get_user_model().objects.filter(is_active=True, is_field_worker=True)
+    }
+    for item in (*assignments, *absences):
+        people.setdefault(item.worker_id, item.worker)
+    marks = markers(people.values())
+    hours = _hours()
+    day_hours = hours.get(day.weekday()) if hours else None
+    tracked = absences_tracked()
+
+    grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
+    works: dict[int, list[DayWork]] = defaultdict(list)
+    for assignment in assignments:
+        intervention = assignment.intervention
+        grouped.setdefault(intervention.pk, (intervention, []))[1].append(
+            marks[assignment.worker_id]
+        )
+        works[assignment.worker_id].append(_work(intervention))
+    visits = []
+    for intervention, people_of_visit in grouped.values():
+        work = _work(intervention)
+        visits.append(
+            Visit(
+                intervention,
+                work.when,
+                _by_name(people_of_visit),
+                (work.start, work.end, intervention.number),
+            )
+        )
+    visits.sort(key=lambda visit: visit.order)
+
+    offs: dict[int, list[DayAbsence]] = defaultdict(list)
+    for absence in absences:
+        offs[absence.worker_id].append(
+            DayAbsence(absence.period, absence.get_reason_display().lower())
+        )
+    workers = [
+        WorkerDay(
+            marker,
+            lines_for(
+                absences=offs[marker.worker.pk],
+                works=works[marker.worker.pk],
+                hours=day_hours,
+                tracked=tracked,
+                note=marker.note,
+            ),
+        )
+        for marker in _by_name(marks.values())
+    ]
+    return DayView(
+        day=day,
+        today=today,
+        visits=visits,
+        workers=workers,
+        hours_set=bool(hours),
+        tracked=tracked,
+        closed=day_hours is not None and day_hours.closed,
+    )

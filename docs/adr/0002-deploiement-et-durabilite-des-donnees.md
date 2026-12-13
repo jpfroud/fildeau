@@ -1,6 +1,6 @@
 # ADR-0002 — Déploiement et durabilité des données du dev partagé
 
-Statut : accepté pour L0 (fondements validés par JP ; détails de mise en œuvre proposés par l'agent, relecture de JP en attente)
+Statut : accepté pour L0 (fondements validés par JP ; détails de mise en œuvre proposés par l'agent, relecture de JP en attente) ; **à réviser** pour l'exigence D-071 du 13.12.2026 (déploiement sans interruption) : la page de maintenance pendant la sauvegarde, la migration et le démarrage ne la respecte pas
 Date : 2026-12-11 ; auteur : Claude (session de JP) ; fondements : stack D-002 validée par JP le 11.12.2026, décisions D-005, D-009, D-010, D-019 et accords L0 du même jour ; détails revus le 11.12.2026 (revue technique du plan V1)
 
 ## Contexte et contraintes

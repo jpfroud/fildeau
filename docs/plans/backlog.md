@@ -51,6 +51,7 @@ Proposition de L6 (D-064) : d'abord un **petit lot de stabilisation** issu du pr
 
 ## Technique et exploitation (hors fonctionnalités)
 
+- **Déploiement sans interruption (D-071, exigence de JP), en priorité, tôt dans le premier usage** : remplacement progressif de l'application comme un `rollout restart` (nouvelle version saine avant l'arrêt de l'ancienne, arrêt gracieux, Caddy qui retient les requêtes pendant la bascule) ; sauvegarde vérifiée prise application en marche ; migrations compatibles avec la version en service ; contrôle des empreintes sur la répétition ; même chemin pour le retour arrière. Preuve : des requêtes continues (lectures et envois) pendant un déploiement et un retour arrière, sans erreur ni saisie perdue. D'ici là : déployer hors des heures de travail.
 - Double authentification pour Direction et Bureau (avant la production).
 - Préproduction et procédure de reprise des données dev → production avec retour arrière (avant la production).
 - Surveillance de disponibilité et de fraîcheur des sauvegardes ; bilan de maintenance mensuel en langage simple (routine planifiée).

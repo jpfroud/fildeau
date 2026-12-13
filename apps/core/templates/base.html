@@ -19,9 +19,11 @@
     <script src="{% static 'core/field.js' %}" defer></script>
   {% endif %}
 </head>
-<body class="{% if user.is_authenticated %}signed-in{% else %}signed-out{% endif %}">
+<body>
   <a class="skip" href="#contenu">Aller au contenu</a>
   {# Au bureau, menu à gauche ; au téléphone, en haut (D-014). La rubrique ouverte porte aria-current. #}
+  {# Classe sur ce conteneur, pas sur body : hx-boost ne remplace que le contenu de body (par exemple par la connexion, session expirée). #}
+  <div class="page {% if user.is_authenticated %}signed-in{% else %}signed-out{% endif %}">
   <header class="site-header">
     <a class="brand" href="{% url 'home' %}">{% if site_settings.logo %}<span class="brand-logo"><img src="{% url 'site_logo' %}?v={{ site_settings.logo_version }}" alt=""></span>{% else %}<span class="brand-mark" aria-hidden="true"></span>{% endif %}<span class="brand-name">{{ site_settings.company_name|default:"Fildeau" }}</span></a>
     {% if user.is_authenticated %}
@@ -46,7 +48,7 @@
         <span class="who">{{ user.display_name }} · {{ user.get_role_display }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
-          <button type="submit" class="button secondary logout">Se déconnecter</button>
+          <button type="submit" class="button secondary logout"><span class="logout-label">Se déconnecter</span></button>
         </form>
       </div>
     {% endif %}
@@ -61,5 +63,6 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  </div>
 </body>
 </html>

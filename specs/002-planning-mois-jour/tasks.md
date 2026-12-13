@@ -88,9 +88,9 @@
 - [X] T027 E2E `tests/e2e/test_planning_month.py` : téléphone 390×844 puis bureau 1280×800 ; mois, jour, absences, horaires ; axe sur chaque nouvel écran ; aucun défilement horizontal ; technicien refusé ; SC-001 (deux gestes) ; E2E de la semaine (`tests/e2e/test_planning.py:155`) : « Planning » ouvre le mois, puis l'onglet « Semaine », vérifications inchangées (R9) ; mesure de SC-002 (mois et jour en « 4G lente », D-042, avec 10 intervenants et 300 interventions fictives)
 - [X] T028 `/speckit-converge` : chaque FR et SC démontré par un test ou une preuve notée ; écarts corrigés
 - [X] T029 Documents : décisions D-072 à D-077 dans `docs/project/decisions.md` (D-075 : « conservation à fixer avec le client », R4) ; `docs/plans/backlog.md` (B-43, B-52 en partie faits ; nouvelles entrées « Effacement des absences anciennes » (R4), « Choix manuel des couleurs d'un intervenant par la Direction » (R11) et « Horaires par intervenant (temps partiels, jours fixes) » (R12)) ; section du lot et point 8 de « Prochaines étapes » dans `docs/plans/current.md`
-- [ ] T030 Contrôles complets (ruff, Bandit, `manage.py check`, `makemigrations --check`, tests et couverture, contrôles du socle avec `PYTHONUTF8=1`) ; QA dans le navigateur en local, téléphone d'abord, données fictives
-- [ ] T031 Revue GStack du diff (`/gstack-review`) ; constats corrigés avec un test
-- [ ] T032 PR vers `main`, CI verte, fusion ; déploiement par le bouton (sauvegarde d'abord) ; contrôle de l'extérieur (`/healthz`, nouvelles adresses en 302 vers la connexion) ; relevé dans `current.md` ; compte rendu pour JP
+- [X] T030 Contrôles complets (ruff, Bandit, `manage.py check`, `makemigrations --check`, tests et couverture, contrôles du socle avec `PYTHONUTF8=1`) ; QA dans le navigateur en local, téléphone d'abord, données fictives
+- [X] T031 Revue GStack du diff (`/gstack-review`) ; constats corrigés avec un test
+- [X] T032 PR vers `main`, CI verte, fusion ; déploiement par le bouton (sauvegarde d'abord) ; contrôle de l'extérieur (`/healthz`, nouvelles adresses en 302 vers la connexion) ; relevé dans `current.md` ; compte rendu pour JP
 
 ## Dependencies & Execution Order
 

@@ -207,7 +207,7 @@ make_dir() {
 
 create_tree() {
     make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR"
-    for dir in state restore-test; do
+    for dir in state state/switch restore-test; do
         make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR/$dir"
     done
     # Commande et fichiers d'exploitation : lus par deploy, modifiés par root seulement.
@@ -330,13 +330,20 @@ install_files() {
     fi
     make_dir 0750 "root:$DEPLOY_USER" "$ROOT_DIR/bin"
     make_dir 0750 "root:$DEPLOY_USER" "$ROOT_DIR/deploy"
+    # Caddyfile et page de maintenance : un dossier monté dans Caddy (rechargement sans
+    # redémarrage). Aiguillage de la bascule, écrit par fildeau et lu par Caddy (D-071).
+    make_dir 0750 "root:$DEPLOY_USER" "$ROOT_DIR/deploy/caddy"
+    make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR/state/switch"
     # Lu par l'image postgres (utilisateur postgres) à l'initialisation de la base.
     make_dir 0755 root:root "$ROOT_DIR/deploy/db-init"
     copy_file 0750 "root:$DEPLOY_USER" "$src/bin/fildeau.py" "$ROOT_DIR/bin/fildeau" || true
     copy_file 0750 "root:$DEPLOY_USER" "$src/bin/deploy_entry.py" "$ROOT_DIR/bin/deploy-entry" \
         || true
-    for file in compose.yaml Caddyfile maintenance.html; do
-        copy_file 0640 "root:$DEPLOY_USER" "$src/$file" "$ROOT_DIR/deploy/$file" || true
+    copy_file 0640 "root:$DEPLOY_USER" "$src/compose.yaml" "$ROOT_DIR/deploy/compose.yaml" || true
+    for file in Caddyfile maintenance.html; do
+        if copy_file 0640 "root:$DEPLOY_USER" "$src/caddy/$file" "$ROOT_DIR/deploy/caddy/$file"; then
+            log "Caddy : recharger sa configuration (runbook, « Modifier Caddy »)"
+        fi
     done
     for file in "$src"/db-init/*.sh; do
         copy_file 0755 root:root "$file" "$ROOT_DIR/deploy/db-init/${file##*/}" || true

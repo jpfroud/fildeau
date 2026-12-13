@@ -3,7 +3,8 @@
 
 authorized_keys : restrict,command="/srv/fildeau/bin/deploy-entry" <clé publique>
 
-N'accepte que « deploy sha256:<64 hexadécimaux> » ou « rollback » (SSH_ORIGINAL_COMMAND).
+N'accepte que « deploy sha256:<64 hexadécimaux> », suivi ou non de « --maintenance » (migration
+incompatible, D-071), ou « rollback » (SSH_ORIGINAL_COMMAND).
 Les identifiants du registre arrivent sur l'entrée standard (utilisateur puis jeton, une
 ligne chacun), jamais en argument ; la configuration Docker temporaire qui les reçoit est
 supprimée à la fin. La commande fildeau est appelée sans shell (contracts/ops.md).
@@ -25,7 +26,7 @@ from typing import BinaryIO
 
 REGISTRY = "ghcr.io"
 FILDEAU = Path(__file__).resolve().with_name("fildeau")
-ALLOWED = re.compile(r"deploy sha256:[0-9a-f]{64}|rollback")
+ALLOWED = re.compile(r"deploy sha256:[0-9a-f]{64}(?: --maintenance)?|rollback")
 USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
 # Jeton opaque (son format change selon GitHub) : ASCII imprimable sans espace. Il ne passe
 # jamais par un shell ni en argument, seulement sur l'entrée standard de docker login.
@@ -41,7 +42,9 @@ class Refused(Exception):
 
 def parse_command(text: str | None) -> list[str]:
     if text is None or not ALLOWED.fullmatch(text):
-        raise Refused("seulement « deploy sha256:<64 hexadécimaux> » ou « rollback »")
+        raise Refused(
+            "seulement « deploy sha256:<64 hexadécimaux> [--maintenance] » ou « rollback »"
+        )
     return text.split(" ")
 
 

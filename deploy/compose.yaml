@@ -5,6 +5,10 @@
 # Données réelles : uniquement des montages de l'hôte sous /srv/fildeau/data, jamais de
 # volume Docker (le seul volume, /tmp de l'application, ne garde aucune donnée : D-067).
 # Seul Caddy publie des ports (Docker contourne ufw pour les ports publiés).
+#
+# Déploiement sans interruption (D-071, ADR-0004) : la nouvelle version démarre d'abord dans la
+# copie app-next, reçoit les requêtes une fois saine, puis remplace app ; Caddy aiguille selon
+# les fichiers de /srv/fildeau/state/switch.
 
 name: fildeau
 
@@ -13,6 +17,46 @@ x-logging: &logging
   options:
     max-size: "10m"
     max-file: "5"
+
+# Application : mêmes réglages pour app et pour sa copie app-next.
+x-app: &app
+  image: ${FILDEAU_IMAGE:?image fournie par la commande fildeau}
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  environment:
+    # Garde-fous contre toute remise à zéro (FR-018) : fixé ici, jamais dans le .env.
+    FILDEAU_DATA_PROTECTED: "1"
+    FILDEAU_DB_HOST: db
+    FILDEAU_DB_NAME: fildeau
+    FILDEAU_DB_USER: fildeau_app
+    FILDEAU_DB_PASSWORD: ${FILDEAU_APP_DB_PASSWORD:?}
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    DJANGO_ALLOWED_HOSTS: ${FILDEAU_DOMAIN:?}
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://${FILDEAU_DOMAIN:?}
+  volumes:
+    - type: bind
+      source: /srv/fildeau/data/media
+      target: /data/media
+    # Fichiers temporaires (envois de plus de 2,5 Mo, verrou du décodage des photos) : sur le
+    # disque, hors de la limite de mémoire et hors sauvegarde (revue de la PR 14, D-067).
+    - type: volume
+      source: tmp
+      target: /tmp
+  # Limites et droits réduits (revue de sécurité de L6, B4, D-067) : une surcharge de
+  # l'application ne prive ni PostgreSQL ni Caddy de mémoire, et restart la relance si elle
+  # atteint sa limite. Code en lecture seule : seuls /tmp et les pièces jointes s'écrivent.
+  mem_limit: 2g
+  pids_limit: 256
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  # Arrêt propre (D-071) : gunicorn termine les requêtes en cours, envois lents compris (120 s
+  # au plus, Dockerfile) ; Docker ne l'interrompt qu'au-delà.
+  stop_grace_period: 130s
+  networks: [frontend, backend]
+  logging: *logging
 
 services:
   caddy:
@@ -28,13 +72,16 @@ services:
       # FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory dans config/.env
       FILDEAU_ACME_CA: ${FILDEAU_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
     volumes:
+      # Caddyfile et page de maintenance : un dossier, pour qu'un Caddyfile remplacé par
+      # l'étape files se recharge sans redémarrer Caddy (caddy reload).
       - type: bind
-        source: ./Caddyfile
-        target: /etc/caddy/Caddyfile
+        source: ./caddy
+        target: /etc/caddy
         read_only: true
+      # Aiguillage écrit par la commande fildeau (D-071) : next, maintenance.
       - type: bind
-        source: ./maintenance.html
-        target: /srv/maintenance/maintenance.html
+        source: /srv/fildeau/state/switch
+        target: /srv/switch
         read_only: true
       - type: bind
         source: /srv/fildeau/data/caddy/data
@@ -46,40 +93,13 @@ services:
     logging: *logging
 
   app:
-    image: ${FILDEAU_IMAGE:?image fournie par la commande fildeau}
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      # Garde-fous contre toute remise à zéro (FR-018) : fixé ici, jamais dans le .env.
-      FILDEAU_DATA_PROTECTED: "1"
-      FILDEAU_DB_HOST: db
-      FILDEAU_DB_NAME: fildeau
-      FILDEAU_DB_USER: fildeau_app
-      FILDEAU_DB_PASSWORD: ${FILDEAU_APP_DB_PASSWORD:?}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
-      DJANGO_ALLOWED_HOSTS: ${FILDEAU_DOMAIN:?}
-      DJANGO_CSRF_TRUSTED_ORIGINS: https://${FILDEAU_DOMAIN:?}
-    volumes:
-      - type: bind
-        source: /srv/fildeau/data/media
-        target: /data/media
-      # Fichiers temporaires (envois de plus de 2,5 Mo, verrou du décodage des photos) : sur le
-      # disque, hors de la limite de mémoire et hors sauvegarde (revue de la PR 14, D-067).
-      - type: volume
-        source: tmp
-        target: /tmp
-    # Limites et droits réduits (revue de sécurité de L6, B4, D-067) : une surcharge de
-    # l'application ne prive ni PostgreSQL ni Caddy de mémoire, et restart la relance si elle
-    # atteint sa limite. Code en lecture seule : seuls /tmp et les pièces jointes s'écrivent.
-    mem_limit: 2g
-    pids_limit: 256
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    read_only: true
-    networks: [frontend, backend]
-    logging: *logging
+    <<: *app
+
+  # Copie de l'application pendant un déploiement ou un retour arrière (D-071) : démarrée et
+  # arrêtée par la commande fildeau seulement (profil : jamais lancée par un simple « up »).
+  app-next:
+    <<: *app
+    profiles: [rollout]
 
   db:
     image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
@@ -112,6 +132,6 @@ networks:
     internal: true
 
 volumes:
-  # /tmp de l'application, créé par « fildeau compose up --detach app » : fichiers temporaires
-  # seulement, jamais sauvegardé, sans perte s'il est recréé.
+  # /tmp de l'application, créé au premier démarrage de app : fichiers temporaires seulement,
+  # jamais sauvegardé, sans perte s'il est recréé.
   tmp: {}

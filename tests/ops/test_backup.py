@@ -1,10 +1,21 @@
-"""Commandes fildeau backup et restore-test (T049) : docker et restic simulés."""
+"""Commandes fildeau backup et restore-test (T049) : docker et restic simulés.
+
+Sauvegarde application en marche (D-071, ADR-0004) : manifeste des tables tiré du dump, sur
+une base temporaire ; fichiers comparés avant le dump et après l'instantané.
+"""
 
 import json
 
 import pytest
 
-from tests.ops.fakes import MANIFEST, assert_in_order, changed, result_line, run
+from tests.ops.fakes import (
+    MANIFEST,
+    assert_in_order,
+    changed,
+    files_changed,
+    result_line,
+    run,
+)
 
 MONITOR = "https://surveillance.exemple.test/ping/fildeau"
 
@@ -15,20 +26,22 @@ def set_monitor(root, url):
     env.write_text(content, encoding="utf-8")
 
 
-def calls_for(server, operation):
-    return [call for call, op in zip(server.calls, server.ops, strict=True) if op == operation]
-
-
 def test_backup_is_one_verified_snapshot_with_retention(in_service, server_root, capsys):
     assert run("backup", server=in_service) == 0
     assert in_service.ops.count("restic-backup") == 1
     assert_in_order(
         in_service.ops,
         [
-            "fingerprint", "dump", "check-dump", "restic-backup", "fingerprint",
-            "restic-ls", "restic-dump", "check-dump", "restic-forget",
+            # Empreinte des fichiers, dump contrôlé, base temporaire et manifeste de ses tables.
+            "fingerprint", "dump", "check-dump", "temp-db", "temp-restore", "temp-fingerprint",
+            # Instantané, fichiers inchangés, relecture, rétention ; base temporaire arrêtée.
+            "restic-backup", "fingerprint", "restic-ls", "restic-dump", "check-dump",
+            "restic-forget", "temp-stop", "network-rm",
         ],
     )  # fmt: skip
+    # L'application n'est jamais arrêtée pour sauvegarder.
+    assert {"stop-app", "stop-both"}.isdisjoint(in_service.ops)
+    assert list((server_root / "restore-test").iterdir()) == []
     staging = server_root / "backups" / "staging"
     backup = in_service.call_for("restic-backup")
     for path in (
@@ -49,22 +62,38 @@ def test_backup_is_one_verified_snapshot_with_retention(in_service, server_root,
     assert result_line(capsys).startswith("RESULT backup ok snap1 offsite=none durations=backup=")
 
 
-def test_data_changed_during_the_backup_is_saved_again(in_service):
-    in_service.manifests = [MANIFEST, changed(MANIFEST, accounts_user=3)] + [
-        changed(MANIFEST, accounts_user=3)
-    ] * 2
+def test_files_changed_during_the_backup_are_saved_again(in_service):
+    """Pièce jointe ajoutée ou supprimée pendant la sauvegarde : instantané écarté, nouvel essai."""
+    in_service.manifests = [MANIFEST] + [files_changed(MANIFEST)] * 3
     assert run("backup", server=in_service) == 0
     assert in_service.ops.count("restic-backup") == 2
-    discarded, retention = calls_for(in_service, "restic-forget")
+    discarded, retention = in_service.calls_for("restic-forget")
     assert discarded[-2:] == ["forget", "snap1"]
     assert "--prune" in retention
+    # Une base temporaire par essai, chacune arrêtée.
+    assert in_service.ops.count("temp-db") == in_service.ops.count("temp-stop") == 2
+    manifest = json.loads(in_service.backed_up["snap2"]["manifest"])
+    assert manifest["files"] == files_changed(MANIFEST)["files"]
+
+
+def test_database_writes_during_the_backup_need_no_new_attempt(in_service):
+    """Application en marche : le manifeste des tables vient du dump lui-même, pas de la base
+    vivante qui continue de changer."""
+    in_service.manifests = [MANIFEST, changed(MANIFEST, accounts_user=3)]
+    in_service.temp_manifests = [changed(MANIFEST, accounts_user=7)]
+    assert run("backup", server=in_service) == 0
+    assert in_service.ops.count("restic-backup") == 1
+    manifest = json.loads(in_service.backed_up["snap1"]["manifest"])
+    assert manifest["tables"]["accounts_user"] == 7
+    assert manifest["files"] == MANIFEST["files"]
 
 
 def test_three_changing_backups_fail(in_service, capsys):
-    in_service.manifests = [changed(MANIFEST, accounts_user=n) for n in range(6)]
+    in_service.manifests = [files_changed(MANIFEST, count) for count in range(1, 7)]
     assert run("backup", server=in_service) == 6
     assert in_service.ops.count("restic-backup") == 3
-    assert all("--prune" not in call for call in calls_for(in_service, "restic-forget"))
+    assert all("--prune" not in call for call in in_service.calls_for("restic-forget"))
+    assert in_service.ops.count("temp-stop") == 3
     assert "RESULT backup failed step=backup" in capsys.readouterr().out
 
 
@@ -86,6 +115,9 @@ def test_restic_failure_deletes_nothing_else(in_service, server_root):
     assert (server_root / "data" / "media" / "devis.pdf").exists()
     assert (server_root / "config" / ".env").exists()
     assert list((server_root / "backups" / "staging").iterdir()) == []
+    # Base temporaire et dossier de travail nettoyés.
+    assert "temp-stop" in in_service.ops
+    assert list((server_root / "restore-test").iterdir()) == []
 
 
 def test_snapshot_without_manifest_is_not_verified(in_service):
@@ -143,7 +175,7 @@ def test_restore_test_compares_the_restored_data_with_the_manifest(in_service, s
     # SC-006 : chaque étape chronométrée, puis la durée totale.
     for step in ("restore=", "database=", "app=", "check=", "restore-test="):
         assert step in line
-    check = in_service.call_for("temp-fingerprint")
+    check = in_service.calls_for("temp-fingerprint")[-1]
     assert check[check.index("--network") + 1].startswith("fildeau-temp-")
     assert any(arg.endswith(":/data/media:ro") for arg in check)
     # Restauration à part : ni arrêt, ni migration, ni dump de la vraie base.
@@ -196,7 +228,7 @@ def test_restored_application_that_never_answers_fails(in_service, server_root):
     assert run("backup", server=in_service) == 0
     in_service.unhealthy = True
     assert run("restore-test", server=in_service) == 6
-    assert in_service.ops.count("temp-stop") == 2
+    assert in_service.ops[in_service.index("restic-restore") :].count("temp-stop") == 2
     assert list((server_root / "restore-test").iterdir()) == []
 
 

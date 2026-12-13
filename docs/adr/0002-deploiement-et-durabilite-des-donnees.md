@@ -1,6 +1,6 @@
 # ADR-0002 — Déploiement et durabilité des données du dev partagé
 
-Statut : accepté pour L0 (fondements validés par JP ; détails de mise en œuvre proposés par l'agent, relecture de JP en attente) ; **à réviser** pour l'exigence D-071 du 13.12.2026 (déploiement sans interruption) : la page de maintenance pendant la sauvegarde, la migration et le démarrage ne la respecte pas
+Statut : accepté pour L0 (fondements validés par JP ; détails de mise en œuvre proposés par l'agent, relecture de JP en attente) ; **révisé par ADR-0004** le 13.12.2026 pour l'exigence D-071 (déploiement et retour arrière sans interruption) : la séquence de déploiement ci-dessous (arrêt des écritures, empreintes sur la vraie base) n'est plus suivie que par `fildeau deploy --maintenance` ; le reste est inchangé
 Date : 2026-12-11 ; auteur : Claude (session de JP) ; fondements : stack D-002 validée par JP le 11.12.2026, décisions D-005, D-009, D-010, D-019 et accords L0 du même jour ; détails revus le 11.12.2026 (revue technique du plan V1)
 
 ## Contexte et contraintes
@@ -19,7 +19,7 @@ Le dev partagé reçoit des données réelles durables dès le premier jour : ja
 - Une image unique par commit, construite et scannée en CI, publiée sur GHCR depuis `main` avec attestation de provenance, déployée **par digest** via un bouton (workflow manuel) qui vérifie `CI Success` et l'attestation.
 - Connexion du workflow au VPS par une clé dédiée limitée à une commande forcée (`deploy-entry`).
 - Données PostgreSQL, fichiers et état Caddy en montages de l'hôte sous `/srv/fildeau/data/` (PostgreSQL 18 monté sur `/var/lib/postgresql`, nouvel emplacement de l'image) ; aucun volume Docker, vérifié par un test CI du fichier Compose et avant chaque déploiement.
-- Avant chaque déploiement : répétition des migrations sur une copie, arrêt des écritures, sauvegarde restic vérifiée, empreintes avant/après (comptages et SHA-256, sans lire les données), retour à la version précédente si le contrôle de santé échoue.
+- Avant chaque déploiement : répétition des migrations sur une copie, arrêt des écritures, sauvegarde restic vérifiée, empreintes avant/après (comptages et SHA-256, sans lire les données), retour à la version précédente si le contrôle de santé échoue. Depuis ADR-0004 : sauvegarde application en marche, empreintes comparées sur la copie, bascule sans arrêt ; arrêt des écritures seulement pour une migration incompatible (`--maintenance`).
 - Garde-fous : marqueur de données protégées ; commandes Django `flush`, `seed_demo` et migrations arrière refusées ; enveloppe `fildeau compose` ; migrations destructives ou incompatibles avec la version précédente bloquées en CI sauf accord explicite. L'exploitation passe par une seule commande `fildeau` (Python, bibliothèque standard).
 - Sauvegardes : restic chiffré local en L0 ; copie hors du serveur obligatoire avant les premières données réelles (D-009).
 

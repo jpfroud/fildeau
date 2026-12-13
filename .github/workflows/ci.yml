@@ -63,6 +63,8 @@ jobs:
           compose=(docker compose --project-name fildeau --file deploy/compose.yaml
             --env-file "$RUNNER_TEMP/deploy.env")
           "${compose[@]}" config --quiet
+          # Copie app-next du déploiement sans interruption (profil rollout, D-071).
+          "${compose[@]}" --profile rollout config --quiet
           caddy="$("${compose[@]}" config --format json \
             | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["caddy"]["image"])')"
           # Docker Hub dépasse parfois son délai : trois essais pour l'image épinglée.
@@ -71,7 +73,7 @@ jobs:
             if [ "$attempt" = 3 ]; then exit 1; fi
             sleep $((20 * attempt))
           done
-          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+          docker run --rm -v "$PWD/deploy/caddy:/etc/caddy:ro" \
             -e FILDEAU_DOMAIN=fildeau.exemple.test \
             -e FILDEAU_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory \
             "$caddy" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

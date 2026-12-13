@@ -8,6 +8,11 @@ docs/operations/runbook.md). Tourne sous l'utilisateur deploy, bibliothèque sta
 seulement (Python 3.12+). Chaque sous-commande journalise (journalctl -t fildeau), sort avec
 un code non nul en cas d'échec et termine par une ligne RESULT. Aucune valeur propre au
 serveur dans ce fichier : le domaine et les secrets sont dans config/.env, sur le serveur.
+
+Déploiement et retour arrière sans interruption (D-071, ADR-0004) : sauvegarde vérifiée prise
+application en marche, répétition de la migration sur une copie de la base, migration
+compatible appliquée pendant que l'ancienne version tourne, puis remplacement progressif par
+la copie app-next ; Caddy aiguille les requêtes selon les fichiers de state/switch.
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+import zoneinfo
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -35,6 +41,19 @@ from pathlib import Path
 
 IMAGE_REPOSITORY = "ghcr.io/jpfroud/fildeau"
 PROJECT = "fildeau"
+# Copie de l'application pendant une bascule (deploy/compose.yaml, D-071).
+NEXT_SERVICE = "app-next"
+# Fichiers d'aiguillage lus par Caddy à chaque requête (state/switch, monté sur /srv/switch).
+SWITCH_NEXT = "next"
+SWITCH_MAINTENANCE = "maintenance"
+SWITCH_MOUNT = "/srv/switch"
+# Après une bascule, laisse partir les requêtes déjà aiguillées vers l'ancienne version
+# avant de l'arrêter (comme le délai preStop d'un rollout restart).
+DRAIN_DELAY = 2
+# Maintenance explicite (migration incompatible) : jamais pendant les heures de travail du
+# client, du lundi au vendredi de 7 h à 19 h, heure suisse (D-071).
+TIMEZONE = "Europe/Zurich"
+WORK_HOURS = (7, 19)
 # Seul volume Docker admis : /tmp de l'application, fichiers temporaires sans donnée durable
 # (revue de la PR 14, D-067). Les données restent des montages de l'hôte.
 TEMPORARY_DIR = "/tmp"  # dossier du conteneur  # noqa: S108  # nosec B108
@@ -72,6 +91,7 @@ BACKUP_FAILED = 6
 MIGRATION_FAILED = 7
 UNHEALTHY = 8
 OFFSITE_FAILED = 9
+INCOMPATIBLE = 10
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le domaine autorisé.
@@ -177,6 +197,13 @@ class System:
 
     def now(self) -> float:
         return time.monotonic()
+
+    def local_time(self) -> datetime | None:
+        """Heure suisse (heures de travail du client) ; None si le fuseau est introuvable."""
+        try:
+            return datetime.now(zoneinfo.ZoneInfo(TIMEZONE))
+        except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+            return None
 
     def log(self, message: str) -> None:
         emit(f"{datetime.now().astimezone():%Y-%m-%d %H:%M:%S} {message}", sys.stderr)
@@ -310,6 +337,10 @@ class Ops:
     @property
     def state_dir(self) -> Path:
         return self.root / "state"
+
+    @property
+    def switch_dir(self) -> Path:
+        return self.state_dir / "switch"
 
     @property
     def media_dir(self) -> Path:
@@ -455,15 +486,31 @@ class Ops:
             raise OpsError(REFUSED, f"état illisible : state/{name}")
         return value
 
+    def write_state_value(self, name: str, value: str) -> None:
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        temporary = self.state_dir / f".{name}.tmp"
+        temporary.write_text(value + "\n", encoding="utf-8")
+        os.replace(temporary, self.state_dir / name)
+
     def write_state(self, current: str, previous: str | None) -> None:
         """Seul propriétaire du digest en service ; écrit seulement après un succès."""
-        self.state_dir.mkdir(parents=True, exist_ok=True)
         for name, value in (("previous", previous), ("current", current)):
-            if value is None:
-                continue
-            temporary = self.state_dir / f".{name}.tmp"
-            temporary.write_text(value + "\n", encoding="utf-8")
-            os.replace(temporary, self.state_dir / name)
+            if value is not None:
+                self.write_state_value(name, value)
+
+    def switch_on(self, name: str) -> bool:
+        return (self.switch_dir / name).is_file()
+
+    def set_switch(self, name: str, on: bool) -> None:
+        """Aiguillage de Caddy (D-071) : fichier lu à chaque requête, effet immédiat."""
+        path = self.switch_dir / name
+        if on:
+            self.switch_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"{datetime.now().astimezone():%Y-%m-%d %H:%M:%S}\n", encoding="utf-8")
+            self.log(f"aiguillage : {name}")
+        elif path.exists():
+            path.unlink()
+            self.log(f"aiguillage : {name} retiré")
 
     def check_environment(self) -> None:
         if not self.marker.is_file():
@@ -507,6 +554,40 @@ class Ops:
         if current is None:
             raise OpsError(REFUSED, "aucune version en service : déployer d'abord")
         return current
+
+    def check_proxy(self) -> None:
+        """Caddy doit lire l'aiguillage (state/switch) : sinon une bascule couperait le service."""
+        ids = self.docker(
+            "ps", "--quiet",
+            "--filter", f"label=com.docker.compose.project={PROJECT}",
+            "--filter", "label=com.docker.compose.service=caddy",
+            code=REFUSED,
+        ).stdout.split()  # fmt: skip
+        destinations: list[str] = []
+        if ids:
+            destinations = self.docker(
+                "inspect", "--format", "{{range .Mounts}}{{println .Destination}}{{end}}", *ids,
+                code=REFUSED,
+            ).stdout.split()  # fmt: skip
+        if SWITCH_MOUNT not in destinations:
+            raise OpsError(
+                REFUSED,
+                "Caddy ne lit pas l'aiguillage (state/switch) : appliquer l'étape files, puis "
+                "« fildeau compose up --detach caddy » hors des heures de travail (runbook)",
+            )
+
+    def check_off_hours(self) -> None:
+        """--maintenance : jamais pendant les heures de travail du client (D-071)."""
+        now = self.system.local_time()
+        if now is None:
+            raise OpsError(REFUSED, f"fuseau {TIMEZONE} introuvable : maintenance refusée")
+        start, end = WORK_HOURS
+        if now.weekday() < 5 and start <= now.hour < end:
+            raise OpsError(
+                REFUSED,
+                f"maintenance refusée pendant les heures de travail (du lundi au vendredi, de "
+                f"{start} h à {end} h, heure suisse) : relancer après {end} h ou le week-end",
+            )
 
     # --- Images, empreintes, base ---------------------------------------------------------
 
@@ -639,12 +720,22 @@ class Ops:
         command: Sequence[str],
         code: int,
         media: Path | None = None,
+        check: bool = True,
     ) -> Result:
         """Lance l'image de l'application contre une base temporaire, jamais la base réelle."""
         args = ["run", "--rm", *self.temporary_app_options(database, work)]
         if media is not None:
             args += ["--volume", f"{media}:/data/media:ro"]
-        return self.docker(*args, image_ref(digest), *command, code=code)
+        return self.docker(*args, image_ref(digest), *command, code=code, check=check)
+
+    def temporary_fingerprint(
+        self, digest: str, database: TemporaryDatabase, work: Path, code: int
+    ) -> dict:
+        """Manifeste des tables d'une base temporaire (sans les fichiers, non montés)."""
+        output = self.run_app(
+            digest, database, work, ["python", "manage.py", "data_fingerprint"], code
+        ).stdout
+        return parse_manifest(output, code)
 
     def temporary_app_options(self, database: TemporaryDatabase, work: Path) -> list[str]:
         env_file = work / "app.env"
@@ -695,18 +786,22 @@ class Ops:
                 raise OpsError(code, "application restaurée : /healthz ne répond pas")
             self.system.sleep(3)
 
-    def wait_healthy(self, digest: str, version: str, code: int = UNHEALTHY) -> None:
+    def serves(self, digest: str, version: str, service: str = "app") -> bool:
+        """Un appel à /healthz dans le conteneur du service : la version attendue répond-elle ?"""
         domain = self.server_settings().get("FILDEAU_DOMAIN", "")
+        result = self.compose(
+            "exec", "-T", service, "python", "-c", HEALTH_SCRIPT, domain,
+            digest=digest, code=UNHEALTHY, check=False,
+        )  # fmt: skip
+        return result.returncode == 0 and is_healthy(result.stdout, version)
+
+    def wait_healthy(self, digest: str, version: str, service: str = "app") -> None:
         deadline = self.system.now() + HEALTH_TIMEOUT
-        while True:
-            result = self.compose(
-                "exec", "-T", "app", "python", "-c", HEALTH_SCRIPT, domain,
-                digest=digest, code=code, check=False,
-            )  # fmt: skip
-            if result.returncode == 0 and is_healthy(result.stdout, version):
-                return
+        while not self.serves(digest, version, service):
             if self.system.now() >= deadline:
-                raise OpsError(code, f"/healthz ne répond pas avec la version {version}")
+                raise OpsError(
+                    UNHEALTHY, f"{service} : /healthz ne répond pas avec la version {version}"
+                )
             self.system.sleep(3)
 
     # --- Sauvegarde ----------------------------------------------------------------------
@@ -745,8 +840,18 @@ class Ops:
         self.restic("dump", snapshot, str(self.staging / "fildeau.dump"), stdout_path=verify)
         self.check_dump(verify, digest, BACKUP_FAILED)
 
-    def backup(self, digest: str, tag: str | None = None) -> tuple[str, dict]:
-        """Sauvegarde vérifiée ; renvoie l'instantané et le manifeste M1 (« avant »)."""
+    def backup(
+        self, digest: str, tag: str | None, *, stack: contextlib.ExitStack, work: Path
+    ) -> tuple[str, dict, TemporaryDatabase]:
+        """Sauvegarde vérifiée, application en marche (D-071, ADR-0004).
+
+        Le dump est cohérent par lui-même (pg_dump) : le manifeste de ses tables est calculé sur
+        une base temporaire restaurée de ce dump, ce qui prouve aussi qu'il se restaure. Les
+        fichiers ne se figent pas : leur empreinte est prise avant le dump et reprise après
+        l'instantané ; si elle a changé (pièce jointe ajoutée ou supprimée), l'instantané est
+        écarté et la sauvegarde recommence. Renvoie l'instantané, son manifeste et la base
+        temporaire, laissée ouverte pour la répétition et fermée avec stack.
+        """
         if tag is not None and not TAG.fullmatch(tag):
             raise OpsError(REFUSED, "étiquette non valide (lettres, chiffres, . _ -)")
         self.staging.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -754,24 +859,30 @@ class Ops:
         manifest_path = self.staging / "manifest.json"
         try:
             for attempt in range(1, BACKUP_ATTEMPTS + 1):
-                before = self.fingerprint(digest, BACKUP_FAILED)
+                files = self.fingerprint(digest, BACKUP_FAILED)["files"]
                 self.dump_database(dump, digest, BACKUP_FAILED)
-                manifest_path.write_text(
-                    json.dumps(before, sort_keys=True, indent=2) + "\n", encoding="utf-8"
-                )
-                snapshot = self.snapshot(tag, [dump, manifest_path])
-                after = self.fingerprint(digest, BACKUP_FAILED)
-                if not compare_manifests(before, after):
-                    self.verify_snapshot(snapshot, digest)
-                    self.restic("forget", "--tag", PROJECT, *RETENTION, "--prune")
-                    return snapshot, before
-                self.log(
-                    f"données modifiées pendant la sauvegarde (essai {attempt}/{BACKUP_ATTEMPTS}) :"
-                    f" instantané {snapshot} écarté"
-                )
-                self.restic("forget", snapshot)
+                with contextlib.ExitStack() as attempt_stack:
+                    database = attempt_stack.enter_context(
+                        self.temporary_database(dump, digest, work, BACKUP_FAILED)
+                    )
+                    tables = self.temporary_fingerprint(digest, database, work, BACKUP_FAILED)
+                    manifest = {**tables, "files": files}
+                    manifest_path.write_text(
+                        json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+                    )
+                    snapshot = self.snapshot(tag, [dump, manifest_path])
+                    if self.fingerprint(digest, BACKUP_FAILED)["files"] == files:
+                        self.verify_snapshot(snapshot, digest)
+                        self.restic("forget", "--tag", PROJECT, *RETENTION, "--prune")
+                        stack.enter_context(attempt_stack.pop_all())
+                        return snapshot, manifest, database
+                    self.log(
+                        f"fichiers modifiés pendant la sauvegarde (essai {attempt}/"
+                        f"{BACKUP_ATTEMPTS}) : instantané {snapshot} écarté"
+                    )
+                    self.restic("forget", snapshot)
             raise OpsError(
-                BACKUP_FAILED, f"données modifiées pendant la sauvegarde ({BACKUP_ATTEMPTS} essais)"
+                BACKUP_FAILED, f"fichiers modifiés pendant la sauvegarde ({BACKUP_ATTEMPTS} essais)"
             )
         finally:
             for name in ("fildeau.dump", "manifest.json", "verify.dump"):
@@ -782,8 +893,12 @@ class Ops:
         self.check_environment()
         with self.locked():
             digest = self.require_current()
-            with self.step("backup"):
-                snapshot, _ = self.backup(digest, tag)
+            with (
+                self.step("backup"),
+                self.workspace("sauvegarde") as work,
+                contextlib.ExitStack() as stack,
+            ):
+                snapshot, _, _ = self.backup(digest, tag, stack=stack, work=work)
             self.log(f"instantané local {snapshot} vérifié")
             if self.offsite_settings() is None:
                 self.log("copie hors du serveur non configurée (D-009) : fildeau offsite-setup")
@@ -919,32 +1034,162 @@ class Ops:
 
     # --- Déploiement ---------------------------------------------------------------------
 
-    def stop_app(self, digest: str, code: int) -> None:
-        # Caddy sert alors la page de maintenance.
-        self.compose("stop", "app", digest=digest, code=code)
+    def start_services(self, digest: str, code: int) -> None:
+        """Base et Caddy démarrés s'ils sont arrêtés, jamais recréés par une opération (D-071).
+
+        Un changement de leur configuration s'applique à part, hors des heures de travail.
+        """
+        self.compose(
+            "up", "--detach", "--wait", "--wait-timeout", WAIT_TIMEOUT, "--no-recreate",
+            "db", "caddy", digest=digest, code=code,
+        )  # fmt: skip
+
+    def prepare_services(self, current: str | None, running: str, *, maintenance: bool) -> bool:
+        """Base et Caddy en marche, aiguillage lu par Caddy ; renvoie True si en maintenance."""
+        self.start_services(running, UNHEALTHY)
+        self.check_proxy()
+        in_maintenance = self.switch_on(SWITCH_MAINTENANCE)
+        if in_maintenance and not maintenance:
+            raise OpsError(
+                REFUSED, "page de maintenance active (state/switch/maintenance) : suivre le runbook"
+            )
+        if current is not None and not in_maintenance and self.switch_on(SWITCH_NEXT):
+            self.log("bascule précédente inachevée : version en service remise d'abord")
+            self.restore_service(current, current)
+        return in_maintenance
 
     def restore_service(self, current: str | None, fallback: str) -> None:
-        """Après un échec : version en service remise, ou maintenance s'il n'y en a pas."""
+        """La version en service sert seule (app, sans aiguillage), comme avant l'opération.
+
+        Sans version en service (premier déploiement) : page de maintenance.
+        """
         if current is None:
             self.log("aucune version précédente : le service reste en maintenance")
-            self.compose("stop", "app", digest=fallback, code=UNHEALTHY, check=False)
+            self.set_switch(SWITCH_MAINTENANCE, True)
+            self.compose("stop", "app", NEXT_SERVICE, digest=fallback, code=UNHEALTHY)
             return
-        result = self.compose(
-            "up", "--detach", "--no-deps", "app", digest=current, code=UNHEALTHY, check=False
+        version = self.pull(current)
+        if not self.serves(current, version):
+            self.compose(
+                "up", "--detach", "--no-deps", "--force-recreate", "app",
+                digest=current, code=UNHEALTHY,
+            )  # fmt: skip
+            self.wait_healthy(current, version)
+        self.set_switch(SWITCH_NEXT, False)
+        self.system.sleep(DRAIN_DELAY)
+        self.compose("stop", NEXT_SERVICE, digest=current, code=UNHEALTHY)
+        self.log(f"version en service remise : {current}")
+
+    def recover(self, current: str | None, fallback: str) -> bool:
+        """Après un échec : remise en service, sans masquer l'erreur d'origine."""
+        try:
+            self.restore_service(current, fallback)
+        except OpsError as error:
+            self.log(f"ÉCHEC de la remise en service : {error} ; suivre le runbook")
+            return False
+        return True
+
+    def rollout(self, digest: str, version: str) -> None:
+        """Remplacement progressif, comme un rollout restart (D-071, ADR-0004).
+
+        La copie app-next démarre avec la version visée ; saine, elle reçoit les requêtes
+        (state/switch/next) et app s'arrête après ses requêtes en cours. app redémarre avec la
+        même version ; saine, elle reprend les requêtes et app-next s'arrête à son tour. Une
+        requête qui arrive pendant un passage est retenue et renvoyée par Caddy.
+        """
+        self.compose(
+            "up", "--detach", "--no-deps", "--force-recreate", NEXT_SERVICE,
+            digest=digest, code=UNHEALTHY,
+        )  # fmt: skip
+        self.wait_healthy(digest, version, NEXT_SERVICE)
+        self.set_switch(SWITCH_NEXT, True)
+        self.system.sleep(DRAIN_DELAY)
+        self.compose("stop", "app", digest=digest, code=UNHEALTHY)
+        self.compose(
+            "up", "--detach", "--no-deps", "--force-recreate", "app", digest=digest, code=UNHEALTHY
         )
-        if result.returncode == 0:
-            self.log(f"version en service remise : {current}")
+        self.wait_healthy(digest, version)
+        self.set_switch(SWITCH_NEXT, False)
+        self.system.sleep(DRAIN_DELAY)
+        self.compose("stop", NEXT_SERVICE, digest=digest, code=UNHEALTHY)
+
+    def migrate(self, digest: str) -> None:
+        self.compose(
+            "run", "--rm", "--no-deps", "-T", "app",
+            "python", "manage.py", "migrate", "--noinput",
+            digest=digest, code=MIGRATION_FAILED,
+        )  # fmt: skip
+
+    def pending_migrations(
+        self, digest: str, database: TemporaryDatabase, work: Path
+    ) -> tuple[list[str], list[str]] | None:
+        """Migrations en attente pour l'image visée, et leurs incompatibilités, sur la copie.
+
+        None : image antérieure à D-071, sans la commande pending_migrations.
+        """
+        result = self.run_app(
+            digest, database, work, ["python", "manage.py", "pending_migrations"],
+            REHEARSAL_FAILED, check=False,
+        )  # fmt: skip
+        if result.returncode != 0:
+            if "Unknown command" in result.stderr:
+                return None
+            detail = " / ".join(result.stderr.strip().splitlines()[-3:])
+            raise OpsError(
+                REHEARSAL_FAILED, f"pending_migrations : échec ({result.returncode}) {detail}"
+            )
+        try:
+            report = json.loads(result.stdout)
+            pending, incompatible = report["pending"], report["incompatible"]
+        except (ValueError, KeyError, TypeError):
+            raise OpsError(REHEARSAL_FAILED, "liste des migrations illisible") from None
+        for value in (pending, incompatible):
+            if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+                raise OpsError(REHEARSAL_FAILED, "liste des migrations illisible")
+        return pending, incompatible
+
+    def rehearse(
+        self, digest: str, database: TemporaryDatabase, work: Path, *, maintenance: bool
+    ) -> bool:
+        """Répétition sur la copie de la base (D-071) : compatibilité, migrate, empreintes.
+
+        Renvoie True si une migration est incompatible avec la version en service, ou si
+        l'image visée ne sait pas le dire : seulement admis avec --maintenance.
+        """
+        report = self.pending_migrations(digest, database, work)
+        if report is None:
+            problems = [
+                "image antérieure à D-071 (sans pending_migrations) : compatibilité inconnue"
+            ]
         else:
-            self.log("ÉCHEC de la remise en service : suivre le runbook (retour arrière manuel)")
+            pending, problems = report
+            self.log(f"migrations en attente : {len(pending)}")
+        if problems and not maintenance:
+            raise OpsError(
+                INCOMPATIBLE,
+                "migration incompatible avec la version en service : "
+                + "; ".join(problems)
+                + " ; déployer avec --maintenance, hors des heures de travail",
+            )
+        for problem in problems:
+            self.log(f"incompatible avec la version en service (--maintenance) : {problem}")
+        before = self.temporary_fingerprint(digest, database, work, REHEARSAL_FAILED)
+        self.run_app(
+            digest, database, work, ["python", "manage.py", "migrate", "--noinput"],
+            REHEARSAL_FAILED,
+        )  # fmt: skip
+        lost = compare_manifests(
+            before, self.temporary_fingerprint(digest, database, work, REHEARSAL_FAILED)
+        )
+        if lost:
+            raise OpsError(
+                MIGRATION_FAILED,
+                "empreintes différentes après la migration (répétition) : " + "; ".join(lost),
+            )
+        return bool(problems)
 
-    def start_services(self, digest: str, code: int, *, recreate: bool) -> None:
-        """Base et Caddy démarrés ; sans recréation tant que la sauvegarde n'est pas faite."""
-        args = ["up", "--detach", "--wait", "--wait-timeout", WAIT_TIMEOUT]
-        if not recreate:
-            args.append("--no-recreate")
-        self.compose(*args, "db", "caddy", digest=digest, code=code)
-
-    def deploy(self, digest: str) -> str:
+    def deploy(self, digest: str, maintenance: bool = False) -> str:
+        """Déploiement sans interruption, ou avec --maintenance pour une migration incompatible."""
         if not DIGEST.fullmatch(digest):
             raise OpsError(
                 REFUSED, "digest non valide : sha256: suivi de 64 caractères hexadécimaux"
@@ -952,76 +1197,126 @@ class Ops:
         self.check_environment()
         with self.locked():
             current = self.read_state("current")
+            if digest != current and digest == self.read_state("rollback-blocked"):
+                # Même garde que le retour arrière : cette version ne lit plus la base migrée.
+                raise OpsError(
+                    REFUSED,
+                    "version remplacée par une migration incompatible (--maintenance) : elle ne "
+                    "lit plus la base ; déployer un correctif (runbook)",
+                )
+            # Page de maintenance déjà affichée (échec d'une migration) : le service est déjà
+            # coupé, le correctif part sans attendre le soir.
+            if maintenance and current is not None and not self.switch_on(SWITCH_MAINTENANCE):
+                self.check_off_hours()
+            # Premier déploiement : rien ne tourne, aucune version à garder en service.
+            maintenance = maintenance or current is None
             running = current or digest
             with self.step("pull"):
                 version = self.pull(digest)
-            with self.step("rehearsal"):
-                self.start_services(running, REHEARSAL_FAILED, recreate=False)
-                self.rehearse(digest, running)
-            try:
-                with self.step("maintenance"):
-                    self.stop_app(running, BACKUP_FAILED)
+            with self.step("services"):
+                in_maintenance = self.prepare_services(current, running, maintenance=maintenance)
+            with self.workspace("deploiement") as work, contextlib.ExitStack() as stack:
                 with self.step("backup"):
-                    snapshot, before = self.backup(running)
-                with self.step("migrate"):
-                    self.start_services(digest, MIGRATION_FAILED, recreate=True)
-                    self.compose(
-                        "run", "--rm", "--no-deps", "-T", "app",
-                        "python", "manage.py", "migrate", "--noinput",
-                        digest=digest, code=MIGRATION_FAILED,
-                    )  # fmt: skip
-                    after = self.fingerprint(digest, MIGRATION_FAILED)
-                    problems = compare_manifests(before, after)
-                    if problems:
-                        raise OpsError(
-                            MIGRATION_FAILED,
-                            "empreintes différentes après la migration : " + "; ".join(problems),
-                        )
-                with self.step("start"):
-                    self.compose(
-                        "up", "--detach", "--no-deps", "app", digest=digest, code=UNHEALTHY
+                    snapshot, _, database = self.backup(running, None, stack=stack, work=work)
+                with self.step("rehearsal"):
+                    incompatible = self.rehearse(digest, database, work, maintenance=maintenance)
+                stack.close()
+                if maintenance:
+                    snapshot = self.deploy_in_maintenance(
+                        digest, version, current, running, work, in_maintenance
                     )
-                    self.wait_healthy(digest, version)
-            except OpsError:
-                self.restore_service(current, fallback=digest)
-                raise
-            self.write_state(current=digest, previous=current)
+                else:
+                    with self.step("migrate"):
+                        self.migrate(digest)
+                    with self.step("switch"):
+                        try:
+                            self.rollout(digest, version)
+                        except OpsError:
+                            self.recover(current, digest)
+                            raise
+            previous = current if current != digest else self.read_state("previous")
+            self.write_state(current=digest, previous=previous)
+            if incompatible and current is not None and current != digest:
+                # La version remplacée ne lit plus la base migrée : pas de retour vers elle.
+                self.write_state_value("rollback-blocked", current)
             return snapshot
 
-    def rehearse(self, digest: str, running: str) -> None:
-        """Répétition : dump pris à l'instant, base temporaire, migrate avec la nouvelle image."""
-        with self.workspace("repetition") as work:
-            dump = work / "fildeau.dump"
-            self.dump_database(dump, running, REHEARSAL_FAILED)
-            with self.temporary_database(dump, running, work, REHEARSAL_FAILED) as database:
-                self.run_app(
-                    digest, database, work,
-                    ["python", "manage.py", "migrate", "--noinput"],
-                    REHEARSAL_FAILED,
+    def deploy_in_maintenance(
+        self,
+        digest: str,
+        version: str,
+        current: str | None,
+        running: str,
+        work: Path,
+        in_maintenance: bool,
+    ) -> str:
+        """Migration incompatible (--maintenance) : page de maintenance, hors des heures de travail.
+
+        Sauvegarde finale application arrêtée (rien n'est perdu si la migration échoue), puis
+        empreintes de la vraie base comparées à cette sauvegarde, comme avant D-071.
+        """
+        migrating = False
+        try:
+            with self.step("maintenance"):
+                self.set_switch(SWITCH_MAINTENANCE, True)
+                self.compose("stop", "app", NEXT_SERVICE, digest=running, code=UNHEALTHY)
+            with self.step("final-backup"), contextlib.ExitStack() as stack:
+                snapshot, manifest, _ = self.backup(running, None, stack=stack, work=work)
+            with self.step("migrate"):
+                migrating = True
+                self.migrate(digest)
+                lost = compare_manifests(manifest, self.fingerprint(digest, MIGRATION_FAILED))
+                if lost:
+                    raise OpsError(
+                        MIGRATION_FAILED,
+                        "empreintes différentes après la migration : " + "; ".join(lost),
+                    )
+            with self.step("start"):
+                self.compose(
+                    "up", "--detach", "--no-deps", "--force-recreate", "app",
+                    digest=digest, code=UNHEALTHY,
                 )  # fmt: skip
+                self.wait_healthy(digest, version)
+        except OpsError:
+            if migrating or in_maintenance or current is None:
+                self.log("page de maintenance gardée (base peut-être migrée) : suivre le runbook")
+            elif self.recover(current, digest):
+                self.set_switch(SWITCH_MAINTENANCE, False)
+            raise
+        self.set_switch(SWITCH_NEXT, False)
+        self.set_switch(SWITCH_MAINTENANCE, False)
+        return snapshot
 
     def rollback(self) -> tuple[str, str]:
+        """Retour à la version précédente par le même remplacement progressif, sans migration."""
         self.check_environment()
         with self.locked():
             current = self.read_state("current")
             previous = self.read_state("previous")
             if current is None or previous is None:
                 raise OpsError(REFUSED, "aucune version précédente")
+            if self.read_state("rollback-blocked") == previous:
+                raise OpsError(
+                    REFUSED,
+                    "retour arrière impossible : base migrée avec --maintenance, que la version "
+                    "précédente ne lit plus ; déployer un correctif (runbook)",
+                )
             with self.step("pull"):
                 version = self.pull(previous)
-            try:
-                with self.step("maintenance"):
-                    self.stop_app(current, BACKUP_FAILED)
-                with self.step("backup"):
-                    snapshot, _ = self.backup(current)
-                with self.step("start"):
-                    self.compose(
-                        "up", "--detach", "--no-deps", "app", digest=previous, code=UNHEALTHY
-                    )
-                    self.wait_healthy(previous, version)
-            except OpsError:
-                self.restore_service(current, fallback=current)
-                raise
+            with self.step("services"):
+                self.prepare_services(current, current, maintenance=False)
+            with (
+                self.step("backup"),
+                self.workspace("retour") as work,
+                contextlib.ExitStack() as stack,
+            ):
+                snapshot, _, _ = self.backup(current, None, stack=stack, work=work)
+            with self.step("switch"):
+                try:
+                    self.rollout(previous, version)
+                except OpsError:
+                    self.recover(current, current)
+                    raise
             self.write_state(current=previous, previous=current)
             return previous, snapshot
 
@@ -1111,9 +1406,15 @@ def build_parser() -> argparse.ArgumentParser:
         description="Exploitation du dev partagé de Fildeau (docs/operations/runbook.md).",
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    deploy = commands.add_parser("deploy", help="déployer une image par son digest")
+    deploy = commands.add_parser("deploy", help="déployer une image par son digest, sans coupure")
     deploy.add_argument("digest", help="sha256: suivi de 64 caractères hexadécimaux")
-    commands.add_parser("rollback", help="remettre la version précédente")
+    deploy.add_argument(
+        "--maintenance",
+        action="store_true",
+        help="migration incompatible avec la version en service : page de maintenance, "
+        "hors des heures de travail (D-071)",
+    )
+    commands.add_parser("rollback", help="remettre la version précédente, sans coupure")
     backup = commands.add_parser("backup", help="sauvegarde vérifiée (restic)")
     backup.add_argument("--tag", help="étiquette restic supplémentaire")
     restore = commands.add_parser(
@@ -1153,7 +1454,7 @@ def interrupt(signum, frame) -> None:
 def run_command(ops: Ops, args: argparse.Namespace) -> str:
     command = args.command
     if command == "deploy":
-        snapshot = ops.deploy(args.digest)
+        snapshot = ops.deploy(args.digest, maintenance=args.maintenance)
         return f"RESULT deploy ok {args.digest} backup={snapshot}"
     if command == "rollback":
         digest, snapshot = ops.rollback()

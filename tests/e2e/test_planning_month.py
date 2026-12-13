@@ -173,6 +173,7 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     shown = {url[len(BASE_URL) :]: round(ms) for url, ms in times.items()}
     print("4G lente, ms par écran :", shown)
     slow = {url: round(ms) for url, ms in times.items() if ms >= SCREEN_BUDGET_MS}
+    # gstack-timing-ok: le budget de temps est le critère SC-002 lui-même (environ 490 ms mesurés).
     assert not slow, f"Écrans trop lents en 4G lente (ms) : {slow}"
     _logout(page)
 

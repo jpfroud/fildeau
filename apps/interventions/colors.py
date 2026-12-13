@@ -19,7 +19,7 @@ PALETTE = tuple(PlanningColor.values)
 # Verrou consultatif à deux entiers (R5) : l'espace de noms de Fildeau, puis l'objet verrouillé.
 LOCK_NAMESPACE = 0x46494C44  # « FILD »
 LOCK_COLORS = 1
-# Des initiales qui s'allongent restent courtes ; au-delà, le nom du compte (FR-011).
+# Des initiales qui s'allongent restent courtes ; au-delà, un numéro (homonymes, D-074).
 MAX_INITIALS = 4
 
 

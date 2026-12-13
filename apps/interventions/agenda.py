@@ -159,7 +159,7 @@ class MonthDay:
         if self.busy:
             details.append("en intervention : " + ", ".join(m.name for m in self.busy))
         if self.absent:
-            label = "absents : " if len(self.absent) > 1 else "absent : "
+            label = "absences : " if len(self.absent) > 1 else "absence : "
             details.append(label + ", ".join(m.name for m in self.absent))
         if not details:
             return f"{head} : aucune intervention ni absence."

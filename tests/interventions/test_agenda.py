@@ -152,7 +152,7 @@ def test_busy_then_absent_markers_in_name_order(bureau, technicien, technicien_b
         ("LL", True),
     ]
     assert cell.sentence == (
-        "lundi 14.12.2026 : en intervention : Tom Terrain, Aline Zed ; absent : Lou Lavabo."
+        "lundi 14.12.2026 : en intervention : Tom Terrain, Aline Zed ; absence : Lou Lavabo."
     )
     assert [chip.absent for chip in cell_of(month, DAY + timedelta(days=1)).chips] == [True]
     assert cell_of(month, TODAY).sentence == "dimanche 13.12.2026 : aucune intervention ni absence."
@@ -312,7 +312,7 @@ def test_month_page(office, bureau, technicien, technicien_b):
         '<span class="chip-name">Tom T.</span></span>'
     ) in page
     assert "chip--absent" in page
-    assert "lundi 14.12.2026 : en intervention : Tom Terrain ; absent : Lou Lavabo." in page
+    assert "lundi 14.12.2026 : en intervention : Tom Terrain ; absence : Lou Lavabo." in page
     assert "?mois=2026-11" in page and "?mois=2027-01" in page
     assert 'aria-current="date"' in page  # aujourd'hui, dans le mois en cours
     assert '<a href="/planning/mois/?mois=2026-12" aria-current="page">Mois</a>' in page

@@ -18,7 +18,7 @@ from django.db import migrations, models
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
 
-from apps.core.migration_safety import migration_problems, project_apps
+from apps.core.migration_safety import migration_problems, narrowing, project_apps
 
 ROOT = Path(__file__).resolve().parent.parent
 APPROVALS = ROOT / "deploy" / "approved-destructive-migrations.txt"
@@ -79,6 +79,28 @@ def _check(*operations):
             migrations.AlterField("user", "sessions_revoked_at", models.DateTimeField()),
             "devenu obligatoire",
         ),
+        # Colonne plus étroite ou contrainte nouvelle : une écriture de l'ancien code échouerait.
+        (
+            migrations.AlterField("user", "first_name", models.CharField(max_length=20)),
+            "longueur maximale réduite",
+        ),
+        (
+            migrations.AlterField("user", "first_name", models.IntegerField(default=0)),
+            "type de colonne changé",
+        ),
+        (
+            migrations.AlterField(
+                "user", "first_name", models.CharField(max_length=150, blank=True, unique=True)
+            ),
+            "valeur unique imposée",
+        ),
+        # Opération sur la base cachée dans un SeparateDatabaseAndState.
+        (
+            migrations.SeparateDatabaseAndState(
+                database_operations=[migrations.RemoveField("user", "first_name")]
+            ),
+            "supprime",
+        ),
     ],
 )
 def test_unsafe_operations_are_detected(operation, reason):
@@ -96,10 +118,40 @@ def test_unsafe_operations_are_detected(operation, reason):
         migrations.AlterField(
             "user", "sessions_revoked_at", models.DateTimeField(null=True, blank=True)
         ),
+        # Colonne élargie : accepte tout ce que l'ancien code écrit.
+        migrations.AlterField("user", "first_name", models.CharField(max_length=200, blank=True)),
+        migrations.AlterField("user", "first_name", models.TextField(blank=True)),
+        # État seul : la base ne change pas.
+        migrations.SeparateDatabaseAndState(
+            state_operations=[migrations.RemoveField("user", "first_name")]
+        ),
     ],
 )
 def test_compatible_operations_are_accepted(operation):
     assert _check(operation) == []
+
+
+def decimal(digits: int, places: int) -> models.DecimalField:
+    return models.DecimalField(max_digits=digits, decimal_places=places)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "reason"),
+    [
+        (decimal(10, 2), decimal(10, 4), "précision réduite"),  # partie entière plus courte
+        (decimal(10, 2), decimal(10, 1), "précision réduite"),  # centimes arrondis
+        (decimal(10, 2), decimal(12, 3), None),
+        (models.IntegerField(), models.BigIntegerField(), None),
+        (models.BigIntegerField(), models.IntegerField(), "type de colonne changé"),
+        (models.CharField(), models.CharField(max_length=50), "longueur maximale réduite"),
+    ],
+)
+def test_column_changes_that_old_code_could_break(before, after, reason):
+    result = narrowing(before, after)
+    if reason is None:
+        assert result is None
+    else:
+        assert result.startswith(reason)
 
 
 def test_fields_of_a_model_created_in_the_same_migration_are_accepted():

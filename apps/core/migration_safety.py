@@ -23,20 +23,64 @@ DESTRUCTIVE = (
 )
 
 
+# Changements de type qui acceptent tout ce que l'ancienne colonne acceptait.
+WIDENINGS = {
+    ("CharField", "TextField"),
+    ("SmallIntegerField", "IntegerField"),
+    ("SmallIntegerField", "BigIntegerField"),
+    ("IntegerField", "BigIntegerField"),
+    ("PositiveSmallIntegerField", "PositiveIntegerField"),
+    ("PositiveSmallIntegerField", "PositiveBigIntegerField"),
+    ("PositiveIntegerField", "PositiveBigIntegerField"),
+}
+
+
 def project_apps() -> set[str]:
     """Applications du projet (apps.*) : les migrations de Django et des bibliothèques sont
     hors de ce contrôle."""
     return {cfg.label for cfg in django_apps.get_app_configs() if cfg.name.startswith("apps.")}
 
 
+def database_operations(operations):
+    """Opérations qui touchent la base, y compris celles d'un SeparateDatabaseAndState (ses
+    opérations sur l'état seul ne changent pas la base)."""
+    for operation in operations:
+        if isinstance(operation, migrations.SeparateDatabaseAndState):
+            yield from database_operations(operation.database_operations)
+        else:
+            yield operation
+
+
+def narrowing(before, after) -> str | None:
+    """Raison pour laquelle la colonne modifiée refuserait une écriture de l'ancien code."""
+    if before.null and not after.null:
+        return "champ facultatif devenu obligatoire"
+    old_type, new_type = before.get_internal_type(), after.get_internal_type()
+    if old_type != new_type and (old_type, new_type) not in WIDENINGS:
+        return f"type de colonne changé ({old_type} → {new_type})"
+    if (
+        old_type == new_type
+        and after.max_length is not None
+        and (before.max_length is None or after.max_length < before.max_length)
+    ):
+        return "longueur maximale réduite"
+    if old_type == new_type == "DecimalField" and (
+        after.decimal_places < before.decimal_places
+        or after.max_digits - after.decimal_places < before.max_digits - before.decimal_places
+    ):
+        return "précision réduite"
+    if after.unique and not before.unique and not after.primary_key:
+        return "valeur unique imposée"
+    return None
+
+
 def migration_problems(app_label: str, migration, state_before) -> list[str]:
     """Raisons pour lesquelles la migration n'est pas compatible avec l'ancien code (vide :
     compatible). state_before : état des modèles juste avant cette migration."""
-    created_here = {
-        op.name_lower for op in migration.operations if isinstance(op, migrations.CreateModel)
-    }
+    operations = list(database_operations(migration.operations))
+    created_here = {op.name_lower for op in operations if isinstance(op, migrations.CreateModel)}
     problems = []
-    for operation in migration.operations:
+    for operation in operations:
         where = f"{app_label}.{migration.name} : {operation.describe()}"
         if isinstance(operation, DESTRUCTIVE):
             problems.append(f"{where} (supprime, renomme ou réécrit des données)")
@@ -50,6 +94,10 @@ def migration_problems(app_label: str, migration, state_before) -> list[str]:
             if operation.model_name_lower in created_here:
                 continue
             model_state = state_before.models[app_label, operation.model_name_lower]
-            if model_state.fields[operation.name].null and not operation.field.null:
-                problems.append(f"{where} (champ facultatif devenu obligatoire)")
+            reason = narrowing(model_state.fields[operation.name], operation.field)
+            if reason:
+                problems.append(f"{where} ({reason})")
+    # Contraintes ajoutées (AddConstraint) : admises. Elles portent ici sur des valeurs que
+    # seule la nouvelle version écrit (statuts, champs nouveaux) ; la répétition vérifie que
+    # les données existantes les respectent.
     return problems

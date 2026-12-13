@@ -619,3 +619,143 @@ class FieldSubmission(models.Model):
 
     def __str__(self) -> str:
         return str(self.token)
+
+
+# Planning par mois et par jour (fonctionnalité 002) ----------------------------------------
+
+
+class PlanningColor(models.TextChoices):
+    """Palette des repères du planning (D-073) : couleurs claires, texte sombre.
+
+    L'ordre est celui de l'attribution : les premières couleurs données se distinguent le plus.
+    Chaque clé a sa classe ``chip--<clé>`` dans site.css ; un test vérifie les contrastes.
+    """
+
+    BLUE = "blue", "Bleu"
+    ORANGE = "orange", "Orange"
+    GREEN = "green", "Vert"
+    PINK = "pink", "Rose"
+    YELLOW = "yellow", "Jaune"
+    PURPLE = "purple", "Violet"
+    TEAL = "teal", "Turquoise"
+    RED = "red", "Rouge"
+    LIME = "lime", "Vert clair"
+    INDIGO = "indigo", "Indigo"
+    SAND = "sand", "Sable"
+    CYAN = "cyan", "Cyan"
+
+
+class WorkerColor(models.Model):
+    """Couleur d'un intervenant dans le planning (FR-009, D-073), à part de son compte.
+
+    Attribuée à la première lecture d'un planning qui le montre (``colors.colors_for``), puis
+    gardée. L'application ne la change jamais (choix manuel par la Direction : backlog).
+    """
+
+    worker = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        verbose_name="intervenant",
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="planning_color",
+    )
+    color = models.CharField("couleur", max_length=10, choices=PlanningColor.choices)
+
+    class Meta:
+        verbose_name = "couleur de planning"
+        verbose_name_plural = "couleurs de planning"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(color__in=PlanningColor.values),
+                name="interventions_workercolor_color_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.color
+
+
+class AbsenceReason(models.TextChoices):
+    """Motifs neutres (FR-012) : aucun champ libre, jamais de motif de santé (nLPD)."""
+
+    CONGE = "conge", "Congé"
+    FORMATION = "formation", "Formation"
+    AUTRE = "autre", "Autre"
+
+
+# Moments d'une absence : ceux des rendez-vous, sans « Heures précises » (R6).
+ABSENCE_PERIODS = [
+    (slot.value, slot.label)
+    for slot in (AppointmentSlot.JOURNEE, AppointmentSlot.MATIN, AppointmentSlot.APRES_MIDI)
+]
+
+
+class Absence(models.Model):
+    """Absence d'un intervenant (US3, D-075) : jamais modifiée ni supprimée, seulement retirée.
+
+    Le moment vaut chaque jour, comme le créneau d'un rendez-vous ; ``span()`` la décrit avec
+    les mêmes règles (matin avant 12 h, après-midi à partir de 12 h, D-032).
+    """
+
+    worker = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="intervenant",
+        on_delete=models.PROTECT,
+        related_name="absences",
+    )
+    start_date = models.DateField("premier jour")
+    end_date = models.DateField("dernier jour")
+    period = models.CharField("moment", max_length=10, choices=ABSENCE_PERIODS)
+    reason = models.CharField("motif", max_length=10, choices=AbsenceReason.choices)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="saisie par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("saisie le", auto_now_add=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retirée par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    removed_at = models.DateTimeField("retirée le", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "absence"
+        verbose_name_plural = "absences"
+        ordering = ["start_date", "pk"]
+        indexes = [
+            models.Index(fields=["start_date", "end_date"], name="interventions_absence_dates"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_date__gte=F("start_date")),
+                name="interventions_absence_dates_ordered",
+            ),
+            models.CheckConstraint(
+                condition=Q(period__in=[value for value, _ in ABSENCE_PERIODS]),
+                name="interventions_absence_period_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(reason__in=AbsenceReason.values),
+                name="interventions_absence_reason_valid",
+            ),
+            models.CheckConstraint(
+                condition=REMOVAL_COMPLETE, name="interventions_absence_removal_complete"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"absence {self.pk}"
+
+    def span(self) -> Appointment:
+        """Les jours et le moment de l'absence, comme un rendez-vous (chevauchements, R6)."""
+        return Appointment(self.start_date, self.end_date, self.period)
+
+    @property
+    def is_removed(self) -> bool:
+        return self.removed_at is not None

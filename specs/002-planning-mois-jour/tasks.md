@@ -18,7 +18,7 @@
 
 ## Phase 2: Foundational (bloque toutes les stories)
 
-- [ ] T002 [P] Palette, initiales et attribution des couleurs dans `apps/interventions/colors.py` (clés de data-model.md `WorkerColor.color`, verrou consultatif, première couleur libre puis la moins employée) ; tests `tests/interventions/test_colors.py` (stabilité, unicité jusqu'à 12, moins employée au-delà, concurrence à deux connexions, initiales en doublon, sans prénom ni nom)
+- [ ] T002 [P] Palette, initiales et attribution des couleurs dans `apps/interventions/colors.py` (clés de data-model.md `WorkerColor.color`, verrou consultatif à deux entiers en constantes nommées, pris seulement si une couleur manque (R5), première couleur libre puis la moins employée) ; tests `tests/interventions/test_colors.py` (stabilité, unicité jusqu'à 12, moins employée au-delà, concurrence à deux connexions, initiales en doublon, sans prénom ni nom)
 - [ ] T003 [P] Modèles `Absence` et `WorkerColor` dans `apps/interventions/models.py` (data-model.md `Absence.worker`, `Absence.start_date`, `Absence.end_date`, `Absence.period`, `Absence.reason`, `Absence.created_by`, `Absence.created_at`, `Absence.removed_by`, `Absence.removed_at`, `WorkerColor.worker`, `WorkerColor.color` ; contraintes en base et index), migration `apps/interventions/migrations/0006_absences_colors.py`
 - [ ] T004 [P] Modèle `WorkingDay` et colonne `SiteSettings.absences_tracked` dans `apps/core/models.py` (data-model.md `WorkingDay.weekday`, `WorkingDay.morning_start`, `WorkingDay.morning_end`, `WorkingDay.afternoon_start`, `WorkingDay.afternoon_end`, `SiteSettings.absences_tracked` avec `db_default=False`), migration `apps/core/migrations/0003_working_hours.py`
 - [ ] T005 Contrôles des migrations : `tests/test_migration_safety.py` et `tests/test_data_intact.py` verts sans changer `LAST_DEPLOYED` ; `makemigrations --check` propre
@@ -37,7 +37,7 @@
 - [ ] T009 [US1] `month(...)` dans `apps/interventions/agenda.py` (lectures en nombre fixe, attribution des couleurs, initiales distinctes, jours fermés si horaires saisis)
 - [ ] T010 [US1] Vue `month` dans `apps/interventions/views_planning.py` (paramètre `mois`, bornes 2000 à 2100, mois en cours par défaut) et gabarit `apps/interventions/templates/interventions/planning/month.html` (table, cases-liens, texte pour lecteurs d'écran, légende, navigation)
 - [ ] T011 [P] [US1] Grille du mois au téléphone et au bureau dans `apps/core/static/core/site.css` (7 colonnes, deux repères par ligne, initiales au téléphone, nom court au bureau, aucune barre de défilement horizontale)
-- [ ] T012 [US1] Tests de vue dans `tests/interventions/test_agenda.py` : paramètres invalides, bornes, liens des jours voisins, légende (noms complets), « Planning » du menu vers le mois, onglets
+- [ ] T012 [US1] Tests de vue dans `tests/interventions/test_agenda.py` : paramètres invalides, bornes, liens des jours voisins, légende (noms complets), « Planning » du menu vers le mois, onglets ; contrat de non-régression R9 : `test_office_navigation_links` (`tests/interventions/test_planning_views.py:400`) vérifie les liens vers `planning:month` et `planning:day`, les autres tests de la semaine restent verts sans retouche
 
 **Checkpoint** : le mois est utilisable seul (MVP).
 
@@ -47,9 +47,9 @@
 
 **Independent Test**: trois interventions fictives (« matin », 08:00, 13:00) apparaissent dans cet ordre, avec noms, couleurs, adresse et lien.
 
-- [ ] T013 [P] [US2] Tests de `day(...)` dans `tests/interventions/test_agenda.py` : ordre, plusieurs intervenants par rendez-vous, « heure non précisée », adresse courte, statut, jour vide, paramètre `jour` invalide ou hors bornes, nombre de requêtes fixe
+- [ ] T013 [P] [US2] Tests de `day(...)` dans `tests/interventions/test_agenda.py` : ordre, plusieurs intervenants par rendez-vous, « heure non précisée », adresse courte, statut, jour vide, paramètre `jour` invalide ou hors bornes, nombre de requêtes fixe ; compte désactivé et intervenant retiré du terrain, affectés ce jour-là : leurs lignes et la mention, jamais « Disponible » ni « Rien de planifié » (R2)
 - [ ] T014 [US2] `day(...)` dans `apps/interventions/agenda.py` et vue `day` dans `apps/interventions/views_planning.py` (paramètre `jour`, navigation jour, mois et semaine du jour)
-- [ ] T015 [US2] Gabarit `apps/interventions/templates/interventions/planning/day.html` et styles du jour dans `site.css` ; tuile « Aujourd'hui » de l'accueil vers `planning:day` dans `apps/interventions/templates/interventions/home.html`
+- [ ] T015 [US2] Gabarit `apps/interventions/templates/interventions/planning/day.html` et styles du jour dans `site.css` ; tuile « Aujourd'hui » de l'accueil vers `planning:day` dans `apps/interventions/templates/interventions/home.html` et son sélecteur d'icône (`site.css:759`, R9)
 
 ## Phase 5: User Story 5 - Droits (P1)
 
@@ -57,7 +57,7 @@
 
 **Independent Test**: 403 sur chaque nouvelle adresse pour un technicien, en GET et en POST.
 
-- [ ] T016 [P] [US5] `tests/interventions/test_planning_rights.py` : technicien 403 sur mois, jour, absences, retrait et horaires (GET et POST, rien n'est écrit) ; Bureau 403 sur les horaires ; « Mon planning » et la fiche du terrain d'un technicien absent sans le mot « absent » ; aucune donnée de facturation dans le mois et le jour pour le bureau autre que le statut
+- [ ] T016 [P] [US5] Droits dans les tables existantes (R10) : mois, jour, absences, retrait et horaires ajoutés à `tests/interventions/test_rights.py` (technicien 403 en GET et POST, rien n'est écrit) et à `OFFICE_ROUTES` (`tests/interventions/test_field_rights.py`) ; `test_field_views.py:178` sans lien vers le mois, le jour ni les absences ; Bureau 403 sur les horaires (`tests/core/test_working_hours.py`) ; « Mon planning » et la fiche du terrain d'un technicien absent sans le mot « absent » (`test_field_screens.py`) ; aucune donnée de facturation dans le mois et le jour pour le bureau autre que le statut
 - [ ] T017 [US5] Inventaire des routes (`tests/test_access_inventory.py`) vert avec les nouvelles routes ; aucune nouvelle route `office_or_field`
 
 ## Phase 6: User Story 3 - Saisir les absences (P2)
@@ -66,10 +66,10 @@
 
 **Independent Test**: un congé fictif du 21 au 31.12 apparaît dans le mois et le jour ; le retrait le fait disparaître ; le journal garde les deux.
 
-- [ ] T018 [P] [US3] Tests `tests/interventions/test_absences.py` : formulaire (motifs fermés, valeur forgée refusée, bornes, 366 jours), chevauchement refusé (journée, matin et après-midi), concurrence à deux connexions, alerte d'intervention touchée, journal `absence.add` et `absence.remove` sans nom, retrait déjà fait, inexistant (404), liste (fenêtre de 30 jours)
-- [ ] T019 [US3] `apps/interventions/absences.py` (ajout sous verrou du compte, chevauchements, alertes, retrait) et `AbsenceForm` dans `apps/interventions/forms_planning.py` (data-model.md `Absence.period`, `Absence.reason`)
+- [ ] T018 [P] [US3] Tests `tests/interventions/test_absences.py` : formulaire (motifs fermés, valeur forgée refusée, bornes, 366 jours), chevauchement refusé (journée, matin et après-midi), concurrence à deux connexions, alerte d'intervention touchée, journal `absence.add` et `absence.remove` sans nom, retrait déjà fait (aucune écriture ni journal), deux retraits : une seule ligne de journal (R7), inexistant (404), liste (fenêtre de 30 jours)
+- [ ] T019 [US3] `apps/interventions/absences.py` (ajout sous verrou du compte ; chevauchements et alertes par `Absence.span()` et `overlapping_days`, R6 ; retrait sous `select_for_update`, R7) et `AbsenceForm` dans `apps/interventions/forms_planning.py` (data-model.md `Absence.period`, `Absence.reason`)
 - [ ] T020 [US3] Vues `absences` et `absence_remove` dans `apps/interventions/views_planning.py`, gabarit `apps/interventions/templates/interventions/planning/absences.html` (`?jour=` préremplit ; cinq champs au plus, SC-006) ; lien « Ajouter une absence » depuis le jour
-- [ ] T021 [US3] Alerte d'absence après « Planifier » dans `apps/interventions/views_planning.py` (`_report`) ; test dans `tests/interventions/test_absences.py`
+- [ ] T021 [US3] Alerte d'absence après « Planifier » : calculée dans `apps/interventions/services.py` (`PlanningResult.absences`, mêmes statuts que `conflicts`), affichée par `_report` (R3) ; tests du service et de la vue dans `tests/interventions/test_absences.py`
 
 ## Phase 7: User Story 4 - Horaires et disponibilité honnête (P2)
 
@@ -77,17 +77,17 @@
 
 **Independent Test**: sans horaires, aucun « Disponible » ; avec horaires et confirmation, plages libres exactes.
 
-- [ ] T022 [P] [US4] Tests `tests/interventions/test_availability.py` (fonctions pures) : chacun des cas 1 à 7 de US4, étapes 1 à 5 du plan, absence d'une demi-journée, plages qui se touchent, jour avec le matin seulement, intervention sans heure précise
+- [ ] T022 [P] [US4] Tests `tests/interventions/test_availability.py` (fonctions pures) : chacun des cas 1 à 7 de US4, étapes 1 à 5 du plan, absence d'une demi-journée, plages qui se touchent, jour avec le matin seulement, intervention sans heure précise ; règle prudente R1 : matin 07:00–12:15 et absence le matin, après-midi dès 11:45 et absence l'après-midi, jamais « Disponible » pendant l'absence
 - [ ] T023 [US4] `apps/interventions/availability.py` et branchement dans `day(...)` (`apps/interventions/agenda.py`), bandeaux du jour dans `day.html`
-- [ ] T024 [P] [US4] Tests `tests/core/test_working_hours.py` : formulaire vide au départ, erreurs (une seule heure, fin avant début, après-midi avant la fin du matin), sept lignes créées, « Aucune modification », journal `settings.update`, Direction seulement
+- [ ] T024 [P] [US4] Tests `tests/core/test_working_hours.py` : formulaire vide au départ, erreurs (une seule heure, fin avant début, après-midi avant la fin du matin, aucune plage dans la semaine, R8), sept lignes créées, « Aucune modification », journal `settings.update`, Direction seulement
 - [ ] T025 [US4] `apps/core/working_hours.py` (formulaire, lecture, enregistrement journalisé ; data-model.md `WorkingDay.morning_start`, `WorkingDay.afternoon_start`, `SiteSettings.absences_tracked`), vue `working_hours` dans `apps/core/views_settings.py`, gabarit `apps/core/templates/core/working_hours.html`, lien depuis `site_settings.html`
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T026 [P] Semaine : repère et nom en tête de ligne dans `apps/interventions/templates/interventions/planning/_week.html` (couleurs attribuées par `office_week`) ; tests existants de la semaine verts
-- [ ] T027 E2E `tests/e2e/test_planning_month.py` : téléphone 390×844 puis bureau 1280×800 ; mois, jour, absences, horaires ; axe sur chaque nouvel écran ; aucun défilement horizontal ; technicien refusé ; SC-001 (deux gestes) ; mesure de SC-002 (mois et jour en « 4G lente », D-042, avec 10 intervenants et 300 interventions fictives)
+- [ ] T026 [P] Semaine : repère et nom en tête de ligne dans `apps/interventions/templates/interventions/planning/_week.html` (couleurs attribuées par `office_week`) ; tests existants de la semaine verts sans retouche hors navigation (R9)
+- [ ] T027 E2E `tests/e2e/test_planning_month.py` : téléphone 390×844 puis bureau 1280×800 ; mois, jour, absences, horaires ; axe sur chaque nouvel écran ; aucun défilement horizontal ; technicien refusé ; SC-001 (deux gestes) ; E2E de la semaine (`tests/e2e/test_planning.py:155`) : « Planning » ouvre le mois, puis l'onglet « Semaine », vérifications inchangées (R9) ; mesure de SC-002 (mois et jour en « 4G lente », D-042, avec 10 intervenants et 300 interventions fictives)
 - [ ] T028 `/speckit-converge` : chaque FR et SC démontré par un test ou une preuve notée ; écarts corrigés
-- [ ] T029 Documents : décisions D-072 à D-077 dans `docs/project/decisions.md` ; `docs/plans/backlog.md` (B-43, B-52 en partie faits) ; section du lot et point 8 de « Prochaines étapes » dans `docs/plans/current.md`
+- [ ] T029 Documents : décisions D-072 à D-077 dans `docs/project/decisions.md` (D-075 : « conservation à fixer avec le client », R4) ; `docs/plans/backlog.md` (B-43, B-52 en partie faits ; nouvelles entrées « Effacement des absences anciennes » (R4), « Choix manuel des couleurs d'un intervenant par la Direction » (R11) et « Horaires par intervenant (temps partiels, jours fixes) » (R12)) ; section du lot et point 8 de « Prochaines étapes » dans `docs/plans/current.md`
 - [ ] T030 Contrôles complets (ruff, Bandit, `manage.py check`, `makemigrations --check`, tests et couverture, contrôles du socle avec `PYTHONUTF8=1`) ; QA dans le navigateur en local, téléphone d'abord, données fictives
 - [ ] T031 Revue GStack du diff (`/gstack-review`) ; constats corrigés avec un test
 - [ ] T032 PR vers `main`, CI verte, fusion ; déploiement par le bouton (sauvegarde d'abord) ; contrôle de l'extérieur (`/healthz`, nouvelles adresses en 302 vers la connexion) ; relevé dans `current.md` ; compte rendu pour JP
@@ -115,3 +115,7 @@ Spec, plan et tâches relus ensemble : 25 exigences et 6 critères, tous couvert
 - Moyen, corrigé : SC-002 (2 s en « 4G lente ») n'avait aucune tâche de mesure ; ajoutée à T027.
 - Bas, corrigés : FR-004 (légende) et FR-024 (paramètre `jour` invalide) sans test nommé, ajoutés à T012 et T013 ; SC-006 (cinq champs) rappelé dans T020.
 - Noté : les alertes d'absence suivent la règle des chevauchements de la V1 (matin avant 12:00, D-032) ; la règle « heure non précisée = toute la journée » ne vaut que pour la disponibilité (FR-019).
+
+## Revue technique GStack (`/gstack-plan-eng-review`, 13.12.2026)
+
+Décisions R1 à R12 (détail et ledger dans `plan.md`) intégrées aux tâches T002, T003, T012, T013, T015, T016, T018, T019, T021, T022, T024, T026, T027 et T029. Deux points critiques corrigés dans le plan avant tout code : retrait prudent des demi-journées d'absence (R1) et aucune disponibilité pour un intervenant désactivé ou retiré du terrain (R2).

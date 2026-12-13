@@ -101,7 +101,7 @@ La Direction saisit les horaires de l'entreprise dans « Réglages », jour par 
 4. **Given** une intervention sans heure précise (matin, après-midi ou toute la journée), **When** le jour s'affiche, **Then** elle porte « heure non précisée » et cet intervenant n'est jamais « Disponible » ce jour-là.
 5. **Given** le dimanche fermé, **When** le bureau ouvre un dimanche, **Then** un intervenant sans intervention est « Hors horaires » ; s'il a une intervention, elle s'affiche quand même.
 6. **Given** une absence le matin seulement et les absences confirmées, **When** le jour s'affiche, **Then** il est « Absent le matin (congé) » et « Disponible » seulement sur les plages de l'après-midi.
-7. **Given** le formulaire des horaires, **When** une fin précède son début, qu'une plage n'a qu'une de ses deux heures, ou que l'après-midi commence avant la fin du matin, **Then** il est refusé avec un message ; le Bureau et le Technicien reçoivent un refus (403).
+7. **Given** le formulaire des horaires, **When** une fin précède son début, qu'une plage n'a qu'une de ses deux heures, que l'après-midi commence avant la fin du matin, ou qu'aucun jour n'a de plage, **Then** il est refusé avec un message ; le Bureau et le Technicien reçoivent un refus (403).
 
 ---
 
@@ -170,8 +170,8 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 **Horaires et disponibilité (US4)**
 
 - **FR-016**: La Direction DOIT pouvoir saisir, dans « Réglages », les horaires de l'entreprise pour chaque jour de la semaine : fermé, ou une plage le matin et/ou une plage l'après-midi ; aucun horaire n'est prérempli ni inventé. Elle y confirme aussi, par une case à cocher, que les absences de l'équipe sont tenues dans Fildeau. Chaque modification est journalisée.
-- **FR-017**: Pour chaque intervenant et chaque jour, la vue du jour DOIT dire son état, dans cet ordre : ses absences (« Absent », avec le moment et le motif), ses interventions (« En intervention », avec les horaires) ; puis, s'il n'a rien d'autre ce jour-là, « Hors horaires » (jour fermé) ou « Rien de planifié » ; ou encore « Disponible » avec ses plages, ou « Aucune plage libre », quand FR-018 le permet.
-- **FR-018**: « Disponible », avec ses plages libres, NE DOIT apparaître que si les horaires de ce jour de la semaine sont saisis, que les absences sont confirmées (FR-016) et que l'intervenant n'a ce jour-là aucune intervention sans heure précise ; jamais par simple absence de rendez-vous. Les plages libres sont les horaires du jour moins les interventions et les absences (le matin finit à 12:00, l'après-midi commence à 12:00, comme pour les chevauchements de la V1).
+- **FR-017**: Pour chaque intervenant et chaque jour, la vue du jour DOIT dire son état, dans cet ordre : ses absences (« Absent », avec le moment et le motif), ses interventions (« En intervention », avec les horaires) ; puis, s'il n'a rien d'autre ce jour-là, « Hors horaires » (jour fermé) ou « Rien de planifié » ; ou encore « Disponible » avec ses plages, ou « Aucune plage libre », quand FR-018 le permet. Un intervenant dont le compte est désactivé, ou qui n'intervient plus sur le terrain, n'a que ses lignes d'absence et d'intervention et la mention de la semaine : jamais « Disponible », « Aucune plage libre », « Rien de planifié » ni « Hors horaires ».
+- **FR-018**: « Disponible », avec ses plages libres, NE DOIT apparaître que si les horaires de ce jour de la semaine sont saisis, que les absences sont confirmées (FR-016) et que l'intervenant n'a ce jour-là aucune intervention sans heure précise ; jamais par simple absence de rendez-vous. Les plages libres sont les horaires du jour moins les interventions et les absences (le matin finit à 12:00, l'après-midi commence à 12:00, comme pour les chevauchements de la V1) ; par prudence, une absence du matin retire aussi toute la plage du matin de l'entreprise et une absence de l'après-midi toute celle de l'après-midi, même quand elles débordent midi.
 - **FR-019**: Une intervention sans heure précise DOIT porter la mention « heure non précisée » et compter, pour la disponibilité, comme occupant toute la journée.
 - **FR-020**: Quand « Disponible » ne peut pas s'afficher, la vue du jour DOIT dire pourquoi (« Horaires non renseignés » ou absences non confirmées) et qui peut le régler (la Direction, dans « Réglages »).
 
@@ -185,7 +185,7 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 
 ### Key Entities *(include if feature involves data)*
 
-- **Couleur de planning** (sur le compte) : une couleur de la palette, attribuée automatiquement à un intervenant la première fois qu'il apparaît au planning, puis gardée.
+- **Couleur de planning** (liée au compte, dans une table à part) : une couleur de la palette, attribuée automatiquement à un intervenant la première fois qu'il apparaît au planning, puis gardée.
 - **Absence** : un intervenant, un premier et un dernier jour, un moment (toute la journée, matin, après-midi), un motif (congé, formation, autre), qui l'a saisie et quand, et, si elle est retirée, qui l'a retirée et quand. Jamais effacée.
 - **Horaires de l'entreprise** : pour chaque jour de la semaine, une plage du matin et une plage de l'après-midi, chacune facultative (aucune = jour fermé) ; et, dans les réglages de l'entreprise, la confirmation que les absences sont tenues dans Fildeau.
 
@@ -220,3 +220,4 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 3. **Couleurs choisies ou automatiques ?** Recommandé et appliqué : automatiques et stables ; un choix manuel peut suivre.
 4. **Au téléphone, la vue de départ est-elle le mois ?** Recommandé et appliqué : oui, sur tous les écrans.
 5. **Un rendez-vous « matin » ou « après-midi » bloque-t-il toute la journée dans les disponibilités ?** Appliqué : oui (règle « heure non précisée ») ; avec des heures précises, seules ces heures comptent.
+6. **Combien de temps garder les absences passées ?** Ce sont des données personnelles d'employés : la durée revient à l'entreprise (salaires, droit du travail). En attendant, rien n'est effacé ; l'effacement des absences anciennes est noté au backlog.

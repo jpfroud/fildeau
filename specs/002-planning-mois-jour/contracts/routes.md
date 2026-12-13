@@ -34,5 +34,5 @@ Réussite : message « Absence enregistrée. » et une alerte par intervention t
 ## Formulaire des horaires (POST `working_hours`)
 
 - Pour chaque jour `d` de 0 à 6 : `d-morning_start`, `d-morning_end`, `d-afternoon_start`, `d-afternoon_end` (heures `HH:MM`, facultatives) ; `absences_tracked` (case).
-- Erreurs : une seule heure d'une plage ; fin ≤ début ; après-midi commençant avant la fin du matin. Rien n'est enregistré tant qu'un jour est faux.
+- Erreurs : une seule heure d'une plage ; fin ≤ début ; après-midi commençant avant la fin du matin ; aucune plage dans la semaine (« Indiquez les horaires d'au moins un jour. »). Rien n'est enregistré tant qu'un jour est faux.
 - Réussite : « Horaires enregistrés. » ou « Aucune modification. »

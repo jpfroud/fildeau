@@ -9,7 +9,7 @@ Trois tables nouvelles, une colonne nouvelle ; rien n'est modifié ni effacé da
 | `worker` | FK → `accounts.User`, `PROTECT`, `related_name="absences"` | intervenant actif du terrain à la saisie |
 | `start_date` | date | de 2000 à 2100 |
 | `end_date` | date | ≥ `start_date` ; 366 jours au plus après (formulaire) |
-| `period` | texte, choix `journee` (Toute la journée), `matin` (Matin), `apres_midi` (Après-midi) | vaut chaque jour de l'absence |
+| `period` | texte, choix `journee` (Toute la journée), `matin` (Matin), `apres_midi` (Après-midi) : ceux d'`AppointmentSlot`, sans « Heures précises » | vaut chaque jour de l'absence ; `Absence.span()` rend un `Appointment` |
 | `reason` | texte, choix `conge` (Congé), `formation` (Formation), `autre` (Autre) | aucun champ libre, jamais de motif de santé |
 | `created_by` | FK → `User`, `PROTECT`, `related_name="+"` | |
 | `created_at` | horodatage, `auto_now_add` | |
@@ -18,8 +18,8 @@ Trois tables nouvelles, une colonne nouvelle ; rien n'est modifié ni effacé da
 
 - Contraintes en base : `end_date >= start_date` ; `period` et `reason` parmi les choix ; `removed_by` et `removed_at` nuls ou renseignés ensemble.
 - Index : `(start_date, end_date)` ; les recherches par intervenant passent par la clé étrangère.
-- Cycle de vie : en vigueur → retirée (définitif ; une correction = retrait puis nouvelle saisie). Jamais supprimée.
-- Chevauchement (même intervenant, en vigueur) : jours communs et moments qui se chevauchent (`journee` chevauche tout ; `matin` et `apres_midi` ne se chevauchent pas).
+- Cycle de vie : en vigueur → retirée (définitif, sous `select_for_update` de la ligne ; une correction = retrait puis nouvelle saisie). Jamais supprimée dans ce lot ; durée de conservation à fixer avec le client (question 6 de la spec), effacement des absences anciennes au backlog.
+- Chevauchement (même intervenant, en vigueur) : `overlapping_days` sur les deux `span()` (`journee` chevauche tout ; `matin` et `apres_midi` ne se chevauchent pas), comme les rendez-vous.
 
 ## `interventions.WorkerColor` (nouvelle)
 

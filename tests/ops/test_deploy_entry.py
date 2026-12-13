@@ -43,7 +43,9 @@ def entry(command, stdin=b"", recorder=None):
     return deploy_entry.main(environ=environ, stdin=io.BytesIO(stdin), run=recorder or Recorder())
 
 
-@pytest.mark.parametrize("command", [f"deploy {DIGEST_B}", "rollback"])
+@pytest.mark.parametrize(
+    "command", [f"deploy {DIGEST_B}", f"deploy {DIGEST_B} --maintenance", "rollback"]
+)
 def test_allowed_commands_go_to_fildeau_without_shell(command):
     recorder = Recorder(fildeau_code=8)
     assert entry(command, recorder=recorder) == 8
@@ -70,6 +72,14 @@ def test_allowed_commands_go_to_fildeau_without_shell(command):
         f"deploy  {DIGEST_B}",
         f"deploy {DIGEST_B} && rollback",
         "deploy $(id)",
+        # Seule option admise : --maintenance, après le digest, une seule fois (D-071).
+        f"deploy --maintenance {DIGEST_B}",
+        f"deploy {DIGEST_B}  --maintenance",
+        f"deploy {DIGEST_B} --maintenance ",
+        f"deploy {DIGEST_B} --maintenance --maintenance",
+        f"deploy {DIGEST_B} --Maintenance",
+        f"deploy {DIGEST_B} --maintenance=1",
+        "rollback --maintenance",
         "backup",
         "restore-test",
         "compose down -v",

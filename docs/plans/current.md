@@ -210,6 +210,18 @@ Lot court demandé par la session pilote avant le premier essai du client : rend
   - Vu de l'extérieur, sans lire de données : `/healthz` répond « ok » en version `e517938` ; la page de connexion charge la nouvelle feuille de style (HTTP 200, nouveau thème) ; `/` et `/planning/` renvoient 302 vers `/connexion/?next=…`.
   - Ce relevé, poussé sur la branche `001-v1-intervention-complete` sans PR, est entré sur `main` avec la PR 16.
 
+## Déploiements sans interruption (13.12.2026, D-071, PR 17)
+
+Lot demandé par la session pilote : mettre en place l'exigence D-071 de JP. Tâche risquée (données, exploitation) : cycle Spec Kit court, ADR-0004 qui révise ADR-0002, tâches T187 à T191.
+
+- **Fonctionnement** (ADR-0004, runbook « Déployer », contrat `ops.md`) : la nouvelle version démarre à côté de l'ancienne (`app-next`), reçoit les requêtes une fois saine, l'ancienne termine ses requêtes et s'arrête, puis `app` repart sur la nouvelle version. Caddy aiguille par fichiers (`state/switch/`), sans rechargement, et retient une requête qui ne joint aucune application. Sauvegarde vérifiée application en marche ; empreintes comparées sur la répétition ; migration incompatible refusée (code 10) sauf `deploy-maintenance`, hors des heures de travail. Retour arrière par la même bascule.
+- **Preuve sur une instance locale jetable** (Docker dans Docker : Compose du dépôt, registre local, `fildeau` du dépôt ; données fictives) : une ancienne image (`main` avant ce lot) et une nouvelle (ce lot, plus une migration d'essai qui ajoute une colonne facultative, hors Git) ;
+  - premier déploiement de l'ancienne : chemin « maintenance » (aucune version en service), 51 s ;
+  - puis charge continue pendant 112 s : un lecteur (accueil, liste des demandes), un auteur (formulaire puis envoi d'une « Nouvelle demande » avec un repère unique), `/healthz` toutes les 200 ms ; pendant ce temps, déploiement de la nouvelle image avec sa migration (30 s : `backup=12,rehearsal=6,migrate=2,switch=9`), puis retour arrière (21 s : `backup=12,switch=9`) ;
+  - résultat : **0 erreur** sur 879 lectures, 316 formulaires, 316 envois et 539 sondes ; temps de réponse le plus long 0,35 s ; version vue par `/healthz` : nouvelle à 43,9 s, ancienne à 85,2 s ;
+  - **aucun envoi perdu** : les 316 envois réussis sont en base, sans doublon.
+- **Tests** : section « État des tests et CI ».
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».
@@ -328,7 +340,7 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 4. Premiers essais du client (T092) : V1 prête, avec sa nouvelle apparence (PR 15, section « Apparence »). Ce que JP doit faire lui-même : « Attendu de JP » (section « Décisions et bloquants ») ; points à observer : section « Premiers essais (T092) » et guide du client.
 5. Contrôles du 13.12.2026, faits : test de restauration planifié depuis la copie hors du serveur réussi à 03:30 (19 tables, 12 s) ; scan SEC-08 de la version en service fait à 18:00 UTC, avec environ 15 h de retard comme la veille : 0 faille élevée ou critique.
 6. Propositions facultatives à JP : exercer le retour arrière par le bouton (T178, sans coût) ; restaurer sur un serveur temporaire (T177, avec un coût à accepter par lui).
-7. **Déploiements sans interruption** (D-071, exigence de JP du 13.12.2026) : inscrite dans `AGENTS.md`, la constitution (1.1.0), le runbook, ADR-0002 (à réviser) et le backlog (« Technique et exploitation », en priorité). En attendant le lot qui la met en place : déployer hors des heures de travail (en semaine avant 7 h ou après 19 h, ou le week-end), sauf correctif urgent ; une livraison prête en journée attend ce créneau.
+7. **Déploiements sans interruption** (D-071, exigence de JP du 13.12.2026) : inscrite dans `AGENTS.md`, la constitution (1.1.0), le runbook et le backlog. Mise en œuvre : ADR-0004, PR 17 (section « Déploiements sans interruption »). Jusqu'à sa mise en service sur le serveur : déployer hors des heures de travail (en semaine avant 7 h ou après 19 h, ou le week-end), sauf correctif urgent ; une livraison prête en journée attend ce créneau.
 
 Avant les premières données réelles : copie hors du VPS et restauration testée depuis elle (D-009, SC-006), alertes (FR-054), corrections de sécurité T111 déployées. Tout est fait le 12.12.2026. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 
@@ -377,6 +389,7 @@ Feu vert donné le 12.12.2026 pour aller jusqu'au scénario de bout en bout (L2 
 - PR L6, suites de la revue de sécurité et ISSUE-001 (`c21f356`) : 1478 tests verts avant, 1519 après, 21 ignorés (les E2E, lancés à part), couverture 96,83 % (conteneur local) ; ruff, Bandit et `makemigrations --check` propres ; image de production construite en local : test de fumée sous les réglages du conteneur (lecture seule, 2 Go, 256 processus, aucun droit ajouté), 21 parcours E2E verts contre elle sous ces réglages, Trivy strict sans faille élevée ou critique ; aucune migration.
 - PR L6, suites de la revue GStack de la PR 14 (`160ee01`) : 1519 tests verts avant, 1564 après, 21 ignorés (les E2E, lancés à part), couverture 96,91 % (conteneur local) ; ruff, Bandit et `makemigrations --check` propres ; image de production construite en local : test de fumée sous les réglages du conteneur (`/tmp` sur un volume disque), 21 parcours E2E verts contre elle, mesures de mémoire (3 envois simultanés), Trivy strict sans faille élevée ou critique ; aucune migration ; CI verte sur la PR (run 49039473704) puis sur `main` (CI 49039962883, starter 49039962961).
 - PR 15 (apparence ; CSS et gabarit seulement) : 1564 tests verts avant et après, 21 ignorés (les E2E, lancés à part) ; 21 parcours E2E verts (axe, aucun défilement horizontal au bureau et au téléphone) contre un serveur local de type production ; aucune migration ; CI verte sur la PR (run 49141019094) puis sur `main` (CI 49141601621, starter 49141601622).
+- PR 17 (déploiements sans interruption, D-071) : 1564 tests verts avant, 1616 après, 21 ignorés (les E2E, lancés à part ; aucun écran changé), couverture 97 % (`fildeau.py` 94 %) ; ruff, shellcheck et `makemigrations --check` propres ; contrôles du socle propres ; preuve sous charge sur une instance locale jetable (section « Déploiements sans interruption »).
 - Contrôles du socle sous Windows : les lancer avec `PYTHONUTF8=1` (sinon `test_preflight_has_no_uncaught_error` échoue sur l'encodage de la console : défaut de la factory).
 
 Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.

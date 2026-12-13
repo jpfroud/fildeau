@@ -8,31 +8,35 @@ Une seule commande `fildeau` (Python, bibliothèque standard, compatible 3.12+) 
 - `FILDEAU_DATA_PROTECTED=1` est fixé dans `deploy/compose.yaml` pour l'application (pas dans le `.env`) : les garde-fous applicatifs (FR-018) sont toujours actifs sur le serveur.
 - Données en montages de l'hôte sous `/srv/fildeau/data/` : PostgreSQL 18 sur `/var/lib/postgresql`, fichiers `media`, certificats Caddy sur `/data`. `fildeau` refuse de continuer si un conteneur du projet utilise un volume Docker, nommé ou anonyme (code 2).
 
-## `fildeau deploy sha256:<digest>`
+## `fildeau deploy sha256:<digest> [--maintenance]`
 
-| Étape | Échec |
-|---|---|
-| Contrôles : marqueur, digest (`sha256:` + 64 caractères hexadécimaux) de `ghcr.io/jpfroud/fildeau`, aucun volume Docker | Code 2, rien n'est fait |
-| Verrou exclusif (un seul déploiement à la fois) | Code 3 |
-| Tire l'image par digest (déjà présente sur le serveur : aucun tirage) ; révision OCI lue dans l'image | Code 4 |
-| Répétition : dump pris à l'instant → PostgreSQL temporaire → `migrate` avec la nouvelle image | Code 5, service intact |
-| Arrêt de `app` ; Caddy sert la page de maintenance (`handle_errors`, aucune bascule) | — |
-| Sauvegarde vérifiée (`fildeau backup`) + empreinte « avant » | Code 6, ancienne version redémarrée |
-| `migrate` + empreinte « après » + comparaison | Code 7, ancienne version redémarrée, sauvegarde « avant » disponible |
-| Démarrage de la nouvelle version, `/healthz` = version attendue | Code 8, version précédente remise en service ; au premier déploiement (aucune version précédente), le service reste en maintenance |
-| Mise à jour de `state/current` et `state/previous` (seulement en cas de succès) | — |
+Sans interruption (D-071, ADR-0004) : la nouvelle version démarre à côté de l'ancienne et ne reçoit des requêtes qu'une fois saine ; l'ancienne s'arrête ensuite après ses requêtes en cours. Deux services Compose de la même définition : `app` et `app-next` (profil `rollout`, démarré seulement pendant une bascule). Caddy aiguille par fichiers, lus à chaque requête : `state/switch/next` (requêtes vers `app-next`, `app` en secours) et `state/switch/maintenance` (page de maintenance). Une requête qui ne joint aucune application est retenue et renvoyée (toutes les 250 ms, 30 s au plus).
 
-Sortie finale : `RESULT deploy ok <digest> backup=<id instantané> durations=<étape>=<s>,…` ou `RESULT deploy failed step=<n> durations=…`.
+| Étape (`durations`) | Contenu | Échec |
+|---|---|---|
+| Contrôles | Marqueur, digest (`sha256:` + 64 caractères hexadécimaux) de `ghcr.io/jpfroud/fildeau`, aucun volume Docker ; digest bloqué par une migration incompatible (`state/rollback-blocked`, voir `--maintenance`) refusé ; avec `--maintenance`, refus en semaine de 7 h à 19 h, heure suisse (fuseau introuvable : refus), sauf si la page de maintenance est déjà affichée (service déjà coupé) | Code 2, rien n'est fait |
+| Verrou | Un seul déploiement à la fois | Code 3 |
+| `pull` | Image par digest (déjà présente : aucun tirage) ; révision OCI lue dans l'image | Code 4 |
+| `services` | Base et Caddy démarrés s'ils ne tournent pas, jamais recréés ; Caddy doit lire l'aiguillage (montage `/srv/switch`), sinon refus : étape `files` puis `fildeau compose up --detach caddy` (runbook) ; page de maintenance restée posée : refus sans `--maintenance` ; aiguillage `next` resté posé (bascule interrompue) : version en service remise seule d'abord | Code 2 ou 8, service intact |
+| `backup` | Sauvegarde vérifiée application en marche (voir `fildeau backup`) ; la base temporaire restaurée du dump sert ensuite à la répétition | Code 6, service intact |
+| `rehearsal` | Sur cette copie, avec la nouvelle image : migrations en attente et celles incompatibles avec la version en service (`manage.py pending_migrations`, même règle que la CI : suppression, renommage ou réécriture de données, champ obligatoire sans `db_default`, champ facultatif devenu obligatoire ; image sans cette commande : compatibilité inconnue, donc incompatible), empreintes avant, `migrate`, empreintes après, comparaison | Code 10 si incompatible sans `--maintenance`, code 5 si `migrate` échoue, code 7 si une donnée manque ; service intact |
+| `migrate` | `migrate` sur la vraie base, par la nouvelle image, pendant que l'ancienne version sert | Code 7, ancienne version toujours en service, sauvegarde « avant » disponible |
+| `switch` | `app-next` démarre la nouvelle version, `/healthz` = version attendue ; aiguillage `next` ; 2 s ; arrêt de `app` (gunicorn finit ses requêtes, 120 s au plus ; Compose attend 130 s) ; `app` recréée sur la nouvelle version, saine ; aiguillage retiré ; 2 s ; arrêt de `app-next` | Code 8 : version en service remise sur `app`, aiguillage retiré, `app-next` arrêtée |
+| État | `state/current` et `state/previous`, seulement en cas de succès ; redéploiement du digest en service : `previous` inchangé | — |
 
-Si la connexion SSH tombe, `fildeau` ignore la coupure (SIGHUP) et va au bout. Un arrêt demandé (SIGTERM) donne le code 143 et remet la version en service en marche, comme un échec.
+**`--maintenance`** (action `deploy-maintenance` du bouton) : obligatoire pour une migration incompatible, hors des heures de travail. Après `rehearsal` : `maintenance` (aiguillage `maintenance`, arrêt de `app` et `app-next`), `final-backup` (sauvegarde vérifiée application arrêtée), `migrate` (puis empreintes de la vraie base comparées au manifeste de cette sauvegarde : code 7), `start` (`app` sur la nouvelle version, saine ; aiguillages retirés). Échec avant `migrate` : version en service remise, page retirée. Échec à partir de `migrate` : la page de maintenance reste (base peut-être migrée ; runbook). Succès avec une migration incompatible : `state/rollback-blocked` reçoit la version remplacée, qui ne lit plus la base (ni retour arrière ni redéploiement vers elle). Le premier déploiement (aucune version en service) suit ce chemin, sans contrôle d'horaire.
+
+Sortie finale : `RESULT deploy ok <digest> backup=<id instantané> durations=<étape>=<s>,…` (avec `--maintenance`, l'instantané de `final-backup`) ou `RESULT deploy failed step=<étape> durations=…`.
+
+Si la connexion SSH tombe, `fildeau` ignore la coupure (SIGHUP) et va au bout. Un arrêt demandé (SIGTERM) donne le code 143 et se traite comme un échec à l'étape en cours.
 
 ## `fildeau rollback`
 
-Redémarre le digest de `state/previous` sans migration arrière (les migrations restent compatibles avec la version précédente, vérifié en CI). Sauvegarde vérifiée avant, comme un déploiement ; `current` et `previous` sont échangés en cas de succès.
+Remet la version de `state/previous` par la même bascule (`switch`), après une sauvegarde vérifiée application en marche ; ni répétition ni migration arrière (les migrations restent compatibles avec la version précédente, vérifié en CI et à la répétition). Étapes : `pull`, `services`, `backup`, `switch`. Refus (code 2) : aucune version précédente ; version précédente bloquée (`state/rollback-blocked`) ; page de maintenance posée. Échec de la bascule : version en service remise (code 8). `current` et `previous` échangés en cas de succès : `RESULT rollback ok <digest> backup=<id instantané> durations=…`.
 
 ## `fildeau backup [--tag <étiquette>]`
 
-Empreinte M1 → `pg_dump -Fc` dans un fichier temporaire (0700), contrôlé avant l'instantané → **un seul** instantané restic : dump, fichiers `media`, `config`, manifeste M1 → empreinte M2. Si M1 ≠ M2 (écriture pendant la sauvegarde), la sauvegarde est refaite (3 essais) puis signalée en échec ; les tables volatiles (sessions, journaux d'axes) sont exclues des comparaisons. Pendant un déploiement l'application est arrêtée et M1 suffit. **Vérifiée** = restic sans erreur, `restic dump` de la base lu par `pg_restore --list`, manifeste présent dans l'instantané. Puis rétention 7/4/12 (`forget --prune`), copie hors du serveur si elle est configurée, et signal de surveillance si configuré. Sortie : `RESULT backup ok <id instantané> offsite=<ok|none> durations=backup=<s>[,offsite=<s>]` (`none` : copie pas encore configurée, rappel D-009 au journal) ; échec de la sauvegarde : code 6.
+Application en marche (D-071) : empreinte F1 des fichiers `media` → `pg_dump -Fc` dans un fichier temporaire (0700), image cohérente de la base, contrôlée par `pg_restore --list` → dump restauré dans un PostgreSQL temporaire, où l'image en service calcule les empreintes des tables (le manifeste correspond donc exactement au dump, et le dump se restaure) → manifeste (tables de la copie, fichiers F1, version) → **un seul** instantané restic : dump, fichiers `media`, `config`, manifeste → empreinte F2 des fichiers. Si F1 ≠ F2 (pièce jointe ajoutée ou supprimée pendant la sauvegarde), l'instantané est oublié et la sauvegarde refaite (3 essais) puis signalée en échec ; une écriture dans la base pendant la sauvegarde ne demande pas de nouvel essai. Les tables volatiles (sessions, journaux d'axes) sont exclues des comparaisons d'empreintes. **Vérifiée** = restic sans erreur, `restic dump` de la base lu par `pg_restore --list`, manifeste présent dans l'instantané. Puis rétention 7/4/12 (`forget --prune`), copie hors du serveur si elle est configurée, et signal de surveillance si configuré. Sortie : `RESULT backup ok <id instantané> offsite=<ok|none> durations=backup=<s>[,offsite=<s>]` (`none` : copie pas encore configurée, rappel D-009 au journal) ; échec de la sauvegarde : code 6.
 
 Rétention après chaque sauvegarde réussie : `restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune` (FR-012).
 
@@ -71,14 +75,14 @@ Enveloppe de `docker compose` pour l'exploitation manuelle (projet, fichier et i
 
 ## `deploy-entry` (commande forcée SSH de l'utilisateur `deploy`)
 
-Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <clé publique>`. Lit `SSH_ORIGINAL_COMMAND` ; accepte uniquement `deploy sha256:<64 caractères hexadécimaux>` ou `rollback` ; lit sur l'entrée standard deux lignes, l'utilisateur puis le jeton de registre (jeton opaque : ASCII imprimable sans espace, 20 à 2048 caractères, les jetons d'installation GitHub `ghs_` faisant environ 520 caractères depuis octobre 2026 ; jamais en argument ; 4 Ko au plus ; rien pour `rollback`), puis `docker login --password-stdin` dans une configuration Docker temporaire supprimée à la fin (échec : code 4) ; appelle `fildeau` sans shell. Tout autre texte : refus, code 2, avec un motif fixe qui ne répète aucune valeur reçue, sur la sortie d'erreur (affiché par le bouton) et dans le journal (`journalctl -t deploy-entry`).
+Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <clé publique>`. Lit `SSH_ORIGINAL_COMMAND` ; accepte uniquement `deploy sha256:<64 caractères hexadécimaux>`, la même suivie de ` --maintenance`, ou `rollback` ; lit sur l'entrée standard deux lignes, l'utilisateur puis le jeton de registre (jeton opaque : ASCII imprimable sans espace, 20 à 2048 caractères, les jetons d'installation GitHub `ghs_` faisant environ 520 caractères depuis octobre 2026 ; jamais en argument ; 4 Ko au plus ; rien pour `rollback`), puis `docker login --password-stdin` dans une configuration Docker temporaire supprimée à la fin (échec : code 4) ; appelle `fildeau` sans shell. Tout autre texte : refus, code 2, avec un motif fixe qui ne répète aucune valeur reçue, sur la sortie d'erreur (affiché par le bouton) et dans le journal (`journalctl -t deploy-entry`).
 
 ## Codes de sortie
 
 | Code | Sens |
 |---|---|
 | 0 | Succès |
-| 2 | Refus : environnement non reconnu, entrée invalide (digest, adresse, clé, région, bucket), volume Docker ou lancement en root |
+| 2 | Refus : environnement non reconnu, entrée invalide (digest, adresse, clé, région, bucket), volume Docker, lancement en root, Caddy sans aiguillage, page de maintenance posée, `--maintenance` pendant les heures de travail, version bloquée par une migration incompatible |
 | 3 | Verrou déjà pris |
 | 4 | Image introuvable |
 | 5 | Répétition de la migration en échec |
@@ -86,4 +90,5 @@ Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <c
 | 7 | Migration ou comparaison des empreintes en échec |
 | 8 | Nouvelle version en mauvaise santé |
 | 9 | Copie hors du serveur en échec ou mal configurée (la sauvegarde locale vérifiée reste) |
+| 10 | Migration incompatible avec la version en service (ou image qui ne sait pas le dire) : déployer avec `--maintenance`, hors des heures de travail |
 | 143 | Arrêt demandé (SIGTERM) : version en service remise en marche |

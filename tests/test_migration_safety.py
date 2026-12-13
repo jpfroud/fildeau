@@ -1,35 +1,27 @@
-"""Sécurité des migrations (FR-019, revue D5, lacune 7).
+"""Sécurité des migrations (FR-019, revue D5, lacune 7, D-071).
 
-En cas d'échec d'un déploiement, la version précédente redémarre sur la base déjà migrée
-(jamais de migration arrière). Une migration doit donc rester compatible avec l'ancien code
-et ne jamais détruire ni réécrire de données, sauf approbation explicite de JP inscrite dans
-``deploy/approved-destructive-migrations.txt`` (migration destructive en deux temps).
+Pendant un déploiement, l'ancienne version tourne encore sur la base migrée ; en cas d'échec
+ou de retour arrière, elle redémarre dessus (jamais de migration arrière). Une migration doit
+donc rester compatible avec l'ancien code et ne jamais détruire ni réécrire de données, sauf
+approbation explicite de JP inscrite dans ``deploy/approved-destructive-migrations.txt``
+(migration destructive en deux temps, déployée avec la maintenance : ADR-0004). La règle est
+dans ``apps/core/migration_safety.py``, partagée avec le déploiement (pending_migrations).
 """
 
 import io
+import json
 from pathlib import Path
 
 import pytest
-from django.apps import apps as django_apps
 from django.core.management import call_command
 from django.db import migrations, models
+from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
-from django.db.models.fields import NOT_PROVIDED
+
+from apps.core.migration_safety import migration_problems, project_apps
 
 ROOT = Path(__file__).resolve().parent.parent
 APPROVALS = ROOT / "deploy" / "approved-destructive-migrations.txt"
-PROJECT_APPS = {cfg.label for cfg in django_apps.get_app_configs() if cfg.name.startswith("apps.")}
-
-# Opérations qui suppriment, renomment ou réécrivent des données réelles.
-DESTRUCTIVE = (
-    migrations.RemoveField,
-    migrations.DeleteModel,
-    migrations.RenameField,
-    migrations.RenameModel,
-    migrations.AlterModelTable,
-    migrations.RunSQL,
-    migrations.RunPython,
-)
 
 HELP = (
     "\nMigration à rendre compatible : champ facultatif ou avec db_default, suppression en deux "
@@ -42,36 +34,13 @@ def approved_migrations(text: str) -> set[str]:
     return {entry for entry in entries if entry}
 
 
-def migration_problems(app_label: str, migration, state_before) -> list[str]:
-    created_here = {
-        op.name_lower for op in migration.operations if isinstance(op, migrations.CreateModel)
-    }
-    problems = []
-    for operation in migration.operations:
-        where = f"{app_label}.{migration.name} : {operation.describe()}"
-        if isinstance(operation, DESTRUCTIVE):
-            problems.append(f"{where} (supprime, renomme ou réécrit des données)")
-        elif isinstance(operation, migrations.AddField):
-            field = operation.field
-            if operation.model_name_lower in created_here or field.many_to_many:
-                continue
-            if not field.null and field.db_default is NOT_PROVIDED:
-                problems.append(f"{where} (champ obligatoire sans db_default)")
-        elif isinstance(operation, migrations.AlterField):
-            if operation.model_name_lower in created_here:
-                continue
-            model_state = state_before.models[app_label, operation.model_name_lower]
-            if model_state.fields[operation.name].null and not operation.field.null:
-                problems.append(f"{where} (champ facultatif devenu obligatoire)")
-    return problems
-
-
 def test_project_migrations_are_safe():
     loader = MigrationLoader(None, ignore_no_migrations=True)
     approved = approved_migrations(APPROVALS.read_text(encoding="utf-8"))
+    project = project_apps()
     problems = []
     for (app_label, name), migration in sorted(loader.disk_migrations.items()):
-        if app_label not in PROJECT_APPS or f"{app_label}.{name}" in approved:
+        if app_label not in project or f"{app_label}.{name}" in approved:
             continue
         state_before = loader.project_state((app_label, name), at_end=False)
         problems += migration_problems(app_label, migration, state_before)
@@ -146,3 +115,53 @@ def test_fields_of_a_model_created_in_the_same_migration_are_accepted():
 def test_approval_file_format():
     text = "# commentaire\n\naccounts.0007_retrait  # 2027-01-10, accord de JP\n"
     assert approved_migrations(text) == {"accounts.0007_retrait"}
+
+
+# --- Au déploiement : migrations restant à appliquer sur la copie de la base (D-071). ---
+
+
+def pending_report() -> dict:
+    out = io.StringIO()
+    call_command("pending_migrations", stdout=out)
+    return json.loads(out.getvalue())
+
+
+@pytest.mark.django_db
+def test_up_to_date_database_has_nothing_pending():
+    assert pending_report() == {"pending": [], "incompatible": []}
+
+
+def last_project_migration(app_label: str = "accounts") -> tuple[str, str]:
+    loader = MigrationLoader(None, ignore_no_migrations=True)
+    return max(key for key in loader.disk_migrations if key[0] == app_label)
+
+
+def plan_with(monkeypatch, operations) -> tuple[str, str]:
+    """Plan de migrate simulé : la dernière migration d'accounts, avec ces opérations."""
+    key = last_project_migration()
+
+    def fake_plan(executor, targets, clean_start=False):
+        migration = executor.loader.graph.nodes[key]
+        monkeypatch.setattr(migration, "operations", operations)
+        return [(migration, False)]
+
+    monkeypatch.setattr(MigrationExecutor, "migration_plan", fake_plan)
+    return key
+
+
+@pytest.mark.django_db
+def test_pending_compatible_migration_is_listed_without_problem(monkeypatch):
+    key = plan_with(
+        monkeypatch,
+        [migrations.AddField("user", "nickname", models.CharField(max_length=20, null=True))],
+    )
+    assert pending_report() == {"pending": [".".join(key)], "incompatible": []}
+
+
+@pytest.mark.django_db
+def test_pending_incompatible_migration_is_reported(monkeypatch):
+    key = plan_with(monkeypatch, [migrations.RemoveField("user", "first_name")])
+    report = pending_report()
+    assert report["pending"] == [".".join(key)]
+    assert len(report["incompatible"]) == 1
+    assert "supprime" in report["incompatible"][0]

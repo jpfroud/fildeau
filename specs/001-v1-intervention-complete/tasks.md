@@ -397,6 +397,14 @@ Détaillée le 12.12.2026, au début de L6, à partir de `/speckit-converge` (Ph
   - reportés à L2 ou plus tard : limites et `cap_drop` du conteneur `app` ; rôle de base sans droit de modifier le journal ; points bas de la QA (HEAD refusé, logo manquant, icône d'onglet, choix vide du rôle).
 - [x] T112 Image d'exécution minimale, à la demande de JP (12.12.2026), plutôt que des exceptions pour les 11 failles élevées sans correctif de l'image de base. Base distroless Debian 13, sans shell ni gestionnaire de paquets ; CPython et les seules bibliothèques nécessaires copiés depuis `python:3.14-slim-trixie` ; utilisateur 10001 gardé. Test de fumée sans shell, qui charge aussi tous les modules compilés. Contrôle Trivy bloquant sans `--ignore-unfixed` (`docs/security/policy.md`). PR 9, fusionnée et déployée le 12.12.2026 (déploiement : run 48961903439) ; aucune faille élevée ou critique sur l'image en service
 
+### Déploiements sans interruption (D-071, ADR-0004, PR 17, 13.12.2026) : tests écrits d'abord ⚠️
+
+- [x] T187 [P] Tests dans `tests/ops/` (`test_deploy.py`, `test_backup.py`, `test_compose_contract.py`, `test_deploy_entry.py`) et `tests/test_migration_safety.py` : ordre de la bascule et aiguillage, sauvegarde application en marche, répétition avec liste des migrations incompatibles (code 10), `--maintenance` (horaires, sauvegarde finale, retour arrière bloqué), retour arrière par la même bascule, échecs, refus et signaux, contrat Compose et Caddy
+- [x] T188 Implémentation : `deploy/bin/fildeau.py` (bascule `app` / `app-next`, sauvegarde en marche, répétition, `--maintenance`, retour arrière), `apps/core/migration_safety.py` et commande `pending_migrations` (même règle que la CI), `deploy/compose.yaml` (`app-next`, arrêt en 130 s), `deploy/caddy/` (aiguillage par fichiers, requêtes retenues), `Dockerfile` (arrêt gracieux en 120 s), `deploy_entry.py` et `deploy.yml` (action `deploy-maintenance`), `bootstrap.sh` (étape `files`), CI (`caddy validate`, profil `rollout`)
+- [x] T189 Documentation : ADR-0004 (révise ADR-0002), contrat `contracts/ops.md` (code 10), runbook (« Déployer », « Revenir à la version précédente », « Modifier Caddy », incidents), D-071 et backlog
+- [x] T190 Preuve sur une instance locale jetable (données fictives) : lectures et envois continus pendant un déploiement avec migration puis un retour arrière, 0 erreur et aucun envoi perdu ; relevé dans `docs/plans/current.md`
+- [ ] T191 PR 17 : revue GStack, `CI Success` vert, fusion ; sur le serveur, étape `files` puis `fildeau compose up --detach caddy` hors des heures de travail ; déploiement par le bouton sondé de l'extérieur (`/healthz` toutes les 200 ms, uniquement des réponses 200) ; relevé dans `docs/plans/current.md` ; règle d'attente de D-071 levée dans `AGENTS.md`
+
 ---
 
 ## Dependencies & Execution Order

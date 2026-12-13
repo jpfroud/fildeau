@@ -26,8 +26,13 @@ def text(*parts: str) -> str:
     return DEPLOY.joinpath(*parts).read_text(encoding="utf-8")
 
 
-def test_three_services(compose):
-    assert set(compose["services"]) == {"caddy", "app", "db"}
+def test_four_services_and_app_next_is_a_copy_of_app(compose):
+    """app-next : copie de app pour le déploiement sans interruption (D-071), démarrée et
+    arrêtée par la commande fildeau seulement (profil rollout : jamais lancée par « up »)."""
+    services = compose["services"]
+    assert set(services) == {"caddy", "app", "app-next", "db"}
+    assert services["app-next"] == {**services["app"], "profiles": ["rollout"]}
+    assert "profiles" not in services["app"]
 
 
 def test_data_are_host_mounts_and_only_tmp_is_a_docker_volume(compose):
@@ -37,7 +42,7 @@ def test_data_are_host_mounts_and_only_tmp_is_a_docker_volume(compose):
     for name, service in compose["services"].items():
         for mount in service.get("volumes", []):
             assert isinstance(mount, dict), f"{name} : syntaxe longue obligatoire"
-            if (name, mount["target"]) == ("app", "/tmp"):  # noqa: S108 — montage du conteneur
+            if name in ("app", "app-next") and mount["target"] == "/tmp":  # noqa: S108
                 assert mount == {"type": "volume", "source": "tmp", "target": "/tmp"}  # noqa: S108
             else:
                 assert mount["type"] == "bind", name
@@ -50,8 +55,11 @@ def test_real_data_lives_under_srv_fildeau_data(compose):
     caddy = mounts(services["caddy"])
     assert caddy["/data"]["source"] == "/srv/fildeau/data/caddy/data"
     assert caddy["/config"]["source"] == "/srv/fildeau/data/caddy/config"
-    for target in ("/etc/caddy/Caddyfile", "/srv/maintenance/maintenance.html"):
-        assert caddy[target]["read_only"] is True
+    # Caddyfile et page de maintenance : un dossier, rechargé sans redémarrer Caddy.
+    assert (caddy["/etc/caddy"]["source"], caddy["/etc/caddy"]["read_only"]) == ("./caddy", True)
+    # Aiguillage écrit par la commande fildeau, seulement lu par Caddy (D-071).
+    switch = caddy["/srv/switch"]
+    assert (switch["source"], switch["read_only"]) == ("/srv/fildeau/state/switch", True)
     init = mounts(services["db"])["/docker-entrypoint-initdb.d"]
     assert (init["source"], init["read_only"]) == ("./db-init", True)
 
@@ -59,8 +67,15 @@ def test_real_data_lives_under_srv_fildeau_data(compose):
 def test_only_caddy_publishes_ports(compose):
     services = compose["services"]
     assert sorted(services["caddy"]["ports"]) == ["443:443", "443:443/udp", "80:80"]
-    assert "ports" not in services["app"]
-    assert "ports" not in services["db"]
+    for name in ("app", "app-next", "db"):
+        assert "ports" not in services[name], name
+
+
+def test_app_finishes_its_requests_before_stopping(compose):
+    """D-071 : gunicorn termine les requêtes en cours (120 s) avant que Docker l'arrête (130 s)."""
+    assert compose["services"]["app"]["stop_grace_period"] == "130s"
+    dockerfile = (DEPLOY.parent / "Dockerfile").read_text(encoding="utf-8")
+    assert '"--graceful-timeout", "120"' in dockerfile
 
 
 def test_app_is_protected_and_uses_the_application_role(compose):
@@ -115,15 +130,37 @@ def test_logs_are_limited_and_services_restart(compose):
 
 
 def test_caddy_https_and_maintenance_page():
-    caddyfile = text("Caddyfile")
+    caddyfile = text("caddy", "Caddyfile")
     assert "{$FILDEAU_DOMAIN} {" in caddyfile
     assert "acme_ca {$FILDEAU_ACME_CA}" in caddyfile
     assert "reverse_proxy app:8000" in caddyfile
     assert "handle_errors 502 503 504" in caddyfile
     assert "status 503" in caddyfile
-    page = text("maintenance.html")
+    page = text("caddy", "maintenance.html")
     assert '<html lang="fr">' in page
     assert "http" not in page  # aucune ressource extérieure
+
+
+def test_caddy_switches_without_interruption():
+    """D-071 : aiguillage lu à chaque requête, sans rechargement ; une requête qui arrive
+    pendant un passage est retenue et renvoyée au lieu d'échouer."""
+    caddyfile = text("caddy", "Caddyfile")
+    for line in (
+        "root /srv/switch",
+        "try_files /maintenance",
+        "error @maintenance 503",
+        "try_files /next",
+        "reverse_proxy @next app-next:8000 app:8000",
+        "lb_policy first",
+        "lb_try_duration 30s",
+        "keepalive off",
+    ):
+        assert line in caddyfile, line
+    assert caddyfile.count("import proxy") == 2
+    # Maintenance d'abord, puis la copie app-next, enfin app.
+    order = ("error @maintenance", "reverse_proxy @next", "reverse_proxy app:8000")
+    positions = [caddyfile.index(line) for line in order]
+    assert positions == sorted(positions)
 
 
 def test_timers_and_services():
@@ -155,9 +192,16 @@ def test_watch_service_signals_every_minute_and_restarts():
     assert "systemctl restart fildeau-watch.service" in bootstrap
 
 
+def test_files_step_installs_the_caddy_folder_and_the_switch():
+    """Étape files : dossier de Caddy à jour et aiguillage modifiable par deploy (D-071)."""
+    bootstrap = text("server", "bootstrap.sh")
+    assert '"$src/caddy/$file" "$ROOT_DIR/deploy/caddy/$file"' in bootstrap
+    assert 'make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR/state/switch"' in bootstrap
+
+
 def test_caddy_refuses_oversized_requests():
     """D-028 : un envoi démesuré, même anonyme, est refusé par Caddy avant l'application."""
-    caddyfile = text("Caddyfile")
+    caddyfile = text("caddy", "Caddyfile")
     assert "max_size 220MB" in caddyfile
     assert caddyfile.index("request_body") < caddyfile.index("reverse_proxy app:8000")
 
@@ -216,6 +260,19 @@ def test_deployed_image_is_the_attested_ci_image(workflow):
     ):
         assert option in image
     assert "CI%20Success" in steps(workflow, "deploy")["commit"]["run"]
+
+
+def test_maintenance_deploy_is_a_separate_choice(workflow):
+    """D-071 : migration incompatible seulement par un choix explicite du bouton."""
+    action = workflow[True]["workflow_dispatch"]["inputs"]["action"]
+    assert action["options"] == ["deploy", "deploy-maintenance", "rollback"]
+    assert action["default"] == "deploy"
+    server = steps(workflow, "deploy")["server"]["run"]
+    assert 'deploy) command="deploy $DIGEST" ;;' in server
+    assert 'deploy-maintenance) command="deploy $DIGEST --maintenance" ;;' in server
+    # Les deux déploiements vérifient le commit et l'image ; le retour arrière n'en a pas besoin.
+    for step in ("commit", "image"):
+        assert steps(workflow, "deploy")[step]["if"] == "inputs.action != 'rollback'"
 
 
 def test_server_details_stay_out_of_the_public_log(workflow):

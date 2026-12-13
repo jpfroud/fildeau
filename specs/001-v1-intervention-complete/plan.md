@@ -168,7 +168,7 @@ Protection de `main` (après fusion de la PR 1) : PR obligatoire, check `CI Succ
 
 ### Sauvegarde avant déploiement et garde-fous (tranche L0.5)
 
-`fildeau deploy sha256:<digest>` (verrou, journal horodaté, durée de chaque étape dans la ligne `RESULT`) :
+`fildeau deploy sha256:<digest>` (verrou, journal horodaté, durée de chaque étape dans la ligne `RESULT`). **Révisé le 13.12.2026 par ADR-0004 (D-071)** : déploiement sans interruption (sauvegarde application en marche, empreintes sur la répétition, bascule `app` / `app-next`) ; la séquence ci-dessous, avec page de maintenance, ne sert plus qu'à `fildeau deploy --maintenance` (migration incompatible). Contrat à jour : `contracts/ops.md`.
 
 1. Refuse si le marqueur de données protégées est absent, si le digest n'a pas la forme attendue ou ne vient pas de `ghcr.io/jpfroud/fildeau`, ou si un conteneur du projet utilise un volume Docker (nommé ou anonyme).
 2. Tire l'image par digest.

@@ -1,17 +1,21 @@
 # Déploiement du dev partagé (contracts/ops.md, docs/operations/runbook.md) : bouton
 # « Run workflow » sur main. Même image que la CI, désignée par son digest et vérifiée par son
 # attestation de provenance ; sur le serveur, la commande fildeau sauvegarde avant tout
-# changement. Aucun hôte ni adresse ici : ils sont dans les secrets de l'environnement
-# dev-partage (DEPLOY_HOST, DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY), réservé à main.
+# changement, puis remplace la version sans interrompre le service (D-071). Aucun hôte ni
+# adresse ici : ils sont dans les secrets de l'environnement dev-partage (DEPLOY_HOST,
+# DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY), réservé à main.
 name: Déployer le dev partagé
 
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: "deploy : installer une version ; rollback : remettre la version précédente"
+        description: >-
+          deploy : installer une version, sans coupure ; deploy-maintenance : migration
+          incompatible, page de maintenance, refusé en semaine de 7 h à 19 h (heure suisse) ;
+          rollback : remettre la version précédente, sans coupure
         type: choice
-        options: [deploy, rollback]
+        options: [deploy, deploy-maintenance, rollback]
         default: deploy
       commit:
         description: "Commit de main à déployer (40 caractères ; vide : le dernier commit de main)"
@@ -50,7 +54,7 @@ jobs:
     steps:
       - name: Commit à déployer (sur main, CI Success vert)
         id: commit
-        if: inputs.action == 'deploy'
+        if: inputs.action != 'rollback'
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_COMMIT: ${{ inputs.commit }}
@@ -75,16 +79,16 @@ jobs:
           fi
           echo "sha=$commit" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: inputs.action == 'deploy'
+        if: inputs.action != 'rollback'
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: inputs.action == 'deploy'
+        if: inputs.action != 'rollback'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Digest de l'image et provenance vérifiée
         id: image
-        if: inputs.action == 'deploy'
+        if: inputs.action != 'rollback'
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ steps.commit.outputs.sha }}
@@ -119,7 +123,11 @@ jobs:
           mkdir -p "$ssh_dir"
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          if [ "$ACTION" = deploy ]; then command="deploy $DIGEST"; else command=rollback; fi
+          case "$ACTION" in
+            deploy) command="deploy $DIGEST" ;;
+            deploy-maintenance) command="deploy $DIGEST --maintenance" ;;
+            *) command=rollback ;;
+          esac
           set +e
           # Journal public : seule la ligne RESULT (étape, durées, digest) ou le motif de refus
           # de deploy-entry y figure, jamais le détail du serveur (chemins de fichiers,

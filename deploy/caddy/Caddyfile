@@ -1,0 +1,68 @@
+# Dev partagé de Fildeau : HTTPS automatique (HTTP redirigé vers HTTPS) et déploiement sans
+# interruption (D-071, ADR-0004). La commande fildeau aiguille les requêtes en posant ou en
+# retirant un fichier dans /srv/switch (state/switch sur le serveur), lu à chaque requête :
+# - next : les requêtes vont à la copie app-next, le temps de remplacer app ;
+# - maintenance : page de maintenance (migration incompatible, fildeau deploy --maintenance).
+# Après une modification de ce fichier (étape files), le recharger sans interruption :
+# fildeau compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+{
+	# Let's Encrypt par défaut ; environnement de test possible (deploy/compose.yaml, runbook).
+	acme_ca {$FILDEAU_ACME_CA}
+}
+
+(proxy) {
+	# Application qui redémarre : la requête attend et réessaie au lieu d'échouer (30 s au
+	# plus). Une requête qui n'a pas pu joindre l'application est toujours renvoyée, envoi de
+	# formulaire compris : rien n'en a encore été transmis.
+	lb_try_duration 30s
+	lb_try_interval 250ms
+	# Une connexion par requête : aucune connexion n'est gardée ouverte vers une version qui
+	# s'arrête, qui pourrait la couper au moment où une requête y part.
+	transport http {
+		keepalive off
+	}
+}
+
+{$FILDEAU_DOMAIN} {
+	encode zstd gzip
+	# Au plus 10 pièces jointes de 20 Mio par envoi (D-026), soit 210 Mo avec le formulaire :
+	# un envoi plus gros, même anonyme, est refusé (413) avant l'application (D-028).
+	request_body {
+		max_size 220MB
+	}
+
+	route {
+		@maintenance file {
+			root /srv/switch
+			try_files /maintenance
+		}
+		error @maintenance 503
+
+		@next file {
+			root /srv/switch
+			try_files /next
+		}
+		# Pendant la bascule : la copie app-next d'abord, app en secours si la copie ne répond
+		# plus (contrôle passif : un échec de connexion l'écarte 10 s).
+		reverse_proxy @next app-next:8000 app:8000 {
+			import proxy
+			lb_policy first
+			fail_duration 10s
+		}
+		reverse_proxy app:8000 {
+			import proxy
+		}
+	}
+
+	# Page de maintenance : application arrêtée exprès (--maintenance), ou injoignable plus de
+	# 30 s malgré les essais.
+	handle_errors 502 503 504 {
+		root * /etc/caddy
+		rewrite * /maintenance.html
+		header Cache-Control "no-store"
+		header Retry-After "120"
+		file_server {
+			status 503
+		}
+	}
+}

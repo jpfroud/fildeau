@@ -5,7 +5,7 @@ import pytest
 # La commande fildeau ne tourne que sur le serveur Linux (verrou fcntl).
 pytest.importorskip("fcntl", reason="commande fildeau : serveur Linux seulement")
 
-from tests.ops.fakes import DIGEST_A, FakeServer  # noqa: E402
+from tests.ops.fakes import DIGEST_A, FakeServer, fildeau  # noqa: E402
 
 
 @pytest.fixture
@@ -29,8 +29,9 @@ def server(server_root):
 
 @pytest.fixture
 def in_service(server_root, server):
-    """Une version en service (DIGEST_A), son image déjà présente sur le serveur."""
-    (server_root / "state").mkdir()
+    """Une version en service (DIGEST_A) servie par app, son image présente sur le serveur."""
+    (server_root / "state" / "switch").mkdir(parents=True)
     (server_root / "state" / "current").write_text(DIGEST_A + "\n", encoding="utf-8")
     server.local_images.add(DIGEST_A)
+    server.running["app"] = fildeau.image_ref(DIGEST_A)
     return server

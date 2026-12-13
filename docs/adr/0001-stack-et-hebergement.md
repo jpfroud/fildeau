@@ -21,7 +21,7 @@ Django 5.2 LTS (Python 3.14), pages rendues côté serveur + HTMX servi localeme
 ## Conséquences, risques et mesures compensatoires
 
 - Fin du support de Django 5.2 en avril 2028 : migration vers la LTS suivante planifiée au backlog technique.
-- Un seul serveur : pas de haute disponibilité ; interruption < 2 min par mise à jour acceptée (spec, SC-012).
+- Un seul serveur : pas de haute disponibilité ; interruption < 2 min par mise à jour acceptée (spec, SC-012). Révisé le 13.12.2026 : mises à jour sans interruption sur ce même serveur (D-071, ADR-0004).
 - HTTPS sur le nom OVH soumis à la limite Let's Encrypt partagée (D-010) : repli sur un sous-domaine du client.
 
 ## Validation / preuve / mécanisme de rollback

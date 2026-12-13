@@ -35,7 +35,7 @@ D-071 : un déploiement ou un retour arrière ne doit pas interrompre le travail
 - Fichiers statiques à nom haché : une page chargée pile au moment d'un aiguillage peut demander la feuille de style de l'autre version et s'afficher sans elle ; un rechargement suffit, aucune donnée n'est en jeu.
 - Une contrainte ajoutée (`AddConstraint`) n'est pas signalée comme incompatible : à vérifier en revue quand elle porte sur des valeurs que l'ancienne version écrit encore.
 - Les données écrites entre la répétition et la vraie migration ne sont pas couvertes par le contrôle des empreintes. Risque faible : quelques secondes ou minutes d'écart, et seules des migrations compatibles passent sans maintenance.
-- Première mise en place : l'étape `files` puis une recréation de Caddy (`fildeau compose up --detach caddy`, quelques secondes de coupure, hors des heures de travail). Ensuite, une modification de `Caddyfile` se recharge sans coupure (runbook, « Modifier Caddy »).
+- Première mise en place : l'étape `files` puis une recréation de Caddy (`fildeau compose up --detach caddy`, quelques secondes de coupure possibles, hors des heures de travail ; le 13.12.2026, la sonde externe n'a vu aucune erreur, une réponse retardée de 1,2 s). Ensuite, une modification de `Caddyfile` se recharge sans coupure (runbook, « Modifier Caddy »).
 
 ## Validation / preuve / mécanisme de rollback
 

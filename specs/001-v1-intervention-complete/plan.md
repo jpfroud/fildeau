@@ -26,7 +26,7 @@ Ce plan couvre toute la V1 ; **L0 (socle durable, CA-10 à CA-12) est détaillé
 
 **Performance Goals**: écrans du technicien affichés en moins de 2 s sur 4G (SC-008) ; une dizaine d'utilisateurs, quelques dizaines d'interventions par semaine.
 
-**Constraints**: HTTPS seulement ; dev partagé = données réelles durables (aucune remise à zéro) ; interruption < 2 min par mise à jour (SC-012) ; dépôt public : hôte, IP et secrets uniquement dans le `.env` du serveur et les secrets GitHub ; aucun coût nouveau.
+**Constraints**: HTTPS seulement ; dev partagé = données réelles durables (aucune remise à zéro) ; interruption < 2 min par mise à jour (SC-012), puis aucune interruption du travail depuis D-071 (ADR-0004, 13.12.2026) ; dépôt public : hôte, IP et secrets uniquement dans le `.env` du serveur et les secrets GitHub ; aucun coût nouveau.
 
 **Scale/Scope**: ~10 utilisateurs, 3 rôles, ~25 écrans en V1, quelques Go de photos par an.
 

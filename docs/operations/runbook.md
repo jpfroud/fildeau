@@ -4,12 +4,12 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 
 ## Pour JP : l'essentiel (responsable de la maintenance)
 
-- **Déployer** : GitHub → Actions → « Déployer le dev partagé » → `main`, action `deploy`. Rien d'autre à faire : la CI doit être verte, l'image est vérifiée, une sauvegarde vérifiée est faite avant toute migration, et l'ancienne version revient seule en cas d'échec. Lire la ligne `RESULT deploy ok …` du résumé (détail : « Déployer »).
+- **Déployer** : GitHub → Actions → « Déployer le dev partagé » → `main`, action `deploy`. Rien d'autre à faire : la CI doit être verte, l'image est vérifiée, une sauvegarde vérifiée est faite avant toute migration, et l'ancienne version revient seule en cas d'échec. Lire la ligne `RESULT deploy ok …` du résumé (détail : « Déployer »). **Quand** : hors des heures de travail (soir, nuit ou week-end), sauf correctif urgent : l'application affiche la page de maintenance une vingtaine de secondes, davantage avec une migration (D-071, en attendant le déploiement sans interruption).
 - **Revenir en arrière** : même bouton, action `rollback` (sauvegarde d'abord, aucune migration arrière). Jamais exercé sur le serveur, seulement en tests : à essayer une fois, sans coût, à un moment calme (`rollback`, puis `deploy` de la version en service).
 - **Sauvegarder** : automatique chaque nuit et avant chaque déploiement, copiée hors du serveur. Une alerte par e-mail arrive si une sauvegarde échoue ou manque depuis 26 h, ou si l'application ne répond plus depuis 5 minutes. À la demande : `fildeau backup --tag <motif>`.
 - **Vérifier la restauration** : automatique chaque dimanche depuis la copie hors du serveur (`restore-test`), sans toucher aux données en service. À la demande : `fildeau restore-test`.
 - **Restaurer pour de vrai** : seulement avec ton accord explicite, en deux temps, jamais par un agent seul (« Restauration réelle »). Serveur perdu : « Restauration complète sur un nouveau serveur », chemin jamais répété en entier (essai proposé sur un serveur temporaire, coût à accepter).
-- **Fichiers du serveur** (`deploy/`) : le bouton ne livre que l'image. Après une fusion qui change `deploy/` (par exemple `compose.yaml` en L6), lancer l'étape `files` (commande en tête de `deploy/server/bootstrap.sh`), puis appliquer comme dit dans « Secrets » (dernier point). Pour la PR 14 : `files`, puis `fildeau compose up --detach app`, qui crée le volume `/tmp` de l'application (`fildeau_tmp`).
+- **Fichiers du serveur** (`deploy/`) : le bouton ne livre que l'image. Après une fusion qui change `deploy/` (par exemple `compose.yaml` en L6), lancer l'étape `files` (commande en tête de `deploy/server/bootstrap.sh`), puis appliquer comme dit dans « Secrets » (dernier point). Pour la PR 14 : `files`, puis `fildeau compose up --detach app`, qui crée le volume `/tmp` de l'application (`fildeau_tmp`). Recréer un service coupe aussi l'application : hors des heures de travail (D-071).
 - **Ce qu'il ne faut jamais faire** : voir « Interdits ». Nom du serveur, adresse et accès : fiche « Exploitation » du Drive privé.
 
 ## Vue d'ensemble
@@ -41,7 +41,7 @@ Lancé en root (`sudo` sans `-iu deploy`), `fildeau` refuse (code 2) : les fichi
 1. GitHub → Actions → « Déployer le dev partagé » → Run workflow, branche `main`, action `deploy`. Commit vide : le dernier commit de `main`. Ou : `gh workflow run deploy.yml --ref main -f action=deploy`.
 2. Le workflow vérifie que le commit est sur `main` et que `CI Success` est vert, retrouve l'image de la CI par son digest et vérifie son attestation de provenance.
 3. Sur le serveur, `fildeau deploy` : répétition de la migration sur une copie de la base, page de maintenance, sauvegarde vérifiée, migration, contrôle des empreintes, démarrage, contrôle de santé. En cas d'échec, l'ancienne version est remise en service.
-4. Le résumé du job donne la ligne `RESULT` : `RESULT deploy ok <digest> backup=<instantané> durations=…`. L'interruption du service dure normalement moins de 2 minutes.
+4. Le résumé du job donne la ligne `RESULT` : `RESULT deploy ok <digest> backup=<instantané> durations=…`. Le service est coupé (page de maintenance) de l'étape `maintenance` à la fin de `start` : 18 s au déploiement de la PR 15, sans migration, moins de 2 minutes avec. D'où la règle D-071 : déployer hors des heures de travail tant que le déploiement sans interruption n'est pas en place.
 
 Un seul déploiement à la fois. Si la connexion tombe, le déploiement va au bout sur le serveur ; relancer le bouton ensuite est sans risque (verrou, code 3 si le précédent tourne encore).
 

@@ -62,6 +62,11 @@ comme durables dès le premier jour :
 - migrations versionnées et non destructives ; une suppression ou transformation irréversible se
   fait en deux temps, avec accord explicite.
 
+Les déploiements et retours arrière NE DOIVENT PAS interrompre le travail des utilisateurs (D-071) :
+la nouvelle version démarre et se montre saine avant l'arrêt de l'ancienne, et chaque migration
+reste compatible avec la version encore en service ; tant que ce n'est pas en place, on déploie
+hors des heures de travail.
+
 Un correctif n'est terminé que lorsque l'instance concernée est mise à jour et vérifiée.
 
 ### VII. Responsabilité humaine
@@ -114,4 +119,4 @@ MINEUR pour un principe ou une section ajouté ou nettement étendu, CORRECTIF p
 clarification. Chaque revue de PR vérifie la conformité et la complexité doit être justifiée. Guide
 d'exécution pour les agents : `AGENTS.md` et `CLAUDE.md`.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-11 (accord de JP en session) | **Last Amended**: 2026-12-11
+**Version**: 1.1.0 | **Ratified**: 2026-12-11 (accord de JP en session) | **Last Amended**: 2026-12-13 (D-071, demande de JP en session)

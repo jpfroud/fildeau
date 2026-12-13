@@ -8,7 +8,7 @@
   {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. #}
   <link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">
   <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
-  <meta name="theme-color" content="#0b4f8a">
+  <meta name="theme-color" content="#070b11">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fildeau">
@@ -19,30 +19,36 @@
     <script src="{% static 'core/field.js' %}" defer></script>
   {% endif %}
 </head>
-<body>
+<body class="{% if user.is_authenticated %}signed-in{% else %}signed-out{% endif %}">
   <a class="skip" href="#contenu">Aller au contenu</a>
+  {# Au bureau, menu à gauche ; au téléphone, en haut (D-014). La rubrique ouverte porte aria-current. #}
   <header class="site-header">
-    <a class="brand" href="{% url 'home' %}">{% if site_settings.logo %}<img src="{% url 'site_logo' %}?v={{ site_settings.logo_version }}" alt="">{% endif %}{{ site_settings.company_name|default:"Fildeau" }}</a>
+    <a class="brand" href="{% url 'home' %}">{% if site_settings.logo %}<span class="brand-logo"><img src="{% url 'site_logo' %}?v={{ site_settings.logo_version }}" alt=""></span>{% else %}<span class="brand-mark" aria-hidden="true"></span>{% endif %}<span class="brand-name">{{ site_settings.company_name|default:"Fildeau" }}</span></a>
     {% if user.is_authenticated %}
+      {% with current=request.resolver_match.view_name %}
       <nav class="site-nav" aria-label="Navigation principale">
+        <a href="{% url 'home' %}"{% if current == "home" %} aria-current="page"{% endif %}>Accueil</a>
         {% if user.is_office %}
-          <a href="{% url 'interventions:create' %}">Nouvelle demande</a>
-          <a href="{% url 'interventions:list' %}">Demandes</a>
-          <a href="{% url 'planning:to_plan' %}">À planifier</a>
-          <a href="{% url 'planning:week' %}">Planning</a>
-          <a href="{% url 'billing:to_reschedule' %}">À reprogrammer</a>
-          <a href="{% url 'billing:to_invoice' %}">À facturer</a>
-          <a href="{% url 'billing:tracking' %}">Suivi</a>
-          <a href="{% url 'directory:index' %}">Répertoire</a>
+          <a href="{% url 'interventions:create' %}"{% if current == "interventions:create" %} aria-current="page"{% endif %}>Nouvelle demande</a>
+          <a href="{% url 'interventions:list' %}"{% if current == "interventions:list" %} aria-current="page"{% endif %}>Demandes</a>
+          <a href="{% url 'planning:to_plan' %}"{% if current == "planning:to_plan" %} aria-current="page"{% endif %}>À planifier</a>
+          <a href="{% url 'planning:week' %}"{% if current == "planning:week" %} aria-current="page"{% endif %}>Planning</a>
+          <a href="{% url 'billing:to_reschedule' %}"{% if current == "billing:to_reschedule" %} aria-current="page"{% endif %}>À reprogrammer</a>
+          <a href="{% url 'billing:to_invoice' %}"{% if current == "billing:to_invoice" %} aria-current="page"{% endif %}>À facturer</a>
+          <a href="{% url 'billing:tracking' %}"{% if current == "billing:tracking" %} aria-current="page"{% endif %}>Suivi</a>
+          <a href="{% url 'directory:index' %}"{% if current == "directory:index" %} aria-current="page"{% endif %}>Répertoire</a>
         {% endif %}
-        {% if user.is_field_worker %}<a href="{% url 'field:planning' %}">Mon planning</a>{% endif %}
-        {% if user.role == "direction" %}<a href="{% url 'accounts:list' %}">Comptes</a> <a href="{% url 'site_settings' %}">Réglages</a>{% endif %}
+        {% if user.is_field_worker %}<a href="{% url 'field:planning' %}"{% if current == "field:planning" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
+        {% if user.role == "direction" %}<a href="{% url 'accounts:list' %}"{% if current == "accounts:list" %} aria-current="page"{% endif %}>Comptes</a> <a href="{% url 'site_settings' %}"{% if current == "site_settings" %} aria-current="page"{% endif %}>Réglages</a>{% endif %}
+      </nav>
+      {% endwith %}
+      <div class="account">
         <span class="who">{{ user.display_name }} · {{ user.get_role_display }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
-          <button type="submit" class="button secondary">Se déconnecter</button>
+          <button type="submit" class="button secondary logout">Se déconnecter</button>
         </form>
-      </nav>
+      </div>
     {% endif %}
   </header>
   <main id="contenu" class="content">

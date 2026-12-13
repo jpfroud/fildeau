@@ -155,7 +155,7 @@ Faite et vérifiée par la session pilote (T184).
   - après le démarrage : 159 Mio, 5 processus.
 - Vu de l'extérieur, sans lire de données : `/healthz` répond « ok » en version `c55f13c` ; `/`, `/planning/`, `/a-facturer/` et `/suivi/` renvoient 302 vers `/connexion/?next=…`.
 - Aucune migration : `LAST_DEPLOYED` est inchangé (état de L4).
-- Ce relevé est poussé sur la branche `001-v1-intervention-complete`, sans PR : il entrera sur `main` avec la prochaine PR.
+- Ce relevé, poussé sur la branche `001-v1-intervention-complete` sans PR, est entré sur `main` avec la PR 15.
 
 ### Critères d'acceptation CA-1 à CA-12
 
@@ -208,7 +208,7 @@ Lot court demandé par la session pilote avant le premier essai du client : rend
   - PR 15 fusionnée par l'agent, commit de fusion `e517938` (`e517938a2820dc9a19bd243a6278f86ccba5835c`) ; CI verte sur la PR (run 49141019094) puis sur `main` (CI 49141601621, starter 49141601622).
   - Déploiement par le bouton : run 49142089661 ; `RESULT deploy ok sha256:a028533e964f…` (complet : `sha256:a028533e964f619c11934e8f20fe27ab1610828f4c93c72cfcbd533f7e617041`), avec sa sauvegarde vérifiée avant (`bfff3f96…`). Aucune migration (`LAST_DEPLOYED` inchangé) ; aucun fichier de `deploy/` changé, donc pas d'étape `files`.
   - Vu de l'extérieur, sans lire de données : `/healthz` répond « ok » en version `e517938` ; la page de connexion charge la nouvelle feuille de style (HTTP 200, nouveau thème) ; `/` et `/planning/` renvoient 302 vers `/connexion/?next=…`.
-  - Ce relevé est poussé sur la branche `001-v1-intervention-complete`, sans PR : il entrera sur `main` avec la prochaine PR.
+  - Ce relevé, poussé sur la branche `001-v1-intervention-complete` sans PR, est entré sur `main` avec la PR 16.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
@@ -328,7 +328,7 @@ Relevé par la revue de la PR 1, traité dans la PR 2 ; le dernier point est vé
 4. Premiers essais du client (T092) : V1 prête, avec sa nouvelle apparence (PR 15, section « Apparence »). Ce que JP doit faire lui-même : « Attendu de JP » (section « Décisions et bloquants ») ; points à observer : section « Premiers essais (T092) » et guide du client.
 5. Test de restauration planifié depuis la copie hors du serveur : réussi le 13.12.2026 à 03:30 (19 tables, 12 s). Scan SEC-08 du 13.12.2026 : pas encore déclenché par GitHub à 03:46 UTC, à vérifier dans la journée.
 6. Propositions facultatives à JP : exercer le retour arrière par le bouton (T178, sans coût) ; restaurer sur un serveur temporaire (T177, avec un coût à accepter par lui).
-7. **Déploiements sans interruption** (D-071, exigence de JP du 13.12.2026) : inscrite dans `AGENTS.md`, la constitution (1.1.0), le runbook, ADR-0002 (à réviser) et le backlog (« Technique et exploitation », en priorité). En attendant le lot qui la met en place : déployer hors des heures de travail (soir, nuit ou week-end), sauf correctif urgent.
+7. **Déploiements sans interruption** (D-071, exigence de JP du 13.12.2026) : inscrite dans `AGENTS.md`, la constitution (1.1.0), le runbook, ADR-0002 (à réviser) et le backlog (« Technique et exploitation », en priorité). En attendant le lot qui la met en place : déployer hors des heures de travail (en semaine avant 7 h ou après 19 h, ou le week-end), sauf correctif urgent ; une livraison prête en journée attend ce créneau.
 
 Avant les premières données réelles : copie hors du VPS et restauration testée depuis elle (D-009, SC-006), alertes (FR-054), corrections de sécurité T111 déployées. Tout est fait le 12.12.2026. Premier renouvellement du certificat (vers février 2027) à surveiller : s'il échoue sur le nom OVH, repli sur un nom du domaine du client (D-010).
 

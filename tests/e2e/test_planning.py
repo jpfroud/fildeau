@@ -151,8 +151,13 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     ).to_be_visible()
     expect(page.locator(".details")).to_contain_text("Démo Technicien")
 
-    # Le planning de la semaine montre la première sur la ligne de chacun des deux.
+    # « Planning » ouvre le mois (002, R9) ; l'onglet « Semaine » montre la première sur la ligne
+    # de chacun des deux.
     page.get_by_role("link", name="Planning", exact=True).first.click()
+    expect(page.locator("table.month")).to_be_visible()
+    page.get_by_role("navigation", name="Vues du planning").get_by_role(
+        "link", name="Semaine", exact=True
+    ).click()
     expect(page.locator(".planning").get_by_role("link", name=first, exact=True)).to_have_count(2)
     assert _no_horizontal_scroll(page)
     _accessible(page)

@@ -1,0 +1,194 @@
+"""Planning par mois et par jour, au téléphone puis au bureau (T027 ; US1 à US5, SC-001, SC-002).
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py ; ``seed_demo_planning``
+ajoute 8 intervenants fictifs et 300 rendez-vous fictifs dans le mois en cours : avec les deux
+techniciens de ``seed_demo``, 10 intervenants (SC-002). L'absence saisie ici est retirée à la
+fin : les autres parcours ne la voient pas.
+"""
+
+import os
+import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+from axe_playwright_python.sync_playwright import Axe
+from playwright.sync_api import Page, expect
+
+BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
+DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
+REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
+# « 4G lente » (D-042), comme tests/e2e/test_field.py.
+SLOW_4G = {
+    "offline": False,
+    "latency": 150,
+    "downloadThroughput": 1638.4 * 1024 / 8,
+    "uploadThroughput": 750 * 1024 / 8,
+}
+SCREEN_BUDGET_MS = 2000  # SC-002
+WORKER = "Alix Arve"  # intervenant fictif de seed_demo_planning
+
+VIEWPORTS = [
+    pytest.param(
+        "telephone",
+        marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}),
+    ),
+    pytest.param(
+        "bureau",
+        marks=pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800}),
+    ),
+]
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(autouse=True)
+def _server_configured():
+    if BASE_URL and DEMO_PASSWORD:
+        return
+    message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+    if REQUIRED:
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+def _label(text: str) -> re.Pattern:
+    """Libellé exact ; Django ajoute « : » en français."""
+    return re.compile(rf"^{re.escape(text)}\s*:?$")
+
+
+def _login(page: Page, username: str) -> None:
+    page.goto(f"{BASE_URL}/connexion/")
+    page.get_by_label(_label("Identifiant")).fill(username)
+    page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
+    page.get_by_role("button", name="Se connecter").click()
+    expect(page.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
+
+
+def _logout(page: Page) -> None:
+    page.get_by_role("button", name="Se déconnecter").click()
+    expect(page).to_have_url(re.compile(r"/connexion/$"))
+
+
+def _no_horizontal_scroll(page: Page) -> bool:
+    return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def _accessible(page: Page) -> None:
+    """Aucune violation grave ou critique d'axe-core sur l'écran affiché (research.md R11)."""
+    results = Axe().run(page)
+    serious = [v for v in results.response["violations"] if v["impact"] in {"serious", "critical"}]
+    assert not serious, results.generate_report()
+
+
+def _checked(page: Page) -> None:
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+
+
+def _today() -> str:
+    return datetime.now(ZoneInfo("Europe/Zurich")).date().isoformat()
+
+
+def _tab(page: Page, name: str) -> None:
+    page.get_by_role("navigation", name="Vues du planning").get_by_role(
+        "link", name=name, exact=True
+    ).click()
+
+
+def _load_time(page: Page, url: str) -> float:
+    page.goto(url)
+    page.wait_for_function("() => performance.getEntriesByType('navigation')[0]?.loadEventEnd > 0")
+    return page.evaluate("() => performance.getEntriesByType('navigation')[0].loadEventEnd")
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_month_day_absences_and_hours(page: Page, screen: str):
+    # La Direction saisit les horaires et confirme les absences (FR-016) ; un second passage
+    # retrouve les mêmes valeurs, d'où « Aucune modification. ».
+    _login(page, "direction.demo")
+    page.locator(".site-nav").get_by_role("link", name="Réglages", exact=True).click()
+    page.get_by_role("link", name="Horaires de l'entreprise").click()
+    expect(page.get_by_role("heading", name="Horaires de l'entreprise")).to_be_visible()
+    for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"):
+        group = page.get_by_role("group", name=day)
+        for label, value in (
+            ("Matin, de", "07:30"),
+            ("Matin, à", "12:00"),
+            ("Après-midi, de", "13:00"),
+            ("Après-midi, à", "17:00"),
+        ):
+            group.get_by_label(_label(label)).fill(value)
+    page.get_by_label(re.compile("^Les absences de l'équipe sont saisies")).check()
+    _checked(page)
+    page.get_by_role("button", name="Enregistrer").click()
+    expect(
+        page.get_by_text(re.compile("^(Horaires enregistrés|Aucune modification)\\.$"))
+    ).to_be_visible()
+    expect(page.get_by_text("Horaires non renseignés")).to_have_count(0)
+    _logout(page)
+
+    # SC-001 : depuis le menu, « Planning » puis le jour : deux gestes.
+    _login(page, "bureau.demo")
+    page.locator(".site-nav").get_by_role("link", name="Planning", exact=True).click()
+    expect(page.locator("table.month")).to_be_visible()
+    expect(page.locator(".legend")).to_contain_text(WORKER)
+    _checked(page)
+    page.locator("td.today a.day-link").click()
+    expect(page.get_by_role("heading", name="Rendez-vous")).to_be_visible()
+    expect(page.locator("ol.appointments > li").first).to_be_visible()
+    expect(page.locator(".availability")).to_contain_text(WORKER)
+    expect(page.get_by_text("Horaires non renseignés")).to_have_count(0)
+    _checked(page)
+
+    # Une absence l'après-midi, depuis le jour : la date est déjà remplie (SC-006).
+    page.get_by_role("link", name="Ajouter une absence").click()
+    expect(page.get_by_role("heading", name="Ajouter une absence")).to_be_visible()
+    expect(page.get_by_label(_label("Premier jour"))).to_have_value(_today())
+    page.get_by_label(_label("Intervenant")).select_option(label=WORKER)
+    page.get_by_label("Après-midi", exact=True).check()
+    page.get_by_label("Formation", exact=True).check()
+    _checked(page)
+    page.get_by_role("button", name="Enregistrer l'absence").click()
+    expect(page.get_by_text("Absence enregistrée.")).to_be_visible()
+    _tab(page, "Jour")
+    expect(page.locator(".availability")).to_contain_text("Absent l'après-midi (formation)")
+    _tab(page, "Semaine")
+    expect(page.locator("table.planning")).to_contain_text(WORKER)
+    _tab(page, "Absences")
+    page.get_by_role("button", name=re.compile(rf"^Retirer l'absence de {WORKER}")).click()
+    expect(page.get_by_text("Absence retirée.")).to_be_visible()
+    expect(
+        page.get_by_role("button", name=re.compile(rf"^Retirer l'absence de {WORKER}"))
+    ).to_have_count(0)
+
+    # « 4G lente » : le mois et le jour en moins de 2 secondes, avec 10 intervenants (SC-002).
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Network.enable")
+    cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
+    cdp.send("Network.emulateNetworkConditions", SLOW_4G)
+    screens = [f"{BASE_URL}/planning/mois/", f"{BASE_URL}/planning/jour/"]
+    times = {url: _load_time(page, url) for url in screens}
+    cdp.detach()
+    shown = {url[len(BASE_URL) :]: round(ms) for url, ms in times.items()}
+    print("4G lente, ms par écran :", shown)
+    slow = {url: round(ms) for url, ms in times.items() if ms >= SCREEN_BUDGET_MS}
+    assert not slow, f"Écrans trop lents en 4G lente (ms) : {slow}"
+    _logout(page)
+
+    # Le technicien est refusé partout, et « Mon planning » ne parle d'aucune absence (FR-021).
+    _login(page, "technicien.demo")
+    expect(
+        page.locator(".site-nav").get_by_role("link", name="Planning", exact=True)
+    ).to_have_count(0)
+    for path in (
+        "/planning/mois/",
+        "/planning/jour/",
+        "/planning/absences/",
+        "/reglages/horaires/",
+    ):
+        response = page.goto(f"{BASE_URL}{path}")
+        assert response is not None and response.status == 403, path
+    page.goto(f"{BASE_URL}/")
+    expect(page.locator("main")).not_to_contain_text("bsen")
+    _logout(page)

@@ -1,13 +1,15 @@
-"""Formulaire « Planifier » : rendez-vous et intervenants d'une demande (US3, D-032)."""
+"""Formulaires du planning : « Planifier » (US3, D-032) et la saisie d'une absence (US3 de 002)."""
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from .absences import NOT_A_WORKER
 from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
-from .planning import name_order
+from .models import ABSENCE_PERIODS, AbsenceReason
+from .planning import YEARS, name_order
 
 APPOINTMENT_FIELDS = ("start_date", "end_date", "slot", "start_time", "end_time")
 
@@ -102,3 +104,87 @@ class PlanForm(forms.Form):
 
     def chosen_workers(self) -> list:
         return sorted(self.cleaned_data["workers"], key=name_order)
+
+
+# Une absence couvre 366 jours au plus : au-delà, on saisit la suite à part (FR-012).
+MAX_ABSENCE_DAYS = 366
+
+
+class FieldWorkerField(forms.ModelChoiceField):
+    def label_from_instance(self, worker):
+        return worker.display_name
+
+
+class AbsenceForm(forms.Form):
+    """Saisie d'une absence (FR-012, SC-006) : cinq champs, choix fermés, aucun champ libre."""
+
+    worker = FieldWorkerField(
+        label="Intervenant",
+        queryset=get_user_model().objects.none(),
+        empty_label="Choisir un intervenant",
+        error_messages={"required": NOT_A_WORKER, "invalid_choice": NOT_A_WORKER},
+    )
+    start_date = forms.DateField(
+        label="Premier jour",
+        widget=_date_input(),
+        error_messages={
+            "required": "Indiquez le premier jour.",
+            "invalid": "Indiquez le premier jour.",
+        },
+    )
+    end_date = forms.DateField(
+        label="Dernier jour",
+        required=False,
+        widget=_date_input(),
+        help_text="Vide : un seul jour.",
+        error_messages={"invalid": "Indiquez le dernier jour."},
+    )
+    period = forms.ChoiceField(
+        label="Moment",
+        choices=ABSENCE_PERIODS,
+        initial=AppointmentSlot.JOURNEE,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text="Il vaut pour chaque jour de l'absence.",
+        error_messages={
+            "required": "Choisissez le moment.",
+            "invalid_choice": "Choisissez le moment.",
+        },
+    )
+    reason = forms.ChoiceField(
+        label="Motif",
+        choices=AbsenceReason.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text="Jamais de motif de santé : « Autre » suffit.",
+        error_messages={
+            "required": "Choisissez un motif.",
+            "invalid_choice": "Choisissez un motif.",
+        },
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["worker"].queryset = (
+            get_user_model()
+            .objects.filter(is_active=True, is_field_worker=True)
+            .order_by("last_name", "first_name", "username")
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("start_date")
+        if start is None or "end_date" in self.errors:
+            return cleaned
+        end = cleaned.get("end_date") or start
+        if start.year not in YEARS:
+            self.add_error("start_date", "Indiquez le premier jour.")
+        elif end < start:
+            self.add_error("end_date", "Le dernier jour ne peut pas précéder le premier.")
+        elif (end - start).days >= MAX_ABSENCE_DAYS:
+            self.add_error(
+                "end_date",
+                f"Une absence couvre {MAX_ABSENCE_DAYS} jours au plus : saisissez la suite à part.",
+            )
+        elif end.year not in YEARS:
+            self.add_error("end_date", "Indiquez le dernier jour.")
+        cleaned["end_date"] = end
+        return cleaned

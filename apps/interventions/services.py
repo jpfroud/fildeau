@@ -15,7 +15,7 @@ from apps.core.audit import record
 from apps.directory import services as directory
 from apps.directory.models import RequesterKind
 
-from . import planning
+from . import absences, planning
 from .access import check_office
 from .appointments import Appointment
 from .models import (
@@ -279,6 +279,7 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
 class PlanningResult:
     changed: bool
     conflicts: list = field(default_factory=list)
+    absences: list = field(default_factory=list)  # alertes d'absence (R3), en texte
 
 
 def _check_new_workers(workers) -> None:
@@ -300,7 +301,7 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
     déjà saisies restent, même celles d'un intervenant retiré. Une « À poursuivre » est
     reprogrammée : avec une date et un intervenant, elle repasse « Planifiée », sinon rien n'est
     enregistré ; son motif reste (D-035, D-044). Les chevauchements sont rendus comme des
-    alertes : ils ne bloquent pas (FR-033).
+    alertes : ils ne bloquent pas (FR-033) ; de même pour un intervenant absent (FR-013, R3).
     """
     check_office(actor)
     appointment.validate()
@@ -379,5 +380,10 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
         journal("assignment.add", "worker", new=worker.display_name)
     if status != old_status:
         journal("intervention.status", "status", Status(old_status).label, Status(status).label)
-    conflicts = planning.find_conflicts(current) if status in planning.BUSY else []
-    return PlanningResult(changed=True, conflicts=conflicts)
+    if status not in planning.BUSY:
+        return PlanningResult(changed=True)
+    return PlanningResult(
+        changed=True,
+        conflicts=planning.find_conflicts(current),
+        absences=absences.planning_alerts(current),
+    )

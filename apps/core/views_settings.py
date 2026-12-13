@@ -1,4 +1,4 @@
-"""Écran « Réglages » de la Direction et logo servi aux personnes connectées (FR-052)."""
+"""Écrans « Réglages » de la Direction (FR-052, FR-016) et logo servi aux personnes connectées."""
 
 from django.contrib import messages
 from django.http import FileResponse, Http404
@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .policies import access_policy
 from .site_settings import SiteSettingsForm, current_settings, save_settings
 from .uploads import content_type_for
+from .working_hours import WorkingHoursForm, company_hours, initial_values, save_working_hours
 
 
 @access_policy("direction")
@@ -40,3 +41,19 @@ def site_logo(request):
     response["Cache-Control"] = "private, max-age=86400"
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+@access_policy("direction")
+@require_http_methods(["GET", "POST"])
+def working_hours(request):
+    """Horaires de l'entreprise et confirmation des absences (FR-016) : la Direction seulement."""
+    form = WorkingHoursForm(request.POST or None, initial=initial_values())
+    if request.method == "POST" and form.is_valid():
+        if save_working_hours(form.cleaned_data, actor=request.user):
+            messages.success(request, "Horaires enregistrés.")
+        else:
+            messages.info(request, "Aucune modification.")
+        return redirect("working_hours")
+    return render(
+        request, "core/working_hours.html", {"form": form, "is_set": bool(company_hours())}
+    )

@@ -1,0 +1,208 @@
+"""Disponibilité honnête, fonctions pures (T022 ; US4, FR-017 à FR-019, SC-004, R1, R2).
+
+Aucune base de données : les horaires, absences et interventions d'un jour sont donnés tels
+quels. Consigne de JP : jamais « Disponible » par simple absence de rendez-vous.
+"""
+
+from datetime import time
+
+import pytest
+
+from apps.interventions.availability import (
+    ABSENT,
+    AVAILABLE,
+    CLOSED,
+    FULL,
+    INTERVENTION,
+    NOTHING,
+    DayAbsence,
+    DayHours,
+    DayWork,
+    free_ranges,
+    lines_for,
+)
+
+
+def m(text: str) -> int:
+    hours, minutes = text.split(":")
+    return int(hours) * 60 + int(minutes)
+
+
+MONDAY = DayHours((m("07:30"), m("12:00")), (m("13:00"), m("17:00")))
+CLOSED_DAY = DayHours()
+
+
+def work(start, end, number="2026-0001"):
+    return DayWork(number, "heure", m(start), m(end))
+
+
+def slot_work(slot, number="2026-0002"):
+    bounds = {"matin": (0, 720), "apres_midi": (720, 1440), "journee": (0, 1440)}[slot]
+    return DayWork(number, slot, *bounds)
+
+
+def texts(lines):
+    return [(line.kind, line.text) for line in lines]
+
+
+def state(*, absences=(), works=(), hours=MONDAY, tracked=True, note=""):
+    return texts(
+        lines_for(
+            absences=list(absences), works=list(works), hours=hours, tracked=tracked, note=note
+        )
+    )
+
+
+# Cas 1 à 7 de US4 ----------------------------------------------------------------------------
+
+
+def test_case_1_without_hours_never_available():
+    assert state(hours=None) == [(NOTHING, "Rien de planifié")]
+    assert state(hours=None, works=[work("08:00", "10:00")]) == [
+        (INTERVENTION, "En intervention 08:00–10:00")
+    ]
+
+
+def test_case_2_absences_not_confirmed_never_available():
+    assert state(tracked=False) == [(NOTHING, "Rien de planifié")]
+    assert state(tracked=False, works=[work("08:00", "10:00")]) == [
+        (INTERVENTION, "En intervention 08:00–10:00")
+    ]
+
+
+def test_case_3_free_ranges_around_an_intervention():
+    assert state(works=[work("08:00", "10:00")]) == [
+        (INTERVENTION, "En intervention 08:00–10:00"),
+        (AVAILABLE, "Disponible 07:30–08:00, 10:00–12:00, 13:00–17:00"),
+    ]
+
+
+@pytest.mark.parametrize("slot", ["matin", "apres_midi", "journee"])
+def test_case_4_unspecified_time_is_never_available(slot):
+    found = state(works=[slot_work(slot)])
+    assert all(kind != AVAILABLE for kind, _ in found)
+    assert found[0][1].endswith("· heure non précisée")
+    # Même avec une autre intervention à heures précises ce jour-là.
+    assert all(
+        kind != AVAILABLE for kind, _ in state(works=[slot_work(slot), work("08:00", "09:00")])
+    )
+
+
+def test_case_5_closed_day():
+    assert state(hours=CLOSED_DAY) == [(CLOSED, "Hors horaires")]
+    assert state(hours=CLOSED_DAY, works=[work("09:00", "10:00")]) == [
+        (INTERVENTION, "En intervention 09:00–10:00")
+    ]
+
+
+def test_case_6_morning_absence_leaves_the_afternoon():
+    assert state(absences=[DayAbsence("matin", "congé")]) == [
+        (ABSENT, "Absent le matin (congé)"),
+        (AVAILABLE, "Disponible 13:00–17:00"),
+    ]
+
+
+def test_whole_day_absence_shows_only_the_absence():
+    assert state(absences=[DayAbsence("journee", "formation")]) == [(ABSENT, "Absent (formation)")]
+
+
+def test_afternoon_absence_on_a_morning_only_day_keeps_the_morning():
+    morning_only = DayHours((m("08:00"), m("12:00")), None)
+    assert state(hours=morning_only, absences=[DayAbsence("apres_midi", "autre")]) == [
+        (ABSENT, "Absent l'après-midi (autre)"),
+        (AVAILABLE, "Disponible 08:00–12:00"),
+    ]
+
+
+def test_morning_absence_on_a_morning_only_day_leaves_nothing():
+    morning_only = DayHours((m("08:00"), m("12:00")), None)
+    assert state(hours=morning_only, absences=[DayAbsence("matin", "congé")]) == [
+        (ABSENT, "Absent le matin (congé)")
+    ]
+
+
+def test_fully_booked_day():
+    found = state(works=[work("07:30", "12:00"), work("13:00", "17:00", "2026-0003")])
+    assert found[-1] == (FULL, "Aucune plage libre")
+
+
+def test_absent_morning_and_busy_afternoon():
+    found = state(absences=[DayAbsence("matin", "congé")], works=[work("13:00", "17:00")])
+    assert found == [
+        (ABSENT, "Absent le matin (congé)"),
+        (INTERVENTION, "En intervention 13:00–17:00"),
+        (FULL, "Aucune plage libre"),
+    ]
+
+
+def test_lines_are_absences_then_interventions_in_order():
+    found = lines_for(
+        absences=[DayAbsence("apres_midi", "congé")],
+        works=[work("10:00", "11:00", "2026-0009"), work("08:00", "09:00", "2026-0004")],
+        hours=MONDAY,
+        tracked=True,
+    )
+    assert [line.kind for line in found] == [ABSENT, INTERVENTION, INTERVENTION, AVAILABLE]
+    assert [line.number for line in found[1:3]] == ["2026-0004", "2026-0009"]
+
+
+# Règle prudente des demi-journées (R1) --------------------------------------------------------
+
+
+def test_morning_absence_removes_the_whole_morning_range_even_past_noon():
+    late_morning = DayHours((m("07:00"), m("12:15")), (m("13:00"), m("17:00")))
+    found = state(hours=late_morning, absences=[DayAbsence("matin", "congé")])
+    assert found[-1] == (AVAILABLE, "Disponible 13:00–17:00")
+    assert "12:00–12:15" not in found[-1][1]
+
+
+def test_afternoon_absence_removes_the_whole_afternoon_range_even_before_noon():
+    early_afternoon = DayHours((m("07:00"), m("11:30")), (m("11:45"), m("16:00")))
+    found = state(hours=early_afternoon, absences=[DayAbsence("apres_midi", "congé")])
+    assert found[-1] == (AVAILABLE, "Disponible 07:00–11:30")
+    assert "11:45" not in found[-1][1]
+
+
+def test_continuous_day_with_a_morning_absence():
+    continuous = DayHours((m("07:00"), m("12:00")), (m("12:00"), m("16:00")))
+    assert state(hours=continuous, absences=[DayAbsence("matin", "congé")])[-1] == (
+        AVAILABLE,
+        "Disponible 12:00–16:00",
+    )
+
+
+# Plages ----------------------------------------------------------------------------------------
+
+
+def test_touching_free_ranges_are_merged():
+    continuous = DayHours((m("07:00"), m("12:00")), (m("12:00"), m("16:00")))
+    assert free_ranges(continuous, [], []) == [(m("07:00"), m("16:00"))]
+
+
+def test_interventions_outside_the_hours_do_not_matter():
+    assert free_ranges(MONDAY, [], [work("18:00", "19:00")]) == MONDAY.ranges()
+
+
+def test_hours_from_a_working_day_row():
+    class Row:
+        morning_start, morning_end = time(7, 30), time(12)
+        afternoon_start = afternoon_end = None
+
+    hours = DayHours.of(Row())
+    assert hours == DayHours((450, 720), None)
+    assert not hours.closed and DayHours().closed
+
+
+# Intervenant désactivé ou retiré du terrain (R2) ---------------------------------------------
+
+
+@pytest.mark.parametrize("note", ["compte désactivé", "n'intervient plus sur le terrain"])
+def test_a_worker_with_a_note_only_has_their_lines(note):
+    assert state(note=note) == []
+    assert state(note=note, works=[work("08:00", "10:00")]) == [
+        (INTERVENTION, "En intervention 08:00–10:00")
+    ]
+    for hours in (None, CLOSED_DAY, MONDAY):
+        for tracked in (False, True):
+            kinds = {kind for kind, _ in state(note=note, hours=hours, tracked=tracked)}
+            assert not kinds & {AVAILABLE, FULL, NOTHING, CLOSED}

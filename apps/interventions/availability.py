@@ -1,0 +1,196 @@
+"""Disponibilité honnête d'un intervenant pour un jour (US4, FR-017 à FR-020, D-077).
+
+Fonctions pures, en minutes depuis minuit, sans base de données. « Disponible » n'apparaît que
+si les horaires de ce jour sont saisis, que la Direction a confirmé que les absences sont tenues
+dans Fildeau et que l'intervenant n'a ce jour-là aucune intervention sans heure précise :
+jamais par simple absence de rendez-vous (consigne de JP). Étapes, dans l'ordre :
+
+1. lignes d'absence (moment, motif), puis d'intervention (horaire, numéro) ; un intervenant
+   désactivé ou qui n'intervient plus sur le terrain s'arrête là (R2) ;
+2. horaires non saisis : « Rien de planifié » s'il n'a aucune ligne ;
+3. jour fermé : « Hors horaires » s'il n'a aucune ligne ;
+4. absences non confirmées, ou intervention sans heure précise : « Rien de planifié » s'il
+   n'a aucune ligne ;
+5. plages libres = plages du jour − interventions − absences, avec la règle prudente (R1) :
+   une absence du matin retire [0 h, 12 h) et toute la plage du matin, une absence de
+   l'après-midi [12 h, 24 h) et toute la plage de l'après-midi, la journée retire tout.
+   « Disponible » et les plages s'il en reste ; sinon « Aucune plage libre » s'il a une
+   intervention (rien de plus s'il est absent toute la journée).
+"""
+
+from dataclasses import dataclass
+
+from .appointments import END_OF_DAY, NOON, SHORT, AppointmentSlot
+
+ABSENT = "absent"
+INTERVENTION = "intervention"
+AVAILABLE = "available"
+FULL = "full"
+NOTHING = "nothing"
+CLOSED = "closed"
+
+UNSPECIFIED = "heure non précisée"
+NOTHING_PLANNED = "Rien de planifié"
+OUT_OF_HOURS = "Hors horaires"
+NO_FREE_RANGE = "Aucune plage libre"
+ABSENT_WHEN = {
+    AppointmentSlot.JOURNEE: "Absent",
+    AppointmentSlot.MATIN: "Absent le matin",
+    AppointmentSlot.APRES_MIDI: "Absent l'après-midi",
+}
+# Ordre des lignes d'absence d'un même jour.
+PERIOD_ORDER = (AppointmentSlot.JOURNEE, AppointmentSlot.MATIN, AppointmentSlot.APRES_MIDI)
+
+
+def minutes(moment) -> int:
+    return moment.hour * 60 + moment.minute
+
+
+def clock(value: int) -> str:
+    """« 07:30 » ; minuit en fin de journée s'écrit « 24:00 »."""
+    return f"{value // 60:02d}:{value % 60:02d}"
+
+
+def span_label(start: int, end: int) -> str:
+    return f"{clock(start)}–{clock(end)}"
+
+
+@dataclass(frozen=True)
+class DayHours:
+    """Horaires d'un jour de la semaine, en minutes ; aucune plage : jour fermé."""
+
+    morning: tuple[int, int] | None = None
+    afternoon: tuple[int, int] | None = None
+
+    @classmethod
+    def of(cls, working_day) -> DayHours:
+        """Depuis une ligne ``core.WorkingDay`` (lue par l'appelant)."""
+
+        def pair(start, end):
+            return (minutes(start), minutes(end)) if start and end else None
+
+        return cls(
+            pair(working_day.morning_start, working_day.morning_end),
+            pair(working_day.afternoon_start, working_day.afternoon_end),
+        )
+
+    @property
+    def closed(self) -> bool:
+        return not self.morning and not self.afternoon
+
+    def ranges(self) -> list[tuple[int, int]]:
+        return [part for part in (self.morning, self.afternoon) if part]
+
+
+@dataclass(frozen=True)
+class DayAbsence:
+    period: str
+    reason: str  # libellé du motif, en minuscules : « congé »
+
+
+@dataclass(frozen=True)
+class DayWork:
+    """Une intervention de l'intervenant ce jour-là."""
+
+    number: str
+    slot: str
+    start: int
+    end: int  # minutes couvertes ; tout le créneau quand l'heure n'est pas précisée
+
+    @property
+    def precise(self) -> bool:
+        return self.slot == AppointmentSlot.HEURE
+
+    @property
+    def when(self) -> str:
+        if self.precise:
+            return span_label(self.start, self.end)
+        return f"{SHORT[self.slot]} · {UNSPECIFIED}"
+
+
+@dataclass(frozen=True)
+class Line:
+    kind: str
+    text: str
+    number: str = ""  # demande concernée (ligne d'intervention)
+
+
+def _absence_line(absence: DayAbsence) -> Line:
+    return Line(ABSENT, f"{ABSENT_WHEN[absence.period]} ({absence.reason})")
+
+
+def _work_line(work: DayWork) -> Line:
+    return Line(INTERVENTION, f"En intervention {work.when}", work.number)
+
+
+def lines_for(
+    *,
+    absences: list[DayAbsence],
+    works: list[DayWork],
+    hours: DayHours | None,
+    tracked: bool,
+    note: str = "",
+) -> list[Line]:
+    """État d'un intervenant pour un jour ; ``hours`` vaut None tant qu'ils ne sont pas saisis."""
+    absences = sorted(absences, key=lambda absence: PERIOD_ORDER.index(absence.period))
+    works = sorted(works, key=lambda work: (work.start, work.end, work.number))
+    lines = [_absence_line(absence) for absence in absences]
+    lines += [_work_line(work) for work in works]
+    if note:
+        return lines
+    if hours is None:
+        return lines or [Line(NOTHING, NOTHING_PLANNED)]
+    if hours.closed:
+        return lines or [Line(CLOSED, OUT_OF_HOURS)]
+    if not tracked or not all(work.precise for work in works):
+        return lines or [Line(NOTHING, NOTHING_PLANNED)]
+    free = free_ranges(hours, absences, works)
+    if free:
+        return [*lines, Line(AVAILABLE, "Disponible " + ", ".join(span_label(*f) for f in free))]
+    if works:
+        return [*lines, Line(FULL, NO_FREE_RANGE)]
+    return lines
+
+
+def free_ranges(
+    hours: DayHours, absences: list[DayAbsence], works: list[DayWork]
+) -> list[tuple[int, int]]:
+    """Plages du jour moins les interventions et les absences (règle prudente, R1)."""
+    blocked = [(work.start, work.end) for work in works]
+    for absence in absences:
+        if absence.period == AppointmentSlot.JOURNEE:
+            return []
+        if absence.period == AppointmentSlot.MATIN:
+            blocked.append((0, NOON))
+            if hours.morning:
+                blocked.append(hours.morning)
+        elif absence.period == AppointmentSlot.APRES_MIDI:
+            blocked.append((NOON, END_OF_DAY))
+            if hours.afternoon:
+                blocked.append(hours.afternoon)
+    free = []
+    for start, end in hours.ranges():
+        pieces = [(start, end)]
+        for block_start, block_end in blocked:
+            pieces = [
+                part
+                for piece_start, piece_end in pieces
+                for part in (
+                    (piece_start, min(piece_end, block_start)),
+                    (max(piece_start, block_end), piece_end),
+                )
+                if part[0] < part[1]
+            ]
+        free.extend(pieces)
+    return _merged(sorted(free))
+
+
+def _merged(ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Plages qui se touchent réunies : 07:30–12:00 et 12:00–17:00 donnent 07:30–17:00."""
+    merged: list[tuple[int, int]] = []
+    for start, end in ranges:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged

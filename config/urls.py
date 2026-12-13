@@ -11,6 +11,7 @@ urlpatterns = [
     path("healthz", core_views.healthz, name="healthz"),
     path("reglages/", views_settings.site_settings, name="site_settings"),
     path("reglages/logo/", views_settings.site_logo, name="site_logo"),
+    path("reglages/horaires/", views_settings.working_hours, name="working_hours"),
     path("", include("apps.accounts.urls")),
     path("", include("apps.directory.urls")),
     path("", include("apps.interventions.urls_planning")),

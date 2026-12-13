@@ -1,23 +1,25 @@
-"""Accueil, « Planifier », « À planifier » et planning de la semaine (US3, D-034).
+"""Accueil, « Planifier », « À planifier » et planning du mois, de la semaine et du jour.
 
-Les écrans du planning sont réservés au Bureau et à la Direction (FR-005) ; chaque lecture
-passe par ``interventions_visible_to``. L'accueil s'adapte au compte : le bureau voit son
-résumé et la semaine, l'intervenant son planning (D-031, D-035).
+Les écrans du planning et des absences sont réservés au Bureau et à la Direction (FR-005 de la
+V1, FR-021 de 002) ; chaque lecture des demandes passe par ``interventions_visible_to``.
+L'accueil s'adapte au compte : le bureau voit son résumé et la semaine, l'intervenant son
+planning (D-031, D-035). Fonctionnalité 002 : mois, jour et absences (D-072).
 """
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
+from django.http import Http404
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
 
-from . import planning, services
+from . import absences, agenda, planning, services
 from .access import interventions_visible_to
-from .forms_planning import PlanForm
-from .models import Assignment, Status
+from .forms_planning import AbsenceForm, PlanForm
+from .models import Absence, Assignment, Status
 from .views import PAGE_SIZE, URGENT_FIRST, visible_intervention
 
 office = access_policy("office")
@@ -50,9 +52,77 @@ def home(request):
 @require_GET
 def week(request):
     monday = planning.week_from(request.GET.get("semaine"))
-    return render(
-        request, "interventions/planning/week.html", {"week": planning.office_week(monday)}
-    )
+    today = planning.today()
+    context = {
+        "week": planning.office_week(monday),
+        "tab": "week",
+        "tab_day": today if planning.monday_of(today) == monday else monday,
+    }
+    return render(request, "interventions/planning/week.html", context)
+
+
+@office
+@require_GET
+def month(request):
+    """Le mois (US1) : qui travaille chaque jour ; toucher un jour ouvre ce jour."""
+    current = agenda.month(agenda.month_from(request.GET.get("mois")))
+    context = {"month": current, "tab": "month", "tab_day": current.tab_day}
+    return render(request, "interventions/planning/month.html", context)
+
+
+@office
+@require_GET
+def day(request):
+    """Le jour (US2, US4) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant."""
+    view = agenda.day(agenda.day_from(request.GET.get("jour")))
+    context = {"view": view, "tab": "day", "tab_day": view.tab_day}
+    return render(request, "interventions/planning/day.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def absence_list(request):
+    """Absences (US3) : la liste et la saisie ; ``?jour=`` préremplit le premier jour."""
+    today = planning.today()
+    if request.method == "POST":
+        form = AbsenceForm(request.POST)
+        if form.is_valid():
+            try:
+                added = absences.add_absence(actor=request.user, **form.cleaned_data)
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                messages.success(request, "Absence enregistrée.")
+                for alert in added.alerts:
+                    messages.warning(request, alert)
+                return redirect("planning:absences")
+    else:
+        initial = {}
+        if request.GET.get("jour"):
+            initial["start_date"] = agenda.day_from(request.GET["jour"], today=today)
+        form = AbsenceForm(initial=initial)
+    context = {
+        "form": form,
+        "absences": absences.recent(today),
+        "tab": "absences",
+        "tab_day": today,
+    }
+    return render(request, "interventions/planning/absences.html", context)
+
+
+@office
+@require_POST
+def absence_remove(request, absence_id):
+    """Retire une absence (FR-014) : elle reste en base, marquée retirée et journalisée."""
+    try:
+        removed = absences.remove_absence(absence_id, actor=request.user)
+    except Absence.DoesNotExist:
+        raise Http404 from None
+    if removed:
+        messages.success(request, "Absence retirée.")
+    else:
+        messages.info(request, "Cette absence était déjà retirée.")
+    return redirect("planning:absences")
 
 
 @office
@@ -70,7 +140,7 @@ def to_plan(request):
 
 
 def _report(request, intervention, result) -> None:
-    """Message après l'enregistrement, puis une alerte par chevauchement (FR-033)."""
+    """Message après l'enregistrement, puis une alerte par chevauchement et par absence."""
     if not result.changed:
         messages.info(request, "Aucune modification.")
         return
@@ -94,6 +164,8 @@ def _report(request, intervention, result) -> None:
         )
     for conflict in result.conflicts:
         messages.warning(request, conflict.message())
+    for alert in result.absences:
+        messages.warning(request, alert)
 
 
 @office

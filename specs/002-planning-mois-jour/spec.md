@@ -1,0 +1,222 @@
+# Feature Specification: Planning par mois et par jour
+
+**Feature Branch**: `001-v1-intervention-complete` (branche durable du projet ; la fonctionnalité 002 vit dans `specs/002-planning-mois-jour/`)
+
+**Created**: 2026-12-13
+
+**Status**: Brouillon. Rédigée d'après les premiers retours du client sur le planning (13.12.2026) et le périmètre accordé par JP le même jour. Les choix recommandés sont appliqués sans attendre (consigne de JP : ne pas bloquer) ; ils sont listés dans « Clarifications », « Assumptions » et « Questions pour le client », à revoir avec JP ou le client.
+
+**Input**: User description : « Premiers retours du client sur le planning : se repérer par jour et voir vite qui est disponible, et quand ; une couleur par personne, avec son nom visible ; fonctionner comme l'agenda de son téléphone, surtout sur téléphone : la vue du mois donne les repères, et toucher un jour affiche la liste des rendez-vous avec leurs horaires. Périmètre accordé par JP : vue du mois pensée pour le téléphone, vue du jour, une couleur par intervenant (jamais la couleur seule), disponibilité honnête en quatre états, saisie des absences avec des motifs neutres, horaires de l'entreprise dans « Réglages » sans valeur inventée. »
+
+Contexte : depuis L2 (V1), le bureau voit le planning de la semaine, une ligne par intervenant (FR-032 et D-034 de la V1). Les rendez-vous ont un créneau (matin, après-midi, toute la journée) ou des heures précises (D-032). Il n'existe en base ni absence ni horaire de travail (backlog : B-43, B-52, cités d'après `docs/plans/backlog.md` ; la discovery du Drive n'a pas été relue pour ce lot). Les deux messages actuels de planning vide ne sont pas des défauts : aucun intervenant n'est coché « intervient sur le terrain », ou aucune intervention n'est planifiée.
+
+Vocabulaire repris de la V1 : « intervenant » = tout compte affecté à une intervention ou coché « intervient sur le terrain » ; « bureau » = rôles Bureau et Direction ; « technicien » = le rôle et ses restrictions.
+
+## Clarifications
+
+### Session 2026-12-13
+
+Réponses par défaut : l'option recommandée est appliquée sans attendre JP (consigne du 11.12.2026, rappelée le 12.12.2026 : ne pas bloquer). Chacune est à revoir avec lui ou le client.
+
+- Q: Quand Fildeau peut-il afficher « Disponible » pour un intervenant ? → A: Seulement si les horaires de ce jour de la semaine sont saisis, que la Direction a coché dans « Réglages » que les absences de l'équipe sont tenues dans Fildeau, et que l'intervenant n'a ce jour-là aucune intervention sans heure précise ; les plages affichées sont les horaires moins les interventions et les absences. Sinon : « Rien de planifié », et la page dit pourquoi.
+- Q: Que voit un technicien des absences ? → A: Rien, pas même les siennes : les pages des absences lui sont refusées et ses écrans n'en parlent pas ; le bureau le prévient.
+- Q: Comment corrige-t-on une absence mal saisie ? → A: On la retire, puis on la saisit de nouveau ; pas de modification sur place. Le journal garde l'ajout et le retrait.
+- Q: Que montre la vue du jour pour un intervenant qui a à la fois une absence et des interventions ? → A: Toutes ses lignes, dans l'ordre : absences, puis interventions ; ensuite, s'il ne reste rien d'autre à dire, une seule ligne parmi « Disponible » (avec ses plages), « Rien de planifié » ou « Hors horaires ». Quand les horaires et les absences sont connus mais qu'aucune plage ne reste, la ligne dit « Aucune plage libre ».
+- Q: Peut-on saisir une absence pour des jours passés ? → A: Oui, pour corriger l'historique, sans alerte particulière ; seules les dates de 2000 à 2100 sont admises.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Voir le mois et repérer qui travaille (Priority: P1)
+
+Le patron ouvre « Planning » sur son téléphone. Le mois en cours s'affiche comme dans l'agenda d'un téléphone : une grille du lundi au dimanche ; chaque jour porte un repère par intervenant qui a au moins une intervention ce jour-là (sa couleur et ses initiales), et un repère distinct pour chaque intervenant absent. Une légende donne le nom complet derrière chaque couleur et chaque jeu d'initiales. Il passe d'un mois à l'autre et touche un jour pour en voir le détail (User Story 2). La vue de la semaine reste disponible.
+
+**Why this priority**: c'est la demande principale du client (13.12.2026) : se repérer par jour, surtout sur le téléphone.
+
+**Independent Test**: avec des données fictives (deux intervenants, des interventions sur le mois), ouvrir le mois sur un écran de 390×844 : chaque jour occupé montre les bonnes initiales dans la bonne couleur ; toucher un jour ouvre ce jour ; mois suivant et précédent fonctionnent.
+
+**Acceptance Scenarios**:
+
+1. **Given** deux intervenants ayant chacun une intervention le 14.12.2026, **When** le bureau ouvre le mois de décembre 2026, **Then** le 14 porte les initiales des deux, chacune dans la couleur de la personne, et la légende donne leurs noms complets.
+2. **Given** une intervention du 14 au 16.12.2026 pour un intervenant, **When** le mois s'affiche, **Then** son repère figure les 14, 15 et 16.
+3. **Given** plus de quatre intervenants occupés le même jour, **When** le mois s'affiche, **Then** le jour montre les quatre premiers dans l'ordre alphabétique et « +N » pour les autres ; la vue du jour les liste tous.
+4. **Given** le mois de décembre 2026, **When** le bureau touche « Mois suivant », **Then** janvier 2027 s'affiche ; « Aujourd'hui » ramène au mois en cours.
+5. **Given** le mois affiché, **When** le bureau touche un jour (y compris un jour du mois voisin, grisé), **Then** la vue de ce jour s'ouvre.
+6. **Given** une adresse avec un mois invalide, **When** la page s'ouvre, **Then** le mois en cours s'affiche, sans erreur.
+7. **Given** une intervention « À planifier » ou « Annulée », **When** le mois s'affiche, **Then** elle n'y figure jamais.
+8. **Given** le menu, **When** le bureau touche « Planning », **Then** le mois s'ouvre ; des onglets mènent à la semaine, au jour et aux absences.
+
+---
+
+### User Story 2 - Le détail d'un jour (Priority: P1)
+
+Depuis le mois (ou par ses propres flèches), la vue d'un jour liste les rendez-vous triés par heure : horaire, numéro de la demande (lien vers sa fiche), badge « Urgent », statut, intervenants (couleur et nom complet) et adresse courte. Sous la liste, une ligne par intervenant dit où il en est ce jour-là (User Story 4).
+
+**Why this priority**: c'est la seconde moitié de la demande : « toucher un jour affiche la liste des rendez-vous avec leurs horaires ».
+
+**Independent Test**: trois interventions fictives le même jour, à 13:00, à 08:00 et « matin » ; la vue du jour les montre dans l'ordre « matin », 08:00, 13:00, chacune avec le nom de son intervenant à côté de sa couleur et un lien vers sa fiche.
+
+**Acceptance Scenarios**:
+
+1. **Given** trois interventions le 14.12.2026 (« matin », 08:00–10:00, 13:00–15:00), **When** le bureau ouvre ce jour, **Then** elles apparaissent dans cet ordre ; la première porte « matin · heure non précisée ».
+2. **Given** une intervention affectée à deux intervenants, **When** le jour s'affiche, **Then** les deux noms figurent, chacun avec sa couleur ; jamais une couleur sans nom.
+3. **Given** un rendez-vous de la liste, **When** le bureau touche son numéro, **Then** la fiche de l'intervention s'ouvre.
+4. **Given** la vue d'un jour, **When** le bureau touche « Jour suivant », « Jour précédent », « Aujourd'hui », « Mois » ou « Semaine », **Then** la vue demandée s'ouvre, au bon jour, au mois ou à la semaine de ce jour.
+5. **Given** un jour sans rendez-vous, **When** il s'affiche, **Then** la page dit « Aucun rendez-vous ce jour » et garde les lignes des intervenants.
+
+---
+
+### User Story 3 - Saisir les absences (Priority: P2)
+
+Le bureau ou la Direction saisit les absences des intervenants : intervenant, premier et dernier jour, toute la journée, le matin ou l'après-midi, et un motif neutre (congé, formation, autre). Aucun champ libre : jamais de motif de santé. L'absence apparaît dans le mois et dans le jour ; elle se retire (le journal garde qui, quand). Planifier un intervenant absent, ou saisir une absence pendant une de ses interventions, donne une alerte sans bloquer.
+
+**Why this priority**: sans absences, Fildeau ne peut pas dire honnêtement qui est disponible (consigne de JP) ; c'est le premier préalable de la disponibilité.
+
+**Independent Test**: saisir un congé fictif du 21 au 31.12.2026 pour un intervenant ; il apparaît absent ces jours-là dans le mois et le jour ; le retirer le fait disparaître, et le journal en garde la trace.
+
+**Acceptance Scenarios**:
+
+1. **Given** la page « Absences », **When** le bureau saisit un congé pour un intervenant du 21 au 31.12.2026, toute la journée, **Then** l'absence est listée ; ces jours-là, la vue du jour dit « Absent (congé) » et le mois porte son repère d'absence.
+2. **Given** le formulaire, **When** il s'affiche, **Then** il ne propose que « Congé », « Formation » et « Autre », sans champ libre ; une autre valeur envoyée est refusée.
+3. **Given** une absence existante du même intervenant sur ces jours et ce moment, **When** le bureau en saisit une seconde qui la chevauche, **Then** elle est refusée avec un message.
+4. **Given** un intervenant planifié le 22.12.2026, **When** le bureau saisit son absence ce jour-là, **Then** elle est enregistrée avec une alerte qui nomme la demande concernée.
+5. **Given** un intervenant absent le 22.12.2026, **When** le bureau le planifie ce jour-là, **Then** la planification est enregistrée avec une alerte d'absence, jamais bloquée.
+6. **Given** une absence, **When** le bureau la retire, **Then** elle disparaît du planning et de la liste ; le journal garde l'ajout et le retrait (qui, quand) ; rien n'est effacé.
+7. **Given** un technicien, **When** il ouvre la page des absences ou envoie un ajout ou un retrait, **Then** il reçoit un refus (403).
+
+---
+
+### User Story 4 - Horaires de l'entreprise et disponibilité honnête (Priority: P2)
+
+La Direction saisit les horaires de l'entreprise dans « Réglages », jour par jour : fermé, ou une plage le matin et/ou l'après-midi ; rien n'est prérempli. La vue du jour dit pour chaque intervenant : « En intervention » (avec ses horaires), « Absent » (avec le motif), « Hors horaires » (jour fermé) ou « Rien de planifié ». « Disponible », avec ses plages, n'apparaît que si les horaires de ce jour sont saisis et que la Direction a confirmé que les absences sont tenues dans Fildeau ; jamais par simple absence de rendez-vous.
+
+**Why this priority**: le client veut « voir vite qui est disponible, et quand » ; JP exige que cette information soit honnête.
+
+**Independent Test**: sans horaires, aucun « disponible » ; avec des horaires fictifs et la confirmation des absences, un intervenant occupé de 08:00 à 10:00 un lundi est dit disponible sur le reste des plages de ce lundi.
+
+**Acceptance Scenarios**:
+
+1. **Given** aucun horaire saisi, **When** le bureau ouvre un jour, **Then** la page dit « Horaires non renseignés », n'affiche jamais « Disponible », et un intervenant sans intervention ni absence est « Rien de planifié ».
+2. **Given** des horaires saisis mais les absences non confirmées, **When** le bureau ouvre un jour ouvré, **Then** les intervenants libres sont « Rien de planifié » et un message dit pourquoi « Disponible » n'apparaît pas et qui peut le changer.
+3. **Given** des horaires du lundi (07:30–12:00 et 13:00–17:00) et les absences confirmées, **When** un intervenant a une intervention de 08:00 à 10:00 ce lundi, **Then** il est « En intervention 08:00–10:00 » et « Disponible 07:30–08:00, 10:00–12:00, 13:00–17:00 ».
+4. **Given** une intervention sans heure précise (matin, après-midi ou toute la journée), **When** le jour s'affiche, **Then** elle porte « heure non précisée » et cet intervenant n'est jamais « Disponible » ce jour-là.
+5. **Given** le dimanche fermé, **When** le bureau ouvre un dimanche, **Then** un intervenant sans intervention est « Hors horaires » ; s'il a une intervention, elle s'affiche quand même.
+6. **Given** une absence le matin seulement et les absences confirmées, **When** le jour s'affiche, **Then** il est « Absent le matin (congé) » et « Disponible » seulement sur les plages de l'après-midi.
+7. **Given** le formulaire des horaires, **When** une fin précède son début, qu'une plage n'a qu'une de ses deux heures, ou que l'après-midi commence avant la fin du matin, **Then** il est refusé avec un message ; le Bureau et le Technicien reçoivent un refus (403).
+
+---
+
+### User Story 5 - Droits : le technicien ne voit rien de plus (Priority: P1)
+
+Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning » tel qu'il est : il ne voit ni le mois ni le jour du bureau, ni les absences (pas même les siennes), ni les horaires ; jamais de prix ni de facturation.
+
+**Why this priority**: règle de la V1 et de la constitution (droits vérifiés côté serveur, tests négatifs) ; les absences sont des données personnelles d'employés.
+
+**Independent Test**: un compte technicien reçoit 403 sur chaque nouvelle adresse, en lecture et en écriture ; ses écrans ne contiennent aucun mot d'absence ni de facturation.
+
+**Acceptance Scenarios**:
+
+1. **Given** un technicien connecté, **When** il ouvre le mois, le jour, les absences ou les horaires, ou envoie un formulaire à ces adresses, **Then** il reçoit 403.
+2. **Given** un technicien absent, **When** il ouvre « Mon planning », **Then** rien n'y parle d'absence ; ses interventions s'affichent comme avant.
+3. **Given** une personne non connectée, **When** elle ouvre une nouvelle adresse, **Then** elle est renvoyée vers la connexion.
+
+---
+
+### Edge Cases
+
+- Intervenant désactivé, ou qui n'intervient plus sur le terrain, mais encore affecté dans le mois : il figure avec la même mention que dans la semaine (« compte désactivé », « n'intervient plus sur le terrain »).
+- Plus d'intervenants que de couleurs (12) : les couleurs se répètent ; les initiales et les noms les distinguent.
+- Deux personnes du mois avec les mêmes initiales : les initiales s'allongent jusqu'à être distinctes (par exemple « JDu » et « JDr ») ; sans prénom ni nom, le nom du compte sert.
+- Intervention ou absence à cheval sur deux mois : elle apparaît sur les jours concernés de chaque mois.
+- Mois de six semaines ; jours des mois voisins grisés mais utilisables.
+- Changement d'heure (mars, octobre) : les jours sont des dates de Zurich ; les heures sont celles de l'horloge, sans effet sur l'affichage.
+- Horaires d'un jour avec le matin seulement, ou l'après-midi seulement.
+- Absence de l'après-midi un jour où l'entreprise ne travaille que le matin : rien ne change aux plages du matin.
+- Adresse avec un mois, un jour ou une année hors de 2000 à 2100 : le mois ou le jour en cours.
+- Nom très long : coupé dans les repères du mois, complet dans la légende et dans le jour.
+- Absence de plus de 366 jours : refusée (saisir en plusieurs fois).
+- Deux personnes du bureau saisissent en même temps deux absences qui se chevauchent pour le même intervenant : une seule est enregistrée.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Vue du mois (US1)**
+
+- **FR-001**: Le système DOIT offrir au bureau une vue du mois : une grille du lundi au dimanche couvrant tout le mois (quatre à six semaines), avec les jours des mois voisins grisés, le jour en cours mis en évidence et, quand les horaires sont saisis, les jours fermés signalés.
+- **FR-002**: Chaque jour DOIT porter un repère par intervenant ayant au moins une intervention au planning ce jour-là (mêmes statuts que la semaine : jamais « À planifier » ni « Annulée »), et un repère d'absence, d'aspect distinct, par intervenant absent ; chaque repère montre la couleur et les initiales, dans l'ordre alphabétique des noms, et un texte pour les lecteurs d'écran nomme chaque personne et son état.
+- **FR-003**: Un jour DOIT montrer au plus quatre repères, puis « +N » pour les personnes restantes.
+- **FR-004**: Une légende DOIT associer chaque couleur et chaque jeu d'initiales du mois au nom complet de la personne.
+- **FR-005**: Le bureau DOIT pouvoir passer au mois précédent, au mois suivant et revenir au mois en cours ; « Planning » dans le menu ouvre le mois ; des onglets mènent au mois, à la semaine, au jour et aux absences.
+- **FR-006**: Toucher un jour (lien de toute la case) DOIT ouvrir la vue de ce jour.
+
+**Vue du jour (US2)**
+
+- **FR-007**: La vue du jour DOIT lister les rendez-vous de ce jour, triés par début, puis fin, puis numéro (ordre de la semaine : « matin » et « toute la journée » avant les heures du matin, « après-midi » à midi) ; chacun montre son horaire (« 08:00–10:00 », ou le créneau suivi de « heure non précisée »), le numéro avec un lien vers la fiche, le badge « Urgent », le statut, chaque intervenant (couleur et nom complet) et l'adresse courte (rue et numéro).
+- **FR-008**: La vue du jour DOIT offrir le jour précédent, le jour suivant, aujourd'hui, le mois de ce jour et la semaine de ce jour.
+
+**Couleurs (US1, US2)**
+
+- **FR-009**: Chaque intervenant DOIT recevoir automatiquement une couleur d'une palette de 12 : la première qui n'est pas déjà prise par un intervenant actif, gardée ensuite (stable) ; la même dans le mois, le jour et la semaine. Les couleurs ne se répètent que s'il y a plus d'intervenants que de couleurs.
+- **FR-010**: Une couleur ne DOIT jamais être seule : initiales ou nom toujours à côté. Sur le thème sombre (D-014), le texte d'un repère DOIT atteindre un contraste de 4,5:1 et le repère 3:1 sur son fond ; repères lisibles à l'impression et en mode de contraste élevé ; la politique de sécurité du contenu reste inchangée.
+- **FR-011**: Les initiales DOIVENT être la première lettre du prénom et celle du nom ; si deux personnes affichées ensemble ont les mêmes, elles s'allongent jusqu'à être distinctes ; sans prénom ni nom, le nom du compte sert.
+
+**Absences (US3)**
+
+- **FR-012**: Le Bureau et la Direction DOIVENT pouvoir saisir une absence : intervenant (actif, qui intervient sur le terrain), premier jour, dernier jour (366 jours au plus), moment (toute la journée, matin, après-midi, valable chaque jour) et motif parmi « Congé », « Formation », « Autre » ; aucun champ libre, jamais de motif de santé.
+- **FR-013**: Une absence qui chevauche une autre absence du même intervenant (mêmes jours et même moment) DOIT être refusée, y compris quand deux saisies arrivent en même temps. Une absence pendant une intervention de cet intervenant, ou une planification pendant son absence, DOIT donner une alerte qui nomme la demande ou l'absence, sans bloquer.
+- **FR-014**: Une absence DOIT pouvoir être retirée ; elle est alors marquée retirée (qui, quand) et sort du planning ; l'ajout et le retrait sont journalisés ; rien n'est effacé. Une absence ne se modifie pas : on la retire, puis on la saisit de nouveau. Les jours passés sont admis (correction de l'historique).
+- **FR-015**: La page des absences DOIT lister les absences en cours, à venir et finies depuis moins de 30 jours, par premier jour.
+
+**Horaires et disponibilité (US4)**
+
+- **FR-016**: La Direction DOIT pouvoir saisir, dans « Réglages », les horaires de l'entreprise pour chaque jour de la semaine : fermé, ou une plage le matin et/ou une plage l'après-midi ; aucun horaire n'est prérempli ni inventé. Elle y confirme aussi, par une case à cocher, que les absences de l'équipe sont tenues dans Fildeau. Chaque modification est journalisée.
+- **FR-017**: Pour chaque intervenant et chaque jour, la vue du jour DOIT dire son état, dans cet ordre : ses absences (« Absent », avec le moment et le motif), ses interventions (« En intervention », avec les horaires) ; puis, s'il n'a rien d'autre ce jour-là, « Hors horaires » (jour fermé) ou « Rien de planifié » ; ou encore « Disponible » avec ses plages, ou « Aucune plage libre », quand FR-018 le permet.
+- **FR-018**: « Disponible », avec ses plages libres, NE DOIT apparaître que si les horaires de ce jour de la semaine sont saisis, que les absences sont confirmées (FR-016) et que l'intervenant n'a ce jour-là aucune intervention sans heure précise ; jamais par simple absence de rendez-vous. Les plages libres sont les horaires du jour moins les interventions et les absences (le matin finit à 12:00, l'après-midi commence à 12:00, comme pour les chevauchements de la V1).
+- **FR-019**: Une intervention sans heure précise DOIT porter la mention « heure non précisée » et compter, pour la disponibilité, comme occupant toute la journée.
+- **FR-020**: Quand « Disponible » ne peut pas s'afficher, la vue du jour DOIT dire pourquoi (« Horaires non renseignés » ou absences non confirmées) et qui peut le régler (la Direction, dans « Réglages »).
+
+**Droits, semaine, qualité (US5)**
+
+- **FR-021**: Le mois, le jour et les absences DOIVENT être refusés (accès refusé) à tout compte hors du bureau, en lecture comme en écriture, et les horaires à tout compte hors de la Direction ; le contrôle est fait par le serveur, pas par l'interface, et couvert par des tests négatifs. Les écrans du terrain ne montrent aucune absence ; aucune nouvelle vue ne montre de prix ni de donnée de facturation.
+- **FR-022**: La vue de la semaine DOIT rester, avec la couleur et le nom de chaque intervenant en tête de sa ligne.
+- **FR-023**: Les pages DOIVENT rester utilisables au téléphone (aucun défilement horizontal, cibles de 44 px) et aussi rapides avec 10 intervenants qu'avec un seul (SC-002).
+- **FR-024**: Une adresse avec un mois ou un jour invalide DOIT afficher le mois ou le jour en cours, sans erreur.
+- **FR-025**: La mise à jour NE DOIT ni interrompre le travail ni modifier les données existantes (D-071).
+
+### Key Entities *(include if feature involves data)*
+
+- **Couleur de planning** (sur le compte) : une couleur de la palette, attribuée automatiquement à un intervenant la première fois qu'il apparaît au planning, puis gardée.
+- **Absence** : un intervenant, un premier et un dernier jour, un moment (toute la journée, matin, après-midi), un motif (congé, formation, autre), qui l'a saisie et quand, et, si elle est retirée, qui l'a retirée et quand. Jamais effacée.
+- **Horaires de l'entreprise** : pour chaque jour de la semaine, une plage du matin et une plage de l'après-midi, chacune facultative (aucune = jour fermé) ; et, dans les réglages de l'entreprise, la confirmation que les absences sont tenues dans Fildeau.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Au téléphone, depuis le menu, le patron voit la liste des rendez-vous d'un jour du mois en cours en deux gestes (« Planning », puis le jour).
+- **SC-002**: Le mois et le jour s'affichent en moins de 2 s dans le profil « 4G lente » de la V1 (D-042), avec 10 intervenants et 300 interventions dans le mois.
+- **SC-003**: 100 % des repères de personne portent des initiales ou un nom ; chaque couleur de la palette atteint 4,5:1 pour son texte et 3:1 sur son fond (contrôle automatique) ; aucune violation d'accessibilité détectée sur les nouveaux écrans.
+- **SC-004**: Aucun « Disponible » quand les horaires du jour ou la confirmation des absences manquent, ni un jour où l'intervenant a une intervention sans heure précise (tests automatiques).
+- **SC-005**: Le technicien reçoit 403 sur 100 % des nouvelles adresses, en lecture et en écriture ; ses écrans ne contiennent aucune absence ni aucun prix.
+- **SC-006**: Saisir une absence demande au plus cinq champs et prend moins d'une minute.
+
+## Assumptions
+
+- Le mois et le jour sont des vues du bureau, comme la semaine (FR-005 de la V1) ; elles montrent les mêmes interventions que la semaine.
+- Les horaires sont ceux de l'entreprise, les mêmes pour tous ; temps partiels, horaires individuels et jours fériés ne sont pas gérés (une absence ou un jour fermé en tient lieu). Les jours fériés (B-43) restent au backlog.
+- « Planning » ouvre le mois sur tous les écrans : le serveur ne devine pas l'appareil ; la semaine et le jour restent à un geste.
+- Palette de 12 couleurs ; attribution automatique et stable ; un choix manuel par la Direction viendra si le client le demande.
+- Le technicien ne voit aucune absence, pas même les siennes (moins de données personnelles exposées ; le bureau le prévient).
+- Le matin finit à 12:00 et l'après-midi commence à 12:00 (règle des chevauchements de la V1, D-032) : une absence « matin » couvre les plages du matin.
+- Fuseau de Zurich ; dates de 2000 à 2100 ; aucune notification.
+- Ce lot ne touche ni aux droits existants, ni à la facturation, ni aux écrans du terrain.
+
+## Questions pour le client
+
+À poser sans bloquer ; la réponse recommandée est appliquée en attendant.
+
+1. **Vos horaires, samedi compris ou non ?** Fildeau n'invente rien : la Direction les saisit dans « Réglages » ; d'ici là, « horaires non renseignés » et jamais « disponible ».
+2. **Qui saisit les absences ?** Recommandé et appliqué : le Bureau et la Direction.
+3. **Couleurs choisies ou automatiques ?** Recommandé et appliqué : automatiques et stables ; un choix manuel peut suivre.
+4. **Au téléphone, la vue de départ est-elle le mois ?** Recommandé et appliqué : oui, sur tous les écrans.
+5. **Un rendez-vous « matin » ou « après-midi » bloque-t-il toute la journée dans les disponibilités ?** Appliqué : oui (règle « heure non précisée ») ; avec des heures précises, seules ces heures comptent.

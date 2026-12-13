@@ -225,9 +225,9 @@ Dispositions : S1 corrigé. Résultat : scope accepted as-is.
 ```python
 # apps/staff/api.py (forme B, esquisse)
 def absences_between(start: date, end: date) -> list["AbsenceSpan"]: ...  # not implemented
-def working_hours() -> "WeekHours | None": ...                          # not implemented
-def colors_for(workers: list) -> dict[int, str]: ...                    # not implemented
-def availability(worker, day, spans, entries) -> list["Line"]: ...      # not implemented
+def working_hours() -> "WeekHours | None": ...  # not implemented
+def colors_for(workers: list) -> dict[int, str]: ...  # not implemented
+def availability(worker, day, spans, entries) -> list["Line"]: ...  # not implemented
 ```
 
 Choix : A. La disponibilité a besoin des absences et des rendez-vous : en B, `staff` devrait importer `interventions` (sens interdit par `tests/test_boundaries.py`) ou recevoir des rendez-vous prédigérés (la règle de midi fuirait d'une app à l'autre). A cache lectures, couleurs, initiales et règles derrière deux appels (`agenda.month`, `agenda.day`) : module plus profond, sans frontière nouvelle.

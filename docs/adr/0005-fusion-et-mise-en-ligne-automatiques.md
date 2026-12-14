@@ -30,6 +30,7 @@ Jusqu'ici, une livraison demandait deux attentes : la CI de la PR avant la fusio
 ## Conséquences, risques et mesures compensatoires
 
 - Toute fusion sur `main` part en ligne, mise à jour de dépendance comprise : la protection de `main` et la revue sont le seul filtre avant le dev partagé ; les garde-fous des données (sauvegarde, répétition, code 10) restent sur le serveur.
+- La fusion automatique s'active avec le compte de JP (le `gh` des sessions), jamais avec le jeton `GITHUB_TOKEN` d'un workflow : une fusion faite avec ce jeton ne lance pas la CI de `main`, donc aucune mise en ligne.
 - Une PR dont la fusion automatique est activée fusionne seule dès que `CI Success` est vert : l'activer seulement une fois la revue faite et ses points traités ; pousser ensuite un changement non revu demande de la désactiver d'abord (`gh pr merge --disable-auto`).
 - Après un retour arrière, relancer la CI de `main` du commit retiré le remettrait en ligne : ne pas la relancer ; corriger par un nouveau commit.
 - Le relevé d'un déploiement (run, `RESULT`, sonde, contrôles) n'est plus écrit par la session du lot, qui ne l'attend pas : il est fait au début du lot suivant, depuis le résumé du run (`docs/plans/current.md`, « Économie de crédits »). D'ici là, `LAST_DEPLOYED` peut être en retard : sans risque, le harnais migre alors depuis un état plus ancien.

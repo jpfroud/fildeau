@@ -214,6 +214,16 @@ def test_automatic_keeps_the_checks_of_the_button(step, site, answers, message):
     assert "go" not in result.outputs
 
 
+@pytest.mark.parametrize("missing", ["git/ref/heads/main", "/compare/", "/check-runs"])
+def test_automatic_deploys_nothing_when_github_does_not_answer(step, site, missing):
+    """Tête de main, comparaison ou CI Success illisibles : arrêt, rien n'est lancé."""
+    answers = {part: answer for part, answer in github().items() if part != missing}
+    result = step("plan", automatic(site), answers)
+    assert result.code != 0
+    assert "go" not in result.outputs and "sha" not in result.outputs
+    assert site.requests == []
+
+
 def test_automatic_deploys_nothing_when_the_site_does_not_answer(step, site):
     site.health_status = 503
     result = step("plan", automatic(site), github())

@@ -1,9 +1,11 @@
-"""Horaires de l'entreprise et confirmation des absences, dans « Réglages » (T024, T025).
+"""Horaires de l'entreprise et confirmation des absences, dans « Réglages » (T024, T025, T033).
 
-FR-016, FR-021, R8, D-076 : réservés à la Direction ; rien de prérempli ; les sept jours
-créés au premier enregistrement ; chaque modification journalisée.
+FR-016, FR-021, R8, D-076 : réservés à la Direction ; rien de prérempli ; jours ouverts cochés
+et horaires habituels saisis une seule fois, autres horaires pour un jour donné (retour de JP du
+14.12.2026) ; les sept jours créés au premier enregistrement ; chaque modification journalisée.
 """
 
+import re
 from datetime import time
 
 import pytest
@@ -11,16 +13,24 @@ from django.urls import reverse
 
 from apps.core.models import AuditEntry, SiteSettings, WorkingDay
 from apps.core.working_hours import (
-    NO_RANGE,
+    AFTERNOON_AFTER_MORNING,
+    CLOSED_DAY,
+    END_AFTER_START,
+    NO_DAY,
+    NO_USUAL,
     absences_tracked,
     compact,
     company_hours,
+    initial_values,
 )
 
 pytestmark = pytest.mark.django_db
 
 URL = "/reglages/horaires/"
 PARTS = ("morning_start", "morning_end", "afternoon_start", "afternoon_end")
+EMPTY = ("", "", "", "")
+WEEKDAY = ("07:30", "12:00", "13:00", "17:00")
+SATURDAY = ("08:00", "12:00", "", "")
 
 
 @pytest.fixture
@@ -28,18 +38,21 @@ def boss(login_client, direction):
     return login_client(direction)
 
 
-def week(**days):
-    """Formulaire vide, puis les jours donnés : ``{0: ("07:30", "12:00", "13:00", "17:00")}``."""
-    data = {f"{day}-{part}": "" for day in range(7) for part in PARTS}
-    for key, values in days.items():
-        for part, value in zip(PARTS, values, strict=True):
-            data[f"{key[1:]}-{part}"] = value
+def week(days=(), usual=EMPTY, **others):
+    """Le formulaire : jours ouverts, horaires habituels, puis d'autres horaires pour un jour,
+    par exemple ``week(range(6), WEEKDAY, d5=SATURDAY)``."""
+    data = {"days": [str(day) for day in days]} | dict(zip(PARTS, usual, strict=True))
+    data |= {f"{day}-{part}": "" for day in range(7) for part in PARTS}
+    for key, values in others.items():
+        data |= {f"{key[1:]}-{part}": value for part, value in zip(PARTS, values, strict=True)}
     return data
 
 
-WEEKDAY = ("07:30", "12:00", "13:00", "17:00")
-STANDARD = week(
-    d0=WEEKDAY, d1=WEEKDAY, d2=WEEKDAY, d3=WEEKDAY, d4=WEEKDAY, d5=("08:00", "12:00", "", "")
+STANDARD = week(range(6), WEEKDAY, d5=SATURDAY)
+STANDARD_COMPACT = (
+    "lun 07:30-12:00 13:00-17:00 | mar 07:30-12:00 13:00-17:00 | "
+    "mer 07:30-12:00 13:00-17:00 | jeu 07:30-12:00 13:00-17:00 | "
+    "ven 07:30-12:00 13:00-17:00 | sam 08:00-12:00 | dim fermé"
 )
 
 
@@ -49,6 +62,21 @@ def journal():
         .order_by("id")
         .values_list("field", "old_value", "new_value")
     )
+
+
+def checked_days(page: str) -> list[str]:
+    return re.findall(r'<input type="checkbox" name="days" value="(\d)"[^>]* checked', page)
+
+
+def as_posted(initial: dict) -> dict:
+    """La page telle qu'elle s'affiche, renvoyée sans rien toucher."""
+    data = week(initial.get("days", ()))
+    for name, value in initial.items():
+        if isinstance(value, time):
+            data[name] = f"{value:%H:%M}"
+    if initial["absences_tracked"]:
+        data["absences_tracked"] = "on"
+    return data
 
 
 def test_route_name():
@@ -66,8 +94,12 @@ def test_only_direction_opens_the_hours(login_client, request, role):
 
 def test_nothing_is_prefilled_nor_read_into_existence(boss):
     page = boss.get(URL).content.decode()
-    assert page.count('type="time"') == 28
-    assert 'type="time" name="0-morning_start" value=' not in page
+    assert page.count('type="checkbox" name="days"') == 7
+    assert checked_days(page) == []
+    # Quatre heures habituelles, puis quatre par jour, repliées.
+    assert page.count('type="time"') == 4 + 28
+    assert re.search(r'type="time" name="[\w-]+" value=', page) is None
+    assert page.count("<details>") == 7 and "<details open>" not in page
     assert "Horaires non renseignés" in page
     assert not WorkingDay.objects.exists() and not SiteSettings.objects.exists()
     assert company_hours() == [] and absences_tracked() is False
@@ -86,19 +118,22 @@ def test_saving_creates_the_seven_days_and_journals(boss):
     assert (days[0].morning_start, days[0].afternoon_end) == (time(7, 30), time(17))
     assert (days[5].morning_end, days[5].afternoon_start) == (time(12), None)
     assert (days[6].morning_start, days[6].afternoon_start) == (None, None)
-    expected = (
-        "lun 07:30-12:00 13:00-17:00 | mar 07:30-12:00 13:00-17:00 | "
-        "mer 07:30-12:00 13:00-17:00 | jeu 07:30-12:00 13:00-17:00 | "
-        "ven 07:30-12:00 13:00-17:00 | sam 08:00-12:00 | dim fermé"
-    )
-    assert compact(days) == expected
+    assert compact(days) == STANDARD_COMPACT
     assert journal() == [
-        ("working_hours", "non renseignés", expected),
+        ("working_hours", "non renseignés", STANDARD_COMPACT),
         ("absences_tracked", "non", "oui"),
     ]
     assert absences_tracked() is True
+    # La page relue : les jours ouverts cochés, les horaires habituels une fois, le samedi
+    # déplié avec ses propres horaires ; les autres jours repliés et vides.
     page = boss.get(URL).content.decode()
-    assert 'name="0-morning_start" value="07:30"' in page
+    assert checked_days(page) == ["0", "1", "2", "3", "4", "5"]
+    assert 'name="morning_start" value="07:30"' in page
+    assert 'name="afternoon_end" value="17:00"' in page
+    assert 'name="5-morning_start" value="08:00"' in page
+    assert "<summary>Samedi<span" in page and " : 08:00–12:00</span>" in page
+    assert page.count("<details open>") == 1
+    assert 'name="0-morning_start" value=' not in page
     assert "Horaires non renseignés" not in page
 
 
@@ -109,40 +144,126 @@ def test_saving_the_same_values_changes_nothing(boss):
     assert [field for field, _, _ in journal()] == ["working_hours"]
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        STANDARD,
+        # Chaque jour ses horaires : ceux du lundi deviennent les horaires habituels.
+        week(
+            (0, 2, 4),
+            WEEKDAY,
+            d2=("08:00", "12:00", "", ""),
+            d4=("", "", "13:00", "16:00"),
+        ),
+        # Égalité : les horaires du premier jour l'emportent.
+        week(range(4), WEEKDAY, d2=SATURDAY, d3=SATURDAY),
+        # Journée continue, et un jour aux horaires identiques aux habituels.
+        week(
+            range(5), ("07:00", "12:00", "12:00", "16:00"), d1=("07:00", "12:00", "12:00", "16:00")
+        ),
+        # Seulement des jours aux horaires propres, sans horaires habituels.
+        week((5, 6), d5=SATURDAY, d6=("09:00", "11:00", "", "")),
+    ],
+)
+def test_the_page_as_shown_saves_nothing_new(boss, data):
+    boss.post(URL, data | {"absences_tracked": "on"})
+    saved = compact(company_hours())
+    response = boss.post(URL, as_posted(initial_values()))
+    assert response.status_code == 302
+    assert "Aucune modification." in boss.get(URL).content.decode()
+    assert compact(company_hours()) == saved
+    assert [field for field, _, _ in journal()] == ["working_hours", "absences_tracked"]
+
+
+def test_the_most_frequent_hours_become_the_usual_ones(boss):
+    boss.post(URL, week(range(5), WEEKDAY, d0=SATURDAY))
+    initial = initial_values()
+    assert initial["days"] == [0, 1, 2, 3, 4]
+    assert (initial["morning_start"], initial["afternoon_end"]) == (time(7, 30), time(17))
+    assert (initial["0-morning_start"], initial["0-afternoon_start"]) == (time(8), None)
+    assert not any(key.startswith(("1-", "2-", "3-", "4-", "5-", "6-")) for key in initial)
+
+
 def test_changing_one_day_and_the_confirmation(boss):
     boss.post(URL, STANDARD | {"absences_tracked": "on"})
-    boss.post(URL, STANDARD | {"5-morning_start": "", "5-morning_end": ""})
+    boss.post(URL, week(range(5), WEEKDAY))
     assert journal()[-2][2].endswith("ven 07:30-12:00 13:00-17:00 | sam fermé | dim fermé")
     assert journal()[-1] == ("absences_tracked", "oui", "non")
     assert WorkingDay.objects.count() == 7
     assert absences_tracked() is False
 
 
+def test_unticking_a_day_closes_it_without_clearing_its_hours(boss):
+    """Décocher le samedi suffit à le fermer : ses horaires restés affichés sont ignorés."""
+    boss.post(URL, STANDARD)
+    shown = as_posted(initial_values())
+    assert shown["5-morning_start"] == "08:00"
+    response = boss.post(URL, shown | {"days": ["0", "1", "2", "3", "4"]})
+    assert response.status_code == 302
+    assert compact(company_hours()).endswith("| sam fermé | dim fermé")
+
+
+def test_hours_typed_for_an_unticked_day_are_refused(boss):
+    """Des horaires saisis pour un jour non coché : un oubli de cocher le jour, signalé."""
+    boss.post(URL, STANDARD)
+    response = boss.post(
+        URL, as_posted(initial_values()) | {"6-morning_start": "09:00", "6-morning_end": "11:00"}
+    )
+    assert response.status_code == 200
+    assert CLOSED_DAY.replace("'", "&#x27;") in response.content.decode()
+    assert compact(company_hours()) == STANDARD_COMPACT
+
+
+def test_a_day_with_its_own_hours_needs_no_usual_hours(boss):
+    boss.post(URL, week((5,), d5=SATURDAY))
+    assert compact(company_hours()) == (
+        "lun fermé | mar fermé | mer fermé | jeu fermé | ven fermé | sam 08:00-12:00 | dim fermé"
+    )
+
+
+def test_a_continuous_day_is_admitted(boss):
+    boss.post(URL, week((0,), ("07:00", "12:00", "12:00", "16:00")))
+    assert compact(company_hours()).startswith("lun 07:00-12:00 12:00-16:00 | mar fermé")
+
+
 BOTH_MORNING = "Indiquez le début et la fin de la plage du matin."
 BOTH_AFTERNOON = "Indiquez le début et la fin de la plage de l'après-midi."
-END_AFTER_START = "La fin doit suivre le début."
-AFTERNOON_AFTER_MORNING = "L'après-midi commence après la fin du matin."
 NOT_A_TIME = "Indiquez une heure, par exemple 07:30."
 
 
 @pytest.mark.parametrize(
     ("data", "error"),
     [
-        (week(d0=("07:30", "", "", "")), BOTH_MORNING),
-        (week(d2=("", "", "", "17:00")), BOTH_AFTERNOON),
-        (week(d0=("12:00", "07:30", "", "")), END_AFTER_START),
-        (week(d0=("07:30", "07:30", "", "")), END_AFTER_START),
-        (week(d0=("07:30", "12:00", "11:00", "17:00")), AFTERNOON_AFTER_MORNING),
-        (week(d0=("25:00", "12:00", "", "")), NOT_A_TIME),
-        (week(), NO_RANGE),
+        (week((0,), ("07:30", "", "", "")), BOTH_MORNING),
+        (week((0,), ("", "", "", "17:00")), BOTH_AFTERNOON),
+        (week((0,), ("12:00", "07:30", "", "")), END_AFTER_START),
+        (week((0,), ("07:30", "07:30", "", "")), END_AFTER_START),
+        (week((0,), ("07:30", "12:00", "11:00", "17:00")), AFTERNOON_AFTER_MORNING),
+        (week((0,), ("25:00", "12:00", "", "")), NOT_A_TIME),
+        (week(), NO_DAY),
+        (week((), WEEKDAY), NO_DAY),
+        (week((0, 1)), NO_USUAL),
+        (week((0, 5), d5=SATURDAY), NO_USUAL),
+        (week((0,), WEEKDAY, d6=SATURDAY), CLOSED_DAY),
+        (week((5,), WEEKDAY, d5=("12:00", "08:00", "", "")), END_AFTER_START),
+        (week((5,), WEEKDAY, d5=("08:00", "", "", "")), BOTH_MORNING),
+        (week((5,), WEEKDAY, d5=("08:00", "12:00", "11:00", "14:00")), AFTERNOON_AFTER_MORNING),
     ],
 )
 def test_wrong_hours_save_nothing(boss, data, error):
     response = boss.post(URL, data)
     assert response.status_code == 200
-    assert error.replace("'", "&#x27;") in response.content.decode()
+    page = response.content.decode()
+    assert error.replace("'", "&#x27;") in page
+    assert "Les horaires ne sont pas enregistrés" in page
     assert not WorkingDay.objects.exists()
     assert journal() == []
+
+
+def test_a_day_in_error_is_shown_open(boss):
+    page = boss.post(URL, week((0,), WEEKDAY, d6=SATURDAY)).content.decode()
+    assert page.count("<details open>") == 1
+    assert "<summary>Dimanche<span" in page
 
 
 def test_one_wrong_day_saves_none_of_the_others(boss):
@@ -151,6 +272,16 @@ def test_one_wrong_day_saves_none_of_the_others(boss):
     assert not WorkingDay.objects.exists()
 
 
-def test_a_continuous_day_is_admitted(boss):
-    boss.post(URL, week(d0=("07:00", "12:00", "12:00", "16:00")))
-    assert compact(company_hours()).startswith("lun 07:00-12:00 12:00-16:00 | mar fermé")
+def test_the_former_page_saves_nothing(boss):
+    """Une page ouverte avant la mise à jour envoie sept jours, sans « Jours ouverts » : refusée
+    sans rien enregistrer, la nouvelle page s'affiche (déploiement sans interruption)."""
+    former = {
+        f"{day}-{part}": value
+        for day in range(5)
+        for part, value in zip(PARTS, WEEKDAY, strict=True)
+    }
+    response = boss.post(URL, former)
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert NO_DAY in page and CLOSED_DAY.replace("'", "&#x27;") in page
+    assert not WorkingDay.objects.exists()

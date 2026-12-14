@@ -904,12 +904,52 @@ table.month td.today { background: var(--accent-soft); box-shadow: inset 0 0 0 2
 .availability ul { margin: 0.35rem 0 0; padding-left: 1.25rem; }
 .availability .available { color: var(--success); font-weight: 700; }
 
-/* Horaires de l'entreprise : un bloc par jour, deux plages. */
+/* Horaires de l'entreprise : jours ouverts en pastilles, horaires habituels saisis une fois,
+   autres horaires d'un jour repliés (retour de JP du 14.12.2026). */
 .day-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 1rem; }
 .day-hours > legend { grid-column: 1 / -1; }
 @media (min-width: 48rem) {
   .day-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+.day-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.day-chip { position: relative; }
+/* La case reste la vraie commande (clavier, lecteur d'écran) : invisible, posée sur la pastille. */
+.day-chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.day-chip label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 44px;
+  padding: 0 0.45rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--text);
+  font-weight: 700;
+}
+.day-chip input:checked + label {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+.day-chip input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
+.has-error .day-chip label { border-color: var(--danger-text); }
+@media (forced-colors: active) {
+  .day-chip input:checked + label { border-width: 3px; text-decoration: underline; }
+}
+.other-days details { border-top: 1px solid var(--border); }
+.other-days summary { min-height: 44px; padding: 0.7rem 0.25rem; font-weight: 700; cursor: pointer; }
+.other-days summary .hours { font-weight: 400; color: var(--muted); }
+.other-days fieldset { min-width: 0; margin: 0; padding: 0 0 0.5rem; border: 0; }
 
 /* Terrain (L3, D-035) : une action par écran, de grandes cibles pour le pouce. */
 .field-actions { margin: 1rem 0 1.25rem; }

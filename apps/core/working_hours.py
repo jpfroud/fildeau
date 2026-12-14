@@ -1,9 +1,17 @@
 """Horaires de l'entreprise et confirmation des absences (FR-016, D-076, contracts/routes.md).
 
-Les sept lignes ``WorkingDay`` sont créées au premier enregistrement, jamais à la lecture :
-tant qu'elles n'existent pas, les horaires ne sont pas renseignés et le planning n'affiche
-jamais « Disponible ». Rien n'est prérempli ni inventé. Chaque modification est journalisée.
+La Direction coche les jours ouverts et saisit une seule fois leurs horaires habituels ; un jour
+ouvert peut avoir d'autres horaires (retour de JP du 14.12.2026 : ne plus répéter la saisie sept
+fois). L'enregistrement ne change pas : une ligne ``WorkingDay`` par jour de la semaine, que le
+planning lit comme avant.
+
+Les sept lignes sont créées au premier enregistrement, jamais à la lecture : tant qu'elles
+n'existent pas, les horaires ne sont pas renseignés et le planning n'affiche jamais
+« Disponible ». Rien n'est prérempli ni inventé. Chaque modification est journalisée.
 """
+
+from collections import Counter
+from datetime import time
 
 from django import forms
 from django.db import transaction
@@ -12,6 +20,7 @@ from .audit import record
 from .models import SiteSettings, WorkingDay
 
 DAYS = ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
+CHIPS = ("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
 SHORT_DAYS = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
 PARTS = ("morning_start", "morning_end", "afternoon_start", "afternoon_end")
 LABELS = {
@@ -20,7 +29,12 @@ LABELS = {
     "afternoon_start": "Après-midi, de",
     "afternoon_end": "Après-midi, à",
 }
-NO_RANGE = "Indiquez les horaires d'au moins un jour."
+CLOSED = (None, None, None, None)
+NO_DAY = "Cochez au moins un jour ouvert."
+NO_USUAL = "Indiquez les horaires habituels : une plage le matin, l'après-midi, ou les deux."
+CLOSED_DAY = "Ce jour n'est pas coché : cochez-le dans « Jours ouverts », ou videz ses horaires."
+END_AFTER_START = "La fin doit suivre le début."
+AFTERNOON_AFTER_MORNING = "L'après-midi commence après la fin du matin."
 NOT_SET = "non renseignés"
 YES_NO = {True: "oui", False: "non"}
 
@@ -50,16 +64,58 @@ def compact(days) -> str:
 
 
 def initial_values() -> dict:
+    """Le formulaire tiré des sept jours enregistrés.
+
+    Les horaires les plus fréquents parmi les jours ouverts deviennent les horaires habituels (à
+    égalité, ceux du premier de ces jours dans la semaine) ; les autres jours ouverts gardent
+    les leurs. Enregistrer la page telle qu'elle s'affiche ne change donc rien.
+    """
     initial = {"absences_tracked": absences_tracked()}
-    for day in company_hours():
-        for part in PARTS:
-            initial[f"{day.weekday}-{part}"] = getattr(day, part)
+    hours = {day.weekday: tuple(getattr(day, part) for part in PARTS) for day in company_hours()}
+    open_days = [weekday for weekday in sorted(hours) if any(hours[weekday])]
+    if not open_days:
+        return initial
+    counts = Counter(hours[weekday] for weekday in open_days)
+    most = max(counts.values())
+    usual = next(hours[weekday] for weekday in open_days if counts[hours[weekday]] == most)
+    initial["days"] = open_days
+    initial |= dict(zip(PARTS, usual, strict=True))
+    for weekday in open_days:
+        if hours[weekday] != usual:
+            initial |= {
+                f"{weekday}-{part}": value
+                for part, value in zip(PARTS, hours[weekday], strict=True)
+            }
     return initial
 
 
-class WorkingHoursForm(forms.Form):
-    """Sept jours, deux plages chacun (facultatives), et la confirmation des absences."""
+def _time_field(part: str) -> forms.TimeField:
+    return forms.TimeField(
+        label=LABELS[part],
+        required=False,
+        widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        error_messages={"invalid": "Indiquez une heure, par exemple 07:30."},
+    )
 
+
+def _shown(field) -> str:
+    """La valeur affichée d'un champ d'heure : saisie telle quelle, ou heure enregistrée."""
+    value = field.value()
+    if isinstance(value, time):
+        return f"{value:%H:%M}"
+    return (value or "").strip()
+
+
+class WorkingHoursForm(forms.Form):
+    """Jours ouverts, horaires habituels, autres horaires d'un jour, confirmation des absences."""
+
+    days = forms.TypedMultipleChoiceField(
+        label="Jours ouverts",
+        choices=list(enumerate(DAYS)),
+        coerce=int,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
     absences_tracked = forms.BooleanField(
         label="Les absences de l'équipe sont saisies dans Fildeau",
         required=False,
@@ -71,66 +127,120 @@ class WorkingHoursForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for part in PARTS:
+            self.fields[part] = _time_field(part)
         for weekday in range(7):
             for part in PARTS:
-                self.fields[f"{weekday}-{part}"] = forms.TimeField(
-                    label=LABELS[part],
-                    required=False,
-                    widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
-                    error_messages={"invalid": "Indiquez une heure, par exemple 07:30."},
-                )
+                self.fields[f"{weekday}-{part}"] = _time_field(part)
 
-    def days(self) -> list[tuple[str, list]]:
-        """Pour le gabarit : le nom de chaque jour et ses quatre champs."""
-        return [(DAYS[day], [self[f"{day}-{part}"] for part in PARTS]) for day in range(7)]
+    def day_options(self) -> list[tuple]:
+        """Pour le gabarit : chaque case de « Jours ouverts » et son nom court (« Lun »)."""
+        return list(zip(self["days"], CHIPS, strict=True))
+
+    def usual_fields(self) -> list:
+        return [self[part] for part in PARTS]
+
+    def other_days(self) -> list[dict]:
+        """Pour le gabarit : chaque jour, ses quatre champs et ses horaires s'il en a d'autres.
+
+        Un jour s'affiche déplié s'il a d'autres horaires ou une erreur ; replié sinon, pour
+        que la page reste courte au téléphone.
+        """
+        rows = []
+        for weekday, name in enumerate(DAYS):
+            fields = [self[f"{weekday}-{part}"] for part in PARTS]
+            shown = [_shown(field) for field in fields]
+            pairs = ((shown[0], shown[1]), (shown[2], shown[3]))
+            rows.append(
+                {
+                    "name": name,
+                    "fields": fields,
+                    "hours": ", ".join(f"{start}–{end}" for start, end in pairs if start and end),
+                    "open": any(shown) or any(field.errors for field in fields),
+                }
+            )
+        return rows
+
+    def _checked_ranges(self, names: tuple[str, ...]):
+        """Les quatre heures d'un groupe si elles forment des plages valables ; sinon None."""
+        if any(name in self.errors for name in names):
+            return None
+        values = tuple(self.cleaned_data.get(name) for name in names)
+        morning_start, morning_end, afternoon_start, afternoon_end = values
+        valid = True
+        for label, start, end, start_name, end_name in (
+            ("du matin", morning_start, morning_end, names[0], names[1]),
+            ("de l'après-midi", afternoon_start, afternoon_end, names[2], names[3]),
+        ):
+            if (start is None) != (end is None):
+                missing = start_name if start is None else end_name
+                self.add_error(missing, f"Indiquez le début et la fin de la plage {label}.")
+                valid = False
+            elif start is not None and end <= start:
+                self.add_error(end_name, END_AFTER_START)
+                valid = False
+        if (
+            valid
+            and morning_end is not None
+            and afternoon_start is not None
+            and afternoon_start < morning_end
+        ):
+            self.add_error(names[2], AFTERNOON_AFTER_MORNING)
+            valid = False
+        return values if valid else None
 
     def clean(self):
         cleaned = super().clean()
-        has_range = False
-        for weekday in range(7):
+        usual = self._checked_ranges(PARTS)
+        others = [
+            self._checked_ranges(tuple(f"{weekday}-{part}" for part in PARTS))
+            for weekday in range(7)
+        ]
+        open_days = set(cleaned.get("days") or ())
+        if "days" not in self.errors and not open_days:
+            self.add_error("days", NO_DAY)
+        for weekday, other in enumerate(others):
+            # Décocher un jour le ferme : ses horaires affichés sont alors ignorés. Des horaires
+            # qu'on vient d'y saisir montrent en revanche un oubli de cocher le jour.
             names = [f"{weekday}-{part}" for part in PARTS]
-            if any(name in self.errors for name in names):
-                continue
-            morning_start, morning_end, afternoon_start, afternoon_end = (
-                cleaned.get(name) for name in names
-            )
-            for label, start, end, start_name, end_name in (
-                ("du matin", morning_start, morning_end, names[0], names[1]),
-                ("de l'après-midi", afternoon_start, afternoon_end, names[2], names[3]),
-            ):
-                if (start is None) != (end is None):
-                    missing = start_name if start is None else end_name
-                    self.add_error(missing, f"Indiquez le début et la fin de la plage {label}.")
-                elif start is not None and end <= start:
-                    self.add_error(end_name, "La fin doit suivre le début.")
-                elif start is not None:
-                    has_range = True
             if (
-                morning_end is not None
-                and afternoon_start is not None
-                and morning_start is not None
-                and afternoon_end is not None
-                and afternoon_start < morning_end
+                weekday not in open_days
+                and other is not None
+                and any(name in self.changed_data for name in names)
+                and any(other)
             ):
-                self.add_error(names[2], "L'après-midi commence après la fin du matin.")
-        if not has_range and not self.errors:
-            self.add_error(None, NO_RANGE)
+                first = next(name for name, value in zip(names, other, strict=True) if value)
+                self.add_error(first, CLOSED_DAY)
+        needs_usual = any(
+            weekday in open_days and other is not None and not any(other)
+            for weekday, other in enumerate(others)
+        )
+        if needs_usual and usual is not None and not any(usual):
+            self.add_error("morning_start", NO_USUAL)
+        if not self.errors:
+            cleaned["week"] = [
+                (others[weekday] if any(others[weekday]) else usual)
+                if weekday in open_days
+                else CLOSED
+                for weekday in range(7)
+            ]
         return cleaned
 
 
 @transaction.atomic
 def save_working_hours(data: dict, *, actor) -> bool:
-    """Enregistre les horaires et la confirmation ; vrai si quelque chose a changé.
+    """Enregistre les sept jours et la confirmation ; vrai si quelque chose a changé.
 
-    La ligne des réglages, verrouillée, sérialise deux enregistrements simultanés.
+    ``data["week"]`` donne, du lundi au dimanche, les quatre heures de chaque jour (aucune : jour
+    fermé). La ligne des réglages, verrouillée, sérialise deux enregistrements simultanés.
     """
     SiteSettings.objects.get_or_create(pk=1, defaults={"company_name": ""})
     current = SiteSettings.objects.select_for_update().get(pk=1)
     changed = False
     before = company_hours()
     wanted = [
-        WorkingDay(weekday=weekday, **{part: data.get(f"{weekday}-{part}") for part in PARTS})
-        for weekday in range(7)
+        WorkingDay(weekday=weekday, **dict(zip(PARTS, hours, strict=True)))
+        for weekday, hours in enumerate(data["week"])
     ]
     if compact(wanted) != compact(before):
         existing = {day.weekday for day in before}

@@ -26,6 +26,7 @@ SLOW_4G = {
     "uploadThroughput": 750 * 1024 / 8,
 }
 SCREEN_BUDGET_MS = 2000  # SC-002
+HOURS_PHONE_MAX_PX = 2500  # horaires de l'entreprise au téléphone, autres jours repliés
 WORKER = "Alix Arve"  # intervenant fictif de seed_demo_planning
 
 VIEWPORTS = [
@@ -104,23 +105,35 @@ def _load_time(page: Page, url: str) -> float:
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
 def test_month_day_absences_and_hours(page: Page, screen: str):
-    # La Direction saisit les horaires et confirme les absences (FR-016) ; un second passage
-    # retrouve les mêmes valeurs, d'où « Aucune modification. ».
+    # La Direction coche les jours ouverts, saisit une seule fois leurs horaires, puis le samedi
+    # matin à part (FR-016, retour de JP du 14.12.2026), et confirme les absences ; un second
+    # passage retrouve les mêmes valeurs, d'où « Aucune modification. ».
     _login(page, "direction.demo")
     page.locator(".site-nav").get_by_role("link", name="Réglages", exact=True).click()
     page.get_by_role("link", name="Horaires de l'entreprise").click()
     expect(page.get_by_role("heading", name="Horaires de l'entreprise")).to_be_visible()
-    for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"):
-        group = page.get_by_role("group", name=day)
-        for label, value in (
-            ("Matin, de", "07:30"),
-            ("Matin, à", "12:00"),
-            ("Après-midi, de", "13:00"),
-            ("Après-midi, à", "17:00"),
-        ):
-            group.get_by_label(_label(label)).fill(value)
+    for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"):
+        page.get_by_role("checkbox", name=day, exact=True).check()
+    usual = page.get_by_role("group", name="Horaires habituels")
+    for label, value in (
+        ("Matin, de", "07:30"),
+        ("Matin, à", "12:00"),
+        ("Après-midi, de", "13:00"),
+        ("Après-midi, à", "17:00"),
+    ):
+        usual.get_by_label(_label(label)).fill(value)
+    saturday = page.locator("details").filter(has=page.locator("summary", has_text="Samedi"))
+    if not saturday.evaluate("details => details.open"):
+        saturday.locator("summary").click()
+    saturday.get_by_label(_label("Matin, de")).fill("08:00")
+    saturday.get_by_label(_label("Matin, à")).fill("12:00")
     page.get_by_label(re.compile("^Les absences de l'équipe sont saisies")).check()
     _checked(page)
+    if screen == "telephone":
+        # Les autres jours restent repliés : la page reste courte (3080 px avant, sept blocs).
+        height = page.evaluate("() => document.documentElement.scrollHeight")
+        print("Horaires au téléphone, hauteur en px :", height)
+        assert height <= HOURS_PHONE_MAX_PX, f"Page des horaires trop haute : {height} px"
     page.get_by_role("button", name="Enregistrer").click()
     expect(
         page.get_by_text(re.compile("^(Horaires enregistrés|Aucune modification)\\.$"))

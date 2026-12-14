@@ -92,6 +92,14 @@
 - [X] T031 Revue GStack du diff (`/gstack-review`) ; constats corrigés avec un test
 - [X] T032 PR vers `main`, CI verte, fusion ; déploiement par le bouton (sauvegarde d'abord) ; contrôle de l'extérieur (`/healthz`, nouvelles adresses en 302 vers la connexion) ; relevé dans `current.md` ; compte rendu pour JP
 
+## Phase 9: Retour de JP du 14.12.2026 — saisir les horaires une seule fois
+
+JP, à l'essai au téléphone : la page des horaires répète la même saisie pour chaque jour (sept blocs, 28 champs) et devient très longue. Critères d'acceptation : cocher les jours ouverts et saisir leurs horaires une seule fois ; d'autres horaires pour un jour donné, sans répéter les autres ; page courte au téléphone (3080 px de haut avant, à 375 px de large) ; enregistrement, journal et planning inchangés (sept lignes `WorkingDay`, aucune migration).
+
+- [X] T033 FR-016 et `contracts/routes.md` mis à jour ; `apps/core/working_hours.py` : jours ouverts (cases), horaires habituels, autres horaires par jour, page tirée des sept jours enregistrés (horaires les plus fréquents = habituels), décocher un jour le ferme ; gabarit `core/working_hours.html` (pastilles des jours, jours aux horaires différents repliés) et `site.css`
+- [X] T034 Tests : `tests/core/test_working_hours.py` (aller-retour de la page sans modification, horaires les plus fréquents, nouvelles erreurs, page d'avant la mise à jour refusée sans rien enregistrer) ; E2E `tests/e2e/test_planning_month.py` (cases cochées, horaires habituels, samedi à part ; hauteur au téléphone)
+- [ ] T035 QA dans le navigateur, téléphone d'abord ; contrôles complets ; revue GStack du diff ; PR, CI verte, fusion ; déploiement par le bouton ; contrôle de l'extérieur ; relevé dans `current.md` ; compte rendu pour JP
+
 ## Dependencies & Execution Order
 
 - Phase 2 bloque tout : T003 et T004 avant T005 ; T002 et T007 en parallèle ; T006 après T003 (vues à venir) mais peut pointer vers des vues minimales.

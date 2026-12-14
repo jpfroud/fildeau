@@ -3,23 +3,45 @@
 {% block content %}
   <p><a href="{% url 'site_settings' %}">← Réglages</a></p>
   <h1>Horaires de l'entreprise</h1>
-  <p class="hint">Pour chaque jour : une plage le matin, l'après-midi, les deux, ou rien (jour fermé). Rien n'est prérempli. Le planning s'en sert pour dire qui est disponible, et quand.</p>
+  <p class="hint">Cochez les jours ouverts et saisissez une seule fois leurs horaires : une plage le matin, l'après-midi, ou les deux. Rien n'est prérempli. Le planning s'en sert pour dire qui est disponible, et quand.</p>
   {% if not is_set %}<p class="notice">Horaires non renseignés : le planning n'affiche jamais « Disponible » tant qu'ils ne sont pas saisis.</p>{% endif %}
   <form method="post" novalidate>
     {% csrf_token %}
-    {% if form.non_field_errors %}
-      <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
-    {% elif form.errors %}
+    {% if form.errors %}
       <div class="errors" role="alert"><p>Les horaires ne sont pas enregistrés : corrigez les éléments signalés.</p></div>
     {% endif %}
-    {% for name, fields in form.days %}
-      <fieldset class="section day-hours">
-        <legend>{{ name }}</legend>
-        {% for field in fields %}
-          <div class="field narrow{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>
-        {% endfor %}
+    <fieldset class="section">
+      <legend>Horaires habituels</legend>
+      <fieldset class="choices{% if form.days.errors %} has-error{% endif %}"{% if form.days.errors %} aria-describedby="days-errors"{% endif %}>
+        <legend>Jours ouverts</legend>
+        {% if form.days.errors %}<ul class="errorlist" id="days-errors">{% for error in form.days.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+        <div class="day-chips">
+          {% for option, short in form.day_options %}
+            <span class="day-chip">{{ option.tag }}<label for="{{ option.id_for_label }}"><span aria-hidden="true">{{ short }}</span><span class="visually-hidden">{{ option.choice_label }}</span></label></span>
+          {% endfor %}
+        </div>
       </fieldset>
-    {% endfor %}
+      <div class="day-hours">
+        {% for field in form.usual_fields %}
+          <div class="field{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="section other-days">
+      <legend>Jours aux horaires différents</legend>
+      <p class="hint">Facultatif, par exemple le samedi matin seulement : ouvrez ce jour et saisissez ses horaires. Laissés vides, ce sont les horaires habituels.</p>
+      {% for day in form.other_days %}
+        <details{% if day.open %} open{% endif %}>
+          <summary>{{ day.name }}{% if day.hours %}<span class="hours"> : {{ day.hours }}</span>{% endif %}</summary>
+          <fieldset class="day-hours">
+            <legend class="visually-hidden">{{ day.name }}</legend>
+            {% for field in day.fields %}
+              <div class="field{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>
+            {% endfor %}
+          </fieldset>
+        </details>
+      {% endfor %}
+    </fieldset>
     <div class="section">
       <div class="field{% if form.absences_tracked.errors %} has-error{% endif %}">{{ form.absences_tracked.as_field_group }}</div>
     </div>

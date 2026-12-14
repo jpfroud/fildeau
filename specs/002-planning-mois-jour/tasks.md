@@ -98,7 +98,7 @@ JP, à l'essai au téléphone : la page des horaires répète la même saisie po
 
 - [X] T033 FR-016 et `contracts/routes.md` mis à jour ; `apps/core/working_hours.py` : jours ouverts (cases), horaires habituels, autres horaires par jour, page tirée des sept jours enregistrés (horaires les plus fréquents = habituels), décocher un jour le ferme ; gabarit `core/working_hours.html` (pastilles des jours, jours aux horaires différents repliés) et `site.css`
 - [X] T034 Tests : `tests/core/test_working_hours.py` (aller-retour de la page sans modification, horaires les plus fréquents, nouvelles erreurs, page d'avant la mise à jour refusée sans rien enregistrer) ; E2E `tests/e2e/test_planning_month.py` (cases cochées, horaires habituels, samedi à part ; hauteur au téléphone)
-- [ ] T035 QA dans le navigateur, téléphone d'abord ; contrôles complets ; revue GStack du diff ; PR, CI verte, fusion ; déploiement par le bouton ; contrôle de l'extérieur ; relevé dans `current.md` ; compte rendu pour JP
+- [X] T035 QA dans le navigateur, téléphone d'abord ; contrôles complets ; revue GStack du diff ; PR, CI verte, fusion ; déploiement par le bouton ; contrôle de l'extérieur ; relevé dans `current.md` ; compte rendu pour JP
 
 ## Dependencies & Execution Order
 

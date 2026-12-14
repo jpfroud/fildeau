@@ -1,7 +1,10 @@
 """Harnais « données intactes après migration » (CA-10).
 
-LAST_DEPLOYED est l'état des migrations de la dernière version déployée sur le dev partagé :
-le mettre à jour à chaque livraison, après le déploiement. Le test ramène la base de test à
+LAST_DEPLOYED est l'état des migrations de la dernière version déployée sur le dev partagé.
+Depuis la mise en ligne automatique (D-078, ADR-0005), la session d'un lot n'attend pas son
+déploiement : le lot suivant le relève dans son premier commit, depuis le résumé du dernier
+run « Déployer le dev partagé » (docs/plans/current.md, « Économie de crédits »). En retard,
+il reste sûr : le test part alors d'un état plus ancien. Le test ramène la base de test à
 cet état, y crée des données fictives avec les modèles de l'époque, migre jusqu'à la tête et
 vérifie que les comptages et l'empreinte des fichiers sont identiques. Données fictives
 seulement. Les modèles historiques n'ont pas les méthodes du code : les clés normalisées
@@ -20,9 +23,9 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé : 3af8fc4 (PR 18, planning par mois et par jour,
-# déployée le 13.12.2026) : migrations core 0003_working_hours et interventions
-# 0006_absences_colors.
+# Version en service sur le dev partagé au 14.12.2026 : a8ff5f5 (PR 19, sans migration). Ses
+# dernières migrations sont venues avec 3af8fc4 (PR 18, planning par mois et par jour) : core
+# 0003_working_hours et interventions 0006_absences_colors.
 LAST_DEPLOYED = [
     ("accounts", "0001_initial"),
     ("core", "0003_working_hours"),

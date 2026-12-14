@@ -241,13 +241,46 @@ def steps(workflow, job: str) -> dict:
 
 def test_deploy_runs_on_main_only_with_minimal_rights(workflow):
     # PyYAML lit la clé « on » comme le booléen True.
-    assert set(workflow[True]) == {"workflow_dispatch"}
+    assert set(workflow[True]) == {"workflow_run", "workflow_dispatch"}
     assert workflow["permissions"] == {}
     deploy = workflow["jobs"]["deploy"]
-    assert deploy["if"] == "github.ref == 'refs/heads/main'"
     assert deploy["environment"] == "dev-partage"
     assert set(deploy["permissions"].values()) == {"read"}
-    assert workflow["concurrency"]["cancel-in-progress"] is False
+    # Un seul déploiement à la fois, bouton et automatique, celui en cours jamais annulé ; au
+    # niveau du job, pour qu'un run écarté (CI planifiée ou en échec) n'y entre pas.
+    assert "concurrency" not in workflow
+    assert deploy["concurrency"] == {"group": "deploy-dev-partage", "cancel-in-progress": False}
+
+
+def test_automatic_deploy_only_after_the_green_ci_of_a_push_to_main(workflow):
+    """D-078 : jamais pour une PR, un fork, une CI planifiée ou lancée à la main, un autre
+    dépôt ; le bouton, sur main seulement."""
+    assert workflow[True]["workflow_run"] == {
+        "workflows": ["CI"],
+        "types": ["completed"],
+        "branches": ["main"],
+    }
+    assert " ".join(workflow["jobs"]["deploy"]["if"].split()) == (
+        "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || "
+        "(github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && "
+        "github.event.workflow_run.conclusion == 'success' && "
+        "github.event.workflow_run.head_branch == 'main' && "
+        "github.event.workflow_run.head_repository.full_name == github.repository))"
+    )
+    # « CI » est ci.yml, qui construit et atteste l'image vérifiée avant le déploiement.
+    ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
+    assert ci["name"] == "CI"
+
+
+def test_ci_of_a_push_to_main_is_never_replaced_by_another_event():
+    """Une CI planifiée ou lancée à la main ne prend jamais la place, dans la file, de la CI
+    d'un push vers main en attente : la mise en ligne automatique en dépend (D-078)."""
+    ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
+    assert ci["concurrency"] == {
+        "group": "ci-${{ github.event_name }}-"
+        "${{ github.event.pull_request.number || github.ref }}",
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    }
 
 
 def test_deployed_image_is_the_attested_ci_image(workflow):
@@ -259,7 +292,7 @@ def test_deployed_image_is_the_attested_ci_image(workflow):
         "--deny-self-hosted-runners",
     ):
         assert option in image
-    assert "CI%20Success" in steps(workflow, "deploy")["commit"]["run"]
+    assert "CI%20Success" in steps(workflow, "deploy")["plan"]["run"]
 
 
 def test_maintenance_deploy_is_a_separate_choice(workflow):
@@ -267,12 +300,43 @@ def test_maintenance_deploy_is_a_separate_choice(workflow):
     action = workflow[True]["workflow_dispatch"]["inputs"]["action"]
     assert action["options"] == ["deploy", "deploy-maintenance", "rollback"]
     assert action["default"] == "deploy"
-    server = steps(workflow, "deploy")["server"]["run"]
+    job = steps(workflow, "deploy")
+    server = job["server"]["run"]
     assert 'deploy) command="deploy $DIGEST" ;;' in server
     assert 'deploy-maintenance) command="deploy $DIGEST --maintenance" ;;' in server
-    # Les deux déploiements vérifient le commit et l'image ; le retour arrière n'en a pas besoin.
-    for step in ("commit", "image"):
-        assert steps(workflow, "deploy")[step]["if"] == "inputs.action != 'rollback'"
+    assert "rollback) command=rollback ;;" in server
+    # Automatique : toujours deploy (D-078).
+    assert "action=deploy auto=true" in job["plan"]["run"]
+    # Les deux déploiements vérifient l'image ; le retour arrière n'en a pas besoin.
+    assert job["image"]["if"] == (
+        "steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'"
+    )
+    assert job["server"]["if"] == "steps.plan.outputs.go == 'true'"
+
+
+def test_the_run_carries_its_own_evidence(workflow):
+    """Sonde extérieure pendant l'opération et contrôles après coup, dans le résumé (D-078)."""
+    job = steps(workflow, "deploy")
+    assert job["probe"]["if"] == "steps.plan.outputs.go == 'true'"
+    assert "> /dev/null 2>&1 &" in job["probe"]["run"]
+    assert job["probe-report"]["if"] == "${{ !cancelled() && steps.probe.outcome == 'success' }}"
+    assert job["checks"]["if"] == "${{ !cancelled() && steps.server.outcome == 'success' }}"
+    for step in ("probe-report", "checks"):
+        assert 'tee -a "$GITHUB_STEP_SUMMARY"' in job[step]["run"]
+    # Le script de la sonde vient de main, jamais d'une PR.
+    checkout = workflow["jobs"]["deploy"]["steps"][0]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"] == {"persist-credentials": False}
+
+
+def test_tag_follows_the_image_in_service(workflow):
+    tag = workflow["jobs"]["tag"]
+    assert tag["needs"] == "deploy"
+    # Aussi quand un contrôle d'après coup échoue : l'image est en service.
+    assert tag["if"] == "${{ !cancelled() && needs.deploy.outputs.digest != '' }}"
+    assert tag["concurrency"] == {"group": "deploy-dev-partage-tag", "cancel-in-progress": False}
+    assert tag["permissions"] == {"packages": "write"}
+    assert "environment" not in tag
 
 
 def test_server_details_stay_out_of_the_public_log(workflow):

@@ -1,6 +1,6 @@
 # ADR-0002 — Déploiement et durabilité des données du dev partagé
 
-Statut : accepté pour L0 (fondements validés par JP ; détails de mise en œuvre proposés par l'agent, relecture de JP en attente) ; **révisé par ADR-0004** le 13.12.2026 pour l'exigence D-071 (déploiement et retour arrière sans interruption) : la séquence de déploiement ci-dessous (arrêt des écritures, empreintes sur la vraie base) n'est plus suivie que par `fildeau deploy --maintenance` ; le reste est inchangé
+Statut : accepté pour L0 (fondements validés par JP ; détails de mise en œuvre proposés par l'agent, relecture de JP en attente) ; **révisé par ADR-0004** le 13.12.2026 pour l'exigence D-071 (déploiement et retour arrière sans interruption) : la séquence de déploiement ci-dessous (arrêt des écritures, empreintes sur la vraie base) n'est plus suivie que par `fildeau deploy --maintenance` ; le reste est inchangé. **Complété par ADR-0005** le 14.12.2026 (D-078) : le déploiement par digest part aussi automatiquement après la CI réussie de `main`, avec les mêmes vérifications que le bouton
 Date : 2026-12-11 ; auteur : Claude (session de JP) ; fondements : stack D-002 validée par JP le 11.12.2026, décisions D-005, D-009, D-010, D-019 et accords L0 du même jour ; détails revus le 11.12.2026 (revue technique du plan V1)
 
 ## Contexte et contraintes

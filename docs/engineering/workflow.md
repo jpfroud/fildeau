@@ -28,6 +28,8 @@ Bootstrap validé → description métier → GStack office-hours (cadrage) → 
 | PR | CI Success, revue, preuve de qualité, approbations | Pas de merge sans règles actives |
 | Livrer | GStack ship si explicitement demandé, vérification de l'artefact, préprod, approbation prod | Voir checklist release |
 
+Fildeau (D-078, ADR-0005, approuvé par JP le 14.12.2026) : une fois la revue GStack propre, la session d'un lot active la fusion automatique de sa PR (commit de fusion) et termine son tour sans attendre la CI. GitHub fusionne quand `CI Success` est vert, puis met en ligne le dev partagé après la CI réussie de `main` (action `deploy` seule, sauvegarde vérifiée d'abord, sans coupure, preuves dans le résumé du run). Le relevé du déploiement se fait au début du lot suivant (`docs/plans/current.md`, « Économie de crédits ») ; `deploy-maintenance`, le retour arrière et toute migration destructive restent à la main, avec l'accord de JP quand il est exigé.
+
 Les conclusions de GStack modifiant une exigence sont reprises dans la spec et ses tests après validation. Les commandes Spec Kit sont des étapes distinctes, avec lecture des résultats entre elles. Pas de génération de toute l'application en un seul run. Les tâches peuvent être parallélisées uniquement lorsque les interfaces sont stabilisées ; un seul écrivain par branche/fichier, worktrees isolés, intégration avec tests. Respecter l'état de la feature active Spec Kit.
 
 ## 2. Variantes

@@ -15,8 +15,10 @@ on:
 permissions:
   contents: read
 
+# Une file par événement : une CI planifiée ou lancée à la main ne remplace jamais, en attente,
+# la CI d'un push vers main, dont dépend la mise en ligne automatique (deploy.yml, D-078).
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -207,9 +209,11 @@ jobs:
             -o "$RUNNER_TEMP/requirements.txt"
           uv run pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
       - name: Analyse statique de sécurité (Bandit)
-        # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py)
-        # sont exclus comme pour ruff et vérifiés par les contrôles du socle.
-        run: uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py deploy/bin -q
+        # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py et
+        # deploy_probe.py) sont exclus comme pour ruff et vérifiés par les contrôles du socle.
+        run: >-
+          uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py
+          scripts/deploy_probe.py deploy/bin -q
       - name: Secrets dans tout l'historique (Gitleaks)
         run: |
           docker run --rm -v "$PWD:/repo" \

@@ -5,7 +5,15 @@ import pytest
 # La commande fildeau ne tourne que sur le serveur Linux (verrou fcntl).
 pytest.importorskip("fcntl", reason="commande fildeau : serveur Linux seulement")
 
+from tests.ops.fake_site import FakeSite  # noqa: E402
 from tests.ops.fakes import DIGEST_A, FakeServer, fildeau  # noqa: E402
+
+
+@pytest.fixture
+def site():
+    """Site simulé, en HTTP local, pour la sonde de mise en ligne (D-078)."""
+    with FakeSite() as fake:
+        yield fake
 
 
 @pytest.fixture

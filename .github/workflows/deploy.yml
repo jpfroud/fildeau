@@ -1,12 +1,28 @@
-# Déploiement du dev partagé (contracts/ops.md, docs/operations/runbook.md) : bouton
-# « Run workflow » sur main. Même image que la CI, désignée par son digest et vérifiée par son
-# attestation de provenance ; sur le serveur, la commande fildeau sauvegarde avant tout
-# changement, puis remplace la version sans interrompre le service (D-071). Aucun hôte ni
-# adresse ici : ils sont dans les secrets de l'environnement dev-partage (DEPLOY_HOST,
-# DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY), réservé à main.
+# Mise en ligne du dev partagé (contracts/ops.md, docs/operations/runbook.md, ADR-0004 et
+# ADR-0005). Deux déclenchements :
+# - automatique (D-078) : après une CI « CI » réussie sur un push vers main de ce dépôt ;
+#   action deploy seulement, et seulement si ce commit est encore la tête de main ;
+# - bouton « Run workflow » sur main : deploy, deploy-maintenance ou rollback.
+# Même image que la CI, désignée par son digest et vérifiée par son attestation de provenance ;
+# sur le serveur, la commande fildeau sauvegarde avant tout changement, puis remplace la version
+# sans interrompre le service (D-071). Une sonde extérieure et des contrôles mettent leurs
+# preuves dans le résumé du run. Aucun hôte ni adresse ici : ils sont dans les secrets de
+# l'environnement dev-partage (DEPLOY_HOST, DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY ; DEPLOY_DOMAIN,
+# facultatif : nom du site, s'il n'est pas DEPLOY_HOST), réservé à main, et n'apparaissent ni
+# dans le journal ni dans le résumé, publics.
 name: Déployer le dev partagé
+run-name: >-
+  ${{ github.event_name == 'workflow_run'
+  && format('Mise en ligne automatique après la CI de main ({0}, {1}) : {2}',
+  github.event.workflow_run.event, github.event.workflow_run.conclusion,
+  github.event.workflow_run.head_sha)
+  || format('Bouton : {0} {1}', inputs.action, inputs.commit) }}
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       action:
@@ -25,11 +41,6 @@ on:
 
 permissions: {}
 
-# Un seul déploiement à la fois ; celui en cours n'est jamais annulé.
-concurrency:
-  group: deploy-dev-partage
-  cancel-in-progress: false
-
 env:
   IMAGE: ghcr.io/${{ github.repository }}
 
@@ -40,10 +51,24 @@ defaults:
 jobs:
   deploy:
     name: Déployer
-    if: github.ref == 'refs/heads/main'
+    # Bouton : sur main seulement. Automatique : CI réussie d'un push vers main de ce dépôt ;
+    # jamais pour une PR, un fork, une CI planifiée ou lancée à la main, ni un autre dépôt.
+    if: >-
+      github.ref == 'refs/heads/main'
+      && (github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'workflow_run'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: dev-partage
+    # Un seul déploiement à la fois, bouton et automatique ; celui en cours n'est jamais
+    # annulé. Au niveau du job : un run écarté (CI planifiée ou en échec) n'y entre pas.
+    concurrency:
+      group: deploy-dev-partage
+      cancel-in-progress: false
     permissions:
       contents: read
       checks: read
@@ -52,46 +77,98 @@ jobs:
     outputs:
       digest: ${{ steps.server.outputs.digest }}
     steps:
-      - name: Commit à déployer (sur main, CI Success vert)
-        id: commit
-        if: inputs.action != 'rollback'
+      # Code de main (workflow_run et bouton) : le script de la sonde, jamais le code d'une PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Que faire (action, commit sur main, CI Success vert, version en service)
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          INPUT_ACTION: ${{ inputs.action }}
           INPUT_COMMIT: ${{ inputs.commit }}
+          RUN_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          FILDEAU_SITE_URL: https://${{ secrets.DEPLOY_DOMAIN || secrets.DEPLOY_HOST }}
         run: |
-          commit="${INPUT_COMMIT:-$GITHUB_SHA}"
-          if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Commit attendu : 40 caractères hexadécimaux."
-            exit 1
+          note() { printf '%s\n' "$@" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          if [ "$EVENT" = workflow_run ]; then
+            # Mise en ligne automatique (D-078) : jamais deploy-maintenance ni rollback.
+            action=deploy auto=true commit="$RUN_COMMIT" origin="automatique, après la CI de main"
+          else
+            action="$INPUT_ACTION" auto=false commit="${INPUT_COMMIT:-$GITHUB_SHA}" origin=bouton
           fi
-          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$GITHUB_SHA" --jq .status)"
-          if [ "$status" != identical ] && [ "$status" != ahead ]; then
-            echo "::error::Ce commit n'est pas sur main."
-            exit 1
+          case "$action" in
+            deploy | deploy-maintenance | rollback) ;;
+            *)
+              echo "::error::Action inconnue : rien n'est fait."
+              exit 1
+              ;;
+          esac
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+          note "### Dev partagé : $action ($origin)" ""
+          if [ "$action" != rollback ]; then
+            if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::Commit attendu : 40 caractères hexadécimaux."
+              exit 1
+            fi
+            head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+            status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$head" --jq .status)"
+            if [ "$status" != identical ] && [ "$status" != ahead ]; then
+              echo "::error::Ce commit n'est pas sur main."
+              exit 1
+            fi
+            # CI Success de GitHub Actions (app 15368), le gate exigé par la protection de main.
+            conclusion="$(gh api \
+              "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=CI%20Success&filter=latest" \
+              --jq '[.check_runs[] | select(.app.id == 15368)][0].conclusion // "absent"')"
+            if [ "$conclusion" != success ]; then
+              echo "::error::CI Success n'est pas vert pour ce commit ($conclusion)."
+              exit 1
+            fi
+            note "- Commit : \`$commit\`, sur main, CI Success vert."
+            if [ "$auto" = true ] && [ "$commit" != "$head" ]; then
+              # Jamais une version plus ancienne par-dessus une plus récente.
+              note "- **Rien à faire** : main a avancé (\`$head\`) ; ce commit plus récent part en ligne après sa propre CI."
+              echo "go=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "sha=$commit" >> "$GITHUB_OUTPUT"
           fi
-          # CI Success de GitHub Actions (app 15368), le gate exigé par la protection de main.
-          conclusion="$(gh api \
-            "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=CI%20Success&filter=latest" \
-            --jq '[.check_runs[] | select(.app.id == 15368)][0].conclusion // "absent"')"
-          if [ "$conclusion" != success ]; then
-            echo "::error::CI Success n'est pas vert pour ce commit ($conclusion)."
-            exit 1
+          if before="$(python3 scripts/deploy_probe.py version 2> "$RUNNER_TEMP/version.err")"; then
+            note "- Version en service avant : \`$before\`."
+            if [ "$auto" = true ] && [ "$before" = "$commit" ]; then
+              note "- **Rien à faire** : cette version est déjà en service."
+              echo "go=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            # Motif : un message fixe du script, sans adresse ; tout autre texte est écarté.
+            reason="$(grep -E '^(/healthz : |Adresse du site )' "$RUNNER_TEMP/version.err" | tail -n 1 || true)"
+            reason="${reason:-Motif inconnu.}"
+            if [ "$auto" = true ]; then
+              note "- **Le site n'a pas répondu à GitHub : rien n'est déployé automatiquement.** $reason Runbook, « Déployer »."
+              echo "::error::Le site n'a pas répondu avant la mise en ligne : rien n'est déployé."
+              exit 1
+            fi
+            note "- Version en service avant : inconnue, le site n'a pas répondu à GitHub ; le bouton continue. $reason"
+            echo "::warning::Le site n'a pas répondu avant l'opération."
           fi
-          echo "sha=$commit" >> "$GITHUB_OUTPUT"
+          echo "go=true" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: inputs.action != 'rollback'
+        if: steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: inputs.action != 'rollback'
+        if: steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Digest de l'image et provenance vérifiée
         id: image
-        if: inputs.action != 'rollback'
+        if: steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ steps.commit.outputs.sha }}
+          COMMIT: ${{ steps.plan.outputs.sha }}
         run: |
           digest="$(docker buildx imagetools inspect "$IMAGE:sha-$COMMIT" --format '{{.Manifest.Digest}}')"
           if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
@@ -107,10 +184,21 @@ jobs:
             --deny-self-hosted-runners
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Image vérifiée : $IMAGE@$digest (commit $COMMIT)"
+      - name: Sonde extérieure (/healthz toutes les 200 ms, pendant l'opération)
+        id: probe
+        if: steps.plan.outputs.go == 'true'
+        env:
+          FILDEAU_SITE_URL: https://${{ secrets.DEPLOY_DOMAIN || secrets.DEPLOY_HOST }}
+        run: |
+          # Sortie jetée : le journal ne doit rien recevoir d'autre que le résumé ci-dessous.
+          nohup python3 scripts/deploy_probe.py probe --out "$RUNNER_TEMP/probe.jsonl" \
+            --stop "$RUNNER_TEMP/probe.stop" > /dev/null 2>&1 &
+          echo "Sonde lancée."
       - name: Sur le serveur (sauvegarde vérifiée d'abord)
         id: server
+        if: steps.plan.outputs.go == 'true'
         env:
-          ACTION: ${{ inputs.action }}
+          ACTION: ${{ steps.plan.outputs.action }}
           DIGEST: ${{ steps.image.outputs.digest }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
@@ -118,16 +206,25 @@ jobs:
           # Lecture seule, valable le temps du job ; transmis sur l'entrée standard.
           REGISTRY_TOKEN: ${{ github.token }}
         run: |
+          case "$ACTION" in
+            deploy) command="deploy $DIGEST" ;;
+            deploy-maintenance) command="deploy $DIGEST --maintenance" ;;
+            rollback) command=rollback ;;
+            *)
+              # Jamais de retour arrière par défaut : une action inconnue n'envoie rien.
+              echo "::error::Action inconnue : rien n'est envoyé au serveur."
+              exit 1
+              ;;
+          esac
+          if [ "$ACTION" != rollback ] && ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Digest de l'image manquant : rien n'est envoyé au serveur."
+            exit 1
+          fi
           umask 077
           ssh_dir="$RUNNER_TEMP/ssh"
           mkdir -p "$ssh_dir"
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          case "$ACTION" in
-            deploy) command="deploy $DIGEST" ;;
-            deploy-maintenance) command="deploy $DIGEST --maintenance" ;;
-            *) command=rollback ;;
-          esac
           set +e
           # Journal public : seule la ligne RESULT (étape, durées, digest) ou le motif de refus
           # de deploy-entry y figure, jamais le détail du serveur (chemins de fichiers,
@@ -139,6 +236,7 @@ jobs:
             "deploy@$DEPLOY_HOST" "$command" > "$RUNNER_TEMP/server.log" 2>&1
           code="${PIPESTATUS[1]}"
           set -e
+          rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"
           # RESULT de fildeau, ou motif de refus de deploy-entry (messages fixes, sans valeur).
           result="$(grep -E '^(RESULT |refusé : )' "$RUNNER_TEMP/server.log" | tail -n 1 || true)"
           rm -f "$RUNNER_TEMP/server.log"
@@ -147,24 +245,52 @@ jobs:
           fi
           result="${result:-Aucune ligne RESULT (code $code) : contracts/ops.md.}"
           echo "$result"
-          {
-            echo "### Dev partagé : $ACTION"
-            echo
-            echo "$result"
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "- Serveur : \`$result\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = 10 ]; then
+            # Rien n'a été touché (runbook, « Déployer », point 5) ; jamais deploy-maintenance ici.
+            message="Migration incompatible avec la version en service (code 10) : rien n'a été déployé, l'ancienne version reste en service."
+            {
+              echo "- **$message** Refaire la migration en deux temps, ou, avec l'accord de JP et hors des heures de travail, lancer le bouton avec l'action \`deploy-maintenance\` (runbook, « Déployer », point 5)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$message"
+            exit 1
+          fi
           if [ "$code" != 0 ]; then
             echo "::error::Échec sur le serveur (code $code) : runbook, puis sudo journalctl -t fildeau -t deploy-entry."
             exit 1
           fi
           deployed="$(sed -nE 's/^RESULT (deploy|rollback) ok (sha256:[0-9a-f]{64}) .*/\2/p' <<<"$result")"
           echo "digest=$deployed" >> "$GITHUB_OUTPUT"
+      - name: Sonde extérieure, résumé
+        id: probe-report
+        if: ${{ !cancelled() && steps.probe.outcome == 'success' }}
+        env:
+          ACTION: ${{ steps.plan.outputs.action }}
+        run: |
+          touch "$RUNNER_TEMP/probe.stop"
+          options=()
+          if [ "$ACTION" = deploy-maintenance ]; then options+=(--maintenance); fi
+          python3 scripts/deploy_probe.py report "$RUNNER_TEMP/probe.jsonl" "${options[@]}" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Contrôles après l'opération (/healthz, pages protégées)
+        id: checks
+        if: ${{ !cancelled() && steps.server.outcome == 'success' }}
+        env:
+          FILDEAU_SITE_URL: https://${{ secrets.DEPLOY_DOMAIN || secrets.DEPLOY_HOST }}
+          # Vide pour un retour arrière : la version remise est lue, pas comparée.
+          EXPECT: ${{ steps.plan.outputs.sha }}
+        run: python3 scripts/deploy_probe.py check --expect "$EXPECT" | tee -a "$GITHUB_STEP_SUMMARY"
 
   tag:
     name: Étiquette dev-partage (scan quotidien de l'image en service)
     needs: deploy
-    if: needs.deploy.outputs.digest != ''
+    # Aussi quand un contrôle d'après coup échoue : l'image est en service.
+    if: ${{ !cancelled() && needs.deploy.outputs.digest != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    concurrency:
+      group: deploy-dev-partage-tag
+      cancel-in-progress: false
     permissions:
       packages: write
     steps:

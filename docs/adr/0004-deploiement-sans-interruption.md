@@ -1,6 +1,6 @@
 # ADR-0004 — Déploiement et retour arrière sans interruption (révise ADR-0002)
 
-Statut : accepté (exigence D-071 et exception `deploy-maintenance` approuvées par JP le 13.12.2026 ; détails de mise en œuvre proposés par l'agent sur délégation, relecture de JP en attente), en service depuis le 13.12.2026 ; révise la partie « déploiement » d'ADR-0002, dont le reste est inchangé
+Statut : accepté (exigence D-071 et exception `deploy-maintenance` approuvées par JP le 13.12.2026 ; détails de mise en œuvre proposés par l'agent sur délégation, relecture de JP en attente), en service depuis le 13.12.2026 ; révise la partie « déploiement » d'ADR-0002, dont le reste est inchangé ; déclenchement complété par ADR-0005 le 14.12.2026 (D-078 : la même opération part aussi automatiquement après la CI réussie de `main`, action `deploy` seule)
 Date : 2026-12-13 ; auteur : Claude (session de JP, sur délégation : « choix recommandés ») ; validateur : JP pour l'exigence et l'exception (13.12.2026, en session Claude Code)
 
 ## Contexte et contraintes

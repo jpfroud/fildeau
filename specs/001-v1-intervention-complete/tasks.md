@@ -405,6 +405,13 @@ Détaillée le 12.12.2026, au début de L6, à partir de `/speckit-converge` (Ph
 - [x] T190 Preuve sur une instance locale jetable (données fictives) : lectures et envois continus pendant un déploiement avec migration puis un retour arrière, 0 erreur et aucun envoi perdu ; relevé dans `docs/plans/current.md`
 - [x] T191 PR 17 : revue GStack, `CI Success` vert, fusion ; sur le serveur, étape `files` puis `fildeau compose up --detach caddy` hors des heures de travail ; déploiement par le bouton sondé de l'extérieur (`/healthz` toutes les 200 ms, uniquement des réponses 200) ; relevé dans `docs/plans/current.md` ; règle d'attente de D-071 levée dans `AGENTS.md`. Fait le 13.12.2026 au soir : fusion `cd2fb4d`, run 49152987746, 378 requêtes de sonde toutes en 200 (relevé « Mise en service de D-071 »)
 
+### Fusion et mise en ligne automatiques (D-078, ADR-0005, PR 20, 14.12.2026) : tests écrits d'abord ⚠️
+
+- [x] T192 [P] Tests dans `tests/ops/` : `test_deploy_workflow.py` (scripts des étapes avec `gh` et `ssh` simulés : départ automatique sur la tête de `main` seulement, entrées du bouton ignorées, version déjà en service, site injoignable, contrôles du bouton gardés, action inconnue qui n'envoie rien, code 10 dit en clair, aucun secret dans le journal), `test_deploy_probe.py` (sonde et contrôles contre un faux site local, `fake_site.py`), `test_compose_contract.py` (déclencheurs, condition exacte du job, concurrence de la CI et du déploiement, preuves au résumé)
+- [x] T193 Implémentation : `deploy.yml` (`workflow_run` sur la fin de « CI », action `deploy` seule, concurrence au niveau du job, preuves au résumé), `scripts/deploy_probe.py`, `ci.yml` (file de concurrence par événement, Bandit sur la sonde) ; réglage « Allow auto-merge » du dépôt activé
+- [x] T194 Documentation : ADR-0005 (complète ADR-0004 et ADR-0002), D-078, `AGENTS.md`, runbook (« Déployer », « Secrets », incidents), `docs/engineering/workflow.md`, modèle de menaces (TM-008), contrôles (SEC-08, SEC-09), nouveau déroulement d'un lot et relevé dans `docs/plans/current.md`, consigne de `LAST_DEPLOYED`
+- [ ] T195 PR 20 : revue GStack (angle sécurité : déclencheur, secrets, journaux publics), puis fusion automatique activée ; sa fusion est la première mise en ligne automatique, relevée au début du lot suivant (résumé du run : `RESULT`, sonde, contrôles)
+
 ---
 
 ## Dependencies & Execution Order

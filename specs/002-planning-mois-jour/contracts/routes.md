@@ -33,6 +33,8 @@ Réussite : message « Absence enregistrée. » et une alerte par intervention t
 
 ## Formulaire des horaires (POST `working_hours`)
 
-- Pour chaque jour `d` de 0 à 6 : `d-morning_start`, `d-morning_end`, `d-afternoon_start`, `d-afternoon_end` (heures `HH:MM`, facultatives) ; `absences_tracked` (case).
-- Erreurs : une seule heure d'une plage ; fin ≤ début ; après-midi commençant avant la fin du matin ; aucune plage dans la semaine (« Indiquez les horaires d'au moins un jour. »). Rien n'est enregistré tant qu'un jour est faux.
+- `days` : les jours ouverts cochés, de 0 (lundi) à 6 (dimanche) ; `morning_start`, `morning_end`, `afternoon_start`, `afternoon_end` : les horaires habituels de ces jours (heures `HH:MM`, facultatives) ; pour chaque jour `d` de 0 à 6, d'autres horaires facultatifs : `d-morning_start`, `d-morning_end`, `d-afternoon_start`, `d-afternoon_end` ; `absences_tracked` (case). Retour de JP du 14.12.2026 : saisir une fois, pas sept.
+- Un jour coché prend ses propres horaires s'il en a, sinon les horaires habituels ; un jour non coché est fermé et ses horaires affichés sont ignorés. Toujours sept lignes `WorkingDay` à l'enregistrement, lues par le planning comme avant.
+- La page affichée part des sept jours enregistrés : les horaires les plus fréquents des jours ouverts deviennent les horaires habituels (à égalité, ceux du premier jour), les autres jours ouverts gardent les leurs ; renvoyée telle quelle, elle ne change rien.
+- Erreurs : une seule heure d'une plage ; fin ≤ début ; après-midi commençant avant la fin du matin ; aucun jour coché (« Cochez au moins un jour ouvert. ») ; un jour coché sans horaires propres alors que les horaires habituels sont vides (« Indiquez les horaires habituels : une plage le matin, l'après-midi, ou les deux. ») ; des horaires saisis pour un jour non coché (« Ce jour n'est pas coché : cochez-le dans « Jours ouverts », ou videz ses horaires. »). Rien n'est enregistré tant qu'une erreur reste. Une page ouverte avant la mise à jour (sept jours, sans `days`) est refusée sans rien enregistrer.
 - Réussite : « Horaires enregistrés. » ou « Aucune modification. »

@@ -88,9 +88,17 @@
 - [X] T027 E2E `tests/e2e/test_planning_month.py` : téléphone 390×844 puis bureau 1280×800 ; mois, jour, absences, horaires ; axe sur chaque nouvel écran ; aucun défilement horizontal ; technicien refusé ; SC-001 (deux gestes) ; E2E de la semaine (`tests/e2e/test_planning.py:155`) : « Planning » ouvre le mois, puis l'onglet « Semaine », vérifications inchangées (R9) ; mesure de SC-002 (mois et jour en « 4G lente », D-042, avec 10 intervenants et 300 interventions fictives)
 - [X] T028 `/speckit-converge` : chaque FR et SC démontré par un test ou une preuve notée ; écarts corrigés
 - [X] T029 Documents : décisions D-072 à D-077 dans `docs/project/decisions.md` (D-075 : « conservation à fixer avec le client », R4) ; `docs/plans/backlog.md` (B-43, B-52 en partie faits ; nouvelles entrées « Effacement des absences anciennes » (R4), « Choix manuel des couleurs d'un intervenant par la Direction » (R11) et « Horaires par intervenant (temps partiels, jours fixes) » (R12)) ; section du lot et point 8 de « Prochaines étapes » dans `docs/plans/current.md`
-- [ ] T030 Contrôles complets (ruff, Bandit, `manage.py check`, `makemigrations --check`, tests et couverture, contrôles du socle avec `PYTHONUTF8=1`) ; QA dans le navigateur en local, téléphone d'abord, données fictives
-- [ ] T031 Revue GStack du diff (`/gstack-review`) ; constats corrigés avec un test
-- [ ] T032 PR vers `main`, CI verte, fusion ; déploiement par le bouton (sauvegarde d'abord) ; contrôle de l'extérieur (`/healthz`, nouvelles adresses en 302 vers la connexion) ; relevé dans `current.md` ; compte rendu pour JP
+- [X] T030 Contrôles complets (ruff, Bandit, `manage.py check`, `makemigrations --check`, tests et couverture, contrôles du socle avec `PYTHONUTF8=1`) ; QA dans le navigateur en local, téléphone d'abord, données fictives
+- [X] T031 Revue GStack du diff (`/gstack-review`) ; constats corrigés avec un test
+- [X] T032 PR vers `main`, CI verte, fusion ; déploiement par le bouton (sauvegarde d'abord) ; contrôle de l'extérieur (`/healthz`, nouvelles adresses en 302 vers la connexion) ; relevé dans `current.md` ; compte rendu pour JP
+
+## Phase 9: Retour de JP du 14.12.2026 — saisir les horaires une seule fois
+
+JP, à l'essai au téléphone : la page des horaires répète la même saisie pour chaque jour (sept blocs, 28 champs) et devient très longue. Critères d'acceptation : cocher les jours ouverts et saisir leurs horaires une seule fois ; d'autres horaires pour un jour donné, sans répéter les autres ; page courte au téléphone (3080 px de haut avant, à 375 px de large) ; enregistrement, journal et planning inchangés (sept lignes `WorkingDay`, aucune migration).
+
+- [X] T033 FR-016 et `contracts/routes.md` mis à jour ; `apps/core/working_hours.py` : jours ouverts (cases), horaires habituels, autres horaires par jour, page tirée des sept jours enregistrés (horaires les plus fréquents = habituels), décocher un jour le ferme ; gabarit `core/working_hours.html` (pastilles des jours, jours aux horaires différents repliés) et `site.css`
+- [X] T034 Tests : `tests/core/test_working_hours.py` (aller-retour de la page sans modification, horaires les plus fréquents, nouvelles erreurs, page d'avant la mise à jour refusée sans rien enregistrer) ; E2E `tests/e2e/test_planning_month.py` (cases cochées, horaires habituels, samedi à part ; hauteur au téléphone)
+- [ ] T035 QA dans le navigateur, téléphone d'abord ; contrôles complets ; revue GStack du diff ; PR, CI verte, fusion ; déploiement par le bouton ; contrôle de l'extérieur ; relevé dans `current.md` ; compte rendu pour JP
 
 ## Dependencies & Execution Order
 

@@ -18,7 +18,7 @@ Réponses communes : bon inconnu → 404 ; action sur un bon déjà traité → 
 
 ## Menu et onglets
 
-- « Bons régie / Demandes » (menu du bureau) → `intake:inbox` ; pastille : nombre de bons `a_traiter` (texte caché « bons à traiter »).
+- « Bons régie / Demandes » (menu du bureau) → `intake:inbox` ; pastille : nombre de bons `a_traiter` (texte caché autour du nombre : « (n à traiter) »). Les nombres passent aussi dans les onglets de la rubrique : « Bons reçus (n) », « À planifier (n) » (0 n'est pas montré, D-175) ; entre 1024 et 1151 px, la barre à quatre onglets passe sur deux lignes (recherche dessous).
 - Onglets de la rubrique : « Bons reçus » (nombre), « Demandes », « À planifier » (nombre), « Répertoire ».
 - Onglets de « Paramètres » : « Entreprise », « Horaires », « Bons régie » (Direction).
 

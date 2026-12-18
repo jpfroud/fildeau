@@ -82,6 +82,18 @@ Signal accepté : réponse 200 qui commence par « OK ». Une mesure impossible 
 
 `--essai <motif>…` (D-122 ; `disque`, `certificat`, `erreurs`, `scan`) : vraies mesures, seuil d'essai (toujours en alerte), un seul signal d'échec précédé de « ESSAI (aucune panne) » ; ne change rien sur le serveur, le signal suivant du service termine l'alerte. Sortie : `RESULT watch essai <motifs> accepted` ; code 2 si la surveillance n'est pas configurée ; code 8 si une mesure demandée est impossible ou si le signal est refusé.
 
+## `fildeau intake-setup --address <adresse> --server <serveur IMAP> [--port 993]` (spec 009, D-178)
+
+Lancée par la personne qui gère Fildeau sur le serveur, avec un terminal, une fois la boîte des bons créée. Contrôle l'adresse (identifiant de la boîte), le nom du serveur (un nom, sans `https://`) et le port avant de rien demander : sinon code 2. Demande le mot de passe sans écho (espaces de bord retirés ; vide ou avec un caractère de contrôle : code 2, rien d'enregistré). Essai de connexion en lecture seule par la version en service (`manage.py intake_fetch --check`, conteneur éphémère) : refus ou boîte injoignable, code 11, rien d'enregistré. Puis écrit `config/intake.env` (0600) et fait une première relève. Relancée : remplace l'adresse ou le mot de passe. Sortie : `RESULT intake-setup ok first=<état>`.
+
+## `fildeau intake-fetch` (spec 009, D-179)
+
+Lancée toutes les 5 minutes par le minuteur `fildeau-intake.timer` (service `fildeau-intake`, utilisateur `deploy`, seulement si `config/intake.env` existe, 4 minutes au plus). Sans `config/intake.env` : `RESULT intake-fetch off`. Un déploiement, une sauvegarde ou une restauration en cours (verrou des opérations, sonde sans attente) : passage sauté, `RESULT intake-fetch skipped`. Sinon, `manage.py intake_fetch` dans un conteneur éphémère de la version en service ; les valeurs de la boîte passent par l'environnement du seul `docker compose run` (`-e NOM` sans valeur), jamais en argument. Seule la ligne `RESULT intake …` du conteneur est lue (état et nombres, jamais d'adresse, d'objet ni de texte du serveur). Relève réussie ou déjà en cours : `RESULT intake-fetch <ok|busy> emails=<n> bons=<n> lignes=<n>` ; échec : code 11 avec l'état (`auth`, `connection`, `certificate`, `limit`, `other`).
+
+## `fildeau intake-off` (spec 009)
+
+Retire `config/intake.env`, puis note la relève « pas activée » dans l'application (`manage.py intake_fetch --disable`) : la page des réglages le dit et le minuteur ne lance plus rien. Sortie : `RESULT intake-off ok <removed|already-off>` ; si l'application n'a pas pu le noter, code 11 (fichier déjà retiré : relancer la commande).
+
 ## `fildeau compose <arguments docker compose>`
 
 Enveloppe de `docker compose` pour l'exploitation manuelle (projet, fichier et image en service fixés) ; refuse `down -v`, `down --volumes`, `rm -v` (aussi en options groupées, comme `rm -fsv`), `volume rm`, `volume prune` et tout `prune` (code 2) ; sans version en service, code 2. Les données sont des montages de l'hôte : même tapées directement, ces commandes ne les effacent pas.
@@ -104,4 +116,5 @@ Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <c
 | 8 | Nouvelle version en mauvaise santé |
 | 9 | Copie hors du serveur en échec ou mal configurée (la sauvegarde locale vérifiée reste) |
 | 10 | Migration incompatible avec la version en service (ou image qui ne sait pas le dire) : déployer avec `--maintenance`, hors des heures de travail |
+| 11 | Relève des bons en échec (`intake-fetch`), boîte refusée ou injoignable (`intake-setup`, rien d'enregistré), `config/intake.env` incomplet, ou arrêt non noté par l'application (`intake-off`) |
 | 143 | Arrêt demandé (SIGTERM) : version en service remise en marche |

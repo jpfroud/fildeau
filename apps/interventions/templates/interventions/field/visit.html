@@ -33,15 +33,16 @@
       <p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>
     </section>
 
-    <section aria-labelledby="heures">
+    {# Heures du passage (F1) : carte comme « Travaux effectués » (T026), une ligne par saisie. #}
+    <section class="report-card visit-hours" aria-labelledby="heures">
       <div class="card-head">
         <h2 id="heures" class="card-title i-clock">Heures</h2>
-        <a class="see-all" href="{% url 'field:hours' intervention.number %}">Saisir<span class="visually-hidden"> des heures</span></a>
+        <a class="see-all" href="{% url 'field:hours' intervention.number %}?retour=fin">Saisir<span class="visually-hidden"> des heures</span></a>
       </div>
       {% if summary.hours %}
-        <ul class="plain-list">{% for row in summary.hours %}<li>{{ row.worker }} · {{ row.label }}</li>{% endfor %}</ul>
+        <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }} · {{ row.label }}</li>{% endfor %}</ul>
         {% if summary.totals|length > 1 %}
-          <ul class="plain-list visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
+          <ul class="hour-rows visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
         {% endif %}
       {% else %}
         <p>Aucune heure saisie{% if has_visits %} depuis le dernier passage{% endif %}.</p>

@@ -1,0 +1,80 @@
+{# Accueil du téléphone (structure de la maquette s1-07 ; D-119, FR-040 à FR-042) : les chiffres du jour, les actions, « Mes interventions du jour » de qui intervient, l'« Accès rapide » de ses seules rubriques ; au bureau, « Nouvelle intervention » et les dernières activités. Les blocs du bureau ne sont produits que pour le bureau (FR-042). Les identifiants diffèrent de ceux du tableau de bord, produit dans la même page pour le bureau. #}
+<h1 class="hello">Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
+<p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
+{% if summary %}
+  <ul class="mini-tiles" aria-label="Chiffres du bureau">
+    <li><a class="mini-tile is-on i-calendar" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Interventions du jour</span>{% if summary.urgentes_du_jour %} <span class="tile-flag"><span class="visually-hidden">dont </span>{{ summary.urgentes_du_jour }} urgente{{ summary.urgentes_du_jour|pluralize }}</span>{% endif %}</a></li>
+    <li><a class="mini-tile i-calendar-plus" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
+    <li><a class="mini-tile i-refresh" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
+    <li><a class="mini-tile i-receipt" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+  </ul>
+{% else %}
+  <ul class="mini-tiles" aria-label="Mes chiffres du jour">
+    <li class="mini-tile is-on i-calendar"><span class="count">{{ field_lists.today|length }}</span> <span class="label">Interventions</span></li>
+    <li class="mini-tile i-calendar-plus"><span class="count">{{ field_lists.upcoming_total }}</span> <span class="label">À venir</span></li>
+    <li class="mini-tile i-clock"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></li>
+    <li class="mini-tile i-check-circle"><span class="count">{{ field_lists.late|length }}</span> <span class="label">Pas terminées</span></li>
+  </ul>
+{% endif %}
+{% if summary or photo_jobs %}
+  <div class="home-actions">
+    {% if summary %}<a class="button cta i-plus" href="{% url 'interventions:create' %}">Nouvelle intervention</a>{% endif %}
+    {% for job in photo_jobs %}<a class="button secondary photo-go i-camera" href="{% url 'field:photos' job.number %}"><span class="photo-go-text">Ajouter des photos<span class="visually-hidden"> : </span><span class="photo-go-job">{{ job.title|default:job.number }}</span></span></a>{% endfor %}
+  </div>
+{% endif %}
+{% if summary %}{% include "interventions/_home_quick.html" %}{% endif %}
+{% if field_lists %}
+  <nav class="switch" aria-label="Mes interventions">
+    <a class="switch-link i-calendar" href="{% url 'home' %}"{% if view == "aujourdhui" %} aria-current="true"{% endif %}>Aujourd'hui</a>
+    <a class="switch-link i-calendar-plus" href="{% url 'home' %}?vue=a-venir"{% if view == "a-venir" %} aria-current="true"{% endif %}>À venir</a>
+  </nav>
+  <div class="field-lists">
+    {% if view == "a-venir" %}
+      <h2 id="a-venir">Mes prochaines interventions</h2>
+      {% if field_lists.upcoming %}
+        <ul class="field-list">
+          {% for entry in field_lists.upcoming %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+        </ul>
+      {% else %}
+        <p>Rien de prévu pour l'instant.</p>
+      {% endif %}
+    {% else %}
+      <h2 id="mes-interventions">Mes interventions du jour</h2>
+      {% if field_lists.today %}
+        <ul class="field-list">
+          {% for entry in field_lists.today %}{% include "interventions/field/_entry.html" %}{% endfor %}
+        </ul>
+      {% else %}
+        <p>Rien de prévu aujourd'hui.</p>
+      {% endif %}
+      {% if field_lists.late %}
+        <h2 id="pas-terminees">Pas encore terminées</h2>
+        <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
+        <ul class="field-list">
+          {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+        </ul>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endif %}
+{% if not summary %}{% include "interventions/_home_quick.html" %}{% endif %}
+{% if summary %}
+  <section class="home-block" aria-labelledby="activites">
+    <h2 id="activites">Dernières activités</h2>
+    {% if activities %}
+      <ul class="activity-list">
+        {% for activity in activities %}
+          <li>
+            <a class="activity {{ activity.icon }}" href="{% url 'interventions:detail' activity.intervention.number %}">
+              <span class="activity-text">{{ activity.text }}</span>
+              <span class="activity-job">{{ activity.intervention.number }} · {{ activity.intervention.title|default:activity.intervention.location.building.street_line }}</span>
+              <span class="activity-meta"><time datetime="{{ activity.at|date:'c' }}">{% if activity.at.date == today %}{{ activity.at|time:"H:i" }}{% else %}{{ activity.at|date:"j.m" }}, {{ activity.at|time:"H:i" }}{% endif %}</time> · {{ activity.who }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="hint">Aucune activité pour l'instant.</p>
+    {% endif %}
+  </section>
+{% endif %}

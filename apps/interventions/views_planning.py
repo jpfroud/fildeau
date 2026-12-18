@@ -14,10 +14,11 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core import sections
 from apps.core.policies import access_policy
 
-from . import absences, agenda, fieldwork, planning, services, tracking
-from .access import interventions_visible_to
+from . import absences, activities, agenda, fieldwork, planning, services, tracking
+from .access import interventions_assigned_to, interventions_visible_to
 from .forms_field import StartForm
 from .forms_planning import AbsenceForm, PlanForm
 from .models import Absence, Assignment, Status, duration_label
@@ -48,23 +49,36 @@ def home(request):
         context["week"] = planning.office_week(monday)
         context["urgent"] = planning.urgent_open(visible, today=today)
         context["today_lines"] = planning.today_interventions(visible, today=today)
-    elif user.allows("field"):
-        # Intervenant du terrain : son planning, comme sur /mes-interventions/ (D-035), et ses
-        # chiffres du jour (maquette de l'accueil du téléphone) : jamais de prix (FR-004).
-        lists = planning.worker_lists(user, today=today)
-        context["field_lists"] = lists
-        minutes = fieldwork.minutes_of(user, today)
-        context["hours_today"] = duration_label(minutes) if minutes else "0 h"
-        # « Aujourd'hui » ou « À venir », comme la maquette (s1-07, D-146) ; le bouton vert sur
-        # la prochaine à démarrer du jour, sauf si une autre est déjà en cours.
-        context["view"] = "a-venir" if request.GET.get("vue") == "a-venir" else "aujourdhui"
-        jobs = [entry.intervention for entry in lists.today]
-        if not any(job.status == Status.EN_COURS for job in jobs):
-            ready = next((job for job in jobs if job.status == Status.PLANIFIEE), None)
-            if ready is not None:
-                context["start_number"] = ready.number
-                context["start_form"] = StartForm()
+        # Au téléphone, l'accueil du bureau (D-119, FR-041) : ses dernières activités.
+        context["activities"] = activities.latest(visible)
+    if user.allows("field"):
+        _field_home(request, user, today, context)
+    if user.is_office or user.allows("field"):
+        # « Accès rapide » (FR-040) : les seules rubriques que ce compte peut ouvrir (FR-042).
+        context["quick_links"] = sections.quick_links(user)
     return render(request, "interventions/home.html", context)
+
+
+def _field_home(request, user, today, context) -> None:
+    """Accueil de qui intervient (s1-07, D-146), même du bureau : jamais de prix (FR-004)."""
+    # Son planning, comme sur /mes-interventions/ (D-035), et ses chiffres du jour.
+    lists = planning.worker_lists(user, today=today)
+    context["field_lists"] = lists
+    minutes = fieldwork.minutes_of(user, today)
+    context["hours_today"] = duration_label(minutes) if minutes else "0 h"
+    # « Aujourd'hui » ou « À venir », comme la maquette (s1-07, D-146) ; le bouton vert sur la
+    # prochaine à démarrer du jour, sauf si une autre est déjà en cours.
+    context["view"] = "a-venir" if request.GET.get("vue") == "a-venir" else "aujourdhui"
+    jobs = [entry.intervention for entry in lists.today]
+    if not any(job.status == Status.EN_COURS for job in jobs):
+        ready = next((job for job in jobs if job.status == Status.PLANIFIEE), None)
+        if ready is not None:
+            context["start_number"] = ready.number
+            context["start_form"] = StartForm()
+    # « Ajouter des photos » (D-119, FR-040) : vers chaque intervention en cours où il intervient.
+    context["photo_jobs"] = list(
+        interventions_assigned_to(user).filter(status=Status.EN_COURS).order_by("number")
+    )
 
 
 @office

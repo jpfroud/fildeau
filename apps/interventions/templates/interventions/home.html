@@ -2,7 +2,8 @@
 {% block title %}{% if summary %}Tableau de bord{% else %}Accueil{% endif %}{% endblock %}
 {% block content %}
   {% if summary %}
-    {# Tableau de bord du bureau (maquette M4, D-131, D-138) : les blocs de la maquette à leur place, sur un écran ; ceux des fonctions à venir (échéances et chantiers en cours : F5 ; documents récents : F8) ont leur cadre et disent qu'ils arrivent, sans données inventées. #}
+    {# Tableau de bord du bureau (maquette M4, D-131, D-138) : les blocs de la maquette à leur place, sur un écran ; ceux des fonctions à venir (échéances et chantiers en cours : F5 ; documents récents : F8) ont leur cadre et disent qu'ils arrivent, sans données inventées. Seul visible sur grand écran (FR-043) ; au téléphone, l'accueil du téléphone qui suit (D-119). #}
+    <div class="home-desk">
     <h1>Tableau de bord</h1>
     <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
     <div class="dashboard">
@@ -87,48 +88,11 @@
         </section>
       </div>
     </div>
-  {% elif field_lists %}
-    {# Accueil du technicien (maquette « Noir Premium » choisie, s1-07 ; D-146) : ses chiffres du jour, « Aujourd'hui » ou « À venir », puis ses interventions en cartes. Les tuiles de la maquette sans fonction (chantiers, à reprogrammer) laissent la place à de vrais chiffres. #}
-    <h1 class="hello">Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
-    <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
-    <ul class="mini-tiles" aria-label="Mes chiffres du jour">
-      <li class="mini-tile is-on i-calendar"><span class="count">{{ field_lists.today|length }}</span> <span class="label">Interventions</span></li>
-      <li class="mini-tile i-calendar-plus"><span class="count">{{ field_lists.upcoming_total }}</span> <span class="label">À venir</span></li>
-      <li class="mini-tile i-clock"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></li>
-      <li class="mini-tile i-check-circle"><span class="count">{{ field_lists.late|length }}</span> <span class="label">Pas terminées</span></li>
-    </ul>
-    <nav class="switch" aria-label="Mes interventions">
-      <a class="switch-link i-calendar" href="{% url 'home' %}"{% if view == "aujourdhui" %} aria-current="true"{% endif %}>Aujourd'hui</a>
-      <a class="switch-link i-calendar-plus" href="{% url 'home' %}?vue=a-venir"{% if view == "a-venir" %} aria-current="true"{% endif %}>À venir</a>
-    </nav>
-    <div class="field-lists">
-      {% if view == "a-venir" %}
-        <h2 id="a-venir">Mes prochaines interventions</h2>
-        {% if field_lists.upcoming %}
-          <ul class="field-list">
-            {% for entry in field_lists.upcoming %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
-          </ul>
-        {% else %}
-          <p>Rien de prévu pour l'instant.</p>
-        {% endif %}
-      {% else %}
-        <h2 id="du-jour">Mes interventions du jour</h2>
-        {% if field_lists.today %}
-          <ul class="field-list">
-            {% for entry in field_lists.today %}{% include "interventions/field/_entry.html" %}{% endfor %}
-          </ul>
-        {% else %}
-          <p>Rien de prévu aujourd'hui.</p>
-        {% endif %}
-        {% if field_lists.late %}
-          <h2 id="pas-terminees">Pas encore terminées</h2>
-          <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
-          <ul class="field-list">
-            {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
-          </ul>
-        {% endif %}
-      {% endif %}
     </div>
+    <div class="home-phone">{% include "interventions/_home_phone.html" %}</div>
+  {% elif field_lists %}
+    {# Accueil du technicien (maquette « Noir Premium » choisie, s1-07 ; D-146, D-119) : ses chiffres du jour, « Aujourd'hui » ou « À venir », ses interventions en cartes, puis son « Accès rapide ». Les tuiles de la maquette sans fonction (chantiers, à reprogrammer) laissent la place à de vrais chiffres. #}
+    {% include "interventions/_home_phone.html" %}
   {% else %}
     <h1>Bonjour {{ user.first_name|default:user.username }}</h1>
     <p>Vous êtes connecté avec le rôle <strong>{{ user.get_role_display }}</strong>.</p>

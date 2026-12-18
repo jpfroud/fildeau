@@ -18,7 +18,7 @@ Décisions : D-150 à D-159 (`docs/project/decisions.md`), à valider au premier
 
 Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans attendre de réponse. Chaque choix ci-dessous est à revoir au premier usage.
 
-- Q: Jusqu'où réduire la photo dans le téléphone ? → A: Comme le serveur aujourd'hui : 2048 points au plus sur le grand côté, en JPEG, orientation appliquée, sans métadonnées. Le serveur garde sa réduction : la photo enregistrée a la même taille qu'avant (D-038). Si le fichier dépasse 1 Mo, la qualité baisse par paliers jusqu'à tenir le budget d'envoi (D-150).
+- Q: Jusqu'où réduire la photo dans le téléphone ? → A: Comme le serveur aujourd'hui : 2048 points au plus sur le grand côté, en JPEG, orientation appliquée, sans métadonnées. Le serveur garde sa réduction : la photo enregistrée a la même taille qu'avant (D-038). Si le fichier dépasse 700 Ko (1 Mo d'abord prévu, abaissé après la mesure du pire cas pour garder de la marge sous 15 s), la qualité baisse par paliers jusqu'à tenir le budget d'envoi (D-150).
 - Q: Que fait le téléphone s'il ne sait pas lire la photo ? → A: Il envoie l'original, comme aujourd'hui : le serveur la réduit, ou la refuse avec son message habituel. La préparation ne bloque jamais un envoi.
 - Q: Comment une photo HEIC de l'iPhone passe-t-elle ? → A: Le téléphone la lit (Safari décode le HEIC) et l'envoie en JPEG. Le serveur n'apprend pas le HEIC : aucune bibliothèque système de plus (D-038).
 - Q: Quels motifs précis pour « Accès impossible » ? → A: Occupant absent, Clé non disponible, Accès refusé, Autre raison (D-113) ; le commentaire est facultatif, sauf pour « Autre raison ».
@@ -123,7 +123,7 @@ Sur un téléphone, l'accueil montre les chiffres du jour, un « Accès rapide �
 ### Edge Cases
 
 - Navigateur sans JavaScript, ou trop ancien (pas de lecture d'image, pas de remplacement de fichier) : l'original part, comme en V1.
-- Photo déjà petite (2048 points ou moins, JPEG, 1 Mo au plus) : elle part telle quelle, sans perte de qualité.
+- Photo déjà petite (2048 points ou moins, JPEG, 700 Ko au plus) : elle part telle quelle, sans perte de qualité.
 - PNG avec transparence : fond blanc, comme sur le serveur.
 - Photo de 48 Mpx : lue et réduite par le téléphone ; s'il n'y arrive pas (mémoire), l'original part et le serveur fait comme aujourd'hui (D-065).
 - Dix photos à la fois : préparées l'une après l'autre ; le bouton attend la dernière.
@@ -146,8 +146,8 @@ Sur un téléphone, l'accueil montre les chiffres du jour, un « Accès rapide �
 **Photos (US1)**
 
 - **FR-001**: Avant l'envoi, chaque photo choisie DOIT être lue et réduite par le téléphone : 2048 points au plus sur le grand côté, en JPEG de qualité 82 %, orientation appliquée, fond blanc sous une transparence, sans métadonnées.
-- **FR-002**: Si le fichier réduit dépasse 1 Mo, le téléphone DOIT le refaire avec une qualité plus basse (paliers de 72, 62, 52 et 42 %) et garder le premier qui tient en 1 Mo, sinon le plus petit.
-- **FR-003**: Une photo qui ne gagne rien à être réduite (JPEG de 2048 points au plus et de 1 Mo au plus) DOIT partir telle quelle.
+- **FR-002**: Si le fichier réduit dépasse 700 Ko, le téléphone DOIT le refaire avec une qualité plus basse (paliers de 72, 62, 52 et 42 %) et garder le premier qui tient en 700 Ko, sinon le plus petit.
+- **FR-003**: Une photo qui ne gagne rien à être réduite (JPEG de 2048 points au plus et de 700 Ko au plus) DOIT partir telle quelle.
 - **FR-004**: Si le téléphone ne sait pas lire ou réduire une photo, l'original DOIT partir, sans message d'erreur de la préparation ; le serveur décide comme aujourd'hui.
 - **FR-005**: Pendant la préparation, l'écran DOIT dire « Préparation des photos… » et le bouton d'envoi DOIT rester inactif jusqu'à la fin ; l'avancement de l'envoi (pourcentage) reste affiché.
 - **FR-006**: Le serveur DOIT garder tous ses contrôles et sa réduction (D-038, D-065) pour chaque photo reçue, réduite ou non par le téléphone.
@@ -210,10 +210,17 @@ Sur un téléphone, l'accueil montre les chiffres du jour, un « Accès rapide �
 - La photo réduite est prête avant l'envoi : le téléphone la prépare dès qu'elle est choisie (quelques dixièmes de seconde par photo sur un téléphone récent).
 - Le navigateur lit les photos que son système sait afficher : HEIC sur iPhone et Mac, JPEG, PNG et WebP partout. Rien n'est envoyé ailleurs qu'au serveur de Fildeau ; la politique de sécurité du contenu ne change pas (lecture par `data:`, déjà permise pour les images).
 - La qualité d'une photo exceptionnellement détaillée peut baisser un peu pour tenir le budget d'envoi ; sa taille en points ne change pas (D-150).
-- La photo facultative de « À poursuivre » compte parmi les 10 photos d'un envoi et suit les plafonds des photos (D-065).
+- La photo facultative de « À poursuivre » est une seule photo ; elle suit les plafonds et le tour de décodage des photos (D-065).
 - La limite de 1 Go de la base s'applique quand le service `db` est recréé : après l'étape `files`, hors des heures de travail (D-071, runbook).
 - Les retours du premier usage (T092) s'ajouteront au lot suivant qui touche l'écran concerné : il n'y en a aucun à ce jour.
 
 ## Suites
 
-À remplir à la livraison.
+État au 18.12.2026, à la livraison de la PR du lot :
+
+- **US1 à US4** : construites et vérifiées (tests, 34 parcours E2E en local) ; SC-001 mesuré : 7,0 s en « 4G lente » pour la photo de 12 Mpx (95 s avant), préparation comprise.
+- **US5, accueil au téléphone (D-119)** : pas faite. Consigne du lot : seulement après la fusion de la partie C2 du look ; au 18.12.2026, la partie B2 (PR 26) est ouverte et C2 n'a pas commencé. À faire dès la fusion de C2, dans ce look, avec la structure de la maquette s1-07 (FR-040 et suivantes, SC-005).
+- **Limite de mémoire de la base (D-158)** : en service seulement après l'étape `files` et la recréation de `db`, hors des heures de travail (`docs/plans/current.md`, section T1, et runbook).
+- **SC-002 sur un vrai iPhone** : photo HEIC de la galerie et de l'appareil photo, à essayer à la recette (lot R) ; en E2E, une image BMP (lue par Chromium, refusée par le serveur) tient lieu de HEIC.
+- **Retours du premier usage (T092)** : aucun à ce jour.
+- **Repéré hors du lot** : « Nouvel occupant » n'affiche pas l'occupant actuel (variable `current` de la vue masquée par celle du gabarit de base) ; à corriger dans le gabarit de base (look) ou la vue.

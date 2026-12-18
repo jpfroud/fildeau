@@ -13,6 +13,10 @@ Déploiement et retour arrière sans interruption (D-071, ADR-0004) : sauvegarde
 application en marche, répétition de la migration sur une copie de la base, migration
 compatible appliquée pendant que l'ancienne version tourne, puis remplacement progressif par
 la copie app-next ; Caddy aiguille les requêtes selon les fichiers de state/switch.
+
+Surveillance (FR-054, spec 006) : chaque minute, watch signale que l'application répond, ou
+l'alerte avec ses motifs (disque, certificat, erreurs du serveur, contrôle de sécurité
+quotidien de GitHub) ; watch --essai provoque ces motifs sans rien changer au serveur.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ import argparse
 import contextlib
 import functools
 import getpass
+import hashlib
 import http.client
 import json
 import os
@@ -28,18 +33,21 @@ import re
 import secrets
 import shutil
 import signal
+import socket
+import ssl
 import subprocess  # Appels à docker et restic seulement, sans shell.  # nosec B404
 import sys
 import tempfile
 import time
 import urllib.request
 import zoneinfo
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
-IMAGE_REPOSITORY = "ghcr.io/jpfroud/fildeau"
+REPOSITORY = "jpfroud/fildeau"
+IMAGE_REPOSITORY = f"ghcr.io/{REPOSITORY}"
 PROJECT = "fildeau"
 # Copie de l'application pendant une bascule (deploy/compose.yaml, D-071).
 NEXT_SERVICE = "app-next"
@@ -66,6 +74,41 @@ DATABASE_TIMEOUT = 90
 WAIT_TIMEOUT = "180"
 RETENTION = ("--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12")
 WATCH_INTERVAL = 60
+# Motifs d'alerte portés par le signal de l'application (D-120, D-121), sans autre contrôle.
+# Disque : alerte dès 85 %, fin sous 83 % (pas d'alerte à chaque minute autour du seuil).
+DISK_ALERT = 85.0
+DISK_CLEAR = 83.0
+DISK_PATHS = ("/var/lib/docker", "/")  # avec le dossier de Fildeau
+CERTIFICATE_DAYS = 14
+# Erreurs du serveur : réponses 500 journalisées par Django (format de config/settings.py),
+# requêtes abandonnées par gunicorn (son format d'erreur). Motifs ancrés en début de ligne :
+# une adresse demandée qui contient ces mots (404 journalisée par Django) ne compte pas.
+ERRORS_WINDOW = 300
+ERRORS_ALERT = 3
+ERROR_LINES = (
+    re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} ERROR django\.request "),
+    re.compile(r"\[[^\]]*\] \[\d+\] \[CRITICAL\] WORKER TIMEOUT\b"),
+)
+ERROR_SERVICES = ("app", NEXT_SERVICE)
+# Contrôle de sécurité quotidien (job build de la CI planifiée) lu sur l'API publique de
+# GitHub, sans jeton : au plus une lecture par heure, nouvel essai 10 minutes après un échec.
+GITHUB_API = f"https://api.github.com/repos/{REPOSITORY}"
+SCAN_RUNS = (
+    f"{GITHUB_API}/actions/workflows/ci.yml/runs"
+    "?event=schedule&branch=main&status=completed&per_page=10"
+)
+SCAN_JOB = "build"
+SCAN_REFRESH = 3600
+SCAN_RETRY = 600
+TRIALS = ("disque", "certificat", "erreurs", "scan")
+TRIAL_HEADER = (
+    "ESSAI (aucune panne) : alerte provoquée pour vérifier l'envoi ; "
+    "elle se termine d'elle-même à la minute suivante.\n"
+)
+# Empreinte des fichiers pendant un déploiement (D19, D-124) : chemin et taille seulement si
+# la dernière empreinte complète a pris plus de 20 s ; la sauvegarde de nuit reste complète.
+LIGHT_AFTER_SECONDS = 20
+FINGERPRINT_STATE = "files-fingerprint-seconds"
 # Copie hors du serveur (D-009) : stockage S3, adresse et clés dans config/offsite.env.
 ENDPOINT = re.compile(r"https://[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?")
 REGION = re.compile(r"[a-z][a-z0-9-]{0,31}")
@@ -169,11 +212,64 @@ class System:
         # Exploitation manuelle : entrée et sorties du terminal, sans shell.
         return subprocess.run(list(args), env=env, check=False).returncode  # noqa: S603  # nosec B603
 
-    def notify(self, url: str) -> None:
-        # Adresse https:// vérifiée par l'appelant (Ops.signal_monitor).
-        request = urllib.request.Request(url, headers={"User-Agent": "fildeau"})  # noqa: S310
-        with urllib.request.urlopen(request, timeout=10):  # noqa: S310  # nosec B310
-            pass
+    def notify(self, url: str, body: str | None = None) -> bool:
+        """Signal au service de surveillance ; avec un corps (motifs d'alerte), en POST.
+
+        Adresse https:// vérifiée par l'appelant. Vrai si le service l'a accepté (200, « OK »).
+        """
+        headers = {"User-Agent": "fildeau"}
+        data = None
+        if body is not None:
+            data = body.encode("utf-8")
+            headers["Content-Type"] = "text/plain; charset=utf-8"
+        request = urllib.request.Request(url, data=data, headers=headers)  # noqa: S310
+        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310  # nosec B310
+            answer = response.read(64).decode("utf-8", "replace").strip()
+            return response.status == 200 and answer.startswith("OK")
+
+    def certificate_expiry(
+        self, host: str, port: int = 443, cafile: str | None = None
+    ) -> float | None:
+        """Fin de validité (secondes UTC) du certificat que le site présente, ou None.
+
+        Certificat vérifié comme par un navigateur : un certificat déjà expiré ou refusé donne
+        None (la sonde de /healthz échoue alors aussi).
+        """
+        context = ssl.create_default_context(cafile=cafile)
+        try:
+            with (
+                socket.create_connection((host, port), timeout=15) as raw,
+                context.wrap_socket(raw, server_hostname=host) as connection,
+            ):
+                certificate = connection.getpeercert()
+            return float(ssl.cert_time_to_seconds(certificate["notAfter"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def disk_usage(self, path: str) -> tuple[int, float] | None:
+        """Système de fichiers d'un chemin (identifiant) et part utilisée en %, comme df."""
+        try:
+            device = os.stat(path).st_dev
+            usage = shutil.disk_usage(path)
+        except OSError:
+            return None
+        usable = usage.used + usage.free
+        return device, (100.0 * usage.used / usable if usable else 0.0)
+
+    def fetch_json(self, url: str) -> object | None:
+        """Lecture d'une API publique (GitHub), sans jeton ; None si elle échoue."""
+        request = urllib.request.Request(  # noqa: S310
+            url, headers={"User-Agent": "fildeau", "Accept": "application/vnd.github+json"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:  # noqa: S310  # nosec B310
+                return json.loads(response.read(2_000_000).decode("utf-8"))
+        except (OSError, ValueError, http.client.HTTPException):
+            return None
+
+    def epoch(self) -> float:
+        """Heure réelle (secondes UTC) : échéances du certificat et du contrôle quotidien."""
+        return time.time()
 
     def ask_secret(self, prompt: str) -> str:
         # Clés et adresses de signal : saisies au clavier sans écho, jamais en argument.
@@ -309,12 +405,91 @@ def is_healthy(output: str, version: str) -> bool:
     return False
 
 
+def light_files(root: Path) -> dict:
+    """Empreinte légère des fichiers (D19, D-124) : chemin relatif et taille, sans les lire.
+
+    Même parcours que files_digest (apps/core/fingerprint.py) ; marquée « light » pour ne
+    jamais être comparée à une empreinte complète.
+    """
+    digest = hashlib.sha256()
+    count = 0
+    if root.is_dir():
+        files = sorted(
+            (path for path in root.rglob("*") if path.is_file()),
+            key=lambda path: path.relative_to(root).as_posix(),
+        )
+        for path in files:
+            try:
+                size = path.stat().st_size
+            except FileNotFoundError:
+                continue  # supprimé pendant le parcours : la sauvegarde recommence
+            relative = path.relative_to(root).as_posix().encode("utf-8")
+            digest.update(relative + b"\0" + str(size).encode("ascii") + b"\n")
+            count += 1
+    return {"count": count, "sha256": digest.hexdigest(), "mode": "light"}
+
+
+def same_kind_files(manifest: dict, after: dict, media: Path) -> dict:
+    """Empreinte d'après de même nature que celle du manifeste (légère ou complète)."""
+    if manifest.get("files", {}).get("mode") == "light":
+        return {**after, "files": light_files(media)}
+    return after
+
+
+def github_time(value: object) -> float | None:
+    """Date de l'API de GitHub (2026-12-18T09:50:12Z) en secondes UTC, ou None."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment.timestamp() if moment.tzinfo else None
+
+
+def swiss_text(seconds: float) -> str:
+    """Date lisible, heure suisse (UTC si le fuseau manque)."""
+    try:
+        zone: tzinfo = zoneinfo.ZoneInfo(TIMEZONE)
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+        zone = UTC
+    return datetime.fromtimestamp(seconds, zone).strftime("%d.%m.%Y à %H:%M")
+
+
+def plural(count: int, word: str) -> str:
+    return f"{count} {word}{'s' if abs(count) > 1 else ''}"
+
+
+def alert_body(lines: Sequence[str], trial: bool = False) -> str:
+    """Corps du signal d'alerte, en français : ni nom du serveur, ni adresse, ni donnée."""
+    return (
+        (TRIAL_HEADER if trial else "")
+        + "Fildeau, surveillance du serveur :\n"
+        + "".join(f"- {line}\n" for line in lines)
+        + "Que faire : runbook, section « Surveillance et alertes ».\n"
+    )
+
+
+@dataclass
+class WatchMemory:
+    """Ce que la surveillance retient d'une minute à l'autre (perdu à son redémarrage)."""
+
+    disk_alert: bool = False
+    # Dernier contrôle quotidien réussi (secondes UTC) ; 0 : aucun récent ; None : inconnu.
+    scan_success: float | None = None
+    scan_next: float | None = None  # prochaine lecture de GitHub (horloge monotone)
+    alerts: tuple[str, ...] = ()
+    unread: frozenset[str] = frozenset()
+
+
 @dataclass
 class Ops:
     root: Path
     system: System
     durations: dict[str, int] = field(default_factory=dict)
     step_name: str = ""
+    memory: WatchMemory = field(default_factory=WatchMemory)
+    slowest_fingerprint: float = 0.0
 
     # --- Chemins ------------------------------------------------------------------------
 
@@ -626,6 +801,48 @@ class Ops:
         ).stdout  # fmt: skip
         return parse_manifest(output, code)
 
+    def files_fingerprint(self, digest: str, code: int, light: bool) -> dict:
+        """Empreinte des fichiers d'une sauvegarde : complète (dans le conteneur) ou légère."""
+        if light:
+            return light_files(self.media_dir)
+        started = self.system.now()
+        files = self.fingerprint(digest, code)["files"]
+        self.slowest_fingerprint = max(self.slowest_fingerprint, self.system.now() - started)
+        return files
+
+    def light_wanted(self) -> bool:
+        """D19 : empreinte légère pendant un déploiement si la dernière complète a dépassé 20 s."""
+        try:
+            text = (self.state_dir / FINGERPRINT_STATE).read_text(encoding="utf-8")
+            seconds = float(text.strip())
+        except (FileNotFoundError, ValueError):
+            return False
+        if seconds <= LIGHT_AFTER_SECONDS:
+            return False
+        self.log(
+            f"empreinte des fichiers légère (chemin et taille) : la dernière complète a pris "
+            f"{seconds:.0f} s"
+        )
+        return True
+
+    def record_fingerprint_duration(self) -> None:
+        """Durée de la plus lente empreinte complète, lue par le déploiement suivant (D19).
+
+        Simple indication : une écriture impossible (disque plein) est journalisée et ne fait
+        pas échouer la sauvegarde, déjà vérifiée ; le déploiement suivant relit l'ancienne.
+        """
+        seconds = round(self.slowest_fingerprint)
+        try:
+            self.write_state_value(FINGERPRINT_STATE, str(seconds))
+        except OSError as error:
+            self.log(f"durée de l'empreinte des fichiers non notée : {error}")
+            return
+        if seconds > LIGHT_AFTER_SECONDS:
+            self.log(
+                f"empreinte complète des fichiers : {seconds} s ; les déploiements prendront "
+                "l'empreinte légère (chemin et taille)"
+            )
+
     def check_dump(self, path: Path, digest: str, code: int) -> None:
         self.compose(
             "exec", "-T", "db", "pg_restore", "--list",
@@ -841,7 +1058,13 @@ class Ops:
         self.check_dump(verify, digest, BACKUP_FAILED)
 
     def backup(
-        self, digest: str, tag: str | None, *, stack: contextlib.ExitStack, work: Path
+        self,
+        digest: str,
+        tag: str | None,
+        *,
+        stack: contextlib.ExitStack,
+        work: Path,
+        light: bool = False,
     ) -> tuple[str, dict, TemporaryDatabase]:
         """Sauvegarde vérifiée, application en marche (D-071, ADR-0004).
 
@@ -849,17 +1072,20 @@ class Ops:
         une base temporaire restaurée de ce dump, ce qui prouve aussi qu'il se restaure. Les
         fichiers ne se figent pas : leur empreinte est prise avant le dump et reprise après
         l'instantané ; si elle a changé (pièce jointe ajoutée ou supprimée), l'instantané est
-        écarté et la sauvegarde recommence. Renvoie l'instantané, son manifeste et la base
-        temporaire, laissée ouverte pour la répétition et fermée avec stack.
+        écarté et la sauvegarde recommence. Empreinte légère (chemin et taille) si light, pour
+        un déploiement quand la complète est trop lente (D19) ; sinon sa durée est retenue.
+        Renvoie l'instantané, son manifeste et la base temporaire, laissée ouverte pour la
+        répétition et fermée avec stack.
         """
         if tag is not None and not TAG.fullmatch(tag):
             raise OpsError(REFUSED, "étiquette non valide (lettres, chiffres, . _ -)")
         self.staging.mkdir(mode=0o700, parents=True, exist_ok=True)
         dump = self.staging / "fildeau.dump"
         manifest_path = self.staging / "manifest.json"
+        self.slowest_fingerprint = 0.0
         try:
             for attempt in range(1, BACKUP_ATTEMPTS + 1):
-                files = self.fingerprint(digest, BACKUP_FAILED)["files"]
+                files = self.files_fingerprint(digest, BACKUP_FAILED, light)
                 self.dump_database(dump, digest, BACKUP_FAILED)
                 with contextlib.ExitStack() as attempt_stack:
                     database = attempt_stack.enter_context(
@@ -871,9 +1097,11 @@ class Ops:
                         json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8"
                     )
                     snapshot = self.snapshot(tag, [dump, manifest_path])
-                    if self.fingerprint(digest, BACKUP_FAILED)["files"] == files:
+                    if self.files_fingerprint(digest, BACKUP_FAILED, light) == files:
                         self.verify_snapshot(snapshot, digest)
                         self.restic("forget", "--tag", PROJECT, *RETENTION, "--prune")
+                        if not light:
+                            self.record_fingerprint_duration()
                         stack.enter_context(attempt_stack.pop_all())
                         return snapshot, manifest, database
                     self.log(
@@ -972,12 +1200,16 @@ class Ops:
             with self.step("offsite"):
                 return self.offsite_copy(settings, snapshot)
 
-    def send_signal(self, url: str) -> None:
-        """Signal au service de surveillance (FR-054) : son échec ne fait jamais échouer."""
+    def send_signal(self, url: str, body: str | None = None) -> bool:
+        """Signal au service de surveillance (FR-054) : son échec ne fait jamais échouer.
+
+        Vrai si le service l'a accepté.
+        """
         try:
-            self.system.notify(url)
+            return self.system.notify(url, body)
         except (OSError, ValueError, http.client.HTTPException) as error:
             self.log(f"signal de surveillance impossible : {error}")
+            return False
 
     def signal_monitor(self, ok: bool) -> None:
         """Résultat d'une sauvegarde : réussite, ou échec (/fail) qui alerte tout de suite."""
@@ -989,33 +1221,225 @@ class Ops:
             return
         self.send_signal(url if ok else url.rstrip("/") + "/fail")
 
+    # --- Motifs d'alerte de la surveillance (D-120, D-121) --------------------------------
+    # Chaque mesure renvoie (alerte ?, phrase) ou None si elle est impossible. En essai, la
+    # vraie mesure est faite et le motif part quel que soit son résultat (seuil d'essai).
+
+    def check_disk(self, trial: bool) -> tuple[bool, str] | None:
+        """Le plus rempli des systèmes de fichiers de Fildeau, de Docker et de la racine."""
+        seen: dict[int, tuple[str, float]] = {}
+        for path in (str(self.root), *DISK_PATHS):
+            usage = self.system.disk_usage(path)
+            if usage is not None:
+                seen.setdefault(usage[0], (path, usage[1]))
+        if not seen:
+            return None
+        path, percent = max(seen.values(), key=lambda item: item[1])
+        measure = f"Disque de {path} rempli à {int(percent)} %"
+        if trial:
+            return True, f"{measure} (seuil d'essai : 0 %)."
+        threshold = DISK_CLEAR if self.memory.disk_alert else DISK_ALERT
+        self.memory.disk_alert = percent >= threshold
+        return self.memory.disk_alert, f"{measure} (alerte dès {int(DISK_ALERT)} %)."
+
+    def check_certificate(self, domain: str, trial: bool) -> tuple[bool, str] | None:
+        expiry = self.system.certificate_expiry(domain) if domain else None
+        if expiry is None:
+            return None
+        left = expiry - self.system.epoch()
+        measure = f"Certificat du site valable encore {plural(int(left // 86400), 'jour')}"
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        return left < CERTIFICATE_DAYS * 86400, (
+            f"{measure} (alerte sous {CERTIFICATE_DAYS} jours) : le renouvellement automatique "
+            "ne se fait plus."
+        )
+
+    def check_errors(self, trial: bool) -> tuple[bool, str] | None:
+        """Erreurs du serveur des 5 dernières minutes, comptées dans le journal de app et
+        app-next : les lignes ne sont jamais affichées ni transmises."""
+        listing = self.docker(
+            "ps", "--filter", f"label=com.docker.compose.project={PROJECT}",
+            "--filter", "label=com.docker.compose.oneoff=False",
+            "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}',
+            code=UNHEALTHY, check=False,
+        )  # fmt: skip
+        if listing.returncode != 0:
+            return None
+        containers = [
+            words[0]
+            for words in map(str.split, listing.stdout.splitlines())
+            if len(words) == 2 and words[1] in ERROR_SERVICES
+        ]
+        count = 0
+        read = not containers
+        for container in containers:
+            logs = self.docker(
+                "logs", "--since", f"{ERRORS_WINDOW}s", "--tail", "20000", container,
+                code=UNHEALTHY, check=False,
+            )  # fmt: skip
+            if logs.returncode != 0:
+                continue  # conteneur remplacé entre-temps (bascule d'un déploiement)
+            read = True
+            lines = (logs.stdout + "\n" + logs.stderr).splitlines()
+            count += sum(1 for line in lines if any(form.match(line) for form in ERROR_LINES))
+        if not read:
+            return None
+        measure = f"{plural(count, 'erreur')} du serveur sur les 5 dernières minutes"
+        if trial:
+            return True, f"{measure} (seuil d'essai : 0)."
+        return count >= ERRORS_ALERT, f"{measure} (alerte dès {ERRORS_ALERT})."
+
+    def last_scan(self) -> float | None:
+        """Création (secondes UTC) du dernier scan planifié dont le job build a réussi.
+
+        0 : aucun parmi les dix derniers ; None : GitHub illisible.
+        """
+        listing = self.system.fetch_json(SCAN_RUNS)
+        runs = listing.get("workflow_runs") if isinstance(listing, dict) else None
+        if not isinstance(runs, list):
+            return None
+        dated = []
+        for run in runs:
+            if isinstance(run, dict) and isinstance(run.get("id"), int):
+                created = github_time(run.get("created_at"))
+                if created is not None:
+                    dated.append((created, run))
+        for created, run in sorted(dated, key=lambda item: item[0], reverse=True):
+            if run.get("conclusion") == "success":
+                return created
+            # Échec d'un autre job (tests) : le contrôle de l'image a pu réussir quand même.
+            listing = self.system.fetch_json(f"{GITHUB_API}/actions/runs/{run['id']}/jobs")
+            jobs = listing.get("jobs") if isinstance(listing, dict) else None
+            if not isinstance(jobs, list):
+                return None
+            if any(
+                isinstance(job, dict)
+                and job.get("name") == SCAN_JOB
+                and job.get("conclusion") == "success"
+                for job in jobs
+            ):
+                return created
+        return 0.0
+
+    def check_scan(self, trial: bool) -> tuple[bool, str] | None:
+        """Alerte si aucun contrôle quotidien n'a réussi ni hier ni aujourd'hui (jours UTC)."""
+        memory = self.memory
+        now = self.system.now()
+        if trial or memory.scan_next is None or now >= memory.scan_next:
+            found = self.last_scan()
+            if found is not None:
+                memory.scan_success = found
+                memory.scan_next = now + SCAN_REFRESH
+            else:
+                memory.scan_next = now + SCAN_RETRY
+                if trial:
+                    return None
+        success = memory.scan_success
+        if success is None:
+            return None
+        today = datetime.fromtimestamp(self.system.epoch(), UTC).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        missing = success < (today - timedelta(days=1)).timestamp()
+        if success:
+            measure = f"Dernier contrôle de sécurité quotidien réussi le {swiss_text(success)}"
+        else:
+            measure = "Aucun contrôle de sécurité quotidien réussi parmi les dix derniers"
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        return missing, (
+            f"{measure} (alerte s'il manque un jour) : CI planifiée de GitHub en retard ou en "
+            "échec."
+        )
+
+    def alert_lines(self, domain: str, trials: Collection[str] = ()) -> list[str]:
+        """Motifs constatés (phrases) ; les mesures impossibles sont journalisées une fois."""
+        checks: dict[str, Callable[[bool], tuple[bool, str] | None]] = {
+            "disque": self.check_disk,
+            "certificat": functools.partial(self.check_certificate, domain),
+            "erreurs": self.check_errors,
+            "scan": self.check_scan,
+        }
+        lines: list[str] = []
+        alerts: list[str] = []
+        unread: set[str] = set()
+        for name, check in checks.items():
+            result = check(name in trials)
+            if result is None:
+                unread.add(name)
+            elif result[0]:
+                lines.append(result[1])
+                alerts.append(name)
+        if frozenset(unread) != self.memory.unread:
+            if unread:
+                self.log("mesure impossible pour la surveillance : " + ", ".join(sorted(unread)))
+            else:
+                self.log("mesures de la surveillance de nouveau lisibles")
+            self.memory.unread = frozenset(unread)
+        missing = sorted(set(trials) & unread)
+        if missing:
+            raise OpsError(
+                UNHEALTHY, "essai impossible, mesure indisponible : " + ", ".join(missing)
+            )
+        self.memory.alerts = tuple(alerts)
+        return lines
+
     def watch_once(self) -> str:
-        """Signal de l'application seulement si /healthz répond vu de l'extérieur (FR-054)."""
+        """Signal de l'application seulement si /healthz répond vu de l'extérieur (FR-054).
+
+        Avec un motif (disque, certificat, erreurs, contrôle quotidien), le signal est un échec
+        (/fail) dont le corps donne les motifs : le service d'alerte envoie l'e-mail tout de
+        suite, puis celui du retour à la normale au premier signal sans motif.
+        """
         url = self.monitor_settings().get("MONITOR_APP_URL", "")
         if not url.startswith("https://"):
             return "off"
         domain = self.server_settings().get("FILDEAU_DOMAIN", "")
-        if domain and self.system.probe(f"https://{domain}/healthz"):
-            self.send_signal(url)
-            return "ok"
-        # Pas de signal : le service externe alerte après 5 minutes sans signal.
-        return "down"
+        if not domain or not self.system.probe(f"https://{domain}/healthz"):
+            # Pas de signal : le service externe alerte après 5 minutes sans signal.
+            return "down"
+        lines = self.alert_lines(domain)
+        if lines:
+            self.send_signal(url.rstrip("/") + "/fail", alert_body(lines))
+            return "alert"
+        self.send_signal(url)
+        return "ok"
 
     def watch(self, once: bool) -> str:
-        previous = None
+        previous: tuple[str, tuple[str, ...]] | None = None
         while True:
             status = self.watch_once()
-            if status != previous:
+            current = (status, self.memory.alerts if status == "alert" else ())
+            if current != previous:
                 messages = {
                     "ok": "application joignable",
+                    "alert": "alerte envoyée : " + ", ".join(current[1]),
                     "down": "application injoignable de l'extérieur (/healthz)",
                     "off": "surveillance non configurée : fildeau monitor-setup",
                 }
                 self.log(messages[status])
-                previous = status
+                previous = current
             if once:
                 return status
             self.system.sleep(WATCH_INTERVAL)
+
+    def watch_trial(self, trials: Sequence[str]) -> str:
+        """Essai des motifs (D-122) : vraie mesure, seuil d'essai, signal marqué « ESSAI ».
+
+        Ne change rien sur le serveur. La surveillance en service envoie le signal suivant
+        dans la minute, ce qui termine l'alerte (e-mail de retour à la normale).
+        """
+        url = self.monitor_settings().get("MONITOR_APP_URL", "")
+        if not url.startswith("https://"):
+            raise OpsError(REFUSED, "surveillance non configurée : fildeau monitor-setup")
+        domain = self.server_settings().get("FILDEAU_DOMAIN", "")
+        chosen = [name for name in TRIALS if name in trials]
+        lines = self.alert_lines(domain, chosen)
+        if not self.send_signal(url.rstrip("/") + "/fail", alert_body(lines, trial=True)):
+            raise OpsError(UNHEALTHY, "signal d'essai refusé ou perdu par le service d'alerte")
+        self.log("essai de la surveillance envoyé et accepté : " + ", ".join(chosen))
+        return f"essai {','.join(chosen)} accepted"
 
     def monitor_setup(self) -> str:
         """Mise en place par JP (FR-054) : deux adresses de signal saisies sans écho."""
@@ -1211,19 +1635,22 @@ class Ops:
             # Premier déploiement : rien ne tourne, aucune version à garder en service.
             maintenance = maintenance or current is None
             running = current or digest
+            light = self.light_wanted()
             with self.step("pull"):
                 version = self.pull(digest)
             with self.step("services"):
                 in_maintenance = self.prepare_services(current, running, maintenance=maintenance)
             with self.workspace("deploiement") as work, contextlib.ExitStack() as stack:
                 with self.step("backup"):
-                    snapshot, _, database = self.backup(running, None, stack=stack, work=work)
+                    snapshot, _, database = self.backup(
+                        running, None, stack=stack, work=work, light=light
+                    )
                 with self.step("rehearsal"):
                     incompatible = self.rehearse(digest, database, work, maintenance=maintenance)
                 stack.close()
                 if maintenance:
                     snapshot = self.deploy_in_maintenance(
-                        digest, version, current, running, work, in_maintenance
+                        digest, version, current, running, work, in_maintenance, light
                     )
                 else:
                     with self.step("migrate"):
@@ -1249,11 +1676,13 @@ class Ops:
         running: str,
         work: Path,
         in_maintenance: bool,
+        light: bool = False,
     ) -> str:
         """Migration incompatible (--maintenance) : page de maintenance, hors des heures de travail.
 
         Sauvegarde finale application arrêtée (rien n'est perdu si la migration échoue), puis
-        empreintes de la vraie base comparées à cette sauvegarde, comme avant D-071.
+        empreintes de la vraie base comparées à cette sauvegarde, comme avant D-071 (fichiers :
+        empreinte de même nature que celle de la sauvegarde, D19).
         """
         migrating = False
         try:
@@ -1261,11 +1690,16 @@ class Ops:
                 self.set_switch(SWITCH_MAINTENANCE, True)
                 self.compose("stop", "app", NEXT_SERVICE, digest=running, code=UNHEALTHY)
             with self.step("final-backup"), contextlib.ExitStack() as stack:
-                snapshot, manifest, _ = self.backup(running, None, stack=stack, work=work)
+                snapshot, manifest, _ = self.backup(
+                    running, None, stack=stack, work=work, light=light
+                )
             with self.step("migrate"):
                 migrating = True
                 self.migrate(digest)
-                lost = compare_manifests(manifest, self.fingerprint(digest, MIGRATION_FAILED))
+                after = same_kind_files(
+                    manifest, self.fingerprint(digest, MIGRATION_FAILED), self.media_dir
+                )
+                lost = compare_manifests(manifest, after)
                 if lost:
                     raise OpsError(
                         MIGRATION_FAILED,
@@ -1301,6 +1735,7 @@ class Ops:
                     "retour arrière impossible : base migrée avec --maintenance, que la version "
                     "précédente ne lit plus ; déployer un correctif (runbook)",
                 )
+            light = self.light_wanted()
             with self.step("pull"):
                 version = self.pull(previous)
             with self.step("services"):
@@ -1310,7 +1745,7 @@ class Ops:
                 self.workspace("retour") as work,
                 contextlib.ExitStack() as stack,
             ):
-                snapshot, _, _ = self.backup(current, None, stack=stack, work=work)
+                snapshot, _, _ = self.backup(current, None, stack=stack, work=work, light=light)
             with self.step("switch"):
                 try:
                     self.rollout(previous, version)
@@ -1380,7 +1815,10 @@ class Ops:
                         ["python", "manage.py", "data_fingerprint"],
                         BACKUP_FAILED, media=media,
                     ).stdout  # fmt: skip
-                    problems = compare_manifests(manifest, parse_manifest(output, BACKUP_FAILED))
+                    restored = same_kind_files(
+                        manifest, parse_manifest(output, BACKUP_FAILED), media
+                    )
+                    problems = compare_manifests(manifest, restored)
                     if problems:
                         raise OpsError(
                             BACKUP_FAILED,
@@ -1441,9 +1879,20 @@ def build_parser() -> argparse.ArgumentParser:
         "monitor-setup", help="adresses de signal de la surveillance (FR-054), saisies au clavier"
     )
     watch = commands.add_parser(
-        "watch", help="signale chaque minute que l'application répond (FR-054)"
+        "watch",
+        help="signale chaque minute que l'application répond, ou l'alerte avec ses motifs "
+        "(FR-054, spec 006)",
     )
-    watch.add_argument("--once", action="store_true", help="un seul contrôle")
+    mode = watch.add_mutually_exclusive_group()
+    mode.add_argument("--once", action="store_true", help="un seul contrôle")
+    mode.add_argument(
+        "--essai",
+        nargs="+",
+        choices=TRIALS,
+        metavar="MOTIF",
+        help="provoque une alerte d'essai avec ces motifs (disque, certificat, erreurs, scan), "
+        "sans rien changer au serveur",
+    )
     return parser
 
 
@@ -1473,6 +1922,8 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
     if command == "monitor-setup":
         return f"RESULT monitor-setup ok app={ops.monitor_setup()}"
     if command == "watch":
+        if args.essai:
+            return f"RESULT watch {ops.watch_trial(args.essai)}"
         return f"RESULT watch {ops.watch(args.once)}"
     try:
         with ops.step("restore-test"):

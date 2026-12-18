@@ -1,0 +1,10 @@
+# Configuration de CodeQL (SEC-02, D-123), lue par le job codeql de .github/workflows/ci.yml.
+# Suite par défaut : requêtes de sécurité de haute précision, pour Python et les workflows.
+# Seuil : aucune alerte (scripts/codeql_threshold.py). Exceptions : aucune. Une exception
+# s'écrit ici (query-filters), motivée et datée, et dans docs/security/controls.md.
+name: Fildeau
+paths-ignore:
+  # Tests : données fictives, jamais exécutés sur le serveur.
+  - tests
+  # Outils du socle (Spec Kit), hors de l'application.
+  - .specify

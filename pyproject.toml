@@ -49,7 +49,7 @@ extend-exclude = [
     "tests/starter",
 ]
 # Lancé par le python3 du runner GitHub (Ubuntu 24.04 : Python 3.12), pas par l'environnement uv.
-per-file-target-version = { "scripts/deploy_probe.py" = "py312" }
+per-file-target-version = { "scripts/deploy_probe.py" = "py312", "scripts/codeql_threshold.py" = "py312" }
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "S", "DJ", "C4", "SIM"]

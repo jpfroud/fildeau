@@ -1,29 +1,29 @@
 {% extends "base.html" %}
+{% load shell %}
 {% block title %}Comptes{% endblock %}
 {% block content %}
   <h1>Comptes</h1>
-  <p><a class="button" href="{% url 'accounts:create' %}">Créer un compte</a></p>
+  {# Liste des comptes au style de la maquette « Employés » (M5, D-132) : pastille aux initiales, nom et rôle, état en pastille, chevron. #}
+  <div class="list-bar"><a class="button i-plus" href="{% url 'accounts:create' %}">Créer un compte</a></div>
   <div class="table-wrap">
-    <table>
+    <table class="row-table">
       <thead>
         <tr>
-          <th scope="col">Nom</th>
+          <th scope="col">Nom et rôle</th>
           <th scope="col">Identifiant</th>
-          <th scope="col">Rôle</th>
           <th scope="col">Terrain</th>
-          <th scope="col">État</th>
           <th scope="col">Dernière connexion</th>
+          <th scope="col">État</th>
         </tr>
       </thead>
       <tbody>
         {% for account in accounts %}
           <tr{% if not account.is_active %} class="inactive"{% endif %}>
-            <td><a href="{% url 'accounts:detail' account.pk %}">{{ account.display_name }}</a></td>
+            <td><div class="row-lead"><span class="row-icon" aria-hidden="true">{{ account|initials }}</span><span class="row-name"><a href="{% url 'accounts:detail' account.pk %}">{{ account.display_name }}</a><span class="hint">{{ account.get_role_display }}</span></span></div></td>
             <td>{{ account.username }}</td>
-            <td>{{ account.get_role_display }}</td>
             <td>{{ account.is_field_worker|yesno:"Oui,Non" }}</td>
-            <td>{{ account.is_active|yesno:"Actif,Désactivé" }}</td>
             <td>{{ account.last_login|date:"d.m.Y H:i"|default:"Jamais" }}</td>
+            <td class="row-end"><span class="status {% if account.is_active %}status--ok{% else %}status--off{% endif %}">{{ account.is_active|yesno:"Actif,Désactivé" }}</span><a class="row-go" href="{% url 'accounts:detail' account.pk %}" tabindex="-1" aria-hidden="true"></a></td>
           </tr>
         {% endfor %}
       </tbody>

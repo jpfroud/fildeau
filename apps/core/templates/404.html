@@ -2,6 +2,12 @@
 {% block title %}Page introuvable{% endblock %}
 {% block content %}
   <h1>Page introuvable</h1>
-  <p>Cette page n'existe pas.</p>
-  <p><a href="{% url 'home' %}">Retour à l'accueil</a></p>
+  {# Pages d'erreur en carte, comme les autres écrans (D-133). #}
+  <div class="card notice-card">
+    <span class="row-icon i-alert-circle" aria-hidden="true"></span>
+    <div>
+      <p>Cette page n'existe pas.</p>
+      <p><a class="button secondary i-home" href="{% url 'home' %}">Retour à l'accueil</a></p>
+    </div>
+  </div>
 {% endblock %}

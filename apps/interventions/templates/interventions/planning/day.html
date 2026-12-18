@@ -1,14 +1,17 @@
 {% extends "base.html" %}
+{% load intervention_ui %}
 {% block title %}Planning du {{ view.label }}{% endblock %}
 {% block content %}
   <h1>Planning</h1>
   {% include "interventions/planning/_tabs.html" %}
-  <nav class="week-nav" aria-label="Jours">
-    {% if view.previous %}<a href="{% url 'planning:day' %}?jour={{ view.previous|date:'Y-m-d' }}">← Jour précédent</a>{% endif %}
-    <strong>{{ view.label|capfirst }}</strong>
-    {% if view.next %}<a href="{% url 'planning:day' %}?jour={{ view.next|date:'Y-m-d' }}">Jour suivant →</a>{% endif %}
-    {% if not view.is_today %}<a href="{% url 'planning:day' %}">Aujourd'hui</a>{% endif %}
-  </nav>
+  <div class="week-head">
+    <nav class="week-nav" aria-label="Jours">
+      {% if view.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:day' %}?jour={{ view.previous|date:'Y-m-d' }}"><span class="visually-hidden">Jour précédent</span></a>{% endif %}
+      <strong class="week-title">{{ view.label|capfirst }}</strong>
+      {% if view.next %}<a class="week-step i-chevron-right" href="{% url 'planning:day' %}?jour={{ view.next|date:'Y-m-d' }}"><span class="visually-hidden">Jour suivant</span></a>{% endif %}
+    </nav>
+    {% if not view.is_today %}<a class="today-link" href="{% url 'planning:day' %}">Aujourd'hui</a>{% endif %}
+  </div>
   {% if view.closed %}<p class="notice">Jour fermé selon les horaires de l'entreprise.</p>{% endif %}
 
   <section aria-labelledby="rendez-vous">
@@ -17,7 +20,7 @@
       <ol class="appointments">
         {% for visit in view.visits %}
           <li>
-            <p><strong class="when">{{ visit.when }}</strong> · <a href="{% url 'interventions:detail' visit.intervention.number %}">{{ visit.intervention.number }}</a>{% if visit.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %} <span class="badge state">{{ visit.intervention.get_status_display }}</span></p>
+            <p><strong class="when">{{ visit.when }}</strong> · <a href="{% url 'interventions:detail' visit.intervention.number %}">{{ visit.intervention.number }}</a>{% if visit.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %} <span class="{{ visit.intervention|status_class }}">{{ visit.intervention.get_status_display }}</span></p>
             <p class="hint">{{ visit.intervention.location.building.street_line }}</p>
             <ul class="people">
               {% for marker in visit.people %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}

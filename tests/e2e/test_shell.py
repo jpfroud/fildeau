@@ -59,7 +59,7 @@ def test_menu_search_and_account(page: Page, screen: str):
         page.get_by_label("Rechercher une intervention").fill("2026")
         page.keyboard.press("Enter")
         expect(page).to_have_url(re.compile(r"/suivi/\?etat=toutes&q=2026$"))
-        expect(page.get_by_role("heading", name="Suivi des interventions")).to_be_visible()
+        expect(page.get_by_role("heading", name="Suivi", exact=True)).to_be_visible()
         expect(page.get_by_label(_label("État"))).to_have_value("toutes")
 
     # Menu du compte : Échap le ferme et rend le focus à son bouton ; un clic à côté le ferme.

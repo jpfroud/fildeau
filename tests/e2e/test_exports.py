@@ -135,7 +135,7 @@ def test_the_month_to_invoice_and_the_report_are_exported(new_context, tmp_path)
     _tile(office, "À facturer")
     expect(_row(office, number)).to_contain_text("1 h 30")
     office.locator(".site-nav").get_by_role("link", name="Suivi", exact=True).click()
-    _checked(office, "Suivi des interventions")
+    _checked(office, "Suivi")
     first, last = _month()
     office.get_by_label(_label("État")).select_option("terminee")
     office.get_by_label(_label("Du")).fill(first)
@@ -195,7 +195,7 @@ def test_the_export_buttons_at_both_sizes(page: Page, screen: str, tmp_path):
     number = _new_request(page, token)
 
     page.goto(f"{BASE_URL}/suivi/?q={number}")
-    _checked(page, "Suivi des interventions")
+    _checked(page, "Suivi")
     for name in ("Exporter en tableur (.xlsx)", "Exporter en CSV"):
         expect(page.get_by_role("link", name=name, exact=True)).to_be_visible()
     _, content = _download(page, "Exporter en CSV", tmp_path)

@@ -3,12 +3,14 @@
 {% block content %}
   <h1>Planning</h1>
   {% include "interventions/planning/_tabs.html" %}
-  <nav class="week-nav" aria-label="Mois">
-    {% if month.previous %}<a href="{% url 'planning:month' %}?mois={{ month.previous|date:'Y-m' }}">← Mois précédent</a>{% endif %}
-    <strong>{{ month.label|capfirst }}</strong>
-    {% if month.next %}<a href="{% url 'planning:month' %}?mois={{ month.next|date:'Y-m' }}">Mois suivant →</a>{% endif %}
-    {% if not month.is_current %}<a href="{% url 'planning:month' %}">Mois en cours</a>{% endif %}
-  </nav>
+  <div class="week-head">
+    <nav class="week-nav" aria-label="Mois">
+      {% if month.previous %}<a class="week-step i-chevron-left" href="{% url 'planning:month' %}?mois={{ month.previous|date:'Y-m' }}"><span class="visually-hidden">Mois précédent</span></a>{% endif %}
+      <strong class="week-title">{{ month.label|capfirst }}</strong>
+      {% if month.next %}<a class="week-step i-chevron-right" href="{% url 'planning:month' %}?mois={{ month.next|date:'Y-m' }}"><span class="visually-hidden">Mois suivant</span></a>{% endif %}
+    </nav>
+    {% if not month.is_current %}<a class="today-link" href="{% url 'planning:month' %}">Mois en cours</a>{% endif %}
+  </div>
   <table class="month">
     <caption class="visually-hidden">{{ month.label|capfirst }} : qui intervient et qui est absent, jour par jour. Touchez un jour pour ses rendez-vous.</caption>
     <thead>

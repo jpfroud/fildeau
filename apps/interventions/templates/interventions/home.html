@@ -1,29 +1,71 @@
 {% extends "base.html" %}
-{% block title %}Accueil{% endblock %}
+{% block title %}{% if summary %}Tableau de bord{% else %}Accueil{% endif %}{% endblock %}
 {% block content %}
-  <h1>Bonjour {{ user.first_name|default:user.username }}</h1>
   {% if summary %}
-    <section aria-labelledby="resume">
-      <h2 id="resume" class="visually-hidden">Résumé</h2>
-      <ul class="summary">
-        <li><a class="tile" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
-        <li><a class="tile" href="{% url 'interventions:list' %}"><span class="count">{{ summary.urgentes }}</span> <span class="label">Urgentes</span></a></li>
-        <li><a class="tile" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Aujourd'hui</span></a></li>
-        <li><a class="tile" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
-        <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
-      </ul>
-    </section>
-    <div class="actions">
-      <a class="button" href="{% url 'interventions:create' %}">Nouvelle demande</a>
-      <a class="button secondary" href="{% url 'interventions:list' %}">Demandes</a>
-      <a class="button secondary" href="{% url 'billing:tracking' %}">Suivi</a>
-      <a class="button secondary" href="{% url 'directory:index' %}">Répertoire</a>
+    {# Tableau de bord du bureau (maquette M4, D-131) : chaque bloc à sa place de la maquette ; ceux des fonctions à venir (chantiers, documents, échéances) prendront les places libres (D-086). #}
+    <h1>Tableau de bord</h1>
+    <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
+    <div class="dashboard">
+      <section class="dash-tiles" aria-labelledby="resume">
+        <h2 id="resume" class="visually-hidden">Résumé</h2>
+        <ul class="summary">
+          <li><a class="tile" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Aujourd'hui</span></a></li>
+          <li><a class="tile" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
+          <li><a class="tile" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
+          <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+        </ul>
+      </section>
+      <section class="card dash-planning" aria-labelledby="planning-equipes">
+        <h2 id="planning-equipes">Planning des équipes</h2>
+        {% include "interventions/planning/_week.html" with dashboard=True %}
+      </section>
+      <section class="card dash-urgent" aria-labelledby="urgentes">
+        <h2 id="urgentes" class="card-title i-alert">Interventions urgentes ({{ summary.urgentes }})</h2>
+        {# Rang de chaque ligne : la description en bref et la rue, le rendez-vous ; le numéro pour les lecteurs d'écran. #}
+        {% if urgent %}
+          <ul class="dash-rows">
+            {% for line in urgent %}
+              <li>
+                <a class="dash-row dash-row--urgent i-file" href="{% url 'interventions:detail' line.intervention.number %}">
+                  <span class="dash-row-text"><span class="dash-row-title">{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}</span> <span class="dash-row-sub">{{ line.moment }}<span class="visually-hidden">, {{ line.intervention.number }}</span></span></span>
+                  <span class="badge urgent">Urgent</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+          {% if summary.urgentes > urgent|length %}<p class="dash-more"><a class="see-all" href="{% url 'interventions:list' %}">Voir tout<span class="visually-hidden"> : les demandes, urgentes d'abord</span></a></p>{% endif %}
+        {% else %}
+          <p class="hint">Aucune intervention urgente à traiter.</p>
+        {% endif %}
+      </section>
+      <div class="dash-bottom">
+        <section class="card dash-today" aria-labelledby="du-jour">
+          <div class="card-head">
+            <h2 id="du-jour" class="card-title i-wrench">Interventions du jour</h2>
+            <a class="see-all" href="{% url 'planning:day' %}">Voir tout<span class="visually-hidden"> : le planning du jour</span></a>
+          </div>
+          {% if today_lines %}
+            <ul class="dash-rows dash-rows--today">
+              {% for line in today_lines %}
+                {% with intervention=line.intervention %}
+                  <li>
+                    <a class="dash-row i-pin" href="{% url 'interventions:detail' intervention.number %}">
+                      <span class="dash-row-title">{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span>
+                      <span class="dash-row-when">{{ line.when|capfirst }}</span>
+                      <span class="state-dot state-dot--{{ line.tone }}"><span class="visually-hidden">{{ intervention.number }}, {{ intervention.get_status_display }}{% if intervention.is_urgent %}, urgente{% endif %}</span></span>
+                    </a>
+                  </li>
+                {% endwith %}
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="hint">Aucune intervention au planning aujourd'hui.</p>
+          {% endif %}
+        </section>
+      </div>
     </div>
-    <section aria-labelledby="semaine">
-      <h2 id="semaine">Planning de la semaine</h2>
-      {% include "interventions/planning/_week.html" %}
-    </section>
   {% elif field_lists %}
+    <h1>Bonjour {{ user.first_name|default:user.username }}</h1>
     {# Accueil du technicien (maquette « Noir Premium » choisie) : ses chiffres du jour, puis son planning. #}
     <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
     <ul class="mini-tiles" aria-label="Mes chiffres du jour">
@@ -37,15 +79,8 @@
       {% include "interventions/field/_lists.html" with heading="h3" %}
     </section>
   {% else %}
+    <h1>Bonjour {{ user.first_name|default:user.username }}</h1>
     <p>Vous êtes connecté avec le rôle <strong>{{ user.get_role_display }}</strong>.</p>
-  {% endif %}
-  {% if user.role == "direction" %}
-    <div class="actions">
-      <a class="button secondary" href="{% url 'accounts:list' %}">Gérer les comptes</a>
-      <a class="button secondary" href="{% url 'site_settings' %}">Réglages de l'entreprise</a>
-    </div>
-  {% endif %}
-  {% if not field_lists %}
     <p><a href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></p>
   {% endif %}
 {% endblock %}

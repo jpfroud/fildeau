@@ -65,7 +65,8 @@ def _login(page: Page, username: str) -> None:
     page.get_by_label(_label("Identifiant")).fill(username)
     page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
     page.get_by_role("button", name="Se connecter").click()
-    expect(page.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
 
 
 def _logout(page: Page) -> None:

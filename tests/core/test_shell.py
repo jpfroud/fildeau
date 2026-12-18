@@ -8,6 +8,7 @@ import re
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.urls import reverse
 
@@ -213,3 +214,27 @@ def test_initials():
     assert initials(Person("Noé")) == "N"
     assert initials(Person(username="bureau.demo")) == "BU"
     assert initials(Person()) == "?"
+
+
+# --- Pages d'erreur dans le look (D-133) -------------------------------------------------------
+
+
+def test_not_found_and_refused_pages_are_cards_in_the_shell(login_client, bureau, technicien):
+    missing = login_client(bureau).get("/page-inexistante/")
+    assert missing.status_code == 404
+    page = missing.content.decode()
+    assert "<h1>Page introuvable</h1>" in page
+    assert 'class="card notice-card"' in page
+    assert 'class="site-nav"' in page
+    refused = login_client(technicien).get(reverse("billing:tracking"))
+    assert refused.status_code == 403
+    page = refused.content.decode()
+    assert "<h1>Accès refusé</h1>" in page
+    assert 'class="card notice-card"' in page
+
+
+def test_server_error_page_renders_without_context():
+    page = render_to_string("500.html")
+    assert "<h1>Une erreur est survenue</h1>" in page
+    assert 'rel="stylesheet"' in page
+    assert 'class="page signed-out"' in page

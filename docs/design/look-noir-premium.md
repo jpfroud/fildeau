@@ -123,12 +123,12 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Tuile d'accès | `.quick-tiles a.quick-tile.i-*` | raccourcis (icône cyan et libellé) |
 | Ligne de liste | `.rows > li`, `.row-link.i-*` | lignes à chevron, au style de la rubrique Employés |
 | Pastille d'état | `.status.status--ok`, `--warn`, `--late`, `--live`, `--off` | point de couleur et libellé ; la teinte d'un statut vient des filtres `status_class` (bureau) et `field_status_class` (terrain, facturation vue comme « Terminée ») de `{% load intervention_ui %}` (D-087) |
-| Badge | `.badge.urgent`, `.badge.state` | « Urgent » rouge ; état en contour |
+| Badge | `.badge.urgent` | « Urgent » rouge (l'état est toujours une pastille `.status`) |
 | Boutons | `.button` (principal), `.secondary`, `.call` (vert), `.danger`, `.cta` (pilule pleine largeur) | une seule action principale par écran |
 | Champs | `input`, `select`, `textarea` | fond profond, bordure cyan, 48 px |
 | Tableau | `.table-wrap > table` | en-têtes discrets, lignes séparées |
-| Onglets de page | `.tabs` (`aria-current`) | Mois, Semaine, Jour, Absences |
-| Planning | `table.planning`, `.entry` | barres bleues ; cartes au téléphone |
+| Onglets de page | `.tabs` (`aria-current`) | Mois, Semaine, Jour, Absences, en sélecteur arrondi (D-134) |
+| Planning | `table.planning` ; mois et jour : `.entry` | barres bleues ; cartes au téléphone |
 | Messages | `ul.messages`, `.notice`, `div.errors`, `.send-error` | retours après envoi |
 | Carte d'un travail (M1) | `.job-card`, `.job-title` (carré d'icône, titre, badge), `.job-meta` (pastille, `.slot`), `.job-note`, `.job-people`, `.route-row.i-pin` | en tête d'une fiche ; l'adresse est une ligne à chevron qui ouvre l'itinéraire |
 | Carte d'information | `section.info-card.i-*`, `.info-body`, `h2.info-label` | contact (avec `.button.call`), description : icône à gauche, étiquette, texte |
@@ -137,15 +137,21 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Récapitulatif (M2) | `section.recap-card`, `.recap-place`, `.recap-title`, `.recap-address`, `.duration` (`.duration-label`, `.duration-value`), `.report-box`, `h2.card-title.i-*` | fin d'intervention : lieu, durée saisie, texte du compte rendu |
 | Barre d'action du téléphone | `div.field-actions` avec un `.cta.i-*` | bouton principal collé au-dessus des onglets |
 | Titre avec icône | `.page-head` (`.back`, `h1.i-*`) | pages de saisie du terrain |
+| Tableau de bord (M4) | `.dashboard`, `.dash-tiles`, `.dash-planning` (requête de conteneur), `.dash-urgent`, `.dash-today`, `.dash-rows`, `a.dash-row` (`--urgent`), `.state-dot--done`, `--urgent`, `--live`, `--later`, `--todo` | accueil du bureau (D-131) ; la pastille d'état porte le statut en toutes lettres pour les lecteurs d'écran |
+| Rangées de liste (M5) | `table.row-table` (`td.number`, `.row-lead`, `.row-name`, `.row-place`, `.row-street`, `.clamp-2`, `td.row-end`, `td.row-action`, `td.row-when`), `.row-icon.i-*`, `a.row-go` ; `ul.row-list a.row-card` | listes du bureau (D-132) ; le chevron ne sert qu'à la souris ; inclusions `_row_icon.html` et `_row_go.html` |
+| En-tête de liste | `.list-bar` (`.list-bar--phone` : au téléphone seulement), `.list-head`, `form.filters`, `.list-search` | actions, compte et filtres au-dessus d'une liste |
+| Navigation de période | `.week-head`, `nav.week-nav`, `.week-step.i-chevron-left` / `-right`, `.week-title` (`.week-title-lead`), `.segmented`, `.today-link` | semaine, mois et jour (D-134) |
+| Barres du planning | `td.lane.days-N.today-K`, `ul.bars > li.bar.at-N.span-N` (`--before`, `--after`, `--urgent`), `a.bar-link`, `.bar-place`, `.bar-meta`, `.planning--compact` | planning de la semaine, page et tableau de bord (D-130) |
+| Carte d'erreur | `.card.notice-card` avec `.row-icon.i-*` | pages d'erreur (D-133) |
 
-Avec les écrans du bureau (PR suivante) : tableau de bord, listes en lignes, barres de la semaine. Plus tard, avec leur lot : vraies vignettes de photos, signature, chantiers (barres vertes), documents récents.
+Plus tard, avec leur lot : vraies vignettes de photos, signature, chantiers (barres vertes), documents récents.
 
 ## Écrans et maquettes
 
 - **M1** → fiche du technicien (`field/detail`) : bouton retour et titre, carte du titre avec carré d'icône, pastille d'état, créneau, adresse et itinéraire, carte du contact avec « Appeler », description, photos, gros bouton « Démarrer l'intervention ».
 - **M2** → fin d'intervention et compte rendu (`field/end`, `field/report`), autant que les fonctions actuelles le permettent (pas de dictée ni de signature en V1 : aucun bouton factice).
-- **M4** → accueil du bureau : titre, date, tuiles de chiffres clés réels, planning des équipes de la semaine, interventions du jour ; aucune tuile pour une fonction qui n'existe pas (chantiers, documents).
-- **M5** → menu final (ordre et icônes) et style des listes (lignes, pastilles d'état, tuiles d'accès).
+- **M4** → tableau de bord du bureau (D-131) : titre, date, quatre tuiles de chiffres réels, planning des équipes de la semaine en barres, interventions urgentes, interventions du jour ; aucune carte pour une fonction qui n'existe pas (chantiers, documents). Les barres et le sélecteur de la maquette servent aussi à la page Planning (D-130, D-134).
+- **M5** → menu final (ordre et icônes) et style de toutes les listes du bureau (D-132) : rangées arrondies, icône ronde, pastilles d'état, chevron ; formulaires et pages d'erreur en cartes (D-133).
 - **s1-07** → accueil du technicien au téléphone, au style de M1 et M2 : chiffres du jour réels, « Aujourd'hui » et « À venir », interventions du jour en cartes avec heure et pastille d'état, onglets en bas.
 - **M3** (s1-10) et **s1-14** → plus tard, avec les lots des chantiers et des employés ; en cas de différence, M1, M2, M4 et M5 l'emportent.
 

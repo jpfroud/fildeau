@@ -1,13 +1,22 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Erreur · Fildeau</title>
+  {# Rendue sans contexte ni base de données : seulement la feuille de style du site (D-133). #}
+  <link rel="stylesheet" href="{% static 'core/site.css' %}">
 </head>
 <body>
-  <h1>Une erreur est survenue</h1>
-  <p>Réessayez dans un instant. Si le problème persiste, prévenez la direction.</p>
-  <p><a href="/">Retour à l'accueil</a></p>
+  <div class="page signed-out">
+    <header class="site-header">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Fildeau</span></span>
+    </header>
+    <main id="contenu" class="content">
+      <h1>Une erreur est survenue</h1>
+      <p>Réessayez dans un instant. Si le problème persiste, prévenez la direction.</p>
+      <p><a class="button secondary" href="/">Retour à l'accueil</a></p>
+    </main>
+  </div>
 </body>
 </html>

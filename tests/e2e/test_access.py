@@ -12,7 +12,7 @@ import secrets
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.shell import logout
+from tests.e2e.shell import logout, menu
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -71,8 +71,10 @@ def test_account_lifecycle(page: Page, screen: str):
 
     # La Direction crée un compte technicien avec un mot de passe provisoire.
     _login(page, "direction.demo", DEMO_PASSWORD)
-    expect(page.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
-    page.get_by_role("link", name="Gérer les comptes").click()
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
+    # Les comptes sont dans le menu (D-131) ; le tableau de bord n'a plus de raccourcis.
+    menu(page).get_by_role("link", name="Comptes", exact=True).click()
     page.get_by_role("link", name="Créer un compte").click()
     username = f"e2e.{screen}.{secrets.token_hex(3)}"
     provisional = f"Provisoire-{secrets.token_hex(6)}!"

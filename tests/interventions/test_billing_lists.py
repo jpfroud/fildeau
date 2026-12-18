@@ -19,7 +19,11 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 MONDAY = date(2026, 12, 14)
-ROW_NUMBER = re.compile(r'<td class="number"><a href="[^"]+">(\d{4}-\d{4,})</a>')
+# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132).
+ROW_NUMBER = re.compile(
+    r'<td class="number">(?:<span class="row-icon [^"]+" aria-hidden="true"></span>)?'
+    r'<a href="[^"]+">(\d{4}-\d{4,})</a>'
+)
 
 
 @pytest.fixture

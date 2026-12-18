@@ -6,7 +6,7 @@
   {% if rows %}
     <p class="hint">Les urgentes d'abord, puis les plus anciennes.</p>
     <div class="table-wrap">
-      <table>
+      <table class="row-table">
         <thead>
           <tr>
             <th scope="col">Numéro</th>
@@ -20,12 +20,12 @@
         <tbody>
           {% for intervention, total in rows %}
             <tr>
-              <td class="number"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+              <td class="number">{% include "interventions/_row_icon.html" %}<a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
               <td>{{ intervention.intervention_date|date:"d.m.Y" }}</td>
               <td>{{ intervention.requester.name }}</td>
               <td>{{ intervention.bill_to.name }}</td>
               <td>{{ intervention.location.building.street_line }}<br><span class="hint">{{ intervention.location.place }}</span></td>
-              <td>{{ total|default:"Aucune heure" }}</td>
+              <td class="row-end">{{ total|default:"Aucune heure" }}{% include "interventions/_row_go.html" %}</td>
             </tr>
           {% endfor %}
         </tbody>

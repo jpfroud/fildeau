@@ -58,7 +58,8 @@ def _login(page: Page, username: str) -> None:
     page.get_by_label(_label("Identifiant")).fill(username)
     page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
     page.get_by_role("button", name="Se connecter").click()
-    expect(page.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
 
 
 def _logout(page: Page) -> None:
@@ -158,7 +159,9 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     page.get_by_role("navigation", name="Vues du planning").get_by_role(
         "link", name="Semaine", exact=True
     ).click()
-    expect(page.locator(".planning").get_by_role("link", name=first, exact=True)).to_have_count(2)
+    # Toute la barre est le lien (D-130) : la rue, puis le numéro et le créneau.
+    bars = page.locator(".planning").get_by_role("link", name=re.compile(re.escape(first)))
+    expect(bars).to_have_count(2)
     assert _no_horizontal_scroll(page)
     _accessible(page)
     _logout(page)

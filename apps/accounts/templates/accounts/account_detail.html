@@ -3,9 +3,9 @@
 {% block content %}
   <p><a href="{% url 'accounts:list' %}">← Tous les comptes</a></p>
   <h1>{{ account.display_name }}</h1>
-  <p>Identifiant : <strong>{{ account.username }}</strong> · {{ account.is_active|yesno:"Actif,Désactivé" }}</p>
+  <p>Identifiant : <strong>{{ account.username }}</strong> · <span class="status {{ account.is_active|yesno:'status--ok,status--off' }}">{{ account.is_active|yesno:"Actif,Désactivé" }}</span></p>
 
-  <form method="post" class="stack" novalidate>
+  <form method="post" class="stack card" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
     <button type="submit">Enregistrer</button>

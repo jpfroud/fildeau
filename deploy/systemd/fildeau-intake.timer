@@ -1,0 +1,12 @@
+[Unit]
+Description=Fildeau : relève de la boîte des bons toutes les 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+# Pas tous les serveurs à la même seconde chez le fournisseur de la boîte.
+RandomizedDelaySec=30
+# Serveur arrêté : pas de rattrapage, la relève suivante reprend les e-mails nouveaux.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

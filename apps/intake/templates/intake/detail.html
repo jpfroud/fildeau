@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ order.title }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'intake:inbox' %}">← Bons reçus</a></p>
+  <h1 class="page-title {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %} intake-title">{{ order.title }}</h1>
+  <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span> · reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %} · traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
+
+  {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}
+  {% if order.is_open %}
+    <div class="actions">
+      {% if order.has_file %}
+        <a class="button" href="{% url 'intake:create_request' order.pk %}">Créer la demande</a>
+        <a class="button secondary" href="{% url 'intake:attach' order.pk %}">Rattacher à une demande</a>
+      {% endif %}
+      <a class="button secondary" href="{% url 'intake:dismiss' order.pk %}">Classer sans suite</a>
+    </div>
+  {% elif order.status == "sans_suite" %}
+    <form method="post" action="{% url 'intake:restore' order.pk %}" class="actions">
+      {% csrf_token %}
+      <button type="submit" class="secondary">Remettre à traiter</button>
+    </form>
+  {% elif order.intervention %}
+    <div class="actions"><a class="button" href="{% url 'interventions:detail' order.intervention.number %}">Voir la demande {{ order.intervention.number }}</a></div>
+  {% endif %}
+
+  {% if duplicate %}
+    <div class="notice" role="note"><p>Ce fichier a déjà été reçu le {{ duplicate.received_at|date:"d.m.Y à H:i" }} : <a href="{% url 'intake:detail' duplicate.pk %}">voir ce bon</a> ({{ duplicate.get_status_display|lower }}).</p></div>
+  {% endif %}
+  {% if order.problem %}
+    <div class="notice" role="note">
+      <p><strong>{{ order.get_problem_display }}.</strong>
+        {% if order.problem == "heic" %}Demandez à l'expéditeur de l'envoyer en JPEG ou en PDF, ou déposez une capture de la photo.
+        {% elif order.problem == "too_large" or order.problem == "message_too_large" %}Demandez à l'expéditeur un fichier plus léger, ou déposez le bon à la main.
+        {% elif order.problem == "too_many" %}Les 10 premières sont des bons à traiter ; déposez les suivantes à la main.
+        {% elif order.problem == "unreadable_message" %}Lisez cet e-mail dans la boîte des bons et déposez son bon à la main.
+        {% elif order.problem == "unsupported" %}Fildeau lit les PDF et les photos JPEG, PNG ou WebP : déposez le bon à la main dans l'un de ces formats.
+        {% else %}Si l'expéditeur voulait envoyer un bon, demandez-le lui à nouveau.{% endif %}
+      </p>
+    </div>
+  {% endif %}
+
+  {% if order.has_file %}
+    <div class="card intake-file">
+      {% if order.is_photo %}
+        <img class="intake-photo" src="{% url 'intake:file' order.pk %}" alt="Photo du bon {{ order.title }}">
+      {% endif %}
+      <p><a class="button secondary" href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">{% if order.is_pdf %}Ouvrir le PDF{% else %}Ouvrir la photo{% endif %}<span class="visually-hidden"> (nouvel onglet)</span></a> <span class="hint">{{ order.original_name }} · {{ order.size|filesizeformat }}</span></p>
+    </div>
+  {% elif order.attachment %}
+    <p class="hint">Le fichier est maintenant la pièce jointe « Bon de travail » de la demande {{ order.intervention.number }}.</p>
+  {% endif %}
+
+  <dl class="details intake-facts">
+    <dt>Provenance</dt>
+    <dd>{% if order.source == "email" %}E-mail de {{ order.sender_name|default:order.sender|default:"expéditeur inconnu" }}{% if order.sender_name and order.sender %} <span class="hint">· {{ order.sender }}</span>{% endif %}{% else %}Déposé par {{ order.uploaded_by.display_name }}{% endif %}</dd>
+    {% if order.source == "email" %}
+      <dt>Objet</dt>
+      <dd>{{ order.subject|default:"(sans objet)" }}</dd>
+      <dt>Envoyé le</dt>
+      <dd>{{ order.sent_at|date:"d.m.Y à H:i"|default:"Date inconnue" }}</dd>
+    {% endif %}
+    {% if order.is_pdf %}
+      <dt>Lecture du PDF</dt>
+      <dd>{{ order.get_reading_display }}{% if order.reading == "no_text" %} <span class="hint">· rien n'est proposé : lisez le bon</span>{% endif %}</dd>
+    {% endif %}
+    {% if order.is_open %}
+      <dt>Régie proposée</dt>
+      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a> <span class="hint">· {{ order.get_proposed_from_display }}</span>{% else %}Aucune{% endif %}</dd>
+      <dt>Adresse proposée</dt>
+      <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a> <span class="hint">· immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }} <span class="hint">· nouvel immeuble</span>{% else %}Aucune{% endif %}</dd>
+      <dt>Référence du bon</dt>
+      <dd>{{ order.proposed_reference|default:"Aucune" }}</dd>
+    {% endif %}
+    {% if order.status == "sans_suite" %}
+      <dt>Motif</dt>
+      <dd>{{ order.dismiss_reason }}</dd>
+    {% endif %}
+  </dl>
+{% endblock %}

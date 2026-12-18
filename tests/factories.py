@@ -72,6 +72,25 @@ def force_status(intervention_, status: str, **extra) -> None:
     Intervention.objects.filter(pk=intervention_.pk).update(status=status, **fields | extra)
 
 
+def received_order(*, source="email", status="a_traiter", **extra):
+    """Bon reçu posé directement en base (spec 009), avec ce que ses contraintes exigent :
+    une date de traitement hors de « À traiter », une demande pour « Demande créée » et
+    « Rattaché », un motif pour « Sans suite ». Sans fichier : les tests qui en ont besoin
+    passent par le service ou le dépôt."""
+    from django.utils import timezone
+
+    from apps.intake.models import ReceivedOrder
+
+    fields = {"subject": "Bon de travail fictif", "sender": "bons@regie-fictive.test"}
+    if source == "depot":
+        fields = {"original_name": "bon-fictif.pdf"}
+    if status != "a_traiter":
+        fields["processed_at"] = timezone.now()
+    if status == "sans_suite":
+        fields["dismiss_reason"] = "Motif fictif"
+    return ReceivedOrder.objects.create(source=source, status=status, **fields | extra)
+
+
 def planned(
     actor,
     workers,

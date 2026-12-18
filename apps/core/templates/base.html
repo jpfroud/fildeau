@@ -39,7 +39,7 @@
         <button type="button" class="nav-close" popovertarget="site-nav" popovertargetaction="hide" aria-label="Fermer le menu"><span class="nav-close-icon" aria-hidden="true"></span></button>
         {% if user.is_office %}
           <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Tableau de bord</a>
-          <a class="nav-link nav-link--two i-clipboard" href="{% url 'interventions:list' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie / Demandes</span>{% if nav_to_plan %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_to_plan }}<span class="visually-hidden"> à planifier)</span></span>{% endif %}</a>
+          <a class="nav-link nav-link--two i-clipboard" href="{% url 'intake:inbox' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie / Demandes</span>{% if nav_orders %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_orders }}<span class="visually-hidden"> à traiter)</span></span>{% endif %}</a>
           <a class="nav-link i-wrench" href="{% url 'billing:tracking' %}"{% if section == "interventions" %} aria-current="page"{% endif %}>Interventions</a>
           <a class="nav-link i-helmet" href="{% url 'soon:chantiers' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
           <a class="nav-link i-calendar" href="{% url 'planning:month' %}"{% if section == "planning" and current != "field:planning" and current != "field:week" %} aria-current="page"{% endif %}>Planning</a>

@@ -7,6 +7,8 @@ description coupée à 80 caractères ; le tableau de bord coupe le titre plus c
 from datetime import date
 
 import pytest
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.interventions import planning
 from apps.interventions.models import Intervention, Priority
@@ -46,6 +48,25 @@ def test_title_without_subject_is_the_start_of_the_description(bureau):
     item.refresh_from_db()
     assert item.subject == ""
     assert item.title == headline(LONG)
+
+
+def test_the_phone_card_and_fiche_show_the_subject_when_given(login_client, bureau, technicien):
+    """Cartes et fiche du téléphone (C2, D-146) : le titre, donc l'objet quand il est donné."""
+    job = factories.planned(bureau, [technicien], timezone.localdate(), description=LONG)
+    Intervention.objects.filter(pk=job.pk).update(subject="Chauffe-eau à remplacer")
+    field = login_client(technicien)
+    home = field.get(reverse("home")).content.decode()
+    assert '<span class="job-subject">Chauffe-eau à remplacer<span class="visually-hidden">' in home
+    assert "Remplacement du chauffe-eau" not in home
+    fiche = field.get(reverse("field:detail", args=[job.number])).content.decode()
+    assert '<h2 id="objet">Chauffe-eau à remplacer</h2>' in fiche
+
+
+def test_the_title_keeps_abbreviations_whole():
+    """Fin de phrase reprise de C2 : « M. » et « App. 21 » ne coupent pas, « d'eau. » oui."""
+    assert headline("Appeler M. Dupont avant. Code au dos.") == "Appeler M. Dupont avant"
+    assert headline("Logement App. 21 : fuite") == "Logement App. 21 : fuite"
+    assert headline("Fuite d'eau. Le locataire a coupé l'eau.") == "Fuite d'eau"
 
 
 def test_dashboard_label_is_the_title_cut_short(bureau):

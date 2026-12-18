@@ -109,7 +109,7 @@ def test_the_page_shows_the_summary_the_choices_and_one_button(field, planned, t
     assert response.status_code == 200
     assert '<h1 class="i-report">Rapport d\'intervention</h1>' in page
     assert f"{technicien.display_name} · " in page and "1 h 30" in page
-    assert "2 pce · Joint" in page
+    assert "Joint × 2" in page
     assert _hidden(page, "shown") == response.context["summary"].fingerprint()
     for value in ("terminee", "a_poursuivre"):
         assert f'name="outcome" value="{value}"' in page

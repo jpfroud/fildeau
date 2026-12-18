@@ -7,14 +7,15 @@ sans mise en cache et avec le type reconnu à l'envoi (jamais deviné par le nav
 """
 
 from django.contrib import messages
+from django.core.cache import caches
 from django.core.exceptions import ValidationError
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
 
-from . import attachments, services
+from . import attachments, photos, services
 from .forms import LaterWorkOrderForm
 from .models import AttachmentKind
 from .views import detail_page, visible_intervention, with_attachments
@@ -62,6 +63,29 @@ def serve(request, pk):
     response = FileResponse(
         handle, content_type=attachment.content_type, filename=attachment.original_name
     )
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@access_policy("office_or_field")
+@require_GET
+def thumb(request, pk):
+    """Vignette d'une photo du terrain (D-147) : mêmes droits que le fichier lui-même. Faite
+    une fois par le serveur puis gardée en mémoire ; la clé porte l'empreinte du fichier."""
+    attachment = _attachment(request, pk)
+    if attachment.is_removed or not attachment.has_thumbnail:
+        raise Http404
+    cache = caches["vignettes"]
+    key = f"vignette:{attachment.pk}:{attachment.sha256}"
+    content = cache.get(key)
+    if content is None:
+        try:
+            content = photos.thumbnail(attachment.file)
+        except photos.ThumbnailError:
+            raise Http404 from None
+        cache.set(key, content)
+    response = HttpResponse(content, content_type=photos.JPEG)
     response["Cache-Control"] = "no-store"
     response["X-Content-Type-Options"] = "nosniff"
     return response

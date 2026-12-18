@@ -1,12 +1,26 @@
 """Règles de texte communes aux modèles et aux écrans (aucune importation du projet).
 
-``headline`` donne le titre d'une intervention sans objet (D-190, R6) et les libellés courts du
-tableau de bord (M4) : une seule règle, à deux longueurs.
+``headline`` donne le titre d'une intervention sans objet (D-190, R6), donc celui des cartes et
+de la fiche du téléphone (D-146), et les libellés courts du tableau de bord (M4) : une seule
+règle, à deux longueurs.
 """
 
 import re
 
 TITLE_CHARS = 80
+
+# Fin de la première phrase (D-146, D-190) : « . », « ! » ou « ? » (espace française admise), puis
+# un espace et une majuscule ; jamais après une abréviation, mot de trois lettres au plus qui
+# commence par une majuscule (« M. Dupont », « Mme. Favre ») ; « App. 21 » ne coupe pas non plus.
+_SENTENCE_END = re.compile(r"[ \u00a0\u202f]?[.!?](?=\s+[A-ZÀ-ÖØ-Þ])")
+_ABBREVIATION = re.compile(r"(?<!\w)(?:[A-ZÀ-ÖØ-Þ]\w{0,2}|Mlle)$")
+
+
+def _first_sentence(line: str) -> str:
+    for end in _SENTENCE_END.finditer(line):
+        if not _ABBREVIATION.search(line, 0, end.start()):
+            return line[: end.start()]
+    return line
 
 
 def headline(text: str, limit: int = TITLE_CHARS) -> str:
@@ -16,13 +30,20 @@ def headline(text: str, limit: int = TITLE_CHARS) -> str:
     caractères, avec « … » quand elle est coupée.
     """
     first = next((line.strip() for line in text.splitlines() if line.strip()), "")
-    first = re.split(r"(?<=[.!?])\s", first, maxsplit=1)[0].rstrip(".!?;:, ")
+    first = _first_sentence(first).rstrip(".!?;:, ")
     if len(first) <= limit:
         return first
     # Espace cherché jusqu'à ``limit`` compris : un mot qui finit juste à la limite reste entier.
     space = first.rfind(" ", 0, limit + 1)
     head = first[:space] if space > limit // 2 else first[:limit]
     return head.rstrip(" ,;:–-") + "…"
+
+
+def used_label(label: str, quantity: str, unit: str) -> str:
+    """Ligne de matériel du rapport (s1-09, D-148) : « Joint 40 mm × 2 » ; l'unité sauf la
+    pièce : « Tube × 3 m ». ``quantity`` est déjà écrite (« 1,5 »)."""
+    shown_unit = "" if unit == "pce" else f" {unit}"
+    return f"{label} × {quantity}{shown_unit}"
 
 
 def squeeze(value) -> str:

@@ -13,7 +13,7 @@
     </section>
   {% endif %}
   <form method="post" action="{% url 'field:report' intervention.number %}" class="request-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
-    {% csrf_token %}
+    {% csrf_token %}{% include "interventions/field/_return.html" %}
     {% if not conflict %}{% include "interventions/field/_errors.html" %}{% endif %}
     {{ form.token }}{{ form.base }}
     <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>

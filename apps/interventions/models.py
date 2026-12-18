@@ -11,7 +11,7 @@ from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
 from .appointments import Appointment, AppointmentSlot, long_date
-from .text import headline
+from .text import headline, used_label
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 MAX_SUBJECT = 80
@@ -324,6 +324,18 @@ class Intervention(models.Model):
         return self.get_status_display()
 
     @property
+    def field_label(self) -> str:
+        """Pastille des écrans du téléphone : « À réaliser » pour une intervention planifiée,
+        comme la fiche de la maquette (s1-08, D-148) ; sinon le statut du terrain."""
+        if self.status == Status.PLANIFIEE:
+            return "À réaliser"
+        return self.field_status_display
+
+    # Nature : toutes sont des dépannages jusqu'aux chantiers (F5) ; pastille des cartes et
+    # titre de la fiche du téléphone (D-146), début des barres du planning (D-137).
+    kind_label = "Dépannage"
+
+    @property
     def bill_to(self) -> Requester:
         """Destinataire de la facture : le demandeur par défaut (US2-3)."""
         return self.invoice_recipient or self.requester
@@ -452,6 +464,12 @@ class Attachment(models.Model):
     @property
     def is_removed(self) -> bool:
         return self.removed_at is not None
+
+    @property
+    def has_thumbnail(self) -> bool:
+        """Photo du terrain, réduite en JPEG à l'envoi : le serveur en tire une vignette
+        (D-147). Les autres pièces gardent leur tuile à icône."""
+        return self.kind == AttachmentKind.PHOTO and self.content_type == "image/jpeg"
 
 
 class Assignment(models.Model):
@@ -676,6 +694,12 @@ class MaterialLine(models.Model):
     @property
     def is_removed(self) -> bool:
         return self.removed_at is not None
+
+    @property
+    def used_label(self) -> str:
+        """Ligne du rapport (s1-09) : « Joint 40 mm × 2 » ; l'unité sauf la pièce : « Tube × 3 m »
+        (D-148)."""
+        return used_label(self.label, self.quantity_display, self.unit)
 
     @property
     def quantity_display(self) -> str:

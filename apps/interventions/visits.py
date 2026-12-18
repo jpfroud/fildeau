@@ -38,6 +38,7 @@ from .models import (
     duration_label,
 )
 from .planning import name_order
+from .text import used_label
 
 VERSION = 1
 OUTCOME_LINES = {
@@ -118,6 +119,11 @@ class MaterialRow:
 
     def __str__(self) -> str:
         return f"{self.quantity} {self.unit} · {self.label}"
+
+    @property
+    def used_label(self) -> str:
+        """Ligne du rapport au téléphone (s1-09) : « Joint × 2 », comme le matériel noté."""
+        return used_label(self.label, self.quantity, self.unit)
 
 
 @dataclass(frozen=True)

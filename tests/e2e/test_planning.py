@@ -167,9 +167,10 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
 
     # Le second technicien la trouve dans « Mon planning », avec le plan mais sans le bon.
     _login(page, "technicien2.demo")
-    expect(page.get_by_role("heading", name="Mon planning")).to_be_visible()
+    expect(page.get_by_role("heading", name="Mes interventions du jour")).to_be_visible()
     page.get_by_role("link", name=re.compile(re.escape(first))).first.click()
-    expect(page.get_by_role("heading", name=re.compile(rf"^Intervention {first}"))).to_be_visible()
+    heading = re.compile(rf"^Dépannage, intervention {re.escape(first)}$")
+    expect(page.get_by_role("heading", name=heading)).to_be_visible()
     detail_url = page.url
     expect(page.get_by_role("link", name=drawing.name)).to_be_visible()
     expect(page.get_by_text(work_order.name)).to_have_count(0)
@@ -190,7 +191,8 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     assert response is not None and response.status == 404
     _logout(page)
     _login(page, "technicien.demo")
-    page.get_by_role("link", name=re.compile(rf"^Après-midi · {re.escape(first)}")).click()
+    card = re.compile(rf"^Dépannage Après-midi .*, intervention {re.escape(first)}\b")
+    page.get_by_role("link", name=card).click()
     # Créneau court à l'écran, rendez-vous complet pour les lecteurs d'écran (D-087).
     expect(page.locator(".slot")).to_contain_text("l'après-midi")
     expect(page.get_by_text(f"Robinet {token} qui fuit.")).to_be_visible()

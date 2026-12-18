@@ -316,7 +316,7 @@ def test_field_worker_home_shows_no_dashboard_and_no_billing(login_client, burea
     invoiced = factories.planned(bureau, [technicien], planning.today(), priority=Priority.URGENT)
     factories.force_status(invoiced, Status.FACTUREE)
     page = login_client(technicien).get("/").content.decode()
-    assert "Mon planning" in page
+    assert "Mes interventions du jour" in page
     for absent in (
         "Tableau de bord</h1>",
         'id="urgentes"',

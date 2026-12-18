@@ -15,7 +15,7 @@
 ## Phase 1: Setup
 
 - [x] T001 Relire `apps/interventions/fieldwork.py`, `views_field.py`, `forms_field.py`, `corrections.py`, `views.py` (fiche), `planning.py` (`headline`), `apps/exports/report.py`, `pdf.py`, `spreadsheet.py`, `apps/core/policies.py`, `tests/test_access_inventory.py`, `tests/test_boundaries.py`, `seed_demo` et les E2E du terrain ; aucun fichier modifié
-- [ ] T002 Fusions, une vérification chacune, sans boucle : `origin/main` dès la fusion de la PR 28 (T1) ; C1 (PR 30 ou `origin/001-v1-intervention-complete`) avant les écrans du bureau ; C2 avant l'ajustement des écrans du téléphone (Phase 8) — Fait pour T1 (PR 28) et C1 (PR 30) : `origin/main` fusionnée (`ab4baf5`). C2 (PR 31) pas encore fusionnée au 18.12.2026 : Phase 8 en attente.
+- [x] T002 Fusions, une vérification chacune, sans boucle : `origin/main` dès la fusion de la PR 28 (T1) ; C1 (PR 30 ou `origin/001-v1-intervention-complete`) avant les écrans du bureau ; C2 avant l'ajustement des écrans du téléphone (Phase 8) — Fait pour T1 (PR 28) et C1 (PR 30) : `origin/main` fusionnée (`ab4baf5`). C2 (PR 31) fusionnée le 18.12.2026 (`5710c92`), puis `origin/main` fusionnée dans F1 : un seul titre (l'objet, sinon le début de la description, cartes et fiche du téléphone comprises), habillage du rapport de C2 passé sur l'écran du passage.
 
 ## Phase 2: Foundational (bloque toutes les stories)
 
@@ -84,7 +84,7 @@
 
 ## Phase 8: Téléphone après C2, accueil
 
-- [ ] T026 Après la fusion de C2 (`origin/main`) : `field/visit.html` ajusté à la structure s1-09, retouches de la fiche, des photos, du compte rendu et des messages de retrait dans les gabarits de C2, `field/end.html` retiré ; planches à côté de s1-09 et s1-08 (outillage du look, hors du dépôt) ; C2 en retard : une question à la session principale (revue T18)
+- [ ] T026 Après la fusion de C2 (`origin/main`) : `field/visit.html` ajusté à la structure s1-09 (fait à la fusion de C2 : sections, vignettes et corbeille, « Modifier » et matériel avec retour au rapport ; `field/end.html` retiré ; restent le réglage fin et les planches, PR suivante), retouches de la fiche, des photos, du compte rendu et des messages de retrait dans les gabarits de C2, `field/end.html` retiré ; planches à côté de s1-09 et s1-08 (outillage du look, hors du dépôt) ; C2 en retard : une question à la session principale (revue T18)
 - [ ] T027 Accueil au téléphone (D-119) : blocs produits côté serveur selon le rôle ; tests négatifs du technicien (aucun bloc du bureau)
 
 ## Phase 9: Polish & Cross-Cutting Concerns

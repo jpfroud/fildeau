@@ -51,6 +51,14 @@ def section_tab(page: Page, section: str, tab: str, heading: str | None = None) 
 
 
 def logout(page: Page) -> None:
-    page.locator(".account-chip").click()
-    page.locator(".account-panel").get_by_role("button", name="Se déconnecter").click()
+    """Se déconnecter : par le menu du compte au bureau ; au téléphone, où l'en-tête ne garde que
+    la cloche, par l'onglet « Profil » (D-145)."""
+    if _phone(page):
+        if page.locator("#site-nav").is_visible():
+            page.keyboard.press("Escape")  # tiroir ouvert : il couvre les onglets
+        page.locator(".tabbar").get_by_role("link", name="Profil", exact=True).click()
+        page.locator(".profile-logout").get_by_role("button", name="Se déconnecter").click()
+    else:
+        page.locator(".account-chip").click()
+        page.locator(".account-panel").get_by_role("button", name="Se déconnecter").click()
     expect(page).to_have_url(re.compile(r"/connexion/$"))

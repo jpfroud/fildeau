@@ -411,7 +411,7 @@ def test_field_worker_home_is_their_planning(login_client, bureau, technicien):
     planned = factories.planned(bureau, [technicien], planning.today())
     page = login_client(technicien).get("/").content.decode()
     assert "Bonjour Tom" in page
-    assert "Mon planning" in page
+    assert "Mes interventions du jour" in page
     assert planned.number in page
     assert "À facturer" not in page
     assert 'class="summary"' not in page
@@ -422,4 +422,5 @@ def test_basic_home_for_an_account_without_field_work(login_client, make_user):
     page = login_client(user).get("/").content.decode()
     assert "Bonjour Sam" in page
     assert "Mon planning" not in page
+    assert "Mes interventions du jour" not in page
     assert 'class="summary"' not in page

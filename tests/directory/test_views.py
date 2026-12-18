@@ -42,6 +42,28 @@ def test_new_occupant_from_the_location_page(office, bureau):
     assert (current.person.name, current.start_date) == ("Nouvelle Occupante", date(2026, 11, 1))
 
 
+def test_new_occupant_page_names_the_current_occupant(office, bureau):
+    # Le « current » du menu (base.html) masquait celui de la vue : « Occupant actuel : , depuis
+    # le . » (trouvé le 18.12.2026).
+    logement = factories.location()
+    previous = factories.person(name="Ancien Occupant")
+    services.record_occupant(
+        location=logement, person=previous, start_date=date(2025, 1, 1), actor=bureau
+    )
+
+    page = office.get(reverse("directory:occupant", args=[logement.pk])).content.decode()
+
+    assert "Occupant actuel : <strong>Ancien Occupant</strong>, depuis le 01.01.2025." in page
+
+
+def test_new_occupant_page_of_an_empty_logement_names_nobody(office):
+    logement = factories.location()
+
+    page = office.get(reverse("directory:occupant", args=[logement.pk])).content.decode()
+
+    assert "Occupant actuel" not in page
+
+
 def test_new_occupant_arriving_before_the_current_one_is_refused(office, bureau):
     logement = factories.location()
     services.record_occupant(

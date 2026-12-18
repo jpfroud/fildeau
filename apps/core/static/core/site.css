@@ -3175,12 +3175,13 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .visit-outcome > .field, .visit-outcome > .field > fieldset, .proof-signature > .field:last-child, .visit-proof > .proof-remark { margin-bottom: 0; }
 .visit-outcome .continue-fields { margin-top: 1rem; }
 /* Téléphone tendu au client pour signer (TM-019, D-194) : dès « Le client signe », ni menu, ni
-   cloche, ni onglets, ni retour, ni bouton de modification ; le client lit le récapitulatif, signe
-   et envoie. Choisir une autre preuve rend tout ; sans `:has`, rien n'est masqué. */
+   cloche, ni onglets, ni retour, ni bouton de modification, et le logo ne mène plus à l'accueil ;
+   le client lit le récapitulatif, signe et envoie. Choisir une autre preuve rend tout ; sans
+   `:has`, rien n'est masqué. */
 @supports selector(:has(*)) {
   body:has(input[name="proof"][value="signature"]:checked) :is(.menu-button, .site-nav, .topbar, .tabbar, .field-head .back, .report-edit, .visit-hours .see-all, .thumb-remove) { visibility: hidden; }
   body:has(input[name="proof"][value="signature"]:checked) .media-tiles > li:has(> .media-tile--add) { display: none; }
-  body:has(input[name="proof"][value="signature"]:checked) .report-plain .row-link { pointer-events: none; }
+  body:has(input[name="proof"][value="signature"]:checked) :is(.brand, .report-plain .row-link) { pointer-events: none; }
 }
 .visit-proof > legend.card-title { display: flex; align-items: center; gap: 0.6rem; }
 .visit-proof > legend.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--cyan); }

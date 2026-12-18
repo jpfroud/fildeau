@@ -139,6 +139,8 @@ def test_the_client_signs_with_a_finger(new_context):
     # Téléphone tendu au client (TM-019, D-194) : ni menu, ni onglets, ni retour, ni modification.
     for hidden in (".menu-button", ".tabbar", ".field-head .back", ".report-edit"):
         expect(phone.locator(hidden)).to_be_hidden()
+    inert = phone.locator("a.brand").evaluate("link => getComputedStyle(link).pointerEvents")
+    assert inert == "none"  # le logo ne mène plus à l'accueil
     assert len(_strokes(phone)) == 1 and len(_strokes(phone)[0]) >= 10
     assert _ink(phone) > 0
 

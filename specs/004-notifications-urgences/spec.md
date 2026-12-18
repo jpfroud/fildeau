@@ -163,6 +163,7 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 - Plusieurs changements enregistrés d'un coup (jour et intervenants) : une seule notification par intervenant concerné, qui les résume.
 - Navigateur sans notifications (ancien téléphone) : la cloche fonctionne ; Profil explique pourquoi l'activation n'est pas possible.
 - Délai réglé hors de 5 à 60 minutes : refusé.
+- Serveur arrêté ou redémarré au moment où le délai expire : l'alerte part dès son retour, une seule fois ; une réponse arrivée entre-temps l'annule.
 
 ## Requirements *(mandatory)*
 
@@ -190,13 +191,13 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 **Envoi d'urgence (US1, US2)**
 
 - **FR-014**: Le bureau DOIT pouvoir « Envoyer en urgence » une intervention « À planifier » ou « À poursuivre » à un intervenant désigné ou à l'équipe, et une intervention « Planifiée » à un intervenant désigné seulement ; ni « En cours », ni après.
-- **FR-015**: Le formulaire d'envoi DOIT proposer : le mode, l'intervenant (pour un envoi désigné), l'heure de début (maintenant par défaut, arrondie aux 5 minutes), la durée estimée (1 h par défaut) et un message facultatif de 200 caractères au plus (visible dans l'application seulement) ; pour chaque intervenant, il montre ses absences du jour, ses interventions à cette heure et si au moins un de ses appareils reçoit les notifications, avec un lien d'appel.
+- **FR-015**: Le formulaire d'envoi DOIT proposer : le mode, l'intervenant (pour un envoi désigné), l'heure de début (maintenant par défaut, arrondie aux 5 minutes), la durée estimée (1 h par défaut) et un message facultatif de 200 caractères au plus (visible dans l'application seulement) ; pour chaque intervenant, il montre ses absences du jour, ses interventions à cette heure et si au moins un de ses appareils reçoit les notifications, avec un lien d'appel. Si l'intervention a déjà un rendez-vous ou des intervenants, le formulaire les rappelle et dit qu'ils seront remplacés.
 - **FR-016**: Un envoi désigné DOIT, en une seule action : mettre la priorité « Urgente », planifier l'intervention aujourd'hui avec ces heures et ce seul intervenant (les intervenants remplacés reçoivent la notification de retrait), la passer « Planifiée », journaliser, et notifier l'intervenant (« Urgence n° … »).
 - **FR-017**: Une proposition à l'équipe DOIT mettre la priorité « Urgente », laisser l'intervention dans son statut (« À planifier » ou « À poursuivre ») sans toucher à son rendez-vous ni à ses intervenants jusqu'à la prise, et notifier chaque intervenant actif qui n'a pas d'absence couvrant l'heure de début ; s'il n'y en a aucun, elle est refusée.
 - **FR-018**: Le premier « Je la prends » d'une proposition ouverte DOIT planifier l'intervention aujourd'hui avec ce seul intervenant (début : l'heure de sa réponse, arrondie aux 5 minutes ; durée : celle de l'envoi ; les intervenants remplacés reçoivent la notification de retrait), la passer « Planifiée », fermer la proposition et notifier la personne du bureau qui l'a proposée ; toute autre réponse est refusée avec « Déjà prise par <nom> », même quand deux réponses arrivent en même temps.
 - **FR-019**: L'intervenant désigné DOIT pouvoir répondre une fois « J'ai pris connaissance » ou « Je ne peux pas » (raison facultative, 200 caractères au plus), depuis la notification ouverte, sa fiche ou « Mon planning » ; la réponse et son heure sont enregistrées. « J'ai pris connaissance » notifie la personne du bureau qui a envoyé ; « Je ne peux pas » notifie tout le bureau.
-- **FR-020**: Le bureau DOIT pouvoir, sur une urgence ouverte : renvoyer la notification, l'envoyer à quelqu'un d'autre, la proposer à l'équipe (si FR-014 le permet) ou retirer la proposition ; chaque action est journalisée.
-- **FR-021**: Sans « J'ai pris connaissance » (envoi désigné) ou sans preneur (proposition) après le délai, le système DOIT notifier une seule fois chaque compte actif du bureau (« Urgence n° … sans réponse »), y compris la nuit et les jours fermés ; le délai est de 10 minutes par défaut, réglable par la Direction de 5 à 60 minutes dans Paramètres, et un envoi garde le délai en vigueur à son départ.
+- **FR-020**: Le bureau DOIT pouvoir, sur une urgence ouverte : renvoyer la notification, l'envoyer à quelqu'un d'autre, la proposer à l'équipe (si FR-014 le permet) ou retirer la proposition ; chaque action est journalisée ; un renvoi, comme un nouvel envoi, relance le délai d'alerte.
+- **FR-021**: Sans « J'ai pris connaissance » (envoi désigné) ou sans preneur (proposition) après le délai, le système DOIT notifier une seule fois par envoi ou renvoi chaque compte actif du bureau (« Urgence n° … sans réponse »), y compris la nuit et les jours fermés ; le délai est de 10 minutes par défaut, réglable par la Direction de 5 à 60 minutes dans Paramètres, et un envoi garde le délai en vigueur à son départ.
 - **FR-022**: Un intervenant désigné dont le compte est désactivé avant sa réponse DOIT déclencher l'alerte au bureau aussitôt.
 
 **État visible (US7)**
@@ -207,7 +208,7 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 
 **Droits et qualité**
 
-- **FR-026**: Seuls le Bureau et la Direction DOIVENT pouvoir envoyer, renvoyer ou retirer une urgence, voir le bloc du tableau de bord et régler le délai (Direction) ; un intervenant ne peut répondre qu'à une urgence qui lui est envoyée ou proposée ; le contrôle est fait par le serveur, et couvert par des tests négatifs.
+- **FR-026**: Seuls le Bureau et la Direction DOIVENT pouvoir envoyer, renvoyer ou retirer une urgence, voir le bloc du tableau de bord et régler le délai (Direction) ; un intervenant ne peut répondre qu'à une urgence qui lui est envoyée ou proposée. Une proposition ouverte élargit la règle « un technicien ne voit que ses interventions », pour ceux qui l'ont reçue et jusqu'à sa fermeture seulement : ils en voient une fiche réduite (numéro, objet, adresse, description, heure de début, durée estimée, message), sans prix, facturation, contacts, pièces jointes ni historique, depuis la notification, la cloche ou le haut de « Mon planning » ; après la fermeture, ils ne voient plus que « Prise par <nom> » ou « n'est plus proposée ». Le contrôle est fait par le serveur, et couvert par des tests négatifs.
 - **FR-027**: Aucune notification NE DOIT contenir de prix, de donnée de facturation, de motif d'annulation ou d'« À poursuivre » ; les notifications d'un technicien ne portent que sur ses interventions et les propositions qu'il reçoit.
 - **FR-028**: Les nouveaux écrans DOIVENT rester utilisables au téléphone (aucun défilement horizontal, cibles de 44 px), au style du lot look, et accessibles (la cloche et l'état des urgences sont lisibles sans couleur et par les lecteurs d'écran).
 - **FR-029**: La mise à jour NE DOIT ni interrompre le travail ni modifier les données existantes (D-071) ; les clés nécessaires aux notifications des appareils DOIVENT être créées sur le serveur, hors du dépôt, sans action de JP.
@@ -229,7 +230,7 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 - **SC-003**: 100 % des urgences sans réponse après le délai donnent exactement une alerte à chaque compte du bureau, et aucune quand une réponse arrive avant (tests avec horloge simulée).
 - **SC-004**: Aucun texte transmis aux services de notification des appareils ne contient de nom, d'adresse, d'objet, de description ou de prix (tests sur le contenu envoyé).
 - **SC-005**: Chaque type de changement important donne une seule notification à chaque intervenant concerné, et aucun autre changement n'en donne (un test par type).
-- **SC-006**: Un technicien reçoit 403 sur 100 % des nouvelles adresses du bureau et ne peut répondre à aucune urgence qui ne lui est ni envoyée ni proposée (tests négatifs).
+- **SC-006**: Un technicien reçoit 403 sur 100 % des nouvelles adresses du bureau, ne peut répondre à aucune urgence qui ne lui est ni envoyée ni proposée, et n'ouvre la fiche réduite ni d'une proposition qu'il n'a pas reçue ni d'une proposition fermée (tests négatifs).
 - **SC-007**: Les notifications de plus de 90 jours sont effacées, et les appareils d'un compte désactivé retirés (tests).
 - **SC-008**: La cloche et les écrans des urgences s'affichent en moins de 2 s dans le profil « 4G lente » de la V1 (D-042) ; aucune violation d'accessibilité détectée.
 

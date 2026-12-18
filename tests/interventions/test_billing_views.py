@@ -39,14 +39,18 @@ def other_office(login_client, direction):
     return login_client(direction)
 
 
-@pytest.fixture
-def planned(bureau, technicien, technicien_b):
-    intervention = factories.planned(bureau, [technicien, technicien_b], MONDAY)
+def _received_before_monday(intervention):
+    """Demande reçue avant le lundi des heures, quel que soit le jour où le test tourne."""
     Intervention.objects.filter(pk=intervention.pk).update(
         created_at=datetime(2026, 12, 10, 9, tzinfo=ZURICH)
     )
     intervention.refresh_from_db()
     return intervention
+
+
+@pytest.fixture
+def planned(bureau, technicien, technicien_b):
+    return _received_before_monday(factories.planned(bureau, [technicien, technicien_b], MONDAY))
 
 
 def _at(intervention, status, **extra):
@@ -423,7 +427,7 @@ def test_hours_correction_on_a_stale_page_keeps_the_input(office, planned, entry
 
 
 def test_hours_correction_refused_by_the_field_rules(office, bureau, planned, entry, technicien):
-    other = factories.planned(bureau, [technicien], MONDAY)
+    other = _received_before_monday(factories.planned(bureau, [technicien], MONDAY))
     fieldwork.record_hours(
         other,
         actor=technicien,

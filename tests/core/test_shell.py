@@ -1,0 +1,215 @@
+"""Enveloppe de l'application (look « Noir Premium », D-081 à D-084) : menu, onglets, compte.
+
+Le menu et les onglets suivent le rôle : un intervenant ne voit jamais les écrans du bureau,
+ni prix, ni facturation, ni « à facturer » (contrôlé aussi côté serveur, ailleurs).
+"""
+
+import re
+
+import pytest
+from django.contrib.auth.models import AnonymousUser
+from django.test import RequestFactory
+from django.urls import reverse
+
+from apps.core.templatetags.shell import initials
+from apps.interventions.context_processors import shell
+from tests import factories, files
+
+OFFICE_LINKS = (
+    "interventions:list",
+    "planning:to_plan",
+    "planning:month",
+    "billing:to_reschedule",
+    "billing:to_invoice",
+    "billing:tracking",
+    "directory:index",
+)
+DIRECTION_LINKS = ("accounts:list", "site_settings")
+
+
+def _block(page, opening, closing):
+    match = re.search(rf"{re.escape(opening)}.*?{re.escape(closing)}", page, re.S)
+    assert match, opening
+    return match.group(0)
+
+
+def _nav(page):
+    return _block(page, '<nav id="site-nav"', "</nav>")
+
+
+def _tabbar(page):
+    return _block(page, '<nav class="tabbar"', "</nav>")
+
+
+def _hrefs(block):
+    return set(re.findall(r'href="([^"]+)"', block))
+
+
+@pytest.mark.django_db
+def test_technician_menu_has_only_his_screens(login_client, technicien):
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    nav, tabs = _nav(page), _tabbar(page)
+    assert _hrefs(nav) == {reverse("home"), reverse("field:planning")}
+    assert _hrefs(tabs) == {reverse("home"), reverse("field:planning"), reverse("accounts:profile")}
+    for name in OFFICE_LINKS + DIRECTION_LINKS:
+        assert f'href="{reverse(name)}"' not in page, name
+        assert f'action="{reverse(name)}"' not in page, name
+    for word in ("facturer", "Facturation", "Suivi", "Tableau de bord", "nav-badge"):
+        assert word not in page, word
+    assert "top-search" not in page and "new-request" not in page
+
+
+@pytest.mark.django_db
+def test_office_menu_follows_the_final_menu_order(login_client, bureau):
+    page = login_client(bureau).get(reverse("home")).content.decode()
+    nav = _nav(page)
+    expected = ["home", *OFFICE_LINKS]
+    positions = [nav.index(f'href="{reverse(name)}"') for name in expected]
+    assert positions == sorted(positions)
+    assert ">Tableau de bord<" in nav
+    for name in DIRECTION_LINKS:
+        assert reverse(name) not in nav
+    assert reverse("field:planning") not in nav
+    assert _hrefs(_tabbar(page)) == {
+        reverse("home"),
+        reverse("interventions:list"),
+        reverse("planning:month"),
+        reverse("accounts:profile"),
+    }
+
+
+@pytest.mark.django_db
+def test_direction_menu_adds_accounts_and_settings(login_client, direction):
+    nav = _nav(login_client(direction).get(reverse("home")).content.decode())
+    for name in OFFICE_LINKS + DIRECTION_LINKS:
+        assert f'href="{reverse(name)}"' in nav, name
+
+
+@pytest.mark.django_db
+def test_office_field_worker_also_sees_his_planning(login_client, make_user):
+    user = make_user("bureau.terrain", role="bureau", is_field_worker=True)
+    nav = _nav(login_client(user).get(reverse("home")).content.decode())
+    assert f'href="{reverse("field:planning")}"' in nav
+    assert f'href="{reverse("interventions:list")}"' in nav
+
+
+@pytest.mark.django_db
+def test_current_section_is_marked(login_client, bureau):
+    page = login_client(bureau).get(reverse("interventions:create")).content.decode()
+    marked = r'<a class="(?:nav-link|tab) [^"]+" href="([^"]+)" aria-current="page"'
+    current = re.findall(marked, page)
+    assert current == [reverse("interventions:list"), reverse("interventions:list")]
+
+
+@pytest.mark.django_db
+def test_to_plan_badge_counts_requests_waiting(login_client, bureau):
+    client = login_client(bureau)
+    assert "nav-badge" not in _nav(client.get(reverse("home")).content.decode())
+    factories.intervention(bureau)
+    factories.intervention(bureau)
+    nav = _nav(client.get(reverse("home")).content.decode())
+    badge = _block(nav, '<span class="nav-badge">', "</span></span>")
+    assert re.sub(r"<[^>]+>", "", badge) == "(2 en attente)"
+
+
+@pytest.mark.django_db
+def test_badge_is_lazy_and_only_for_the_office(bureau, technicien, django_assert_num_queries):
+    request = RequestFactory().get("/")
+    request.user = AnonymousUser()
+    assert shell(request) == {}
+    request.user = technicien
+    assert shell(request) == {}
+    request.user = bureau
+    with django_assert_num_queries(0):
+        context = shell(request)
+    with django_assert_num_queries(1):
+        assert int(str(context["nav_to_plan"])) == 0
+
+
+@pytest.mark.django_db
+def test_office_search_goes_to_tracking(login_client, bureau):
+    page = login_client(bureau).get(reverse("home")).content.decode()
+    form = _block(page, '<form class="top-search', "</form>")
+    assert f'action="{reverse("billing:tracking")}"' in form
+    assert 'name="q"' in form and 'method="get"' in form
+    assert '<label class="visually-hidden" for="recherche-globale">' in form
+    assert '<input type="hidden" name="etat" value="toutes">' in form
+
+
+@pytest.mark.django_db
+def test_office_search_finds_an_invoiced_intervention(login_client, bureau):
+    done = factories.intervention(bureau, description="Chauffe-eau d'essai")
+    factories.force_status(done, "facturee")
+    client = login_client(bureau)
+    found = client.get(reverse("billing:tracking"), {"etat": "toutes", "q": done.number})
+    assert f">{done.number}<" in found.content.decode()
+    default = client.get(reverse("billing:tracking"), {"q": done.number})
+    assert f">{done.number}<" not in default.content.decode()
+
+
+@pytest.mark.django_db
+def test_account_menu_offers_profile_password_and_logout(login_client, technicien):
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    menu = _block(page, '<details class="account-menu">', "</details>")
+    assert ">TT</span>" in menu
+    assert "Tom Terrain" in menu
+    for name in ("accounts:profile", "accounts:password_change", "accounts:logout"):
+        assert reverse(name) in menu
+    assert "Se déconnecter" in menu
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ["direction", "bureau", "technicien"])
+def test_profile_page_shows_the_account(role, request, login_client):
+    user = request.getfixturevalue(role)
+    response = login_client(user).get(reverse("accounts:profile"))
+    assert response.status_code == 200
+    page = response.content.decode()
+    content = _block(page, '<main id="contenu"', "</main>")
+    assert user.display_name in content
+    assert user.get_role_display() in content
+    assert reverse("accounts:password_change") in content
+    assert f'action="{reverse("accounts:logout")}"' in content
+    if role == "technicien":
+        assert "facturer" not in page and "Facturation" not in page
+
+
+@pytest.mark.django_db
+def test_profile_page_needs_a_login(client):
+    response = client.get(reverse("accounts:profile"))
+    assert response.status_code == 302
+    assert response.url.startswith(reverse("accounts:login"))
+
+
+@pytest.mark.django_db
+def test_logo_replaces_the_name_that_screen_readers_still_get(
+    login_client, direction, bureau, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path / "media"
+    boss, office = login_client(direction), login_client(bureau)
+    name = "Exemple Sanitaire SA"
+
+    def header():
+        page = office.get(reverse("home")).content.decode()
+        return _block(page, '<header class="site-header">', "</header>")
+
+    boss.post(reverse("site_settings"), {"company_name": name})
+    mark = '<span class="brand-mark" aria-hidden="true"></span>'
+    assert f'{mark}<span class="brand-name">{name}</span>' in header()
+    boss.post(reverse("site_settings"), {"company_name": name, "logo": files.image("logo.png")})
+    shown = header()
+    assert '<img class="brand-logo"' in shown and 'alt=""' in shown
+    assert f'<span class="brand-name visually-hidden">{name}</span>' in shown
+    assert "brand-mark" not in shown
+
+
+def test_initials():
+    class Person:
+        def __init__(self, first="", last="", username=""):
+            self.first_name, self.last_name, self.username = first, last, username
+
+    assert initials(Person("Camille", "Exemple")) == "CE"
+    assert initials(Person("émile", "zola")) == "ÉZ"
+    assert initials(Person("Noé")) == "N"
+    assert initials(Person(username="bureau.demo")) == "BU"
+    assert initials(Person()) == "?"

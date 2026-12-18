@@ -36,6 +36,13 @@ logout_view = access_policy("authenticated")(LogoutView.as_view())
 
 
 @access_policy("authenticated")
+@require_http_methods(["GET"])
+def profile(request):
+    """Onglet « Profil » du téléphone (look « Noir Premium », D-082) : son compte, rien d'autre."""
+    return render(request, "accounts/profile.html")
+
+
+@access_policy("authenticated")
 @require_http_methods(["GET", "POST"])
 def password_change(request):
     user = request.user

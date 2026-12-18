@@ -322,7 +322,8 @@ def test_month_page(office, bureau, technicien, technicien_b):
 
 def test_menu_planning_opens_the_month_and_stays_current(office):
     page = office.get(reverse("planning:day"), {"jour": "2026-12-16"}).content.decode()
-    assert f'<a href="{reverse("planning:month")}" aria-current="page">Planning</a>' in page
+    month = reverse("planning:month")
+    assert f'<a class="nav-link i-calendar" href="{month}" aria-current="page">Planning</a>' in page
     for name, label in (("month", "Mois"), ("week", "Semaine"), ("absences", "Absences")):
         assert f">{label}</a>" in page, name
     assert '?jour=2026-12-16" aria-current="page">Jour</a>' in page

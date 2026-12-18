@@ -86,3 +86,64 @@ class User(AbstractUser):
     @property
     def display_name(self) -> str:
         return self.get_full_name() or self.username
+
+
+class TwoFactor(models.Model):
+    """Double authentification d'un compte (lot T2, D-160 à D-169) : règles dans ``two_factor``.
+
+    Les secrets sont des jetons chiffrés (clé dérivée de la clé secrète Django), jamais en
+    clair ; une ligne sans secret actif est un compte sans application (date limite éventuelle).
+    """
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="two_factor",
+        verbose_name="compte",
+    )
+    secret = models.TextField("application active (chiffrée)", blank=True)
+    confirmed_at = models.DateTimeField("activée le", null=True, blank=True)
+    pending_secret = models.TextField("application en attente (chiffrée)", blank=True)
+    last_step = models.BigIntegerField("dernière période acceptée", default=0)
+    deadline = models.DateTimeField("à activer avant le", null=True, blank=True)
+    failures = models.PositiveSmallIntegerField("codes faux de suite", default=0)
+    last_failure_at = models.DateTimeField("dernier code faux le", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "double authentification"
+        verbose_name_plural = "doubles authentifications"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(secret="", confirmed_at__isnull=True)
+                    | (~models.Q(secret="") & models.Q(confirmed_at__isnull=False))
+                ),
+                name="accounts_twofactor_secret_confirmed",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"double authentification de {self.user_id}"
+
+
+class RecoveryCode(models.Model):
+    """Code de secours : seulement son empreinte (HMAC salé, clé dérivée) ; usage unique."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="recovery_codes",
+        verbose_name="compte",
+    )
+    salt = models.CharField("sel", max_length=32)
+    digest = models.CharField("empreinte", max_length=64)
+    created_at = models.DateTimeField("créé le", auto_now_add=True)
+    used_at = models.DateTimeField("utilisé le", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "code de secours"
+        verbose_name_plural = "codes de secours"
+
+    def __str__(self) -> str:
+        return f"code de secours {self.pk} de {self.user_id}"

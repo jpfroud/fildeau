@@ -1,0 +1,677 @@
+"""Double authentification (lot T2, spécification 008, décisions D-160 à D-169).
+
+Seul module qui connaît les clés de session, le format des cookies, l'ordre des verrous,
+les limites d'essais, le chiffrement et le journal de la double authentification : vues,
+middleware et commandes passent par ses fonctions.
+
+Parcours de connexion::
+
+    /connexion/ (mot de passe juste, limites T111 et django-axes inchangées)
+       password_step(user)
+       ├─ application active ── appareil reconnu ? ── oui ──► login()
+       │                                           └─ non ──► attente (nouvelle clé de
+       │                                                      session, 10 min) ──► /connexion/code/
+       ├─ bureau sans application ── date limite vide ? ──► fixée (+7 jours, journal)
+       │        ├─ date passée ──► refus (journal), aucune session
+       │        └─ sinon ──► login() + repère « délai » + rappel
+       └─ technicien sans application ──► login() (comme avant)
+
+    /connexion/code/ ou /connexion/code-de-secours/
+       attente valable ? (10 min, compte actif, mot de passe inchangé) ── non ──► /connexion/
+       check_code (ligne verrouillée) : attente en cours → refus sans examen
+       juste ──► complete_login() : login() (nouvelle clé), cookies, adresse demandée
+
+Secrets : chiffrés par une clé dérivée (HKDF) de ``SECRET_KEY`` ; ``SECRET_KEY_FALLBACKS``
+relit les anciens (rechiffrés au passage, ou tous par ``rekey``). Codes de secours : HMAC
+salé avec une seconde clé dérivée. Rien de secret n'entre dans la session, les journaux ni
+les adresses.
+"""
+
+import base64
+import functools
+import hashlib
+import hmac
+import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+import pyotp
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from django.conf import settings
+from django.contrib.auth import login as auth_login
+from django.db import transaction
+from django.http import HttpResponseRedirect
+from django.shortcuts import resolve_url
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.html import format_html
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.debug import sensitive_variables
+from pyotp.exceptions import OTPVerificationError
+
+from apps.core.audit import record
+from apps.core.models import AuditEntry
+from apps.core.site_settings import current_settings
+
+from . import limits
+from .models import RecoveryCode, Role, TwoFactor, User
+
+# Rôles pour qui la double authentification est obligatoire (D-114, D-162).
+# Lot F11 : y ajouter le rôle des sous-traitants.
+REQUIRED_ROLES = frozenset({Role.DIRECTION, Role.BUREAU})
+
+GRACE = timedelta(days=7)
+PENDING_AGE = timedelta(minutes=10)
+RECENT_CHECK = timedelta(minutes=15)
+TRUST_AGE = timedelta(days=30)
+
+# Limites des codes (D-165) : 5 codes faux libres, puis 15 minutes doublées à chaque code
+# faux, 24 heures au plus. Au-delà de 2^7 × 15 minutes, le plafond s'applique déjà.
+FREE_FAILURES = 5
+FIRST_WAIT = timedelta(minutes=15)
+MAX_WAIT = timedelta(hours=24)
+_MAX_DOUBLINGS = 7
+_MAX_FAILURES = 30000
+
+# Réglages lus par toutes les applications (D-169).
+DIGITS = 6
+INTERVAL = 30
+VALID_WINDOW = 1
+SECRET_BYTES = 20
+
+# Codes de secours (D-163) : sans 0, O, 1, I, L ni U.
+RECOVERY_CODE_COUNT = 10
+RECOVERY_CODE_LENGTH = 10
+RECOVERY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
+RECOVERY_FEW = 2
+
+TOTP = "totp"
+RECOVERY = "recovery"
+
+_PENDING_KEY = "fildeau_2fa_pending"
+_DEADLINE_KEY = "fildeau_2fa_deadline"
+_CHECKED_KEY = "fildeau_2fa_checked_at"
+TRUST_COOKIE = "fildeau_2fa_appareil"
+_TRUST_SALT = "apps.accounts.two_factor.trusted"
+_TOTP_INFO = b"fildeau/two-factor/totp-secret/v1"
+_RECOVERY_INFO = b"fildeau/two-factor/recovery-code/v1"
+
+
+class Unreadable(Exception):
+    """Aucune clé ne lit le secret (clé secrète changée sans garder l'ancienne)."""
+
+
+# --- Clés et chiffrement (D-161) -----------------------------------------------------------
+
+
+@functools.lru_cache(maxsize=16)
+@sensitive_variables()
+def _derive(secret_key: str, info: bytes) -> bytes:
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=info).derive(
+        secret_key.encode()
+    )
+
+
+def _secret_keys() -> list[str]:
+    return [settings.SECRET_KEY, *settings.SECRET_KEY_FALLBACKS]
+
+
+def _fernets() -> list[Fernet]:
+    return [Fernet(base64.urlsafe_b64encode(_derive(key, _TOTP_INFO))) for key in _secret_keys()]
+
+
+@sensitive_variables()
+def _encrypt(plain: str) -> str:
+    return _fernets()[0].encrypt(plain.encode()).decode()
+
+
+@sensitive_variables()
+def _decrypt(token: str) -> tuple[str, bool]:
+    """Le secret en clair, et vrai s'il a fallu une ancienne clé (à rechiffrer)."""
+    for index, fernet in enumerate(_fernets()):
+        try:
+            return fernet.decrypt(token.encode()).decode(), index > 0
+        except InvalidToken:
+            continue
+    raise Unreadable
+
+
+@sensitive_variables()
+def _code_digest(key: bytes, salt: str, code: str) -> str:
+    return hmac.new(key, (salt + code).encode(), hashlib.sha256).hexdigest()
+
+
+# --- Saisie --------------------------------------------------------------------------------
+
+
+def normalize_totp(value) -> str | None:
+    """Les 6 chiffres d'un code de l'application (espaces retirés), sinon ``None``."""
+    cleaned = "".join(str(value or "").split())
+    if len(cleaned) == DIGITS and cleaned.isascii() and cleaned.isdigit():
+        return cleaned
+    return None
+
+
+def normalize_recovery_code(value) -> str | None:
+    """Un code de secours sans tiret ni espace, en majuscules, sinon ``None``."""
+    cleaned = "".join(str(value or "").split()).replace("-", "").upper()
+    if len(cleaned) == RECOVERY_CODE_LENGTH and all(c in RECOVERY_ALPHABET for c in cleaned):
+        return cleaned
+    return None
+
+
+def format_recovery_code(code: str) -> str:
+    return f"{code[:5]}-{code[5:]}"
+
+
+def group_key(secret: str) -> str:
+    """La clé à saisir à la main, par groupes de 4 caractères."""
+    return " ".join(secret[i : i + 4] for i in range(0, len(secret), 4))
+
+
+# --- État d'un compte ----------------------------------------------------------------------
+
+
+def is_required(user) -> bool:
+    return user.role in REQUIRED_ROLES
+
+
+@dataclass(frozen=True)
+class State:
+    """État affiché : ``active``, ``due``, ``overdue``, ``not_asked`` ou ``optional``."""
+
+    kind: str
+    deadline: datetime | None = None
+    confirmed_at: datetime | None = None
+
+    @property
+    def active(self) -> bool:
+        return self.kind == "active"
+
+
+def state(user) -> State:
+    """État de la double authentification ; une jointure ``two_factor`` évite une requête."""
+    record_ = getattr(user, "two_factor", None)
+    if record_ is not None and record_.confirmed_at is not None:
+        return State("active", confirmed_at=record_.confirmed_at)
+    if not is_required(user):
+        return State("optional")
+    deadline = record_.deadline if record_ is not None else None
+    if deadline is None:
+        return State("not_asked")
+    if timezone.now() >= deadline:
+        return State("overdue", deadline=deadline)
+    return State("due", deadline=deadline)
+
+
+def codes_left(user) -> int:
+    return RecoveryCode.objects.filter(user=user, used_at__isnull=True).count()
+
+
+def last_reset(user):
+    """Dernière réinitialisation du journal (date, auteur), ou ``None``."""
+    return (
+        AuditEntry.objects.filter(
+            action="account.2fa_reset", object_type="account", object_id=str(user.pk)
+        )
+        .select_related("actor")
+        .order_by("-at")
+        .first()
+    )
+
+
+# --- Étape du mot de passe -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Step:
+    """Suite d'un mot de passe juste : ``login``, ``code`` ou ``refused``."""
+
+    kind: str
+    deadline: datetime | None = None
+    trusted: bool = False
+
+
+def password_step(request, user) -> Step:
+    record_ = TwoFactor.objects.filter(user=user).first()
+    if record_ is not None and record_.confirmed_at is not None:
+        if _is_trusted(request, user, record_):
+            record("auth.2fa_trusted_device", object_type="account", object_id=user.pk)
+            return Step("login", trusted=True)
+        return Step("code")
+    if not is_required(user):
+        return Step("login")
+    now = timezone.now()
+    with transaction.atomic():
+        record_, _created = TwoFactor.objects.select_for_update().get_or_create(user=user)
+        if record_.deadline is None:
+            record_.deadline = now + GRACE
+            record_.save(update_fields=["deadline"])
+            record(
+                "account.2fa_deadline",
+                object_type="account",
+                object_id=user.pk,
+                new_value=record_.deadline.isoformat(),
+            )
+    if now >= record_.deadline:
+        record("auth.2fa_refused", object_type="account", object_id=user.pk)
+        return Step("refused", deadline=record_.deadline)
+    return Step("login", deadline=record_.deadline)
+
+
+def start_pending(request, user, redirect_to: str) -> None:
+    """Connexion en attente du code, sous une nouvelle clé de session (R3) ; rien de secret."""
+    request.session.cycle_key()
+    request.session[_PENDING_KEY] = {
+        "user": user.pk,
+        "backend": getattr(user, "backend", ""),
+        "hash": user.get_session_auth_hash(),
+        "at": timezone.now().timestamp(),
+        "next": redirect_to,
+    }
+
+
+def clear_pending(request) -> None:
+    request.session.pop(_PENDING_KEY, None)
+
+
+def pending_user(request) -> tuple[User | None, bool]:
+    """Le compte de la connexion en attente, et vrai si une attente vient d'être abandonnée.
+
+    L'attente vaut 10 minutes, pour un compte actif dont le mot de passe et les sessions n'ont
+    pas changé depuis, et dont l'application est toujours active.
+    """
+    data = request.session.get(_PENDING_KEY)
+    if data is None:
+        return None, False
+    user = _valid_pending(data)
+    if user is None:
+        clear_pending(request)
+        return None, True
+    return user, False
+
+
+def _valid_pending(data) -> User | None:
+    try:
+        started = float(data["at"])
+        pk = int(data["user"])
+        session_hash = str(data["hash"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if timezone.now().timestamp() - started > PENDING_AGE.total_seconds():
+        return None
+    user = User.objects.filter(pk=pk, is_active=True).select_related("two_factor").first()
+    if user is None or not hmac.compare_digest(user.get_session_auth_hash(), session_hash):
+        return None
+    revoked = user.sessions_revoked_at
+    if revoked is not None and revoked.timestamp() >= started:
+        return None
+    if not state(user).active:
+        return None
+    return user
+
+
+def complete_login(request, user, *, remember: bool) -> HttpResponseRedirect:
+    """Code juste : ouvre la session (nouvelle clé), pose les cookies, va à l'adresse demandée."""
+    data = request.session.get(_PENDING_KEY) or {}
+    backend = data.get("backend")
+    if backend not in settings.AUTHENTICATION_BACKENDS:
+        backend = "django.contrib.auth.backends.ModelBackend"
+    redirect_to = str(data.get("next") or "")
+    clear_pending(request)
+    auth_login(request, user, backend=backend)
+    request.session[_CHECKED_KEY] = timezone.now().timestamp()
+    if not url_has_allowed_host_and_scheme(
+        redirect_to, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        redirect_to = resolve_url(settings.LOGIN_REDIRECT_URL)
+    response = HttpResponseRedirect(redirect_to)
+    limits.remember_device(request, response, user)
+    if remember:
+        limits.write_signed_entries(
+            request, response, user, cookie=TRUST_COOKIE, salt=_TRUST_SALT, max_age=TRUST_AGE
+        )
+    return response
+
+
+def _is_trusted(request, user, record_: TwoFactor) -> bool:
+    """Appareil reconnu (D-164) : plus récent que l'activation et la fermeture des sessions."""
+    issued_ts = limits.read_signed_entries(request, TRUST_COOKIE, _TRUST_SALT, TRUST_AGE).get(
+        user.pk
+    )
+    if issued_ts is None:
+        return False
+    issued = datetime.fromtimestamp(issued_ts, tz=UTC)
+    if timezone.now() - issued > TRUST_AGE:
+        return False
+    if record_.confirmed_at is None or issued <= record_.confirmed_at:
+        return False
+    revoked = user.sessions_revoked_at
+    return revoked is None or issued > revoked
+
+
+# --- Délai pendant une session (TwoFactorPolicyMiddleware) ---------------------------------
+
+
+def local_datetime(value: datetime) -> str:
+    """« 25 décembre 2026 à 14:32 », heure suisse."""
+    return date_format(timezone.localtime(value), "j F Y à H:i")
+
+
+def reminder_text(deadline: datetime):
+    """Rappel du délai, avec le lien vers l'activation (connexion et rappel quotidien)."""
+    return format_html(
+        "Activez la double authentification avant le {} : après cette date, la connexion "
+        "sera refusée sans elle. <a href=\"{}\">L'activer maintenant</a>",
+        local_datetime(deadline),
+        reverse("accounts:two_factor"),
+    )
+
+
+def mark_deadline(request, deadline: datetime) -> None:
+    """Session ouverte pendant le délai : repère pour le rappel quotidien et l'obligation."""
+    request.session[_DEADLINE_KEY] = {
+        "deadline": deadline.timestamp(),
+        "reminded": timezone.localdate().isoformat(),
+    }
+
+
+def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
+    """``ok``, ``remind`` (rappel à afficher, noté pour aujourd'hui) ou ``restrict``.
+
+    Ne lit que la session, sauf quand la date limite est passée (une lecture de la base).
+    """
+    data = request.session.get(_DEADLINE_KEY)
+    if not isinstance(data, dict):
+        return "ok", None
+    try:
+        deadline = datetime.fromtimestamp(float(data["deadline"]), tz=UTC)
+    except (KeyError, TypeError, ValueError):
+        request.session.pop(_DEADLINE_KEY, None)
+        return "ok", None
+    if timezone.now() < deadline:
+        today = timezone.localdate().isoformat()
+        if can_remind and data.get("reminded") != today:
+            request.session[_DEADLINE_KEY] = {**data, "reminded": today}
+            return "remind", deadline
+        return "ok", deadline
+    user = User.objects.filter(pk=request.user.pk).select_related("two_factor").first()
+    if user is None or not is_required(user) or state(user).active:
+        request.session.pop(_DEADLINE_KEY, None)
+        return "ok", None
+    return "restrict", deadline
+
+
+# --- Vérification d'un code (D-165) --------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Check:
+    ok: bool
+    retry_at: datetime | None = None
+    unreadable: bool = False
+    codes_left: int | None = None
+
+
+def _wait_until(record_: TwoFactor) -> datetime | None:
+    if record_.failures < FREE_FAILURES or record_.last_failure_at is None:
+        return None
+    doublings = min(record_.failures - FREE_FAILURES, _MAX_DOUBLINGS)
+    return record_.last_failure_at + min(FIRST_WAIT * 2**doublings, MAX_WAIT)
+
+
+def _totp(secret: str) -> pyotp.TOTP:
+    return pyotp.TOTP(secret, digits=DIGITS, interval=INTERVAL, digest=hashlib.sha1)
+
+
+@sensitive_variables()
+def _match_step(secret: str, code: str) -> int | None:
+    try:
+        return _totp(secret).verify_and_get_timecode(code, valid_window=VALID_WINDOW)
+    except OTPVerificationError:
+        return None
+
+
+@sensitive_variables()
+def check_code(user, code: str, kind: str) -> Check:
+    """Vérifie un code déjà normalisé, sur la ligne verrouillée du compte.
+
+    Attente en cours : refus sans examen. Code de l'application : période voisine admise,
+    jamais une période déjà acceptée. Code de secours : un seul usage, même en envois
+    simultanés. Chaque code faux compte et se note au journal.
+    """
+    now = timezone.now()
+    with transaction.atomic():
+        record_ = TwoFactor.objects.select_for_update().filter(user=user).first()
+        if record_ is None or not record_.secret:
+            return Check(False)
+        wait_until = _wait_until(record_)
+        if wait_until is not None and now < wait_until:
+            record(
+                "auth.2fa_throttled",
+                object_type="account",
+                object_id=user.pk,
+                new_value=wait_until.isoformat(),
+            )
+            return Check(False, retry_at=wait_until)
+        updated: list[str] = []
+        left = None
+        if kind == TOTP:
+            try:
+                secret, stale = _decrypt(record_.secret)
+            except Unreadable:
+                record(
+                    "auth.2fa_failed",
+                    object_type="account",
+                    object_id=user.pk,
+                    new_value="application illisible",
+                )
+                return Check(False, unreadable=True)
+            if stale:
+                record_.secret = _encrypt(secret)
+                updated.append("secret")
+            step = _match_step(secret, code)
+            ok = step is not None and step > record_.last_step
+            reason = "code déjà utilisé" if step is not None and not ok else "code de l'application"
+            if ok:
+                record_.last_step = step
+                updated.append("last_step")
+        else:
+            ok = _use_recovery_code(user, code, now)
+            reason = "code de secours"
+            if ok:
+                left = codes_left(user)
+        if ok:
+            record_.failures = 0
+            record_.last_failure_at = None
+            record_.save(update_fields=[*updated, "failures", "last_failure_at"])
+            if kind == RECOVERY:
+                record(
+                    "auth.2fa_recovery_used",
+                    object_type="account",
+                    object_id=user.pk,
+                    new_value=str(left),
+                )
+            return Check(True, codes_left=left)
+        record_.failures = min(record_.failures + 1, _MAX_FAILURES)
+        record_.last_failure_at = now
+        record_.save(update_fields=[*updated, "failures", "last_failure_at"])
+        record("auth.2fa_failed", object_type="account", object_id=user.pk, new_value=reason)
+        retry_at = _wait_until(record_)
+        return Check(False, retry_at=retry_at if retry_at is not None and retry_at > now else None)
+
+
+@sensitive_variables()
+def _use_recovery_code(user, code: str, now: datetime) -> bool:
+    keys = [_derive(key, _RECOVERY_INFO) for key in _secret_keys()]
+    for stored in RecoveryCode.objects.filter(user=user, used_at__isnull=True).order_by("pk"):
+        if any(
+            hmac.compare_digest(_code_digest(key, stored.salt, code), stored.digest)
+            for key in keys
+        ):
+            used = RecoveryCode.objects.filter(pk=stored.pk, used_at__isnull=True).update(
+                used_at=now
+            )
+            return used == 1
+    return False
+
+
+def recently_checked(request) -> bool:
+    """Un code juste a été donné dans cette session depuis moins de 15 minutes."""
+    checked = request.session.get(_CHECKED_KEY)
+    if not isinstance(checked, int | float):
+        return False
+    return timezone.now().timestamp() - checked <= RECENT_CHECK.total_seconds()
+
+
+def confirm(request, user, code: str, kind: str) -> Check:
+    """Confirmation par un code (application actuelle ou code de secours), pour 15 minutes."""
+    result = check_code(user, code, kind)
+    if result.ok:
+        request.session[_CHECKED_KEY] = timezone.now().timestamp()
+    return result
+
+
+# --- Activation, changement de téléphone, codes de secours ----------------------------------
+
+
+@dataclass(frozen=True)
+class Setup:
+    key: str
+    uri: str
+
+
+@sensitive_variables()
+def start_setup(user) -> Setup:
+    """Application en attente : créée au premier affichage, gardée jusqu'au code juste."""
+    with transaction.atomic():
+        record_, _created = TwoFactor.objects.select_for_update().get_or_create(user=user)
+        secret = None
+        if record_.pending_secret:
+            try:
+                secret, stale = _decrypt(record_.pending_secret)
+            except Unreadable:
+                secret = None
+            else:
+                if stale:
+                    record_.pending_secret = _encrypt(secret)
+                    record_.save(update_fields=["pending_secret"])
+        if secret is None:
+            secret = base64.b32encode(secrets.token_bytes(SECRET_BYTES)).decode()
+            record_.pending_secret = _encrypt(secret)
+            record_.save(update_fields=["pending_secret"])
+    issuer = getattr(current_settings(), "company_name", "") or "Fildeau"
+    uri = _totp(secret).provisioning_uri(name=user.username, issuer_name=issuer)
+    return Setup(key=group_key(secret), uri=uri)
+
+
+@sensitive_variables()
+def confirm_setup(request, user, code: str) -> list[str] | None:
+    """Code juste de la nouvelle application : elle devient active.
+
+    Première activation : renvoie les 10 codes de secours, à afficher une seule fois.
+    Changement de téléphone : renvoie une liste vide (codes de secours gardés). Code faux,
+    ou rien en attente : ``None``.
+    """
+    now = timezone.now()
+    with transaction.atomic():
+        record_ = TwoFactor.objects.select_for_update().filter(user=user).first()
+        if record_ is None or not record_.pending_secret:
+            return None
+        try:
+            secret, _stale = _decrypt(record_.pending_secret)
+        except Unreadable:
+            return None
+        step = _match_step(secret, code)
+        if step is None:
+            return None
+        replacing = record_.confirmed_at is not None
+        record_.secret = _encrypt(secret)
+        record_.pending_secret = ""
+        record_.confirmed_at = now
+        record_.last_step = step
+        record_.failures = 0
+        record_.last_failure_at = None
+        record_.deadline = None
+        record_.save()
+        request.session[_CHECKED_KEY] = now.timestamp()
+        request.session.pop(_DEADLINE_KEY, None)
+        if replacing:
+            record("account.2fa_replaced", actor=user, object_type="account", object_id=user.pk)
+            return []
+        record("account.2fa_enabled", actor=user, object_type="account", object_id=user.pk)
+        return _new_codes(user)
+
+
+def new_recovery_codes(user) -> list[str]:
+    """Dix nouveaux codes de secours ; les anciens cessent de fonctionner (journal)."""
+    with transaction.atomic():
+        codes = _new_codes(user)
+        record("account.2fa_recovery_codes", actor=user, object_type="account", object_id=user.pk)
+    return codes
+
+
+@sensitive_variables()
+def _new_codes(user) -> list[str]:
+    key = _derive(settings.SECRET_KEY, _RECOVERY_INFO)
+    RecoveryCode.objects.filter(user=user).delete()
+    codes = [
+        "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(RECOVERY_CODE_LENGTH))
+        for _ in range(RECOVERY_CODE_COUNT)
+    ]
+    rows = []
+    for code in codes:
+        salt = secrets.token_hex(16)
+        rows.append(RecoveryCode(user=user, salt=salt, digest=_code_digest(key, salt, code)))
+    RecoveryCode.objects.bulk_create(rows)
+    return [format_recovery_code(code) for code in codes]
+
+
+# --- Réinitialisation et rechiffrement -----------------------------------------------------
+
+
+def reset(user, actor) -> None:
+    """Efface la double authentification du compte et ferme ses sessions (D-166).
+
+    ``actor`` vide : commande du serveur. La date limite repart à la connexion suivante.
+    """
+    with transaction.atomic():
+        TwoFactor.objects.filter(user=user).delete()
+        RecoveryCode.objects.filter(user=user).delete()
+        user.sessions_revoked_at = timezone.now()
+        user.save(update_fields=["sessions_revoked_at"])
+        record(
+            "account.2fa_reset",
+            actor=actor,
+            object_type="account",
+            object_id=user.pk,
+            new_value="" if actor is not None else "commande du serveur",
+        )
+
+
+@sensitive_variables()
+def rekey() -> tuple[int, int]:
+    """Rechiffre tous les secrets avec la clé courante : (comptes rechiffrés, illisibles)."""
+    done = unreadable = 0
+    with transaction.atomic():
+        records = TwoFactor.objects.select_for_update().exclude(secret="", pending_secret="")
+        for record_ in records:
+            changed = []
+            for field in ("secret", "pending_secret"):
+                token = getattr(record_, field)
+                if not token:
+                    continue
+                try:
+                    plain, _stale = _decrypt(token)
+                except Unreadable:
+                    unreadable += 1
+                    continue
+                setattr(record_, field, _encrypt(plain))
+                changed.append(field)
+            if changed:
+                record_.save(update_fields=changed)
+                done += 1
+    return done, unreadable

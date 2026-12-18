@@ -12,12 +12,27 @@
   </form>
 
   <h2>Sécurité</h2>
+  {# Double authentification (lot T2, D-166) : état, dernière réinitialisation, réinitialisation. #}
+  <p>Double authentification : <span class="status {{ two_factor_state.css }}">{{ two_factor_state.label|capfirst }}</span></p>
+  {% if two_factor_state.kind == "active" %}
+    <p class="hint">Activée le {{ two_factor_state.confirmed_at|date:"d.m.Y à H:i" }}.</p>
+  {% elif two_factor_state.kind == "due" or two_factor_state.kind == "overdue" %}
+    <p class="hint">Date limite : {{ two_factor_state.deadline|date:"d.m.Y à H:i" }}.</p>
+  {% elif two_factor_state.kind == "not_asked" %}
+    <p class="hint">Elle sera demandée à la prochaine connexion, avec 7 jours pour l'activer.</p>
+  {% endif %}
+  {% if two_factor_reset %}
+    <p class="hint">Dernière réinitialisation : le {{ two_factor_reset.at|date:"d.m.Y à H:i" }}, par {% if two_factor_reset.actor %}{{ two_factor_reset.actor.display_name }}{% else %}commande du serveur{% endif %}.</p>
+  {% endif %}
   <div class="actions">
     <a class="button secondary" href="{% url 'accounts:password_reset' account.pk %}">Réinitialiser le mot de passe</a>
     <form method="post" action="{% url 'accounts:close_sessions' account.pk %}">
       {% csrf_token %}
       <button type="submit" class="secondary">Fermer toutes les sessions</button>
     </form>
+    {% if account.pk != user.pk and two_factor_state.kind != "optional" and two_factor_state.kind != "not_asked" %}
+      <a class="button secondary" href="{% url 'accounts:two_factor_reset' account.pk %}">Réinitialiser la double authentification</a>
+    {% endif %}
     {% if account.pk != user.pk %}
       {% if account.is_active %}
         <form method="post" action="{% url 'accounts:deactivate' account.pk %}">

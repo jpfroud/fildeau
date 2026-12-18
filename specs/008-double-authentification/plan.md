@@ -75,7 +75,7 @@ Cookie d'appareil reconnu : liste signée `[compte, date]` lue et écrite par la
 
 ### Obligation pendant et après le délai (`TwoFactorPolicyMiddleware`)
 
-Placé après `PasswordChangeRequiredMiddleware`. Il ne lit que l'état « délai » de la session (aucune requête pour les autres sessions, ni pour celles ouvertes sans le parcours de connexion, comme les tests) : avant la date limite, rappel au plus une fois par jour (`messages.warning`, jamais pour une requête HTMX) ; après, si le compte n'a toujours pas d'application (une lecture de la base), seules l'activation, le changement de mot de passe, la déconnexion et les vues publiques restent permises, tout le reste renvoie vers l'activation (en-tête `HX-Redirect` pour une requête HTMX, R4).
+Placé après `PasswordChangeRequiredMiddleware`. Il ne lit que le repère « délai » de la session, posé à chaque connexion (date limite ou « rien à demander »). Converge : une session sans repère (ouverte avant la mise en ligne, les sessions glissant sans fin) est réglée à sa première requête, comme à une connexion (une ou deux lectures, une fois ; aucune pour un technicien) ; la fixture `login_client` des tests pose le repère « rien à demander ». Ensuite : avant la date limite, rappel au plus une fois par jour (`messages.warning`, jamais pour une requête HTMX) ; après, si le compte n'a toujours pas d'application (une lecture de la base), seules l'activation, le changement de mot de passe, la déconnexion et les vues publiques restent permises, tout le reste renvoie vers l'activation (en-tête `HX-Redirect` pour une requête HTMX, R4).
 
 ### Réinitialisation
 
@@ -83,7 +83,7 @@ Placé après `PasswordChangeRequiredMiddleware`. Il ne lit que l'état « déla
 
 ### Secrets ([research.md](research.md) R2 à R4)
 
-- Clé de chiffrement : HKDF-SHA256 de `SECRET_KEY` (et de chaque clé de `SECRET_KEY_FALLBACKS`), libellé `fildeau/two-factor/totp-secret/v1`, 32 octets → `MultiFernet` (chiffre avec la clé courante, lit avec toutes ; secret relu avec une ancienne clé : rechiffré au passage).
+- Clé de chiffrement : HKDF-SHA256 de `SECRET_KEY` (et de chaque clé de `SECRET_KEY_FALLBACKS`), libellé `fildeau/two-factor/totp-secret/v1`, 32 octets → une clé Fernet par clé Django, essayées dans l'ordre : courante puis anciennes (chiffre avec la courante ; secret relu avec une ancienne : rechiffré au passage). Liste plutôt que `MultiFernet` (converge) : elle dit quelle clé a lu le secret, donc s'il faut le rechiffrer.
 - Codes de secours : HMAC-SHA256 avec une clé dérivée de la même façon (libellé `…/recovery-code/v1`) sur `sel + code`, sel aléatoire de 128 bits par code ; essai avec chaque clé.
 - `SECRET_KEY_FALLBACKS` lu dans `DJANGO_SECRET_KEY_FALLBACKS` (vide par défaut ; procédure au runbook). Commande `rekey_two_factor` : rechiffre tous les secrets (actifs et en attente) avec la clé courante et n'affiche que des nombres, pour retirer l'ancienne clé sans risque (R2).
 - Vues qui reçoivent des codes : `sensitive_post_parameters` ; fonctions qui manipulent des secrets : `sensitive_variables` (rapports d'erreur de Django) ; pages `no-store` (déjà par défaut).

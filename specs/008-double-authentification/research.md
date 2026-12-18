@@ -18,9 +18,9 @@ Choix techniques du lot T2, faits le 18.12.2026 sans attendre de réponse (consi
 
 ## R2. Clé de chiffrement dérivée de la clé secrète Django (D-161)
 
-- **Décision** : `HKDF(SHA-256, 32 octets, sel vide, info="fildeau/two-factor/totp-secret/v1")` appliqué à `SECRET_KEY` → clé Fernet (AES-128-CBC et HMAC-SHA256, jeton versionné) ; `MultiFernet` avec la clé de `SECRET_KEY` puis celles de `SECRET_KEY_FALLBACKS` ; un secret relu avec une ancienne clé est rechiffré avec la courante.
+- **Décision** : `HKDF(SHA-256, 32 octets, sel vide, info="fildeau/two-factor/totp-secret/v1")` appliqué à `SECRET_KEY` → clé Fernet (AES-128-CBC et HMAC-SHA256, jeton versionné) ; clés Fernet essayées dans l'ordre, celle de `SECRET_KEY` puis celles de `SECRET_KEY_FALLBACKS` (une liste plutôt que `MultiFernet`, qui ne dit pas quelle clé a lu le secret) ; un secret relu avec une ancienne clé est rechiffré avec la courante.
 - **Pourquoi** : aucun nouveau secret à créer ni à sauvegarder pour JP (consigne) ; la clé n'est jamais dans la base ni dans ses copies : une sauvegarde, un export ou une injection SQL ne livrent pas de quoi fabriquer des codes (ASVS 2.8.2). HKDF sépare les usages (chiffrement, empreinte des codes de secours, signatures de Django) : la clé dérivée ne révèle pas `SECRET_KEY`.
-- **Conséquence** : changer `DJANGO_SECRET_KEY` sans garder l'ancienne rend les secrets et les codes de secours illisibles (chaque compte serait à réinitialiser). Procédure : garder l'ancienne dans `DJANGO_SECRET_KEY_FALLBACKS` (lue par `settings.py`, à passer par `deploy/compose.yaml` le moment venu) le temps que chacun se reconnecte (runbook, « Secrets »).
+- **Conséquence** : changer `DJANGO_SECRET_KEY` sans garder l'ancienne rend les secrets et les codes de secours illisibles (chaque compte serait à réinitialiser). Procédure : garder l'ancienne dans `DJANGO_SECRET_KEY_FALLBACKS` (lue par `settings.py`, passée par `deploy/compose.yaml`, vide d'habitude, effective sur le serveur après l'étape `files`) le temps que chacun se reconnecte (runbook, « Secrets »).
 - **Alternatives** : secret dédié dans `config/.env` (nouveau secret pour JP, écarté par la consigne) ; secrets en clair (écarté, ASVS 2.8.2).
 
 ## R3. Codes de secours (D-163)
@@ -40,7 +40,7 @@ Choix techniques du lot T2, faits le 18.12.2026 sans attendre de réponse (consi
 ## R6. Délai, rappel et refus (D-162)
 
 - **Décision** : date limite fixée à la première connexion par mot de passe d'un compte du bureau sans application ; rappel à la connexion puis une fois par jour ; refus des nouvelles connexions après la date ; une session ouverte pendant le délai ne sert plus qu'à l'activation après la date. Pas de page imposée pendant le délai : les parcours existants (et leurs tests) restent identiques.
-- **Limites acceptées** : un compte du bureau jamais connecté depuis la mise en ligne n'a pas encore de date limite (la Direction voit l'état dans la liste des comptes et désactive les comptes inutilisés) ; les sessions ouvertes avant la mise en ligne vont jusqu'à leur fin (D-071) ; la Direction peut les fermer pour imposer la double authentification tout de suite.
+- **Limites acceptées** : un compte du bureau jamais connecté depuis la mise en ligne n'a pas encore de date limite (la Direction voit l'état dans la liste des comptes et désactive les comptes inutilisés) ; les sessions ouvertes avant la mise en ligne continuent, leur délai partant de leur première requête (converge : elles glissent et ne finiraient pas d'elles-mêmes) ; la Direction peut les fermer pour imposer la double authentification tout de suite.
 
 ## R7. Limites d'essais (D-165)
 

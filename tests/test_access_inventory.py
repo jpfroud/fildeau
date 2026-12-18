@@ -8,7 +8,9 @@ from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from apps.core.policies import POLICIES, access_policy
 
-EXPECTED_PUBLIC = {"accounts:login", "healthz"}
+# Le code de la double authentification (T2) : publiques, elles n'ouvrent rien sans connexion
+# en attente valable (tests/accounts/test_two_factor_login.py).
+EXPECTED_PUBLIC = {"accounts:login", "accounts:login_code", "accounts:login_recovery", "healthz"}
 
 
 def _patterns(resolver=None, namespace=None):

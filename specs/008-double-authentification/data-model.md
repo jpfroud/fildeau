@@ -61,7 +61,7 @@ Aucun secret ni code dans la session.
 | `account.2fa_replaced` | changement de téléphone | — |
 | `account.2fa_recovery_codes` | nouveaux codes de secours | — |
 | `account.2fa_reset` | réinitialisation | « commande du serveur » si sans auteur |
-| `auth.2fa_failed` | code faux | « code de l'application », « code de secours » ou « code déjà utilisé » |
+| `auth.2fa_failed` | code faux, ou secret illisible | « code de l'application », « code de secours », « code déjà utilisé » ou « application illisible » (non compté dans l'attente) |
 | `auth.2fa_throttled` | essai refusé par l'attente | heure de reprise |
 | `auth.2fa_recovery_used` | connexion ou confirmation par code de secours | nombre de codes restants |
 | `auth.2fa_trusted_device` | connexion sans code par appareil reconnu | — |

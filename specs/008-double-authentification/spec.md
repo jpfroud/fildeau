@@ -19,7 +19,7 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 - Q: Quand commencent les 7 jours pour s'équiper ? → A: À la première connexion par mot de passe d'un compte du bureau après la mise en ligne (ou après une réinitialisation par la Direction), comme le dit D-114 (« mise en place à la connexion suivante »). Une personne absente une semaine n'est donc pas bloquée à son retour sans avoir été prévenue (D-162).
 - Q: Que veut dire « refusé » passé le délai ? → A: Une nouvelle connexion par mot de passe d'un compte du bureau sans application est refusée, avec un message qui dit de demander à la Direction de rouvrir l'accès ; un mot de passe volé ne peut donc plus servir à installer une application à la place de la personne. Une session déjà ouverte par la personne pendant le délai n'est pas coupée : elle ne donne plus accès qu'à l'activation (comme le mot de passe provisoire à changer) (D-162).
 - Q: Comment la personne est-elle prévenue ? → A: Par un message à la connexion et une fois par jour pendant le délai (date limite, où activer, ce qui arrive après) ; la rubrique « Double authentification » est dans « Profil ». Pas de page imposée à la connexion pendant le délai : la personne arrive là où elle allait (D-162).
-- Q: Les sessions ouvertes avant la mise en ligne ? → A: Elles continuent jusqu'à leur fin normale (30 jours au plus) : une mise en ligne ne déconnecte personne (D-071). La double authentification est demandée à la connexion suivante ; la Direction peut fermer les sessions d'un compte pour l'imposer tout de suite (D-162).
+- Q: Les sessions ouvertes avant la mise en ligne ? → A: Elles continuent : une mise en ligne ne déconnecte personne (D-071). Leur délai de 7 jours part de leur première requête après la mise en ligne, comme à une connexion (converge : les sessions glissent, 7 jours après la dernière requête, et pourraient ne jamais finir) ; la Direction peut fermer les sessions d'un compte pour imposer la double authentification tout de suite (D-162).
 - Q: Combien d'essais de code ? → A: 5 codes faux, puis 15 minutes d'attente ; chaque code faux suivant double l'attente (30 minutes, 1 heure…, 24 heures au plus). Compté par compte, quel que soit l'appareil ou l'adresse, codes de secours compris ; remis à zéro par un code juste ou par une réinitialisation (D-165).
 - Q: Les codes de secours ? → A: 10 codes de 10 caractères (sans les caractères qu'on confond : 0, O, 1, I, L, U), montrés une seule fois, chacun utilisable une seule fois ; de nouveaux codes remplacent tous les anciens, après confirmation par un code (D-163).
 - Q: « Appareil reconnu 30 jours » ? → A: Une case à cocher sous le code, non cochée par défaut (« seulement sur un appareil personnel ») ; ce navigateur ne demande plus de code pour ce compte pendant 30 jours ; le mot de passe reste demandé. Annulé par une nouvelle application, une réinitialisation, la fermeture des sessions ou la désactivation du compte (D-164).
@@ -150,7 +150,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 **Obligation et délai**
 
 - **FR-001**: La double authentification DOIT être obligatoire pour les comptes Direction et Bureau, et facultative pour les comptes Technicien.
-- **FR-002**: À la première connexion par mot de passe réussie d'un compte du bureau sans application (depuis la mise en ligne ou depuis une réinitialisation), le système DOIT fixer une date limite à 7 jours, la noter au journal et ouvrir la session.
+- **FR-002**: À la première connexion par mot de passe réussie d'un compte du bureau sans application (depuis la mise en ligne ou depuis une réinitialisation), ou à la première requête d'une session ouverte avant la mise en ligne (converge), le système DOIT fixer une date limite à 7 jours, la noter au journal et ouvrir la session.
 - **FR-003**: Pendant le délai, le système DOIT afficher un rappel à la connexion puis au plus une fois par jour, avec la date limite, où activer (« Profil ») et la conséquence ; jamais dans une réponse partielle.
 - **FR-004**: Passé la date limite, une connexion par mot de passe d'un compte du bureau sans application DOIT être refusée (aucune session ouverte), avec un message qui renvoie vers la Direction, et le refus DOIT être journalisé.
 - **FR-005**: Une session ouverte pendant le délai et toujours active à la date limite DOIT ne plus donner accès qu'à l'activation, au changement de mot de passe et à la déconnexion, jusqu'à l'activation.
@@ -207,7 +207,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 - **SC-005**: Au plus 11 codes faux sont examinés pour un compte pendant les premières 24 heures d'une attaque, puis 1 par jour.
 - **SC-006**: Les nouvelles pages passent l'analyse d'accessibilité automatique (axe) sans violation, au téléphone (390 × 844) et au bureau (1280 × 800), sans défilement horizontal.
 - **SC-007**: Une personne active sa double authentification en moins de 2 minutes, du message à la confirmation (parcours E2E et passage dans le navigateur).
-- **SC-008**: Aucun parcours existant ne change pour un compte sans obligation (technicien) ni pour les tests et parcours qui ouvrent une session sans passer par la connexion ; suite complète et E2E verts.
+- **SC-008**: Aucun parcours existant ne change pour un compte sans obligation (technicien) ni pour les tests qui ouvrent une session sans passer par la connexion (converge : par la fixture `login_client`, qui pose le repère ; une vraie session d'avant la mise en ligne reçoit, elle, son délai) ; suite complète et E2E verts.
 
 ## Assumptions
 
@@ -216,8 +216,13 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 - L'horloge du serveur est juste (synchronisée par le système) ; celle des téléphones aussi, à 30 secondes près.
 - Les comptes du client ne sont peut-être pas encore créés : JP active sa propre double authentification à sa connexion suivante, dans les 7 jours (« Ce qui attend JP »).
 - La conservation suit la vie du compte : rien n'est effacé automatiquement, sauf l'application en attente remplacée et les codes de secours remplacés ou réinitialisés.
-- Les sessions ouvertes avant la mise en ligne finissent normalement (30 jours au plus) ; c'est une limite de transition (D-162).
+- Les sessions ouvertes avant la mise en ligne continuent ; leur délai part de leur première requête (D-162). Hypothèse d'origine corrigée au converge : elles ne finissent pas d'elles-mêmes (7 jours glissants, `SESSION_SAVE_EVERY_REQUEST`).
 
 ## Suites
 
-État réel à la fin du lot : à compléter par `/speckit-converge` (preuves, écarts, ce qui reste après la fusion).
+État réel à la fin du lot (converge du 18.12.2026) :
+
+- **Livré** : FR-001 à FR-024, user stories 1 à 6, décisions D-160 à D-169 (proposées par l'agent, à valider au premier usage). Preuves : `docs/plans/current.md` (« État des tests et CI ») et `docs/security/controls.md` (SEC-04) ; passage dans le navigateur au bureau et au téléphone ; code QR lu par un lecteur indépendant.
+- **Écarts corrigés au converge** : les sessions glissent (7 jours après la dernière requête) et ne finissent pas d'elles-mêmes : le délai d'une session ouverte avant la mise en ligne part de sa première requête (Clarifications, FR-002, SC-008, hypothèses) ; code faux à la connexion : le message invite à vérifier l'heure du téléphone (cas limite) ; anciennes clés de Django passées par `deploy/compose.yaml`, sans quoi FR-021 n'aurait pas marché sur le serveur ; clés Fernet essayées dans l'ordre plutôt que `MultiFernet` (plan).
+- **Après la fusion** : mise en ligne automatique (D-078), relevée au début du lot suivant ; JP active sa double authentification dans les 7 jours (« Attendu de JP ») ; étape `files` nécessaire seulement avant un changement de la clé Django (runbook, « Secrets »).
+- **Plus tard** : clés d'accès (passkeys, D15) en option ; notification à la personne d'une réinitialisation ou d'un code réutilisé, avec F2 (hypothèses).

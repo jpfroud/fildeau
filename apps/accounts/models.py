@@ -116,8 +116,9 @@ class TwoFactor(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(secret="", confirmed_at__isnull=True)
-                    | (~models.Q(secret="") & models.Q(confirmed_at__isnull=False))
+                    # "" = aucun secret (Bandit B106 : pas un mot de passe écrit en dur).
+                    models.Q(secret="", confirmed_at__isnull=True)  # nosec B106
+                    | (~models.Q(secret="") & models.Q(confirmed_at__isnull=False))  # nosec B106
                 ),
                 name="accounts_twofactor_secret_confirmed",
             ),

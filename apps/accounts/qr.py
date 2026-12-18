@@ -33,7 +33,9 @@ def _path(modules: list[list[bool]]) -> str:
             start = col
             while col < len(line) and line[col]:
                 col += 1
-            parts.append(f"M{start + QUIET_ZONE} {row + QUIET_ZONE}h{col - start}v1h-{col - start}z")
+            parts.append(
+                f"M{start + QUIET_ZONE} {row + QUIET_ZONE}h{col - start}v1h-{col - start}z"
+            )
     return "".join(parts)
 
 

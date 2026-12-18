@@ -179,6 +179,9 @@ def is_required(user) -> bool:
     return user.role in REQUIRED_ROLES
 
 
+_STATE_CSS = {"active": "status--ok", "due": "status--warn", "overdue": "status--late"}
+
+
 @dataclass(frozen=True)
 class State:
     """État affiché : ``active``, ``due``, ``overdue``, ``not_asked`` ou ``optional``."""
@@ -190,6 +193,22 @@ class State:
     @property
     def active(self) -> bool:
         return self.kind == "active"
+
+    @property
+    def label(self) -> str:
+        """Après « double authentification » : « activée », « à activer avant le … »…"""
+        if self.kind == "due":
+            return f"à activer avant le {short_date(self.deadline)}"
+        return {
+            "active": "activée",
+            "overdue": "délai dépassé",
+            "not_asked": "pas encore demandée",
+        }.get(self.kind, "facultative")
+
+    @property
+    def css(self) -> str:
+        """Teinte de la pastille d'état (jamais seule : le texte dit l'état)."""
+        return _STATE_CSS.get(self.kind, "status--off")
 
 
 def state(user) -> State:
@@ -205,6 +224,11 @@ def state(user) -> State:
     if timezone.now() >= deadline:
         return State("overdue", deadline=deadline)
     return State("due", deadline=deadline)
+
+
+def is_active(user) -> bool:
+    """Application active, lue dans la base (sans la relation éventuellement en cache)."""
+    return TwoFactor.objects.filter(user=user, confirmed_at__isnull=False).exists()
 
 
 def codes_left(user) -> int:
@@ -245,8 +269,22 @@ def password_step(request, user) -> Step:
     if not is_required(user):
         return Step("login")
     now = timezone.now()
+    deadline = _ensure_deadline(user, now)
+    if deadline is None:  # activée entre-temps, dans un autre onglet
+        return Step("code")
+    if now >= deadline:
+        record("auth.2fa_refused", object_type="account", object_id=user.pk)
+        return Step("refused", deadline=deadline)
+    return Step("login", deadline=deadline)
+
+
+def _ensure_deadline(user, now: datetime) -> datetime | None:
+    """Date limite d'un compte du bureau sans application, fixée et journalisée une seule fois
+    (D-162) ; ``None`` si l'application est active."""
     with transaction.atomic():
         record_, _created = TwoFactor.objects.select_for_update().get_or_create(user=user)
+        if record_.confirmed_at is not None:
+            return None
         if record_.deadline is None:
             record_.deadline = now + GRACE
             record_.save(update_fields=["deadline"])
@@ -256,10 +294,7 @@ def password_step(request, user) -> Step:
                 object_id=user.pk,
                 new_value=record_.deadline.isoformat(),
             )
-    if now >= record_.deadline:
-        record("auth.2fa_refused", object_type="account", object_id=user.pk)
-        return Step("refused", deadline=record_.deadline)
-    return Step("login", deadline=record_.deadline)
+    return record_.deadline
 
 
 def start_pending(request, user, redirect_to: str) -> None:
@@ -299,12 +334,16 @@ def _valid_pending(data) -> User | None:
         started = float(data["at"])
         pk = int(data["user"])
         session_hash = str(data["hash"])
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         return None
     if timezone.now().timestamp() - started > PENDING_AGE.total_seconds():
         return None
     user = User.objects.filter(pk=pk, is_active=True).select_related("two_factor").first()
-    if user is None or not hmac.compare_digest(user.get_session_auth_hash(), session_hash):
+    if user is None:
+        return None
+    # Mot de passe inchangé ; anciennes clés admises comme pour une session (changement de clé).
+    known = [user.get_session_auth_hash(), *user.get_session_auth_fallback_hash()]
+    if not any(hmac.compare_digest(value, session_hash) for value in known):
         return None
     revoked = user.sessions_revoked_at
     if revoked is not None and revoked.timestamp() >= started:
@@ -324,6 +363,7 @@ def complete_login(request, user, *, remember: bool) -> HttpResponseRedirect:
     clear_pending(request)
     auth_login(request, user, backend=backend)
     request.session[_CHECKED_KEY] = timezone.now().timestamp()
+    mark_deadline(request.session, None)
     if not url_has_allowed_host_and_scheme(
         redirect_to, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):
@@ -361,36 +401,59 @@ def local_datetime(value: datetime) -> str:
     return date_format(timezone.localtime(value), "j F Y à H:i")
 
 
+def short_date(value: datetime) -> str:
+    """« 25.12.2026 », heure suisse."""
+    return date_format(timezone.localtime(value), "d.m.Y")
+
+
 def reminder_text(deadline: datetime):
     """Rappel du délai, avec le lien vers l'activation (connexion et rappel quotidien)."""
     return format_html(
         "Activez la double authentification avant le {} : après cette date, la connexion "
-        "sera refusée sans elle. <a href=\"{}\">L'activer maintenant</a>",
+        'sera refusée sans elle. <a href="{}">L\'activer maintenant</a>',
         local_datetime(deadline),
         reverse("accounts:two_factor"),
     )
 
 
-def mark_deadline(request, deadline: datetime) -> None:
-    """Session ouverte pendant le délai : repère pour le rappel quotidien et l'obligation."""
-    request.session[_DEADLINE_KEY] = {
-        "deadline": deadline.timestamp(),
-        "reminded": timezone.localdate().isoformat(),
+def mark_deadline(session, deadline: datetime | None) -> None:
+    """Repère posé à la connexion : la date limite (rappel du jour déjà fait par la connexion),
+    ou ``None`` quand rien n'est à demander. Sans repère, la session est réglée à sa première
+    requête (``_settle``)."""
+    session[_DEADLINE_KEY] = {
+        "deadline": deadline.timestamp() if deadline is not None else None,
+        "reminded": timezone.localdate().isoformat() if deadline is not None else "",
     }
+
+
+def _settle(request) -> dict:
+    """Session sans repère, ouverte avant le lot T2 : les sessions glissent (7 jours après la
+    dernière requête), elle pourrait ne jamais finir. Son délai part donc de sa première requête,
+    comme à une connexion (D-162) : une ou deux lectures de la base, une fois par session."""
+    user = request.user
+    deadline = None
+    if is_required(user) and not is_active(user):
+        deadline = _ensure_deadline(user, timezone.now())
+    data = {"deadline": deadline.timestamp() if deadline is not None else None, "reminded": ""}
+    request.session[_DEADLINE_KEY] = data
+    return data
 
 
 def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
     """``ok``, ``remind`` (rappel à afficher, noté pour aujourd'hui) ou ``restrict``.
 
-    Ne lit que la session, sauf quand la date limite est passée (une lecture de la base).
+    Ne lit que la session, sauf la première fois pour une session sans repère et quand la date
+    limite est passée (une lecture de la base).
     """
     data = request.session.get(_DEADLINE_KEY)
     if not isinstance(data, dict):
+        data = _settle(request)
+    if data.get("deadline") is None:
         return "ok", None
     try:
         deadline = datetime.fromtimestamp(float(data["deadline"]), tz=UTC)
-    except (KeyError, TypeError, ValueError):
-        request.session.pop(_DEADLINE_KEY, None)
+    except TypeError, ValueError:
+        request.session.pop(_DEADLINE_KEY, None)  # réglée de nouveau à la requête suivante
         return "ok", None
     if timezone.now() < deadline:
         today = timezone.localdate().isoformat()
@@ -400,7 +463,7 @@ def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
         return "ok", deadline
     user = User.objects.filter(pk=request.user.pk).select_related("two_factor").first()
     if user is None or not is_required(user) or state(user).active:
-        request.session.pop(_DEADLINE_KEY, None)
+        mark_deadline(request.session, None)
         return "ok", None
     return "restrict", deadline
 
@@ -410,8 +473,11 @@ def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
 
 @dataclass(frozen=True)
 class Check:
+    """Résultat d'un code : ``throttled`` = refusé sans examen (attente en cours)."""
+
     ok: bool
     retry_at: datetime | None = None
+    throttled: bool = False
     unreadable: bool = False
     codes_left: int | None = None
 
@@ -456,7 +522,7 @@ def check_code(user, code: str, kind: str) -> Check:
                 object_id=user.pk,
                 new_value=wait_until.isoformat(),
             )
-            return Check(False, retry_at=wait_until)
+            return Check(False, retry_at=wait_until, throttled=True)
         updated: list[str] = []
         left = None
         if kind == TOTP:
@@ -509,8 +575,7 @@ def _use_recovery_code(user, code: str, now: datetime) -> bool:
     keys = [_derive(key, _RECOVERY_INFO) for key in _secret_keys()]
     for stored in RecoveryCode.objects.filter(user=user, used_at__isnull=True).order_by("pk"):
         if any(
-            hmac.compare_digest(_code_digest(key, stored.salt, code), stored.digest)
-            for key in keys
+            hmac.compare_digest(_code_digest(key, stored.salt, code), stored.digest) for key in keys
         ):
             used = RecoveryCode.objects.filter(pk=stored.pk, used_at__isnull=True).update(
                 used_at=now
@@ -569,17 +634,20 @@ def start_setup(user) -> Setup:
 
 
 @sensitive_variables()
-def confirm_setup(request, user, code: str) -> list[str] | None:
+def confirm_setup(request, user, code: str, *, replace: bool = False) -> list[str] | None:
     """Code juste de la nouvelle application : elle devient active.
 
     Première activation : renvoie les 10 codes de secours, à afficher une seule fois.
-    Changement de téléphone : renvoie une liste vide (codes de secours gardés). Code faux,
-    ou rien en attente : ``None``.
+    Changement de téléphone (``replace``, après un code récent vérifié par la vue) : renvoie
+    une liste vide (codes de secours gardés). Code faux, rien en attente, ou état qui ne
+    correspond plus à la page (deux onglets) : ``None``.
     """
     now = timezone.now()
     with transaction.atomic():
         record_ = TwoFactor.objects.select_for_update().filter(user=user).first()
         if record_ is None or not record_.pending_secret:
+            return None
+        if (record_.confirmed_at is not None) != replace:
             return None
         try:
             secret, _stale = _decrypt(record_.pending_secret)
@@ -590,7 +658,7 @@ def confirm_setup(request, user, code: str) -> list[str] | None:
             return None
         replacing = record_.confirmed_at is not None
         record_.secret = _encrypt(secret)
-        record_.pending_secret = ""
+        record_.pending_secret = ""  # plus rien en attente  # nosec B105
         record_.confirmed_at = now
         record_.last_step = step
         record_.failures = 0
@@ -598,7 +666,7 @@ def confirm_setup(request, user, code: str) -> list[str] | None:
         record_.deadline = None
         record_.save()
         request.session[_CHECKED_KEY] = now.timestamp()
-        request.session.pop(_DEADLINE_KEY, None)
+        mark_deadline(request.session, None)
         if replacing:
             record("account.2fa_replaced", actor=user, object_type="account", object_id=user.pk)
             return []
@@ -609,6 +677,8 @@ def confirm_setup(request, user, code: str) -> list[str] | None:
 def new_recovery_codes(user) -> list[str]:
     """Dix nouveaux codes de secours ; les anciens cessent de fonctionner (journal)."""
     with transaction.atomic():
+        # Un seul jeu à la fois : deux onglets ne laissent jamais vingt codes valables.
+        TwoFactor.objects.select_for_update().filter(user=user).first()
         codes = _new_codes(user)
         record("account.2fa_recovery_codes", actor=user, object_type="account", object_id=user.pk)
     return codes
@@ -653,11 +723,22 @@ def reset(user, actor) -> None:
 
 
 @sensitive_variables()
-def rekey() -> tuple[int, int]:
-    """Rechiffre tous les secrets avec la clé courante : (comptes rechiffrés, illisibles)."""
-    done = unreadable = 0
+def rekey() -> tuple[int, list[str]]:
+    """Rechiffre les secrets avec la clé courante : (comptes rechiffrés, comptes illisibles).
+
+    Une application en attente illisible est oubliée (une nouvelle sera proposée) ; une
+    application active illisible demande une réinitialisation du compte. Les codes de secours
+    ne sont pas rechiffrables (seule leur empreinte est gardée) : voir le runbook.
+    """
+    done = 0
+    unreadable: list[str] = []
     with transaction.atomic():
-        records = TwoFactor.objects.select_for_update().exclude(secret="", pending_secret="")
+        records = (
+            TwoFactor.objects.select_for_update(of=("self",))
+            .select_related("user")
+            .exclude(secret="", pending_secret="")  # "" = aucun secret  # nosec B106
+            .order_by("pk")
+        )
         for record_ in records:
             changed = []
             for field in ("secret", "pending_secret"):
@@ -667,7 +748,11 @@ def rekey() -> tuple[int, int]:
                 try:
                     plain, _stale = _decrypt(token)
                 except Unreadable:
-                    unreadable += 1
+                    if field == "secret":
+                        unreadable.append(record_.user.username)
+                    else:
+                        record_.pending_secret = ""  # oubliée  # nosec B105
+                        changed.append(field)
                     continue
                 setattr(record_, field, _encrypt(plain))
                 changed.append(field)

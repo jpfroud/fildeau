@@ -63,7 +63,7 @@
 - [x] T022 Passage de l'agent dans le navigateur (instance locale, port 8793) ; planches côte à côte avec les maquettes s1-16 (liste) au bureau et au téléphone ; corrections
 - [x] T023 Revue de sécurité dédiée (fichiers et e-mails non fiables, relève, mot de passe) ; modèle de menaces (TM-015 à TM-017), `docs/security/controls.md` (SEC-11), `policy.md` (conservation des bons). Fait : aucun point au-dessus du seuil ; un nom de pièce jointe trop long, qui faisait échouer un e-mail, corrigé avec un test (`apps/core/uploads.py`)
 - [x] T024 Décisions D-170 à D-179, ADR-0006 (relève par tâche du serveur et lecture isolée), `docs/architecture/overview.md`, runbook (activation, panne, arrêt), backlog (état de F3), `docs/plans/current.md` (section du lot)
-- [ ] T025 Revue GStack du diff, Gitleaks, suite complète et E2E, PR et fusion automatique (D-078)
+- [x] T025 Revue GStack du diff, Gitleaks, suite complète et E2E, PR et fusion automatique (D-078). Fait : revue GStack, 1 point d'information corrigé avec un test (mot de passe avec un séparateur de ligne Unicode) ; Gitleaks sans fuite ; 2534 tests verts, couverture 96 % ; 39 parcours E2E verts ; PR ouverte avec la fusion automatique
 
 ## Dependencies & Execution Order
 

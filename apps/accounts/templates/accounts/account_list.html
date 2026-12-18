@@ -19,7 +19,7 @@
       <tbody>
         {% for account in accounts %}
           <tr{% if not account.is_active %} class="inactive"{% endif %}>
-            <td><div class="row-lead"><span class="row-icon" aria-hidden="true">{{ account|initials }}</span><span class="row-name"><a href="{% url 'accounts:detail' account.pk %}">{{ account.display_name }}</a><span class="hint">{{ account.get_role_display }}</span></span></div></td>
+            <td><div class="row-lead"><span class="row-icon" aria-hidden="true">{{ account|initials }}</span><span class="row-name"><a href="{% url 'accounts:detail' account.pk %}">{{ account.display_name }}</a><span class="hint">{{ account.get_role_display }}{% if account.two_factor_state.kind != "optional" %} · double authentification {{ account.two_factor_state.label }}{% endif %}</span></span></div></td>
             <td>{{ account.username }}</td>
             <td>{{ account.is_field_worker|yesno:"Oui,Non" }}</td>
             <td>{{ account.last_login|date:"d.m.Y H:i"|default:"Jamais" }}</td>

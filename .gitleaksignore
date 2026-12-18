@@ -3,3 +3,7 @@
 # seulement : toute autre valeur, même au même endroit, reste détectée (SEC-03).
 05705d5f84eaeba5876bb8fc7b521103ffd1d560:tests/ops/test_offsite.py:generic-api-key:15
 05705d5f84eaeba5876bb8fc7b521103ffd1d560:tests/ops/test_offsite.py:generic-api-key:16
+# Nom d'une clé de session, pas un secret : constante _PENDING_KEY de
+# apps/accounts/two_factor.py (commit 9af3056, lot T2), renommée _SESSION_PENDING le
+# 18.12.2026. Même règle : empreinte exacte seulement.
+9af3056467a7958d30f7168ce453b7471653fa5c:apps/accounts/two_factor.py:generic-api-key:94

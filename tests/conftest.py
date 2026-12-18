@@ -54,9 +54,16 @@ def technicien_b(make_user):
 def login_client():
     """Client déjà connecté (passe par django.contrib.auth.login et ses signaux)."""
 
+    from apps.accounts import two_factor
+
     def make(user):
         client = Client()
         client.force_login(user)
+        # Session telle qu'une connexion la laisse : double authentification réglée, sans délai
+        # (lot T2). Les tests de la double authentification posent eux-mêmes délai et repère.
+        session = client.session
+        two_factor.mark_deadline(session, None)
+        session.save()
         return client
 
     return make

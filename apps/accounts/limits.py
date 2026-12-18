@@ -22,7 +22,7 @@ essais simultanés peuvent dépasser un seuil d'autant de requêtes que le serve
 à la fois (12), une fois par période.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from axes.models import AccessAttempt
 from axes.signals import user_locked_out
@@ -44,23 +44,59 @@ MAX_ACCOUNTS_PER_DEVICE = 5
 _LIMITED = "fildeau_login_limited"
 
 
-def known_accounts(request) -> dict[int, float]:
-    """Comptes déjà connectés depuis ce navigateur : {identifiant interne: date de connexion}."""
-    value = request.COOKIES.get(DEVICE_COOKIE)
+def read_signed_entries(request, cookie: str, salt: str, max_age: timedelta) -> dict[int, float]:
+    """Liste signée ``[[compte, date], ...]`` d'un cookie : {identifiant interne: date}.
+
+    Partagée par le cookie d'appareil connu (ici) et celui de l'appareil reconnu de la double
+    authentification (``two_factor``) : même forme, sel et durée propres à chacun.
+    """
+    value = request.COOKIES.get(cookie)
     if not value:
         return {}
     try:
-        entries = signing.loads(value, salt=DEVICE_SALT, max_age=settings.LOGIN_DEVICE_AGE)
+        entries = signing.loads(value, salt=salt, max_age=max_age)
     except signing.BadSignature:
         return {}
-    known: dict[int, float] = {}
+    found: dict[int, float] = {}
     if isinstance(entries, list):
         for entry in entries:
             if isinstance(entry, list) and len(entry) == 2:
-                pk, connected_at = entry
-                if isinstance(pk, int) and isinstance(connected_at, int | float):
-                    known[pk] = float(connected_at)
-    return known
+                pk, at = entry
+                if isinstance(pk, int) and isinstance(at, int | float):
+                    found[pk] = float(at)
+    return found
+
+
+def write_signed_entries(
+    request, response, user, *, cookie: str, salt: str, max_age: timedelta
+) -> None:
+    """Met le compte en tête de la liste signée du navigateur (5 comptes au plus).
+
+    Cookie signé, envoyé à la seule page de connexion et à ses sous-pages ; il ne contient
+    que des identifiants internes de comptes et des dates.
+    """
+    now = timezone.now()
+    oldest = (now - max_age).timestamp()
+    others = [
+        [pk, at]
+        for pk, at in read_signed_entries(request, cookie, salt, max_age).items()
+        if pk != user.pk and at > oldest
+    ]
+    entries = [[user.pk, now.timestamp()], *others][:MAX_ACCOUNTS_PER_DEVICE]
+    response.set_cookie(
+        cookie,
+        signing.dumps(entries, salt=salt),
+        max_age=int(max_age.total_seconds()),
+        path=reverse("accounts:login"),
+        secure=settings.SESSION_COOKIE_SECURE,
+        httponly=True,
+        samesite="Lax",
+    )
+
+
+def known_accounts(request) -> dict[int, float]:
+    """Comptes déjà connectés depuis ce navigateur : {identifiant interne: date de connexion}."""
+    return read_signed_entries(request, DEVICE_COOKIE, DEVICE_SALT, settings.LOGIN_DEVICE_AGE)
 
 
 def is_known_device(request, user) -> bool:
@@ -76,27 +112,14 @@ def is_known_device(request, user) -> bool:
 
 
 def remember_device(request, response, user) -> None:
-    """Note sur ce navigateur que le compte vient de s'y connecter.
-
-    Cookie signé, envoyé à la seule page de connexion ; il ne contient que des identifiants
-    internes de comptes et des dates.
-    """
-    now = timezone.now()
-    oldest = (now - settings.LOGIN_DEVICE_AGE).timestamp()
-    others = [
-        [pk, connected]
-        for pk, connected in known_accounts(request).items()
-        if pk != user.pk and connected > oldest
-    ]
-    entries = [[user.pk, now.timestamp()], *others][:MAX_ACCOUNTS_PER_DEVICE]
-    response.set_cookie(
-        DEVICE_COOKIE,
-        signing.dumps(entries, salt=DEVICE_SALT),
-        max_age=int(settings.LOGIN_DEVICE_AGE.total_seconds()),
-        path=reverse("accounts:login"),
-        secure=settings.SESSION_COOKIE_SECURE,
-        httponly=True,
-        samesite="Lax",
+    """Note sur ce navigateur que le compte vient de s'y connecter (connexion complète)."""
+    write_signed_entries(
+        request,
+        response,
+        user,
+        cookie=DEVICE_COOKIE,
+        salt=DEVICE_SALT,
+        max_age=settings.LOGIN_DEVICE_AGE,
     )
 
 

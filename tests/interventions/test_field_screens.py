@@ -28,7 +28,7 @@ from apps.interventions.models import (
     Status,
     TimeEntry,
 )
-from tests import factories
+from tests import factories, field_ends
 
 pytestmark = pytest.mark.django_db
 
@@ -91,6 +91,12 @@ def _post(client, name, intervention, data=None, *, htmx=False, args=(), **extra
 
 def _page(response):
     return response.content.decode()
+
+
+def _end(client, intervention, data, **extra):
+    """« Terminer et envoyer le rapport » (F1) avec la mention « Client absent »."""
+    values = {"shown": field_ends.shown(intervention), "proof": "absent", **data}
+    return _post(client, "visit", intervention, values, **extra)
 
 
 def _messages(client, response):
@@ -265,7 +271,7 @@ def test_detail_shows_the_slot_of_the_day_in_short(field, planned):
 def test_detail_offers_the_actions_while_open(field, planned):
     page = _page(field.get(_url("detail", planned)))
     assert f'action="{_url("start", planned)}"' in page
-    for name in ("hours", "material", "photos", "report", "end"):
+    for name in ("hours", "material", "photos", "report", "visit"):
         assert f'href="{_url(name, planned)}"' in page, name
     assert 'href="tel:0002222222"' in page
     assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page
@@ -606,7 +612,7 @@ def test_a_photo_hidden_by_the_office_is_gone_from_the_field(field, bureau, plan
     photo = Attachment.objects.get()
     attachments.set_visibility(photo, False, actor=bureau)
     assert "cachee.jpg" not in _page(field.get(_url("photos", planned)))
-    end = _page(field.get(_url("end", planned)))
+    end = _page(field.get(_url("visit", planned)))
     assert "Photos (0)" in end and "cachee.jpg" not in end
     response = field.post(_url("photo_remove", planned, photo.pk))
     assert response.status_code == 404
@@ -650,14 +656,14 @@ def test_simultaneous_report_keeps_my_text(field, technicien_b, planned):
 
 
 def test_end_page_warns_then_finishes(field, planned):
-    page = _page(field.get(_url("end", planned)))
+    page = _page(field.get(_url("visit", planned)))
     assert "Aucune heure n&#x27;est saisie." in page
     assert "Le compte rendu est vide." in page
-    response = _post(field, "end", planned, {"outcome": "terminee"})
+    response = _end(field, planned, {"outcome": "terminee"})
     assert response.status_code == 302
     assert _status(planned) == Status.TERMINEE
     detail = _messages(field, response)
-    assert f"Intervention {planned.number} terminée." in detail
+    assert "Rapport envoyé au bureau." in detail
     assert _url("hours", planned) not in detail
     assert _url("start", planned) not in detail
     assert "vous ne pouvez plus la modifier" in detail
@@ -678,12 +684,12 @@ def test_end_page_names_a_colleague_who_started_without_hours(
         duration_minutes=60,
     )
     started = Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
-    page = _page(field.get(_url("end", planned)))
+    page = _page(field.get(_url("visit", planned)))
     assert (
         f"Lou Lavabo a démarré à {timezone.localtime(started):%H:%M} sans saisir ses heures" in page
     )
     assert "Vous avez démarré" not in page
-    assert _post(field, "end", planned, {"outcome": "terminee"}).status_code == 302
+    assert _end(field, planned, {"outcome": "terminee"}).status_code == 302
 
 
 def test_end_page_lists_the_material_lines(field, technicien, planned):
@@ -693,14 +699,14 @@ def test_end_page_lists_the_material_lines(field, technicien, planned):
     rapport montre les lignes elles-mêmes (« Joint × 1 »), chacune menant au matériel, d'où
     l'on revient au rapport.
     """
-    page = _page(field.get(_url("end", planned)))
+    page = _page(field.get(_url("visit", planned)))
     assert "Aucun matériel noté." in page
     material = _url("material", planned)
     for label in ("Joint", "Siphon"):
         fieldwork.add_material(
             planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label=label
         )
-    page = _page(field.get(_url("end", planned)))
+    page = _page(field.get(_url("visit", planned)))
     assert "Aucun matériel noté." not in page
     for label in ("Joint", "Siphon"):
         link = f'<a class="row-link" href="{material}?retour=fin">{label} × 1<span'
@@ -715,7 +721,7 @@ def test_end_page_lists_the_material_lines(field, technicien, planned):
     ],
 )
 def test_to_continue_needs_a_reason(field, planned, data, expected):
-    page = _page(_post(field, "end", planned, {"outcome": "a_poursuivre", **data}))
+    page = _page(_end(field, planned, {"outcome": "a_poursuivre", **data}))
     assert expected in page
     assert _status(planned) == Status.PLANIFIEE
 
@@ -727,19 +733,19 @@ def test_to_continue_with_a_reason(field, planned):
         "access": "acces_refuse",
         "reason": "Porte fermée",
     }
-    response = _post(field, "end", planned, data)
+    response = _end(field, planned, data)
     assert _status(planned) == Status.A_POURSUIVRE
     detail = _messages(field, response)
     assert "Accès impossible (accès refusé) : Porte fermée" in detail
 
 
-WRITES = ["start", "hours", "material", "photos", "report", "end"]
+WRITES = ["start", "hours", "material", "photos", "report", "visit"]
 
 
 @pytest.mark.parametrize("name", WRITES)
 def test_nothing_is_editable_after_the_end(field, technicien, planned, today, name):
     _post(field, "material", planned, {"quantity": "1", "unit": "pce", "label": "Joint"})
-    _post(field, "end", planned, {"outcome": "terminee"})
+    _end(field, planned, {"outcome": "terminee"})
     before = (TimeEntry.objects.count(), MaterialLine.objects.count())
     if name != "start":
         response = field.get(_url(name, planned))
@@ -757,6 +763,8 @@ def test_nothing_is_editable_after_the_end(field, technicien, planned, today, na
         "outcome": "a_poursuivre",
         "kind": "autre",
         "reason": "Texte",
+        "proof": "absent",
+        "shown": "0" * 64,
         "camera": _jpeg(),
     }
     response = _post(field, name, planned, data)
@@ -793,7 +801,7 @@ REFUSED = [
     ("material", {"quantity": "0", "unit": "pce", "label": "Joint"}),
     ("photos", {}),
     ("report", {"text": "Ma version.", "base": "0" * 64}),
-    ("end", {"outcome": "a_poursuivre"}),
+    ("visit", {"outcome": "a_poursuivre"}),
 ]
 
 

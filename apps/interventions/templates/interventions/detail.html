@@ -4,6 +4,8 @@
 {% block content %}
   <p><a href="{% url 'interventions:list' %}">← Demandes</a></p>
   <h1>Demande {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</h1>
+  {# Le titre (F1, FR-002) : l'objet, sinon le début de la description. #}
+  <p class="detail-title">{{ intervention.title }}</p>
   <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
   <div class="actions">
     {% if intervention.status == "a_poursuivre" %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button" href="{% url 'interventions:plan' intervention.number %}">Planifier</a>{% endif %}
@@ -65,7 +67,7 @@
           <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th></tr></thead>
           <tbody>
             {% for entry in hours %}
-              <tr><td>{{ entry.worker.display_name }}</td><td>{{ entry.day|date:"d.m.Y" }}</td><td>{{ entry.hours_label }}</td><td>{{ entry.entered_by.display_name }}</td></tr>
+              <tr><td>{{ entry.worker.display_name }}</td><td>{{ entry.day|date:"d.m.Y" }}</td><td>{{ entry.hours_label }}{% if has_visits and not entry.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td>{{ entry.entered_by.display_name }}</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -90,7 +92,7 @@
     <h2 id="materiel">Matériel</h2>
     <p><a href="{% url 'interventions:material' intervention.number %}">Corriger le matériel</a></p>
     {% if material %}
-      <ul class="plain-list">{% for line in material %}<li>{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span></li>{% endfor %}</ul>
+      <ul class="plain-list">{% for line in material %}<li>{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span>{% if has_visits and not line.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</li>{% endfor %}</ul>
     {% else %}
       <p>Aucun matériel noté.</p>
     {% endif %}
@@ -105,7 +107,52 @@
     {% else %}
       <p>Pas encore de compte rendu.</p>
     {% endif %}
+    {# Texte changé après le dernier passage (F1, FR-016) : la copie signée reste dans le passage. #}
+    {% if report_changed_after %}<p class="hint">Modifié après le dernier passage : le texte vu par le client reste dans le récapitulatif de ce passage (« Passages et signatures »).</p>{% endif %}
   </section>
+
+  {% if visit_rows %}
+    {# Passages et signatures (F1, FR-025) : jamais modifiables ; l'image vient d'une adresse du bureau seul. #}
+    <section aria-labelledby="passages">
+      <h2 id="passages">Passages et signatures</h2>
+      <ol class="visit-list">
+        {% for row in visit_rows %}
+          {% with visit=row.visit summary=row.summary %}
+            <li class="visit-item">
+              <p class="visit-head"><strong>{{ visit.recorded_at|date:"d.m.Y à H:i" }}</strong> · {{ visit.get_outcome_display }} · enregistré par {{ visit.recorded_by.display_name }}</p>
+              {% if visit.continue_reason_kind %}<p>Motif de « À poursuivre » : {{ visit.continue_reason_display }}</p>{% endif %}
+              {% if visit.is_signed %}
+                <figure class="visit-signature">
+                  <img src="{% url 'interventions:visit_signature' intervention.number visit.pk %}" alt="Signature de {{ visit.signer_name }}" width="500" height="200">
+                  <figcaption>Signé par {{ visit.signer_name }}</figcaption>
+                </figure>
+              {% else %}
+                <p>{{ visit.get_proof_display }}{% if visit.remark %} : {{ visit.remark }}{% endif %}</p>
+              {% endif %}
+              {% if row.correction %}<p class="notice">Corrigé par le bureau après la signature, le {{ row.correction.at|date:"d.m.Y à H:i" }}{% if row.correction.by %} par {{ row.correction.by.display_name }}{% endif %}.</p>{% endif %}
+              {% if summary %}
+                <details class="visit-summary">
+                  <summary>Récapitulatif montré au client</summary>
+                  <dl class="details">
+                    <dt>Heures</dt>
+                    <dd>{% for hour in summary.hours %}{{ hour.worker }} · {{ hour.label }}<br>{% empty %}Aucune<br>{% endfor %}Durée : {{ summary.total }}</dd>
+                    <dt>Matériel</dt>
+                    <dd>{% for line in summary.material %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% empty %}Aucun{% endfor %}</dd>
+                    <dt>Photos</dt>
+                    <dd>{{ summary.photos }}</dd>
+                    <dt>Travaux effectués</dt>
+                    <dd>{{ summary.report|default:"Vide"|linebreaksbr }}</dd>
+                  </dl>
+                </details>
+              {% else %}
+                <p class="notice">Récapitulatif d'une version inconnue : il ne peut pas être affiché.</p>
+              {% endif %}
+            </li>
+          {% endwith %}
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
 
   <section aria-labelledby="pieces-jointes">
     <h2 id="pieces-jointes">Pièces jointes</h2>
@@ -121,7 +168,8 @@
           {% else %}
             <li>
               <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
-              <span class="hint">{{ attachment.get_kind_display }}{% if attachment.kind == "photo" %} · ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %} · {{ attachment.size|filesizeformat }} · {% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+              <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %} · {{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %} · ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %} · {{ attachment.size|filesizeformat }} · {% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+              {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}
               <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="visible" value="{{ attachment.visible_to_field|yesno:'0,1' }}">

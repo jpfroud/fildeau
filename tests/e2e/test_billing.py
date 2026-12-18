@@ -15,7 +15,15 @@ from zoneinfo import ZoneInfo
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.test_field import DESKTOP, PHONE, TECHNICIAN, _field_url, _message, _open
+from tests.e2e.test_field import (
+    DESKTOP,
+    PHONE,
+    TECHNICIAN,
+    _field_url,
+    _finish,
+    _message,
+    _open,
+)
 from tests.e2e.test_planning import (
     BASE_URL,
     VIEWPORTS,
@@ -83,15 +91,11 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     phone.get_by_label(_label("Ou une durée")).fill("1:30")
     phone.get_by_role("button", name="Enregistrer les heures").click()
     _message(phone, "Heures enregistrées.")
-    phone.get_by_role("link", name="Fin de l'intervention", exact=True).click()
-    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    _message(phone, f"Intervention {first} terminée.")
+    phone.get_by_role("link", name="Rapport d'intervention", exact=True).click()
+    _finish(phone)
     _open(phone, second)
-    phone.get_by_role("link", name="Fin de l'intervention", exact=True).click()
-    phone.get_by_label("Pièce manquante", exact=True).check()
-    phone.get_by_label(_label("Précision")).fill(f"Vanne {token}")
-    phone.get_by_role("button", name="Mettre « À poursuivre »").click()
-    _message(phone, f"Intervention {second} mise « À poursuivre ».")
+    phone.get_by_role("link", name="Rapport d'intervention", exact=True).click()
+    _finish(phone, kind="Pièce manquante", reason=f"Vanne {token}")
 
     # Le bureau la trouve dans « À facturer » ; la seconde n'y est pas.
     _tile(office, "À facturer")

@@ -1,0 +1,7 @@
+{# Étiquette d'une photo (F1, D-197) : une liste et un bouton, sans script. #}
+<form method="post" action="{{ url }}" class="photo-label">
+  {% csrf_token %}
+  <label for="etiquette-{{ photo.pk }}">Étiquette<span class="visually-hidden"> de {{ photo.original_name }}</span></label>
+  <select name="label" id="etiquette-{{ photo.pk }}">{% for value, text in label_choices %}<option value="{{ value }}"{% if value == photo.label %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+  <button type="submit" class="secondary">Changer<span class="visually-hidden"> l'étiquette de {{ photo.original_name }}</span></button>
+</form>

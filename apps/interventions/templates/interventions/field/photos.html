@@ -15,6 +15,7 @@
     {{ form.token }}
     <div class="field{% if form.camera.errors %} has-error{% endif %}">{{ form.camera.as_field_group }}</div>
     <div class="field{% if form.gallery.errors %} has-error{% endif %}">{{ form.gallery.as_field_group }}</div>
+    <div class="field photo-label-choice{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
     <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
     {% include "interventions/field/_send.html" %}
     <div class="actions"><button type="submit" class="cta i-send">Envoyer les photos</button></div>
@@ -27,7 +28,8 @@
         {% for photo, removable in photos %}
           <li>
             <a class="name" href="{% url 'attachments:serve' photo.pk %}">{{ photo.original_name }}</a>
-            <span class="hint">ajoutée par {{ photo.uploaded_by.display_name }} · {{ photo.size|filesizeformat }}</span>
+            <span class="hint">{% if photo.label %}{{ photo.get_label_display }} · {% endif %}ajoutée par {{ photo.uploaded_by.display_name }} · {{ photo.size|filesizeformat }}</span>
+            {% url 'field:photo_label' intervention.number photo.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url %}
             {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=photo.original_name %}{% endif %}
           </li>
         {% endfor %}

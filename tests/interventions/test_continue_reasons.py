@@ -31,7 +31,7 @@ from apps.interventions.models import (
     Status,
 )
 from apps.interventions.planning import Appointment
-from tests import factories
+from tests import factories, field_ends
 
 pytestmark = pytest.mark.django_db
 
@@ -77,7 +77,7 @@ def _photo(name="piece.jpg"):
 
 
 def _continue(intervention, actor, **values):
-    return fieldwork.to_continue(intervention, actor=actor, token=_token(), **values)
+    return field_ends.to_continue(intervention, actor=actor, token=_token(), **values)
 
 
 def _journal(intervention):
@@ -89,8 +89,16 @@ def _journal(intervention):
 
 
 def _end(client, intervention, data, **extra):
-    url = reverse("field:end", args=[intervention.number])
-    return client.post(url, {"token": str(_token()), "outcome": "a_poursuivre", **data}, **extra)
+    """« À poursuivre » sur « Rapport d'intervention » (F1), avec la mention « Client absent »."""
+    url = reverse("field:visit", args=[intervention.number])
+    values = {
+        "token": str(_token()),
+        "shown": field_ends.shown(intervention),
+        "outcome": "a_poursuivre",
+        "proof": "absent",
+        **data,
+    }
+    return client.post(url, values, **extra)
 
 
 # Règles (serveur) ---------------------------------------------------------------------------
@@ -262,8 +270,8 @@ def test_two_photos_with_the_same_name_are_journaled_as_a_change(planned, bureau
 def test_a_replayed_form_records_nothing_more(planned, technicien):
     token = _token()
     values = {"kind": ContinueReason.PIECE_MANQUANTE, "reason": "Vanne"}
-    first = fieldwork.to_continue(planned, actor=technicien, token=token, photo=_photo(), **values)
-    again = fieldwork.to_continue_from(
+    first = field_ends.to_continue(planned, actor=technicien, token=token, photo=_photo(), **values)
+    again = field_ends.to_continue_from(
         planned, _no_decoding, actor=technicien, token=token, **values
     )
     assert not first.replayed and again.replayed
@@ -276,7 +284,7 @@ def _no_decoding():
 
 def test_an_incomplete_reason_never_decodes_the_photo(planned, technicien):
     with pytest.raises(ValidationError):
-        fieldwork.to_continue_from(
+        field_ends.to_continue_from(
             planned,
             _no_decoding,
             actor=technicien,
@@ -290,7 +298,7 @@ def test_an_incomplete_reason_never_decodes_the_photo(planned, technicien):
 def test_a_closed_intervention_never_decodes_the_photo(planned, technicien):
     factories.force_status(planned, Status.TERMINEE)
     with pytest.raises(fieldwork.FieldLockedError):
-        fieldwork.to_continue_from(
+        field_ends.to_continue_from(
             planned,
             _no_decoding,
             actor=technicien,
@@ -350,7 +358,7 @@ def test_an_old_access_reason_keeps_its_comment(planned):
 
 
 def test_the_end_screen_offers_access_reasons_and_an_optional_photo(field, planned):
-    page = field.get(reverse("field:end", args=[planned.number])).content.decode()
+    page = field.get(reverse("field:visit", args=[planned.number])).content.decode()
     assert 'enctype="multipart/form-data"' in page
     for value, label in ContinueAccess.choices:
         assert re.search(rf'<input[^>]*name="access"[^>]*value="{value}"', page)
@@ -377,7 +385,7 @@ def test_the_end_screen_offers_access_reasons_and_an_optional_photo(field, plann
 def test_the_end_screen_explains_what_is_missing(field, planned, data, field_name, message):
     response = _end(field, planned, data)
     assert response.status_code == 200
-    assert response.context["continue_form"].errors[field_name] == [message]
+    assert response.context["form"].errors[field_name] == [message]
     assert escape(message) in response.content.decode()
     assert _status(planned) == Status.PLANIFIEE
 
@@ -412,7 +420,7 @@ def test_a_photo_the_server_cannot_read_is_explained_under_its_field(field, plan
         },
     )
     assert response.status_code == 200
-    assert response.context["continue_form"].errors["photo"]
+    assert response.context["form"].errors["photo"]
     assert "Choisissez à nouveau votre photo" in response.content.decode()
     assert _status(planned) == Status.PLANIFIEE
     assert not Attachment.objects.exists()
@@ -426,7 +434,7 @@ def test_a_busy_server_keeps_the_reason_on_screen(field, planned, monkeypatch, t
         fcntl.flock(other, fcntl.LOCK_EX)  # un autre processus de l'application décode
         response = _end(field, planned, {"kind": "autre", "reason": "Gardée", "photo": _jpeg()})
     assert response.status_code == 200
-    (error,) = response.context["continue_form"].errors["photo"]
+    (error,) = response.context["form"].errors["photo"]
     assert "Réessayez dans une minute." in error
     assert "Gardée" in response.content.decode()
     assert _status(planned) == Status.PLANIFIEE

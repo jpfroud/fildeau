@@ -21,7 +21,7 @@ from pypdf import PdfReader
 from apps.exports.spreadsheet import neutralize
 from tests import files
 from tests.e2e.test_billing import _checked, _detail, _row, _tile, _token
-from tests.e2e.test_field import DESKTOP, PHONE, TECHNICIAN, _menu, _message, _open
+from tests.e2e.test_field import DESKTOP, PHONE, TECHNICIAN, _finish, _menu, _message, _open
 from tests.e2e.test_planning import (
     BASE_URL,
     VIEWPORTS,
@@ -37,7 +37,15 @@ from tests.e2e.test_planning import (
 
 pytestmark = pytest.mark.e2e
 
-COLUMNS = ["Numéro", "Date", "Demandeur", "Adresse et lieu", "État", "Référence de facture"]
+COLUMNS = [
+    "Numéro",
+    "Date",
+    "Objet",
+    "Demandeur",
+    "Adresse et lieu",
+    "État",
+    "Référence de facture",
+]
 COUNT = re.compile(r"(\d+) intervention")
 # Cellules telles qu'affichées : sans le badge « Urgent », un saut de ligne pour chaque <br>.
 ROWS_SCRIPT = """() => [...document.querySelectorAll("tbody tr")].map((row) =>
@@ -127,9 +135,8 @@ def test_the_month_to_invoice_and_the_report_are_exported(new_context, tmp_path)
     phone.get_by_label(_label("Compte rendu")).fill(report)
     phone.get_by_role("button", name="Enregistrer le compte rendu").click()
     _message(phone, "Compte rendu enregistré.")
-    _menu(phone, "Fin de l'intervention", "Rapport d'intervention")
-    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    _message(phone, f"Intervention {number} terminée.")
+    _menu(phone, "Rapport d'intervention", "Rapport d'intervention")
+    _finish(phone)
 
     # Le bureau la voit « À facturer », puis filtre la vue de suivi sur « Terminée » et le mois.
     _tile(office, "À facturer")

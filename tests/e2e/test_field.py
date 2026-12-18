@@ -82,6 +82,20 @@ def _message(page: Page, text) -> None:
     expect(page.locator("ul.messages").get_by_text(text, exact=True)).to_be_visible()
 
 
+def _finish(page: Page, *, kind: str = "", reason: str = "", proof: str = "Client absent") -> None:
+    """« Terminer et envoyer le rapport » (F1) sur « Rapport d'intervention » : « Intervention
+    terminée », ou « À poursuivre » avec un motif ; preuve par une mention (la signature au
+    doigt : test_signed_report.py)."""
+    page.get_by_label("À poursuivre" if kind else "Intervention terminée", exact=True).check()
+    if kind:
+        page.get_by_label(kind, exact=True).check()
+    if reason:
+        page.get_by_label(_label("Précision")).fill(reason)
+    page.get_by_label(proof, exact=True).check()
+    page.get_by_role("button", name="Terminer et envoyer le rapport").click()
+    _message(page, "Rapport envoyé au bureau.")
+
+
 def _send_error(page: Page):
     return page.locator("[data-send-error]:visible")
 
@@ -204,11 +218,10 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(phone.get_by_text(report, exact=True)).to_be_visible()
 
     # Fin : récapitulatif sans avertissement, puis « Terminée » ; plus rien ne se modifie.
-    _menu(phone, "Fin de l'intervention", "Rapport d'intervention")
+    _menu(phone, "Rapport d'intervention", "Rapport d'intervention")
     expect(phone.locator(".duration")).to_contain_text("1 h 30")
     expect(phone.get_by_role("note")).to_have_count(0)
-    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    _message(phone, f"Intervention {first} terminée.")
+    _finish(phone)
     expect(phone.get_by_text("Terminée", exact=True)).to_be_visible()
     for action in ("Démarrer", "Terminer", "Saisir des heures", "Matériel", "Photos"):
         expect(phone.get_by_role("link", name=action, exact=True)).to_have_count(0)
@@ -259,7 +272,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
         f"{BASE_URL}/mes-interventions/semaine/",
         _field_url(second),
         *(_field_url(second, step) for step in ("heures/", "materiel/", "photos/")),
-        *(_field_url(second, step) for step in ("compte-rendu/", "fin/")),
+        *(_field_url(second, step) for step in ("compte-rendu/", "terminer/")),
     ]
     times = {url: _load_time(phone, url) for url in screens}
     cdp.detach()
@@ -269,19 +282,19 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     assert not slow, f"Écrans trop lents en 4G lente (ms) : {slow}"
 
     # « À poursuivre » : le motif est demandé ; ensuite, plus aucune action.
-    phone.goto(_field_url(second, "fin/"))
+    phone.goto(_field_url(second, "fin/"))  # l'adresse de la V1 mène au nouvel écran (R11)
+    expect(phone).to_have_url(_field_url(second, "terminer/"))
     expect(phone.get_by_role("note")).to_contain_text("Aucune heure n'est saisie.")
     _accessible(phone)
-    phone.get_by_role("button", name="Mettre « À poursuivre »").click()
+    phone.get_by_label("À poursuivre", exact=True).check()
+    phone.get_by_label("Client absent", exact=True).check()
+    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
     expect(phone.get_by_text("Choisissez le motif.")).to_be_visible()
-    phone.get_by_label("Pièce manquante", exact=True).check()
-    phone.get_by_label(_label("Précision")).fill(f"Vanne {token} à commander")
-    phone.get_by_role("button", name="Mettre « À poursuivre »").click()
-    _message(phone, f"Intervention {second} mise « À poursuivre ».")
+    _finish(phone, kind="Pièce manquante", reason=f"Vanne {token} à commander")
     expect(
         phone.get_by_text(f"Motif : Pièce manquante : Vanne {token} à commander")
     ).to_be_visible()
-    expect(phone.get_by_role("link", name="Fin de l'intervention")).to_have_count(0)
+    expect(phone.get_by_role("link", name="Rapport d'intervention")).to_have_count(0)
     _logout(phone)
 
     # Le bureau voit les heures, le matériel, la photo, le compte rendu et le motif.
@@ -290,15 +303,23 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
         TECHNICIAN
     )
     expect(office.locator("table.totals")).to_contain_text("1 h 30")
-    expect(office.get_by_text(f"2 pce · {material}")).to_be_visible()
-    expect(office.get_by_text(report, exact=True)).to_be_visible()
+    # Chaque saisie dans sa section : le récapitulatif signé du passage les reprend (F1).
+    materials = office.locator("section[aria-labelledby=materiel]")
+    expect(materials.get_by_text(f"2 pce · {material}")).to_be_visible()
+    reports = office.locator("section[aria-labelledby=compte-rendu]")
+    expect(reports.get_by_text(report, exact=True)).to_be_visible()
     expect(office.get_by_role("link", name=photo.name, exact=True)).to_be_visible()
     expect(office.get_by_text(f"ajoutée par {TECHNICIAN}")).to_be_visible()
     assert _no_horizontal_scroll(office)
     _accessible(office)
     office.goto(f"{BASE_URL}/interventions/{second}/")
-    expect(office.get_by_text(f"Pièce manquante : Vanne {token} à commander")).to_be_visible()
-    expect(office.get_by_text(f"1 pce · Vanne {token}")).to_be_visible()
+    motive = f"Pièce manquante : Vanne {token} à commander"
+    expect(office.get_by_role("definition").filter(has_text=motive)).to_be_visible()
+    expect(office.locator("section[aria-labelledby=passages]")).to_contain_text(
+        f"Motif de « À poursuivre » : {motive}"
+    )
+    materials = office.locator("section[aria-labelledby=materiel]")
+    expect(materials.get_by_text(f"1 pce · Vanne {token}")).to_be_visible()
     _accessible(office)
     office.goto(f"{BASE_URL}/")
     for counter in ("À reprogrammer", "À facturer"):

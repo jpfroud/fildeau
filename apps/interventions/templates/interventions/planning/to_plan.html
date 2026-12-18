@@ -27,7 +27,7 @@
             <tr>
               <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}</span></span></div></td>
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
-              <td><span class="clamp-2">{{ intervention.description|truncatechars:160 }}</span></td>
+              <td><span class="clamp-2">{{ intervention.title }}</span></td>
               <td class="row-when">
                 {{ intervention.appointment.label|default:"Sans date" }}
                 <span class="hint">{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}Sans intervenant{% endfor %}</span>

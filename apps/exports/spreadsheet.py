@@ -36,7 +36,7 @@ DOCUMENT_TITLE = "Suivi des interventions"
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 CSV_TYPE = "text/csv; charset=utf-8"
 # Largeurs des colonnes du tableur, en caractères (numéro, date, demandeur, adresse, état…).
-WIDTHS = (12, 12, 32, 48, 16, 22)
+WIDTHS = (12, 12, 40, 32, 48, 16, 22)
 HEADER_FONT = Font(bold=True)
 TOP = Alignment(vertical="top")
 WRAPPED = Alignment(vertical="top", wrap_text=True)

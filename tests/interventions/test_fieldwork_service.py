@@ -29,7 +29,7 @@ from apps.interventions.models import (
     TimeEntry,
 )
 from apps.interventions.planning import Appointment
-from tests import factories, files
+from tests import factories, field_ends, files
 
 pytestmark = pytest.mark.django_db
 
@@ -438,7 +438,7 @@ def test_simultaneous_report_is_never_overwritten(planned, technicien, technicie
 def test_finish(planned, technicien, technicien_b):
     fieldwork.start(planned, actor=technicien, token=_token())
     fieldwork.start(planned, actor=technicien_b, token=_token())
-    fieldwork.finish(planned, actor=technicien, token=_token())
+    field_ends.finish(planned, actor=technicien, token=_token())
     assert _status(planned) == Status.TERMINEE
     assert not Assignment.objects.filter(intervention=planned, started_at__isnull=False).exists()
     status = _journal(planned, "intervention.status")[-1]
@@ -447,13 +447,13 @@ def test_finish(planned, technicien, technicien_b):
 
 def test_to_continue_requires_a_reason(planned, technicien):
     with pytest.raises(ValidationError, match="motif"):
-        fieldwork.to_continue(planned, actor=technicien, token=_token(), kind="", reason="")
+        field_ends.to_continue(planned, actor=technicien, token=_token(), kind="", reason="")
     with pytest.raises(ValidationError, match="Précisez"):
-        fieldwork.to_continue(
+        field_ends.to_continue(
             planned, actor=technicien, token=_token(), kind=ContinueReason.AUTRE, reason=" "
         )
     assert _status(planned) == Status.PLANIFIEE
-    fieldwork.to_continue(
+    field_ends.to_continue(
         planned,
         actor=technicien,
         token=_token(),
@@ -478,11 +478,11 @@ def _every_write(intervention, actor, entry, line, photo):
     yield lambda: _hours(intervention, actor, "14:00", "15:00")
     yield lambda: _material(intervention, actor)
     yield lambda: _report(intervention, actor, "Encore un mot.")
-    yield lambda: fieldwork.finish(intervention, actor=actor, token=_token())
-    yield lambda: fieldwork.to_continue(
+    yield lambda: field_ends.finish(intervention, actor=actor, token=_token())
+    yield lambda: field_ends.to_continue(
         intervention, actor=actor, token=_token(), kind=ContinueReason.AUTRE, reason="Texte"
     )
-    yield lambda: fieldwork.to_continue_from(
+    yield lambda: field_ends.to_continue_from(
         intervention,
         _never_decoded,
         actor=actor,
@@ -502,9 +502,9 @@ def test_nothing_changes_after_the_end(planned, technicien, ending):
     photo = fieldwork.add_photos(planned, [_photo()], actor=technicien, token=_token()).added[0]
     entry, line = TimeEntry.objects.get(), MaterialLine.objects.get()
     if ending == "terminee":
-        fieldwork.finish(planned, actor=technicien, token=_token())
+        field_ends.finish(planned, actor=technicien, token=_token())
     elif ending == "a_poursuivre":
-        fieldwork.to_continue(
+        field_ends.to_continue(
             planned,
             actor=technicien,
             token=_token(),
@@ -526,7 +526,7 @@ def test_nothing_changes_after_the_end(planned, technicien, ending):
 def test_locked_message_never_shows_a_billing_status(planned, technicien):
     factories.force_status(planned, Status.FACTUREE)
     with pytest.raises(fieldwork.FieldLockedError) as locked:
-        fieldwork.finish(planned, actor=technicien, token=_token())
+        field_ends.finish(planned, actor=technicien, token=_token())
     message = locked.value.message
     assert "Terminée" in message and "Factur" not in message
 
@@ -555,9 +555,9 @@ def test_a_resent_form_records_nothing_twice(planned, technicien):
     assert fieldwork.record_hours(planned, actor=technicien, token=token, **values).replayed
     assert TimeEntry.objects.count() == 1
     finished = _token()
-    fieldwork.finish(planned, actor=technicien, token=finished)
+    field_ends.finish(planned, actor=technicien, token=finished)
     # La réponse s'était perdue : renvoyé, « déjà enregistré » plutôt que « plus modifiable ».
-    assert fieldwork.finish(planned, actor=technicien, token=finished).replayed
+    assert field_ends.finish(planned, actor=technicien, token=finished).replayed
     assert FieldSubmission.objects.filter(intervention=planned).count() == 2
 
 

@@ -16,7 +16,7 @@ from apps.core.models import AuditEntry
 from apps.interventions import fieldwork, planning, services
 from apps.interventions.models import Assignment, Intervention, Status
 from apps.interventions.planning import Appointment
-from tests import factories
+from tests import factories, field_ends
 
 pytestmark = pytest.mark.django_db
 
@@ -220,7 +220,7 @@ def _to_continue(bureau, technicien):
         workers=[technicien],
         duration_minutes=60,
     )
-    fieldwork.to_continue(
+    field_ends.to_continue(
         request_, actor=technicien, token=uuid.uuid4(), kind="piece_manquante", reason="Vanne"
     )
     request_.refresh_from_db()

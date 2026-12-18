@@ -254,3 +254,78 @@ def test_reports_made_at_the_same_time_stay_apart():
         made = list(pool.map(lambda number: pdf.render(report(number=number)), numbers))
     for number, data in zip(numbers, made, strict=True):
         assert f"Demande {number}" in text(read(data))
+
+
+# Bon de travail signé (F1, FR-016, FR-026, FR-027 ; revue T7) ---------------------------------
+
+
+def signature_png(size=(500, 200)) -> bytes:
+    buffer = io.BytesIO()
+    image = Image.new("L", size, 255)
+    for x in range(40, 460):
+        image.putpixel((x, 100 + (x % 40) - 20), 40)
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+SIGNED = pdf.Visit(
+    recorded="14.12.2026 à 11:40",
+    outcome="Travaux à poursuivre",
+    signer="Camille Exemple",
+    signature=signature_png(),
+    width=500,
+    height=200,
+)
+ABSENT = pdf.Visit(
+    recorded="15.12.2026 à 16:05",
+    outcome="Travaux terminés",
+    mention="Client absent",
+    correction="Corrigé par le bureau après la signature, le 16.12.2026.",
+)
+
+
+def test_the_title_follows_the_number():
+    content = " ".join(text(read(pdf.render(report(title="Fuite sous l’évier")))).split())
+    assert "Rapport d'intervention 2026-0042 · Fuite sous l’évier" in content
+
+
+def test_the_visits_are_listed_with_signature_or_mention_and_mark():
+    reader = read(pdf.render(report(visits=(SIGNED, ABSENT))))
+    content = text(reader)
+    assert content.index("Photos") < content.index("Passages et signatures")
+    assert "Passage du 14.12.2026 à 11:40 · Travaux à poursuivre" in content
+    assert "Signé par Camille Exemple" in content
+    assert "Passage du 15.12.2026 à 16:05 · Travaux terminés" in content
+    assert "Client absent" in content
+    assert "Corrigé par le bureau après la signature, le 16.12.2026." in content
+    assert len(images(reader)) == len(images(read(pdf.render(BASE)))) + 1
+
+
+def test_without_visits_there_is_no_section():
+    assert "Passages et signatures" not in text(read(pdf.render(BASE)))
+
+
+def test_lines_added_after_the_last_visit_are_marked():
+    rows = (
+        pdf.HoursRow("lundi 14.12.2026", "Lou Lavabo", "—", "1 h 30"),
+        pdf.HoursRow("mardi 15.12.2026", "Lou Lavabo", "08:00–09:00", "1 h", added_after=True),
+    )
+    material = (
+        pdf.MaterialRow("1", "pce", "Vanne", added_after=True),
+        pdf.MaterialRow("2", "m", "Tube"),
+    )
+    content = text(read(pdf.render(report(hours=rows, material=material, visits=(ABSENT,)))))
+    assert content.count("Ajouté après le dernier passage") == 2
+
+
+def test_a_report_changed_after_the_last_visit_is_marked():
+    marked = text(read(pdf.render(report(visits=(ABSENT,), report_changed=True))))
+    assert "Modifié après le dernier passage." in marked
+    assert "Modifié après" not in text(read(pdf.render(report(visits=(ABSENT,)))))
+
+
+def test_characters_the_font_cannot_draw_print_as_question_marks():
+    visit = dataclasses.replace(SIGNED, signer="李雷 Exemple あ")
+    content = text(read(pdf.render(report(visits=(visit,)))))
+    assert "Signé par ?? Exemple ?" in content
+    assert "李" not in content and "あ" not in content

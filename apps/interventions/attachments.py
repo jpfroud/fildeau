@@ -6,6 +6,7 @@ est effacé aussitôt. Un retrait efface le fichier seulement après la validati
 transaction : en cas d'échec, la pièce et son fichier restent intacts.
 """
 
+from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
@@ -14,11 +15,14 @@ from apps.core.audit import record
 from apps.core.uploads import CheckedFile, check_file, generated_name, save_upload
 
 from .access import interventions_visible_to
-from .models import MAX_ATTACHMENT_SIZE, Attachment, AttachmentKind
+from .models import MAX_ATTACHMENT_SIZE, Attachment, AttachmentKind, PhotoLabel
 
 FOLDER = "pieces-jointes"
 MAX_FILES = 10
 YES_NO = {True: "oui", False: "non"}
+# Étiquette d'une photo (F1, D-197) : « Avant », « Pendant », « Après », ou aucune (par défaut).
+LABELS = {"": "Aucune", **dict(PhotoLabel.choices)}
+UNKNOWN_LABEL = "Choisissez « Avant », « Pendant », « Après » ou aucune étiquette."
 
 
 def check(uploaded) -> CheckedFile:
@@ -39,8 +43,10 @@ def attachments_visible_to(user):
     return queryset.filter(visible_to_field=True, removed_at__isnull=True)
 
 
-def add_attachment(intervention, uploaded, *, kind, actor, checked=None) -> Attachment:
+def add_attachment(intervention, uploaded, *, kind, actor, checked=None, label="") -> Attachment:
     checked = checked or check(uploaded)
+    if label not in LABELS or (label and kind != AttachmentKind.PHOTO):
+        raise ValidationError(UNKNOWN_LABEL)
     name = save_upload(generated_name(FOLDER, checked), uploaded)
     try:
         with transaction.atomic():
@@ -55,6 +61,7 @@ def add_attachment(intervention, uploaded, *, kind, actor, checked=None) -> Atta
                 # Bon réservé au bureau par défaut, autres documents visibles (D-020).
                 visible_to_field=kind != AttachmentKind.BON,
                 uploaded_by=actor,
+                label=label,
             )
             record(
                 "attachment.add",
@@ -70,13 +77,15 @@ def add_attachment(intervention, uploaded, *, kind, actor, checked=None) -> Atta
     return attachment
 
 
-def add_all(intervention, checked_files, *, actor) -> list[Attachment]:
+def add_all(intervention, checked_files, *, actor, label="") -> list[Attachment]:
     """Fichiers déjà contrôlés ; un échec efface aussi ceux de cet envoi déjà écrits."""
     added: list[Attachment] = []
     try:
         for kind, uploaded, checked in checked_files:
             added.append(
-                add_attachment(intervention, uploaded, kind=kind, actor=actor, checked=checked)
+                add_attachment(
+                    intervention, uploaded, kind=kind, actor=actor, checked=checked, label=label
+                )
             )
     except Exception:
         for attachment in added:
@@ -102,6 +111,32 @@ def set_visibility(attachment, visible: bool, *, actor) -> bool:
         field=attachment.original_name[:100],
         old_value=YES_NO[before],
         new_value=YES_NO[visible],
+    )
+    return True
+
+
+@transaction.atomic
+def set_label(attachment, label: str, *, actor) -> bool:
+    """Étiquette d'une photo (F1, D-197, FR-023) ; journalisée avec avant et après. Faux si
+    rien ne change. L'appelant a déjà vérifié les droits et que c'est une photo active."""
+    if label not in LABELS:
+        raise ValidationError(UNKNOWN_LABEL)
+    attachment = Attachment.objects.select_for_update().get(pk=attachment.pk)
+    if attachment.is_removed or attachment.kind != AttachmentKind.PHOTO:
+        raise ValidationError(UNKNOWN_LABEL)
+    if attachment.label == label:
+        return False
+    before = attachment.label
+    attachment.label = label
+    attachment.save(update_fields=["label"])
+    record(
+        "attachment.label",
+        actor=actor,
+        object_type="intervention",
+        object_id=attachment.intervention_id,
+        field=attachment.original_name[:100],
+        old_value=LABELS[before],
+        new_value=LABELS[label],
     )
     return True
 

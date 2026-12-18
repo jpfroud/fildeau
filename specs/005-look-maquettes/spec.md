@@ -99,6 +99,7 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Menu dans l'ordre et avec les rubriques de la maquette, pastille des demandes | Corrigé (D-144) | — |
 | « Nouvelle demande » dans la barre du haut | Corrigé : dans la page des demandes | Comme « Ajouter un employé » |
 | Logo, entrées, titre, cloche et compte aux mesures | Corrigé (D-136) | — |
+| Texte du logo du client, mention « 24 / 24 » | Sans objet : c'est l'image téléversée dans « Réglages » | Zone du logo fixe (180,8 × 107 px à 1280 × 720, 180,8 × 70,4 px à 1024 × 576) : un logo large reste entier, dans ses proportions, et le menu ne bouge pas (logos fictifs de 2 : 1 à 11,6 : 1, vérifié le 18.12.2026) |
 | Titre de « Employés » plus grand sur sa maquette (30 px contre 26 px) | Gardé | Une seule taille pour toutes les pages (D-136) |
 | Point rouge de la cloche | Gardé sans point | Aucune notification n'existe encore (D-144) |
 | Police plus large que celle des maquettes | Gardé | D-085, D-142 |
@@ -122,6 +123,7 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Onglets de la rubrique en tête | Ajouté | Les écrans sortis du menu restent à un clic (D-144) |
 | Rangées de 58 px au lieu de 53 px, en-têtes de colonnes discrets | Gardé | Nos rangées portent lieu, demandeur, demande et date (D-140) |
 | État et chevron hors de l'écran à 1024 px (relecture de C1) | Corrigé (D-149) : la date passe à la ligne, le demandeur s'efface sous 1152 px (il reste sur la fiche) | — |
+| Texte d'aide de la recherche des « Demandes » coupé (« Rechercher une demande. ») : à 1024 px à la relecture après C2, de 1152 à 1159 px depuis les bons reçus (D-175) | Corrigé (D-200) : la croix d'effacement invisible ne garde plus sa place, onglets à la marge du sélecteur de la maquette s1-13 | — |
 
 **Employés** (Direction)
 
@@ -176,7 +178,7 @@ Même méthode, au format des maquettes du téléphone : écran de 390 × 844 px
 | « Avec <collègues> » quand on est plusieurs | Ajouté, seulement alors | Données réelles (interventions à deux) |
 | Badge « Urgent » à côté du titre | Gardé | Donnée réelle (FR-030 de la spécification 001) |
 | Photos en vignettes | Corrigé (D-147) | — |
-| Tuiles de saisie (heures, matériel, photos, compte rendu, fin) sous les documents | Gardées sous le bouton | Les saisies du terrain n'ont pas d'autre entrée ; le bouton reste visible sur un fond plein |
+| Tuiles de saisie (heures, matériel, photos, compte rendu, fin) sous les documents | Gardées sous le bouton | Les saisies du terrain n'ont pas d'autre entrée ; le bouton reste visible sur un fond plein ; en fin de défilement, tout se voit au-dessus de lui (20 px de marge à 390 px, vérifié le 18.12.2026) |
 | Contact « locataire » | Rôle réel du contact (« occupant », « concierge »…) | Données réelles |
 
 **Rapport** (s1-09)

@@ -114,6 +114,23 @@ def test_daily_reminder_shows_once_a_day_and_never_in_partial_pages(login_client
     assert "Activez la double authentification" not in client.get("/").content.decode()
 
 
+def test_reminder_stops_once_the_app_is_active_from_another_session(login_client, enroll, bureau):
+    """Activée sur un autre appareil : la session ouverte avant ne rappelle plus rien."""
+    client = login_client(bureau)
+    _set_deadline(client, bureau, timezone.now() + timedelta(days=3))
+    enroll(bureau)
+    assert "Activez la double authentification" not in _text(client.get("/"))
+    assert client.session["fildeau_2fa_deadline"]["deadline"] is None
+
+
+def test_reminder_stops_if_the_account_no_longer_needs_the_app(login_client, bureau):
+    client = login_client(bureau)
+    _set_deadline(client, bureau, timezone.now() + timedelta(days=3))
+    bureau.role = "technicien"
+    bureau.save()
+    assert "Activez la double authentification" not in _text(client.get("/"))
+
+
 def test_after_the_deadline_an_open_session_only_reaches_the_activation(login_client, bureau):
     client = login_client(bureau)
     _set_deadline(client, bureau, timezone.now() - timedelta(minutes=1))
@@ -145,8 +162,8 @@ def test_restriction_ends_if_the_account_no_longer_needs_the_app(login_client, b
 
 
 def test_session_opened_before_the_lot_gets_its_week_at_its_first_request(bureau):
-    """D-162 : les sessions glissent ; sans repère (ouverte avant la mise en ligne), le délai
-    part de sa première requête, comme à une connexion, et n'est fixé qu'une fois."""
+    """D-162 : une session vit jusqu'à 30 jours ; sans repère (ouverte avant la mise en ligne),
+    son délai part de sa première requête, comme à une connexion, et n'est fixé qu'une fois."""
     client = Client()
     client.force_login(bureau)
     assert "Activez la double authentification avant le" in _text(client.get("/"))

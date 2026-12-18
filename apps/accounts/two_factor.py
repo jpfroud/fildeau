@@ -427,9 +427,10 @@ def mark_deadline(session, deadline: datetime | None) -> None:
 
 
 def _settle(request) -> dict:
-    """Session sans repère, ouverte avant le lot T2 : les sessions glissent (7 jours après la
-    dernière requête), elle pourrait ne jamais finir. Son délai part donc de sa première requête,
-    comme à une connexion (D-162) : une ou deux lectures de la base, une fois par session."""
+    """Session sans repère, ouverte avant le lot T2 : elle vit jusqu'à 30 jours après la
+    connexion, où un compte du bureau travaillerait sans délai ni rappel. Son délai part donc de
+    sa première requête, comme à une connexion (D-162) : une ou deux lectures de la base, une
+    fois par session."""
     user = request.user
     deadline = None
     if is_required(user) and not is_active(user):
@@ -442,8 +443,8 @@ def _settle(request) -> dict:
 def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
     """``ok``, ``remind`` (rappel à afficher, noté pour aujourd'hui) ou ``restrict``.
 
-    Ne lit que la session, sauf la première fois pour une session sans repère et quand la date
-    limite est passée (une lecture de la base).
+    Ne lit que la session, sauf la première fois pour une session sans repère, avant le rappel
+    du jour et quand la date limite est passée (une lecture de la base).
     """
     data = request.session.get(_SESSION_DEADLINE)
     if not isinstance(data, dict):
@@ -455,16 +456,19 @@ def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
     except TypeError, ValueError:
         request.session.pop(_SESSION_DEADLINE, None)  # réglée de nouveau à la requête suivante
         return "ok", None
-    if timezone.now() < deadline:
-        today = timezone.localdate().isoformat()
-        if can_remind and data.get("reminded") != today:
-            request.session[_SESSION_DEADLINE] = {**data, "reminded": today}
-            return "remind", deadline
+    before = timezone.now() < deadline
+    today = timezone.localdate().isoformat()
+    if before and not (can_remind and data.get("reminded") != today):
         return "ok", deadline
+    # Rappel du jour ou date passée : l'application a pu être activée dans une autre session
+    # (autre appareil), ou le rôle ne plus l'exiger.
     user = User.objects.filter(pk=request.user.pk).select_related("two_factor").first()
     if user is None or not is_required(user) or state(user).active:
         mark_deadline(request.session, None)
         return "ok", None
+    if before:
+        request.session[_SESSION_DEADLINE] = {**data, "reminded": today}
+        return "remind", deadline
     return "restrict", deadline
 
 

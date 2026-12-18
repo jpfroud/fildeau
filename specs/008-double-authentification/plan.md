@@ -75,7 +75,7 @@ Cookie d'appareil reconnu : liste signée `[compte, date]` lue et écrite par la
 
 ### Obligation pendant et après le délai (`TwoFactorPolicyMiddleware`)
 
-Placé après `PasswordChangeRequiredMiddleware`. Il ne lit que le repère « délai » de la session, posé à chaque connexion (date limite ou « rien à demander »). Converge : une session sans repère (ouverte avant la mise en ligne, les sessions glissant sans fin) est réglée à sa première requête, comme à une connexion (une ou deux lectures, une fois ; aucune pour un technicien) ; la fixture `login_client` des tests pose le repère « rien à demander ». Ensuite : avant la date limite, rappel au plus une fois par jour (`messages.warning`, jamais pour une requête HTMX) ; après, si le compte n'a toujours pas d'application (une lecture de la base), seules l'activation, le changement de mot de passe, la déconnexion et les vues publiques restent permises, tout le reste renvoie vers l'activation (en-tête `HX-Redirect` pour une requête HTMX, R4).
+Placé après `PasswordChangeRequiredMiddleware`. Il ne lit que le repère « délai » de la session, posé à chaque connexion (date limite ou « rien à demander »). Converge : une session sans repère (ouverte avant la mise en ligne ; une session vit jusqu'à 30 jours après la connexion, sans rappel ni délai sinon) est réglée à sa première requête, comme à une connexion (une ou deux lectures, une fois ; aucune pour un technicien) ; la fixture `login_client` des tests pose le repère « rien à demander ». Ensuite : avant la date limite, rappel au plus une fois par jour (`messages.warning`, jamais pour une requête HTMX), précédé d'une lecture de la base : une application activée depuis une autre session, ou un rôle qui ne l'exige plus, efface le repère (revue GStack de la PR 29) ; après, si le compte n'a toujours pas d'application (une lecture de la base), seules l'activation, le changement de mot de passe, la déconnexion et les vues publiques restent permises, tout le reste renvoie vers l'activation (en-tête `HX-Redirect` pour une requête HTMX, R4).
 
 ### Réinitialisation
 
@@ -278,7 +278,7 @@ Dispositions : T1 accepté (R8, D11). Plan de test enregistré pour `/qa` (artef
 ### 4. Performance
 
 - P1 [INFORMATIONAL] (confidence: 7/10) `apps/accounts/views_manage.py:23` — la liste des comptes montrera l'état de chaque compte (FR-020) : une lecture de `two_factor` par ligne si rien n'est prévu ([estimé] une dizaine de comptes aujourd'hui ; croît avec les sous-traitants de F11). → R9 (D12).
-- Autres chemins : vérification d'un code = une ligne verrouillée et au plus 10 HMAC par clé ([estimé] quelques millisecondes) ; middleware sans requête hors du délai dépassé ; code QR de version 8 calculé à chaque affichage de la page d'activation ([estimé] quelques millisecondes, page rare). Aucun cache utile.
+- Autres chemins : vérification d'un code = une ligne verrouillée et au plus 10 HMAC par clé ([estimé] quelques millisecondes) ; middleware sans requête hors du rappel du jour et du délai dépassé ; code QR de version 8 calculé à chaque affichage de la page d'activation ([estimé] quelques millisecondes, page rare). Aucun cache utile.
 
 Dispositions : P1 accepté (R9, D12).
 

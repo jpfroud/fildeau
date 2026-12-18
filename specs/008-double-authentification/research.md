@@ -40,7 +40,7 @@ Choix techniques du lot T2, faits le 18.12.2026 sans attendre de réponse (consi
 ## R6. Délai, rappel et refus (D-162)
 
 - **Décision** : date limite fixée à la première connexion par mot de passe d'un compte du bureau sans application ; rappel à la connexion puis une fois par jour ; refus des nouvelles connexions après la date ; une session ouverte pendant le délai ne sert plus qu'à l'activation après la date. Pas de page imposée pendant le délai : les parcours existants (et leurs tests) restent identiques.
-- **Limites acceptées** : un compte du bureau jamais connecté depuis la mise en ligne n'a pas encore de date limite (la Direction voit l'état dans la liste des comptes et désactive les comptes inutilisés) ; les sessions ouvertes avant la mise en ligne continuent, leur délai partant de leur première requête (converge : elles glissent et ne finiraient pas d'elles-mêmes) ; la Direction peut les fermer pour imposer la double authentification tout de suite.
+- **Limites acceptées** : un compte du bureau jamais connecté depuis la mise en ligne n'a pas encore de date limite (la Direction voit l'état dans la liste des comptes et désactive les comptes inutilisés) ; les sessions ouvertes avant la mise en ligne continuent, leur délai partant de leur première requête (converge : une session vit jusqu'à 30 jours après la connexion, sans rappel sinon) ; la Direction peut les fermer pour imposer la double authentification tout de suite.
 
 ## R7. Limites d'essais (D-165)
 

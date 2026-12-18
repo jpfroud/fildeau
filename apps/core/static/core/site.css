@@ -1768,6 +1768,9 @@ dl.details dd { margin: 0; }
 .attachments > li form { margin: 0; }
 .attachments .removed { color: var(--muted); }
 .attachments .name { flex: 1 1 14rem; overflow-wrap: anywhere; font-weight: 600; }
+/* Photos du terrain (T026) : la vignette devant le nom, comme sur le rapport (s1-09). */
+.attachments .photo-name { display: flex; align-items: center; gap: 0.75rem; }
+.photo-row-img { flex: none; width: 4.5rem; height: 4.5rem; object-fit: cover; border: 1px solid var(--edge-strong); border-radius: 10px; }
 /* Aperçu du logo dans les « Réglages » : sur le fond sombre, comme dans l'en-tête (D-084). */
 .logo-preview {
   max-height: 4.5rem;
@@ -3159,6 +3162,26 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
   .visit-form:not(:has(input[name="proof"][value="absent"]:checked, input[name="proof"][value="refus"]:checked)) .proof-remark { display: none; }
 }
 .visit-totals { color: var(--muted); }
+/* Heures du passage (T026) : carte comme « Travaux effectués », une ligne par saisie, sans puce. */
+.content section.visit-hours .card-head { margin-bottom: 0.4rem; }
+.content .visit-hours .card-head h2 { margin: 0; }
+.visit-hours .see-all { font-size: 0.9375rem; }
+.hour-rows { list-style: none; display: grid; gap: 0.3rem; margin: 0; padding: 0; font-size: 0.9375rem; }
+.hour-rows > li { padding: 0.45rem 0.75rem; background: rgba(1, 10, 18, 0.45); border-radius: 10px; }
+.hour-rows.visit-totals { margin-top: 0.4rem; }
+/* Issue pas encore choisie : discrète, la ligne s'allume avec le choix (T026). */
+.outcome-line > .outcome-none { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+/* Issue et preuve : pas de marge sous le dernier champ visible de la carte (T026). */
+.visit-outcome > .field, .visit-outcome > .field > fieldset, .proof-signature > .field:last-child, .visit-proof > .proof-remark { margin-bottom: 0; }
+.visit-outcome .continue-fields { margin-top: 1rem; }
+/* Téléphone tendu au client pour signer (TM-019, D-194) : dès « Le client signe », ni menu, ni
+   cloche, ni onglets, ni retour, ni bouton de modification ; le client lit le récapitulatif, signe
+   et envoie. Choisir une autre preuve rend tout ; sans `:has`, rien n'est masqué. */
+@supports selector(:has(*)) {
+  body:has(input[name="proof"][value="signature"]:checked) :is(.menu-button, .site-nav, .topbar, .tabbar, .field-head .back, .report-edit, .visit-hours .see-all, .thumb-remove) { visibility: hidden; }
+  body:has(input[name="proof"][value="signature"]:checked) .media-tiles > li:has(> .media-tile--add) { display: none; }
+  body:has(input[name="proof"][value="signature"]:checked) .report-plain .row-link { pointer-events: none; }
+}
 .visit-proof > legend.card-title { display: flex; align-items: center; gap: 0.6rem; }
 .visit-proof > legend.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--cyan); }
 /* Zone de signature (core/signature.js, D-192) : cadre 5:2, assez grand pour un pouce sur un

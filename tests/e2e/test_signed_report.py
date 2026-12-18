@@ -136,6 +136,9 @@ def test_the_client_signs_with_a_finger(new_context):
 
     assert _sign(phone) == 0  # le doigt trace, la page ne défile pas
     expect(phone.get_by_label("Le client signe", exact=True)).to_be_checked()
+    # Téléphone tendu au client (TM-019, D-194) : ni menu, ni onglets, ni retour, ni modification.
+    for hidden in (".menu-button", ".tabbar", ".field-head .back", ".report-edit"):
+        expect(phone.locator(hidden)).to_be_hidden()
     assert len(_strokes(phone)) == 1 and len(_strokes(phone)[0]) >= 10
     assert _ink(phone) > 0
 
@@ -179,6 +182,7 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label("Intervention terminée", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
     expect(phone.locator(".signature-pad")).to_be_hidden()
+    expect(phone.locator(".tabbar")).to_be_visible()  # menu masqué pour la seule signature
     phone.get_by_label(_label("Remarque (facultative)")).fill("Avis laissé dans la boîte")
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")

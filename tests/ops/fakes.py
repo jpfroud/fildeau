@@ -12,7 +12,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 BIN = Path(__file__).resolve().parents[2] / "deploy" / "bin"
@@ -33,6 +33,11 @@ OFF_HOURS = datetime(2026, 12, 13, 20, 0, tzinfo=SWISS)
 WORKING_HOURS = datetime(2026, 12, 14, 10, 0, tzinfo=SWISS)
 CADDY_MOUNTS = ["/etc/caddy", "/srv/switch", "/data", "/config"]
 UNKNOWN_COMMAND = "Unknown command: 'pending_migrations'\nType 'manage.py help' for usage."
+# Surveillance (spec 006) : vendredi 18.12.2026, 10 h UTC ; dernier contrôle quotidien réussi
+# le matin même ; certificat valable encore 60 jours ; disques à moitié pleins.
+NOW = datetime(2026, 12, 18, 10, 0, tzinfo=UTC).timestamp()
+DAY = 86400
+SCAN_RUN = {"id": 101, "created_at": "2026-12-18T09:50:12Z", "conclusion": "success"}
 
 
 def load(name: str, filename: str):
@@ -134,6 +139,23 @@ class FakeServer:
         self.temp_app_digest: str | None = None
         self.stop_after_sleeps: int | None = None
         self.root_user = False
+        # Motifs de la surveillance (spec 006) : corps des signaux, mesures simulées.
+        self.bodies: list[str | None] = []
+        self.accepts = True
+        self.wall = NOW
+        self.certificate_end: float | None = NOW + 60 * DAY
+        self.certificate_hosts: list[str] = []
+        self.disks: dict[str, tuple[int, float] | None] = {
+            str(root): (1, 40.0), "/var/lib/docker": (1, 40.0), "/": (1, 40.0),
+        }  # fmt: skip
+        self.compose_containers = "c1 app\nc2 db\nc3 caddy\n"
+        self.container_logs: dict[str, str] = {"c1": ""}
+        self.github: dict[str, object] = {fildeau.SCAN_RUNS: {"workflow_runs": [SCAN_RUN]}}
+        self.github_calls: list[str] = []
+        # Empreinte complète des fichiers (D19) : durée simulée de chaque calcul, en secondes.
+        self.fingerprint_delay = 0.0
+        self.media_added_during_backup = False
+        self.restored_extra_file = False
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -155,10 +177,26 @@ class FakeServer:
             if self.stop_after_sleeps < 0:
                 raise fildeau.Interrupted(fildeau.INTERRUPTED, "arrêt simulé")
 
-    def notify(self, url: str) -> None:
+    def notify(self, url: str, body: str | None = None) -> bool:
         self.notified.append(url)
+        self.bodies.append(body)
         if self.notify_error is not None:
             raise self.notify_error
+        return self.accepts
+
+    def certificate_expiry(self, host: str, port: int = 443, cafile=None) -> float | None:
+        self.certificate_hosts.append(host)
+        return self.certificate_end
+
+    def disk_usage(self, path: str) -> tuple[int, float] | None:
+        return self.disks.get(path)
+
+    def fetch_json(self, url: str) -> object | None:
+        self.github_calls.append(url)
+        return self.github.get(url)
+
+    def epoch(self) -> float:
+        return self.wall
 
     def ask_secret(self, prompt: str) -> str:
         self.prompts.append(prompt)
@@ -236,6 +274,8 @@ class FakeServer:
             return "image-inspect"
         if kind == "ps" and any(arg.endswith("service=caddy") for arg in args):
             return "ps-caddy"
+        if kind == "ps" and "label=com.docker.compose.oneoff=False" in words:
+            return "ps-services"
         if kind == "inspect" and args[3].startswith("{{range .Mounts}}"):
             return "inspect-caddy"
         if kind in {"network", "run", "exec"}:
@@ -266,6 +306,16 @@ class FakeServer:
     def do_inspect(self, args, **_):
         return self.ok("\n".join(json.dumps(mounts) for mounts in self.mounts))
 
+    def do_ps_services(self, args, **_):
+        return self.ok(self.compose_containers)
+
+    def do_logs(self, args, **_):
+        # Journal de l'application : Django et gunicorn écrivent sur la sortie d'erreur.
+        container = args[-1]
+        if container not in self.container_logs:
+            return fildeau.Result(1, "", f"Error: No such container: {container}")
+        return fildeau.Result(0, "", self.container_logs[container])
+
     def do_ps_caddy(self, args, **_):
         return self.ok("" if self.caddy_mounts is None else "caddy1\n")
 
@@ -286,6 +336,7 @@ class FakeServer:
         return self.ok()
 
     def do_fingerprint(self, args, **_):
+        self.clock += self.fingerprint_delay
         manifest = self.manifests.pop(0) if self.manifests else self.manifest
         return self.ok(json.dumps(manifest))
 
@@ -354,6 +405,10 @@ class FakeServer:
         snapshot = f"snap{len(self.snapshots) + 1}"
         paths = [arg for arg in args[6:] if arg.startswith("/") or ":" in arg[:3]]
         staging = self.root / "backups" / "staging"
+        if self.media_added_during_backup:
+            # Pièce jointe ajoutée pendant la sauvegarde (une seule fois).
+            self.media_added_during_backup = False
+            (self.root / "data" / "media" / "photo.jpg").write_bytes(b"JPEG fictif")
         self.backed_up[snapshot] = {
             "manifest": (staging / "manifest.json").read_text(encoding="utf-8"),
             "paths": paths,
@@ -394,6 +449,8 @@ class FakeServer:
         (staging / "manifest.json").write_text(self.backed_up[snapshot]["manifest"], "utf-8")
         (staging / "fildeau.dump").write_bytes(DUMP)
         (media / "devis.pdf").write_bytes(b"%PDF fictif")
+        if self.restored_extra_file:
+            (media / "inattendu.txt").write_bytes(b"?")
         return self.ok()
 
     # --- Application servie sur la base temporaire (restore-test) ----------------------

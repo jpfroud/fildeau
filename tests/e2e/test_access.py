@@ -12,6 +12,8 @@ import secrets
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.shell import logout
+
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
@@ -53,8 +55,7 @@ def _login(page: Page, username: str, password: str) -> None:
 
 
 def _logout(page: Page) -> None:
-    page.get_by_role("button", name="Se déconnecter").click()
-    expect(page).to_have_url(re.compile(r"/connexion/$"))
+    logout(page)
 
 
 def _no_horizontal_scroll(page: Page) -> bool:

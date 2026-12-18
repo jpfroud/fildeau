@@ -173,13 +173,14 @@ def test_home_counters_link_to_the_lists(office, bureau, technicien):
 
 def test_office_navigation_has_the_new_screens(office):
     page = office.get(reverse("home")).content.decode()
-    nav = page[page.index('<nav class="site-nav"') : page.index("</nav>")]
+    nav = page[page.index('<nav id="site-nav"') : page.index("</nav>")]
     for name, label in (
         ("billing:to_invoice", "À facturer"),
         ("billing:to_reschedule", "À reprogrammer"),
         ("billing:tracking", "Suivi"),
     ):
-        assert f'<a href="{reverse(name)}">{label}</a>' in nav
+        link = rf'<a class="nav-link [^"]+" href="{re.escape(reverse(name))}"[^>]*>{label}</a>'
+        assert re.search(link, nav), label
 
 
 def test_technician_navigation_has_none_of_them(login_client, technicien):

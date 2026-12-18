@@ -1,0 +1,248 @@
+"""Stabilisation de la V1 au téléphone (T1, spec 007) : photos préparées avant l'envoi,
+motifs « À poursuivre » précisés, ``HEAD`` sans contenu.
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_field.py ; chaque passage invente
+ses propres demandes. Les images sont fabriquées par le code (aucun fichier binaire dans Git).
+"""
+
+import io
+import os
+import re
+import secrets
+import socket
+import string
+import time
+from urllib.parse import urljoin, urlsplit
+
+import pytest
+from PIL import Image
+from playwright.sync_api import Page, expect
+
+from tests import files
+from tests.e2e.test_field import DESKTOP, PHONE, SLOW_4G, TECHNICIAN, _field_url, _message
+from tests.e2e.test_planning import (
+    _accessible,
+    _label,
+    _login,
+    _logout,
+    _new_request,
+    _no_horizontal_scroll,
+    _plan,
+    _today,
+)
+
+BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
+DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
+REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
+PHOTO_BUDGET_S = 15  # SC-001 : 95 s avant T1 (D-061)
+PREPARED_BUDGET = 700 * 1024  # field.js, BUDGET
+UPLOAD_BUDGET = PREPARED_BUDGET + 4096  # corps de l'envoi : la photo préparée et le formulaire
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(autouse=True)
+def _server_configured():
+    if BASE_URL and DEMO_PASSWORD:
+        return
+    message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+    if REQUIRED:
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+def _token() -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+
+
+def _big_photo() -> bytes:
+    """Photo de 12 Mpx (4000 × 3000) d'environ 9 Mo, le pire cas mesuré en L6 (D-061) : du
+    grain sur un dégradé, que le JPEG compresse mal."""
+    size = (4000, 3000)
+    grain = Image.merge("RGB", [Image.effect_noise(size, 50) for _ in range(3)])
+    gradient = Image.linear_gradient("L").resize(size)
+    across = gradient.transpose(Image.Transpose.ROTATE_90).resize(size)
+    picture = Image.blend(Image.merge("RGB", (gradient, across, gradient)), grain, 0.7)
+    buffer = io.BytesIO()
+    picture.save(buffer, format="JPEG", quality=93)
+    return buffer.getvalue()
+
+
+def _planned_today(new_context, token: str) -> str:
+    office = new_context(viewport=DESKTOP).new_page()
+    _login(office, "bureau.demo")
+    number = _new_request(office, token)
+    _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today())
+    _logout(office)
+    return number
+
+
+def _phone(new_context) -> Page:
+    phone = new_context(viewport=PHONE).new_page()
+    _login(phone, "technicien.demo")
+    return phone
+
+
+def _stored_size(page: Page, name: str) -> tuple[int, int]:
+    href = page.get_by_role("link", name=name, exact=True).first.get_attribute("href")
+    response = page.request.get(urljoin(f"{BASE_URL}/", href))
+    assert response.ok and response.headers["content-type"] == "image/jpeg"
+    with Image.open(io.BytesIO(response.body())) as stored:
+        return stored.size
+
+
+def test_a_12_mpx_photo_leaves_in_under_15_s_on_slow_4g(new_context, tmp_path):
+    """SC-001 : préparée dans le téléphone, la photo part et est confirmée en moins de 15 s en
+    « 4G lente », choix de la photo compris ; le serveur la garde à 2048 points au plus."""
+    token = _token()
+    photo = tmp_path / f"grande-{token}.jpg"
+    photo.write_bytes(_big_photo())
+    assert 8_000_000 < photo.stat().st_size < 10_500_000
+    number = _planned_today(new_context, token)
+    phone = _phone(new_context)
+    phone.goto(_field_url(number, "photos/"))
+    posts = []
+    phone.on(
+        "request",
+        lambda request: (
+            posts.append(request)
+            if request.method == "POST" and request.url.endswith("/photos/")
+            else None
+        ),
+    )
+    cdp = phone.context.new_cdp_session(phone)
+    cdp.send("Network.enable")
+    cdp.send("Network.emulateNetworkConditions", SLOW_4G)
+    gallery = phone.get_by_label(_label("Choisir des photos"))
+    send = phone.get_by_role("button", name="Envoyer les photos")
+    started = time.monotonic()
+    gallery.set_input_files(photo)
+    expect(send).to_be_disabled()  # préparation en cours : rien ne part
+    expect(phone.get_by_role("status").filter(has_text="Préparation des photos")).to_be_visible()
+    expect(send).to_be_enabled(timeout=PHOTO_BUDGET_S * 1000)
+    prepared = time.monotonic() - started
+    (chosen,) = gallery.evaluate("input => [...input.files].map(f => [f.name, f.type, f.size])")
+    send.click()
+    expect(phone.locator("ul.messages").get_by_text("Photo ajoutée.", exact=True)).to_be_visible(
+        timeout=PHOTO_BUDGET_S * 2000
+    )
+    elapsed = time.monotonic() - started
+    cdp.detach()
+    (post,) = posts
+    body = int(post.header_value("content-length") or 0)
+    print(
+        f"Photo de 12 Mpx en 4G lente : préparée en {prepared:.1f} s, envoyée et confirmée en"
+        f" {elapsed:.1f} s ; photo préparée de {chosen[2]} octets, requête de {body} octets"
+    )
+    assert chosen[:2] == [photo.name, "image/jpeg"]
+    assert chosen[2] <= PREPARED_BUDGET
+    assert 0 < body < UPLOAD_BUDGET
+    assert elapsed < PHOTO_BUDGET_S, f"{elapsed:.1f} s"
+    phone.goto(_field_url(number, "photos/"))
+    assert max(_stored_size(phone, photo.name)) == 2048
+
+
+def test_a_photo_the_phone_reads_but_the_server_refuses_leaves_as_jpeg(new_context, tmp_path):
+    """SC-002 : sur iPhone, une photo HEIC ; ici, une image BMP que Chromium lit et que le
+    serveur refuse : préparée dans le téléphone, elle part en JPEG et elle est acceptée."""
+    token = _token()
+    picture = tmp_path / f"plan-{token}.bmp"
+    picture.write_bytes(files.image_bytes("BMP", (1200, 900)))
+    number = _planned_today(new_context, token)
+    phone = _phone(new_context)
+    phone.goto(_field_url(number, "photos/"))
+    phone.get_by_label(_label("Choisir des photos")).set_input_files(picture)
+    phone.get_by_role("button", name="Envoyer les photos").click()
+    _message(phone, "Photo ajoutée.")
+    phone.goto(_field_url(number, "photos/"))
+    assert _stored_size(phone, f"plan-{token}.jpg") == (1200, 900)
+
+
+def test_a_photo_the_phone_cannot_read_leaves_as_it_is(new_context, tmp_path):
+    """Le téléphone n'y arrive pas : l'original part, le serveur décide comme avant."""
+    token = _token()
+    broken = tmp_path / f"abimee-{token}.jpg"
+    broken.write_bytes(b"\xff\xd8\xff\xe0" + b"pas une photo" * 50)
+    number = _planned_today(new_context, token)
+    phone = _phone(new_context)
+    phone.goto(_field_url(number, "photos/"))
+    phone.get_by_label(_label("Choisir des photos")).set_input_files(broken)
+    phone.get_by_role("button", name="Envoyer les photos").click()
+    # Le nom d'origine, en .jpg : la photo n'a pas été préparée.
+    refused = f"« {broken.name} » n'est pas une image PNG, JPEG ou WebP."
+    expect(phone.get_by_text(refused, exact=True)).to_be_visible()
+    expect(phone.locator("ul.messages")).to_have_count(0)
+
+
+def test_to_continue_with_an_access_reason_and_a_photo(new_context, tmp_path):
+    """US2 : la raison d'accès n'apparaît qu'avec « Accès impossible » ; le serveur l'exige ;
+    la photo jointe rejoint les photos et le bureau la voit avec le motif."""
+    token = _token()
+    door = tmp_path / f"porte-{token}.jpg"
+    door.write_bytes(files.image_bytes("JPEG", (3000, 2000)))
+    number = _planned_today(new_context, token)
+    phone = _phone(new_context)
+    phone.goto(_field_url(number, "fin/"))
+    access = phone.locator(".continue-access")
+    expect(access).to_be_hidden()
+    phone.get_by_label("Accès impossible", exact=True).check()
+    expect(access).to_be_visible()
+    assert _no_horizontal_scroll(phone)
+    _accessible(phone)
+    phone.get_by_role("button", name="Mettre « À poursuivre »").click()
+    expect(phone.get_by_text("Choisissez pourquoi l'accès est impossible.")).to_be_visible()
+    phone.get_by_label("Accès impossible", exact=True).check()
+    phone.get_by_label("Clé non disponible", exact=True).check()
+    phone.get_by_label(_label("Photo (facultative)")).set_input_files(door)
+    phone.get_by_role("button", name="Mettre « À poursuivre »").click()
+    _message(phone, f"Intervention {number} mise « À poursuivre ».")
+    expect(phone.get_by_text("Motif : Accès impossible (clé non disponible)")).to_be_visible()
+    photo_link = phone.get_by_role("link", name="Voir la photo du motif")
+    expect(photo_link).to_be_visible()
+    _logout(phone)
+
+    office = new_context(viewport=DESKTOP).new_page()
+    _login(office, "bureau.demo")
+    office.goto(f"{BASE_URL}/a-reprogrammer/")
+    row = office.locator("tr").filter(has_text=number)
+    expect(row).to_contain_text("Accès impossible (clé non disponible)")
+    href = row.get_by_role("link", name="Voir la photo du motif").get_attribute("href")
+    response = office.request.get(urljoin(f"{BASE_URL}/", href))
+    assert response.ok and response.headers["content-type"] == "image/jpeg"
+    with Image.open(io.BytesIO(response.body())) as stored:
+        assert stored.size == (2048, 1365)  # préparée dans le téléphone, gardée à 2048 points
+    _accessible(office)
+    _logout(office)
+
+
+def _raw_head(path: str) -> tuple[bytes, bytes]:
+    """Réponse brute du serveur à HEAD : en-têtes et ce qui suit, jusqu'à la fermeture."""
+    address = urlsplit(BASE_URL)
+    with socket.create_connection((address.hostname, address.port or 80), timeout=10) as sock:
+        request = f"HEAD {path} HTTP/1.1\r\nHost: {address.netloc}\r\nConnection: close\r\n\r\n"
+        sock.sendall(request.encode("ascii"))
+        received = b""
+        while chunk := sock.recv(65536):
+            received += chunk
+    head, _, rest = received.partition(b"\r\n\r\n")
+    return head, rest
+
+
+@pytest.mark.parametrize("path", ["/connexion/", "/healthz"])
+def test_head_answers_200_without_content_on_public_pages(path):
+    """SC-004, sur le vrai serveur (gunicorn) : aucun octet après les en-têtes."""
+    head, rest = _raw_head(path)
+    assert head.startswith(b"HTTP/1.1 200"), head[:40]
+    assert rest == b""
+
+
+def test_the_tab_icon_is_served(page: Page):
+    page.goto(f"{BASE_URL}/connexion/")
+    for selector, kind in (
+        ('link[rel="icon"][type="image/svg+xml"]', "image/svg+xml"),
+        ('link[rel="icon"][type="image/png"]', "image/png"),
+    ):
+        href = page.locator(selector).get_attribute("href")
+        response = page.request.get(urljoin(f"{BASE_URL}/", href))
+        assert response.ok and response.headers["content-type"].startswith(kind)
+    assert re.search(r"/static/core/icons/favicon", page.content())

@@ -299,15 +299,23 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
         TECHNICIAN
     )
     expect(office.locator("table.totals")).to_contain_text("1 h 30")
-    expect(office.get_by_text(f"2 pce · {material}")).to_be_visible()
-    expect(office.get_by_text(report, exact=True)).to_be_visible()
+    # Chaque saisie dans sa section : le récapitulatif signé du passage les reprend (F1).
+    materials = office.locator("section[aria-labelledby=materiel]")
+    expect(materials.get_by_text(f"2 pce · {material}")).to_be_visible()
+    reports = office.locator("section[aria-labelledby=compte-rendu]")
+    expect(reports.get_by_text(report, exact=True)).to_be_visible()
     expect(office.get_by_role("link", name=photo.name, exact=True)).to_be_visible()
     expect(office.get_by_text(f"ajoutée par {TECHNICIAN}")).to_be_visible()
     assert _no_horizontal_scroll(office)
     _accessible(office)
     office.goto(f"{BASE_URL}/interventions/{second}/")
-    expect(office.get_by_text(f"Pièce manquante : Vanne {token} à commander")).to_be_visible()
-    expect(office.get_by_text(f"1 pce · Vanne {token}")).to_be_visible()
+    motive = f"Pièce manquante : Vanne {token} à commander"
+    expect(office.get_by_role("definition").filter(has_text=motive)).to_be_visible()
+    expect(office.locator("section[aria-labelledby=passages]")).to_contain_text(
+        f"Motif de « À poursuivre » : {motive}"
+    )
+    materials = office.locator("section[aria-labelledby=materiel]")
+    expect(materials.get_by_text(f"1 pce · Vanne {token}")).to_be_visible()
     _accessible(office)
     office.goto(f"{BASE_URL}/")
     for counter in ("À reprogrammer", "À facturer"):

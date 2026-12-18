@@ -48,8 +48,11 @@ def _touch_phone(new_context, **options) -> Page:
     return phone
 
 
-def _sign(page: Page, *, shift: float = 0.0) -> None:
-    """Un trait au doigt, en travers et vers le bas, dans la zone (touchStart, touchMove…)."""
+def _sign(page: Page, *, shift: float = 0.0) -> int:
+    """Un trait au doigt, en travers et vers le bas, dans la zone (touchStart, touchMove…).
+
+    Rend de combien la page a défilé pendant le tracé seul, une fois la zone à l'écran : 0
+    attendu, le doigt trace sans faire défiler la page."""
     canvas = page.locator(".signature-canvas")
     canvas.scroll_into_view_if_needed()
     box = canvas.bounding_box()
@@ -62,11 +65,13 @@ def _sign(page: Page, *, shift: float = 0.0) -> None:
         "Input.dispatchTouchEvent",
         {"type": kind, "touchPoints": [{"x": point[0], "y": point[1]}] if point else []},
     )
+    before = page.evaluate("window.scrollY")
     touch("touchStart", points[0])
     for point in points[1:]:
         touch("touchMove", point)
     touch("touchEnd", None)
     cdp.detach()
+    return page.evaluate("window.scrollY") - before
 
 
 def _strokes(page: Page) -> list:
@@ -98,9 +103,7 @@ def test_the_client_signs_with_a_finger(new_context):
     phone.get_by_label("Intervention terminée", exact=True).check()
     expect(phone.locator(".outcome-line")).to_have_text("Travaux terminés", use_inner_text=True)
 
-    scrolled = phone.evaluate("window.scrollY")
-    _sign(phone)
-    assert phone.evaluate("window.scrollY") == scrolled  # le doigt trace, la page ne défile pas
+    assert _sign(phone) == 0  # le doigt trace, la page ne défile pas
     expect(phone.get_by_label("Le client signe", exact=True)).to_be_checked()
     assert len(_strokes(phone)) == 1 and len(_strokes(phone)[0]) >= 10
     assert _ink(phone) > 0

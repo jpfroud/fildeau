@@ -104,14 +104,38 @@ def safe_name(name: str) -> str:
     )
     kept = " ".join(kept.split())
     stem, dot, extension = kept.rpartition(".")
-    if not dot:
+    if not dot or not _looks_like_extension(extension):
+        # Ce qui suit le dernier point n'est pas une extension (« 12.03 », long texte) : il
+        # reste dans le nom, coupé comme lui, jamais plus long que NAME_LENGTH (revue F3).
         stem, extension = kept, ""
     stem = stem.strip(" .")[:NAME_LENGTH] or "document"
     return f"{stem}.{extension.lower()}" if extension else stem
 
 
-def check_file(uploaded, *, max_size: int, images_only: bool = False) -> CheckedFile:
-    """Fichier accepté, ou ValidationError en français simple."""
+def _looks_like_extension(text: str) -> bool:
+    """1 à 5 lettres ou chiffres ASCII, dont une lettre au moins (« pdf », « jpeg », « mp4 ») ;
+    « 03 » (une date) ou « version-2 » n'en sont pas."""
+    return 1 <= len(text) <= 5 and text.isascii() and text.isalnum() and not text.isdigit()
+
+
+def _with_extension(name: str, content_type: str) -> str:
+    """Nom affiché avec l'extension du contenu : une extension fausse est remplacée, une
+    extension absente (ou un nom qui n'en a pas l'air : « Bon du 12.03 ») est ajoutée."""
+    stem, dot, extension = name.rpartition(".")
+    if not dot or not _looks_like_extension(extension):
+        stem = name
+    return f"{stem[:NAME_LENGTH]}{EXTENSIONS[content_type][0]}"
+
+
+def check_file(
+    uploaded, *, max_size: int, images_only: bool = False, fix_extension: bool = False
+) -> CheckedFile:
+    """Fichier accepté, ou ValidationError en français simple.
+
+    ``fix_extension`` : pièce jointe d'un e-mail (spec 009) ; une extension absente ou fausse
+    est remplacée dans le nom affiché par celle du contenu reconnu, au lieu d'un refus. Un
+    envoi depuis l'application garde le refus : la personne a choisi un mauvais fichier.
+    """
     name = safe_name(uploaded.name)
     size = uploaded.size or 0
     limit = f"{max_size // MEGABYTE} Mo"
@@ -129,10 +153,12 @@ def check_file(uploaded, *, max_size: int, images_only: bool = False) -> Checked
             f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP."
         )
     if PurePosixPath(name.lower()).suffix not in EXTENSIONS[content_type]:
-        raise ValidationError(
-            f"Le nom du fichier « {name} » ne correspond pas à son contenu "
-            f"({'PDF' if content_type == PDF else 'image'}) : vérifiez le fichier choisi."
-        )
+        if not fix_extension:
+            raise ValidationError(
+                f"Le nom du fichier « {name} » ne correspond pas à son contenu "
+                f"({'PDF' if content_type == PDF else 'image'}) : vérifiez le fichier choisi."
+            )
+        name = _with_extension(name, content_type)
     return CheckedFile(content_type, size, _digest(uploaded), name)
 
 

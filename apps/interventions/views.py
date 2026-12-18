@@ -43,9 +43,14 @@ def visible_intervention(request, number):
     return get_object_or_404(queryset, number=number)
 
 
-def _form_page(request, form, **context):
+def request_form_page(request, form, *, template="interventions/request_form.html", **context):
+    """Formulaire d'une demande (FR-021) ; aussi celui d'un bon reçu, prérempli (spec 009, R3).
+
+    Le gabarit d'un bon étend celui des demandes par deux blocs neutres (``form_intro``,
+    ``work_order_field``) : ce gabarit-ci ne connaît pas l'app des bons.
+    """
     context |= {"form": form, "pickers": form.pickers(), "common_places": COMMON_PLACES}
-    return render(request, "interventions/request_form.html", context)
+    return render(request, template, context)
 
 
 @office
@@ -81,7 +86,7 @@ def create(request):
             message = f"Demande {intervention.number} enregistrée"
             messages.success(request, f"{message}{with_attachments(len(added))}.")
             return redirect("interventions:detail", number=intervention.number)
-    return _form_page(request, form, attachment_form=files, title="Nouvelle demande")
+    return request_form_page(request, form, attachment_form=files, title="Nouvelle demande")
 
 
 def with_attachments(count: int) -> str:
@@ -206,7 +211,7 @@ def update(request, number):
             else:
                 messages.info(request, "Aucune modification.")
             return redirect("interventions:detail", number=intervention.number)
-    return _form_page(
+    return request_form_page(
         request,
         form,
         title=f"Modifier la demande {intervention.number}",

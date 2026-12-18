@@ -165,12 +165,22 @@
     });
   }
 
+  /* Au-delà de 30 s pour une photo, l'original part : le bouton ne reste jamais bloqué. */
+  function reducedInTime(file) {
+    return Promise.race([
+      reduced(file),
+      new Promise(function (resolve) {
+        setTimeout(function () { resolve(file); }, 30000);
+      })
+    ]);
+  }
+
   function reducedAll(files) {
     var results = [];
     var chain = Promise.resolve();
     files.forEach(function (file) {
       chain = chain.then(function () { // l'une après l'autre : la mémoire du téléphone
-        return reduced(file).then(function (result) { results.push(result); });
+        return reducedInTime(file).then(function (result) { results.push(result); });
       });
     });
     return chain.then(function () { return results; });

@@ -312,6 +312,15 @@ def record_hours(
     return Outcome(added=tuple(entries))
 
 
+def minutes_of(worker, day) -> int:
+    """Minutes saisies pour cet intervenant ce jour-là, toutes interventions confondues.
+
+    Tuile « Heures du jour » de son accueil : ses propres heures, jamais un prix (FR-004).
+    """
+    entries = TimeEntry.objects.filter(worker=worker, day=day, removed_at__isnull=True)
+    return sum(entry.minutes for entry in entries)
+
+
 @transaction.atomic
 def remove_time_entry(intervention, entry_id, *, actor) -> bool:
     """Retrait par l'auteur de la saisie ou par l'intervenant concerné ; la ligne reste."""

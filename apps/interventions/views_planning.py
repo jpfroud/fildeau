@@ -16,10 +16,10 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.policies import access_policy
 
-from . import absences, agenda, planning, services
+from . import absences, agenda, fieldwork, planning, services
 from .access import interventions_visible_to
 from .forms_planning import AbsenceForm, PlanForm
-from .models import Absence, Assignment, Status
+from .models import Absence, Assignment, Status, duration_label
 from .views import PAGE_SIZE, URGENT_FIRST, visible_intervention
 
 office = access_policy("office")
@@ -37,14 +37,18 @@ def with_workers(queryset):
 @require_GET
 def home(request):
     user = request.user
-    monday = planning.monday_of(planning.today())
-    context = {}
+    today = planning.today()
+    monday = planning.monday_of(today)
+    context = {"today": today}
     if user.is_office:
         context["summary"] = planning.summary(interventions=interventions_visible_to(user))
         context["week"] = planning.office_week(monday)
     elif user.allows("field"):
-        # Intervenant du terrain : son planning, comme sur /mes-interventions/ (D-035).
-        context["field_lists"] = planning.worker_lists(user)
+        # Intervenant du terrain : son planning, comme sur /mes-interventions/ (D-035), et ses
+        # chiffres du jour (maquette de l'accueil du téléphone) : jamais de prix (FR-004).
+        context["field_lists"] = planning.worker_lists(user, today=today)
+        minutes = fieldwork.minutes_of(user, today)
+        context["hours_today"] = duration_label(minutes) if minutes else "0 h"
     return render(request, "interventions/home.html", context)
 
 

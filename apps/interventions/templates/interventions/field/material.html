@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Matériel · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/field/_back.html" %}
-  <h1>Matériel</h1>
+  <div class="page-head">
+    {% include "interventions/field/_back.html" %}
+    <h1 class="i-box">Matériel</h1>
+  </div>
   <form method="post" action="{% url 'field:material' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
     {% csrf_token %}
     {% include "interventions/field/_errors.html" %}
@@ -15,7 +17,7 @@
     <datalist id="unites">{% for unit in units %}<option value="{{ unit }}">{% endfor %}</datalist>
     <datalist id="libelles">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
     {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit">Ajouter le matériel</button></div>
+    <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button></div>
   </form>
 
   <section aria-labelledby="lignes">

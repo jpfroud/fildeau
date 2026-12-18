@@ -152,6 +152,19 @@ def test_a_duration_alone(planned, technicien):
     assert (entry.start_time, entry.duration_minutes, entry.minutes) == (None, 90, 90)
 
 
+def test_minutes_of_a_day_count_only_my_kept_hours(planned, other, technicien, technicien_b):
+    """Tuile « Heures du jour » de l'accueil du terrain : ses heures du jour, sans les retirées."""
+    _hours(planned, technicien, "08:00", "10:00")
+    _hours(other, technicien, "13:00", "13:30")
+    _hours(other, technicien, "14:00", "15:00")
+    _hours(planned, technicien_b, "10:00", "11:00")
+    removed = TimeEntry.objects.get(intervention=other, start_time=time(14, 0))
+    fieldwork.remove_time_entry(other, removed.pk, actor=technicien)
+    assert fieldwork.minutes_of(technicien, MONDAY) == 150
+    assert fieldwork.minutes_of(technicien_b, MONDAY) == 60
+    assert fieldwork.minutes_of(technicien, date(2026, 12, 15)) == 0
+
+
 def test_overlap_on_another_intervention_is_refused_without_naming_it(planned, other, technicien):
     _hours(other, technicien, "08:00", "10:00")
     with pytest.raises(ValidationError) as refused:

@@ -4,14 +4,14 @@ Rédigée le 18.12.2026 pour le lot « look identique aux maquettes » (demande 
 
 ## Sources et méthode
 
-- **Maquettes du client** (documents métier, jamais dans Git) : 21 images générées dans sa conversation ChatGPT (source S1 de l'inventaire des sources, dossier Drive privé), dont 4 copies réduites dans `.local/discovery/maquettes-chatgpt/`. Celles qui font foi, validées par le client dans l'ordre :
-  - **M1** fiche de dépannage au téléphone (887 × 1774) ;
-  - **M2** rapport d'intervention au téléphone (887 × 1774) ;
-  - **M3** fiche chantier au téléphone (887 × 1774 ; fonction à venir) ;
-  - **M4** tableau de bord au bureau (1672 × 941) ;
-  - **M5** rubrique Employés au bureau, avec le **menu final** (1672 × 941).
-  - Les cinq thèmes de couleurs proposés ensuite (mobile) ne sont pas choisis : un seul thème, « Noir Premium ».
-- **Mesures** : couleurs relevées sur les originaux en pleine résolution (moyennes et médianes de zones, pixels les plus lumineux et les plus saturés pour les bordures et halos), puis vérifiées sur les copies locales avec Pillow (`.local/recette-look/mesures.py`, hors Git, car il lit les maquettes). Tailles : hauteur des lignes de texte (hauteur de capitale et jambages), largeur des blocs, pas du menu.
+- **Maquettes du client** (documents métier, avec son logo et son nom : jamais dans Git) : 21 images générées dans sa conversation ChatGPT (source S1 de l'inventaire des sources, dossier Drive privé), originales en pleine résolution dans `.local/discovery/maquettes-chatgpt/originales-s1/` (index `INDEX.md`). Règle de JP (18.12.2026) : les 4 dernières que le client a partagées font foi et l'emportent sur toute autre image en cas de différence :
+  - **M1** (s1-08) fiche de dépannage au téléphone (887 × 1774) ;
+  - **M2** (s1-09) rapport d'intervention au téléphone (887 × 1774) ;
+  - **M4** (s1-13) tableau de bord au bureau (1672 × 941) ;
+  - **M5** (s1-16) rubrique Employés au bureau, avec le **menu final** (1672 × 941).
+- **Écrans que ces 4 ne montrent pas**, toujours dans leur style : s1-07, accueil du technicien au téléphone (le modèle « Noir Premium » choisi par le client) ; **M3** (s1-10), chantier au téléphone (fonction à venir) ; s1-14, fiche employé au bureau (jugée trop chargée par le client ; fonction à venir).
+- Les cinq thèmes de couleurs proposés ensuite (s1-17 à s1-21) ne sont pas choisis : un seul thème, « Noir Premium », dont les couleurs restent des variables. Les autres images sont des versions remplacées : on ne s'en sert pas.
+- **Mesures** : zones relevées sur les originales en pleine résolution (moyennes et médianes de zones, pixels les plus lumineux et les plus saturés pour les bordures et halos). Contrôle du 18.12.2026 avec Pillow, directement sur les originales (`.local/recette-look/mesures_originales.py`, hors Git, car il lit les maquettes) : les valeurs mesurées du tableau des couleurs sont celles des originales. Les 4 copies réduites du dossier parent s'en écartent (jusqu'à 85 sur 255 pour les bordures et les halos) : on ne mesure jamais sur elles. Tailles : hauteur des lignes de texte (hauteur de capitale et jambages), largeur des blocs, pas du menu.
 - **Échelle** : une maquette est une image, pas un écran. On fixe la taille d'écran qu'elle représente :
   - **bureau** : M4 représente un écran de **1280 × 720 px CSS** rendu à 1,306 (1280 → 1672 px) ; le menu y fait 16,5 px, le titre 28 px. M5 est plus « zoomée » (environ 1,3 fois M4) : on garde l'échelle de M4 pour tout le bureau (densité des listes et du planning) ;
   - **téléphone** : l'écran du téléphone fait 793 px de large dans M1 et M2 ; il représente un téléphone de **390 px CSS** (rapport 0,492).
@@ -122,7 +122,7 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Tuile de chiffre clé | `.summary .tile` (`.count`, `.label`) | accueil du bureau ; l'icône suit le lien de la tuile |
 | Tuile d'accès | `.quick-tiles a.quick-tile.i-*` | raccourcis (icône cyan et libellé) |
 | Ligne de liste | `.rows > li`, `.row-link.i-*` | lignes à chevron, au style de la rubrique Employés |
-| Pastille d'état | `.status.status--ok`, `--warn`, `--late`, `--off` | point de couleur et libellé |
+| Pastille d'état | `.status.status--ok`, `--warn`, `--late`, `--live`, `--off` | point de couleur et libellé ; la teinte d'un statut vient des filtres `status_class` (bureau) et `field_status_class` (terrain, facturation vue comme « Terminée ») de `{% load intervention_ui %}` (D-087) |
 | Badge | `.badge.urgent`, `.badge.state` | « Urgent » rouge ; état en contour |
 | Boutons | `.button` (principal), `.secondary`, `.call` (vert), `.danger`, `.cta` (pilule pleine largeur) | une seule action principale par écran |
 | Champs | `input`, `select`, `textarea` | fond profond, bordure cyan, 48 px |
@@ -130,8 +130,15 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Onglets de page | `.tabs` (`aria-current`) | Mois, Semaine, Jour, Absences |
 | Planning | `table.planning`, `.entry` | barres bleues ; cartes au téléphone |
 | Messages | `ul.messages`, `.notice`, `div.errors`, `.send-error` | retours après envoi |
+| Carte d'un travail (M1) | `.job-card`, `.job-title` (carré d'icône, titre, badge), `.job-meta` (pastille, `.slot`), `.job-note`, `.job-people`, `.route-row.i-pin` | en tête d'une fiche ; l'adresse est une ligne à chevron qui ouvre l'itinéraire |
+| Carte d'information | `section.info-card.i-*`, `.info-body`, `h2.info-label` | contact (avec `.button.call`), description : icône à gauche, étiquette, texte |
+| Tuiles de documents | `.media-tiles > li > a.media-tile.i-image` (ou `.i-file`), `.media-name`, `.media-tile--add.i-plus-circle` | photos et documents d'une fiche, trois par ligne au téléphone ; tuile d'ajout en contour (D-088 : icône, pas de vignette) |
+| Chiffres du jour (téléphone) | `ul.mini-tiles > li.mini-tile.i-*` (`.count`, `.label`), `.is-on` | quatre petites tuiles de l'accueil du technicien ; la première allumée |
+| Récapitulatif (M2) | `section.recap-card`, `.recap-place`, `.recap-title`, `.recap-address`, `.duration` (`.duration-label`, `.duration-value`), `.report-box`, `h2.card-title.i-*` | fin d'intervention : lieu, durée saisie, texte du compte rendu |
+| Barre d'action du téléphone | `div.field-actions` avec un `.cta.i-*` | bouton principal collé au-dessus des onglets |
+| Titre avec icône | `.page-head` (`.back`, `h1.i-*`) | pages de saisie du terrain |
 
-Avec les écrans (PR suivante) : tuiles photo et « Ajouter une photo », barres de la semaine sur plusieurs jours, carte de résumé de fin d'intervention. Plus tard, avec leur lot : signature, chantiers (barres vertes), documents récents.
+Avec les écrans du bureau (PR suivante) : tableau de bord, listes en lignes, barres de la semaine. Plus tard, avec leur lot : vraies vignettes de photos, signature, chantiers (barres vertes), documents récents.
 
 ## Écrans et maquettes
 
@@ -139,6 +146,8 @@ Avec les écrans (PR suivante) : tuiles photo et « Ajouter une photo », barres
 - **M2** → fin d'intervention et compte rendu (`field/end`, `field/report`), autant que les fonctions actuelles le permettent (pas de dictée ni de signature en V1 : aucun bouton factice).
 - **M4** → accueil du bureau : titre, date, tuiles de chiffres clés réels, planning des équipes de la semaine, interventions du jour ; aucune tuile pour une fonction qui n'existe pas (chantiers, documents).
 - **M5** → menu final (ordre et icônes) et style des listes (lignes, pastilles d'état, tuiles d'accès).
+- **s1-07** → accueil du technicien au téléphone, au style de M1 et M2 : chiffres du jour réels, « Aujourd'hui » et « À venir », interventions du jour en cartes avec heure et pastille d'état, onglets en bas.
+- **M3** (s1-10) et **s1-14** → plus tard, avec les lots des chantiers et des employés ; en cas de différence, M1, M2, M4 et M5 l'emportent.
 
 ## Accessibilité et fluidité
 

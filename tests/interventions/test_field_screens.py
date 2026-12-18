@@ -137,6 +137,9 @@ def test_status_is_shown_without_billing(field, planned):
     page = _page(field.get(reverse("field:planning")))
     assert "Terminée" in page
     assert "Factur" not in page
+    # La pastille garde aussi la teinte de « Terminée » (D-087).
+    assert '<span class="status status--ok">Terminée</span>' in page
+    assert "status--off" not in page
 
 
 def test_home_of_a_field_worker_is_my_planning(field, planned):
@@ -144,6 +147,39 @@ def test_home_of_a_field_worker_is_my_planning(field, planned):
     assert "Bonjour Tom" in page
     assert "Aujourd'hui" in page
     assert f"Matin · {planned.number}" in page
+    # Le mot de passe se change depuis le menu du compte, comme sur la maquette (s1-07).
+    assert page.count("Changer mon mot de passe") == 1
+
+
+def test_home_shows_my_numbers_of_the_day(field, bureau, technicien, planned, today, monkeypatch):
+    """Quatre chiffres en tête de l'accueil (maquette de l'accueil du technicien, D-087)."""
+    monkeypatch.setattr(planning, "UPCOMING", 2)
+    for days in (1, 2, 3):
+        factories.planned(bureau, [technicien], today + timedelta(days=days))
+    factories.planned(bureau, [technicien], today - timedelta(days=1))
+    fieldwork.record_hours(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=today,
+        workers=[technicien],
+        duration_minutes=90,
+    )
+    page = _page(field.get("/"))
+    pattern = r'<span class="count">([^<]+)</span> <span class="label">([^<]+)</span>'
+    tiles = {label: count for count, label in re.findall(pattern, page)}
+    # « À venir » compte aussi celles que la liste, limitée, ne montre pas.
+    assert tiles == {
+        "Aujourd'hui": "1",
+        "À venir": "3",
+        "Heures du jour": "1 h 30",
+        "Pas terminées": "1",
+    }
+
+
+def test_home_without_hours_today(field, planned):
+    page = _page(field.get("/"))
+    assert '<span class="count">0 h</span> <span class="label">Heures du jour</span>' in page
 
 
 def test_nothing_planned(field):
@@ -154,6 +190,13 @@ def test_nothing_planned(field):
 
 
 # Fiche --------------------------------------------------------------------------------------
+
+
+def test_detail_shows_the_slot_of_the_day_in_short(field, planned):
+    """Créneau court à l'écran (maquette M1), rendez-vous complet pour les lecteurs d'écran."""
+    page = _page(field.get(_url("detail", planned)))
+    assert '<span aria-hidden="true">Matin</span>' in page
+    assert f"Rendez-vous : {planned.appointment.label()}" in page
 
 
 def test_detail_offers_the_actions_while_open(field, planned):
@@ -500,7 +543,8 @@ def test_a_photo_hidden_by_the_office_is_gone_from_the_field(field, bureau, plan
     photo = Attachment.objects.get()
     attachments.set_visibility(photo, False, actor=bureau)
     assert "cachee.jpg" not in _page(field.get(_url("photos", planned)))
-    assert re.search(r"<dt>Photos</dt>\s*<dd>0</dd>", _page(field.get(_url("end", planned))))
+    end = _page(field.get(_url("end", planned)))
+    assert "Photos (0)" in end and "cachee.jpg" not in end
     response = field.post(_url("photo_remove", planned, photo.pk))
     assert response.status_code == 404
     photo.refresh_from_db()
@@ -579,15 +623,23 @@ def test_end_page_names_a_colleague_who_started_without_hours(
     assert _post(field, "end", planned, {"outcome": "terminee"}).status_code == 302
 
 
-def test_end_page_counts_material_lines_in_french(field, technicien, planned):
-    """« 0 ligne » et « 1 ligne », mais « 2 lignes » (QA de L3, ISSUE-002)."""
-    for count in (0, 1, 2):
-        page = _page(field.get(_url("end", planned)))
-        expected = f"{count} ligne" + ("s" if count > 1 else "")
-        assert f"<dd>{expected}</dd>" in page
+def test_end_page_lists_the_material_lines(field, technicien, planned):
+    """Matériel utilisé ligne par ligne, comme la maquette M2 (D-087) ; rien noté : une phrase.
+
+    Remplace le comptage « 0 ligne / 1 ligne / 2 lignes » de la QA de L3 (ISSUE-002) : le
+    récapitulatif montre maintenant les lignes elles-mêmes, chacune menant au matériel.
+    """
+    page = _page(field.get(_url("end", planned)))
+    assert "Aucun matériel noté." in page
+    material = _url("material", planned)
+    for label in ("Joint", "Siphon"):
         fieldwork.add_material(
-            planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label="Joint"
+            planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label=label
         )
+    page = _page(field.get(_url("end", planned)))
+    assert "Aucun matériel noté." not in page
+    for label in ("Joint", "Siphon"):
+        assert f'<a class="row-link" href="{material}">1 pce · {label}</a>' in page
 
 
 @pytest.mark.parametrize(

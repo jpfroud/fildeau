@@ -189,7 +189,8 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     _logout(page)
     _login(page, "technicien.demo")
     page.get_by_role("link", name=re.compile(rf"^Après-midi · {re.escape(first)}")).click()
-    expect(page.locator(".details")).to_contain_text("l'après-midi")
+    # Créneau court à l'écran, rendez-vous complet pour les lecteurs d'écran (D-087).
+    expect(page.locator(".slot")).to_contain_text("l'après-midi")
     expect(page.get_by_text(f"Robinet {token} qui fuit.")).to_be_visible()
     expect(page.get_by_text(work_order.name)).to_have_count(0)
     assert _no_horizontal_scroll(page)

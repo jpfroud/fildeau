@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Photos · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/field/_back.html" %}
-  <h1>Photos</h1>
+  <div class="page-head">
+    {% include "interventions/field/_back.html" %}
+    <h1 class="i-camera">Photos</h1>
+  </div>
   {# Envoi plus long que les autres saisies : jusqu'à 10 photos sur un réseau faible. #}
   <form method="post" action="{% url 'field:photos' intervention.number %}" enctype="multipart/form-data" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
     {% csrf_token %}
@@ -15,7 +17,7 @@
     <div class="field{% if form.gallery.errors %} has-error{% endif %}">{{ form.gallery.as_field_group }}</div>
     <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
     {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit">Envoyer les photos</button></div>
+    <div class="actions"><button type="submit" class="cta i-send">Envoyer les photos</button></div>
   </form>
 
   <section aria-labelledby="photos-envoyees">

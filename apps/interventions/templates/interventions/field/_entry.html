@@ -1,5 +1,10 @@
-{# Une intervention de « Mon planning » ; le lien ne contient que du texte (espaces gardés). #}
-<li>
-  <a href="{% url 'field:detail' entry.intervention.number %}">{% if show_days %}{{ entry.days|capfirst }} · {{ entry.when }}{% else %}{{ entry.when|capfirst }}{% endif %} · {{ entry.intervention.number }}</a>{% if entry.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if entry.intervention.status != "planifiee" %} <span class="badge state">{{ entry.intervention.field_status_display }}</span>{% endif %}
+{% load intervention_ui %}
+{# Une intervention de « Mon planning », en carte (maquette de l'accueil du téléphone) : créneau, numéro, pastille d'état, adresse. Le lien ne contient que du texte (espaces gardés). #}
+<li{% if entry.intervention.is_urgent %} class="is-urgent"{% endif %}>
+  <div class="job-line">
+    <a href="{% url 'field:detail' entry.intervention.number %}">{% if show_days %}{{ entry.days|capfirst }} · {{ entry.when }}{% else %}{{ entry.when|capfirst }}{% endif %} · {{ entry.intervention.number }}</a>
+    {% if entry.intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}
+    <span class="{{ entry.intervention|field_status_class }}">{{ entry.intervention.field_status_display }}</span>
+  </div>
   <span class="hint">{{ entry.intervention.location.building }} · {{ entry.intervention.location.place }}</span>
 </li>

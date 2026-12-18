@@ -335,17 +335,9 @@ class Intervention(models.Model):
 
     @property
     def continue_reason_display(self) -> str:
-        """Motif de « À poursuivre » en toutes lettres, avec sa raison et sa précision :
-        « Accès impossible (clé non disponible) : … ». Un « Accès impossible » d'avant T1 n'a
-        pas de raison : il s'affiche comme avant."""
-        if not self.continue_reason_kind:
-            return ""
-        label = ContinueReason(self.continue_reason_kind).label
-        if self.continue_reason_kind == ContinueReason.AUTRE:
-            return self.continue_reason
-        if self.continue_reason_kind == ContinueReason.ACCES_IMPOSSIBLE and self.continue_access:
-            label = f"{label} ({ContinueAccess(self.continue_access).label.lower()})"
-        return f"{label} : {self.continue_reason}" if self.continue_reason else label
+        return continue_reason_text(
+            self.continue_reason_kind, self.continue_access, self.continue_reason
+        )
 
     @property
     def continue_photo_shown(self):
@@ -910,6 +902,20 @@ class AppendOnlyModel(models.Model):
         raise AppendOnlyError(APPEND_ONLY)
 
 
+def continue_reason_text(kind: str, access: str, reason: str) -> str:
+    """Motif de « À poursuivre » en toutes lettres, avec sa raison et sa précision :
+    « Accès impossible (clé non disponible) : … ». Un « Accès impossible » d'avant T1 n'a
+    pas de raison : il s'affiche comme avant. Même règle pour l'intervention et ses passages."""
+    if not kind:
+        return ""
+    label = ContinueReason(kind).label
+    if kind == ContinueReason.AUTRE:
+        return reason
+    if kind == ContinueReason.ACCES_IMPOSSIBLE and access:
+        label = f"{label} ({ContinueAccess(access).label.lower()})"
+    return f"{label} : {reason}" if reason else label
+
+
 class VisitOutcome(models.TextChoices):
     TERMINEE = "terminee", "Intervention terminée"
     A_POURSUIVRE = "a_poursuivre", "À poursuivre"
@@ -1017,6 +1023,13 @@ class Visit(AppendOnlyModel):
     @property
     def is_signed(self) -> bool:
         return self.proof == VisitProof.SIGNATURE
+
+    @property
+    def continue_reason_display(self) -> str:
+        """Le motif copié à l'enregistrement (bureau seulement, FR-025)."""
+        return continue_reason_text(
+            self.continue_reason_kind, self.continue_access, self.continue_reason
+        )
 
 
 class VisitSignature(AppendOnlyModel):

@@ -47,6 +47,9 @@ WIDTH = PAGE_WIDTH - 2 * MARGIN
 LOGO_BOX = (4.5 * cm, 1.8 * cm)
 # Deux photos par ligne, avec leur légende ; une photo garde ses proportions dans sa case.
 PHOTO_BOX = (8.1 * cm, 6.4 * cm)
+# Signature d'un passage (F1) : l'image du serveur (500 × 200 points) tient dans 6 × 2,4 cm.
+SIGNATURE_BOX = (6 * cm, 2.4 * cm)
+ADDED_AFTER = "Ajouté après le dernier passage"
 
 GREY = colors.HexColor("#555555")
 LINE = colors.HexColor("#B8B8B8")
@@ -70,6 +73,9 @@ TOTAL_ALL = ParagraphStyle("total_all", parent=TOTAL, fontName=BOLD)
 
 # Caractères de contrôle (sauf tabulation et saut de ligne) : ni imprimables ni utiles.
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+# Caractères que la police embarquée sait dessiner (F1, revue T7) : un autre (idéogramme,
+# émoji…) s'imprime « ? » au lieu d'un carré vide, dans un nom signé comme ailleurs.
+GLYPHS = frozenset(pdfmetrics.getFont(FONT).face.charToGlyph) | {ord("\n")}
 GRID = [
     ("FONTNAME", (0, 0), (-1, -1), FONT),
     ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -90,6 +96,7 @@ class HoursRow:
     worker: str
     spans: str
     duration: str
+    added_after: bool = False  # ajouté après le dernier passage (F1, FR-016)
 
 
 @dataclass(frozen=True)
@@ -103,6 +110,7 @@ class MaterialRow:
     quantity: str
     unit: str
     label: str
+    added_after: bool = False  # ajouté après le dernier passage (F1, FR-016)
 
 
 @dataclass(frozen=True)
@@ -116,11 +124,27 @@ class Photo:
 
 
 @dataclass(frozen=True)
+class Visit:
+    """Un passage (F1, FR-026) : date et heure, issue, puis la signature (PNG) et le nom, ou la
+    mention. Ni remarque, ni motif d'« À poursuivre », ni prix : il n'a pas de place pour eux."""
+
+    recorded: str  # « 14.12.2026 à 10:30 »
+    outcome: str  # « Travaux terminés » ou « Travaux à poursuivre »
+    signer: str = ""
+    signature: bytes | None = None
+    width: int = 0
+    height: int = 0
+    mention: str = ""  # « Client absent », « Refus de signer », ou signature illisible
+    correction: str = ""  # « Corrigé par le bureau après la signature, le … »
+
+
+@dataclass(frozen=True)
 class Report:
     """Ce que montre le rapport, déjà choisi : ni prix, ni facturation, ni coordonnées."""
 
     number: str
     produced_on: str
+    title: str = ""  # l'objet, sinon le début de la description (F1, FR-027)
     company: str = ""
     logo: bytes | None = None
     status: str = ""
@@ -137,13 +161,15 @@ class Report:
     material: tuple[MaterialRow, ...] = ()
     report: str = ""
     photos: tuple[Photo, ...] = ()
+    visits: tuple[Visit, ...] = ()
 
 
 def _text(value: str) -> str:
     """Texte saisi prêt pour un paragraphe : échappé, normalisé, sauts de ligne gardés."""
     value = unicodedata.normalize("NFC", value or "")
     value = value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
-    return html.escape(CONTROL.sub("", value), quote=False).replace("\n", "<br/>")
+    value = "".join(char if ord(char) in GLYPHS else "?" for char in CONTROL.sub("", value))
+    return html.escape(value, quote=False).replace("\n", "<br/>")
 
 
 def _paragraph(value: str, style: ParagraphStyle = BODY) -> Paragraph:
@@ -227,12 +253,19 @@ def _table(header, rows, widths, *, right=()) -> Table:
     return table
 
 
+def _added(text: str, added_after: bool) -> str:
+    return f"{text}\n{ADDED_AFTER}" if added_after else text
+
+
 def _hours(report: Report) -> list:
     if not report.hours:
         return _section("Heures", _paragraph("Aucune heure saisie."))
     table = _table(
         ("Jour", "Intervenant", "Heures", "Durée"),
-        [(row.day, row.worker, row.spans, row.duration) for row in report.hours],
+        [
+            (row.day, row.worker, _added(row.spans, row.added_after), row.duration)
+            for row in report.hours
+        ],
         [4.2 * cm, 4.6 * cm, 5.8 * cm, 2.4 * cm],
         right=(3,),
     )
@@ -249,7 +282,7 @@ def _material(report: Report) -> list:
         return _section("Matériel", _paragraph("Aucun matériel."))
     table = _table(
         ("Quantité", "Unité", "Libellé"),
-        [(row.quantity, row.unit, row.label) for row in report.material],
+        [(row.quantity, row.unit, _added(row.label, row.added_after)) for row in report.material],
         [2.4 * cm, 2.6 * cm, WIDTH - 5 * cm],
         right=(0,),
     )
@@ -290,16 +323,42 @@ def _photos(report: Report) -> list:
     return _section("Photos", *rows)
 
 
+def _visit(visit: Visit) -> KeepTogether:
+    """Un passage, jamais coupé entre deux pages."""
+    parts = [_paragraph(f"Passage du {visit.recorded} · {visit.outcome}", LABEL)]
+    if visit.signature is not None:
+        image = _fitted(visit.signature, visit.width, visit.height, SIGNATURE_BOX)
+        image.hAlign = "LEFT"
+        parts += [Spacer(1, 3), image, _paragraph(f"Signé par {visit.signer}", CELL)]
+    else:
+        parts.append(_paragraph(visit.mention, CELL))
+    if visit.correction:
+        parts.append(_paragraph(visit.correction, SMALL))
+    parts.append(Spacer(1, 8))
+    return KeepTogether(parts)
+
+
+def _visits(report: Report) -> list:
+    """Section « Passages et signatures » (FR-026) : seulement s'il y a au moins un passage."""
+    if not report.visits:
+        return []
+    return _section("Passages et signatures", *(_visit(visit) for visit in report.visits))
+
+
 def _story(report: Report) -> list:
+    title = f"Rapport d'intervention {report.number}"
+    if report.title:
+        title = f"{title} · {report.title}"
     return [
         *_header(report),
-        _paragraph(f"Rapport d'intervention {report.number}", TITLE),
+        _paragraph(title, TITLE),
         _details(report),
         *_section("Description", _paragraph(report.description)),
         *_hours(report),
         *_material(report),
         *_section("Compte rendu", _paragraph(report.report or "Pas de compte rendu.")),
         *_photos(report),
+        *_visits(report),
     ]
 
 

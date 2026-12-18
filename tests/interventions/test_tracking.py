@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils.html import escape
 
 from apps.directory.models import Occupancy
 from apps.interventions import tracking, views_billing
@@ -277,4 +278,4 @@ def test_one_filter_function_for_the_page_and_the_export(office, world):
         cells = tracking.row(intervention)
         assert len(cells) == len(tracking.COLUMNS)
         for cell in cells:
-            assert str(cell).split("\n")[0] in page
+            assert escape(str(cell).split("\n")[0]) in page

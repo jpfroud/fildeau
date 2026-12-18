@@ -26,6 +26,7 @@ from .models import (
     Priority,
     Status,
 )
+from .text import squeeze
 
 STALE = (
     "Cette demande a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
@@ -40,6 +41,7 @@ EDITABLE = (
     "onsite_contact_role",
     "invoice_recipient",
     "work_order_ref",
+    "subject",  # F1, D-190 : l'objet se modifie à tout statut (FR-001)
     "description",
     "priority",
 )
@@ -100,6 +102,7 @@ def create_intervention(
     onsite_contact_role="",
     invoice_recipient=None,
     work_order_ref="",
+    subject="",
 ) -> Intervention:
     intervention = Intervention.objects.create(
         number=allocate_number(),
@@ -109,6 +112,7 @@ def create_intervention(
         onsite_contact_role=onsite_contact_role if onsite_contact else "",
         invoice_recipient=invoice_recipient,
         work_order_ref=work_order_ref.strip(),
+        subject=squeeze(subject),
         description=description.strip(),
         priority=priority,
         created_by=actor,
@@ -211,6 +215,7 @@ def submit_request(data: dict, *, actor) -> Intervention:
         description=data["description"],
         priority=data["priority"],
         work_order_ref=data["work_order_ref"],
+        subject=data.get("subject", ""),
         **resolve_parties(data, actor=actor),
     )
 
@@ -252,6 +257,7 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
     changes = resolve_parties(data, actor=actor)
     changes.update(
         work_order_ref=data["work_order_ref"].strip(),
+        subject=squeeze(data.get("subject", "")),
         description=data["description"].strip(),
         priority=data["priority"],
     )

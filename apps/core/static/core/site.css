@@ -98,6 +98,7 @@
   --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --i-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z'/%3E%3C/svg%3E");
   --i-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M21.4 2.6 2.9 10.1c-.8.3-.8 1.4 0 1.7l6.6 2.4 2.4 6.6c.3.8 1.4.8 1.7 0L21.4 2.6zM10.4 13.6l5.2-5.2'/%3E%3C/svg%3E");
+  --i-mic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7'/%3E%3C/svg%3E");
   --i-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M6.6 3.2h2.6c.5 0 .9.3 1 .8l.8 3.4c.1.4 0 .8-.3 1.1l-1.7 1.6a13.5 13.5 0 0 0 4.9 4.9l1.6-1.7c.3-.3.7-.4 1.1-.3l3.4.8c.5.1.8.5.8 1v2.6c0 1-.8 1.8-1.8 1.8C10.5 21.2 2.8 13.5 2.8 5c0-1 .8-1.8 1.8-1.8z'/%3E%3C/svg%3E");
   --i-pin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.1-7-11.2a7 7 0 0 1 14 0C19 14.9 12 21 12 21z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E");
   --i-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2.5c3.6 4.6 6.5 8.1 6.5 11.5a6.5 6.5 0 0 1-13 0c0-3.4 2.9-6.9 6.5-11.5z'/%3E%3C/svg%3E");
@@ -245,6 +246,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .i-check-circle { --icon: var(--i-check-circle); }
 .i-play { --icon: var(--i-play); }
 .i-send { --icon: var(--i-send); }
+.i-mic { --icon: var(--i-mic); }
 .i-phone { --icon: var(--i-phone); }
 .i-pin { --icon: var(--i-pin); }
 .i-alert { --icon: var(--i-alert); }
@@ -2668,6 +2670,29 @@ form.htmx-request .sending { display: block; }
 .field-list .status, .field-list .badge { position: relative; min-height: 1.6rem; font-size: 0.8rem; }
 /* L'adresse sous chaque intervention : lue dehors, elle garde la taille du texte. */
 .field-list .hint { grid-column: 1 / -1; display: block; margin-top: 0.15rem; font-size: 1rem; }
+/* Le titre de l'intervention (F1, FR-002) : sous le créneau, avant l'adresse. */
+.field-list .job-title { grid-column: 1 / -1; display: block; margin-top: 0.2rem; font-weight: 600; overflow-wrap: anywhere; }
+.detail-title { margin: 0.25rem 0 0.5rem; font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+/* Passages et signatures sur la fiche du bureau (F1, FR-025). */
+.visit-list { margin: 0; padding: 0; list-style: none; }
+.visit-item { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid rgba(126, 170, 196, 0.25); border-radius: 0.75rem; }
+.visit-head { margin: 0 0 0.4rem; }
+.visit-signature { margin: 0.5rem 0; }
+.visit-signature img { display: block; width: 100%; max-width: 20rem; height: auto; border-radius: 0.5rem; background: #ffffff; }
+.visit-summary summary { min-height: 44px; cursor: pointer; font-weight: 600; }
+.badge.after-visit { font-size: 0.8rem; }
+/* Phrases types (F1, Paramètres) : une ligne par phrase, ses actions à la suite. */
+.phrase-list { margin: 0; padding: 0; list-style: none; }
+.phrase-list > li { display: grid; gap: 0.4rem; padding: 0.6rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
+.phrase-list > li.is-inactive .phrase-text { color: var(--muted); }
+.phrase-text { margin: 0; overflow-wrap: anywhere; }
+.phrase-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.phrase-actions form { margin: 0; }
+/* Compte rendu au téléphone (F1) : rappel de la dictée, phrases en un toucher. */
+.dictation { margin: 0.25rem 0 0.75rem; }
+.dictation label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; color: var(--sky-text); font-weight: 600; cursor: text; }
+.phrase-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+button.phrase-choice { min-height: 44px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
 h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 /* Titres des listes de l'accueil du téléphone : traînée verte à droite du titre. */
 .field-lists h3 { display: flex; align-items: center; gap: 0.75rem; margin: 1.1rem 0 0.6rem; font-size: 1.2rem; }

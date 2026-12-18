@@ -10,6 +10,7 @@
     {% for entry in day.entries %}
       <li>
         <a href="{% url 'field:detail' entry.intervention.number %}"><span><span class="when">{{ entry.when|capfirst }}</span> · {{ entry.intervention.number }}</span></a>{% if entry.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}
+        <span class="job-title">{{ entry.intervention.title }}</span>
         <span class="hint">{{ entry.intervention.location.building }} · {{ entry.intervention.location.place }}</span>
       </li>
     {% endfor %}

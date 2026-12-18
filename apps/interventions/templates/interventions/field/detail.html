@@ -7,6 +7,8 @@
     <a class="back" href="{% url 'field:planning' %}"><span class="visually-hidden">Retour à Mon planning</span></a>
     <h1>Intervention {{ intervention.number }}</h1>
   </div>
+  {# Le titre (F1, FR-002, FR-003) : lu seulement, le bureau seul le modifie. #}
+  <p class="detail-title">{{ intervention.title }}</p>
   {% if not intervention.is_field_open %}
     <p class="notice">{{ locked_message }}</p>
   {% endif %}

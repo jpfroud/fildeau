@@ -6,5 +6,6 @@
     {% if entry.intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}
     <span class="{{ entry.intervention|field_status_class }}">{{ entry.intervention.field_status_display }}</span>
   </div>
+  <span class="job-title">{{ entry.intervention.title }}</span>
   <span class="hint">{{ entry.intervention.location.building }} · {{ entry.intervention.location.place }}</span>
 </li>

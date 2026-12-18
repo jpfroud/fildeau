@@ -35,7 +35,7 @@
                   {% for bar in row.bars %}
                     {% with intervention=bar.entry.intervention %}
                       <li class="bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}{% if intervention.is_urgent %} bar--urgent{% endif %}">
-                        <a class="bar-link {% if intervention.is_urgent %}i-alert{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="{{ bar.label }} · {{ intervention.number }} · {{ bar.entry.days }}, {{ bar.entry.when }}"><span class="bar-place"><span class="bar-kind">{{ bar.kind }} – </span>{{ bar.place }}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{% if intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong> · {% endif %}<span class="bar-num">{{ intervention.number }}</span> · {{ bar.entry.days }}, {{ bar.entry.when }}</span></a>
+                        <a class="bar-link {% if intervention.is_urgent %}i-alert{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="{{ bar.label }} · {{ intervention.number }} · {{ intervention.title }} · {{ bar.entry.days }}, {{ bar.entry.when }}"><span class="bar-place"><span class="bar-kind">{{ bar.kind }} – </span>{{ bar.place }}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{% if intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong> · {% endif %}<span class="bar-num">{{ intervention.number }}</span> · {{ bar.entry.days }}, {{ bar.entry.when }}</span></a>
                       </li>
                     {% endwith %}
                   {% endfor %}

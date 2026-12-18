@@ -9,6 +9,7 @@ import contextlib
 import fcntl
 import hashlib
 import io
+import json
 import uuid
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
@@ -17,21 +18,24 @@ import pytest
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageFilter
 from pypdf import PdfReader
 
 from apps.core.models import AuditEntry, SiteSettings
 from apps.directory.models import Occupancy
 from apps.exports import pdf, report
-from apps.interventions import photos
+from apps.interventions import corrections, photos, visits
 from apps.interventions.models import (
     Assignment,
     Attachment,
     Intervention,
     MaterialLine,
     TimeEntry,
+    Visit,
+    VisitProof,
+    VisitSignature,
 )
-from tests import factories, files
+from tests import factories, field_ends, files
 
 pytestmark = pytest.mark.django_db
 
@@ -511,3 +515,137 @@ def test_the_detail_page_offers_the_report(office, done):
     assert f'<a class="button secondary" href="/interventions/{done.number}/rapport.pdf">' in page
     assert "Rapport PDF" in page
     assert "seules les photos visibles par le technicien" in page
+
+
+# Bon de travail signé (F1, FR-016, FR-026 à FR-028, SC-004) ---------------------------------
+
+SIGNER = "Camille Exemple"
+
+
+def _strokes(height=200) -> str:
+    """Un trait du doigt ; une hauteur par passage : un PDF n'embarque qu'une fois une image."""
+    return json.dumps([[[x, height] for x in range(100, 400, 20)]])
+
+
+def _signed_continue(intervention, worker, reason="Motif secret de reprise", height=200):
+    return field_ends.to_continue(
+        intervention,
+        actor=worker,
+        token=uuid.uuid4(),
+        kind="autre",
+        reason=reason,
+        proof=VisitProof.SIGNATURE,
+        signer_name=SIGNER,
+        strokes=_strokes(height),
+    )
+
+
+def _replan(intervention, bureau, worker, day):
+    intervention.refresh_from_db()
+    return factories.planned(bureau, [worker], day, intervention_=intervention)
+
+
+def test_the_report_shows_the_visits_never_their_remarks_or_reasons(office, bureau, technicien):
+    planned = factories.planned(
+        bureau, [technicien], MONDAY, description="Fuite sous l’évier. Deuxième phrase."
+    )
+    entry = _hours(planned, technicien, MONDAY, "08:00", "10:00")
+    _signed_continue(planned, technicien)
+    _replan(planned, bureau, technicien, TUESDAY)
+    field_ends.finish(planned, actor=technicien, token=uuid.uuid4(), remark="Remarque secrète")
+    planned.refresh_from_db()
+    corrections.remove_hours(planned, entry.pk, actor=bureau, version=planned.version)
+    planned.refresh_from_db()
+    corrections.add_material(
+        planned, actor=bureau, version=planned.version, quantity="1", unit="pce", label="Vanne"
+    )
+    planned.refresh_from_db()
+
+    data = report.build(planned, produced_at=PRODUCED)
+
+    assert data.title == "Fuite sous l’évier"
+    assert [visit.outcome for visit in data.visits] == [
+        "Travaux à poursuivre",
+        "Travaux terminés",
+    ]
+    signed, absent = data.visits
+    assert signed.signer == SIGNER and signed.signature.startswith(b"\x89PNG")
+    assert (signed.width, signed.height) == visits.IMAGE_SIZE
+    assert signed.correction.startswith("Corrigé par le bureau après la signature, le ")
+    assert (absent.mention, absent.signature, absent.correction) == ("Client absent", None, "")
+    assert [row.added_after for row in data.material] == [True]
+    assert "Remarque secrète" not in repr(data) and "Motif secret" not in repr(data)
+    content = _text(_pdf(office.get(_url(planned))))
+    assert "Passages et signatures" in content and f"Signé par {SIGNER}" in content
+    assert "Ajouté après le dernier passage" in content
+    assert "Remarque secrète" not in content and "Motif secret" not in content
+
+
+def test_hours_added_after_the_last_visit_get_their_own_row(bureau, technicien):
+    planned = factories.planned(bureau, [technicien], MONDAY)
+    _hours(planned, technicien, MONDAY, "08:00", "09:00")
+    field_ends.finish(planned, actor=technicien, token=uuid.uuid4())
+    _hours(planned, technicien, MONDAY, "13:00", "14:00")
+    data = report.build(planned, produced_at=PRODUCED)
+    assert [(row.spans, row.added_after) for row in data.hours] == [
+        ("08:00–09:00", False),
+        ("13:00–14:00", True),
+    ]
+    assert data.hours_total == "2 h"
+
+
+def test_without_visits_nothing_is_marked(done):
+    data = report.build(done, produced_at=PRODUCED)
+    assert data.visits == ()
+    assert not any(row.added_after for row in (*data.hours, *data.material))
+
+
+def test_an_unreadable_signature_leaves_a_mention(office, bureau, technicien, caplog):
+    planned = factories.planned(bureau, [technicien], MONDAY)
+    summary, _ = visits.build_summary(planned)
+    visit = Visit.objects.create(
+        intervention=planned,
+        recorded_by=technicien,
+        outcome="terminee",
+        proof=VisitProof.SIGNATURE,
+        signer_name=SIGNER,
+        summary=summary.recorded_with("terminee", timezone.now()).to_json(),
+    )
+    VisitSignature.objects.create(visit=visit, image=b"pas une image")
+
+    data = report.build(planned, produced_at=PRODUCED)
+
+    assert data.visits[0].signature is None
+    assert data.visits[0].mention == f"Signature illisible. Nom : {SIGNER}."
+    assert f"signature du passage {visit.pk}" in caplog.text
+    assert "Signature illisible." in _text(_pdf(office.get(_url(planned))))
+
+
+def _photo_like(seed: int) -> bytes:
+    """Photo d'essai à grain, plus proche d'une vraie photo qu'un aplat (SC-004)."""
+    noise = Image.effect_noise((1600, 1200), 48).filter(ImageFilter.GaussianBlur(2))
+    shifted = noise.point(lambda value: (value + seed * 37) % 256)
+    buffer = io.BytesIO()
+    Image.merge("RGB", (noise, shifted, noise)).save(buffer, format="JPEG", quality=90)
+    return buffer.getvalue()
+
+
+def test_ten_photos_and_three_visits_stay_under_three_megabytes(office, bureau, technicien):
+    planned = factories.planned(bureau, [technicien], MONDAY)
+    for seed in range(10):
+        _attachment(planned, technicien, content=_photo_like(seed))
+    for day, height in ((TUESDAY, 120), (date(2026, 12, 16), 200)):
+        _signed_continue(planned, technicien, height=height)
+        _replan(planned, bureau, technicien, day)
+    field_ends.finish(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        proof=VisitProof.SIGNATURE,
+        signer_name=SIGNER,
+        strokes=_strokes(280),
+    )
+    response = office.get(_url(planned))
+    reader = _pdf(response)
+    assert len(_images(reader)) == 13
+    assert len(response.content) < 3_000_000

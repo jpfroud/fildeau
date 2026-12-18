@@ -25,7 +25,7 @@ from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
 
-from . import fieldwork, planning, visits
+from . import fieldwork, phrases, planning, visits
 from .access import interventions_assigned_to
 from .forms_field import (
     UNITS,
@@ -426,21 +426,29 @@ def photo_remove(request, number, pk):
 @field
 @require_http_methods(["GET", "POST"])
 def report(request, number):
-    """Compte rendu commun : une modification simultanée est montrée, jamais écrasée (D-039)."""
+    """Compte rendu commun : une modification simultanée est montrée, jamais écrasée (D-039).
+
+    Une phrase type (F1, FR-020) : son bouton envoie le formulaire avec ``phrase`` ; la phrase
+    s'ajoute au texte envoyé, sur une nouvelle ligne, puis la même règle enregistre, et l'écran
+    reste ouvert pour la suite. Phrase retirée ou texte trop long : rien n'est enregistré."""
     intervention = _intervention(request, number)
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
     initial = {"text": intervention.report, "base": fieldwork.fingerprint(intervention.report)}
     form = ReportForm(request.POST or None, initial=initial)
     conflict = None
+    phrase = request.POST.get("phrase") if request.method == "POST" else None
     if request.method == "POST":
         if form.is_valid():
             try:
+                text = form.cleaned_data["text"]
+                if phrase is not None:
+                    text = phrases.appended(text, phrase)
                 outcome = fieldwork.save_report(
                     intervention,
                     actor=request.user,
                     token=_token(form),
-                    text=form.cleaned_data["text"],
+                    text=text,
                     base=form.cleaned_data["base"],
                 )
             except fieldwork.FieldLockedError as error:
@@ -448,19 +456,36 @@ def report(request, number):
                 return _back(request, intervention)
             except fieldwork.ReportConflictError as error:
                 conflict = error
-                # Le texte saisi reste ; l'empreinte devient celle de la version de l'autre.
+                # Le texte saisi reste (avec la phrase) ; l'empreinte devient celle de l'autre.
                 data = request.POST.copy()
+                data["text"] = text
                 data["base"] = fieldwork.fingerprint(error.current)
                 form = ReportForm(data)
                 form.is_valid()
             except ValidationError as error:
                 form.add_error(None, error)
             else:
+                if phrase is not None:
+                    return _phrase_added(request, intervention, outcome)
                 return _done(request, intervention, outcome, "Compte rendu enregistré.")
         elif not intervention.is_field_open:
             return _closed(request, intervention)
-    context = {"intervention": intervention, "form": form, "conflict": conflict}
+    context = {
+        "intervention": intervention,
+        "form": form,
+        "conflict": conflict,
+        "phrases": phrases.active(),
+    }
     return _form_page(request, "interventions/field/report.html", context)
+
+
+def _phrase_added(request, intervention, outcome):
+    """Phrase ajoutée et enregistrée : l'écran du compte rendu reste ouvert (FR-020)."""
+    if outcome.replayed:
+        messages.info(request, ALREADY)
+    else:
+        messages.success(request, "Phrase ajoutée au compte rendu.")
+    return redirect("field:report", number=intervention.number)
 
 
 # Fin de l'intervention : le passage signé (F1, US1, D-191 à D-194) -------------------------

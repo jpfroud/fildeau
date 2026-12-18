@@ -4,6 +4,8 @@ Réservés au Bureau et à la Direction (FR-005) ; chaque lecture passe par
 ``interventions_visible_to`` (droits par objet).
 """
 
+from dataclasses import dataclass
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -15,7 +17,7 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES
 from apps.directory.services import current_occupancy
 
-from . import attachments, services, tracking
+from . import attachments, services, tracking, visits
 from .access import interventions_visible_to, worker_note
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .models import ContactRole, Priority, duration_label
@@ -113,8 +115,33 @@ def detail_page(request, intervention, *, add_form=None):
         ],
         "plannable": intervention.status in PLANNABLE,
         **fieldwork_summary(intervention),
+        **visits_section(intervention),
     }
     return render(request, "interventions/detail.html", context)
+
+
+@dataclass(frozen=True)
+class VisitRow:
+    """Un passage sur la fiche du bureau : le passage, son récapitulatif relu, sa marque."""
+
+    visit: object
+    summary: object  # ``visits.Summary``, ou None pour une version inconnue (R8)
+    correction: object  # ``visits.Correction``, ou None
+
+
+def visits_section(intervention) -> dict:
+    """Passages et signatures (F1, FR-025, FR-016) : au plus trois requêtes, quel que soit le
+    nombre de passages (revue T10). Les images se chargent à part (``visit_signature``)."""
+    found = list(intervention.visits.select_related("recorded_by"))
+    marks = visits.corrections(intervention) if found else {}
+    rows = []
+    for visit in found:
+        try:
+            summary = visits.Summary.from_json(visit.summary)
+        except ValueError:
+            summary = None
+        rows.append(VisitRow(visit, summary, marks.get(visit.pk)))
+    return {"visit_rows": rows, "has_visits": bool(found)}
 
 
 def fieldwork_summary(intervention) -> dict:

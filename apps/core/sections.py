@@ -99,6 +99,7 @@ TABS = {
     "settings": (
         Tab("site_settings", "Entreprise"),
         Tab("working_hours", "Horaires"),
+        Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
     ),
 }
 SECTION_NAMES = {
@@ -124,6 +125,7 @@ EXACT = {
     "field:week": "planning",
 }
 PREFIXES = (
+    ("phrases:", "settings"),
     ("directory:", "requests"),
     ("interventions:", "interventions"),
     ("planning:", "planning"),

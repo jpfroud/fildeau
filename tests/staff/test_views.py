@@ -153,6 +153,10 @@ def test_the_list_follows_the_mockup_with_fixed_reads(login_client, direction, m
         page = client.get(reverse("staff:list")).content.decode()
     assert len(many) == len(few)
     assert page.count("Monteur sanitaire") == 4
+    # Rangée de s1-16, même pour la Direction : photo ou initiales, nom, fonction, état,
+    # chevron ; identifiant et connexion sont dans « Compte et accès » (D-201).
+    for detail in ("Identifiant", "monteur.0", "Connexion le", "Aucune connexion"):
+        assert detail not in page, detail
     assert 'placeholder="Rechercher un employé…"' in page
     assert ">Ajouter un employé</a>" in page
     for name in ("planning:month", "soon:heures", "staff:leave", "planning:absences"):
@@ -247,6 +251,22 @@ def test_my_leave_lights_the_profile_tab(login_client, technicien, name):
     tabbar = tabbar[: tabbar.index("</nav>")]
     current = re.findall(r'href="([^"]+)" aria-current="page"', tabbar)
     assert current == [reverse("accounts:profile")]
+
+
+def test_leave_texts_say_which_leave_comes_off_the_balance(login_client, technicien, monday):
+    # Pour un employé, tout est un « congé » : le type « Congé » se lit « Congé spécial », et
+    # la règle du solde le dit en clair (D-202). Les choix enregistrés ne changent pas.
+    client = login_client(technicien)
+    page = client.get(reverse("staff:my_leave")).content.decode()
+    assert "Seules les vacances acceptées sont déduites du solde" in page
+    assert "Les congés spéciaux (déménagement, naissance…) ne sont pas déduits." in page
+    assert "un congé ne compte pas" not in page
+    form = client.get(reverse("staff:my_leave_new")).content.decode()
+    assert re.search(r'value="conge"[^>]*>\s*Congé spécial</label>', form)
+    assert "Seules les vacances sont déduites du solde." in form
+    leave.request_leave(leave_data(monday, kind="conge"), actor=technicien)
+    page = client.get(reverse("staff:my_leave")).content.decode()
+    assert "Congé spécial</span>" in page and "hors solde" in page
 
 
 def test_my_leave_request_waits_for_the_direction(login_client, technicien, direction, monday):

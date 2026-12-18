@@ -109,21 +109,26 @@ def test_account_detail_shows_the_state_and_the_reset_button_only_when_useful(
     assert _url(direction) not in own
 
 
-def test_account_list_shows_states_without_one_query_per_account(
+def test_account_states_are_on_the_account_page_not_in_the_list(
     login_client, direction, make_user, enroll
 ):
+    # La liste « Employés » suit la maquette s1-16 (D-201) : l'état de la double
+    # authentification est dans « Compte et accès » ; la liste garde un nombre fixe de lectures.
     client = login_client(direction)
     client.get("/employes/")
     with CaptureQueriesContext(connection) as few:
         client.get("/employes/")
+    users = []
     for index in range(4):
         user = make_user(f"bureau.{index}", role="bureau")
         if index % 2:
             enroll(user)
         else:
             TwoFactor.objects.create(user=user, deadline=timezone.now() + timedelta(days=2))
+        users.append(user)
     with CaptureQueriesContext(connection) as many:
         content = client.get("/employes/").content.decode()
     assert len(many) == len(few)
-    assert "double authentification activée" in content
-    assert "double authentification à activer avant le" in content
+    assert "double authentification" not in content
+    assert "Activée" in client.get(f"/comptes/{users[1].pk}/").content.decode()
+    assert "À activer avant le" in client.get(f"/comptes/{users[0].pk}/").content.decode()

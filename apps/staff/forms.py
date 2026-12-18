@@ -16,7 +16,7 @@ from apps.interventions import photos as field_photos
 from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
 
 from . import holidays, leave
-from .models import ACTIVITY_RATES, RETENTION_YEARS, YEARS, LeaveKind
+from .models import ACTIVITY_RATES, KIND_LABELS, RETENTION_YEARS, YEARS, LeaveKind
 
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
 PHONE = re.compile(r"[0-9 +().\-]*")
@@ -101,11 +101,11 @@ class LeaveForm(forms.Form):
 
     kind = forms.ChoiceField(
         label="Type",
-        choices=LeaveKind.choices,
+        choices=list(KIND_LABELS.items()),
         initial=LeaveKind.VACANCES,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Les vacances comptent dans le solde ; un congé (déménagement, naissance…) "
-        "ne compte pas.",
+        help_text="Seules les vacances sont déduites du solde. Les congés spéciaux "
+        "(déménagement, naissance…) ne le sont pas.",
     )
     start_date = forms.DateField(label="Premier jour", widget=_date_input())
     end_date = forms.DateField(

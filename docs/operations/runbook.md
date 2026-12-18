@@ -82,6 +82,14 @@ Une configuration invalide est refusée et l'ancienne reste active. Un changemen
 
 **Perte de données maximale** : depuis la dernière sauvegarde, donc au plus un jour, sauf sauvegarde faite avant une intervention.
 
+### Effacement de la nuit (durées de conservation)
+
+`purge_expired` passe avant la sauvegarde de la nuit (`fildeau-backup.service`, `ExecStartPre=-` : un échec n'empêche pas la sauvegarde ; il ne se voit que dans le journal du service, alerte prévue avec T3, R21). Une ligne par application : `journalctl -u fildeau-backup --since today`.
+
+- Sessions expirées et traces de connexion de plus de 90 jours.
+- Employés (D-075, D-186) : sans durée choisie par la Direction (page « Congés / Vacances »), seules les photos des comptes désactivés sont effacées (« aucune durée de conservation choisie, aucune absence ni demande effacée ») ; avec une durée (2, 3, 5 ou 10 ans après le dernier jour) : demandes de congé, absences du planning et droits annuels plus anciens, nombres au journal (`staff.purge`). Le journal garde les dates des absences et des congés effacés (TM-015, R20).
+- Rien d'autre : aucune donnée métier n'est effacée sans une règle écrite et sa décision.
+
 ### Restauration réelle
 
 Remplacer les données en service est une opération destructive : en deux temps, **avec l'accord explicite de JP**, jamais par un agent seul. Elle n'est pas encore scriptée. Principe : application arrêtée (page de maintenance) ; sauvegarde de l'état actuel si la base répond ; instantané choisi restauré dans une **nouvelle** base à côté de l'actuelle et vérifié contre son manifeste ; bascule, fichiers remis en place, redémarrage ; l'ancienne base est gardée jusqu'à validation. Manifeste d'un instantané pris par un déploiement avec l'empreinte légère (`"mode": "light"`, D-124) : ses fichiers se vérifient par chemin et taille seulement (`light_files` de `deploy/bin/fildeau.py`) ; préférer un instantané de la nuit, à empreinte complète, s'il convient.
@@ -182,7 +190,7 @@ sudo -iu deploy /srv/fildeau/bin/fildeau compose run --rm --no-deps app \
     python manage.py create_account --username <identifiant> --role direction
 ```
 
-Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changement de mot de passe à la première connexion. Les autres comptes se créent ensuite dans l'application.
+Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changement de mot de passe à la première connexion. Les autres comptes se créent ensuite dans l'application : « Employés », « Ajouter un employé » ; le compte d'un employé s'ouvre depuis sa fiche, bouton « Compte et accès » (lot F4, D-180).
 
 **Double authentification** (D-166) : la Direction la réinitialise depuis la fiche du compte (« Réinitialiser la double authentification »), jamais pour son propre compte. Sans autre compte Direction (le seul a perdu son téléphone et ses codes de secours), sur le serveur :
 

@@ -181,6 +181,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Critères d'acceptation : chaque nouveau motif d'alerte, provoqué sans risque, part et est accepté par le service d'alerte ; CodeQL tourne sur une PR ; un bilan d'essai est écrit sur le Drive ; aucun détail d'infrastructure dans Git ; runbook à jour.
 - Touche : `deploy/`, `scripts/`, `.github/workflows/`, `docs/operations/` ; aucune application Django.
 - En parallèle : le look maintenant, puis tout lot fonctionnel ; jamais avec T4 (mêmes fichiers).
+- Suite venue de F4 (R21) : signaler l'échec de la purge de la nuit (`purge_expired`, lancée avant la sauvegarde avec `ExecStartPre=-` : un échec ne se voit aujourd'hui que dans le journal du service).
 - JP : accord pour créer la tâche planifiée mensuelle, dans le cloud de Claude (D-126 ; même consigne sur son poste en secours).
 - État (18.12.2026) : livré par la PR du lot (spécification 006, D-120 à D-126) ; motifs essayés sur le serveur et acceptés ; bilan d'essai écrit sur le Drive. Reste : étape `files` après la fusion, CodeQL dans le gate après une PR de Dependabot, tâche mensuelle avec l'accord de JP (« Suites » de la spécification).
 
@@ -243,6 +244,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `staff` (migrations) ; `apps/interventions` (planning, disponibilité et absences, sans migration) ; `apps/accounts` (Comptes devient Employés).
 - En parallèle : F1, F2, F3.
 - JP : rien ; la Direction choisit le canton et saisit les droits annuels.
+- État (18.12.2026) : livré par la PR du lot (spécification 010, D-180 à D-189). Reste : lien « Mes congés » dans « Profil » après la fusion de la partie C2 du look (R19 ; pages prêtes et testées) ; durée du journal pour les absences et les congés effacés, à décider avec le client (R20) ; notifications des décisions avec F2 (point d'appel `notify_leave_decision`, D-188) ; tuile « Heures » avec F6.
 
 ### F5 — Chantiers
 

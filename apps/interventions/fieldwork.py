@@ -36,6 +36,7 @@ from .models import (
     Assignment,
     Attachment,
     AttachmentKind,
+    ContinueAccess,
     ContinueReason,
     FieldSubmission,
     Intervention,
@@ -53,6 +54,15 @@ CENTS = Decimal("0.01")
 MAX_REPORT = 10_000
 MAX_REASON = 1_000
 SUGGESTIONS = 200
+# Plages d'heures actives d'une personne sur un jour, toutes interventions confondues : une
+# toutes les demi-heures en moyenne (T1, B1, D-156).
+MAX_DAY_ENTRIES = 48
+# Règles du motif de « À poursuivre » ([F160], [F162], D-035, D-151).
+KIND_REQUIRED = "Choisissez le motif."
+PIECE_REQUIRED = "Décrivez la pièce manquante."
+ACCESS_REQUIRED = "Choisissez pourquoi l'accès est impossible."
+ACCESS_OTHER_REQUIRED = "Précisez pourquoi l'accès est impossible."
+OTHER_REQUIRED = "Précisez le motif."
 
 
 class FieldLockedError(ValidationError):
@@ -246,10 +256,17 @@ def _locked_workers(current, workers) -> list:
 
 
 def _check_worker_day(worker, day, start_time, end_time, minutes, *, exclude=None) -> None:
-    """Pas de chevauchement ni plus de 24 heures ce jour-là ; ``exclude`` : la ligne corrigée."""
+    """Pas de chevauchement, ni plus de 24 heures, ni plus de ``MAX_DAY_ENTRIES`` plages ce
+    jour-là ; ``exclude`` : la ligne corrigée (une correction remplace, elle n'ajoute pas)."""
     others = TimeEntry.objects.filter(worker=worker, day=day, removed_at__isnull=True)
     if exclude is not None:
         others = others.exclude(pk=exclude)
+    if others.count() >= MAX_DAY_ENTRIES:
+        raise ValidationError(
+            f"{worker.display_name} a déjà {MAX_DAY_ENTRIES} plages d'heures le "
+            f"{long_date(day)} : rien n'est enregistré. Regroupez des plages, ou retirez celles "
+            "en trop."
+        )
     if start_time is not None:
         clash = (
             others.filter(start_time__lt=end_time, end_time__gt=start_time)
@@ -577,36 +594,123 @@ def _reason_label(kind) -> str:
     return ContinueReason(kind).label if kind else ""
 
 
+def _access_label(access) -> str:
+    return ContinueAccess(access).label if access else ""
+
+
+def continue_problems(kind, access, reason) -> dict[str, str]:
+    """Règles du motif de « À poursuivre » ([F160], [F162], D-151), par champ du formulaire ;
+    vide si le motif est complet. ``reason`` est déjà nettoyée ; ``access`` ne compte que pour
+    « Accès impossible ». Le formulaire et ``to_continue`` appliquent les mêmes."""
+    if kind not in ContinueReason.values:
+        return {"kind": KIND_REQUIRED}
+    if kind == ContinueReason.ACCES_IMPOSSIBLE:
+        if access not in ContinueAccess.values:
+            return {"access": ACCESS_REQUIRED}
+        if access == ContinueAccess.AUTRE and not reason:
+            return {"reason": ACCESS_OTHER_REQUIRED}
+    elif not reason:
+        piece = kind == ContinueReason.PIECE_MANQUANTE
+        return {"reason": PIECE_REQUIRED if piece else OTHER_REQUIRED}
+    if len(reason) > MAX_REASON:
+        return {"reason": f"Le motif fait {MAX_REASON} caractères au plus."}
+    return {}
+
+
+def _checked_reason(kind, access, reason) -> tuple[str, str]:
+    """Raison d'accès et précision retenues ; ValidationError par champ si une règle manque."""
+    reason = clean_report(reason)
+    access = access if kind == ContinueReason.ACCES_IMPOSSIBLE else ""
+    problems = continue_problems(kind, access, reason)
+    if problems:
+        raise ValidationError({field: [message] for field, message in problems.items()})
+    return access, reason
+
+
+def to_continue_from(intervention, reduce, *, actor, token, kind, access="", reason="") -> Outcome:
+    """« À poursuivre » avec une photo : décodée seulement pour un formulaire neuf, une
+    intervention ouverte et un motif complet (D-065, comme ``add_photos_from``).
+
+    ``reduce`` rend la photo réduite (``EndForm.reduce``) ou None. Appelé hors d'une
+    transaction (vue de fin), le décodage se fait verrou rendu ; ``to_continue`` refait tout.
+    """
+    with transaction.atomic():
+        if _prepare(intervention, actor, token)[1]:
+            return REPLAYED
+        _checked_reason(kind, access, reason)
+    return to_continue(
+        intervention,
+        actor=actor,
+        token=token,
+        kind=kind,
+        access=access,
+        reason=reason,
+        photo=reduce(),
+    )
+
+
 @transaction.atomic
-def to_continue(intervention, *, actor, token, kind, reason="") -> Outcome:
-    """« À poursuivre » avec un motif (US4-9) ; le bureau la reprogrammera (L4)."""
+def to_continue(intervention, *, actor, token, kind, access="", reason="", photo=None) -> Outcome:
+    """« À poursuivre » avec un motif (US4-9, D-151) ; le bureau la reprogrammera (L4).
+
+    ``photo`` (facultative, déjà réduite par ``photos.reduce``) rejoint les photos de
+    l'intervention et reste liée au motif ; sans photo, l'ancienne n'est plus liée (elle reste
+    parmi les photos).
+    """
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
-    reason = clean_report(reason)
-    if kind not in ContinueReason.values:
-        raise ValidationError("Choisissez le motif.")
-    if kind == ContinueReason.AUTRE and not reason:
-        raise ValidationError("Précisez le motif.")
-    if len(reason) > MAX_REASON:
-        raise ValidationError(f"Le motif fait {MAX_REASON} caractères au plus.")
-    before_kind, before_reason = current.continue_reason_kind, current.continue_reason
-    current.continue_reason_kind = kind
-    current.continue_reason = reason
-    _set_status(
-        current, Status.A_POURSUIVRE, actor, also=("continue_reason_kind", "continue_reason")
+    access, reason = _checked_reason(kind, access, reason)
+    added = []
+    if photo is not None:
+        added = attachments.add_all(
+            current, [(AttachmentKind.PHOTO, photo.as_file(), photo.checked)], actor=actor
+        )
+    try:
+        _write_reason(current, actor, kind, access, reason, added[0] if added else None)
+        _clear_starts(current)
+        _store_token(current, actor, token)
+    except Exception:
+        # Jamais de fichier sans sa ligne : la photo de cet envoi est effacée aussitôt.
+        for attachment in added:
+            default_storage.delete(attachment.file.name)
+        raise
+    return Outcome(added=tuple(added))
+
+
+def _write_reason(current, actor, kind, access, reason, photo) -> None:
+    before = (
+        current.continue_reason_kind,
+        current.continue_access,
+        current.continue_reason,
+        current.continue_photo if current.continue_photo_id else None,
     )
-    if kind != before_kind:
+    current.continue_reason_kind = kind
+    current.continue_access = access
+    current.continue_reason = reason
+    current.continue_photo = photo
+    _set_status(
+        current,
+        Status.A_POURSUIVRE,
+        actor,
+        also=("continue_reason_kind", "continue_access", "continue_reason", "continue_photo"),
+    )
+    changes = (
+        ("continue_reason_kind", _reason_label(before[0]), _reason_label(kind)),
+        ("continue_access", _access_label(before[1]), _access_label(access)),
+        ("continue_reason", before[2], reason),
+    )
+    for field, old, new in changes:
+        if old != new:
+            _journal("intervention.update", current, actor, field, old, new)
+    # Photos comparées par pièce jointe : deux photos peuvent porter le même nom.
+    old_photo = before[3]
+    if getattr(old_photo, "pk", None) != getattr(photo, "pk", None):
         _journal(
             "intervention.update",
             current,
             actor,
-            "continue_reason_kind",
-            _reason_label(before_kind),
-            _reason_label(kind),
+            "continue_photo",
+            old_photo.original_name if old_photo else "",
+            photo.original_name if photo else "",
         )
-    if reason != before_reason:
-        _journal("intervention.update", current, actor, "continue_reason", before_reason, reason)
-    _clear_starts(current)
-    _store_token(current, actor, token)
-    return Outcome()

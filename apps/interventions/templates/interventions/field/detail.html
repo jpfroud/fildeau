@@ -22,7 +22,7 @@
       {% if slot_label %}<span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ intervention.appointment.label }}</span><span aria-hidden="true">{{ slot_label|capfirst }}</span></span>{% endif %}
     </div>
     {% if intervention.status == "a_poursuivre" and intervention.continue_reason_display %}
-      <p class="job-note">Motif : {{ intervention.continue_reason_display }}</p>
+      <p class="job-note">Motif : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" with field=True %}</p>
     {% endif %}
     {% if started_at and intervention.is_field_open %}<p class="job-note">Démarrée à {{ started_at|time:"H:i" }}.</p>{% endif %}
     <p class="job-people i-users"><span class="visually-hidden">Intervenants : </span>{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if assignment.worker_id == user.pk %} (vous){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>

@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
+  {# Icône d'onglet (T1, D-154) : la goutte de Fildeau, jamais le logo de l'entreprise (D-029). #}
+  <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
+  <link rel="icon" href="{% static 'core/icons/favicon.svg' %}" type="image/svg+xml">
   {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. #}
   <link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">
   <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
@@ -30,7 +33,7 @@
     <header class="site-header">
       {# Téléphone : le menu s'ouvre en tiroir (popover, sans script) ; au bureau, il est toujours affiché. #}
       <button type="button" class="menu-button" popovertarget="site-nav" aria-label="Menu"><span class="menu-icon" aria-hidden="true"></span></button>
-      <a class="brand" href="{% url 'home' %}">{% if site_settings.logo %}<img class="brand-logo" src="{% url 'site_logo' %}?v={{ site_settings.logo_version }}" alt=""><span class="brand-name visually-hidden">{{ site_settings.company_name|default:"Fildeau" }}</span>{% else %}<span class="brand-mark" aria-hidden="true"></span><span class="brand-name">{{ site_settings.company_name|default:"Fildeau" }}</span>{% endif %}</a>
+      <a class="brand" href="{% url 'home' %}">{% if site_settings.logo_on_disk %}<img class="brand-logo" src="{% url 'site_logo' %}?v={{ site_settings.logo_version }}" alt=""><span class="brand-name visually-hidden">{{ site_settings.company_name|default:"Fildeau" }}</span>{% else %}<span class="brand-mark" aria-hidden="true"></span><span class="brand-name">{{ site_settings.company_name|default:"Fildeau" }}</span>{% endif %}</a>
       {# Menu final de la maquette, dans son ordre (D-144) : chaque rubrique y est ; celles dont la fonction arrive plus tard ouvrent une page qui le dit. Les écrans de la V1 sont des onglets de « Bons régie / Demandes d'intervention » et d'« Interventions ». #}
       <nav id="site-nav" class="site-nav" aria-label="Navigation principale" popover>
         <button type="button" class="nav-close" popovertarget="site-nav" popovertargetaction="hide" aria-label="Fermer le menu"><span class="nav-close-icon" aria-hidden="true"></span></button>

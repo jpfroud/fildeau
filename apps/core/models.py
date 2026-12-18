@@ -1,7 +1,9 @@
 from django.conf import settings
+from django.core.exceptions import SuspiciousFileOperation
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 
 class AuditEntry(models.Model):
@@ -31,6 +33,11 @@ class AuditEntry(models.Model):
         verbose_name = "entrée de journal"
         verbose_name_plural = "journal"
         ordering = ["-at", "-id"]
+        # Journal d'un objet (fiche d'une intervention) lu par l'index, même quand le journal
+        # grossit (T1, D-155).
+        indexes = [
+            models.Index(fields=["object_type", "object_id", "at"], name="core_audit_object_idx"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.at:%Y-%m-%d %H:%M} {self.action}"
@@ -74,6 +81,17 @@ class SiteSettings(models.Model):
     def logo_version(self) -> str:
         """Change avec chaque logo (nom généré) : l'adresse du logo peut être gardée en cache."""
         return self.logo.name.rsplit("/", 1)[-1].split(".", 1)[0][:12] if self.logo else ""
+
+    @cached_property
+    def logo_on_disk(self) -> bool:
+        """Un logo est enregistré et son fichier existe (T1, D-153) : sinon le nom de
+        l'entreprise s'affiche, jamais une image cassée."""
+        if not self.logo:
+            return False
+        try:
+            return self.logo.storage.exists(self.logo.name)
+        except OSError, SuspiciousFileOperation:
+            return False
 
 
 class WorkingDay(models.Model):

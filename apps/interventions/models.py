@@ -882,6 +882,27 @@ class AppendOnlyQuerySet(models.QuerySet):
     def bulk_update(self, objs, fields, batch_size=None):
         raise AppendOnlyError(APPEND_ONLY)
 
+    def bulk_create(
+        self,
+        objs,
+        batch_size=None,
+        ignore_conflicts=False,
+        update_conflicts=False,
+        update_fields=None,
+        unique_fields=None,
+    ):
+        """Ajout en masse permis ; jamais de mise à jour en cas de conflit (revue de sécurité
+        F1) : un INSERT … ON CONFLICT DO UPDATE réécrirait un passage."""
+        if update_conflicts:
+            raise AppendOnlyError(APPEND_ONLY)
+        return super().bulk_create(
+            objs,
+            batch_size=batch_size,
+            ignore_conflicts=ignore_conflicts,
+            update_fields=update_fields,
+            unique_fields=unique_fields,
+        )
+
 
 class AppendOnlyModel(models.Model):
     """Une ligne s'ajoute, puis ne change plus : ``save`` n'insère que des lignes neuves."""

@@ -27,7 +27,7 @@
     <section class="recap-card" aria-labelledby="recapitulatif">
       <h2 id="recapitulatif" class="visually-hidden">Récapitulatif pour le client</h2>
       <div class="recap-place i-wrench">
-        <p class="recap-title">{{ summary.title }}</p>
+        <p class="recap-title">{% if summary.title %}{{ summary.title }}{% else %}Intervention {{ summary.number }}{% endif %}</p>
         <p class="recap-address i-pin">{{ summary.address }}</p>
         {% if summary.place %}<p class="recap-address">{{ summary.place }}</p>{% endif %}
         {# Suit l'issue choisie plus bas, sans script (site.css). #}

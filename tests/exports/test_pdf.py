@@ -318,6 +318,12 @@ def test_lines_added_after_the_last_visit_are_marked():
     assert content.count("Ajouté après le dernier passage") == 2
 
 
+def test_a_report_changed_after_the_last_visit_is_marked():
+    marked = text(read(pdf.render(report(visits=(ABSENT,), report_changed=True))))
+    assert "Modifié après le dernier passage." in marked
+    assert "Modifié après" not in text(read(pdf.render(report(visits=(ABSENT,)))))
+
+
 def test_characters_the_font_cannot_draw_print_as_question_marks():
     visit = dataclasses.replace(SIGNED, signer="李雷 Exemple あ")
     content = text(read(pdf.render(report(visits=(visit,)))))

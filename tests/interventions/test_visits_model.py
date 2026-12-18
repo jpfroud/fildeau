@@ -71,6 +71,9 @@ def test_bulk_changes_are_refused_on_every_manager(visit):
         lambda: visit.intervention.visits.update(remark="Changée"),
         lambda: visit.intervention.visits.all().delete(),
         lambda: Visit.objects.update_or_create(pk=visit.pk, defaults={"remark": "Changée"}),
+        lambda: Visit.objects.bulk_create(
+            [visit], update_conflicts=True, unique_fields=["id"], update_fields=["remark"]
+        ),
     )
     for attempt in refused:
         with pytest.raises(AppendOnlyError):

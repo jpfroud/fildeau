@@ -153,12 +153,24 @@ def test_an_office_correction_marks_the_visit_and_keeps_the_signed_summary(
     assert "08:00–11:00" not in section
 
 
-def test_a_report_correction_leaves_no_mark(office, planned, bureau, technicien, today):
+def _report_section(page) -> str:
+    found = re.search(r'<section aria-labelledby="compte-rendu">.*?</section>', page, re.S)
+    return found.group(0) if found else ""
+
+
+def test_a_report_correction_marks_the_report_not_the_visit(
+    office, planned, bureau, technicien, today
+):
+    """Le passage garde sa copie signée ; le compte rendu changé porte « Modifié après le
+    dernier passage » (FR-016, revue de sécurité F1), jamais la marque des lignes."""
     _hours(planned, technicien, today)
     field_ends.finish(planned, actor=technicien, token=uuid.uuid4())
     planned.refresh_from_db()
+    assert "Modifié après le dernier passage" not in _fiche(office, planned)
     corrections.save_report(planned, actor=bureau, version=planned.version, text="Vu au bureau.")
-    assert "Corrigé par le bureau" not in _section(_fiche(office, planned))
+    page = _fiche(office, planned)
+    assert "Corrigé par le bureau" not in _section(page)
+    assert "Modifié après le dernier passage" in _report_section(page)
 
 
 def test_lines_added_after_the_last_visit_are_marked(office, planned, bureau, technicien, today):

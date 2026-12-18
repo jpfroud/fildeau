@@ -296,7 +296,9 @@ def build_summary(intervention) -> tuple[Summary, Covered]:
     )
     summary = Summary(
         number=intervention.number,
-        title=intervention.title,
+        # L'objet seul (FR-006, revue de sécurité F1) : la description, texte du bureau, peut
+        # porter facturation ou coordonnées ; sans objet, l'écran montre le numéro.
+        title=intervention.subject,
         address=str(intervention.location.building),
         place=intervention.location.place,
         workers=tuple(worker.display_name for worker in workers),
@@ -420,3 +422,15 @@ def added_after_last_visit(line, has_visits: bool) -> bool:
     """« Ajouté après le dernier passage » (R14) : ligne active qu'aucun passage ne couvre
     encore, dans une intervention qui en a au moins un."""
     return has_visits and line.visit_id is None and line.removed_at is None
+
+
+def report_changed_after(last_visit, report: str) -> bool:
+    """« Modifié après le dernier passage » (FR-016, revue de sécurité F1) : le compte rendu
+    n'est plus le texte du récapitulatif signé du dernier passage. Sans passage, ou avec un
+    récapitulatif d'une version inconnue : non."""
+    if last_visit is None:
+        return False
+    try:
+        return Summary.from_json(last_visit.summary).report != report
+    except ValueError:
+        return False

@@ -111,7 +111,20 @@ def test_the_summary_shows_what_no_visit_covers_day_by_day(planned, technicien, 
     assert summary.report == "Joint remplacé.\nAucune fuite."
     assert summary.workers == tuple(user.display_name for user in names)
     assert (len(covered.hours), len(covered.material), len(covered.photos)) == (4, 1, 1)
-    assert summary.title == planned.title and summary.number == planned.number
+    assert summary.title == planned.subject and summary.number == planned.number
+
+
+def test_the_summary_title_is_the_subject_never_the_description(planned):
+    """Montré au client (FR-006, revue de sécurité F1) : la description, texte du bureau, peut
+    porter facturation ou coordonnées ; seul l'objet sert de titre au récapitulatif."""
+    planned.description = "Facturer au propriétaire, M. Exemple 079 000 00 00. Fuite."
+    planned.subject = ""
+    summary = visits.build_summary(planned)[0]
+    moment = datetime(2026, 12, 14, 10, tzinfo=ZURICH)
+    assert summary.title == ""
+    assert "Facturer" not in summary.recorded_with(VisitOutcome.TERMINEE, moment).to_json()
+    planned.subject = "Fuite à la cuisine"
+    assert visits.build_summary(planned)[0].title == "Fuite à la cuisine"
 
 
 def test_removed_hidden_and_covered_things_are_left_out(planned, technicien, bureau):

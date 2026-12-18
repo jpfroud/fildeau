@@ -142,7 +142,13 @@ def visits_section(intervention) -> dict:
         except ValueError:
             summary = None
         rows.append(VisitRow(visit, summary, marks.get(visit.pk)))
-    return {"visit_rows": rows, "has_visits": bool(found)}
+    return {
+        "visit_rows": rows,
+        "has_visits": bool(found),
+        "report_changed_after": visits.report_changed_after(
+            found[-1] if found else None, intervention.report
+        ),
+    }
 
 
 def fieldwork_summary(intervention) -> dict:

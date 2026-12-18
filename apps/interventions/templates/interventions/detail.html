@@ -107,6 +107,8 @@
     {% else %}
       <p>Pas encore de compte rendu.</p>
     {% endif %}
+    {# Texte changé après le dernier passage (F1, FR-016) : la copie signée reste dans le passage. #}
+    {% if report_changed_after %}<p class="hint">Modifié après le dernier passage : le texte vu par le client reste dans le récapitulatif de ce passage (« Passages et signatures »).</p>{% endif %}
   </section>
 
   {% if visit_rows %}

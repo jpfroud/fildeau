@@ -131,6 +131,23 @@ def test_the_page_shows_no_price_billing_or_contact(field, planned):
         assert hidden not in page, hidden
 
 
+def _recap(page) -> str:
+    found = re.search(r'<section class="recap-card".*?</section>', page, re.S)
+    return found.group(0) if found else ""
+
+
+def test_the_client_sees_the_subject_never_the_description(field, planned):
+    """Récapitulatif pour le client (FR-006, revue de sécurité F1) : l'objet, sinon le numéro ;
+    jamais la description, texte du bureau qui peut porter facturation ou coordonnées."""
+    Intervention.objects.filter(pk=planned.pk).update(
+        subject="", description="Facturer au propriétaire, M. Exemple 079 000 00 00."
+    )
+    page = field.get(_url("visit", planned)).content.decode()
+    assert "Facturer" not in page and f"Intervention {planned.number}" in _recap(page)
+    Intervention.objects.filter(pk=planned.pk).update(subject="Fuite à la cuisine")
+    assert "Fuite à la cuisine" in _recap(field.get(_url("visit", planned)).content.decode())
+
+
 def test_a_closed_intervention_sends_back_to_the_detail(field, planned):
     factories.force_status(planned, Status.TERMINEE)
     response = field.get(_url("visit", planned))

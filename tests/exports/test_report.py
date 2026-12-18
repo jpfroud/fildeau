@@ -579,6 +579,20 @@ def test_the_report_shows_the_visits_never_their_remarks_or_reasons(office, bure
     assert "Passages et signatures" in content and f"Signé par {SIGNER}" in content
     assert "Ajouté après le dernier passage" in content
     assert "Remarque secrète" not in content and "Motif secret" not in content
+    assert not data.report_changed
+
+
+def test_a_report_changed_after_the_last_visit_is_marked(office, bureau, technicien):
+    planned = factories.planned(bureau, [technicien], MONDAY)
+    field_ends.finish(planned, actor=technicien, token=uuid.uuid4())
+    planned.refresh_from_db()
+    assert not report.build(planned, produced_at=PRODUCED).report_changed
+    corrections.save_report(
+        planned, actor=bureau, version=planned.version, text="Corrigé au bureau."
+    )
+    planned.refresh_from_db()
+    assert report.build(planned, produced_at=PRODUCED).report_changed
+    assert "Modifié après le dernier passage." in _text(_pdf(office.get(_url(planned))))
 
 
 def test_hours_added_after_the_last_visit_get_their_own_row(bureau, technicien):

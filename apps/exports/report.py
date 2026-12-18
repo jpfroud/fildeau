@@ -195,8 +195,9 @@ def _signature(visit) -> tuple[bytes, int, int] | None:
     return data, width, height
 
 
-def _visits(intervention) -> tuple[pdf.Visit, ...]:
-    """Passages dans l'ordre (FR-026) ; images lues avec les passages, en une requête."""
+def _visits(intervention) -> tuple[tuple[pdf.Visit, ...], bool]:
+    """Passages dans l'ordre (FR-026) ; images lues avec les passages, en une requête. Et si
+    le compte rendu a changé depuis le dernier passage (FR-016)."""
     found = list(intervention.visits.select_related("signature"))
     marks = visits.corrections(intervention) if found else {}
     blocks = []
@@ -233,13 +234,14 @@ def _visits(intervention) -> tuple[pdf.Visit, ...]:
                 correction=correction,
             )
         )
-    return tuple(blocks)
+    last = found[-1] if found else None
+    return tuple(blocks), visits.report_changed_after(last, intervention.report)
 
 
 def build(intervention, *, produced_at) -> pdf.Report:
     """Le rapport d'une intervention, établi à ``produced_at`` (heure de Zurich)."""
     company, logo = _company()
-    passages = _visits(intervention)
+    passages, report_changed = _visits(intervention)
     has_visits = bool(passages)
     hours, hour_totals, hours_total = _hours(intervention, has_visits)
     location = intervention.location
@@ -276,4 +278,5 @@ def build(intervention, *, produced_at) -> pdf.Report:
         report=intervention.report,
         photos=_photos(intervention),
         visits=passages,
+        report_changed=report_changed,
     )

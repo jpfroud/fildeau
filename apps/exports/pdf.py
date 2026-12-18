@@ -50,6 +50,7 @@ PHOTO_BOX = (8.1 * cm, 6.4 * cm)
 # Signature d'un passage (F1) : l'image du serveur (500 × 200 points) tient dans 6 × 2,4 cm.
 SIGNATURE_BOX = (6 * cm, 2.4 * cm)
 ADDED_AFTER = "Ajouté après le dernier passage"
+REPORT_CHANGED = "Modifié après le dernier passage."
 
 GREY = colors.HexColor("#555555")
 LINE = colors.HexColor("#B8B8B8")
@@ -162,6 +163,7 @@ class Report:
     report: str = ""
     photos: tuple[Photo, ...] = ()
     visits: tuple[Visit, ...] = ()
+    report_changed: bool = False  # compte rendu modifié après le dernier passage (FR-016)
 
 
 def _text(value: str) -> str:
@@ -356,7 +358,11 @@ def _story(report: Report) -> list:
         *_section("Description", _paragraph(report.description)),
         *_hours(report),
         *_material(report),
-        *_section("Compte rendu", _paragraph(report.report or "Pas de compte rendu.")),
+        *_section(
+            "Compte rendu",
+            _paragraph(report.report or "Pas de compte rendu."),
+            *([_paragraph(REPORT_CHANGED, SMALL)] if report.report_changed else []),
+        ),
         *_photos(report),
         *_visits(report),
     ]

@@ -61,11 +61,13 @@ def _field_url(number: str, step: str = "") -> str:
 
 
 def _open(page: Page, number: str) -> None:
-    """Depuis « Mon planning » (accueil), la fiche de l'intervention du jour."""
+    """Depuis l'accueil, la fiche de l'intervention du jour : sa carte la nomme « intervention
+    <numéro> » (lu, pas affiché), le titre de la fiche aussi (D-146, D-148)."""
     page.goto(f"{BASE_URL}/")
     today = page.locator("ul.field-list").first
-    today.get_by_role("link", name=re.compile(rf"· {re.escape(number)}$")).click()
-    expect(page.get_by_role("heading", name=re.compile(rf"^Intervention {number}"))).to_be_visible()
+    today.get_by_role("link", name=re.compile(rf"intervention {re.escape(number)}\b")).click()
+    heading = re.compile(rf"^Dépannage, intervention {re.escape(number)}$")
+    expect(page.get_by_role("heading", name=heading)).to_be_visible()
 
 
 def _menu(page: Page, name: str, heading: str) -> None:
@@ -135,12 +137,13 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     second = _new_request(office, f"{token}b")
     _plan(office, second, slot="Après-midi", check=[TECHNICIAN], day=_today())
 
-    # Au téléphone, « Mon planning » les montre dans « Aujourd'hui ».
+    # Au téléphone, l'accueil les montre dans « Mes interventions du jour » (D-146).
     _login(phone, "technicien.demo")
-    expect(phone.get_by_role("heading", name="Aujourd'hui")).to_be_visible()
+    expect(phone.get_by_role("heading", name="Mes interventions du jour")).to_be_visible()
     today = phone.locator("ul.field-list").first
-    expect(today.get_by_role("link", name=f"Matin · {first}", exact=True)).to_be_visible()
-    expect(today.get_by_role("link", name=f"Après-midi · {second}", exact=True)).to_be_visible()
+    for slot, number in (("Matin", first), ("Après-midi", second)):
+        card = re.compile(rf"^Dépannage {slot} .*, intervention {re.escape(number)}\b")
+        expect(today.get_by_role("link", name=card)).to_be_visible()
     assert _no_horizontal_scroll(phone)
     _accessible(phone)
     _check_manifest(phone)
@@ -191,7 +194,8 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     phone.get_by_label(_label("Choisir des photos")).set_input_files(photo)
     phone.get_by_role("button", name="Envoyer les photos").click()
     _message(phone, "Photo ajoutée.")
-    expect(phone.get_by_role("link", name=photo.name, exact=True)).to_be_visible()
+    # La vignette de la fiche porte le nom du fichier (D-147).
+    expect(phone.get_by_role("link", name=f"Photo {photo.name}", exact=True)).to_be_visible()
 
     _menu(phone, "Compte rendu", "Compte rendu")
     phone.get_by_label(_label("Compte rendu")).fill(report)
@@ -200,10 +204,10 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(phone.get_by_text(report, exact=True)).to_be_visible()
 
     # Fin : récapitulatif sans avertissement, puis « Terminée » ; plus rien ne se modifie.
-    _menu(phone, "Fin de l'intervention", "Fin de l'intervention")
+    _menu(phone, "Fin de l'intervention", "Rapport d'intervention")
     expect(phone.locator(".duration")).to_contain_text("1 h 30")
     expect(phone.get_by_role("note")).to_have_count(0)
-    phone.get_by_role("button", name="Intervention terminée").click()
+    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
     _message(phone, f"Intervention {first} terminée.")
     expect(phone.get_by_text("Terminée", exact=True)).to_be_visible()
     for action in ("Démarrer", "Terminer", "Saisir des heures", "Matériel", "Photos"):

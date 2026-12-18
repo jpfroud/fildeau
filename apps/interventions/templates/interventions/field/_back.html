@@ -1,2 +1,2 @@
-{# Retour à la fiche : bouton carré de l'en-tête de page (maquettes M1 et M2). #}
-<a class="back" href="{% url 'field:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>
+{# Retour à la fiche, ou au rapport quand on en vient (« retour ») : bouton carré de l'en-tête de page (maquettes M1, M2, s1-09). #}
+{% if retour == "fin" %}<a class="back" href="{% url 'field:end' intervention.number %}"><span class="visually-hidden">Retour au rapport d'intervention</span></a>{% else %}<a class="back" href="{% url 'field:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>{% endif %}

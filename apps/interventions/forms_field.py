@@ -270,7 +270,10 @@ class ReportForm(FieldForm):
         max_length=MAX_REPORT,
         strip=False,
         widget=forms.Textarea(attrs={"rows": 10}),
-        help_text="Commun aux intervenants de cette intervention.",
+        help_text=(
+            "Commun aux intervenants de cette intervention. "
+            "Pour dicter, touchez le micro du clavier du téléphone."
+        ),
     )
     base = forms.CharField(
         widget=forms.HiddenInput,

@@ -281,3 +281,35 @@ def reduce(uploaded, *, wait: float | None = None) -> ReducedPhoto:
     return ReducedPhoto(
         content, CheckedFile(JPEG, len(content), hashlib.sha256(content).hexdigest(), name)
     )
+
+
+# Vignettes (D-147) : 480 px au plus sur le grand côté, assez pour une tuile de 125 px sur un
+# écran à trois points par pixel ; environ 30 ko.
+THUMB_SIDE = 480
+THUMB_QUALITY = 70
+
+
+class ThumbnailError(Exception):
+    """Fichier absent ou illisible : pas de vignette."""
+
+
+def thumbnail(stored) -> bytes:
+    """Vignette JPEG d'une photo enregistrée par ``reduce`` (JPEG de 2048 px au plus).
+
+    Sans tour de décodage : un tel fichier, décodé par draft() au quart de sa taille, demande
+    moins d'un mégaoctet. Un fichier plus grand que ce que ``reduce`` écrit n'est pas décodé.
+    """
+    buffer = io.BytesIO()
+    try:
+        with stored.open("rb") as handle, Image.open(handle, formats=["JPEG"]) as image:
+            if image.width > LONGEST_SIDE or image.height > LONGEST_SIDE:
+                raise ThumbnailError
+            profile = image.info.get("icc_profile")
+            image.draft("RGB", (THUMB_SIDE, THUMB_SIDE))
+            image.thumbnail((THUMB_SIDE, THUMB_SIDE), Image.Resampling.LANCZOS)
+            small = image if image.mode in JPEG_MODES else image.convert("RGB")
+            options = {"icc_profile": profile} if profile else {}
+            small.save(buffer, format="JPEG", quality=THUMB_QUALITY, optimize=True, **options)
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+        raise ThumbnailError from error
+    return buffer.getvalue()

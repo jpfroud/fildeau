@@ -8,25 +8,18 @@ import os
 import re
 
 import pytest
-from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
 from tests.e2e.shell import logout, menu
-
-BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
-DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
-REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
-
-VIEWPORTS = [
-    pytest.param(
-        "telephone",
-        marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}),
-    ),
-    pytest.param(
-        "bureau",
-        marks=pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800}),
-    ),
-]
+from tests.e2e.test_planning import (
+    BASE_URL,
+    DEMO_PASSWORD,
+    VIEWPORTS,
+    _accessible,
+    _label,
+    _login,
+    _no_horizontal_scroll,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -36,33 +29,9 @@ def _server_configured():
     if BASE_URL and DEMO_PASSWORD:
         return
     message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
-    if REQUIRED:
+    if os.environ.get("E2E_REQUIRED") == "1":
         pytest.fail(message)
     pytest.skip(message)
-
-
-def _label(text: str) -> re.Pattern:
-    """Libellé exact ; Django ajoute « : » en français."""
-    return re.compile(rf"^{re.escape(text)}\s*:?$")
-
-
-def _login(page: Page, username: str) -> None:
-    page.goto(f"{BASE_URL}/connexion/")
-    page.get_by_label(_label("Identifiant")).fill(username)
-    page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
-    page.get_by_role("button", name="Se connecter").click()
-    expect(page.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
-
-
-def _no_horizontal_scroll(page: Page) -> bool:
-    return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-
-
-def _accessible(page: Page) -> None:
-    """Aucune violation grave ou critique d'axe-core sur l'écran affiché (research.md R11)."""
-    results = Axe().run(page)
-    serious = [v for v in results.response["violations"] if v["impact"] in {"serious", "critical"}]
-    assert not serious, results.generate_report()
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)

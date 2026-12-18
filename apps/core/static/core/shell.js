@@ -7,7 +7,9 @@
     return document.querySelectorAll("details.account-menu[open]");
   }
 
-  document.addEventListener("click", function (event) {
+  // pointerdown plutôt que click : Safari sur iPhone n'envoie pas toujours le clic d'une zone
+  // sans lien jusqu'au document.
+  document.addEventListener("pointerdown", function (event) {
     openMenus().forEach(function (menu) {
       if (!menu.contains(event.target)) {
         menu.open = false;

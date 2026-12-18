@@ -4,6 +4,7 @@ Une seule règle de titre (``text.headline``) : l'objet, sinon la première phra
 description coupée à 80 caractères ; le tableau de bord coupe le titre plus court.
 """
 
+import time
 from datetime import date
 
 import pytest
@@ -67,6 +68,19 @@ def test_the_title_keeps_abbreviations_whole():
     assert headline("Appeler M. Dupont avant. Code au dos.") == "Appeler M. Dupont avant"
     assert headline("Logement App. 21 : fuite") == "Logement App. 21 : fuite"
     assert headline("Fuite d'eau. Le locataire a coupé l'eau.") == "Fuite d'eau"
+    # Le mot avant le point est entier : « xM. » n'est pas une abréviation.
+    assert headline("Fuite chez xM. Dupont arrive.") == "Fuite chez xM"
+    assert headline("Voir Mlle. Favre demain. Code au dos.") == "Voir Mlle. Favre demain"
+
+
+def test_the_title_stays_linear_on_a_line_of_abbreviations():
+    """Regression: revue de la fusion de C2 — chaque fin de phrase relisait toute la ligne
+    (4,8 s pour 50 titres de 5000 signes faits de « M. X »)."""
+    line = "Fuite " + "M. X " * 1000
+    start = time.perf_counter()
+    for _ in range(200):
+        assert headline(line).startswith("Fuite M. X")
+    assert time.perf_counter() - start < 3
 
 
 def test_dashboard_label_is_the_title_cut_short(bureau):

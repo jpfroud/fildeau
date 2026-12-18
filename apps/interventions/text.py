@@ -18,7 +18,9 @@ _ABBREVIATION = re.compile(r"(?<!\w)(?:[A-ZÀ-ÖØ-Þ]\w{0,2}|Mlle)$")
 
 def _first_sentence(line: str) -> str:
     for end in _SENTENCE_END.finditer(line):
-        if not _ABBREVIATION.search(line, 0, end.start()):
+        # Le mot juste avant la ponctuation : quatre signes au plus (« Mlle »), lus sans
+        # reparcourir toute la ligne (une description pleine de « M. X » resterait linéaire).
+        if not _ABBREVIATION.search(line, max(0, end.start() - 4), end.start()):
             return line[: end.start()]
     return line
 

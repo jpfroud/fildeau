@@ -1,0 +1,360 @@
+"""Bons reçus : le seul module qui les écrit (réception, traitement, conservation ; R1).
+
+Réception : dépôt du bureau ou relève de la boîte des bons, par le même chemin (``prepare``
+puis ``store``). Traitement : créer la demande, rattacher à une demande, classer sans suite,
+remettre à traiter ; chaque action vérifie sous verrou que le bon est encore dans l'état
+attendu (FR-019). Conservation : bons classés sans suite effacés après 90 jours (D-177).
+"""
+
+import hashlib
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import PurePosixPath
+
+from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
+from django.db import transaction
+from django.utils import timezone
+
+from apps.core.audit import record
+from apps.core.uploads import PDF, CheckedFile, check_file, generated_name, save_upload
+from apps.directory.models import RequesterKind
+from apps.interventions import attachments, photos
+from apps.interventions import services as interventions
+from apps.interventions.models import MAX_ATTACHMENT_SIZE, AttachmentKind
+
+from . import proposals, reading
+from .models import FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
+
+RETENTION = timedelta(days=90)
+# Fichier écrit sans ligne (processus tué entre les deux) : effacé après ce délai (R5).
+ORPHAN_AGE = timedelta(days=2)
+OBJECT_TYPE = "received_order"
+PROCESSED = "processed"
+NO_FILE = "no_file"
+ALREADY_PROCESSED = "Ce bon a déjà été traité ({status}) : rien n'a été changé."
+# Longueur du nom d'une pièce jointe (interventions.Attachment.original_name).
+ATTACHMENT_NAME = 120
+
+
+@dataclass(frozen=True)
+class Envelope:
+    """En-têtes gardés d'un e-mail (FR-004) : jamais le corps du message."""
+
+    sender: str = ""
+    sender_name: str = ""
+    subject: str = ""
+    sent_at: datetime | None = None
+    message_key: str = ""
+
+    def fields(self) -> dict:
+        return {
+            "sender": self.sender,
+            "sender_name": self.sender_name,
+            "subject": self.subject,
+            "sent_at": self.sent_at,
+            "message_key": self.message_key,
+        }
+
+
+NO_ENVELOPE = Envelope()
+
+
+@dataclass
+class Prepared:
+    """Fichier contrôlé, prêt à écrire. Le texte lu sert aux propositions, jamais gardé."""
+
+    content: object
+    checked: CheckedFile
+    sha256: str
+    reading: str = Reading.NONE
+    text: str = field(default="", repr=False)
+
+
+# Réception -------------------------------------------------------------------------------
+
+
+def prepare(
+    uploaded, *, fix_extension=False, read_deadline=None, read_wait=None, photo_wait=None
+) -> Prepared:
+    """Contrôle (type reconnu sur le contenu, taille, nom), photo réduite, PDF lu à part.
+
+    Rien n'est écrit ; ValidationError en français simple si le fichier n'est pas admis.
+    ``fix_extension`` : pièce jointe d'un e-mail, extension prise du contenu (R4).
+    """
+    checked = check_file(uploaded, max_size=MAX_ATTACHMENT_SIZE, fix_extension=fix_extension)
+    if checked.content_type == PDF:
+        uploaded.seek(0)
+        text = reading.read_pdf(uploaded.read(), wait=read_wait, deadline=read_deadline)
+        return Prepared(uploaded, checked, checked.sha256, text.status, text.text)
+    if fix_extension:
+        # La chaîne des photos refuse un nom dont l'extension ne correspond pas au contenu.
+        uploaded.name = checked.original_name
+    photo = photos.reduce(uploaded, wait=photo_wait)
+    return Prepared(photo.as_file(), photo.checked, checked.sha256)
+
+
+def _create(item: Prepared, name: str, *, source, actor, envelope) -> ReceivedOrder:
+    proposal = proposals.propose(item.text, envelope.sender)
+    order = ReceivedOrder.objects.create(
+        source=source,
+        file=name,
+        original_name=item.checked.original_name,
+        content_type=item.checked.content_type,
+        size=item.checked.size,
+        sha256=item.sha256,
+        reading=item.reading,
+        uploaded_by=actor if source == Source.DEPOT else None,
+        **envelope.fields(),
+        **proposal.fields(),
+    )
+    record(
+        "bon.receive",
+        actor=actor,
+        object_type=OBJECT_TYPE,
+        object_id=order.pk,
+        new_value=f"{order.get_source_display()} : {order.original_name}",
+    )
+    return order
+
+
+def store(
+    prepared: list[Prepared], *, source, actor=None, envelope=NO_ENVELOPE
+) -> list[ReceivedOrder]:
+    """Fichiers écrits sous un nom tiré au hasard, puis lignes et journal en une transaction.
+
+    Un échec (dont un e-mail déjà reçu : contrainte unique, FR-006) efface les fichiers écrits.
+    """
+    written: list[str] = []
+    try:
+        for item in prepared:
+            written.append(save_upload(generated_name(FOLDER, item.checked), item.content))
+        with transaction.atomic():
+            return [
+                _create(item, name, source=source, actor=actor, envelope=envelope)
+                for item, name in zip(prepared, written, strict=True)
+            ]
+    except BaseException:
+        for name in written:
+            default_storage.delete(name)
+        raise
+
+
+def store_problem(problem: str, *, envelope: Envelope) -> ReceivedOrder:
+    """E-mail sans pièce jointe utilisable : une ligne à traiter sans fichier (FR-005)."""
+    with transaction.atomic():
+        order = ReceivedOrder.objects.create(
+            source=Source.EMAIL,
+            problem=problem,
+            **envelope.fields(),
+            **proposals.propose("", envelope.sender).fields(),
+        )
+        record(
+            "bon.receive",
+            object_type=OBJECT_TYPE,
+            object_id=order.pk,
+            new_value=f"{order.get_source_display()} : {order.get_problem_display()}",
+        )
+    return order
+
+
+# Traitement ------------------------------------------------------------------------------
+
+
+def _locked(order: ReceivedOrder, *expected: str) -> ReceivedOrder:
+    current = ReceivedOrder.objects.select_for_update().get(pk=order.pk)
+    if current.status not in expected:
+        status = current.get_status_display().lower()
+        raise ValidationError(ALREADY_PROCESSED.format(status=status), code=PROCESSED)
+    return current
+
+
+def _require_file(order: ReceivedOrder) -> None:
+    if not order.has_file:
+        raise ValidationError(
+            "Ce bon n'a pas de fichier : il ne peut être que classé sans suite.", code=NO_FILE
+        )
+
+
+def _close(order: ReceivedOrder, status: str, *, actor, intervention=None, reason="") -> None:
+    order.status = status
+    order.processed_at = timezone.now()
+    order.processed_by = actor
+    order.intervention = intervention
+    order.dismiss_reason = reason
+    order.save(
+        update_fields=["status", "processed_at", "processed_by", "intervention", "dismiss_reason"]
+    )
+
+
+def remember_sender(order: ReceivedOrder, requester) -> None:
+    """Régie retenue pour l'expéditeur d'un bon reçu par e-mail (FR-016, D-173).
+
+    Une adresse qui a servi pour deux régies différentes ne propose plus rien (ambiguë)."""
+    if not order.sender or requester is None or requester.kind != RequesterKind.REGIE:
+        return
+    memory, created = SenderMemory.objects.get_or_create(
+        address=order.sender, defaults={"requester": requester}
+    )
+    if not created and memory.requester_id != requester.pk and not memory.ambiguous:
+        memory.ambiguous = True
+        memory.save(update_fields=["ambiguous", "updated_at"])
+
+
+def _sha256(handle) -> str:
+    digest = hashlib.sha256()
+    for chunk in handle.chunks():
+        digest.update(chunk)
+    handle.seek(0)
+    return digest.hexdigest()
+
+
+def _copy_to_attachment(order: ReceivedOrder, intervention, *, actor):
+    """Le bon devient la pièce jointe « Bon de travail », non visible par le technicien (D-020)."""
+    with default_storage.open(order.file.name, "rb") as handle:
+        name = order.original_name
+        if len(name) > ATTACHMENT_NAME:
+            suffix = PurePosixPath(name).suffix
+            name = f"{name[: ATTACHMENT_NAME - len(suffix)]}{suffix}"
+        checked = CheckedFile(order.content_type, order.size, _sha256(handle), name)
+        return attachments.add_attachment(
+            intervention, handle, kind=AttachmentKind.BON, actor=actor, checked=checked
+        )
+
+
+def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> list:
+    """Copie du bon et des autres documents en pièces jointes, après les écritures de la base.
+
+    Une seule copie du bon reste (FR-022) : son fichier de « bons reçus » est effacé après la
+    validation de la transaction. Une erreur efface les copies déjà écrites (R5)."""
+    stored = order.file.name
+    written: list[str] = []
+    try:
+        attachment = _copy_to_attachment(order, intervention, actor=actor)
+        written.append(attachment.file.name)
+        others = attachments.add_all(intervention, documents, actor=actor)
+        written += [other.file.name for other in others]
+        order.attachment = attachment
+        order.file = ""
+        order.save(update_fields=["attachment", "file"])
+    except BaseException:
+        for name in written:
+            default_storage.delete(name)
+        raise
+    transaction.on_commit(lambda: default_storage.delete(stored))
+    return [attachment, *others]
+
+
+@transaction.atomic
+def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
+    """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes.
+
+    Retourne la demande et les pièces jointes ajoutées (le bon d'abord)."""
+    order = _locked(order, OrderStatus.A_TRAITER)
+    _require_file(order)
+    intervention = interventions.submit_request(data, actor=actor)
+    _close(order, OrderStatus.DEMANDE, actor=actor, intervention=intervention)
+    remember_sender(order, intervention.requester)
+    record(
+        "bon.demand",
+        actor=actor,
+        object_type=OBJECT_TYPE,
+        object_id=order.pk,
+        new_value=intervention.number,
+    )
+    return intervention, _move_file(order, intervention, actor=actor, documents=documents)
+
+
+@transaction.atomic
+def attach(order: ReceivedOrder, intervention, reference: str = "", *, actor):
+    """« Rattacher à une demande » (FR-017) : le bon devient sa pièce jointe « Bon de travail »."""
+    order = _locked(order, OrderStatus.A_TRAITER)
+    _require_file(order)
+    _close(order, OrderStatus.RATTACHE, actor=actor, intervention=intervention)
+    remember_sender(order, intervention.requester)
+    record(
+        "bon.attach",
+        actor=actor,
+        object_type=OBJECT_TYPE,
+        object_id=order.pk,
+        new_value=intervention.number,
+    )
+    if reference.strip():
+        interventions.set_work_order_ref(intervention, reference, actor=actor)
+    return _move_file(order, intervention, actor=actor)[0]
+
+
+@transaction.atomic
+def dismiss(order: ReceivedOrder, reason: str, *, actor) -> ReceivedOrder:
+    """« Classer sans suite » avec un motif (FR-018) ; le fichier reste jusqu'à la purge."""
+    reason = " ".join(str(reason or "").split())[:200]
+    if not reason:
+        raise ValidationError("Indiquez le motif.", code="required")
+    order = _locked(order, OrderStatus.A_TRAITER)
+    _close(order, OrderStatus.SANS_SUITE, actor=actor, reason=reason)
+    record(
+        "bon.dismiss", actor=actor, object_type=OBJECT_TYPE, object_id=order.pk, new_value=reason
+    )
+    return order
+
+
+@transaction.atomic
+def restore(order: ReceivedOrder, *, actor) -> ReceivedOrder:
+    """« Remettre à traiter » un bon classé sans suite (FR-018)."""
+    order = _locked(order, OrderStatus.SANS_SUITE)
+    reason = order.dismiss_reason
+    order.status = OrderStatus.A_TRAITER
+    order.processed_at = None
+    order.processed_by = None
+    order.dismiss_reason = ""
+    order.save(update_fields=["status", "processed_at", "processed_by", "dismiss_reason"])
+    record(
+        "bon.restore", actor=actor, object_type=OBJECT_TYPE, object_id=order.pk, old_value=reason
+    )
+    return order
+
+
+# Conservation ----------------------------------------------------------------------------
+
+
+def _orphans(now: datetime) -> list[str]:
+    """Fichiers de « bons reçus » de plus de 2 jours qu'aucune ligne ne nomme (R5)."""
+    try:
+        years, _ = default_storage.listdir(FOLDER)
+    except FileNotFoundError:
+        return []
+    candidates = []
+    for year in years:
+        _, names = default_storage.listdir(f"{FOLDER}/{year}")
+        for name in names:
+            path = f"{FOLDER}/{year}/{name}"
+            if default_storage.get_modified_time(path) < now - ORPHAN_AGE:
+                candidates.append(path)
+    named = set(ReceivedOrder.objects.filter(file__in=candidates).values_list("file", flat=True))
+    return [path for path in candidates if path not in named]
+
+
+def purge(now: datetime | None = None) -> str:
+    """Purge de nuit (D-177) : bons sans suite classés depuis plus de 90 jours (ligne, puis
+    fichier après la transaction) et fichiers restés sans ligne."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        rows = list(
+            ReceivedOrder.objects.select_for_update()
+            .filter(status=OrderStatus.SANS_SUITE, processed_at__lt=now - RETENTION)
+            .values_list("pk", "file")
+        )
+        files = [name for _, name in rows if name]
+        count = ReceivedOrder.objects.filter(pk__in=[pk for pk, _ in rows]).delete()[0]
+        if count:
+            record("bon.purge", object_type=OBJECT_TYPE, new_value=count)
+            transaction.on_commit(lambda: [default_storage.delete(name) for name in files])
+    orphans = _orphans(now)
+    for path in orphans:
+        default_storage.delete(path)
+    if not count and not orphans:
+        return ""
+    return (
+        f"Bons reçus : {count} bon(s) sans suite de plus de 90 jours effacé(s) ; "
+        f"{len(orphans)} fichier(s) sans ligne effacé(s)."
+    )

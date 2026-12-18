@@ -77,9 +77,23 @@ def _intervention(request, number, *, full=False):
     return get_object_or_404(queryset, number=number)
 
 
-def _back(request, intervention):
-    """Retour à la fiche : par l'en-tête HX-Redirect pour HTMX, sinon une redirection."""
-    url = reverse("field:detail", args=[intervention.number])
+# Pages où revenir après un envoi, nommées par le champ « retour » : une liste fermée, jamais
+# une adresse reçue (pas de redirection ouverte). Le rapport y ramène ce qu'on y a ouvert :
+# « Modifier », les photos et le matériel (D-148) ; sans le champ, ou fermée, c'est la fiche.
+RETURNS = {"fin": "field:end"}
+
+
+def _return_to(request) -> str:
+    """« fin » si l'envoi ou l'adresse le demande, sinon "" (toute autre valeur est ignorée)."""
+    value = request.POST.get("retour") or request.GET.get("retour", "")
+    return value if value in RETURNS else ""
+
+
+def _back(request, intervention, *, closed=False):
+    """Retour à la fiche, ou à la page de ``RETURNS`` demandée tant que l'intervention est
+    ouverte : par l'en-tête HX-Redirect pour HTMX, sinon une redirection."""
+    name = "field:detail" if closed else RETURNS.get(_return_to(request), "field:detail")
+    url = reverse(name, args=[intervention.number])
     if request.htmx:
         return HttpResponseClientRedirect(url)
     return redirect(url)
@@ -91,6 +105,7 @@ def _form_page(request, template, context):
     HTMX 2.0.10 ignore ``hx-push-url="false"`` sur un formulaire « boosté » : sans l'en-tête,
     l'envoi refusé ajouterait l'adresse du formulaire à l'historique et perdrait « ?terminer=1 ».
     """
+    context.setdefault("retour", _return_to(request))
     response = render(request, template, context)
     if request.htmx:
         push_url(response, False)
@@ -99,7 +114,7 @@ def _form_page(request, template, context):
 
 def _closed(request, intervention):
     messages.info(request, fieldwork.locked_message(intervention))
-    return _back(request, intervention)
+    return _back(request, intervention, closed=True)
 
 
 def _done(request, intervention, outcome, message):
@@ -118,7 +133,7 @@ def _write(request, intervention, form, action, message):
         outcome = action()
     except fieldwork.FieldLockedError as error:
         messages.info(request, error.message)
-        return _back(request, intervention)
+        return _back(request, intervention, closed=True)
     except ValidationError as error:
         form.add_error(None, error)
         return None
@@ -174,6 +189,11 @@ def detail(request, number):
         ),
         "material": intervention.material_lines.filter(removed_at__isnull=True),
         "started_at": _my_start(intervention, request.user),
+        "others": [
+            a.worker.display_name
+            for a in intervention.assignments.all()
+            if a.worker_id != request.user.pk
+        ],
         "slot_label": planning.slot_label(intervention),
         "route": route_url(intervention, request.headers.get("User-Agent", "")),
         "start_form": StartForm(),
@@ -278,6 +298,7 @@ def _removal(request, intervention, remove, message):
         removed = remove()
     except fieldwork.FieldLockedError as error:
         messages.info(request, error.message)
+        return _back(request, intervention, closed=True)
     else:
         if removed:
             messages.success(request, message)
@@ -440,7 +461,7 @@ def report(request, number):
                 )
             except fieldwork.FieldLockedError as error:
                 messages.info(request, error.message)
-                return _back(request, intervention)
+                return _back(request, intervention, closed=True)
             except fieldwork.ReportConflictError as error:
                 conflict = error
                 # Le texte saisi reste ; l'empreinte devient celle de la version de l'autre.
@@ -512,9 +533,11 @@ def end(request, number):
         else:
             continue_form = form
     minutes = sum(entry.minutes for entry in intervention.time_entries.filter(removed_at=None))
-    photos = list(_photos(intervention))
+    # Comme la page des photos : on ne retire que les siennes (corbeille sur la vignette).
+    photos = [(photo, photo.uploaded_by_id == request.user.pk) for photo in _photos(intervention)]
     context = {
         "intervention": intervention,
+        "retour": "",
         "finish_form": finish_form,
         "continue_form": continue_form,
         "warnings": fieldwork.end_warnings(intervention, request.user),

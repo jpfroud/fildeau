@@ -69,7 +69,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | À faire | F10 |
 | B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) | F15 |
 | B-56 Dépôt, gestion des stocks | [F240] [E] | À faire | F9 |
-| B-57 Import des e-mails et PDF des régies | [JP] [E] | À faire ; relève des e-mails à activer par JP | F3 |
+| B-57 Import des e-mails et PDF des régies | [JP] [E] | Fait (F3) ; relève des e-mails à activer par JP | F3 |
 | B-58 Intégration de bexio | [JP] [E] | En partie (L4 : référence saisie à la main) ; à activer par JP | F13 |
 | B-59 Accès limités des sous-traitants | [JP] [E] | À faire | F11 |
 | B-60 Rapport rédigé par IA | [E] | Hors programme (le client y renonce s'il faut payer) ; phrases types à la place (D-094) | F1 |
@@ -234,6 +234,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `intake` (migrations), préremplissage de la création de demande (`apps/interventions`, sans migration), tâche périodique du serveur (relève), bibliothèque de lecture des PDF éprouvée et épinglée.
 - En parallèle : F1, F2, F4 (une ligne chacun dans le menu).
 - JP : créer la boîte dédiée (chez l'hébergeur de messagerie du client, ou une boîte gratuite), poser son mot de passe sur le serveur par le script prévu (jamais dans une conversation) et, avec le client, faire suivre les bons des régies vers elle. Si la messagerie du client est Microsoft 365, la relève passe par une autorisation OAuth (prévue au plan).
+- État (18.12.2026) : livré par la PR du lot (spécification 009, D-170 à D-179, ADR-0006) : dépôt d'un PDF ou d'une photo au bureau et au téléphone, lecture isolée du texte des PDF (pypdf), propositions, « Créer la demande », « Rattacher », « Classer sans suite » et « Remettre à traiter », doublons signalés, purge à 90 jours, relève IMAP en lecture seule toutes les 5 minutes (`fildeau intake-setup`, `intake-fetch`, `intake-off`), page « Bons régie » dans Paramètres. Bon PDF fictif devenu demande préremplie en 2,8 s au passage dans le navigateur. Reste : JP active la boîte (runbook, « Relève des bons » ; étape `files` d'abord) ; suites : relève Microsoft 365 par OAuth (construite seulement si la boîte du client l'exige), notification au bureau à l'arrivée d'un bon (avec F2), expéditeur non authentifié signalé (en-tête `Authentication-Results`, une fois le fournisseur de la boîte connu), lecture des photos à revoir sur de vrais bons (D-097).
 
 ### F4 — Employés, congés et jours fériés
 

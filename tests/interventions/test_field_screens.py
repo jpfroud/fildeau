@@ -16,6 +16,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 from PIL import Image, ImageFile
 
 from apps.interventions import attachments, fieldwork, photos, planning
@@ -66,6 +67,13 @@ def planned(bureau, technicien, technicien_b, today):
     )
 
 
+def _when(slot: str, day: str = "") -> str:
+    """Créneau d'une carte : le jour devant au besoin ; les heures ne passent jamais à la ligne."""
+    prefix = f"{day} · " if day else ""
+    time = f'<span class="job-time">{slot}</span>'
+    return f'<span class="job-when i-clock"><span>{prefix}{time}</span></span>'
+
+
 def _url(name, intervention, *args):
     return reverse(f"field:{name}", args=[intervention.number, *args])
 
@@ -113,7 +121,7 @@ def test_my_planning_lists_today_upcoming_and_unfinished(
     upcoming_part = next(s for s in sections if s.startswith("À venir"))
     late_part = next(s for s in sections if s.startswith("Pas encore terminées"))
     assert planned.number in today_part
-    assert f"Matin · {planned.number}" in today_part
+    assert _when("Matin") in today_part
     assert tomorrow.number in upcoming_part and later.number in upcoming_part
     assert upcoming_part.index(tomorrow.number) < upcoming_part.index(later.number)
     assert late.number in late_part
@@ -146,7 +154,8 @@ def test_home_of_a_field_worker_is_my_planning(field, planned):
     page = _page(field.get("/"))
     assert "Bonjour Tom" in page
     assert "Aujourd'hui" in page
-    assert f"Matin · {planned.number}" in page
+    assert _when("Matin") in page
+    assert f", intervention {planned.number}</span>" in page
     # Le mot de passe se change depuis le menu du compte, comme sur la maquette (s1-07).
     assert page.count("Changer mon mot de passe") == 1
 
@@ -170,7 +179,7 @@ def test_home_shows_my_numbers_of_the_day(field, bureau, technicien, planned, to
     tiles = {label: count for count, label in re.findall(pattern, page)}
     # « À venir » compte aussi celles que la liste, limitée, ne montre pas.
     assert tiles == {
-        "Aujourd'hui": "1",
+        "Interventions": "1",
         "À venir": "3",
         "Heures du jour": "1 h 30",
         "Pas terminées": "1",
@@ -187,6 +196,60 @@ def test_nothing_planned(field):
     assert "Rien de prévu aujourd'hui." in page
     assert "Rien de prévu pour l'instant." in page
     assert "Pas encore terminées" not in page
+
+
+def test_home_switches_between_today_and_upcoming(field, bureau, technicien, planned, today):
+    """« Aujourd'hui » ou « À venir », comme l'accueil de la maquette (s1-07, D-146)."""
+    tomorrow = factories.planned(bureau, [technicien], today + timedelta(days=1))
+    page = _page(field.get("/"))
+    assert "Mes interventions du jour" in page
+    assert planned.number in page and tomorrow.number not in page
+    assert '<a class="switch-link i-calendar" href="/" aria-current="true">' in page
+    upcoming = _page(field.get("/", {"vue": "a-venir"}))
+    assert "Mes prochaines interventions" in upcoming
+    assert tomorrow.number in upcoming and planned.number not in upcoming
+    assert 'href="/?vue=a-venir" aria-current="true"' in upcoming
+    # Les jours s'affichent dans « À venir ».
+    day = planning.short_date(tomorrow.appointment_start_date).capitalize()
+    assert _when("matin", day) in upcoming
+    # Toute autre valeur revient à « Aujourd'hui ».
+    assert "Mes interventions du jour" in _page(field.get("/", {"vue": "<b>autre</b>"}))
+
+
+def test_home_starts_the_next_planned_job(field, bureau, technicien, planned, today):
+    """Le bouton vert de la maquette (s1-07) sur la prochaine à démarrer du jour, et lui seul."""
+    factories.planned(bureau, [technicien], today, "apres_midi")
+    page = _page(field.get("/"))
+    assert page.count('class="go i-play">Démarrer l\'intervention') == 1
+    action = re.search(r'<form method="post" action="([^"]+)" class="job-start"', page).group(1)
+    assert action == _url("start", planned)
+    token = re.search(r'name="token" value="([^"]+)"', page).group(1)
+    response = field.post(action, {"token": token})
+    assert response.status_code == 302
+    assert _status(planned) == Status.EN_COURS
+    # Une intervention est en cours : plus de bouton « Démarrer » à l'accueil.
+    assert "Démarrer l'intervention" not in _page(field.get("/"))
+
+
+def test_home_offers_no_start_once_the_day_is_done(field, planned):
+    factories.force_status(planned, Status.TERMINEE)
+    page = _page(field.get("/"))
+    assert "Démarrer l'intervention" not in page
+    assert '<span class="status status--ok">Terminée</span>' in page
+
+
+def test_cards_show_the_short_subject_kind_and_street(field, bureau, technicien, today):
+    description = "Remplacement du mitigeur. Le joint fuit depuis lundi."
+    job = factories.planned(bureau, [technicien], today, description=description)
+    for page in (_page(field.get("/")), _page(field.get(reverse("field:week")))):
+        assert (
+            '<span class="job-subject">Remplacement du mitigeur'
+            f'<span class="visually-hidden">, intervention {job.number}</span></span>'
+        ) in page
+        assert '<span class="job-kind"><span>Dépannage</span></span>' in page
+        building = job.location.building
+        assert escape(f"{building.street_line}, {building.city}") + "</span>" in page
+        assert "Le joint fuit" not in page
 
 
 # Fiche --------------------------------------------------------------------------------------
@@ -624,10 +687,11 @@ def test_end_page_names_a_colleague_who_started_without_hours(
 
 
 def test_end_page_lists_the_material_lines(field, technicien, planned):
-    """Matériel utilisé ligne par ligne, comme la maquette M2 (D-087) ; rien noté : une phrase.
+    """Matériel utilisé ligne par ligne, comme la maquette s1-09 (D-148) ; rien noté : une phrase.
 
     Remplace le comptage « 0 ligne / 1 ligne / 2 lignes » de la QA de L3 (ISSUE-002) : le
-    récapitulatif montre maintenant les lignes elles-mêmes, chacune menant au matériel.
+    rapport montre les lignes elles-mêmes (« Joint × 1 »), chacune menant au matériel, d'où
+    l'on revient au rapport.
     """
     page = _page(field.get(_url("end", planned)))
     assert "Aucun matériel noté." in page
@@ -639,7 +703,8 @@ def test_end_page_lists_the_material_lines(field, technicien, planned):
     page = _page(field.get(_url("end", planned)))
     assert "Aucun matériel noté." not in page
     for label in ("Joint", "Siphon"):
-        assert f'<a class="row-link" href="{material}">1 pce · {label}</a>' in page
+        link = f'<a class="row-link" href="{material}?retour=fin">{label} × 1<span'
+        assert link in page
 
 
 @pytest.mark.parametrize(

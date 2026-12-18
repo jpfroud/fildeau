@@ -73,16 +73,18 @@ def test_detail_shows_what_the_worker_needs(field, assigned):
     response = field.get(_detail(assigned))
     assert response.status_code == 200
     page = response.content.decode()
-    assert f"Intervention {assigned.number}" in page
+    # La nature en titre, lue avec le numéro (s1-08, D-148) ; « À réaliser » pour « Planifiée ».
+    assert f'<span class="visually-hidden">Dépannage, intervention {assigned.number}</span>' in page
     assert 'class="badge urgent"' in page
-    assert "Planifiée" in page
+    assert "À réaliser" in page
     assert "lundi 14.12.2026, toute la journée" in page
     assert "Rue des Essais" in page
     assert "Camille Contact" in page
     assert "000 222 22 22" in page
     assert "Fuite au plafond de la cuisine." in page
-    # L'autre intervenant est nommé ; l'intervenant connecté aussi, dans l'en-tête.
-    assert "Lou Lavabo" in page
+    # L'autre intervenant est nommé ; l'intervenant connecté, seulement dans l'en-tête.
+    assert "Avec Lou Lavabo" in page
+    assert "(vous)" not in page
     _assert_nothing_hidden(page)
 
 

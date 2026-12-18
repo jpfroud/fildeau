@@ -70,6 +70,17 @@ def _checked(page: Page) -> None:
     assert not serious, results.generate_report()
 
 
+def _my_leave(page: Page) -> None:
+    """« Mes congés » depuis « Profil » : onglet du bas au téléphone, menu du compte au bureau."""
+    if page.viewport_size and page.viewport_size["width"] < 1024:
+        page.locator(".tabbar").get_by_role("link", name="Profil", exact=True).click()
+    else:
+        page.locator(".account-chip").click()
+        page.locator(".account-panel").get_by_role("link", name="Profil", exact=True).click()
+    page.locator("main").get_by_role("link", name="Mes congés").click()
+    expect(page.get_by_role("heading", name="Mes congés")).to_be_visible()
+
+
 def _worker_day(page: Page):
     """Lignes du jour de l'intervenant (et non de « Démo Technicien 2 »)."""
     name = page.locator("strong", has_text=re.compile(rf"^{re.escape(WORKER)}$"))
@@ -88,10 +99,9 @@ def test_leave_request_decision_and_planning(page: Page, screen: str):
     day = _weekday_ahead(DAYS_AHEAD[screen])
     when = f"Le {day:%d.%m.%Y}"
 
-    # Le technicien demande une journée de vacances (le lien du profil arrive avec le lot C2).
+    # Le technicien demande une journée de vacances : « Profil », puis « Mes congés » (D-189).
     _login(page, "technicien.demo")
-    page.goto(f"{BASE_URL}/profil/conges/")
-    expect(page.get_by_role("heading", name="Mes congés")).to_be_visible()
+    _my_leave(page)
     _checked(page)
     page.get_by_role("link", name="Nouvelle demande").click()
     expect(page.get_by_role("heading", name="Nouvelle demande")).to_be_visible()

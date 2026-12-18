@@ -209,6 +209,13 @@ def test_the_direction_chooses_a_colour_and_hears_when_it_is_shared(
     assert (entry.object_id, entry.new_value) == (str(technicien.pk), "green")
 
 
+@pytest.mark.parametrize("role", ["technicien", "bureau", "direction"])
+def test_the_profile_leads_everyone_to_their_leave(login_client, make_user, role):
+    """« Profil » mène à « Mes congés » pour chacun (D-189, après la partie C2 du look)."""
+    page = login_client(make_user(f"profil.{role}", role)).get(reverse("accounts:profile"))
+    assert f'href="{reverse("staff:my_leave")}">Mes congés</a>' in page.content.decode()
+
+
 def test_my_leave_request_waits_for_the_direction(login_client, technicien, direction, monday):
     client = login_client(technicien)
     response = client.post(

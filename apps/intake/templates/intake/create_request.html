@@ -1,0 +1,12 @@
+{% extends "interventions/request_form.html" %}
+{# Formulaire de la V1, prérempli d'après le bon (FR-016, R3) : le bon devient la pièce jointe #}
+{# « Bon de travail » de la demande ; seuls d'autres documents peuvent s'y ajouter. #}
+{% block form_intro %}
+  <div class="notice" role="note">
+    <p>Prérempli d'après le bon <a href="{% url 'intake:detail' order.pk %}">{{ order.title }}</a> : vérifiez chaque champ, puis complétez le lieu, le contact et la description.
+      <a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a></p>
+  </div>
+{% endblock %}
+{% block work_order_field %}
+  <p class="field">Bon de travail : <strong>{{ order.title }}</strong> <span class="hint">· joint à la demande à l'enregistrement, non visible par le technicien</span></p>
+{% endblock %}

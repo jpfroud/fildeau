@@ -27,13 +27,13 @@ def menu(page: Page) -> Locator:
 
 
 def requests_list(page: Page) -> None:
-    """La liste des demandes : rubrique « Bons régie / Demandes » du menu au bureau (D-144),
-    onglet « Demandes » au téléphone."""
+    """La liste des demandes : rubrique « Bons régie / Demandes » du menu au bureau, qui ouvre
+    « Bons reçus », puis son onglet « Demandes » (D-144, spec 009) ; onglet du bas au téléphone."""
     if _phone(page):
         page.locator(".tabbar").get_by_role("link", name="Demandes", exact=True).click()
+        expect(page.get_by_role("heading", name="Demandes", exact=True)).to_be_visible()
     else:
-        menu(page).get_by_role("link", name="Bons régie / Demandes").click()
-    expect(page.get_by_role("heading", name="Demandes", exact=True)).to_be_visible()
+        section_tab(page, "Bons régie / Demandes", "Demandes")
 
 
 def new_request(page: Page) -> None:
@@ -44,13 +44,24 @@ def new_request(page: Page) -> None:
 
 
 def section_tab(page: Page, section: str, tab: str, heading: str | None = None) -> None:
-    """Rubrique du menu, puis son onglet (D-144), comme « À planifier » sous les demandes."""
+    """Rubrique du menu, puis son onglet (D-144), comme « À planifier » sous les demandes.
+
+    Un onglet peut porter son nombre (« À planifier (3) », spec 009) : il est accepté."""
     menu(page).get_by_role("link", name=section).click()
-    page.locator("nav.section-tabs").get_by_role("link", name=tab, exact=True).click()
+    name = re.compile(rf"^{re.escape(tab)}( \(\d+\))?$")
+    page.locator("nav.section-tabs").get_by_role("link", name=name).click()
     expect(page.get_by_role("heading", name=heading or tab, exact=True)).to_be_visible()
 
 
 def logout(page: Page) -> None:
-    page.locator(".account-chip").click()
-    page.locator(".account-panel").get_by_role("button", name="Se déconnecter").click()
+    """Se déconnecter : par le menu du compte au bureau ; au téléphone, où l'en-tête ne garde que
+    la cloche, par l'onglet « Profil » (D-145)."""
+    if _phone(page):
+        if page.locator("#site-nav").is_visible():
+            page.keyboard.press("Escape")  # tiroir ouvert : il couvre les onglets
+        page.locator(".tabbar").get_by_role("link", name="Profil", exact=True).click()
+        page.locator(".profile-logout").get_by_role("button", name="Se déconnecter").click()
+    else:
+        page.locator(".account-chip").click()
+        page.locator(".account-panel").get_by_role("button", name="Se déconnecter").click()
     expect(page).to_have_url(re.compile(r"/connexion/$"))

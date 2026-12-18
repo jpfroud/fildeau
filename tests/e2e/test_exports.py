@@ -127,8 +127,8 @@ def test_the_month_to_invoice_and_the_report_are_exported(new_context, tmp_path)
     phone.get_by_label(_label("Compte rendu")).fill(report)
     phone.get_by_role("button", name="Enregistrer le compte rendu").click()
     _message(phone, "Compte rendu enregistré.")
-    _menu(phone, "Fin de l'intervention", "Fin de l'intervention")
-    phone.get_by_role("button", name="Intervention terminée").click()
+    _menu(phone, "Fin de l'intervention", "Rapport d'intervention")
+    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
     _message(phone, f"Intervention {number} terminée.")
 
     # Le bureau la voit « À facturer », puis filtre la vue de suivi sur « Terminée » et le mois.

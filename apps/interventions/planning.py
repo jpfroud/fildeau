@@ -223,7 +223,7 @@ class Bar:
 
 
 # Toute intervention de la V1 est un dépannage ; les chantiers arrivent avec leur lot (F5).
-KIND_LABEL = "Dépannage"
+KIND_LABEL = Intervention.kind_label
 # Largeur d'un libellé de barre au corps de la maquette (12,5 px, demi-gras) : marges, bord,
 # icône et espace (48 px), puis environ 6,6 px par caractère.
 BAR_CHROME_PX = 48

@@ -1,10 +1,11 @@
 """Frontières entre apps : les dépendances vont dans un seul sens (plan.md, Structure Decision).
 
 core ← accounts ← directory ← interventions ← staff ← exports : une app n'importe jamais une
-app qui dépend d'elle. Exceptions, par le nom des routes seulement : les boutons d'export de la
-vue de suivi et de la fiche d'une intervention nomment les trois routes d'``exports`` (L5) ; le
-menu, les rubriques, les pages d'un compte et l'avis du planning mènent aux pages des employés
-(lot F4, STAFF_LINKS). Rien d'autre.
+app qui dépend d'elle ; intake (bons reçus) s'appuie sur interventions, à côté de staff et
+d'exports, sans lien avec eux. Exceptions, par le nom des routes seulement : les boutons
+d'export de la vue de suivi et de la fiche d'une intervention nomment les trois routes
+d'``exports`` (L5) ; le menu, les rubriques, les pages d'un compte, le profil et l'avis du
+planning mènent aux pages des employés (lot F4, STAFF_LINKS). Rien d'autre.
 """
 
 import ast
@@ -16,16 +17,32 @@ import pytest
 APPS = Path(__file__).resolve().parent.parent / "apps"
 
 FORBIDDEN = {
-    "core": ("apps.accounts", "apps.directory", "apps.interventions", "apps.staff", "apps.exports"),
-    "accounts": ("apps.directory", "apps.interventions", "apps.staff", "apps.exports"),
-    "directory": ("apps.interventions", "apps.staff", "apps.exports"),
-    "interventions": ("apps.staff", "apps.exports"),
+    "core": (
+        "apps.accounts",
+        "apps.directory",
+        "apps.interventions",
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+    ),
+    "accounts": (
+        "apps.directory",
+        "apps.interventions",
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+    ),
+    "directory": ("apps.interventions", "apps.staff", "apps.exports", "apps.intake"),
+    "interventions": ("apps.staff", "apps.exports", "apps.intake"),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
-    "staff": ("apps.exports",),
+    "staff": ("apps.exports", "apps.intake"),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
-    "exports": (),
+    "exports": ("apps.intake",),
+    # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
+    # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
+    "intake": ("apps.exports", "apps.staff"),
 }
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
@@ -44,6 +61,7 @@ LOWER_APPS = ("core", "accounts", "directory", "interventions")
 STAFF_LINKS = {
     "accounts/templates/accounts/account_create.html": ["staff:list"],
     "accounts/templates/accounts/account_detail.html": ["staff:detail"],
+    "accounts/templates/accounts/profile.html": ["staff:my_leave"],
     "accounts/views_manage.py": ["staff:detail", "staff:list"],
     "core/sections.py": [
         "staff:closure_add",

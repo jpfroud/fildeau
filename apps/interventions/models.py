@@ -1,5 +1,7 @@
 """Demandes d'intervention (FR-021, FR-030, FR-047), compteur des numéros et planning (US3)."""
 
+import re
+
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
@@ -11,6 +13,28 @@ from apps.directory.models import Location, Person, Requester
 from .appointments import Appointment, AppointmentSlot, long_date
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
+
+# Objet court d'une intervention, titre des cartes et de la fiche du téléphone (D-146) : la
+# demande n'a pas encore de champ « objet » (il viendra avec son lot) ; on prend le début de la
+# description. Fin de la première phrase : « . », « ! » ou « ? » (espace française admise) après
+# un mot de quatre signes au moins, puis une majuscule (« M. Dupont » et « App. 21 » ne coupent
+# pas).
+SUBJECT_MAX = 60
+_SENTENCE_END = re.compile(r"\w{4}(?P<end>[ \u00a0\u202f]?[.!?])(?=\s+[A-ZÀ-ÖØ-Þ])")
+
+
+def short_subject(description: str) -> str:
+    """Première ligne de la description jusqu'à la fin de sa première phrase ; au-delà de
+    60 signes, coupée entre deux mots, avec des points de suspension."""
+    line = next((part.strip() for part in description.splitlines() if part.strip()), "")
+    if match := _SENTENCE_END.search(line):
+        line = line[: match.start("end")]
+    line = line.rstrip(" .,;:")
+    if len(line) <= SUBJECT_MAX:
+        return line
+    head = line[: SUBJECT_MAX + 1]
+    head = head.rsplit(" ", 1)[0] if " " in head else line[:SUBJECT_MAX]
+    return head.rstrip(" .,;:") + "…"
 
 
 class Priority(models.TextChoices):
@@ -311,6 +335,22 @@ class Intervention(models.Model):
         return self.get_status_display()
 
     @property
+    def field_label(self) -> str:
+        """Pastille des écrans du téléphone : « À réaliser » pour une intervention planifiée,
+        comme la fiche de la maquette (s1-08, D-148) ; sinon le statut du terrain."""
+        if self.status == Status.PLANIFIEE:
+            return "À réaliser"
+        return self.field_status_display
+
+    # Nature : toutes sont des dépannages jusqu'aux chantiers (F5) ; pastille des cartes et
+    # titre de la fiche du téléphone (D-146), début des barres du planning (D-137).
+    kind_label = "Dépannage"
+
+    @property
+    def subject(self) -> str:
+        return short_subject(self.description)
+
+    @property
     def bill_to(self) -> Requester:
         """Destinataire de la facture : le demandeur par défaut (US2-3)."""
         return self.invoice_recipient or self.requester
@@ -418,6 +458,12 @@ class Attachment(models.Model):
     @property
     def is_removed(self) -> bool:
         return self.removed_at is not None
+
+    @property
+    def has_thumbnail(self) -> bool:
+        """Photo du terrain, réduite en JPEG à l'envoi : le serveur en tire une vignette
+        (D-147). Les autres pièces gardent leur tuile à icône."""
+        return self.kind == AttachmentKind.PHOTO and self.content_type == "image/jpeg"
 
 
 class Assignment(models.Model):
@@ -624,6 +670,13 @@ class MaterialLine(models.Model):
     @property
     def is_removed(self) -> bool:
         return self.removed_at is not None
+
+    @property
+    def used_label(self) -> str:
+        """Ligne du rapport (s1-09) : « Joint 40 mm × 2 » ; l'unité sauf la pièce : « Tube × 3 m »
+        (D-148)."""
+        unit = "" if self.unit == "pce" else f" {self.unit}"
+        return f"{self.label} × {self.quantity_display}{unit}"
 
     @property
     def quantity_display(self) -> str:

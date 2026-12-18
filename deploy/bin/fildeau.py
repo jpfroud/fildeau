@@ -122,6 +122,25 @@ OFFSITE_KEYS = (
 )
 # Surveillance (FR-054) : adresses de signal du service externe, dans config/monitor.env.
 MONITOR_URL = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[!-~]*)?")
+# Relève des bons (spec 009) : boîte IMAP dans config/intake.env (intake-setup), mot de passe
+# saisi sans écho. Mêmes noms que apps/intake/mailbox.py, comparés par un test (R6) ; les
+# valeurs passent au conteneur par l'environnement de docker compose, jamais en argument.
+INTAKE_ENVIRONMENT = (
+    "FILDEAU_INTAKE_IMAP_HOST",
+    "FILDEAU_INTAKE_IMAP_PORT",
+    "FILDEAU_INTAKE_IMAP_USER",
+    "FILDEAU_INTAKE_IMAP_PASSWORD",
+)
+IMAP_SERVER = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
+MAILBOX_USER = re.compile(r"[!-~]{1,254}")
+# Ni caractère de contrôle ni séparateur de ligne Unicode (U+0085, U+2028, U+2029) : le
+# fichier relu par read_env (splitlines) couperait le mot de passe là (revue F3).
+MAILBOX_PASSWORD = re.compile(r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,256}")
+# Dernière ligne de la commande intake_fetch : état et nombres seulement (contracts/routes.md).
+INTAKE_LINE = re.compile(
+    r"RESULT intake ((?:check )?[a-z]+(?: \([A-Za-z]+\))?(?: emails=\d+ bons=\d+ lignes=\d+)?)"
+)
+INTAKE_BUSY = 7  # code de intake_fetch : une autre relève tourne déjà
 RESTIC_NO_REPOSITORY = 10  # code de sortie de restic : dépôt inexistant
 
 # Codes de sortie (contracts/ops.md).
@@ -135,6 +154,7 @@ MIGRATION_FAILED = 7
 UNHEALTHY = 8
 OFFSITE_FAILED = 9
 INCOMPATIBLE = 10
+INTAKE_FAILED = 11
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le domaine autorisé.
@@ -546,6 +566,10 @@ class Ops:
     def monitor_file(self) -> Path:
         return self.config_dir / "monitor.env"
 
+    @property
+    def intake_file(self) -> Path:
+        return self.config_dir / "intake.env"
+
     # --- Outils ---------------------------------------------------------------------------
 
     def log(self, message: str) -> None:
@@ -730,6 +754,24 @@ class Ops:
         if current is None:
             raise OpsError(REFUSED, "aucune version en service : déployer d'abord")
         return current
+
+    def operation_running(self) -> bool:
+        """Vrai si une opération (déploiement, sauvegarde, restauration) tient le verrou.
+
+        Le verrou est seulement regardé, jamais gardé : une opération n'attend jamais la
+        relève des bons et n'échoue jamais à cause d'elle."""
+        import fcntl  # Serveur Linux seulement.
+
+        path = self.state_dir / "lock"
+        if not path.exists():
+            return False
+        with open(path, "a", encoding="utf-8") as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(handle, fcntl.LOCK_UN)
+        return False
 
     def check_proxy(self) -> None:
         """Caddy doit lire l'aiguillage (state/switch) : sinon une bascule couperait le service."""
@@ -1457,6 +1499,106 @@ class Ops:
         # Premier signal de l'application tout de suite ; celui des sauvegardes cette nuit.
         return self.watch_once()
 
+    # --- Relève des bons (spec 009) -------------------------------------------------------
+
+    def intake_settings(self) -> dict[str, str] | None:
+        """Boîte des bons, ou None tant que intake-setup n'a pas été fait (ou après intake-off)."""
+        if not self.intake_file.exists():
+            return None
+        values = read_env(self.intake_file)
+        settings = {name: values.get(name, "") for name in INTAKE_ENVIRONMENT}
+        host, _, user, password = settings.values()
+        if not host or not user or not password:
+            raise OpsError(
+                INTAKE_FAILED, "config/intake.env incomplet : relancer fildeau intake-setup"
+            )
+        return settings
+
+    def run_intake(self, settings: dict[str, str], *args: str) -> tuple[int, str]:
+        """intake_fetch dans un conteneur éphémère de la version en service.
+
+        Retourne son code de sortie et son état (« ok emails=… », « check auth »…), lu dans sa
+        seule ligne RESULT ; jamais d'autre texte du conteneur dans le journal."""
+        digest = self.require_current()
+        names = [part for name in settings for part in ("-e", name)]
+        result = self.run(
+            [
+                *self.compose_base(), "run", "--rm", "--no-deps", "-T", *names,
+                "app", "python", "manage.py", "intake_fetch", *args,
+            ],
+            what="relève des bons",
+            code=INTAKE_FAILED,
+            check=False,
+            env={**os.environ, "FILDEAU_IMAGE": image_ref(digest), **settings},
+        )  # fmt: skip
+        outcome = ""
+        for line in reversed(result.stdout.splitlines()):
+            if match := INTAKE_LINE.match(line.strip()):
+                outcome = match.group(1)
+                break
+        return result.returncode, outcome or f"code={result.returncode}"
+
+    def intake_fetch(self) -> str:
+        """Une relève (minuteur fildeau-intake.timer, toutes les 5 minutes)."""
+        settings = self.intake_settings()
+        if settings is None:
+            return "off"
+        if self.operation_running():
+            # Sauvegarde ou déploiement en cours : la relève suivante reprendra les e-mails.
+            self.log("relève des bons remise au passage suivant : une opération est en cours")
+            return "skipped"
+        code, outcome = self.run_intake(settings)
+        if code not in (OK, INTAKE_BUSY):
+            raise OpsError(INTAKE_FAILED, f"relève des bons en échec : {outcome}")
+        return outcome
+
+    def intake_setup(self, address: str, server: str, port: int) -> str:
+        """Mise en place par JP (spec 009) : mot de passe saisi sans écho, gardé s'il marche."""
+        address, server = address.strip(), server.strip().lower().removesuffix(".")
+        if not MAILBOX_USER.fullmatch(address):
+            raise OpsError(REFUSED, "adresse de la boîte non valide : rien n'est enregistré")
+        if not IMAP_SERVER.fullmatch(server) or ".." in server:
+            raise OpsError(
+                REFUSED, "serveur IMAP non valide (un nom, sans https://) : rien n'est enregistré"
+            )
+        if not 1 <= port <= 65535:
+            raise OpsError(REFUSED, "port non valide : rien n'est enregistré")
+        password = self.system.ask_secret(
+            "Mot de passe de la boîte des bons (rien ne s'affiche) : "
+        ).strip()
+        if not MAILBOX_PASSWORD.fullmatch(password):
+            raise OpsError(REFUSED, "mot de passe vide ou non valide : rien n'est enregistré")
+        settings = dict(
+            zip(INTAKE_ENVIRONMENT, (server, str(port), address, password), strict=True)
+        )
+        self.check_environment()
+        with self.step("check"):
+            code, outcome = self.run_intake(settings, "--check")
+        if code != OK:
+            raise OpsError(
+                INTAKE_FAILED, f"boîte refusée ou injoignable ({outcome}) : rien n'est enregistré"
+            )
+        write_private(self.intake_file, settings)
+        # Première relève tout de suite ; ensuite le minuteur, toutes les 5 minutes.
+        with self.step("fetch"):
+            code, outcome = self.run_intake(settings)
+        return f"first={outcome.replace(' ', ',')}"
+
+    def intake_off(self) -> str:
+        """Relève arrêtée : config/intake.env retiré, puis la page dit « pas activée »."""
+        self.require_current()
+        existed = self.intake_file.exists()
+        if existed:
+            self.intake_file.unlink()
+        code, outcome = self.run_intake({}, "--disable")
+        if code != OK:
+            raise OpsError(
+                INTAKE_FAILED,
+                f"relève arrêtée, mais la page la dit encore active ({outcome}) : relancer "
+                "fildeau intake-off",
+            )
+        return "removed" if existed else "already-off"
+
     # --- Déploiement ---------------------------------------------------------------------
 
     def start_services(self, digest: str, code: int) -> None:
@@ -1879,6 +2021,18 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "monitor-setup", help="adresses de signal de la surveillance (FR-054), saisies au clavier"
     )
+    intake = commands.add_parser(
+        "intake-setup",
+        help="relève de la boîte des bons (spec 009) ; mot de passe saisi au clavier, essayé "
+        "avant d'être enregistré",
+    )
+    intake.add_argument("--address", required=True, help="adresse (identifiant) de la boîte")
+    intake.add_argument("--server", required=True, help="serveur IMAP du fournisseur de la boîte")
+    intake.add_argument("--port", type=int, default=993, help="port IMAP sur TLS (993)")
+    commands.add_parser(
+        "intake-fetch", help="une relève de la boîte des bons (minuteur, toutes les 5 minutes)"
+    )
+    commands.add_parser("intake-off", help="arrête la relève de la boîte des bons")
     watch = commands.add_parser(
         "watch",
         help="signale chaque minute que l'application répond, ou l'alerte avec ses motifs "
@@ -1922,6 +2076,12 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         return f"RESULT offsite-setup ok snapshots={count}"
     if command == "monitor-setup":
         return f"RESULT monitor-setup ok app={ops.monitor_setup()}"
+    if command == "intake-setup":
+        return f"RESULT intake-setup ok {ops.intake_setup(args.address, args.server, args.port)}"
+    if command == "intake-fetch":
+        return f"RESULT intake-fetch {ops.intake_fetch()}"
+    if command == "intake-off":
+        return f"RESULT intake-off ok {ops.intake_off()}"
     if command == "watch":
         if args.essai:
             return f"RESULT watch {ops.watch_trial(args.essai)}"

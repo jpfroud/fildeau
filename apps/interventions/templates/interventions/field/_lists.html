@@ -9,7 +9,7 @@
 {% endif %}
 {% if field_lists.late %}
   <{{ heading }} id="pas-terminees">Pas encore terminées</{{ heading }}>
-  <p class="hint">Rendez-vous passé : terminez-les, ou mettez-les « À poursuivre ».</p>
+  <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
   <ul class="field-list">
     {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
   </ul>

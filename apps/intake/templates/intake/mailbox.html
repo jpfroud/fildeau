@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load shell %}
+{% block title %}Paramètres{% endblock %}
+{% block content %}
+  <h1 class="page-title i-gear">Paramètres</h1>
+  <div class="list-bar">{% section_tabs %}</div>
+  {# État de la relève des bons (FR-025) : pas activée, active ou en panne. #}
+  <div class="card intake-mailbox">
+    <div class="card-head">
+      <h2 class="card-title i-send">Boîte des bons</h2>
+      {% if status == "off" %}<span class="status status--off">Pas activée</span>{% elif status == "active" %}<span class="status status--ok">Active</span>{% else %}<span class="status status--late">En panne</span>{% endif %}
+    </div>
+    {% if status == "off" %}
+      <p>Les bons envoyés par e-mail ne sont pas encore relevés. Le dépôt à la main marche déjà : « Bons régie / Demandes », « Déposer un bon », au bureau comme au téléphone.</p>
+      <h3>Pour l'activer</h3>
+      <ol class="intake-steps">
+        <li>Créer une adresse e-mail réservée aux bons chez le fournisseur de messagerie de l'entreprise (par exemple « bons@ » suivi du domaine de l'entreprise).</li>
+        <li>La personne qui gère Fildeau enregistre cette adresse et son mot de passe sur le serveur, avec la commande « fildeau intake-setup » du guide d'exploitation. Le mot de passe ne passe jamais par l'application, un e-mail ou un message.</li>
+        <li>Demander aux régies d'envoyer leurs bons à cette adresse, ou les y faire suivre depuis la boîte habituelle.</li>
+      </ol>
+      <p class="hint">Fildeau relève la boîte toutes les 5 minutes, sans rien y effacer ni marquer comme lu. Il garde les pièces jointes, l'expéditeur, l'objet et la date, jamais le texte des e-mails. Une boîte Microsoft 365 qui refuse la connexion par mot de passe demande une autorisation à préparer à part.</p>
+    {% else %}
+      {% if status == "down" %}
+        <div class="notice" role="alert">
+          <p><strong>En panne depuis le {{ since|date:"d.m.Y à H:i" }} : {{ reason|lower }}.</strong></p>
+          <p>{{ advice }} En attendant, déposez les bons à la main.</p>
+        </div>
+      {% endif %}
+      <dl class="details">
+        <dt>Adresse relevée</dt>
+        <dd>{{ state.address|default:"Inconnue" }}</dd>
+        <dt>Dernière relève réussie</dt>
+        <dd>{{ state.last_success_at|date:"d.m.Y à H:i"|default:"Aucune" }}</dd>
+        <dt>Bons reçus par e-mail</dt>
+        <dd>{{ received }} sur les 30 derniers jours</dd>
+      </dl>
+      <p class="hint">Relève toutes les 5 minutes, sans rien effacer ni marquer comme lu dans la boîte. Pour l'arrêter ou changer le mot de passe : commandes « fildeau intake-off » et « fildeau intake-setup » du guide d'exploitation.</p>
+    {% endif %}
+  </div>
+{% endblock %}

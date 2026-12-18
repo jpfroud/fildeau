@@ -18,6 +18,7 @@ from apps.core.policies import access_policy
 
 from . import absences, agenda, fieldwork, planning, services, tracking
 from .access import interventions_visible_to
+from .forms_field import StartForm
 from .forms_planning import AbsenceForm, PlanForm
 from .models import Absence, Assignment, Status, duration_label
 from .views import PAGE_SIZE, URGENT_FIRST, visible_intervention
@@ -50,9 +51,19 @@ def home(request):
     elif user.allows("field"):
         # Intervenant du terrain : son planning, comme sur /mes-interventions/ (D-035), et ses
         # chiffres du jour (maquette de l'accueil du téléphone) : jamais de prix (FR-004).
-        context["field_lists"] = planning.worker_lists(user, today=today)
+        lists = planning.worker_lists(user, today=today)
+        context["field_lists"] = lists
         minutes = fieldwork.minutes_of(user, today)
         context["hours_today"] = duration_label(minutes) if minutes else "0 h"
+        # « Aujourd'hui » ou « À venir », comme la maquette (s1-07, D-146) ; le bouton vert sur
+        # la prochaine à démarrer du jour, sauf si une autre est déjà en cours.
+        context["view"] = "a-venir" if request.GET.get("vue") == "a-venir" else "aujourdhui"
+        jobs = [entry.intervention for entry in lists.today]
+        if not any(job.status == Status.EN_COURS for job in jobs):
+            ready = next((job for job in jobs if job.status == Status.PLANIFIEE), None)
+            if ready is not None:
+                context["start_number"] = ready.number
+                context["start_form"] = StartForm()
     return render(request, "interventions/home.html", context)
 
 

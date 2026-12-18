@@ -87,6 +87,7 @@ class Tab:
 # s'affichent qu'au bureau.
 TABS = {
     "requests": (
+        Tab("intake:inbox", "Bons reçus"),
         Tab("interventions:list", "Demandes"),
         Tab("planning:to_plan", "À planifier"),
         Tab("directory:index", "Répertoire"),
@@ -99,7 +100,14 @@ TABS = {
     "settings": (
         Tab("site_settings", "Entreprise"),
         Tab("working_hours", "Horaires"),
+        Tab("intake:mailbox", "Bons régie"),
     ),
+}
+# Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
+# par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.
+TAB_COUNTS = {
+    "intake:inbox": "nav_orders",
+    "planning:to_plan": "nav_to_plan",
 }
 SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
@@ -118,6 +126,7 @@ EXACT = {
     "billing:to_invoice": "interventions",
     "site_settings": "settings",
     "working_hours": "settings",
+    "intake:mailbox": "settings",
     "accounts:profile": "profile",
     "accounts:password_change": "profile",
     "field:planning": "planning",
@@ -125,6 +134,7 @@ EXACT = {
 }
 PREFIXES = (
     ("directory:", "requests"),
+    ("intake:", "requests"),
     ("interventions:", "interventions"),
     ("planning:", "planning"),
     ("accounts:", "employees"),

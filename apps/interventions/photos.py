@@ -214,12 +214,16 @@ def check(uploaded) -> CheckedFile:
 
 
 @contextlib.contextmanager
-def decoding_turn(name: str) -> Iterator[None]:
-    """Tour de décodage : un seul à la fois dans le conteneur, photos et logo du rapport PDF
-    (D-065, T1 D-157). Après DECODING_WAIT secondes d'attente, ValidationError de code BUSY :
-    le serveur est occupé."""
-    deadline = time.monotonic() + DECODING_WAIT
-    if not DECODING.acquire(timeout=DECODING_WAIT):
+def decoding_turn(name: str, wait: float | None = None) -> Iterator[None]:
+    """Tour de décodage : un seul à la fois dans le conteneur, et entre les conteneurs qui
+    partagent /tmp : photos, logo du rapport PDF (D-065, T1 D-157), lecture des bons PDF et
+    relève de la boîte des bons (spec 009, R2).
+
+    Après ``wait`` secondes d'attente (par défaut DECODING_WAIT, lu à chaque appel),
+    ValidationError de code BUSY : le serveur est occupé."""
+    wait = max(0.0, DECODING_WAIT if wait is None else wait)
+    deadline = time.monotonic() + wait
+    if not DECODING.acquire(timeout=wait):
         raise _busy(name)
     try:
         if fcntl is None:
@@ -242,12 +246,15 @@ def decoding_turn(name: str) -> Iterator[None]:
         DECODING.release()
 
 
-def reduce(uploaded) -> ReducedPhoto:
-    """Photo contrôlée puis réduite, ou ValidationError en français simple."""
+def reduce(uploaded, *, wait: float | None = None) -> ReducedPhoto:
+    """Photo contrôlée puis réduite, ou ValidationError en français simple.
+
+    ``wait`` : attente du tour de décodage (decoding_turn) ; la relève des bons, que personne
+    n'attend, patiente plus longtemps qu'un envoi depuis l'application (spec 009, R7)."""
     checked = check(uploaded)
     name = f"{PurePosixPath(checked.original_name).stem}.jpg"
     buffer = io.BytesIO()
-    with decoding_turn(checked.original_name):
+    with decoding_turn(checked.original_name, wait):
         uploaded.seek(0)
         try:
             with Image.open(uploaded, formats=list(IMAGES)) as image:

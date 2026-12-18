@@ -356,7 +356,10 @@ install_files() {
     if [ "$changed" -eq 1 ]; then
         systemctl daemon-reload
     fi
-    systemctl enable --now --quiet fildeau-backup.timer fildeau-restore-test.timer
+    # Relève des bons (spec 009) : le minuteur tourne, mais rien ne se lance sans
+    # config/intake.env (fildeau intake-setup).
+    systemctl enable --now --quiet fildeau-backup.timer fildeau-restore-test.timer \
+        fildeau-intake.timer
     # Surveillance (FR-054) : relancée pour prendre la nouvelle commande fildeau.
     systemctl enable --quiet fildeau-watch.service
     systemctl restart fildeau-watch.service

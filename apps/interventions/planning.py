@@ -4,6 +4,7 @@ Les jours sont ceux de Zurich (TIME_ZONE). Une semaine va du lundi au dimanche (
 Les règles du rendez-vous sont dans ``appointments`` (D-032).
 """
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -197,18 +198,53 @@ class Cell(list):
 
 @dataclass(frozen=True)
 class Bar:
-    """Une intervention sur la ligne d'un intervenant : une barre de son premier à son dernier
-    jour montré cette semaine (M4, D-130). Colonnes comptées à partir de 1."""
+    """Une intervention sur la ligne d'un intervenant (M4, D-130, D-137). Colonnes en
+    demi-journées, comptées à partir de 1 : la barre commence à la demi-journée où commence son
+    rendez-vous et couvre au moins tout son créneau jusqu'à son dernier jour montré ; elle
+    s'allonge pour montrer son libellé entier, comme sur la maquette, sans dépasser la semaine.
+    Le créneau exact reste écrit dans la barre pour les lecteurs d'écran et dans son infobulle."""
 
     entry: Entry
     start: int
     span: int
     before: bool  # le rendez-vous commence avant le premier jour montré
     after: bool  # il continue après le dernier jour montré
+    place: str = ""  # la rue et le numéro
+
+    @property
+    def kind(self) -> str:
+        return KIND_LABEL
+
+    @property
+    def label(self) -> str:
+        """« Dépannage – Rue de Lausanne 42 » : la nature, puis la rue (M4)."""
+        return f"{KIND_LABEL} – {self.place}"
 
 
-def _bars(cells: list[Cell], shown: list[date]) -> list[Bar]:
-    columns = {day: index for index, day in enumerate(shown, start=1)}
+# Toute intervention de la V1 est un dépannage ; les chantiers arrivent avec leur lot (F5).
+KIND_LABEL = "Dépannage"
+# Largeur d'un libellé de barre au corps de la maquette (12,5 px, demi-gras) : marges, bord,
+# icône et espace (48 px), puis environ 6,6 px par caractère.
+BAR_CHROME_PX = 48
+BAR_CHAR_PX = 6.6
+# Largeur des jours (sans la colonne des noms) sur un écran de 1280 px : tableau de bord et page
+# de la semaine. Plus large, la barre garde de la place ; plus étroit, le libellé finit par « … ».
+DASHBOARD_LANE_PX = 600
+WEEK_LANE_PX = 860
+
+
+def label_halves(label: str, days: int, lane_px: int) -> int:
+    """Demi-journées qu'il faut pour écrire ce libellé en entier dans une semaine de ``days``."""
+    half = lane_px / (2 * days)
+    return math.ceil((BAR_CHROME_PX + BAR_CHAR_PX * len(label)) / half)
+
+
+def _bars(cells: list[Cell], shown: list[date], lane_px: int) -> list[Bar]:
+    """Barres d'une ligne. Une barre s'allonge seulement dans la place libre, jusqu'à la barre
+    suivante ou au bout de la semaine : seules des interventions qui se croisent vraiment
+    passent l'une sous l'autre, et la ligne reste serrée (M4). Faute de place, le libellé
+    s'abrège (la rue seule, puis « … ») ; il reste entier dans l'infobulle."""
+    columns = {day: index for index, day in enumerate(shown)}
     found: dict[int, list] = {}
     for cell in cells:
         column = columns.get(cell.day)
@@ -216,18 +252,24 @@ def _bars(cells: list[Cell], shown: list[date]) -> list[Bar]:
             continue
         for entry in cell:
             found.setdefault(entry.intervention.pk, [entry, column, column])[2] = column
-    bars = []
+    halves = 2 * len(shown)
+    placed = []
     for entry, first, last in found.values():
         appointment = Appointment.of(entry.intervention)
-        bars.append(
-            Bar(
-                entry=entry,
-                start=first,
-                span=last - first + 1,
-                before=appointment.start_date < shown[first - 1],
-                after=appointment.end_date > shown[last - 1],
-            )
-        )
+        before = appointment.start_date < shown[first]
+        after = appointment.end_date > shown[last]
+        begin, finish = appointment.minutes()
+        start = 2 * first + (1 if begin >= NOON and not before else 0)
+        end = 2 * last + (0 if finish <= NOON and not after else 1)
+        placed.append((entry, start, end, before, after))
+    starts = [start for _, start, _, _, _ in placed]
+    bars = []
+    for entry, start, end, before, after in placed:
+        place = entry.intervention.location.building.street_line
+        room = min((other for other in starts if other > end), default=halves) - start
+        wanted = label_halves(f"{KIND_LABEL} – {place}", len(shown), lane_px)
+        span = max(end - start + 1, min(wanted, room))
+        bars.append(Bar(entry, start + 1, span, before, after, place))
     return sorted(bars, key=lambda bar: (bar.start, bar.entry.order))
 
 
@@ -305,8 +347,12 @@ def name_order(worker) -> tuple:
     return (worker.last_name.casefold(), worker.first_name.casefold(), worker.username)
 
 
-def office_week(monday: date, *, today: date | None = None) -> OfficeWeek:
-    """Une ligne par intervenant actif du terrain, plus ceux encore affectés cette semaine."""
+def office_week(
+    monday: date, *, today: date | None = None, lane_px: int = DASHBOARD_LANE_PX
+) -> OfficeWeek:
+    """Une ligne par intervenant actif du terrain, plus ceux encore affectés cette semaine.
+
+    ``lane_px`` : largeur des jours à l'écran de référence, pour la longueur des barres."""
     week = OfficeWeek(monday=monday, rows=[], today=today or _current_day())
     assignments = list(_week_assignments(monday))
     workers = {
@@ -330,7 +376,7 @@ def office_week(monday: date, *, today: date | None = None) -> OfficeWeek:
     busy = {cell.day for row in week.rows for cell in row.cells if cell}
     week.shown = [day for day in week.days if day.weekday() in opened or day in busy]
     for row in week.rows:
-        row.bars = _bars(row.cells, week.shown)
+        row.bars = _bars(row.cells, week.shown, lane_px)
     return week
 
 
@@ -421,7 +467,11 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
 
 
 def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
-    """Vrais comptages (D-034) ; « À reprogrammer » et « À facturer » viennent du terrain (L3)."""
+    """Vrais comptages (D-034) ; « À reprogrammer » et « À facturer » viennent du terrain (L3).
+
+    « Interventions du jour » compte, comme la maquette (M4, D-138), toutes celles du jour au
+    planning, faites comprises : autant que de lignes dans le bloc du même nom.
+    """
     day = today or _current_day()
     queryset = Intervention.objects.all() if interventions is None else interventions
     return queryset.aggregate(
@@ -430,7 +480,7 @@ def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
         aujourdhui=Count(
             "pk",
             filter=Q(
-                status__in=BUSY,
+                status__in=IN_PLANNING,
                 appointment_start_date__lte=day,
                 appointment_end_date__gte=day,
             ),
@@ -444,7 +494,7 @@ def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
 
 # Lignes des cartes du tableau de bord ; « Voir tout » mène à la liste complète.
 URGENT_ROWS = 4
-TODAY_ROWS = 6
+TODAY_ROWS = 5
 
 
 def day_word(day: date, today: date) -> str:

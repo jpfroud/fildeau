@@ -15,7 +15,7 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES
 from apps.directory.services import current_occupancy
 
-from . import attachments, services
+from . import attachments, services, tracking
 from .access import interventions_visible_to, worker_note
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .models import ContactRole, Priority, duration_label
@@ -55,8 +55,10 @@ def intervention_list(request):
         .select_related("requester", "location__building")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )
+    interventions, text = tracking.searched(interventions, request.GET)
     page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
-    return render(request, "interventions/list.html", {"page": page})
+    context = {"page": page, **tracking.search_context(text)}
+    return render(request, "interventions/list.html", context)
 
 
 @office

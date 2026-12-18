@@ -48,7 +48,7 @@ def test_menu_search_and_account(page: Page, screen: str):
         _accessible(page)
         page.get_by_role("button", name="Fermer le menu").click()
         expect(nav).to_be_hidden()
-        expect(menu(page).get_by_role("link", name="À planifier")).to_be_visible()
+        expect(menu(page).get_by_role("link", name="Bons régie / Demandes")).to_be_visible()
         page.keyboard.press("Escape")
         expect(nav).to_be_hidden()
     else:
@@ -87,9 +87,7 @@ def test_menu_search_and_account(page: Page, screen: str):
 def test_technician_menu_and_tabs(page: Page, screen: str):
     _login(page, "technicien.demo")
     links = menu(page).get_by_role("link")
-    expect(links).to_have_count(2)
-    expect(links.nth(0)).to_have_text("Accueil")
-    expect(links.nth(1)).to_have_text("Mon planning")
+    expect(links).to_have_text(["Accueil", "Planning", "Chantiers", "Groupes de discussion"])
     expect(page.locator(".top-search")).to_have_count(0)
     expect(page.locator(".new-request")).to_have_count(0)
     if screen == "telephone":

@@ -6,6 +6,7 @@ Casse, accents et abréviations des rues ne comptent pas (D-023).
 """
 
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from django import forms
 from django.db.models import Q
@@ -100,6 +101,17 @@ def _search(text: str) -> Q:
     if words := normalize.address_tokens(text):
         condition |= starting_with("location__building__normalized_key", words)
     return condition
+
+
+def searched(queryset, params) -> tuple:
+    """Liste réduite à la recherche « q » (M5, D-140) : la même recherche que le suivi."""
+    text = (params.get("q") or "").strip()[:100]
+    return (queryset.filter(_search(text)) if text else queryset), text
+
+
+def search_context(text: str) -> dict:
+    """Texte cherché, pour le champ, et paramètre que gardent les liens des pages suivantes."""
+    return {"search": text, "query": urlencode({"q": text}) if text else ""}
 
 
 def filter_interventions(queryset, filters: dict):

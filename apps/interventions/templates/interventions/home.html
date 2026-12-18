@@ -2,14 +2,14 @@
 {% block title %}{% if summary %}Tableau de bord{% else %}Accueil{% endif %}{% endblock %}
 {% block content %}
   {% if summary %}
-    {# Tableau de bord du bureau (maquette M4, D-131) : chaque bloc à sa place de la maquette ; ceux des fonctions à venir (chantiers, documents, échéances) prendront les places libres (D-086). #}
+    {# Tableau de bord du bureau (maquette M4, D-131, D-138) : les blocs de la maquette à leur place, sur un écran ; ceux des fonctions à venir (échéances et chantiers en cours : F5 ; documents récents : F8) ont leur cadre et disent qu'ils arrivent, sans données inventées. #}
     <h1>Tableau de bord</h1>
     <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
     <div class="dashboard">
       <section class="dash-tiles" aria-labelledby="resume">
         <h2 id="resume" class="visually-hidden">Résumé</h2>
         <ul class="summary">
-          <li><a class="tile" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Aujourd'hui</span></a></li>
+          <li><a class="tile" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Interventions du jour</span></a></li>
           <li><a class="tile" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
           <li><a class="tile" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
           <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
@@ -19,25 +19,34 @@
         <h2 id="planning-equipes">Planning des équipes</h2>
         {% include "interventions/planning/_week.html" with dashboard=True %}
       </section>
-      <section class="card dash-urgent" aria-labelledby="urgentes">
-        <h2 id="urgentes" class="card-title i-alert">Interventions urgentes ({{ summary.urgentes }})</h2>
-        {# Rang de chaque ligne : la description en bref et la rue, le rendez-vous ; le numéro pour les lecteurs d'écran. #}
-        {% if urgent %}
-          <ul class="dash-rows">
-            {% for line in urgent %}
-              <li>
-                <a class="dash-row dash-row--urgent i-file" href="{% url 'interventions:detail' line.intervention.number %}">
-                  <span class="dash-row-text"><span class="dash-row-title">{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}</span> <span class="dash-row-sub">{{ line.moment }}<span class="visually-hidden">, {{ line.intervention.number }}</span></span></span>
-                  <span class="badge urgent">Urgent</span>
-                </a>
-              </li>
-            {% endfor %}
-          </ul>
-          {% if summary.urgentes > urgent|length %}<p class="dash-more"><a class="see-all" href="{% url 'interventions:list' %}">Voir tout<span class="visually-hidden"> : les demandes, urgentes d'abord</span></a></p>{% endif %}
-        {% else %}
-          <p class="hint">Aucune intervention urgente à traiter.</p>
-        {% endif %}
-      </section>
+      <div class="dash-side">
+        <section class="card dash-urgent" aria-labelledby="urgentes">
+          <h2 id="urgentes" class="card-title i-alert">Interventions urgentes ({{ summary.urgentes }})</h2>
+          {# Rang de chaque ligne : la description en bref et la rue, le rendez-vous ; le numéro pour les lecteurs d'écran. #}
+          {% if urgent %}
+            <ul class="dash-rows">
+              {% for line in urgent %}
+                <li>
+                  <a class="dash-row dash-row--urgent i-file" href="{% url 'interventions:detail' line.intervention.number %}" title="{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}">
+                    <span class="dash-row-text"><span class="dash-row-title">{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}</span> <span class="dash-row-sub">{{ line.moment }}<span class="visually-hidden">, {{ line.intervention.number }}</span></span></span>
+                    <span class="badge urgent">Urgent</span>
+                  </a>
+                </li>
+              {% endfor %}
+            </ul>
+            {% if summary.urgentes > urgent|length %}<p class="dash-more"><a class="see-all" href="{% url 'interventions:list' %}">Voir tout<span class="visually-hidden"> : les demandes, urgentes d'abord</span></a></p>{% endif %}
+          {% else %}
+            <p class="hint">Aucune intervention urgente à traiter.</p>
+          {% endif %}
+        </section>
+        <section class="card dash-soon" aria-labelledby="echeances">
+          <div class="card-head">
+            <h2 id="echeances" class="card-title i-calendar">Échéances chantiers</h2>
+            <span class="soon-tag">Bientôt</span>
+          </div>
+          <p class="dash-empty">Les échéances des chantiers s'afficheront ici avec la gestion des chantiers.</p>
+        </section>
+      </div>
       <div class="dash-bottom">
         <section class="card dash-today" aria-labelledby="du-jour">
           <div class="card-head">
@@ -61,6 +70,20 @@
           {% else %}
             <p class="hint">Aucune intervention au planning aujourd'hui.</p>
           {% endif %}
+        </section>
+        <section class="card dash-soon" aria-labelledby="chantiers-en-cours">
+          <div class="card-head">
+            <h2 id="chantiers-en-cours" class="card-title i-helmet">Chantiers en cours</h2>
+            <span class="soon-tag">Bientôt</span>
+          </div>
+          <p class="dash-empty">Les chantiers en cours et leur avancement s'afficheront ici avec la gestion des chantiers.</p>
+        </section>
+        <section class="card dash-soon" aria-labelledby="documents-recents">
+          <div class="card-head">
+            <h2 id="documents-recents" class="card-title i-file">Documents récents</h2>
+            <span class="soon-tag">Bientôt</span>
+          </div>
+          <p class="dash-empty">Les derniers documents ajoutés s'afficheront ici avec la rubrique Documents.</p>
         </section>
       </div>
     </div>

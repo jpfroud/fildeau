@@ -17,7 +17,7 @@ from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
 from tests import files
-from tests.e2e.shell import logout, menu, new_request
+from tests.e2e.shell import logout, new_request, section_tab
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -132,8 +132,7 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     assert _no_horizontal_scroll(page)
     _accessible(page)
     first = _new_request(page, token, ("Bon de travail", work_order), ("Autres documents", drawing))
-    menu(page).get_by_role("link", name="À planifier").click()
-    expect(page.get_by_role("heading", name="À planifier")).to_be_visible()
+    section_tab(page, "Bons régie / Demandes", "À planifier")
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
@@ -141,7 +140,7 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     _plan(page, first, slot="Matin", check=both, day=_today())
     expect(page.locator(".details")).to_contain_text("le matin")
     _accessible(page)
-    menu(page).get_by_role("link", name="À planifier").click()
+    section_tab(page, "Bons régie / Demandes", "À planifier")
     expect(page.locator("main").get_by_role("link", name=first, exact=True)).to_have_count(0)
 
     # Un second rendez-vous qui chevauche : averti, mais l'affectation est gardée (US3-4).

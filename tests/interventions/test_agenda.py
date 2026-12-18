@@ -356,8 +356,11 @@ def test_day_page(office, bureau, technicien):
     assert "chip--blue" in page and "Tom Terrain" in page
     assert "En intervention 08:00–10:00" in page
     assert "Horaires non renseignés" in page
-    assert "La Direction les saisit dans « Réglages »." in page
+    assert "La Direction les saisit dans « Paramètres »." in page
     assert f'href="{reverse("working_hours")}"' not in page
+    # Même barre que la semaine et le tableau de bord (D-137) : rouge et alerte si urgente.
+    assert '<span class="bar visit-bar bar--urgent"><a class="bar-link i-alert"' in page
+    assert f"Dépannage – </span>{urgent.location.building.street_line}" in page
     assert "?jour=2026-12-13" in page and "?jour=2026-12-15" in page and ">Aujourd'hui</a>" in page
     assert f'href="{reverse("planning:absences")}?jour=2026-12-14"' in page
     content = page[page.index("<main") :].lower()  # le menu du bureau nomme « À facturer »
@@ -376,13 +379,14 @@ def test_direction_gets_a_link_to_settle_the_banner(login_client, direction, tec
     set_hours(tracked=False)
     page = login_client(direction).get(reverse("planning:day")).content.decode()
     assert "Absences non confirmées" in page and "Horaires non renseignés" not in page
-    assert "Confirmer dans les réglages" in page
+    assert "Confirmer dans les paramètres" in page
 
 
 def test_week_rows_carry_the_worker_marker(office, bureau, technicien):
     factories.planned(bureau, [technicien], DAY)
     page = office.get(reverse("planning:week"), {"semaine": "2026-12-14"}).content.decode()
-    assert '<span class="chip chip--blue" aria-hidden="true">TT</span>Tom Terrain' in page
+    chip = '<span class="chip chip--blue" aria-hidden="true">TT</span>'
+    assert f'{chip}<span class="worker-name">Tom Terrain</span>' in page
     assert '?semaine=2026-12-14" aria-current="page">Semaine</a>' in page
 
 

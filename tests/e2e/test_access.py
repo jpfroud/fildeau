@@ -73,9 +73,9 @@ def test_account_lifecycle(page: Page, screen: str):
     _login(page, "direction.demo", DEMO_PASSWORD)
     home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
     expect(home).to_be_visible()
-    # Les comptes sont dans le menu (D-131) ; le tableau de bord n'a plus de raccourcis.
-    menu(page).get_by_role("link", name="Comptes", exact=True).click()
-    page.get_by_role("link", name="Créer un compte").click()
+    # Les comptes sont la rubrique « Employés » du menu (D-144, D-141).
+    menu(page).get_by_role("link", name="Employés", exact=True).click()
+    page.get_by_role("link", name="Ajouter un employé").click()
     username = f"e2e.{screen}.{secrets.token_hex(3)}"
     provisional = f"Provisoire-{secrets.token_hex(6)}!"
     page.get_by_label(_label("Identifiant")).fill(username)
@@ -101,7 +101,7 @@ def test_account_lifecycle(page: Page, screen: str):
     expect(page.get_by_text("Votre mot de passe a été modifié.")).to_be_visible()
 
     # Un technicien n'a pas accès à la gestion des comptes.
-    expect(page.get_by_role("link", name="Comptes")).to_have_count(0)
+    expect(page.locator('a[href="/comptes/"]')).to_have_count(0)
     response = page.goto(f"{BASE_URL}/comptes/")
     assert response is not None and response.status == 403
     expect(page.get_by_role("heading", name="Accès refusé")).to_be_visible()

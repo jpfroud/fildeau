@@ -26,14 +26,28 @@ def menu(page: Page) -> Locator:
     return nav
 
 
-def new_request(page: Page) -> None:
-    """« Nouvelle demande » : barre du haut au bureau ; au téléphone, par l'onglet « Demandes »."""
+def requests_list(page: Page) -> None:
+    """La liste des demandes : rubrique « Bons régie / Demandes » du menu au bureau (D-144),
+    onglet « Demandes » au téléphone."""
     if _phone(page):
         page.locator(".tabbar").get_by_role("link", name="Demandes", exact=True).click()
-        page.locator("main").get_by_role("link", name="Nouvelle demande").click()
     else:
-        page.locator(".topbar .new-request").click()
+        menu(page).get_by_role("link", name="Bons régie / Demandes").click()
+    expect(page.get_by_role("heading", name="Demandes", exact=True)).to_be_visible()
+
+
+def new_request(page: Page) -> None:
+    """« Nouvelle demande » : en tête de la page des demandes (D-144)."""
+    requests_list(page)
+    page.locator("main").get_by_role("link", name="Nouvelle demande").click()
     expect(page.get_by_role("heading", name="Nouvelle demande")).to_be_visible()
+
+
+def section_tab(page: Page, section: str, tab: str, heading: str | None = None) -> None:
+    """Rubrique du menu, puis son onglet (D-144), comme « À planifier » sous les demandes."""
+    menu(page).get_by_role("link", name=section).click()
+    page.locator("nav.section-tabs").get_by_role("link", name=tab, exact=True).click()
+    expect(page.get_by_role("heading", name=heading or tab, exact=True)).to_be_visible()
 
 
 def logout(page: Page) -> None:

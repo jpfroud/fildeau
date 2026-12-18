@@ -67,6 +67,13 @@ def planned(bureau, technicien, technicien_b, today):
     )
 
 
+def _when(slot: str, day: str = "") -> str:
+    """Créneau d'une carte : le jour devant au besoin ; les heures ne passent jamais à la ligne."""
+    prefix = f"{day} · " if day else ""
+    time = f'<span class="job-time">{slot}</span>'
+    return f'<span class="job-when i-clock"><span>{prefix}{time}</span></span>'
+
+
 def _url(name, intervention, *args):
     return reverse(f"field:{name}", args=[intervention.number, *args])
 
@@ -114,7 +121,7 @@ def test_my_planning_lists_today_upcoming_and_unfinished(
     upcoming_part = next(s for s in sections if s.startswith("À venir"))
     late_part = next(s for s in sections if s.startswith("Pas encore terminées"))
     assert planned.number in today_part
-    assert '<span class="job-when i-clock"><span><span class="job-time">Matin</span></span></span>' in today_part
+    assert _when("Matin") in today_part
     assert tomorrow.number in upcoming_part and later.number in upcoming_part
     assert upcoming_part.index(tomorrow.number) < upcoming_part.index(later.number)
     assert late.number in late_part
@@ -147,7 +154,7 @@ def test_home_of_a_field_worker_is_my_planning(field, planned):
     page = _page(field.get("/"))
     assert "Bonjour Tom" in page
     assert "Aujourd'hui" in page
-    assert '<span class="job-when i-clock"><span><span class="job-time">Matin</span></span></span>' in page
+    assert _when("Matin") in page
     assert f", intervention {planned.number}</span>" in page
     # Le mot de passe se change depuis le menu du compte, comme sur la maquette (s1-07).
     assert page.count("Changer mon mot de passe") == 1
@@ -204,7 +211,7 @@ def test_home_switches_between_today_and_upcoming(field, bureau, technicien, pla
     assert 'href="/?vue=a-venir" aria-current="true"' in upcoming
     # Les jours s'affichent dans « À venir ».
     day = planning.short_date(tomorrow.appointment_start_date).capitalize()
-    assert f'<span class="job-when i-clock"><span>{day} · <span class="job-time">matin</span></span></span>' in upcoming
+    assert _when("matin", day) in upcoming
     # Toute autre valeur revient à « Aujourd'hui ».
     assert "Mes interventions du jour" in _page(field.get("/", {"vue": "<b>autre</b>"}))
 

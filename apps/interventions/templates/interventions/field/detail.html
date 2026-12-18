@@ -2,31 +2,33 @@
 {% load intervention_ui %}
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {# Fiche du technicien au style de la maquette de la fiche de dépannage (M1, docs/design). #}
-  <div class="page-head">
-    <a class="back" href="{% url 'field:planning' %}"><span class="visually-hidden">Retour à Mon planning</span></a>
-    <h1>Intervention {{ intervention.number }}</h1>
+  {# Fiche du technicien comme la maquette de la fiche de dépannage (s1-08, D-148) : la nature en titre, l'objet court sur la carte, la rue puis le lieu exact ; le contact, la description, les photos en vignettes ; la grande action en bas. Le numéro est lu avec le titre et montré en petit, pour en parler au bureau. #}
+  <div class="page-head field-head">
+    <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
+    <h1>{{ intervention.kind_label }}<span class="visually-hidden">, intervention {{ intervention.number }}</span></h1>
+    <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
   {% if not intervention.is_field_open %}
     <p class="notice">{{ locked_message }}</p>
   {% endif %}
 
-  <section class="job-card" aria-labelledby="lieu">
+  <section class="job-card" aria-labelledby="objet">
     <div class="job-title">
       <span class="icon-box i-wrench" aria-hidden="true"></span>
-      <h2 id="lieu">{{ intervention.location.place }}</h2>
+      <h2 id="objet">{{ intervention.subject|default:intervention.location.place }}</h2>
       {% if intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}
     </div>
     <div class="job-meta">
-      <span class="{{ intervention|field_status_class }}">{{ intervention.field_status_display }}</span>
+      <span class="{{ intervention|field_status_class }}">{{ intervention.field_label }}</span>
       {% if slot_label %}<span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ intervention.appointment.label }}</span><span aria-hidden="true">{{ slot_label|capfirst }}</span></span>{% endif %}
     </div>
     {% if intervention.status == "a_poursuivre" and intervention.continue_reason_display %}
       <p class="job-note">Motif : {{ intervention.continue_reason_display }}</p>
     {% endif %}
     {% if started_at and intervention.is_field_open %}<p class="job-note">Démarrée à {{ started_at|time:"H:i" }}.</p>{% endif %}
-    <p class="job-people i-users"><span class="visually-hidden">Intervenants : </span>{% for assignment in intervention.assignments.all %}{{ assignment.worker.display_name }}{% if assignment.worker_id == user.pk %} (vous){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
-    <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer">{{ intervention.location.building }}<span class="visually-hidden"> : itinéraire (ouvre le service de cartes)</span></a>
+    {# Seul, l'intervenant n'est pas nommé (la maquette ne montre personne) ; à plusieurs, ses collègues le sont. #}
+    {% if others %}<p class="job-people i-users">Avec {{ others|join:", " }}</p>{% endif %}
+    <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span><span class="visually-hidden"> : itinéraire (ouvre le service de cartes)</span></a>
   </section>
 
   <section class="info-card i-user" aria-labelledby="contact">
@@ -53,7 +55,11 @@
     {% if files or intervention.is_field_open %}
       <ul class="media-tiles">
         {% for attachment in files %}
-          <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
+          {% if attachment.has_thumbnail %}
+            <li><a class="media-tile media-thumb" href="{% url 'attachments:serve' attachment.pk %}"><img src="{% url 'attachments:thumb' attachment.pk %}" alt="Photo {{ attachment.original_name }}" loading="lazy" decoding="async"></a></li>
+          {% else %}
+            <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
+          {% endif %}
         {% endfor %}
         {% if intervention.is_field_open %}
           <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></li>

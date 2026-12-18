@@ -93,7 +93,7 @@ def test_technician_menu_and_tabs(page: Page, screen: str):
     if screen == "telephone":
         page.keyboard.press("Escape")
         tabs = page.locator(".tabbar").get_by_role("link")
-        expect(tabs).to_have_text(["Accueil", "Planning", "Profil"])
+        expect(tabs).to_have_text(["Accueil", "Planning", "Chantiers", "Profil"])
         tabs.nth(1).click()
         expect(page.get_by_role("heading", name="Mon planning")).to_be_visible()
         expect(tabs.nth(1)).to_have_attribute("aria-current", "page")

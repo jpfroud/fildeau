@@ -1,47 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Fin · Intervention {{ intervention.number }}{% endblock %}
+{% block title %}Rapport · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {# Au style du rapport d'intervention de la maquette (M2) : ni dictée ni signature en V1 (D-086). #}
-  <div class="page-head">
+  {# Rapport d'intervention comme la maquette (s1-09, D-148) : récapitulatif, travaux effectués, photos en vignettes avec leur corbeille, matériel utilisé, place de la signature (lot F1), puis « Terminer et envoyer le rapport ». « À poursuivre » reste dessous. Pour dicter, le micro du clavier du téléphone (pas de bouton de dictée dans la page, D-148). #}
+  <div class="page-head field-head">
     {% include "interventions/field/_back.html" %}
-    <h1 class="i-report">Fin de l'intervention</h1>
+    <h1 class="i-report">Rapport d'intervention</h1>
   </div>
   <section class="recap-card" aria-labelledby="recapitulatif">
     <h2 id="recapitulatif" class="visually-hidden">Récapitulatif</h2>
     <div class="recap-place i-wrench">
-      <p class="recap-title">{{ intervention.location.place }}</p>
-      <p class="recap-address i-pin">{{ intervention.location.building }}</p>
+      <p class="recap-title">{{ intervention.subject|default:intervention.location.place }}</p>
+      <p class="recap-address i-pin">{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</p>
     </div>
     <p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ hours_total }}</strong></p>
   </section>
 
-  <section aria-labelledby="compte-rendu">
-    <div class="card-head">
-      <h2 id="compte-rendu">Compte rendu</h2>
-      <a class="see-all" href="{% url 'field:report' intervention.number %}">Modifier<span class="visually-hidden"> le compte rendu</span></a>
+  <section class="report-card" aria-labelledby="travaux">
+    <h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>
+    <div class="report-row">
+      <div class="report-box">{% if intervention.report %}{{ intervention.report|linebreaksbr }}{% else %}<span class="hint">Pas encore de compte rendu.</span>{% endif %}</div>
+      <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin"><span class="visually-hidden">Modifier le compte rendu</span></a>
     </div>
-    <div class="report-box">{% if intervention.report %}{{ intervention.report|linebreaksbr }}{% else %}Vide{% endif %}</div>
   </section>
 
-  <section aria-labelledby="photos-fin">
+  <section class="report-card" aria-labelledby="photos-fin">
     <h2 id="photos-fin" class="card-title i-camera">Photos ({{ photo_count }})</h2>
     <ul class="media-tiles">
-      {% for photo in photos %}
-        <li><a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a></li>
+      {% for photo, removable in photos %}
+        <li class="thumb-item">
+          {% if photo.has_thumbnail %}
+            <a class="media-tile media-thumb" href="{% url 'attachments:serve' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
+          {% else %}
+            <a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
+          {% endif %}
+          {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove_photo.html" with url=remove_url label=photo.original_name %}{% endif %}
+        </li>
       {% endfor %}
-      <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></li>
+      <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}?retour=fin">Ajouter une photo</a></li>
     </ul>
   </section>
 
-  <section aria-labelledby="materiel">
+  <section class="report-plain" aria-labelledby="materiel">
     <h2 id="materiel">Matériel utilisé</h2>
     {% if material %}
       <ul class="rows rows--links">
-        {% for line in material %}<li><a class="row-link" href="{% url 'field:material' intervention.number %}">{{ line }}</a></li>{% endfor %}
+        {% for line in material %}<li><a class="row-link" href="{% url 'field:material' intervention.number %}?retour=fin">{{ line.used_label }}<span class="visually-hidden"> : modifier le matériel</span></a></li>{% endfor %}
       </ul>
     {% else %}
       <p>Aucun matériel noté.</p>
     {% endif %}
+  </section>
+
+  {# La signature du client arrive avec son lot (F1) : la place est gardée, vide. #}
+  <section class="report-plain" aria-labelledby="signature">
+    <h2 id="signature" class="card-title i-user">Signature du client</h2>
+    <div class="signature-box"><p>Bientôt : le client signera ici, sur l'écran.</p></div>
   </section>
 
   {% if warnings %}
@@ -57,7 +70,7 @@
     <input type="hidden" name="outcome" value="terminee">
     <p>Tout est fait : ensuite, plus rien ne se modifie.</p>
     {% include "interventions/field/_send.html" %}
-    <button type="submit" class="cta i-check-circle">Intervention terminée</button>
+    <button type="submit" class="cta i-send">Terminer et envoyer le rapport</button>
   </form>
 
   <form method="post" action="{% url 'field:end' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>

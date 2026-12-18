@@ -84,7 +84,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     phone.get_by_role("button", name="Enregistrer les heures").click()
     _message(phone, "Heures enregistrées.")
     phone.get_by_role("link", name="Fin de l'intervention", exact=True).click()
-    phone.get_by_role("button", name="Intervention terminée").click()
+    phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
     _message(phone, f"Intervention {first} terminée.")
     _open(phone, second)
     phone.get_by_role("link", name="Fin de l'intervention", exact=True).click()

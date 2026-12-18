@@ -80,10 +80,12 @@ Planning (mois, semaine, jour), fiche, contrôle et facturation, réglages, comp
 - **FR-004** : formulaires simples et pages d'erreur en cartes (D-133) ; onglets du planning en sélecteur, flèches rondes (D-134).
 - **FR-005** : accessibilité inchangée ou meilleure : contraste AA, focus visible, cibles de 44 px au téléphone, aucun défilement horizontal, jamais la couleur seule ; politique de sécurité du contenu inchangée (aucun style en ligne).
 - **FR-006** : un intervenant ne voit jamais de prix, de facturation ni le statut « à facturer », même par une couleur.
+- **FR-007** : les écrans du téléphone suivent les maquettes à jour du client : en-tête et onglets (D-145), accueil (s1-07, D-146), fiche (s1-08) et rapport (s1-09) (D-148).
+- **FR-008** : les photos du terrain se montrent en vignettes faites par le serveur, avec exactement les droits de la photo (D-147) ; aucune autre pièce jointe n'en a.
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001** : chaque écran du bureau a sa planche côte à côte avec la maquette de référence, sans écart de structure, de couleur ni de forme autre que les fonctions absentes (D-086).
+- **SC-001** : chaque écran du bureau et du téléphone a sa planche côte à côte avec la maquette de référence, sans écart de structure, de couleur ni de forme autre que les fonctions absentes (D-086) et les écarts justifiés des tableaux ci-dessous.
 - **SC-002** : suite complète verte (couverture d'au moins 85 %), ruff, et tous les parcours E2E, avec le contrôle d'accessibilité (axe) de chaque écran visité.
 
 ## Partie C : écarts restants, écran par écran (bureau, 18.12.2026)
@@ -119,7 +121,7 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Recherche à loupe et bouton principal en tête | Corrigé (D-140) | — |
 | Onglets de la rubrique en tête | Ajouté | Les écrans sortis du menu restent à un clic (D-144) |
 | Rangées de 58 px au lieu de 53 px, en-têtes de colonnes discrets | Gardé | Nos rangées portent lieu, demandeur, demande et date (D-140) |
-| Défilement de côté sur un écran de moins de 1100 px | Gardé | Mieux que des colonnes coupées |
+| État et chevron hors de l'écran à 1024 px (relecture de C1) | Corrigé (D-149) : la date passe à la ligne, le demandeur s'efface sous 1152 px (il reste sur la fiche) | — |
 
 **Employés** (Direction)
 
@@ -137,9 +139,58 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Badge « Urgent » collé au titre de la demande (B2) | Corrigé (D-143) | — |
 | Titre de détail sur deux lignes sous la traînée | Corrigé : bouton retour à gauche, sans recherche générale (D-143) | — |
 
-**Reste à faire (partie C, suite)** : les écrans du téléphone (accueil, fiche, rapport, barre d'onglets, en-tête au grand logo), en PR C2 ; avec eux, le texte d'aide de la recherche du haut, coupé en plein mot à 1024 px (QA du 18.12.2026, point bas).
+## Partie C2 : écarts restants, écrans du téléphone (18.12.2026)
+
+Même méthode, au format des maquettes du téléphone : écran de 390 × 844 px capturé à 2,03 px par pixel, la mesure exacte des maquettes de la fiche et du rapport (887 × 1774 px, écran de 792 px). Règle de JP du 18.12.2026 : les quatre dernières maquettes partagées par le client (s1-08 fiche, s1-09 rapport, s1-13 tableau de bord, s1-16 « Employés ») priment ; s1-07 (accueil du technicien) seulement pour ce qu'elles ne montrent pas. Planches hors Git : `.local/recette-look/planches-c/3-telephone-accueil.jpg`, `4-telephone-fiche.jpg`, `5-telephone-rapport.jpg`.
+
+**Enveloppe du téléphone** (s1-08, s1-09)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Grand logo au centre, cloche seule dans son carré, compte sous « Profil » | Corrigé (D-145) | — |
+| Quatre onglets Accueil, Planning, Chantiers, Profil ; onglet ouvert en tuile au bas lumineux | Corrigé (D-145) ; « Chantiers » mène à sa page « bientôt » | Lot F5 pas fait (D-144) |
+| Onglet « Rapports » de s1-07 | Pas repris | Absent des maquettes à jour, qui priment |
+| Barre d'état du téléphone (heure, réseau) et mention « 24 / 24 » sous le logo | Sans objet | Dessinées par le téléphone ; le logo vient des réglages de l'entreprise |
+| Point rouge de la cloche | Gardé sans point | Aucune notification n'existe encore (D-144) |
+
+**Accueil du technicien** (s1-07)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| « Bonjour <prénom> 👋 », la date, sélecteur « Aujourd'hui » / « À venir », titre à traînée verte | Corrigé (D-146) | — |
+| Tuiles « Chantier » et « À reprogrammer » | Remplacées par « À venir » et « Pas terminées » | F5 pas fait ; « À reprogrammer » est une liste du bureau (D-146) |
+| Cartes : nature, créneau, objet court, rue et ville, chevron, « Démarrer l'intervention » vert | Corrigé (D-146) | — |
+| Photos d'illustration dans les cartes | Robinet dessiné au trait | Aucune image de stock |
+| Carte « Chantier » avec « Étape 2 sur 3 » | Absente | Lot F5 ; « Urgent » et l'état prennent cette dernière ligne |
+| Section « Pas encore terminées » sous la liste du jour | Ajoutée | Rendez-vous passés à finir (données réelles) |
+| Sélecteur et bouton vert à 44 px, plus hauts que la maquette | Gardé | FR-051 de la spécification 001 |
+
+**Fiche** (s1-08)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| « Dépannage » en titre, objet en titre de carte, « À réaliser », rue et ville | Corrigé (D-148) | — |
+| Numéro de l'intervention en petit à droite du titre | Ajouté | Le bureau et le terrain s'en parlent par ce numéro |
+| Lieu exact (logement, étage) sous la rue | Ajouté | Il faut trouver la porte |
+| « Avec <collègues> » quand on est plusieurs | Ajouté, seulement alors | Données réelles (interventions à deux) |
+| Badge « Urgent » à côté du titre | Gardé | Donnée réelle (FR-030 de la spécification 001) |
+| Photos en vignettes | Corrigé (D-147) | — |
+| Tuiles de saisie (heures, matériel, photos, compte rendu, fin) sous les documents | Gardées sous le bouton | Les saisies du terrain n'ont pas d'autre entrée ; le bouton reste visible sur un fond plein |
+| Contact « locataire » | Rôle réel du contact (« occupant », « concierge »…) | Données réelles |
+
+**Rapport** (s1-09)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Titre, récapitulatif avec durée, « Travaux effectués », photos à corbeille, « Matériel utilisé », signature, « Terminer et envoyer le rapport » | Corrigé (D-147, D-148) | — |
+| Micro de dictée | « Modifier » à sa place ; dictée par le micro du clavier, dit sous le champ | Reconnaissance vocale des navigateurs pas disponible partout (D-148) |
+| Signature dessinée et sa corbeille | Cadre vide « Bientôt » | Lot F1 (bon de travail signé, spécification 003) |
+| Objet sur deux lignes au plus, adresse sur deux lignes | Gardé | Données plus longues que la maquette ; l'objet entier est sur la fiche |
+| Lignes du matériel à 44 px (30 px sur la maquette) | Gardé | FR-051 de la spécification 001 |
+| Phrase « ensuite, plus rien ne se modifie » au-dessus du bouton | Ajoutée | Envoi définitif : le rapport est la relecture (WCAG 3.3.4) |
+| « À poursuivre » sous le bouton | Gardé | Seule façon de dire qu'il faut revenir (scénario 9 de la user story 4, spécification 001) |
 
 ## Suites
 
-- Lots des fonctionnalités (programme, D-090 et suivantes) : chantiers (barres vertes et carte « Chantiers en cours »), documents récents, échéances, cloche des notifications, objet court des interventions (titre des barres et des cartes), vignettes de photos (D-088).
+- Lots des fonctionnalités (programme, D-090 et suivantes) : chantiers (barres vertes, carte « Chantiers en cours », onglet et tuile du téléphone), documents récents, échéances, cloche des notifications, signature du client au rapport (F1), objet court dans les barres du planning du bureau (au téléphone : fait, D-146), vignettes des images jointes par le bureau (les photos du terrain en ont, D-147).
 - Thème de couleurs : le client n'en a choisi aucun ; les variables de `:root` suffisent pour en changer.

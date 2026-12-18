@@ -2,7 +2,7 @@
 <details class="remove">
   <summary>Retirer<span class="visually-hidden"> {{ label }}</span></summary>
   <form method="post" action="{{ url }}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
-    {% csrf_token %}
+    {% csrf_token %}{% include "interventions/field/_return.html" %}
     <button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> {{ label }}</span></button>
     {% include "interventions/field/_send.html" %}
   </form>

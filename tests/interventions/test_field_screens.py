@@ -680,10 +680,11 @@ def test_end_page_names_a_colleague_who_started_without_hours(
 
 
 def test_end_page_lists_the_material_lines(field, technicien, planned):
-    """Matériel utilisé ligne par ligne, comme la maquette M2 (D-087) ; rien noté : une phrase.
+    """Matériel utilisé ligne par ligne, comme la maquette s1-09 (D-148) ; rien noté : une phrase.
 
     Remplace le comptage « 0 ligne / 1 ligne / 2 lignes » de la QA de L3 (ISSUE-002) : le
-    récapitulatif montre maintenant les lignes elles-mêmes, chacune menant au matériel.
+    rapport montre les lignes elles-mêmes (« Joint × 1 »), chacune menant au matériel, d'où
+    l'on revient au rapport.
     """
     page = _page(field.get(_url("end", planned)))
     assert "Aucun matériel noté." in page
@@ -695,7 +696,8 @@ def test_end_page_lists_the_material_lines(field, technicien, planned):
     page = _page(field.get(_url("end", planned)))
     assert "Aucun matériel noté." not in page
     for label in ("Joint", "Siphon"):
-        assert f'<a class="row-link" href="{material}">1 pce · {label}</a>' in page
+        link = f'<a class="row-link" href="{material}?retour=fin">{label} × 1<span'
+        assert link in page
 
 
 @pytest.mark.parametrize(

@@ -416,6 +416,12 @@ class Attachment(models.Model):
     def is_removed(self) -> bool:
         return self.removed_at is not None
 
+    @property
+    def has_thumbnail(self) -> bool:
+        """Photo du terrain, réduite en JPEG à l'envoi : le serveur en tire une vignette
+        (D-147). Les autres pièces gardent leur tuile à icône."""
+        return self.kind == AttachmentKind.PHOTO and self.content_type == "image/jpeg"
+
 
 class Assignment(models.Model):
     """Intervenant affecté à une intervention (US3, CA-3).
@@ -621,6 +627,13 @@ class MaterialLine(models.Model):
     @property
     def is_removed(self) -> bool:
         return self.removed_at is not None
+
+    @property
+    def used_label(self) -> str:
+        """Ligne du rapport (s1-09) : « Joint 40 mm × 2 » ; l'unité sauf la pièce : « Tube × 3 m »
+        (D-148)."""
+        unit = "" if self.unit == "pce" else f" {self.unit}"
+        return f"{self.label} × {self.quantity_display}{unit}"
 
     @property
     def quantity_display(self) -> str:

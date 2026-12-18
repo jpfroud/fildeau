@@ -1,0 +1,10 @@
+{# Corbeille sur la vignette (s1-09, D-147) : retrait en deux gestes, sans JavaScript ; on revient au rapport. #}
+<details class="thumb-remove">
+  <summary class="i-trash"><span class="visually-hidden">Retirer la photo {{ label }}</span></summary>
+  <form method="post" action="{{ url }}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+    {% csrf_token %}
+    <input type="hidden" name="retour" value="fin">
+    <button type="submit" class="danger">Retirer<span class="visually-hidden"> la photo {{ label }}</span></button>
+    {% include "interventions/field/_send.html" %}
+  </form>
+</details>

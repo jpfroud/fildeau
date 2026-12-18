@@ -7,7 +7,7 @@
   </div>
   {# Envoi plus long que les autres saisies : jusqu'à 10 photos sur un réseau faible. #}
   <form method="post" action="{% url 'field:photos' intervention.number %}" enctype="multipart/form-data" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
-    {% csrf_token %}
+    {% csrf_token %}{% include "interventions/field/_return.html" %}
     {% include "interventions/field/_errors.html" %}
     {% if form.sent_files and form.errors %}
       <p class="notice">Choisissez à nouveau vos photos : le navigateur ne les garde pas quand la page revient avec une erreur.</p>

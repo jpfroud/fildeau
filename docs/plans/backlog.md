@@ -1,8 +1,8 @@
 # Backlog : programme complet de Fildeau
 
-État au 18.12.2026. **Consigne de JP du 18.12.2026** : développer toute l'application, la tester et la recetter sans attendre de réponses, puis livrer un bloc prêt à l'emploi, d'un aspect quasi identique aux maquettes « Noir Premium » du client. Ce fichier est le programme : ce qui est fait, tout ce qui reste, découpé en lots autonomes dans l'ordre recommandé, avec leurs critères d'acceptation, et ce qui attend JP. Les choix faits sans attendre sont les décisions **D-090 à D-118** (`docs/project/decisions.md`), **à valider au premier usage**. B-xx : besoins de la discovery (Drive privé) ; [Fn] et [E] : messages du client et entretien enregistré (sources hors Git, voir l'en-tête des décisions D-090 et suivantes).
+État au 18.12.2026. **Consigne de JP du 18.12.2026** : développer toute l'application, la tester et la recetter sans attendre de réponses, puis livrer un bloc prêt à l'emploi, d'un aspect quasi identique aux maquettes « Noir Premium » du client. Ce fichier est le programme : ce qui est fait, tout ce qui reste, découpé en lots autonomes dans l'ordre recommandé, avec leurs critères d'acceptation, et ce qui attend JP. Les choix faits sans attendre sont les décisions **D-090 à D-119** (`docs/project/decisions.md`), **à valider au premier usage**. B-xx : besoins de la discovery (Drive privé) ; [Fn] et [E] : messages du client et entretien enregistré (sources hors Git, voir l'en-tête des décisions D-090 et suivantes).
 
-Sources consultées pour ce programme : sur le Drive privé, la discovery, le brief complet, l'inventaire des sources et le guide du client (version 1) ; en local (hors Git), les messages du client, la transcription de l'entretien (l'enregistrement lui-même n'a pas été écouté), les quatre maquettes de référence et trois maquettes secondaires (accueil et chantier au téléphone, fiche détaillée d'un employé), les quatorze autres d'après leur index (premiers jets remplacés, thèmes non choisis) ; dans le dépôt, le brief, le cadrage, les décisions, l'ancien backlog, la spécification 002, `docs/plans/current.md` et le code (la spécification 001 de la V1 n'a pas été relue : elle est connue par le cadrage, les décisions et `current.md`). **Non consultées** : la conversation de conception de JP (connue par ses extraits cités dans la discovery), les versions complètes du cadrage et des décisions sur le Drive, la fiche « Exploitation ».
+Sources consultées pour ce programme : sur le Drive privé, la discovery, le brief complet, l'inventaire des sources et le guide du client (version 1) ; en local (hors Git), les messages du client, la transcription de l'entretien (l'enregistrement lui-même n'a pas été écouté), les quatre maquettes de référence, trois maquettes secondaires (accueil et chantier au téléphone, fiche détaillée d'un employé) et les cinq propositions de couleurs, les neuf autres d'après leur index (premiers jets remplacés) ; dans le dépôt, le brief, le cadrage, les décisions, l'ancien backlog, la spécification 002, `docs/plans/current.md` et le code (la spécification 001 de la V1 n'a pas été relue : elle est connue par le cadrage, les décisions et `current.md`). **Non consultées** : la conversation de conception de JP (connue par ses extraits cités dans la discovery), les versions complètes du cadrage et des décisions sur le Drive, la fiche « Exploitation ».
 
 ## Historique court
 
@@ -11,14 +11,14 @@ Sources consultées pour ce programme : sur le Drive privé, la discovery, le br
 | 11.12.2026 | Cadrage de la V1, discovery (B-01 à B-81), socle durable (L0) |
 | 12 et 13.12.2026 | **V1 livrée** sur le dev partagé : L1 demande et répertoire, L2 planification, L3 téléphone du technicien, L4 contrôle et facturation, L5 exports et rapport PDF, L6 clôture (CA-1 à CA-12) ; copie des sauvegardes hors du serveur, alertes, restauration testée |
 | 13 et 14.12.2026 | Apparence sombre (PR 15) ; déploiements sans interruption (D-071, PR 17) ; planning par mois et par jour, absences et horaires de l'entreprise (spécification 002, PR 18 et 19) ; fusion et mise en ligne automatiques (D-078, PR 20) |
-| 18.12.2026 | Nouvelle consigne de JP : application complète, recettée par l'agent. Lot « look identique aux maquettes » en cours (décisions D-079 à D-089) ; ce programme (D-090 à D-118) ; spécifications des deux premiers lots de fonctionnalités : 003 (bon de travail signé) et 004 (notifications et urgences) |
+| 18.12.2026 | Nouvelle consigne de JP : application complète, recettée par l'agent. Lot « look identique aux maquettes » en cours (décisions D-079 à D-089) ; ce programme (D-090 à D-119) ; spécifications des deux premiers lots de fonctionnalités : 003 (bon de travail signé) et 004 (notifications et urgences) |
 
 L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails, chronométrage, bexio, chantiers, congés, récurrences, sous-traitants, stocks, géolocalisation) est repris et complété ci-dessous ; ses changements sont justifiés dans D-090.
 
 ## Règles communes à tous les lots
 
 1. **Un lot = un parcours complet**, livrable seul, mené dans sa propre session et sur sa propre branche : cycle Spec Kit (specify, clarify, plan, checklist, tasks, analyze), revue du plan, mise en œuvre par tranches, revue GStack, puis fusion et mise en ligne automatiques (D-078, branche à jour avec `main`).
-2. **Pas de question bloquante** : chaque clarification prend le choix recommandé, consigné comme décision numérotée à la suite de D-118 et « à valider au premier usage ».
+2. **Pas de question bloquante** : chaque clarification prend le choix recommandé, consigné comme décision numérotée à la suite de la dernière du registre et « à valider au premier usage ».
 3. **Parallélisme** : deux lots en même temps seulement s'ils ne touchent ni les mêmes écrans ni les migrations d'une même application Django (deux migrations « feuilles » dans une même application cassent la CI de `main` et la mise en ligne). Chaque nouvelle fonction vit de préférence dans sa propre application Django. Le second lot qui fusionne met sa branche à jour avec `main` et résout les conflits (menu, `current.md`).
 4. **Rubriques, onglets, tableau de bord, recherche, notifications** : chaque lot ajoute sa rubrique (une ligne du menu), son bloc du tableau de bord, ses objets dans la recherche (à partir de F8) et ses cas de notification (à partir de F2), seulement quand sa fonction existe : jamais d'écran factice (D-091).
 5. **Droits côté serveur**, tests négatifs pour chaque rôle et chaque nouvelle adresse : un technicien ne voit jamais de prix, de facturation ni « À facturer » ; un sous-traitant ne verra que ses chantiers. Rien n'est supprimé physiquement (B-77) ; chaque changement important passe au journal.
@@ -115,6 +115,7 @@ Les maquettes restent hors Git (documents du client). Les quatre de référence 
 | Accueil du technicien (secondaire) | Chiffres du jour, Aujourd'hui / À venir, cartes des interventions et du chantier du jour | En partie (L3 « Mon planning ») | look, F5, F6 |
 | Chantier au téléphone (secondaire) | Avancement, étapes datées avec photos, onglets Photos, Plans, Documents, actions | À faire | F5, F7 |
 | Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | À faire, en plus simple (tuiles de la référence) | F4, F6 |
+| Propositions de couleurs au téléphone (cinq, aucune choisie) | Accueils du technicien et du bureau : compteurs du jour, « Accès rapide », interventions et chantiers du jour, « Dernières activités », « Nouvelle intervention », « Ajouter des photos » ; tableau de bord du patron au téléphone | Couleurs et onglets écartés ; contenu repris sur l'accueil (D-119) | T1, puis F2, F3, F5, F6, F10 |
 
 ## Menu final et onglets du téléphone (cible, D-091)
 
@@ -144,7 +145,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 |---|---|---|---|---|---|
 | 0 | Look « Noir Premium » (en cours, autre session) | Écrans actuels quasi identiques aux maquettes | — | T3 | — |
 | 1 | T3 Surveillance et maintenance | Être prévenu avant la panne ; bilan mensuel | — | look, puis tout lot fonctionnel (pas T4) | Accord pour la routine mensuelle sur son poste |
-| 2 | T1 Stabilisation de la V1 | Retirer les limites connues de la V1 | look | T2 | Rien |
+| 2 | T1 Stabilisation de la V1 | Retirer les limites connues de la V1 ; accueil au téléphone (D-119) | look | T2 | Rien |
 | 3 | T2 Double authentification | Un mot de passe volé ne suffit plus | look | T1, F1 | Activer la sienne (2 minutes) |
 | 4 | F1 Bon de travail signé (spécification 003) | Rapport complet et signé sur le téléphone | T1 | T2, F3, F4 | Rien |
 | 5 | F2 Notifications et urgences (spécification 004) | Prévenir chacun ; urgence prise en quelques minutes | F1 | F3, F4, T4 | Rien (vrais téléphones au premier usage) |
@@ -184,10 +185,10 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 
 ### T1 — Stabilisation de la V1
 
-- But : retirer les limites connues de la V1 et prendre les retours du premier usage (D-113).
-- Contenu : photo réduite dans le téléphone avant l'envoi (même taille de stockage qu'aujourd'hui, D-038), ce qui règle aussi les photos HEIC de l'iPhone ; motifs « À poursuivre » : « Pièce manquante » avec description obligatoire et photo facultative [F160], « Accès impossible » avec motif précis et commentaire facultatif [F162] ; `HEAD` accepté (405 aujourd'hui) ; logo absent du disque remplacé par le nom ; icône d'onglet si le look ne l'a pas faite ; index du journal par objet ; plafond de plages d'heures par personne et par jour (B1) ; logo décodé hors du tour des photos (D-065) ; limite de mémoire du service `db` (B4) ; retours du premier usage (T092).
-- Critères d'acceptation : une photo de 12 Mpx part en moins de 15 s en « 4G lente » (95 s aujourd'hui, D-061) ; une photo HEIC d'iPhone est acceptée ; les motifs sont exigés par le serveur (tests) ; `HEAD` répond 200 sur les pages publiques ; aucune régression de la V1.
-- Touche : `apps/interventions` (photos, fin de passage, motifs : migration), `apps/core` (middleware, logo, journal : migration), `apps/core/static/core/field.js`, `deploy/`.
+- But : retirer les limites connues de la V1 et prendre les retours du premier usage (D-113) ; poser l'accueil au téléphone (D-119).
+- Contenu : photo réduite dans le téléphone avant l'envoi (même taille de stockage qu'aujourd'hui, D-038), ce qui règle aussi les photos HEIC de l'iPhone ; motifs « À poursuivre » : « Pièce manquante » avec description obligatoire et photo facultative [F160], « Accès impossible » avec motif précis et commentaire facultatif [F162] ; `HEAD` accepté (405 aujourd'hui) ; logo absent du disque remplacé par le nom ; icône d'onglet si le look ne l'a pas faite ; index du journal par objet ; plafond de plages d'heures par personne et par jour (B1) ; logo décodé hors du tour des photos (D-065) ; limite de mémoire du service `db` (B4) ; retours du premier usage (T092) ; accueil au téléphone (D-119) : compteurs du jour, « Accès rapide » selon le rôle, « Mes interventions du jour », « Nouvelle intervention » (bureau), « Ajouter des photos » (technicien en intervention), « Dernières activités » du bureau.
+- Critères d'acceptation : une photo de 12 Mpx part en moins de 15 s en « 4G lente » (95 s aujourd'hui, D-061) ; une photo HEIC d'iPhone est acceptée ; les motifs sont exigés par le serveur (tests) ; `HEAD` répond 200 sur les pages publiques ; l'accueil d'un technicien ne montre aucune rubrique ni activité du bureau (tests négatifs) ; aucune régression de la V1.
+- Touche : `apps/interventions` (photos, fin de passage, motifs : migration ; accueil), `apps/core` (middleware, logo, journal : migration), `apps/core/static/core/field.js`, `deploy/`.
 - En parallèle : T2.
 - JP : rien.
 

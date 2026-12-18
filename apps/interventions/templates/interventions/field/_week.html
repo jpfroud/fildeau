@@ -1,4 +1,4 @@
-{# Semaine de l'intervenant, jour par jour (D-031) : jamais de demandeur ni de facturation. #}
+{# Semaine de l'intervenant, jour par jour (D-031) : jamais de demandeur ni de facturation ; les mêmes cartes que l'accueil (D-146). #}
 <nav class="week-nav" aria-label="Semaines">
   <a href="{% url 'field:week' %}?semaine={{ field_week.previous|date:'Y-m-d' }}">← Semaine précédente</a>
   <strong>{{ field_week.label }}</strong>
@@ -7,12 +7,7 @@
 {% for day in field_week.days %}
   <{{ day_heading }} class="day">{{ day.day|date:"l d.m.Y"|capfirst }}</{{ day_heading }}>
   <ul class="field-list">
-    {% for entry in day.entries %}
-      <li>
-        <a href="{% url 'field:detail' entry.intervention.number %}"><span><span class="when">{{ entry.when|capfirst }}</span> · {{ entry.intervention.number }}</span></a>{% if entry.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}
-        <span class="hint">{{ entry.intervention.location.building }} · {{ entry.intervention.location.place }}</span>
-      </li>
-    {% endfor %}
+    {% for entry in day.entries %}{% include "interventions/field/_entry.html" %}{% endfor %}
   </ul>
 {% empty %}
   <p>Aucune intervention prévue cette semaine.</p>

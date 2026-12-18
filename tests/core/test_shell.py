@@ -76,7 +76,14 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         reverse("soon:chantiers"),
         reverse("soon:discussions"),
     }
-    assert _hrefs(tabs) == {reverse("home"), reverse("field:planning"), reverse("accounts:profile")}
+    # Quatre onglets comme la fiche de la maquette (s1-08, D-145) : « Chantiers » mène à sa page
+    # « bientôt » jusqu'au lot des chantiers.
+    assert _hrefs(tabs) == {
+        reverse("home"),
+        reverse("field:planning"),
+        reverse("soon:chantiers"),
+        reverse("accounts:profile"),
+    }
     office_only = ("soon:employes", "soon:geolocalisation", "soon:tableaux", "soon:heures")
     for name in OFFICE_LINKS + DIRECTION_LINKS + office_only:
         assert f'href="{reverse(name)}"' not in page, name

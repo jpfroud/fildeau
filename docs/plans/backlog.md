@@ -192,6 +192,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `apps/interventions` (photos, fin de passage, motifs : migration ; accueil), `apps/core` (middleware, logo, journal : migration), `apps/core/static/core/field.js`, `deploy/`.
 - En parallèle : T2.
 - JP : rien.
+- État (18.12.2026) : livré par la PR du lot sauf l'accueil au téléphone (spécification 007, D-150 à D-158) ; photo de 12 Mpx en « 4G lente » : 7,0 s au lieu de 95 s. Reste : accueil au téléphone (D-119) dès la fusion de la partie C2 du look ; limite de mémoire de la base à mettre en service (étape `files` et recréation de `db`, hors des heures de travail) ; HEIC sur un vrai iPhone à la recette (« Suites » de la spécification).
 
 ### T2 — Double authentification
 
@@ -201,6 +202,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `apps/accounts` (migration), gabarits de connexion ; une bibliothèque éprouvée, épinglée, choisie au plan.
 - En parallèle : T1, F1.
 - JP : activer sa propre double authentification à sa connexion suivante.
+- État (18.12.2026) : livré par la PR du lot (spécification 008, D-160 à D-169), fusion et mise en ligne automatiques ; section ajoutée au guide du client. Reste : JP active la sienne dans les 7 jours qui suivent sa première connexion, relevé de la mise en ligne au lot suivant (« Suites » de la spécification).
 
 ### F1 — Bon de travail signé (spécification 003)
 

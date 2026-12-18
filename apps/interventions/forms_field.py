@@ -13,9 +13,9 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from . import attachments, photos
-from .fieldwork import MAX_QUANTITY, MAX_REASON, MAX_REPORT
+from .fieldwork import MAX_QUANTITY, MAX_REASON, MAX_REPORT, clean_report, continue_problems
 from .forms import MultipleFileField, MultipleFileInput
-from .models import MAX_DAY_MINUTES, ContinueReason
+from .models import MAX_DAY_MINUTES, ContinueAccess, ContinueReason
 
 UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
@@ -208,12 +208,14 @@ class PhotoForm(FieldForm):
     camera = forms.FileField(
         label="Prendre une photo",
         required=False,
-        widget=forms.FileInput(attrs={"accept": PHOTO_TYPES, "capture": "environment"}),
+        widget=forms.FileInput(
+            attrs={"accept": PHOTO_TYPES, "capture": "environment", "data-reduce": ""}
+        ),
     )
     gallery = MultipleFileField(
         label="Choisir des photos",
         required=False,
-        widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES}),
+        widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
     )
 
     def clean(self):
@@ -281,7 +283,12 @@ OUTCOMES = (("terminee", "Intervention terminée"), ("a_poursuivre", "À poursui
 
 
 class EndForm(FieldForm):
-    """« Intervention terminée » ou « À poursuivre » avec un motif (US4-9, D-035)."""
+    """« Intervention terminée » ou « À poursuivre » avec un motif (US4-9, D-035, D-151).
+
+    Règles du motif : celles de ``fieldwork.continue_problems``, revérifiées à l'écriture. La
+    photo facultative suit le parcours des photos : en-tête contrôlé ici, décodée seulement
+    après le jeton d'envoi et le contrôle « intervention ouverte » (``reduce``, D-065).
+    """
 
     outcome = forms.ChoiceField(choices=OUTCOMES, widget=forms.HiddenInput)
     kind = forms.ChoiceField(
@@ -290,20 +297,60 @@ class EndForm(FieldForm):
         choices=ContinueReason.choices,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
     )
+    access = forms.ChoiceField(
+        label="Pourquoi l'accès est impossible",
+        required=False,
+        choices=ContinueAccess.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+    )
     reason = forms.CharField(
         label="Précision",
         required=False,
         max_length=MAX_REASON,
         widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Obligatoire pour « Autre ».",
+        help_text=(
+            "« Pièce manquante » : décrivez la pièce. Obligatoire aussi pour « Autre » et "
+            "« Autre raison » ; facultative sinon."
+        ),
+    )
+    photo = forms.FileField(
+        label="Photo (facultative)",
+        required=False,
+        widget=forms.FileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
+        help_text="Par exemple la pièce à commander, ou l'accès fermé.",
     )
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get("outcome") == "a_poursuivre":
-            kind = cleaned.get("kind")
-            if not kind:
-                self.add_error("kind", "Choisissez le motif.")
-            elif kind == ContinueReason.AUTRE and not cleaned.get("reason", "").strip():
-                self.add_error("reason", "Précisez le motif.")
+        if cleaned.get("outcome") != "a_poursuivre":
+            return cleaned
+        kind = cleaned.get("kind", "")
+        if kind != ContinueReason.ACCES_IMPOSSIBLE:
+            cleaned["access"] = ""  # choisie puis motif changé : ignorée
+        for field, message in continue_problems(
+            kind, cleaned.get("access", ""), clean_report(cleaned.get("reason", ""))
+        ).items():
+            if field not in self.errors:
+                self.add_error(field, message)
+        if cleaned.get("photo"):
+            try:
+                photos.check(cleaned["photo"])  # contenu et en-tête seulement
+            except ValidationError as error:
+                self.add_error("photo", error)
         return cleaned
+
+    def reduce(self) -> photos.ReducedPhoto | None:
+        """Photo du motif réduite, ou None ; ValidationError sous le champ si elle est illisible
+        ou si le serveur est occupé (un décodage à la fois, D-065)."""
+        photo = self.cleaned_data.get("photo")
+        if not photo:
+            return None
+        try:
+            return photos.reduce(photo)
+        except ValidationError as error:
+            raise ValidationError({"photo": error.error_list}) from error
+
+    @property
+    def sent_files(self) -> bool:
+        """Une photo a été envoyée : le navigateur ne la garde pas si la page revient."""
+        return self.is_bound and bool(self.files)

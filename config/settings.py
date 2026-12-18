@@ -47,6 +47,9 @@ if not SECRET_KEY:
         )
     # Poste local et tests seulement : refusé ci-dessus dès que les données sont protégées.
     SECRET_KEY = "django-insecure-poste-local-et-tests-uniquement"  # noqa: S105  # nosec B105
+# Anciennes clés gardées le temps d'un changement de clé : sessions, signatures et secrets de
+# la double authentification restent lisibles (runbook, « Secrets » ; D-161).
+SECRET_KEY_FALLBACKS = env_list("DJANGO_SECRET_KEY_FALLBACKS")
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
@@ -74,6 +77,8 @@ INSTALLED_APPS = [
 # Pas de django.contrib.admin : l'administration Django n'est pas utilisée.
 
 MIDDLEWARE = [
+    # HEAD traité comme GET, contenu retiré en dernier (T1, D-152) : le premier de la liste.
+    "apps.core.middleware.HeadAsGetMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
@@ -87,6 +92,8 @@ MIDDLEWARE = [
     "apps.accounts.middleware.SessionPolicyMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "apps.accounts.middleware.PasswordChangeRequiredMiddleware",
+    # Double authentification : rappel du délai, puis activation obligatoire (D-162).
+    "apps.accounts.middleware.TwoFactorPolicyMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
 ]

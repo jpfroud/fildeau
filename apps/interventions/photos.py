@@ -216,7 +216,8 @@ def check(uploaded) -> CheckedFile:
 @contextlib.contextmanager
 def decoding_turn(name: str, wait: float | None = None) -> Iterator[None]:
     """Tour de décodage : un seul à la fois dans le conteneur, et entre les conteneurs qui
-    partagent /tmp (lecture des bons PDF et relève de la boîte des bons, spec 009, R2).
+    partagent /tmp : photos, logo du rapport PDF (D-065, T1 D-157), lecture des bons PDF et
+    relève de la boîte des bons (spec 009, R2).
 
     Après ``wait`` secondes d'attente (par défaut DECODING_WAIT, lu à chaque appel),
     ValidationError de code BUSY : le serveur est occupé."""

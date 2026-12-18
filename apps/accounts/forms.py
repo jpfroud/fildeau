@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 
-from . import limits
+from . import limits, two_factor
 from .models import Role, User, normalize_username
 
 INVALID_LOGIN = "Identifiant ou mot de passe incorrect."
@@ -89,6 +89,14 @@ class AccountCreateForm(forms.ModelForm):
     password1 = ProvisionalPasswordForm.base_fields["password1"]
     password2 = ProvisionalPasswordForm.base_fields["password2"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Pas de choix vide « --------- » ; le rôle qui a le moins de droits d'avance (D-168).
+        # Le compte neuf donne un rôle vide à ``initial`` : il faut le remplacer là.
+        self.fields["role"].choices = Role.choices
+        if not self.initial.get("role"):
+            self.initial["role"] = Role.TECHNICIEN
+
     def clean_username(self):
         username = normalize_username(self.cleaned_data.get("username"))
         if User.objects.filter(username=username).exists():
@@ -134,7 +142,91 @@ class AccountUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["role"].choices = Role.choices
         if editor is not None and editor.pk == self.instance.pk:
             # La Direction ne peut pas retirer son propre rôle.
             self.fields["role"].disabled = True
             self.fields["role"].help_text = "Vous ne pouvez pas modifier votre propre rôle."
+
+
+# --- Double authentification (lot T2) ------------------------------------------------------
+# Une saisie mal formée est une erreur du formulaire : elle ne compte pas comme code faux.
+
+TOTP_FORMAT = "Saisissez les 6 chiffres affichés par l'application."
+RECOVERY_FORMAT = (
+    "Un code de secours compte 10 caractères, lettres et chiffres ; le tiret est facultatif."
+)
+ANY_CODE_FORMAT = "Saisissez les 6 chiffres de l'application, ou un code de secours."
+
+
+def _code_input(**attrs) -> forms.TextInput:
+    return forms.TextInput(attrs={"spellcheck": "false", "autocorrect": "off", **attrs})
+
+
+class TotpCodeForm(forms.Form):
+    code = forms.CharField(
+        label="Code à 6 chiffres",
+        max_length=20,
+        widget=_code_input(inputmode="numeric", autocomplete="one-time-code"),
+        help_text="L'application en affiche un nouveau toutes les 30 secondes.",
+    )
+
+    def clean_code(self):
+        code = two_factor.normalize_totp(self.cleaned_data.get("code"))
+        if code is None:
+            raise forms.ValidationError(TOTP_FORMAT, code="format")
+        return code
+
+
+class RecoveryCodeForm(forms.Form):
+    code = forms.CharField(
+        label="Code de secours",
+        max_length=40,
+        widget=_code_input(autocomplete="off", autocapitalize="characters"),
+        help_text="Avec ou sans tiret, en majuscules ou en minuscules.",
+    )
+
+    def clean_code(self):
+        code = two_factor.normalize_recovery_code(self.cleaned_data.get("code"))
+        if code is None:
+            raise forms.ValidationError(RECOVERY_FORMAT, code="format")
+        return code
+
+
+class _RememberMixin(forms.Form):
+    remember = forms.BooleanField(
+        label="Se souvenir de cet appareil pendant 30 jours",
+        required=False,
+        help_text="Seulement sur un appareil personnel, jamais sur un ordinateur partagé.",
+    )
+
+
+# La case en second : les champs suivent l'ordre inverse des classes de base.
+class LoginCodeForm(_RememberMixin, TotpCodeForm):
+    pass
+
+
+class LoginRecoveryForm(_RememberMixin, RecoveryCodeForm):
+    pass
+
+
+class ConfirmCodeForm(forms.Form):
+    """Confirmation avant un changement : code de l'application ou code de secours."""
+
+    code = forms.CharField(
+        label="Code de l'application ou code de secours",
+        max_length=40,
+        widget=_code_input(autocomplete="one-time-code", autocapitalize="characters"),
+    )
+
+    def clean_code(self):
+        raw = self.cleaned_data.get("code")
+        code = two_factor.normalize_totp(raw)
+        if code is not None:
+            self.kind = two_factor.TOTP
+            return code
+        code = two_factor.normalize_recovery_code(raw)
+        if code is not None:
+            self.kind = two_factor.RECOVERY
+            return code
+        raise forms.ValidationError(ANY_CODE_FORMAT, code="format")

@@ -57,6 +57,15 @@ class ContinueReason(models.TextChoices):
     AUTRE = "autre", "Autre"
 
 
+class ContinueAccess(models.TextChoices):
+    """Pourquoi l'accès était impossible ([F162], D-113, D-151)."""
+
+    OCCUPANT_ABSENT = "occupant_absent", "Occupant absent"
+    CLE_INDISPONIBLE = "cle_indisponible", "Clé non disponible"
+    ACCES_REFUSE = "acces_refuse", "Accès refusé"
+    AUTRE = "autre", "Autre raison"
+
+
 class ContactRole(models.TextChoices):
     OCCUPANT = "occupant", "Occupant"
     CONCIERGE = "concierge", "Concierge"
@@ -160,6 +169,25 @@ class Intervention(models.Model):
         db_default="",
     )
     continue_reason = models.TextField("précision du motif", blank=True, default="", db_default="")
+    # Depuis T1 (D-151) : raison de l'accès impossible et photo jointe au motif. Les règles entre
+    # colonnes restent dans ``fieldwork`` : la version précédente, encore en service pendant
+    # une mise en ligne (D-071), écrit « Accès impossible » sans raison.
+    continue_access = models.CharField(
+        "raison de l'accès impossible",
+        max_length=20,
+        choices=ContinueAccess.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    continue_photo = models.ForeignKey(
+        "Attachment",
+        verbose_name="photo du motif",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
     # Contrôle et facturation (L4, D-044 à D-046) : jamais montrés à l'intervenant (FR-005).
     invoice_ref = models.CharField(
         "référence de facture",
@@ -237,6 +265,10 @@ class Intervention(models.Model):
                 condition=Q(continue_reason_kind__in=["", *ContinueReason.values]),
                 name="interventions_intervention_continue_kind_valid",
             ),
+            models.CheckConstraint(
+                condition=Q(continue_access__in=["", *ContinueAccess.values]),
+                name="interventions_intervention_continue_access_valid",
+            ),
             # « À poursuivre » : toujours un motif, et une précision pour « Autre » (D-035).
             models.CheckConstraint(
                 condition=~Q(status=Status.A_POURSUIVRE)
@@ -290,13 +322,24 @@ class Intervention(models.Model):
 
     @property
     def continue_reason_display(self) -> str:
-        """Motif de « À poursuivre » en toutes lettres, avec sa précision."""
+        """Motif de « À poursuivre » en toutes lettres, avec sa raison et sa précision :
+        « Accès impossible (clé non disponible) : … ». Un « Accès impossible » d'avant T1 n'a
+        pas de raison : il s'affiche comme avant."""
         if not self.continue_reason_kind:
             return ""
         label = ContinueReason(self.continue_reason_kind).label
         if self.continue_reason_kind == ContinueReason.AUTRE:
             return self.continue_reason
+        if self.continue_reason_kind == ContinueReason.ACCES_IMPOSSIBLE and self.continue_access:
+            label = f"{label} ({ContinueAccess(self.continue_access).label.lower()})"
         return f"{label} : {self.continue_reason}" if self.continue_reason else label
+
+    @property
+    def continue_photo_shown(self):
+        """Photo jointe au motif, si elle n'a pas été retirée ; les droits restent ceux de la
+        vue qui sert les pièces jointes (masquée pour le terrain : introuvable)."""
+        photo = self.continue_photo if self.continue_photo_id else None
+        return photo if photo is not None and not photo.is_removed else None
 
 
 class AttachmentKind(models.TextChoices):

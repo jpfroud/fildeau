@@ -462,9 +462,15 @@ def report(request, number):
 
 
 @field
+@transaction.non_atomic_requests
 @require_http_methods(["GET", "POST"])
 def end(request, number):
-    """Récapitulatif et avertissements, puis « Terminée » ou « À poursuivre » (US4-9)."""
+    """Récapitulatif et avertissements, puis « Terminée » ou « À poursuivre » (US4-9, D-151).
+
+    Hors de la transaction de la requête, comme les photos (D-065) : la photo facultative de
+    « À poursuivre » se décode verrou rendu ; ``fieldwork`` fait chaque écriture en une
+    transaction et revérifie tout.
+    """
     intervention = _intervention(request, number)
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
@@ -472,7 +478,11 @@ def end(request, number):
     finish_form, continue_form = EndForm(auto_id=FINISH_IDS), EndForm(auto_id=CONTINUE_IDS)
     if request.method == "POST":
         finishing = request.POST.get("outcome") == "terminee"
-        form = EndForm(request.POST, auto_id=FINISH_IDS if finishing else CONTINUE_IDS)
+        form = EndForm(
+            request.POST,
+            request.FILES or None,
+            auto_id=FINISH_IDS if finishing else CONTINUE_IDS,
+        )
         if form.is_valid():
             data = form.cleaned_data
             if data["outcome"] == "terminee":
@@ -482,11 +492,13 @@ def end(request, number):
                 message = f"Intervention {intervention.number} terminée."
             else:
                 action = partial(
-                    fieldwork.to_continue,
+                    fieldwork.to_continue_from,
                     intervention,
+                    form.reduce,
                     actor=request.user,
                     token=_token(form),
                     kind=data["kind"],
+                    access=data["access"],
                     reason=data["reason"],
                 )
                 message = f"Intervention {intervention.number} mise « À poursuivre »."

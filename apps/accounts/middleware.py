@@ -3,11 +3,18 @@ from datetime import UTC, datetime, timedelta
 from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
+from django_htmx.http import HttpResponseClientRedirect
+
+from . import two_factor
 
 LOGIN_AT_KEY = "fildeau_login_at"
 MAX_SESSION_AGE = timedelta(days=30)
 PASSWORD_CHANGE_ALLOWED_VIEWS = frozenset({"accounts:password_change", "accounts:logout"})
+TWO_FACTOR_ALLOWED_VIEWS = frozenset(
+    {"accounts:two_factor", "accounts:password_change", "accounts:logout"}
+)
 
 
 def _login_time(request) -> datetime | None:
@@ -63,3 +70,41 @@ class PasswordChangeRequiredMiddleware:
         if match is not None and match.view_name in PASSWORD_CHANGE_ALLOWED_VIEWS:
             return None
         return redirect("accounts:password_change")
+
+
+class TwoFactorPolicyMiddleware:
+    """Délai de la double authentification d'un compte du bureau (D-162, ``two_factor``).
+
+    Ne concerne que les sessions ouvertes par mot de passe pendant le délai (repère de
+    session) : rappel au plus une fois par jour, jamais dans une réponse partielle ; passé la
+    date limite et toujours sans application, seules l'activation, le changement de mot de
+    passe, la déconnexion et les pages publiques restent ouvertes.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return None
+        htmx = bool(getattr(request, "htmx", False))
+        decision, deadline = two_factor.session_policy(
+            request, can_remind=request.method == "GET" and not htmx
+        )
+        if decision == "remind":
+            messages.warning(request, two_factor.reminder_text(deadline))
+            return None
+        if decision != "restrict":
+            return None
+        if getattr(view_func, "access_policy", None) == "public":
+            return None
+        match = request.resolver_match
+        if match is not None and match.view_name in TWO_FACTOR_ALLOWED_VIEWS:
+            return None
+        if htmx:
+            return HttpResponseClientRedirect(reverse("accounts:two_factor"))
+        return redirect("accounts:two_factor")

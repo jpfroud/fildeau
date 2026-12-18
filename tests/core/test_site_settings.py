@@ -5,6 +5,7 @@ lecture ; chaque modification est journalisée.
 """
 
 import io
+import re
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -64,6 +65,11 @@ def test_name_and_logo_appear_in_the_header(boss, login_client, technicien):
     assert logo["Content-Type"] == "image/png"
     assert logo["X-Content-Type-Options"] == "nosniff"
 
+    # « Réglages » montre le logo actuel et propose de le retirer (régression du look, T1).
+    settings_page = boss.get(URL).content.decode()
+    assert f'src="/reglages/logo/?v={settings_.logo_version}" alt="Logo actuel"' in settings_page
+    assert 'name="remove_logo"' in settings_page
+
 
 def test_login_page_shows_neither_name_nor_logo(boss, client):
     boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": files.image("logo.png")})
@@ -74,6 +80,43 @@ def test_login_page_shows_neither_name_nor_logo(boss, client):
 
 def test_no_logo_yet(login_client, bureau):
     assert login_client(bureau).get(reverse("site_logo")).status_code == 404
+
+
+def test_a_logo_missing_from_disk_gives_way_to_the_name(boss, login_client, technicien, media):
+    """Fichier disparu (restauration partielle, disque changé) : le nom de l'entreprise à la
+    place d'une image cassée ; « Réglages » le dit (T1, D-153)."""
+    boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": files.image("logo.png")})
+    settings_ = SiteSettings.objects.get()
+    (media / settings_.logo.name).unlink()
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    assert "/reglages/logo/" not in page
+    assert '<span class="brand-name">Entreprise Fictive SA</span>' in page
+    assert login_client(technicien).get(reverse("site_logo")).status_code == 404
+    settings_page = boss.get(URL).content.decode()
+    assert "Le fichier du logo est introuvable : envoyez-le de nouveau." in settings_page
+    assert 'class="logo-preview"' not in settings_page
+    assert 'name="remove_logo"' in settings_page  # la référence peut être retirée
+
+
+def test_every_page_has_the_fildeau_tab_icon(boss, client):
+    """Icône d'onglet : la goutte de Fildeau, connexion comprise, jamais le logo (D-029, D-154)."""
+    boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": files.image("logo.png")})
+    for page in (client.get("/connexion/"), boss.get(reverse("home"))):
+        html = page.content.decode()
+        assert re.search(r'<link rel="icon" href="[^"]*favicon-32\.png" sizes="32x32"', html)
+        assert re.search(r'<link rel="icon" href="[^"]*favicon\.svg" type="image/svg\+xml"', html)
+        assert not re.search(r'rel="icon"[^>]*reglages/logo', html)
+
+
+def test_the_tab_icon_files_exist():
+    from django.contrib.staticfiles import finders
+
+    with Image.open(finders.find("core/icons/favicon-32.png")) as icon:
+        assert (icon.format, icon.size) == ("PNG", (32, 32))
+    with open(finders.find("core/icons/favicon.svg"), encoding="utf-8") as svg:
+        drawing = svg.read()
+    assert drawing.startswith('<svg xmlns="http://www.w3.org/2000/svg"')
+    assert "<script" not in drawing and "href" not in drawing  # image seule, rien de chargé
 
 
 @pytest.mark.parametrize(

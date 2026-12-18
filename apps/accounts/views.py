@@ -7,20 +7,41 @@ from django.views.decorators.http import require_http_methods
 from apps.core.audit import record
 from apps.core.policies import access_policy, public_view
 
-from . import limits
+from . import limits, two_factor
 from .forms import LoginForm, NewPasswordForm
+
+REFUSED_WITHOUT_TWO_FACTOR = (
+    "Connexion refusée : la double authentification n'a pas été activée dans les 7 jours. "
+    "Demandez à la direction de la réinitialiser."
+)
 
 
 class LimitedLoginView(LoginView):
-    """Connexion : note l'appareil après un succès ; 429 quand une limite refuse l'essai."""
+    """Connexion : note l'appareil après un succès ; 429 quand une limite refuse l'essai.
+
+    Mot de passe juste : code de la double authentification si l'application est active (sauf
+    appareil reconnu), refus après la date limite d'un compte du bureau sans application,
+    sinon session ouverte, avec le rappel du délai (``two_factor``, D-162).
+    """
 
     template_name = "accounts/login.html"
     authentication_form = LoginForm
     redirect_authenticated_user = True
 
     def form_valid(self, form):
+        user = form.get_user()
+        step = two_factor.password_step(self.request, user)
+        if step.kind == "code":
+            two_factor.start_pending(self.request, user, self.get_success_url())
+            return redirect("accounts:login_code")
+        if step.kind == "refused":
+            form.add_error(None, REFUSED_WITHOUT_TWO_FACTOR)
+            return self.render_to_response(self.get_context_data(form=form), status=403)
         response = super().form_valid(form)
-        limits.remember_device(self.request, response, form.get_user())
+        limits.remember_device(self.request, response, user)
+        two_factor.mark_deadline(self.request.session, step.deadline)
+        if step.deadline is not None:
+            messages.warning(self.request, two_factor.reminder_text(step.deadline))
         return response
 
     def form_invalid(self, form):
@@ -39,7 +60,9 @@ logout_view = access_policy("authenticated")(LogoutView.as_view())
 @require_http_methods(["GET"])
 def profile(request):
     """Onglet « Profil » du téléphone (look « Noir Premium », D-082) : son compte, rien d'autre."""
-    return render(request, "accounts/profile.html")
+    return render(
+        request, "accounts/profile.html", {"two_factor_state": two_factor.state(request.user)}
+    )
 
 
 @access_policy("authenticated")

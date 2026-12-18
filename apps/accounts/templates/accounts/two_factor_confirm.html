@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'accounts:two_factor' %}">← Double authentification</a></p>
+  <h1>{{ title }}</h1>
+  <p>{{ intro }}</p>
+  <form method="post" class="stack card" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="confirm">
+    {% include "core/form.html" %}
+    <button type="submit">Continuer</button>
+  </form>
+{% endblock %}

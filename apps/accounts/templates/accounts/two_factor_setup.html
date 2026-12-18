@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{% if replace %}Changer de téléphone{% else %}Double authentification{% endif %}{% endblock %}
+{% block content %}
+  {% if replace %}
+    <p><a href="{% url 'accounts:two_factor' %}">← Double authentification</a></p>
+    <h1>Changer de téléphone</h1>
+    <p>Installez l'application sur le nouveau téléphone. L'ancien reste valable jusqu'à ce que le nouveau donne un code juste.</p>
+  {% else %}
+    <p><a href="{% url 'accounts:profile' %}">← Profil</a></p>
+    <h1>Double authentification</h1>
+    {% if state.kind == "overdue" %}
+      <div class="notice" role="alert"><p>Le délai est dépassé : activez la double authentification pour continuer.</p></div>
+    {% elif state.kind == "due" %}
+      <div class="notice"><p>À activer avant le {{ state.deadline|date:"j F Y à H:i" }} : après cette date, la connexion sera refusée sans elle.</p></div>
+    {% elif state.kind == "optional" %}
+      <p>Facultative pour votre rôle, elle protège votre compte même si votre mot de passe est découvert.</p>
+    {% endif %}
+    <p>À chaque connexion sur un nouvel appareil, Fildeau demandera, après le mot de passe, un code affiché par votre téléphone.</p>
+  {% endif %}
+  <section class="card two-factor-setup" aria-labelledby="etapes">
+    <h2 id="etapes" class="visually-hidden">Étapes</h2>
+    <ol class="setup-steps">
+      <li>
+        <p>Installez sur {% if replace %}le nouveau{% else %}votre{% endif %} téléphone une application d'authentification, par exemple Google Authenticator, Microsoft Authenticator ou, sur iPhone, l'application Mots de passe.</p>
+      </li>
+      <li>
+        <p>Dans l'application, ajoutez un compte en scannant ce code QR :</p>
+        <div class="qr">{{ qr }}</div>
+        <p class="hint">Sur ce téléphone même : <a href="{{ setup.uri }}">ajouter le compte dans l'application</a>. Sans appareil photo, saisissez cette clé :</p>
+        <p><code class="secret-key">{{ setup.key }}</code></p>
+      </li>
+      <li>
+        <p>Saisissez le code à 6 chiffres que l'application affiche maintenant :</p>
+        <form method="post" class="stack" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="activate">
+          {% include "core/form.html" %}
+          <button type="submit">{% if replace %}Enregistrer le nouveau téléphone{% else %}Activer{% endif %}</button>
+        </form>
+      </li>
+    </ol>
+  </section>
+{% endblock %}

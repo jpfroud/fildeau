@@ -7,6 +7,7 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from apps.accounts import two_factor
 from apps.accounts.models import RecoveryCode, TwoFactor
@@ -288,8 +289,23 @@ def test_confirmation_with_a_recovery_code_uses_it_up(login_client, enroll, bure
     enrolled = enroll(bureau)
     client = login_client(bureau)
     response = client.post(CODES_URL, {"action": "confirm", "code": enrolled.codes[0]})
-    assert response.status_code == 302
+    assert response.status_code == 302 and response.url == CODES_URL
     assert RecoveryCode.objects.filter(user=bureau, used_at__isnull=True).count() == 9
+
+
+@pytest.mark.parametrize("url", [REPLACE_URL, CODES_URL], ids=["changer", "codes"])
+def test_confirmation_returns_to_the_page_and_never_to_another_host(
+    clock, login_client, enroll, bureau, url
+):
+    # Adresse de retour tirée des URL de l'application, jamais de la requête : même un préfixe
+    # d'adresse inattendu venu du serveur web ne mène pas ailleurs (CodeQL py/url-redirection).
+    enrolled = enroll(bureau)
+    client = login_client(bureau)
+    response = client.post(
+        url, {"action": "confirm", "code": enrolled.code()}, SCRIPT_NAME="//autre.example"
+    )
+    assert response.status_code == 302 and response.url == url
+    assert url_has_allowed_host_and_scheme(response.url, allowed_hosts={"testserver"})
 
 
 def test_wrong_confirmation_codes_count_toward_the_wait(login_client, enroll, bureau):

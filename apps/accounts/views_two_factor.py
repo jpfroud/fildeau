@@ -139,8 +139,12 @@ def _codes_page(request, codes: list[str], *, first: bool):
     return render(request, "accounts/two_factor_codes.html", {"codes": codes, "first": first})
 
 
-def _confirm_gate(request, *, title: str, intro: str):
-    """Code récent exigé : formulaire de confirmation, puis retour sur la même page."""
+def _confirm_gate(request, *, title: str, intro: str, return_to: str):
+    """Code récent exigé : formulaire de confirmation, puis retour sur la page ``return_to``.
+
+    ``return_to`` est le nom d'URL de la page appelante : l'adresse de retour vient des URL de
+    l'application, jamais de la requête (pas de redirection ouverte, CodeQL py/url-redirection).
+    """
     form = ConfirmCodeForm(request.POST if request.POST.get("action") == "confirm" else None)
     status = 200
     if form.is_bound and form.is_valid():
@@ -148,7 +152,7 @@ def _confirm_gate(request, *, title: str, intro: str):
         if result.ok:
             if form.kind == two_factor.RECOVERY:
                 messages.warning(request, _codes_left_message(result.codes_left))
-            return redirect(request.path)
+            return redirect(return_to)
         status = _refused(form, result, form.kind)
     return render(
         request,
@@ -205,6 +209,7 @@ def two_factor_replace(request):
                 "Pour continuer, saisissez le code de l'application actuelle ou, si vous n'avez "
                 "plus l'ancien téléphone, un code de secours."
             ),
+            return_to="accounts:two_factor_replace",
         )
     form = TotpCodeForm(request.POST if request.POST.get("action") == "activate" else None)
     if form.is_bound and form.is_valid():
@@ -240,6 +245,7 @@ def two_factor_recovery_codes(request):
             request,
             title="Nouveaux codes de secours",
             intro="Pour continuer, saisissez le code de l'application ou un code de secours.",
+            return_to="accounts:two_factor_recovery_codes",
         )
     if request.method == "POST" and request.POST.get("action") == "generate":
         return _codes_page(request, two_factor.new_recovery_codes(user), first=False)

@@ -1,0 +1,380 @@
+"""Écrans des bons reçus : liste, dépôt, fiche, traitement et état de la relève (spec 009).
+
+Réservés au bureau (Direction et Bureau, FR-029) ; « Paramètres », « Bons régie » à la
+Direction. Chaque action passe par ``services`` : un bon déjà traité n'est jamais changé.
+"""
+
+import time
+from datetime import timedelta
+from urllib.parse import urlencode
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from apps.core.policies import access_policy
+from apps.interventions import tracking
+from apps.interventions.access import interventions_visible_to
+from apps.interventions.forms import RequestForm
+from apps.interventions.views import request_form_page
+
+from . import services
+from .forms import AttachForm, DismissForm, OtherDocumentsForm, UploadForm
+from .models import (
+    MAILBOX_DOWN,
+    MAILBOX_OFF,
+    MailboxProblem,
+    MailboxState,
+    OrderStatus,
+    ReceivedOrder,
+    Source,
+)
+
+office = access_policy("office")
+direction = access_policy("direction")
+
+PAGE_SIZE = 50
+CANDIDATES = 30
+# Budget de lecture des PDF d'un dépôt, attente du tour comprise (R2) : au-delà, les PDF
+# restants sont reçus sans être lus.
+UPLOAD_READING = 20.0
+BANNER_AFTER = timedelta(hours=1)
+
+TO_PROCESS, PROCESSED, DISMISSED = "a-traiter", "traites", "sans-suite"
+STATES = {
+    TO_PROCESS: ("À traiter", (OrderStatus.A_TRAITER,)),
+    PROCESSED: ("Traités", (OrderStatus.DEMANDE, OrderStatus.RATTACHE)),
+    DISMISSED: ("Sans suite", (OrderStatus.SANS_SUITE,)),
+}
+SEARCHED = (
+    "sender",
+    "sender_name",
+    "subject",
+    "original_name",
+    "proposed_reference",
+    "proposed_street",
+    "proposed_city",
+    "proposed_requester__name",
+)
+# Ce que le bureau peut faire, en mots simples, pour chaque panne (FR-025).
+ADVICE = {
+    MailboxProblem.AUTH: "Le mot de passe de la boîte a peut-être changé : la personne qui gère "
+    "Fildeau l'enregistre à nouveau sur le serveur (« fildeau intake-setup »).",
+    MailboxProblem.CONNECTION: "Le serveur de la boîte ne répond pas. Si cela dure, prévenez la "
+    "personne qui gère Fildeau.",
+    MailboxProblem.CERTIFICATE: "Le serveur de la boîte présente un certificat non valable : "
+    "aucun e-mail n'est relevé tant que ce n'est pas réglé. Prévenez la personne qui gère "
+    "Fildeau.",
+    MailboxProblem.LIMIT: "Plus de 300 e-mails sont arrivés aujourd'hui : la relève reprend "
+    "demain. Vérifiez que la boîte des bons ne reçoit pas de publicités.",
+    MailboxProblem.OTHER: "Erreur inattendue pendant la relève. Si elle dure, prévenez la "
+    "personne qui gère Fildeau.",
+}
+STOPPED = (
+    "La relève ne tourne plus sur le serveur depuis plus de 20 minutes. Prévenez la personne "
+    "qui gère Fildeau."
+)
+
+
+def _orders():
+    return ReceivedOrder.objects.select_related(
+        "proposed_requester", "proposed_building", "intervention", "uploaded_by", "processed_by"
+    )
+
+
+def _state():
+    return MailboxState.objects.filter(id=1).first()
+
+
+def _banner(now):
+    """Bandeau de « Bons reçus » : relève en panne depuis plus d'une heure (FR-026)."""
+    state = _state()
+    if state is None:
+        return None
+    since = state.down_since(now)
+    if since is None or since > now - BANNER_AFTER:
+        return None
+    return {"since": since, "advice": ADVICE.get(state.problem, STOPPED)}
+
+
+@office
+@require_GET
+def inbox(request):
+    """Bons à traiter, les plus anciens d'abord ; « Traités » et « Sans suite » (FR-014)."""
+    state = request.GET.get("etat") or TO_PROCESS
+    if state not in STATES:
+        state = TO_PROCESS
+    orders = _orders().filter(status__in=STATES[state][1]).with_duplicates()
+    if state == TO_PROCESS:
+        orders = orders.order_by("received_at", "pk")
+    else:
+        orders = orders.order_by("-processed_at", "-pk")
+    search = (request.GET.get("q") or "").strip()[:100]
+    if search:
+        found = Q()
+        for name in SEARCHED:
+            found |= Q(**{f"{name}__icontains": search})
+        orders = orders.filter(found)
+    page = Paginator(orders, PAGE_SIZE).get_page(request.GET.get("page"))
+    counts = ReceivedOrder.objects.aggregate(
+        **{
+            key.replace("-", "_"): Count("pk", filter=Q(status__in=statuses))
+            for key, (_, statuses) in STATES.items()
+        }
+    )
+    filters = [
+        (key, label, counts[key.replace("-", "_")], key == state)
+        for key, (label, _) in STATES.items()
+    ]
+    query = {"etat": state} if state != TO_PROCESS else {}
+    if search:
+        query["q"] = search
+    context = {
+        "page": page,
+        "state": state,
+        "filters": filters,
+        "search": search,
+        "query": urlencode(query),
+        "banner": _banner(timezone.now()),
+    }
+    return render(request, "intake/inbox.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def upload(request):
+    """Dépôt d'un ou plusieurs bons, au bureau ou au téléphone (FR-001, FR-027)."""
+    sent = request.method == "POST"
+    form = UploadForm(request.POST if sent else None, request.FILES if sent else None)
+    if sent and form.is_valid():
+        deadline = time.monotonic() + UPLOAD_READING
+        prepared = []
+        for uploaded in form.cleaned_data["bons"]:
+            try:
+                prepared.append(services.prepare(uploaded, read_deadline=deadline))
+            except ValidationError as error:
+                form.add_error("bons", error)
+        if not form.errors:
+            orders = services.store(prepared, source=Source.DEPOT, actor=request.user)
+            if len(orders) == 1:
+                messages.success(request, "Bon déposé : il est à traiter.")
+                return redirect("intake:detail", pk=orders[0].pk)
+            messages.success(request, f"{len(orders)} bons déposés : ils sont à traiter.")
+            return redirect("intake:inbox")
+    return render(request, "intake/upload.html", {"form": form})
+
+
+@office
+@require_GET
+def detail(request, pk):
+    """Fichier, provenance, propositions, doublon et actions possibles (FR-015)."""
+    order = get_object_or_404(_orders().with_duplicates(), pk=pk)
+    duplicate = None
+    if order.duplicate_of_id:
+        duplicate = ReceivedOrder.objects.filter(pk=order.duplicate_of_id).first()
+    return render(request, "intake/detail.html", {"order": order, "duplicate": duplicate})
+
+
+@office
+@require_GET
+def order_file(request, pk):
+    """Fichier du bon, servi par la vue (jamais sous /media/), au bureau seulement."""
+    order = get_object_or_404(ReceivedOrder, pk=pk)
+    if not order.file:
+        raise Http404
+    try:
+        handle = order.file.open("rb")
+    except FileNotFoundError:
+        raise Http404 from None
+    response = FileResponse(handle, content_type=order.content_type, filename=order.original_name)
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def _open_order(request, pk):
+    """Bon encore à traiter et avec un fichier ; sinon un message et la fiche (FR-019)."""
+    order = get_object_or_404(_orders(), pk=pk)
+    if not order.is_open:
+        status = order.get_status_display().lower()
+        messages.info(request, services.ALREADY_PROCESSED.format(status=status))
+        return order, redirect("intake:detail", pk=order.pk)
+    if not order.has_file:
+        messages.info(request, "Ce bon n'a pas de fichier : il ne peut être que classé sans suite.")
+        return order, redirect("intake:detail", pk=order.pk)
+    return order, None
+
+
+def _processed(request, order, error: ValidationError):
+    """Bon traité entre-temps (autre personne, autre onglet) : rien n'a été changé."""
+    messages.info(request, error.messages[0])
+    return redirect("intake:detail", pk=order.pk)
+
+
+def created_message(number: str, others: int) -> str:
+    if others <= 0:
+        return f"Demande {number} enregistrée, avec le bon en pièce jointe."
+    plural = "s" if others > 1 else ""
+    return (
+        f"Demande {number} enregistrée, avec le bon et {others} autre{plural} "
+        f"document{plural} en pièces jointes."
+    )
+
+
+def initial_for(order: ReceivedOrder) -> dict:
+    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence."""
+    initial = dict(RequestForm.INITIAL)
+    if order.proposed_requester_id:
+        initial["requester_id"] = order.proposed_requester_id
+    if order.proposed_building_id:
+        initial["building_id"] = order.proposed_building_id
+    elif order.proposed_street:
+        initial |= {
+            "street": order.proposed_street,
+            "number": order.proposed_number,
+            "postal_code": order.proposed_postal_code,
+            "city": order.proposed_city,
+        }
+    if order.proposed_reference:
+        initial["work_order_ref"] = order.proposed_reference
+    return initial
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def create_request(request, pk):
+    """« Créer la demande » : formulaire de la V1 prérempli (FR-016, SC-001)."""
+    order, refused = _open_order(request, pk)
+    if refused:
+        return refused
+    form = RequestForm(request.POST or None, initial=initial_for(order))
+    files = OtherDocumentsForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid() and files.is_valid():
+        try:
+            intervention, added = services.create_request(
+                order, form.cleaned_data, files.cleaned_data["files"], actor=request.user
+            )
+        except ValidationError as error:
+            if error.code in (services.PROCESSED, services.NO_FILE):
+                return _processed(request, order, error)
+            form.add_error(None, error)
+        else:
+            messages.success(request, created_message(intervention.number, len(added) - 1))
+            return redirect("interventions:detail", number=intervention.number)
+    return request_form_page(
+        request,
+        form,
+        template="intake/create_request.html",
+        attachment_form=files,
+        title="Créer la demande",
+        order=order,
+    )
+
+
+def _candidates(request, order):
+    """Demandes à proposer : même immeuble ou même régie d'abord, puis les plus récentes ;
+    ou la recherche du bureau (numéro, adresse, demandeur)."""
+    found = interventions_visible_to(request.user).select_related("requester", "location__building")
+    found, search = tracking.searched(found, request.GET)
+    close = Q(pk__in=[])
+    if order.proposed_building_id:
+        close |= Q(location__building_id=order.proposed_building_id)
+    if order.proposed_requester_id:
+        close |= Q(requester_id=order.proposed_requester_id)
+    found = found.annotate(
+        closeness=Case(When(close, then=Value(0)), default=Value(1), output_field=IntegerField())
+    ).order_by("closeness", "-created_at", "-pk")
+    return list(found[:CANDIDATES]), search
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def attach(request, pk):
+    """« Rattacher à une demande » (FR-017) : le bon devient sa pièce jointe « Bon de travail »."""
+    order, refused = _open_order(request, pk)
+    if refused:
+        return refused
+    form = AttachForm(request.POST or None, initial={"work_order_ref": order.proposed_reference})
+    if request.method == "POST" and form.is_valid():
+        number = form.cleaned_data["demande"]
+        intervention = interventions_visible_to(request.user).filter(number=number).first()
+        if intervention is None:
+            form.add_error("demande", "Choisissez une demande de la liste.")
+        else:
+            try:
+                services.attach(
+                    order, intervention, form.cleaned_data["work_order_ref"], actor=request.user
+                )
+            except ValidationError as error:
+                return _processed(request, order, error)
+            messages.success(request, f"Bon rattaché à la demande {intervention.number}.")
+            return redirect("interventions:detail", number=intervention.number)
+    candidates, search = _candidates(request, order)
+    context = {
+        "order": order,
+        "form": form,
+        "candidates": candidates,
+        **tracking.search_context(search),
+    }
+    return render(request, "intake/attach.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def dismiss(request, pk):
+    """« Classer sans suite » avec un motif (FR-018)."""
+    order = get_object_or_404(_orders(), pk=pk)
+    if not order.is_open:
+        status = order.get_status_display().lower()
+        messages.info(request, services.ALREADY_PROCESSED.format(status=status))
+        return redirect("intake:detail", pk=order.pk)
+    form = DismissForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.dismiss(order, form.cleaned_data["reason"], actor=request.user)
+        except ValidationError as error:
+            return _processed(request, order, error)
+        messages.success(request, f"« {order.title} » classé sans suite.")
+        return redirect("intake:inbox")
+    return render(request, "intake/dismiss.html", {"order": order, "form": form})
+
+
+@office
+@require_POST
+def restore(request, pk):
+    """« Remettre à traiter » un bon classé sans suite (FR-018)."""
+    order = get_object_or_404(ReceivedOrder, pk=pk)
+    try:
+        services.restore(order, actor=request.user)
+    except ValidationError as error:
+        return _processed(request, order, error)
+    messages.success(request, f"« {order.title} » est de nouveau à traiter.")
+    return redirect("intake:detail", pk=order.pk)
+
+
+@direction
+@require_GET
+def mailbox(request):
+    """« Paramètres », « Bons régie » : relève pas activée, active ou en panne (FR-025)."""
+    now = timezone.now()
+    state = _state()
+    status = state.status(now) if state else MAILBOX_OFF
+    context = {"state": state, "status": status}
+    if status != MAILBOX_OFF:
+        context["received"] = (
+            ReceivedOrder.objects.filter(
+                source=Source.EMAIL, received_at__gte=now - timedelta(days=30)
+            )
+            .exclude(sha256="")
+            .count()
+        )
+    if status == MAILBOX_DOWN:
+        context["since"] = state.down_since(now)
+        context["reason"] = state.get_problem_display() if state.problem else "Relève arrêtée"
+        context["advice"] = ADVICE.get(state.problem, STOPPED)
+    return render(request, "intake/mailbox.html", context)

@@ -17,6 +17,8 @@ from apps.interventions.context_processors import shell
 from tests import factories, files
 
 OFFICE_LINKS = (
+    "intake:inbox",
+    "intake:upload",
     "interventions:list",
     "planning:to_plan",
     "planning:month",
@@ -30,7 +32,7 @@ DIRECTION_LINKS = ("accounts:list", "site_settings")
 # « Employés » mène aux comptes pour la Direction, à sa page « bientôt » pour le Bureau.
 OFFICE_MENU = (
     ("home", "Tableau de bord"),
-    ("interventions:list", "Bons régie / Demandes"),
+    ("intake:inbox", "Bons régie / Demandes"),
     ("billing:tracking", "Interventions"),
     ("soon:chantiers", "Chantiers"),
     ("planning:month", "Planning"),
@@ -122,7 +124,7 @@ def test_office_field_worker_also_sees_his_planning(login_client, make_user):
     user = make_user("bureau.terrain", role="bureau", is_field_worker=True)
     nav = _nav(login_client(user).get(reverse("home")).content.decode())
     assert f'href="{reverse("field:planning")}"' in nav
-    assert f'href="{reverse("interventions:list")}"' in nav
+    assert f'href="{reverse("intake:inbox")}"' in nav
 
 
 @pytest.mark.django_db
@@ -130,18 +132,38 @@ def test_current_section_is_marked(login_client, bureau):
     page = login_client(bureau).get(reverse("interventions:create")).content.decode()
     marked = r'<a class="(?:nav-link|tab) [^"]+" href="([^"]+)" aria-current="page"'
     current = re.findall(marked, page)
-    assert current == [reverse("interventions:list"), reverse("interventions:list")]
+    # Menu : « Bons régie / Demandes » ouvre les bons reçus (spec 009) ; barre du téléphone :
+    # « Demandes ».
+    assert current == [reverse("intake:inbox"), reverse("interventions:list")]
 
 
 @pytest.mark.django_db
-def test_to_plan_badge_counts_requests_waiting(login_client, bureau):
+def test_menu_badge_counts_orders_to_process(login_client, bureau):
+    """Pastille du menu : bons à traiter (FR-028, spec 009) ; les traités ne comptent pas."""
     client = login_client(bureau)
     assert "nav-badge" not in _nav(client.get(reverse("home")).content.decode())
-    factories.intervention(bureau)
-    factories.intervention(bureau)
+    factories.received_order()
+    factories.received_order()
+    factories.received_order(status="sans_suite", dismiss_reason="Publicité")
     nav = _nav(client.get(reverse("home")).content.decode())
     badge = _block(nav, '<span class="nav-badge">', "</span></span>")
-    assert re.sub(r"<[^>]+>", "", badge) == "(2 à planifier)"
+    assert re.sub(r"<[^>]+>", "", badge) == "(2 à traiter)"
+
+
+@pytest.mark.django_db
+def test_section_tabs_show_their_counts(login_client, bureau):
+    """Onglets « Bons reçus » et « À planifier » avec leur nombre (FR-028) ; 0 n'est pas montré."""
+    client = login_client(bureau)
+    tabs = _block(
+        client.get(reverse("interventions:list")).content.decode(), '<nav class="tabs', "</nav>"
+    )
+    assert ">Bons reçus<" in tabs and ">À planifier<" in tabs
+    factories.intervention(bureau)
+    factories.intervention(bureau)
+    factories.received_order()
+    page = client.get(reverse("interventions:list")).content.decode()
+    tabs = _block(page, '<nav class="tabs', "</nav>")
+    assert ">Bons reçus (1)<" in tabs and ">À planifier (2)<" in tabs
 
 
 @pytest.mark.django_db

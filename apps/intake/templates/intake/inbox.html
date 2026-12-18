@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load shell %}
+{% block title %}Bons reçus{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <h1 class="page-title i-clipboard">Bons reçus</h1>
+  {# Bons des régies reçus par e-mail ou déposés (spec 009, D-097) : onglets de la rubrique, #}
+  {# recherche et « Déposer un bon » en tête, comme les autres listes (M5, D-140, D-144). #}
+  <div class="list-bar">
+    {% section_tabs %}
+    <form method="get" role="search" class="list-search list-search--bar i-search">
+      {% if state != "a-traiter" %}<input type="hidden" name="etat" value="{{ state }}">{% endif %}
+      <label class="visually-hidden" for="id_q">Rechercher un bon</label>
+      <input type="search" id="id_q" name="q" value="{{ search }}" maxlength="100" placeholder="Rechercher un bon…">
+      {% if search %}<a class="list-search-clear" href="?{% if state != 'a-traiter' %}etat={{ state }}{% endif %}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}
+    </form>
+    <a class="button i-plus" href="{% url 'intake:upload' %}">Déposer un bon</a>
+  </div>
+  {% if banner %}
+    <div class="notice" role="alert">
+      <p><strong>La relève de la boîte des bons est en panne depuis le {{ banner.since|date:"d.m.Y à H:i" }}</strong> : les bons envoyés par e-mail n'arrivent plus ici. {{ banner.advice }}</p>
+      <p>En attendant, déposez les bons à la main.</p>
+    </div>
+  {% endif %}
+  <nav class="segmented intake-states" aria-label="État des bons">
+    {% for key, label, count, selected in filters %}<a href="?{% if key != 'a-traiter' %}etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+  </nav>
+  {% if page.object_list %}
+    <p class="hint">{% if search %}Résultats pour « {{ search }} » : l{% else %}L{% endif %}{% if state == "a-traiter" %}es bons les plus anciens d'abord.{% else %}es derniers traités d'abord.{% endif %}</p>
+    <div class="table-wrap">
+      <table class="row-table intake-table">
+        <thead>
+          <tr>
+            <th scope="col">Bon</th>
+            <th scope="col">Provenance</th>
+            <th scope="col">{% if state == "a-traiter" %}Proposé{% else %}Suite donnée{% endif %}</th>
+            <th scope="col">État</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for order in page.object_list %}
+            <tr>
+              <td class="number"><div class="row-lead"><span class="row-icon {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %}" aria-hidden="true"></span><span class="row-name"><a href="{% url 'intake:detail' order.pk %}">{{ order.title|truncatechars:60 }}</a><span class="hint">Reçu le {{ order.received_at|date:"d.m.Y à H:i" }}</span></span></div></td>
+              <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.subject %} · {{ order.subject|truncatechars:50 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Dépôt</span>{% endif %}</td>
+              <td class="row-place">
+                {% if order.status == "demande" or order.status == "rattache" %}
+                  <a href="{% url 'interventions:detail' order.intervention.number %}">Demande {{ order.intervention.number }}</a>
+                {% elif order.status == "sans_suite" %}
+                  <span class="clamp-2">{{ order.dismiss_reason }}</span>
+                {% elif order.problem %}
+                  <span class="clamp-2">{{ order.get_problem_display }}</span>
+                {% elif order.proposed_requester or order.proposed_address or order.proposed_reference %}
+                  <span class="clamp-2">{{ order.proposed_requester.name|default:"Régie à choisir" }}</span>
+                  <span class="hint">{% if order.proposed_address %}{{ order.proposed_address }}{% endif %}{% if order.proposed_address and order.proposed_reference %} · {% endif %}{% if order.proposed_reference %}réf. {{ order.proposed_reference }}{% endif %}</span>
+                {% elif order.is_photo %}
+                  <span class="hint">Photo : à lire sur la fiche</span>
+                {% else %}
+                  <span class="hint">Rien de proposé</span>
+                {% endif %}
+              </td>
+              <td class="row-end"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% if order.duplicate_of_id %}<span class="hint">Déjà reçu le {{ order.duplicate_received_at|date:"d.m.Y" }}</span>{% elif order.processed_at %}<span class="hint">Le {{ order.processed_at|date:"d.m.Y" }}</span>{% endif %}<a class="row-go" href="{% url 'intake:detail' order.pk %}" tabindex="-1" aria-hidden="true"></a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "interventions/billing/_pages.html" %}
+  {% elif search %}
+    <p>Aucun bon ne correspond à « {{ search }} ».</p>
+  {% elif state == "a-traiter" %}
+    <p>Aucun bon à traiter. Les bons envoyés à la boîte des bons arrivent ici ; vous pouvez aussi déposer un PDF ou une photo.</p>
+  {% else %}
+    <p>Aucun bon pour le moment.</p>
+  {% endif %}
+{% endblock %}

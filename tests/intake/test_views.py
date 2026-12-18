@@ -1,0 +1,361 @@
+"""Écrans des bons reçus (spec 009) : droits, dépôt, fiche, formulaire prérempli, actions,
+état de la relève. FR-001, FR-014 à FR-020, FR-025 à FR-030 ; critères du backlog F3."""
+
+import re
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.intake import services
+from apps.intake.models import (
+    MailboxProblem,
+    MailboxState,
+    OrderStatus,
+    Reading,
+    ReceivedOrder,
+    Source,
+)
+from apps.interventions.models import Attachment, AttachmentKind, Intervention
+from tests import factories, files
+from tests.interventions.test_create import PHONE_CALL
+
+from . import samples
+from .conftest import upload
+
+pytestmark = pytest.mark.django_db
+
+ORDER_ROUTES = ("intake:detail", "intake:file", "intake:create_request", "intake:attach")
+ORDER_ROUTES += ("intake:dismiss",)
+
+
+@pytest.fixture
+def office(login_client, bureau):
+    return login_client(bureau)
+
+
+def _routes(order):
+    routes = [reverse("intake:inbox"), reverse("intake:upload"), reverse("intake:mailbox")]
+    routes += [reverse(name, args=[order.pk]) for name in ORDER_ROUTES]
+    return routes
+
+
+def test_technician_gets_403_everywhere(login_client, technicien, deposit):
+    order = deposit()
+    client = login_client(technicien)
+    for url in _routes(order):
+        assert client.get(url).status_code == 403, url
+    assert client.post(reverse("intake:restore", args=[order.pk])).status_code == 403
+    assert (
+        client.post(reverse("intake:upload"), {"bons": upload(samples.bon_pdf())}).status_code
+        == 403
+    )
+    assert ReceivedOrder.objects.count() == 1
+
+
+def test_anonymous_is_sent_to_the_login(client, deposit):
+    order = deposit()
+    for url in _routes(order):
+        response = client.get(url)
+        assert response.status_code == 302 and "/connexion/" in response["Location"], url
+
+
+def test_mailbox_page_is_for_the_direction_only(office, login_client, direction):
+    assert office.get(reverse("intake:mailbox")).status_code == 403
+    assert login_client(direction).get(reverse("intake:mailbox")).status_code == 200
+
+
+# Dépôt et formulaire prérempli (critères : « un bon PDF devient une demande préremplie »).
+
+
+def test_pdf_bon_becomes_a_prefilled_request(office, regie, media):
+    response = office.post(reverse("intake:upload"), {"bons": upload(samples.bon_pdf())})
+    order = ReceivedOrder.objects.get()
+    assert response.status_code == 302
+    assert response["Location"] == reverse("intake:detail", args=[order.pk])
+    detail = office.get(response["Location"]).content.decode()
+    assert samples.REGIE in detail and samples.REFERENCE in detail
+    assert "Rue des Essais 12, 1000 Exempleville" in detail
+
+    url = reverse("intake:create_request", args=[order.pk])
+    page = office.get(url).content.decode()
+    assert samples.REGIE in page
+    assert f'value="{samples.REFERENCE}"' in page
+    assert 'value="Rue des Essais"' in page and 'value="1000"' in page
+    assert "Bon de travail : <strong>bon.pdf</strong>" in page
+    assert 'name="work_order_file"' not in page
+
+    data = PHONE_CALL | {
+        "requester_id": str(regie.pk),
+        "requester_name": "",
+        "requester_kind": "",
+        "street": samples.STREET,
+        "number": samples.NUMBER,
+        "work_order_ref": samples.REFERENCE,
+    }
+    response = office.post(url, data | {"documents": [files.image("plan.png")]})
+    intervention = Intervention.objects.get()
+    assert response.status_code == 302
+    assert response["Location"] == reverse("interventions:detail", args=[intervention.number])
+    assert intervention.requester == regie and intervention.work_order_ref == samples.REFERENCE
+    bon = Attachment.objects.get(intervention=intervention, kind=AttachmentKind.BON)
+    assert not bon.visible_to_field and bon.original_name == "bon.pdf"
+    assert Attachment.objects.filter(kind=AttachmentKind.DOCUMENT).count() == 1
+    order.refresh_from_db()
+    assert order.status == OrderStatus.DEMANDE and order.intervention == intervention
+    message = office.get(response["Location"]).content.decode()
+    assert "avec le bon et 1 autre document en pièces jointes" in message
+
+
+def test_create_request_with_errors_keeps_the_bon(office, deposit):
+    order = deposit()
+    url = reverse("intake:create_request", args=[order.pk])
+    response = office.post(url, PHONE_CALL | {"description": ""})
+    assert response.status_code == 200
+    assert "La demande n'est pas enregistrée" in response.content.decode()
+    order.refresh_from_db()
+    assert order.status == OrderStatus.A_TRAITER and order.has_file
+
+
+def test_photo_arrives_without_extraction(office):
+    response = office.post(
+        reverse("intake:upload"), {"bons": upload(samples.photo(), "bon.jpg", "image/jpeg")}
+    )
+    order = ReceivedOrder.objects.get()
+    assert response.status_code == 302
+    assert order.reading == Reading.NONE and order.is_photo
+    page = office.get(reverse("intake:detail", args=[order.pk])).content.decode()
+    assert f'<img class="intake-photo" src="{reverse("intake:file", args=[order.pk])}"' in page
+    assert 'alt="Photo du bon bon.jpg"' in page
+    assert "Lecture du PDF" not in page
+
+
+def test_several_files_make_several_bons(office):
+    sent = [upload(samples.bon_pdf()), upload(samples.photo(), "photo.jpg", "image/jpeg")]
+    response = office.post(reverse("intake:upload"), {"bons": sent})
+    assert response.status_code == 302 and response["Location"] == reverse("intake:inbox")
+    assert ReceivedOrder.objects.filter(source=Source.DEPOT).count() == 2
+
+
+@pytest.mark.parametrize(
+    ("sent", "message"),
+    [
+        ([], "Choisissez au moins un fichier."),
+        ([upload(b"<html></html>", "bon.pdf")], "ni un PDF ni une image"),
+        ([upload(samples.bon_pdf(), "bon.jpg", "image/jpeg")], "ne correspond pas"),
+    ],
+    ids=["aucun", "faux-pdf", "mauvaise-extension"],
+)
+def test_refused_upload_stores_nothing(office, media, sent, message):
+    response = office.post(reverse("intake:upload"), {"bons": sent})
+    assert response.status_code == 200
+    assert message in response.content.decode()
+    assert not ReceivedOrder.objects.exists()
+    assert not media.exists() or files.stored_files(media) == []
+
+
+def test_more_than_ten_files_are_refused(office):
+    sent = [upload(samples.bon_pdf(), f"bon-{index}.pdf") for index in range(11)]
+    response = office.post(reverse("intake:upload"), {"bons": sent})
+    assert "10 fichiers au plus" in response.content.decode()
+    assert not ReceivedOrder.objects.exists()
+
+
+def test_manual_upload_works_without_the_mailbox(office):
+    assert not MailboxState.objects.exists()
+    office.post(reverse("intake:upload"), {"bons": upload(samples.bon_pdf())})
+    assert ReceivedOrder.objects.count() == 1
+    assert "en panne" not in office.get(reverse("intake:inbox")).content.decode()
+
+
+# Liste, fiche, fichier.
+
+
+def test_inbox_lists_to_process_first_with_filters_and_search(office, bureau):
+    oldest = factories.received_order(subject="Bon ancien", sender="a@regie-fictive.test")
+    newest = factories.received_order(subject="Bon récent", sender="b@autre-regie.test")
+    factories.received_order(status="sans_suite", subject="Publicité fictive")
+    oldest.received_at = timezone.now() - timedelta(days=2)
+    oldest.save(update_fields=["received_at"])
+    page = office.get(reverse("intake:inbox")).content.decode()
+    assert page.index("Bon ancien") < page.index("Bon récent")
+    assert "Publicité fictive" not in page
+    assert "À traiter (2)" in page and "Sans suite (1)" in page and "Traités (0)" in page
+    dismissed = office.get(reverse("intake:inbox") + "?etat=sans-suite").content.decode()
+    assert "Publicité fictive" in dismissed and "Bon ancien" not in dismissed
+    found = office.get(reverse("intake:inbox") + "?q=autre-regie").content.decode()
+    assert "Bon récent" in found and "Bon ancien" not in found
+    assert newest.pk
+
+
+def test_inbox_search_keeps_the_chosen_state(office):
+    factories.received_order(status="sans_suite", subject="Publicité fictive")
+    page = office.get(reverse("intake:inbox") + "?etat=sans-suite&q=publicit").content.decode()
+    assert "Publicité fictive" in page
+    assert '<input type="hidden" name="etat" value="sans-suite">' in page
+
+
+def test_unknown_state_falls_back_to_to_process(office):
+    assert office.get(reverse("intake:inbox") + "?etat=<script>").status_code == 200
+
+
+def test_file_received_twice_is_flagged_with_a_link(office, deposit):
+    first, second = deposit(), deposit()
+    page = office.get(reverse("intake:inbox")).content.decode()
+    assert "Déjà reçu le" in page
+    detail = office.get(reverse("intake:detail", args=[second.pk])).content.decode()
+    assert "Ce fichier a déjà été reçu" in detail
+    assert reverse("intake:detail", args=[first.pk]) in detail
+
+
+def test_file_is_served_to_the_office_only_with_safe_headers(office, deposit):
+    order = deposit()
+    response = office.get(reverse("intake:file", args=[order.pk]))
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"
+    assert response["Cache-Control"] == "no-store"
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert b"".join(response.streaming_content).startswith(b"%PDF")
+
+
+def test_line_without_file_has_no_file_and_only_dismiss(office):
+    line = services.store_problem("heic", envelope=services.Envelope(message_key="h" * 64))
+    assert office.get(reverse("intake:file", args=[line.pk])).status_code == 404
+    page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
+    assert "Photo HEIC" in page and "Classer sans suite" in page
+    assert reverse("intake:create_request", args=[line.pk]) not in page
+    response = office.get(reverse("intake:create_request", args=[line.pk]))
+    assert response.status_code == 302
+
+
+def test_processed_bon_is_never_changed_again(office, deposit, bureau):
+    order = deposit()
+    services.dismiss(order, "Publicité", actor=bureau)
+    for name in ("intake:create_request", "intake:attach", "intake:dismiss"):
+        response = office.get(reverse(name, args=[order.pk]), follow=True)
+        assert "Ce bon a déjà été traité (sans suite)" in response.content.decode(), name
+    response = office.post(
+        reverse("intake:dismiss", args=[order.pk]), {"reason": "Encore"}, follow=True
+    )
+    order.refresh_from_db()
+    assert order.dismiss_reason == "Publicité"
+
+
+# Rattacher, classer, remettre.
+
+
+def test_attach_proposes_the_same_building_first(office, deposit, bureau):
+    order = deposit()
+    building = factories.building(samples.STREET, samples.NUMBER, samples.POSTAL_CODE, samples.CITY)
+    ReceivedOrder.objects.filter(pk=order.pk).update(proposed_building=building)
+    elsewhere = factories.intervention(bureau)
+    same = factories.intervention(bureau, location_=factories.location(building))
+    page = office.get(reverse("intake:attach", args=[order.pk])).content.decode()
+    assert page.index(same.number) < page.index(elsewhere.number)
+    response = office.post(
+        reverse("intake:attach", args=[order.pk]),
+        {"demande": same.number, "work_order_ref": "BT-99"},
+    )
+    assert response["Location"] == reverse("interventions:detail", args=[same.number])
+    same.refresh_from_db()
+    assert same.work_order_ref == "BT-99"
+    assert same.attachments.filter(kind=AttachmentKind.BON).count() == 1
+
+
+def test_attach_refuses_an_unknown_request(office, deposit, bureau):
+    order = deposit()
+    factories.intervention(bureau)
+    response = office.post(reverse("intake:attach", args=[order.pk]), {"demande": "2099-9999"})
+    assert "Choisissez une demande de la liste." in response.content.decode()
+    order.refresh_from_db()
+    assert order.status == OrderStatus.A_TRAITER
+
+
+def test_attach_without_any_request_points_to_create(office, deposit):
+    order = deposit()
+    page = office.get(reverse("intake:attach", args=[order.pk])).content.decode()
+    assert "Aucune demande pour le moment" in page
+    assert reverse("intake:create_request", args=[order.pk]) in page
+
+
+def test_dismiss_needs_a_reason_then_restore(office, deposit):
+    order = deposit()
+    url = reverse("intake:dismiss", args=[order.pk])
+    assert "Indiquez le motif." in office.post(url, {"reason": ""}).content.decode()
+    response = office.post(url, {"reason": "Publicité"})
+    assert response["Location"] == reverse("intake:inbox")
+    order.refresh_from_db()
+    assert order.status == OrderStatus.SANS_SUITE
+    response = office.post(reverse("intake:restore", args=[order.pk]))
+    order.refresh_from_db()
+    assert order.status == OrderStatus.A_TRAITER
+    assert office.get(reverse("intake:restore", args=[order.pk])).status_code == 405
+
+
+# État de la relève (FR-025, FR-026).
+
+
+def _state(**values):
+    defaults = {"enabled": True, "address": "bons@entreprise-fictive.test"}
+    return MailboxState.objects.create(id=1, **defaults | values)
+
+
+def test_mailbox_not_activated_says_how(login_client, direction):
+    page = login_client(direction).get(reverse("intake:mailbox")).content.decode()
+    assert "Pas activée" in page and "Pour l'activer" in page
+    assert "fildeau intake-setup" in page and "Déposer un bon" in page
+
+
+def test_active_mailbox_shows_address_last_run_and_count(login_client, direction):
+    now = timezone.now()
+    _state(last_run_at=now, last_success_at=now)
+    factories.received_order(sha256="a" * 64)
+    page = login_client(direction).get(reverse("intake:mailbox")).content.decode()
+    assert "Active" in page and "bons@entreprise-fictive.test" in page
+    assert re.search(r"<dd>1 sur les 30 derniers jours</dd>", page)
+
+
+def test_failing_mailbox_says_since_when_why_and_what_to_do(login_client, direction):
+    since = timezone.now() - timedelta(hours=3)
+    _state(last_run_at=timezone.now(), problem=MailboxProblem.AUTH, problem_since=since)
+    page = login_client(direction).get(reverse("intake:mailbox")).content.decode()
+    assert "En panne" in page and "identifiant ou mot de passe refusé" in page
+    assert "fildeau intake-setup" in page
+
+
+def test_stopped_relève_is_down_after_20_minutes(login_client, direction):
+    _state(last_run_at=timezone.now() - timedelta(minutes=25))
+    page = login_client(direction).get(reverse("intake:mailbox")).content.decode()
+    assert "En panne" in page and "relève arrêtée" in page
+
+
+@pytest.mark.parametrize(
+    ("hours", "shown"), [(0.5, False), (2, True)], ids=["30-minutes", "2-heures"]
+)
+def test_inbox_banner_after_one_hour_down(office, hours, shown):
+    since = timezone.now() - timedelta(hours=hours)
+    _state(last_run_at=timezone.now(), problem=MailboxProblem.CONNECTION, problem_since=since)
+    page = office.get(reverse("intake:inbox")).content.decode()
+    assert ("La relève de la boîte des bons est en panne" in page) is shown
+
+
+def test_no_banner_when_the_mailbox_is_off(office):
+    _state(
+        enabled=False, problem=MailboxProblem.AUTH, problem_since=timezone.now() - timedelta(days=2)
+    )
+    assert "est en panne" not in office.get(reverse("intake:inbox")).content.decode()
+
+
+def test_settings_tabs_include_bons_regie_for_the_direction(login_client, direction):
+    page = login_client(direction).get(reverse("intake:mailbox")).content.decode()
+    tabs = re.search(r'<nav class="tabs section-tabs".*?</nav>', page, re.S).group(0)
+    assert ">Entreprise<" in tabs and ">Bons régie<" in tabs
+    assert f'href="{reverse("intake:mailbox")}" aria-current="page"' in tabs
+
+
+def test_upload_offers_pdf_and_photos_several_at_once(office):
+    page = office.get(reverse("intake:upload")).content.decode()
+    field = re.search(r'<input type="file" name="bons"[^>]*>', page).group(0)
+    assert "multiple" in field and "application/pdf" in field and "image/jpeg" in field
+    assert 'enctype="multipart/form-data"' in page

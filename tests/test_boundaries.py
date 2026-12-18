@@ -14,13 +14,22 @@ import pytest
 APPS = Path(__file__).resolve().parent.parent / "apps"
 
 FORBIDDEN = {
-    "core": ("apps.accounts", "apps.directory", "apps.interventions", "apps.exports"),
-    "accounts": ("apps.directory", "apps.interventions", "apps.exports"),
-    "directory": ("apps.interventions", "apps.exports"),
-    "interventions": ("apps.exports",),
+    "core": (
+        "apps.accounts",
+        "apps.directory",
+        "apps.interventions",
+        "apps.exports",
+        "apps.intake",
+    ),
+    "accounts": ("apps.directory", "apps.interventions", "apps.exports", "apps.intake"),
+    "directory": ("apps.interventions", "apps.exports", "apps.intake"),
+    "interventions": ("apps.exports", "apps.intake"),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
-    "exports": (),
+    "exports": ("apps.intake",),
+    # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
+    # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
+    "intake": ("apps.exports",),
 }
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes

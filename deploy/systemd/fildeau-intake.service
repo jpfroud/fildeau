@@ -1,0 +1,23 @@
+# Relève de la boîte des bons (spec 009, runbook « Relève des bons »). Lancé par
+# fildeau-intake.timer. Sans config/intake.env (avant fildeau intake-setup, après intake-off),
+# systemd ne lance rien. Un passage ne commence pas tant que le précédent tourne (oneshot).
+[Unit]
+Description=Fildeau : relève de la boîte des bons
+Documentation=https://github.com/jpfroud/fildeau/blob/main/docs/operations/runbook.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/srv/fildeau/config/intake.env
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+SyslogIdentifier=fildeau
+ExecStart=/srv/fildeau/bin/fildeau intake-fetch
+# La relève s'arrête d'elle-même après 200 s ; au-delà de 4 minutes, elle est arrêtée.
+TimeoutStartSec=4min
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077

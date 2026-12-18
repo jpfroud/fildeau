@@ -152,6 +152,8 @@ class FakeServer:
         self.container_logs: dict[str, str] = {"c1": ""}
         self.github: dict[str, object] = {fildeau.SCAN_RUNS: {"workflow_runs": [SCAN_RUN]}}
         self.github_calls: list[str] = []
+        # Relève des bons (spec 009) : réponses successives de intake_fetch (code, sortie).
+        self.intake_answers: list[tuple[int, str]] = []
         # Empreinte complète des fichiers (D19) : durée simulée de chaque calcul, en secondes.
         self.fingerprint_delay = 0.0
         self.media_added_during_backup = False
@@ -263,6 +265,8 @@ class FakeServer:
             if sub[0] == "config":
                 return "config"
             if sub[0] == "run":
+                if "intake_fetch" in words:
+                    return "intake"
                 return "fingerprint" if "data_fingerprint" in words else "migrate"
             if "pg_dump" in words:
                 return "dump"
@@ -334,6 +338,16 @@ class FakeServer:
             return fildeau.Result(1, "", "manifest unknown")
         self.local_images.add(digest)
         return self.ok()
+
+    def do_intake(self, args, **_):
+        if self.intake_answers:
+            code, out = self.intake_answers.pop(0)
+            return fildeau.Result(code, out, "")
+        if "--check" in args:
+            return self.ok("RESULT intake check ok\n")
+        if "--disable" in args:
+            return self.ok("RESULT intake off\n")
+        return self.ok("RESULT intake ok emails=0 bons=0 lignes=0\n")
 
     def do_fingerprint(self, args, **_):
         self.clock += self.fingerprint_delay

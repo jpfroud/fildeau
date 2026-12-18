@@ -3,7 +3,7 @@
 from django import template
 from django.urls import reverse
 
-from apps.core.sections import SECTION_NAMES, TABS, section_of
+from apps.core.sections import SECTION_NAMES, TAB_COUNTS, TABS, section_of
 
 register = template.Library()
 
@@ -17,14 +17,22 @@ def nav_section(context) -> str:
 
 @register.inclusion_tag("core/_section_tabs.html", takes_context=True)
 def section_tabs(context) -> dict:
-    """Onglets de la rubrique de la page (D-144), au bureau seulement ; l'onglet ouvert marqué."""
+    """Onglets de la rubrique de la page (D-144), au bureau seulement ; l'onglet ouvert marqué.
+
+    Un onglet de TAB_COUNTS porte son nombre (« Bons reçus (3) », spec 009, D-175), lu dans le
+    contexte : core n'importe pas les apps qui le calculent.
+    """
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
     user = getattr(request, "user", None)
     section = section_of(match)
     if match is None or not getattr(user, "is_office", False) or section not in TABS:
         return {"tabs": ()}
-    tabs = [(reverse(tab.view), tab.label, tab.view == match.view_name) for tab in TABS[section]]
+    tabs = []
+    for tab in TABS[section]:
+        count = context.get(TAB_COUNTS.get(tab.view, ""))
+        label = f"{tab.label} ({count})" if count else tab.label
+        tabs.append((reverse(tab.view), label, tab.view == match.view_name))
     return {"tabs": tabs, "label": SECTION_NAMES[section]}
 
 

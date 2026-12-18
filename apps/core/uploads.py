@@ -7,6 +7,7 @@ généré ; le nom d'origine, assaini, ne sert qu'à l'affichage et au télécha
 """
 
 import hashlib
+import re
 import unicodedata
 import uuid
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ EXTENSIONS = {
 }
 NAME_LENGTH = 100
 _FORBIDDEN_IN_NAMES = set('"<>:|?*')
+_EXTENSION_LIKE = re.compile(r"[a-z0-9]{1,5}")
 # Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})
 HEIF_ADVICE = (
@@ -110,8 +112,24 @@ def safe_name(name: str) -> str:
     return f"{stem}.{extension.lower()}" if extension else stem
 
 
-def check_file(uploaded, *, max_size: int, images_only: bool = False) -> CheckedFile:
-    """Fichier accepté, ou ValidationError en français simple."""
+def _with_extension(name: str, content_type: str) -> str:
+    """Nom affiché avec l'extension du contenu : une extension fausse est remplacée, une
+    extension absente (ou un nom qui n'en a pas l'air : « Bon du 12.03 ») est ajoutée."""
+    stem, dot, extension = name.rpartition(".")
+    if not dot or not _EXTENSION_LIKE.fullmatch(extension):
+        stem = name
+    return f"{stem}{EXTENSIONS[content_type][0]}"
+
+
+def check_file(
+    uploaded, *, max_size: int, images_only: bool = False, fix_extension: bool = False
+) -> CheckedFile:
+    """Fichier accepté, ou ValidationError en français simple.
+
+    ``fix_extension`` : pièce jointe d'un e-mail (spec 009) ; une extension absente ou fausse
+    est remplacée dans le nom affiché par celle du contenu reconnu, au lieu d'un refus. Un
+    envoi depuis l'application garde le refus : la personne a choisi un mauvais fichier.
+    """
     name = safe_name(uploaded.name)
     size = uploaded.size or 0
     limit = f"{max_size // MEGABYTE} Mo"
@@ -129,10 +147,12 @@ def check_file(uploaded, *, max_size: int, images_only: bool = False) -> Checked
             f"Le fichier « {name} » n'est ni un PDF ni une image JPEG, PNG ou WebP."
         )
     if PurePosixPath(name.lower()).suffix not in EXTENSIONS[content_type]:
-        raise ValidationError(
-            f"Le nom du fichier « {name} » ne correspond pas à son contenu "
-            f"({'PDF' if content_type == PDF else 'image'}) : vérifiez le fichier choisi."
-        )
+        if not fix_extension:
+            raise ValidationError(
+                f"Le nom du fichier « {name} » ne correspond pas à son contenu "
+                f"({'PDF' if content_type == PDF else 'image'}) : vérifiez le fichier choisi."
+            )
+        name = _with_extension(name, content_type)
     return CheckedFile(content_type, size, _digest(uploaded), name)
 
 

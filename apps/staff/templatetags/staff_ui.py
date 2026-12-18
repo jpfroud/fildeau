@@ -3,7 +3,7 @@
 from django import template
 
 from ..balance import days_label
-from ..models import LeaveStatus
+from ..models import KIND_LABELS, LeaveStatus
 
 register = template.Library()
 
@@ -26,6 +26,12 @@ def days(value) -> str:
 @register.filter
 def leave_tone(leave) -> str:
     return TONES.get(leave.status, "off")
+
+
+@register.filter
+def leave_kind(leave) -> str:
+    """« Vacances » ou « Congé spécial » (D-202)."""
+    return KIND_LABELS.get(leave.kind, leave.get_kind_display())
 
 
 @register.filter

@@ -1,7 +1,10 @@
 """Gestion des comptes par la Direction (FR-003, FR-004, FR-006, FR-010)."""
 
+from datetime import datetime
+
 import pytest
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from tests.conftest import PASSWORD
@@ -64,9 +67,22 @@ def test_direction_sees_the_account_list(direction, technicien, login_client):
     assert response.redirect_chain == [("/employes/", 302)]
     assert response.status_code == 200
     content = response.content.decode()
-    assert "technicien.test" in content
+    assert technicien.display_name in content
+    # Rangées de la maquette s1-16 (D-201) : l'identifiant est dans « Compte et accès ».
+    assert "technicien.test" not in content
     # Page « Employés » de la maquette (D-141) : créer un compte, c'est ajouter un employé.
     assert "Ajouter un employé" in content
+
+
+def test_account_page_shows_the_last_login(direction, technicien, login_client):
+    # La dernière connexion a quitté la liste « Employés » (maquette s1-16, D-201).
+    client = login_client(direction)
+    page = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert "technicien.test" in page and "Dernière connexion : aucune" in page
+    technicien.last_login = timezone.make_aware(datetime(2026, 12, 15, 21, 10))
+    technicien.save(update_fields=["last_login"])
+    page = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert "Dernière connexion : le 15.12.2026 à 21:10" in page
 
 
 def test_create_technician_with_provisional_password(direction, login_client):

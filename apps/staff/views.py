@@ -21,7 +21,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.accounts import two_factor
 from apps.core.policies import access_policy
 from apps.interventions import colors
 from apps.interventions.models import Absence, PlanningColor, WorkerColor
@@ -96,7 +95,8 @@ def employee_list(request):
         "-is_active", "last_name", "first_name", "username"
     )
     # Le Bureau ne voit que les employés actifs (revue R2) ; la Direction voit tout le monde.
-    users = users.select_related("two_factor") if direction else users.filter(is_active=True)
+    if not direction:
+        users = users.filter(is_active=True)
     search = (request.GET.get("q") or "").strip()[:100]
     for word in search.split():
         found = (
@@ -109,11 +109,9 @@ def employee_list(request):
         users = users.filter(found)
     users = list(users)
     states = presence.presences(users, _today())
-    rows = []
-    for user in users:
-        if direction:
-            user.two_factor_state = two_factor.state(user)
-        rows.append(Row(user, employee_of(user), states[user.pk]))
+    # Rangées de la maquette (D-201) : identifiant, connexion et double authentification sont
+    # dans « Compte et accès ».
+    rows = [Row(user, employee_of(user), states[user.pk]) for user in users]
     return render(
         request,
         "staff/employee_list.html",

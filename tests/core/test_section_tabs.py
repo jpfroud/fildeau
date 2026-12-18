@@ -61,6 +61,10 @@ def test_lists_replace_the_general_search_by_their_own(login_client, bureau):
         page = office.get(reverse(name)).content.decode()
         assert 'class="top-search' not in page, name
         assert 'class="list-search list-search--bar i-search"' in page, name
+    # Le répertoire a sa propre recherche : un seul repère « recherche » sur la page (axe).
+    directory = office.get(reverse("directory:index")).content.decode()
+    assert 'class="top-search' not in directory
+    assert directory.count('role="search"') == 1
 
 
 def test_request_list_search_keeps_the_matching_ones(login_client, bureau):

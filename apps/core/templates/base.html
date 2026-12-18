@@ -61,11 +61,12 @@
   {% endif %}
   <div class="main-col">
     {% if user.is_authenticated %}
-      <div class="topbar">
+      {# Région nommée : la recherche, la cloche et le compte sont dans un repère, lus comme un ensemble (axe, « region »). #}
+      <nav class="topbar" aria-label="Recherche, notifications et compte">
         {# Une page qui a sa propre recherche en tête de liste la retire d'ici, comme la maquette « Employés » (D-140). #}
         {% block top_search %}{% if user.is_office %}
           {# Recherche du « Suivi » (numéro, adresse, demandeur, contact, références), comme la barre de recherche des maquettes. #}
-          <form class="top-search i-search" role="search" method="get" action="{% url 'billing:tracking' %}">
+          <form class="top-search i-search" role="search" aria-label="Recherche des interventions" method="get" action="{% url 'billing:tracking' %}">
             <label class="visually-hidden" for="recherche-globale">Rechercher une intervention</label>
             {# Recherche dans tous les états, facturées comprises (le « Suivi » seul montre ce qui reste à traiter). #}
             <input type="hidden" name="etat" value="toutes">
@@ -91,7 +92,7 @@
             </form>
           </div>
         </details>
-      </div>
+      </nav>
     {% endif %}
     <main id="contenu" class="content">
       {% if messages %}

@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load shell %}
 {% block title %}Répertoire{% endblock %}
+{# Le répertoire a sa propre recherche : pas de recherche générale dans la barre du haut (D-140). #}
+{% block top_search %}{% endblock %}
 {% block content %}
   <h1 class="page-title i-clipboard">Répertoire</h1>
   {# Onglet de la rubrique « Bons régie / Demandes » du menu (D-144). #}

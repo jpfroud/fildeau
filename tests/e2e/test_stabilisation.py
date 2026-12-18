@@ -37,6 +37,19 @@ REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
 PHOTO_BUDGET_S = 15  # SC-001 : 95 s avant T1 (D-061)
 PREPARED_BUDGET = 700 * 1024  # field.js, BUDGET
 UPLOAD_BUDGET = PREPARED_BUDGET + 4096  # corps de l'envoi : la photo préparée et le formulaire
+# Trace de la préparation (D-150), posée avant le choix de la photo : chaque fois que « Préparation
+# des photos » paraît ou disparaît, l'état est noté avec celui des boutons d'envoi du formulaire.
+# L'observateur voit chaque changement, même bref : le test ne dépend plus de la durée de la
+# préparation (finie avant la vérification du libellé, elle faisait échouer la CI de main).
+WATCH_PREPARATION = """() => {
+    const status = document.querySelector("[data-preparing]");
+    const form = status.closest("form");
+    const sends = [...form.querySelectorAll("button[type=submit], button:not([type])")];
+    window.preparation = [];
+    new MutationObserver(() => {
+        window.preparation.push([!status.hidden, sends.every((button) => button.disabled)]);
+    }).observe(status, {attributes: true, attributeFilter: ["hidden"]});
+}"""
 
 pytestmark = pytest.mark.e2e
 
@@ -115,12 +128,14 @@ def test_a_12_mpx_photo_leaves_in_under_15_s_on_slow_4g(new_context, tmp_path):
     cdp.send("Network.emulateNetworkConditions", SLOW_4G)
     gallery = phone.get_by_label(_label("Choisir des photos"))
     send = phone.get_by_role("button", name="Envoyer les photos")
+    phone.evaluate(WATCH_PREPARATION)
     started = time.monotonic()
     gallery.set_input_files(photo)
-    expect(send).to_be_disabled()  # préparation en cours : rien ne part
-    expect(phone.get_by_role("status").filter(has_text="Préparation des photos")).to_be_visible()
     expect(send).to_be_enabled(timeout=PHOTO_BUDGET_S * 1000)
     prepared = time.monotonic() - started
+    # Préparation vue de bout en bout, quelle que soit sa durée : « Préparation des photos »
+    # montré avec l'envoi inactif (rien ne part), puis retiré avec l'envoi rendu.
+    assert phone.evaluate("window.preparation") == [[True, True], [False, False]]
     (chosen,) = gallery.evaluate("input => [...input.files].map(f => [f.name, f.type, f.size])")
     send.click()
     expect(phone.locator("ul.messages").get_by_text("Photo ajoutée.", exact=True)).to_be_visible(

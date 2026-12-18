@@ -125,7 +125,7 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
 
     # Le bon traité n'est plus « à traiter » ; il mène à sa demande.
     _inbox(page)
-    expect(page.get_by_text(f"bon-{token}.pdf")).to_have_count(0)
+    expect(page.locator("main table").get_by_text(f"bon-{token}.pdf")).to_have_count(0)
     page.get_by_role("link", name=re.compile(r"^Traités")).click()
     row = page.get_by_role("row").filter(has_text=f"bon-{token}.pdf")
     expect(row.get_by_role("link", name=f"Demande {number}")).to_be_visible()
@@ -149,5 +149,6 @@ def test_phone_photo_arrives_without_extraction(page: Page):
     page.get_by_label(re.compile("^Motif")).fill("Essai du passage au téléphone")
     page.get_by_role("button", name="Classer sans suite").click()
     expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
-    expect(page.get_by_text(f"photo-{token}.jpg")).to_have_count(0)
+    expect(page.get_by_text(f"« photo-{token}.jpg » classé sans suite.")).to_be_visible()
+    expect(page.locator("main table").get_by_text(f"photo-{token}.jpg")).to_have_count(0)
     assert _no_horizontal_scroll(page)

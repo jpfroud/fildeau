@@ -14,12 +14,14 @@ import io
 import logging
 from collections import defaultdict
 
+from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.utils import timezone
 from PIL import Image
 
 from apps.core.site_settings import MAX_LOGO_PIXELS, current_settings
 from apps.core.uploads import IMAGES
+from apps.interventions import photos
 from apps.interventions.appointments import long_date
 from apps.interventions.models import AttachmentKind, duration_label
 from apps.interventions.planning import name_order
@@ -88,8 +90,10 @@ def _photo(attachment) -> tuple[bytes, int, int] | None:
 def _logo(name: str) -> bytes:
     """Logo réduit, gardé en mémoire par nom de fichier : décodé une fois par processus, pas à
     chaque rapport. Un nouveau logo a toujours un nouveau nom (nom généré, D-029) ; une erreur
-    n'est jamais gardée (``lru_cache`` ne retient que les résultats)."""
-    with default_storage.open(name, "rb") as stream:
+    n'est jamais gardée (``lru_cache`` ne retient que les résultats). Décodé dans le tour des
+    photos (un décodage à la fois dans le conteneur, D-065, T1 D-157) : 16 millions de points
+    au plus, il coûte autant qu'une grande photo."""
+    with default_storage.open(name, "rb") as stream, photos.decoding_turn("logo"):
         logo, _, _ = _reduced(
             stream, longest=LOGO_LONGEST_SIDE, transparent=True, max_pixels=MAX_LOGO_PIXELS
         )
@@ -106,6 +110,11 @@ def _company() -> tuple[str, bytes | None]:
             logo = _logo(settings.logo.name)
         except UNREADABLE as error:
             _unreadable("logo", error)
+        except ValidationError as error:
+            if error.code != photos.BUSY:
+                raise
+            # Serveur occupé : le rapport sort sans logo ; le suivant réessaiera.
+            logger.warning("Rapport PDF : serveur occupé, logo laissé de côté cette fois.")
     return settings.company_name, logo
 
 

@@ -124,7 +124,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
 
     # Visible dans la vue de suivi, filtrée par état et par référence.
     office.locator(".site-nav").get_by_role("link", name="Suivi", exact=True).click()
-    _checked(office, "Suivi des interventions")
+    _checked(office, "Suivi")
     office.get_by_label(_label("État")).select_option("facturee")
     office.get_by_label(_label("Rechercher")).fill(reference)
     office.get_by_role("button", name="Filtrer").click()
@@ -185,7 +185,7 @@ def test_every_new_office_screen(page: Page, screen: str):
     for name in ("À facturer", "À reprogrammer"):
         _tile(page, name)
     page.goto(f"{BASE_URL}/suivi/")
-    _checked(page, "Suivi des interventions")
+    _checked(page, "Suivi")
     page.goto(f"{BASE_URL}/suivi/?du=31.02.2026")
     expect(page.get_by_role("alert")).to_contain_text("corrigez le filtre signalé")
     _accessible(page)

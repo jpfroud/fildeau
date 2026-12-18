@@ -18,25 +18,11 @@ from apps.core.working_hours import absences_tracked, company_hours
 
 from . import planning
 from .absences import in_force
-from .appointments import WEEKDAYS, Appointment, long_date
+from .appointments import MONTHS, WEEKDAYS, Appointment, long_date
 from .availability import DayAbsence, DayHours, DayWork, Line, lines_for
 from .colors import Marker, markers
 from .models import IN_PLANNING, Assignment, Intervention
 
-MONTHS = (
-    "janvier",
-    "février",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-)
 SHORT_WEEKDAYS = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
 # Repères montrés dans une case du mois ; au-delà, « +N » (FR-003).
 MAX_CHIPS = 4

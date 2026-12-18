@@ -2,6 +2,12 @@
 {% block title %}Accès refusé{% endblock %}
 {% block content %}
   <h1>Accès refusé</h1>
-  <p>Vous n'avez pas accès à cette page.</p>
-  <p><a href="{% url 'home' %}">Retour à l'accueil</a></p>
+  {# Pages d'erreur en carte, comme les autres écrans (D-133). #}
+  <div class="card notice-card">
+    <span class="row-icon i-lock" aria-hidden="true"></span>
+    <div>
+      <p>Vous n'avez pas accès à cette page.</p>
+      <p><a class="button secondary i-home" href="{% url 'home' %}">Retour à l'accueil</a></p>
+    </div>
+  </div>
 {% endblock %}

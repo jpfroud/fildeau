@@ -41,8 +41,12 @@ def home(request):
     monday = planning.monday_of(today)
     context = {"today": today}
     if user.is_office:
-        context["summary"] = planning.summary(interventions=interventions_visible_to(user))
+        # Tableau de bord (M4, D-131) : chiffres réels, planning des équipes, urgentes, du jour.
+        visible = interventions_visible_to(user)
+        context["summary"] = planning.summary(interventions=visible)
         context["week"] = planning.office_week(monday)
+        context["urgent"] = planning.urgent_open(visible, today=today)
+        context["today_lines"] = planning.today_interventions(visible, today=today)
     elif user.allows("field"):
         # Intervenant du terrain : son planning, comme sur /mes-interventions/ (D-035), et ses
         # chiffres du jour (maquette de l'accueil du téléphone) : jamais de prix (FR-004).

@@ -2,7 +2,12 @@
 {% block title %}Planning{% endblock %}
 {% block content %}
   <h1>Planning</h1>
-  {% include "interventions/planning/_tabs.html" %}
-  <p class="actions"><a class="button secondary" href="{% url 'planning:to_plan' %}">À planifier</a></p>
-  {% include "interventions/planning/_week.html" %}
+  {# Les vues du planning et « À planifier » sur une ligne ; la semaine dans une carte, comme le planning des équipes du tableau de bord (M4, D-130). #}
+  <div class="planning-bar">
+    {% include "interventions/planning/_tabs.html" %}
+    <a class="button secondary" href="{% url 'planning:to_plan' %}">À planifier</a>
+  </div>
+  <div class="card planning-card">
+    {% include "interventions/planning/_week.html" %}
+  </div>
 {% endblock %}

@@ -1,0 +1,21 @@
+# Exceptions de Trivy pour l'image de l'application (docs/security/controls.md, « Exceptions »).
+# Passé avec --ignorefile au seul contrôle bloquant de l'image (job build de la CI : PR, main et
+# scan de nuit de la version en service). Chaque entrée est une exception approuvée par JP : une
+# seule faille, les seuls paquets signalés, une date d'expiration. À cette date (00:00 UTC),
+# Trivy ne l'applique plus et la faille bloque de nouveau la CI et le scan de nuit, jusqu'au
+# réexamen. Rien d'autre n'est ignoré : pas de --ignore-unfixed, gravités inchangées.
+# L'étape « Exceptions de Trivy : correctif publié ? » de la CI signale un correctif publié pour
+# une faille ignorée (marche à suivre : docs/operations/runbook.md).
+vulnerabilities:
+  # EXC-02 (D-135) : glibc, MB_CUR_MAX vaut 1 pour le jeu de caractères CP1255.
+  - id: CVE-2026-146838
+    purls:
+      - pkg:deb/debian/libc6
+    expired_at: 2027-01-17
+    statement: >-
+      EXC-02 (D-135). Raison : aucun correctif pour Debian 13 (glibc 2.41, classée mineure par
+      Debian, sans avis de sécurité ; corrigée seulement dans unstable). Faille atteinte
+      seulement dans une locale en CP1255 (yi_US). Mitigation : l'image n'a que la locale
+      C.UTF-8 ; modules gconv CP1255 et CP1258 retirés (Dockerfile, étape runtime), vérifié
+      par le test de fumée. Responsable : JP. Approuvée par JP le 18.12.2026. Expire le
+      17.01.2027, puis réexamen.

@@ -27,16 +27,16 @@ OFFICE_LINKS = (
     "billing:tracking",
     "directory:index",
 )
-DIRECTION_LINKS = ("accounts:list", "site_settings")
+DIRECTION_LINKS = ("site_settings",)
 # Menu final (maquette du menu, D-144) : rubriques et libellés dans l'ordre de la maquette ;
-# « Employés » mène aux comptes pour la Direction, à sa page « bientôt » pour le Bureau.
+# « Employés » mène à la page des employés pour tout le bureau (lot F4, D-180).
 OFFICE_MENU = (
     ("home", "Tableau de bord"),
     ("intake:inbox", "Bons régie / Demandes"),
     ("billing:tracking", "Interventions"),
     ("soon:chantiers", "Chantiers"),
     ("planning:month", "Planning"),
-    ("soon:employes", "Employés"),
+    ("staff:list", "Employés"),
     ("soon:geolocalisation", "Géolocalisation"),
     ("soon:discussions", "Groupes de discussion"),
     ("soon:tableaux", "Tableaux"),
@@ -86,7 +86,14 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         reverse("soon:chantiers"),
         reverse("accounts:profile"),
     }
-    office_only = ("soon:employes", "soon:geolocalisation", "soon:tableaux", "soon:heures")
+    office_only = (
+        "staff:list",
+        "staff:leave",
+        "accounts:list",
+        "soon:geolocalisation",
+        "soon:tableaux",
+        "soon:heures",
+    )
     for name in OFFICE_LINKS + DIRECTION_LINKS + office_only:
         assert f'href="{reverse(name)}"' not in page, name
         assert f'action="{reverse(name)}"' not in page, name
@@ -117,12 +124,13 @@ def test_office_menu_follows_the_final_menu_order(login_client, bureau):
 
 
 @pytest.mark.django_db
-def test_direction_menu_adds_accounts_and_settings(login_client, direction):
+def test_direction_menu_adds_the_settings(login_client, direction):
     nav = _nav(login_client(direction).get(reverse("home")).content.decode())
-    menu = [name if name != "soon:employes" else "accounts:list" for name, _ in OFFICE_MENU]
+    menu = [name for name, _ in OFFICE_MENU]
     positions = [nav.index(f'href="{reverse(name)}"') for name in [*menu, "site_settings"]]
     assert positions == sorted(positions)
-    assert f'href="{reverse("soon:employes")}"' not in nav
+    # L'ancienne liste des comptes renvoie vers « Employés » : le menu n'y mène plus.
+    assert f'href="{reverse("accounts:list")}"' not in nav
     assert ">Employés<" in nav and ">Paramètres<" in nav
 
 

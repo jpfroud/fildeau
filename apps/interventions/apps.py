@@ -8,13 +8,10 @@ class InterventionsConfig(AppConfig):
     verbose_name = "Interventions"
 
     def ready(self):
-        # Le répertoire affiche l'historique des demandes sans dépendre de cette app.
-        from apps.accounts import presence
+        # Le répertoire affiche l'historique des demandes sans dépendre de cette app. L'état du
+        # jour de la page « Employés » est calculé par l'app des employés (lot F4, revue R1).
         from apps.directory import history
 
-        from .absences import away_on
         from .history import place_history
 
         history.register(place_history)
-        # La page « Employés » montre qui est absent aujourd'hui (D-141), de même.
-        presence.register(away_on)

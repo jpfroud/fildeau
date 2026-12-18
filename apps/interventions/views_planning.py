@@ -132,11 +132,16 @@ def absence_list(request):
 @office
 @require_POST
 def absence_remove(request, absence_id):
-    """Retire une absence (FR-014) : elle reste en base, marquée retirée et journalisée."""
+    """Retire une absence (FR-014) : elle reste en base, marquée retirée et journalisée.
+    L'absence d'un congé accepté se retire par le congé (garde du lot F4) : message."""
     try:
         removed = absences.remove_absence(absence_id, actor=request.user)
     except Absence.DoesNotExist:
         raise Http404 from None
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+        return redirect("planning:absences")
     if removed:
         messages.success(request, "Absence retirée.")
     else:

@@ -25,24 +25,11 @@ SOON = {
         "au bureau comme sur le téléphone.",
         "chantiers",
     ),
-    "employes": Soon(
-        "Employés",
-        "i-users",
-        "La liste des employés, avec leurs congés, leurs absences et leurs heures, "
-        "et la fiche de chacun.",
-        "employees",
-    ),
     "heures": Soon(
         "Heures",
         "i-clock",
         "Les heures de chacun : journée de 8 h, pause, heures supplémentaires et validation "
         "chaque semaine.",
-        "employees",
-    ),
-    "conges": Soon(
-        "Congés / Vacances",
-        "i-plane",
-        "Les demandes de congés et de vacances, leur validation et le solde de chacun.",
         "employees",
     ),
     "geolocalisation": Soon(
@@ -100,6 +87,7 @@ TABS = {
     "settings": (
         Tab("site_settings", "Entreprise"),
         Tab("working_hours", "Horaires"),
+        Tab("staff:holidays", "Jours fériés"),
         Tab("intake:mailbox", "Bons régie"),
     ),
 }
@@ -131,6 +119,13 @@ EXACT = {
     "accounts:password_change": "profile",
     "field:planning": "planning",
     "field:week": "planning",
+    # Lot F4 (spec 010) : « Mes congés » est dans « Profil », les jours fériés dans Paramètres.
+    "staff:my_leave": "profile",
+    "staff:my_leave_new": "profile",
+    "staff:my_leave_cancel": "profile",
+    "staff:holidays": "settings",
+    "staff:closure_add": "settings",
+    "staff:closure_remove": "settings",
 }
 PREFIXES = (
     ("directory:", "requests"),
@@ -138,6 +133,7 @@ PREFIXES = (
     ("interventions:", "interventions"),
     ("planning:", "planning"),
     ("accounts:", "employees"),
+    ("staff:", "employees"),
     ("field:", "home"),
 )
 

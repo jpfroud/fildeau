@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from apps.core.working_hours import company_hours
 
+from . import closures
 from .access import interventions_assigned_to, worker_note
 from .appointments import (
     MONTHS,
@@ -293,10 +294,19 @@ class OfficeWeek:
     days: list[date] = field(init=False)
     # Jours en colonnes : ceux où l'entreprise est ouverte, et tout jour avec un rendez-vous.
     shown: list[date] = field(init=False)
+    # Jours fériés observés et fermetures de la semaine (lot F4) ; connus si le canton est choisi.
+    holidays: dict[date, str] = field(default_factory=dict)
+    holidays_known: bool = True
 
     def __post_init__(self):
         self.days = [self.monday + timedelta(days=n) for n in range(7)]
         self.shown = list(self.days)
+
+    @property
+    def headers(self) -> list[tuple[date, str]]:
+        """Colonnes : chaque jour montré et, s'il est fermé, le nom du jour férié ou de la
+        fermeture (en-tête « Fermé · nom »)."""
+        return [(day, self.holidays.get(day, "")) for day in self.shown]
 
     @property
     def previous(self) -> date:
@@ -375,6 +385,8 @@ def office_week(
     opened = open_weekdays()
     busy = {cell.day for row in week.rows for cell in row.cells if cell}
     week.shown = [day for day in week.days if day.weekday() in opened or day in busy]
+    closed = closures.closed_days(week.days[0], week.days[-1])
+    week.holidays, week.holidays_known = closed.days, closed.known
     for row in week.rows:
         row.bars = _bars(row.cells, week.shown, lane_px)
     return week

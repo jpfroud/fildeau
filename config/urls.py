@@ -19,6 +19,8 @@ urlpatterns = [
     path("interventions/", include("apps.interventions.urls")),
     path("mes-interventions/", include("apps.interventions.urls_field")),
     path("pieces-jointes/", include("apps.interventions.urls_attachments")),
+    # Employés, congés et jours fériés (spec 010) : /employes/…, /conges/…, /profil/conges/…
+    path("", include("apps.staff.urls")),
     # Exports de L5 : /exports/liste.xlsx, /exports/liste.csv, /interventions/<numéro>/rapport.pdf
     path("", include("apps.exports.urls")),
     # Bons reçus (spec 009) : /bons/… et l'état de la relève, /reglages/bons/

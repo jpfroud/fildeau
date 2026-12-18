@@ -62,7 +62,7 @@ def test_a_page_is_only_served_by_its_own_view(bureau):
     request = RequestFactory().get("/")
     request.user = bureau
     with pytest.raises(Http404):
-        views.coming_soon(request, slug="employes")
+        views.coming_soon(request, slug="heures")
     with pytest.raises(Http404):
         views.coming_soon_office(request, slug="chantiers")
     with pytest.raises(Http404):
@@ -87,7 +87,16 @@ class _Match:
         ("interventions:detail", "interventions"),
         ("planning:week", "planning"),
         ("accounts:list", "employees"),
+        ("accounts:detail", "employees"),
+        ("staff:list", "employees"),
+        ("staff:leave", "employees"),
+        ("staff:employee_leave", "employees"),
         ("accounts:profile", "profile"),
+        # « Mes congés » relève du profil ; les jours fériés, des paramètres (lot F4).
+        ("staff:my_leave", "profile"),
+        ("staff:my_leave_new", "profile"),
+        ("staff:holidays", "settings"),
+        ("staff:closure_add", "settings"),
         ("soon:heures", "employees"),
         ("soon:chantiers", "chantiers"),
         ("soon:notifications", ""),

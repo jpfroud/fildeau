@@ -113,9 +113,9 @@ def test_account_list_shows_states_without_one_query_per_account(
     login_client, direction, make_user, enroll
 ):
     client = login_client(direction)
-    client.get("/comptes/")
+    client.get("/employes/")
     with CaptureQueriesContext(connection) as few:
-        client.get("/comptes/")
+        client.get("/employes/")
     for index in range(4):
         user = make_user(f"bureau.{index}", role="bureau")
         if index % 2:
@@ -123,7 +123,7 @@ def test_account_list_shows_states_without_one_query_per_account(
         else:
             TwoFactor.objects.create(user=user, deadline=timezone.now() + timedelta(days=2))
     with CaptureQueriesContext(connection) as many:
-        content = client.get("/comptes/").content.decode()
+        content = client.get("/employes/").content.decode()
     assert len(many) == len(few)
     assert "double authentification activée" in content
     assert "double authentification à activer avant le" in content

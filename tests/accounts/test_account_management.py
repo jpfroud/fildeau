@@ -59,7 +59,9 @@ def test_account_actions_are_refused_to_the_office(bureau, technicien, login_cli
 
 
 def test_direction_sees_the_account_list(direction, technicien, login_client):
-    response = login_client(direction).get("/comptes/")
+    # L'ancienne liste des comptes est devenue la page « Employés » (lot F4, D-180).
+    response = login_client(direction).get("/comptes/", follow=True)
+    assert response.redirect_chain == [("/employes/", 302)]
     assert response.status_code == 200
     content = response.content.decode()
     assert "technicien.test" in content
@@ -71,6 +73,9 @@ def test_create_technician_with_provisional_password(direction, login_client):
     response = _create(login_client(direction))
     assert response.status_code == 302
     created = User.objects.get(username="nouveau.tech")
+    # Sa fiche d'employé est créée avec le compte ; on la complète ensuite (lot F4).
+    assert response.url == f"/employes/{created.pk}/"
+    assert created.employee.activity_rate == 100
     assert created.role == "technicien"
     assert created.is_field_worker is True
     assert created.must_change_password is True

@@ -745,7 +745,8 @@ class WorkerColor(models.Model):
     """Couleur d'un intervenant dans le planning (FR-009, D-073), à part de son compte.
 
     Attribuée à la première lecture d'un planning qui le montre (``colors.colors_for``), puis
-    gardée. L'application ne la change jamais (choix manuel par la Direction : backlog).
+    gardée. Seule la Direction la change, depuis la fiche de l'employé (``colors.choose_color``,
+    lot F4).
     """
 
     worker = models.OneToOneField(

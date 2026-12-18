@@ -7,10 +7,12 @@ jamais par simple absence de rendez-vous (consigne de JP). Étapes, dans l'ordre
 
 1. lignes d'absence (moment, motif), puis d'intervention (horaire, numéro) ; un intervenant
    désactivé ou qui n'intervient plus sur le terrain s'arrête là (R2) ;
-2. horaires non saisis : « Rien de planifié » s'il n'a aucune ligne ;
+2. jour férié observé ou fermeture de l'entreprise (lot F4, ``closures``) : « Fermé · nom »
+   s'il n'a aucune ligne (une urgence ce jour-là reste montrée), jamais « Disponible » ;
+   horaires non saisis : « Rien de planifié » s'il n'a aucune ligne ;
 3. jour fermé : « Hors horaires » s'il n'a aucune ligne ;
-4. absences non confirmées, ou intervention sans heure précise : « Rien de planifié » s'il
-   n'a aucune ligne ;
+4. absences non confirmées, jours fériés pas encore connus (canton non choisi, lot F4), ou
+   intervention sans heure précise : « Rien de planifié » s'il n'a aucune ligne ;
 5. plages libres = plages du jour − interventions − absences, avec la règle prudente (R1) :
    une absence du matin retire [0 h, 12 h) et toute la plage du matin, une absence de
    l'après-midi [12 h, 24 h) et toute la plage de l'après-midi, la journée retire tout.
@@ -32,6 +34,7 @@ CLOSED = "closed"
 UNSPECIFIED = "heure non précisée"
 NOTHING_PLANNED = "Rien de planifié"
 OUT_OF_HOURS = "Hors horaires"
+CLOSED_DAY = "Fermé"
 NO_FREE_RANGE = "Aucune plage libre"
 ABSENT_WHEN = {
     AppointmentSlot.JOURNEE: "Absent",
@@ -130,14 +133,21 @@ def lines_for(
     hours: DayHours | None,
     tracked: bool,
     note: str = "",
+    closed_label: str = "",
 ) -> list[Line]:
-    """État d'un intervenant pour un jour ; ``hours`` vaut None tant qu'ils ne sont pas saisis."""
+    """État d'un intervenant pour un jour ; ``hours`` vaut None tant qu'ils ne sont pas saisis.
+
+    ``tracked`` : absences confirmées et jours fériés connus ; ``closed_label`` : nom du jour
+    férié observé ou de la fermeture de ce jour (vide : jour ordinaire).
+    """
     absences = sorted(absences, key=lambda absence: PERIOD_ORDER.index(absence.period))
     works = sorted(works, key=lambda work: (work.start, work.end, work.number))
     lines = [_absence_line(absence) for absence in absences]
     lines += [_work_line(work) for work in works]
     if note:
         return lines
+    if closed_label:
+        return lines or [Line(CLOSED, f"{CLOSED_DAY} · {closed_label}")]
     if hours is None:
         return lines or [Line(NOTHING, NOTHING_PLANNED)]
     if hours.closed:

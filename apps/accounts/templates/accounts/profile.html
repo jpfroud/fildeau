@@ -12,6 +12,8 @@
       </div>
     </div>
     <ul class="rows rows--links">
+      {# Lot F4 (D-189) : ses congés, son solde et ses demandes ; pour tout le monde. #}
+      <li><a class="row-link i-plane" href="{% url 'staff:my_leave' %}">Mes congés</a></li>
       <li><a class="row-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></li>
       <li><a class="row-link i-shield" href="{% url 'accounts:two_factor' %}">Double authentification<span class="hint">{{ two_factor_state.label|capfirst }}</span></a></li>
     </ul>

@@ -158,6 +158,8 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     _login(page, "direction.demo", DEMO_PASSWORD)
     menu(page).get_by_role("link", name="Employés", exact=True).click()
     page.locator("a.person", has_text=username).click()
+    # La fiche de l'employé (lot F4) mène à son compte et à ses accès.
+    page.get_by_role("link", name="Compte et accès").click()
     expect(page.get_by_text("Activée", exact=True)).to_be_visible()
     page.get_by_role("link", name="Réinitialiser la double authentification").click()
     _accessible(page)

@@ -1,0 +1,223 @@
+# Feature Specification: Employés, congés et jours fériés
+
+**Feature Branch**: `f4-employes-conges` (lot F4 du programme complet ; dossier `specs/010-employes-conges/`)
+
+**Created**: 2026-12-18
+
+**Status**: Spécifiée et planifiée ; construite sur la branche du lot (état réel : « Suites », en fin de document).
+
+**Input**: Lot F4 du programme (`docs/plans/backlog.md`, section « F4 — Employés, congés et jours fériés ») : fiche de chaque employé, couleur de planning choisie par la Direction, droits annuels, demandes de congé et leur décision, jours fériés du canton choisi et fermetures, solde annuel avec demi-journées et fériés, effacement des absences anciennes selon la durée réglée par la Direction (rien n'est effacé tant qu'elle ne l'a pas fixée, D-075). Besoins B-43 (congés et absences) et B-52 (fiche employé). Écrans : « Employés » (maquette s1-16, la référence), « Fiche détaillée d'un employé » (s1-14, en plus simple), « Profil » (mes congés).
+
+Contexte : depuis 002, le bureau saisit les absences des intervenants dans le planning ; depuis C1, la page « Employés » (liste des comptes, style s1-16) existe pour la Direction à l'adresse des comptes ; « Employés » et « Congés » étaient des pages « Bientôt » pour le Bureau (D-144). Décisions de ce lot : D-180 à D-189 (`docs/project/decisions.md`), qui complètent D-073, D-075, D-098, D-099 et D-100. Vocabulaire : « employé » = toute personne qui a un compte (Direction, Bureau, Technicien) ; « intervenant » = un employé qui apparaît au planning (technicien ou compte coché « intervenant ») ; « congé » au sens large = une demande de type « Vacances » ou « Congé ».
+
+## Clarifications
+
+### Session 2026-12-18
+
+Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans attendre de réponse. Chaque choix ci-dessous est consigné comme décision « à valider au premier usage ».
+
+- Q: Où vivent les fiches et que devient « Comptes » ? → A: Une nouvelle application `staff`, au-dessus du planning : une fiche par compte, créée par la migration pour chaque compte existant (sans rien modifier ni supprimer), puis à chaque création de compte. « Employés » (`/employes/`) remplace « Comptes » : la Direction y fait tout, le Bureau consulte ; `/comptes/` renvoie vers `/employes/` ; les actions sur le compte (rôle, mot de passe, sessions, double authentification, désactivation) restent sur la page « Compte et accès » de chaque employé (D-180).
+- Q: Que contient la fiche ? → A: Fonction (60 caractères), téléphone professionnel, date d'entrée, taux d'activité (5 à 100 %, par pas de 5), photo facultative. La photo n'est ajoutée qu'avec l'accord de la personne (case à cocher obligatoire, au journal) ; elle est réduite et enregistrée sans ses métadonnées (lieu, appareil), montrée seulement aux comptes du bureau et à la personne elle-même, et effacée la nuit qui suit la désactivation du compte. L'état du jour est calculé : Désactivé, En congé, Absent, En intervention, Férié, Fermé, En poste (D-181).
+- Q: Qui choisit la couleur de planning ? → A: La Direction, sur la fiche d'un intervenant, parmi les 12 couleurs du planning ; une couleur déjà prise reste possible, avec un avertissement ; au journal. Sans choix, l'attribution automatique de 002 continue (D-182, remplace « jamais changée » de D-073).
+- Q: Qui demande un congé, et comment ? → A: Chaque employé, pour lui seul, depuis « Mes congés » (dans « Profil ») : type (« Vacances » ou « Congé »), premier et dernier jour, moment (Journée, Matin, Après-midi : il vaut chaque jour, comme une absence du planning), remarque facultative (200 caractères, jamais de motif de santé). Premier jour pas dans le passé ; pas de chevauchement avec ses autres demandes en attente ou acceptées ; il peut annuler une demande encore en attente (D-183).
+- Q: Que fait la Direction ? → A: Elle accepte, ou refuse avec un motif facultatif, depuis « Congés / Vacances » ; elle peut retirer un congé accepté (l'absence quitte le planning) ; elle peut saisir directement des vacances ou un congé pour un employé depuis sa fiche (acceptés d'emblée, y compris pour elle-même). Acceptée, la demande d'un intervenant devient une absence « Congé » du planning (002), avec les alertes des rendez-vous déjà prévus ; si une absence du planning couvre déjà ces jours, l'acceptation est refusée avec un message et la demande reste en attente. Le Bureau voit les demandes, sans décider (D-183).
+- Q: Comment le solde est-il calculé ? → A: Par année civile. Droit annuel (en jours, demi-journées admises) et report éventuel (positif ou négatif), saisis par la Direction. Jours pris = jours du lundi au vendredi des « Vacances » acceptées de l'année, hors jours fériés observés et fermetures (matin ou après-midi = 0,5 par jour) ; une demande à cheval sur deux années compte dans chacune pour ses jours. Restant = droit + report − pris ; les demandes en attente sont montrées à part ; un « Congé » ne compte pas dans le solde. Aucun calcul de droit légal ni de salaire ; le taux d'activité n'est qu'une information (D-184).
+- Q: Quels jours fériés ? → A: Ceux du canton choisi par la Direction dans Paramètres, « Jours fériés et fermetures » : les jours fériés officiels des 26 cantons (dates fixes et dates liées à Pâques, calculées). Elle décoche ceux que l'entreprise travaille et ajoute ses fermetures (premier et dernier jour, libellé). Au planning, un jour férié ou une fermeture est « Fermé » avec son nom, jamais « Disponible » ; on peut y planifier (une urgence reste possible), avec une alerte. Tant que le canton n'est pas choisi, aucun jour férié n'est connu : le planning ne dit « Disponible » pour personne et explique pourquoi, comme pour les horaires (D-077) (D-185).
+- Q: Quand efface-t-on les absences anciennes ? → A: La Direction choisit la durée de conservation (2, 3, 5 ou 10 ans après le dernier jour) ; tant qu'elle n'a pas choisi, rien n'est effacé (D-075). Chaque nuit, la purge existante efface les absences du planning, les demandes de congé et les droits annuels dont la durée est écoulée, et note les nombres au journal (D-186).
+- Q: Quels écrans ? → A: La liste « Employés » quasi identique à s1-16 (recherche, ajout, une ligne par employé avec photo ou initiales, fonction et état, tuiles Planning, Heures, Congés / Vacances, Absences ; « Heures » mène à la page « Bientôt » jusqu'à F6). La fiche d'un employé d'après s1-14, en plus simple (le client l'a jugée trop chargée) : un en-tête (photo, nom, fonction, téléphone, état, taux d'activité, entrée en fonction) puis des tuiles, une page par tuile. « Congés / Vacances » : les demandes à décider, les congés à venir et les soldes de l'année (D-187).
+- Q: Et les notifications ? → A: Elles arrivent avec F2. Un seul point d'appel documenté, `apps.staff.notify.notify_leave_decision`, appelé après l'enregistrement de chaque demande, décision, annulation ou retrait ; il ne fait rien d'ici là. Aucun système de notification dans ce lot (D-188).
+- Q: « Mes congés » sur le téléphone ? → A: Les pages et leurs tests sont prêts dans ce lot (`/profil/conges/`) ; le lien dans « Profil » et la finition au téléphone viennent après la fusion de la partie C2 du look, sur signal de la session parente (D-189).
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - La Direction tient la liste des employés et leurs fiches (Priority: P1)
+
+La Direction ouvre « Employés » : elle cherche un employé, voit sa fonction et son état du jour, en ajoute un. Elle ouvre une fiche : en-tête avec photo, fonction, téléphone, état, taux d'activité et date d'entrée, puis les tuiles Planning, Heures, Congés / Vacances, Absences. Elle modifie la fiche (et la couleur de planning d'un intervenant), ajoute ou retire une photo avec l'accord de la personne. Le Bureau voit la même liste et les mêmes fiches, sans rien modifier.
+
+**Why this priority**: c'est la porte d'entrée du lot (B-52) et la page de référence du client (« Voilà exactement »).
+
+**Independent Test**: sur une instance locale fictive, la Direction ouvre `/employes/`, cherche, ouvre une fiche, la modifie ; le Bureau voit les pages sans les boutons de modification et reçoit 403 sur les envois ; un technicien reçoit 403.
+
+**Acceptance Scenarios**:
+
+1. **Given** des comptes existants avant la mise en ligne, **When** la migration passe, **Then** chaque compte a exactement une fiche vide (taux 100 %), et aucun compte n'est modifié.
+2. **Given** la Direction sur `/employes/`, **When** elle cherche « mart », **Then** seuls les employés dont le prénom, le nom, l'identifiant ou la fonction contient « mart » restent ; chaque ligne montre photo ou initiales, nom, fonction (ou rôle) et état du jour.
+3. **Given** la fiche d'un intervenant, **When** la Direction choisit « Vert » comme couleur de planning, **Then** le planning le montre en vert, l'avertissement dit si un autre intervenant l'a déjà, et le changement est au journal.
+4. **Given** la page de modification, **When** la Direction envoie une photo sans cocher l'accord, **Then** rien n'est enregistré et le champ dit pourquoi ; **When** elle coche l'accord, **Then** la photo réduite remplace l'initiale, l'ancienne est effacée, et l'ajout est au journal.
+5. **Given** le Bureau, **When** il ouvre une fiche, **Then** il voit l'en-tête et les tuiles, sans « Modifier la fiche » ni « Compte et accès » ; un envoi vers une adresse de modification répond 403.
+6. **Given** un employé désactivé avec une photo, **When** la purge de la nuit passe, **Then** sa photo est effacée.
+
+---
+
+### User Story 2 - Demander un congé, le décider, le voir au planning (Priority: P1)
+
+Un employé demande des vacances depuis « Mes congés ». La Direction voit la demande dans « Congés / Vacances » et l'accepte : pour un intervenant, une absence « Congé » apparaît au planning ; l'employé voit sa demande acceptée. Elle peut aussi refuser (motif facultatif), retirer un congé accepté, ou saisir directement un congé depuis la fiche d'un employé.
+
+**Why this priority**: c'est le besoin B-43 du client (« les ouvriers peuvent faire des demandes ») et le critère d'acceptation du lot.
+
+**Independent Test**: un technicien fictif demande 3 jours ; la Direction accepte ; l'absence est au planning ces jours-là ; le technicien ne voit que ses demandes (403 sur les pages du bureau, 404 sur la demande d'un autre).
+
+**Acceptance Scenarios**:
+
+1. **Given** un technicien dans « Mes congés », **When** il demande des vacances du lundi au mercredi suivants, **Then** la demande est « En attente », compte 3 jours, et la Direction est appelée par `notify_leave_decision`.
+2. **Given** une demande en attente d'un intervenant, **When** la Direction l'accepte, **Then** une absence « Congé » du même moment couvre ces jours au planning, les rendez-vous déjà prévus ces jours-là sont signalés, et la demande est « Acceptée ».
+3. **Given** une demande en attente, **When** la Direction la refuse avec « Période chargée », **Then** la demande est « Refusée » avec ce motif, visible par l'employé.
+4. **Given** une absence du planning qui couvre déjà un des jours, **When** la Direction accepte, **Then** l'acceptation est refusée avec un message clair et la demande reste en attente.
+5. **Given** un congé accepté, **When** la Direction le retire, **Then** l'absence quitte le planning et la demande est « Retirée ».
+6. **Given** un technicien, **When** il ouvre `/conges/`, `/employes/` ou la fiche d'un autre, **Then** il reçoit 403 ; **When** il tente d'annuler la demande d'un autre, **Then** il reçoit 404.
+7. **Given** deux personnes de la Direction qui décident la même demande en même temps, **When** les deux envois arrivent, **Then** une seule décision est enregistrée et l'autre reçoit « déjà décidée ».
+
+---
+
+### User Story 3 - Jours fériés et fermetures (Priority: P1)
+
+Dans Paramètres, « Jours fériés et fermetures », la Direction choisit le canton (Genève) : la liste de l'année s'affiche avec les dates. Elle décoche un jour que l'entreprise travaille et ajoute une fermeture entre Noël et Nouvel An. Au planning, ces jours sont « Fermé » avec leur nom, jamais « Disponible ».
+
+**Why this priority**: sans jours fériés, le planning dit « Disponible » un jour férié, ce qui est faux (critère du lot).
+
+**Independent Test**: choisir Genève ; le jour, le mois et la semaine de l'Ascension 2027 montrent « Fermé · Ascension » ; une fermeture du 24 au 31 décembre est « Fermé » ; planifier le 6 mai 2027 affiche une alerte sans bloquer.
+
+**Acceptance Scenarios**:
+
+1. **Given** aucun canton choisi, **When** le bureau ouvre le planning d'un jour, **Then** il ne lit « Disponible » pour personne, et un avis dit que la Direction doit choisir le canton.
+2. **Given** le canton de Genève, **When** la page montre 2026, **Then** elle liste les 9 jours fériés genevois avec leurs dates (dont Jeûne genevois le jeudi 10 septembre 2026 et Restauration de la République le 31 décembre).
+3. **Given** le lundi de Pentecôte décoché, **When** on ouvre ce jour au planning, **Then** il n'est pas fermé (jour ouvré ordinaire) et il compte dans les congés pris.
+4. **Given** une fermeture, **When** on planifie un rendez-vous ce jour-là, **Then** le rendez-vous est enregistré et une alerte rappelle la fermeture.
+
+---
+
+### User Story 4 - Solde annuel des vacances (Priority: P2)
+
+La Direction saisit le droit annuel et le report de chaque employé. La fiche (tuile Congés / Vacances), la page « Congés / Vacances » et « Mes congés » montrent le droit, les jours pris, les jours en attente et le restant.
+
+**Why this priority**: c'est l'information demandée par la maquette secondaire ; elle suppose les demandes (US2) et les jours fériés (US3).
+
+**Independent Test**: droit 25, report 2,5 ; vacances acceptées du lundi au vendredi de la semaine de l'Ascension (5 jours ouvrés dont 1 férié) et un matin seul : pris 4,5, restant 23.
+
+**Acceptance Scenarios**:
+
+1. **Given** aucun droit saisi pour l'année, **When** l'employé ouvre « Mes congés », **Then** il lit « Droit annuel pas encore saisi » et les jours pris.
+2. **Given** des vacances du 28 décembre au 8 janvier, **When** on lit les soldes, **Then** les jours de décembre comptent dans la première année et ceux de janvier dans la suivante, hors fériés et fermetures.
+3. **Given** un « Congé » accepté, **When** on lit le solde, **Then** il ne change pas.
+
+---
+
+### User Story 5 - Effacer les absences anciennes (Priority: P2)
+
+La Direction choisit la durée de conservation des absences et des congés. Chaque nuit, ce qui est terminé depuis plus longtemps est effacé ; tant qu'elle n'a pas choisi, rien ne l'est.
+
+**Why this priority**: obligation de protection des données (nLPD, D-075), sans urgence tant que la durée n'est pas choisie.
+
+**Independent Test**: durée 2 ans ; une absence terminée il y a 3 ans et sa demande de congé sont effacées par `purge_expired` ; une absence d'il y a un an reste ; sans durée choisie, rien n'est effacé.
+
+**Acceptance Scenarios**:
+
+1. **Given** aucune durée choisie, **When** la purge passe, **Then** aucune absence, demande ni droit n'est effacé.
+2. **Given** 3 ans choisis, **When** la purge passe, **Then** les absences, demandes et droits annuels terminés depuis plus de 3 ans (dernier jour, ou fin de l'année du droit) sont effacés, avec les nombres au journal.
+
+---
+
+### User Story 6 - « Mes congés » au téléphone (Priority: P3)
+
+Au téléphone, un employé ouvre « Mes congés » depuis « Profil », voit son solde et ses demandes, en fait une nouvelle ou annule une demande en attente.
+
+**Why this priority**: les pages servent dès ce lot (adresse directe et lien depuis la fiche) ; l'entrée dans « Profil » attend la partie C2 du look (D-189).
+
+**Independent Test**: au format téléphone (390 × 844), les pages `/profil/conges/` et `/profil/conges/nouvelle/` s'affichent sans défilement horizontal et passent axe.
+
+**Acceptance Scenarios**:
+
+1. **Given** un technicien au téléphone, **When** il envoie une demande valide, **Then** il revient à « Mes congés » avec la demande en attente en tête.
+
+---
+
+### Edge Cases
+
+- Demande dont tous les jours sont un week-end, un férié ou une fermeture : acceptée, elle compte 0 jour (le nombre de jours comptés est affiché avant l'envoi de la décision).
+- Décision tardive : accepter une demande dont le premier jour est passé reste possible (régularisation) ; l'absence est créée à ces dates.
+- Employé désactivé avec une demande en attente : la Direction peut la refuser ; l'accepter pour un intervenant désactivé est refusé avec le message du planning.
+- Un employé change de rôle : ses demandes et congés restent ; un congé accepté avant le changement garde son absence.
+- Absence liée à un congé retirée à la main dans le planning : le congé reste accepté ; « Retirer » dans « Congés / Vacances » ne la retire pas deux fois.
+- Canton changé : les jours fériés et les soldes sont recalculés ; les jours décochés gardent leur choix quand le nouveau canton les a aussi.
+- Fermeture ajoutée après des congés acceptés : ses jours ne comptent plus dans les congés pris.
+- Envoi double d'une demande : la seconde chevauche la première et est refusée.
+- Une demande d'un compte du bureau qui n'est pas intervenant : acceptée, elle compte dans le solde, sans absence au planning (il n'y figure pas).
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Fiches et liste « Employés » (US1)**
+
+- **FR-001**: Le système DOIT tenir une fiche par compte (fonction, téléphone professionnel, date d'entrée, taux d'activité de 5 à 100 % par pas de 5, photo facultative), créée par la migration pour chaque compte existant sans modifier aucune autre table, puis à la création de chaque compte ; une fiche manquante (compte créé par l'ancienne version pendant un déploiement) DOIT se lire comme une fiche vide et être créée à la première modification.
+- **FR-002**: `/employes/` DOIT lister les employés (actifs d'abord, puis désactivés) avec photo ou initiales, nom, fonction (sinon rôle) et état du jour, avec une recherche sur le prénom, le nom, l'identifiant et la fonction ; la Direction y DOIT trouver « Ajouter un employé ». L'adresse `/comptes/` DOIT renvoyer vers `/employes/`. Le Bureau DOIT voir les seuls employés actifs, sans identifiant, dernière connexion ni double authentification, et recevoir 404 sur la fiche, les congés, les absences et la photo d'un employé désactivé (revue : R2, R10).
+- **FR-003**: L'état du jour DOIT suivre cet ordre : Désactivé ; En congé (congé accepté ou absence « Congé » ce jour) ; Absent (autre absence) ; En intervention (rendez-vous ce jour, même un jour fermé : une urgence) ; Férié (jour férié observé) ou Fermé (fermeture, jour fermé selon les horaires) ; En poste.
+- **FR-004**: La fiche DOIT montrer un en-tête (photo ou initiales, nom, fonction, téléphone, état, taux d'activité, entrée en fonction) et quatre tuiles : Planning, Heures (page « Bientôt » jusqu'à F6), Congés / Vacances, Absences ; pour la Direction, les boutons « Modifier la fiche » et « Compte et accès ».
+- **FR-005**: Seule la Direction DOIT pouvoir modifier une fiche, choisir la couleur de planning d'un intervenant (12 couleurs, avertissement si déjà prise) et ajouter ou retirer une photo ; chaque changement DOIT être journalisé (sans la valeur du téléphone).
+- **FR-006**: Une photo DOIT exiger la case « La personne a donné son accord » ; elle DOIT être contrôlée comme les photos d'intervention (PNG, JPEG, WebP ; 20 Mo au plus), réduite à 512 pixels de côté et enregistrée en JPEG sans métadonnées ; servie seulement aux comptes du bureau et à la personne elle-même, avec un cache privé ; l'ancienne photo DOIT être effacée quand elle est remplacée ou retirée, et la photo d'un compte désactivé à la purge de la nuit.
+
+**Demandes de congé et décisions (US2)**
+
+- **FR-007**: Tout employé actif DOIT pouvoir demander pour lui-même des « Vacances » ou un « Congé » (premier et dernier jour, moment Journée, Matin ou Après-midi valant chaque jour, remarque de 200 caractères au plus) ; le premier jour NE DOIT pas être passé ; une demande NE DOIT pas chevaucher une autre de ses demandes en attente ou acceptées ; durée de 366 jours au plus.
+- **FR-008**: L'employé DOIT voir ses seules demandes (en attente, acceptées, refusées avec le motif, annulées, retirées) et pouvoir annuler une demande en attente ; une demande d'un autre NE DOIT jamais lui être montrée (404).
+- **FR-009**: La Direction DOIT pouvoir accepter ou refuser (motif facultatif de 200 caractères) une demande en attente, retirer un congé accepté et saisir directement un congé accepté pour un employé ; le Bureau DOIT voir les demandes sans pouvoir décider (403) ; la remarque d'une demande N'EST montrée qu'à la Direction et à l'employé.
+- **FR-010**: Accepter la demande d'un intervenant DOIT créer, dans la même transaction, une absence « Congé » du planning (002) aux mêmes jours et moment, avec les alertes des rendez-vous déjà prévus ; si le planning refuse l'absence (chevauchement, compte inactif), la demande DOIT rester en attente avec le message du planning ; retirer le congé DOIT retirer l'absence (si elle est encore là). Tant que le congé est accepté, le planning DOIT refuser de retirer cette absence, avec un message qui renvoie à « Congés / Vacances » (revue : R9).
+- **FR-011**: Une demande DOIT être décidée une seule fois (ligne verrouillée) ; une décision sur une demande déjà décidée DOIT être refusée avec un message, sans rien changer.
+- **FR-012**: Chaque demande, décision, annulation et retrait DOIT être journalisé, sans la remarque ni le motif, et DOIT appeler `notify_leave_decision` après l'enregistrement.
+
+**Jours fériés et fermetures (US3)**
+
+- **FR-013**: La Direction DOIT pouvoir choisir le canton dans Paramètres, « Jours fériés et fermetures » ; le système DOIT calculer les jours fériés officiels du canton pour toute année de 2000 à 2100 (dates fixes, dates liées à Pâques, Jeûne genevois, lundi du Jeûne, Näfelser Fahrt, report neuchâtelois du dimanche). La page DOIT montrer la liste de l'année avec ses dates et une phrase d'aide : vérifier la liste ; ajouter en fermeture un jour communal ou une demi-journée ; le report au lendemain d'un jour férié genevois tombant un dimanche (loi genevoise, art. 1 al. 2, réservé aux entreprises non soumises à la loi sur le travail) n'est pas appliqué (revue : R13).
+- **FR-014**: La Direction DOIT pouvoir décocher les jours fériés que l'entreprise travaille (choix par jour férié, valable chaque année) et ajouter ou retirer des fermetures (premier et dernier jour, libellé de 60 caractères) ; chaque changement au journal.
+- **FR-015**: Au planning (mois, semaine, jour), un jour férié observé ou une fermeture DOIT être « Fermé » avec son nom et JAMAIS « Disponible » ; tant que le canton n'est pas choisi, le planning NE DOIT dire « Disponible » pour personne et DOIT afficher, au mois, à la semaine et au jour, un avis qui dit qui règle cela et où, avec le lien « Choisir le canton » pour la Direction (revue : R3, R8).
+- **FR-016**: Planifier un rendez-vous un jour férié observé ou de fermeture DOIT rester possible et DOIT afficher une alerte.
+
+**Solde (US4)**
+
+- **FR-017**: La Direction DOIT pouvoir saisir pour chaque employé et chaque année un droit annuel (0 à 365 jours) et un report (−365 à 365), par demi-journées.
+- **FR-018**: Le solde d'une année DOIT valoir : droit + report − jours pris, où les jours pris comptent les jours du lundi au vendredi des « Vacances » acceptées dans l'année, hors jours fériés observés et fermetures, 1 par jour en Journée et 0,5 en Matin ou Après-midi ; les jours des demandes en attente DOIVENT être montrés à part ; un « Congé » NE DOIT pas compter. Le solde est calculé avec les jours fériés et fermetures actuels, ce que l'écran DOIT dire ; tant que le canton n'est pas choisi, un avis DOIT dire que les jours fériés ne sont pas encore déduits (revue : R11, R12).
+
+**Conservation (US5)**
+
+- **FR-019**: La Direction DOIT pouvoir choisir la durée de conservation (2, 3, 5 ou 10 ans) ; sans choix, rien NE DOIT être effacé.
+- **FR-020**: La purge de chaque nuit DOIT effacer les demandes de congé, les absences du planning (retirées ou non) dont le dernier jour est plus ancien que la durée, et les droits annuels des années terminées depuis plus longtemps ; elle DOIT noter les nombres au journal, sans autre donnée.
+
+**Commun**
+
+- **FR-021**: Toutes les nouvelles adresses DOIVENT déclarer leur politique d'accès (Direction, bureau, ou connecté pour « Mes congés » et la photo avec contrôle de l'objet) ; un technicien NE DOIT jamais voir la page d'un autre employé, une demande d'un autre, ni aucun prix.
+- **FR-022**: Les migrations DOIVENT être additives et compatibles avec la version en service (ADR-0002, D-071) ; aucune migration dans `apps/interventions`.
+- **FR-023**: Les écrans DOIVENT reprendre les composants du look (C1) sans renommer de classe partagée ; les nouvelles classes DOIVENT commencer par `emp-` ; CSP stricte (aucun style ni script en ligne), français simple, accessibilité (axe sans violation au bureau et au téléphone).
+- **FR-024**: `notify_leave_decision(leave, event, actor)` DOIT être le seul point d'appel des notifications de congé, documenté pour F2, sans effet dans ce lot.
+
+### Key Entities
+
+- **Fiche d'employé** (`Employee`) : une par compte ; fonction, téléphone professionnel, date d'entrée, taux d'activité, photo (nom du fichier enregistré).
+- **Réglages des employés** (`StaffSettings`, une seule ligne) : canton, jours fériés travaillés, durée de conservation.
+- **Fermeture** (`Closure`) : premier et dernier jour, libellé, auteur.
+- **Droit annuel** (`LeaveEntitlement`) : employé, année, droit, report.
+- **Demande de congé** (`LeaveRequest`) : employé, type, jours, moment, remarque, état, décision (auteur, date, motif), absence du planning liée.
+- **Absence** et **couleur de planning** : celles de 002 (`apps/interventions`), sans migration.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Demande, acceptation et absence au planning se font chacune en moins d'une minute (parcours E2E : demande par un technicien, acceptation par la Direction, absence visible au planning).
+- **SC-002**: Les jours fériés liés à Pâques sont justes de 2026 à 2035 (Vendredi saint, lundi de Pâques, Ascension, lundi de Pentecôte, Fête-Dieu comparés à une table de référence), ainsi que les 9 jours fériés genevois 2026 et 2027.
+- **SC-003**: Le solde est exact avec demi-journées, jours fériés, fermetures et demandes à cheval sur deux années (tests).
+- **SC-004**: Un technicien reçoit 403 sur chaque page du bureau du lot et 404 sur toute demande d'un autre ; le Bureau reçoit 403 sur chaque envoi réservé à la Direction (tests négatifs).
+- **SC-005**: Un jour férié observé ou une fermeture n'est jamais « Disponible » au planning (jour, mois, semaine), et sans canton personne n'est « Disponible » (tests).
+- **SC-006**: La migration crée exactement une fiche par compte existant et ne change aucune autre table (test d'empreinte).
+- **SC-007**: La liste « Employés » est quasi identique à s1-16 et la fiche suit s1-14 simplifiée (planches côte à côte).
+
+## Assumptions
+
+- Les jours fériés retenus sont les jours fériés officiels (assimilés au dimanche) de chaque canton ; un jour usuel non officiel (2 janvier, 26 décembre dans certains cantons) s'ajoute comme fermeture.
+- La semaine de travail personnelle est du lundi au vendredi pour le solde, quels que soient les horaires de l'entreprise (un samedi ouvert reste hors solde).
+- Les notifications (F2), les heures (F6) et les documents de l'employé ne sont pas dans ce lot.
+- Tout compte de l'application est un employé (fiche, état, solde) ; un compte technique se désactive. Un employé sans compte n'existe pas dans ce lot (revue : R17).
+- Le journal garde ses lignes (absences et congés : dates, type, moment) selon sa propre règle de conservation, même après la purge : risque résiduel écrit dans D-186 et le modèle de menaces ; la durée du journal reste une décision du client (revue : R5, R16).
+
+## Suites
+
+État réel à la fin du lot : voir `tasks.md` et `docs/plans/current.md`, section « Lot F4 ».

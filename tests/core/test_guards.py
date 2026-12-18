@@ -47,7 +47,10 @@ def test_flush_is_refused_when_protected(protected, technicien):
     assert get_user_model().objects.filter(pk=technicien.pk).exists()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_flush_runs_on_a_local_database(unprotected, technicien):
+    # Compte enregistré avant la remise à zéro, comme sur une base locale : la fiche d'employé
+    # créée avec lui (lot F4) n'a plus de contrôle de clé en attente quand flush vide les tables.
     call_command("flush", "--no-input")
     assert not get_user_model().objects.exists()
 

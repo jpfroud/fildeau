@@ -174,6 +174,7 @@ def detail(request, number):
         ),
         "material": intervention.material_lines.filter(removed_at__isnull=True),
         "started_at": _my_start(intervention, request.user),
+        "slot_label": planning.slot_label(intervention),
         "route": route_url(intervention, request.headers.get("User-Agent", "")),
         "start_form": StartForm(),
         "locked_message": fieldwork.locked_message(intervention),
@@ -499,13 +500,15 @@ def end(request, number):
         else:
             continue_form = form
     minutes = sum(entry.minutes for entry in intervention.time_entries.filter(removed_at=None))
+    photos = list(_photos(intervention))
     context = {
         "intervention": intervention,
         "finish_form": finish_form,
         "continue_form": continue_form,
         "warnings": fieldwork.end_warnings(intervention, request.user),
         "hours_total": duration_label(minutes) if minutes else "Aucune",
-        "material_count": intervention.material_lines.filter(removed_at__isnull=True).count(),
-        "photo_count": _photos(intervention).count(),
+        "material": intervention.material_lines.filter(removed_at__isnull=True),
+        "photos": photos,
+        "photo_count": len(photos),
     }
     return _form_page(request, "interventions/field/end.html", context)

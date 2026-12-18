@@ -201,7 +201,7 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
 
     # Fin : récapitulatif sans avertissement, puis « Terminée » ; plus rien ne se modifie.
     _menu(phone, "Fin de l'intervention", "Fin de l'intervention")
-    expect(phone.locator(".details")).to_contain_text("1 h 30")
+    expect(phone.locator(".duration")).to_contain_text("1 h 30")
     expect(phone.get_by_role("note")).to_have_count(0)
     phone.get_by_role("button", name="Intervention terminée").click()
     _message(phone, f"Intervention {first} terminée.")

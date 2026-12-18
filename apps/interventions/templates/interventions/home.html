@@ -24,7 +24,15 @@
       {% include "interventions/planning/_week.html" %}
     </section>
   {% elif field_lists %}
-    <section aria-labelledby="mon-planning">
+    {# Accueil du technicien (maquette « Noir Premium » choisie) : ses chiffres du jour, puis son planning. #}
+    <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
+    <ul class="mini-tiles" aria-label="Mes chiffres du jour">
+      <li class="mini-tile is-on i-calendar"><span class="count">{{ field_lists.today|length }}</span> <span class="label">Aujourd'hui</span></li>
+      <li class="mini-tile i-calendar-plus"><span class="count">{{ field_lists.upcoming_total }}</span> <span class="label">À venir</span></li>
+      <li class="mini-tile i-clock"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></li>
+      <li class="mini-tile i-check-circle"><span class="count">{{ field_lists.late|length }}</span> <span class="label">Pas terminées</span></li>
+    </ul>
+    <section class="field-lists" aria-labelledby="mon-planning">
       <h2 id="mon-planning">Mon planning</h2>
       {% include "interventions/field/_lists.html" with heading="h3" %}
     </section>
@@ -37,5 +45,7 @@
       <a class="button secondary" href="{% url 'site_settings' %}">Réglages de l'entreprise</a>
     </div>
   {% endif %}
-  <p><a href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></p>
+  {% if not field_lists %}
+    <p><a href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></p>
+  {% endif %}
 {% endblock %}

@@ -1062,6 +1062,9 @@ table.journal td { vertical-align: top; overflow-wrap: anywhere; min-width: 6rem
 .status--late::before { background: #ff4b4b; }
 .status--off { color: var(--muted); background: #0d1a24; border-color: rgba(180, 196, 210, 0.45); box-shadow: none; }
 .status--off::before { box-shadow: none; }
+/* « En cours » : bleu électrique, comme la rubrique ouverte du menu (D-087). */
+.status--live { color: #d6ecff; background: linear-gradient(180deg, #0b3f78, #062a52); border-color: var(--active-edge); box-shadow: 0 0 8px rgba(0, 150, 255, 0.4); }
+.status--live::before { background: #5cc8ff; }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Saisie d'une demande, fiches                                                               */
@@ -1571,33 +1574,147 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 /* Terrain (L3, D-035) : une action par écran, de grandes cibles pour le pouce (M1, M2).     */
 /* ---------------------------------------------------------------------------------------- */
 
-.field-actions { margin: 1rem 0 1.25rem; }
+/* La grande action de la fiche (« Démarrer l'intervention », « Terminer ») reste en bas de
+   l'écran, au-dessus des onglets, comme dans la maquette (M1) ; un fondu la détache du texte. */
+.field-actions {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(4.6rem + env(safe-area-inset-bottom));
+  margin: 1.25rem -0.9rem 0;
+  padding: 0.9rem 0.9rem 0.5rem;
+  background: linear-gradient(180deg, transparent, var(--bg) 38%);
+}
 .field-actions form { margin: 0; }
 .field-actions .button, .field-actions button {
-  --icon: var(--i-check);
   width: 100%;
-  max-width: 34rem;
   min-height: 54px;
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   border-radius: 999px;
   background: linear-gradient(180deg, #1f86f2, #0b5ccf 55%, #0a4fbb);
   box-shadow: 0 0 22px rgba(0, 140, 255, 0.6), 0 0 2px rgba(120, 210, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.field-actions .button::before, .field-actions button::before { width: 1.35rem; height: 1.35rem; }
-.field-actions button[type="submit"] { --icon: var(--i-play); }
+.field-actions .button::before, .field-actions button::before { width: 1.45rem; height: 1.45rem; }
+.field-actions .sending, .field-actions .send-error { margin: 0 0 0.6rem; }
+@media (min-width: 64rem) {
+  .field-actions { bottom: 0; max-width: 36rem; margin: 1.5rem 0 0; padding: 1rem 0; }
+}
+/* Un élément qui reçoit le focus au clavier ne se cache pas sous les onglets ni sous cette
+   barre (WCAG 2.4.11) : le défilement s'arrête au-dessus d'eux. */
+@media (max-width: 63.99rem) {
+  html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  html:has(.field-actions) { scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 64rem) {
+  html:has(.field-actions) { scroll-padding-bottom: 6rem; }
+}
+
+/* Fiche du terrain (M1) : carte du lieu, cartes d'information à icône, documents en tuiles. */
+.job-title { display: flex; align-items: center; gap: 0.8rem; }
+.job-title h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.375rem; line-height: 1.2; }
+.job-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.9rem 0 0; }
+.slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(1, 10, 18, 0.55);
+  border: 1px solid var(--edge-strong);
+  border-radius: 12px;
+}
+.slot::before { width: 1.2rem; height: 1.2rem; }
+/* Dans la carte du lieu, l'état porte une horloge comme « À réaliser » de la maquette (M1). */
+.job-meta .status { min-height: 2.25rem; padding: 0 0.95rem 0 0.75rem; font-size: 1rem; }
+.job-meta .status::before {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 0;
+  background: currentColor;
+  box-shadow: none;
+  -webkit-mask: var(--i-clock) center / contain no-repeat;
+  mask: var(--i-clock) center / contain no-repeat;
+}
+.job-note { margin: 0.7rem 0 0; color: var(--muted); }
+.job-people { display: flex; align-items: center; gap: 0.5rem; margin: 0.7rem 0 0; color: var(--muted); }
+.job-people::before { width: 1.15rem; height: 1.15rem; background-color: var(--label); }
+.route-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  margin: 0.9rem -0.25rem 0;
+  padding: 0.75rem 2rem 0 0.25rem;
+  color: var(--text);
+  font-weight: 400;
+  text-decoration: none;
+  border-top: 1px solid rgba(126, 170, 196, 0.2);
+}
+.route-row::before { flex: none; width: 1.5rem; height: 1.5rem; }
+.route-row::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: calc(50% + 0.375rem);
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: -0.625rem;
+  background: var(--chevron) center / contain no-repeat;
+}
+.route-row:hover { color: var(--cyan); }
+/* Carte d'information : icône à gauche, étiquette bleue, texte, action à droite (« Appeler »). */
+.content section.info-card { display: flex; align-items: center; gap: 0.9rem; }
+.info-card::before { align-self: flex-start; flex: none; width: 1.75rem; height: 1.75rem; margin-top: 0.1rem; }
+.info-body { flex: 1 1 auto; min-width: 0; }
+.info-body p { margin: 0.2rem 0 0; }
+.content h2.info-label { margin: 0; color: var(--label); font-size: 1rem; font-weight: 600; line-height: 1.3; }
+.info-card .button.call { flex: none; min-height: 44px; padding: 0.4rem 1.1rem; font-size: 1.05rem; }
+.info-card .button.call::before { width: 1.25rem; height: 1.25rem; }
+/* Documents et photos en tuiles (M1, M2) ; « Ajouter une photo » en contour. */
+h2#documents { display: flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; font-weight: 600; }
+.media-tiles { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin: 0; padding: 0; }
+@media (min-width: 40rem) { .media-tiles { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); } }
+.media-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 5.25rem;
+  padding: 0.5rem;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  background: linear-gradient(180deg, #13222c, #0b151c);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px 0 var(--sheen), 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.media-tile::before { flex: none; width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
+.media-tile:hover { border-color: rgba(34, 211, 245, 0.6); }
+.media-name { display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.media-tile--add { background: rgba(1, 10, 18, 0.4); border-style: solid; }
+.media-tile--add::before { background-color: var(--text); }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 0.75rem;
-  margin: 1rem 0 1.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 1rem 0;
 }
+@media (min-width: 40rem) { .field-menu { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem; } }
 .field-menu .button {
   --icon: var(--i-dot);
   flex-direction: column;
-  gap: 0.45rem;
-  min-height: 5.5rem;
-  padding: 0.85rem 0.6rem;
+  gap: 0.35rem;
+  min-height: 4.75rem;
+  padding: 0.6rem 0.35rem;
+  font-size: 0.95rem;
   color: var(--text);
   background: linear-gradient(180deg, rgba(2, 22, 34, 0.95), rgba(1, 15, 25, 0.95));
   border: 1px solid rgba(34, 211, 245, 0.5);
@@ -1605,7 +1722,7 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
   box-shadow: 0 0 12px rgba(34, 211, 245, 0.16), inset 0 0 14px rgba(34, 211, 245, 0.05);
 }
 .field-menu .button:hover { box-shadow: 0 0 18px rgba(34, 211, 245, 0.32); }
-.field-menu .button::before { width: 1.9rem; height: 1.9rem; background-color: var(--cyan); }
+.field-menu .button::before { width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
 .field-menu a[href$="/heures/"] { --icon: var(--i-clock); }
 .field-menu a[href$="/materiel/"] { --icon: var(--i-box); }
 .field-menu a[href$="/photos/"] { --icon: var(--i-camera); }
@@ -1637,17 +1754,40 @@ form.htmx-request .sending { display: block; }
   font-weight: 700;
 }
 
-/* « Mon planning » : une carte par intervention, toute la carte mène à la fiche. */
+/* « Mon planning » : une carte par intervention, toute la carte mène à la fiche ; barre bleue
+   à gauche et clé dans un rond, comme les cartes de l'accueil du téléphone. */
 .field-list { list-style: none; display: grid; gap: 0.65rem; padding: 0; margin: 0 0 1.25rem; }
 .field-list > li {
   position: relative;
-  padding: 0.7rem 2.75rem 0.7rem 1rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.7rem;
+  align-items: center;
+  padding: 0.55rem 2.6rem 0.75rem 0.85rem;
   background: var(--chevron) no-repeat right 0.85rem center / 1.25rem, var(--card);
   border: 1px solid var(--edge);
   border-left: 3px solid #2a9dff;
   border-radius: var(--radius);
   box-shadow: var(--card-shadow), -2px 0 10px rgba(0, 140, 255, 0.2);
 }
+.field-list > li::before {
+  content: "";
+  grid-row: 1;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0.4rem;
+  border-radius: 999px;
+  background-color: transparent;
+  -webkit-mask: none;
+  mask: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362d6ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.6 6.4a4.2 4.2 0 0 0-5.5 5.3L3.8 17a1.9 1.9 0 0 0 2.7 2.7l5.3-5.3a4.2 4.2 0 0 0 5.3-5.5L14.4 11.6l-2.2-.4-.4-2.2z'/%3E%3C/svg%3E"), linear-gradient(180deg, #0a3a66, #062746);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 1.2rem, 100%;
+  box-shadow: inset 0 0 0 1px rgba(43, 200, 242, 0.6);
+}
+.field-list > li.is-urgent { border-left-color: #ff4b55; box-shadow: var(--card-shadow), -2px 0 10px rgba(255, 60, 70, 0.25); }
+.job-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-width: 0; }
 /* Un seul élément dans le lien : les espaces du texte restent (affichage et lecteur d'écran). */
 .field-list a {
   display: inline-flex;
@@ -1656,13 +1796,89 @@ form.htmx-request .sending { display: block; }
   color: var(--text);
   font-size: 1.05rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-decoration: none;
 }
 .field-list a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .field-list > li:hover { border-color: rgba(34, 211, 245, 0.5); }
+.field-list .status, .field-list .badge { position: relative; min-height: 1.6rem; font-size: 0.8rem; }
 /* L'adresse sous chaque intervention : lue dehors, elle garde la taille du texte. */
-.field-list .hint { display: block; font-size: 1rem; }
+.field-list .hint { grid-column: 1 / -1; display: block; margin-top: 0.15rem; font-size: 1rem; }
 h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
+/* Titres des listes de l'accueil du téléphone : traînée verte à droite du titre. */
+.field-lists h3 { display: flex; align-items: center; gap: 0.75rem; margin: 1.1rem 0 0.6rem; font-size: 1.2rem; }
+.field-lists h3::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 2px;
+  min-width: 2rem;
+  background: linear-gradient(90deg, rgba(43, 200, 242, 0), #2bc8f2 30%, #72fd02);
+  box-shadow: 0 0 6px rgba(114, 253, 2, 0.45);
+}
+
+/* Chiffres du jour du technicien : petites tuiles, la première allumée (accueil du téléphone). */
+.mini-tiles { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 1.25rem; padding: 0; }
+.mini-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-height: 5rem;
+  padding: 0.55rem 0.25rem;
+  text-align: center;
+  background: linear-gradient(180deg, #17232c, #0e171d);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius);
+  box-shadow: inset 0 1px 0 var(--sheen), 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.mini-tile::before { width: 1.45rem; height: 1.45rem; margin-bottom: 0.2rem; }
+.mini-tile .count { font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mini-tile .label { font-size: 0.78rem; font-weight: 600; line-height: 1.1; }
+.mini-tile.is-on {
+  background: linear-gradient(180deg, #0f5fc2, #0a3f86);
+  border-color: #3aa0ff;
+  box-shadow: 0 0 16px rgba(0, 140, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+@media (min-width: 40rem) {
+  .mini-tiles { grid-template-columns: repeat(4, minmax(0, 11rem)); gap: 0.75rem; }
+}
+
+/* Fin de l'intervention (M2) : lieu, adresse et durée ; compte rendu ; photos ; matériel. */
+.page-head h1[class*="i-"] { display: flex; align-items: center; gap: 0.6rem; }
+.page-head h1[class*="i-"]::before { width: 1.9rem; height: 1.9rem; background-color: var(--cyan); }
+.content section.recap-card { display: flex; align-items: center; gap: 0.75rem; }
+.recap-place { position: relative; flex: 1 1 auto; min-width: 0; padding-left: 2.6rem; }
+.recap-place::before { position: absolute; left: 0; top: 0.15rem; width: 2rem; height: 2rem; background-color: var(--cyan); }
+.recap-title { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.25; }
+.recap-address { display: flex; align-items: flex-start; gap: 0.35rem; margin: 0.35rem 0 0; color: #e6eef5; font-size: 0.9rem; line-height: 1.35; }
+.recap-address::before { width: 1rem; height: 1rem; margin-top: 0.2rem; }
+.duration {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  background: linear-gradient(180deg, #08345a, #052540);
+  border: 1px solid #2bc8f2;
+  border-radius: 12px;
+  box-shadow: 0 0 12px rgba(43, 200, 242, 0.3), inset 0 0 10px rgba(43, 200, 242, 0.12);
+}
+.duration-label { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--sky-text); font-weight: 600; }
+.duration-label::before { width: 1.1rem; height: 1.1rem; }
+.duration-value { font-size: 1.35rem; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.report-box {
+  padding: 0.75rem 0.9rem;
+  background: rgba(1, 10, 18, 0.55);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+h2.card-title { display: flex; align-items: center; gap: 0.6rem; }
+h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--cyan); }
+.end-form { margin: 1.25rem 0; }
+.end-form p { margin: 0 0 0.75rem; }
+.end-form button.cta { max-width: 36rem; }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Accessibilité : mouvement réduit, couleurs forcées ; impression.                          */

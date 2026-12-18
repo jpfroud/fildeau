@@ -72,8 +72,9 @@ def _accessible(page: Page) -> None:
 
 def _create_office_account(page: Page, username: str, provisional: str) -> None:
     _login(page, "direction.demo", DEMO_PASSWORD)
-    menu(page).get_by_role("link", name="Comptes", exact=True).click()
-    page.get_by_role("link", name="Créer un compte").click()
+    # Les comptes sont la rubrique « Employés » du menu (D-144, D-141).
+    menu(page).get_by_role("link", name="Employés", exact=True).click()
+    page.get_by_role("link", name="Ajouter un employé").click()
     role = page.get_by_label(_label("Rôle"))
     expect(role.locator("option")).to_have_count(3)  # plus de choix vide (D-168)
     expect(role).to_have_value("technicien")
@@ -155,8 +156,8 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
 
     # La Direction réinitialise : le compte se connecte sans code, avec un nouveau délai.
     _login(page, "direction.demo", DEMO_PASSWORD)
-    menu(page).get_by_role("link", name="Comptes", exact=True).click()
-    page.locator("tr", has_text=username).locator("a").first.click()
+    menu(page).get_by_role("link", name="Employés", exact=True).click()
+    page.locator("a.person", has_text=username).click()
     expect(page.get_by_text("Activée", exact=True)).to_be_visible()
     page.get_by_role("link", name="Réinitialiser la double authentification").click()
     _accessible(page)

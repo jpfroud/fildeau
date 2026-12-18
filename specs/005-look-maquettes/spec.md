@@ -137,7 +137,7 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Badge « Urgent » collé au titre de la demande (B2) | Corrigé (D-143) | — |
 | Titre de détail sur deux lignes sous la traînée | Corrigé : bouton retour à gauche, sans recherche générale (D-143) | — |
 
-**Reste à faire (partie C, suite)** : les écrans du téléphone (accueil, fiche, rapport, barre d'onglets, en-tête au grand logo), en PR C2.
+**Reste à faire (partie C, suite)** : les écrans du téléphone (accueil, fiche, rapport, barre d'onglets, en-tête au grand logo), en PR C2 ; avec eux, le texte d'aide de la recherche du haut, coupé en plein mot à 1024 px (QA du 18.12.2026, point bas).
 
 ## Suites
 

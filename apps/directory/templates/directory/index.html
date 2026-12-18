@@ -1,7 +1,10 @@
 {% extends "base.html" %}
+{% load shell %}
 {% block title %}Répertoire{% endblock %}
 {% block content %}
-  <h1>Répertoire</h1>
+  <h1 class="page-title i-clipboard">Répertoire</h1>
+  {# Onglet de la rubrique « Bons régie / Demandes » du menu (D-144). #}
+  <div class="list-bar">{% section_tabs %}</div>
   {# Recherche et résultats en rangées, au style de la maquette « Employés » (M5, D-132) : icône ronde, nom en gras, détail, chevron. #}
   <form method="get" role="search" class="search list-search i-search">
     <label class="visually-hidden" for="id_q">Rechercher un demandeur, une adresse ou une personne</label>

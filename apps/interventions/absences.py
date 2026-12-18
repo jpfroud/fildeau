@@ -46,6 +46,12 @@ def in_force(start: date, end: date):
     ).select_related("worker")
 
 
+def away_on(day: date) -> dict[int, str]:
+    """Motif de l'absence en vigueur ce jour, par intervenant (page « Employés », D-141)."""
+    found = Absence.objects.filter(removed_at__isnull=True, start_date__lte=day, end_date__gte=day)
+    return dict(found.values_list("worker_id", "reason"))
+
+
 def recent(today: date):
     """Absences de la page « Absences » : par premier jour, puis par nom."""
     return (

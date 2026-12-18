@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% load intervention_ui %}
+{% load intervention_ui shell %}
 {% block title %}Suivi{% endblock %}
 {% block content %}
-  {# Le titre reprend le nom du menu, comme sur les maquettes (D-132). #}
-  <h1>Suivi</h1>
+  {# Premier onglet de la rubrique « Interventions » du menu (D-144) : le filtre fait la recherche. #}
+  <h1 class="page-title i-wrench">Suivi</h1>
+  <div class="list-bar">{% section_tabs %}</div>
   {% with form=tracking.form %}
     <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" novalidate>
       {% if form.errors %}

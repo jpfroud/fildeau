@@ -1,9 +1,16 @@
 {% extends "base.html" %}
+{% load shell %}
 {% block title %}À planifier{% endblock %}
+{% block top_search %}{% endblock %}
 {% block content %}
-  <h1>À planifier</h1>
+  <h1 class="page-title i-clipboard">À planifier</h1>
+  {# Onglet de la rubrique « Bons régie / Demandes » (D-144), recherche en tête (D-140). #}
+  <div class="list-bar">
+    {% section_tabs %}
+    {% include "core/_list_search.html" with label="Rechercher une demande à planifier" placeholder="Rechercher une demande…" %}
+  </div>
   {% if page.object_list %}
-    <p class="hint">Les demandes urgentes d'abord, puis les plus anciennes.</p>
+    <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} demandes urgentes d'abord, puis les plus anciennes.</p>
     <div class="table-wrap">
       <table class="row-table">
         <thead>
@@ -31,13 +38,9 @@
         </tbody>
       </table>
     </div>
-    {% if page.has_other_pages %}
-      <nav class="pagination" aria-label="Pages">
-        {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Précédente</a>{% endif %}
-        <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
-        {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivante →</a>{% endif %}
-      </nav>
-    {% endif %}
+    {% include "interventions/billing/_pages.html" %}
+  {% elif search %}
+    <p>Aucune demande à planifier ne correspond à « {{ search }} ».</p>
   {% else %}
     <p>Aucune demande à planifier.</p>
   {% endif %}

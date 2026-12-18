@@ -1,6 +1,9 @@
 """Gestion des comptes, réservée à la Direction (FR-006). Chaque action est journalisée."""
 
+from dataclasses import dataclass
+
 from django.contrib import messages
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
@@ -8,6 +11,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from apps.core.audit import record
 from apps.core.policies import access_policy
 
+from . import presence as absences
 from .forms import AccountCreateForm, AccountUpdateForm, ProvisionalPasswordForm
 from .models import User
 
@@ -18,11 +22,37 @@ def _account(pk) -> User:
     return get_object_or_404(User, pk=pk)
 
 
+@dataclass(frozen=True)
+class Presence:
+    """Pastille d'un employé, comme « En poste » et « En congé » de la maquette (D-141)."""
+
+    label: str
+    tone: str
+
+
+def presence(account, away: dict[int, str]) -> Presence:
+    """Désactivé, sinon absent aujourd'hui (motif neutre de l'absence), sinon en poste."""
+    if not account.is_active:
+        return Presence("Désactivé", "off")
+    if reason := away.get(account.pk):
+        return Presence("En congé" if reason == "conge" else "Absent", "warn")
+    return Presence("En poste", "ok")
+
+
 @direction_only
 @require_http_methods(["GET"])
 def account_list(request):
     accounts = User.objects.order_by("-is_active", "last_name", "first_name", "username")
-    return render(request, "accounts/account_list.html", {"accounts": accounts})
+    search = (request.GET.get("q") or "").strip()[:100]
+    for word in search.split():
+        accounts = accounts.filter(
+            Q(first_name__icontains=word)
+            | Q(last_name__icontains=word)
+            | Q(username__icontains=word)
+        )
+    away = absences.away(timezone.localdate())
+    rows = [(account, presence(account, away)) for account in accounts]
+    return render(request, "accounts/account_list.html", {"rows": rows, "search": search})
 
 
 @direction_only

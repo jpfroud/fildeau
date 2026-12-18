@@ -185,5 +185,5 @@ Proportionné (`docs/engineering/workflow.md`) : un seul fichier de spécificati
 
 - Installer la nouvelle commande sur le serveur (étape « fichiers » du runbook) après la fusion, puis vérifier que la surveillance tourne.
 - Mettre CodeQL dans `CI Success` après une PR de Dependabot réussie (D17).
-- Créer la tâche planifiée du bilan mensuel, avec l'accord de JP.
+- Tâche planifiée du bilan mensuel : non créée. JP a répondu le 18.12.2026 « Tu peux créer la tâche si tu veux, mais il y a peu de chances que je la consulte. » La consigne reste prête dans `docs/operations/bilan-mensuel.md` (D-126).
 - Relever le premier passage de CodeQL sur la PR du lot (« CodeQL tourne sur une PR »).

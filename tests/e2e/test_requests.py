@@ -14,7 +14,7 @@ from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
 from tests import files
-from tests.e2e.shell import logout, menu, new_request
+from tests.e2e.shell import logout, menu, new_request, requests_list
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -139,7 +139,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     _accessible(page)
 
     # Liste « Demandes » : la demande urgente porte son badge.
-    page.get_by_role("link", name="Demandes", exact=True).first.click()
+    requests_list(page)
     row = page.get_by_role("row").filter(has_text=first)
     expect(row.locator(".badge.urgent")).to_have_text("Urgent")
     assert _no_horizontal_scroll(page)
@@ -240,8 +240,8 @@ def test_company_name_and_logo(page: Page, screen: str, tmp_path):
     logo.write_bytes(files.image_bytes("PNG", size=(120, 40)))
 
     _login(page, "direction.demo")
-    menu(page).get_by_role("link", name="Réglages", exact=True).click()
-    expect(page.get_by_role("heading", name="Réglages", exact=True)).to_be_visible()
+    menu(page).get_by_role("link", name="Paramètres", exact=True).click()
+    expect(page.get_by_role("heading", name="Paramètres", exact=True)).to_be_visible()
     _accessible(page)
     page.get_by_label(_label("Nom de l'entreprise")).fill(name)
     page.get_by_label(_label("Logo")).set_input_files(logo)

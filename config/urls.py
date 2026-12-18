@@ -21,4 +21,6 @@ urlpatterns = [
     path("pieces-jointes/", include("apps.interventions.urls_attachments")),
     # Exports de L5 : /exports/liste.xlsx, /exports/liste.csv, /interventions/<numéro>/rapport.pdf
     path("", include("apps.exports.urls")),
+    # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
+    path("", include("apps.core.urls_soon")),
 ]

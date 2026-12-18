@@ -1,0 +1,137 @@
+"""Onglets des rubriques, recherche des listes et page « Employés » (D-144, D-140, D-141).
+
+Les écrans sortis du menu restent à un clic, en onglets de leur rubrique, pour le bureau seul ;
+chaque liste a sa recherche en tête et n'a plus la recherche générale de la barre du haut.
+"""
+
+from datetime import date
+
+import pytest
+from django.urls import resolve, reverse
+from django.utils import timezone
+
+from apps.core.templatetags.shell import section_tabs
+from apps.interventions import views as intervention_views
+from apps.interventions.models import Absence
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+
+def _tabs(page: str) -> str:
+    start = page.index('<nav class="tabs section-tabs"')
+    return page[start : page.index("</nav>", start)]
+
+
+@pytest.mark.parametrize(
+    ("name", "label", "others"),
+    [
+        ("interventions:list", "Demandes", ("planning:to_plan", "directory:index")),
+        ("planning:to_plan", "À planifier", ("interventions:list", "directory:index")),
+        ("directory:index", "Répertoire", ("interventions:list", "planning:to_plan")),
+        ("billing:tracking", "Suivi", ("billing:to_reschedule", "billing:to_invoice")),
+        ("billing:to_reschedule", "À reprogrammer", ("billing:tracking", "billing:to_invoice")),
+        ("billing:to_invoice", "À facturer", ("billing:tracking", "billing:to_reschedule")),
+    ],
+)
+def test_each_office_list_shows_the_tabs_of_its_section(login_client, bureau, name, label, others):
+    tabs = _tabs(login_client(bureau).get(reverse(name)).content.decode())
+    assert f'href="{reverse(name)}" aria-current="page">{label}</a>' in tabs
+    for other in others:
+        assert f'href="{reverse(other)}">' in tabs
+
+
+def test_settings_have_their_two_tabs(login_client, direction):
+    tabs = _tabs(login_client(direction).get(reverse("working_hours")).content.decode())
+    assert f'href="{reverse("working_hours")}" aria-current="page">Horaires</a>' in tabs
+    assert f'href="{reverse("site_settings")}">Entreprise</a>' in tabs
+
+
+def test_a_technician_never_gets_office_tabs(rf, technicien):
+    request = rf.get(reverse("billing:to_invoice"))
+    request.user = technicien
+    request.resolver_match = resolve(reverse("billing:to_invoice"))
+    assert section_tabs({"request": request}) == {"tabs": ()}
+
+
+def test_lists_replace_the_general_search_by_their_own(login_client, bureau):
+    office = login_client(bureau)
+    assert 'class="top-search' in office.get(reverse("home")).content.decode()
+    for name in ("interventions:list", "planning:to_plan", "billing:to_invoice"):
+        page = office.get(reverse(name)).content.decode()
+        assert 'class="top-search' not in page, name
+        assert 'class="list-search list-search--bar i-search"' in page, name
+
+
+def test_request_list_search_keeps_the_matching_ones(login_client, bureau):
+    wanted = factories.intervention(
+        bureau, location_=factories.location(factories.building(street="Rue Cherchée"))
+    )
+    other = factories.intervention(bureau)
+    page = login_client(bureau).get(reverse("interventions:list"), {"q": "cherchee"}).content
+    page = page.decode()
+    assert wanted.number in page
+    assert other.number not in page
+    assert 'value="cherchee"' in page
+    assert "Résultats pour « cherchee »" in page
+
+
+def test_search_without_result_says_so(login_client, bureau):
+    factories.intervention(bureau)
+    page = login_client(bureau).get(reverse("planning:to_plan"), {"q": "introuvable"})
+    assert "Aucune demande à planifier ne correspond à « introuvable »." in page.content.decode()
+
+
+def test_pages_keep_the_search(login_client, bureau, monkeypatch):
+    for _ in range(3):
+        factories.intervention(bureau)
+    monkeypatch.setattr(intervention_views, "PAGE_SIZE", 2)
+    page = login_client(bureau).get(reverse("interventions:list"), {"q": "2026"}).content
+    assert "?q=2026&amp;page=2" in page.decode()
+
+
+# --- Employés (Direction) ------------------------------------------------------------------
+
+
+def _row(page: str, name: str) -> str:
+    start = page.index(name)
+    return page[start : page.index("</li>", start)]
+
+
+def test_employees_page_shows_who_is_away_today(login_client, direction, technicien, technicien_b):
+    today = timezone.localdate()
+    Absence.objects.create(
+        worker=technicien,
+        start_date=today,
+        end_date=today,
+        period="journee",
+        reason="conge",
+        created_by=direction,
+    )
+    Absence.objects.create(
+        worker=technicien_b,
+        start_date=date(2020, 1, 1),
+        end_date=date(2020, 1, 2),
+        period="journee",
+        reason="conge",
+        created_by=direction,
+    )
+    page = login_client(direction).get(reverse("accounts:list")).content.decode()
+    assert "<h1" in page and ">Employés</h1>" in page
+    assert 'status status--warn">En congé<' in _row(page, technicien.display_name)
+    assert 'status status--ok">En poste<' in _row(page, technicien_b.display_name)
+    for name in ("planning:month", "soon:heures", "soon:conges", "planning:absences"):
+        assert f'href="{reverse(name)}"' in page, name
+
+
+def test_a_disabled_account_says_so(login_client, direction, technicien):
+    technicien.is_active = False
+    technicien.save()
+    page = login_client(direction).get(reverse("accounts:list")).content.decode()
+    assert 'status status--off">Désactivé<' in _row(page, technicien.display_name)
+
+
+def test_employees_search_by_name(login_client, direction, technicien, technicien_b):
+    page = login_client(direction).get(reverse("accounts:list"), {"q": "terr"}).content.decode()
+    assert technicien.display_name in page
+    assert technicien_b.display_name not in page

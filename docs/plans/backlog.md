@@ -144,7 +144,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | Rang | Lot | But | Dépend de | Peut avancer en parallèle avec | Attend de JP |
 |---|---|---|---|---|---|
 | 0 | Look « Noir Premium » (en cours, autre session) | Écrans actuels quasi identiques aux maquettes | — | T3 | — |
-| 1 | T3 Surveillance et maintenance (livré par sa PR le 18.12.2026, spécification 006) | Être prévenu avant la panne ; bilan mensuel | — | look, puis tout lot fonctionnel (pas T4) | Accord pour la tâche planifiée mensuelle (D-126) |
+| 1 | T3 Surveillance et maintenance (livré par sa PR le 18.12.2026, spécification 006) | Être prévenu avant la panne ; bilan mensuel | — | look, puis tout lot fonctionnel (pas T4) | Tâche planifiée mensuelle non créée : facultative selon JP le 18.12.2026 (D-126) |
 | 2 | T1 Stabilisation de la V1 | Retirer les limites connues de la V1 ; accueil au téléphone (D-119) | look | T2 | Rien |
 | 3 | T2 Double authentification | Un mot de passe volé ne suffit plus | look | T1, F1 | Activer la sienne (2 minutes) |
 | 4 | F1 Bon de travail signé (spécification 003) | Rapport complet et signé sur le téléphone | T1 | T2, F3, F4 | Rien |

@@ -86,6 +86,59 @@ Planning (mois, semaine, jour), fiche, contrôle et facturation, réglages, comp
 - **SC-001** : chaque écran du bureau a sa planche côte à côte avec la maquette de référence, sans écart de structure, de couleur ni de forme autre que les fonctions absentes (D-086).
 - **SC-002** : suite complète verte (couverture d'au moins 85 %), ruff, et tous les parcours E2E, avec le contrôle d'accessibilité (axe) de chaque écran visité.
 
+## Partie C : écarts restants, écran par écran (bureau, 18.12.2026)
+
+Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux maquettes. » Méthode : maquette mesurée, capture à la même échelle (tableau de bord à 1280 × 720 px ; « Employés » à 1024 × 576 px), planche côte à côte regardée par l'agent. Les données sont inventées : les différences de contenu (noms, nombre de lignes, logo d'exemple) ne comptent pas. Les cadres des fonctions à venir existent désormais (D-144, D-138), ce qui remplace la réponse « leur place reste libre » ci-dessus.
+
+**Enveloppe** (maquettes du tableau de bord et « Employés »)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Menu dans l'ordre et avec les rubriques de la maquette, pastille des demandes | Corrigé (D-144) | — |
+| « Nouvelle demande » dans la barre du haut | Corrigé : dans la page des demandes | Comme « Ajouter un employé » |
+| Logo, entrées, titre, cloche et compte aux mesures | Corrigé (D-136) | — |
+| Titre de « Employés » plus grand sur sa maquette (30 px contre 26 px) | Gardé | Une seule taille pour toutes les pages (D-136) |
+| Point rouge de la cloche | Gardé sans point | Aucune notification n'existe encore (D-144) |
+| Police plus large que celle des maquettes | Gardé | D-085, D-142 |
+
+**Tableau de bord**
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Tout sur un écran, planning aux deux tiers, colonne de droite, rangée du bas | Corrigé (D-138) | — |
+| Tuiles « Chantiers en cours » et « Documents récents » | Remplacées par « À planifier » et « À reprogrammer » | Fonctions F5 et F8 pas faites : chiffres réels du même poids (D-138) |
+| Échéances, chantiers en cours, documents récents | Cadres marqués « Bientôt », sans ligne | Rien de factice (D-086, D-144) |
+| Barres longues « type – adresse », bleues | Corrigé (D-137) | Vert des chantiers avec F5 |
+| Mois et jour (aucune maquette) : repères pastel et cartes | Corrigé : même barre que la semaine. Au mois, la couleur de la personne passe dans le rond des initiales ; au jour, une rangée par rendez-vous (heure, barre, état, intervenants) | Même composant partout (D-137) |
+| Photos des personnes, point de présence | Initiales, pas de point | L'application n'a ni photo ni présence |
+
+**Listes** (Demandes, À planifier, À reprogrammer, À facturer, Suivi, Répertoire)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Recherche à loupe et bouton principal en tête | Corrigé (D-140) | — |
+| Onglets de la rubrique en tête | Ajouté | Les écrans sortis du menu restent à un clic (D-144) |
+| Rangées de 58 px au lieu de 53 px, en-têtes de colonnes discrets | Gardé | Nos rangées portent lieu, demandeur, demande et date (D-140) |
+| Défilement de côté sur un écran de moins de 1100 px | Gardé | Mieux que des colonnes coupées |
+
+**Employés** (Direction)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Rangées, pastilles « En poste » / « En congé », chevron, tuiles | Corrigé (D-141) | — |
+| Photos | Initiales | L'application n'a pas de photos |
+| Identifiant et dernière connexion dans l'espace vide | Ajouté, en petit | Utiles à la Direction, sans changer la rangée |
+
+**Paramètres, pages de détail, pages « bientôt »**
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Traînée lumineuse qui barrait la ligne d'aide des réglages (B2) | Corrigé : onglets Entreprise et Horaires, aide sous la traînée | — |
+| Badge « Urgent » collé au titre de la demande (B2) | Corrigé (D-143) | — |
+| Titre de détail sur deux lignes sous la traînée | Corrigé : bouton retour à gauche, sans recherche générale (D-143) | — |
+
+**Reste à faire (partie C, suite)** : les écrans du téléphone (accueil, fiche, rapport, barre d'onglets, en-tête au grand logo), en PR C2.
+
 ## Suites
 
 - Lots des fonctionnalités (programme, D-090 et suivantes) : chantiers (barres vertes et carte « Chantiers en cours »), documents récents, échéances, cloche des notifications, objet court des interventions (titre des barres et des cartes), vignettes de photos (D-088).

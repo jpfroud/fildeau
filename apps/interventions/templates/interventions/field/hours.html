@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Heures · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/field/_back.html" %}
-  <h1>Saisir des heures</h1>
+  <div class="page-head">
+    {% include "interventions/field/_back.html" %}
+    <h1 class="i-clock">Saisir des heures</h1>
+  </div>
   {% if timer %}
     <p class="notice">Début repris de « Démarrer », fin à l'heure actuelle : corrigez-les si besoin.</p>
   {% endif %}
@@ -18,7 +20,7 @@
     <div class="field{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
     <div class="field{% if form.workers.errors %} has-error{% endif %}">{{ form.workers.as_field_group }}</div>
     {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit">Enregistrer les heures</button></div>
+    <div class="actions"><button type="submit" class="cta i-check-circle">Enregistrer les heures</button></div>
   </form>
 
   <section aria-labelledby="saisies">

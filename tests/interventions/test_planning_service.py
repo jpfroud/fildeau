@@ -13,7 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
 
 from apps.core.models import AuditEntry
-from apps.interventions import fieldwork, services
+from apps.interventions import fieldwork, planning, services
 from apps.interventions.models import Assignment, Intervention, Status
 from apps.interventions.planning import Appointment
 from tests import factories
@@ -368,3 +368,23 @@ def test_two_simultaneous_plannings_do_not_mix(bureau, direction, technicien, te
     expected = technicien if winner == "matin" else technicien_b
     assert _workers(request_) == {expected.pk}
     assert request_.version == 2
+
+
+# Créneau de la fiche du terrain (look « Noir Premium », M1) ---------------------------------
+
+
+def test_slot_label_shows_the_hours_alone_on_the_day(bureau, technicien):
+    hours = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(8, 0), end_time=time(10, 0)
+    )
+    assert planning.slot_label(hours, today=MONDAY) == "08:00–10:00"
+    assert planning.slot_label(hours, today=TUESDAY) == "lundi 14.12 · 08:00–10:00"
+
+
+def test_slot_label_keeps_the_days_of_a_longer_appointment(bureau, technicien):
+    two_days = factories.planned(bureau, [technicien], MONDAY, "matin", end=TUESDAY)
+    assert planning.slot_label(two_days, today=MONDAY) == "du lundi 14.12 au mardi 15.12 · matin"
+
+
+def test_slot_label_of_an_intervention_without_appointment(bureau):
+    assert planning.slot_label(factories.intervention(bureau), today=MONDAY) == ""

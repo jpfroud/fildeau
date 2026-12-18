@@ -1,0 +1,41 @@
+"""Pastilles d'état du look « Noir Premium » (docs/design/look-noir-premium.md, D-087).
+
+Une teinte par état, jamais seule : le libellé de l'état est toujours écrit à côté.
+Le terrain voit « Terminée » pour une intervention facturée ou non facturable (D-031) : il
+reçoit aussi la teinte de « Terminée », pour qu'aucune couleur ne trahisse la facturation.
+"""
+
+from django import template
+
+from ..models import BILLING_STATUSES, Status
+
+register = template.Library()
+
+# Bleu ciel (sans variante) : planifiée, « à réaliser » comme dans la maquette de la fiche.
+TONES = {
+    Status.A_PLANIFIER: "status--warn",
+    Status.PLANIFIEE: "",
+    Status.EN_COURS: "status--live",
+    Status.TERMINEE: "status--ok",
+    Status.A_POURSUIVRE: "status--warn",
+    Status.FACTUREE: "status--off",
+    Status.NON_FACTURABLE: "status--off",
+    Status.ANNULEE: "status--off",
+}
+
+
+def _classes(status: str) -> str:
+    return f"status {TONES.get(status, '')}".strip()
+
+
+@register.filter
+def status_class(intervention) -> str:
+    """Classes de la pastille de l'état réel (bureau et direction)."""
+    return _classes(intervention.status)
+
+
+@register.filter
+def field_status_class(intervention) -> str:
+    """Classes de la pastille montrée au terrain : celle de « Terminée » après la facturation."""
+    status = intervention.status
+    return _classes(Status.TERMINEE if status in BILLING_STATUSES else status)

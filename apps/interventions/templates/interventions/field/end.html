@@ -1,36 +1,63 @@
 {% extends "base.html" %}
 {% block title %}Fin · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/field/_back.html" %}
-  <h1>Fin de l'intervention</h1>
-  <section aria-labelledby="recapitulatif">
-    <h2 id="recapitulatif">Récapitulatif</h2>
-    <dl class="details">
-      <dt>Heures</dt>
-      <dd>{{ hours_total }}</dd>
-      <dt>Matériel</dt>
-      {# En français, 0 et 1 prennent le singulier. #}
-      <dd>{{ material_count }} ligne{% if material_count > 1 %}s{% endif %}</dd>
-      <dt>Photos</dt>
-      <dd>{{ photo_count }}</dd>
-      <dt>Compte rendu</dt>
-      <dd>{% if intervention.report %}{{ intervention.report|linebreaksbr }}{% else %}Vide{% endif %}</dd>
-    </dl>
+  {# Au style du rapport d'intervention de la maquette (M2) : ni dictée ni signature en V1 (D-086). #}
+  <div class="page-head">
+    {% include "interventions/field/_back.html" %}
+    <h1 class="i-report">Fin de l'intervention</h1>
+  </div>
+  <section class="recap-card" aria-labelledby="recapitulatif">
+    <h2 id="recapitulatif" class="visually-hidden">Récapitulatif</h2>
+    <div class="recap-place i-wrench">
+      <p class="recap-title">{{ intervention.location.place }}</p>
+      <p class="recap-address i-pin">{{ intervention.location.building }}</p>
+    </div>
+    <p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ hours_total }}</strong></p>
   </section>
+
+  <section aria-labelledby="compte-rendu">
+    <div class="card-head">
+      <h2 id="compte-rendu">Compte rendu</h2>
+      <a class="see-all" href="{% url 'field:report' intervention.number %}">Modifier<span class="visually-hidden"> le compte rendu</span></a>
+    </div>
+    <div class="report-box">{% if intervention.report %}{{ intervention.report|linebreaksbr }}{% else %}Vide{% endif %}</div>
+  </section>
+
+  <section aria-labelledby="photos-fin">
+    <h2 id="photos-fin" class="card-title i-camera">Photos ({{ photo_count }})</h2>
+    <ul class="media-tiles">
+      {% for photo in photos %}
+        <li><a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a></li>
+      {% endfor %}
+      <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="materiel">
+    <h2 id="materiel">Matériel utilisé</h2>
+    {% if material %}
+      <ul class="rows rows--links">
+        {% for line in material %}<li><a class="row-link" href="{% url 'field:material' intervention.number %}">{{ line }}</a></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun matériel noté.</p>
+    {% endif %}
+  </section>
+
   {% if warnings %}
     <div class="notice" role="note">
       <ul class="plain-list">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
     </div>
   {% endif %}
 
-  <form method="post" action="{% url 'field:end' intervention.number %}" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+  <form method="post" action="{% url 'field:end' intervention.number %}" class="end-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
     {% csrf_token %}
     {% include "interventions/field/_errors.html" with form=finish_form %}
     {{ finish_form.token }}
     <input type="hidden" name="outcome" value="terminee">
     <p>Tout est fait : ensuite, plus rien ne se modifie.</p>
     {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit">Intervention terminée</button></div>
+    <button type="submit" class="cta i-check-circle">Intervention terminée</button>
   </form>
 
   <form method="post" action="{% url 'field:end' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>

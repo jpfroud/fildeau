@@ -122,7 +122,7 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Tuile de chiffre clé | `.summary .tile` (`.count`, `.label`) | accueil du bureau ; l'icône suit le lien de la tuile |
 | Tuile d'accès | `.quick-tiles a.quick-tile.i-*` | raccourcis (icône cyan et libellé) |
 | Ligne de liste | `.rows > li`, `.row-link.i-*` | lignes à chevron, au style de la rubrique Employés |
-| Pastille d'état | `.status.status--ok`, `--warn`, `--late`, `--off` | point de couleur et libellé |
+| Pastille d'état | `.status.status--ok`, `--warn`, `--late`, `--live`, `--off` | point de couleur et libellé ; la teinte d'un statut vient des filtres `status_class` (bureau) et `field_status_class` (terrain, facturation vue comme « Terminée ») de `{% load intervention_ui %}` (D-087) |
 | Badge | `.badge.urgent`, `.badge.state` | « Urgent » rouge ; état en contour |
 | Boutons | `.button` (principal), `.secondary`, `.call` (vert), `.danger`, `.cta` (pilule pleine largeur) | une seule action principale par écran |
 | Champs | `input`, `select`, `textarea` | fond profond, bordure cyan, 48 px |
@@ -130,8 +130,15 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Onglets de page | `.tabs` (`aria-current`) | Mois, Semaine, Jour, Absences |
 | Planning | `table.planning`, `.entry` | barres bleues ; cartes au téléphone |
 | Messages | `ul.messages`, `.notice`, `div.errors`, `.send-error` | retours après envoi |
+| Carte d'un travail (M1) | `.job-card`, `.job-title` (carré d'icône, titre, badge), `.job-meta` (pastille, `.slot`), `.job-note`, `.job-people`, `.route-row.i-pin` | en tête d'une fiche ; l'adresse est une ligne à chevron qui ouvre l'itinéraire |
+| Carte d'information | `section.info-card.i-*`, `.info-body`, `h2.info-label` | contact (avec `.button.call`), description : icône à gauche, étiquette, texte |
+| Tuiles de documents | `.media-tiles > li > a.media-tile.i-image` (ou `.i-file`), `.media-name`, `.media-tile--add.i-plus-circle` | photos et documents d'une fiche, trois par ligne au téléphone ; tuile d'ajout en contour (D-088 : icône, pas de vignette) |
+| Chiffres du jour (téléphone) | `ul.mini-tiles > li.mini-tile.i-*` (`.count`, `.label`), `.is-on` | quatre petites tuiles de l'accueil du technicien ; la première allumée |
+| Récapitulatif (M2) | `section.recap-card`, `.recap-place`, `.recap-title`, `.recap-address`, `.duration` (`.duration-label`, `.duration-value`), `.report-box`, `h2.card-title.i-*` | fin d'intervention : lieu, durée saisie, texte du compte rendu |
+| Barre d'action du téléphone | `div.field-actions` avec un `.cta.i-*` | bouton principal collé au-dessus des onglets |
+| Titre avec icône | `.page-head` (`.back`, `h1.i-*`) | pages de saisie du terrain |
 
-Avec les écrans (PR suivante) : tuiles photo et « Ajouter une photo », barres de la semaine sur plusieurs jours, carte de résumé de fin d'intervention. Plus tard, avec leur lot : signature, chantiers (barres vertes), documents récents.
+Avec les écrans du bureau (PR suivante) : tableau de bord, listes en lignes, barres de la semaine. Plus tard, avec leur lot : vraies vignettes de photos, signature, chantiers (barres vertes), documents récents.
 
 ## Écrans et maquettes
 

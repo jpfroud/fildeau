@@ -132,6 +132,18 @@ def _order(entry: Entry) -> tuple:
     return entry.order
 
 
+def slot_label(intervention, *, today: date | None = None) -> str:
+    """Créneau d'une fiche du terrain : « 08:00–10:00 » le jour même, sinon avec ses jours."""
+    appointment = Appointment.of(intervention)
+    if not appointment:
+        return ""
+    entry = _entry(intervention)
+    day = today or _current_day()
+    if appointment.start_date == appointment.end_date == day:
+        return entry.when
+    return f"{entry.days} · {entry.when}"
+
+
 class Cell(list):
     """Interventions d'un intervenant pour un jour du planning."""
 
@@ -273,6 +285,7 @@ class WorkerLists:
     today: list[Entry]
     upcoming: list[Entry]
     late: list[Entry]
+    upcoming_total: int = 0  # « À venir » en entier ; la liste s'arrête à UPCOMING
 
 
 def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
@@ -280,20 +293,21 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
     day = today or _current_day()
     mine = interventions_assigned_to(worker).select_related("location__building")
     current = mine.filter(appointment_start_date__lte=day, appointment_end_date__gte=day)
-    upcoming = (
-        mine.filter(appointment_start_date__gt=day)
-        .annotate(start_minute=START_MINUTE)
-        .order_by("appointment_start_date", "start_minute", "number")[:UPCOMING]
-    )
+    later = mine.filter(appointment_start_date__gt=day)
+    upcoming = later.annotate(start_minute=START_MINUTE).order_by(
+        "appointment_start_date", "start_minute", "number"
+    )[:UPCOMING]
     late = (
         mine.filter(appointment_end_date__lt=day, status__in=FIELD_OPEN)
         .annotate(start_minute=START_MINUTE)
         .order_by("appointment_start_date", "start_minute", "number")
     )
+    upcoming = [_entry(i) for i in upcoming]
     return WorkerLists(
         today=sorted((_entry(i) for i in current), key=_order),
-        upcoming=[_entry(i) for i in upcoming],
+        upcoming=upcoming,
         late=[_entry(i) for i in late],
+        upcoming_total=len(upcoming) if len(upcoming) < UPCOMING else later.count(),
     )
 
 

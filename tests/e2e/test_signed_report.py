@@ -22,6 +22,8 @@ REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
 LANDSCAPE = {"width": PHONE["height"], "height": PHONE["width"]}
 SIGNER = "Camille Exemple"
 SEND = "Terminer et envoyer le rapport"
+# Masqués dès « Le client signe » (TM-019, D-194).
+SIGNING_HIDDEN = (".menu-button", ".tabbar", ".field-head .back", ".report-edit")
 
 
 def _line(page: Page, start: str):
@@ -134,10 +136,12 @@ def test_the_client_signs_with_a_finger(new_context):
     phone.get_by_label("Intervention terminée", exact=True).check()
     expect(phone.locator(".outcome-line")).to_have_text("Travaux terminés", use_inner_text=True)
 
+    for shown in SIGNING_HIDDEN:  # là avant la signature
+        expect(phone.locator(shown)).to_be_visible()
     assert _sign(phone) == 0  # le doigt trace, la page ne défile pas
     expect(phone.get_by_label("Le client signe", exact=True)).to_be_checked()
     # Téléphone tendu au client (TM-019, D-194) : ni menu, ni onglets, ni retour, ni modification.
-    for hidden in (".menu-button", ".tabbar", ".field-head .back", ".report-edit"):
+    for hidden in SIGNING_HIDDEN:
         expect(phone.locator(hidden)).to_be_hidden()
     inert = phone.locator("a.brand").evaluate("link => getComputedStyle(link).pointerEvents")
     assert inert == "none"  # le logo ne mène plus à l'accueil

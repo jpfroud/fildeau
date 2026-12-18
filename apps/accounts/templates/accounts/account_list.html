@@ -17,7 +17,7 @@
         <li>
           <a class="person{% if not account.is_active %} person--off{% endif %}" href="{% url 'accounts:detail' account.pk %}">
             <span class="person-avatar" aria-hidden="true">{{ account|initials }}</span>
-            <span class="person-name"><span class="person-title">{{ account.display_name }}</span><span class="person-role">{{ account.get_role_display }}{% if account.is_field_worker %} · sur le terrain{% endif %}</span></span>
+            <span class="person-name"><span class="person-title">{{ account.display_name }}</span><span class="person-role">{{ account.get_role_display }}{% if account.is_field_worker %} · sur le terrain{% endif %}{% if account.two_factor_state.kind != "optional" %} · double authentification {{ account.two_factor_state.label }}{% endif %}</span></span>
             <span class="person-meta"><span>Identifiant : {{ account.username }}</span><span>{% if account.last_login %}Connexion le {{ account.last_login|date:"d.m.Y H:i" }}{% else %}Aucune connexion{% endif %}</span></span>
             <span class="status status--{{ state.tone }}">{{ state.label }}</span>
           </a>

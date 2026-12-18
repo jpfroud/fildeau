@@ -80,10 +80,15 @@ DISK_ALERT = 85.0
 DISK_CLEAR = 83.0
 DISK_PATHS = ("/var/lib/docker", "/")  # avec le dossier de Fildeau
 CERTIFICATE_DAYS = 14
-# Erreurs du serveur : réponses 500 journalisées par Django, requêtes abandonnées par gunicorn.
+# Erreurs du serveur : réponses 500 journalisées par Django (format de config/settings.py),
+# requêtes abandonnées par gunicorn (son format d'erreur). Motifs ancrés en début de ligne :
+# une adresse demandée qui contient ces mots (404 journalisée par Django) ne compte pas.
 ERRORS_WINDOW = 300
 ERRORS_ALERT = 3
-ERROR_MARKERS = (" ERROR django.request ", "WORKER TIMEOUT")
+ERROR_LINES = (
+    re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} ERROR django\.request "),
+    re.compile(r"\[[^\]]*\] \[\d+\] \[CRITICAL\] WORKER TIMEOUT\b"),
+)
 ERROR_SERVICES = ("app", NEXT_SERVICE)
 # Contrôle de sécurité quotidien (job build de la CI planifiée) lu sur l'API publique de
 # GitHub, sans jeton : au plus une lecture par heure, nouvel essai 10 minutes après un échec.
@@ -821,9 +826,17 @@ class Ops:
         return True
 
     def record_fingerprint_duration(self) -> None:
-        """Durée de la plus lente empreinte complète, lue par le déploiement suivant (D19)."""
+        """Durée de la plus lente empreinte complète, lue par le déploiement suivant (D19).
+
+        Simple indication : une écriture impossible (disque plein) est journalisée et ne fait
+        pas échouer la sauvegarde, déjà vérifiée ; le déploiement suivant relit l'ancienne.
+        """
         seconds = round(self.slowest_fingerprint)
-        self.write_state_value(FINGERPRINT_STATE, str(seconds))
+        try:
+            self.write_state_value(FINGERPRINT_STATE, str(seconds))
+        except OSError as error:
+            self.log(f"durée de l'empreinte des fichiers non notée : {error}")
+            return
         if seconds > LIGHT_AFTER_SECONDS:
             self.log(
                 f"empreinte complète des fichiers : {seconds} s ; les déploiements prendront "
@@ -1269,7 +1282,7 @@ class Ops:
                 continue  # conteneur remplacé entre-temps (bascule d'un déploiement)
             read = True
             lines = (logs.stdout + "\n" + logs.stderr).splitlines()
-            count += sum(1 for line in lines if any(marker in line for marker in ERROR_MARKERS))
+            count += sum(1 for line in lines if any(form.match(line) for form in ERROR_LINES))
         if not read:
             return None
         measure = f"{plural(count, 'erreur')} du serveur sur les 5 dernières minutes"

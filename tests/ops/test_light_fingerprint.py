@@ -39,6 +39,22 @@ def test_nightly_backup_stays_full_even_after_a_slow_one(in_service, server_root
     assert int(state(server_root, fildeau.FINGERPRINT_STATE)) <= 20
 
 
+def test_duration_not_written_does_not_fail_a_verified_backup(in_service, server_root, monkeypatch):
+    """Disque plein au mauvais moment : la sauvegarde, déjà vérifiée, reste réussie."""
+    write = fildeau.Ops.write_state_value
+
+    def refuse_duration(self, name, value):
+        if name == fildeau.FINGERPRINT_STATE:
+            raise OSError(28, "No space left on device")
+        write(self, name, value)
+
+    monkeypatch.setattr(fildeau.Ops, "write_state_value", refuse_duration)
+    in_service.fingerprint_delay = 24
+    assert run("backup", server=in_service) == 0
+    assert not (server_root / "state" / fildeau.FINGERPRINT_STATE).exists()
+    assert any("durée de l'empreinte des fichiers non notée" in m for m in in_service.logs)
+
+
 def test_deploy_takes_the_light_fingerprint_after_a_slow_one(in_service, server_root, capsys):
     slow_last_time(server_root)
     assert run("deploy", DIGEST_B, server=in_service) == 0

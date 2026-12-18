@@ -129,6 +129,17 @@ def test_container_replaced_during_a_switch_is_skipped(watched):
     assert "3 erreurs du serveur" in last_body(watched)
 
 
+def test_a_requested_address_cannot_forge_server_errors(watched):
+    """Une 404 journalisée par Django recopie l'adresse demandée : ses mots ne comptent pas."""
+    forged = (
+        "2026-12-18 10:58:03,000 WARNING django.request Not Found: "
+        "/ ERROR django.request [1] [CRITICAL] WORKER TIMEOUT\n"
+    )
+    watched.container_logs = {"c1": forged * 5 + "  " + ERROR_LINE + "x" + TIMEOUT_LINE}
+    assert run("watch", "--once", server=watched) == 0
+    assert watched.notified == [APP_URL]
+
+
 # --- Contrôle de sécurité quotidien (CI planifiée de GitHub) --------------------------------
 
 

@@ -1332,10 +1332,12 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .list-bar .tabs { margin: 0; }
 @media (min-width: 64rem) {
   /* Au bureau, une seule ligne (la recherche rétrécit) ; onglets de la hauteur de la
-     recherche et du bouton (40 px). */
+     recherche et du bouton (40 px), à la marge intérieure du sélecteur « Semaine / Mois /
+     Aujourd'hui » de la maquette s1-13 (0,64 em) : la recherche garde la place de son texte
+     d'aide (D-200). */
   .list-bar { flex-wrap: nowrap; }
   .list-bar .tabs { flex: none; }
-  .list-bar .tabs a { min-height: 32px; padding: 0 0.9rem; font-size: 0.9375rem; }
+  .list-bar .tabs a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
   .list-search--bar { min-width: 10rem; }
 }
 .list-bar .search { flex: 1 1 22rem; max-width: 40rem; margin: 0; }
@@ -1355,6 +1357,11 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   box-shadow: inset 0 1px 0 rgba(200, 235, 255, 0.08);
 }
 .list-search--bar input[type="search"]::placeholder { color: #c3d0da; opacity: 1; }
+/* Texte d'aide entier (D-200) : Chrome garde la place de sa croix d'effacement, même invisible ;
+   tant que le texte d'aide s'affiche, elle n'existe pas (elle revient dès la frappe). S'il ne
+   tenait toujours pas, points de suspension, comme la recherche du haut. */
+.list-search input[type="search"] { text-overflow: ellipsis; }
+.list-search input[type="search"]:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .list-search-clear { flex: none; display: inline-flex; align-items: center; min-height: 2.5rem; font-size: 0.875rem; font-weight: 600; }
 @media (min-width: 64rem) {
   .list-bar > .button { min-height: 2.5rem; padding: 0.35rem 1.05rem; font-size: 0.9375rem; font-weight: 600; border-color: #5cc4ff; border-radius: 10px; box-shadow: 0 0 18px rgba(0, 140, 255, 0.85), 0 0 4px rgba(120, 205, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35); }

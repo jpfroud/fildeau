@@ -5,8 +5,7 @@
   {# Fiche du technicien comme la maquette de la fiche de dépannage (s1-08, D-148) : la nature en titre, l'objet court sur la carte, la rue puis le lieu exact ; le contact, la description, les photos en vignettes ; la grande action en bas. Le numéro est lu avec le titre et montré en petit, pour en parler au bureau. #}
   <div class="page-head field-head">
     <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
-    {# Nom d'un seul tenant pour les lecteurs d'écran (« Dépannage, intervention … », sans espace avant la virgule) :
-       la nature visible leur est cachée et répétée dans le texte masqué. #}
+    {# Nom d'un seul tenant pour les lecteurs d'écran (« Dépannage, intervention … ») : la nature visible leur est cachée, répétée dans le texte masqué. #}
     <h1><span aria-hidden="true">{{ intervention.kind_label }}</span><span class="visually-hidden">{{ intervention.kind_label }}, intervention {{ intervention.number }}</span></h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>

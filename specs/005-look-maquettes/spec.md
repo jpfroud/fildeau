@@ -161,6 +161,7 @@ Même méthode, au format des maquettes du téléphone : écran de 390 × 844 px
 | Tuiles « Chantier » et « À reprogrammer » | Remplacées par « À venir » et « Pas terminées » | F5 pas fait ; « À reprogrammer » est une liste du bureau (D-146) |
 | Cartes : nature, créneau, objet court, rue et ville, chevron, « Démarrer l'intervention » vert | Corrigé (D-146) | — |
 | Photos d'illustration dans les cartes | Robinet dessiné au trait | Aucune image de stock |
+| Texte sur le dessin quand le créneau (plusieurs jours) ou l'objet est long (QA du 18.12.2026) | Corrigé : le créneau passe à la ligne entre les mots, jamais au milieu des heures ; l'objet s'arrête au bord du dessin | — |
 | Carte « Chantier » avec « Étape 2 sur 3 » | Absente | Lot F5 ; « Urgent » et l'état prennent cette dernière ligne |
 | Section « Pas encore terminées » sous la liste du jour | Ajoutée | Rendez-vous passés à finir (données réelles) |
 | Sélecteur et bouton vert à 44 px, plus hauts que la maquette | Gardé | FR-051 de la spécification 001 |

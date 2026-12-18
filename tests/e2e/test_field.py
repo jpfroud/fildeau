@@ -194,7 +194,8 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     phone.get_by_label(_label("Choisir des photos")).set_input_files(photo)
     phone.get_by_role("button", name="Envoyer les photos").click()
     _message(phone, "Photo ajoutée.")
-    expect(phone.get_by_role("link", name=photo.name, exact=True)).to_be_visible()
+    # La vignette de la fiche porte le nom du fichier (D-147).
+    expect(phone.get_by_role("link", name=f"Photo {photo.name}", exact=True)).to_be_visible()
 
     _menu(phone, "Compte rendu", "Compte rendu")
     phone.get_by_label(_label("Compte rendu")).fill(report)

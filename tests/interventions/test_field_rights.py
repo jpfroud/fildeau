@@ -35,8 +35,8 @@ HIDDEN = (
     "Prix",
     "CHF",
 )
-GET_ROUTES = ["detail", "hours", "material", "photos", "report", "end"]
-POST_ROUTES = ["start", "hours", "material", "photos", "report", "end"]
+GET_ROUTES = ["detail", "hours", "material", "photos", "report", "end", "visit"]
+POST_ROUTES = ["start", "hours", "material", "photos", "report", "end", "visit"]
 REMOVALS = ["hours_remove", "material_remove", "photo_remove"]
 OFFICE_ROUTES = [
     ("home", []),

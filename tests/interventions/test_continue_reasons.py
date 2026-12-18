@@ -89,8 +89,16 @@ def _journal(intervention):
 
 
 def _end(client, intervention, data, **extra):
-    url = reverse("field:end", args=[intervention.number])
-    return client.post(url, {"token": str(_token()), "outcome": "a_poursuivre", **data}, **extra)
+    """« À poursuivre » sur « Rapport d'intervention » (F1), avec la mention « Client absent »."""
+    url = reverse("field:visit", args=[intervention.number])
+    values = {
+        "token": str(_token()),
+        "shown": field_ends.shown(intervention),
+        "outcome": "a_poursuivre",
+        "proof": "absent",
+        **data,
+    }
+    return client.post(url, values, **extra)
 
 
 # Règles (serveur) ---------------------------------------------------------------------------
@@ -350,7 +358,7 @@ def test_an_old_access_reason_keeps_its_comment(planned):
 
 
 def test_the_end_screen_offers_access_reasons_and_an_optional_photo(field, planned):
-    page = field.get(reverse("field:end", args=[planned.number])).content.decode()
+    page = field.get(reverse("field:visit", args=[planned.number])).content.decode()
     assert 'enctype="multipart/form-data"' in page
     for value, label in ContinueAccess.choices:
         assert re.search(rf'<input[^>]*name="access"[^>]*value="{value}"', page)
@@ -377,7 +385,7 @@ def test_the_end_screen_offers_access_reasons_and_an_optional_photo(field, plann
 def test_the_end_screen_explains_what_is_missing(field, planned, data, field_name, message):
     response = _end(field, planned, data)
     assert response.status_code == 200
-    assert response.context["continue_form"].errors[field_name] == [message]
+    assert response.context["form"].errors[field_name] == [message]
     assert escape(message) in response.content.decode()
     assert _status(planned) == Status.PLANIFIEE
 
@@ -412,7 +420,7 @@ def test_a_photo_the_server_cannot_read_is_explained_under_its_field(field, plan
         },
     )
     assert response.status_code == 200
-    assert response.context["continue_form"].errors["photo"]
+    assert response.context["form"].errors["photo"]
     assert "Choisissez à nouveau votre photo" in response.content.decode()
     assert _status(planned) == Status.PLANIFIEE
     assert not Attachment.objects.exists()
@@ -426,7 +434,7 @@ def test_a_busy_server_keeps_the_reason_on_screen(field, planned, monkeypatch, t
         fcntl.flock(other, fcntl.LOCK_EX)  # un autre processus de l'application décode
         response = _end(field, planned, {"kind": "autre", "reason": "Gardée", "photo": _jpeg()})
     assert response.status_code == 200
-    (error,) = response.context["continue_form"].errors["photo"]
+    (error,) = response.context["form"].errors["photo"]
     assert "Réessayez dans une minute." in error
     assert "Gardée" in response.content.decode()
     assert _status(planned) == Status.PLANIFIEE

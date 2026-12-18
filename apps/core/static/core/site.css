@@ -2744,6 +2744,54 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .end-form p { margin: 0 0 0.75rem; }
 .end-form button.cta { max-width: 36rem; }
 
+/* Rapport d'intervention (F1, D-194) : la ligne d'issue du récapitulatif suit l'issue choisie,
+   le motif n'apparaît que pour « À poursuivre », le nom et la zone pour la signature, la
+   remarque pour les deux mentions ; sans `:has`, tout reste visible et la ligne le dit. */
+.outcome-line { margin: 0.45rem 0 0; color: var(--sky-text); font-weight: 700; }
+.outcome-line > .outcome-terminee, .outcome-line > .outcome-a_poursuivre { display: none; }
+@supports selector(:has(*)) {
+  .visit-form:has(input[name="outcome"]:checked) .outcome-line > .outcome-none { display: none; }
+  .visit-form:has(input[name="outcome"][value="terminee"]:checked) .outcome-line > .outcome-terminee,
+  .visit-form:has(input[name="outcome"][value="a_poursuivre"]:checked) .outcome-line > .outcome-a_poursuivre { display: inline; }
+  .visit-form:not(:has(input[name="outcome"][value="a_poursuivre"]:checked)) .continue-fields { display: none; }
+  .visit-form:has(input[name="proof"][value="absent"]:checked, input[name="proof"][value="refus"]:checked) .proof-signature { display: none; }
+  .visit-form:not(:has(input[name="proof"][value="absent"]:checked, input[name="proof"][value="refus"]:checked)) .proof-remark { display: none; }
+}
+.visit-totals { color: var(--muted); }
+.visit-proof > legend.card-title { display: flex; align-items: center; gap: 0.6rem; }
+.visit-proof > legend.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--cyan); }
+/* Zone de signature (core/signature.js, D-192) : cadre 5:2, assez grand pour un pouce sur un
+   écran de 390 px ; le doigt y trace au lieu de faire défiler la page. */
+.signature-pad { position: relative; margin: 0.75rem 0 0.35rem; }
+.signature-pad[hidden] { display: none; }
+.signature-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  background: rgba(1, 10, 18, 0.55);
+  border: 1px solid var(--edge-strong);
+  border-radius: 12px;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.signature-pad.is-invalid .signature-canvas { border-color: var(--danger-text); }
+button.signature-clear {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+  color: var(--text);
+  background: linear-gradient(180deg, #0f2333, #0a1a26);
+  border: 1px solid var(--edge-strong);
+  box-shadow: inset 0 1px 0 var(--sheen);
+}
+.visit-form button.cta { max-width: 36rem; margin-top: 0.5rem; }
+
 /* ---------------------------------------------------------------------------------------- */
 /* Double authentification (lot T2, D-169) : activation, codes de secours, état au profil.   */
 /* ---------------------------------------------------------------------------------------- */

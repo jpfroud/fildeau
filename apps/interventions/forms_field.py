@@ -1,4 +1,4 @@
-"""Formulaires du terrain (L3) : heures, matériel, photos, compte rendu et fin.
+"""Formulaires du terrain (L3) : heures, matériel, photos, compte rendu et fin signée (F1).
 
 Chacun porte un jeton d'envoi à usage unique (D-040) : un formulaire renvoyé après une réponse
 perdue n'enregistre rien deux fois. Les règles métier sont revérifiées par ``fieldwork``.
@@ -13,9 +13,26 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from . import attachments, photos
-from .fieldwork import MAX_QUANTITY, MAX_REASON, MAX_REPORT, clean_report, continue_problems
+from .fieldwork import (
+    MAX_QUANTITY,
+    MAX_REASON,
+    MAX_REPORT,
+    OUTCOME_REQUIRED,
+    PROOF_REQUIRED,
+    clean_report,
+    continue_problems,
+    proof_problems,
+)
 from .forms import MultipleFileField, MultipleFileInput
-from .models import MAX_DAY_MINUTES, ContinueAccess, ContinueReason
+from .models import (
+    MAX_DAY_MINUTES,
+    MAX_REMARK,
+    MAX_SIGNER_NAME,
+    ContinueAccess,
+    ContinueReason,
+    VisitOutcome,
+    VisitProof,
+)
 
 UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
@@ -279,18 +296,30 @@ class ReportForm(FieldForm):
     )
 
 
-OUTCOMES = (("terminee", "Intervention terminée"), ("a_poursuivre", "À poursuivre"))
+# Sous la légende « Signature du client » de l'écran : « Le client signe » plutôt que la redire.
+PROOF_CHOICES = (
+    (VisitProof.SIGNATURE, "Le client signe"),
+    (VisitProof.ABSENT, VisitProof.ABSENT.label),
+    (VisitProof.REFUS, VisitProof.REFUS.label),
+)
 
 
-class EndForm(FieldForm):
-    """« Intervention terminée » ou « À poursuivre » avec un motif (US4-9, D-035, D-151).
+class VisitForm(FieldForm):
+    """« Terminer et envoyer le rapport » (F1, US1, D-191, D-194) : issue, motif de T1, preuve.
 
-    Règles du motif : celles de ``fieldwork.continue_problems``, revérifiées à l'écriture. La
-    photo facultative suit le parcours des photos : en-tête contrôlé ici, décodée seulement
-    après le jeton d'envoi et le contrôle « intervention ouverte » (``reduce``, D-065).
+    Règles : celles de ``fieldwork`` (``continue_problems``, ``proof_problems``), revérifiées à
+    l'écriture ; ici sans dessiner l'image. ``shown`` : empreinte du récapitulatif montré au
+    client (D-193). La photo facultative du motif suit le parcours des photos : en-tête contrôlé
+    ici, décodée seulement après le jeton d'envoi et le contrôle « intervention ouverte »
+    (``reduce``, D-065).
     """
 
-    outcome = forms.ChoiceField(choices=OUTCOMES, widget=forms.HiddenInput)
+    outcome = forms.ChoiceField(
+        label="Issue",
+        choices=VisitOutcome.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        error_messages={"required": OUTCOME_REQUIRED, "invalid_choice": OUTCOME_REQUIRED},
+    )
     kind = forms.ChoiceField(
         label="Motif",
         required=False,
@@ -319,24 +348,61 @@ class EndForm(FieldForm):
         widget=forms.FileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
         help_text="Par exemple la pièce à commander, ou l'accès fermé.",
     )
+    proof = forms.ChoiceField(
+        label="Preuve du client",
+        choices=PROOF_CHOICES,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        error_messages={"required": PROOF_REQUIRED, "invalid_choice": PROOF_REQUIRED},
+    )
+    signer_name = forms.CharField(
+        label="Nom de la personne qui signe",
+        required=False,
+        strip=False,
+        widget=forms.TextInput(attrs={"maxlength": MAX_SIGNER_NAME, "autocomplete": "off"}),
+    )
+    remark = forms.CharField(
+        label="Remarque (facultative)",
+        required=False,
+        strip=False,
+        widget=forms.Textarea(attrs={"rows": 2, "maxlength": MAX_REMARK}),
+        help_text="Par exemple : avis laissé dans la boîte aux lettres.",
+    )
+    # Traits du doigt, normalisés par core/signature.js ; lus strictement par le serveur (R4).
+    strokes = forms.CharField(required=False, strip=False, widget=forms.HiddenInput)
+    shown = forms.CharField(
+        widget=forms.HiddenInput,
+        max_length=64,
+        error_messages={"required": INCOMPLETE, "max_length": INCOMPLETE},
+    )
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get("outcome") != "a_poursuivre":
-            return cleaned
-        kind = cleaned.get("kind", "")
-        if kind != ContinueReason.ACCES_IMPOSSIBLE:
-            cleaned["access"] = ""  # choisie puis motif changé : ignorée
-        for field, message in continue_problems(
-            kind, cleaned.get("access", ""), clean_report(cleaned.get("reason", ""))
-        ).items():
-            if field not in self.errors:
-                self.add_error(field, message)
-        if cleaned.get("photo"):
-            try:
-                photos.check(cleaned["photo"])  # contenu et en-tête seulement
-            except ValidationError as error:
-                self.add_error("photo", error)
+        if cleaned.get("outcome") == VisitOutcome.A_POURSUIVRE:
+            kind = cleaned.get("kind", "")
+            if kind != ContinueReason.ACCES_IMPOSSIBLE:
+                cleaned["access"] = ""  # choisie puis motif changé : ignorée
+            reason = clean_report(cleaned.get("reason", ""))
+            for field, message in continue_problems(
+                kind, cleaned.get("access", ""), reason
+            ).items():
+                if field not in self.errors:
+                    self.add_error(field, message)
+            if cleaned.get("photo"):
+                try:
+                    photos.check(cleaned["photo"])  # contenu et en-tête seulement
+                except ValidationError as error:
+                    self.add_error("photo", error)
+        if "proof" in cleaned:
+            problems, _ = proof_problems(
+                cleaned["proof"],
+                cleaned.get("signer_name", ""),
+                cleaned.get("remark", ""),
+                cleaned.get("strokes", ""),
+                draw=False,
+            )
+            for field, message in problems.items():
+                if field not in self.errors:
+                    self.add_error(field, message)
         return cleaned
 
     def reduce(self) -> photos.ReducedPhoto | None:

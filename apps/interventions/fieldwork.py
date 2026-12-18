@@ -708,12 +708,15 @@ class VisitEnd:
     reason: str = ""
 
 
-def proof_problems(proof, signer_name, remark, strokes) -> tuple[dict[str, str], Proof | None]:
+def proof_problems(
+    proof, signer_name, remark, strokes, *, draw=True
+) -> tuple[dict[str, str], Proof | None]:
     """Règles de la preuve (FR-007, FR-013) par champ du formulaire, et la preuve retenue.
 
     La signature exige le nom et des traits lisibles, assez longs (``visits.parse_strokes``) ;
     les mentions gardent une remarque facultative. Ce qui ne va pas avec la preuve choisie
-    (nom ou traits d'une mention, remarque d'une signature) est ignoré.
+    (nom ou traits d'une mention, remarque d'une signature) est ignoré. ``draw`` : dessiner
+    l'image (le formulaire ne fait que lire les traits).
     """
     if proof not in VisitProof.values:
         return {"proof": PROOF_REQUIRED}, None
@@ -730,7 +733,9 @@ def proof_problems(proof, signer_name, remark, strokes) -> tuple[dict[str, str],
         problems["signer_name"] = NAME_TOO_LONG
     image = b""
     try:
-        image = visits.render(visits.parse_strokes(strokes))
+        strokes = visits.parse_strokes(strokes)
+        if draw:
+            image = visits.render(strokes)
     except ValidationError as error:
         problems["strokes"] = error.messages[0]
     if problems:

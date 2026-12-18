@@ -36,7 +36,7 @@ HIDDEN = (
     "Statut et facturation",
     "Journal",
 )
-FIELD_PAGES = ["detail", "hours", "material", "photos", "report", "end"]
+FIELD_PAGES = ["detail", "hours", "material", "photos", "report", "end", "visit"]
 
 
 @pytest.fixture(autouse=True)

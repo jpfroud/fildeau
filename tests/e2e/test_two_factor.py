@@ -157,7 +157,11 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     # La Direction réinitialise : le compte se connecte sans code, avec un nouveau délai.
     _login(page, "direction.demo", DEMO_PASSWORD)
     menu(page).get_by_role("link", name="Employés", exact=True).click()
-    page.locator("a.person", has_text=username).click()
+    # La rangée ne montre plus l'identifiant (maquette s1-16, D-201) : la Direction le cherche.
+    page.get_by_role("searchbox", name="Rechercher un employé").fill(username)
+    page.get_by_role("searchbox", name="Rechercher un employé").press("Enter")
+    expect(page.locator("a.person")).to_have_count(1)
+    page.locator("a.person").click()
     # La fiche de l'employé (lot F4) mène à son compte et à ses accès.
     page.get_by_role("link", name="Compte et accès").click()
     expect(page.get_by_text("Activée", exact=True)).to_be_visible()

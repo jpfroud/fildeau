@@ -86,6 +86,20 @@ def test_office_account_is_not_a_field_worker_by_default(direction, login_client
     assert User.objects.get(username="nouveau.bureau").is_field_worker is False
 
 
+def test_role_choice_has_no_empty_entry_and_starts_on_technician(
+    direction, technicien, login_client
+):
+    """D-168 : plus de « --------- » ; le rôle qui a le moins de droits proposé d'avance."""
+    client = login_client(direction)
+    create = client.get("/comptes/nouveau/").content.decode()
+    assert "---------" not in create
+    assert '<option value="technicien" selected>' in create
+    detail = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert "---------" not in detail
+    assert _create(client, role="").status_code == 200
+    assert not User.objects.filter(username="nouveau.tech").exists()
+
+
 def test_office_cannot_create_an_account(bureau, login_client):
     response = _create(login_client(bureau))
     assert response.status_code == 403

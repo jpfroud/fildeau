@@ -13,6 +13,7 @@
     </div>
     <ul class="rows rows--links">
       <li><a class="row-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></li>
+      <li><a class="row-link i-shield" href="{% url 'accounts:two_factor' %}">Double authentification<span class="hint">{{ two_factor_state.label|capfirst }}</span></a></li>
     </ul>
     <form method="post" action="{% url 'accounts:logout' %}" class="profile-logout">
       {% csrf_token %}

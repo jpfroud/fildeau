@@ -12,6 +12,7 @@ from apps.core.audit import record
 from apps.core.policies import access_policy
 
 from . import presence as absences
+from . import two_factor
 from .forms import AccountCreateForm, AccountUpdateForm, ProvisionalPasswordForm
 from .models import User
 
@@ -42,7 +43,9 @@ def presence(account, away: dict[int, str]) -> Presence:
 @direction_only
 @require_http_methods(["GET"])
 def account_list(request):
-    accounts = User.objects.order_by("-is_active", "last_name", "first_name", "username")
+    accounts = User.objects.select_related("two_factor").order_by(
+        "-is_active", "last_name", "first_name", "username"
+    )
     search = (request.GET.get("q") or "").strip()[:100]
     for word in search.split():
         accounts = accounts.filter(
@@ -51,7 +54,10 @@ def account_list(request):
             | Q(username__icontains=word)
         )
     away = absences.away(timezone.localdate())
-    rows = [(account, presence(account, away)) for account in accounts]
+    rows = []
+    for account in accounts:
+        account.two_factor_state = two_factor.state(account)
+        rows.append((account, presence(account, away)))
     return render(request, "accounts/account_list.html", {"rows": rows, "search": search})
 
 
@@ -97,7 +103,43 @@ def account_detail(request, pk):
             )
         messages.success(request, "Compte enregistré.")
         return redirect("accounts:detail", pk=account.pk)
-    return render(request, "accounts/account_detail.html", {"account": account, "form": form})
+    return render(
+        request,
+        "accounts/account_detail.html",
+        {
+            "account": account,
+            "form": form,
+            "two_factor_state": two_factor.state(account),
+            "two_factor_reset": two_factor.last_reset(account),
+        },
+    )
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def account_two_factor_reset(request, pk):
+    """Réinitialisation de la double authentification d'un autre compte (D-166), au journal."""
+    account = _account(pk)
+    if account.pk == request.user.pk:
+        messages.error(
+            request,
+            "Vous ne pouvez pas réinitialiser votre propre double authentification : "
+            "demandez-le à une autre personne de la direction.",
+        )
+        return redirect("accounts:detail", pk=account.pk)
+    if request.method == "POST":
+        two_factor.reset(account, actor=request.user)
+        messages.success(
+            request,
+            "Double authentification réinitialisée et sessions du compte fermées. À sa "
+            "prochaine connexion, le compte pourra l'activer à nouveau.",
+        )
+        return redirect("accounts:detail", pk=account.pk)
+    return render(
+        request,
+        "accounts/account_two_factor_reset.html",
+        {"account": account, "two_factor_state": two_factor.state(account)},
+    )
 
 
 @direction_only

@@ -2770,6 +2770,43 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .end-form button.cta { max-width: 36rem; }
 
 /* ---------------------------------------------------------------------------------------- */
+/* Double authentification (lot T2, D-169) : activation, codes de secours, état au profil.   */
+/* ---------------------------------------------------------------------------------------- */
+
+.i-shield { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E"); }
+/* État à droite du lien « Double authentification » du profil, avant le chevron. */
+.row-link .hint { margin: 0 0 0 auto; font-weight: 400; text-align: right; }
+.setup-steps { margin: 0; padding-left: 1.25rem; }
+.setup-steps > li + li { margin-top: 1.25rem; }
+.setup-steps > li::marker { color: var(--cyan); font-weight: 700; }
+.setup-steps p { margin: 0 0 0.5rem; }
+/* Code QR : sur fond blanc avec sa marge (dans le dessin), lisible même sur le thème sombre. */
+.qr { width: min(100%, 15rem); margin: 0.75rem 0; background: #ffffff; border-radius: var(--radius-sm); }
+.qr svg { display: block; width: 100%; height: auto; }
+.secret-key, .recovery-codes code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0.08em;
+}
+.secret-key {
+  display: inline-block;
+  padding: 0.35rem 0.6rem;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  user-select: all;
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 1rem 0 1.25rem;
+  padding-left: 1.75rem;
+}
+.recovery-codes code { font-size: 1.1rem; }
+
+/* ---------------------------------------------------------------------------------------- */
 /* Accessibilité : mouvement réduit, couleurs forcées ; impression.                          */
 /* ---------------------------------------------------------------------------------------- */
 
@@ -2793,6 +2830,8 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
   .site-header::after, .signed-in .main-col::before { display: none; }
   .chip { border-color: CanvasText; }
   .nav-link[aria-current="page"], .tab[aria-current="page"] { border: 2px solid CanvasText; }
+  /* Le code QR garde son noir sur blanc : les applications doivent pouvoir le lire. */
+  .qr, .qr svg { forced-color-adjust: none; }
 }
 
 /* Impression : fond blanc et texte noir, sans menu ni lumière. */

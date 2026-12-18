@@ -10,9 +10,9 @@ import os
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
-from tests.e2e.test_field import PHONE, _field_url, _message
+from tests.e2e.test_field import PHONE, _field_url, _message, _posts, _send_error
 from tests.e2e.test_planning import _accessible, _label, _login, _no_horizontal_scroll
 from tests.e2e.test_stabilisation import _planned_today, _token
 
@@ -74,6 +74,33 @@ def _sign(page: Page, *, shift: float = 0.0) -> int:
     return page.evaluate("window.scrollY") - before
 
 
+# Cibles au toucher (FR-032) : liens, boutons, choix et champs visibles de l'écran.
+TARGETS = (
+    "a[href], button, label:has(> input[type=radio]), select, textarea, "
+    "input:not([type=hidden]):not([type=radio])"
+)
+
+
+def _small_targets(page: Page, scope: str = "main") -> list[str]:
+    """Cibles visibles de moins de 44 × 44 px dans ``scope`` (FR-032), avec leur taille."""
+    return page.locator(scope).evaluate(
+        """(scope, selector) => [...scope.querySelectorAll(selector)]
+          .filter(element => element.getClientRects().length)
+          .map(element => [element, element.getBoundingClientRect()])
+          .filter(([, box]) => box.width < 44 || box.height < 44)
+          .map(([element, box]) => {
+            const name = element.innerText || element.name || element.tagName;
+            return `${name.trim().slice(0, 40)} ${Math.round(box.width)}×${Math.round(box.height)}`;
+          })""",
+        TARGETS,
+    )
+
+
+def _lose_response(route: Route) -> None:
+    route.fetch()  # le serveur enregistre, mais la réponse n'arrive jamais
+    route.abort()
+
+
 def _strokes(page: Page) -> list:
     value = page.locator("input[name='strokes']").input_value()
     return json.loads(value) if value else []
@@ -96,6 +123,10 @@ def test_the_client_signs_with_a_finger(new_context):
     zone encore utilisable ; autre taille d'écran : mêmes traits ; puis « Signé par »."""
     number = _planned_today(new_context, _token())
     phone = _touch_phone(new_context)
+    # Phrases types au compte rendu (données fictives) : des cibles de 44 px (FR-032).
+    phone.goto(_field_url(number, "compte-rendu/"))
+    expect(phone.locator("button.phrase-choice").first).to_be_visible()
+    assert not _small_targets(phone, ".phrase-choices"), _small_targets(phone, ".phrase-choices")
     phone.goto(_field_url(number, "terminer/"))
     expect(phone.get_by_role("heading", name="Rapport d'intervention")).to_be_visible()
     assert _no_horizontal_scroll(phone)
@@ -124,9 +155,17 @@ def test_the_client_signs_with_a_finger(new_context):
     assert _strokes(phone) == [] and _ink(phone) == 0
     _sign(phone)
     phone.get_by_label(_label("Nom de la personne qui signe")).fill(SIGNER)
+    assert not _small_targets(phone), _small_targets(phone)
+
+    # Réponse perdue, puis renvoi du même envoi : un seul passage (D-040, revue T12).
+    _posts(phone, "/terminer/", _lose_response)
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, f"Intervention terminée · Signé par {SIGNER} le ")).to_be_visible()
+    expect(_send_error(phone)).to_contain_text("l'enregistrement n'est pas confirmé")
+    assert len(_strokes(phone)) == 1  # saisies et traits restent pour le renvoi
+    phone.unroute_all()
+    phone.get_by_role("button", name=SEND).click()
+    _message(phone, "Déjà enregistré : cet envoi était bien arrivé.")
+    expect(_line(phone, f"Intervention terminée · Signé par {SIGNER} le ")).to_have_count(1)
     _accessible(phone)
 
 

@@ -104,6 +104,12 @@ def test_app_is_limited_and_has_no_extra_privilege(compose):
     assert "privileged" not in app
 
 
+def test_database_memory_is_limited(compose):
+    """Revue de sécurité de L6, B4 ; T1 (D-158) : la base a sa limite de mémoire, sous celle de
+    l'application ; ensemble, base, application et sa copie de relève tiennent dans le serveur."""
+    assert compose["services"]["db"]["mem_limit"] == "1g"
+
+
 def test_database_is_created_by_the_init_script(compose):
     environment = compose["services"]["db"]["environment"]
     # POSTGRES_DB par défaut : sinon la base existerait avant deploy/db-init.

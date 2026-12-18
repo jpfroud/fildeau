@@ -150,6 +150,9 @@ def test_the_client_signs_with_a_finger(new_context):
 
     phone.get_by_role("button", name=SEND).click()
     expect(phone.get_by_text("Écrivez le nom de la personne qui signe.")).to_be_visible()
+    # La zone revenue redémarre sur « htmx:load », que HTMX déclenche après son délai de
+    # stabilisation (20 ms) : attendre qu'elle soit prête, puis regarder les traits redessinés.
+    expect(phone.locator("[data-signature]")).to_have_attribute("data-signature-ready", "")
     assert len(_strokes(phone)) == 1 and _ink(phone) > 0  # page revenue : traits redessinés
     _sign(phone, shift=0.4)
     assert len(_strokes(phone)) == 2

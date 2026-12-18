@@ -1,8 +1,12 @@
-"""Gabarits : un commentaire {# … #} de Django tient sur une ligne (sur deux, il s'affiche)."""
+"""Gabarits : un commentaire {# … #} de Django tient sur une ligne (sur deux, il s'affiche) ;
+aucune vue ne passe un nom que le menu de base.html masque."""
 
+import ast
+import re
 from pathlib import Path
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
+BASE = APPS / "core" / "templates" / "base.html"
 
 
 def test_template_comments_stay_on_one_line():
@@ -17,3 +21,49 @@ def test_template_comments_stay_on_one_line():
         if line.count("{#") > line.count("#}")
     ]
     assert not broken, broken
+
+
+def _names_around_content() -> set[str]:
+    """Noms que base.html pose avant le bloc « content » ({% with x=… %}, {% … as x %})."""
+    head = BASE.read_text(encoding="utf-8").split("{% block content %}")[0]
+    with_names = re.findall(r"{%\s*with\s+(\w+)=", head)
+    as_names = re.findall(r"\bas\s+(\w+)\s*%}", head)
+    return set(with_names) | set(as_names)
+
+
+def _context_keys(source: str) -> list[tuple[int, object]]:
+    """Clés écrites en clair : {"x": …}, context["x"] = …, .update(x=…), .setdefault("x", …)."""
+    keys: list[tuple[int, object]] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Dict):
+            keys += [(key.lineno, key.value) for key in node.keys if isinstance(key, ast.Constant)]
+        elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store):
+            if isinstance(node.slice, ast.Constant):
+                keys.append((node.lineno, node.slice.value))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr in {"update", "setdefault"}:
+                keys += [(node.lineno, word.arg) for word in node.keywords if word.arg]
+            if (
+                node.func.attr == "setdefault"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
+                keys.append((node.lineno, node.args[0].value))
+    return keys
+
+
+def test_no_view_passes_a_name_hidden_by_the_menu():
+    # Trouvé le 18.12.2026 : base.html entoure la page de {% with current=… %} (le menu) ; la
+    # clé « current » d'une vue y était masquée (« Occupant actuel : , depuis le . »).
+    hidden = _names_around_content()
+    assert {"current", "section"} <= hidden
+    assert (1, "current") in _context_keys('render(request, "x.html", {"current": 1})')
+    views = sorted(APPS.rglob("views*.py"))
+    assert views
+    clashes = [
+        f"{path.relative_to(APPS.parent)}:{line} « {key} »"
+        for path in views
+        for line, key in _context_keys(path.read_text(encoding="utf-8"))
+        if key in hidden
+    ]
+    assert not clashes, clashes

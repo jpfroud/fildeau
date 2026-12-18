@@ -348,6 +348,11 @@ Lot demandé par JP le 18.12.2026 (par la session principale) : une interface qu
   - au téléphone, rangées et intervenants en cartes, sans défilement horizontal ; « Nouvelle demande » reste sur la page Demandes au téléphone (seul accès) ;
   - aucun écran du technicien changé ; jamais de facturation au terrain (test négatif de l'accueil du technicien : ni « Facturée », ni `status--off`) ;
   - planches côte à côte avec M4 et M5 sur l'instance locale fictive (`.local/recette-look/planches/`) : mêmes blocs aux mêmes places, mêmes couleurs et formes ; écarts voulus : cartes « Chantiers en cours » et « Documents récents » absentes (D-086), barres d'un jour étroites quand la semaine a sept jours montrés (bulle d'aide au tableau de bord).
+- **Mise en ligne de la PR B2** (relevée le 18.12.2026 pendant la partie C, lecture ponctuelle du run) :
+  - PR 26 fusionnée par GitHub à 15:32:17 UTC, avec l'exception EXC-02 (D-135), commit de fusion `b38001e` (`b38001e621dc944c87c5752750f94a93551fb7c1`) ; CI de `main` réussie (run 50327581021) ;
+  - run 50328483132 « Mise en ligne automatique après la CI de main », 15:37 à 15:38 UTC, réussi ; `RESULT deploy ok sha256:4285c2ee7ba8…` (complet : `sha256:4285c2ee7ba8dac4155b0a57d83c09ad724626b510dfe29cfdb913b22c22056a`), sauvegarde vérifiée avant (`31414cbc…`) ; durées : image 6 s, services 1 s, sauvegarde 14 s, répétition 8 s, migration 3 s, bascule 10 s ;
+  - sonde : 127 requêtes `/healthz` en 45 s depuis GitHub, « Toutes en 200 : aucune coupure » ; « Tout est conforme » ; log public : aucun nom du client ni valeur d'infrastructure (comptés sans affichage ; la seule suite de chiffres en forme d'adresse est la plage réseau de Docker du runner de GitHub) ; pas de contrôle de l'extérieur dans cette session ;
+  - CodeQL : alerte n° 2 (`py/clear-text-storage-sensitive-data`) passée à « corrigée » sur `main` à 15:33:18 UTC.
 - **Guide du client** mis à jour sur le Drive privé le 18.12.2026 (même document, même lien) : nouvelle partie « Se repérer dans Fildeau » (menu à gauche au bureau, ☰ et onglets au téléphone, initiales en haut à droite pour le compte), « dans le menu » au lieu de « en haut de la page » ou « sur l'accueil », mot de passe par les initiales ou l'onglet « Profil », tableau de bord, planning de la semaine en barres, itinéraire en touchant l'adresse, « Démarrer l'intervention » en bas de l'écran.
 - **Reste après la PR B2** : les 3 défauts mineurs d'aspect de la QA (section « État des tests et CI ») ; les cartes des fonctions à venir (chantiers, documents, échéances) arrivent avec leurs lots (D-086).
 - **Partie C, « quasi identique » (18.12.2026, D-136 à D-138, D-140 à D-144)** : JP a jugé le résultat seulement « inspiré » ; la partie C rapproche chaque écran de sa maquette, mesures et planches à l'appui (tableau d'écarts par écran dans la spécification 005).
@@ -376,6 +381,13 @@ Lot du programme complet, mené en parallèle du look, dans sa propre session et
   - CodeQL : à la première PR de Dependabot, vérifier qu'il y tourne (D17), puis l'ajouter à `CI Success` (retirer `continue-on-error`, ajouter `codeql` aux `needs` du gate et à `--required`) ;
   - tâche planifiée mensuelle : non créée. JP a répondu le 18.12.2026 « Tu peux créer la tâche si tu veux, mais il y a peu de chances que je la consulte. » La consigne reste prête dans `docs/operations/bilan-mensuel.md` (D-126) ; réglages et identifiants Google dans la note privée de la session, hors Git.
 - **Tests** : section « État des tests et CI ».
+
+## Exception de sécurité EXC-02 (18.12.2026, D-135)
+
+- **18.12.2026** : la faille CVE-2026-146838 de la glibc (`libc6` de la base distroless Debian 13, jeu de caractères CP1255, élevée pour Trivy, sans correctif pour Debian 13) est entrée dans la base de Trivy après la dernière CI verte de `main` (run 50303362438, lancée à 13:17 UTC) ; elle bloquait le contrôle de l'image de toutes les PR (run 50317657988 de la PR 26) et aurait bloqué le scan de nuit de la version en service. JP approuve l'exception EXC-02 le même jour (« Oui, j'accepte »), pour cette seule faille, jusqu'au 17.01.2027 au plus tard.
+- Fait : `.trivyignore.yaml` (cette faille, paquet `libc6`, expire le 17.01.2027) passé avec `--ignorefile` au seul contrôle bloquant de l'image (PR, `main`, scan de nuit) ; modules gconv CP1255 et CP1258 retirés de l'image (`Dockerfile`), vérifiés par le test de fumée ; étape non bloquante qui signale un correctif publié (`scripts/trivy_exceptions.py`) ; marche à suivre dans le runbook (« Exceptions de Trivy ») ; EXC-02 dans `controls.md`.
+- Preuves locales : image de production construite ; test de fumée réussi (26 contrôles, dont EXC-02 ; l'image d'avant échoue à ce contrôle) ; Trivy 0.77.0 strict avec l'exception : 0 faille élevée ou critique, aucun secret ; sans elle : cette seule faille. Aucune bibliothèque de Python ni de l'application n'appelle `iconv` : parcours E2E non relancés.
+- **À faire au plus tard le 17.01.2027** : réexamen. Si Debian publie le correctif avant (avertissement dans le résumé du job `build`), clore l'exception selon le runbook.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

@@ -210,11 +210,12 @@ jobs:
           uv run pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
       - name: Analyse statique de sécurité (Bandit)
         # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py,
-        # deploy_probe.py et codeql_threshold.py) sont exclus comme pour ruff et vérifiés par
-        # les contrôles du socle.
+        # deploy_probe.py, codeql_threshold.py et trivy_exceptions.py) sont exclus comme pour
+        # ruff et vérifiés par les contrôles du socle.
         run: >-
           uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py
-          scripts/deploy_probe.py scripts/codeql_threshold.py deploy/bin -q
+          scripts/deploy_probe.py scripts/codeql_threshold.py scripts/trivy_exceptions.py
+          deploy/bin -q
       - name: Secrets dans tout l'historique (Gitleaks)
         run: |
           docker run --rm -v "$PWD:/repo" \
@@ -295,14 +296,35 @@ jobs:
         run: docker pull "$REF"
       # Bloquant même sans correctif : la politique interdit ignore-unfixed comme mécanisme
       # global (docs/security/policy.md). Une faille sans correctif ne passe que par une
-      # exception écrite, motivée et datée (docs/security/controls.md, SEC-05 et SEC-08).
+      # exception écrite, motivée, datée et approuvée (docs/security/controls.md,
+      # « Exceptions »), inscrite dans .trivyignore.yaml : une faille, ses seuls paquets, une
+      # date d'expiration. Le fichier est monté ici seulement (image de l'application : PR,
+      # main et scan de nuit) ; rien d'autre n'est ignoré.
       - name: Vulnérabilités et secrets de l'image (Trivy)
         env:
           REF: ${{ steps.ref.outputs.ref }}
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$RUNNER_TEMP/trivy-cache:/root/.cache" "$TRIVY_IMAGE" image --no-progress \
-            --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 "$REF"
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache" \
+            -v "$PWD/.trivyignore.yaml:/work/.trivyignore.yaml:ro" "$TRIVY_IMAGE" image \
+            --no-progress --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 \
+            --ignorefile /work/.trivyignore.yaml "$REF"
+      # Exceptions en cours (EXC-02, D-135) : chaque faille ignorée, avec la version corrigée dès
+      # que Debian la publie ; avertissement quand il faut agir (reconstruire l'image, retirer
+      # l'entrée, clore l'exception : docs/operations/runbook.md). Tourne aussi chaque nuit sur
+      # la version en service ; ne bloque jamais.
+      - name: "Exceptions de Trivy : correctif publié ? (visible, non bloquant)"
+        if: ${{ !cancelled() && steps.ref.outputs.ref != '' }}
+        continue-on-error: true
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache" \
+            -v "$PWD/.trivyignore.yaml:/work/.trivyignore.yaml:ro" "$TRIVY_IMAGE" image \
+            --no-progress --quiet --scanners vuln --ignorefile /work/.trivyignore.yaml \
+            --show-suppressed --format json "$REF" > "$RUNNER_TEMP/trivy-exceptions.json"
+          python3 scripts/trivy_exceptions.py "$RUNNER_TEMP/trivy-exceptions.json" .trivyignore.yaml
       # Tableau lisible dans le résumé du job, avec la version corrigée quand elle existe ;
       # affiché aussi quand le contrôle bloquant ci-dessus échoue.
       - name: Relevé des failles élevées et critiques, même sans correctif (visible, non bloquant)

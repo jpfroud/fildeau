@@ -91,9 +91,9 @@ RECOVERY_FEW = 2
 TOTP = "totp"
 RECOVERY = "recovery"
 
-_PENDING_KEY = "fildeau_2fa_pending"
-_DEADLINE_KEY = "fildeau_2fa_deadline"
-_CHECKED_KEY = "fildeau_2fa_checked_at"
+_SESSION_PENDING = "fildeau_2fa_pending"
+_SESSION_DEADLINE = "fildeau_2fa_deadline"
+_SESSION_CHECKED = "fildeau_2fa_checked_at"
 TRUST_COOKIE = "fildeau_2fa_appareil"
 _TRUST_SALT = "apps.accounts.two_factor.trusted"
 _TOTP_INFO = b"fildeau/two-factor/totp-secret/v1"
@@ -300,7 +300,7 @@ def _ensure_deadline(user, now: datetime) -> datetime | None:
 def start_pending(request, user, redirect_to: str) -> None:
     """Connexion en attente du code, sous une nouvelle clé de session (R3) ; rien de secret."""
     request.session.cycle_key()
-    request.session[_PENDING_KEY] = {
+    request.session[_SESSION_PENDING] = {
         "user": user.pk,
         "backend": getattr(user, "backend", ""),
         "hash": user.get_session_auth_hash(),
@@ -310,7 +310,7 @@ def start_pending(request, user, redirect_to: str) -> None:
 
 
 def clear_pending(request) -> None:
-    request.session.pop(_PENDING_KEY, None)
+    request.session.pop(_SESSION_PENDING, None)
 
 
 def pending_user(request) -> tuple[User | None, bool]:
@@ -319,7 +319,7 @@ def pending_user(request) -> tuple[User | None, bool]:
     L'attente vaut 10 minutes, pour un compte actif dont le mot de passe et les sessions n'ont
     pas changé depuis, et dont l'application est toujours active.
     """
-    data = request.session.get(_PENDING_KEY)
+    data = request.session.get(_SESSION_PENDING)
     if data is None:
         return None, False
     user = _valid_pending(data)
@@ -355,14 +355,14 @@ def _valid_pending(data) -> User | None:
 
 def complete_login(request, user, *, remember: bool) -> HttpResponseRedirect:
     """Code juste : ouvre la session (nouvelle clé), pose les cookies, va à l'adresse demandée."""
-    data = request.session.get(_PENDING_KEY) or {}
+    data = request.session.get(_SESSION_PENDING) or {}
     backend = data.get("backend")
     if backend not in settings.AUTHENTICATION_BACKENDS:
         backend = "django.contrib.auth.backends.ModelBackend"
     redirect_to = str(data.get("next") or "")
     clear_pending(request)
     auth_login(request, user, backend=backend)
-    request.session[_CHECKED_KEY] = timezone.now().timestamp()
+    request.session[_SESSION_CHECKED] = timezone.now().timestamp()
     mark_deadline(request.session, None)
     if not url_has_allowed_host_and_scheme(
         redirect_to, allowed_hosts={request.get_host()}, require_https=request.is_secure()
@@ -420,7 +420,7 @@ def mark_deadline(session, deadline: datetime | None) -> None:
     """Repère posé à la connexion : la date limite (rappel du jour déjà fait par la connexion),
     ou ``None`` quand rien n'est à demander. Sans repère, la session est réglée à sa première
     requête (``_settle``)."""
-    session[_DEADLINE_KEY] = {
+    session[_SESSION_DEADLINE] = {
         "deadline": deadline.timestamp() if deadline is not None else None,
         "reminded": timezone.localdate().isoformat() if deadline is not None else "",
     }
@@ -435,7 +435,7 @@ def _settle(request) -> dict:
     if is_required(user) and not is_active(user):
         deadline = _ensure_deadline(user, timezone.now())
     data = {"deadline": deadline.timestamp() if deadline is not None else None, "reminded": ""}
-    request.session[_DEADLINE_KEY] = data
+    request.session[_SESSION_DEADLINE] = data
     return data
 
 
@@ -445,7 +445,7 @@ def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
     Ne lit que la session, sauf la première fois pour une session sans repère et quand la date
     limite est passée (une lecture de la base).
     """
-    data = request.session.get(_DEADLINE_KEY)
+    data = request.session.get(_SESSION_DEADLINE)
     if not isinstance(data, dict):
         data = _settle(request)
     if data.get("deadline") is None:
@@ -453,12 +453,12 @@ def session_policy(request, *, can_remind: bool) -> tuple[str, datetime | None]:
     try:
         deadline = datetime.fromtimestamp(float(data["deadline"]), tz=UTC)
     except TypeError, ValueError:
-        request.session.pop(_DEADLINE_KEY, None)  # réglée de nouveau à la requête suivante
+        request.session.pop(_SESSION_DEADLINE, None)  # réglée de nouveau à la requête suivante
         return "ok", None
     if timezone.now() < deadline:
         today = timezone.localdate().isoformat()
         if can_remind and data.get("reminded") != today:
-            request.session[_DEADLINE_KEY] = {**data, "reminded": today}
+            request.session[_SESSION_DEADLINE] = {**data, "reminded": today}
             return "remind", deadline
         return "ok", deadline
     user = User.objects.filter(pk=request.user.pk).select_related("two_factor").first()
@@ -586,7 +586,7 @@ def _use_recovery_code(user, code: str, now: datetime) -> bool:
 
 def recently_checked(request) -> bool:
     """Un code juste a été donné dans cette session depuis moins de 15 minutes."""
-    checked = request.session.get(_CHECKED_KEY)
+    checked = request.session.get(_SESSION_CHECKED)
     if not isinstance(checked, int | float):
         return False
     return timezone.now().timestamp() - checked <= RECENT_CHECK.total_seconds()
@@ -596,7 +596,7 @@ def confirm(request, user, code: str, kind: str) -> Check:
     """Confirmation par un code (application actuelle ou code de secours), pour 15 minutes."""
     result = check_code(user, code, kind)
     if result.ok:
-        request.session[_CHECKED_KEY] = timezone.now().timestamp()
+        request.session[_SESSION_CHECKED] = timezone.now().timestamp()
     return result
 
 
@@ -665,7 +665,7 @@ def confirm_setup(request, user, code: str, *, replace: bool = False) -> list[st
         record_.last_failure_at = None
         record_.deadline = None
         record_.save()
-        request.session[_CHECKED_KEY] = now.timestamp()
+        request.session[_SESSION_CHECKED] = now.timestamp()
         mark_deadline(request.session, None)
         if replacing:
             record("account.2fa_replaced", actor=user, object_type="account", object_id=user.pk)

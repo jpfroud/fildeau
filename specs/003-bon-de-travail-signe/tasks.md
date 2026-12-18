@@ -71,7 +71,7 @@
 
 **Independent Test**: la Direction ajoute trois phrases ; un technicien en ajoute deux en deux touchers ; une phrase désactivée n'est plus proposée.
 
-- [ ] T023 [US3] Service et pages de la Direction `apps/interventions/views_phrases.py`, `urls_phrases.py` (incluses à `/reglages/phrases-types/` dans `config/urls.py`), gabarits : liste, ajout, modification, déplacement, désactivation, réactivation, 100 actives au plus sous verrou, journal ; lien depuis « Réglages » ; inventaire des routes ; tests (Direction seulement, Bureau et technicien 403, limites) (FR-019, FR-031, SC-005)
+- [ ] T023 [US3] Service et pages de la Direction `apps/interventions/views_phrases.py`, `urls_phrases.py` (incluses à `/reglages/phrases-types/` dans `config/urls.py`), gabarits : liste, ajout, modification, déplacement, désactivation, réactivation, 100 actives au plus sous verrou, journal ; onglet « Phrases types » de la rubrique « Paramètres » (`apps/core/sections.py`, nom de route seulement) ; inventaire des routes ; tests (Direction seulement, Bureau et technicien 403, limites) (FR-019, FR-031, SC-005)
 - [ ] T024 [US3] Compte rendu au téléphone : boutons des phrases actives, ajout côté serveur à la fin sur une nouvelle ligne avec la règle de D-039, phrase inactive ou inconnue refusée, trop long refusé sans changer le texte, rappel de la dictée (libellé qui place le curseur, aucun accès au micro) ; tests (FR-020 à FR-022, SC-007)
 
 ## Phase 7: User Story 4 - Étiqueter les photos (P3)
@@ -106,7 +106,7 @@
 Spec, plan (avec sa revue R1 à R20), data-model, routes, recherche, guide et tâches relus ensemble : 34 exigences et 7 critères, tous couverts par au moins une tâche ; aucun point critique ni élevé ; constitution respectée (tests d'abord, droits côté serveur, données fictives, migration compatible).
 
 - Moyen, corrigé : FR-004, FR-011, FR-012, FR-030 à FR-033 n'étaient cités par aucune tâche (couverts sans le dire) ; ajoutés à T004, T009, T013 à T017, T022 et T023.
-- Bas, corrigé : FR-019 parlait de « Paramètres » ; l'application dit « Réglages » ; spec alignée.
+- Bas, vérifié : FR-019 dit « Paramètres » : c'est le nom de la rubrique depuis la partie C1 du look (onglets « Entreprise » et « Horaires ») ; les phrases types y deviennent un troisième onglet.
 - Bas, corrigé : FR-016 complétée par la marque « ajouté après le dernier passage » (R14) ; FR-005 par la règle de couverture (R15).
 - Noté : FR-004 garde « la page de fin de la V1 devient l'écran » ; l'adresse change (`/terminer/`, R11) et l'ancienne y renvoie : même parcours pour l'intervenant.
 - Noté : les traits reçus ne sont pas gardés (R16) ; la spec ne demandait que l'image (FR-014, FR-017).

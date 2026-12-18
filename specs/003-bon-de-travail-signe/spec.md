@@ -160,7 +160,7 @@ Sur la fiche, le bureau voit chaque passage : date et heure, intervenant qui l'a
 
 **Travaux effectués : phrases types et dictée (US3)**
 
-- **FR-019**: La Direction DOIT pouvoir gérer, dans « Réglages » (paramètres de l'application), une liste de phrases types : ajouter (200 caractères au plus), modifier, classer, désactiver ; 100 phrases actives au plus ; aucune n'est fournie d'avance.
+- **FR-019**: La Direction DOIT pouvoir gérer, dans « Paramètres » (onglet « Phrases types »), une liste de phrases types : ajouter (200 caractères au plus), modifier, classer, désactiver ; 100 phrases actives au plus ; aucune n'est fournie d'avance.
 - **FR-020**: Sur l'écran des travaux effectués, l'intervenant DOIT pouvoir ajouter une phrase type active en un toucher, à la fin du texte et sur une nouvelle ligne, sans effacer ce qui est écrit ; la règle de la V1 contre l'écrasement d'un texte changé entre-temps (D-039) s'applique.
 - **FR-021**: L'écran DOIT rappeler que la dictée se fait avec le micro du clavier du téléphone ; l'application NE DOIT enregistrer aucun son, et la politique de sécurité du contenu reste inchangée (aucun accès au micro).
 - **FR-022**: Une phrase désactivée ou modifiée NE DOIT pas changer les textes déjà écrits.

@@ -37,4 +37,4 @@ Champs de `field:visit` : `token` (D-040), `shown` (empreinte du récapitulatif 
 | `phrases:move` | `/reglages/phrases-types/<id>/deplacer/` | POST | direction | `direction=up` ou `down` : 302 ; première ou dernière : rien |
 | `phrases:deactivate`, `phrases:reactivate` | `/reglages/phrases-types/<id>/desactiver/`, `/reactiver/` | POST | direction | 302 ; réactiver au-delà de 100 actives : 302 avec l'erreur |
 
-La page « Réglages » (`/reglages/`) mène aux phrases types (lien par nom de route, aucune importation de `apps/interventions` dans `apps/core`).
+La rubrique « Paramètres » (`/reglages/`, partie C1 du look) gagne un onglet « Phrases types » (nom de route dans `apps/core/sections.py`, aucune importation de `apps/interventions` dans `apps/core`).

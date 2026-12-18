@@ -5,7 +5,6 @@ Les règles du rendez-vous sont dans ``appointments`` (D-032).
 """
 
 import math
-import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -29,6 +28,7 @@ from .appointments import (
 from .availability import DayHours
 from .colors import markers
 from .models import FIELD_OPEN, IN_PLANNING, Assignment, Intervention, Priority, Status
+from .text import headline
 
 __all__ = ["Appointment", "overlapping_days"]
 
@@ -517,23 +517,8 @@ def moment(intervention, today: date) -> str:
     return f"{day_word(day, today)} – {part}"
 
 
+# Libellés courts des cartes du tableau de bord (M4) : le titre, coupé par la règle commune.
 HEADLINE_CHARS = 24
-
-
-def headline(text: str, limit: int = HEADLINE_CHARS) -> str:
-    """Début de la description pour titrer une ligne (M4 : « Fuite d'eau – Rue du Stand 14 »).
-
-    La première phrase de la première ligne écrite, coupée au dernier mot entier avant ``limit``
-    caractères, avec « … » quand elle est coupée.
-    """
-    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
-    first = re.split(r"(?<=[.!?])\s", first, maxsplit=1)[0].rstrip(".!?;:, ")
-    if len(first) <= limit:
-        return first
-    # Espace cherché jusqu'à ``limit`` compris : un mot qui finit juste à la limite reste entier.
-    space = first.rfind(" ", 0, limit + 1)
-    head = first[:space] if space > limit // 2 else first[:limit]
-    return head.rstrip(" ,;:–-") + "…"
 
 
 @dataclass(frozen=True)
@@ -573,7 +558,7 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
             "pk",
         )[:URGENT_ROWS]
     )
-    return [DashLine(i, moment(i, day), label=headline(i.description)) for i in found]
+    return [DashLine(i, moment(i, day), label=headline(i.title, HEADLINE_CHARS)) for i in found]
 
 
 def today_interventions(interventions, *, today: date | None = None) -> list[DashLine]:

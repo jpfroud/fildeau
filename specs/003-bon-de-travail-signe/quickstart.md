@@ -17,7 +17,7 @@ Sur une instance locale jetable uniquement, avec des données fictives ; jamais 
 ## Parcours à la main (téléphone 390 × 844, puis bureau 1280 × 800)
 
 1. Bureau : nouvelle demande avec un objet ; le titre apparaît dans la liste, le planning, la fiche ; une demande sans objet est titrée par le début de sa description.
-2. Direction : « Réglages » → « Phrases types » : ajouter trois phrases, en monter une, en désactiver une.
+2. Direction : « Paramètres » → onglet « Phrases types » : ajouter trois phrases, en monter une, en désactiver une.
 3. Technicien : démarrer l'intervention, saisir des heures, du matériel, deux photos (« Avant », « Après »), toucher une phrase type dans le compte rendu.
 4. « Terminer » (`/mes-interventions/<numéro>/terminer/`) : écran « Rapport d'intervention » : durée, travaux, photos, matériel, récapitulatif sans prix ; signer au doigt, « Effacer », signer de nouveau, tourner le téléphone (la signature reste), écrire le nom, « Terminer et envoyer le rapport » : « Rapport envoyé au bureau », fiche avec « Signé par … le … ».
 5. Une autre intervention : « À poursuivre » avec le motif, puis « Client absent » avec une remarque ; le lendemain, second passage « Terminée » avec « Refus de signer ».

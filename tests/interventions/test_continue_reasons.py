@@ -31,7 +31,7 @@ from apps.interventions.models import (
     Status,
 )
 from apps.interventions.planning import Appointment
-from tests import factories
+from tests import factories, field_ends
 
 pytestmark = pytest.mark.django_db
 
@@ -77,7 +77,7 @@ def _photo(name="piece.jpg"):
 
 
 def _continue(intervention, actor, **values):
-    return fieldwork.to_continue(intervention, actor=actor, token=_token(), **values)
+    return field_ends.to_continue(intervention, actor=actor, token=_token(), **values)
 
 
 def _journal(intervention):
@@ -262,8 +262,8 @@ def test_two_photos_with_the_same_name_are_journaled_as_a_change(planned, bureau
 def test_a_replayed_form_records_nothing_more(planned, technicien):
     token = _token()
     values = {"kind": ContinueReason.PIECE_MANQUANTE, "reason": "Vanne"}
-    first = fieldwork.to_continue(planned, actor=technicien, token=token, photo=_photo(), **values)
-    again = fieldwork.to_continue_from(
+    first = field_ends.to_continue(planned, actor=technicien, token=token, photo=_photo(), **values)
+    again = field_ends.to_continue_from(
         planned, _no_decoding, actor=technicien, token=token, **values
     )
     assert not first.replayed and again.replayed
@@ -276,7 +276,7 @@ def _no_decoding():
 
 def test_an_incomplete_reason_never_decodes_the_photo(planned, technicien):
     with pytest.raises(ValidationError):
-        fieldwork.to_continue_from(
+        field_ends.to_continue_from(
             planned,
             _no_decoding,
             actor=technicien,
@@ -290,7 +290,7 @@ def test_an_incomplete_reason_never_decodes_the_photo(planned, technicien):
 def test_a_closed_intervention_never_decodes_the_photo(planned, technicien):
     factories.force_status(planned, Status.TERMINEE)
     with pytest.raises(fieldwork.FieldLockedError):
-        fieldwork.to_continue_from(
+        field_ends.to_continue_from(
             planned,
             _no_decoding,
             actor=technicien,

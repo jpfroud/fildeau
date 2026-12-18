@@ -507,6 +507,8 @@ ACTIONS = {
     "attachment.visibility": "Visibilité d'une pièce jointe",
     "attachment.remove": "Pièce jointe retirée",
     "export.report_pdf": "Rapport PDF produit",  # L5, D-056
+    "visit.record": "Passage enregistré",  # F1, D-191 : issue, preuve et empreintes
+    "attachment.label": "Étiquette d'une photo",  # F1, D-197
 }
 FIELDS = {
     "status": "Statut",
@@ -519,6 +521,8 @@ FIELDS = {
     "continue_photo": "Photo du motif",
     "appointment": "Rendez-vous",
     "worker": "Intervenant",
+    "visit": "Passage",
+    "label": "Étiquette",
     **{
         name: str(Intervention._meta.get_field(name).verbose_name).capitalize()
         for name in services.EDITABLE

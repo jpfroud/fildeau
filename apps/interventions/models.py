@@ -3,14 +3,18 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Length
+from django.db.models.lookups import GreaterThan, LessThanOrEqual
 from django.utils import timezone
 
 from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
 from .appointments import Appointment, AppointmentSlot, long_date
+from .text import headline
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
+MAX_SUBJECT = 80
 
 
 class Priority(models.TextChoices):
@@ -118,6 +122,10 @@ class Intervention(models.Model):
         help_text="Vide : la facture va au demandeur.",
     )
     work_order_ref = models.CharField("référence du bon", max_length=100, blank=True)
+    # Objet court (F1, D-190) : le titre de l'intervention partout ; vide pour celles d'avant.
+    subject = models.CharField(
+        "objet", max_length=MAX_SUBJECT, blank=True, default="", db_default=""
+    )
     description = models.TextField("description")
     priority = models.CharField(
         "priorité", max_length=10, choices=Priority.choices, default=Priority.NORMAL
@@ -300,6 +308,11 @@ class Intervention(models.Model):
         return self.priority == Priority.URGENT
 
     @property
+    def title(self) -> str:
+        """L'objet, sinon le début de la description (D-190, FR-002, règle de ``text``)."""
+        return self.subject or headline(self.description)
+
+    @property
     def appointment(self) -> Appointment:
         return Appointment.of(self)
 
@@ -348,6 +361,14 @@ class AttachmentKind(models.TextChoices):
     DOCUMENT = "document", "Document"
 
 
+class PhotoLabel(models.TextChoices):
+    """Étiquette facultative d'une photo (F1, D-197)."""
+
+    AVANT = "avant", "Avant"
+    PENDANT = "pendant", "Pendant"
+    APRES = "apres", "Après"
+
+
 class Attachment(models.Model):
     """Pièce jointe d'une intervention : PDF ou image de 20 Mo au plus (FR-026, D-026).
 
@@ -387,6 +408,23 @@ class Attachment(models.Model):
         on_delete=models.PROTECT,
         related_name="removed_attachments+",
     )
+    # F1 : étiquette d'une photo (D-197) et passage qui l'a comptée (D-191) ; vides avant F1.
+    label = models.CharField(
+        "étiquette",
+        max_length=10,
+        choices=PhotoLabel.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    visit = models.ForeignKey(
+        "Visit",
+        verbose_name="passage",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="attachments",
+    )
 
     class Meta:
         verbose_name = "pièce jointe"
@@ -396,6 +434,10 @@ class Attachment(models.Model):
             models.CheckConstraint(
                 condition=Q(kind__in=AttachmentKind.values),
                 name="interventions_attachment_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(label__in=["", *PhotoLabel.values]),
+                name="interventions_attachment_label_valid",
             ),
             models.CheckConstraint(
                 condition=Q(content_type__in=sorted(EXTENSIONS)),
@@ -507,6 +549,15 @@ class TimeEntry(models.Model):
         on_delete=models.PROTECT,
         related_name="+",
     )
+    # Passage signé qui couvre ces heures (F1, D-191) ; une correction du bureau le reprend.
+    visit = models.ForeignKey(
+        "Visit",
+        verbose_name="passage",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="time_entries",
+    )
 
     class Meta:
         verbose_name = "heures"
@@ -599,6 +650,15 @@ class MaterialLine(models.Model):
         blank=True,
         on_delete=models.PROTECT,
         related_name="+",
+    )
+    # Passage signé qui couvre cette ligne (F1, D-191) ; une correction du bureau le reprend.
+    visit = models.ForeignKey(
+        "Visit",
+        verbose_name="passage",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="material_lines",
     )
 
     class Meta:
@@ -802,3 +862,212 @@ class Absence(models.Model):
     @property
     def is_removed(self) -> bool:
         return self.removed_at is not None
+
+
+# Bon de travail signé (F1, D-190 à D-199) ---------------------------------------------------
+
+APPEND_ONLY = "Un passage et sa signature ne se modifient ni ne se retirent (FR-015)."
+MAX_SIGNER_NAME = 100
+MAX_REMARK = 300
+MAX_SIGNATURE_BYTES = 100 * 1024
+MAX_PHRASE = 200
+
+
+class AppendOnlyError(RuntimeError):
+    """Tentative de modifier ou d'effacer un passage ou sa signature : une erreur de programme."""
+
+
+class AppendOnlyQuerySet(models.QuerySet):
+    """Passages et signatures en ajout seul, sans exception (FR-015, R13) : ni modification ni
+    effacement en masse. La base ne l'impose pas encore (TODO D14, avec D-070)."""
+
+    def update(self, **kwargs):
+        raise AppendOnlyError(APPEND_ONLY)
+
+    def delete(self):
+        raise AppendOnlyError(APPEND_ONLY)
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise AppendOnlyError(APPEND_ONLY)
+
+
+class AppendOnlyModel(models.Model):
+    """Une ligne s'ajoute, puis ne change plus : ``save`` n'insère que des lignes neuves."""
+
+    objects = AppendOnlyQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, **kwargs):
+        if not self._state.adding or kwargs.get("force_update") or kwargs.get("update_fields"):
+            raise AppendOnlyError(APPEND_ONLY)
+        # Une instance neuve qui porterait la clé d'une ligne existante ne la remplace jamais.
+        kwargs["force_insert"] = True
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError(APPEND_ONLY)
+
+
+class VisitOutcome(models.TextChoices):
+    TERMINEE = "terminee", "Intervention terminée"
+    A_POURSUIVRE = "a_poursuivre", "À poursuivre"
+
+
+class VisitProof(models.TextChoices):
+    SIGNATURE = "signature", "Signature du client"
+    ABSENT = "absent", "Client absent"
+    REFUS = "refus", "Refus de signer"
+
+
+class Visit(AppendOnlyModel):
+    """Passage signé (F1, D-191) : la fin d'une visite sur le terrain, avec la preuve du client.
+
+    Garde le récapitulatif tel que le client l'a vu (texte JSON canonique exact, ``visits``,
+    D-193, R17) et, pour « À poursuivre », une copie du motif (bureau seulement). Les lignes et
+    photos couvertes le désignent (``visit``). Jamais modifié ni retiré : la marque « corrigé
+    par le bureau après la signature » se calcule à la lecture (R13).
+    """
+
+    intervention = models.ForeignKey(
+        Intervention,
+        verbose_name="intervention",
+        on_delete=models.PROTECT,
+        related_name="visits",
+        db_index=False,  # index (intervention, recorded_at) ci-dessous
+    )
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="enregistré par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    recorded_at = models.DateTimeField("enregistré le", default=timezone.now)
+    outcome = models.CharField("issue", max_length=20, choices=VisitOutcome.choices)
+    proof = models.CharField("preuve", max_length=20, choices=VisitProof.choices)
+    signer_name = models.CharField(
+        "nom du signataire", max_length=MAX_SIGNER_NAME, blank=True, default=""
+    )
+    remark = models.CharField("remarque", max_length=MAX_REMARK, blank=True, default="")
+    summary = models.TextField("récapitulatif signé")
+    continue_reason_kind = models.CharField(
+        "motif", max_length=20, choices=ContinueReason.choices, blank=True, default=""
+    )
+    continue_access = models.CharField(
+        "raison de l'accès impossible",
+        max_length=20,
+        choices=ContinueAccess.choices,
+        blank=True,
+        default="",
+    )
+    continue_reason = models.TextField("précision du motif", blank=True, default="")
+
+    class Meta:
+        verbose_name = "passage"
+        verbose_name_plural = "passages"
+        ordering = ["recorded_at", "pk"]
+        indexes = [
+            models.Index(fields=["intervention", "recorded_at"], name="interventions_visit_time"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(outcome__in=VisitOutcome.values),
+                name="interventions_visit_outcome_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(proof__in=VisitProof.values), name="interventions_visit_proof_valid"
+            ),
+            # Un nom exactement avec une signature (FR-013).
+            models.CheckConstraint(
+                condition=(Q(proof=VisitProof.SIGNATURE) & ~Q(signer_name=""))
+                | (~Q(proof=VisitProof.SIGNATURE) & Q(signer_name="")),
+                name="interventions_visit_signer_name_with_signature",
+            ),
+            # Une remarque seulement pour « Client absent » et « Refus de signer » (FR-013).
+            models.CheckConstraint(
+                condition=~Q(proof=VisitProof.SIGNATURE) | Q(remark=""),
+                name="interventions_visit_remark_without_signature",
+            ),
+            models.CheckConstraint(
+                condition=Q(continue_reason_kind__in=["", *ContinueReason.values]),
+                name="interventions_visit_continue_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(continue_access__in=["", *ContinueAccess.values]),
+                name="interventions_visit_continue_access_valid",
+            ),
+            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151).
+            models.CheckConstraint(
+                condition=(Q(outcome=VisitOutcome.A_POURSUIVRE) & ~Q(continue_reason_kind=""))
+                | (
+                    Q(outcome=VisitOutcome.TERMINEE)
+                    & Q(continue_reason_kind="", continue_access="", continue_reason="")
+                ),
+                name="interventions_visit_reason_with_continue",
+            ),
+            models.CheckConstraint(
+                condition=~Q(summary=""), name="interventions_visit_summary_given"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"passage {self.pk}"
+
+    @property
+    def is_signed(self) -> bool:
+        return self.proof == VisitProof.SIGNATURE
+
+
+class VisitSignature(AppendOnlyModel):
+    """Image de la signature d'un passage (F1, D-192, D-195), à part pour ne jamais la charger
+    avec la liste des passages (R19). PNG dessiné par le serveur ; les traits reçus ne sont pas
+    gardés (R16). Servie au seul bureau, sans cache, et dans le rapport PDF."""
+
+    visit = models.OneToOneField(
+        Visit,
+        verbose_name="passage",
+        primary_key=True,
+        on_delete=models.PROTECT,
+        related_name="signature",
+    )
+    image = models.BinaryField("image")
+
+    class Meta:
+        verbose_name = "signature"
+        verbose_name_plural = "signatures"
+        constraints = [
+            models.CheckConstraint(
+                condition=GreaterThan(Length("image"), 0),
+                name="interventions_visitsignature_image_given",
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("image"), MAX_SIGNATURE_BYTES),
+                name="interventions_visitsignature_image_size",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"signature du passage {self.visit_id}"
+
+
+class StockPhrase(models.Model):
+    """Phrase type du compte rendu (F1, D-196) : gérée par la Direction, jamais supprimée ; une
+    phrase désactivée ou modifiée ne change pas les textes déjà écrits (FR-022)."""
+
+    text = models.CharField("phrase", max_length=MAX_PHRASE)
+    position = models.PositiveIntegerField("rang")
+    active = models.BooleanField("active", default=True)
+
+    class Meta:
+        verbose_name = "phrase type"
+        verbose_name_plural = "phrases types"
+        ordering = ["position", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(text=""), name="interventions_stockphrase_text_given"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.text

@@ -136,6 +136,9 @@ def test_a_12_mpx_photo_leaves_in_under_15_s_on_slow_4g(new_context, tmp_path):
     # Préparation vue de bout en bout, quelle que soit sa durée : « Préparation des photos »
     # montré avec l'envoi inactif (rien ne part), puis retiré avec l'envoi rendu.
     assert phone.evaluate("window.preparation") == [[True, True], [False, False]]
+    preparing = phone.locator("[data-preparing]")  # le message que lit un lecteur d'écran
+    expect(preparing).to_have_attribute("role", "status")
+    expect(preparing).to_have_text("Préparation des photos…")
     (chosen,) = gallery.evaluate("input => [...input.files].map(f => [f.name, f.type, f.size])")
     send.click()
     expect(phone.locator("ul.messages").get_by_text("Photo ajoutée.", exact=True)).to_be_visible(

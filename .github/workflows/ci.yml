@@ -209,11 +209,12 @@ jobs:
             -o "$RUNNER_TEMP/requirements.txt"
           uv run pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
       - name: Analyse statique de sécurité (Bandit)
-        # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py et
-        # deploy_probe.py) sont exclus comme pour ruff et vérifiés par les contrôles du socle.
+        # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py,
+        # deploy_probe.py et codeql_threshold.py) sont exclus comme pour ruff et vérifiés par
+        # les contrôles du socle.
         run: >-
           uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py
-          scripts/deploy_probe.py deploy/bin -q
+          scripts/deploy_probe.py scripts/codeql_threshold.py deploy/bin -q
       - name: Secrets dans tout l'historique (Gitleaks)
         run: |
           docker run --rm -v "$PWD:/repo" \
@@ -349,6 +350,41 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.publish.outputs.digest }}
           push-to-registry: true
+
+  # Analyse du code par CodeQL (SEC-02, D-123) : Python et workflows, à chaque PR, push sur
+  # main et chaque jour. Seuil : aucune alerte. Non bloquante pour l'instant : continue-on-error
+  # et hors de « CI Success », car la mise en ligne automatique (deploy.yml) attend une CI
+  # réussie. Elle entre dans le gate après avoir tourné sur une PR de Dependabot (D17) : droits
+  # explicites ci-dessous, ceux que GitHub accorde aussi aux PR de Dependabot.
+  codeql:
+    name: codeql (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+          output: ${{ runner.temp }}/codeql
+      - name: Seuil (aucune alerte), tableau dans le résumé du job
+        env:
+          SARIF_DIR: ${{ runner.temp }}/codeql
+        run: python3 scripts/codeql_threshold.py "$SARIF_DIR"
 
   ci-success:
     name: CI Success

@@ -22,7 +22,7 @@
       <thead>
         <tr>
           <th scope="col">Équipes / Ouvriers</th>
-          {% for day in week.shown %}<th scope="col"{% if day == week.today %} class="today"{% endif %}><span aria-hidden="true">{{ day|date:"D"|capfirst|cut:"." }} {{ day|date:"j" }}</span><span class="visually-hidden">{{ day|date:"l d.m" }}</span></th>{% endfor %}
+          {% for day, holiday in week.headers %}<th scope="col"{% if day == week.today or holiday %} class="{% if day == week.today %}today{% endif %}{% if holiday %} emp-closed{% endif %}"{% endif %}><span aria-hidden="true">{{ day|date:"D"|capfirst|cut:"." }} {{ day|date:"j" }}</span>{% if holiday %}<span class="emp-closed-label" aria-hidden="true" title="{{ holiday }}">Fermé</span>{% endif %}<span class="visually-hidden">{{ day|date:"l d.m" }}{% if holiday %}, fermé : {{ holiday }}{% endif %}</span></th>{% endfor %}
         </tr>
       </thead>
       <tbody>

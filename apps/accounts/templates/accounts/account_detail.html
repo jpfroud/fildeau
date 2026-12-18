@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ account.display_name }}{% endblock %}
+{% block title %}Compte et accès de {{ account.display_name }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'accounts:list' %}">← Tous les comptes</a></p>
-  <h1>{{ account.display_name }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:detail' account.pk %}"><span class="visually-hidden">Retour à la fiche de {{ account.display_name }}</span></a>
+    <h1>Compte et accès</h1>
+  </div>
+  <p><strong>{{ account.display_name }}</strong></p>
   <p>Identifiant : <strong>{{ account.username }}</strong> · <span class="status {{ account.is_active|yesno:'status--ok,status--off' }}">{{ account.is_active|yesno:"Actif,Désactivé" }}</span></p>
 
   <form method="post" class="stack card" novalidate>

@@ -143,6 +143,9 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Navigation de période | `.week-head`, `nav.week-nav`, `.week-step.i-chevron-left` / `-right`, `.week-title` (`.week-title-lead`), `.segmented`, `.today-link` | semaine, mois et jour (D-134) |
 | Barres du planning | `td.lane.days-N.today-K`, `ul.bars > li.bar.at-N.span-N` (`--before`, `--after`, `--urgent`), `a.bar-link`, `.bar-place`, `.bar-meta`, `.planning--compact` | planning de la semaine, page et tableau de bord (D-130) |
 | Carte d'erreur | `.card.notice-card` avec `.row-icon.i-*` | pages d'erreur (D-133) |
+| Fiche d'un employé (F4) | `.emp-head` (`.emp-portrait`, `.emp-identity`, `.emp-job`, `.emp-phone.i-phone`, `.emp-state`), `dl.emp-facts`, `.emp-panels`, `.person-avatar.emp-avatar--photo` avec `img.emp-photo`, `.emp-photo-current`, `.emp-photo-preview` | en-tête de la fiche (s1-14 simplifiée, D-187 : nom, fonction et téléphone sur une ligne chacun), puis les cartes « Congés / Vacances » et « Demandes en attente » de la colonne de droite de s1-14 (`.emp-panels`, sous les tuiles) ; la barre du haut de la fiche porte la recherche des employés, comme s1-14 ; photo ronde dans la liste « Employés » (`.staff-list`, `.staff-tiles` de C1) |
+| Congés (F4) | `.emp-balance` (`.emp-balance-cell`, `.emp-balance-label`, `.emp-taken`, `.emp-left`), `ul.emp-leaves > li.emp-leave` (`.emp-leave-head`, `.emp-leave-kind`), `form.emp-refuse`, `table.row-table.emp-balances` avec `.emp-cell-label` | solde en trois chiffres comme la carte « Congés / Vacances » de s1-14 (Solde annuel, Pris, Restant) ; demandes et décisions ; soldes de tous ; le libellé de cellule n'apparaît qu'au téléphone |
+| Jours fermés (F4) | `th.emp-closed`, `.emp-closed-label`, `.emp-holiday` | jour férié ou fermeture : en-tête de la semaine, case du mois (« Fermé · Ascension », deux lignes au plus) |
 
 Plus tard, avec leur lot : vraies vignettes de photos, signature, chantiers (barres vertes), documents récents.
 
@@ -153,7 +156,9 @@ Plus tard, avec leur lot : vraies vignettes de photos, signature, chantiers (bar
 - **M4** → tableau de bord du bureau (D-131) : titre, date, quatre tuiles de chiffres réels, planning des équipes de la semaine en barres, interventions urgentes, interventions du jour ; aucune carte pour une fonction qui n'existe pas (chantiers, documents). Les barres et le sélecteur de la maquette servent aussi à la page Planning (D-130, D-134).
 - **M5** → menu final (ordre et icônes) et style de toutes les listes du bureau (D-132) : rangées arrondies, icône ronde, pastilles d'état, chevron ; formulaires et pages d'erreur en cartes (D-133).
 - **s1-07** → accueil du technicien au téléphone, au style de M1 et M2 : chiffres du jour réels, « Aujourd'hui » et « À venir », interventions du jour en cartes avec heure et pastille d'état, onglets en bas.
-- **M3** (s1-10) et **s1-14** → plus tard, avec les lots des chantiers et des employés ; en cas de différence, M1, M2, M4 et M5 l'emportent.
+- **M5** (s1-16) → aussi la liste « Employés » du lot F4 (D-187) : recherche, « Ajouter un employé », une rangée par employé (photo ou initiales, nom, fonction, état du jour), tuiles Planning, Heures, Congés / Vacances et Absences.
+- **s1-14** → fiche d'un employé (lot F4, D-187), en plus simple que la maquette (jugée trop chargée par le client) : en-tête (photo, fonction, téléphone, état, taux d'activité, entrée en fonction), puis les quatre tuiles de s1-16, une page chacune ; le solde des congés reprend les trois chiffres de la carte « Congés / Vacances ». Pas d'onglet « Documents » ni de planning dans la fiche.
+- **M3** (s1-10) → plus tard, avec le lot des chantiers ; en cas de différence, M1, M2, M4 et M5 l'emportent.
 
 ## Accessibilité et fluidité
 

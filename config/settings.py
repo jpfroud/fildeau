@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.directory",
     "apps.interventions",
+    "apps.staff",
     "apps.exports",
     "apps.intake",
     "django.contrib.auth",

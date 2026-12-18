@@ -1,0 +1,259 @@
+"""Formulaires des employés, des congés et des jours fériés (lot F4, spec 010).
+
+Les règles restent dans les services (``leave``, ``employees``, ``photos``) ; les formulaires
+contrôlent la saisie et mettent chaque message sous son champ.
+"""
+
+import re
+from datetime import date
+from decimal import Decimal
+
+from django import forms
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from apps.interventions import photos as field_photos
+from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
+
+from . import holidays, leave
+from .models import ACTIVITY_RATES, RETENTION_YEARS, YEARS, LeaveKind
+
+PHOTO_TYPES = "image/jpeg,image/png,image/webp"
+PHONE = re.compile(r"[0-9 +().\-]*")
+HALF_STEP = Decimal("0.5")
+
+
+def _date_input():
+    return forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+
+
+def _check_half(value: Decimal | None, name: str) -> None:
+    if value is not None and (value / HALF_STEP) % 1:
+        raise ValidationError({name: "Saisissez des jours entiers ou des demi-journées (0,5)."})
+
+
+class EmployeeForm(forms.Form):
+    """Fiche d'un employé et couleur de planning d'un intervenant (Direction, FR-005)."""
+
+    job_title = forms.CharField(label="Fonction", max_length=60, required=False)
+    work_phone = forms.CharField(
+        label="Téléphone professionnel",
+        max_length=30,
+        required=False,
+        widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "off"}),
+        help_text="Chiffres, espaces et « + ( ) - . » seulement.",
+    )
+    start_date = forms.DateField(label="Entrée en fonction", required=False, widget=_date_input())
+    activity_rate = forms.TypedChoiceField(
+        label="Taux d'activité",
+        coerce=int,
+        choices=[(rate, f"{rate} %") for rate in reversed(ACTIVITY_RATES)],
+        initial=100,
+    )
+
+    def __init__(self, *args, field_worker: bool = False, color: str = "", **kwargs):
+        super().__init__(*args, **kwargs)
+        if field_worker:
+            choices = list(PlanningColor.choices)
+            if not color:
+                choices.insert(0, ("", "Automatique (pas encore choisie)"))
+            self.fields["color"] = forms.ChoiceField(
+                label="Couleur au planning",
+                choices=choices,
+                required=False,
+                initial=color,
+                help_text="Toujours avec les initiales au planning. Une couleur déjà prise "
+                "reste possible : la page le signale.",
+            )
+
+    def clean_work_phone(self):
+        phone = " ".join(self.cleaned_data["work_phone"].split())
+        if not PHONE.fullmatch(phone):
+            raise ValidationError("Chiffres, espaces et « + ( ) - . » seulement.")
+        return phone
+
+    def clean_job_title(self):
+        return " ".join(self.cleaned_data["job_title"].split())
+
+
+class PhotoForm(forms.Form):
+    """Photo de la fiche : seulement avec l'accord de la personne (FR-006)."""
+
+    photo = forms.FileField(
+        label="Photo",
+        widget=forms.FileInput(attrs={"accept": PHOTO_TYPES}),
+        help_text="JPEG, PNG ou WebP, 20 Mo au plus. Réduite, sans lieu ni appareil.",
+    )
+    consent = forms.BooleanField(
+        label="La personne a donné son accord pour cette photo",
+        required=True,
+        error_messages={"required": "Cochez l'accord de la personne : sans lui, pas de photo."},
+    )
+
+    def clean_photo(self):
+        uploaded = self.cleaned_data["photo"]
+        field_photos.check(uploaded)  # en-tête seulement : rien n'est décodé ici
+        return uploaded
+
+
+class LeaveForm(forms.Form):
+    """Demande de congé : celle de l'employé pour lui-même, ou la saisie de la Direction."""
+
+    kind = forms.ChoiceField(
+        label="Type",
+        choices=LeaveKind.choices,
+        initial=LeaveKind.VACANCES,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text="Les vacances comptent dans le solde ; un congé (déménagement, naissance…) "
+        "ne compte pas.",
+    )
+    start_date = forms.DateField(label="Premier jour", widget=_date_input())
+    end_date = forms.DateField(
+        label="Dernier jour", required=False, widget=_date_input(), help_text="Vide : un seul jour."
+    )
+    period = forms.ChoiceField(
+        label="Moment",
+        choices=ABSENCE_PERIODS,
+        initial=ABSENCE_PERIODS[0][0],
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text="Il vaut pour chaque jour.",
+    )
+    note = forms.CharField(
+        label="Remarque",
+        max_length=200,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+        help_text="Facultative, 200 caractères au plus. Jamais de raison de santé.",
+    )
+
+    def __init__(self, *args, own: bool = True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.own = own
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("start_date")
+        if start and not cleaned.get("end_date"):
+            cleaned["end_date"] = start
+        if start and cleaned.get("end_date"):
+            try:
+                leave.check_dates(
+                    start, cleaned["end_date"], today=timezone.localdate() if self.own else None
+                )
+            except ValidationError as error:
+                for name, messages in error.message_dict.items():
+                    for message in messages:
+                        self.add_error(name, message)
+        cleaned["note"] = " ".join(cleaned.get("note", "").split())
+        return cleaned
+
+
+class RefuseForm(forms.Form):
+    note = forms.CharField(
+        label="Motif (facultatif)",
+        max_length=200,
+        required=False,
+        help_text="Visible par l'employé, jamais écrit au journal.",
+    )
+
+
+class EntitlementForm(forms.Form):
+    """Droit annuel et report d'une année (Direction, FR-017)."""
+
+    year = forms.IntegerField(min_value=YEARS[0], max_value=YEARS[1], widget=forms.HiddenInput)
+    days = forms.DecimalField(
+        label="Droit annuel (jours)",
+        min_value=0,
+        max_value=365,
+        max_digits=4,
+        decimal_places=1,
+        widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
+    )
+    carryover = forms.DecimalField(
+        label="Report de l'année précédente (jours)",
+        min_value=-365,
+        max_value=365,
+        max_digits=4,
+        decimal_places=1,
+        initial=0,
+        widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
+        help_text="Négatif si des jours ont été pris d'avance.",
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        for name in ("days", "carryover"):
+            try:
+                _check_half(cleaned.get(name), name)
+            except ValidationError as error:
+                self.add_error(name, error.message_dict[name])
+        return cleaned
+
+
+class HolidaySettingsForm(forms.Form):
+    """Canton et jours fériés que l'entreprise ne travaille pas (FR-013, FR-014)."""
+
+    canton = forms.ChoiceField(
+        label="Canton",
+        choices=[("", "Pas encore choisi")] + holidays.CANTON_CHOICES,
+        required=False,
+    )
+    observed = forms.MultipleChoiceField(
+        label="Jours fériés où l'entreprise est fermée",
+        required=False,
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
+        help_text="Décochez un jour que l'entreprise travaille.",
+    )
+
+    def __init__(self, *args, canton: str = "", year: int | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        year = year or timezone.localdate().year
+        self.fields["observed"].choices = [
+            (holiday.code, f"{holiday.name} ({day:%d.%m.%Y})")
+            for day, holiday in holidays.year_list(canton, year)
+        ]
+
+
+class ClosureForm(forms.Form):
+    start_date = forms.DateField(label="Premier jour", widget=_date_input())
+    end_date = forms.DateField(
+        label="Dernier jour", required=False, widget=_date_input(), help_text="Vide : un seul jour."
+    )
+    label = forms.CharField(
+        label="Libellé", max_length=60, help_text="Par exemple « Fermeture de fin d'année »."
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("start_date")
+        if start and not cleaned.get("end_date"):
+            cleaned["end_date"] = start
+        if start and cleaned.get("end_date"):
+            try:
+                leave.check_dates(start, cleaned["end_date"])
+            except ValidationError as error:
+                for name, messages in error.message_dict.items():
+                    for message in messages:
+                        self.add_error(name, message)
+        return cleaned
+
+
+class RetentionForm(forms.Form):
+    retention_years = forms.TypedChoiceField(
+        label="Durée de conservation des absences et des congés",
+        coerce=int,
+        empty_value=None,
+        required=False,
+        choices=[("", "Pas encore choisie : rien n'est effacé")]
+        + [(years, f"{years} ans après le dernier jour") for years in RETENTION_YEARS],
+    )
+
+
+def year_from(value, *, today: date | None = None) -> int:
+    """Année demandée (``?annee=AAAA``), sinon l'année en cours."""
+    today = today or timezone.localdate()
+    if isinstance(value, str) and value.isdigit() and len(value) == 4:
+        year = int(value)
+        if YEARS[0] <= year <= YEARS[1]:
+            return year
+    return today.year

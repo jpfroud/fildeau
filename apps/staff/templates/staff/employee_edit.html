@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Modifier la fiche de {{ person.display_name }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche de {{ person.display_name }}</span></a>
+    <h1>Modifier la fiche</h1>
+  </div>
+  <p>{{ person.display_name }} · {{ person.get_role_display }}{% if not person.is_active %} · <span class="status status--off">Désactivé</span>{% endif %}</p>
+  <form method="post" class="stack card" novalidate>
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="errors" role="alert"><p>La fiche n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+    {% endif %}
+    <div class="field-row">
+      <div class="field grow{% if form.job_title.errors %} has-error{% endif %}">{{ form.job_title.as_field_group }}</div>
+      <div class="field{% if form.work_phone.errors %} has-error{% endif %}">{{ form.work_phone.as_field_group }}</div>
+    </div>
+    <div class="field-row">
+      <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
+      <div class="field{% if form.activity_rate.errors %} has-error{% endif %}">{{ form.activity_rate.as_field_group }}</div>
+    </div>
+    {% if form.color %}<div class="field{% if form.color.errors %} has-error{% endif %}">{{ form.color.as_field_group }}</div>{% endif %}
+    <div class="actions"><button type="submit">Enregistrer la fiche</button></div>
+  </form>
+
+  <section aria-labelledby="photo">
+    <h2 id="photo">Photo</h2>
+    {% if photo_url %}
+      <p class="emp-photo-current"><img class="emp-photo-preview" src="{{ photo_url }}" alt="Photo actuelle de {{ person.display_name }}" width="512" height="512"></p>
+    {% else %}
+      <p class="hint">Pas de photo : les initiales la remplacent.</p>
+    {% endif %}
+    <p class="hint">Seulement avec l'accord de la personne. La photo est réduite et enregistrée sans le lieu ni l'appareil ; elle n'est montrée qu'au bureau et à la personne, et elle est effacée la nuit qui suit la désactivation du compte.</p>
+    <form method="post" action="{% url 'staff:photo_set' person.pk %}" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% if photo_form.errors %}
+        <div class="errors" role="alert"><p>La photo n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+      {% endif %}
+      <div class="field{% if photo_form.photo.errors %} has-error{% endif %}">{{ photo_form.photo.as_field_group }}</div>
+      <div class="field checkbox{% if photo_form.consent.errors %} has-error{% endif %}">{{ photo_form.consent.as_field_group }}</div>
+      <div class="actions"><button type="submit">{% if photo_url %}Remplacer la photo{% else %}Ajouter la photo{% endif %}</button></div>
+    </form>
+    {% if photo_url %}
+      <form method="post" action="{% url 'staff:photo_remove' person.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="secondary">Retirer la photo</button>
+      </form>
+    {% endif %}
+  </section>
+{% endblock %}

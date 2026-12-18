@@ -1,8 +1,9 @@
 """Planning du bureau par mois et par jour (US1, US2, FR-001 à FR-008, FR-017, D-072).
 
 Lectures en nombre fixe, comme la semaine : intervenants actifs du terrain, affectations des
-interventions au planning qui touchent la période, absences en vigueur, couleurs, horaires et
-confirmation des absences ; les jours sont parcourus en mémoire. Les jours sont ceux de Zurich.
+interventions au planning qui touchent la période, absences en vigueur, couleurs, horaires,
+confirmation des absences et jours fermés (``closures``, lot F4) ; les jours sont parcourus en
+mémoire. Les jours sont ceux de Zurich.
 Les règles de disponibilité sont dans ``availability`` (fonctions pures).
 """
 
@@ -16,7 +17,7 @@ from django.contrib.auth import get_user_model
 
 from apps.core.working_hours import absences_tracked, company_hours
 
-from . import planning
+from . import closures, planning
 from .absences import in_force
 from .appointments import MONTHS, WEEKDAYS, Appointment, long_date
 from .availability import DayAbsence, DayHours, DayWork, Line, lines_for
@@ -83,6 +84,12 @@ def _in_planning(start: date, end: date):
     )
 
 
+def working_on(day: date) -> set[int]:
+    """Intervenants qui ont un rendez-vous au planning ce jour (état « En intervention » de la
+    page « Employés », lot F4) ; une requête."""
+    return set(_in_planning(day, day).values_list("worker_id", flat=True))
+
+
 def _hours() -> dict[int, DayHours]:
     """Horaires de chaque jour de la semaine ; vide tant que la Direction ne les a pas saisis."""
     days = company_hours()
@@ -126,6 +133,8 @@ class MonthDay:
     closed: bool
     busy: list[Marker] = field(default_factory=list)
     absent: list[Marker] = field(default_factory=list)
+    # Jour férié observé ou fermeture de l'entreprise (lot F4) : son nom, sinon vide.
+    holiday: str = ""
 
     @property
     def chips(self) -> list[Chip]:
@@ -140,7 +149,11 @@ class MonthDay:
     @property
     def sentence(self) -> str:
         """Ce que lit un lecteur d'écran : le jour, puis chaque personne et son état (FR-002)."""
-        head = long_date(self.day) + (", jour fermé" if self.closed else "")
+        head = long_date(self.day)
+        if self.holiday:
+            head += f", fermé : {self.holiday}"
+        elif self.closed:
+            head += ", jour fermé"
         details = []
         if self.busy:
             details.append("en intervention : " + ", ".join(m.name for m in self.busy))
@@ -159,6 +172,8 @@ class Month:
     weeks: list[list[MonthDay]]
     legend: list[Marker]
     hours_set: bool
+    # Faux tant que la Direction n'a pas choisi le canton (avis, lot F4).
+    holidays_known: bool = True
     weekdays: list[tuple[str, str]] = field(
         default_factory=lambda: list(zip(SHORT_WEEKDAYS, WEEKDAYS, strict=True))
     )
@@ -205,6 +220,7 @@ def month(first: date, *, today: date | None = None) -> Month:
             absent[day].add(absence.worker_id)
     marks = markers(people.values())
     hours = _hours()
+    closed = closures.closed_days(start, end)
     weeks = [
         [
             MonthDay(
@@ -215,12 +231,20 @@ def month(first: date, *, today: date | None = None) -> Month:
                 busy=_by_name(marks[pk] for pk in busy[day]),
                 # Occupé et absent le même jour (une demi-journée) : un seul repère, plein.
                 absent=_by_name(marks[pk] for pk in absent[day] - busy[day]),
+                holiday=closed.name(day),
             )
             for day in days[index : index + 7]
         ]
         for index in range(0, len(days), 7)
     ]
-    return Month(first, today, weeks, _by_name(marks.values()), hours_set=bool(hours))
+    return Month(
+        first,
+        today,
+        weeks,
+        _by_name(marks.values()),
+        hours_set=bool(hours),
+        holidays_known=closed.known,
+    )
 
 
 # Jour ---------------------------------------------------------------------------------------
@@ -251,6 +275,9 @@ class DayView:
     hours_set: bool
     tracked: bool
     closed: bool
+    # Jour férié observé ou fermeture (lot F4) : son nom ; jours fériés connus (canton choisi).
+    holiday: str = ""
+    holidays_known: bool = True
 
     @property
     def label(self) -> str:
@@ -296,6 +323,7 @@ def day(day: date, *, today: date | None = None) -> DayView:
     hours = _hours()
     day_hours = hours.get(day.weekday()) if hours else None
     tracked = absences_tracked()
+    closed = closures.closed_days(day, day)
 
     grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
     works: dict[int, list[DayWork]] = defaultdict(list)
@@ -330,8 +358,10 @@ def day(day: date, *, today: date | None = None) -> DayView:
                 absences=offs[marker.worker.pk],
                 works=works[marker.worker.pk],
                 hours=day_hours,
-                tracked=tracked,
+                # « Disponible » exige aussi des jours fériés connus (D-077, D-185).
+                tracked=tracked and closed.known,
                 note=marker.note,
+                closed_label=closed.name(day),
             ),
         )
         for marker in _by_name(marks.values())
@@ -344,4 +374,6 @@ def day(day: date, *, today: date | None = None) -> DayView:
         hours_set=bool(hours),
         tracked=tracked,
         closed=day_hours is not None and day_hours.closed,
+        holiday=closed.name(day),
+        holidays_known=closed.known,
     )

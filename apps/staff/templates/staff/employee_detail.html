@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load shell %}
+{% block title %}{{ person.display_name }}{% endblock %}
+{# Barre du haut de la maquette s1-14 : la recherche des employés, à la place de celle des interventions. #}
+{% block top_search %}
+  <form class="top-search i-search" role="search" aria-label="Recherche des employés" method="get" action="{% url 'staff:list' %}">
+    <label class="visually-hidden" for="recherche-employe">Rechercher un employé</label>
+    <input type="search" id="recherche-employe" name="q" maxlength="100" placeholder="Rechercher un employé">
+  </form>
+{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:list' %}"><span class="visually-hidden">Retour à la liste des employés</span></a>
+    <h1 class="page-title i-users">Employés</h1>
+  </div>
+  {# Fiche d'un employé (s1-14 en plus simple, D-187) : l'en-tête de la maquette, une tuile par #}
+  {# page comme la liste (s1-16), puis les cartes des congés de la colonne de droite. #}
+  <section class="emp-head" aria-labelledby="fiche-nom">
+    <span class="emp-portrait">{% if photo_url %}<img src="{{ photo_url }}" alt="Photo de {{ person.display_name }}" width="512" height="512">{% else %}<span aria-hidden="true">{{ person|initials }}</span>{% endif %}</span>
+    <div class="emp-identity">
+      <h2 id="fiche-nom">{{ person.display_name }}</h2>
+      <p class="emp-job">{{ employee.job_title|default:person.get_role_display }}</p>
+      {% if employee.work_phone %}<p class="emp-phone i-phone"><a href="tel:{{ employee.work_phone|cut:' ' }}">{{ employee.work_phone }}</a></p>{% endif %}
+    </div>
+    <p class="emp-state"><span class="status status--{{ state.tone }}">{{ state.label }}</span></p>
+    <dl class="emp-facts">
+      <div><dt>Taux d'activité</dt><dd class="i-calendar">{{ employee.activity_rate }} %</dd></div>
+      <div><dt>Entrée en fonction</dt><dd class="i-calendar">{% if employee.start_date %}{{ employee.start_date|date:"d.m.Y" }}{% else %}–{% endif %}</dd></div>
+    </dl>
+  </section>
+  {% if direction %}
+    <div class="actions">
+      <a class="button i-pen" href="{% url 'staff:edit' person.pk %}">Modifier la fiche</a>
+      <a class="button secondary i-lock" href="{% url 'accounts:detail' person.pk %}">Compte et accès</a>
+    </div>
+  {% endif %}
+  <nav class="staff-tiles" aria-label="Pages de {{ person.display_name }}">
+    <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}">Planning</a>
+    <a class="staff-tile i-clock" href="{% url 'soon:heures' %}">Heures</a>
+    <a class="staff-tile i-plane" href="{% url 'staff:employee_leave' person.pk %}">Congés / Vacances</a>
+    <a class="staff-tile i-aid" href="{% url 'staff:employee_absences' person.pk %}">Absences</a>
+  </nav>
+  <div class="emp-panels">
+    <section class="card" aria-labelledby="solde">
+      <div class="card-head">
+        <h2 id="solde" class="card-title i-plane">Congés / Vacances {{ balance.year }}</h2>
+        <a class="see-all" href="{% url 'staff:employee_leave' person.pk %}">Voir tout<span class="visually-hidden"> : congés de {{ person.display_name }}</span></a>
+      </div>
+      {% include "staff/_balance.html" with compact=True %}
+      {% if direction %}<a class="button secondary i-plus" href="{% url 'staff:leave_add' person.pk %}">Saisir un congé</a>{% endif %}
+    </section>
+    <section class="card" aria-labelledby="en-attente">
+      <div class="card-head">
+        <h2 id="en-attente" class="card-title i-clock">Demandes en attente ({{ pending_rows|length }})</h2>
+      </div>
+      {% if pending_rows %}
+        {% include "staff/_leave_list.html" with rows=pending_rows show_note=direction decide=direction back="detail" %}
+      {% else %}
+        <p class="hint">Aucune demande en attente.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

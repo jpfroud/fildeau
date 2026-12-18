@@ -1,0 +1,17 @@
+{# Formulaire d'une demande de congé (Mes congés, saisie directe de la Direction). #}
+<form method="post" class="request-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+  {% elif form.errors %}
+    <div class="errors" role="alert"><p>La demande n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+  {% endif %}
+  <div class="field{% if form.kind.errors %} has-error{% endif %}">{{ form.kind.as_field_group }}</div>
+  <div class="field-row">
+    <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
+    <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
+  </div>
+  <div class="field{% if form.period.errors %} has-error{% endif %}">{{ form.period.as_field_group }}</div>
+  <div class="field{% if form.note.errors %} has-error{% endif %}">{{ form.note.as_field_group }}</div>
+  <div class="actions"><button type="submit">{{ submit }}</button></div>
+</form>

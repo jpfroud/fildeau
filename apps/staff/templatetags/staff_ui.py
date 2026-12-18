@@ -1,0 +1,41 @@
+"""Affichage des congés : nombres de jours et pastilles d'état (lot F4)."""
+
+from django import template
+
+from ..balance import days_label
+from ..models import LeaveStatus
+
+register = template.Library()
+
+# Ton de la pastille (classes ``status--…`` du look) pour chaque état d'une demande.
+TONES = {
+    LeaveStatus.PENDING: "warn",
+    LeaveStatus.ACCEPTED: "ok",
+    LeaveStatus.REFUSED: "late",
+    LeaveStatus.CANCELLED: "off",
+    LeaveStatus.WITHDRAWN: "off",
+}
+
+
+@register.filter
+def days(value) -> str:
+    """« 4,5 jours », « 1 jour » ; tiret si rien n'est saisi."""
+    return days_label(value)
+
+
+@register.filter
+def leave_tone(leave) -> str:
+    return TONES.get(leave.status, "off")
+
+
+@register.filter
+def leave_when(leave) -> str:
+    """« Du 21.12.2026 au 03.01.2027 » ou « Le 21.12.2026 », avec le moment si ce n'est pas la
+    journée entière."""
+    if leave.start_date == leave.end_date:
+        text = f"Le {leave.start_date:%d.%m.%Y}"
+    else:
+        text = f"Du {leave.start_date:%d.%m.%Y} au {leave.end_date:%d.%m.%Y}"
+    if leave.period != "journee":
+        text += f", {leave.get_period_display().lower()}"
+    return text

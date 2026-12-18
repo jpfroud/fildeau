@@ -5,7 +5,7 @@
   {% for row in rows %}
     <li class="emp-leave">
       <p class="emp-leave-head">
-        <span class="i-plane emp-leave-kind">{% if show_name %}<strong>{{ row.leave.employee.display_name }}</strong> · {% endif %}{{ row.leave.get_kind_display }}</span>
+        <span class="i-plane emp-leave-kind">{% if show_name %}<strong>{{ row.leave.employee.display_name }}</strong> · {% endif %}{{ row.leave|leave_kind }}</span>
         <span class="status status--{{ row.leave|leave_tone }}">{{ row.leave.get_status_display }}</span>
       </p>
       <p>{{ row.leave|leave_when }} · {% if row.counts %}{{ row.days|days }} au solde{% else %}hors solde{% endif %}</p>

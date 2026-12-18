@@ -130,8 +130,8 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Écart | État | Pourquoi |
 |---|---|---|
 | Rangées, pastilles « En poste » / « En congé », chevron, tuiles | Corrigé (D-141) | — |
-| Photos | Initiales | L'application n'a pas de photos |
-| Identifiant et dernière connexion dans l'espace vide | Ajouté, en petit | Utiles à la Direction, sans changer la rangée |
+| Photos | Photo de la fiche, sinon initiales (lot F4, D-181) | Photo seulement avec l'accord de la personne |
+| Identifiant, dernière connexion et double authentification dans la rangée (C1, T2, repris par F4) | Retirés (D-201) : la rangée est celle de la maquette, la pastille garde sa place ; ils sont dans « Compte et accès » | — |
 
 **Paramètres, pages de détail, pages « bientôt »**
 

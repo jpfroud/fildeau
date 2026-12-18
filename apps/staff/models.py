@@ -159,6 +159,12 @@ class LeaveKind(models.TextChoices):
     CONGE = "conge", "Congé"  # congé spécial : ne compte pas
 
 
+# Libellés montrés (D-202) : pour un employé, tout est un « congé » ; le type « Congé » se lit
+# donc « Congé spécial » dans le formulaire et les listes. Les choix enregistrés ne changent pas
+# (aucune migration).
+KIND_LABELS = {LeaveKind.VACANCES: "Vacances", LeaveKind.CONGE: "Congé spécial"}
+
+
 class LeaveStatus(models.TextChoices):
     PENDING = "pending", "En attente"
     ACCEPTED = "accepted", "Acceptée"

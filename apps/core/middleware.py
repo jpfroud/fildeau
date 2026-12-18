@@ -15,6 +15,35 @@ CONTENT_SECURITY_POLICY = "; ".join(
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 
 
+class HeadAsGetMiddleware:
+    """``HEAD`` répond comme ``GET``, sans contenu (T1, D-152).
+
+    Premier de ``MIDDLEWARE`` : pour la vue et les autres intergiciels, la requête est un
+    ``GET`` (``request.method``) ; mêmes droits, même réponse, mêmes en-têtes,
+    ``Content-Length`` compris. ``REQUEST_METHOD`` reste ``HEAD`` : une vue qui ne doit pas
+    répondre à ``HEAD`` le lit (``policies.refuse_head``, exports). Le contenu est retiré ici,
+    car gunicorn l'enverrait ; une réponse en flux (fichier) n'est pas lue, et ``close()``
+    ferme toujours son fichier.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.method != "HEAD":
+            return self.get_response(request)
+        request.method = "GET"
+        try:
+            response = self.get_response(request)
+        finally:
+            request.method = "HEAD"
+        if response.streaming:
+            response.streaming_content = ()
+        else:
+            response.content = b""
+        return response
+
+
 class SecurityHeadersMiddleware:
     """En-têtes non couverts par SecurityMiddleware : CSP stricte, Permissions-Policy et cache.
 

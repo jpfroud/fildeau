@@ -13,7 +13,7 @@ from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_GET
 
 from apps.core.audit import record
-from apps.core.policies import access_policy
+from apps.core.policies import access_policy, refuse_head
 from apps.interventions import tracking
 from apps.interventions.access import interventions_visible_to
 
@@ -66,19 +66,23 @@ def _list(request, extension: str) -> HttpResponse:
     return download(content, content_type, spreadsheet.filename(extension, timezone.localdate()))
 
 
+# HEAD refusé : aucun fichier produit ni journalisé pour une réponse sans contenu (D-152).
 @office
+@refuse_head
 @require_GET
 def list_xlsx(request):
     return _list(request, "xlsx")
 
 
 @office
+@refuse_head
 @require_GET
 def list_csv(request):
     return _list(request, "csv")
 
 
 @office
+@refuse_head
 @require_GET
 def report_pdf(request, number):
     """Rapport PDF d'une intervention, à tout statut (US6-2, D-055), journalisé (D-056)."""

@@ -73,6 +73,8 @@ INSTALLED_APPS = [
 # Pas de django.contrib.admin : l'administration Django n'est pas utilisée.
 
 MIDDLEWARE = [
+    # HEAD traité comme GET, contenu retiré en dernier (T1, D-152) : le premier de la liste.
+    "apps.core.middleware.HeadAsGetMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",

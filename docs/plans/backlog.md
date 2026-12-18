@@ -202,6 +202,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `apps/accounts` (migration), gabarits de connexion ; une bibliothèque éprouvée, épinglée, choisie au plan.
 - En parallèle : T1, F1.
 - JP : activer sa propre double authentification à sa connexion suivante.
+- État (18.12.2026) : livré par la PR du lot (spécification 008, D-160 à D-169), fusion et mise en ligne automatiques ; section ajoutée au guide du client. Reste : JP active la sienne dans les 7 jours qui suivent sa première connexion, relevé de la mise en ligne au lot suivant (« Suites » de la spécification).
 
 ### F1 — Bon de travail signé (spécification 003)
 

@@ -87,6 +87,15 @@ def test_app_is_protected_and_uses_the_application_role(compose):
     assert "FILDEAU_DOMAIN" in app["environment"]["DJANGO_ALLOWED_HOSTS"]
 
 
+def test_old_secret_keys_reach_the_app_and_are_optional(compose):
+    """D-161 : un changement de clé garde l'ancienne en secours ; sans elle, rien ne manque."""
+    fallbacks = compose["services"]["app"]["environment"]["DJANGO_SECRET_KEY_FALLBACKS"]
+    assert fallbacks == "${DJANGO_SECRET_KEY_FALLBACKS:-}"
+    assert (
+        compose["services"]["app-next"]["environment"] == compose["services"]["app"]["environment"]
+    )
+
+
 def test_app_is_limited_and_has_no_extra_privilege(compose):
     """Revue de sécurité de L6, B4 (D-067) : mémoire et processus bornés, aucun droit ajouté,
     code en lecture seule ; seuls /tmp et les pièces jointes s'écrivent. /tmp est sur le disque,

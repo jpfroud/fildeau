@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Code de secours{% endblock %}
+{% block content %}
+  <h1>Code de secours</h1>
+  <p>Saisissez un des codes de secours notés à l'activation. Chaque code ne sert qu'une fois.</p>
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <button type="submit">Valider</button>
+  </form>
+  <p class="who">Avec votre téléphone : <a href="{% url 'accounts:login_code' %}">saisir le code de l'application</a>.</p>
+  <p class="who">Plus de téléphone ni de code de secours : demandez à la direction de réinitialiser votre double authentification.</p>
+{% endblock %}

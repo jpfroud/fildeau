@@ -33,6 +33,9 @@ x-app: &app
     FILDEAU_DB_USER: fildeau_app
     FILDEAU_DB_PASSWORD: ${FILDEAU_APP_DB_PASSWORD:?}
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    # Anciennes clés, vide d'habitude : seulement le temps d'un changement de clé (runbook,
+    # « Secrets » ; D-161).
+    DJANGO_SECRET_KEY_FALLBACKS: ${DJANGO_SECRET_KEY_FALLBACKS:-}
     DJANGO_ALLOWED_HOSTS: ${FILDEAU_DOMAIN:?}
     DJANGO_CSRF_TRUSTED_ORIGINS: https://${FILDEAU_DOMAIN:?}
   volumes:

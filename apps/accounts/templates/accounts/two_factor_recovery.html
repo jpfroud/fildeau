@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Nouveaux codes de secours{% endblock %}
+{% block content %}
+  <p><a href="{% url 'accounts:two_factor' %}">← Double authentification</a></p>
+  <h1>Nouveaux codes de secours</h1>
+  <form method="post" class="stack card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="generate">
+    <p>Il vous reste <strong>{{ codes_left }}</strong> code{{ codes_left|pluralize }} de secours sur 10. Dix nouveaux codes remplacent tous les anciens, qui ne fonctionneront plus.</p>
+    <button type="submit">Faire 10 nouveaux codes</button>
+  </form>
+{% endblock %}

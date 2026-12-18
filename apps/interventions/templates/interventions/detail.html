@@ -34,7 +34,7 @@
     {% endif %}
     {% if intervention.continue_reason_kind %}
       <dt>{% if intervention.status == "a_poursuivre" %}Motif de « À poursuivre »{% else %}Dernier motif de « À poursuivre »{% endif %}</dt>
-      <dd>{{ intervention.continue_reason_display }}</dd>
+      <dd>{{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</dd>
     {% endif %}
     <dt>Demandeur</dt>
     <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a> <span class="hint">· {{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %} · {{ intervention.requester.phone }}{% endif %}</span></dd>

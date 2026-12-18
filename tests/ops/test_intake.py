@@ -95,7 +95,13 @@ def test_setup_refuses_bad_input_before_asking(in_service, server_root, args):
     assert not (server_root / "config" / "intake.env").exists()
 
 
-@pytest.mark.parametrize("password", ["", "   ", "avec\nsaut"], ids=["vide", "espaces", "saut"])
+@pytest.mark.parametrize(
+    "password",
+    # Séparateurs de ligne Unicode : le fichier relu (read_env, splitlines) couperait le mot
+    # de passe là ; l'essai passerait, puis chaque relève serait refusée (revue F3).
+    ["", "   ", "avec\nsaut", "avec\u2028ligne", "avec\u2029para", "avec\x85nel"],
+    ids=["vide", "espaces", "saut", "u2028", "u2029", "nel"],
+)
 def test_setup_refuses_an_unusable_password(in_service, server_root, password):
     assert setup(in_service, password=password) == fildeau.REFUSED
     assert not intake_calls(in_service)

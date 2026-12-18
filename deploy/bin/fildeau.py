@@ -133,7 +133,9 @@ INTAKE_ENVIRONMENT = (
 )
 IMAP_SERVER = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
 MAILBOX_USER = re.compile(r"[!-~]{1,254}")
-MAILBOX_PASSWORD = re.compile(r"[^\x00-\x1f\x7f]{1,256}")
+# Ni caractère de contrôle ni séparateur de ligne Unicode (U+0085, U+2028, U+2029) : le
+# fichier relu par read_env (splitlines) couperait le mot de passe là (revue F3).
+MAILBOX_PASSWORD = re.compile(r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,256}")
 # Dernière ligne de la commande intake_fetch : état et nombres seulement (contracts/routes.md).
 INTAKE_LINE = re.compile(
     r"RESULT intake ((?:check )?[a-z]+(?: \([A-Za-z]+\))?(?: emails=\d+ bons=\d+ lignes=\d+)?)"

@@ -84,7 +84,7 @@ Signal accepté : réponse 200 qui commence par « OK ». Une mesure impossible 
 
 ## `fildeau intake-setup --address <adresse> --server <serveur IMAP> [--port 993]` (spec 009, D-178)
 
-Lancée par la personne qui gère Fildeau sur le serveur, avec un terminal, une fois la boîte des bons créée. Contrôle l'adresse (identifiant de la boîte), le nom du serveur (un nom, sans `https://`) et le port avant de rien demander : sinon code 2. Demande le mot de passe sans écho (espaces de bord retirés ; vide ou avec un caractère de contrôle : code 2, rien d'enregistré). Essai de connexion en lecture seule par la version en service (`manage.py intake_fetch --check`, conteneur éphémère) : refus ou boîte injoignable, code 11, rien d'enregistré. Puis écrit `config/intake.env` (0600) et fait une première relève. Relancée : remplace l'adresse ou le mot de passe. Sortie : `RESULT intake-setup ok first=<état>`.
+Lancée par la personne qui gère Fildeau sur le serveur, avec un terminal, une fois la boîte des bons créée. Contrôle l'adresse (identifiant de la boîte), le nom du serveur (un nom, sans `https://`) et le port avant de rien demander : sinon code 2. Demande le mot de passe sans écho (espaces de bord retirés ; vide, ou avec un caractère de contrôle ou un séparateur de ligne Unicode (U+0085, U+2028, U+2029), que le fichier relu couperait : code 2, rien d'enregistré). Essai de connexion en lecture seule par la version en service (`manage.py intake_fetch --check`, conteneur éphémère) : refus ou boîte injoignable, code 11, rien d'enregistré. Puis écrit `config/intake.env` (0600) et fait une première relève. Relancée : remplace l'adresse ou le mot de passe. Sortie : `RESULT intake-setup ok first=<état>`.
 
 ## `fildeau intake-fetch` (spec 009, D-179)
 

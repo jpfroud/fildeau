@@ -47,6 +47,6 @@
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [X] T016 Suite complète, E2E, passage dans le navigateur local (téléphone et bureau), mesure en « 4G lente » (2099 tests, 34 parcours E2E, 7,0 s)
+- [X] T016 Suite complète, E2E, passage dans le navigateur local (téléphone et bureau), mesure en « 4G lente » (2099 tests, 2131 après la fusion de `main` ; 35 parcours E2E ; 7,0 s)
 - [X] T017 Décisions D-150 à D-159, `docs/plans/current.md` (section T1), ligne d'état de T1 dans `backlog.md`, runbook (limite de la base), contrôles et modèle de menaces (`HEAD`, photo du motif)
-- [ ] T018 Revue GStack, alertes CodeQL, corrections poussées ; fusion de `main` ; PR et fusion automatique (D-078)
+- [X] T018 Revue GStack (2 remarques mineures, corrigées), alertes CodeQL (aucune), corrections poussées ; fusion de `main` ; PR 28 et fusion automatique (D-078)

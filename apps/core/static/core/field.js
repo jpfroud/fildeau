@@ -219,15 +219,17 @@
 
   document.addEventListener("change", function (event) {
     var input = event.target;
-    if (!input.matches || !input.matches("input[type=file][data-reduce]") || !input.files.length) {
+    if (!input.matches || !input.matches("input[type=file][data-reduce]")) {
       return;
     }
-    if (typeof DataTransfer !== "function") {
+    // Chaque nouveau choix, même vide, rend caduque la préparation en cours : une photo
+    // retirée entre-temps ne revient pas.
+    var run = String(Number(input.getAttribute("data-reduce-run") || "0") + 1);
+    input.setAttribute("data-reduce-run", run);
+    if (!input.files.length || typeof DataTransfer !== "function") {
       return;
     }
     var form = input.form;
-    var run = String(Number(input.getAttribute("data-reduce-run") || "0") + 1);
-    input.setAttribute("data-reduce-run", run);
     if (form) {
       setPreparing(form, 1);
     }

@@ -218,7 +218,7 @@ Sur un téléphone, l'accueil montre les chiffres du jour, un « Accès rapide �
 
 État au 18.12.2026, à la livraison de la PR du lot :
 
-- **US1 à US4** : construites et vérifiées (tests, 34 parcours E2E en local) ; SC-001 mesuré : 7,0 s en « 4G lente » pour la photo de 12 Mpx (95 s avant), préparation comprise.
+- **US1 à US4** : construites et vérifiées (tests, 35 parcours E2E en local) ; SC-001 mesuré : 7,0 s en « 4G lente » pour la photo de 12 Mpx (95 s avant), préparation comprise.
 - **US5, accueil au téléphone (D-119)** : pas faite. Consigne du lot : seulement après la fusion de la partie C2 du look ; au 18.12.2026, la partie B2 (écrans du bureau, PR 26) vient d'être fusionnée et C2 n'est pas faite. À faire dès la fusion de C2, dans ce look, avec la structure de la maquette s1-07 (FR-040 et suivantes, SC-005).
 - **Limite de mémoire de la base (D-158)** : en service seulement après l'étape `files` et la recréation de `db`, hors des heures de travail (`docs/plans/current.md`, section T1, et runbook).
 - **SC-002 sur un vrai iPhone** : photo HEIC de la galerie et de l'appareil photo, à essayer à la recette (lot R) ; en E2E, une image BMP (lue par Chromium, refusée par le serveur) tient lieu de HEIC.

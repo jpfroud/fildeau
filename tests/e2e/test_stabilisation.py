@@ -137,9 +137,32 @@ def test_a_12_mpx_photo_leaves_in_under_15_s_on_slow_4g(new_context, tmp_path):
     assert chosen[:2] == [photo.name, "image/jpeg"]
     assert chosen[2] <= PREPARED_BUDGET
     assert 0 < body < UPLOAD_BUDGET
+    # gstack-timing-ok: le budget de temps est le critère SC-001 lui-même (environ 7 s mesurés).
     assert elapsed < PHOTO_BUDGET_S, f"{elapsed:.1f} s"
     phone.goto(_field_url(number, "photos/"))
     assert max(_stored_size(phone, photo.name)) == 2048
+
+
+def test_a_choice_emptied_during_preparation_stays_empty(new_context, tmp_path):
+    """Choix vidé pendant la préparation : la photo préparée n'y revient pas (revue de T1)."""
+    token = _token()
+    photo = tmp_path / f"videe-{token}.jpg"
+    photo.write_bytes(_big_photo())
+    number = _planned_today(new_context, token)
+    phone = _phone(new_context)
+    phone.goto(_field_url(number, "photos/"))
+    cdp = phone.context.new_cdp_session(phone)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})  # téléphone lent : préparation longue
+    gallery = phone.get_by_label(_label("Choisir des photos"))
+    send = phone.get_by_role("button", name="Envoyer les photos")
+    gallery.set_input_files(photo)
+    expect(send).to_be_disabled()  # préparation en cours
+    gallery.set_input_files([])
+    expect(send).to_be_enabled(timeout=PHOTO_BUDGET_S * 2000)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+    cdp.detach()
+    assert gallery.evaluate("input => input.files.length") == 0
+    expect(phone.get_by_role("status").filter(has_text="Préparation des photos")).to_be_hidden()
 
 
 def test_a_photo_the_phone_reads_but_the_server_refuses_leaves_as_jpeg(new_context, tmp_path):

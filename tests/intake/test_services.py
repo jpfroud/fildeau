@@ -86,6 +86,21 @@ def test_email_attachment_gets_the_extension_of_its_content():
     assert prepared.checked.original_name == "scan.jpg"
 
 
+def test_email_attachment_name_stays_short_whatever_follows_its_last_dot():
+    # Revue de sécurité du lot : un nom qui finissait par un long faux « suffixe » dépassait
+    # 255 caractères, et l'e-mail entier échouait (trois essais, puis « à lire »).
+    long_name = "Bon." + "x" * 250
+    prepared = services.prepare(upload(samples.bon_pdf(), long_name), fix_extension=True)
+    name = prepared.checked.original_name
+    assert name.endswith(".pdf")
+    assert len(name) <= 110
+    [order] = services.store([prepared], source=Source.EMAIL)
+    assert order.original_name == name
+    # Une date n'est pas une extension : le nom la garde et reçoit celle du contenu.
+    prepared = services.prepare(upload(samples.bon_pdf(), "Bon du 12.03"), fix_extension=True)
+    assert prepared.checked.original_name == "Bon du 12.03.pdf"
+
+
 def test_same_file_twice_is_flagged_not_refused(deposit):
     first = deposit()
     second = deposit()

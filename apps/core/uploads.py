@@ -7,7 +7,6 @@ généré ; le nom d'origine, assaini, ne sert qu'à l'affichage et au télécha
 """
 
 import hashlib
-import re
 import unicodedata
 import uuid
 from dataclasses import dataclass
@@ -30,7 +29,6 @@ EXTENSIONS = {
 }
 NAME_LENGTH = 100
 _FORBIDDEN_IN_NAMES = set('"<>:|?*')
-_EXTENSION_LIKE = re.compile(r"[a-z0-9]{1,5}")
 # Photos HEIC/HEIF de l'iPhone : reconnues pour expliquer quoi faire, jamais décodées (D-038).
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"})
 HEIF_ADVICE = (
@@ -106,19 +104,27 @@ def safe_name(name: str) -> str:
     )
     kept = " ".join(kept.split())
     stem, dot, extension = kept.rpartition(".")
-    if not dot:
+    if not dot or not _looks_like_extension(extension):
+        # Ce qui suit le dernier point n'est pas une extension (« 12.03 », long texte) : il
+        # reste dans le nom, coupé comme lui, jamais plus long que NAME_LENGTH (revue F3).
         stem, extension = kept, ""
     stem = stem.strip(" .")[:NAME_LENGTH] or "document"
     return f"{stem}.{extension.lower()}" if extension else stem
+
+
+def _looks_like_extension(text: str) -> bool:
+    """1 à 5 lettres ou chiffres ASCII, dont une lettre au moins (« pdf », « jpeg », « mp4 ») ;
+    « 03 » (une date) ou « version-2 » n'en sont pas."""
+    return 1 <= len(text) <= 5 and text.isascii() and text.isalnum() and not text.isdigit()
 
 
 def _with_extension(name: str, content_type: str) -> str:
     """Nom affiché avec l'extension du contenu : une extension fausse est remplacée, une
     extension absente (ou un nom qui n'en a pas l'air : « Bon du 12.03 ») est ajoutée."""
     stem, dot, extension = name.rpartition(".")
-    if not dot or not _EXTENSION_LIKE.fullmatch(extension):
+    if not dot or not _looks_like_extension(extension):
         stem = name
-    return f"{stem}{EXTENSIONS[content_type][0]}"
+    return f"{stem[:NAME_LENGTH]}{EXTENSIONS[content_type][0]}"
 
 
 def check_file(

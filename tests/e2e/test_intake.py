@@ -119,7 +119,9 @@ def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
 
     expect(page).to_have_url(NUMBER)
     number = NUMBER.search(page.url).group(1)
-    expect(page.get_by_text(f"Demande {number} enregistrée, avec le bon en pièce jointe.")).to_be_visible()
+    expect(
+        page.get_by_text(f"Demande {number} enregistrée, avec le bon en pièce jointe.")
+    ).to_be_visible()
     assert time.monotonic() - started < 60  # SC-001 : moins d'une minute
     expect(page.get_by_text(f"bon-{token}.pdf").first).to_be_visible()
 

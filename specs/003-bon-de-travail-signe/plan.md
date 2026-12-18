@@ -49,7 +49,7 @@ La fin d'une visite au téléphone devient l'écran « Rapport d'intervention »
 
 - `Intervention.subject` : 80 caractères au plus, facultatif, espaces réduits ; une valeur faite d'espaces compte comme vide. Saisi et modifié par le bureau (`RequestForm`, `RequestUpdateForm`), à tout statut, journalisé comme les autres champs.
 - `Intervention.title` : l'objet, sinon le début de la description par la règle commune `text.headline` (première phrase de la première ligne, coupée à 80 caractères au dernier mot entier, avec « … » ; aide déplacée de `planning`, que `models` ne peut pas importer, R6). Un seul endroit de la règle ; chaque titre (listes, planning, tableau de bord, fiche, téléphone, PDF) l'utilise ; les libellés courts du tableau de bord gardent leur propre coupe, appliquée au titre.
-- Technicien : lecture seule (aucun champ sur le terrain). Exports tableur et CSV : colonne « Objet », l'objet saisi seulement (vide s'il n'y en a pas : la description a sa propre colonne) (FR-029).
+- Technicien : lecture seule (aucun champ sur le terrain). Suivi et exports tableur et CSV : colonne « Objet » avec le titre, neutralisée (précisé à l'implémentation : ces tableaux n'ont pas de colonne de description, l'objet seul y laisserait des cases vides) (FR-029).
 
 ### Passage (D-191, US1 et US5)
 

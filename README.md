@@ -26,6 +26,7 @@ Application avec des comptes fictifs (`direction.demo`, `bureau.demo`, `technici
 uv sync
 uv run python manage.py migrate
 uv run python manage.py seed_demo   # affiche le mot de passe, sauf si FILDEAU_DEMO_PASSWORD est défini
+uv run python manage.py seed_demo_planning   # facultatif : planning du mois, passages signés et phrases types fictifs
 uv run python manage.py runserver
 ```
 

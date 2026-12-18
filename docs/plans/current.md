@@ -424,6 +424,17 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
 - **Preuves** : section « État des tests et CI ».
 - **Reste** : relevé de la mise en ligne au début du lot suivant ; clés d'accès (passkeys) en option future ; décisions D-160 à D-169 à valider au premier usage.
 
+## Bon de travail signé (18.12.2026, lot F1, spécification 003, D-190 à D-199)
+
+Lot du programme complet, mené dans sa propre session et sa copie de travail (branche `f1-bon-de-travail-signe`). Spécification : `specs/003-bon-de-travail-signe/spec.md` ; décisions D-190 à D-199 proposées par l'agent, à valider au premier usage.
+
+- **Au téléphone** : la fin d'un passage est l'écran « Rapport d'intervention » (`/terminer/`) : durée, travaux effectués, photos, matériel, issue, récapitulatif sans prix montré au client, puis signature au doigt et nom, « Client absent » ou « Refus de signer ». « Terminer et envoyer le rapport » enregistre tout ou rien ; l'ancienne page de fin y renvoie sans rien enregistrer. Au compte rendu, phrases types en un toucher et rappel de la dictée par le micro du clavier ; photos étiquetées « Avant », « Pendant » ou « Après ».
+- **Au bureau** : objet facultatif de la demande, titre partout et colonne « Objet » du suivi et des exports ; section « Passages et signatures » de la fiche (image servie au bureau seulement), marques « Corrigé par le bureau après la signature » et « Ajouté après le dernier passage » ; étiquettes changeables à tout statut ; passages dans le rapport PDF. Direction : onglet « Phrases types » de « Paramètres ».
+- **Mise en ligne** : migration `interventions` 0008, additive (compatible avec la version en service, D-071) ; fusion et mise en ligne automatiques (D-078) ; rien à faire sur le serveur. Retour arrière : runbook (« Revenir en arrière »).
+- **Données fictives** : `seed_demo_planning` ajoute cinq phrases types et une retirée, et trois passages (signé, client absent, refus de signer) avec objets et photos étiquetées.
+- **Reste** : écrans du téléphone ajustés à la partie C2 du look et accueil au téléphone (D-119), après la fusion de C2 ; ajout seul garanti par la base avant la production (TODO D14, avec D-070) ; durée de conservation et valeur de preuve des signatures : questions pour le client (spécification).
+- **Tests** : section « État des tests et CI ».
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

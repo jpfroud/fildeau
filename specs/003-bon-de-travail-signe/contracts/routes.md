@@ -14,7 +14,7 @@ Toutes les vues déclarent leur politique d'accès (`apps/core/policies.py`) ; l
 | `field:photo_label` | `/mes-interventions/<numéro>/photos/<id>/etiquette/` | POST | field | intervention ouverte et photo visible par le terrain : 302 vers `field:photos` ; close : message de la V1 ; photo d'une autre intervention : 404 |
 | `field:hours_remove`, `field:material_remove` (modifiées) | `/mes-interventions/<numéro>/heures/<id>/retirer/`, `/materiel/<id>/retirer/` | POST | field | ligne couverte par un passage : 302 avec « Ces heures font partie d'un passage signé : seul le bureau peut les corriger. » (matériel : « Ce matériel… »), rien retiré |
 
-Champs de `field:visit` : `token` (D-040), `shown` (empreinte du récapitulatif montré), `outcome`, `continue_reason_kind`, `continue_reason`, `continue_access`, `continue_photo` (fichier facultatif, règles de T1), `proof`, `signer_name`, `remark`, `strokes` (JSON des traits, 100 000 caractères au plus).
+Champs de `field:visit` : `token` (D-040), `shown` (empreinte du récapitulatif montré), `outcome`, `kind`, `reason`, `access`, `photo` (motif de « À poursuivre » et photo facultative, règles de T1), `proof`, `signer_name`, `remark`, `strokes` (JSON des traits, 100 000 caractères au plus).
 
 ## Bureau (`office`, sauf mention)
 

@@ -17,7 +17,7 @@ from apps.core.audit import record
 
 from .access import check_office
 from .appointments import SHORT, Appointment, long_date, overlapping_days
-from .models import Absence, Assignment
+from .models import Absence, AbsenceReason, Assignment
 from .planning import BUSY
 
 # Liste : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015).
@@ -44,6 +44,19 @@ def in_force(start: date, end: date):
     return Absence.objects.filter(
         removed_at__isnull=True, start_date__lte=end, end_date__gte=start
     ).select_related("worker")
+
+
+def away_on(day: date) -> dict[int, str]:
+    """Motif de l'absence en vigueur ce jour, par intervenant (page « Employés », D-141). Deux
+    absences le même jour (matin et après-midi) : le congé l'emporte, sinon la première saisie."""
+    found: dict[int, str] = {}
+    absences = Absence.objects.filter(
+        removed_at__isnull=True, start_date__lte=day, end_date__gte=day
+    ).order_by("pk")
+    for worker_id, reason in absences.values_list("worker_id", "reason"):
+        if worker_id not in found or reason == AbsenceReason.CONGE:
+            found[worker_id] = reason
+    return found
 
 
 def recent(today: date):

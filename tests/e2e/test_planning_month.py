@@ -15,7 +15,7 @@ import pytest
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
-from tests.e2e.shell import logout, menu
+from tests.e2e.shell import logout, menu, section_tab
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -111,9 +111,7 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     # matin à part (FR-016, retour de JP du 14.12.2026), et confirme les absences ; un second
     # passage retrouve les mêmes valeurs, d'où « Aucune modification. ».
     _login(page, "direction.demo")
-    menu(page).get_by_role("link", name="Réglages", exact=True).click()
-    page.get_by_role("link", name="Horaires de l'entreprise").click()
-    expect(page.get_by_role("heading", name="Horaires de l'entreprise")).to_be_visible()
+    section_tab(page, "Paramètres", "Horaires", "Horaires de l'entreprise")
     for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"):
         page.get_by_role("checkbox", name=day, exact=True).check()
     usual = page.get_by_role("group", name="Horaires habituels")
@@ -198,7 +196,8 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
 
     # Le technicien est refusé partout, et « Mon planning » ne parle d'aucune absence (FR-021).
     _login(page, "technicien.demo")
-    expect(menu(page).get_by_role("link", name="Planning", exact=True)).to_have_count(0)
+    # Son entrée « Planning » mène à son propre planning (D-144), jamais à celui du bureau.
+    expect(menu(page).locator('a[href^="/planning/"]')).to_have_count(0)
     for path in (
         "/planning/mois/",
         "/planning/jour/",

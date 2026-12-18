@@ -63,9 +63,11 @@ def to_invoice(request):
         .prefetch_related(Prefetch("time_entries", queryset=kept_hours, to_attr="kept_hours"))
         .order_by(URGENT_FIRST, "intervention_date", "created_at", "pk")
     )
+    interventions, text = tracking.searched(interventions, request.GET)
     page = _page(request, interventions, PAGE_SIZE)
     rows = [(intervention, _total(intervention.kept_hours)) for intervention in page.object_list]
-    return render(request, "interventions/billing/to_invoice.html", {"page": page, "rows": rows})
+    context = {"page": page, "rows": rows, **tracking.search_context(text)}
+    return render(request, "interventions/billing/to_invoice.html", context)
 
 
 def _total(entries) -> str:
@@ -83,8 +85,10 @@ def to_reschedule(request):
         .select_related("location__building", "continue_photo")
         .order_by(URGENT_FIRST, "intervention_date", "created_at", "pk")
     )
+    interventions, text = tracking.searched(interventions, request.GET)
     page = _page(request, interventions, PAGE_SIZE)
-    return render(request, "interventions/billing/to_reschedule.html", {"page": page})
+    context = {"page": page, **tracking.search_context(text)}
+    return render(request, "interventions/billing/to_reschedule.html", context)
 
 
 @office

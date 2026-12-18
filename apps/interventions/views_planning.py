@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.policies import access_policy
 
-from . import absences, agenda, fieldwork, planning, services
+from . import absences, agenda, fieldwork, planning, services, tracking
 from .access import interventions_visible_to
 from .forms_planning import AbsenceForm, PlanForm
 from .models import Absence, Assignment, Status, duration_label
@@ -62,7 +62,7 @@ def week(request):
     monday = planning.week_from(request.GET.get("semaine"))
     today = planning.today()
     context = {
-        "week": planning.office_week(monday),
+        "week": planning.office_week(monday, lane_px=planning.WEEK_LANE_PX),
         "tab": "week",
         "tab_day": today if planning.monday_of(today) == monday else monday,
     }
@@ -143,8 +143,10 @@ def to_plan(request):
         .select_related("location__building")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )
+    interventions, text = tracking.searched(interventions, request.GET)
     page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
-    return render(request, "interventions/planning/to_plan.html", {"page": page})
+    context = {"page": page, **tracking.search_context(text)}
+    return render(request, "interventions/planning/to_plan.html", context)
 
 
 def _report(request, intervention, result) -> None:

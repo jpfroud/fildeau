@@ -1,10 +1,17 @@
 {% extends "base.html" %}
+{% load shell %}
 {% block title %}À facturer{% endblock %}
+{% block top_search %}{% endblock %}
 {% block content %}
-  <h1>À facturer</h1>
-  <p>Les interventions terminées, ni facturées ni non facturables. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
+  <h1 class="page-title i-wrench">À facturer</h1>
+  {# Onglet de la rubrique « Interventions » (D-144), recherche en tête, rangées (D-140). #}
+  <div class="list-bar">
+    {% section_tabs %}
+    {% include "core/_list_search.html" with label="Rechercher une intervention à facturer" placeholder="Rechercher une intervention…" %}
+  </div>
+  <p class="hint">Les interventions terminées, ni facturées ni non facturables. Pour choisir une période ou un demandeur : <a href="{% url 'billing:tracking' %}?etat=terminee">les voir dans le suivi</a>.</p>
   {% if rows %}
-    <p class="hint">Les urgentes d'abord, puis les plus anciennes.</p>
+    <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
     <div class="table-wrap">
       <table class="row-table">
         <thead>
@@ -20,11 +27,11 @@
         <tbody>
           {% for intervention, total in rows %}
             <tr>
-              <td class="number">{% include "interventions/_row_icon.html" %}<a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %}<span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
               <td>{{ intervention.intervention_date|date:"d.m.Y" }}</td>
-              <td>{{ intervention.requester.name }}</td>
-              <td>{{ intervention.bill_to.name }}</td>
-              <td>{{ intervention.location.building.street_line }}<br><span class="hint">{{ intervention.location.place }}</span></td>
+              <td><span class="clamp-2">{{ intervention.requester.name }}</span></td>
+              <td><span class="clamp-2">{{ intervention.bill_to.name }}</span></td>
+              <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td class="row-end">{{ total|default:"Aucune heure" }}{% include "interventions/_row_go.html" %}</td>
             </tr>
           {% endfor %}
@@ -32,6 +39,8 @@
       </table>
     </div>
     {% include "interventions/billing/_pages.html" %}
+  {% elif search %}
+    <p>Aucune intervention à facturer ne correspond à « {{ search }} ».</p>
   {% else %}
     <p>Aucune intervention à facturer.</p>
   {% endif %}

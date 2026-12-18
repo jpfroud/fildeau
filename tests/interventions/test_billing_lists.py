@@ -19,10 +19,11 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 MONDAY = date(2026, 12, 14)
-# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132).
+# Le numéro de chaque ligne, après l'icône ronde des listes en rangées (M5, D-132, D-140).
 ROW_NUMBER = re.compile(
-    r'<td class="number">(?:<span class="row-icon [^"]+" aria-hidden="true"></span>)?'
-    r'<a href="[^"]+">(\d{4}-\d{4,})</a>'
+    r'<td class="number"><div class="row-lead">'
+    r'<span class="row-icon [^"]+" aria-hidden="true"></span>'
+    r'<span class="row-name"><a href="[^"]+">(\d{4}-\d{4,})</a>'
 )
 
 
@@ -176,15 +177,22 @@ def test_home_counters_link_to_the_lists(office, bureau, technicien):
 
 
 def test_office_navigation_has_the_new_screens(office):
+    # D-144 : « Interventions » ouvre le suivi ; À reprogrammer et À facturer sont ses onglets.
     page = office.get(reverse("home")).content.decode()
     nav = page[page.index('<nav id="site-nav"') : page.index("</nav>")]
+    tracking_url = re.escape(reverse("billing:tracking"))
+    link = rf'<a class="nav-link [^"]+" href="{tracking_url}"[^>]*>Interventions</a>'
+    assert re.search(link, nav)
+    tracking = office.get(reverse("billing:tracking")).content.decode()
+    tabs = tracking[tracking.index('<nav class="tabs section-tabs"') :]
+    tabs = tabs[: tabs.index("</nav>")]
     for name, label in (
-        ("billing:to_invoice", "À facturer"),
-        ("billing:to_reschedule", "À reprogrammer"),
         ("billing:tracking", "Suivi"),
+        ("billing:to_reschedule", "À reprogrammer"),
+        ("billing:to_invoice", "À facturer"),
     ):
-        link = rf'<a class="nav-link [^"]+" href="{re.escape(reverse(name))}"[^>]*>{label}</a>'
-        assert re.search(link, nav), label
+        assert f'href="{reverse(name)}"' in tabs and f">{label}</a>" in tabs, label
+    assert f'href="{reverse("billing:tracking")}" aria-current="page">Suivi</a>' in tabs
 
 
 def test_technician_navigation_has_none_of_them(login_client, technicien):

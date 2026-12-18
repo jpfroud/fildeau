@@ -123,7 +123,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     _accessible(office)
 
     # Visible dans la vue de suivi, filtrée par état et par référence.
-    office.locator(".site-nav").get_by_role("link", name="Suivi", exact=True).click()
+    office.locator(".site-nav").get_by_role("link", name="Interventions", exact=True).click()
     _checked(office, "Suivi")
     office.get_by_label(_label("État")).select_option("facturee")
     office.get_by_label(_label("Rechercher")).fill(reference)

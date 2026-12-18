@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ soon.title }}{% endblock %}
+{% block content %}
+  {# Rubrique du menu final dont la fonction arrive avec un lot suivant (D-144) : rien d'inventé, aucune donnée. #}
+  <h1 class="page-title {{ soon.icon }}">{{ soon.title }}</h1>
+  <section class="card soon-card" aria-labelledby="bientot">
+    <span class="soon-icon {{ soon.icon }}" aria-hidden="true"></span>
+    <h2 id="bientot">Bientôt dans Fildeau</h2>
+    <p>{{ soon.text }}</p>
+    <p class="hint">Cette rubrique arrive avec une prochaine version de Fildeau : rien n'est à faire pour l'instant.</p>
+    <p><a class="button secondary i-home" href="{% url 'home' %}">Retour à l'accueil</a></p>
+  </section>
+{% endblock %}

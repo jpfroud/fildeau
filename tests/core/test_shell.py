@@ -26,6 +26,26 @@ OFFICE_LINKS = (
     "directory:index",
 )
 DIRECTION_LINKS = ("accounts:list", "site_settings")
+# Menu final (maquette du menu, D-144) : rubriques et libellés dans l'ordre de la maquette ;
+# « Employés » mène aux comptes pour la Direction, à sa page « bientôt » pour le Bureau.
+OFFICE_MENU = (
+    ("home", "Tableau de bord"),
+    ("interventions:list", "Bons régie / Demandes"),
+    ("billing:tracking", "Interventions"),
+    ("soon:chantiers", "Chantiers"),
+    ("planning:month", "Planning"),
+    ("soon:employes", "Employés"),
+    ("soon:geolocalisation", "Géolocalisation"),
+    ("soon:discussions", "Groupes de discussion"),
+    ("soon:tableaux", "Tableaux"),
+)
+# Écrans du bureau rangés en onglets dans leur rubrique : plus dans le menu.
+TABBED_LINKS = (
+    "planning:to_plan",
+    "billing:to_reschedule",
+    "billing:to_invoice",
+    "directory:index",
+)
 
 
 def _block(page, opening, closing):
@@ -50,9 +70,15 @@ def _hrefs(block):
 def test_technician_menu_has_only_his_screens(login_client, technicien):
     page = login_client(technicien).get(reverse("home")).content.decode()
     nav, tabs = _nav(page), _tabbar(page)
-    assert _hrefs(nav) == {reverse("home"), reverse("field:planning")}
+    assert _hrefs(nav) == {
+        reverse("home"),
+        reverse("field:planning"),
+        reverse("soon:chantiers"),
+        reverse("soon:discussions"),
+    }
     assert _hrefs(tabs) == {reverse("home"), reverse("field:planning"), reverse("accounts:profile")}
-    for name in OFFICE_LINKS + DIRECTION_LINKS:
+    office_only = ("soon:employes", "soon:geolocalisation", "soon:tableaux", "soon:heures")
+    for name in OFFICE_LINKS + DIRECTION_LINKS + office_only:
         assert f'href="{reverse(name)}"' not in page, name
         assert f'action="{reverse(name)}"' not in page, name
     for word in ("facturer", "Facturation", "Suivi", "Tableau de bord", "nav-badge"):
@@ -64,13 +90,15 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
 def test_office_menu_follows_the_final_menu_order(login_client, bureau):
     page = login_client(bureau).get(reverse("home")).content.decode()
     nav = _nav(page)
-    expected = ["home", *OFFICE_LINKS]
-    positions = [nav.index(f'href="{reverse(name)}"') for name in expected]
+    positions = [nav.index(f'href="{reverse(name)}"') for name, _ in OFFICE_MENU]
     assert positions == sorted(positions)
-    assert ">Tableau de bord<" in nav
-    for name in DIRECTION_LINKS:
-        assert reverse(name) not in nav
+    labels = [nav.index(f">{label}<") for _, label in OFFICE_MENU]
+    assert labels == sorted(labels)
+    for name in DIRECTION_LINKS + TABBED_LINKS:
+        assert f'href="{reverse(name)}"' not in nav, name
     assert reverse("field:planning") not in nav
+    # Plus de « Nouvelle demande » dans la barre du haut : le bouton est dans la page des demandes.
+    assert "new-request" not in _block(page, '<nav class="topbar"', "</details>")
     assert _hrefs(_tabbar(page)) == {
         reverse("home"),
         reverse("interventions:list"),
@@ -82,8 +110,11 @@ def test_office_menu_follows_the_final_menu_order(login_client, bureau):
 @pytest.mark.django_db
 def test_direction_menu_adds_accounts_and_settings(login_client, direction):
     nav = _nav(login_client(direction).get(reverse("home")).content.decode())
-    for name in OFFICE_LINKS + DIRECTION_LINKS:
-        assert f'href="{reverse(name)}"' in nav, name
+    menu = [name if name != "soon:employes" else "accounts:list" for name, _ in OFFICE_MENU]
+    positions = [nav.index(f'href="{reverse(name)}"') for name in [*menu, "site_settings"]]
+    assert positions == sorted(positions)
+    assert f'href="{reverse("soon:employes")}"' not in nav
+    assert ">Employés<" in nav and ">Paramètres<" in nav
 
 
 @pytest.mark.django_db
@@ -110,7 +141,7 @@ def test_to_plan_badge_counts_requests_waiting(login_client, bureau):
     factories.intervention(bureau)
     nav = _nav(client.get(reverse("home")).content.decode())
     badge = _block(nav, '<span class="nav-badge">', "</span></span>")
-    assert re.sub(r"<[^>]+>", "", badge) == "(2 en attente)"
+    assert re.sub(r"<[^>]+>", "", badge) == "(2 à planifier)"
 
 
 @pytest.mark.django_db

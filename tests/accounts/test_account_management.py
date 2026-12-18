@@ -63,7 +63,8 @@ def test_direction_sees_the_account_list(direction, technicien, login_client):
     assert response.status_code == 200
     content = response.content.decode()
     assert "technicien.test" in content
-    assert "Créer un compte" in content
+    # Page « Employés » de la maquette (D-141) : créer un compte, c'est ajouter un employé.
+    assert "Ajouter un employé" in content
 
 
 def test_create_technician_with_provisional_password(direction, login_client):

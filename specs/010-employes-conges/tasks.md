@@ -63,7 +63,7 @@
 - [x] T023 E2E `tests/e2e/test_leave.py` : demande d'un technicien, acceptation, absence au planning, jour férié « Fermé » ; axe au bureau et au téléphone
 - [x] T024 Captures et planches côte à côte (s1-16, s1-14) ; classes `emp-` notées dans `docs/design/look-noir-premium.md`
 - [x] T025 Documentation : décisions D-180 à D-189, `docs/plans/current.md`, `docs/plans/backlog.md`, modèle de menaces et contrôles si besoin, runbook (purge)
-- [ ] T026 Contrôles : pytest, E2E, ruff, Bandit, `makemigrations --check`, Gitleaks ; revue GStack ; PR, CodeQL, fusion automatique (D-078)
+- [x] T026 Contrôles : pytest, E2E, ruff, Bandit, `makemigrations --check`, Gitleaks ; revue GStack ; PR, CodeQL, fusion automatique (D-078) — PR 36 : CodeQL sans alerte, fusion automatique activée le 18.12.2026
 
 ## Amendements de la revue technique (plan.md, R1 à R22)
 

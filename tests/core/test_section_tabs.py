@@ -124,6 +124,21 @@ def test_employees_page_shows_who_is_away_today(login_client, direction, technic
         assert f'href="{reverse(name)}"' in page, name
 
 
+def test_leave_wins_over_another_absence_the_same_day(login_client, direction, technicien):
+    today = timezone.localdate()
+    for period, reason in (("apres_midi", "conge"), ("matin", "formation")):
+        Absence.objects.create(
+            worker=technicien,
+            start_date=today,
+            end_date=today,
+            period=period,
+            reason=reason,
+            created_by=direction,
+        )
+    page = login_client(direction).get(reverse("accounts:list")).content.decode()
+    assert 'status status--warn">En congé<' in _row(page, technicien.display_name)
+
+
 def test_a_disabled_account_says_so(login_client, direction, technicien):
     technicien.is_active = False
     technicien.save()

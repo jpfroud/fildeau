@@ -144,7 +144,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | Rang | Lot | But | Dépend de | Peut avancer en parallèle avec | Attend de JP |
 |---|---|---|---|---|---|
 | 0 | Look « Noir Premium » (en cours, autre session) | Écrans actuels quasi identiques aux maquettes | — | T3 | — |
-| 1 | T3 Surveillance et maintenance | Être prévenu avant la panne ; bilan mensuel | — | look, puis tout lot fonctionnel (pas T4) | Accord pour la routine mensuelle sur son poste |
+| 1 | T3 Surveillance et maintenance (livré par sa PR le 18.12.2026, spécification 006) | Être prévenu avant la panne ; bilan mensuel | — | look, puis tout lot fonctionnel (pas T4) | Accord pour la tâche planifiée mensuelle (D-126) |
 | 2 | T1 Stabilisation de la V1 | Retirer les limites connues de la V1 ; accueil au téléphone (D-119) | look | T2 | Rien |
 | 3 | T2 Double authentification | Un mot de passe volé ne suffit plus | look | T1, F1 | Activer la sienne (2 minutes) |
 | 4 | F1 Bon de travail signé (spécification 003) | Rapport complet et signé sur le téléphone | T1 | T2, F3, F4 | Rien |
@@ -181,7 +181,8 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Critères d'acceptation : chaque nouveau motif d'alerte, provoqué sans risque, part et est accepté par le service d'alerte ; CodeQL tourne sur une PR ; un bilan d'essai est écrit sur le Drive ; aucun détail d'infrastructure dans Git ; runbook à jour.
 - Touche : `deploy/`, `scripts/`, `.github/workflows/`, `docs/operations/` ; aucune application Django.
 - En parallèle : le look maintenant, puis tout lot fonctionnel ; jamais avec T4 (mêmes fichiers).
-- JP : accord pour créer la routine mensuelle sur son poste.
+- JP : accord pour créer la tâche planifiée mensuelle, dans le cloud de Claude (D-126 ; même consigne sur son poste en secours).
+- État (18.12.2026) : livré par la PR du lot (spécification 006, D-120 à D-126) ; motifs essayés sur le serveur et acceptés ; bilan d'essai écrit sur le Drive. Reste : étape `files` après la fusion, CodeQL dans le gate après une PR de Dependabot, tâche mensuelle avec l'accord de JP (« Suites » de la spécification).
 
 ### T1 — Stabilisation de la V1
 
@@ -367,7 +368,7 @@ Tout le reste se construit sans lui. Rien ici ne bloque un lot : chaque lot livr
 | Lot | Ce que JP fait | Pourquoi lui | Sans cela |
 |---|---|---|---|
 | T2 | Activer sa propre double authentification | Son compte | — |
-| T3 | Accord pour la routine mensuelle sur son poste | Configuration durable de sa machine | Pas de bilan mensuel ; les alertes restent |
+| T3 | Accord pour la tâche planifiée mensuelle (cloud de Claude ; secours sur son poste) | Tâche durable de son compte | Pas de bilan mensuel ; les alertes restent |
 | F3 | Créer la boîte e-mail des bons, poser son mot de passe sur le serveur, faire suivre les bons avec le client | Comptes, secret | Dépôt manuel des bons |
 | F12 | Traceurs : choix, achat et abonnement ; information écrite des employés et règlement ; secret du fournisseur | Coût, juridique, secret | Carte et véhicules, sans position |
 | F13 | Accès à l'API selon l'offre bexio du client, enregistrement de l'application, secrets sur le serveur | Comptes, secrets, coût éventuel | Référence de facture saisie à la main |

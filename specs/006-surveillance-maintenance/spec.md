@@ -172,13 +172,13 @@ Proportionné (`docs/engineering/workflow.md`) : un seul fichier de spécificati
 ## Tâches
 
 - [x] T001 Spécification et décisions (D-120 à D-126).
-- [ ] T002 Motifs disque, certificat, erreurs et scan dans `fildeau watch`, avec tests.
-- [ ] T003 Option `--essai`, avec tests.
-- [ ] T004 Empreinte légère des fichiers (D19), avec tests (déploiement, nuit, restauration, maintenance).
-- [ ] T005 Job CodeQL non bloquant et seuil « aucune alerte », avec tests du seuil.
-- [ ] T006 Essai de chaque motif sur le dev partagé ; e-mails « DOWN » et « UP » vérifiés.
-- [ ] T007 Consigne du bilan mensuel, bilan d'essai sur le Drive, repli préparé.
-- [ ] T008 Runbook, contrôles de sécurité, contrat `ops.md`, `current.md`, backlog.
+- [x] T002 Motifs disque, certificat, erreurs et scan dans `fildeau watch`, avec tests.
+- [x] T003 Option `--essai`, avec tests.
+- [x] T004 Empreinte légère des fichiers (D19), avec tests (déploiement, nuit, restauration, maintenance).
+- [x] T005 Job CodeQL non bloquant et seuil « aucune alerte », avec tests du seuil.
+- [x] T006 Essai de chaque motif sur le dev partagé ; e-mails « DOWN » et « UP » vérifiés (18.12.2026, code de la branche lancé sans l'installer : signal accepté, DOWN puis UP reçus).
+- [x] T007 Consigne du bilan mensuel, bilan d'essai sur le Drive, repli préparé (`docs/operations/bilan-mensuel.md` ; bilan d'essai du 18.12.2026 dans la fiche « Exploitation », onglet « Bilans mensuels »).
+- [x] T008 Runbook, contrôles de sécurité, contrat `ops.md`, `current.md`, backlog.
 - [ ] T009 Revue GStack, PR, fusion automatique.
 
 ## Suites
@@ -186,3 +186,4 @@ Proportionné (`docs/engineering/workflow.md`) : un seul fichier de spécificati
 - Installer la nouvelle commande sur le serveur (étape « fichiers » du runbook) après la fusion, puis vérifier que la surveillance tourne.
 - Mettre CodeQL dans `CI Success` après une PR de Dependabot réussie (D17).
 - Créer la tâche planifiée du bilan mensuel, avec l'accord de JP.
+- Relever le premier passage de CodeQL sur la PR du lot (« CodeQL tourne sur une PR »).

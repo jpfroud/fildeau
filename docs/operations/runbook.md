@@ -9,6 +9,7 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 - **Revenir en arrière** : même bouton, action `rollback` : même remplacement sans interruption, sauvegarde d'abord, aucune migration arrière. Exercé en local sous charge ; sur le serveur, à essayer une fois, sans coût (`rollback`, puis `deploy` de la version en service).
 - **Sauvegarder** : automatique chaque nuit et avant chaque déploiement, copiée hors du serveur. Une alerte par e-mail arrive si une sauvegarde échoue ou manque depuis 26 h, ou si l'application ne répond plus depuis 5 minutes. À la demande : `fildeau backup --tag <motif>`.
 - **Vérifier la restauration** : automatique chaque dimanche depuis la copie hors du serveur (`restore-test`), sans toucher aux données en service. À la demande : `fildeau restore-test`.
+- **Alertes et bilan** : un e-mail de Healthchecks arrive aussi, avec le motif écrit dedans, pour un disque rempli à 85 %, un certificat qui expire dans moins de 14 jours, des erreurs répétées du serveur ou un contrôle de sécurité quotidien manquant (« Surveillance et alertes »). Un bilan du mois, en français simple, est écrit le 1er du mois dans la fiche « Exploitation » du Drive privé, onglet « Bilans mensuels » ([`bilan-mensuel.md`](bilan-mensuel.md)), jamais dans ce dépôt.
 - **Restaurer pour de vrai** : seulement avec ton accord explicite, en deux temps, jamais par un agent seul (« Restauration réelle »). Serveur perdu : « Restauration complète sur un nouveau serveur », chemin jamais répété en entier (essai proposé sur un serveur temporaire, coût à accepter).
 - **Fichiers du serveur** (`deploy/`) : le déploiement (bouton ou automatique) ne livre que l'image. Après une fusion qui change `deploy/`, lancer l'étape `files` (commande en tête de `deploy/server/bootstrap.sh`), puis appliquer comme dit dans « Secrets » (dernier point). **Mise en place du déploiement sans interruption, une seule fois** : `files`, puis `fildeau compose up --detach caddy`, qui recrée Caddy avec l'aiguillage (quelques secondes de coupure : hors des heures de travail). Sans cela, `fildeau deploy` refuse (code 2) et ne touche à rien. Ensuite, une modification de Caddy se recharge sans coupure (« Modifier Caddy »).
 - **Ce qu'il ne faut jamais faire** : voir « Interdits ». Nom du serveur, adresse et accès : fiche « Exploitation » du Drive privé.
@@ -25,7 +26,7 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 | Sauvegardes | dépôt restic `/srv/fildeau/backups/restic` : chaque nuit à 02:30, avant chaque déploiement ; rétention 7 jours, 4 semaines, 12 mois |
 | Copie hors du serveur (D-009) | dépôt restic sur un stockage objet S3 (OVHcloud, classe Standard, dans un autre centre de données que le serveur) : copie après chaque sauvegarde de la nuit, même rétention ; adresse et clés dans `config/offsite.env` (0600) |
 | Test de restauration | chaque dimanche à 03:30 : restauration complète à part, depuis la copie hors du serveur (sinon le dépôt local) : base, fichiers, application démarrée, empreintes ; chronométrée, sans toucher au service |
-| Surveillance (FR-054) | Healthchecks.io (offre gratuite) : alerte par e-mail si une sauvegarde échoue ou manque depuis plus de 26 h, ou si l'application ne répond plus depuis plus de 5 min ; adresses de signal dans `config/monitor.env` (0600) ; service `fildeau-watch` |
+| Surveillance (FR-054) | Healthchecks.io (offre gratuite) : alerte par e-mail si une sauvegarde échoue ou manque depuis plus de 26 h, ou si l'application ne répond plus depuis plus de 5 min ; motifs du contrôle « application » (disque, certificat, erreurs, contrôle quotidien, D-120) ; adresses de signal dans `config/monitor.env` (0600) ; service `fildeau-watch` |
 | Journal | `sudo journalctl -t fildeau -t deploy-entry` (`deploy-entry` : refus de la porte SSH des déploiements) |
 
 **Copie hors du serveur (D-009)** : **obligatoire avant les premières données réelles** ; tant qu'elle n'est pas faite (`RESULT backup ok … offsite=none`), une panne du disque emporte aussi les sauvegardes. Mise en place : section « Copie hors du serveur ».
@@ -74,6 +75,7 @@ Une configuration invalide est refusée et l'ancienne reste active. Un changemen
 
 - Sauvegarde à la demande (par exemple avant une intervention) : `fildeau backup --tag avant-intervention`. Elle est ensuite copiée hors du serveur, comme celle de la nuit : `RESULT backup ok <instantané> offsite=ok`. Copie en échec : code 9 et alerte ; l'instantané local, vérifié, reste.
 - Test de restauration à la demande : `fildeau restore-test` (copie hors du serveur si elle est configurée ; `--source local` pour le dépôt du serveur). Il restaure le dernier instantané dans `/srv/fildeau/restore-test/`, le charge dans un PostgreSQL temporaire en mémoire, y démarre l'application de la version en service (réseau Docker interne, aucun port ouvert), attend `/healthz`, puis compare comptages et empreintes au manifeste. Résultat : `RESULT restore-test ok <instantané> source=<offsite|local> tables=<n> files=<n> durations=restore=…,database=…,app=…,check=…,restore-test=<total en s>`. En échec : alerte. Objectif : moins de 2 heures (SC-006) ; mesuré le 12.12.2026 sur le serveur : 12 s.
+- Empreinte des fichiers (D19, D-124) : la sauvegarde de la nuit relève toujours l'empreinte complète des fichiers (chemin, taille et contenu) et note sa durée (`state/files-fingerprint-seconds`). Si elle a pris plus de 20 s, les sauvegardes des déploiements et des retours arrière ne relèvent plus que le chemin et la taille, pour ne pas allonger la mise en ligne (journal : « empreinte des fichiers légère (chemin et taille) … ») ; le test de restauration compare selon l'empreinte de l'instantané.
 - Minuteries et services : `systemctl list-timers 'fildeau-*'` ; dernier passage : `systemctl status fildeau-backup fildeau-restore-test fildeau-watch`.
 
 **Perte de données maximale** : depuis la dernière sauvegarde, donc au plus un jour, sauf sauvegarde faite avant une intervention.
@@ -107,6 +109,35 @@ Service externe : Healthchecks.io, offre gratuite (20 contrôles). Les alertes p
 Mise en place, une fois, par JP : créer le compte et les deux contrôles, puis sur le serveur `sudo -iu deploy /srv/fildeau/bin/fildeau monitor-setup`. Les deux adresses de signal (`https://hc-ping.com/…`) sont demandées au clavier, rien ne s'affiche, et sont rangées dans `config/monitor.env` (0600) : `RESULT monitor-setup ok app=ok`. Le contrôle des sauvegardes reçoit son premier signal à la sauvegarde de la nuit suivante.
 
 Le service `fildeau-watch` interroge chaque minute `https://<domaine>/healthz` depuis le serveur (HTTPS, certificat et Caddy compris) et n'envoie le signal que si l'application répond « ok ». Le journal ne note que les changements (« application joignable », « injoignable »). Limite : une panne du seul réseau entrant du serveur, rare, n'est pas vue. Un serveur arrêté l'est : il n'envoie plus aucun signal.
+
+### Motifs d'alerte du contrôle « application » (D-120, D-121)
+
+Sans nouveau contrôle ni coût, `fildeau-watch` signale aussi les motifs ci-dessous dans ce même contrôle. L'application répond, mais le signal de la minute devient un échec (`/fail`) dont le texte, en français, donne chaque motif et sa mesure ; l'e-mail « DOWN » de Healthchecks le montre (« Last Ping Body »). Healthchecks n'écrit qu'au changement d'état : un motif qui dure ne renvoie pas d'e-mail, et l'e-mail « UP » arrive quand plus aucun motif n'est constaté. Le journal note les motifs à chaque changement (`alerte envoyée : disque, …`).
+
+| Motif | Alerte | Mesure | Que faire |
+|---|---|---|---|
+| Disque | dès 85 % (fin sous 83 %) | le plus rempli des disques de `/srv/fildeau`, de Docker et de la racine, calculé comme `df` | « Disque presque plein » (« Incidents ») |
+| Certificat | moins de 14 jours de validité | certificat présenté par le site, vérifié comme par un navigateur | Caddy le renouvelle seul vers 30 jours : `fildeau compose logs --tail 100 caddy`, puis « Certificat non obtenu » |
+| Erreurs du serveur | 3 ou plus en 5 minutes | lignes `ERROR django.request` et `WORKER TIMEOUT` des journaux de `app` et `app-next`, comptées, jamais affichées ni transmises | `fildeau compose logs --tail 200 app` ; nouvelle version en cause : `fildeau rollback` |
+| Contrôle de sécurité quotidien | aucun réussi hier ni aujourd'hui (jours UTC) | API publique de GitHub, sans jeton, lue toutes les heures : derniers runs planifiés de la CI sur `main` ; un run compte si son job `build` (Trivy sur la version en service, SEC-08) a réussi | GitHub → Actions → CI, événement `schedule` : en retard (GitHub décale parfois de 20 h), en échec (lire le job `build`) ou absent (workflow désactivé après 60 jours sans activité du dépôt : le réactiver) |
+
+Une mesure impossible (GitHub ou Docker injoignable) ne déclenche pas d'alerte : le journal la note une fois, puis son retour. Limite (D-121) : avec des runs très tardifs, un jour manqué entre deux peut passer inaperçu.
+
+**Essai sans risque** (D-122) : `fildeau watch --essai disque certificat erreurs scan` (un motif ou plusieurs) envoie tout de suite un échec d'essai avec les vraies mesures, précédé de « ESSAI (aucune panne) » ; le signal normal de la minute suivante remet le contrôle à « up ». Healthchecks envoie donc un e-mail DOWN puis UP. `RESULT watch essai <motifs> accepted` : signal accepté ; code 8 : mesure impossible ou signal refusé ; code 2 : surveillance non configurée. Fait le 18.12.2026 avec les quatre motifs, en lançant le code de la branche sans l'installer : e-mails DOWN puis UP reçus, 48 s d'écart.
+
+**Mise en service** : le code de `fildeau-watch` change avec l'étape `files` (« Fichiers du serveur »), qui ne relance que ce service, sans coupure. Les motifs ne tournent qu'après elle.
+
+### Analyse du code (CodeQL, D-123)
+
+Job `codeql` de la CI (Python et workflows), à chaque PR, push sur `main` et chaque nuit. Seuil : aucune alerte, vérifié sur les fichiers SARIF par `scripts/codeql_threshold.py` (tableau dans le résumé du job). Non bloquant au départ (hors de `CI Success` : la mise en ligne ne l'attend pas) ; il entre dans le gate après avoir tourné sur une PR de Dependabot (D17). Une alerte : la corriger ; une exception seulement écrite, datée et approuvée, dans `.github/codeql/codeql-config.yml` et `docs/security/controls.md`.
+
+### Registre des images (D18, D-125)
+
+Les images de l'application sont dans le registre de GitHub (`ghcr.io`). Gratuit à ce jour : GitHub dit leur stockage « currently free » et promet au moins un mois de préavis avant toute facturation (vérifié le 18.12.2026 ; revu chaque mois par le bilan). Rien n'est supprimé. Si une facturation est annoncée, avec l'accord de JP seulement, jamais par un agent seul : supprimer dans GitHub → Packages → `fildeau` les versions de plus de 3 mois, en gardant toujours celle en service (étiquette `dev-partage`) et la précédente (retour arrière).
+
+### Bilan mensuel (D-115, D-126)
+
+Écrit le 1er du mois dans la fiche « Exploitation » du Drive privé, onglet « Bilans mensuels » : [`bilan-mensuel.md`](bilan-mensuel.md).
 
 ## Restauration complète sur un nouveau serveur (serveur perdu, SC-006)
 
@@ -156,7 +187,9 @@ Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changem
 | Copie hors du serveur en échec (`step=offsite`, code 9, alerte) | La sauvegarde locale du jour est faite et vérifiée (le journal le dit). `sudo journalctl -t fildeau` : clés refusées ou expirées, en créer de nouvelles dans l'espace client puis `fildeau offsite-setup` ; stockage injoignable, relancer `fildeau backup` plus tard (la copie reprend tous les instantanés manquants). |
 | Alerte « sauvegarde » sans échec signalé (rien depuis 26 h) | Serveur éteint ou minuterie arrêtée : `systemctl list-timers 'fildeau-*'`, `systemctl status fildeau-backup`, puis `fildeau backup`. |
 | Alerte « application » (injoignable depuis 5 min) | Depuis le poste : `https://<domaine>/healthz`. Sur le serveur : `fildeau compose ps`, `fildeau compose logs --tail 100 app caddy`, `sudo journalctl -t fildeau -n 50`. Application arrêtée : `fildeau compose up --detach app` ; nouvelle version en cause : `fildeau rollback`. Serveur injoignable : console et redémarrage depuis l'espace client OVHcloud. |
-| Disque presque plein | Ne rien supprimer dans `data/` ni `backups/`. Agrandir le disque ou réduire la rétention avec l'accord de JP. |
+| Alerte « application » avec un motif (texte « Fildeau, surveillance du serveur : … ») | Le texte donne chaque motif et sa mesure : « Surveillance et alertes », tableau des motifs. Texte qui commence par « ESSAI (aucune panne) » : un essai, rien à faire. |
+| Alerte CodeQL (étape « Seuil » du job `codeql` en échec, tableau dans son résumé) | « Analyse du code (CodeQL) ». |
+| Disque presque plein (alerte dès 85 %) | `df -h /srv/fildeau /var/lib/docker /` pour voir lequel. Ne rien supprimer dans `data/` ni `backups/`. Agrandir le disque ou réduire la rétention avec l'accord de JP. |
 | Diagnostic dans le conteneur de l'application | L'image n'a ni shell ni outils système (T112) : pas de `sh`. Utiliser `fildeau compose exec app python manage.py shell -c "…"` ou `fildeau compose exec app python -c "…"`, `fildeau compose logs --tail 100 app` pour les journaux et `fildeau compose cp` pour copier un fichier. |
 
 ## Interdits

@@ -43,7 +43,7 @@
 
 ## Phase 6: User Story 5 - Accueil au téléphone (P3)
 
-- [ ] T015 [US5] Si la partie C2 du lot look est dans `main` : accueil au téléphone (structure de la maquette s1-07), tests négatifs du technicien ; sinon, reporté (« Suites » de la spec, `current.md`). **Reporté le 18.12.2026** : C2 pas commencée (PR 26, partie B2, encore ouverte)
+- [ ] T015 [US5] Si la partie C2 du lot look est dans `main` : accueil au téléphone (structure de la maquette s1-07), tests négatifs du technicien ; sinon, reporté (« Suites » de la spec, `current.md`). **Reporté le 18.12.2026** : C2 pas faite (la partie B2, PR 26, vient d'être fusionnée)
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 

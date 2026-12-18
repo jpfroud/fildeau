@@ -1,34 +1,47 @@
-{# Planning du bureau : une ligne par intervenant, du lundi au dimanche (FR-032, D-034). #}
-<nav class="week-nav" aria-label="Semaines">
-  <a href="{% url 'planning:week' %}?semaine={{ week.previous|date:'Y-m-d' }}">← Semaine précédente</a>
-  <strong>{{ week.label }}</strong>
-  <a href="{% url 'planning:week' %}?semaine={{ week.next|date:'Y-m-d' }}">Semaine suivante →</a>
-</nav>
+{# Planning du bureau (FR-032, D-034) au style de la maquette M4 (D-130) : une ligne par intervenant, une barre par intervention, de son premier à son dernier jour montré. Jours en colonnes : ceux où l'entreprise est ouverte, et tout jour avec un rendez-vous. Toute la barre est le lien : la rue d'abord, puis le numéro et le créneau (masqués à l'écran au tableau de bord, lus par les lecteurs d'écran). #}
+<div class="week-head">
+  <nav class="week-nav" aria-label="Semaines">
+    <a class="week-step i-chevron-left" href="{% url 'planning:week' %}?semaine={{ week.previous|date:'Y-m-d' }}"><span class="visually-hidden">Semaine précédente</span></a>
+    <strong class="week-title"><span class="week-title-lead">Semaine du </span>{{ week.dates }}</strong>
+    <a class="week-step i-chevron-right" href="{% url 'planning:week' %}?semaine={{ week.next|date:'Y-m-d' }}"><span class="visually-hidden">Semaine suivante</span></a>
+  </nav>
+  {% if dashboard %}
+    <nav class="segmented" aria-label="Vues du planning">
+      <a href="{% url 'planning:week' %}" aria-current="true">Semaine</a>
+      <a href="{% url 'planning:month' %}">Mois</a>
+    </nav>
+    <a class="today-link" href="{% url 'planning:day' %}">Aujourd'hui</a>
+  {% elif not week.is_current %}
+    <a class="today-link" href="{% url 'planning:week' %}">Cette semaine</a>
+  {% endif %}
+</div>
 {% if week.rows %}
   <div class="table-wrap">
-    <table class="planning">
+    <table class="planning{% if dashboard %} planning--compact{% endif %}">
       <caption class="visually-hidden">{{ week.label }} : interventions de chaque intervenant, jour par jour</caption>
       <thead>
         <tr>
-          <th scope="col">Intervenant</th>
-          {% for day in week.days %}<th scope="col"{% if day == week.today %} class="today"{% endif %}>{{ day|date:"l" }}<br>{{ day|date:"d.m" }}</th>{% endfor %}
+          <th scope="col">Intervenants</th>
+          {% for day in week.shown %}<th scope="col"{% if day == week.today %} class="today"{% endif %}><span aria-hidden="true">{{ day|date:"D"|capfirst|cut:"." }} {{ day|date:"j" }}</span><span class="visually-hidden">{{ day|date:"l d.m" }}</span></th>{% endfor %}
         </tr>
       </thead>
       <tbody>
         {% for row in week.rows %}
           <tr>
-            <th scope="row">{% if row.marker %}<span class="chip chip--{{ row.marker.color }}" aria-hidden="true">{{ row.marker.initials }}</span>{% endif %}{{ row.worker.display_name }}{% if row.note %} <span class="hint">({{ row.note }})</span>{% endif %}</th>
-            {% for cell in row.cells %}
-              <td data-day="{{ cell.day|date:'l d.m' }}"{% if not cell %} class="empty"{% elif cell.day == week.today %} class="today"{% endif %}>
-                {% for entry in cell %}
-                  <div class="entry">
-                    <a href="{% url 'interventions:detail' entry.intervention.number %}">{{ entry.intervention.number }}</a>{% if entry.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}
-                    <span class="when">{{ entry.when }}</span>
-                    <span class="hint">{{ entry.intervention.location.building.street_line }}</span>
-                  </div>
-                {% endfor %}
-              </td>
-            {% endfor %}
+            <th scope="row"><span class="worker">{% if row.marker %}<span class="chip chip--{{ row.marker.color }}" aria-hidden="true">{{ row.marker.initials }}</span>{% endif %}{{ row.worker.display_name }}</span>{% if row.note %} <span class="hint">({{ row.note }})</span>{% endif %}</th>
+            <td class="lane days-{{ week.shown|length }}{% if week.today_column %} today-{{ week.today_column }}{% endif %}" colspan="{{ week.shown|length }}">
+              {% if row.bars %}
+                <ul class="bars">
+                  {% for bar in row.bars %}
+                    {% with intervention=bar.entry.intervention %}
+                      <li class="bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}{% if intervention.is_urgent %} bar--urgent{% endif %}">
+                        <a class="bar-link {% if intervention.is_urgent %}i-alert{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}"{% if dashboard %} title="{{ intervention.location.building.street_line }} · {{ intervention.number }} · {{ bar.entry.days }}, {{ bar.entry.when }}"{% endif %}><span class="bar-place">{{ intervention.location.building.street_line }}</span> <span class="bar-meta">{% if intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong> · {% endif %}<span class="bar-num">{{ intervention.number }}</span> · <span class="bar-days">{{ bar.entry.days }}, </span>{{ bar.entry.when }}</span></a>
+                      </li>
+                    {% endwith %}
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </td>
           </tr>
         {% endfor %}
       </tbody>

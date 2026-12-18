@@ -55,7 +55,8 @@ def _login(page: Page, username: str) -> None:
     page.get_by_label(_label("Identifiant")).fill(username)
     page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
     page.get_by_role("button", name="Se connecter").click()
-    expect(page.get_by_role("heading", name=re.compile("^Bonjour"))).to_be_visible()
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
 
 
 def _no_horizontal_scroll(page: Page) -> bool:
@@ -81,9 +82,8 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
 
     # Première demande : tout est inconnu, tout se saisit sur un seul écran (CA-1).
     _login(page, "bureau.demo")
-    page.get_by_role("link", name="Nouvelle demande").first.click()
+    new_request(page)
     create_url = page.url
-    expect(page.get_by_role("heading", name="Nouvelle demande")).to_be_visible()
     _accessible(page)
     page.get_by_label(_label("Nom ou raison sociale")).fill(requester)
     expect(page.locator("#suggest-requester")).to_contain_text("il sera ajouté au répertoire")
@@ -169,7 +169,7 @@ def test_attachments_of_a_request(page: Page, screen: str, tmp_path):
     notes.write_bytes(b"Simple texte d'essai.")
 
     _login(page, "bureau.demo")
-    page.get_by_role("link", name="Nouvelle demande").first.click()
+    new_request(page)
     page.get_by_label(_label("Nom ou raison sociale")).fill(f"Propriétaire Essai {token}")
     page.locator("#id_requester_kind").select_option("proprietaire")
     page.get_by_label(_label("Rue")).fill(f"Chemin {token}")
@@ -241,7 +241,7 @@ def test_company_name_and_logo(page: Page, screen: str, tmp_path):
 
     _login(page, "direction.demo")
     menu(page).get_by_role("link", name="Réglages", exact=True).click()
-    expect(page.get_by_role("heading", name="Réglages de l'entreprise")).to_be_visible()
+    expect(page.get_by_role("heading", name="Réglages", exact=True)).to_be_visible()
     _accessible(page)
     page.get_by_label(_label("Nom de l'entreprise")).fill(name)
     page.get_by_label(_label("Logo")).set_input_files(logo)

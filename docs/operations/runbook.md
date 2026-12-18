@@ -10,6 +10,7 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 - **Sauvegarder** : automatique chaque nuit et avant chaque déploiement, copiée hors du serveur. Une alerte par e-mail arrive si une sauvegarde échoue ou manque depuis 26 h, ou si l'application ne répond plus depuis 5 minutes. À la demande : `fildeau backup --tag <motif>`.
 - **Vérifier la restauration** : automatique chaque dimanche depuis la copie hors du serveur (`restore-test`), sans toucher aux données en service. À la demande : `fildeau restore-test`.
 - **Alertes et bilan** : un e-mail de Healthchecks arrive aussi, avec le motif écrit dedans, pour un disque rempli à 85 %, un certificat qui expire dans moins de 14 jours, des erreurs répétées du serveur ou un contrôle de sécurité quotidien manquant (« Surveillance et alertes »). Un bilan du mois, en français simple, est écrit le 1er du mois dans la fiche « Exploitation » du Drive privé, onglet « Bilans mensuels » ([`bilan-mensuel.md`](bilan-mensuel.md)), jamais dans ce dépôt.
+- **Exception de sécurité EXC-02** (approuvée par toi le 18.12.2026) : une faille mineure de la glibc, sans correctif de Debian pour l'instant, est tolérée par le contrôle de sécurité jusqu'au 17.01.2027. Rien à faire : la CI signale le correctif dès sa sortie, l'agent clôt alors l'exception (« Exceptions de Trivy ») ; sinon, réexamen avant cette date.
 - **Restaurer pour de vrai** : seulement avec ton accord explicite, en deux temps, jamais par un agent seul (« Restauration réelle »). Serveur perdu : « Restauration complète sur un nouveau serveur », chemin jamais répété en entier (essai proposé sur un serveur temporaire, coût à accepter).
 - **Fichiers du serveur** (`deploy/`) : le déploiement (bouton ou automatique) ne livre que l'image. Après une fusion qui change `deploy/`, lancer l'étape `files` (commande en tête de `deploy/server/bootstrap.sh`), puis appliquer comme dit dans « Secrets » (dernier point). **Mise en place du déploiement sans interruption, une seule fois** : `files`, puis `fildeau compose up --detach caddy`, qui recrée Caddy avec l'aiguillage (quelques secondes de coupure : hors des heures de travail). Sans cela, `fildeau deploy` refuse (code 2) et ne touche à rien. Ensuite, une modification de Caddy se recharge sans coupure (« Modifier Caddy »).
 - **Ce qu'il ne faut jamais faire** : voir « Interdits ». Nom du serveur, adresse et accès : fiche « Exploitation » du Drive privé.
@@ -130,6 +131,25 @@ Une mesure impossible (GitHub ou Docker injoignable) ne déclenche pas d'alerte 
 ### Analyse du code (CodeQL, D-123)
 
 Job `codeql` de la CI (Python et workflows), à chaque PR, push sur `main` et chaque nuit. Seuil : aucune alerte, vérifié sur les fichiers SARIF par `scripts/codeql_threshold.py` (tableau dans le résumé du job). Non bloquant au départ (hors de `CI Success` : la mise en ligne ne l'attend pas) ; il entre dans le gate après avoir tourné sur une PR de Dependabot (D17). Une alerte : la corriger ; une exception seulement écrite, datée et approuvée, dans `.github/codeql/codeql-config.yml` et `docs/security/controls.md`.
+
+### Exceptions de Trivy (EXC-02, D-135)
+
+Le contrôle bloquant de l'image (job `build` de la CI : chaque PR, `main`, et chaque nuit la version en service) lit `.trivyignore.yaml` : une entrée par exception approuvée par JP (`docs/security/controls.md`, « Exceptions »), limitée à une faille et à ses paquets, avec une date d'expiration. Rien d'autre n'est ignoré. En cours : EXC-02 (CVE-2026-146838, glibc, paquet `libc6`), jusqu'au 17.01.2027.
+
+L'étape « Exceptions de Trivy : correctif publié ? » du même job, non bloquante, écrit un tableau dans le résumé du job, et un avertissement quand il faut agir :
+
+| Avertissement | Que faire |
+|---|---|
+| « correctif publié » | Debian a publié la version corrigée : « Clore une exception » ci-dessous |
+| « absente de l'image » | l'image ne contient plus la faille (base mise à jour) : « Clore une exception », à partir du point 2 |
+| « plus ignorée » | l'exception a expiré (dès le jour d'expiration, 00:00 UTC) ou ne couvre plus le paquet. Faille élevée ou critique (« bloque ») : elle bloque la CI, donc les fusions et la mise en ligne, et le scan de nuit échoue (alerte « Contrôle de sécurité quotidien » le lendemain). Réexamen : correctif, autre mitigation ou nouvelle exception approuvée par JP, avec une nouvelle date ; si la faille ne bloque plus (gravité baissée), retirer l'entrée |
+
+**Clore une exception** (EXC-02 : dès que Debian 13 a une glibc corrigée) :
+
+1. Reconstruire avec le correctif : nouveau digest de la base `gcr.io/distroless/cc-debian13` dans le `Dockerfile` (PR de Dependabot, ou à la main avec `docker buildx imagetools inspect gcr.io/distroless/cc-debian13:latest`). Dans la CI de cette PR, l'étape doit dire « absente de l'image ».
+2. Dans la même PR, retirer l'entrée de `.trivyignore.yaml`, en gardant le fichier (`vulnerabilities: []` s'il est vide : la CI le monte, et Trivy échoue sans lui). Pour EXC-02, retirer aussi l'étape du `Dockerfile` qui retire les modules gconv et le contrôle « EXC-02 » du test de fumée (`scripts/smoke_image.py`). Le contrôle bloquant doit passer sans l'entrée.
+3. Clore l'exception : ligne EXC-02 et titre de la section dans `docs/security/controls.md` (« close le JJ.MM.AAAA », PR), D-135 dans `docs/project/decisions.md`, une ligne datée dans `docs/plans/current.md`.
+4. Après la mise en ligne automatique, le scan de nuit de la version en service passe sans l'exception.
 
 ### Registre des images (D18, D-125)
 

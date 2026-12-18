@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% load intervention_ui %}
 {% block title %}Suivi{% endblock %}
 {% block content %}
-  <h1>Suivi des interventions</h1>
+  {# Le titre reprend le nom du menu, comme sur les maquettes (D-132). #}
+  <h1>Suivi</h1>
   {% with form=tracking.form %}
     <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" novalidate>
       {% if form.errors %}
@@ -16,8 +18,8 @@
       <div class="field-row">
         <div class="field{% if form.demandeur.errors %} has-error{% endif %}">{{ form.demandeur.as_field_group }}</div>
         <div class="field{% if form.adresse.errors %} has-error{% endif %}">{{ form.adresse.as_field_group }}</div>
+        <div class="field grow{% if form.q.errors %} has-error{% endif %}">{{ form.q.as_field_group }}</div>
       </div>
-      <div class="field{% if form.q.errors %} has-error{% endif %}">{{ form.q.as_field_group }}</div>
       <div class="actions">
         <button type="submit">Filtrer</button>
         <a class="button secondary" href="{% url 'billing:tracking' %}">Effacer les filtres</a>
@@ -25,31 +27,35 @@
     </form>
   {% endwith %}
   {% if listed %}
-    <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
+    <div class="list-head">
+      <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
+      {% if rows %}
+        {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : #}
+        {# le serveur demande le téléchargement ; une session terminée mène à la connexion. #}
+        <div class="actions">
+          <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}">Exporter en tableur (.xlsx)</a>
+          <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}">Exporter en CSV</a>
+        </div>
+      {% endif %}
+    </div>
     {% if rows %}
-      {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : #}
-      {# le serveur demande le téléchargement ; une session terminée mène à la connexion. #}
-      <div class="actions">
-        <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}">Exporter en tableur (.xlsx)</a>
-        <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}">Exporter en CSV</a>
-      </div>
       <p class="hint">Pour Excel, préférez le tableur (.xlsx) : il garde chaque valeur telle quelle. Le CSV est un format brut, pour d'autres logiciels.</p>
       {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ page.paginator.count }} interventions), pas seulement cette page.</p>{% endif %}
       <p class="hint">La plus récente d'abord (premier jour du rendez-vous, sinon jour de réception).</p>
       <div class="table-wrap">
-        <table>
+        <table class="row-table">
           <thead>
             <tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
           </thead>
           <tbody>
             {% for intervention, cells in rows %}
               <tr>
-                <td class="number"><a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
+                <td class="number">{% include "interventions/_row_icon.html" %}<a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
                 <td>{{ cells.1 }}</td>
                 <td>{{ cells.2 }}</td>
                 <td>{{ cells.3|linebreaksbr }}</td>
-                <td>{{ cells.4 }}</td>
-                <td>{{ cells.5 }}</td>
+                <td><span class="{{ intervention|status_class }}">{{ cells.4 }}</span></td>
+                <td class="row-end">{{ cells.5 }}{% include "interventions/_row_go.html" %}</td>
               </tr>
             {% endfor %}
           </tbody>

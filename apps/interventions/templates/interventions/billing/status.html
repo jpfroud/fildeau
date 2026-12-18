@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% load intervention_ui %}
 {% block title %}Statut et facturation · Demande {{ intervention.number }}{% endblock %}
 {% block content %}
   {% include "interventions/billing/_back.html" %}
   <h1>Statut et facturation</h1>
   <dl class="details">
     <dt>Statut</dt>
-    <dd>{{ intervention.get_status_display }}</dd>
+    <dd><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></dd>
     {% if intervention.invoice_ref %}
       <dt>Référence de facture</dt>
       <dd>{{ intervention.invoice_ref }}</dd>

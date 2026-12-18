@@ -1,11 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Réglages{% endblock %}
 {% block content %}
-  <h1>Réglages de l'entreprise</h1>
-  <p class="hint">Le nom et le logo s'affichent en tête des pages, une fois connecté. La page de connexion reste neutre.</p>
-  <p><a class="button secondary" href="{% url 'working_hours' %}">Horaires de l'entreprise</a></p>
-  <form method="post" enctype="multipart/form-data" novalidate>
+  {# Le titre reprend le nom du menu, comme sur les maquettes ; le formulaire est en carte (D-133). #}
+  <h1>Réglages</h1>
+  <div class="list-head settings-head">
+    <p class="hint">Le nom et le logo s'affichent en tête des pages, une fois connecté. La page de connexion reste neutre.</p>
+    <a class="button secondary i-clock" href="{% url 'working_hours' %}">Horaires de l'entreprise</a>
+  </div>
+  <form method="post" enctype="multipart/form-data" class="card settings-form" novalidate>
     {% csrf_token %}
+    <h2 class="card-title i-gear">Entreprise</h2>
     {% if form.errors %}
       <div class="errors" role="alert"><p>Les réglages ne sont pas enregistrés : corrigez les éléments signalés.</p></div>
     {% endif %}

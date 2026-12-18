@@ -68,6 +68,13 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     FILDEAU_MEDIA_ROOT=/data/media
 COPY --from=runtime-files /usr/local /usr/local
 COPY --from=runtime-files /rootfs /
+# Exception EXC-02 (CVE-2026-146838, D-135) : dans la glibc de la base, MB_CUR_MAX vaut 1 pour
+# les jeux de caractères CP1255 et CP1258, et wcrtomb ou wcsrtombs peuvent alors déborder d'un
+# tampon. Mitigation : leurs modules de conversion (gconv), dont l'application n'a pas besoin
+# (Python a ses propres codecs), sont retirés ; l'image n'a que la locale C.UTF-8 (la seule
+# locale en CP1255, yi_US, est absente). Sans shell : Python de l'image, en forme exec. Le test
+# de fumée vérifie l'effet (scripts/smoke_image.py). À retirer à la clôture de l'exception.
+RUN ["/usr/local/bin/python3", "-I", "-B", "-c", "import glob, os, sys\nmodules = sorted(glob.glob('/usr/lib/*-linux-gnu/gconv/CP125[58].so'))\nif len(modules) != 2:\n    sys.exit(f'modules gconv CP1255 et CP1258 attendus : {modules}')\nfor module in modules:\n    os.remove(module)"]
 WORKDIR /app
 # Code en lecture seule pour l'application (propriétaire root).
 COPY --from=build /app /app

@@ -82,7 +82,7 @@ Revérifié après la phase 1 : aucun écart ; rien à porter dans « Complexity
 
 ### Accueil au téléphone (D-119, D-159, US5)
 
-- Après la fusion de la partie C2 du lot look seulement : même adresse que l'accueil ; mise en page du téléphone par la feuille de style ; blocs produits côté serveur selon le rôle (`access_policy`). Sinon, reporté et signalé. **Convergence (18.12.2026)** : C2 pas commencée (PR 26, partie B2, ouverte) ; reporté (« Suites » de la spec).
+- Après la fusion de la partie C2 du lot look seulement : même adresse que l'accueil ; mise en page du téléphone par la feuille de style ; blocs produits côté serveur selon le rôle (`access_policy`). Sinon, reporté et signalé. **Convergence (18.12.2026)** : C2 pas faite (la partie B2, PR 26, vient d'être fusionnée) ; reporté (« Suites » de la spec).
 
 ## Project Structure
 

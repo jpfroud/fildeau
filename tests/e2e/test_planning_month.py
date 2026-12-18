@@ -15,6 +15,8 @@ import pytest
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
+from tests.e2e.shell import logout, menu
+
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
@@ -67,8 +69,7 @@ def _login(page: Page, username: str) -> None:
 
 
 def _logout(page: Page) -> None:
-    page.get_by_role("button", name="Se déconnecter").click()
-    expect(page).to_have_url(re.compile(r"/connexion/$"))
+    logout(page)
 
 
 def _no_horizontal_scroll(page: Page) -> bool:
@@ -109,7 +110,7 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     # matin à part (FR-016, retour de JP du 14.12.2026), et confirme les absences ; un second
     # passage retrouve les mêmes valeurs, d'où « Aucune modification. ».
     _login(page, "direction.demo")
-    page.locator(".site-nav").get_by_role("link", name="Réglages", exact=True).click()
+    menu(page).get_by_role("link", name="Réglages", exact=True).click()
     page.get_by_role("link", name="Horaires de l'entreprise").click()
     expect(page.get_by_role("heading", name="Horaires de l'entreprise")).to_be_visible()
     for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"):
@@ -141,9 +142,13 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     expect(page.get_by_text("Horaires non renseignés")).to_have_count(0)
     _logout(page)
 
-    # SC-001 : depuis le menu, « Planning » puis le jour : deux gestes.
+    # SC-001 : depuis le menu, « Planning » puis le jour : deux gestes (au téléphone, l'onglet
+    # « Planning » en bas de l'écran ; le tiroir du menu y mène aussi).
     _login(page, "bureau.demo")
-    page.locator(".site-nav").get_by_role("link", name="Planning", exact=True).click()
+    if screen == "telephone":
+        page.locator(".tabbar").get_by_role("link", name="Planning", exact=True).click()
+    else:
+        menu(page).get_by_role("link", name="Planning", exact=True).click()
     expect(page.locator("table.month")).to_be_visible()
     expect(page.locator(".legend")).to_contain_text(WORKER)
     _checked(page)
@@ -192,9 +197,7 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
 
     # Le technicien est refusé partout, et « Mon planning » ne parle d'aucune absence (FR-021).
     _login(page, "technicien.demo")
-    expect(
-        page.locator(".site-nav").get_by_role("link", name="Planning", exact=True)
-    ).to_have_count(0)
+    expect(menu(page).get_by_role("link", name="Planning", exact=True)).to_have_count(0)
     for path in (
         "/planning/mois/",
         "/planning/jour/",

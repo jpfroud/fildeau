@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load shell %}
+{% block title %}Profil{% endblock %}
+{% block content %}
+  <h1>Profil</h1>
+  <section class="card profile-card" aria-labelledby="mon-compte">
+    <div class="profile-head">
+      <span class="avatar avatar--lg" aria-hidden="true">{{ user|initials }}</span>
+      <div>
+        <h2 id="mon-compte" class="profile-name">{{ user.display_name }}</h2>
+        <p class="hint">{{ user.get_role_display }}{% if site_settings.company_name %} · {{ site_settings.company_name }}{% endif %}</p>
+      </div>
+    </div>
+    <ul class="rows rows--links">
+      <li><a class="row-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></li>
+    </ul>
+    <form method="post" action="{% url 'accounts:logout' %}" class="profile-logout">
+      {% csrf_token %}
+      <button type="submit" class="button secondary logout">Se déconnecter</button>
+    </form>
+  </section>
+{% endblock %}

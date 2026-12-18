@@ -1,0 +1,153 @@
+# Look « Noir Premium » : spécification du système de design
+
+Rédigée le 18.12.2026 pour le lot « look identique aux maquettes » (demande de JP du même jour : une interface quasi identique aux maquettes du client dès le début de la période de test). Elle remplace l'approche « inspirée » de D-014 (PR 15) par une reproduction fidèle : couleurs, halos, traînées lumineuses, formes et proportions. Seuls les noms des rubriques s'adaptent à ce qui existe. Décisions : D-079 à D-086 (`docs/project/decisions.md`).
+
+## Sources et méthode
+
+- **Maquettes du client** (documents métier, jamais dans Git) : 21 images générées dans sa conversation ChatGPT (source S1 de l'inventaire des sources, dossier Drive privé), dont 4 copies réduites dans `.local/discovery/maquettes-chatgpt/`. Celles qui font foi, validées par le client dans l'ordre :
+  - **M1** fiche de dépannage au téléphone (887 × 1774) ;
+  - **M2** rapport d'intervention au téléphone (887 × 1774) ;
+  - **M3** fiche chantier au téléphone (887 × 1774 ; fonction à venir) ;
+  - **M4** tableau de bord au bureau (1672 × 941) ;
+  - **M5** rubrique Employés au bureau, avec le **menu final** (1672 × 941).
+  - Les cinq thèmes de couleurs proposés ensuite (mobile) ne sont pas choisis : un seul thème, « Noir Premium ».
+- **Mesures** : couleurs relevées sur les originaux en pleine résolution (moyennes et médianes de zones, pixels les plus lumineux et les plus saturés pour les bordures et halos), puis vérifiées sur les copies locales avec Pillow (`.local/recette-look/mesures.py`, hors Git, car il lit les maquettes). Tailles : hauteur des lignes de texte (hauteur de capitale et jambages), largeur des blocs, pas du menu.
+- **Échelle** : une maquette est une image, pas un écran. On fixe la taille d'écran qu'elle représente :
+  - **bureau** : M4 représente un écran de **1280 × 720 px CSS** rendu à 1,306 (1280 → 1672 px) ; le menu y fait 16,5 px, le titre 28 px. M5 est plus « zoomée » (environ 1,3 fois M4) : on garde l'échelle de M4 pour tout le bureau (densité des listes et du planning) ;
+  - **téléphone** : l'écran du téléphone fait 793 px de large dans M1 et M2 ; il représente un téléphone de **390 px CSS** (rapport 0,492).
+- **Recette visuelle** : chaque écran est capturé à la taille de sa maquette (bureau : 1280 × 720 à l'échelle 1,306 ; téléphone : 390 × 844 à l'échelle 2,03, puis le même cadrage), avec des données de démonstration neutres, et comparé côte à côte dans `.local/recette-look/` (hors Git).
+
+## Couleurs
+
+Mesures (bureau : M4 et M5 ; téléphone : M1 et M2) et jetons retenus (`:root` de `apps/core/static/core/site.css`).
+
+| Rôle | Mesuré | Jeton |
+|---|---|---|
+| Fond le plus profond (champs, recherche) | `#000a12` | `--bg-deep: #010a12` |
+| Fond de page, haut | `#010d17` | `--bg: #020e18` |
+| Fond de page, bas (plus bleu) | `#021320` | dégradé vers `#03182a` |
+| Menu latéral | `#000e19` | `--sidebar: #010d17` |
+| Carte, ligne de liste (bureau) | `#071823` | `--surface: #081a26` |
+| Carte (téléphone, plus graphite) | `#11181e` | `--surface` au téléphone : `#10191f` |
+| Carte au survol, en-têtes de tableau | — | `--surface-2: #0d2333` |
+| Bordure de carte | `#7495a3` à 1 px en haut, sinon `#2a4250` | `--edge: rgba(126, 170, 196, 0.26)`, reflet haut `rgba(170, 205, 225, 0.38)` |
+| Trait séparant le menu | `#0b6c88` | `--divider: rgba(34, 170, 210, 0.35)` |
+| Texte | blanc | `--text: #f2f7fb` (18:1) |
+| Texte secondaire | gris clair | `--muted: #b4c4d2` (10,9:1) |
+| Étiquettes (« Contact locataire ») | `#bcd3ea` | `--label: #9cc4ea` (9,7:1) |
+| Bouton principal, haut → bas | `#0065cb` → `#00499c` (bureau), `#0177df` (téléphone) | `#1373e0` → `#0a52bd`, texte blanc 5,4:1 au centre |
+| Bordure et halo du bouton principal | `#00a5fe`, cœur presque blanc | `--primary-edge: #45b6ff`, `--primary-glow: rgba(0, 140, 255, 0.55)` |
+| Rubrique active : fond | `#00264d` → `#003a73` | dégradé `#003064` → `#002247` |
+| Rubrique active : bordure, halo | `#0197fb`, cœur `#86fbff` | `--active-edge: #1e9bff`, halo `rgba(0, 150, 255, 0.6)` |
+| Cyan des icônes et tuiles | `#00ecff` | `--cyan: #22d3f5` (9,9:1 sur carte) |
+| Pastille rouge (nombre) | `#f80c11` | `--red: #d81f2a`, chiffre blanc 5,1:1 |
+| Vert d'état (point, bordure) | `#01f309` | `--green: #34e24a` ; fond `#062a0c` ; texte `#7dff8a` (12:1) |
+| Vert « Appeler » | `#94f702` | `--lime: #9af02a` ; fond `#0c2c05` (10,8:1) |
+| Jaune d'état | `#f7c403` | `--amber: #f5c400` ; fond `#2a1f04` ; texte `#ffd85a` (11,7:1) |
+| Bleu d'état (« À réaliser ») | `#0dc5ee`, fond `#01375e` | `--sky: #2bc8f2` ; fond `#05304f` ; texte `#62d6ff` (8,2:1) |
+| Pastille d'utilisateur | `#025af9` | `--avatar: #0b63f6`, initiales blanches 5,1:1 |
+| Barre « dépannage » du planning | bleu `#0b52c7` bordé `#2f8bff` | texte blanc 6,9:1 |
+| Barre « chantier » du planning | vert `#2a8f24` bordé `#57d63a` | texte blanc 5,4:1 |
+| Focus clavier | — | `--focus: #ffbf47` (11,9:1), visible sur tous les fonds |
+
+Bordure des champs : `--line: #2f86a3` (4,3 à 4,8:1, au-dessus de 3:1 requis). Les repères colorés des intervenants (`.chip--*`, D-073) gardent leurs couleurs et leur test de contraste.
+
+## Lumière : dégradés, halos, traînées
+
+- **Fond** : dégradé vertical `--bg` → `#03182a`, plus deux lueurs radiales très faibles (bleu en haut à droite, cyan en bas à gauche), fixées à la page.
+- **Traînées lumineuses** : courbes fines bleu électrique `#0a6cff` → cyan `#00c4ff` → vert néon `#72fd02` → `#c9fb20`, avec un halo flou ; elles s'effacent aux deux bouts. Dessinées en SVG dans la feuille de style (images `data:`), donc rastérisées une fois, sans calcul à chaque image :
+  - au bureau, sous l'en-tête de page (de la droite du titre jusqu'au bord) ;
+  - au bureau, en bas du menu latéral (arc qui monte vers la droite) ;
+  - au téléphone, sous l'en-tête (vague : bleu à gauche, vert à droite).
+- **Halos** : ombres portées colorées (`box-shadow`), jamais animées : bouton principal (bleu, 18 px), rubrique active (bleu, 14 px), pastilles d'état (couleur de l'état, 8 px), tuiles cyan (10 px), onglet actif du téléphone (cyan, 14 px).
+- **Cartes translucides** : fond `--surface` à 92 %, dégradé léger du haut vers le bas, bordure fine `--edge`, reflet de 1 px en haut, ombre noire douce. Pas de `backdrop-filter` (coûteux sur un téléphone modeste).
+
+## Formes et espacements
+
+| Élément | Bureau (px CSS) | Téléphone (px CSS) |
+|---|---|---|
+| Menu latéral | 248 de large | menu en tiroir |
+| Rubrique du menu | 42 de haut, icône 24, texte 17 (600) | 48 de haut dans le tiroir, icône 22 |
+| Carte | rayon 14, marge intérieure 16 à 20 | rayon 14, marge 14 à 16 |
+| Tuile de chiffre clé | 70 de haut, carré d'icône 46 (rayon 10), libellé 17 (400), nombre 28 (700) | 2 par ligne |
+| Bouton principal | 44 à 48 de haut, rayon 12, texte 16 (700) | pilule de 52, texte 19 (700) |
+| Bouton « Appeler » | contour vert, pilule | 44 de haut (32 sur la maquette : relevé à 44 pour le pouce) |
+| Pastille d'état | 30 de haut, point de 10, texte 15 (700) | 30 de haut |
+| Champ | 46 de haut, rayon 12 | 48 de haut (16 px : pas de zoom iOS) |
+| Ligne de liste (M5) | 64 de haut, rayon 12, chevron à droite | 64 |
+| Barre d'onglets | — | 66 + zone sûre, icône 24, libellé 13 ; onglet actif en carré lumineux |
+| Bouton retour | — | 44 × 44, rayon 12 (35 sur la maquette) |
+| Tuile photo | — | 123 × 84, rayon 10 ; « Ajouter une photo » en contour |
+
+Grille de 4 px ; espacements usuels 8, 12, 16, 20, 24, 32.
+
+## Texte
+
+Polices du système (aucun fichier de police, D-085) : SF Pro sur iPhone, Roboto sur Android, Segoe UI sous Windows ; elles ressemblent à la police des maquettes (linéale géométrique).
+
+| Rôle | Bureau | Téléphone |
+|---|---|---|
+| Titre de page (h1) | 28 / 700 | 22 / 700 |
+| Date sous le titre | 17 / 600 | 15 / 600 |
+| Titre de carte (h2) | 20 / 700 | 18 / 700 |
+| Titre fort d'une fiche (« Recherche de fuite ») | 22 / 700 | 22 / 700 |
+| Texte | 16 / 400 | 16 / 400 |
+| Étiquette | 14 / 600, `--label` | 14 / 600 |
+| Menu | 17 / 600 | 17 / 600 |
+| Onglets du téléphone | — | 13 / 600 |
+
+Graisse 700 au plus : Segoe UI n'a pas de 800 et l'affiche en « Black », bien plus épais que les maquettes.
+
+## Icônes
+
+Icônes au trait (24 × 24, trait de 2 px, bouts ronds), dessinées pour Fildeau et servies dans la feuille de style (masques `data:`, couleur par `background-color`) : accueil, clé (interventions), casque (chantiers, à venir), calendrier, personnes, épingle, bulles, graphique, engrenage, presse-papiers, dossier, carton, camion, cloche, loupe, chevrons, plus, téléphone, horloge, appareil photo, image, crayon, micro, corbeille, avion en papier, lecture, coche, alerte, utilisateur, déconnexion. Souvent posées dans un **carré bleu arrondi** (fond `#06325f` → `#0a4a8a`, bordure `#2a9dff`, halo léger) ou en **cyan lumineux** (titres de cartes, tuiles d'accès).
+
+## Inventaire des composants (à réutiliser dans les lots suivants)
+
+Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icône devant le texte (`--i-<nom>` dans `:root`, couleur du texte ou de la classe). Toutes les couleurs, rayons et lumières sont des variables de `:root` : un thème choisi plus tard ne change que leurs valeurs.
+
+| Composant | Classe(s) | Usage |
+|---|---|---|
+| Enveloppe | `.page.signed-in`, `.site-header`, `.main-col`, `.topbar`, `.content` | au bureau, `.site-header` est le menu latéral (arc lumineux en bas) et `.topbar` flotte en haut à droite ; au téléphone, en-tête (traînée dessous), tiroir et onglets |
+| Barre du haut (bureau) | `.top-search`, `.topbar .new-request` | recherche du « Suivi » (dès 1280 px de large) ; « Nouvelle demande » |
+| Logo | `.brand`, `.brand-logo`, `.brand-name`, `.brand-mark` | logo des « Réglages » sur fond sombre, sans cadre, nom lu par les lecteurs d'écran ; sans logo, goutte et nom |
+| Menu | `.site-nav`, `.nav-link.i-*`, `.nav-badge` | rubrique active par `aria-current` ; pastille rouge avec nombre |
+| Tiroir (téléphone) | `#site-nav[popover]`, `.menu-button`, `.nav-close` | même menu, ouvert par le bouton ☰, fermé par la croix, Échap ou un toucher à côté ; sans popover (vieux navigateur), pastilles en ligne |
+| Onglets du téléphone | `.tabbar`, `.tab.i-*` | Accueil, Demandes et Planning (bureau) ou Planning (intervenant), Profil |
+| Menu du compte | `.account-menu`, `.account-chip`, `.avatar`, `.account-panel`, `.account-link` | profil, mot de passe, déconnexion ; nom et entreprise dès 1280 px |
+| Page « Profil » | `.profile-head`, `.avatar--lg`, `.rows--links` | onglet « Profil » du téléphone |
+| Titre de page | `h1`, `.page-date`, `.page-head` (titre et action), `.back` (retour) | en-tête de page ; traînée lumineuse dessous |
+| Carte | `.card`, `.card-head` (icône, titre, `.see-all`) | toute section ; `section`, `fieldset.section` et `dl.details` sont des cartes |
+| Carré d'icône | `.icon-box.i-*` | devant un titre ou dans une tuile |
+| Tuile de chiffre clé | `.summary .tile` (`.count`, `.label`) | accueil du bureau ; l'icône suit le lien de la tuile |
+| Tuile d'accès | `.quick-tiles a.quick-tile.i-*` | raccourcis (icône cyan et libellé) |
+| Ligne de liste | `.rows > li`, `.row-link.i-*` | lignes à chevron, au style de la rubrique Employés |
+| Pastille d'état | `.status.status--ok`, `--warn`, `--late`, `--off` | point de couleur et libellé |
+| Badge | `.badge.urgent`, `.badge.state` | « Urgent » rouge ; état en contour |
+| Boutons | `.button` (principal), `.secondary`, `.call` (vert), `.danger`, `.cta` (pilule pleine largeur) | une seule action principale par écran |
+| Champs | `input`, `select`, `textarea` | fond profond, bordure cyan, 48 px |
+| Tableau | `.table-wrap > table` | en-têtes discrets, lignes séparées |
+| Onglets de page | `.tabs` (`aria-current`) | Mois, Semaine, Jour, Absences |
+| Planning | `table.planning`, `.entry` | barres bleues ; cartes au téléphone |
+| Messages | `ul.messages`, `.notice`, `div.errors`, `.send-error` | retours après envoi |
+
+Avec les écrans (PR suivante) : tuiles photo et « Ajouter une photo », barres de la semaine sur plusieurs jours, carte de résumé de fin d'intervention. Plus tard, avec leur lot : signature, chantiers (barres vertes), documents récents.
+
+## Écrans et maquettes
+
+- **M1** → fiche du technicien (`field/detail`) : bouton retour et titre, carte du titre avec carré d'icône, pastille d'état, créneau, adresse et itinéraire, carte du contact avec « Appeler », description, photos, gros bouton « Démarrer l'intervention ».
+- **M2** → fin d'intervention et compte rendu (`field/end`, `field/report`), autant que les fonctions actuelles le permettent (pas de dictée ni de signature en V1 : aucun bouton factice).
+- **M4** → accueil du bureau : titre, date, tuiles de chiffres clés réels, planning des équipes de la semaine, interventions du jour ; aucune tuile pour une fonction qui n'existe pas (chantiers, documents).
+- **M5** → menu final (ordre et icônes) et style des listes (lignes, pastilles d'état, tuiles d'accès).
+
+## Accessibilité et fluidité
+
+- Contraste AA calculé pour chaque couple (tableau ci-dessus) ; focus jaune de 3 px partout ; zones tactiles d'au moins 44 px au téléphone, y compris quand la maquette est plus petite.
+- `prefers-reduced-motion` : aucune transition ni animation.
+- Couleurs forcées (Windows) : icônes à la couleur du texte, bordures visibles.
+- Fluidité sur un téléphone modeste : pas de `backdrop-filter`, aucun halo animé, traînées en images fixes, ombres fixes ; pas de police téléchargée.
+- Impression : fond blanc, texte noir, sans menu ni lumière.
+
+## Logo
+
+Le logo est celui des « Réglages » (FR-052), affiché tel quel sur le fond sombre, sans pastille blanche. Fichier à téléverser : **PNG à fond transparent**, lettres claires ou colorées lisibles sur du bleu nuit, environ 600 × 200 px (plus large que haut). Un logo à fond blanc reste lisible mais apparaît dans un rectangle blanc. Sans logo, le nom de l'entreprise s'affiche en lettres capitales avec une goutte. Consigne pour la Direction : guide du client, section « Logo ».

@@ -17,6 +17,7 @@ from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
 from tests import files
+from tests.e2e.shell import logout, menu, new_request
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -61,8 +62,7 @@ def _login(page: Page, username: str) -> None:
 
 
 def _logout(page: Page) -> None:
-    page.get_by_role("button", name="Se déconnecter").click()
-    expect(page).to_have_url(re.compile(r"/connexion/$"))
+    logout(page)
 
 
 def _no_horizontal_scroll(page: Page) -> bool:
@@ -82,7 +82,7 @@ def _today() -> str:
 
 
 def _new_request(page: Page, token: str, *attachments) -> str:
-    page.get_by_role("link", name="Nouvelle demande").first.click()
+    new_request(page)
     page.get_by_label(_label("Nom ou raison sociale")).fill(f"Régie Planning {token}")
     page.locator("#id_requester_kind").select_option("regie")
     page.get_by_label(_label("Rue")).fill(f"Rue {token}")
@@ -131,7 +131,7 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     assert _no_horizontal_scroll(page)
     _accessible(page)
     first = _new_request(page, token, ("Bon de travail", work_order), ("Autres documents", drawing))
-    page.get_by_role("link", name="À planifier").first.click()
+    menu(page).get_by_role("link", name="À planifier").click()
     expect(page.get_by_role("heading", name="À planifier")).to_be_visible()
     assert _no_horizontal_scroll(page)
     _accessible(page)
@@ -140,7 +140,7 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     _plan(page, first, slot="Matin", check=both, day=_today())
     expect(page.locator(".details")).to_contain_text("le matin")
     _accessible(page)
-    page.get_by_role("link", name="À planifier").first.click()
+    menu(page).get_by_role("link", name="À planifier").click()
     expect(page.locator("main").get_by_role("link", name=first, exact=True)).to_have_count(0)
 
     # Un second rendez-vous qui chevauche : averti, mais l'affectation est gardée (US3-4).

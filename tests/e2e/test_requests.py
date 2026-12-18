@@ -14,6 +14,7 @@ from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
 from tests import files
+from tests.e2e.shell import logout, menu, new_request
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -109,7 +110,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
     _accessible(page)
 
     # Seconde demande au même logement : tout se choisit dans les propositions (US2-2).
-    page.get_by_role("link", name="Nouvelle demande").first.click()
+    new_request(page)
     page.get_by_label(_label("Nom ou raison sociale")).fill(f"essai {token[:4]}")
     _choose(page, "requester", requester)
     expect(page.locator("#picker-requester")).to_contain_text(requester)
@@ -239,7 +240,7 @@ def test_company_name_and_logo(page: Page, screen: str, tmp_path):
     logo.write_bytes(files.image_bytes("PNG", size=(120, 40)))
 
     _login(page, "direction.demo")
-    page.get_by_role("link", name="Réglages", exact=True).click()
+    menu(page).get_by_role("link", name="Réglages", exact=True).click()
     expect(page.get_by_role("heading", name="Réglages de l'entreprise")).to_be_visible()
     _accessible(page)
     page.get_by_label(_label("Nom de l'entreprise")).fill(name)
@@ -254,7 +255,7 @@ def test_company_name_and_logo(page: Page, screen: str, tmp_path):
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
-    page.get_by_role("button", name="Se déconnecter").click()
+    logout(page)
     expect(page.get_by_text(name)).to_have_count(0)
     _login(page, "technicien.demo")
     expect(page.locator("header .brand")).to_contain_text(name)

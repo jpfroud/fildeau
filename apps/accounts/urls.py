@@ -8,6 +8,7 @@ urlpatterns = [
     path("connexion/", views.login_view, name="login"),
     path("deconnexion/", views.logout_view, name="logout"),
     path("mot-de-passe/", views.password_change, name="password_change"),
+    path("profil/", views.profile, name="profile"),
     path("comptes/", views_manage.account_list, name="list"),
     path("comptes/nouveau/", views_manage.account_create, name="create"),
     path("comptes/<int:pk>/", views_manage.account_detail, name="detail"),

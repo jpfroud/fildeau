@@ -7,7 +7,7 @@ Pages rendues par le serveur sous la CSP stricte ; seule l'activation d'un appar
 | Méthode | Adresse | Nom | Droit | Rôle |
 |---|---|---|---|---|
 | GET | `/notifications/` | `notifications:list` | connecté | liste des siennes, plus récentes d'abord, 50 par page (`?page=`) ; remplace la page « bientôt » à la même adresse (D-144) |
-| GET | `/notifications/pastille/` | `notifications:bell` | connecté | fragment de la cloche (nombre non lu, « 9+ »), rechargé toutes les 60 s ; `Cache-Control: no-store` |
+| GET | `/notifications/pastille/` | `notifications:bell` | connecté | JSON `{"unread": n}`, relu toutes les 60 s par `bell.js` (`fetch` sans suivre de redirection, R7) ; `Cache-Control: no-store` ; anonyme : redirection vers la connexion, gardée par le script comme un échec |
 | GET | `/notifications/<id>/` | `notifications:open` | connecté, destinataire | marque lue, puis redirige vers la page liée si la personne y a encore accès, sinon affiche la notification sans lien (FR-003, FR-013) ; 404 pour la notification d'un autre |
 | POST | `/notifications/tout-lu/` | `notifications:read_all` | connecté | « Tout marquer comme lu » |
 
@@ -42,13 +42,13 @@ Réponses communes : intervention ou envoi inconnu → 404 ; intervention dans u
 - En-tête (bureau et téléphone) : cloche vers `notifications:list` avec pastille rouge et nombre non lu ; texte caché « 3 notifications non lues » (FR-002).
 - Profil : carte « Notifications » avec le lien « Notifications de mes appareils » (`notifications:devices`).
 - Onglets de « Paramètres » : « Notifications » (Direction).
-- Fiche du bureau : « Envoyer en urgence » (lien vers `notifications:dispatch`) et l'état de l'urgence ouverte, avec ses actions.
+- Fiche du bureau : « Envoyer en urgence » (lien vers `notifications:dispatch`, dans l'encadré inscrit par `notifications` : le gabarit de la fiche ne nomme pas la route) et l'état de l'urgence ouverte, avec ses actions.
 - Fiche du technicien et « Mon planning » : état de l'urgence, réponses, propositions ouvertes en tête.
 - Tableau de bord : bloc « Interventions urgentes (n) » avec l'état de chaque urgence (FR-024).
 
 ## Commande Django : `python manage.py notifications_tick`
 
-Une passe : alertes au bureau des envois arrivés à échéance sans réponse (et des envois dont l'intervenant désigné a été désactivé), une seule fois chacun ; puis envoi des notifications créées. Sortie : une ligne `RESULT notifications alerts=<n> pushed=<n> failed=<n>` (jamais de nom, d'adresse ni de texte). Code de sortie 0 même sans rien à faire.
+Une passe : alertes au bureau des envois arrivés à échéance sans réponse (et des envois dont l'intervenant désigné a été désactivé), une seule fois chacun ; fermeture des envois encore ouverts d'une intervention terminée, facturée, non facturable ou annulée (R5) ; puis envoi des notifications créées. Sortie : une ligne `RESULT notifications alerts=<n> pushed=<n> failed=<n>` (jamais de nom, d'adresse ni de texte). Code de sortie 0 même sans rien à faire.
 
 ## Commande Django : `python manage.py push_keys`
 
@@ -58,9 +58,10 @@ Crée une paire de clés VAPID et l'écrit sur la sortie standard, au format `NO
 
 | Commande | Effet |
 |---|---|
-| `fildeau push-setup` | crée les clés par l'image en service (`push_keys`), les écrit dans `config/push.env` (0600) sans les afficher ; refuse si le fichier existe ; servies à la mise en ligne suivante (D-211). Sortie : `RESULT push-setup created` |
-| `fildeau notifications-tick` | une passe de `notifications_tick` avec la version en service (`compose run --rm --no-deps -T app python manage.py notifications_tick`) ; `skipped` pendant une sauvegarde, une restauration ou une mise en ligne ; `absent` si la version en service n'a pas la commande (retour arrière) ; sinon l'état de sa ligne `RESULT` |
+| `fildeau push-setup` | fait créer les clés par l'application en service (`compose exec -T app python manage.py push_keys`, sortie lue par un tube et jamais écrite au journal du conteneur, R10), les écrit dans `config/push.env` (0600) sans les afficher ; refuse si le fichier existe ou pendant une opération ; vérifie ensuite qu'un nouveau conteneur lit une paire valide (`compose run --rm --no-deps -T app python manage.py push_keys --check`, R16) ; servies à la mise en ligne suivante (D-211). Sortie : `RESULT push-setup created` |
+| `fildeau notifications-tick` | une passe de `notifications_tick` avec la version en service (`compose run --rm --no-deps -T app python manage.py notifications_tick`), aussi pendant une sauvegarde, une mise en ligne ou un retour arrière ; `skipped` seulement pendant la page de maintenance (`state/switch/maintenance`, R13) ; `absent` si la version en service n'a pas la commande (retour arrière) ; sinon l'état de sa ligne `RESULT` ; note l'heure de la passe dans `state/notifications-tick` (sauf échec) |
+| `fildeau watch` (existant) | nouveau motif « notifications » : alerte quand `state/notifications-tick` a plus de 10 minutes ; rien tant que le minuteur n'a jamais tourné (R14) ; essai avec `fildeau watch --essai notifications` comme les autres motifs (`TRIALS`) |
 
-Toutes les commandes `docker compose` du script reçoivent les valeurs de `config/push.env` par leur environnement (jamais en argument), quand le fichier existe.
+`compose.yaml` fait lire `config/push.env` par chaque conteneur de l'application (`env_file` de `x-app`, `required: false`) : aucune commande du script ne transmet les clés (R16) ; les conteneurs de répétition (`docker run`) ne les ont pas.
 
 Minuteur : `fildeau-notifications.timer` (chaque minute) lance `fildeau-notifications.service` (`Type=oneshot`, `User=deploy`, `TimeoutStartSec=50s`). Installés et activés par `bootstrap.sh files`.

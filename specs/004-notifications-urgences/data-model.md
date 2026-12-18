@@ -15,7 +15,7 @@ Nouvelle app `notifications`, migration `notifications/0001_initial` additive (q
 | `created_at` | date et heure | défaut maintenant |
 | `read_at` | date et heure, nulle | lue le |
 
-Types (`kind`) et texte envoyé à l'appareil (seulement le type et le numéro, FR-006) :
+Types (`kind`) et texte envoyé à l'appareil (seulement le type et le numéro, FR-006) ; dans le code, une seule table `KINDS` de `models.py` donne pour chaque type le libellé de la cloche, le texte de l'appareil et la règle du lien (revue technique) :
 
 | Valeur | Pour | Texte de l'appareil |
 |---|---|---|
@@ -88,7 +88,7 @@ team       : proposed ──► taken ──────► replaced / closed
               └──► withdrawn (retirée par le bureau) / replaced / closed
 ```
 
-- Ouverts (au tableau de bord, au planning, sur la fiche) : `sent`, `proposed`, `acknowledged`, `declined`, `taken`. Fermés : `withdrawn`, `replaced`, `closed`.
+- Ouverts (au tableau de bord, au planning, sur la fiche) : `sent`, `proposed`, `acknowledged`, `declined`, `taken`. Fermés : `withdrawn`, `replaced`, `closed`. Seul `urgent.py` écrit ces états (revue technique, R1) ; un envoi ouvert d'une intervention terminée par le technicien (passage qui ne touche pas le planning) est fermé par la passe de la minute et n'est plus affiché dès que l'intervention sort des statuts planifiables (R5).
 - « Sans réponse » n'est pas un état enregistré : c'est `sent` ou `proposed` avec `alert_due_at` dépassé, calculé à l'affichage ; l'alerte, elle, est notée dans `alerted_at` (une seule par envoi ou renvoi).
 - En attente de réponse : `sent`, `proposed` ; seuls ces deux états déclenchent l'alerte et acceptent un renvoi.
 

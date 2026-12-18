@@ -236,6 +236,7 @@ class System:
         None (la sonde de /healthz échoue alors aussi).
         """
         context = ssl.create_default_context(cafile=cafile)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2  # déjà le défaut, dit pour CodeQL
         try:
             with (
                 socket.create_connection((host, port), timeout=15) as raw,

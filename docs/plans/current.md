@@ -373,6 +373,13 @@ Lot du programme complet, mené en parallèle du look, dans sa propre session et
   - tâche planifiée mensuelle, à créer avec l'accord de JP : consigne dans `docs/operations/bilan-mensuel.md` ; réglages et identifiants Google dans la note privée de la session, hors Git.
 - **Tests** : section « État des tests et CI ».
 
+## Exception de sécurité EXC-02 (18.12.2026, D-135)
+
+- **18.12.2026** : la faille CVE-2026-146838 de la glibc (`libc6` de la base distroless Debian 13, jeu de caractères CP1255, élevée pour Trivy, sans correctif pour Debian 13) est entrée dans la base de Trivy après la dernière CI verte de `main` (run 50303362438, lancée à 13:17 UTC) ; elle bloquait le contrôle de l'image de toutes les PR (run 50317657988 de la PR 26) et aurait bloqué le scan de nuit de la version en service. JP approuve l'exception EXC-02 le même jour (« Oui, j'accepte »), pour cette seule faille, jusqu'au 17.01.2027 au plus tard.
+- Fait : `.trivyignore.yaml` (cette faille, paquet `libc6`, expire le 17.01.2027) passé avec `--ignorefile` au seul contrôle bloquant de l'image (PR, `main`, scan de nuit) ; modules gconv CP1255 et CP1258 retirés de l'image (`Dockerfile`), vérifiés par le test de fumée ; étape non bloquante qui signale un correctif publié (`scripts/trivy_exceptions.py`) ; marche à suivre dans le runbook (« Exceptions de Trivy ») ; EXC-02 dans `controls.md`.
+- Preuves locales : image de production construite ; test de fumée réussi (26 contrôles, dont EXC-02 ; l'image d'avant échoue à ce contrôle) ; Trivy 0.77.0 strict avec l'exception : 0 faille élevée ou critique, aucun secret ; sans elle : cette seule faille. Aucune bibliothèque de Python ni de l'application n'appelle `iconv` : parcours E2E non relancés.
+- **À faire au plus tard le 17.01.2027** : réexamen. Si Debian publie le correctif avant (avertissement dans le résumé du job `build`), clore l'exception selon le runbook.
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

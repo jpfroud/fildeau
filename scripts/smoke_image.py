@@ -6,8 +6,9 @@ limites et droits réduits que le service ``app`` de deploy/compose.yaml), avec 
 PostgreSQL jetable, puis vérifie : migrations, contrôles Django de déploiement, garde-fou
 contre les données de démonstration, /healthz, page de connexion, fichiers statiques, en-têtes
 de sécurité, utilisateur non root, code en lecture seule, /tmp sur le disque et envoi de 20 Mo
-écrit dedans, bibliothèques des modules compilés présentes (image sans shell : contrôles faits
-avec Python).
+écrit dedans, bibliothèques des modules compilés présentes, mitigation de l'exception EXC-02
+(modules gconv CP1255 et CP1258 absents, seule locale C.UTF-8) (image sans shell : contrôles
+faits avec Python).
 
 Usage : python3 scripts/smoke_image.py IMAGE [--version COMMIT]
 Réseau, base et conteneurs jetables, supprimés à la fin. Aucune donnée réelle.
@@ -81,6 +82,28 @@ modules = [p for r in roots for p in r.rglob("*.so") if not p.parent.name.endswi
 for module in modules:
     ctypes.CDLL(str(module))
 print(len(modules))
+"""
+# Exception EXC-02 (CVE-2026-146838, D-135) : la glibc de l'image refuse les conversions CP1255
+# et CP1258 (modules gconv retirés par le Dockerfile) et n'a aucune locale en CP1255 (yi_US) :
+# seule C.UTF-8 existe.
+EXC02_SCRIPT = """\
+import ctypes, locale, pathlib
+libc = ctypes.CDLL("libc.so.6")
+libc.iconv_open.restype = ctypes.c_void_p
+libc.iconv_open.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+refused = ctypes.c_void_p(-1).value
+for charset in (b"CP1255", b"CP1258"):
+    if libc.iconv_open(charset, b"UTF-8") != refused:
+        raise SystemExit(f"module gconv {charset.decode()} présent")
+locales = sorted(path.name for path in pathlib.Path("/usr/lib/locale").iterdir())
+if locales != ["C.utf8"]:
+    raise SystemExit(f"locales inattendues : {locales}")
+try:
+    locale.setlocale(locale.LC_ALL, "yi_US.CP1255")
+except locale.Error:
+    print(locales[0])
+else:
+    raise SystemExit("locale yi_US.CP1255 disponible")
 """
 # Les exports de L5 fonctionnent dans l'image (ADR-0003) : un vrai rapport PDF, avec la police
 # embarquée (accents et caractères suisses), une photo JPEG et un logo PNG décodés par Pillow,
@@ -327,6 +350,13 @@ def run_smoke(image: str, expected_version: str | None) -> None:
         check(
             modules.isdigit() and int(modules) > 0,
             f"bibliothèques des modules compilés présentes ({modules} modules)",
+        )
+        exc02 = docker("exec", app, "python", "-c", EXC02_SCRIPT, check=False)
+        check(
+            exc02.returncode == 0 and exc02.stdout.strip() == "C.utf8",
+            "EXC-02 : conversions CP1255 et CP1258 refusées, seule locale C.UTF-8"
+            if exc02.returncode == 0
+            else f"EXC-02 : mitigation absente\n{exc02.stderr[-2000:]}",
         )
         exports = docker("exec", app, "python", "-c", EXPORTS_SCRIPT, check=False)
         size = exports.stdout.strip()

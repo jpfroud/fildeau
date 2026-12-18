@@ -119,6 +119,9 @@ def test_headline_is_the_first_sentence_cut_at_a_word():
     assert planning.headline("Fuite d'eau. Le locataire a coupé l'eau.") == "Fuite d'eau"
     assert planning.headline("\n  WC bouché au 2e\nAppeler avant.") == "WC bouché au 2e"
     assert planning.headline("Remplacement du chauffe-eau électrique") == "Remplacement du…"
+    # Regression: revue GStack de la partie B2 — le mot qui finit juste à la limite était perdu.
+    sink = "Fuite d'eau sous l'évier de la cuisine"
+    assert planning.headline(sink) == "Fuite d'eau sous l'évier…"
     assert planning.headline("a" * 30) == "a" * 24 + "…"
     assert planning.headline("") == ""
 

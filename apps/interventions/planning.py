@@ -480,9 +480,10 @@ def headline(text: str, limit: int = HEADLINE_CHARS) -> str:
     first = re.split(r"(?<=[.!?])\s", first, maxsplit=1)[0].rstrip(".!?;:, ")
     if len(first) <= limit:
         return first
-    head = first[:limit]
-    space = head.rfind(" ")
-    return (head[:space] if space > limit // 2 else head).rstrip(" ,;:–-") + "…"
+    # Espace cherché jusqu'à ``limit`` compris : un mot qui finit juste à la limite reste entier.
+    space = first.rfind(" ", 0, limit + 1)
+    head = first[:space] if space > limit // 2 else first[:limit]
+    return head.rstrip(" ,;:–-") + "…"
 
 
 @dataclass(frozen=True)

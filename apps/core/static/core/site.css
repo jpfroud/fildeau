@@ -2704,9 +2704,10 @@ form.htmx-request .sending { display: block; }
 .job-link { position: relative; display: grid; gap: 0.15rem; color: var(--text); text-decoration: none; }
 .job-link::after { content: ""; position: absolute; inset: -0.45rem -2.4rem -0.5rem -0.9rem; }
 .has-start .job-link::after { right: -0.9rem; bottom: -0.45rem; }
-/* Le créneau s'arrête au bord du dessin ; trop long (jours compris), il passe à la ligne. */
+/* Le créneau et l'objet s'arrêtent au bord du dessin (rien n'écrit dessus) : trop long, le créneau
+   passe à la ligne entre les mots, jamais au milieu des heures. */
 .job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.45rem; min-width: 0; margin-right: 3.1rem; }
-.has-start .job-top { margin-right: 4.6rem; }
+.has-start .job-top, .has-start .job-subject { margin-right: 4.6rem; }
 .job-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 0; margin-top: 0.15rem; }
 .job-tags .badge, .job-tags .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; line-height: 1.3; }
 .job-tags .status { gap: 0.35rem; }
@@ -2737,9 +2738,10 @@ form.htmx-request .sending { display: block; }
   border: 1px solid rgba(60, 160, 255, 0.55);
   border-radius: 999px;
 }
-.job-when { display: inline-flex; align-items: center; gap: 0.3rem; color: #eef5fb; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.job-when { display: inline-flex; align-items: center; gap: 0.3rem; min-width: 0; color: #eef5fb; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.job-time { white-space: nowrap; }
 .job-when::before { width: 0.95rem; height: 0.95rem; }
-.job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
+.job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; margin-right: 3.1rem; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
 .job-addr { display: flex; align-items: center; gap: 0.35rem; color: #dbe6ee; font-size: 0.85rem; }
 .job-addr::before { flex: none; width: 0.95rem; height: 0.95rem; }
 .job-start { position: relative; z-index: 1; margin-top: 0.45rem; }

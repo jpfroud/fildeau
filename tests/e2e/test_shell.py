@@ -62,20 +62,27 @@ def test_menu_search_and_account(page: Page, screen: str):
         expect(page.get_by_role("heading", name="Suivi", exact=True)).to_be_visible()
         expect(page.get_by_label(_label("État"))).to_have_value("toutes")
 
-    # Menu du compte : Échap le ferme et rend le focus à son bouton ; un clic à côté le ferme.
     chip = page.locator(".account-chip")
-    panel = page.locator(".account-panel")
-    chip.click()
-    expect(panel).to_be_visible()
-    _accessible(page)
-    page.keyboard.press("Escape")
-    expect(panel).to_be_hidden()
-    expect(chip).to_be_focused()
-    chip.click()
-    page.locator("main").click(position={"x": 4, "y": 4})  # à gauche, hors du menu ouvert
-    expect(panel).to_be_hidden()
-    chip.click()
-    panel.get_by_role("link", name="Profil", exact=True).click()
+    if screen == "telephone":
+        # En-tête des maquettes s1-08 et s1-09 : la cloche seule ; le compte est sous l'onglet
+        # « Profil » (D-145).
+        expect(chip).to_be_hidden()
+        expect(page.locator(".bell")).to_be_visible()
+        page.locator(".tabbar").get_by_role("link", name="Profil", exact=True).click()
+    else:
+        # Menu du compte : Échap le ferme et rend le focus à son bouton ; un clic à côté le ferme.
+        panel = page.locator(".account-panel")
+        chip.click()
+        expect(panel).to_be_visible()
+        _accessible(page)
+        page.keyboard.press("Escape")
+        expect(panel).to_be_hidden()
+        expect(chip).to_be_focused()
+        chip.click()
+        page.locator("main").click(position={"x": 4, "y": 4})  # à gauche, hors du menu ouvert
+        expect(panel).to_be_hidden()
+        chip.click()
+        panel.get_by_role("link", name="Profil", exact=True).click()
     expect(page.get_by_role("heading", name="Profil", exact=True)).to_be_visible()
     expect(page.locator("main")).to_contain_text("Changer mon mot de passe")
     assert _no_horizontal_scroll(page)

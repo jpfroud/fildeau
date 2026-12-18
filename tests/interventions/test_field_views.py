@@ -74,7 +74,7 @@ def test_detail_shows_what_the_worker_needs(field, assigned):
     assert response.status_code == 200
     page = response.content.decode()
     # La nature en titre, lue avec le numéro (s1-08, D-148) ; « À réaliser » pour « Planifiée ».
-    assert f'Dépannage<span class="visually-hidden">, intervention {assigned.number}</span>' in page
+    assert f'<span class="visually-hidden">Dépannage, intervention {assigned.number}</span>' in page
     assert 'class="badge urgent"' in page
     assert "À réaliser" in page
     assert "lundi 14.12.2026, toute la journée" in page

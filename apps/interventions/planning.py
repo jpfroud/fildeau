@@ -486,17 +486,15 @@ def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
     """
     day = today or _current_day()
     queryset = Intervention.objects.all() if interventions is None else interventions
+    of_the_day = Q(
+        status__in=IN_PLANNING, appointment_start_date__lte=day, appointment_end_date__gte=day
+    )
     return queryset.aggregate(
         a_planifier=Count("pk", filter=Q(status=Status.A_PLANIFIER)),
         urgentes=Count("pk", filter=Q(priority=Priority.URGENT, status__in=OPEN)),
-        aujourdhui=Count(
-            "pk",
-            filter=Q(
-                status__in=IN_PLANNING,
-                appointment_start_date__lte=day,
-                appointment_end_date__gte=day,
-            ),
-        ),
+        aujourdhui=Count("pk", filter=of_the_day),
+        # « Dont urgentes » de l'accueil du téléphone (D-119, FR-040).
+        urgentes_du_jour=Count("pk", filter=of_the_day & Q(priority=Priority.URGENT)),
         a_reprogrammer=Count("pk", filter=Q(status=Status.A_POURSUIVRE)),
         a_facturer=Count("pk", filter=Q(status=Status.TERMINEE)),
     )

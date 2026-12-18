@@ -56,9 +56,10 @@ def _checked(page: Page, heading: str) -> None:
 
 
 def _tile(page: Page, name: str) -> None:
-    """Depuis l'accueil du bureau, le compteur devenu lien (D-049)."""
+    """Depuis l'accueil du bureau, le compteur devenu lien (D-049) : celui du tableau de bord sur
+    grand écran, celui de l'accueil du téléphone au téléphone (D-119)."""
     page.goto(f"{BASE_URL}/")
-    page.locator(".summary a.tile").filter(has_text=name).click()
+    page.locator(".summary a.tile:visible, a.mini-tile:visible").filter(has_text=name).click()
     _checked(page, name)
 
 

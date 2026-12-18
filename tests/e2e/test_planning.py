@@ -128,7 +128,10 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
 
     # Le bureau voit son résumé ; la demande arrive avec un bon (masqué) et un plan (visible).
     _login(page, "bureau.demo")
-    expect(page.locator(".summary")).to_be_visible()
+    # Au téléphone, les chiffres de l'accueil du téléphone ; sur grand écran, ceux du tableau de
+    # bord (D-119, FR-043).
+    figures = page.get_by_role("list", name="Chiffres du bureau")
+    expect(figures if screen == "telephone" else page.locator(".summary")).to_be_visible()
     assert _no_horizontal_scroll(page)
     _accessible(page)
     first = _new_request(page, token, ("Bon de travail", work_order), ("Autres documents", drawing))

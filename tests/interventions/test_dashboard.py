@@ -277,7 +277,9 @@ def test_dashboard_blocks_are_where_the_mockup_puts_them(office, bureau, technic
     assert "Fuite d&#x27;eau – " in page
     assert today.number in page
     assert "planning planning--compact" in page
-    labels = re.findall(r'<span class="label">([^<]+)</span>', page)
+    # Les tuiles du tableau de bord ; l'accueil du téléphone, qui le suit, a les siennes (D-119).
+    desk = page[page.index('<div class="home-desk">') : page.index('<div class="home-phone">')]
+    labels = re.findall(r'<span class="label">([^<]+)</span>', desk)
     assert labels == ["Interventions du jour", "À planifier", "À reprogrammer", "À facturer"]
 
 

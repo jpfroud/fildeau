@@ -192,7 +192,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `apps/interventions` (photos, fin de passage, motifs : migration ; accueil), `apps/core` (middleware, logo, journal : migration), `apps/core/static/core/field.js`, `deploy/`.
 - En parallèle : T2.
 - JP : rien.
-- État (18.12.2026) : livré par la PR du lot sauf l'accueil au téléphone (spécification 007, D-150 à D-158) ; photo de 12 Mpx en « 4G lente » : 7,0 s au lieu de 95 s. Reste : accueil au téléphone (D-119) dès la fusion de la partie C2 du look ; limite de mémoire de la base à mettre en service (étape `files` et recréation de `db`, hors des heures de travail) ; HEIC sur un vrai iPhone à la recette (« Suites » de la spécification).
+- État (18.12.2026) : livré par la PR du lot sauf l'accueil au téléphone (spécification 007, D-150 à D-158) ; photo de 12 Mpx en « 4G lente » : 7,0 s au lieu de 95 s. Limite de mémoire de la base en service depuis le 18.12.2026 (19 h 21). Reste : accueil au téléphone (D-119), repris par le lot F1 (T027) ; HEIC sur un vrai iPhone à la recette (« Suites » de la spécification).
 
 ### T2 — Double authentification
 
@@ -213,7 +213,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `apps/interventions` (migration : objet, signatures, étiquettes ; phrases types), gabarits du terrain et de la fiche, `apps/exports` (rapport), `apps/core/static/core/` (zone de signature, sans bibliothèque externe).
 - En parallèle : T2, F3, F4.
 - JP : rien.
-- État (18.12.2026) : en cours dans sa session (spécification 003, D-190 à D-199) : objet, passages signés, écran « Rapport d'intervention », signatures au bureau et dans le PDF, phrases types, étiquettes et données fictives faits ; reste l'ajustement des écrans du téléphone à la partie C2 du look et l'accueil au téléphone (D-119), après la fusion de C2.
+- État (18.12.2026) : livré par la PR 32 (spécification 003, D-190 à D-199), fusion et mise en ligne automatiques : objet, passages signés, écran « Rapport d'intervention » avec l'habillage de la partie C2 du look, signatures au bureau et dans le PDF, phrases types, étiquettes et données fictives. Reste, dans une PR suivante : réglage fin des écrans du téléphone à la maquette avec les planches côte à côte (T026) et accueil au téléphone (D-119, T027) ; questions au client sur la conservation et la valeur de preuve (D-199).
 
 ### F2 — Notifications et urgences (spécification 004)
 

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Absences de {{ person.display_name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche de {{ person.display_name }}</span></a>
+    <h1 class="page-title i-aid">Absences</h1>
+  </div>
+  <h2>{{ person.display_name }}</h2>
+  {% if absences %}
+    <ul class="appointments">
+      {% for absence in absences %}
+        <li><p>{{ absence.span.label }} · {{ absence.get_reason_display }}{% if absence.end_date < today %} · <span class="hint">passée</span>{% endif %}</p></li>
+      {% endfor %}
+    </ul>
+  {% elif person.is_field_worker %}
+    <p class="hint">Aucune absence au planning.</p>
+  {% else %}
+    <p class="hint">{{ person.display_name }} n'intervient pas sur le terrain : ses absences ne figurent pas au planning. Ses congés sont dans « Congés / Vacances ».</p>
+  {% endif %}
+  <p class="hint">Les absences se saisissent et se retirent dans le planning ; un congé accepté s'y inscrit tout seul.</p>
+  <div class="actions"><a class="button secondary i-aid" href="{% url 'planning:absences' %}">Absences du planning</a></div>
+{% endblock %}

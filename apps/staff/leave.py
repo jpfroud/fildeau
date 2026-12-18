@@ -1,0 +1,330 @@
+"""Demandes de congé et décisions (D-183, FR-007 à FR-012, data-model.md).
+
+Chaque employé demande pour lui seul ; la Direction accepte, refuse, retire, ou saisit
+directement un congé accepté. Une demande est décidée une seule fois : sa ligne est relue sous
+verrou. Deux demandes en attente ou acceptées d'un même employé ne se chevauchent jamais : la
+ligne de son compte est verrouillée pendant la vérification (même verrou que les absences).
+
+Acceptée, la demande d'un intervenant devient une absence « Congé » du planning, par la
+fonction du planning (mêmes contrôles et alertes) ; la garde ``removal_guard`` refuse de la
+retirer au planning tant que le congé est accepté (revue R9). Le journal ne reçoit jamais la
+remarque ni le motif. ``notify.notify_leave_decision`` est appelé après la validation (D-188).
+"""
+
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from apps.core.audit import record
+from apps.interventions import absences
+from apps.interventions.models import AbsenceReason
+
+from . import notify
+from .employees import check_direction
+from .models import LeaveEntitlement, LeaveRequest, LeaveStatus
+
+MAX_DAYS = 366
+ALREADY_DECIDED = "Cette demande est déjà décidée : rien n'a changé."
+NOT_ACCEPTED = "Ce congé n'est pas accepté : rien n'a changé."
+OVERLAP = "Ces jours chevauchent une autre demande en attente ou acceptée : {when}."
+PAST = "Le premier jour est déjà passé : choisissez aujourd'hui ou plus tard."
+INACTIVE = "Ce compte est désactivé : le congé ne peut pas être ajouté au planning."
+LINKED = (
+    "Cette absence vient d'un congé accepté : retirez le congé dans « Congés / Vacances » "
+    "(la fiche de l'employé)."
+)
+TOO_LONG = f"Une demande couvre {MAX_DAYS} jours au plus : faites-en deux."
+END_BEFORE_START = "Le dernier jour ne peut pas précéder le premier."
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """Demande enregistrée et alertes du planning (rendez-vous déjà prévus ces jours-là)."""
+
+    leave: LeaveRequest
+    alerts: list[str] = field(default_factory=list)
+
+
+def describe(leave: LeaveRequest) -> str:
+    """Valeur du journal : identifiants et codes, jamais la remarque ni le motif."""
+    return (
+        f"employee={leave.employee_id} {leave.kind} "
+        f"{leave.start_date:%Y-%m-%d}..{leave.end_date:%Y-%m-%d} {leave.period}"
+    )
+
+
+def when(leave: LeaveRequest) -> str:
+    """« du 21.12.2026 au 03.01.2027 » ou « le 21.12.2026 »."""
+    if leave.start_date == leave.end_date:
+        return f"le {leave.start_date:%d.%m.%Y}"
+    return f"du {leave.start_date:%d.%m.%Y} au {leave.end_date:%d.%m.%Y}"
+
+
+def is_field(user) -> bool:
+    """Intervenant (au planning), que le compte soit actif ou non."""
+    return bool(user.is_field_worker)
+
+
+def check_dates(start_date: date, end_date: date, *, today: date | None = None) -> None:
+    """Dates d'une demande ; ``today`` donné : le premier jour ne doit pas être passé."""
+    errors = {}
+    if end_date < start_date:
+        errors["end_date"] = END_BEFORE_START
+    elif (end_date - start_date).days + 1 > MAX_DAYS:
+        errors["end_date"] = TOO_LONG
+    if today is not None and start_date < today:
+        errors["start_date"] = PAST
+    if errors:
+        raise ValidationError(errors)
+
+
+def _lock_and_check_overlap(employee, start_date: date, end_date: date):
+    """Verrouille le compte, puis refuse un chevauchement avec ses demandes en cours."""
+    employee = get_user_model().objects.select_for_update().get(pk=employee.pk)
+    other = (
+        LeaveRequest.objects.filter(
+            employee=employee,
+            status__in=(LeaveStatus.PENDING, LeaveStatus.ACCEPTED),
+            start_date__lte=end_date,
+            end_date__gte=start_date,
+        )
+        .order_by("start_date", "pk")
+        .first()
+    )
+    if other is not None:
+        raise ValidationError(OVERLAP.format(when=when(other)))
+    return employee
+
+
+def _after_commit(leave: LeaveRequest, event: str, actor) -> None:
+    transaction.on_commit(lambda: notify.notify_leave_decision(leave, event, actor))
+
+
+def _new(employee, data: dict, *, actor, status: str) -> LeaveRequest:
+    leave = LeaveRequest(
+        employee=employee,
+        kind=data["kind"],
+        start_date=data["start_date"],
+        end_date=data["end_date"],
+        period=data["period"],
+        note=data.get("note", ""),
+        status=status,
+        created_by=actor,
+    )
+    if status != LeaveStatus.PENDING:
+        leave.decided_by, leave.decided_at = actor, timezone.now()
+    leave.full_clean(exclude=["absence"])
+    return leave
+
+
+@transaction.atomic
+def request_leave(data: dict, *, actor) -> LeaveRequest:
+    """Demande de l'employé pour lui-même (FR-007) : en attente, au journal."""
+    if not (actor is not None and actor.is_authenticated and actor.is_active):
+        raise PermissionDenied
+    check_dates(data["start_date"], data["end_date"], today=timezone.localdate())
+    employee = _lock_and_check_overlap(actor, data["start_date"], data["end_date"])
+    leave = _new(employee, data, actor=actor, status=LeaveStatus.PENDING)
+    leave.save()
+    record(
+        "leave.request",
+        actor=actor,
+        object_type="leave",
+        object_id=leave.pk,
+        new_value=describe(leave),
+    )
+    _after_commit(leave, "request", actor)
+    return leave
+
+
+def _add_absence(leave: LeaveRequest, *, actor) -> list[str]:
+    """Absence « Congé » au planning pour un intervenant ; ValidationError si le planning la
+    refuse (chevauchement) ou si le compte est désactivé."""
+    if not is_field(leave.employee):
+        return []
+    if not leave.employee.is_active:
+        raise ValidationError(INACTIVE)
+    added = absences.add_absence(
+        worker=leave.employee,
+        start_date=leave.start_date,
+        end_date=leave.end_date,
+        period=leave.period,
+        reason=AbsenceReason.CONGE,
+        actor=actor,
+    )
+    leave.absence = added.absence
+    return added.alerts
+
+
+@transaction.atomic
+def add_leave(employee, data: dict, *, actor) -> Outcome:
+    """Saisie directe par la Direction (FR-009) : acceptée d'emblée, absence au planning."""
+    check_direction(actor)
+    check_dates(data["start_date"], data["end_date"])
+    employee = _lock_and_check_overlap(employee, data["start_date"], data["end_date"])
+    leave = _new(employee, data, actor=actor, status=LeaveStatus.ACCEPTED)
+    alerts = _add_absence(leave, actor=actor)
+    leave.save()
+    record(
+        "leave.add", actor=actor, object_type="leave", object_id=leave.pk, new_value=describe(leave)
+    )
+    _after_commit(leave, "add", actor)
+    return Outcome(leave, alerts)
+
+
+def _locked(leave_id: int, **filters) -> LeaveRequest:
+    """La demande sous verrou (LeaveRequest.DoesNotExist si elle n'existe pas)."""
+    return (
+        LeaveRequest.objects.select_for_update(of=("self",))
+        .select_related("employee")
+        .get(pk=leave_id, **filters)
+    )
+
+
+def _decide(leave: LeaveRequest, status: str, *, actor, note: str = "") -> None:
+    leave.status = status
+    leave.decided_by, leave.decided_at = actor, timezone.now()
+    if note:
+        leave.decision_note = note
+    leave.save()
+
+
+@transaction.atomic
+def accept(leave_id: int, *, actor) -> Outcome:
+    """Accepte une demande en attente ; ValidationError si le planning refuse l'absence (la
+    demande reste en attente) ou si elle est déjà décidée (FR-010, FR-011)."""
+    check_direction(actor)
+    leave = _locked(leave_id)
+    if leave.status != LeaveStatus.PENDING:
+        raise ValidationError(ALREADY_DECIDED)
+    alerts = _add_absence(leave, actor=actor)
+    _decide(leave, LeaveStatus.ACCEPTED, actor=actor)
+    record(
+        "leave.accept",
+        actor=actor,
+        object_type="leave",
+        object_id=leave.pk,
+        new_value=describe(leave),
+    )
+    _after_commit(leave, "accept", actor)
+    return Outcome(leave, alerts)
+
+
+@transaction.atomic
+def refuse(leave_id: int, *, actor, note: str = "") -> LeaveRequest:
+    """Refuse une demande en attente, avec un motif facultatif (jamais au journal)."""
+    check_direction(actor)
+    leave = _locked(leave_id)
+    if leave.status != LeaveStatus.PENDING:
+        raise ValidationError(ALREADY_DECIDED)
+    _decide(leave, LeaveStatus.REFUSED, actor=actor, note=note.strip()[:200])
+    record(
+        "leave.refuse",
+        actor=actor,
+        object_type="leave",
+        object_id=leave.pk,
+        new_value=describe(leave),
+    )
+    _after_commit(leave, "refuse", actor)
+    return leave
+
+
+@transaction.atomic
+def cancel(leave_id: int, *, actor) -> LeaveRequest:
+    """L'employé annule sa demande en attente ; celle d'un autre : DoesNotExist (404)."""
+    if not (actor is not None and actor.is_authenticated and actor.is_active):
+        raise PermissionDenied
+    leave = _locked(leave_id, employee=actor)
+    if leave.status != LeaveStatus.PENDING:
+        raise ValidationError(ALREADY_DECIDED)
+    _decide(leave, LeaveStatus.CANCELLED, actor=actor)
+    record(
+        "leave.cancel",
+        actor=actor,
+        object_type="leave",
+        object_id=leave.pk,
+        new_value=describe(leave),
+    )
+    _after_commit(leave, "cancel", actor)
+    return leave
+
+
+@transaction.atomic
+def withdraw(leave_id: int, *, actor) -> LeaveRequest:
+    """Retire un congé accepté (FR-009) ; son absence quitte le planning si elle y est encore.
+
+    L'état change d'abord : la garde du planning laisse alors retirer l'absence."""
+    check_direction(actor)
+    leave = _locked(leave_id)
+    if leave.status != LeaveStatus.ACCEPTED:
+        raise ValidationError(NOT_ACCEPTED)
+    _decide(leave, LeaveStatus.WITHDRAWN, actor=actor)
+    if leave.absence_id:
+        absences.remove_absence(leave.absence_id, actor=actor)
+    record(
+        "leave.withdraw",
+        actor=actor,
+        object_type="leave",
+        object_id=leave.pk,
+        new_value=describe(leave),
+    )
+    _after_commit(leave, "withdraw", actor)
+    return leave
+
+
+@transaction.atomic
+def save_entitlement(employee, year: int, days, carryover, *, actor) -> bool:
+    """Droit annuel et report d'une année (FR-017) ; faux si rien n'a changé. Le compte est
+    verrouillé : deux saisies simultanées de la même année ne créent pas deux lignes."""
+    check_direction(actor)
+    employee = get_user_model().objects.select_for_update().get(pk=employee.pk)
+    row = LeaveEntitlement.objects.filter(employee=employee, year=year).first()
+    if row is not None and row.days == days and row.carryover == carryover:
+        return False
+    old = f"{row.days}/{row.carryover}" if row is not None else ""
+    row = row or LeaveEntitlement(employee=employee, year=year)
+    row.days, row.carryover, row.updated_by = days, carryover, actor
+    row.full_clean()
+    row.save()
+    record(
+        "leave.entitlement",
+        actor=actor,
+        object_type="account",
+        object_id=employee.pk,
+        field=str(year),
+        old_value=old,
+        new_value=f"{days}/{carryover}",
+    )
+    return True
+
+
+def removal_guard(absence) -> None:
+    """Garde inscrite au planning : l'absence d'un congé accepté se retire par le congé."""
+    if LeaveRequest.objects.filter(absence_id=absence.pk, status=LeaveStatus.ACCEPTED).exists():
+        raise ValidationError(LINKED)
+
+
+def upcoming(today: date, *, days: int = 60):
+    """Congés acceptés en cours ou à venir dans les ``days`` prochains jours (page du bureau)."""
+    return (
+        LeaveRequest.objects.filter(
+            status=LeaveStatus.ACCEPTED,
+            end_date__gte=today,
+            start_date__lte=today + timedelta(days=days),
+        )
+        .select_related("employee")
+        .order_by("start_date", "employee__last_name", "employee__first_name", "pk")
+    )
+
+
+def pending():
+    """Demandes à décider, les plus proches d'abord."""
+    return (
+        LeaveRequest.objects.filter(status=LeaveStatus.PENDING)
+        .select_related("employee")
+        .order_by("start_date", "created_at", "pk")
+    )

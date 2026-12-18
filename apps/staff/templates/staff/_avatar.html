@@ -1,0 +1,1 @@
+{% load shell %}{# Photo de la fiche (vue protégée), sinon les initiales ; décorative : le nom suit toujours. #}<span class="person-avatar{% if url %} emp-avatar--photo{% endif %}" aria-hidden="true">{% if url %}<img class="emp-photo" src="{{ url }}" alt="" width="64" height="64">{% else %}{{ person|initials }}{% endif %}</span>

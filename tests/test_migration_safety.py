@@ -18,6 +18,7 @@ from django.db import migrations, models
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
 
+from apps.core.migration_operations import CreateRowsForEach
 from apps.core.migration_safety import migration_problems, narrowing, project_apps
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -162,6 +163,47 @@ def test_fields_of_a_model_created_in_the_same_migration_are_accepted():
         )
         == []
     )
+
+
+class _HomeMadeOperation(migrations.operations.base.Operation):
+    """Opération écrite pour un projet : le contrôle ne sait pas ce qu'elle fait à la base."""
+
+    def state_forwards(self, app_label, state):
+        pass
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        pass
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        pass
+
+    def describe(self):
+        return "Opération maison"
+
+
+def _card():
+    return migrations.CreateModel(
+        "Card",
+        [("user", models.OneToOneField("accounts.user", models.CASCADE, primary_key=True))],
+    )
+
+
+def test_rows_may_fill_a_table_created_in_the_same_migration():
+    """Lot F4 : une fiche par compte existant, dans la table neuve de la même migration."""
+    operation = CreateRowsForEach(model_name="Card", source="accounts.User", link="user")
+    assert _check(_card(), operation) == []
+
+
+def test_rows_may_not_fill_a_table_the_old_code_already_uses():
+    problems = _check(CreateRowsForEach(model_name="User", source="accounts.User", link="id"))
+    assert len(problems) == 1
+    assert "remplit une table que cette migration ne crée pas" in problems[0]
+
+
+def test_an_operation_unknown_to_the_check_is_refused():
+    problems = _check(_card(), _HomeMadeOperation())
+    assert len(problems) == 1
+    assert "Opération maison (opération inconnue de ce contrôle)" in problems[0]
 
 
 def test_approval_file_format():

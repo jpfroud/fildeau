@@ -1,0 +1,2 @@
+{# Avis du lot F4 (spec 010, FR-015) : tant que la Direction n'a pas choisi le canton, les jours fériés ne sont pas connus ; le planning ne les marque pas « Fermé » et ne dit « Disponible » pour personne. #}
+<p class="notice">Jours fériés pas encore réglés : ils ne sont pas marqués « Fermé » et « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'staff:holidays' %}">Choisir le canton</a>{% else %}La Direction choisit le canton dans « Paramètres ».{% endif %}</p>

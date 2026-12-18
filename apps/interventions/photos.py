@@ -242,8 +242,11 @@ def decoding_turn(name: str) -> Iterator[None]:
         DECODING.release()
 
 
-def reduce(uploaded) -> ReducedPhoto:
-    """Photo contrôlée puis réduite, ou ValidationError en français simple."""
+def reduce(uploaded, *, longest_side: int = LONGEST_SIDE) -> ReducedPhoto:
+    """Photo contrôlée puis réduite, ou ValidationError en français simple.
+
+    ``longest_side`` : grand côté au plus (2048 px pour le terrain ; la photo d'une fiche
+    d'employé est plus petite, lot F4) ; mêmes contrôles et même garde dans les deux cas."""
     checked = check(uploaded)
     name = f"{PurePosixPath(checked.original_name).stem}.jpg"
     buffer = io.BytesIO()
@@ -253,13 +256,13 @@ def reduce(uploaded) -> ReducedPhoto:
             with Image.open(uploaded, formats=list(IMAGES)) as image:
                 profile = image.info.get("icc_profile")
                 # JPEG : décodé directement à une taille proche de la cible (moins de mémoire).
-                image.draft("RGB", (LONGEST_SIDE, LONGEST_SIDE))
+                image.draft("RGB", (longest_side, longest_side))
                 if image.width * image.height > MAX_FULL_DECODE_PIXELS:
                     # JPEG très allongé : draft() ne le réduit pas, il serait décodé en entier.
                     raise _too_large_jpeg(checked.original_name)
                 # Réduite d'abord, tournée ensuite : le cadre est carré, le résultat est le
                 # même, et seule l'image réduite est copiée.
-                image.thumbnail((LONGEST_SIDE, LONGEST_SIDE), Image.Resampling.LANCZOS)
+                image.thumbnail((longest_side, longest_side), Image.Resampling.LANCZOS)
                 upright = ImageOps.exif_transpose(image)
                 flat = _on_white(upright)
                 # Nouvelle image sans les informations de l'originale (EXIF, GPS, XMP…).

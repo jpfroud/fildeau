@@ -84,8 +84,8 @@
 
 ## Phase 8: Téléphone après C2, accueil
 
-- [ ] T026 Après la fusion de C2 (`origin/main`) : `field/visit.html` ajusté à la structure s1-09 (fait à la fusion de C2 : sections, vignettes et corbeille, « Modifier » et matériel avec retour au rapport ; `field/end.html` retiré ; restent le réglage fin et les planches, PR suivante), retouches de la fiche, des photos, du compte rendu et des messages de retrait dans les gabarits de C2, `field/end.html` retiré ; planches à côté de s1-09 et s1-08 (outillage du look, hors du dépôt) ; C2 en retard : une question à la session principale (revue T18)
-- [ ] T027 Accueil au téléphone (D-119) : blocs produits côté serveur selon le rôle ; tests négatifs du technicien (aucun bloc du bureau)
+- [x] T026 Après la fusion de C2 (`origin/main`) : `field/visit.html` ajusté à la structure s1-09 (fait à la fusion de C2 : sections, vignettes et corbeille, « Modifier » et matériel avec retour au rapport ; `field/end.html` retiré ; réglage fin et planches dans la PR suivante, 18.12.2026 : heures en carte, issue discrète tant qu'elle n'est pas choisie, vignette devant le nom des photos, écran de signature sans menu ni lien vers d'autres pages, TM-019), retouches de la fiche, des photos, du compte rendu et des messages de retrait dans les gabarits de C2, `field/end.html` retiré ; planches à côté de s1-09 et s1-08 (outillage du look, hors du dépôt) ; C2 en retard : une question à la session principale (revue T18)
+- [x] T027 Accueil au téléphone (D-119) : blocs produits côté serveur selon le rôle ; tests négatifs du technicien (aucun bloc du bureau) ; fait dans la PR suivante (18.12.2026) : `tests/interventions/test_home_phone.py`, `tests/e2e/test_home_phone.py` (spécification 007, US5)
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 

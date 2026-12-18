@@ -67,6 +67,7 @@ STAFF_LINKS = {
         "staff:closure_add",
         "staff:closure_remove",
         "staff:holidays",
+        "staff:list",  # « Employés » de l'« Accès rapide » du téléphone (D-119), comme le menu
         "staff:my_leave",
         "staff:my_leave_cancel",
         "staff:my_leave_new",

@@ -154,3 +154,35 @@ def section_of(match) -> str:
         if name.startswith(prefix):
             return section
     return ""
+
+
+@dataclass(frozen=True)
+class Quick:
+    view: str
+    label: str
+    icon: str
+    policy: str
+
+
+# « Accès rapide » de l'accueil du téléphone (D-119, FR-040) : les rubriques du menu, dans son
+# ordre, chacune avec la politique d'accès de sa page. Seules celles que le rôle peut ouvrir sont
+# produites : un technicien n'y voit ni bons régie, ni employés, ni géolocalisation, ni tableaux
+# (FR-042) ; les tests ouvrent chaque lien avec le rôle qui le voit. Les traits d'union
+# conditionnels (\u00ad) coupent les mots longs dans les tuiles étroites, comme la maquette (s1-17).
+QUICK = (
+    Quick("intake:inbox", "Bons régie / Demandes", "i-clipboard", "office"),
+    Quick("billing:tracking", "Inter\u00adventions", "i-wrench", "office"),
+    Quick("soon:chantiers", "Chantiers", "i-helmet", "authenticated"),
+    Quick("planning:month", "Planning", "i-calendar", "office"),
+    Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
+    Quick("staff:list", "Employés", "i-users", "office"),
+    Quick("soon:geolocalisation", "Géo\u00adlocalisation", "i-pin", "office"),
+    Quick("soon:discussions", "Groupes de discussion", "i-chat", "authenticated"),
+    Quick("soon:tableaux", "Tableaux", "i-chart", "office"),
+    Quick("site_settings", "Paramètres", "i-gear", "direction"),
+)
+
+
+def quick_links(user) -> list[Quick]:
+    """Rubriques de l'« Accès rapide » que ce compte peut ouvrir, dans l'ordre du menu."""
+    return [link for link in QUICK if user.allows(link.policy)]

@@ -27,7 +27,8 @@
       <ul class="attachments">
         {% for photo, removable in photos %}
           <li>
-            <a class="name" href="{% url 'attachments:serve' photo.pk %}">{{ photo.original_name }}</a>
+            {# Vignette comme sur le rapport (s1-09, T026) ; le nom du fichier nomme le lien. #}
+            <a class="name photo-name" href="{% url 'attachments:serve' photo.pk %}">{% if photo.has_thumbnail %}<img class="photo-row-img" src="{% url 'attachments:thumb' photo.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"> {% endif %}<span>{{ photo.original_name }}</span></a>
             <span class="hint">{% if photo.label %}{{ photo.get_label_display }} · {% endif %}ajoutée par {{ photo.uploaded_by.display_name }} · {{ photo.size|filesizeformat }}</span>
             {% url 'field:photo_label' intervention.number photo.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url %}
             {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=photo.original_name %}{% endif %}

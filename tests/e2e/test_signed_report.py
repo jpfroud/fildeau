@@ -22,6 +22,8 @@ REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
 LANDSCAPE = {"width": PHONE["height"], "height": PHONE["width"]}
 SIGNER = "Camille Exemple"
 SEND = "Terminer et envoyer le rapport"
+# Masqués dès « Le client signe » (TM-019, D-194).
+SIGNING_HIDDEN = (".menu-button", ".tabbar", ".field-head .back", ".report-edit")
 
 
 def _line(page: Page, start: str):
@@ -134,13 +136,23 @@ def test_the_client_signs_with_a_finger(new_context):
     phone.get_by_label("Intervention terminée", exact=True).check()
     expect(phone.locator(".outcome-line")).to_have_text("Travaux terminés", use_inner_text=True)
 
+    for shown in SIGNING_HIDDEN:  # là avant la signature
+        expect(phone.locator(shown)).to_be_visible()
     assert _sign(phone) == 0  # le doigt trace, la page ne défile pas
     expect(phone.get_by_label("Le client signe", exact=True)).to_be_checked()
+    # Téléphone tendu au client (TM-019, D-194) : ni menu, ni onglets, ni retour, ni modification.
+    for hidden in SIGNING_HIDDEN:
+        expect(phone.locator(hidden)).to_be_hidden()
+    inert = phone.locator("a.brand").evaluate("link => getComputedStyle(link).pointerEvents")
+    assert inert == "none"  # le logo ne mène plus à l'accueil
     assert len(_strokes(phone)) == 1 and len(_strokes(phone)[0]) >= 10
     assert _ink(phone) > 0
 
     phone.get_by_role("button", name=SEND).click()
     expect(phone.get_by_text("Écrivez le nom de la personne qui signe.")).to_be_visible()
+    # La zone revenue redémarre sur « htmx:load », que HTMX déclenche après son délai de
+    # stabilisation (20 ms) : attendre qu'elle soit prête, puis regarder les traits redessinés.
+    expect(phone.locator("[data-signature]")).to_have_attribute("data-signature-ready", "")
     assert len(_strokes(phone)) == 1 and _ink(phone) > 0  # page revenue : traits redessinés
     _sign(phone, shift=0.4)
     assert len(_strokes(phone)) == 2
@@ -179,6 +191,7 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label("Intervention terminée", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
     expect(phone.locator(".signature-pad")).to_be_hidden()
+    expect(phone.locator(".tabbar")).to_be_visible()  # menu masqué pour la seule signature
     phone.get_by_label(_label("Remarque (facultative)")).fill("Avis laissé dans la boîte")
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")

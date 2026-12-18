@@ -117,7 +117,8 @@ def test_the_page_shows_the_summary_the_choices_and_one_button(field, planned, t
         assert f'name="proof" value="{value}"' in page
     assert re.search(r'<div class="signature-pad[^"]*" data-signature hidden>', page)
     assert 'aria-label="Zone de signature du client"' in page
-    assert "<noscript>" in page and "core/signature.js" in page
+    assert "core/signature.js" in page
+    assert re.search(r"<noscript><p[^>]*>La signature au doigt demande JavaScript", page)
     form = re.search(r'<form[^>]*class="visit-form".*?</form>', page, re.S).group(0)
     assert form.count('type="submit"') == 1
     assert "Terminer et envoyer le rapport" in form

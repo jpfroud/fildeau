@@ -109,7 +109,7 @@
       <div class="proof-signature">
         {# Sans script, la zone reste cachée : les deux mentions restent possibles (FR-032). #}
         <div class="signature-pad{% if form.strokes.errors %} is-invalid{% endif %}" data-signature hidden>
-          <canvas class="signature-canvas" aria-label="Zone de signature du client" aria-describedby="signature-consigne"></canvas>
+          <canvas class="signature-canvas" role="img" aria-label="Zone de signature du client" aria-describedby="signature-consigne"></canvas>
           <button type="button" class="signature-clear i-trash" data-signature-clear><span class="visually-hidden">Effacer la signature</span></button>
         </div>
         <p id="signature-consigne" class="hint">Le client signe dans le cadre, au doigt. Sinon : « Client absent » ou « Refus de signer ».</p>

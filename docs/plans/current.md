@@ -392,14 +392,21 @@ Lot du programme complet, mené en parallèle du look et de T2, dans sa propre s
 - **Motifs « À poursuivre »** (D-151, [F160], [F162]) : description obligatoire pour « Pièce manquante » ; raison obligatoire pour « Accès impossible » (occupant absent, clé non disponible, accès refusé, autre raison) ; photo facultative pour chaque motif, à côté du motif au bureau, dans « À reprogrammer », au planning et au terrain. Migration `interventions` 0007, compatible avec la version en service.
 - **`HEAD`** (D-152) : 200 sur les pages publiques, sans contenu (vérifié sur gunicorn) ; même réponse que `GET` partout, sauf les exports (405).
 - **Logo absent** (D-153) : le nom de l'entreprise à sa place ; l'aperçu du logo et « Retirer le logo » réapparaissent dans « Réglages » (masqués depuis le look). **Icône d'onglet** (D-154). **Index du journal** (D-155, migration `core` 0004). **48 plages d'heures au plus** par personne et par jour (D-156). **Logo du rapport** décodé dans le tour des photos (D-157).
-- **Limite de mémoire de la base** (D-158, `deploy/compose.yaml`) : à mettre en service (« Reste »).
+- **Limite de mémoire de la base** (D-158, `deploy/compose.yaml`) : en service depuis le 18.12.2026 (relevé ci-dessous).
 - **Accueil au téléphone (D-119)** : pas fait. Consigne : seulement après la fusion de la partie C2 du look (écrans du téléphone) ; au 18.12.2026, la partie B2 (écrans du bureau, PR 26) vient d'être fusionnée et C2 n'est pas faite. À faire dès la fusion de C2, dans ce look, avec la structure de la maquette s1-07.
 - **Retours du premier usage (T092)** : aucun (le client ne teste pas de version intermédiaire, stratégie du 18.12.2026).
 - **Reste** :
-  - après la fusion, **hors des heures de travail** (en semaine avant 7 h ou après 19 h, heure suisse, ou le week-end ; D-071) : étape `files` (« Fichiers du serveur » du runbook), puis `sudo -iu deploy /srv/fildeau/bin/fildeau compose up --detach db`, qui recrée la base avec sa limite (coupure de quelques secondes ; l'application se reconnecte seule) ; contrôle : `sudo docker stats --no-stream fildeau-db-1` montre une limite de 1 GiB, puis `/healthz` répond ;
+  - limite de mémoire de la base : faite le 18.12.2026 (relevé ci-dessous) ;
   - accueil au téléphone (D-119), après la partie C2 du look ;
   - à essayer sur un vrai iPhone à la recette (lot R) : photo HEIC de la galerie et de l'appareil photo, temps d'envoi ;
   - relevé du déploiement de la PR du lot, au début du lot suivant.
+- **Fusion et mise en ligne** : PR 28 fusionnée le 18.12.2026 à 18 h 54 (`108775b`), avec la PR 29 ; déploiement de `108775b` réussi à 18 h 59.
+- **Relevé de la limite de mémoire de la base** (D-158 ; vendredi 18.12.2026, 19 h 20 à 19 h 21, heure suisse, hors des heures de travail, D-071 ; par la session principale) :
+  - sauvegarde vérifiée avant : `fildeau backup --tag avant-intervention` → `RESULT backup ok b2748cc3677d17b03246ed408ac2009c5812291a4658563536993b4341f873e1 offsite=ok` ;
+  - étape `files` depuis `main` à `108775b` : seul `/srv/fildeau/deploy/compose.yaml` installé ; `RESULT files ok 108775b9fb6e8d68ec5100fc5c0ba2535f11ff37`. Elle relance `fildeau-watch` : la ligne « échec (code 143) : interrompu par un signal d'arrêt » / `RESULT watch failed step=watch` de 19 h 21 min 08 s est cet arrêt demandé, sans signal d'échec envoyé (pas d'alerte) ; « application joignable » à 19 h 21 min 09 s ;
+  - `fildeau compose up --detach db` à 19 h 21 min 21 s : base recréée, « healthy » à 19 h 21 min 28 s (environ 7 s de coupure) ; `docker stats` : 24 Mo / 1 GiB ; `HostConfig.Memory` = 1073741824 ;
+  - contrôles : `/healthz` 200, version `108775b` ; aucune erreur dans le journal de l'application depuis 19 h 20 ;
+  - le service `app` (variable `DJANGO_SECRET_KEY_FALLBACKS`, D-161) prendra le nouveau `compose.yaml` au prochain déploiement, sans interruption.
 - **Suite repérée hors du lot** : « Nouvel occupant » (`directory/occupant_form.html`) affiche « Occupant actuel : , depuis le . » au lieu de l'occupant : la variable `current` du gabarit de base masque celle de la vue (même cause que pour « Réglages », corrigé ici seulement pour « Réglages »). Correction : renommer la variable du gabarit de base (look) ou celle de la vue.
 - **Tests** : section « État des tests et CI ».
 

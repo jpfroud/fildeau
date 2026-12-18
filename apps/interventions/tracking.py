@@ -27,7 +27,16 @@ UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
 
-COLUMNS = ("Numéro", "Date", "Demandeur", "Adresse et lieu", "État", "Référence de facture")
+# « Objet » : le titre de l'intervention (F1, FR-002, FR-029), neutralisé dans les exports.
+COLUMNS = (
+    "Numéro",
+    "Date",
+    "Objet",
+    "Demandeur",
+    "Adresse et lieu",
+    "État",
+    "Référence de facture",
+)
 
 # Date de l'intervention : premier jour du rendez-vous, sinon jour de réception à Zurich.
 INTERVENTION_DATE = Coalesce("appointment_start_date", TruncDate("created_at"))
@@ -145,6 +154,7 @@ def row(intervention) -> tuple[str, ...]:
     return (
         intervention.number,
         f"{intervention.intervention_date:%d.%m.%Y}",
+        intervention.title,
         intervention.requester.name,
         f"{location.building}\n{location.place}",
         intervention.get_status_display(),

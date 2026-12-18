@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Rapport · Intervention {{ intervention.number }}{% endblock %}
+{% block content %}
+  {# Rapport d'intervention (F1, D-194) comme la maquette (s1-09, D-148) : récapitulatif pour le client, travaux effectués, photos en vignettes avec la corbeille des siennes, matériel utilisé, puis l'issue, la preuve et un seul bouton. « Modifier », les photos et le matériel ramènent ici (« retour »). Pour dicter, le micro du clavier du téléphone. Réglage fin à la maquette : T026. #}
+  <div class="page-head field-head">
+    {% include "interventions/field/_back.html" %}
+    <h1 class="i-report">Rapport d'intervention</h1>
+  </div>
+
+  {% if form.errors %}
+    <div class="errors" role="alert">
+      {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% else %}<p>Rien n'est enregistré : corrigez les éléments signalés.</p>{% endif %}
+      {% for error in form.token.errors %}<p>{{ error }}</p>{% endfor %}
+      {% for error in form.shown.errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+  {% if form.sent_files and form.errors %}
+    <p class="notice">Choisissez à nouveau votre photo : le navigateur ne la garde pas quand la page revient avec une erreur.</p>
+  {% endif %}
+
+  {# Les corbeilles des photos sont des formulaires : le récapitulatif reste hors du formulaire du rapport (pas de formulaire dans un formulaire) ; la ligne d'issue suit le choix par .visit-page (site.css). #}
+  <div class="visit-page">
+    {# Ce que le client voit et atteste (FR-005, FR-006) : ni prix, ni facturation, ni motif. #}
+    <section class="recap-card" aria-labelledby="recapitulatif">
+      <h2 id="recapitulatif" class="visually-hidden">Récapitulatif pour le client</h2>
+      <div class="recap-place i-wrench">
+        <p class="recap-title">{% if summary.title %}{{ summary.title }}{% else %}Intervention {{ summary.number }}{% endif %}</p>
+        <p class="recap-address i-pin">{{ summary.address }}</p>
+        {% if summary.place %}<p class="recap-address">{{ summary.place }}</p>{% endif %}
+        {# Suit l'issue choisie plus bas, sans script (site.css). #}
+        <p class="outcome-line"><span class="outcome-none">Issue à choisir plus bas</span><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>
+      </div>
+      <p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>
+    </section>
+
+    <section aria-labelledby="heures">
+      <div class="card-head">
+        <h2 id="heures" class="card-title i-clock">Heures</h2>
+        <a class="see-all" href="{% url 'field:hours' intervention.number %}">Saisir<span class="visually-hidden"> des heures</span></a>
+      </div>
+      {% if summary.hours %}
+        <ul class="plain-list">{% for row in summary.hours %}<li>{{ row.worker }} · {{ row.label }}</li>{% endfor %}</ul>
+        {% if summary.totals|length > 1 %}
+          <ul class="plain-list visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
+        {% endif %}
+      {% else %}
+        <p>Aucune heure saisie{% if has_visits %} depuis le dernier passage{% endif %}.</p>
+      {% endif %}
+    </section>
+
+    <section class="report-card" aria-labelledby="travaux">
+      <h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>
+      <div class="report-row">
+        <div class="report-box">{% if summary.report %}{{ summary.report|linebreaksbr }}{% else %}<span class="hint">Pas encore de compte rendu.</span>{% endif %}</div>
+        <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin"><span class="visually-hidden">Modifier le compte rendu</span></a>
+      </div>
+    </section>
+
+    <section class="report-card" aria-labelledby="photos-passage">
+      <h2 id="photos-passage" class="card-title i-camera">Photos ({{ summary.photos }})</h2>
+      <ul class="media-tiles">
+        {% for photo, removable in photos %}
+          <li class="thumb-item">
+            {% if photo.has_thumbnail %}
+              <a class="media-tile media-thumb" href="{% url 'attachments:serve' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
+            {% else %}
+              <a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
+            {% endif %}
+            {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove_photo.html" with url=remove_url label=photo.original_name %}{% endif %}
+          </li>
+        {% endfor %}
+        <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}?retour=fin">Ajouter une photo</a></li>
+      </ul>
+    </section>
+
+    <section class="report-plain" aria-labelledby="materiel">
+      <h2 id="materiel">Matériel utilisé</h2>
+      {% if summary.material %}
+        <ul class="rows rows--links">
+          {% for row in summary.material %}<li><a class="row-link" href="{% url 'field:material' intervention.number %}?retour=fin">{{ row.used_label }}<span class="visually-hidden"> : modifier le matériel</span></a></li>{% endfor %}
+        </ul>
+      {% else %}
+        <p>Aucun matériel noté.</p>
+      {% endif %}
+    </section>
+
+    {% if warnings %}
+      <div class="notice" role="note">
+        <ul class="plain-list">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+      </div>
+    {% endif %}
+
+    {# Photo facultative du motif : envoi plus long, comme l'écran des photos (D-151). #}
+    <form method="post" action="{% url 'field:visit' intervention.number %}" enctype="multipart/form-data" class="visit-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>
+      {% csrf_token %}
+      {{ form.token }}{{ form.shown }}{{ form.strokes }}
+
+      <div class="section visit-outcome">
+        <div class="field{% if form.outcome.errors %} has-error{% endif %}">{{ form.outcome.as_field_group }}</div>
+        {# Motif de « À poursuivre » (T1) : montré seulement pour cette issue quand le navigateur sait le faire. #}
+        <div class="continue-fields continue-form">
+          <p class="hint">Il faut revenir : le bureau reprogrammera l'intervention. Le motif n'est pas montré au client.</p>
+          <div class="field{% if form.kind.errors %} has-error{% endif %}">{{ form.kind.as_field_group }}</div>
+          <div class="field continue-access{% if form.access.errors %} has-error{% endif %}">{{ form.access.as_field_group }}</div>
+          <div class="field{% if form.reason.errors %} has-error{% endif %}">{{ form.reason.as_field_group }}</div>
+          <div class="field{% if form.photo.errors %} has-error{% endif %}">{{ form.photo.as_field_group }}</div>
+        </div>
+      </div>
+
+      {# Preuve du client (FR-007, FR-013) : la signature au doigt et le nom, ou l'une des deux mentions. #}
+      <fieldset class="section visit-proof">
+        <legend class="card-title i-user">Signature du client</legend>
+        {{ form.proof.errors }}
+        {{ form.proof }}
+        <div class="proof-signature">
+          {# Sans script, la zone reste cachée : les deux mentions restent possibles (FR-032). #}
+          <div class="signature-pad{% if form.strokes.errors %} is-invalid{% endif %}" data-signature hidden>
+            <canvas class="signature-canvas" role="img" aria-label="Zone de signature du client" aria-describedby="signature-consigne"></canvas>
+            <button type="button" class="signature-clear i-trash" data-signature-clear><span class="visually-hidden">Effacer la signature</span></button>
+          </div>
+          <p id="signature-consigne" class="hint">Le client signe dans le cadre, au doigt. Sinon : « Client absent » ou « Refus de signer ».</p>
+          {{ form.strokes.errors }}
+          <noscript><p class="notice">La signature au doigt demande JavaScript : choisissez « Client absent » ou « Refus de signer ».</p></noscript>
+          <div class="field{% if form.signer_name.errors %} has-error{% endif %}">{{ form.signer_name.as_field_group }}</div>
+        </div>
+        <div class="field proof-remark{% if form.remark.errors %} has-error{% endif %}">{{ form.remark.as_field_group }}</div>
+      </fieldset>
+
+      {% include "interventions/field/_send.html" %}
+      <button type="submit" class="cta i-send">Terminer et envoyer le rapport</button>
+    </form>
+  </div>
+{% endblock %}

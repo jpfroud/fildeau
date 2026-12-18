@@ -88,6 +88,7 @@ TABS = {
         Tab("site_settings", "Entreprise"),
         Tab("working_hours", "Horaires"),
         Tab("staff:holidays", "Jours fériés"),
+        Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
         Tab("intake:mailbox", "Bons régie"),
     ),
 }
@@ -128,6 +129,7 @@ EXACT = {
     "staff:closure_remove": "settings",
 }
 PREFIXES = (
+    ("phrases:", "settings"),
     ("directory:", "requests"),
     ("intake:", "requests"),
     ("interventions:", "interventions"),

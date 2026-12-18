@@ -16,7 +16,7 @@
   <section class="job-card" aria-labelledby="objet">
     <div class="job-title">
       <span class="icon-box i-wrench" aria-hidden="true"></span>
-      <h2 id="objet">{{ intervention.subject|default:intervention.location.place }}</h2>
+      <h2 id="objet">{{ intervention.title|default:intervention.location.place }}</h2>
       {% if intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}
     </div>
     <div class="job-meta">
@@ -77,7 +77,7 @@
       <a class="button secondary" href="{% url 'field:material' intervention.number %}">Matériel</a>
       <a class="button secondary" href="{% url 'field:photos' intervention.number %}">Photos</a>
       <a class="button secondary" href="{% url 'field:report' intervention.number %}">Compte rendu</a>
-      <a class="button secondary" href="{% url 'field:end' intervention.number %}">Fin de l'intervention</a>
+      <a class="button secondary" href="{% url 'field:visit' intervention.number %}">Rapport d'intervention</a>
     </nav>
   {% endif %}
 
@@ -112,6 +112,18 @@
       <p>Pas encore de compte rendu.</p>
     {% endif %}
   </section>
+
+  {% if visits %}
+    {# Passages signés (F1, FR-010) : l'issue et la preuve, jamais l'image de la signature. #}
+    <section aria-labelledby="passages">
+      <h2 id="passages">Passages</h2>
+      <ul class="plain-list">
+        {% for visit in visits %}
+          <li>{{ visit.get_outcome_display }} · {% if visit.is_signed %}Signé par {{ visit.signer_name }} le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% else %}{{ visit.get_proof_display }}, le {{ visit.recorded_at|date:"d.m.Y à H:i" }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 
   {% if intervention.is_field_open %}
     {# La grande action en bas, au-dessus des onglets, comme dans la maquette (M1). #}

@@ -25,7 +25,7 @@ from apps.interventions.models import (
     TimeEntry,
 )
 from apps.interventions.planning import Appointment
-from tests import factories, files
+from tests import factories, field_ends, files
 
 pytestmark = pytest.mark.django_db
 
@@ -425,7 +425,7 @@ def test_stale_version_changes_nothing(completed, bureau, direction):
 
 def test_a_field_change_makes_the_office_form_stale(planned, bureau, technicien):
     seen = planned.version
-    fieldwork.finish(planned, actor=technicien, token=uuid.uuid4())
+    field_ends.finish(planned, actor=technicien, token=uuid.uuid4())
     with pytest.raises(services.StaleVersionError):
         _apply(planned, billing.CANCEL, bureau, version=seen, reason="Doublon")
     assert _state(planned)[0] == Status.TERMINEE

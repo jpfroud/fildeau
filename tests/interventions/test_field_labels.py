@@ -1,10 +1,15 @@
-"""Libellés des écrans du téléphone (partie C2 du look, D-146 et D-148) : objet court tiré de la
-description, nature « Dépannage » et pastille « À réaliser » ; jamais un statut de facturation."""
+"""Libellés des écrans du téléphone (partie C2 du look, D-146 et D-148) : titre tiré de la
+description quand l'objet est vide (règle commune ``text.headline``, D-190), nature « Dépannage »
+et pastille « À réaliser » ; jamais un statut de facturation."""
 
 import pytest
 
 from apps.interventions import planning
-from apps.interventions.models import Intervention, Status, short_subject
+from apps.interventions.models import Intervention, Status
+from apps.interventions.text import headline
+
+# Longueur des cas écrits pour C2 ; la même règle vaut à toute longueur (titre : 80 signes).
+SHORT = 60
 
 
 @pytest.mark.parametrize(
@@ -32,11 +37,11 @@ from apps.interventions.models import Intervention, Status, short_subject
     ],
 )
 def test_short_subject(description, subject):
-    assert short_subject(description) == subject
+    assert headline(description, SHORT) == subject
 
 
 def test_subject_never_exceeds_sixty_signs_and_an_ellipsis():
-    subject = short_subject("mot " * 40)
+    subject = headline("mot " * 40, SHORT)
     assert len(subject) <= 61
     assert subject.endswith("mot…")
 

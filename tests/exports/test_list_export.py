@@ -183,11 +183,11 @@ def test_without_filters_the_file_follows_the_default_state(office, world, url, 
 def test_a_formula_typed_in_a_name_or_an_address_stays_text(office, world):
     filters = {"etat": "terminee", "q": world["urgent"]}
     screen = _screen(office, filters)
-    assert screen[0][2] == '=HYPERLINK("https://exemple.invalid";"clic")'
-    assert screen[0][3].startswith("@SUM(A1) ")
+    assert screen[0][3] == '=HYPERLINK("https://exemple.invalid";"clic")'
+    assert screen[0][4].startswith("@SUM(A1) ")
     for row in (_xlsx(office.get(XLSX, filters))[1], _csv(office.get(CSV, filters))[1]):
-        assert row[2] == "'" + screen[0][2]
         assert row[3] == "'" + screen[0][3]
+        assert row[4] == "'" + screen[0][4]
     sheet = load_workbook(io.BytesIO(office.get(XLSX, filters).content)).active
     assert all(cell.data_type != "f" for row in sheet.iter_rows() for cell in row)
 

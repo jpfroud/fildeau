@@ -25,23 +25,22 @@ from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
 
-from . import fieldwork, planning
+from . import attachments, fieldwork, phrases, planning, visits
 from .access import interventions_assigned_to
 from .forms_field import (
     UNITS,
-    EndForm,
     MaterialForm,
     PhotoForm,
     ReportForm,
     StartForm,
     TimeEntryForm,
+    VisitForm,
 )
-from .models import Assignment, AttachmentKind, duration_label
+from .models import Assignment, AttachmentKind
 from .views_planning import with_workers
 
 field = access_policy("field")
 
-FINISH_IDS, CONTINUE_IDS = "fin_%s", "suite_%s"
 ALREADY = "Déjà enregistré : cet envoi était bien arrivé."
 NO_CHANGE = "Aucune modification."
 APPLE_DEVICES = ("iPhone", "iPad", "iPod")
@@ -80,7 +79,7 @@ def _intervention(request, number, *, full=False):
 # Pages où revenir après un envoi, nommées par le champ « retour » : une liste fermée, jamais
 # une adresse reçue (pas de redirection ouverte). Le rapport y ramène ce qu'on y a ouvert :
 # « Modifier », les photos et le matériel (D-148) ; sans le champ, ou fermée, c'est la fiche.
-RETURNS = {"fin": "field:end"}
+RETURNS = {"fin": "field:visit"}
 
 
 def _return_to(request) -> str:
@@ -188,6 +187,10 @@ def detail(request, number):
             "worker", "entered_by"
         ),
         "material": intervention.material_lines.filter(removed_at__isnull=True),
+        # Issue et preuve de chaque passage (FR-010) ; jamais l'image de la signature.
+        "visits": intervention.visits.only(
+            "intervention_id", "recorded_at", "outcome", "proof", "signer_name"
+        ),
         "started_at": _my_start(intervention, request.user),
         "others": [
             a.worker.display_name
@@ -299,6 +302,8 @@ def _removal(request, intervention, remove, message):
     except fieldwork.FieldLockedError as error:
         messages.info(request, error.message)
         return _back(request, intervention, closed=True)
+    except fieldwork.CoveredLineError as error:
+        messages.error(request, error.message)
     else:
         if removed:
             messages.success(request, message)
@@ -407,6 +412,7 @@ def photos(request, number):
                     form.reduce,
                     actor=request.user,
                     token=_token(form),
+                    label=form.cleaned_data.get("label") or "",
                 ),
                 f"{count} photos ajoutées." if count > 1 else "Photo ajoutée.",
             )
@@ -420,8 +426,32 @@ def photos(request, number):
         "photos": [
             (photo, photo.uploaded_by_id == request.user.pk) for photo in _photos(intervention)
         ],
+        "label_choices": list(attachments.LABELS.items()),
     }
     return _form_page(request, "interventions/field/photos.html", context)
+
+
+@field
+@require_POST
+def photo_label(request, number, pk):
+    """Étiquette d'une photo (F1, FR-023) : intervention ouverte, photo visible par le terrain."""
+    intervention = _intervention(request, number)
+    try:
+        changed = fieldwork.set_photo_label(
+            intervention, pk, request.POST.get("label", ""), actor=request.user
+        )
+    except fieldwork.FieldLockedError as error:
+        messages.info(request, error.message)
+        return _back(request, intervention, closed=True)
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    else:
+        if changed:
+            messages.success(request, "Étiquette enregistrée.")
+        else:
+            messages.info(request, NO_CHANGE)
+    url = reverse("field:photos", args=[intervention.number])
+    return HttpResponseClientRedirect(url) if request.htmx else redirect(url)
 
 
 @field
@@ -442,21 +472,29 @@ def photo_remove(request, number, pk):
 @field
 @require_http_methods(["GET", "POST"])
 def report(request, number):
-    """Compte rendu commun : une modification simultanée est montrée, jamais écrasée (D-039)."""
+    """Compte rendu commun : une modification simultanée est montrée, jamais écrasée (D-039).
+
+    Une phrase type (F1, FR-020) : son bouton envoie le formulaire avec ``phrase`` ; la phrase
+    s'ajoute au texte envoyé, sur une nouvelle ligne, puis la même règle enregistre, et l'écran
+    reste ouvert pour la suite. Phrase retirée ou texte trop long : rien n'est enregistré."""
     intervention = _intervention(request, number)
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
     initial = {"text": intervention.report, "base": fieldwork.fingerprint(intervention.report)}
     form = ReportForm(request.POST or None, initial=initial)
     conflict = None
+    phrase = request.POST.get("phrase") if request.method == "POST" else None
     if request.method == "POST":
         if form.is_valid():
             try:
+                text = form.cleaned_data["text"]
+                if phrase is not None:
+                    text = phrases.appended(text, phrase)
                 outcome = fieldwork.save_report(
                     intervention,
                     actor=request.user,
                     token=_token(form),
-                    text=form.cleaned_data["text"],
+                    text=text,
                     base=form.cleaned_data["base"],
                 )
             except fieldwork.FieldLockedError as error:
@@ -464,86 +502,134 @@ def report(request, number):
                 return _back(request, intervention, closed=True)
             except fieldwork.ReportConflictError as error:
                 conflict = error
-                # Le texte saisi reste ; l'empreinte devient celle de la version de l'autre.
+                # Le texte saisi reste (avec la phrase) ; l'empreinte devient celle de l'autre.
                 data = request.POST.copy()
+                data["text"] = text
                 data["base"] = fieldwork.fingerprint(error.current)
                 form = ReportForm(data)
                 form.is_valid()
             except ValidationError as error:
                 form.add_error(None, error)
             else:
+                if phrase is not None:
+                    return _phrase_added(request, intervention, outcome)
                 return _done(request, intervention, outcome, "Compte rendu enregistré.")
         elif not intervention.is_field_open:
             return _closed(request, intervention)
-    context = {"intervention": intervention, "form": form, "conflict": conflict}
+    context = {
+        "intervention": intervention,
+        "form": form,
+        "conflict": conflict,
+        "phrases": phrases.active(),
+    }
     return _form_page(request, "interventions/field/report.html", context)
 
 
-# Fin de l'intervention ----------------------------------------------------------------------
+def _phrase_added(request, intervention, outcome):
+    """Phrase ajoutée et enregistrée : l'écran du compte rendu reste ouvert (FR-020)."""
+    if outcome.replayed:
+        messages.info(request, ALREADY)
+    else:
+        messages.success(request, "Phrase ajoutée au compte rendu.")
+    return redirect("field:report", number=intervention.number)
+
+
+# Fin de l'intervention : le passage signé (F1, US1, D-191 à D-194) -------------------------
+
+
+@field
+@require_http_methods(["GET", "POST"])
+def end(request, number):
+    """Adresse de la V1 : vers « Rapport d'intervention », sans rien enregistrer (R11).
+
+    Une page de la V1 restée ouverte ne termine plus sans preuve : son envoi revient sur le
+    nouvel écran, qui demande l'issue et la preuve. Seul un intervenant affecté y arrive (404).
+    """
+    intervention = _intervention(request, number)
+    url = reverse("field:visit", args=[intervention.number])
+    if request.htmx:
+        return HttpResponseClientRedirect(url)
+    return redirect(url)
 
 
 @field
 @transaction.non_atomic_requests
 @require_http_methods(["GET", "POST"])
-def end(request, number):
-    """Récapitulatif et avertissements, puis « Terminée » ou « À poursuivre » (US4-9, D-151).
+def visit(request, number):
+    """« Rapport d'intervention » : récapitulatif, issue, preuve, puis le passage (FR-004).
 
     Hors de la transaction de la requête, comme les photos (D-065) : la photo facultative de
-    « À poursuivre » se décode verrou rendu ; ``fieldwork`` fait chaque écriture en une
-    transaction et revérifie tout.
+    « À poursuivre » se décode verrou rendu ; ``fieldwork.record_visit`` fait chaque écriture
+    en une transaction et revérifie tout, le récapitulatif compris (D-193).
     """
     intervention = _intervention(request, number)
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
-    # Deux formulaires sur la page : des identifiants distincts pour chacun.
-    finish_form, continue_form = EndForm(auto_id=FINISH_IDS), EndForm(auto_id=CONTINUE_IDS)
+    form = VisitForm()
     if request.method == "POST":
-        finishing = request.POST.get("outcome") == "terminee"
-        form = EndForm(
-            request.POST,
-            request.FILES or None,
-            auto_id=FINISH_IDS if finishing else CONTINUE_IDS,
-        )
+        form = VisitForm(request.POST, request.FILES or None)
         if form.is_valid():
             data = form.cleaned_data
-            if data["outcome"] == "terminee":
-                action = partial(
-                    fieldwork.finish, intervention, actor=request.user, token=_token(form)
-                )
-                message = f"Intervention {intervention.number} terminée."
-            else:
-                action = partial(
-                    fieldwork.to_continue_from,
+            try:
+                outcome = fieldwork.record_visit(
                     intervention,
                     form.reduce,
                     actor=request.user,
                     token=_token(form),
-                    kind=data["kind"],
-                    access=data["access"],
-                    reason=data["reason"],
+                    **{field: data[field] for field in VISIT_FIELDS},
                 )
-                message = f"Intervention {intervention.number} mise « À poursuivre »."
-            response = _write(request, intervention, form, action, message)
-            if response:
-                return response
+            except fieldwork.FieldLockedError as error:
+                messages.info(request, error.message)
+                return _back(request, intervention, closed=True)
+            except fieldwork.SummaryChangedError:
+                pass  # la page revient avec le nouveau récapitulatif (ci-dessous)
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                return _done(request, intervention, outcome, "Rapport envoyé au bureau.")
         elif not intervention.is_field_open:
             return _closed(request, intervention)
-        if finishing:
-            finish_form = form
-        else:
-            continue_form = form
-    minutes = sum(entry.minutes for entry in intervention.time_entries.filter(removed_at=None))
-    # Comme la page des photos : on ne retire que les siennes (corbeille sur la vignette).
-    photos = [(photo, photo.uploaded_by_id == request.user.pk) for photo in _photos(intervention)]
+    if form.is_bound:  # compte rendu et objet d'après l'envoi refusé
+        intervention.refresh_from_db(fields=["report", "subject", "description"])
+    summary, covered = visits.build_summary(intervention)
+    shown = summary.fingerprint()
+    if not form.is_bound:
+        form.initial["shown"] = shown
+    elif form.data.get("shown") != shown:
+        form = _summary_changed(request, shown)
+    tiles = {photo.pk: photo for photo in _photos(intervention).filter(pk__in=covered.photos)}
+    # Comme la page des photos : on ne retire que les siennes (corbeille sur la vignette, C2).
+    shown_photos = [tiles[pk] for pk in covered.photos if pk in tiles]
     context = {
         "intervention": intervention,
         "retour": "",
-        "finish_form": finish_form,
-        "continue_form": continue_form,
+        "form": form,
+        "summary": summary,
+        "photos": [(photo, photo.uploaded_by_id == request.user.pk) for photo in shown_photos],
+        "has_visits": intervention.visits.exists(),
         "warnings": fieldwork.end_warnings(intervention, request.user),
-        "hours_total": duration_label(minutes) if minutes else "Aucune",
-        "material": intervention.material_lines.filter(removed_at__isnull=True),
-        "photos": photos,
-        "photo_count": len(photos),
     }
-    return _form_page(request, "interventions/field/end.html", context)
+    return _form_page(request, "interventions/field/visit.html", context)
+
+
+VISIT_FIELDS = (
+    "shown",
+    "outcome",
+    "proof",
+    "kind",
+    "access",
+    "reason",
+    "signer_name",
+    "remark",
+    "strokes",
+)
+
+
+def _summary_changed(request, shown):
+    """Récapitulatif changé depuis l'affichage (D-193) : les saisies restent, la signature
+    tracée est effacée et le formulaire porte l'empreinte du nouveau récapitulatif."""
+    data = request.POST.copy()
+    data["shown"], data["strokes"] = shown, ""
+    form = VisitForm(data, request.FILES or None)
+    form.add_error(None, fieldwork.SummaryChangedError())
+    return form

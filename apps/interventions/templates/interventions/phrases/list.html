@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load shell %}
+{% block title %}Phrases types{% endblock %}
+{% block content %}
+  <h1 class="page-title i-gear">Phrases types</h1>
+  {# Onglet de la rubrique « Paramètres » du menu (D-144, F1 D-196). #}
+  <div class="list-bar">{% section_tabs %}</div>
+  <p class="hint">Les intervenants ajoutent ces phrases en un toucher au compte rendu, à la fin du texte. {{ max_active }} phrases actives au plus. Une phrase modifiée ou désactivée ne change pas les comptes rendus déjà écrits.</p>
+  <form method="post" class="phrase-add" novalidate>
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="errors" role="alert"><p>La phrase n'est pas ajoutée : corrigez l'élément signalé.</p></div>
+    {% endif %}
+    <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
+    <div class="actions"><button type="submit">Ajouter la phrase</button></div>
+  </form>
+
+  <section aria-labelledby="phrases">
+    <h2 id="phrases">Phrases ({{ active_count }} active{{ active_count|pluralize }} sur {{ max_active }} au plus)</h2>
+    {% if phrases %}
+      <ol class="phrase-list">
+        {% for phrase in phrases %}
+          <li{% if not phrase.active %} class="is-inactive"{% endif %}>
+            <p class="phrase-text">{{ phrase.text }}{% if not phrase.active %} <span class="badge">Désactivée</span>{% endif %}</p>
+            <div class="phrase-actions">
+              <a class="button secondary" href="{% url 'phrases:update' phrase.pk %}">Modifier<span class="visually-hidden"> : {{ phrase.text }}</span></a>
+              {% if not forloop.first %}
+                <form method="post" action="{% url 'phrases:move' phrase.pk %}">{% csrf_token %}<input type="hidden" name="direction" value="up"><button type="submit" class="secondary">Monter<span class="visually-hidden"> : {{ phrase.text }}</span></button></form>
+              {% endif %}
+              {% if not forloop.last %}
+                <form method="post" action="{% url 'phrases:move' phrase.pk %}">{% csrf_token %}<input type="hidden" name="direction" value="down"><button type="submit" class="secondary">Descendre<span class="visually-hidden"> : {{ phrase.text }}</span></button></form>
+              {% endif %}
+              {% if phrase.active %}
+                <form method="post" action="{% url 'phrases:deactivate' phrase.pk %}">{% csrf_token %}<button type="submit" class="secondary">Désactiver<span class="visually-hidden"> : {{ phrase.text }}</span></button></form>
+              {% else %}
+                <form method="post" action="{% url 'phrases:reactivate' phrase.pk %}">{% csrf_token %}<button type="submit" class="secondary">Réactiver<span class="visually-hidden"> : {{ phrase.text }}</span></button></form>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p>Aucune phrase pour l'instant : ajoutez la première ci-dessus.</p>
+    {% endif %}
+  </section>
+{% endblock %}

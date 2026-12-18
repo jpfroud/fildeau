@@ -4,7 +4,8 @@ Fiche : la nature en titre et le numéro en petit, l'objet court, « À réalise
 seulement s'il y en a, la rue puis le lieu exact, les photos en vignettes. Rapport : le
 récapitulatif, « Modifier » qui ramène au rapport (comme les photos et le matériel ouverts
 depuis lui), une corbeille sur ses propres photos, le matériel « × », la place de la
-signature et « Terminer et envoyer le rapport ». Aucun écran du téléphone ne montre de prix
+signature au doigt (F1) et « Terminer et envoyer le rapport ». Aucun écran du téléphone ne
+montre de prix
 ni de facturation, même par la teinte d'un statut (FR-004, D-031).
 """
 
@@ -118,12 +119,15 @@ def test_fiche_shows_field_photos_as_thumbnails(field, bureau, technicien, mine)
 
 
 def test_report_reads_like_the_mockup(field, technicien, mine):
-    Intervention.objects.filter(pk=mine.pk).update(report="Joint changé.")
+    # Le récapitulatif montré au client est titré par l'objet seul (F1, FR-006).
+    Intervention.objects.filter(pk=mine.pk).update(
+        report="Joint changé.", subject="Chasse d'eau bloquée"
+    )
     for quantity, unit, label in (("2", "pce", "Joint"), ("2.5", "m", "Tube cuivre")):
         fieldwork.add_material(
             mine, actor=technicien, token=uuid.uuid4(), quantity=quantity, unit=unit, label=label
         )
-    page = _page(field, _url("end", mine))
+    page = _page(field, _url("visit", mine))
     assert f'<h1 class="i-report">{REPORT_TITLE}</h1>' in page
     assert f'<p class="recap-title">{SUBJECT}</p>' in page
     assert "Travaux effectués" in page
@@ -134,9 +138,10 @@ def test_report_reads_like_the_mockup(field, technicien, mine):
     assert f'href="{material}?retour=fin">Tube cuivre × 2,5 m<span' in page
     assert f'href="{_url("photos", mine)}?retour=fin">Ajouter une photo</a>' in page
     assert "Signature du client" in page
-    assert "le client signera ici" in page
+    assert "Le client signe dans le cadre, au doigt." in page
     assert ">Terminer et envoyer le rapport</button>" in page
-    assert "Mettre « À poursuivre »" in page
+    # « À poursuivre » est l'autre issue du même envoi (F1, D-194).
+    assert 'name="outcome" value="a_poursuivre"' in page
     # Le retour du rapport mène à la fiche.
     assert _back_to(_url("detail", mine)) in page
 
@@ -146,7 +151,7 @@ def test_report_offers_the_trash_on_my_own_photos_only(
 ):
     both = factories.planned(bureau, [technicien, technicien_b], today)
     own, theirs = _photo(both, technicien, "mienne.jpg"), _photo(both, technicien_b, "sienne.jpg")
-    page = _page(field, _url("end", both))
+    page = _page(field, _url("visit", both))
     for photo in (own, theirs):
         assert reverse("attachments:thumb", args=[photo.pk]) in page
     assert _url("photo_remove", both, own.pk) in page
@@ -159,12 +164,12 @@ def test_the_trash_of_the_report_comes_back_to_it(field, technicien, mine):
     first, second = _photo(mine, technicien), _photo(mine, technicien)
     response = field.post(_url("photo_remove", mine, first.pk), {"retour": "fin"})
     assert response.status_code == 302
-    assert response.url == _url("end", mine)
+    assert response.url == _url("visit", mine)
     assert "Photo retirée." in _page(field, response.url)
     response = field.post(
         _url("photo_remove", mine, second.pk), {"retour": "fin"}, HTTP_HX_REQUEST="true"
     )
-    assert response["HX-Redirect"] == _url("end", mine)
+    assert response["HX-Redirect"] == _url("visit", mine)
 
 
 @pytest.mark.parametrize(
@@ -192,7 +197,7 @@ def test_edits_opened_from_the_report_come_back_to_it(field, mine):
     for name in ("report", "photos", "material"):
         page = _page(field, f"{_url(name, mine)}?retour=fin")
         assert '<input type="hidden" name="retour" value="fin">' in page, name
-        assert _back_to(_url("end", mine)) in page, name
+        assert _back_to(_url("visit", mine)) in page, name
     sent = {
         "token": str(uuid.uuid4()),
         "text": "Joint changé.",
@@ -200,10 +205,10 @@ def test_edits_opened_from_the_report_come_back_to_it(field, mine):
         "retour": "fin",
     }
     response = field.post(_url("report", mine), sent)
-    assert response.url == _url("end", mine)
+    assert response.url == _url("visit", mine)
     sent = {"token": str(uuid.uuid4()), "quantity": "1", "unit": "pce", "label": "Joint"}
     response = field.post(_url("material", mine), {**sent, "retour": "fin"})
-    assert response.url == _url("end", mine)
+    assert response.url == _url("visit", mine)
     # Ouvert depuis la fiche : retour à la fiche, comme avant.
     sent["token"] = str(uuid.uuid4())
     assert field.post(_url("material", mine), sent).url == _url("detail", mine)
@@ -226,7 +231,7 @@ def test_no_phone_screen_shows_billing(field, mine, status):
     urls = [home, f"{home}?vue=a-venir", reverse("field:planning"), reverse("field:week")]
     urls.append(_url("detail", mine))
     if status in ("planifiee", "en_cours"):
-        urls += [_url(name, mine) for name in ("end", "report", "photos", "material", "hours")]
+        urls += [_url(name, mine) for name in ("visit", "report", "photos", "material", "hours")]
     for url in urls:
         page = _page(field, url)
         for text in BILLING:

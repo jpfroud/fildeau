@@ -185,12 +185,16 @@ def test_xlsx_has_the_headers_then_the_rows_with_real_dates():
 
 
 def test_xlsx_is_ready_to_read_and_sort():
-    _, sheet = _sheet(spreadsheet.xlsx_bytes(COLUMNS, ROWS))
+    # Les colonnes de la vue de suivi depuis F1 : l'objet après la date (FR-029).
+    columns = (*COLUMNS[:2], "Objet", *COLUMNS[2:])
+    rows = [(*row[:2], "Fuite sous l'évier", *row[2:]) for row in ROWS]
+    _, sheet = _sheet(spreadsheet.xlsx_bytes(columns, rows))
     assert all(cell.font.bold for cell in sheet[1])
     assert sheet.freeze_panes == "A2"
-    assert sheet.auto_filter.ref == "A1:F3"
-    assert sheet["D2"].alignment.wrap_text
-    assert sheet.column_dimensions["D"].width >= 40
+    assert sheet.auto_filter.ref == "A1:G3"
+    assert sheet["E2"].alignment.wrap_text
+    assert sheet.column_dimensions["E"].width >= 40
+    assert sheet.column_dimensions["C"].width >= 32
 
 
 def test_xlsx_never_holds_a_formula():

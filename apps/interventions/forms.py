@@ -13,7 +13,8 @@ from apps.directory.forms import clean_postal_code
 from apps.directory.models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
 from . import attachments
-from .models import AttachmentKind, ContactRole, Priority
+from .models import MAX_SUBJECT, AttachmentKind, ContactRole, Priority
+from .text import squeeze
 
 KIND_CHOICES = [("", "Choisir…"), *RequesterKind.choices]
 GONE = "{} n'est plus dans le répertoire : recherchez-le à nouveau."
@@ -44,6 +45,17 @@ class RequestForm(forms.Form):
         choices=ContactRole.choices,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
     )
+    # Objet facultatif (F1, D-190, FR-001) : le titre de l'intervention partout.
+    subject = forms.CharField(
+        label="Objet (facultatif)",
+        required=False,
+        strip=False,
+        widget=forms.TextInput(attrs={"maxlength": MAX_SUBJECT}),
+        help_text=(
+            "Quelques mots qui servent de titre, par exemple « Fuite sous l'évier ». "
+            "Sans objet, le titre est le début de la description."
+        ),
+    )
     description = forms.CharField(
         label="Description de la demande",
         max_length=5000,
@@ -67,6 +79,13 @@ class RequestForm(forms.Form):
     invoice_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
     invoice_phone = forms.CharField(required=False, max_length=50)
     invoice_email = forms.EmailField(required=False)
+
+    def clean_subject(self) -> str:
+        """Espaces réduits, vide s'il n'y a que des espaces ; 80 caractères au plus (FR-001)."""
+        subject = squeeze(self.cleaned_data.get("subject"))
+        if len(subject) > MAX_SUBJECT:
+            raise ValidationError(f"L'objet fait {MAX_SUBJECT} caractères au plus.")
+        return subject
 
     INITIAL = {
         "location_kind": LocationKind.LOGEMENT,
@@ -251,6 +270,7 @@ class RequestUpdateForm(RequestForm):
             "location_kind": intervention.location.kind,
             "contact_id": intervention.onsite_contact_id,
             "contact_role": intervention.onsite_contact_role or ContactRole.OCCUPANT,
+            "subject": intervention.subject,
             "description": intervention.description,
             "priority": intervention.priority,
             "work_order_ref": intervention.work_order_ref,

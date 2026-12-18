@@ -94,6 +94,7 @@ RECOVERY = "recovery"
 _SESSION_PENDING = "fildeau_2fa_pending"
 _SESSION_DEADLINE = "fildeau_2fa_deadline"
 _SESSION_CHECKED = "fildeau_2fa_checked_at"
+_SESSION_SETUP = "fildeau_2fa_setup"
 TRUST_COOKIE = "fildeau_2fa_appareil"
 _TRUST_SALT = "apps.accounts.two_factor.trusted"
 _TOTP_INFO = b"fildeau/two-factor/totp-secret/v1"
@@ -613,13 +614,34 @@ class Setup:
     uri: str
 
 
+class SetupChanged(Exception):
+    """L'application en attente n'est plus celle que cette session a affichée : la page a été
+    ouverte ailleurs entre-temps (autre appareil, autre navigateur)."""
+
+
+def _setup_mark(token: str) -> str:
+    """Repère de session de l'application en attente : empreinte du jeton chiffré, rien de
+    secret."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _shown_here(request, token: str) -> bool:
+    mark = request.session.get(_SESSION_SETUP)
+    return isinstance(mark, str) and hmac.compare_digest(mark, _setup_mark(token))
+
+
 @sensitive_variables()
-def start_setup(user) -> Setup:
-    """Application en attente : créée au premier affichage, gardée jusqu'au code juste."""
+def start_setup(request, user) -> Setup:
+    """Application en attente, propre à la session qui l'affiche (revue de sécurité de la PR 29).
+
+    La même clé à chaque affichage dans cette session, jusqu'au code juste. Ouverte dans une
+    autre session (par exemple par quelqu'un qui connaît le mot de passe pendant le délai), la
+    page en crée une nouvelle : une clé vue ailleurs ne peut jamais devenir l'application active.
+    """
     with transaction.atomic():
         record_, _created = TwoFactor.objects.select_for_update().get_or_create(user=user)
         secret = None
-        if record_.pending_secret:
+        if record_.pending_secret and _shown_here(request, record_.pending_secret):
             try:
                 secret, stale = _decrypt(record_.pending_secret)
             except Unreadable:
@@ -632,6 +654,7 @@ def start_setup(user) -> Setup:
             secret = base64.b32encode(secrets.token_bytes(SECRET_BYTES)).decode()
             record_.pending_secret = _encrypt(secret)
             record_.save(update_fields=["pending_secret"])
+        request.session[_SESSION_SETUP] = _setup_mark(record_.pending_secret)
     issuer = getattr(current_settings(), "company_name", "") or "Fildeau"
     uri = _totp(secret).provisioning_uri(name=user.username, issuer_name=issuer)
     return Setup(key=group_key(secret), uri=uri)
@@ -644,7 +667,8 @@ def confirm_setup(request, user, code: str, *, replace: bool = False) -> list[st
     Première activation : renvoie les 10 codes de secours, à afficher une seule fois.
     Changement de téléphone (``replace``, après un code récent vérifié par la vue) : renvoie
     une liste vide (codes de secours gardés). Code faux, rien en attente, ou état qui ne
-    correspond plus à la page (deux onglets) : ``None``.
+    correspond plus à la page (deux onglets) : ``None``. Application en attente affichée par
+    une autre session : ``SetupChanged`` (rien n'est activé).
     """
     now = timezone.now()
     with transaction.atomic():
@@ -653,6 +677,8 @@ def confirm_setup(request, user, code: str, *, replace: bool = False) -> list[st
             return None
         if (record_.confirmed_at is not None) != replace:
             return None
+        if not _shown_here(request, record_.pending_secret):
+            raise SetupChanged
         try:
             secret, _stale = _decrypt(record_.pending_secret)
         except Unreadable:
@@ -669,6 +695,7 @@ def confirm_setup(request, user, code: str, *, replace: bool = False) -> list[st
         record_.last_failure_at = None
         record_.deadline = None
         record_.save()
+        request.session.pop(_SESSION_SETUP, None)
         request.session[_SESSION_CHECKED] = now.timestamp()
         mark_deadline(request.session, None)
         if replacing:
@@ -730,9 +757,10 @@ def reset(user, actor) -> None:
 def rekey() -> tuple[int, list[str]]:
     """Rechiffre les secrets avec la clé courante : (comptes rechiffrés, comptes illisibles).
 
-    Une application en attente illisible est oubliée (une nouvelle sera proposée) ; une
-    application active illisible demande une réinitialisation du compte. Les codes de secours
-    ne sont pas rechiffrables (seule leur empreinte est gardée) : voir le runbook.
+    Une application en attente illisible est oubliée, et une rechiffrée est remplacée au
+    prochain affichage de la page (son repère de session ne correspond plus) ; une application
+    active illisible demande une réinitialisation du compte. Les codes de secours ne sont pas
+    rechiffrables (seule leur empreinte est gardée) : voir le runbook.
     """
     done = 0
     unreadable: list[str] = []

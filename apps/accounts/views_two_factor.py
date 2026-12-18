@@ -25,6 +25,12 @@ WRONG_APP_CODE = (
     "Code incorrect : vérifiez que l'heure du téléphone est automatique, puis saisissez le code "
     "affiché maintenant."
 )
+# Clé remplacée parce que la page a été ouverte dans une autre session (two_factor.start_setup).
+SETUP_CHANGED = (
+    "La clé a changé, car cette page a été ouverte ailleurs (autre appareil ou autre "
+    "navigateur). Si vous avez déjà ajouté Fildeau dans l'application, supprimez cet ajout, "
+    "puis scannez le nouveau code QR."
+)
 UNREADABLE = (
     "Votre double authentification ne peut plus être vérifiée : demandez à la direction de la "
     "réinitialiser."
@@ -114,7 +120,7 @@ def login_recovery(request):
 
 
 def _setup_page(request, form, *, replace: bool):
-    setup = two_factor.start_setup(request.user)
+    setup = two_factor.start_setup(request, request.user)
     return render(
         request,
         "accounts/two_factor_setup.html",
@@ -168,14 +174,18 @@ def two_factor_page(request):
         )
     form = TotpCodeForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        codes = two_factor.confirm_setup(request, user, form.cleaned_data["code"])
-        if codes:
-            messages.success(request, "Double authentification activée.")
-            return _codes_page(request, codes, first=True)
-        if two_factor.is_active(user):
-            # Activée entre-temps dans un autre onglet : la page montre l'état.
-            return redirect("accounts:two_factor")
-        form.add_error("code", WRONG_APP_CODE)
+        try:
+            codes = two_factor.confirm_setup(request, user, form.cleaned_data["code"])
+        except two_factor.SetupChanged:
+            form.add_error("code", SETUP_CHANGED)
+        else:
+            if codes:
+                messages.success(request, "Double authentification activée.")
+                return _codes_page(request, codes, first=True)
+            if two_factor.is_active(user):
+                # Activée entre-temps dans un autre onglet : la page montre l'état.
+                return redirect("accounts:two_factor")
+            form.add_error("code", WRONG_APP_CODE)
     return _setup_page(request, form, replace=False)
 
 
@@ -198,17 +208,21 @@ def two_factor_replace(request):
         )
     form = TotpCodeForm(request.POST if request.POST.get("action") == "activate" else None)
     if form.is_bound and form.is_valid():
-        if (
-            two_factor.confirm_setup(request, request.user, form.cleaned_data["code"], replace=True)
-            is not None
-        ):
-            messages.success(
-                request,
-                "Nouveau téléphone enregistré : l'ancien ne donne plus de code valable. Vos codes "
-                "de secours restent les mêmes.",
+        try:
+            done = two_factor.confirm_setup(
+                request, request.user, form.cleaned_data["code"], replace=True
             )
-            return redirect("accounts:two_factor")
-        form.add_error("code", WRONG_APP_CODE)
+        except two_factor.SetupChanged:
+            form.add_error("code", SETUP_CHANGED)
+        else:
+            if done is not None:
+                messages.success(
+                    request,
+                    "Nouveau téléphone enregistré : l'ancien ne donne plus de code valable. Vos "
+                    "codes de secours restent les mêmes.",
+                )
+                return redirect("accounts:two_factor")
+            form.add_error("code", WRONG_APP_CODE)
     return _setup_page(request, form, replace=True)
 
 

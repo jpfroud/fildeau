@@ -60,6 +60,40 @@ def test_reloading_the_setup_page_keeps_the_same_key(login_client, bureau):
     assert pending_secret(bureau) == first
 
 
+def test_a_key_shown_in_another_session_never_becomes_the_active_app(clock, login_client, bureau):
+    """Revue de sécurité de la PR 29 : quelqu'un qui connaît le mot de passe pendant le délai
+    copie la clé sans l'activer ; la personne ouvre ensuite la page et l'active : la clé copiée
+    ne donne aucun code valable."""
+    intruder = login_client(bureau)
+    intruder.get(TWO_FACTOR_URL)
+    copied = pending_secret(bureau)
+    owner = login_client(bureau)
+    owner.get(TWO_FACTOR_URL)
+    shown = pending_secret(bureau)
+    assert shown != copied
+    response = owner.post(TWO_FACTOR_URL, {"action": "activate", "code": code_for(shown)})
+    assert "Vos codes de secours" in _text(response)
+    assert two_factor._decrypt(TwoFactor.objects.get(user=bureau).secret)[0] == shown
+
+
+def test_activation_from_a_session_that_did_not_show_the_current_key_is_refused(
+    clock, login_client, bureau
+):
+    """La clé en attente a été remplacée par un affichage ailleurs : rien n'est activé, même avec
+    un code juste de cette clé, et la page explique qu'il faut scanner le nouveau code."""
+    first = login_client(bureau)
+    first.get(TWO_FACTOR_URL)
+    other = login_client(bureau)
+    other.get(TWO_FACTOR_URL)
+    current = pending_secret(bureau)
+    response = first.post(TWO_FACTOR_URL, {"action": "activate", "code": code_for(current)})
+    assert response.status_code == 200
+    assert "La clé a changé, car cette page a été ouverte ailleurs" in _text(response)
+    assert not two_factor.is_active(bureau)
+    assert pending_secret(bureau) != current  # nouvelle clé pour cette session
+    assert not AuditEntry.objects.filter(action="account.2fa_enabled").exists()
+
+
 def test_wrong_setup_code_is_refused(login_client, bureau):
     client = login_client(bureau)
     client.get(TWO_FACTOR_URL)
@@ -221,6 +255,23 @@ def test_new_phone_needs_a_recent_code_then_replaces_the_old_one(
     assert AuditEntry.objects.filter(action="account.2fa_replaced").count() == 1
     clock.advance(30)
     assert not two_factor.check_code(bureau, enrolled.code(), two_factor.TOTP).ok
+
+
+def test_new_phone_key_shown_in_another_session_is_refused(clock, login_client, enroll, bureau):
+    enrolled = enroll(bureau)
+    first, other = login_client(bureau), login_client(bureau)
+    for client in (first, other):
+        session = client.session
+        session["fildeau_2fa_checked_at"] = timezone.now().timestamp()  # code récent donné
+        session.save()
+    first.get(REPLACE_URL)
+    other.get(REPLACE_URL)
+    current = pending_secret(bureau)
+    response = first.post(REPLACE_URL, {"action": "activate", "code": code_for(current)})
+    assert "La clé a changé, car cette page a été ouverte ailleurs" in _text(response)
+    record = TwoFactor.objects.get(user=bureau)
+    assert two_factor._decrypt(record.secret)[0] == enrolled.secret
+    assert not AuditEntry.objects.filter(action="account.2fa_replaced").exists()
 
 
 def test_recent_check_lasts_fifteen_minutes(clock, login_client, enroll, bureau):

@@ -141,6 +141,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 - Dernier compte Direction bloqué (téléphone et codes perdus, délai dépassé) : commande de secours sur le serveur (runbook).
 - Clé secrète Django changée sans garder l'ancienne : les secrets deviennent illisibles ; chaque compte doit être réinitialisé (procédure du runbook pour l'éviter).
 - Requête HTMX pendant le délai : pas de message de rappel dans une réponse partielle (il serait perdu).
+- Page d'activation ouverte sur deux appareils : seule la dernière clé affichée peut être activée, depuis la session qui l'a affichée ; l'autre page le dit et montre une nouvelle clé à scanner.
 - Code QR impossible à scanner (lecteur d'écran, même téléphone) : clé en clair et lien « Ajouter à l'application ».
 
 ## Requirements *(mandatory)*
@@ -157,7 +158,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 
 **Activation et code QR**
 
-- **FR-006**: La page « Double authentification » DOIT afficher, pour un compte sans application, un code QR produit par le serveur (aucun service externe), la clé en clair groupée par 4 caractères, un lien `otpauth://` et un champ pour le code ; la clé en attente DOIT rester la même tant qu'elle n'est pas confirmée.
+- **FR-006**: La page « Double authentification » DOIT afficher, pour un compte sans application, un code QR produit par le serveur (aucun service externe), la clé en clair groupée par 4 caractères, un lien `otpauth://` et un champ pour le code ; la clé en attente DOIT rester la même, dans la session qui l'a affichée, tant qu'elle n'est pas confirmée ; affichée dans une autre session, la page DOIT en créer une nouvelle, et seule la session qui a affiché la clé en attente DOIT pouvoir l'activer (revue de sécurité de la PR 29 : une clé copiée pendant le délai par quelqu'un qui connaît le mot de passe ne doit jamais devenir l'application active).
 - **FR-007**: L'activation DOIT exiger un code juste de la nouvelle application ; elle DOIT alors produire 10 codes de secours affichés une seule fois, et être journalisée.
 - **FR-008**: Les paramètres des codes DOIVENT être ceux que toutes les applications courantes acceptent : HMAC-SHA1, 6 chiffres, 30 secondes ; secret de 160 bits tiré au hasard ; le nom affiché dans l'application est le nom de l'entreprise des Réglages, sinon « Fildeau », suivi de l'identifiant.
 

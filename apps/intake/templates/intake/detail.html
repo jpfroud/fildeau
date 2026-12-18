@@ -50,7 +50,7 @@
     <p class="hint">Le fichier est maintenant la pièce jointe « Bon de travail » de la demande {{ order.intervention.number }}.</p>
   {% endif %}
 
-  <dl class="details">
+  <dl class="details intake-facts">
     <dt>Provenance</dt>
     <dd>{% if order.source == "email" %}E-mail de {{ order.sender_name|default:order.sender|default:"expéditeur inconnu" }}{% if order.sender_name and order.sender %} <span class="hint">· {{ order.sender }}</span>{% endif %}{% else %}Déposé par {{ order.uploaded_by.display_name }}{% endif %}</dd>
     {% if order.source == "email" %}

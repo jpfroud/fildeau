@@ -1,0 +1,153 @@
+"""Bons reçus dans un vrai navigateur (spec 009, critères du backlog F3, SC-001).
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_access.py. Bons, régies et adresses
+inventés à chaque passage ; les PDF et photos sont produits par le test, jamais gardés.
+"""
+
+import os
+import re
+import secrets
+import string
+import time
+
+import pytest
+from axe_playwright_python.sync_playwright import Axe
+from playwright.sync_api import Page, expect
+
+from tests.e2e.shell import menu
+from tests.intake import samples
+
+BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
+DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
+REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
+NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
+DETAIL = re.compile(r"/bons/\d+/$")
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(autouse=True)
+def _server_configured():
+    if BASE_URL and DEMO_PASSWORD:
+        return
+    message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+    if REQUIRED:
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+def _label(text: str) -> re.Pattern:
+    return re.compile(rf"^{re.escape(text)}\s*:?$")
+
+
+def _login(page: Page, username: str) -> None:
+    page.goto(f"{BASE_URL}/connexion/")
+    page.get_by_label(_label("Identifiant")).fill(username)
+    page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
+    page.get_by_role("button", name="Se connecter").click()
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
+
+
+def _no_horizontal_scroll(page: Page) -> bool:
+    return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def _accessible(page: Page) -> None:
+    results = Axe().run(page)
+    serious = [v for v in results.response["violations"] if v["impact"] in {"serious", "critical"}]
+    assert not serious, results.generate_report()
+
+
+def _inbox(page: Page) -> None:
+    """« Bons régie / Demandes » du menu : la liste des bons reçus (spec 009, D-144)."""
+    menu(page).get_by_role("link", name="Bons régie / Demandes").click()
+    expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
+
+
+def _deposit(page: Page, name: str, mime: str, content: bytes) -> None:
+    page.locator("main").get_by_role("link", name="Déposer un bon").click()
+    expect(page.get_by_role("heading", name="Déposer un bon")).to_be_visible()
+    page.locator("input[name=bons]").set_input_files(
+        files=[{"name": name, "mimeType": mime, "buffer": content}]
+    )
+    page.get_by_role("button", name="Déposer", exact=True).click()
+    expect(page).to_have_url(DETAIL)
+    expect(page.get_by_text("Bon déposé : il est à traiter.")).to_be_visible()
+
+
+@pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
+def test_pdf_bon_becomes_a_prefilled_request_in_under_a_minute(page: Page):
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    reference = f"BT-{secrets.randbelow(10**6):06d}"
+    street = f"Rue {token.capitalize()}"
+    pdf = samples.text_pdf(
+        "Régie Fictive SA",
+        "Chemin de la Gérance 1, 1001 Exempleville",
+        f"Bon de travail n° {reference}",
+        f"Immeuble : {street} 7, 1000 Exempleville",
+        "Travaux : fuite sous l'évier de la cuisine.",
+    )
+    _login(page, "bureau.demo")
+    _inbox(page)
+    _accessible(page)
+
+    started = time.monotonic()
+    _deposit(page, f"bon-{token}.pdf", "application/pdf", pdf)
+    proposals = page.locator("dl.details")
+    expect(proposals).to_contain_text(reference)
+    expect(proposals).to_contain_text(f"{street} 7, 1000 Exempleville")
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+
+    page.get_by_role("link", name="Créer la demande").click()
+    expect(page.get_by_role("heading", name="Créer la demande")).to_be_visible()
+    expect(page.locator("#id_street")).to_have_value(street)
+    expect(page.locator("#id_number")).to_have_value("7")
+    expect(page.locator("#id_postal_code")).to_have_value("1000")
+    expect(page.locator("#id_work_order_ref")).to_have_value(reference)
+    _accessible(page)
+    page.get_by_label(_label("Nom ou raison sociale")).fill(f"Régie Essai {token}")
+    page.locator("#id_requester_kind").select_option("regie")
+    page.locator("#id_requester_phone").fill("000 000 00 00")
+    page.get_by_label(_label("Étage")).fill("3e")
+    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 31")
+    page.locator("#id_contact_name").fill(f"Camille {token}")
+    page.locator("#id_contact_phone").fill("000 111 11 11")
+    page.get_by_label(_label("Description de la demande")).fill("Fuite sous l'évier (bon reçu).")
+    page.get_by_role("button", name="Enregistrer la demande").click()
+
+    expect(page).to_have_url(NUMBER)
+    number = NUMBER.search(page.url).group(1)
+    expect(page.get_by_text(f"Demande {number} enregistrée, avec le bon en pièce jointe.")).to_be_visible()
+    assert time.monotonic() - started < 60  # SC-001 : moins d'une minute
+    expect(page.get_by_text(f"bon-{token}.pdf").first).to_be_visible()
+
+    # Le bon traité n'est plus « à traiter » ; il mène à sa demande.
+    _inbox(page)
+    expect(page.get_by_text(f"bon-{token}.pdf")).to_have_count(0)
+    page.get_by_role("link", name=re.compile(r"^Traités")).click()
+    row = page.get_by_role("row").filter(has_text=f"bon-{token}.pdf")
+    expect(row.get_by_role("link", name=f"Demande {number}")).to_be_visible()
+
+
+@pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})
+def test_phone_photo_arrives_without_extraction(page: Page):
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "direction.demo")
+    _inbox(page)
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+
+    _deposit(page, f"photo-{token}.jpg", "image/jpeg", samples.photo())
+    expect(page.locator("img.intake-photo")).to_be_visible()
+    expect(page.get_by_text("Lecture du PDF")).to_have_count(0)
+    assert _no_horizontal_scroll(page)
+    _accessible(page)
+
+    page.get_by_role("link", name="Classer sans suite").click()
+    page.get_by_label(re.compile("^Motif")).fill("Essai du passage au téléphone")
+    page.get_by_role("button", name="Classer sans suite").click()
+    expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
+    expect(page.get_by_text(f"photo-{token}.jpg")).to_have_count(0)
+    assert _no_horizontal_scroll(page)

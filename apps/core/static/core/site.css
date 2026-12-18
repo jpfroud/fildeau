@@ -1598,6 +1598,15 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 @media (min-width: 64rem) {
   .field-actions { bottom: 0; max-width: 36rem; margin: 1.5rem 0 0; padding: 1rem 0; }
 }
+/* Un élément qui reçoit le focus au clavier ne se cache pas sous les onglets ni sous cette
+   barre (WCAG 2.4.11) : le défilement s'arrête au-dessus d'eux. */
+@media (max-width: 63.99rem) {
+  html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  html:has(.field-actions) { scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 64rem) {
+  html:has(.field-actions) { scroll-padding-bottom: 6rem; }
+}
 
 /* Fiche du terrain (M1) : carte du lieu, cartes d'information à icône, documents en tuiles. */
 .job-title { display: flex; align-items: center; gap: 0.8rem; }

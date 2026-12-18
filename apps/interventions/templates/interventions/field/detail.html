@@ -19,7 +19,7 @@
     </div>
     <div class="job-meta">
       <span class="{{ intervention|field_status_class }}">{{ intervention.field_status_display }}</span>
-      <span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ intervention.appointment.label }}</span><span aria-hidden="true">{{ slot_label|capfirst }}</span></span>
+      {% if slot_label %}<span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ intervention.appointment.label }}</span><span aria-hidden="true">{{ slot_label|capfirst }}</span></span>{% endif %}
     </div>
     {% if intervention.status == "a_poursuivre" and intervention.continue_reason_display %}
       <p class="job-note">Motif : {{ intervention.continue_reason_display }}</p>

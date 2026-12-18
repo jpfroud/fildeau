@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Modifier la fiche de {{ person.display_name }}{% endblock %}
+{% block top_search %}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche de {{ person.display_name }}</span></a>

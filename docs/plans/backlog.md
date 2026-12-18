@@ -61,10 +61,10 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-40 8 h par jour, pause fixe, heures supplémentaires, validation hebdomadaire | [F62]–[F92] [E] | À faire ; horaires de l'entreprise faits (002) | F6 |
 | B-41 Une urgence remplace les heures de chantier | [F58] [F74] | À faire | F6 |
 | B-42 Circuit d'urgence, « J'ai pris connaissance » | [F52] [F54] [E] | À faire ; indicateur d'urgence fait (B-80) | F2 |
-| B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | En partie (002 : absences saisies par le bureau) | F4 |
+| B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des décisions avec F2 | F4 |
 | B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | À faire | F5, F7 |
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
-| B-52 Employés : fiches, congés, vacances | [F204] [F209] | À faire | F4 |
+| B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures avec F6, documents plus tard | F4 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
 | B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | À faire | F10 |
 | B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) | F15 |
@@ -109,12 +109,12 @@ Les maquettes restent hors Git (documents du client). Les quatre de référence 
 | Écran | Ce qu'il montre | État au 18.12.2026 | Lot |
 |---|---|---|---|
 | Tableau de bord du bureau (référence) | Résumé du jour, planning des équipes (semaine, mois, aujourd'hui), interventions urgentes, échéances des chantiers, interventions du jour, chantiers en cours avec avancement, documents récents ; recherche, cloche, profil | En cours (look, avec les données qui existent) | look, F2, F5, F8 |
-| Employés, avec le menu final (référence) | Liste (photo, nom, fonction, en poste ou en congé), recherche, ajout, tuiles Planning, Heures, Congés / Vacances, Absences | À faire | F4, F6 |
+| Employés, avec le menu final (référence) | Liste (photo, nom, fonction, en poste ou en congé), recherche, ajout, tuiles Planning, Heures, Congés / Vacances, Absences | Fait (F4) ; tuile « Heures » avec F6 | F4, F6 |
 | Fiche de dépannage au téléphone (référence) | Objet, statut, heure, adresse et itinéraire, contact et appel, description, documents et photos, « Démarrer l'intervention » | Fait (L3), restylé par le look ; objet : F1 | look, F1 |
 | Rapport d'intervention au téléphone (référence) | Durée, travaux effectués (dictée), photos, matériel, signature du client, « Terminer et envoyer le rapport » | En partie (L3 : heures, matériel, photos, compte rendu, fin) | F1 |
 | Accueil du technicien (secondaire) | Chiffres du jour, Aujourd'hui / À venir, cartes des interventions et du chantier du jour | En partie (L3 « Mon planning ») | look, F5, F6 |
 | Chantier au téléphone (secondaire) | Avancement, étapes datées avec photos, onglets Photos, Plans, Documents, actions | À faire | F5, F7 |
-| Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | À faire, en plus simple (tuiles de la référence) | F4, F6 |
+| Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | Fait en plus simple (F4, D-187 : en-tête, tuiles, solde et demandes en attente) ; heures avec F6, documents plus tard | F4, F6 |
 | Propositions de couleurs au téléphone (cinq, aucune choisie) | Accueils du technicien et du bureau : compteurs du jour, « Accès rapide », interventions et chantiers du jour, « Dernières activités », « Nouvelle intervention », « Ajouter des photos » ; tableau de bord du patron au téléphone | Couleurs non retenues (thème possible plus tard, D-118), onglets écartés ; contenu repris sur l'accueil du téléphone (D-119) | T1, puis F2, F3, F5, F6, F10 |
 
 ## Menu final et onglets du téléphone (cible, D-091)
@@ -245,7 +245,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `staff` (migrations) ; `apps/interventions` (planning, disponibilité et absences, sans migration) ; `apps/accounts` (Comptes devient Employés).
 - En parallèle : F1, F2, F3.
 - JP : rien ; la Direction choisit le canton et saisit les droits annuels.
-- État (18.12.2026) : livré par la PR du lot (spécification 010, D-180 à D-189). Reste : lien « Mes congés » dans « Profil » après la fusion de la partie C2 du look (R19 ; pages prêtes et testées) ; durée du journal pour les absences et les congés effacés, à décider avec le client (R20) ; notifications des décisions avec F2 (point d'appel `notify_leave_decision`, D-188) ; tuile « Heures » avec F6.
+- État (18.12.2026) : livré par la PR du lot (spécification 010, D-180 à D-189), « Mes congés » dans « Profil » compris (R19, la partie C2 du look étant fusionnée). Reste : durée du journal pour les absences et les congés effacés, à décider avec le client (R20) ; notifications des décisions avec F2 (point d'appel `notify_leave_decision`, D-188) ; tuile « Heures » avec F6 ; documents de l'employé (onglet de s1-14), plus tard.
 
 ### F5 — Chantiers
 

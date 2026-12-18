@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Saisir un congé pour {{ person.display_name }}{% endblock %}
+{% block top_search %}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'staff:employee_leave' person.pk %}"><span class="visually-hidden">Retour aux congés de {{ person.display_name }}</span></a>

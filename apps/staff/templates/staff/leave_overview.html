@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load staff_ui %}
 {% block title %}Congés / Vacances{% endblock %}
+{% block top_search %}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'staff:list' %}"><span class="visually-hidden">Retour à la liste des employés</span></a>
@@ -9,7 +10,7 @@
   {# Tuile « Congés / Vacances » de la page « Employés » (s1-16, D-187) : demandes à décider, #}
   {# congés à venir et soldes de l'année. Le Bureau lit, la Direction décide (FR-009). #}
   <section aria-labelledby="a-decider">
-    <h2 id="a-decider" class="i-clock">Demandes en attente ({{ pending|length }})</h2>
+    <h2 id="a-decider" class="card-title i-clock">Demandes en attente ({{ pending|length }})</h2>
     {% if pending %}
       {% include "staff/_leave_list.html" with rows=pending show_name=True show_note=direction decide=direction back="list" %}
     {% else %}
@@ -18,7 +19,7 @@
     {% if not direction %}<p class="hint">La Direction accepte ou refuse les demandes.</p>{% endif %}
   </section>
   <section aria-labelledby="a-venir">
-    <h2 id="a-venir">Congés en cours et à venir</h2>
+    <h2 id="a-venir" class="card-title i-plane">Congés en cours et à venir</h2>
     {% if upcoming %}
       {% include "staff/_leave_list.html" with rows=upcoming show_name=True show_note=direction decide=direction back="list" %}
     {% else %}

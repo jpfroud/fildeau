@@ -1449,26 +1449,26 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 1rem 1.6rem;
+  gap: 1rem 1.3rem;
 }
 .emp-portrait {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 8.5rem;
-  height: 8.5rem;
+  width: 5.6rem;
+  height: 4.9rem;
   overflow: hidden;
   color: #e8f1f8;
-  font-size: 2.4rem;
+  font-size: 1.8rem;
   font-weight: 700;
   background: radial-gradient(circle at 50% 30%, #1d4a6c, #0a2437);
   border: 1px solid rgba(92, 200, 255, 0.45);
   border-radius: 12px;
 }
 .emp-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.content .emp-identity h2 { margin: 0 0 0.15rem; font-size: 1.9rem; line-height: 1.15; }
-.emp-job { margin: 0 0 0.5rem; color: #d4e0e9; font-size: 1.1rem; }
-.emp-phone { display: inline-flex; align-items: center; gap: 0.55rem; margin: 0; font-size: 1.05rem; }
+.content .emp-identity h2 { overflow: hidden; margin: 0 0 0.1rem; font-size: 1.55rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.emp-job { overflow: hidden; margin: 0 0 0.3rem; color: #d4e0e9; font-size: 1.05rem; text-overflow: ellipsis; white-space: nowrap; }
+.emp-phone { display: inline-flex; align-items: center; gap: 0.55rem; margin: 0; font-size: 1rem; white-space: nowrap; }
 .emp-phone a { color: var(--text); text-decoration: none; }
 .emp-state { margin: 0; }
 .emp-facts {
@@ -1479,10 +1479,16 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   border: 1px solid var(--edge);
   border-radius: 10px;
 }
-.emp-facts > div { padding: 0.7rem 1.15rem; text-align: center; }
+.emp-facts > div { padding: 0.6rem 1rem; text-align: center; }
 .emp-facts > div + div { border-left: 1px solid var(--edge); }
 .emp-facts dt { color: #d4e0e9; font-size: 0.875rem; }
 .emp-facts dd { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0; font-size: 1.1rem; font-weight: 700; }
+/* Fiche : cartes « Congés / Vacances » et « Demandes en attente » sous les tuiles (colonne de
+   droite de s1-14). */
+.emp-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.emp-panels > .card { margin: 0; }
+.emp-panels .card-head h2 { font-size: 1.15rem; }
+.emp-panels .see-all { white-space: nowrap; }
 .emp-photo-current { margin: 0 0 0.75rem; }
 .emp-photo-preview { display: block; width: 8rem; height: 8rem; object-fit: cover; border: 1px solid var(--edge); border-radius: 12px; }
 /* Solde (s1-14, carte « Congés / Vacances ») : trois cases, « Pris » en ambre, « Restant » en cyan. */
@@ -1518,8 +1524,9 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
 .emp-holiday { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 @media (max-width: 48rem) {
   .emp-head { grid-template-columns: auto minmax(0, 1fr); }
-  .emp-portrait { width: 5rem; height: 5rem; font-size: 1.5rem; }
-  .content .emp-identity h2 { font-size: 1.45rem; }
+  .emp-portrait { width: 4.6rem; height: 4.2rem; font-size: 1.5rem; }
+  .content .emp-identity h2 { font-size: 1.35rem; }
+  .emp-panels { grid-template-columns: minmax(0, 1fr); }
   .emp-state, .emp-facts { grid-column: 1 / -1; }
   .emp-facts { justify-self: start; }
   table.emp-balances .emp-cell-label { display: inline; color: var(--muted); }

@@ -162,7 +162,7 @@ def test_a_closure_is_closed_in_the_planning(page: Page, screen: str):
     day = _weekday_ahead(DAYS_AHEAD[screen] + 10)
     label = f"Fermeture E2E {screen}"
     _login(page, "direction.demo")
-    section_tab(page, "Paramètres", "Jours fériés", "Jours fériés et fermetures")
+    section_tab(page, "Paramètres", "Jours fériés", "Paramètres")
     _checked(page)
     page.get_by_label(_label("Premier jour")).fill(day.isoformat())
     page.get_by_label(_label("Libellé")).fill(label)

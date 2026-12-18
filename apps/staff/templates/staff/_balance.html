@@ -1,4 +1,4 @@
-{% load staff_ui %}{# Solde de l'année (s1-14 : « Solde annuel », « Pris », « Restant ») ; calculé à la lecture (D-184). #}
+{% load staff_ui %}{# Solde de l'année (s1-14 : « Solde annuel », « Pris », « Restant ») ; calculé à la lecture (D-184) ; compact : sans la règle de calcul (fiche). #}
 <div class="emp-balance" role="group" aria-label="Solde des vacances {{ balance.year }}">
   <div class="emp-balance-cell"><span class="emp-balance-label">Solde annuel</span><strong>{{ balance.available|days }}</strong></div>
   <div class="emp-balance-cell"><span class="emp-balance-label">Pris</span><strong class="emp-taken">{{ balance.taken|days }}</strong></div>
@@ -6,5 +6,5 @@
 </div>
 {% if balance.entitlement is None %}<p class="hint">Droit annuel {{ balance.year }} pas encore saisi par la Direction.</p>{% elif balance.carryover %}<p class="hint">Droit {{ balance.entitlement|days }}, report {{ balance.carryover|days }}.</p>{% endif %}
 {% if balance.pending %}<p class="hint">En attente de décision : {{ balance.pending|days }}.</p>{% endif %}
-<p class="hint">Vacances acceptées, du lundi au vendredi, sans les jours fériés ni les fermetures actuels ; un congé ne compte pas.</p>
+{% if not compact %}<p class="hint">Vacances acceptées, du lundi au vendredi, sans les jours fériés ni les fermetures actuels ; un congé ne compte pas.</p>{% endif %}
 {% if not balance.holidays_known %}<p class="notice">Jours fériés pas encore réglés : ils ne sont pas déduits des jours pris. La Direction choisit le canton dans « Paramètres ».</p>{% endif %}

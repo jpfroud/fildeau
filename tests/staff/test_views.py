@@ -5,6 +5,7 @@ la demande d'un autre) ; le Bureau lit, la Direction décide ; le Bureau ne voit
 compte désactivé (404, revue R10).
 """
 
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -103,6 +104,28 @@ def test_the_office_reads_but_never_decides(login_client, bureau, technicien, pe
     assert "Rendez-vous chez le notaire" not in page  # la remarque : Direction et l'employé
     assert "La Direction accepte ou refuse les demandes." in page
     assert reverse("staff:leave_accept", args=[pending.pk]) not in page
+    card = client.get(reverse("staff:detail", args=[technicien.pk])).content.decode()
+    assert "Demandes en attente (1)" in card
+    assert "Rendez-vous chez le notaire" not in card
+    assert reverse("staff:leave_accept", args=[pending.pk]) not in card
+
+
+def test_the_direction_decides_from_the_card(login_client, direction, technicien, pending):
+    """Fiche (s1-14) : solde de l'année et demandes en attente ; la décision revient à la fiche."""
+    client = login_client(direction)
+    detail = reverse("staff:detail", args=[technicien.pk])
+    page = client.get(detail).content.decode()
+    assert f"Congés / Vacances {pending.start_date.year}" in page and "Solde annuel" in page
+    assert "Demandes en attente (1)" in page and "Rendez-vous chez le notaire" in page
+    assert '<input type="hidden" name="back" value="detail">' in page
+    accept = reverse("staff:leave_accept", args=[pending.pk])
+    response = client.post(accept, {"back": "detail"})
+    assert response.status_code == 302 and response.url == detail
+    assert "Demandes en attente (0)" in client.get(detail).content.decode()
+    # Une page de retour inconnue ramène à « Congés / Vacances ».
+    withdraw = reverse("staff:leave_withdraw", args=[pending.pk])
+    response = client.post(withdraw, {"back": "https://ailleurs.example"})
+    assert response.status_code == 302 and response.url == reverse("staff:leave")
 
 
 def test_the_office_never_sees_a_deactivated_employee(login_client, bureau, direction, technicien):
@@ -214,6 +237,16 @@ def test_the_profile_leads_everyone_to_their_leave(login_client, make_user, role
     """« Profil » mène à « Mes congés » pour chacun (D-189, après la partie C2 du look)."""
     page = login_client(make_user(f"profil.{role}", role)).get(reverse("accounts:profile"))
     assert f'href="{reverse("staff:my_leave")}">Mes congés</a>' in page.content.decode()
+
+
+@pytest.mark.parametrize("name", ["staff:my_leave", "staff:my_leave_new"])
+def test_my_leave_lights_the_profile_tab(login_client, technicien, name):
+    """Au téléphone, « Mes congés » et sa demande allument l'onglet « Profil » (sa rubrique)."""
+    page = login_client(technicien).get(reverse(name)).content.decode()
+    tabbar = page[page.index('<nav class="tabbar"') :]
+    tabbar = tabbar[: tabbar.index("</nav>")]
+    current = re.findall(r'href="([^"]+)" aria-current="page"', tabbar)
+    assert current == [reverse("accounts:profile")]
 
 
 def test_my_leave_request_waits_for_the_direction(login_client, technicien, direction, monday):

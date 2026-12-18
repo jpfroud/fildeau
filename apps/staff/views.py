@@ -124,9 +124,12 @@ def employee_list(request):
 @office
 @require_GET
 def employee_detail(request, pk):
-    """Fiche d'un employé (s1-14 en plus simple) : en-tête, puis une tuile par page."""
+    """Fiche d'un employé (s1-14 en plus simple) : en-tête, une tuile par page, puis les cartes
+    « Congés / Vacances » et « Demandes en attente » de la colonne de droite de la maquette."""
     user = _employee_user(request, pk)
     employee = employee_of(user)
+    today = _today()
+    pending = LeaveRequest.objects.filter(employee=user, status=LeaveStatus.PENDING)
     return render(
         request,
         "staff/employee_detail.html",
@@ -134,8 +137,11 @@ def employee_detail(request, pk):
             "person": user,
             "employee": employee,
             "photo_url": photos.url(employee),
-            "state": presence.presence(user, _today()),
+            "state": presence.presence(user, today),
             "direction": _is_direction(request),
+            "balance": balance.balance(user.pk, today.year),
+            "pending_rows": _rows(pending.select_related("employee").order_by("start_date", "pk")),
+            "today": today,
         },
     )
 
@@ -376,10 +382,16 @@ def employee_absences(request, pk):
 # Congés / Vacances (bureau) ---------------------------------------------------------------------
 
 
+# Pages d'un employé où se prend une décision (champ caché « back » des formulaires).
+BACK_PAGES = {"employee": "staff:employee_leave", "detail": "staff:detail"}
+
+
 def _back(request, employee_id):
-    """Retour après une décision : la page des congés de l'employé, ou « Congés / Vacances »."""
-    if request.POST.get("back") == "employee" and employee_id:
-        return redirect("staff:employee_leave", pk=employee_id)
+    """Retour après une décision : la fiche ou la page des congés de l'employé, sinon
+    « Congés / Vacances »."""
+    page = BACK_PAGES.get(request.POST.get("back", ""))
+    if page and employee_id:
+        return redirect(page, pk=employee_id)
     return redirect("staff:leave")
 
 

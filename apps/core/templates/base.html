@@ -109,7 +109,7 @@
     </main>
   </div>
   {% if user.is_authenticated %}
-    {# Onglets du téléphone : ceux des maquettes de la fiche et du rapport (s1-08, s1-09) pour le terrain, « Chantiers » compris (page « bientôt » jusqu'à F5) ; l'onglet allumé suit la rubrique, comme le menu : la fiche et ses saisies sont sous « Accueil » (D-145). #}
+    {# Onglets du téléphone : ceux des maquettes de la fiche et du rapport (s1-08, s1-09) pour le terrain, « Chantiers » compris (page « bientôt » jusqu'à F5) ; l'onglet allumé suit la rubrique, comme le menu : la fiche et ses saisies sont sous « Accueil » (D-145), « Mes congés » et le mot de passe sous « Profil » (lot F4). #}
     <nav class="tabbar" aria-label="Raccourcis">
       <a class="tab i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Accueil</a>
       {% if user.is_office %}
@@ -119,7 +119,7 @@
         <a class="tab i-calendar" href="{% url 'field:planning' %}"{% if section == "planning" %} aria-current="page"{% endif %}>Planning</a>
         <a class="tab i-helmet" href="{% url 'soon:chantiers' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
       {% endif %}
-      <a class="tab i-user" href="{% url 'accounts:profile' %}"{% if current == "accounts:profile" %} aria-current="page"{% endif %}>Profil</a>
+      <a class="tab i-user" href="{% url 'accounts:profile' %}"{% if section == "profile" %} aria-current="page"{% endif %}>Profil</a>
     </nav>
   {% endif %}
   </div>

@@ -14,68 +14,69 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Relire `apps/accounts` (liste C1, création, fiche du compte), le planning (`agenda`, `availability`, `planning`, `absences`, `colors`, `photos`), `apps/core` (sections, pages « Bientôt », contrôle des migrations, purge) et les tests de frontières, d'inventaire et de migrations ; aucun fichier modifié
-- [ ] T002 Application `apps/staff` (configuration, `INSTALLED_APPS`, adresses incluses avant les pages « Bientôt ») ; frontières : aucune couche du dessous n'importe `apps.staff`, `staff` n'importe ni `exports` ni `intake` (`tests/test_boundaries.py`)
+- [x] T001 Relire `apps/accounts` (liste C1, création, fiche du compte), le planning (`agenda`, `availability`, `planning`, `absences`, `colors`, `photos`), `apps/core` (sections, pages « Bientôt », contrôle des migrations, purge) et les tests de frontières, d'inventaire et de migrations ; aucun fichier modifié
+- [x] T002 Application `apps/staff` (configuration, `INSTALLED_APPS`, adresses incluses avant les pages « Bientôt ») ; frontières : aucune couche du dessous n'importe `apps.staff`, `staff` n'importe ni `exports` ni `intake` (`tests/test_boundaries.py`)
 
 ## Phase 2: Foundational (bloque toutes les stories)
 
-- [ ] T003 Opération `CreateRowsForEach` dans `apps/core/migration_operations.py` et sa règle dans `apps/core/migration_safety.py` (admise seulement si la table cible est créée par la même migration) ; tests dans `tests/test_migration_safety.py`
-- [ ] T004 Modèles `Employee`, `StaffSettings`, `Closure`, `LeaveEntitlement`, `LeaveRequest` (`apps/staff/models.py`, data-model.md) et migration `apps/staff/migrations/0001_initial.py` ; signal de création des fiches ; tests : une fiche par compte existant, rien d'autre de modifié, contraintes
-- [ ] T005 [P] Jours fériés `apps/staff/holidays.py` (Pâques, catalogue, 26 cantons, Neuchâtel, Näfelser Fahrt, jours travaillés, fermetures) ; tests `tests/staff/test_holidays.py` (Pâques 2026–2035, Genève 2026 et 2027, Vaud, Neuchâtel, Glaris, chaque canton a sa liste)
-- [ ] T006 Registre `apps/interventions/closures.py`, inscrit par `StaffConfig.ready()` ; tests du registre vide et rempli
-- [ ] T007 [P] Solde `apps/staff/balance.py` ; tests `tests/staff/test_balance.py` (demi-journées, fériés, fermetures, deux années, « Congé » hors solde, droit absent)
-- [ ] T008 [P] État du jour `apps/staff/presence.py` ; tests (ordre des états, nombre fixe de requêtes)
+- [x] T003 Opération `CreateRowsForEach` dans `apps/core/migration_operations.py` et sa règle dans `apps/core/migration_safety.py` (admise seulement si la table cible est créée par la même migration) ; tests dans `tests/test_migration_safety.py`
+- [x] T004 Modèles `Employee`, `StaffSettings`, `Closure`, `LeaveEntitlement`, `LeaveRequest` (`apps/staff/models.py`, data-model.md) et migration `apps/staff/migrations/0001_initial.py` ; signal de création des fiches ; tests : une fiche par compte existant, rien d'autre de modifié, contraintes
+- [x] T005 [P] Jours fériés `apps/staff/holidays.py` (Pâques, catalogue, 26 cantons, Neuchâtel, Näfelser Fahrt, jours travaillés, fermetures) ; tests `tests/staff/test_holidays.py` (Pâques 2026–2035, Genève 2026 et 2027, Vaud, Neuchâtel, Glaris, chaque canton a sa liste)
+- [x] T006 Registre `apps/interventions/closures.py`, inscrit par `StaffConfig.ready()` ; tests du registre vide et rempli
+- [x] T007 [P] Solde `apps/staff/balance.py` ; tests `tests/staff/test_balance.py` (demi-journées, fériés, fermetures, deux années, « Congé » hors solde, droit absent)
+- [x] T008 [P] État du jour `apps/staff/presence.py` ; tests (ordre des états, nombre fixe de requêtes)
 
 ## Phase 3: User Story 1 - Liste et fiches (P1) 🎯 MVP
 
-- [ ] T009 [US1] Liste `/employes/` (`apps/staff/views.py`, `templates/staff/employee_list.html`) d'après le gabarit C1 ; `accounts:list` renvoie vers elle ; menu « Employés » vers `staff:list` pour le bureau ; pages « Bientôt » `employes` et `conges` retirées ; rubriques (`apps/core/sections.py`)
-- [ ] T010 [US1] Fiche `/employes/<pk>/` (en-tête, tuiles, boutons de la Direction) ; création d'un compte → fiche ; « Compte et accès »
-- [ ] T011 [US1] Modification de la fiche et couleur de planning (`colors.choose_color`) ; journal
-- [ ] T012 [US1] Photo : `photos.reduce(longest_side=…)`, `apps/staff/photos.py`, envoi avec accord, retrait, vue protégée ; tests (accord exigé, métadonnées absentes, 404 pour un autre technicien, effacement du fichier)
-- [ ] T013 [US1] Tests des droits : technicien 403 sur chaque page du bureau ; Bureau en lecture, 403 sur chaque envoi ; inventaire des adresses
+- [x] T009 [US1] Liste `/employes/` (`apps/staff/views.py`, `templates/staff/employee_list.html`) d'après le gabarit C1 ; `accounts:list` renvoie vers elle ; menu « Employés » vers `staff:list` pour le bureau ; pages « Bientôt » `employes` et `conges` retirées ; rubriques (`apps/core/sections.py`)
+- [x] T010 [US1] Fiche `/employes/<pk>/` (en-tête, tuiles, boutons de la Direction) ; création d'un compte → fiche ; « Compte et accès »
+- [x] T011 [US1] Modification de la fiche et couleur de planning (`colors.choose_color`) ; journal
+- [x] T012 [US1] Photo : `photos.reduce(longest_side=…)`, `apps/staff/photos.py`, envoi avec accord, retrait, vue protégée ; tests (accord exigé, métadonnées absentes, 404 pour un autre technicien, effacement du fichier)
+- [x] T013 [US1] Tests des droits : technicien 403 sur chaque page du bureau ; Bureau en lecture, 403 sur chaque envoi ; inventaire des adresses
 
 ## Phase 4: User Story 2 - Demandes et décisions (P1)
 
-- [ ] T014 [US2] Règles `apps/staff/leave.py` (demande, saisie directe, accepter, refuser, annuler, retirer ; verrous ; journal sans remarque) et `apps/staff/notify.py` ; tests des transitions, des chevauchements, de l'absence créée et retirée, de la concurrence de deux décisions
-- [ ] T015 [US2] Pages « Congés / Vacances » (`/conges/`), congés d'un employé, saisie directe, décisions
-- [ ] T016 [US2] « Mes congés » (`/profil/conges/`, nouvelle demande, annulation) ; tests 404 sur la demande d'un autre
+- [x] T014 [US2] Règles `apps/staff/leave.py` (demande, saisie directe, accepter, refuser, annuler, retirer ; verrous ; journal sans remarque) et `apps/staff/notify.py` ; tests des transitions, des chevauchements, de l'absence créée et retirée, de la concurrence de deux décisions
+- [x] T015 [US2] Pages « Congés / Vacances » (`/conges/`), congés d'un employé, saisie directe, décisions
+- [x] T016 [US2] « Mes congés » (`/profil/conges/`, nouvelle demande, annulation) ; tests 404 sur la demande d'un autre
 
 ## Phase 5: User Story 3 - Jours fériés et fermetures (P1)
 
-- [ ] T017 [US3] Page `/reglages/jours-feries/` (canton, année, jours travaillés, fermetures) ; onglet « Jours fériés » de Paramètres
-- [ ] T018 [US3] Planning : mois, jour, semaine, alertes après « Planifier » ; « Disponible » seulement si le canton est choisi ; tests (jamais « Disponible » un jour fermé, avis sans canton, alerte sans blocage)
+- [x] T017 [US3] Page `/reglages/jours-feries/` (canton, année, jours travaillés, fermetures) ; onglet « Jours fériés » de Paramètres
+- [x] T018 [US3] Planning : mois, jour, semaine, alertes après « Planifier » ; « Disponible » seulement si le canton est choisi ; tests (jamais « Disponible » un jour fermé, avis sans canton, alerte sans blocage)
 
 ## Phase 6: User Story 4 - Solde (P2)
 
-- [ ] T019 [US4] Droit annuel et report (fiche, « Congés / Vacances », « Mes congés ») ; tests de saisie (demi-journées, bornes, Direction seule)
+- [x] T019 [US4] Droit annuel et report (fiche, « Congés / Vacances », « Mes congés ») ; tests de saisie (demi-journées, bornes, Direction seule)
 
 ## Phase 7: User Story 5 - Conservation (P2)
 
-- [ ] T020 [US5] Durée de conservation (page « Congés / Vacances ») ; `apps/staff/purge.py`, `absences.purge_ended_before`, crochet de `purge_expired` ; tests (rien sans durée, effacement au-delà, photos des comptes désactivés, journal)
+- [x] T020 [US5] Durée de conservation (page « Congés / Vacances ») ; `apps/staff/purge.py`, `absences.purge_ended_before`, crochet de `purge_expired` ; tests (rien sans durée, effacement au-delà, photos des comptes désactivés, journal)
 
 ## Phase 8: User Story 6 - Mes congés au téléphone (P3)
 
-- [ ] T021 [US6] Pages « Mes congés » au format téléphone (axe, aucun défilement horizontal) ; lien dans « Profil » après la partie C2 du look (D-189)
+- [x] T021 [US6] Pages « Mes congés » au format téléphone (axe, aucun défilement horizontal) ; lien dans « Profil » après la partie C2 du look (D-189)
 
 ## Phase 9: Polish
 
-- [ ] T022 Données fictives `seed_demo_staff` (refusée sur une base protégée)
-- [ ] T023 E2E `tests/e2e/test_leave.py` : demande d'un technicien, acceptation, absence au planning, jour férié « Fermé » ; axe au bureau et au téléphone
-- [ ] T024 Captures et planches côte à côte (s1-16, s1-14) ; classes `emp-` notées dans `docs/design/look-noir-premium.md`
-- [ ] T025 Documentation : décisions D-180 à D-189, `docs/plans/current.md`, `docs/plans/backlog.md`, modèle de menaces et contrôles si besoin, runbook (purge)
+- [x] T022 Données fictives `seed_demo_staff` (refusée sur une base protégée)
+- [x] T023 E2E `tests/e2e/test_leave.py` : demande d'un technicien, acceptation, absence au planning, jour férié « Fermé » ; axe au bureau et au téléphone
+- [x] T024 Captures et planches côte à côte (s1-16, s1-14) ; classes `emp-` notées dans `docs/design/look-noir-premium.md`
+- [x] T025 Documentation : décisions D-180 à D-189, `docs/plans/current.md`, `docs/plans/backlog.md`, modèle de menaces et contrôles si besoin, runbook (purge)
 - [ ] T026 Contrôles : pytest, E2E, ruff, Bandit, `makemigrations --check`, Gitleaks ; revue GStack ; PR, CodeQL, fusion automatique (D-078)
 
 ## Amendements de la revue technique (plan.md, R1 à R22)
 
 Les tâches ci-dessus restent ; la revue y ajoute ces exigences (origine : plan.md, « Implementation Tasks » T1 à T14) :
 
-- [ ] T027 [T003] Le contrôle des migrations refuse toute opération qui ne vient pas de Django, sauf `CreateRowsForEach` sur une table créée par la même migration ; trois tests (R4)
-- [ ] T028 [T006, T018] Lecteur neutre `ClosedDays({}, True)` pour les tests de 002 (`tests/interventions/conftest.py`, `closures.use()`), tests planning + calendrier dans `tests/staff/` ; aucune assertion de 002 modifiée (R3, R7)
-- [ ] T029 [T018] Avis « jours fériés pas encore réglés » au mois, à la semaine et au jour, lien « Choisir le canton » pour la Direction (R8)
-- [ ] T030 [T014] Garde de retrait : `absences.register_removal_guard`, refus au planning du retrait d'une absence liée à un congé accepté, message vers « Congés / Vacances » ; tests (R9)
-- [ ] T031 [T009, T013] Registre de présence de C1 supprimé, `staff.presence` seule source (R1) ; Bureau : actifs seulement, sans identifiant ni connexion, 404 sur les pages d'un désactivé (R2, R10)
-- [ ] T032 [T007, T019] Avis sans canton et phrase « calculé avec les jours fériés et fermetures actuels » sous chaque solde (R11, R12)
-- [ ] T033 [T005, T017] Genève testée contre les dates officielles 2026 et 2027 ; phrase d'aide de la page des jours fériés (R13)
-- [ ] T034 [T004, T020] `LeaveRequest.absence` en `SET_NULL` ; purge testée dans les deux ordres (R14)
-- [ ] T035 [T025] Risque résiduel du journal (absences et `leave.*`) dans D-186 et le modèle de menaces (R5, R16) ; suites au backlog : lien Profil après C2 (R19), durée du journal (R20), alerte de purge dans T3 (R21)
-- [ ] T036 [T002] `STAFF_LINKS` dans `tests/test_boundaries.py` (R18)
+- [x] T027 [T003] Le contrôle des migrations refuse toute opération qui ne vient pas de Django, sauf `CreateRowsForEach` sur une table créée par la même migration ; trois tests (R4)
+- [x] T028 [T006, T018] Lecteur neutre `ClosedDays({}, True)` pour les tests de 002 (`tests/interventions/conftest.py`, `closures.use()`), tests planning + calendrier dans `tests/staff/` ; aucune assertion de 002 modifiée (R3, R7)
+- [x] T029 [T018] Avis « jours fériés pas encore réglés » au mois, à la semaine et au jour, lien « Choisir le canton » pour la Direction (R8)
+- [x] T030 [T014] Garde de retrait : `absences.register_removal_guard`, refus au planning du retrait d'une absence liée à un congé accepté, message vers « Congés / Vacances » ; tests (R9)
+- [x] T031 [T009, T013] Registre de présence de C1 supprimé, `staff.presence` seule source (R1) ; Bureau : actifs seulement, sans identifiant ni connexion, 404 sur les pages d'un désactivé (R2, R10)
+- [x] T032 [T007, T019] Avis sans canton et phrase « calculé avec les jours fériés et fermetures actuels » sous chaque solde (R11, R12)
+- [x] T033 [T005, T017] Genève testée contre les dates officielles 2026 et 2027 ; phrase d'aide de la page des jours fériés (R13)
+- [x] T034 [T004, T020] `LeaveRequest.absence` en `SET_NULL` ; purge testée dans les deux ordres (R14)
+- [x] T035 [T025] Risque résiduel du journal (absences et `leave.*`) dans D-186 et le modèle de menaces (R5, R16) ; suites au backlog : lien Profil après C2 (R19), durée du journal (R20), alerte de purge dans T3 (R21)
+- [x] T036 [T002] `STAFF_LINKS` dans `tests/test_boundaries.py` (R18)
+- [x] T037 [T024] Après les planches : fiche avec les cartes « Congés / Vacances » (solde) et « Demandes en attente » (décision sur place, retour à la fiche) de la colonne de droite de s1-14, recherche des employés dans la barre du haut ; en-tête sur une ligne par information ; autres pages des employés sans la recherche générale (D-143) ; titre « Paramètres » sur la page des jours fériés ; onglet « Profil » allumé sur « Mes congés » au téléphone ; tests

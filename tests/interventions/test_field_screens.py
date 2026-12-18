@@ -656,11 +656,16 @@ def test_to_continue_needs_a_reason(field, planned, data, expected):
 
 
 def test_to_continue_with_a_reason(field, planned):
-    data = {"outcome": "a_poursuivre", "kind": "acces_impossible", "reason": "Porte fermée"}
+    data = {
+        "outcome": "a_poursuivre",
+        "kind": "acces_impossible",
+        "access": "acces_refuse",
+        "reason": "Porte fermée",
+    }
     response = _post(field, "end", planned, data)
     assert _status(planned) == Status.A_POURSUIVRE
     detail = _messages(field, response)
-    assert "Accès impossible : Porte fermée" in detail
+    assert "Accès impossible (accès refusé) : Porte fermée" in detail
 
 
 WRITES = ["start", "hours", "material", "photos", "report", "end"]

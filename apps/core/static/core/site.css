@@ -2222,6 +2222,13 @@ form.htmx-request .sending { display: block; }
   color: var(--danger-text);
   font-weight: 700;
 }
+/* Photos préparées dans le téléphone avant l'envoi (core/field.js, T1, D-150). */
+.preparing { color: var(--muted); margin: 0.5rem 0; }
+/* « À poursuivre » (T1, D-151) : la raison d'un accès impossible n'apparaît qu'avec ce motif,
+   là où le navigateur sait le faire ; ailleurs, elle reste toujours visible. */
+@supports selector(:has(*)) {
+  .continue-form:not(:has(input[name="kind"][value="acces_impossible"]:checked)) .continue-access { display: none; }
+}
 
 /* « Mon planning » : une carte par intervention, toute la carte mène à la fiche ; barre bleue
    à gauche et clé dans un rond, comme les cartes de l'accueil du téléphone. */

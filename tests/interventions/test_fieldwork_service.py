@@ -20,6 +20,7 @@ from apps.core.models import AuditEntry
 from apps.interventions import corrections, fieldwork, photos, services
 from apps.interventions.models import (
     Assignment,
+    ContinueAccess,
     ContinueReason,
     FieldSubmission,
     Intervention,
@@ -468,6 +469,10 @@ def test_to_continue_requires_a_reason(planned, technicien):
     }
 
 
+def _never_decoded():
+    raise AssertionError("photo décodée pour une intervention close (D-065)")
+
+
 def _every_write(intervention, actor, entry, line, photo):
     yield lambda: fieldwork.start(intervention, actor=actor, token=_token())
     yield lambda: _hours(intervention, actor, "14:00", "15:00")
@@ -476,6 +481,14 @@ def _every_write(intervention, actor, entry, line, photo):
     yield lambda: fieldwork.finish(intervention, actor=actor, token=_token())
     yield lambda: fieldwork.to_continue(
         intervention, actor=actor, token=_token(), kind=ContinueReason.AUTRE, reason="Texte"
+    )
+    yield lambda: fieldwork.to_continue_from(
+        intervention,
+        _never_decoded,
+        actor=actor,
+        token=_token(),
+        kind=ContinueReason.PIECE_MANQUANTE,
+        reason="Vanne",
     )
     yield lambda: fieldwork.remove_time_entry(intervention, entry.pk, actor=actor)
     yield lambda: fieldwork.remove_material(intervention, line.pk, actor=actor)
@@ -492,7 +505,11 @@ def test_nothing_changes_after_the_end(planned, technicien, ending):
         fieldwork.finish(planned, actor=technicien, token=_token())
     elif ending == "a_poursuivre":
         fieldwork.to_continue(
-            planned, actor=technicien, token=_token(), kind=ContinueReason.ACCES_IMPOSSIBLE
+            planned,
+            actor=technicien,
+            token=_token(),
+            kind=ContinueReason.ACCES_IMPOSSIBLE,
+            access=ContinueAccess.OCCUPANT_ABSENT,
         )
     else:
         factories.force_status(planned, ending)

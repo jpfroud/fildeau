@@ -82,7 +82,7 @@ def to_reschedule(request):
         interventions_visible_to(request.user)
         .filter(status=Status.A_POURSUIVRE)
         .annotate(intervention_date=tracking.INTERVENTION_DATE)
-        .select_related("location__building")
+        .select_related("location__building", "continue_photo")
         .order_by(URGENT_FIRST, "intervention_date", "created_at", "pk")
     )
     interventions, text = tracking.searched(interventions, request.GET)
@@ -514,7 +514,9 @@ FIELDS = {
     "invoice_ref": "Référence de facture",
     "closing_reason": "Motif",
     "continue_reason_kind": "Motif de « À poursuivre »",
+    "continue_access": "Raison de l'accès impossible",  # T1, D-151
     "continue_reason": "Précision du motif",
+    "continue_photo": "Photo du motif",
     "appointment": "Rendez-vous",
     "worker": "Intervenant",
     **{

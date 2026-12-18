@@ -23,7 +23,8 @@ def site_settings(request):
         else:
             messages.info(request, "Aucune modification.")
         return redirect("site_settings")
-    return render(request, "core/site_settings.html", {"form": form, "current": current})
+    # « saved », pas « current » : base.html nomme déjà « current » la vue affichée (menu).
+    return render(request, "core/site_settings.html", {"form": form, "saved": current})
 
 
 @access_policy("authenticated")

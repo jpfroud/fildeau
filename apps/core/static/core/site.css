@@ -2662,6 +2662,13 @@ form.htmx-request .sending { display: block; }
   color: var(--danger-text);
   font-weight: 700;
 }
+/* Photos préparées dans le téléphone avant l'envoi (core/field.js, T1, D-150). */
+.preparing { color: var(--muted); margin: 0.5rem 0; }
+/* « À poursuivre » (T1, D-151) : la raison d'un accès impossible n'apparaît qu'avec ce motif,
+   là où le navigateur sait le faire ; ailleurs, elle reste toujours visible. */
+@supports selector(:has(*)) {
+  .continue-form:not(:has(input[name="kind"][value="acces_impossible"]:checked)) .continue-access { display: none; }
+}
 
 /* Cartes des interventions du terrain, comme l'accueil du téléphone (s1-07, D-146) : filet
    lumineux à gauche (bleu : dépannage ; rouge : urgente), nature et créneau, objet en gras, rue ;

@@ -60,7 +60,7 @@ def test_anonymous_visitor_is_sent_to_login(name):
     pattern = dict(ROUTES)[name]
     kwargs = {name: _sample(conv) for name, conv in pattern.pattern.converters.items()}
     url = reverse(name, kwargs=kwargs)
-    for method in ("get", "post"):
+    for method in ("get", "head", "post"):  # HEAD comme GET depuis T1 (D-152)
         response = getattr(Client(), method)(url)
         assert response.status_code == 302, (name, method)
         assert response.url.startswith("/connexion/?next="), (name, method)

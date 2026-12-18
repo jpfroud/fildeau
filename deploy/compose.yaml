@@ -107,6 +107,11 @@ services:
   db:
     image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     restart: unless-stopped
+    # Mémoire bornée (revue de sécurité de L6, B4 ; T1, D-158) : la base ne prive jamais
+    # l'application ni Caddy. Réglages par défaut de PostgreSQL (128 Mo de cache partagé) :
+    # quelques centaines de Mo en service. Prise en compte à la recréation du service, hors
+    # des heures de travail (D-071, runbook).
+    mem_limit: 1g
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       # Rôle applicatif non superutilisateur, créé à l'initialisation (deploy/db-init).

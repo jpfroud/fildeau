@@ -167,8 +167,9 @@ def _photos(intervention) -> tuple[pdf.Photo, ...]:
     photos = []
     for number, attachment in enumerate(shown.order_by("uploaded_at", "pk"), start=1):
         added = timezone.localtime(attachment.uploaded_at)
+        label = f"{attachment.get_label_display()} · " if attachment.label else ""
         caption = (
-            f"Photo {number} · ajoutée le {added:%d.%m.%Y} par "
+            f"Photo {number} · {label}ajoutée le {added:%d.%m.%Y} par "
             f"{attachment.uploaded_by.display_name}"
         )
         photos.append(pdf.Photo(caption, *(_photo(attachment) or (None, 0, 0))))

@@ -166,7 +166,8 @@
           {% else %}
             <li>
               <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
-              <span class="hint">{{ attachment.get_kind_display }}{% if attachment.kind == "photo" %} · ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %} · {{ attachment.size|filesizeformat }} · {% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+              <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %} · {{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %} · ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %} · {{ attachment.size|filesizeformat }} · {% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+              {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}
               <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="visible" value="{{ attachment.visible_to_field|yesno:'0,1' }}">

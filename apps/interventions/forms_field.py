@@ -234,6 +234,14 @@ class PhotoForm(FieldForm):
         required=False,
         widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
     )
+    # F1 (D-197, FR-023) : facultative, la même pour les photos de cet envoi.
+    label = forms.ChoiceField(
+        label="Étiquette",
+        choices=list(attachments.LABELS.items()),
+        required=False,
+        initial="",
+        widget=forms.RadioSelect,
+    )
 
     def clean(self):
         cleaned = super().clean()

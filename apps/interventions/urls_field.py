@@ -27,4 +27,5 @@ urlpatterns = [
     path(f"{ONE}compte-rendu/", views_field.report, name="report"),
     path(f"{ONE}fin/", views_field.end, name="end"),
     path(f"{ONE}terminer/", views_field.visit, name="visit"),
+    path(f"{ONE}photos/<int:pk>/etiquette/", views_field.photo_label, name="photo_label"),
 ]

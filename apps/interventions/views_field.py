@@ -25,7 +25,7 @@ from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
 
-from . import fieldwork, phrases, planning, visits
+from . import attachments, fieldwork, phrases, planning, visits
 from .access import interventions_assigned_to
 from .forms_field import (
     UNITS,
@@ -391,6 +391,7 @@ def photos(request, number):
                     form.reduce,
                     actor=request.user,
                     token=_token(form),
+                    label=form.cleaned_data.get("label") or "",
                 ),
                 f"{count} photos ajoutées." if count > 1 else "Photo ajoutée.",
             )
@@ -404,8 +405,32 @@ def photos(request, number):
         "photos": [
             (photo, photo.uploaded_by_id == request.user.pk) for photo in _photos(intervention)
         ],
+        "label_choices": list(attachments.LABELS.items()),
     }
     return _form_page(request, "interventions/field/photos.html", context)
+
+
+@field
+@require_POST
+def photo_label(request, number, pk):
+    """Étiquette d'une photo (F1, FR-023) : intervention ouverte, photo visible par le terrain."""
+    intervention = _intervention(request, number)
+    try:
+        changed = fieldwork.set_photo_label(
+            intervention, pk, request.POST.get("label", ""), actor=request.user
+        )
+    except fieldwork.FieldLockedError as error:
+        messages.info(request, error.message)
+        return _back(request, intervention)
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    else:
+        if changed:
+            messages.success(request, "Étiquette enregistrée.")
+        else:
+            messages.info(request, NO_CHANGE)
+    url = reverse("field:photos", args=[intervention.number])
+    return HttpResponseClientRedirect(url) if request.htmx else redirect(url)
 
 
 @field

@@ -9,5 +9,6 @@ app_name = "attachments"
 urlpatterns = [
     path("<int:pk>/", views_attachments.serve, name="serve"),
     path("<int:pk>/visibilite/", views_attachments.visibility, name="visibility"),
+    path("<int:pk>/etiquette/", views_attachments.label, name="label"),
     path("<int:pk>/retirer/", views_attachments.remove, name="remove"),
 ]

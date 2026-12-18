@@ -114,6 +114,7 @@ def detail_page(request, intervention, *, add_form=None):
             )
         ],
         "plannable": intervention.status in PLANNABLE,
+        "label_choices": list(attachments.LABELS.items()),
         **fieldwork_summary(intervention),
         **visits_section(intervention),
     }

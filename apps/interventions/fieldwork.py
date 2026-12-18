@@ -483,7 +483,7 @@ def material_suggestions(user) -> list[str]:
 # Photos -------------------------------------------------------------------------------------
 
 
-def add_photos_from(intervention, reduce, *, actor, token) -> Outcome:
+def add_photos_from(intervention, reduce, *, actor, token, label="") -> Outcome:
     """Photos décodées seulement pour un formulaire neuf et une intervention ouverte (D-065).
 
     ``reduce`` décode et réduit les photos (``PhotoForm.reduce``) : il n'est appelé qu'après
@@ -494,12 +494,13 @@ def add_photos_from(intervention, reduce, *, actor, token) -> Outcome:
     with transaction.atomic():
         if _prepare(intervention, actor, token)[1]:
             return REPLAYED
-    return add_photos(intervention, reduce(), actor=actor, token=token)
+    return add_photos(intervention, reduce(), actor=actor, token=token, label=label)
 
 
 @transaction.atomic
-def add_photos(intervention, photos, *, actor, token) -> Outcome:
-    """Photos déjà réduites (``photos.reduce``), visibles du bureau et des affectés (D-038)."""
+def add_photos(intervention, photos, *, actor, token, label="") -> Outcome:
+    """Photos déjà réduites (``photos.reduce``), visibles du bureau et des affectés (D-038) ;
+    l'étiquette choisie à l'envoi vaut pour chacune (F1, FR-023)."""
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
@@ -511,6 +512,7 @@ def add_photos(intervention, photos, *, actor, token) -> Outcome:
         current,
         [(AttachmentKind.PHOTO, photo.as_file(), photo.checked) for photo in photos],
         actor=actor,
+        label=label,
     )
     try:
         _store_token(current, actor, token)
@@ -545,6 +547,28 @@ def remove_photo(intervention, attachment_id, *, actor) -> bool:
         raise Http404("Photo introuvable.")
     _check_open(current)
     return attachments.remove_attachment(photo, actor=actor)
+
+
+@transaction.atomic
+def set_photo_label(intervention, attachment_id, label, *, actor) -> bool:
+    """Étiquette d'une photo changée sur le terrain (F1, FR-023) : intervention ouverte et
+    photo visible par le terrain, de n'importe quel intervenant affecté ; sinon 404."""
+    current = _lock(intervention, actor)
+    photo = (
+        Attachment.objects.select_for_update()
+        .filter(
+            pk=attachment_id,
+            intervention=current,
+            kind=AttachmentKind.PHOTO,
+            visible_to_field=True,
+            removed_at__isnull=True,
+        )
+        .first()
+    )
+    if photo is None:
+        raise Http404("Photo introuvable.")
+    _check_open(current)
+    return attachments.set_label(photo, label, actor=actor)
 
 
 # Compte rendu -------------------------------------------------------------------------------

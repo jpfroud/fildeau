@@ -59,6 +59,7 @@ TABS = {
         Tab("intake:inbox", "Bons reçus"),
         Tab("interventions:list", "Demandes"),
         Tab("planning:to_plan", "À planifier"),
+        Tab("maintenance:list", "Entretiens"),  # F14 (D-256) : après « À planifier »
         Tab("directory:index", "Répertoire"),
     ),
     "interventions": (
@@ -124,6 +125,8 @@ PREFIXES = (
     ("phrases:", "settings"),
     ("directory:", "requests"),
     ("intake:", "requests"),
+    # Lot F14 (spec 014) : la liste, la fiche, la saisie et chaque geste d'un entretien.
+    ("maintenance:", "requests"),
     ("interventions:", "interventions"),
     ("planning:", "planning"),
     ("accounts:", "employees"),

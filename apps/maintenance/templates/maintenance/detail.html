@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load intervention_ui %}
+{% block title %}{{ rule.subject }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'maintenance:list' %}">← Entretiens</a></p>
+  <h1 class="page-title i-refresh rule-heading">{{ rule.subject }}</h1>
+  {# Fiche d'un entretien (FR-002, FR-015) : état écrit en toutes lettres, rythme, prochaines échéances avec le jour de création de leur demande, demandes créées et journal. #}
+  <p class="detail-status"><span class="status status--{{ row.status.tone }}">{{ row.status.label }}</span> · {{ row.rhythm }} · enregistré le {{ rule.created_at|date:"d.m.Y" }} par {{ rule.created_by.display_name }}</p>
+  {% if rule.state != "stopped" %}
+    <div class="actions">
+      <a class="button" href="{% url 'maintenance:edit' rule.pk %}">Modifier</a>
+      {% if rule.state == "active" %}
+        <form method="post" action="{% url 'maintenance:suspend' rule.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ rule.version }}"><button type="submit" class="secondary">Suspendre</button></form>
+      {% else %}
+        <form method="post" action="{% url 'maintenance:resume' rule.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ rule.version }}"><button type="submit" class="secondary">Reprendre</button></form>
+      {% endif %}
+      <a class="button secondary" href="{% url 'maintenance:stop' rule.pk %}">Arrêter</a>
+    </div>
+  {% endif %}
+  {% if row.status.tone == "late" %}
+    <div class="notice" role="note"><p>La demande de l'échéance du {{ row.next.due|date:"d.m.Y" }} n'est pas encore créée : la tâche du serveur réessaie chaque matin. Si elle tarde, prévenez la personne qui gère Fildeau.</p></div>
+  {% endif %}
+
+  <section class="card" aria-labelledby="prochaines-echeances">
+    <h2 id="prochaines-echeances" class="card-title">Prochaines échéances</h2>
+    {% if rule.state == "active" %}
+      {% if steps %}
+        <ol class="rule-steps">
+          {% for step in steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong> · {% if step.created <= today %}demande au plus tard demain matin{% else %}demande prévue le {{ step.created|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
+        </ol>
+      {% else %}
+        <p>Terminé : plus aucune échéance{% if rule.ends_on %} après le {{ rule.ends_on|date:"d.m.Y" }}{% endif %}.</p>
+      {% endif %}
+    {% elif rule.state == "suspended" %}
+      <p>Suspendu : aucune demande n'est créée. À la reprise, les échéances passées entre-temps ne sont pas rattrapées.</p>
+    {% else %}
+      <p>Arrêté : plus aucune demande ne sera créée.</p>
+    {% endif %}
+  </section>
+
+  <dl class="details">
+    <dt>Lieu</dt>
+    <dd><a href="{% url 'directory:location' rule.location.pk %}">{{ rule.location.place }}</a><span class="hint"> · {{ rule.location.building }}</span></dd>
+    <dt>Demandeur</dt>
+    <dd>{{ rule.requester.name }}</dd>
+    <dt>Rythme</dt>
+    <dd>{{ row.rhythm }}</dd>
+    <dt>Délai d'avance</dt>
+    <dd>{{ rule.lead_days }} jour{{ rule.lead_days|pluralize }} avant l'échéance</dd>
+    <dt>Fin</dt>
+    <dd>{{ rule.ends_on|date:"d.m.Y"|default:"Aucune" }}</dd>
+    <dt>Intervenants habituels</dt>
+    <dd>{% for worker in workers %}{{ worker.display_name }}{% if not worker.is_active %} <span class="hint">(désactivé)</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
+    <dt>Description</dt>
+    <dd>{{ rule.description|linebreaksbr }}</dd>
+  </dl>
+
+  <section class="card" aria-labelledby="demandes-creees">
+    <h2 id="demandes-creees" class="card-title">Demandes créées</h2>
+    {% if occurrences %}
+      <ul class="rule-requests">
+        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Demande {{ occurrence.intervention.number }}</a> · échéance du {{ occurrence.due_date|date:"d.m.Y" }} · créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }} · <span class="{{ occurrence.intervention|status_class }}">{{ occurrence.intervention.get_status_display }}</span></li>{% endfor %}
+      </ul>
+      {% if more_occurrences %}<p class="hint">Les {{ occurrences|length }} dernières seulement.</p>{% endif %}
+    {% else %}
+      <p class="hint">Aucune demande pour le moment : la première arrive dans « À planifier » le jour prévu.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="journal-entretien">
+    <h2 id="journal-entretien" class="card-title">Journal</h2>
+    <ul class="rule-journal">
+      {% for entry in journal %}<li><span class="hint">{{ entry.at|date:"d.m.Y à H:i" }}</span> · {{ entry.what }}{% if entry.detail %} : {{ entry.detail }}{% endif %}{% if entry.actor %} · {{ entry.actor.display_name }}{% else %} · Système{% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+{% endblock %}

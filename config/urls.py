@@ -38,6 +38,8 @@ urlpatterns = [
     path("chantiers/", include("apps.worksites.urls")),
     # Rubrique « Documents » (lot F8, spec 016) : /documents/…
     path("documents/", include("apps.documents.urls")),
+    # Entretiens périodiques (lot F14, spec 014) : /entretiens/…, onglet de « Demandes ».
+    path("entretiens/", include("apps.maintenance.urls")),
     # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
     path("", include("apps.core.urls_soon")),
 ]

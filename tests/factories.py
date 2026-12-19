@@ -201,3 +201,55 @@ def document(
         uploaded_by=actor,
         **extra,
     )
+
+
+# Entretiens périodiques (spec 014) : posés directement en base ; les tests des règles passent
+# par apps/maintenance/services.py et apps/maintenance/generate.py.
+def maintenance_rule(
+    actor,
+    location_=None,
+    requester_=None,
+    *,
+    every=6,
+    unit="month",
+    first_due=None,
+    workers=(),
+    **extra,
+):
+    """Entretien actif « tous les 6 mois » ; le décompte part de la première échéance."""
+    import datetime
+
+    from apps.maintenance.models import MaintenanceRule
+
+    first_due = first_due or datetime.date(2027, 8, 31)
+    extra.setdefault("subject", "Détartrage du chauffe-eau")
+    extra.setdefault("description", "Entretien fictif du chauffe-eau.")
+    extra.setdefault("counts_from", first_due)
+    rule = MaintenanceRule.objects.create(
+        location=location_ or location(),
+        requester=requester_ or requester(),
+        every=every,
+        unit=unit,
+        first_due=first_due,
+        created_by=actor,
+        **extra,
+    )
+    rule.usual_workers.set(workers)
+    return rule
+
+
+def occurrence(rule, due_date, intervention_=None):
+    """Échéance servie avec sa demande d'entretien, comme la crée le passage (R3)."""
+    from apps.interventions.models import Kind
+    from apps.maintenance.models import Occurrence
+
+    intervention_ = intervention_ or services.create_intervention(
+        actor=rule.created_by,
+        requester=rule.requester,
+        location=rule.location,
+        subject=rule.subject,
+        description=rule.description,
+        kind=Kind.ENTRETIEN,
+        due_date=due_date,
+    )
+    return Occurrence.objects.create(rule=rule, due_date=due_date, intervention=intervention_)

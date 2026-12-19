@@ -77,6 +77,9 @@ INSTALLED_APPS = [
     "apps.worksites",
     # Groupes de discussion (spec 012) : au-dessus d'interventions, sous les notifications.
     "apps.chat",
+    # Entretiens périodiques (spec 014) : au-dessus d'interventions et de directory, sous les
+    # notifications.
+    "apps.maintenance",
     # Rubrique « Documents » (lot F8, spec 016) : au-dessus des interventions et des chantiers,
     # qu'elle lit ; elle s'inscrit dans leurs registres et aucune app ne l'importe.
     "apps.documents",

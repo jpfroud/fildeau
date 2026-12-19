@@ -415,6 +415,37 @@ class ObservationForm(PhotosMixin, forms.Form):
         return cleaned
 
 
+class ExtraWorkForm(PhotosMixin, forms.Form):
+    """Travail supplémentaire écrit ou dicté (spec 020, FR-001), comme une observation : étape
+    et photos facultatives. Jamais d'état ni de montant : le bureau le classe à part."""
+
+    step = _step_field()
+    text = forms.CharField(
+        label="Description du travail",
+        max_length=MAX_OBSERVATION,
+        widget=forms.Textarea(attrs={"rows": 5}),
+        error_messages={"required": "Décrivez le travail."},
+        help_text="Le micro du clavier du téléphone permet de la dicter.",
+    )
+    camera = _camera("Prendre une photo (facultatif)")
+    gallery = _gallery("Choisir des photos (facultatif)")
+
+    def __init__(self, *args, worksite, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["step"].queryset = worksite.steps.active().in_order()
+
+    def clean_text(self) -> str:
+        text = self.cleaned_data["text"].strip()
+        if not text:
+            raise ValidationError("Décrivez le travail.")
+        return text
+
+    def clean(self):
+        cleaned = super().clean()
+        self._clean_photos(cleaned)
+        return cleaned
+
+
 class DocumentForm(forms.Form):
     """Plan ou document ajouté par le bureau (FR-040) : jamais « avec prix » et visible."""
 

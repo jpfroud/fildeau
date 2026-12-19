@@ -23,7 +23,7 @@
         <a class="button secondary i-pen" href="{% url 'worksites:observation_add' number %}?etape={{ step.pk }}">Observation<span class="visually-hidden"> sur l'étape {{ step.position }}</span></a>
         {% if office %}
           <a class="button secondary i-edit" href="{% url 'worksites:step_edit' number step.pk %}">Modifier<span class="visually-hidden"> l'étape {{ step.position }}</span></a>
-          {% if not step.is_done and not step.photos and not step.observations %}
+          {% if not step.is_done and not step.photos and not step.observations and not step.has_extras %}
             <form method="post" action="{% url 'worksites:step_remove' number step.pk %}">{% csrf_token %}<button type="submit" class="secondary i-trash">Retirer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
           {% endif %}
         {% endif %}

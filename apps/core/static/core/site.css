@@ -70,6 +70,7 @@
   --i-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5 9.5V21h14V9.5'/%3E%3Cpath d='M10 21v-6h4v6'/%3E%3C/svg%3E");
   --i-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
   --i-plus-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E");
+  --i-plus-square: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='3'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E");
   --i-clipboard: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='5' width='15' height='16' rx='2.5'/%3E%3Cpath d='M9 3.5h6v3H9z'/%3E%3Cpath d='M8.5 11.5h7M8.5 15.5h4.5'/%3E%3C/svg%3E");
   --i-list: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11'/%3E%3Cpath d='M4.5 6h.01M4.5 12h.01M4.5 18h.01'/%3E%3C/svg%3E");
   --i-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='M8 15.5h3'/%3E%3C/svg%3E");
@@ -227,6 +228,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .i-home { --icon: var(--i-home); }
 .i-plus { --icon: var(--i-plus); }
 .i-plus-circle { --icon: var(--i-plus-circle); }
+.i-plus-square { --icon: var(--i-plus-square); }
 .i-clipboard { --icon: var(--i-clipboard); }
 .i-list { --icon: var(--i-list); }
 .i-calendar { --icon: var(--i-calendar); }
@@ -3839,8 +3841,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-inline-form .link-button:hover { color: #9fe0ff; background: none; }
 .ws-add-step { margin: 0 0 0.9rem; }
 
-/* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos en bleu,
-   observation en vert. */
+/* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos et
+   travaux supplémentaires en bleu, observation en vert. */
 .ws-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 0.55rem; margin: 0 0 1rem; }
 .ws-action {
   display: flex;
@@ -3862,11 +3864,21 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: inset 0 1px 0 var(--sheen);
 }
 .ws-action::before { width: 1.8rem; height: 1.8rem; }
-.ws-action--photo { background: linear-gradient(180deg, #0b3560, #071f3a); border-color: var(--active-edge); box-shadow: 0 0 10px rgba(0, 150, 255, 0.35); }
-.ws-action--photo::before { background-color: var(--accent); }
+.ws-action--photo, .ws-action--extra { background: linear-gradient(180deg, #0b3560, #071f3a); border-color: var(--active-edge); box-shadow: 0 0 10px rgba(0, 150, 255, 0.35); }
+.ws-action--photo::before, .ws-action--extra::before { background-color: var(--accent); }
 .ws-action--note { background: linear-gradient(180deg, #133a12, #0a230a); border-color: var(--ws-edge); box-shadow: 0 0 10px rgba(120, 230, 50, 0.3); }
 .ws-action--note::before { background-color: var(--lime); }
 .ws-action:hover { border-color: #8cc8ff; }
+
+/* Travaux supplémentaires de l'onglet « Étapes » (lot F7, research.md R7) : comme les
+   observations, filet bleu ; au bureau seulement, pastilles d'état et boutons de classement
+   (classes « fin- »). Textes longs à la ligne (pire cas de 320 px). */
+.ws-extra { border-left-color: var(--accent); }
+.ws-extra .hint { overflow-wrap: anywhere; }
+.ws-extra-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.6rem; margin-top: 0.5rem; }
+.ws-extra-actions > form { margin: 0; }
+.fin-extra-state { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.35rem; }
+.fin-frozen { margin: 0 0 0.5rem; }
 
 /* Onglets Photos, Plans, Documents. */
 .ws-gallery { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem; margin: 0; padding: 0; }

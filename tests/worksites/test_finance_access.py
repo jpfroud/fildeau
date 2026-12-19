@@ -13,13 +13,16 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.worksites import extras, files, services
 from apps.worksites.models import (
     Deposit,
     ExtraWork,
     ExtraWorkState,
     LabourCost,
+    Photo,
     Worksite,
 )
+from tests import files as test_files
 from tests import pages
 from tests.worksites import make
 
@@ -82,11 +85,11 @@ def finance_data(site: Worksite, actor) -> None:
     """Le chantier porte tout ce que le lot ajoute : travaux dans chaque état (un noté après la
     facture), un acompte, un budget, un coût horaire réglé."""
     now = timezone.now()
-    for state in ExtraWorkState.values:
+    for rank, state in enumerate(ExtraWorkState.values, start=1):
         classified = {} if state == ExtraWorkState.TO_CLASSIFY else {"classified_at": now}
         ExtraWork.objects.create(
             worksite=site,
-            text=f"{EXTRA_TEXT} ({state})",
+            text=f"{EXTRA_TEXT} n° {rank}",
             author=actor,
             state=state,
             classified_by=actor if classified else None,
@@ -119,6 +122,8 @@ def _field_pages(site, step) -> Iterator[str]:
     yield reverse("worksites:photo_add", args=[number])
     yield reverse("worksites:observation_add", args=[number])
     yield reverse("worksites:observation_add", args=[number]) + f"?etape={step.pk}"
+    yield reverse("worksites:extra_add", args=[number])
+    yield reverse("worksites:extra_add", args=[number]) + f"?etape={step.pk}"
     yield reverse("worksites:list")
     yield reverse("field:planning")
 
@@ -146,3 +151,52 @@ def test_no_field_page_shows_the_lot(field, site, step, bureau, technicien):
         response = field.get(url)
         assert response.status_code == 200, url
         assert_field_safe(response.content.decode(), url)
+
+
+def test_no_field_page_shows_the_lot_on_an_invoiced_site(field, site, step, bureau, technicien):
+    """Un travail noté après la facture, sur un chantier facturé (D-331) : rien au terrain."""
+    make.finish(step, bureau)
+    services.set_invoice(site, "FA-ESSAI-9", actor=bureau)
+    finance_data(site, bureau)
+    extras.add(site, actor=technicien, text=f"{EXTRA_TEXT} après la facture")
+    for url in _field_pages(site, step):
+        response = field.get(url)
+        assert response.status_code == 200, url
+        assert_field_safe(response.content.decode(), url)
+
+
+def test_field_answers_about_a_work_show_nothing(field, site, step, bureau, technicien):
+    """Envoi refusé, photos d'un travail et retrait refusé après le classement (T013)."""
+    finance_data(site, bureau)
+    reduced = files.reduce_all([test_files.image()])
+    work = extras.add(site, actor=technicien, text=EXTRA_TEXT, step=step, reduced=reduced)
+    page = field.get(_detail(site)).content.decode()
+    assert "Retirer<span" in page  # son auteur peut encore le retirer
+    refused = field.post(reverse("worksites:extra_add", args=[site.number]), {"text": " "})
+    assert refused.status_code == 200
+    assert_field_safe(refused.content.decode(), "envoi refusé")
+    photo = Photo.objects.get(extra_work=work)
+    for name in ("worksites:photo", "worksites:photo_thumb"):
+        response = field.get(reverse(name, args=[site.number, photo.pk]))
+        assert (response.status_code, response["Content-Type"]) == (200, "image/jpeg"), name
+    extras.classify(work, ExtraWorkState.BILLABLE, actor=bureau)
+    url = reverse("worksites:extra_remove", args=[site.number, work.pk])
+    page = field.post(url, follow=True).content.decode()
+    assert_field_safe(page, "retrait refusé")
+    assert extras.NO_LONGER_REMOVABLE in page
+
+
+def test_a_technician_outside_the_team_gets_nothing_of_a_work(
+    login_client, site, step, bureau, technicien_b
+):
+    reduced = files.reduce_all([test_files.image()])
+    work = extras.add(site, actor=bureau, text=EXTRA_TEXT, step=step, reduced=reduced)
+    photo = Photo.objects.get(extra_work=work)
+    outsider = login_client(technicien_b)
+    for url in (
+        _detail(site),
+        reverse("worksites:extra_add", args=[site.number]),
+        reverse("worksites:photo", args=[site.number, photo.pk]),
+        reverse("worksites:photo_thumb", args=[site.number, photo.pk]),
+    ):
+        assert outsider.get(url).status_code == 404, url

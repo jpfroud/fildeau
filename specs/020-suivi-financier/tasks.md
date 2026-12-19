@@ -67,7 +67,7 @@
 **Goal**: la tuile « Travaux supplémentaires », le formulaire et la liste de l'onglet « Étapes », sans aucun état pour le terrain.
 **Independent Test**: spec §US1 (« Remplacement d'une vanne d'arrêt », étape 2, deux photos ; vu par l'équipe et par le bureau ; aucune page du technicien ne contient d'état).
 
-- [ ] T009 [US1] Noter un travail : `extras.add` dans `apps/worksites/extras.py`, avec dans sa docstring le schéma de vie d'un travail (plan, « Diagrams »). Tests d'abord dans `tests/worksites/test_extras.py`.
+- [X] T009 [US1] Noter un travail : `extras.add` dans `apps/worksites/extras.py`, avec dans sa docstring le schéma de vie d'un travail (plan, « Diagrams »). Tests d'abord dans `tests/worksites/test_extras.py`.
   - Verrou du chantier (`services._locked`) avant la lecture de son état.
   - Travail créé, puis ses photos par `files.add_photos` (data-model.md `Photo.extra_work`, étape du travail).
   - data-model.md `ExtraWork.after_invoice` vrai sur un chantier facturé.
@@ -84,7 +84,7 @@
     - étape d'un autre chantier ou retirée refusée ;
     - photos aux règles du lot F5 ;
     - aucune notification créée.
-- [ ] T010 [US1] Fiche du chantier, testée dans `tests/worksites/test_views_field.py` et `tests/worksites/test_views_office.py` :
+- [X] T010 [US1] Fiche du chantier, testée dans `tests/worksites/test_views_field.py` et `tests/worksites/test_views_office.py` :
   - Tuile « Travaux supplémentaires » dans `apps/worksites/templates/worksites/detail.html` (research.md R7 ; tâche T9 de la revue) :
     - bleue, libellé « Travaux supplé&shy;mentaires » ;
     - icône nouvelle `i-plus-square` dans `apps/core/static/core/site.css` ;
@@ -92,17 +92,17 @@
     - absente d'un chantier annulé.
   - Bloc « Travaux supplémentaires (n) » de l'onglet « Étapes » (`apps/worksites/templates/worksites/_extras.html`), après les observations, du plus récent au plus ancien.
   - Vue réduite `ExtraWorkView` pour le terrain dans `apps/worksites/sheets.py` : description, auteur, date, étape, vignettes, retrait permis, sans aucun état.
-- [ ] T011 [US1] Étapes (data-model.md « Step »), tests dans `tests/worksites/test_steps.py` :
+- [X] T011 [US1] Étapes (data-model.md « Step »), tests dans `tests/worksites/test_steps.py` :
   - `services.remove_step` refuse une étape qui a un travail non retiré (`STEP_USED` élargi) ;
   - les photos d'un travail comptent pour `step_has_photo` et s'affichent dans les vignettes de son étape.
-- [ ] T012 [US1] Retrait par l'auteur, tant que son travail est « À classer » et le chantier non annulé (`extras.remove` ; tâche T2 de la revue) :
+- [X] T012 [US1] Retrait par l'auteur, tant que son travail est « À classer » et le chantier non annulé (`extras.remove` ; tâche T2 de la revue) :
   - vue `extra_remove` : politique `authenticated`, puis le chantier visible ; 403 pour qui n'en a pas le droit ;
   - le travail retiré sort des listes ; ses photos restent photos du chantier, aucun fichier effacé ;
   - retrait déjà fait : rien ne change, avec un message ;
   - une fois le travail classé, le retrait de l'auteur est refusé avec « Ce travail ne peut plus être retiré : demandez au bureau. », sans état (D-330) ;
   - journal `worksite.extra_remove` ;
   - tests dans `tests/worksites/test_extras.py`.
-- [ ] T013 [US1] Pages du terrain ajoutées à `tests/worksites/test_finance_access.py` :
+- [X] T013 [US1] Pages du terrain ajoutées à `tests/worksites/test_finance_access.py` :
   - fiche du chantier avec des travaux de chaque état, dont un noté après la facture ;
   - formulaire, et sa réponse refusée (POST invalide) ;
   - photo et vignette d'un travail ;
@@ -113,7 +113,7 @@
 **Goal**: classer, reclasser et retirer au bureau, avec l'historique ; le terrain ne voit toujours rien.
 **Independent Test**: spec §US2 (« À facturer », « Non facturable », puis « À facturer » ; trois lignes dans l'historique ; aucun état chez le technicien).
 
-- [ ] T014 [US2] Classer : `extras.classify`. Tests d'abord dans `tests/worksites/test_extras.py`.
+- [X] T014 [US2] Classer : `extras.classify`. Tests d'abord dans `tests/worksites/test_extras.py`.
   - Verrou du chantier, puis l'état lu.
   - data-model.md `ExtraWork.state`, `ExtraWork.classified_at`, `ExtraWork.classified_by`.
   - Même état : rien n'est écrit.
@@ -126,16 +126,16 @@
     - un travail retiré : retour à la fiche avec un message, rien ne change ;
     - deux classements en même temps (deux connexions) : le dernier compte, les deux au journal ;
     - classement pendant la saisie de la référence de facture.
-- [ ] T015 [US2] Retrait par le Bureau ou la Direction, tant que le chantier n'est ni annulé ni facturé (`extras.remove`), testé dans `tests/worksites/test_extras.py`. Cas testés :
+- [X] T015 [US2] Retrait par le Bureau ou la Direction, tant que le chantier n'est ni annulé ni facturé (`extras.remove`), testé dans `tests/worksites/test_extras.py`. Cas testés :
   - l'auteur ne retire plus son travail une fois classé : refus avec le message sans état de T012 ;
   - retrait double : rien ne change ;
   - retrait pendant un classement.
-- [ ] T016 [US2] Vue du bureau `OfficeExtraWorkView` dans `apps/worksites/sheets.py`, rendue par `_extras.html` :
+- [X] T016 [US2] Vue du bureau `OfficeExtraWorkView` dans `apps/worksites/sheets.py`, rendue par `_extras.html` :
   - état écrit dans une pastille, « Noté après la facture » ;
   - boutons « À facturer » et « Non facturable », avec un nom accessible (« Classer « À facturer » : <début de la description> ») ;
   - sur un chantier facturé, le refus écrit à la place des boutons ;
   - tests dans `tests/worksites/test_views_office.py`, dont un test du contexte : la vue du terrain n'a aucun de ces champs.
-- [ ] T017 [US2] Phrases de `worksite.extra_add`, `worksite.extra_classify` et `worksite.extra_remove` dans `sheets.history_text` (constat 1.1 ; tâche T1 de la revue), testées dans `tests/worksites/test_views_office.py` : l'historique du bureau les lit, le terrain ne reçoit jamais l'historique.
+- [X] T017 [US2] Phrases de `worksite.extra_add`, `worksite.extra_classify` et `worksite.extra_remove` dans `sheets.history_text` (constat 1.1 ; tâche T1 de la revue), testées dans `tests/worksites/test_views_office.py` : l'historique du bureau les lit, le terrain ne reçoit jamais l'historique.
 
 ## Phase 5: User Story 3 - Récapitulatif automatique en fin de chantier et « À facturer » (P1)
 

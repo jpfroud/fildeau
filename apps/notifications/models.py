@@ -108,6 +108,20 @@ KINDS = {
     Kind.LEAVE_CANCELLED: KindInfo("Congé annulé{facts}", "Congé annulé", TO_LEAVE_REVIEW),
     Kind.LEAVE_DECISION: KindInfo("Congé{facts}", "Réponse à votre demande de congé", TO_MY_LEAVE),
 }
+# Type que cette version ne connaît pas : une notification écrite par une version suivante,
+# lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais
+# urgente, rien vers les appareils.
+UNKNOWN_KIND = KindInfo("", "", "")
+
+
+def kind_info(kind: str) -> KindInfo:
+    """Lecture tolérante du type (D-270) : liste, page d'une notification et appareils.
+
+    L'écriture reste stricte : ``services.notify`` n'écrit qu'un type de ``KINDS``.
+    """
+    return KINDS.get(kind, UNKNOWN_KIND)
+
+
 # Changements du planning pour un même intervenant : le plus fort l'emporte (FR-011).
 PLANNING_ORDER = (Kind.REMOVED, Kind.CANCELLED, Kind.ASSIGNED, Kind.REOPENED, Kind.MOVED)
 
@@ -180,7 +194,7 @@ class Notification(models.Model):
 
     @property
     def info(self) -> KindInfo:
-        return KINDS[self.kind]
+        return kind_info(self.kind)
 
     @property
     def is_read(self) -> bool:

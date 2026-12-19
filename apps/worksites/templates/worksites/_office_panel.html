@@ -27,6 +27,8 @@
     </div>
   {% endif %}
 
+  {% if office.finance %}{% include "worksites/_finance_card.html" %}{% endif %}
+
   {% if office.finished or office.is_invoiced %}
     <form method="post" action="{% url 'worksites:invoice' number %}" class="ws-invoice">
       {% csrf_token %}

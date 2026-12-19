@@ -45,6 +45,19 @@ Tests nommés, exécutés en local le 19.12.2026 sur une base jetable (branche `
 | TM-063, recherche globale | `tests/core/test_search.py` (`test_the_technician_gets_403_and_no_search_field`, `test_special_characters_are_text`, une lecture par groupe) ; `tests/documents/test_search.py` (`test_special_characters_are_text`, `test_the_count_is_the_count_of_its_list`, `test_the_group_reads_a_fixed_number_of_times`) ; chaque fournisseur : `tests/<app>/test_search.py` |
 | TM-064, lecture par plages | `tests/documents/test_ranges.py` (`test_a_range_outside_the_file_gets_416`, `test_a_malformed_range_is_ignored`, `test_if_range_gets_the_whole_file`, `test_head_and_416_open_no_file`) ; droits avant toute lecture : `tests/documents/test_views_files.py::test_the_worker_gets_404_by_every_path` |
 
+## Lot F7 (suivi financier des chantiers, spécification 020) : preuves des menaces TM-080 à TM-084
+
+Relevées sur le code de la branche `f7-suivi-financier` (19.12.2026), exécutées dans le kit local du lot ; la CI de la PR les rejoue.
+
+| Contrôle | Preuve | Bloquant |
+|---|---|---|
+| Rien du suivi financier au terrain (TM-080) | `tests/worksites/test_finance_access.py` : chaque page servie au terrain (fiche et onglets, formulaires, liste, planning) relue pour les mots du lot, les montants distinctifs de toutes les écritures suisses, les valeurs machine des états et le préfixe `fin-`, sur un chantier ordinaire et sur un chantier facturé ; 403 sur chaque adresse du bureau du lot, en lecture et en envoi, sans rien changer | Oui (CI) |
+| Rentabilité et coût horaire à la Direction seulement (TM-081) | `tests/worksites/test_finance_views.py` (contexte du Bureau : `profit`, `rate` et `minutes` vides), `tests/worksites/test_finance_access.py` (fiche, récapitulatif, « À facturer », accueil et liste du Bureau), `tests/worksites/test_labour_cost.py` (403 au Bureau et au terrain, historique d'un chantier sans coût), `tests/test_boundaries.py` (`COST_LINKS`) | Oui (CI) |
+| Politique avant l'objet, objets du chantier visible (TM-082) | `tests/worksites/test_extras.py`, `tests/worksites/test_deposits.py`, `tests/worksites/test_recap.py` (403 même pour un chantier inexistant, 404 pour un objet d'un autre chantier), `tests/test_access_inventory.py` | Oui (CI) |
+| Montants lus sur le serveur (TM-083) | `tests/worksites/test_amounts.py`, `tests/worksites/test_deposits.py` (formes du quickstart refusées), `tests/worksites/test_labour_cost.py`, `tests/worksites/test_office_gestures.py` (montant du devis : contrat de non-régression), `tests/worksites/test_finance_rules.py`, `tests/worksites/test_models.py` (contraintes de la base) | Oui (CI) |
+| Verrou et gestes idempotents (TM-084) | Courses à deux connexions : `tests/worksites/test_extras.py` (classement et retrait), `tests/worksites/test_deposits.py` (deux retraits, acompte pendant la facture), `tests/worksites/test_labour_cost.py` (deux premiers réglages) | Oui (CI) |
+| Parcours complet et pire cas à 320 px | E2E `tests/e2e/test_finance.py` (polices de la CI) | Oui (CI) |
+
 ## Exceptions (EXC-01 proposée ; EXC-02 approuvée le 18.12.2026)
 
 | ID / contrôle | CVE ou risque | Justification + impact/exposition | Mitigation | Responsable | Approbateur et date | Expiration / revalidation |

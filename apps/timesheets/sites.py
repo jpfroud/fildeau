@@ -128,9 +128,12 @@ def worksite_hours(worksite, now: datetime) -> WorksiteHours:
         (planning.name_order(people[pk]), people[pk].display_name, _rounded(share))
         for pk, share in shares.items()
     )
+    total = _rounded(sum(shares.values(), Fraction()))
     return WorksiteHours(
-        total=rules.hours_text(_rounded(sum(shares.values(), Fraction()))),
+        total=rules.hours_text(total),
         people=tuple((name, rules.hours_text(minutes)) for _key, name, minutes in lines if minutes),
+        # Le même total en minutes (lot F7, D-337) : budget d'heures et rentabilité.
+        minutes=total,
     )
 
 

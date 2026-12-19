@@ -98,13 +98,13 @@
 - [x] T033 Serveur : `fildeau recurring-requests` dans `deploy/bin/fildeau.py` (patron de `notifications-tick` : sautée pendant la page de maintenance, « absent » sans la commande ; ligne `RESULT` lue même avec le code 1, heure et erreurs notées dans `state/recurring-requests`, puis code 13 `RECURRING_FAILED` s'il y a des erreurs ; sans `RESULT` : rien de noté, code 13 ; revue technique R4, R6) et motif « entretiens » de `fildeau watch` (dernière passe en erreur ou de plus de 26 heures ; rien sans première passe ; `--essai entretiens`) ; `TRIALS` et les lignes d'alerte étendus ; `tests/ops/test_recurring.py` (sautée, absent, ok, erreurs : état puis code 13, plantage : code 13 sans état, motif, essai ; research.md R7, TM-051, TM-054)
 - [x] T034 Minuteur `deploy/systemd/fildeau-recurring.service` (`TimeoutStartSec=10min`) et `deploy/systemd/fildeau-recurring.timer` (07:00, `Persistent=true` ; revue technique R5, R6), installés et activés par `deploy/server/bootstrap.sh` (étape `files`) ; assertion épinglée de `tests/ops/test_notifications.py` étendue à `fildeau-recurring.timer`, jamais retirée (R8)
 - [x] T035 Runbook `docs/operations/runbook.md` : section « Entretiens périodiques (lot F14) » (suivi, pannes, essai du motif, retour arrière : `fildeau rollback` seul, la passe répond « absent ») ; note de relais `fildeau-F14-entretiens.md` dans le dossier de notes partagé (étape serveur de JP)
-- [x] T036 Look : section « Entretiens (F14) » à la fin de `apps/core/static/core/site.css` (classes `maintenance-`) ; rangées au style de s1-16, cartes du téléphone au style C2, pastille de la famille « Dépannage » et « Chantier »
+- [x] T036 Look : section « Entretiens (F14) » à la fin de `apps/core/static/core/site.css` (classes `rule-`, et `--maintenance` pour la pastille, la carte, la tuile et la barre) ; rangées au style de s1-16, cartes du téléphone au style C2, pastille de la famille « Dépannage » et « Chantier »
 - [x] T037 [P] Kit local `.local/kit-f14/` (port 8799, données fictives : `look_seed_f14.py`, `capture.py`, `planches_f14.py`) ; captures aux tailles des maquettes ; planches côte à côte dans `fildeau/.local/recette-look/planches-f14/`, regardées, envoyées
 - [x] T038 E2E `tests/e2e/test_maintenance.py` : bureau (enregistrer depuis la fiche du lieu avec l'aperçu, liste et filtres, suspendre, reprendre, arrêter) à 1280 × 800 et 1024 ; téléphone (carte « Entretien » à l'accueil, fiche, `entretiens/` refusé) à 390 × 844 et 320 px ; axe sans violation, clavier seul (FR-019), un entretien enregistré en un seul formulaire avec l'aperçu avant l'enregistrement (SC-003), adresse de la requête de l'aperçu sans objet, description ni jeton (R15), aucune erreur CSP à la console, aucun défilement de côté
 - [x] T039 [P] Documentation : `docs/security/controls.md` (preuves de TM-050 à TM-054), `docs/architecture/overview.md` (app `maintenance`), `docs/plans/backlog.md` (F14), `docs/plans/current.md`
 - [ ] T040 Suite complète (`pytest -m "not e2e"`, puis E2E en série), `ruff check` et `ruff format --check`, `makemigrations --check`, `manage.py check --fail-level WARNING`, Bandit (commande de la CI), frontières et inventaire des routes
-- [ ] T041 Revue de sécurité dédiée (TM-050 à TM-054), puis `/gstack-review` (contrat vérifié) ; corrections avec leurs tests
-- [ ] T042 QA dans le navigateur (`/gstack-qa`) sur le kit local, bureau et téléphone
+- [x] T041 Revue de sécurité dédiée (TM-050 à TM-054), puis `/gstack-review` (contrat vérifié) ; corrections avec leurs tests : aucune faille retenue, aucun défaut, `SKILL_CONTRACT_MET`
+- [x] T042 QA dans le navigateur (`/gstack-qa`) sur le kit local, bureau et téléphone : 9 parcours, un défaut corrigé (ISSUE-001, voir « Convergence »), score 93 → 95
 - [ ] T043 Fusion de `refs/remotes/origin/main` juste avant la PR, numéro de la migration des notifications vérifié (`makemigrations --check`, plan « Rollout ») ; Gitleaks sur un clone neuf, contrôle des noms réels, poussée avec refspec explicite, PR, CodeQL lu et corrigé, branche à jour avec `main`, `gh pr merge --auto --merge` ; rapport avec « Pour JP »
 
 ## Dependencies & Execution Order
@@ -178,3 +178,14 @@ reportés dans `contracts/routes.md` :
   prochaine échéance : l'objet, le lieu et la date passent à la ligne. Écart gardé : dans la
   semaine du planning, une demi-journée reste étroite et son libellé coupé (« Q… »), comme les
   dépannages d'une demi-journée de la V1.
+- Revues et QA (T041, T042) : revue de sécurité sans faille retenue ; `/gstack-review` en ligne
+  sans défaut (contrat vérifié sur un extrait de la transcription). La QA dans le navigateur
+  (9 parcours, bureau et téléphone, 1280, 1024 et 390 px) a trouvé un défaut, corrigé
+  (`5017c71`, ISSUE-001) : quand le jour de création d'une échéance était déjà passé (entretien
+  enregistré ou modifié à moins de 30 jours de l'échéance), l'aperçu et la fiche disaient
+  « demande prévue le » avec une date passée ; ils disent maintenant « demande au plus tard
+  demain matin », comme le prévoit la spécification (cas limites). Tests de régression dans
+  `tests/maintenance/test_preview.py` et `tests/maintenance/test_views.py`. Les lignes
+  `htmx:afterRequest` et `htmx:sendAbort` de la console pendant la saisie ne sont pas des
+  erreurs de l'application : htmx 2.0.10 écrit ainsi chaque requête d'aperçu abandonnée
+  (remplacée par la suivante, `hx-sync`).

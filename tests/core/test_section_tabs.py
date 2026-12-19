@@ -34,6 +34,10 @@ def _tabs(page: str) -> str:
         ("billing:tracking", "Suivi", ("billing:to_reschedule", "billing:to_invoice")),
         ("billing:to_reschedule", "À reprogrammer", ("billing:tracking", "billing:to_invoice")),
         ("billing:to_invoice", "À facturer", ("billing:tracking", "billing:to_reschedule")),
+        # Lot F9 (spec 017) : articles, familles et mouvements du dépôt.
+        ("stock:index", "Articles", ("stock:families", "stock:movements")),
+        ("stock:families", "Familles", ("stock:index", "stock:movements")),
+        ("stock:movements", "Mouvements", ("stock:index", "stock:families")),
     ],
 )
 def test_each_office_list_shows_the_tabs_of_its_section(login_client, bureau, name, label, others):

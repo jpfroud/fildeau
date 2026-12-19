@@ -281,7 +281,16 @@ CHAT_LINKS = {
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
 # Lot F9 (spec 017) : le menu, les rubriques et l'accès rapide du téléphone (US6).
-STOCK_LINKS: dict = {"core/sections.py": ["stock:settings"]}
+STOCK_LINKS = {
+    "core/sections.py": [
+        "stock:families",
+        "stock:index",
+        "stock:movements",
+        "stock:settings",
+        "stock:take",
+    ],
+    "core/templates/base.html": ["stock:index", "stock:take"],
+}
 
 
 def _imports(path: Path):

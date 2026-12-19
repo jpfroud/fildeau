@@ -9,7 +9,7 @@
   </div>
   {% if article %}
     <section class="take-chosen" aria-labelledby="take-article">
-      <h2 id="take-article" class="take-name">{{ article.name }}</h2>
+      <div class="job-title take-title"><span class="icon-box i-box" aria-hidden="true"></span><h2 id="take-article" class="take-name">{{ article.name }}</h2></div>
       <p class="take-meta">{{ article.family.name }}{% if article.location %} · {{ article.location }}{% endif %}</p>
       <p class="take-stock{% if article.is_negative %} is-negative{% endif %}">{% if article.is_negative %}Stock négatif : {% else %}Reste {% endif %}{{ article.quantity|qty }} {{ article.unit }}</p>
       {% if form.article.errors %}<p class="field-error" id="take-article-error" role="alert">{{ form.article.errors.0 }}</p>{% endif %}

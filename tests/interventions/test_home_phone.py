@@ -37,7 +37,14 @@ OFFICE_ONLY = (
 )
 QUICK = {
     # Lot F8 (FR-001) : la tuile « Documents » suit « Employés », comme le menu du bureau.
-    "technicien": ["worksites:list", "field:planning", "documents:list", "chat:groups"],
+    # Lot F9 (spec 017) : « Dépôt » après « Documents », « J'ai pris au dépôt » au terrain.
+    "technicien": [
+        "worksites:list",
+        "field:planning",
+        "documents:list",
+        "stock:take",
+        "chat:groups",
+    ],
     "bureau": [
         "intake:inbox",
         "billing:tracking",
@@ -45,6 +52,7 @@ QUICK = {
         "planning:month",
         "staff:list",
         "documents:list",
+        "stock:index",
         "soon:geolocalisation",
         "chat:groups",
         "soon:tableaux",
@@ -56,6 +64,7 @@ QUICK = {
         "planning:month",
         "staff:list",
         "documents:list",
+        "stock:index",
         "soon:geolocalisation",
         "chat:groups",
         "soon:tableaux",
@@ -148,6 +157,17 @@ def test_quick_access_holds_only_what_the_role_may_open(role, request, login_cli
         assert client.get(reverse(name)).status_code == 200, name
     quick = _block(_home(client), r'<ul class="quick-grid">.*?</ul>')
     assert _hrefs(quick) == [reverse(name) for name in views]
+
+
+def test_office_worker_in_the_field_has_one_depot_tile(login_client, make_user):
+    """Lot F9 (revue R4) : une personne du bureau qui va sur le terrain n'a qu'une tuile
+    « Dépôt », celle de la liste du bureau (« J'ai pris » est dans sa barre de liste)."""
+    user = make_user("bureau.terrain.test", role="bureau", is_field_worker=True)
+    views = [link.view for link in sections.quick_links(user)]
+    assert views.count("stock:index") == 1 and "stock:take" not in views
+    assert views.index("documents:list") + 1 == views.index("stock:index")
+    quick = _block(_home(login_client(user)), r'<ul class="quick-grid">.*?</ul>')
+    assert reverse("stock:index") in _hrefs(quick) and reverse("stock:take") not in _hrefs(quick)
 
 
 def test_technician_home_has_no_office_block(login_client, bureau, technicien):

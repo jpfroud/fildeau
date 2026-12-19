@@ -33,7 +33,7 @@ def take_action(request, intervention) -> list[FieldAction]:
     if not request.user.allows("field"):
         return []
     url = f"{reverse('stock:take')}?intervention={intervention.number}"
-    return [FieldAction(label=TAKE_LABEL, url=url, icon="i-box")]
+    return [FieldAction(label=TAKE_LABEL, url=url, icon="i-box-out")]
 
 
 def sheet_takes(worksite):

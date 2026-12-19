@@ -76,6 +76,12 @@ TABS = {
         Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
         Tab("stock:settings", "Dépôt"),  # F9 (D-293) : notifications de prise
     ),
+    # Lot F9 (spec 017) : la liste des articles, les familles et les mouvements du dépôt.
+    "depot": (
+        Tab("stock:index", "Articles"),
+        Tab("stock:families", "Familles"),
+        Tab("stock:movements", "Mouvements"),
+    ),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
 # par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.
@@ -90,6 +96,7 @@ SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
     "interventions": "Interventions",
     "settings": "Paramètres",
+    "depot": "Dépôt",
 }
 
 # Rubrique ouverte (aria-current) d'après la vue : d'abord le nom exact, puis le préfixe.
@@ -140,6 +147,9 @@ PREFIXES = (
     ("worksites:", "chantiers"),
     # Lot F8 (spec 016) : la rubrique « Documents », sa fiche et ses gestes.
     ("documents:", "documents"),
+    # Lot F9 (spec 017) : la liste du bureau, ses fiches et « J'ai pris au dépôt » (le réglage,
+    # dans EXACT, reste dans Paramètres).
+    ("stock:", "depot"),
 )
 
 
@@ -165,6 +175,9 @@ class Quick:
     label: str
     icon: str
     policy: str
+    # Politique qui cache la tuile (lot F9, revue R4) : une personne du bureau qui va sur le
+    # terrain n'a qu'une tuile « Dépôt », celle de la liste du bureau, comme son menu.
+    unless: str = ""
 
 
 # « Accès rapide » de l'accueil du téléphone (D-119, FR-040) : les rubriques du menu, dans son
@@ -181,6 +194,9 @@ QUICK = (
     Quick("staff:list", "Employés", "i-users", "office"),
     # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
     Quick("documents:list", "Documents", "i-folder", "authenticated"),
+    # Lot F9 (spec 017) : la liste du bureau ; « J'ai pris au dépôt » pour le terrain seul.
+    Quick("stock:index", "Dépôt", "i-box", "office"),
+    Quick("stock:take", "Dépôt", "i-box", "field", unless="office"),
     Quick("soon:geolocalisation", "Géo\u00adlocalisation", "i-pin", "office"),
     Quick("chat:groups", "Groupes de discussion", "i-chat", "authenticated"),
     Quick("soon:tableaux", "Tableaux", "i-chart", "office"),
@@ -190,4 +206,8 @@ QUICK = (
 
 def quick_links(user) -> list[Quick]:
     """Rubriques de l'« Accès rapide » que ce compte peut ouvrir, dans l'ordre du menu."""
-    return [link for link in QUICK if user.allows(link.policy)]
+    return [
+        link
+        for link in QUICK
+        if user.allows(link.policy) and not (link.unless and user.allows(link.unless))
+    ]

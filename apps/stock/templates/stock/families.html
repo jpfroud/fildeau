@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% load shell %}
 {% block title %}Familles du dépôt{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Familles du dépôt (FR-001) : nombre d'articles, renommer, retirer une famille vide ; ajout sur la même page. #}
-  <p><a href="{% url 'stock:index' %}">← Dépôt</a></p>
   <h1 class="page-title i-box">Familles</h1>
+  <div class="list-bar">{% section_tabs %}</div>
   <form method="post" class="stock-family-add" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}

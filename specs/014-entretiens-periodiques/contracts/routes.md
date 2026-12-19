@@ -1,0 +1,42 @@
+# Contrats : routes, commande et points d'extension (spécification 014)
+
+Toutes les routes sont réservées au bureau (`access_policy("office")`) : un technicien reçoit 403, un visiteur non connecté est renvoyé à la connexion (intergiciel de connexion). Chaque route est déclarée dans l'inventaire des accès (`test_access_inventory`). Les actions qui modifient (POST) portent le jeton CSRF et la version de l'entretien.
+
+## Routes (`apps/maintenance/urls.py`, préfixe `entretiens/`, espace de noms `maintenance`)
+
+| Nom | Méthodes | Adresse | Rôle | Réponses |
+|---|---|---|---|---|
+| `maintenance:list` | GET | `entretiens/` | liste, filtre `?etat=actifs` (défaut), `suspendus`, `arretes` | 200 ; filtre inconnu : actifs |
+| `maintenance:create` | GET, POST | `entretiens/nouveau/` | formulaire ; `?lieu=<id>` choisit le lieu (fiche du lieu) | 200 (formulaire, erreurs) ; 302 vers la fiche après enregistrement ; lieu inconnu : formulaire sans lieu |
+| `maintenance:preview` | GET | `entretiens/apercu/` | fragment : rythme en toutes lettres, trois prochaines échéances, jour de création (paramètres du formulaire) | 200 (fragment, message simple si les valeurs sont incomplètes ou fausses) |
+| `maintenance:detail` | GET | `entretiens/<int:pk>/` | fiche : état, rythme, prochaines échéances, demandes créées, journal | 200 ; 404 inconnu |
+| `maintenance:edit` | GET, POST | `entretiens/<int:pk>/modifier/` | modification (`active`, `suspended`) | 200 ; 302 vers la fiche ; entretien arrêté : 302 vers la fiche avec un message ; version périmée : formulaire avec un message, rien d'écrasé |
+| `maintenance:suspend` | POST | `entretiens/<int:pk>/suspendre/` | suspendre | 302 vers la fiche ; GET : 405 ; état ou version qui ne convient pas : message, rien ne change |
+| `maintenance:resume` | POST | `entretiens/<int:pk>/reprendre/` | reprendre (`counts_from` = aujourd'hui) | idem |
+| `maintenance:stop` | GET, POST | `entretiens/<int:pk>/arreter/` | GET : page de confirmation ; POST : arrêt définitif | 200 ; 302 vers la fiche |
+
+Écrans existants touchés :
+
+- `directory:location` (fiche d'un lieu) : bloc « Entretiens » inscrit par `apps/directory/history.register` (liste des entretiens du lieu, « Ajouter un entretien » vers `maintenance:create?lieu=<id>`) ; rien sur la fiche d'un immeuble.
+- `interventions:detail` (fiche du bureau) : encadré « Entretien périodique » inscrit par `extensions.register_detail_box` (objet de l'entretien, échéance, lien vers `maintenance:detail`) ; rien sur la fiche du technicien.
+- `planning:plan` : intervenants habituels cochés quand la demande n'a encore aucun intervenant (nouveau point d'extension, ci-dessous).
+- Rubrique « Demandes » : onglet « Entretiens » après « À planifier » (`apps/core/sections.py`).
+- Pastille « Entretien » : `interventions/planning/to_plan.html`, `planning/_week.html` (planning et tableau de bord), `planning/day.html`, `field/_entry.html` (accueil du téléphone, listes, semaine), `field/detail.html`, liste et fiche des demandes du bureau.
+
+## Commande de gestion
+
+```text
+python manage.py create_maintenance_requests [--date AAAA-MM-JJ] [--dry-run]
+```
+
+- Sans option : jour suisse courant (`timezone.localdate()`).
+- `--date` : traite ce jour (essais, rattrapage manuel) ; jamais une date future de plus d'un jour (refus, code 2).
+- `--dry-run` : n'écrit rien, affiche les échéances qui seraient servies (numéro d'entretien, échéance, jour de création), sans objet, lieu ni demandeur.
+- Sortie : une ligne de résumé, nombres seulement, `RESULT maintenance created=N deferred=N errors=N` ; code 0 sans erreur, 1 si au moins un entretien a échoué (les autres sont traités).
+- Serveur : `fildeau maintenance-requests` (`deploy/bin/fildeau.py`, comme `notifications-tick` : sautée pendant la page de maintenance, « absent » si la version en service n'a pas la commande, résultat `RESULT maintenance-requests ok created=N deferred=N errors=N`, état noté dans `state/maintenance-requests`), minuteur `fildeau-maintenance.timer` à 05:30 chaque jour, `Persistent=true`, installé par l'étape `files` (étape serveur de JP, note de relais `fildeau-F14-entretiens.md`).
+- Surveillance : motif « entretiens » de `fildeau watch` (dernière passe en erreur, ou plus de 26 heures sans passe réussie ; rien tant que le minuteur n'a jamais tourné) ; `fildeau watch --essai entretiens`.
+
+## Points d'extension
+
+- `apps/maintenance/notify.py` (nouveau, sans dépendance) : `register(event, fn)` ; `requests_created(interventions)` en fin de passage quand des demandes ont été créées ; `requests_failed(rules)` en fin de passage pour les entretiens dont une échéance vient d'échouer pour la première fois. Inscrit par `apps/notifications/maintenance.py` au démarrage ; seule porte de `notifications` vers `maintenance` (`MAINTENANCE_DOORS`, `tests/test_boundaries.py`).
+- `apps/interventions/extensions.py` : `register_suggested_workers(reader)` et `suggested_workers(intervention) -> list[int]` ; `use(...)` sauve et remet aussi ces lecteurs (tests).

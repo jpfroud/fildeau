@@ -206,3 +206,39 @@ def test_a_worker_with_a_note_only_has_their_lines(note):
         for tracked in (False, True):
             kinds = {kind for kind, _ in state(note=note, hours=hours, tracked=tracked)}
             assert not kinds & {AVAILABLE, FULL, NOTHING, CLOSED}
+
+
+# Plages limitées aux demi-journées travaillées (lot F6, D-268 ; revue technique, R3) --------
+# Même table pour le planning du jour et pour les heures (tests/timesheets/test_rules.py).
+
+MORNING_ONLY = DayHours((m("07:30"), m("12:00")), None)
+AFTERNOON_ONLY = DayHours(None, (m("13:00"), m("16:30")))
+TWO_RANGES = DayHours((m("07:30"), m("12:00")), (m("13:00"), m("16:30")))
+
+LIMITED = [
+    # (horaires, matin, après-midi, plages attendues)
+    (TWO_RANGES, True, True, [(450, 720), (780, 990)]),
+    (TWO_RANGES, True, False, [(450, 720)]),
+    (TWO_RANGES, False, True, [(780, 990)]),
+    (TWO_RANGES, False, False, []),
+    (MORNING_ONLY, True, True, [(450, 720)]),
+    (MORNING_ONLY, True, False, [(450, 720)]),
+    (MORNING_ONLY, False, True, []),
+    (AFTERNOON_ONLY, True, True, [(780, 990)]),
+    (AFTERNOON_ONLY, True, False, []),
+    (AFTERNOON_ONLY, False, True, [(780, 990)]),
+    (CLOSED_DAY, True, True, []),
+    (CLOSED_DAY, False, False, []),
+]
+
+
+@pytest.mark.parametrize(("hours", "morning", "afternoon", "expected"), LIMITED)
+def test_limited_keeps_only_the_worked_half_days(hours, morning, afternoon, expected):
+    limited = hours.limited(morning, afternoon)
+    assert limited.ranges() == expected
+    assert limited.closed == (expected == [])
+
+
+def test_limited_with_every_half_day_changes_nothing():
+    for hours in (TWO_RANGES, MORNING_ONLY, AFTERNOON_ONLY, CLOSED_DAY):
+        assert hours.limited(True, True) == hours

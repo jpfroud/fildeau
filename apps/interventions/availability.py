@@ -88,6 +88,12 @@ class DayHours:
     def ranges(self) -> list[tuple[int, int]]:
         return [part for part in (self.morning, self.afternoon) if part]
 
+    def limited(self, morning: bool, afternoon: bool) -> DayHours:
+        """Les plages des seules demi-journées travaillées (lot F6, D-268 ; revue technique,
+        R3) : la plage du matin pour le matin, celle de l'après-midi pour l'après-midi. Lue par
+        le planning du jour et par les heures, pour qu'ils disent la même chose."""
+        return DayHours(self.morning if morning else None, self.afternoon if afternoon else None)
+
 
 @dataclass(frozen=True)
 class DayAbsence:

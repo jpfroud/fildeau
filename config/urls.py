@@ -34,6 +34,8 @@ urlpatterns = [
     path("", include("apps.notifications.urls")),
     # Chantiers (lot F5, spec 011) : /chantiers/…, adresse de leur ancienne page « Bientôt ».
     path("chantiers/", include("apps.worksites.urls")),
+    # Heures (lot F6, spec 015) : /heures/… et /profil/heures/…, avant les pages « Bientôt ».
+    path("", include("apps.timesheets.urls")),
     # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
     path("", include("apps.core.urls_soon")),
 ]

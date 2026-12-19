@@ -3,8 +3,8 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
-from django.db.models.functions import Length
-from django.db.models.lookups import GreaterThan, LessThanOrEqual
+from django.db.models.functions import Length, Mod
+from django.db.models.lookups import Exact, GreaterThan, LessThanOrEqual
 from django.utils import timezone
 
 from apps.core.uploads import EXTENSIONS, MEGABYTE
@@ -15,6 +15,9 @@ from .text import headline, used_label
 
 MAX_ATTACHMENT_SIZE = 20 * MEGABYTE
 MAX_SUBJECT = 80
+# Durée comptée d'une intervention (lot F6, FR-018, D-262) : de 5 min à 99 h 55, par 5 min.
+COUNTED_STEP = 5
+COUNTED_MAX = 5995
 
 
 class Priority(models.TextChoices):
@@ -212,6 +215,9 @@ class Intervention(models.Model):
         db_default="",
         help_text="Pourquoi elle est « Non facturable » ou « Annulée » (D-044, D-046).",
     )
+    # Durée comptée par le bureau (lot F6, D-262) : déplacement compris ; jamais montrée au
+    # terrain (FR-021). Vide : les heures facturables sont les heures saisies.
+    counted_minutes = models.PositiveIntegerField("durée comptée (minutes)", null=True, blank=True)
 
     class Meta:
         verbose_name = "intervention"
@@ -297,6 +303,15 @@ class Intervention(models.Model):
                 condition=(Q(status__in=CLOSED) & ~Q(closing_reason=""))
                 | (~Q(status__in=CLOSED) & Q(closing_reason="")),
                 name="interventions_intervention_closing_reason_when_closed",
+            ),
+            # Durée comptée vide, ou de 5 min à 99 h 55 par 5 min (lot F6, FR-018).
+            models.CheckConstraint(
+                condition=Q(counted_minutes__isnull=True)
+                | (
+                    Q(counted_minutes__gte=COUNTED_STEP, counted_minutes__lte=COUNTED_MAX)
+                    & Exact(Mod(F("counted_minutes"), COUNTED_STEP), 0)
+                ),
+                name="interventions_intervention_counted_valid",
             ),
         ]
 
@@ -518,6 +533,7 @@ REMOVAL_COMPLETE = Q(removed_at__isnull=True, removed_by__isnull=True) | Q(
     removed_at__isnull=False, removed_by__isnull=False
 )
 MAX_DAY_MINUTES = 24 * 60
+OUTSIDE_SUFFIX = " (en dehors des heures)"
 
 
 class TimeEntry(models.Model):
@@ -568,6 +584,12 @@ class TimeEntry(models.Model):
         on_delete=models.PROTECT,
         related_name="time_entries",
     )
+    # Marque d'une durée sans heures (lot F6, D-260, FR-004) : comptée en dehors des heures de
+    # travail. Fausse par défaut en base : la version précédente écrit encore ses saisies sans
+    # elle pendant une mise en ligne (D-071).
+    outside_hours = models.BooleanField(
+        "en dehors des heures de travail", default=False, db_default=False
+    )
 
     class Meta:
         verbose_name = "heures"
@@ -595,6 +617,11 @@ class TimeEntry(models.Model):
             models.CheckConstraint(
                 condition=REMOVAL_COMPLETE, name="interventions_timeentry_removal_complete"
             ),
+            # La marque ne va qu'avec une durée sans heures (lot F6).
+            models.CheckConstraint(
+                condition=Q(outside_hours=False) | Q(start_time__isnull=True),
+                name="interventions_timeentry_outside_duration_only",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -621,8 +648,10 @@ class TimeEntry(models.Model):
 
     @property
     def label(self) -> str:
-        """Jour et heures, tels qu'ils sont montrés et journalisés."""
-        return f"{long_date(self.day)}, {self.hours_label}"
+        """Jour et heures, tels qu'ils sont montrés et journalisés ; « (en dehors des heures) »
+        pour une durée marquée (lot F6)."""
+        outside = OUTSIDE_SUFFIX if self.outside_hours else ""
+        return f"{long_date(self.day)}, {self.hours_label}{outside}"
 
 
 def duration_label(minutes: int) -> str:

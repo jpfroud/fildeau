@@ -15,7 +15,11 @@ les rubriques, les pages d'un compte, le profil et l'avis du planning mènent au
 employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les rubriques mènent aux
 notifications (NOTIFICATION_LINKS) ; le menu et les rubriques mènent à la liste des chantiers
 (WORKSITE_LINKS) ; le menu, les rubriques et la tuile de l'accueil du téléphone mènent aux
-groupes (CHAT_LINKS). Rien d'autre.
+groupes (CHAT_LINKS). Heures (lot F6, spec 015) : timesheets s'appuie sur interventions, staff
+et worksites, qui le lisent par leurs registres sans l'importer (D-265) ; des exports, il ne lit
+que les fonctions pures du tableur (EXPORT_DOORS, revue technique R2) ; les notifications le
+lisent par son point d'appel (TIMESHEET_DOORS) ; les tuiles « Heures » des employés, le profil
+et les rubriques nomment ses routes (TIMESHEET_LINKS). Rien d'autre.
 """
 
 import ast
@@ -37,6 +41,7 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
     ),
     "accounts": (
         "apps.directory",
@@ -47,6 +52,7 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
     ),
     "directory": (
         "apps.interventions",
@@ -56,10 +62,13 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
     # Il lit les chantiers par apps/interventions/sites.py, où l'app des chantiers s'inscrit (F5).
+    # Il reçoit la garde des semaines validées et le compteur « Heures du jour » par
+    # apps/interventions/timekeeping.py, et les jours de travail par schedules.py (lot F6).
     "interventions": (
         "apps.staff",
         "apps.exports",
@@ -67,23 +76,65 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
     # Ses décisions de congé partent par apps/staff/notify.py (D-188), sans nommer qui écoute.
-    "staff": ("apps.exports", "apps.intake", "apps.chat", "apps.notifications", "apps.worksites"),
-    # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
+    # La carte « Heures – <mois> » de la fiche lui vient par apps/staff/hours.py (lot F6).
+    "staff": (
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.timesheets",
+    ),
+    # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe, sauf les heures
+    # (lot F6), qui ne lisent que ses fonctions pures du tableur (EXPORT_DOORS) ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
-    "exports": ("apps.intake", "apps.chat", "apps.notifications", "apps.worksites"),
+    "exports": (
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.timesheets",
+    ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
-    "intake": ("apps.exports", "apps.staff", "apps.chat", "apps.notifications", "apps.worksites"),
+    "intake": (
+        "apps.exports",
+        "apps.staff",
+        "apps.chat",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.timesheets",
+    ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
     # du planning (sites.py) ; leurs retards partent par les notifications, qui les lisent.
-    "worksites": ("apps.staff", "apps.exports", "apps.intake", "apps.chat", "apps.notifications"),
+    # Le total des heures d'un chantier leur vient par apps/worksites/hours.py (lot F6).
+    "worksites": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.timesheets",
+    ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
     # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
-    "chat": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications", "apps.worksites"),
+    "chat": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.timesheets",
+    ),
+    # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
+    # demandes de correction partent par apps/timesheets/notify.py, sans nommer qui écoute.
+    # Des exports, il ne lit que le tableur (EXPORT_DOORS, test ci-dessous).
+    "timesheets": ("apps.intake", "apps.chat", "apps.notifications"),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
     # NOTIFICATION_LINKS nomment ses routes.
@@ -96,6 +147,12 @@ CHAT_DOORS = ("apps.chat.notify", "apps.chat.access")
 # La porte des bons reçus pour les notifications (D-239) : l'inscription des auditeurs. Ni les
 # modèles, ni les services, ni les vues des bons.
 INTAKE_DOORS = ("apps.intake.notify",)
+# La porte des heures pour les notifications (lot F6) : l'inscription des auditeurs des
+# demandes de correction. Ni les modèles, ni les services, ni les vues des heures.
+TIMESHEET_DOORS = ("apps.timesheets.notify",)
+# La seule porte des exports pour les heures (lot F6, revue technique R2) : les fonctions pures
+# du tableur et du CSV. Ni les vues, ni le rapport, ni le PDF des exports.
+EXPORT_DOORS = ("apps.exports.spreadsheet",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -150,6 +207,12 @@ WORKSITE_LINKS = {
     "core/sections.py": ["worksites:list"],
     "core/templates/base.html": ["worksites:list"],
 }
+
+# Liens des autres apps vers les heures (lot F6) : les tuiles « Heures » de la liste et de la
+# fiche des employés, « Mes heures » du profil et les rubriques. Le compteur de l'accueil du
+# téléphone reçoit l'adresse de « Mes heures » de son fournisseur, sans nommer la route ; les
+# notifications, dernière couche, mènent aux demandes et à « Mes heures ».
+TIMESHEET_LINKS: dict = {}
 
 # Liens des couches inférieures vers les groupes (spec 012) : le menu, la rubrique et la tuile
 # « Groupes de discussion » de l'accueil du téléphone, avec sa pastille (D-119, FR-025).
@@ -279,3 +342,28 @@ def test_only_the_urgent_dispatches_plan_without_the_office_checks():
         if "plan_urgent(" in path.read_text(encoding="utf-8")
     )
     assert callers == ["interventions/services.py", "notifications/urgent.py"]
+
+
+def test_other_apps_name_only_these_timesheet_routes():
+    """Seuls ces liens nomment les routes des heures (hors notifications, dernière couche)."""
+    others = sorted(set(FORBIDDEN) - {"timesheets", "notifications"})
+    assert _named(others, r"timesheets:\w+") == TIMESHEET_LINKS
+
+
+def test_notifications_read_the_hours_only_through_their_door():
+    """Les notifications ne lisent des heures que leur point d'appel (lot F6)."""
+    found = _read_by_notifications("apps.timesheets")
+    assert {name for _, name in found} <= set(TIMESHEET_DOORS), found
+
+
+def test_timesheets_read_the_exports_only_through_the_spreadsheet():
+    """Les heures ne lisent des exports que les fonctions pures du tableur (revue technique,
+    R2) : ni ses vues, ni le rapport, ni le PDF ; aucune autre app n'importe les exports."""
+    found = {
+        (path.relative_to(APPS).as_posix(), name)
+        for path in (APPS / "timesheets").rglob("*.py")
+        for name in _modules(path, "apps.exports")
+    }
+    assert {name for _, name in found} <= set(EXPORT_DOORS), found
+    others = sorted(set(FORBIDDEN) - {"exports", "timesheets"})
+    assert all("apps.exports" in FORBIDDEN[app] for app in others)

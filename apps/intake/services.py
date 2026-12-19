@@ -23,7 +23,7 @@ from apps.interventions import attachments, photos
 from apps.interventions import services as interventions
 from apps.interventions.models import MAX_ATTACHMENT_SIZE, AttachmentKind
 
-from . import proposals, reading
+from . import notify, proposals, reading
 from .models import FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
 
 RETENTION = timedelta(days=90)
@@ -118,6 +118,12 @@ def _create(item: Prepared, name: str, *, source, actor, envelope) -> ReceivedOr
     return order
 
 
+def _announce(orders: list[ReceivedOrder], actor) -> None:
+    """Le bureau est prévenu après la validation (D-239) : rien si la réception est annulée,
+    par exemple pour un e-mail déjà reçu par une autre relève."""
+    transaction.on_commit(lambda: notify.orders_received(orders, actor))
+
+
 def store(
     prepared: list[Prepared], *, source, actor=None, envelope=NO_ENVELOPE
 ) -> list[ReceivedOrder]:
@@ -130,10 +136,12 @@ def store(
         for item in prepared:
             written.append(save_upload(generated_name(FOLDER, item.checked), item.content))
         with transaction.atomic():
-            return [
+            orders = [
                 _create(item, name, source=source, actor=actor, envelope=envelope)
                 for item, name in zip(prepared, written, strict=True)
             ]
+            _announce(orders, actor)
+            return orders
     except BaseException:
         for name in written:
             default_storage.delete(name)
@@ -155,6 +163,7 @@ def store_problem(problem: str, *, envelope: Envelope) -> ReceivedOrder:
             object_id=order.pk,
             new_value=f"{order.get_source_display()} : {order.get_problem_display()}",
         )
+        _announce([order], None)
     return order
 
 

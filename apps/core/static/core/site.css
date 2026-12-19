@@ -3223,8 +3223,12 @@ button.signature-clear {
 /* ---------------------------------------------------------------------------------------- */
 
 .i-shield { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E"); }
-/* État à droite du lien « Double authentification » du profil, avant le chevron. */
+/* État à droite du lien « Double authentification » du profil, avant le chevron ; il passe
+   à la ligne quand la place manque (320 px, D-206), au lieu de pousser la ligne hors de la
+   carte : le libellé ne compte que son mot le plus long pour la coupure. */
 .row-link .hint { margin: 0 0 0 auto; font-weight: 400; text-align: right; }
+.row-link--state { flex-wrap: wrap; row-gap: 0.1rem; padding-top: 0.3rem; padding-bottom: 0.3rem; }
+.row-link--state .row-label { flex: 1 1 0; }
 .setup-steps { margin: 0; padding-left: 1.25rem; }
 .setup-steps > li + li { margin-top: 1.25rem; }
 .setup-steps > li::marker { color: var(--cyan); font-weight: 700; }
@@ -3438,32 +3442,27 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .urg-waiting-number { white-space: nowrap; }
 .urg-waiting-about { overflow: hidden; color: #dfe8ef; font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Fiche réduite de l'urgence (FR-026), au style des écrans du téléphone (C2) : grands boutons,
-   vert pour la prendre ou en prendre connaissance. */
+/* Fiche réduite de l'urgence (FR-026), bâtie comme la fiche du technicien (s1-08, D-203) :
+   mêmes cartes (en-tête, contact, description), « Urgent » à la taille de « À réaliser », la
+   consigne du bureau en tête de la description ; puis la grande action comme « Démarrer
+   l'intervention », « Je ne peux pas » en second et la fiche en lien. */
 .urg-title { margin: 0; }
-.urg-card { max-width: 40rem; border-left: 4px solid #ff4b55; }
-.urg-card--closed { border-left-color: rgba(126, 170, 196, 0.45); }
-.urg-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.35rem; font-weight: 600; }
-.urg-subject { margin: 0.2rem 0; font-size: 1.2rem; overflow-wrap: anywhere; }
-.urg-place { margin: 0.25rem 0 0.6rem; }
-.urg-facts { display: grid; gap: 0.35rem; margin: 0.6rem 0; }
-.urg-facts div { display: flex; flex-wrap: wrap; gap: 0.15rem 0.75rem; }
-.urg-facts dt { min-width: 8.5rem; color: var(--label); font-weight: 600; }
-.urg-facts dd { margin: 0; }
+.urg-card { max-width: 40rem; }
+.urg-card > section { margin-bottom: 0.65rem; }
+.job-meta .badge.urgent { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 1.85rem; padding: 0 0.85rem 0 0.7rem; font-size: 0.9375rem; letter-spacing: 0; }
+.job-meta .badge.urgent::before { width: 1.1rem; height: 1.1rem; }
+.urg-card .urg-message { margin: 0.3rem 0 0.45rem; }
 .urg-description { color: #dbe6ee; overflow-wrap: anywhere; }
+.urg-closed-card { max-width: 40rem; }
 .urg-closed { margin: 0.2rem 0; font-size: 1.05rem; font-weight: 700; }
-.urg-actions { display: grid; gap: 0.5rem; max-width: 40rem; margin: 1rem 0 0.5rem; }
-.urg-actions .button, .urg-actions button { width: 100%; min-height: 48px; font-size: 1.05rem; }
+.urg-actions { max-width: 40rem; margin: 1rem 0 0.75rem; }
+.urg-actions button.cta::before { width: 1.45rem; height: 1.45rem; }
+.urg-hint, .urg-open { max-width: 40rem; }
+.urg-decline { display: grid; gap: 0.4rem; max-width: 40rem; margin: 0 0 0.75rem; }
 .urg-decline label { font-weight: 600; }
-.button.urg-take, .button.urg-ok {
-  color: #ffffff;
-  font-weight: 700;
-  background: linear-gradient(180deg, #3f9a17, #2a740c);
-  border: 1px solid #7ee23f;
-  border-radius: 12px;
-  box-shadow: 0 0 14px rgba(120, 230, 50, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-.button.urg-take:hover, .button.urg-ok:hover { background: linear-gradient(180deg, #46a81a, #2f7f0e); }
+.urg-decline-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.urg-decline-row input { flex: 1 1 9rem; min-width: 0; }
+.urg-decline-row .button { flex: 0 0 auto; }
 .urg-answered {
   padding: 0.6rem 0.8rem;
   color: var(--green-text);
@@ -3473,10 +3472,54 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   border-radius: var(--radius-sm);
 }
 .urg-delay { max-width: 44rem; }
+/* Un nombre de minutes : un champ court, comme les heures. */
+.urg-delay input[type="number"] { max-width: 10rem; }
+
+/* « Envoyer en urgence » (D-204) : le mode en contrôle segmenté, au style de « Aujourd'hui /
+   À venir » ; l'intervenant dans des rangées de la liste « Employés » (s1-16), le bouton radio
+   invisible sur toute la rangée, la rangée choisie allumée et cochée à la place du chevron.
+   Proposée à l'équipe, la partie de l'intervenant choisi se cache (:has, comme D-151). */
+.urg-switch { max-width: 34rem; margin: 0 0 0.6rem; }
+.urg-switch-item { position: relative; display: flex; }
+.urg-switch-item input, .urg-person > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.urg-switch-item label { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 44px; padding: 0.2rem 0.9rem; color: #eef5fb; font-size: 1.05rem; font-weight: 600; line-height: 1.2; text-align: center; border-radius: 999px; }
+.urg-switch-item input:checked + label { color: #ffffff; background: linear-gradient(180deg, #136ad8, #0a4aa8); box-shadow: 0 0 14px rgba(0, 140, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.urg-switch-item:hover input:not(:checked) + label { background: rgba(120, 180, 230, 0.08); }
+.urg-switch-item input:focus-visible + label, .urg-person > input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
+.urg-form:has(input[name="mode"][value="team"]:checked) :is(.urg-designated, .urg-for-designated) { display: none; }
+.urg-form:not(:has(input[name="mode"][value="team"]:checked)) .urg-for-team { display: none; }
+.urg-pick { margin: 0 0 1rem; padding: 0; border: 0; }
+.urg-pick > legend { margin: 0 0 0.6rem; padding: 0; font-size: 1.1rem; font-weight: 700; }
+.urg-people { display: grid; gap: 0.33rem; }
+.urg-person { position: relative; }
+.person--pick::after {
+  right: 0.85rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-top: -0.8rem;
+  background: none;
+  border: 2px solid rgba(150, 190, 215, 0.75);
+  border-radius: 999px;
+}
+.urg-person:hover .person--pick { border-color: rgba(34, 211, 245, 0.5); }
+.urg-person > input:checked + .person--pick {
+  background: linear-gradient(180deg, rgba(10, 58, 100, 0.97), rgba(6, 34, 60, 0.97));
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 1px var(--cyan), 0 0 16px rgba(34, 211, 245, 0.45), inset 0 1px 0 rgba(200, 235, 255, 0.1);
+}
+.urg-person > input:checked + .person--pick::after {
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23031421' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-8'/%3E%3C/svg%3E") center / 1.1rem no-repeat var(--cyan);
+  box-shadow: 0 0 10px rgba(34, 211, 245, 0.6);
+}
+.urg-away { color: #ffd27a; font-weight: 600; }
 
 @media (forced-colors: active) {
   .bell-dot { border: 1px solid CanvasText; }
   .urg-state, table.month .month-urgent { border: 1px solid CanvasText; }
+  .urg-switch-item input:checked + label { border: 3px solid CanvasText; text-decoration: underline; }
+  .urg-person > input:checked + .person--pick { border: 3px solid Highlight; }
+  .urg-person > input:checked + .person--pick::after { forced-color-adjust: none; background-color: Highlight; }
 }
 
 /* ---------------------------------------------------------------------------------------- */

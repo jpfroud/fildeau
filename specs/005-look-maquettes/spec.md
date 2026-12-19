@@ -160,7 +160,7 @@ Même méthode, au format des maquettes du téléphone : écran de 390 × 844 px
 | Écart | État | Pourquoi |
 |---|---|---|
 | « Bonjour <prénom> 👋 », la date, sélecteur « Aujourd'hui » / « À venir », titre à traînée verte | Corrigé (D-146) | — |
-| Tuiles « Chantier » et « À reprogrammer » | Remplacées par « À venir » et « Pas terminées » | F5 pas fait ; « À reprogrammer » est une liste du bureau (D-146) |
+| Tuiles « Chantier » et « À reprogrammer » | Remplacées par « À venir » et « Pas terminées » | F5 pas fait ; « À reprogrammer » est une liste du bureau, « Pas terminées » le travail du technicien (D-146, D-205) |
 | Cartes : nature, créneau, objet court, rue et ville, chevron, « Démarrer l'intervention » vert | Corrigé (D-146) | — |
 | Photos d'illustration dans les cartes | Robinet dessiné au trait | Aucune image de stock |
 | Texte sur le dessin quand le créneau (plusieurs jours) ou l'objet est long (QA du 18.12.2026) | Corrigé : le créneau passe à la ligne entre les mots, jamais au milieu des heures ; l'objet s'arrête au bord du dessin | — |
@@ -192,6 +192,39 @@ Même méthode, au format des maquettes du téléphone : écran de 390 × 844 px
 | Lignes du matériel à 44 px (30 px sur la maquette) | Gardé | FR-051 de la spécification 001 |
 | Phrase « ensuite, plus rien ne se modifie » au-dessus du bouton | Ajoutée | Envoi définitif : le rapport est la relecture (WCAG 3.3.4) |
 | « À poursuivre » sous le bouton | Gardé | Seule façon de dire qu'il faut revenir (scénario 9 de la user story 4, spécification 001) |
+
+## Partie D : écrans des urgences (lot F2, 19.12.2026)
+
+Relecture des planches de F2 par la session principale : le tableau de bord, la semaine et l'accueil du technicien sont bons ; trois écrans restaient loin de leur référence. Même méthode et mêmes formats que les parties C et C2. Planches hors Git : `.local/recette-look/planches-d/`.
+
+**Fiche de l'urgence au téléphone** (s1-08 ; « Urgence » envoyée, « Proposée à l'équipe »)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Fiche en lignes (« Début », « Durée estimée », « Envoyée par ») et boutons verts | Corrigé (D-203) : cartes de la fiche, pastilles « Urgent » et créneau, adresse à chevron, « Description », grand bouton bleu | — |
+| Pas de titre « Dépannage » ni de nature | « Urgence » en titre, le numéro à droite | La page répond à l'urgence ; la nature est sur la fiche |
+| Carte « Contact » | Seulement pour la personne à qui l'urgence est envoyée ou qui l'a prise | FR-026 : une proposition ouverte ne montre pas les contacts à toute l'équipe |
+| Documents et photos | Absents | FR-026 : la fiche réduite n'a pas de pièces jointes ; « Ouvrir la fiche de l'intervention » y mène |
+| Bouton en bas de l'écran | Dans la page, après la description | On répond après avoir lu ; « Je ne peux pas » et son motif suivent |
+
+**« Envoyer en urgence »** (s1-16, au style des employés)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Boutons radio du mode et des intervenants | Corrigé (D-204) : contrôle segmenté, rangées de la liste « Employés » (photo ou initiales, nom, fonction, pastille), rangée choisie allumée et cochée | — |
+| Chevron des rangées | Rond à cocher à sa place | La rangée choisit, elle n'ouvre pas de page |
+| Pastilles toutes « En intervention » sur la planche | Données de l'instance fictive | Chaque intervenant y a un rendez-vous ce jour-là ; même calcul que la liste « Employés » |
+| Champs de l'heure, de la durée et du message | Gardés sous les rangées | Données de l'envoi (FR-015) ; aucune maquette de ce formulaire |
+
+**Autres écrans**
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Accueil du technicien : tuile « Pas terminées » au lieu de « À reprogrammer » | Gardé (D-205) | Pas le même chiffre : ses rendez-vous passés à finir, et non la liste du bureau |
+| Fiche du technicien : « Urgent » deux fois, bouton vert dans l'encadré « Urgence » | Corrigé (D-206) | — |
+| Paramètres, délai de l'alerte : « « » seul en fin de ligne, champ des minutes très large | Corrigé (D-206) | — |
+| Notifications au téléphone et au bureau | Rien de net | — |
+| Profil à 320 px : lignes hors de la carte | Corrigé (D-206) | Signalé par T2 |
 
 ## Suites
 

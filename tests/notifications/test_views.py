@@ -3,6 +3,7 @@ T017 à T020 ; contracts/routes.md). Tests négatifs : chacun ne voit que ce qui
 """
 
 import json
+import re
 from datetime import time, timedelta
 
 import pytest
@@ -14,6 +15,7 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from apps.interventions import billing
+from apps.interventions.models import Absence
 from apps.notifications import urgent, views, views_urgent
 from apps.notifications.models import (
     Device,
@@ -317,6 +319,68 @@ def test_without_field_accounts_the_form_explains_it(login_client, bureau, open_
     assert not UrgentDispatch.objects.exists()
 
 
+def _dispatch_queries(client, url) -> int:
+    client.get(url)
+    with CaptureQueriesContext(connection) as captured:
+        response = client.get(url)
+    assert response.status_code == 200
+    return len(captured)
+
+
+def test_the_form_picks_the_worker_in_rows_like_the_staff_list(
+    login_client, bureau, technicien, make_user, open_request
+):
+    """« Envoyer en urgence » (D-204) : le mode en contrôle segmenté ; chaque intervenant dans
+    une rangée de la liste « Employés » (initiales, fonction, état du jour), nommée par son nom
+    seul ; la rangée choisie le reste après une erreur ; des lectures en nombre fixe."""
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    client = login_client(bureau)
+    page = client.get(url).content.decode()
+    assert 'class="switch urg-switch"' in page
+    team = '>Proposer à l&#x27;équipe<span class="visually-hidden"> : le premier qui répond'
+    assert team in page
+    row = re.search(rf'value="{technicien.pk}" id="(id_worker_\d+)"', page)
+    assert row
+    worker_id = row.group(1)
+    assert f'aria-labelledby="{worker_id}_nom"' in page
+    assert f'aria-describedby="{worker_id}_fonction {worker_id}_etat"' in page
+    assert f'<span class="person-title" id="{worker_id}_nom">Tom Terrain</span>' in page
+    assert f'<span id="{worker_id}_fonction">Technicien</span>' in page
+    assert 'class="status status--' in page
+    assert '<span class="person-avatar" aria-hidden="true">TT</span>' in page
+    data = {"mode": Mode.DESIGNATED, "worker": technicien.pk, "duration": 60}
+    page = client.post(url, data | {"version": open_request.version}).content.decode()
+    assert "Indiquez l&#x27;heure de début." in page
+    assert f'value="{technicien.pk}" id="{worker_id}" checked' in page
+    few = _dispatch_queries(client, url)
+    for number in range(3):
+        make_user(f"technicien.{number}", role="technicien", last_name=f"Renfort {number}")
+    assert _dispatch_queries(client, url) == few
+
+
+def test_the_form_says_who_is_away_now(login_client, bureau, technicien, open_request):
+    """Un intervenant absent à cette minute reste dans la liste (le bureau peut l'appeler quand
+    même), son nom suivi de « absent maintenant », lu avec le nom."""
+    today = timezone.localdate()
+    Absence.objects.create(
+        worker=technicien,
+        start_date=today,
+        end_date=today,
+        period="journee",
+        reason="formation",
+        created_by=bureau,
+    )
+    page = (
+        login_client(bureau)
+        .get(reverse("notifications:dispatch", args=[open_request.number]))
+        .content.decode()
+    )
+    worker_id = re.search(rf'value="{technicien.pk}" id="(id_worker_\d+)"', page).group(1)
+    assert f'aria-labelledby="{worker_id}_nom {worker_id}_absent"' in page
+    assert f'<span class="urg-away" id="{worker_id}_absent">(absent maintenant)</span>' in page
+    assert ">Absent</span>" in page
+
+
 def test_a_finished_request_is_no_longer_sent(login_client, bureau, open_request):
     factories.force_status(open_request, "terminee")
     response = login_client(bureau).get(
@@ -353,6 +417,50 @@ def test_the_card_is_only_for_who_received_it(
     assert "Je ne peux pas" in page
     for hidden in ("CHF", "Factur", "Régie Fictive", "Journal"):
         assert hidden not in page
+
+
+def test_the_card_shows_the_contact_only_to_who_sees_the_sheet(
+    login_client, bureau, technicien, technicien_b, request_for
+):
+    """Fiche de l'urgence bâtie comme celle du technicien (s1-08, D-203) : le créneau en
+    pastille ; le contact sur place et « Appeler » pour la personne à qui elle est envoyée, qui
+    voit déjà la fiche ; rien de lui dans une proposition encore ouverte (FR-026), puis tout pour
+    celle qui la prend."""
+    contact = factories.person(name="Camille Contact", phone="000 222 22 22")
+    extra = {"onsite_contact": contact, "onsite_contact_role": "occupant"}
+    sent = _send(request_for(subject="Robinet qui fuit", **extra), technicien, bureau)
+    page = (
+        login_client(technicien).get(reverse("notifications:card", args=[sent.pk])).content.decode()
+    )
+    assert "Contact occupant" in page
+    assert 'href="tel:0002222222"' in page
+    assert ">09:05–10:05<" in page
+    assert "Rendez-vous : aujourd&#x27;hui, de 09:05 à 10:05" in page
+    proposal = _propose(request_for(subject="Inondation", **extra), bureau)
+    url = reverse("notifications:card", args=[proposal.pk])
+    client = login_client(technicien_b)
+    page = client.get(url).content.decode()
+    assert "Dès que vous la prenez" in page
+    for hidden in ("Camille Contact", "000 222 22 22", 'href="tel:', "Contact occupant"):
+        assert hidden not in page
+    client.post(reverse("notifications:take", args=[proposal.pk]))
+    page = client.get(url).content.decode()
+    assert "Elle est à vous" in page
+    assert "Camille Contact" in page
+    page = login_client(technicien).get(url).content.decode()
+    assert "Déjà prise par Lou L." in page
+    assert "Camille Contact" not in page
+
+
+def test_the_field_sheet_says_urgent_once(login_client, bureau, technicien):
+    """Encadré « Urgence » de la fiche du technicien (D-206) : « Urgent » n'est dit qu'une fois,
+    au titre ; ses boutons sont ceux de la fiche de l'urgence."""
+    job = factories.intervention(bureau, subject="Fuite au plafond", priority="urgent")
+    _send(job, technicien, bureau)
+    page = login_client(technicien).get(reverse("field:detail", args=[job.number])).content.decode()
+    assert page.count('class="badge urgent') == 1
+    assert 'class="cta i-check-circle urg-ok"' in page
+    assert "Je ne peux pas…" in page
 
 
 def test_an_office_account_on_the_field_takes_a_proposal_too(

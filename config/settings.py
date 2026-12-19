@@ -80,6 +80,9 @@ INSTALLED_APPS = [
     # Entretiens périodiques (spec 014) : au-dessus d'interventions et de directory, sous les
     # notifications.
     "apps.maintenance",
+    # Rubrique « Documents » (lot F8, spec 016) : au-dessus des interventions et des chantiers,
+    # qu'elle lit ; elle s'inscrit dans leurs registres et aucune app ne l'importe.
+    "apps.documents",
     # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
     "apps.notifications",
     "django.contrib.auth",

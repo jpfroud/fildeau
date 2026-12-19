@@ -36,13 +36,15 @@ OFFICE_ONLY = (
     "interventions:create",
 )
 QUICK = {
-    "technicien": ["worksites:list", "field:planning", "chat:groups"],
+    # Lot F8 (FR-001) : la tuile « Documents » suit « Employés », comme le menu du bureau.
+    "technicien": ["worksites:list", "field:planning", "documents:list", "chat:groups"],
     "bureau": [
         "intake:inbox",
         "billing:tracking",
         "worksites:list",
         "planning:month",
         "staff:list",
+        "documents:list",
         "soon:geolocalisation",
         "chat:groups",
         "soon:tableaux",
@@ -53,6 +55,7 @@ QUICK = {
         "worksites:list",
         "planning:month",
         "staff:list",
+        "documents:list",
         "soon:geolocalisation",
         "chat:groups",
         "soon:tableaux",

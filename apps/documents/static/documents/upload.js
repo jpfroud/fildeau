@@ -1,0 +1,45 @@
+// Ajout de documents (lot F8, FR-004) : additionne la taille des fichiers choisis et rend le
+// bouton inactif au-delà de 200 Mo, avec un message. Le serveur refait le contrôle ; sans ce
+// script, le formulaire marche pareil (refus clair après l'envoi).
+(function () {
+  "use strict";
+  var form = document.querySelector("form[data-max-total]");
+  if (!form) {
+    return;
+  }
+  var input = form.querySelector('input[type="file"]');
+  var total = document.getElementById("upload-total");
+  var button = form.querySelector('button[type="submit"]');
+  var limit = Number(form.getAttribute("data-max-total"));
+  if (!input || !total || !button || !limit) {
+    return;
+  }
+  function megabytes(bytes) {
+    return (bytes / (1024 * 1024)).toLocaleString("fr-CH", { maximumFractionDigits: 1 });
+  }
+  function update() {
+    var sum = 0;
+    for (var i = 0; i < input.files.length; i += 1) {
+      sum += input.files[i].size;
+    }
+    if (!input.files.length) {
+      total.hidden = true;
+      button.disabled = false;
+      return;
+    }
+    var count = input.files.length;
+    var chosen = count + (count > 1 ? " fichiers choisis, " : " fichier choisi, ") + megabytes(sum) + " Mo";
+    if (sum > limit) {
+      total.textContent = chosen + " : 200 Mo au plus par envoi, envoyez-les en plusieurs fois.";
+      total.classList.add("upload-total--over");
+      button.disabled = true;
+    } else {
+      total.textContent = chosen + ".";
+      total.classList.remove("upload-total--over");
+      button.disabled = false;
+    }
+    total.hidden = false;
+  }
+  input.addEventListener("change", update);
+  update();
+})();

@@ -422,3 +422,16 @@ def test_basic_home_for_an_account_without_field_work(login_client, make_user):
     assert "Mon planning" not in page
     assert "Mes interventions du jour" not in page
     assert 'class="summary"' not in page
+
+
+def test_the_to_plan_button_carries_its_count(office, bureau):
+    """Lot F8 (D-282, FR-024) : le nombre sur le bouton « À planifier » du planning."""
+    url = reverse("planning:week")
+    assert "nav-badge--neutral" not in office.get(url).content.decode()
+    for _ in range(3):
+        factories.intervention(bureau)
+    page = office.get(url).content.decode()
+    assert (
+        'À planifier<span class="visually-hidden"> (3)</span>'
+        '<span class="nav-badge nav-badge--neutral" aria-hidden="true">3</span></a>'
+    ) in page

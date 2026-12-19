@@ -135,6 +135,8 @@ PREFIXES = (
     ("chat:", "discussions"),
     # Lot F5 (spec 011) : la liste, la fiche et chaque geste d'un chantier.
     ("worksites:", "chantiers"),
+    # Lot F8 (spec 016) : la rubrique « Documents », sa fiche et ses gestes.
+    ("documents:", "documents"),
 )
 
 
@@ -174,6 +176,8 @@ QUICK = (
     Quick("planning:month", "Planning", "i-calendar", "office"),
     Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),
+    # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
+    Quick("documents:list", "Documents", "i-folder", "authenticated"),
     Quick("soon:geolocalisation", "Géo\u00adlocalisation", "i-pin", "office"),
     Quick("chat:groups", "Groupes de discussion", "i-chat", "authenticated"),
     Quick("soon:tableaux", "Tableaux", "i-chart", "office"),

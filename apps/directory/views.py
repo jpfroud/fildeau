@@ -46,11 +46,18 @@ def index(request):
     query = request.GET.get("q", "").strip()[:100]
     results = None
     if query:
-        people = list(search.persons(query)[:SEARCH_RESULTS])
+        # Les vingt premiers de chaque type et leur nombre, celui que la recherche globale
+        # annonce avant « Voir tout » (lot F8, R5).
+        requesters, requesters_total = search.first(search.requesters(query), SEARCH_RESULTS)
+        buildings, buildings_total = search.first(search.buildings(query), SEARCH_RESULTS)
+        people, people_total = search.first(search.persons(query), SEARCH_RESULTS)
         results = {
-            "requesters": search.requesters(query)[:SEARCH_RESULTS],
-            "buildings": search.buildings(query)[:SEARCH_RESULTS],
+            "requesters": requesters,
+            "requesters_total": requesters_total,
+            "buildings": buildings,
+            "buildings_total": buildings_total,
             "persons": people,
+            "persons_total": people_total,
             "places": search.current_places(people),
         }
     return render(request, "directory/index.html", {"query": query, "results": results})

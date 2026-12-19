@@ -25,6 +25,7 @@
           <li><a class="row-card" href="{% url 'directory:requester' requester.pk %}"><span class="row-icon i-users" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ requester.name }}</span> <span class="hint">{{ requester.get_kind_display }}</span></span></a></li>
         {% endfor %}
       </ul>
+      {% if results.requesters_total > results.requesters|length %}<p class="hint">Les {{ results.requesters|length }} premiers sur {{ results.requesters_total }} : précisez la recherche.</p>{% endif %}
     {% else %}<p class="hint">Aucun demandeur trouvé.</p>{% endif %}
 
     <h2>Immeubles</h2>
@@ -34,6 +35,7 @@
           <li><a class="row-card" href="{% url 'directory:building' building.pk %}"><span class="row-icon i-building" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ building }}</span>{% if building.managing_agency %} <span class="hint">Régie : {{ building.managing_agency }}</span>{% endif %}</span></a></li>
         {% endfor %}
       </ul>
+      {% if results.buildings_total > results.buildings|length %}<p class="hint">Les {{ results.buildings|length }} premiers sur {{ results.buildings_total }} : précisez la recherche.</p>{% endif %}
     {% else %}<p class="hint">Aucun immeuble trouvé.</p>{% endif %}
 
     <h2>Personnes</h2>
@@ -43,6 +45,7 @@
           <li><a class="row-card" href="{% url 'directory:person' person.pk %}"><span class="row-icon i-user" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ person.name }}</span>{% for pk, place in results.places.items %}{% if pk == person.pk %} <span class="hint">{{ place }}</span>{% endif %}{% endfor %}</span></a></li>
         {% endfor %}
       </ul>
+      {% if results.persons_total > results.persons|length %}<p class="hint">Les {{ results.persons|length }} premières sur {{ results.persons_total }} : précisez la recherche.</p>{% endif %}
     {% else %}<p class="hint">Aucune personne trouvée.</p>{% endif %}
   {% elif query %}
     <p>Tapez au moins deux lettres.</p>

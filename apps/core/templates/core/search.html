@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Recherche{% endblock %}
+{# La page a son propre champ en tête : pas de second champ dans la barre du haut (D-140). #}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <h1 class="page-title i-search">Recherche</h1>
+  {# Lot F8 (FR-016 à FR-021, D-283) : un groupe par type, dans un ordre fixe ; chaque groupe montre son nombre, dix résultats au plus en rangées de s1-16 et « Voir tout » vers sa liste filtrée. #}
+  <form method="get" role="search" class="list-search search-field i-search" action="{% url 'search' %}">
+    <label class="visually-hidden" for="recherche">Rechercher dans Fildeau</label>
+    <input type="search" id="recherche" name="q" value="{{ text }}" maxlength="100" placeholder="Rechercher (intervention, chantier, document…)" aria-describedby="recherche-aide">
+    <p id="recherche-aide" class="hint">Numéro, adresse ou nom : les premières lettres des mots suffisent, sans accents ni majuscules.</p>
+  </form>
+  {% if short %}
+    <p class="notice" role="status">Tapez au moins deux lettres ou chiffres.</p>
+  {% elif searched and not groups %}
+    <p class="search-empty" role="status">Aucun résultat pour « {{ text }} ».</p>
+  {% endif %}
+  {% for group in groups %}
+    <section class="card search-group" aria-labelledby="groupe-{{ group.key }}">
+      <div class="card-head">
+        <h2 class="search-group-title" id="groupe-{{ group.key }}"><span class="search-group-name">{{ group.title }}</span> <span class="search-count">{{ group.total }} résultat{{ group.total|pluralize }}</span></h2>
+        {% if group.more_url %}<a class="see-all" href="{{ group.more_url }}">Voir tout<span class="visually-hidden"> : {{ group.title|lower }}</span></a>{% endif %}
+      </div>
+      <ul class="row-list">
+        {% for hit in group.hits %}
+          <li><a class="row-card" href="{{ hit.url }}"><span class="row-icon {{ hit.icon }}" aria-hidden="true"></span><span class="row-name"><span class="row-card-title clamp-2">{{ hit.title|truncatechars:100 }}</span>{% if hit.detail %} <span class="hint clamp-2">{{ hit.detail|truncatechars:100 }}</span>{% endif %}</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Documents{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <h1 class="page-title i-folder">Documents</h1>
+  {# Rubrique « Documents » au style de la liste de référence (s1-16, D-281) : vues en onglets, recherche à loupe et « Ajouter un document » (bureau) en tête ; filtres en listes déroulantes ; une rangée par fichier (icône de sa nature, titre, rattachement, date et auteur, pastille de visibilité au bureau, chevron) ; pages « Précédent / Suivant ». Le terrain n'y trouve que ce qu'on lui montre (R3). #}
+  <div class="list-bar doc-list-bar">
+    <nav class="tabs doc-views" aria-label="Vue de la liste">
+      {% for view in views %}<a href="{{ view.url }}"{% if view.selected %} aria-current="page"{% endif %}>{{ view.label }}</a>{% endfor %}
+    </nav>
+    <form method="get" role="search" class="list-search list-search--bar i-search">
+      {% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}
+      {% if filters.nature %}<input type="hidden" name="nature" value="{{ filters.nature }}">{% endif %}
+      {% if filters.target %}<input type="hidden" name="rattachement" value="{{ filters.target }}">{% endif %}
+      {% if filters.period %}<input type="hidden" name="periode" value="{{ filters.period }}">{% endif %}
+      <label class="visually-hidden" for="id_q">Rechercher un document</label>
+      <input type="search" id="id_q" name="q" value="{{ filters.text }}" maxlength="100" placeholder="Rechercher un document…">
+      {% if filters.text %}<a class="list-search-clear" href="{{ clear_search_url }}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}
+    </form>
+    {% if office %}<a class="button i-plus" href="{% url 'documents:add' %}">Ajouter un document</a>{% endif %}
+  </div>
+  <form method="get" class="doc-filters" aria-label="Filtres de la liste">
+    {% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}
+    {% if filters.text %}<input type="hidden" name="q" value="{{ filters.text }}">{% endif %}
+    <div class="doc-filter">
+      <label for="id_nature">Nature</label>
+      <select id="id_nature" name="nature">
+        <option value="">Toutes</option>
+        {% for value, label in natures %}<option value="{{ value }}"{% if value == filters.nature %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="doc-filter">
+      <label for="id_rattachement">Rattachement</label>
+      <select id="id_rattachement" name="rattachement">
+        <option value="">Tous</option>
+        {% for value, label in targets %}<option value="{{ value }}"{% if value == filters.target %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="doc-filter">
+      <label for="id_periode">Période</label>
+      <select id="id_periode" name="periode">
+        <option value="">Toutes les dates</option>
+        {% for value, label in periods %}<option value="{{ value }}"{% if value == filters.period %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="secondary">Filtrer</button>
+    {% if filters.any %}<a class="doc-filters-clear" href="{{ clear_url }}">Tout afficher</a>{% endif %}
+  </form>
+  <p class="doc-count" id="doc-count">{{ count_label }}</p>
+  {% if page.rows %}
+    <ul class="doc-list" aria-describedby="doc-count">
+      {% for row in page.rows %}{% include "documents/_row.html" with row=row office=office %}{% endfor %}
+    </ul>
+    {% if page.pages > 1 %}
+      <nav class="pagination" aria-label="Pages">
+        {% if previous_url %}<a href="{{ previous_url }}" rel="prev">← Précédente</a>{% endif %}
+        <span>Page {{ page.number }} sur {{ page.pages }}</span>
+        {% if next_url %}<a href="{{ next_url }}" rel="next">Suivante →</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% elif filters.any %}
+    <p>Aucun fichier ne correspond à ces filtres. <a href="{{ clear_url }}">Tout afficher</a></p>
+  {% elif office %}
+    <p>Aucun document rangé pour l'instant : ajoutez le premier avec « Ajouter un document ».</p>
+  {% else %}
+    <p>Aucun document ne vous est montré pour l'instant.</p>
+  {% endif %}
+{% endblock %}

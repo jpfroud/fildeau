@@ -12,6 +12,7 @@ from django import forms
 from django.db.models import Q
 from django.db.models.functions import Coalesce, TruncDate
 
+from apps.core import search
 from apps.directory import normalize
 from apps.directory.models import Occupancy, Person
 from apps.directory.search import starting_with
@@ -80,8 +81,8 @@ class TrackingForm(forms.Form):
         label="Rechercher",
         required=False,
         max_length=100,
-        help_text="Numéro, adresse, demandeur, occupant, contact sur place, référence du bon "
-        "ou de la facture.",
+        help_text="Numéro, adresse, demandeur, occupant, contact sur place, objet, description, "
+        "référence du bon ou de la facture.",
     )
 
     def clean(self):
@@ -93,7 +94,9 @@ class TrackingForm(forms.Form):
 
 
 def _search(text: str) -> Q:
-    """Numéro, références, demandeur, occupant (actuel ou ancien), contact ou adresse."""
+    """Numéro, références, demandeur, occupant (actuel ou ancien), contact ou adresse ; objet
+    et description par début de mot, sans accents (lot F8, R7) : le prédicat des listes et du
+    groupe « Interventions » de la recherche globale (revue technique, R5)."""
     condition = (
         Q(number__icontains=text)
         | Q(work_order_ref__icontains=text)
@@ -106,6 +109,7 @@ def _search(text: str) -> Q:
             starting_with("requester__name_key", words)
             | Q(onsite_contact__in=people)
             | Q(location__in=lived_there)
+            | search.matching(search.full_text("subject", "description"), words)
         )
     if words := normalize.address_tokens(text):
         condition |= starting_with("location__building__normalized_key", words)

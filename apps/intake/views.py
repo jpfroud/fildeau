@@ -34,6 +34,7 @@ from .models import (
     ReceivedOrder,
     Source,
 )
+from .search import ALL, searched
 
 office = access_policy("office")
 direction = access_policy("direction")
@@ -51,16 +52,6 @@ STATES = {
     PROCESSED: ("Traités", (OrderStatus.DEMANDE, OrderStatus.RATTACHE)),
     DISMISSED: ("Sans suite", (OrderStatus.SANS_SUITE,)),
 }
-SEARCHED = (
-    "sender",
-    "sender_name",
-    "subject",
-    "original_name",
-    "proposed_reference",
-    "proposed_street",
-    "proposed_city",
-    "proposed_requester__name",
-)
 # Ce que le bureau peut faire, en mots simples, pour chaque panne (FR-025).
 ADVICE = {
     MailboxProblem.AUTH: "Le mot de passe de la boîte a peut-être changé : la personne qui gère "
@@ -107,19 +98,21 @@ def _banner(now):
 def inbox(request):
     """Bons à traiter, les plus anciens d'abord ; « Traités » et « Sans suite » (FR-014)."""
     state = request.GET.get("etat") or TO_PROCESS
-    if state not in STATES:
+    if state not in STATES and state != ALL:
         state = TO_PROCESS
-    orders = _orders().filter(status__in=STATES[state][1]).with_duplicates()
-    if state == TO_PROCESS:
+    if state == ALL:
+        # Tous les bons, les plus récents d'abord : la liste du « Voir tout » de la recherche
+        # globale (lot F8), sans onglet à elle.
+        orders = _orders().with_duplicates().order_by("-received_at", "-pk")
+    elif state == TO_PROCESS:
+        orders = _orders().filter(status__in=STATES[state][1]).with_duplicates()
         orders = orders.order_by("received_at", "pk")
     else:
+        orders = _orders().filter(status__in=STATES[state][1]).with_duplicates()
         orders = orders.order_by("-processed_at", "-pk")
+    # Même règle que le groupe « Bons reçus » de la recherche globale (lot F8, R5).
     search = (request.GET.get("q") or "").strip()[:100]
-    if search:
-        found = Q()
-        for name in SEARCHED:
-            found |= Q(**{f"{name}__icontains": search})
-        orders = orders.filter(found)
+    orders = searched(orders, search)
     page = Paginator(orders, PAGE_SIZE).get_page(request.GET.get("page"))
     counts = ReceivedOrder.objects.aggregate(
         **{

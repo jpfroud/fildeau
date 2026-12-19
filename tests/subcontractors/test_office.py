@@ -1,0 +1,425 @@
+"""Pages du bureau pour les sous-traitants (spec 018, T018 et T021 ; FR-003, FR-004, FR-007,
+FR-008, TM-074, D-304).
+
+Liste au style de s1-16 (filtres, recherche, pages de 50), ajout, fiche et modification ; un
+employé n'y existe pas (404) ; un POST forgé ne donne aucun droit ; technicien et
+sous-traitant → 403 ; lectures de la liste bornées ; onglets « Chantiers » et
+« Sous-traitants ». Noms, entreprises et numéros fictifs.
+"""
+
+import html
+import re
+from datetime import timedelta
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import resolve
+from django.utils import timezone
+
+from apps.accounts.models import Company, Role, User
+from apps.core.models import AuditEntry
+from apps.core.sections import TABS, Tab, section_of
+from apps.worksites import services as worksite_services
+from tests import factories
+from tests.accounts.test_account_management import PROVISIONAL
+from tests.subcontractors.conftest import activate_two_factor
+from tests.worksites import make
+
+pytestmark = pytest.mark.django_db
+
+LIST = "/chantiers/sous-traitants/"
+CREATE = f"{LIST}nouveau/"
+ROW = re.compile(r'href="/chantiers/sous-traitants/(\d+)/"')
+TRAP = "<b>Piège</b>"
+
+
+def detail(user) -> str:
+    return f"{LIST}{user.pk}/"
+
+
+def edit(user) -> str:
+    return f"{LIST}{user.pk}/modifier/"
+
+
+def day(offset: int):
+    return timezone.localdate() + timedelta(days=offset)
+
+
+def shown(value) -> str:
+    return value.strftime("%d.%m.%Y")
+
+
+def page_text(response) -> str:
+    """Texte de la page, entités décodées : Django échappe l'apostrophe des messages."""
+    return html.unescape(response.content.decode())
+
+
+def rows(response) -> list[int]:
+    return [int(pk) for pk in ROW.findall(response.content.decode())]
+
+
+def form_data(**changes) -> dict:
+    data = {
+        "prenom": "Alex",
+        "nom": "Essai",
+        "identifiant": "alex.essai",
+        "telephone": "000 000 00 01",
+        "email": "alex.essai@example.test",
+        "entreprise": "",
+        "nouvelle_entreprise": "",
+        "metier": "",
+        "fin_acces": day(90).isoformat(),
+        "mot_de_passe1": PROVISIONAL,
+        "mot_de_passe2": PROVISIONAL,
+    }
+    data.update(changes)
+    return data
+
+
+@pytest.fixture
+def office(login_client, bureau):
+    return login_client(bureau)
+
+
+@pytest.fixture
+def ended(firm):
+    return factories.subcontractor(firm, first_name="Noa", last_name="Termine", ends_on=day(-1))
+
+
+# --- Liste -----------------------------------------------------------------------------------
+
+
+def test_the_list_shows_the_active_ones_by_default(office, subcontractor, ended):
+    page = office.get(LIST)
+    assert page.status_code == 200
+    assert rows(page) == [subcontractor.pk]
+    text = page_text(page)
+    assert f"Actif jusqu'au {shown(subcontractor.access_ends_on)}" in text
+    assert f'href="{CREATE}"' in text and "Ajouter un sous-traitant" in text
+    for wanted, pks in (("termines", [ended.pk]), ("tous", sorted([subcontractor.pk, ended.pk]))):
+        page = office.get(LIST, {"etat": wanted})
+        assert sorted(rows(page)) == pks
+    assert f"Accès terminé le {shown(ended.access_ends_on)}" in page_text(
+        office.get(LIST, {"etat": "termines"})
+    )
+    # Un filtre inconnu revient au filtre par défaut.
+    assert rows(office.get(LIST, {"etat": "n-importe-quoi"})) == [subcontractor.pk]
+
+
+def test_a_row_shows_company_trade_two_factor_and_worksites(office, bureau, subcontractor, firm):
+    newcomer = factories.subcontractor(firm, first_name="Lou", last_name="Nouveau")
+    first, second = (
+        make.worksite(bureau, name="Villa Une"),
+        make.worksite(bureau, name="Villa Deux"),
+    )
+    make.step(first, bureau, label="Carrelage", team=[subcontractor])
+    make.step(first, bureau, label="Joints", team=[subcontractor])
+    make.step(second, bureau, label="Faïence", team=[subcontractor])
+    removed = make.step(make.worksite(bureau, name="Villa Retirée"), bureau, team=[subcontractor])
+    worksite_services.remove_step(removed, actor=bureau)
+    cancelled = make.worksite(bureau, name="Villa Annulée")
+    make.step(cancelled, bureau, team=[subcontractor])
+    worksite_services.cancel(cancelled, actor=bureau)
+    text = page_text(office.get(LIST))
+    row = text[text.index(detail(subcontractor)) :]
+    row = row[: row.index("</li>")]
+    assert "Sam Exemple" in row
+    assert f"{firm.name} · {firm.trade}" in row
+    assert "2 chantiers" in row
+    assert "Double authentification activée" in row
+    other = text[text.index(detail(newcomer)) :]
+    other = other[: other.index("</li>")]
+    assert "Aucun chantier" in other
+    assert "Double authentification à activer" in other
+
+
+def test_trapped_labels_are_shown_as_text(office, bureau):
+    trapped = factories.company(bureau, name=TRAP, trade=TRAP)
+    person = factories.subcontractor(trapped, first_name=TRAP)
+    for url in (LIST, detail(person)):
+        text = office.get(url).content.decode()
+        assert TRAP not in text
+        assert "&lt;b&gt;Piège&lt;/b&gt;" in text
+
+
+def test_search_by_name_first_name_or_company_from_a_word_start(office, bureau, subcontractor):
+    tiles = factories.company(bureau, name="Carrelage Évian Essai", trade="Carrelage")
+    lea = factories.subcontractor(tiles, first_name="Léa", last_name="Dürr")
+    for typed, found in (
+        ("lea", [lea.pk]),
+        ("DURR", [lea.pk]),
+        ("evian", [lea.pk]),
+        ("carrel", [lea.pk]),
+        ("sam", [subcontractor.pk]),
+        ("sanitaire exemple", [subcontractor.pk]),
+        ("ea", []),
+        ("durr sanitaire", []),
+    ):
+        assert rows(office.get(LIST, {"q": typed})) == found, typed
+    text = page_text(office.get(LIST, {"q": "personne"}))
+    assert "Aucun sous-traitant ne correspond à « personne »." in text
+
+
+def test_pages_of_fifty_and_odd_page_numbers_are_ignored(office, firm):
+    for index in range(51):
+        factories.subcontractor(firm, last_name=f"Essai{index:02d}")
+    assert len(rows(office.get(LIST))) == 50
+    second = office.get(LIST, {"page": "2"})
+    assert len(rows(second)) == 1
+    assert "Page 2 sur 2" in second.content.decode()
+    # « ٢ » et « ² » sont des chiffres pour Python : jamais lus (règle de directory/pickers.py).
+    for odd in ("٢", "²", "-2", "deux", "2.0", "9" * 40):
+        page = office.get(LIST, {"page": odd})
+        assert page.status_code == 200, odd
+        assert "Page 1 sur 2" in page.content.decode(), odd
+
+
+# --- Ajout -----------------------------------------------------------------------------------
+
+
+def test_create_with_a_company_of_the_directory(office, bureau, firm):
+    response = office.post(CREATE, form_data(entreprise=str(firm.pk)))
+    person = User.objects.get(username="alex.essai")
+    assert response.status_code == 302 and response.url == detail(person)
+    assert person.role == Role.SOUS_TRAITANT
+    assert person.company == firm
+    assert person.access_ends_on == day(90)
+    assert (person.phone, person.email) == ("000 000 00 01", "alex.essai@example.test")
+    assert person.must_change_password and person.check_password(PROVISIONAL)
+    assert not (person.is_field_worker or person.is_staff or person.is_superuser)
+    entry = AuditEntry.objects.get(action="subcontractor.create")
+    assert (entry.actor, entry.object_id) == (bureau, str(person.pk))
+    assert "alex.essai" in entry.new_value and firm.name in entry.new_value
+    assert shown(day(90)) in entry.new_value
+    for entry in AuditEntry.objects.all():
+        assert PROVISIONAL not in f"{entry.field}{entry.old_value}{entry.new_value}"
+    assert f"{firm.name} · {firm.trade}" in office.get(LIST).content.decode()
+
+
+def test_create_with_a_new_company_by_its_name_and_trade(office, bureau):
+    office.post(CREATE, form_data(nouvelle_entreprise=" Électricité  Essai ", metier="Électricité"))
+    company = Company.objects.get(name="Électricité Essai")  # espaces en trop retirés
+    assert company.trade == "Électricité"
+    assert User.objects.get(username="alex.essai").company == company
+    assert AuditEntry.objects.filter(action="company.create", object_id=str(company.pk)).exists()
+
+
+def test_a_known_name_key_takes_the_existing_company(office, bureau):
+    known = factories.company(bureau, name="Électricité Essai SA", trade="Électricité")
+    office.post(CREATE, form_data(nouvelle_entreprise="  electricite   ESSAI sa ", metier="Autre"))
+    assert User.objects.get(username="alex.essai").company == known
+    assert Company.objects.count() == 1
+    known.refresh_from_db()
+    assert known.trade == "Électricité"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"entreprise": "1", "nouvelle_entreprise": "Autre Essai"},
+        {"nouvelle_entreprise": "   "},
+    ],
+    ids=["aucune", "les deux", "nom vide"],
+)
+def test_a_company_is_required_once(office, firm, changes):
+    if changes.get("entreprise"):
+        changes["entreprise"] = str(firm.pk)
+    response = office.post(CREATE, form_data(**changes))
+    assert response.status_code == 200
+    assert "Choisissez une entreprise du répertoire ou tapez le nom d'une nouvelle" in (
+        page_text(response)
+    )
+    assert not User.objects.filter(username="alex.essai").exists()
+
+
+@pytest.mark.parametrize("value", ["", "pas-une-date", "yesterday", "beyond"])
+def test_the_access_end_rule_is_said(office, firm, value):
+    typed = {"yesterday": day(-1).isoformat(), "beyond": day(367).isoformat()}.get(value, value)
+    response = office.post(CREATE, form_data(entreprise=str(firm.pk), fin_acces=typed))
+    assert response.status_code == 200
+    rule = f"Choisissez une fin d'accès entre aujourd'hui et le {shown(day(366))}"
+    assert rule in page_text(response)
+    assert not User.objects.filter(username="alex.essai").exists()
+
+
+@pytest.mark.parametrize("offset", [0, 366])
+def test_the_access_end_may_be_today_or_in_366_days(office, firm, offset):
+    office.post(CREATE, form_data(entreprise=str(firm.pk), fin_acces=day(offset).isoformat()))
+    assert User.objects.get(username="alex.essai").access_ends_on == day(offset)
+
+
+def test_username_and_password_follow_the_account_rules(office, firm, technicien):
+    taken = office.post(CREATE, form_data(entreprise=str(firm.pk), identifiant=technicien.username))
+    assert "Cet identifiant existe déjà." in taken.content.decode()
+    different = office.post(
+        CREATE, form_data(entreprise=str(firm.pk), mot_de_passe2=PROVISIONAL + "x")
+    )
+    assert "Les deux mots de passe ne sont pas identiques." in different.content.decode()
+    weak = office.post(
+        CREATE, form_data(entreprise=str(firm.pk), mot_de_passe1="12345", mot_de_passe2="12345")
+    )
+    assert weak.status_code == 200
+    assert not User.objects.filter(username="alex.essai").exists()
+    office.post(CREATE, form_data(entreprise=str(firm.pk), identifiant="  Alex.ESSAI "))
+    assert User.objects.filter(username="alex.essai").exists()
+
+
+def test_an_email_longer_than_the_column_is_refused(office, firm, subcontractor):
+    """Le validateur de Django admet 320 caractères, la colonne 254 : refus, pas d'erreur."""
+    long_email = "a" * 290 + "@example.test"
+    created = office.post(CREATE, form_data(entreprise=str(firm.pk), email=long_email))
+    assert created.status_code == 200
+    assert not User.objects.filter(username="alex.essai").exists()
+    changed = office.post(edit(subcontractor), form_data(entreprise=str(firm.pk), email=long_email))
+    assert changed.status_code == 200
+    subcontractor.refresh_from_db()
+    assert subcontractor.email != long_email
+
+
+def test_the_company_can_be_chosen_from_the_address(office, firm):
+    text = office.get(CREATE, {"entreprise": str(firm.pk)}).content.decode()
+    assert f'<option value="{firm.pk}" selected>' in text
+    for odd in ("٣", "²", "-1", "abc", "9" * 40, "999999"):
+        page = office.get(CREATE, {"entreprise": odd})
+        assert page.status_code == 200, odd
+        assert f'<option value="{firm.pk}" selected>' not in page.content.decode(), odd
+
+
+def test_forged_rights_have_no_effect(office, firm, subcontractor):
+    forged = {"role": Role.DIRECTION, "is_field_worker": "on", "is_staff": "on"}
+    forged["is_superuser"] = "on"
+    office.post(CREATE, form_data(entreprise=str(firm.pk), **forged))
+    office.post(edit(subcontractor), form_data(entreprise=str(firm.pk), prenom="Sami", **forged))
+    for person in User.objects.filter(username__in=["alex.essai", subcontractor.username]):
+        assert person.role == Role.SOUS_TRAITANT
+        assert not (person.is_field_worker or person.is_staff or person.is_superuser)
+    assert User.objects.get(pk=subcontractor.pk).first_name == "Sami"
+
+
+# --- Fiche et modification ---------------------------------------------------------------------
+
+
+def test_the_record_shows_contact_company_access_two_factor_and_steps(office, bureau, firm):
+    person = factories.subcontractor(
+        firm, ends_on=day(20), phone="000 000 00 09", email="sam.essai@example.test"
+    )
+    site = make.worksite(bureau, name="Villa des Essais")
+    make.step(site, bureau, label="Carrelage", start=day(2), end=day(5), team=[person])
+    make.step(site, bureau, label="Finitions", start=day(18), end=day(25), team=[person])
+    text = page_text(office.get(detail(person)))
+    for wanted in (
+        "Sam Exemple",
+        person.username,
+        "000 000 00 09",
+        "sam.essai@example.test",
+        f'href="/repertoire/entreprises/{firm.pk}/"',
+        firm.name,
+        f"Actif jusqu'au {shown(day(20))}",
+        "Double authentification à activer",
+        "Villa des Essais",
+        f'href="/chantiers/{site.number}/"',
+        "Carrelage",
+        f"du {shown(day(2))} au {shown(day(5))}",
+        "Finitions",
+    ):
+        assert wanted in text, wanted
+    assert text.count("Finit après la fin de son accès") == 1
+    later = text.index("Finitions")
+    assert text.index("Finit après la fin de son accès") > later
+
+
+def test_edit_records_the_changed_fields_and_both_access_ends(office, bureau, subcontractor, firm):
+    before = subcontractor.access_ends_on
+    response = office.post(
+        edit(subcontractor),
+        form_data(
+            entreprise=str(firm.pk),
+            prenom="Samuel",
+            telephone="000 000 00 07",
+            fin_acces=day(200).isoformat(),
+        ),
+    )
+    assert response.status_code == 302 and response.url == detail(subcontractor)
+    subcontractor.refresh_from_db()
+    assert (subcontractor.first_name, subcontractor.phone) == ("Samuel", "000 000 00 07")
+    assert subcontractor.access_ends_on == day(200)
+    assert subcontractor.username != "alex.essai"  # l'identifiant ne change pas
+    entry = AuditEntry.objects.get(action="subcontractor.update")
+    assert entry.actor == bureau and entry.object_id == str(subcontractor.pk)
+    assert set(entry.field.split(", ")) == {
+        "first_name",
+        "last_name",
+        "phone",
+        "email",
+        "access_ends_on",
+    }
+    assert (entry.old_value, entry.new_value) == (before.isoformat(), day(200).isoformat())
+
+
+def test_an_unchanged_past_access_end_does_not_block_an_edit(office, ended, firm):
+    data = form_data(entreprise=str(firm.pk), prenom="Noa", nom="Termine", telephone="000")
+    data.update(email="", fin_acces=ended.access_ends_on.isoformat())
+    response = office.post(edit(ended), data)
+    assert response.status_code == 302
+    ended.refresh_from_db()
+    assert ended.phone == "000" and ended.access_ends_on == day(-1)
+
+
+def test_an_employee_or_an_absent_account_is_not_found(office, technicien, bureau, firm):
+    for person in (technicien, bureau):
+        assert office.get(detail(person)).status_code == 404
+        assert office.get(edit(person)).status_code == 404
+        before = (person.first_name, person.role)
+        response = office.post(edit(person), form_data(entreprise=str(firm.pk), prenom="X"))
+        assert response.status_code == 404
+        person.refresh_from_db()
+        assert (person.first_name, person.role) == before
+    assert office.get(f"{LIST}999999/").status_code == 404
+
+
+@pytest.mark.parametrize("viewer", ["technicien", "subcontractor"])
+def test_field_and_subcontractors_are_forbidden(request, login_client, subcontractor, viewer):
+    client = login_client(request.getfixturevalue(viewer))
+    for url in (LIST, CREATE, detail(subcontractor), edit(subcontractor)):
+        assert client.get(url).status_code == 403, url
+        assert client.post(url, form_data()).status_code in (403, 405), url
+    assert not User.objects.filter(username="alex.essai").exists()
+
+
+def test_list_reads_do_not_grow_with_the_rows(office, bureau, firm):
+    def reads() -> int:
+        with CaptureQueriesContext(connection) as queries:
+            assert office.get(LIST).status_code == 200
+        return len(queries)
+
+    factories.subcontractor(firm)
+    reads()
+    before = reads()
+    site = make.worksite(bureau)
+    for index in range(5):
+        person = factories.subcontractor(factories.company(bureau, name=f"Essai {index} SA"))
+        activate_two_factor(person)
+        make.step(site, bureau, label=f"Étape {index}", team=[person])
+    assert reads() == before
+
+
+# --- Onglets de la rubrique « Chantiers » (T021, D-304) ------------------------------------------
+
+
+def test_the_worksites_section_has_two_tabs_for_the_office(office, login_client, technicien):
+    assert TABS["chantiers"] == (
+        Tab("worksites:list", "Chantiers"),
+        Tab("subcontractors:list", "Sous-traitants"),
+    )
+    assert section_of(resolve(LIST)) == "chantiers"
+    assert section_of(resolve(CREATE)) == "chantiers"
+    assert section_of(resolve("/sous-traitant/")) == "home"
+    tabs = re.compile(r'<nav class="tabs section-tabs" aria-label="Chantiers">(.*?)</nav>', re.S)
+    for url, current in (("/chantiers/", "/chantiers/"), (LIST, LIST)):
+        found = tabs.search(office.get(url).content.decode())
+        assert found, url
+        assert f'href="{current}" aria-current="page"' in found.group(1)
+        assert 'href="/chantiers/"' in found.group(1) and f'href="{LIST}"' in found.group(1)
+    assert "section-tabs" not in login_client(technicien).get("/chantiers/").content.decode()

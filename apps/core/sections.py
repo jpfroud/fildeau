@@ -69,6 +69,11 @@ TABS = {
         Tab("intake:mailbox", "Bons régie"),
         Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
     ),
+    # Lot F11 (D-304) : les sous-traitants dans la rubrique « Chantiers », menu inchangé (D-144).
+    "chantiers": (
+        Tab("worksites:list", "Chantiers"),
+        Tab("subcontractors:list", "Sous-traitants"),
+    ),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
 # par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.
@@ -83,6 +88,7 @@ SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
     "interventions": "Interventions",
     "settings": "Paramètres",
+    "chantiers": "Chantiers",
 }
 
 # Rubrique ouverte (aria-current) d'après la vue : d'abord le nom exact, puis le préfixe.
@@ -121,6 +127,9 @@ EXACT = {
     "timesheets:my_overtime_remove": "profile",
     "timesheets:my_request_new": "profile",
     "timesheets:my_request_withdraw": "profile",
+    # Lot F11 (spec 018) : l'accueil du sous-traitant ; ses pages du bureau sont dans
+    # « Chantiers » (PREFIXES).
+    "subcontractors:home": "home",
 }
 PREFIXES = (
     ("phrases:", "settings"),
@@ -136,6 +145,7 @@ PREFIXES = (
     ("chat:", "discussions"),
     # Lot F5 (spec 011) : la liste, la fiche et chaque geste d'un chantier.
     ("worksites:", "chantiers"),
+    ("subcontractors:", "chantiers"),
     # Lot F6 (spec 015) : la semaine de tous, la fiche des heures, les demandes.
     ("timesheets:", "employees"),
     # Lot F8 (spec 016) : la rubrique « Documents », sa fiche et ses gestes.

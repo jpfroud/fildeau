@@ -1,9 +1,12 @@
 {% extends "base.html" %}
+{% load shell %}
 {% block title %}Chantiers{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   <h1 class="page-title i-helmet">Chantiers</h1>
   {# Liste au style de la liste de référence (s1-16, D-229) : filtres d'état en pastilles, recherche et « Nouveau chantier » en tête ; une rangée par chantier (photo ou illustration, nom et numéro, lieu, dates, avancement écrit et en barre, état en mot). Le terrain voit ses seuls chantiers, sans client ni « Annulés » (FR-010, D-221). #}
+  {# Onglets « Chantiers » et « Sous-traitants » au bureau seulement (lot F11, D-304). #}
+  {% if is_office %}<div class="list-bar">{% section_tabs %}</div>{% endif %}
   <div class="list-bar ws-list-bar">
     <nav class="tabs ws-filters" aria-label="Filtrer les chantiers par état">
       {% for name, label in filters %}

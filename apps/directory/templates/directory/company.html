@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ company.name }}{% endblock %}
+{% block content %}
+  {# Fiche d'une entreprise (lot F11, FR-006), au style des fiches du Répertoire : coordonnées, puis le bloc « Sous-traitants » de l'app du dessus ; jamais supprimée. #}
+  <p><a href="{% url 'directory:index' %}">← Répertoire</a></p>
+  <h1>{{ company.name }}</h1>
+  <p>Métier : {{ company.trade|default:"—" }}</p>
+  <p>Téléphone : {{ company.phone|default:"—" }}</p>
+  <p>E-mail : {{ company.email|default:"—" }}</p>
+  <p>Adresse : {{ company.address|default:"—" }}</p>
+  {% if company.notes %}<p>Remarques : {{ company.notes|linebreaksbr }}</p>{% endif %}
+  <p><a class="button secondary" href="{% url 'directory:company_update' company.pk %}">Modifier l'entreprise</a></p>
+
+  {% for block in blocks %}{{ block }}{% endfor %}
+{% endblock %}

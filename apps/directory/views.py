@@ -12,10 +12,18 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.accounts.models import Company
 from apps.core.policies import access_policy
 
 from . import history, pickers, search, services
-from .forms import BuildingForm, LocationForm, OccupantForm, PersonForm, RequesterForm
+from .forms import (
+    BuildingForm,
+    CompanyForm,
+    LocationForm,
+    OccupantForm,
+    PersonForm,
+    RequesterForm,
+)
 from .models import Building, Location, Person, Requester
 
 office = access_policy("office")
@@ -51,6 +59,7 @@ def index(request):
         requesters, requesters_total = search.first(search.requesters(query), SEARCH_RESULTS)
         buildings, buildings_total = search.first(search.buildings(query), SEARCH_RESULTS)
         people, people_total = search.first(search.persons(query), SEARCH_RESULTS)
+        companies, companies_total = search.first(search.companies(query), SEARCH_RESULTS)
         results = {
             "requesters": requesters,
             "requesters_total": requesters_total,
@@ -59,6 +68,8 @@ def index(request):
             "persons": people,
             "persons_total": people_total,
             "places": search.current_places(people),
+            "companies": companies,
+            "companies_total": companies_total,
         }
     return render(request, "directory/index.html", {"query": query, "results": results})
 
@@ -181,3 +192,34 @@ def person_erase(request, pk):
     services.erase_person_details(person, actor=request.user)
     messages.success(request, "Coordonnées effacées : le nom et les demandes liées restent.")
     return redirect("directory:person", pk=person.pk)
+
+
+@office
+@require_GET
+def company(request, pk):
+    """Fiche d'une entreprise (lot F11, FR-006) et les blocs des apps du dessus (ses
+    sous-traitants) ; jamais supprimée."""
+    company = get_object_or_404(Company, pk=pk)
+    context = {"company": company, "blocks": history.company_blocks(request, company)}
+    return render(request, "directory/company.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def company_update(request, pk):
+    """Modification par ``Company.update_from`` : clé du nom recalculée, nom d'une autre
+    entreprise refusé avec un message, journal des champs changés."""
+    company = get_object_or_404(Company, pk=pk)
+    form = CompanyForm(request.POST or None, initial=CompanyForm.initial_for(company))
+    if request.method == "POST" and form.is_valid():
+        try:
+            changed = company.update_from(form.values(), actor=request.user)
+        except ValidationError as error:
+            form.add_model_errors(error)
+        else:
+            if changed:
+                messages.success(request, "Modifications enregistrées.")
+            else:
+                messages.info(request, "Aucune modification.")
+            return redirect("directory:company", pk=company.pk)
+    return render(request, "directory/company_form.html", {"company": company, "form": form})

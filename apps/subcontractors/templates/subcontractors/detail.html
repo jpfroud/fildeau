@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ person.display_name }}{% endblock %}
+{% block content %}
+  {# Fiche d'un sous-traitant au bureau (FR-008), en cartes comme les fiches C2 (s1-08) : nom et fin d'accès en tête, entreprise, coordonnées, accès, puis ses étapes ; une étape qui finit après la fin d'accès est signalée en mots. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'subcontractors:list' %}"><span class="visually-hidden">Retour aux sous-traitants</span></a>
+    <h1>Sous-traitant</h1>
+  </div>
+
+  <section class="job-card sub-card" aria-labelledby="sub-name">
+    <div class="job-title">
+      <span class="icon-box i-helmet" aria-hidden="true"></span>
+      <h2 id="sub-name">{{ person.display_name }}</h2>
+      <span class="status status--{{ tone }}">{{ access }}</span>
+    </div>
+  </section>
+
+  <section class="info-card i-building" aria-labelledby="sub-company">
+    <div class="info-body">
+      <h2 id="sub-company" class="info-label">Entreprise</h2>
+      <p><a href="{% url 'directory:company' person.company_id %}">{{ person.company.name }}</a>{% if person.company.trade %} · {{ person.company.trade }}{% endif %}</p>
+    </div>
+  </section>
+
+  <section class="info-card i-phone" aria-labelledby="sub-contact">
+    <div class="info-body">
+      <h2 id="sub-contact" class="info-label">Coordonnées</h2>
+      <p>Téléphone : {{ person.phone|default:"—" }}</p>
+      <p>E-mail : {{ person.email|default:"—" }}</p>
+    </div>
+  </section>
+
+  <section class="info-card i-shield" aria-labelledby="sub-access">
+    <div class="info-body">
+      <h2 id="sub-access" class="info-label">Accès</h2>
+      <p>Identifiant : {{ person.username }}</p>
+      <p>{{ access }} (dernier jour inclus)</p>
+      <p>{{ two_factor }}</p>
+    </div>
+  </section>
+
+  <section class="info-card i-calendar" aria-labelledby="sub-steps">
+    <div class="info-body">
+      <h2 id="sub-steps" class="info-label">Étapes</h2>
+      {% if steps %}
+        <ul class="sub-steps">
+          {% for step, late in steps %}
+            <li>
+              <a href="{% url 'worksites:detail' step.worksite.number %}">{{ step.worksite.name }}</a> · {{ step.label }}
+              <span class="sub-step-dates">du {{ step.start_date|date:"d.m.Y" }} au {{ step.end_date|date:"d.m.Y" }}{% if step.is_done %} · Terminée{% endif %}</span>
+              {% if late %}<span class="status status--warn">Finit après la fin de son accès</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>Aucune étape pour l'instant : choisissez-le dans l'équipe d'une étape d'un chantier.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {# Gestes du bureau (FR-003, FR-012) : « Mettre fin à l'accès » tant qu'il court ; une nouvelle date (« Modifier ») le rétablit. #}
+  <div class="actions">
+    <a class="button secondary i-edit" href="{% url 'subcontractors:edit' person.pk %}">Modifier</a>
+    <a class="button secondary i-lock" href="{% url 'subcontractors:password' person.pk %}">Nouveau mot de passe provisoire</a>
+    <form method="post" action="{% url 'subcontractors:two_factor_reset' person.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="secondary i-shield">Réinitialiser la double authentification</button>
+    </form>
+    {% if is_open %}
+      <form method="post" action="{% url 'subcontractors:end_access' person.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="danger">Mettre fin à l'accès</button>
+      </form>
+    {% endif %}
+  </div>
+{% endblock %}

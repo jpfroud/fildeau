@@ -328,9 +328,11 @@ MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
 # sous-traitant) ; les tests des liens ne portent que sur les apps du dessous.
 TOP = {"subcontractors"}
 
-# Liens des autres apps vers les pages des sous-traitants (lot F11) : aucun pour l'instant ; la
-# route ``home`` mène à son accueil par l'intergiciel de la liste fermée (apps/subcontractors).
-SUBCONTRACTOR_LINKS: dict = {}
+# Liens des autres apps vers les pages des sous-traitants (lot F11) : l'onglet « Sous-traitants »
+# de la rubrique « Chantiers » et la rubrique de son accueil (D-304) ; la route ``home`` mène à
+# son accueil par l'intergiciel de la liste fermée (apps/subcontractors). Le bloc de la fiche
+# d'une entreprise vient de l'app du dessus (apps/directory/history.py).
+SUBCONTRACTOR_LINKS = {"core/sections.py": ["subcontractors:home", "subcontractors:list"]}
 
 
 def _imports(path: Path):

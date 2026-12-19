@@ -13,3 +13,11 @@ class SubcontractorsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.subcontractors"
     verbose_name = "Sous-traitants"
+
+    def ready(self):
+        from apps.directory import history
+
+        from . import boxes
+
+        # Bloc « Sous-traitants » de la fiche d'une entreprise du Répertoire (FR-006).
+        history.register_company(boxes.company_subcontractors)

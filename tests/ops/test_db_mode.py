@@ -212,6 +212,73 @@ def test_first_deploy_creates_the_roles_before_the_app_starts(server, server_roo
     assert ops.index("migrate") < ops.index("roles") < ops.index("up-app")
 
 
+# --- Premier déploiement sur une base neuve (correctif du lot T4, D-320) ----------------------
+# Serveur, 19.12.2026 : préproduction installée en protected, base vide, rôle d'exécution pas
+# encore créé (seule l'étape roles le crée, après migrate). Les empreintes de la sauvegarde se
+# connectaient sous ce rôle : « password authentication failed », step=backup, code 6.
+
+
+def fingerprint_indexes(server) -> list[int]:
+    return [index for index, operation in enumerate(server.ops) if operation == "fingerprint"]
+
+
+def test_first_protected_deploy_on_a_new_database(preprod, preprod_root, capsys):
+    preprod.missing_roles = {fildeau.RUNTIME_ROLE}
+    assert run("--preprod", "deploy", DIGEST_B, server=preprod) == 0
+    assert result_line(capsys).startswith(f"RESULT deploy ok {DIGEST_B}")
+    ops = preprod.ops
+    # Empreintes avant migrate (deux sauvegardes) et après : toutes en propriétaire.
+    assert len(fingerprint_indexes(preprod)) == 5
+    for index in fingerprint_indexes(preprod):
+        assert preprod.envs[index]["FILDEAU_DB_USER"] == fildeau.OWNER_ROLE
+    assert ops.index("migrate") < ops.index("roles") < ops.index("up-app")
+    assert preprod.roles_scripts == [fildeau.roles_sql("protected")]
+    assert preprod.missing_roles == set()
+    assert preprod.app_users["app"] == fildeau.RUNTIME_ROLE
+    assert state(preprod_root, "current") == DIGEST_B
+
+
+def test_the_fake_refuses_a_missing_role_like_postgresql(preprod, preprod_root, capsys):
+    """Garde du test précédent : sans le correctif (empreinte sous le rôle d'exécution), le
+    serveur simulé refuse comme PostgreSQL et le déploiement s'arrête à step=backup."""
+    preprod.missing_roles = {fildeau.RUNTIME_ROLE}
+    ops = fildeau.Ops(preprod_root, preprod, preprod=True)
+    with pytest.raises(fildeau.OpsError) as error:
+        ops.compose(
+            "run", "--rm", "--no-deps", "-T", "app", "python", "manage.py", "data_fingerprint",
+            digest=DIGEST_B, code=fildeau.BACKUP_FAILED,
+        )  # fmt: skip
+    assert error.value.code == fildeau.BACKUP_FAILED
+    assert "password authentication failed" in str(error.value)
+
+
+def test_single_fingerprints_are_unchanged(in_service):
+    """Production d'aujourd'hui (single) : appel de toujours, sans identifiant ajouté (R9)."""
+    assert run("deploy", DIGEST_B, server=in_service) == 0
+    assert fingerprint_indexes(in_service)
+    for index in fingerprint_indexes(in_service):
+        assert tail(in_service.calls[index]) == [
+            "run", "--rm", "--no-deps", "-T", "app", "python", "manage.py", "data_fingerprint",
+        ]  # fmt: skip
+
+
+@pytest.mark.parametrize("mode", ["runtime", "protected"])
+def test_fingerprints_connect_as_the_owner_passed_by_name(in_service, server_root, mode):
+    with_mode(server_root, mode)
+    assert run("deploy", DIGEST_B, server=in_service) == 0
+    assert fingerprint_indexes(in_service)
+    for index in fingerprint_indexes(in_service):
+        assert tail(in_service.calls[index]) == [
+            "run", "--rm", "--no-deps", "-T",
+            "-e", "FILDEAU_DB_USER", "-e", "FILDEAU_DB_PASSWORD",
+            "app", "python", "manage.py", "data_fingerprint",
+        ]  # fmt: skip
+        assert in_service.envs[index]["FILDEAU_DB_USER"] == fildeau.OWNER_ROLE
+        assert in_service.envs[index]["FILDEAU_DB_PASSWORD"] == OWNER_WORD
+    every_argument = " ".join(" ".join(call) for call in in_service.calls)
+    assert OWNER_WORD not in every_argument
+
+
 def test_rollback_needs_no_roles(in_service, server_root):
     with_mode(server_root, "protected")
     (server_root / "state" / "previous").write_text(DIGEST_B + "\n", encoding="utf-8")

@@ -62,7 +62,7 @@ Ces secrets sont tirés par `bootstrap.sh preprod`, jamais régénérés s'ils e
 
 | Rôle | `single` | `runtime` | `protected` |
 |---|---|---|---|
-| `fildeau_app` (propriétaire) | application et migrations | migrations, déploiement | migrations, déploiement |
+| `fildeau_app` (propriétaire) | application et migrations | migrations et empreintes de la base (D-320), déploiement | migrations et empreintes de la base (D-320), déploiement |
 | `fildeau_runtime` | absent | application : `SELECT`, `INSERT`, `UPDATE`, `DELETE` sur les tables, usage des séquences, droits par défaut pour les tables à venir | idem, sans `UPDATE`, `DELETE` ni `TRUNCATE` sur `core_auditentry` |
 | Déclencheurs `fildeau_journal_no_update`, `fildeau_journal_no_truncate` | absents | absents | présents : refusent `UPDATE`, `DELETE` et `TRUNCATE` du journal à tous |
 

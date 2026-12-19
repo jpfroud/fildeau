@@ -1,9 +1,10 @@
 import os
 import secrets
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from apps.accounts import two_factor
 from apps.accounts.models import Role, User
 from apps.core.guards import refuse_if_protected
 
@@ -15,6 +16,30 @@ DEMO_ACCOUNTS = [
     ("technicien2.demo", Role.TECHNICIEN, "Technicien 2"),
 ]
 
+# Préproduction (spec 013, T019) : second facteur des comptes fictifs du bureau, avec les
+# secrets de config/demo.env, pour les parcours essentiels. Sans eux : mot de passe seul.
+TOTP_VARIABLES = {
+    "direction.demo": "FILDEAU_DEMO_TOTP_DIRECTION",
+    "bureau.demo": "FILDEAU_DEMO_TOTP_BUREAU",
+}
+
+
+def totp_secrets() -> dict[str, str]:
+    """Secrets donnés, contrôlés avant tout changement ; jamais recopiés dans un message."""
+    found = {}
+    for username, name in TOTP_VARIABLES.items():
+        value = os.environ.get(name, "")
+        if not value:
+            continue
+        secret = two_factor.demo_secret(value)
+        if secret is None:
+            raise CommandError(
+                f"{name} : secret en base 32 attendu, d'au moins 26 caractères "
+                "(lettres de A à Z, chiffres de 2 à 7)."
+            )
+        found[username] = secret
+    return found
+
 
 class Command(BaseCommand):
     help = (
@@ -24,6 +49,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         refuse_if_protected("le chargement de données de démonstration (seed_demo)")
+        totp = totp_secrets()
         # Mot de passe fictif commun : fixé par FILDEAU_DEMO_PASSWORD (E2E) ou tiré au hasard.
         password = os.environ.get("FILDEAU_DEMO_PASSWORD") or secrets.token_urlsafe(12)
         with transaction.atomic():
@@ -38,6 +64,10 @@ class Command(BaseCommand):
                 user.is_active = True
                 user.set_password(password)
                 user.save()
+                if username in totp:
+                    two_factor.enroll_demo(user, totp[username])
         self.stdout.write("Comptes fictifs prêts : " + ", ".join(u for u, _, _ in DEMO_ACCOUNTS))
+        if totp:
+            self.stdout.write("Second facteur fictif actif : " + ", ".join(totp))
         if not os.environ.get("FILDEAU_DEMO_PASSWORD"):
             self.stdout.write(f"Mot de passe fictif commun : {password}")

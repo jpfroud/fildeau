@@ -7,6 +7,7 @@ travail.
 """
 
 import fcntl
+import os
 import signal
 from datetime import datetime
 
@@ -183,6 +184,11 @@ def test_unrecognised_environment_is_refused(in_service, server_root, argv):
 TMP_VOLUME = {"Type": "volume", "Name": "fildeau_tmp", "Destination": "/tmp"}  # noqa: S108
 
 
+def bind(root, name: str, destination: str) -> dict:
+    """Montage de l'hôte comme docker inspect le donne : source absolue sous la racine."""
+    return {"Type": "bind", "Source": f"{root}/{name}", "Destination": destination}
+
+
 @pytest.mark.parametrize(
     "volume",
     [
@@ -197,7 +203,7 @@ def test_docker_volume_is_refused(in_service, server_root, volume):
     """Lacune 8 : les données doivent être des montages de l'hôte."""
     in_service.containers = ["db1", "app1"]
     in_service.mounts = [
-        [{"Type": "bind", "Destination": "/var/lib/postgresql"}],
+        [bind(server_root, "data/postgres", "/var/lib/postgresql")],
         [volume],
     ]
     assert run("deploy", DIGEST_B, server=in_service) == 2
@@ -210,8 +216,8 @@ def test_only_the_tmp_volume_of_the_application_is_accepted(in_service, server_r
     D-067)."""
     in_service.containers = ["db1", "app1"]
     in_service.mounts = [
-        [{"Type": "bind", "Destination": "/var/lib/postgresql"}],
-        [{"Type": "bind", "Destination": "/data/media"}, TMP_VOLUME],
+        [bind(server_root, "data/postgres", "/var/lib/postgresql")],
+        [bind(server_root, "data/media", "/data/media"), TMP_VOLUME],
     ]
     assert run("deploy", DIGEST_B, server=in_service) == 0
     assert state(server_root, "current") == DIGEST_B
@@ -600,3 +606,72 @@ def test_rollback_block_only_concerns_the_replaced_version(in_service, server_ro
     (server_root / "state" / "rollback-blocked").write_text(DIGEST_B + "\n", encoding="utf-8")
     assert run("rollback", server=in_service) == 0
     assert state(server_root, "current") == DIGEST_C
+
+
+# --- Contrat R9 (c) de la spec 013 : la production d'aujourd'hui, inchangée ------------------
+# Réglages d'aujourd'hui (ni FILDEAU_DB_MODE, ni COMPOSE_PROJECT_NAME), sans --preprod : mêmes
+# étapes, même projet, mêmes fichiers ; seules FILDEAU_ROOT et FILDEAU_DATA_PROTECTED s'ajoutent
+# à l'environnement de docker compose, avec les valeurs par défaut de compose.yaml.
+
+TODAY = {
+    "deploy": (
+        ("deploy", DIGEST_B),
+        ["pull", "services", "backup", "rehearsal", "migrate", "switch"],
+    ),
+    "maintenance": (
+        ("deploy", DIGEST_B, "--maintenance"),
+        [
+            "pull",
+            "services",
+            "backup",
+            "rehearsal",
+            "maintenance",
+            "final-backup",
+            "migrate",
+            "start",
+        ],
+    ),
+    "rollback": (("rollback",), ["pull", "services", "backup", "switch"]),
+}
+
+
+@pytest.mark.parametrize("scenario", sorted(TODAY))
+def test_production_of_today_is_unchanged(in_service, server_root, scenario, capsys):
+    argv, steps = TODAY[scenario]
+    set_previous(in_service, server_root)
+    assert run(*argv, server=in_service) == 0
+    durations = result_line(capsys).split("durations=")[1]
+    assert [item.split("=")[0] for item in durations.split(",")] == steps
+    assert not {"roles", "fictitious"} & set(in_service.ops)
+    compose = [
+        (call, env)
+        for call, env in zip(in_service.calls, in_service.envs, strict=True)
+        if call[:2] == ["docker", "compose"]
+    ]
+    assert compose
+    for call, env in compose:
+        assert call[2:8] == [
+            "--project-name", "fildeau",
+            "--file", str(server_root / "deploy" / "compose.yaml"),
+            "--env-file", str(server_root / "config" / ".env"),
+        ]  # fmt: skip
+        assert env["FILDEAU_ROOT"] == str(server_root)
+        assert env["FILDEAU_DATA_PROTECTED"] == "1"
+        added = {key for key, value in env.items() if os.environ.get(key) != value}
+        assert added <= {"FILDEAU_IMAGE", "FILDEAU_ROOT", "FILDEAU_DATA_PROTECTED"}
+        assert "-e" not in call
+    for call in in_service.calls:
+        for argument in call:
+            if argument.startswith("label=com.docker.compose.project="):
+                assert argument == "label=com.docker.compose.project=fildeau"
+
+
+@pytest.mark.parametrize("command", ["check", "reset"])
+def test_preprod_commands_are_refused_in_production(in_service, server_root, command):
+    try:
+        code = run(command, server=in_service)
+    except SystemExit as error:  # commande encore inconnue de l'analyse des arguments
+        code = error.code
+    assert code == fildeau.REFUSED
+    assert in_service.ops == []
+    assert state(server_root, "current") == DIGEST_A

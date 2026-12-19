@@ -53,7 +53,7 @@
             <p class="who">{% with marker=worker.marker %}{% include "interventions/planning/_chip.html" %} <strong>{{ marker.name }}</strong>{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}{% endwith %}</p>
             <ul>
               {% for line in worker.lines %}
-                <li class="{{ line.kind }}">{% if line.number %}{{ line.text }} · <a href="{% url 'interventions:detail' line.number %}">{{ line.number }}</a>{% else %}{{ line.text }}{% endif %}</li>
+                <li class="{{ line.kind }}">{% if line.url %}{{ line.text }} · <a href="{{ line.url }}">{{ line.number }}</a>{% elif line.number %}{{ line.text }} · <a href="{% url 'interventions:detail' line.number %}">{{ line.number }}</a>{% else %}{{ line.text }}{% endif %}</li>
               {% endfor %}
             </ul>
           </li>

@@ -24,8 +24,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from django.core.cache import caches
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
+from django.http import Http404, HttpResponse
 from PIL import Image, ImageOps
 
 from apps.core.uploads import IMAGES, CheckedFile, check_file
@@ -317,3 +319,22 @@ def thumbnail(stored) -> bytes:
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
         raise ThumbnailError from error
     return buffer.getvalue()
+
+
+def thumbnail_response(stored, *, key: str) -> HttpResponse:
+    """Vignette servie après le contrôle des droits (D-147 ; revue du plan F5, R5) : faite une
+    fois par le serveur puis gardée dans le cache « vignettes » sous ``key`` (qui dit de quel
+    fichier il s'agit) ; mêmes en-têtes que les fichiers (``no-store``, ``nosniff``) ; 404 si
+    le fichier manque ou ne se lit pas."""
+    cache = caches["vignettes"]
+    content = cache.get(key)
+    if content is None:
+        try:
+            content = thumbnail(stored)
+        except ThumbnailError:
+            raise Http404 from None
+        cache.set(key, content)
+    response = HttpResponse(content, content_type=JPEG)
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response

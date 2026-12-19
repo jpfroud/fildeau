@@ -1,6 +1,6 @@
 {# Onglets d'une rubrique du menu (D-144) : même bouton segmenté que les vues du planning. #}
 {% if tabs %}
   <nav class="tabs section-tabs" aria-label="{{ label }}">
-    {% for href, text, current in tabs %}<a href="{{ href }}"{% if current %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}
+    {% for href, text, current, alert in tabs %}<a href="{{ href }}"{% if current %} aria-current="page"{% endif %}>{{ text }}{% if alert %}<span class="visually-hidden"> ({{ alert }})</span><span class="nav-badge" aria-hidden="true">{{ alert }}</span>{% endif %}</a>{% endfor %}
   </nav>
 {% endif %}

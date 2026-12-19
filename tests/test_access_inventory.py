@@ -34,8 +34,9 @@ def _patterns(resolver=None, namespace=None):
 
 ROUTES = list(_patterns())
 
-# Valeurs d'exemple : un identifiant, un mot, un numéro d'intervention (AAAA-NNNN).
-SAMPLE_VALUES = (1, "demandeurs", "2026-0001")
+# Valeurs d'exemple : un identifiant, un mot, un numéro d'intervention (AAAA-NNNN), un numéro
+# de chantier (CH-AAAA-NNN, lot F5).
+SAMPLE_VALUES = (1, "demandeurs", "2026-0001", "CH-2026-001")
 
 
 def _sample(converter):
@@ -76,9 +77,15 @@ def test_anonymous_visitor_is_sent_to_login(name):
 
 def test_mixed_policy_only_opens_files():
     """« office_or_field » sert seulement à ouvrir une pièce jointe ou la vignette d'une photo
-    (D-147) ; le filtre par objet décide."""
+    (D-147), et une photo ou un document d'un chantier (lot F5) ; le filtre par objet décide."""
     mixed = {name for name, p in ROUTES if p.callback.access_policy == "office_or_field"}
-    assert mixed == {"attachments:serve", "attachments:thumb"}
+    assert mixed == {
+        "attachments:serve",
+        "attachments:thumb",
+        "worksites:photo",
+        "worksites:photo_thumb",
+        "worksites:document_file",
+    }
 
 
 def test_unknown_policy_is_rejected():

@@ -14,7 +14,7 @@ from django.urls import reverse
 
 from apps.core.templatetags.shell import initials
 from apps.interventions.context_processors import shell
-from tests import factories, files
+from tests import factories, files, pages
 
 OFFICE_LINKS = (
     "intake:inbox",
@@ -34,7 +34,7 @@ OFFICE_MENU = (
     ("home", "Tableau de bord"),
     ("intake:inbox", "Bons régie / Demandes"),
     ("billing:tracking", "Interventions"),
-    ("soon:chantiers", "Chantiers"),
+    ("worksites:list", "Chantiers"),
     ("planning:month", "Planning"),
     ("staff:list", "Employés"),
     ("soon:geolocalisation", "Géolocalisation"),
@@ -75,15 +75,15 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
     assert _hrefs(nav) == {
         reverse("home"),
         reverse("field:planning"),
-        reverse("soon:chantiers"),
+        reverse("worksites:list"),
         reverse("chat:groups"),
     }
-    # Quatre onglets comme la fiche de la maquette (s1-08, D-145) : « Chantiers » mène à sa page
-    # « bientôt » jusqu'au lot des chantiers.
+    # Quatre onglets comme la fiche de la maquette (s1-08, D-145) : « Chantiers » mène à la
+    # liste de ses chantiers (lot F5).
     assert _hrefs(tabs) == {
         reverse("home"),
         reverse("field:planning"),
-        reverse("soon:chantiers"),
+        reverse("worksites:list"),
         reverse("accounts:profile"),
     }
     office_only = (
@@ -97,8 +97,7 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
     for name in OFFICE_LINKS + DIRECTION_LINKS + office_only:
         assert f'href="{reverse(name)}"' not in page, name
         assert f'action="{reverse(name)}"' not in page, name
-    for word in ("facturer", "Facturation", "Suivi", "Tableau de bord", "nav-badge"):
-        assert word not in page, word
+    pages.assert_absent(page, ("facturer", "Facturation", "Suivi", "Tableau de bord", "nav-badge"))
     assert "top-search" not in page and "new-request" not in page
 
 
@@ -240,7 +239,7 @@ def test_profile_page_shows_the_account(role, request, login_client):
     assert reverse("accounts:password_change") in content
     assert f'action="{reverse("accounts:logout")}"' in content
     if role == "technicien":
-        assert "facturer" not in page and "Facturation" not in page
+        pages.assert_absent(page, ("facturer", "Facturation"))
 
 
 @pytest.mark.django_db

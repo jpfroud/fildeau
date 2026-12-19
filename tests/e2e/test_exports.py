@@ -20,7 +20,7 @@ from pypdf import PdfReader
 
 from apps.exports.spreadsheet import neutralize
 from tests import files
-from tests.e2e.test_billing import _checked, _detail, _row, _tile, _token
+from tests.e2e.test_billing import _checked, _detail, _interventions, _row, _tile, _token
 from tests.e2e.test_field import DESKTOP, PHONE, TECHNICIAN, _finish, _menu, _message, _open
 from tests.e2e.test_planning import (
     BASE_URL,
@@ -141,8 +141,7 @@ def test_the_month_to_invoice_and_the_report_are_exported(new_context, tmp_path)
     # Le bureau la voit « À facturer », puis filtre la vue de suivi sur « Terminée » et le mois.
     _tile(office, "À facturer")
     expect(_row(office, number)).to_contain_text("1 h 30")
-    office.locator(".site-nav").get_by_role("link", name="Interventions", exact=True).click()
-    _checked(office, "Suivi")
+    _interventions(office)
     first, last = _month()
     office.get_by_label(_label("État")).select_option("terminee")
     office.get_by_label(_label("Du")).fill(first)

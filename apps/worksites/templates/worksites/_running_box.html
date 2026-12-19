@@ -1,0 +1,22 @@
+{# « Chantiers en cours (n) » du tableau de bord (s1-13, FR-052) : trois au plus, fin prévue la plus proche ; photo ou illustration, nom, barre d'avancement et pourcentage écrit. #}
+<section class="card ws-running" aria-labelledby="chantiers-en-cours">
+  <div class="card-head">
+    <h2 id="chantiers-en-cours" class="card-title i-helmet">Chantiers en cours ({{ box.context.count }})</h2>
+    <a class="see-all" href="{{ box.context.list_url }}">Voir tout<span class="visually-hidden"> : les chantiers en cours</span></a>
+  </div>
+  {% if box.context.cards %}
+    <ul class="ws-running-rows">
+      {% for card in box.context.cards %}
+        <li>
+          <a class="ws-running-row" href="{{ card.url }}">
+            {% include "worksites/_photo.html" with card=card %}
+            <span class="ws-running-name"><span class="ws-running-title">{{ card.name }}</span>{% if card.late %} <span class="status status--late">En retard</span>{% endif %}</span>
+            {% include "worksites/_progress.html" with card=card %}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">Aucun chantier en cours.</p>
+  {% endif %}
+</section>

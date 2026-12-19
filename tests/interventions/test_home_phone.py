@@ -16,7 +16,7 @@ from apps.core import sections
 from apps.core.audit import record
 from apps.interventions import activities, planning
 from apps.interventions.models import Intervention, Priority, Status
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -36,11 +36,11 @@ OFFICE_ONLY = (
     "interventions:create",
 )
 QUICK = {
-    "technicien": ["soon:chantiers", "field:planning", "chat:groups"],
+    "technicien": ["worksites:list", "field:planning", "chat:groups"],
     "bureau": [
         "intake:inbox",
         "billing:tracking",
-        "soon:chantiers",
+        "worksites:list",
         "planning:month",
         "staff:list",
         "soon:geolocalisation",
@@ -50,7 +50,7 @@ QUICK = {
     "direction": [
         "intake:inbox",
         "billing:tracking",
-        "soon:chantiers",
+        "worksites:list",
         "planning:month",
         "staff:list",
         "soon:geolocalisation",
@@ -115,12 +115,14 @@ def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, te
     factories.intervention(bureau)  # à planifier
     phone = _phone(_home(login_client(bureau)))
     tiles = _block(phone, r'<ul class="mini-tiles" aria-label="Chiffres du bureau">.*?</ul>')
-    assert re.findall(r'<span class="count">(\d+)</span>', tiles) == ["2", "1", "0", "0"]
+    # Les compteurs du tableau de bord (lot F5, D-220) : « Chantiers en cours » en deuxième,
+    # « À planifier » en troisième ; « À reprogrammer » passe en nombre rouge du menu.
+    assert re.findall(r'<span class="count">(\d+)</span>', tiles) == ["2", "0", "1", "0"]
     assert '<span class="visually-hidden">dont </span>1 urgente</span>' in tiles
     assert _hrefs(tiles) == [
         reverse("planning:day"),
+        reverse("worksites:list") + "?etat=en-cours",
         reverse("planning:to_plan"),
-        reverse("billing:to_reschedule"),
         reverse("billing:to_invoice"),
     ]
 
@@ -154,7 +156,7 @@ def test_technician_home_has_no_office_block(login_client, bureau, technicien):
     assert "Accès rapide" in page and job.number in page
     for name in OFFICE_ONLY:
         assert f'href="{reverse(name)}"' not in page, name
-    for absent in (
+    absent = (
         "Nouvelle intervention",
         "Dernières activités",
         "activity",
@@ -167,8 +169,8 @@ def test_technician_home_has_no_office_block(login_client, bureau, technicien):
         "home-desk",
         "home-phone",
         "tile-flag",
-    ):
-        assert absent not in page, absent
+    )
+    pages.assert_absent(page, absent)
     # Les blocs du bureau ne sont pas calculés pour lui (FR-042).
     assert "activities" not in response.context and "summary" not in response.context
 

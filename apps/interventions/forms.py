@@ -19,9 +19,106 @@ from .text import squeeze
 KIND_CHOICES = [("", "Choisir…"), *RequesterKind.choices]
 GONE = "{} n'est plus dans le répertoire : recherchez-le à nouveau."
 REQUESTER_DETAILS = ("name", "kind", "phone", "email")
+BUILDING_FIELDS = ("street", "number", "postal_code", "city")
 
 
-class RequestForm(forms.Form):
+class DirectoryChoices:
+    """Demandeur et immeuble du répertoire, choisis (identifiant) ou saisis (repris ou créés).
+
+    Partagé par la saisie d'une demande et la fiche d'un chantier (lot F5, ``worksites``) :
+    mêmes champs envoyés (``apps/directory/pickers.py``), mêmes contrôles, mêmes sélecteurs.
+    """
+
+    # Messages du demandeur principal ; la fiche d'un chantier parle de « client ».
+    REQUESTER_MISSING = "Indiquez le demandeur."
+    REQUESTER_KIND_MISSING = "Choisissez le type de demandeur."
+
+    def _typed(self, name: str) -> bool:
+        return bool(str(self.data.get(name, "")).strip())
+
+    def _existing(self, queryset, name: str, what: str):
+        pk = self.cleaned_data.get(name)
+        if not pk:
+            return None
+        found = queryset.filter(pk=pk).first()
+        if found is None:
+            self.add_error(name, GONE.format(what))
+        return found
+
+    def _clean_requester(self, prefix: str, *, required: bool) -> None:
+        data = self.cleaned_data
+        data[prefix] = self._existing(Requester.objects, f"{prefix}_id", "Ce demandeur")
+        if data[prefix] or self._typed(f"{prefix}_id"):
+            return
+        name = data.get(f"{prefix}_name", "")
+        if not normalize.text(name):
+            data[f"{prefix}_name"] = ""
+            if required:
+                self.add_error(f"{prefix}_name", self.REQUESTER_MISSING)
+            return
+        kind = data.get(f"{prefix}_kind")
+        if not kind:
+            self.add_error(
+                f"{prefix}_kind",
+                self.REQUESTER_KIND_MISSING
+                if prefix == "requester"
+                else "Choisissez le type du destinataire de la facture.",
+            )
+        elif directory.namesakes(kind, name) > 1:
+            self.add_error(f"{prefix}_name", directory.NAMESAKES)
+
+    def _clean_new_building(self) -> None:
+        data = self.cleaned_data
+        for name, message in (
+            ("street", "Indiquez la rue."),
+            ("postal_code", "Indiquez le NPA."),
+            ("city", "Indiquez la localité."),
+        ):
+            if not normalize.text(data.get(name)):
+                self.add_error(name, message)
+        if data.get("postal_code"):
+            try:
+                data["postal_code"] = clean_postal_code(data["postal_code"])
+            except ValidationError as error:
+                self.add_error("postal_code", error)
+
+    def _submitted(self, name: str) -> str:
+        if self.is_bound:
+            value = self.data.get(name, "")
+        else:
+            value = self.initial.get(name, self.fields[name].initial)
+        return "" if value is None else str(value)
+
+    def _chosen(self, queryset, name: str):
+        pk = pickers.parse_id(self._submitted(name))
+        return queryset.filter(pk=pk).first() if pk else None
+
+    def _picker_errors(self, **names) -> dict:
+        if not self.is_bound:
+            return {}
+        return {short: self.errors.get(name, []) for short, name in names.items()}
+
+    def _requester_picker(self, prefix: str):
+        return pickers.requester_picker(
+            prefix,
+            selected=self._chosen(Requester.objects, f"{prefix}_id"),
+            values={name: self._submitted(f"{prefix}_{name}") for name in REQUESTER_DETAILS},
+            errors=self._picker_errors(
+                id=f"{prefix}_id", **{name: f"{prefix}_{name}" for name in REQUESTER_DETAILS}
+            ),
+        )
+
+    def _building_picker(self, building):
+        return pickers.building_picker(
+            selected=building,
+            values={name: self._submitted(name) for name in BUILDING_FIELDS},
+            errors=self._picker_errors(
+                id="building_id", **{name: name for name in BUILDING_FIELDS}
+            ),
+        )
+
+
+class RequestForm(DirectoryChoices, forms.Form):
     requester_id = forms.IntegerField(required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
@@ -103,40 +200,6 @@ class RequestForm(forms.Form):
 
     # Contrôles -----------------------------------------------------------------------------
 
-    def _typed(self, name: str) -> bool:
-        return bool(str(self.data.get(name, "")).strip())
-
-    def _existing(self, queryset, name: str, what: str):
-        pk = self.cleaned_data.get(name)
-        if not pk:
-            return None
-        found = queryset.filter(pk=pk).first()
-        if found is None:
-            self.add_error(name, GONE.format(what))
-        return found
-
-    def _clean_requester(self, prefix: str, *, required: bool) -> None:
-        data = self.cleaned_data
-        data[prefix] = self._existing(Requester.objects, f"{prefix}_id", "Ce demandeur")
-        if data[prefix] or self._typed(f"{prefix}_id"):
-            return
-        name = data.get(f"{prefix}_name", "")
-        if not normalize.text(name):
-            data[f"{prefix}_name"] = ""
-            if required:
-                self.add_error(f"{prefix}_name", "Indiquez le demandeur.")
-            return
-        kind = data.get(f"{prefix}_kind")
-        if not kind:
-            self.add_error(
-                f"{prefix}_kind",
-                "Choisissez le type de demandeur."
-                if prefix == "requester"
-                else "Choisissez le type du destinataire de la facture.",
-            )
-        elif directory.namesakes(kind, name) > 1:
-            self.add_error(f"{prefix}_name", directory.NAMESAKES)
-
     def _clean_place(self) -> None:
         data = self.cleaned_data
         building = self._existing(Building.objects, "building_id", "Cet immeuble")
@@ -152,21 +215,6 @@ class RequestForm(forms.Form):
             self._clean_new_building()
         if not location and not self._typed("location_id"):
             self._clean_new_location()
-
-    def _clean_new_building(self) -> None:
-        data = self.cleaned_data
-        for name, message in (
-            ("street", "Indiquez la rue."),
-            ("postal_code", "Indiquez le NPA."),
-            ("city", "Indiquez la localité."),
-        ):
-            if not normalize.text(data.get(name)):
-                self.add_error(name, message)
-        if data.get("postal_code"):
-            try:
-                data["postal_code"] = clean_postal_code(data["postal_code"])
-            except ValidationError as error:
-                self.add_error("postal_code", error)
 
     def _clean_new_location(self) -> None:
         data = self.cleaned_data
@@ -187,49 +235,16 @@ class RequestForm(forms.Form):
 
     # Sélecteurs ----------------------------------------------------------------------------
 
-    def _submitted(self, name: str) -> str:
-        if self.is_bound:
-            value = self.data.get(name, "")
-        else:
-            value = self.initial.get(name, self.fields[name].initial)
-        return "" if value is None else str(value)
-
-    def _chosen(self, queryset, name: str):
-        pk = pickers.parse_id(self._submitted(name))
-        return queryset.filter(pk=pk).first() if pk else None
-
-    def _picker_errors(self, **names) -> dict:
-        if not self.is_bound:
-            return {}
-        return {short: self.errors.get(name, []) for short, name in names.items()}
-
-    def _requester_picker(self, prefix: str):
-        return pickers.requester_picker(
-            prefix,
-            selected=self._chosen(Requester.objects, f"{prefix}_id"),
-            values={name: self._submitted(f"{prefix}_{name}") for name in REQUESTER_DETAILS},
-            errors=self._picker_errors(
-                id=f"{prefix}_id", **{name: f"{prefix}_{name}" for name in REQUESTER_DETAILS}
-            ),
-        )
-
     def pickers(self) -> dict:
         """État des sélecteurs pour l'affichage : choisis, saisis, avec leurs erreurs."""
         building = self._chosen(Building.objects.select_related("managing_agency"), "building_id")
         location = self._chosen(Location.objects.select_related("building"), "location_id")
         if location and building and location.building_id != building.pk:
             location = None
-        building_fields = ("street", "number", "postal_code", "city")
         return {
             "requester": self._requester_picker("requester"),
             "invoice": self._requester_picker("invoice"),
-            "building": pickers.building_picker(
-                selected=building,
-                values={name: self._submitted(name) for name in building_fields},
-                errors=self._picker_errors(
-                    id="building_id", **{name: name for name in building_fields}
-                ),
-            ),
+            "building": self._building_picker(building),
             "location": pickers.location_picker(
                 building=building,
                 selected=location,

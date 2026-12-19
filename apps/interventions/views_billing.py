@@ -19,7 +19,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.models import AuditEntry
 from apps.core.policies import access_policy
 
-from . import billing, corrections, fieldwork, services, tracking
+from . import billing, corrections, fieldwork, services, sites, tracking
 from .access import interventions_visible_to
 from .forms_billing import (
     INCOMPLETE,
@@ -67,6 +67,9 @@ def to_invoice(request):
     page = _page(request, interventions, PAGE_SIZE)
     rows = [(intervention, _total(intervention.kept_hours)) for intervention in page.object_list]
     context = {"page": page, "rows": rows, **tracking.search_context(text)}
+    if not text and page.number == 1:
+        # Chantiers terminés sans référence de facture, en tête (lot F5, FR-060).
+        context["sites"] = sites.provider().office(timezone.localdate())
     return render(request, "interventions/billing/to_invoice.html", context)
 
 

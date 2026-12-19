@@ -1,0 +1,27 @@
+{# Onglets « Plans » et « Documents » (FR-040, FR-041) : le terrain ne reçoit que ceux visibles par l'équipe et sans prix ; les cases ne sont écrites que pour le bureau. #}
+<section class="ws-docs-block" aria-labelledby="ws-docs-title">
+  <h2 id="ws-docs-title" class="visually-hidden">{% if kind == "plan" %}Plans{% else %}Documents{% endif %}</h2>
+  {% if items %}
+    <ul class="ws-docs">
+      {% for item in items %}
+        <li class="ws-doc">
+          <a class="ws-doc-link {% if item.is_pdf %}i-file{% else %}i-image{% endif %}" href="{{ item.url }}"><span class="ws-doc-title">{{ item.title }}</span><span class="hint">{{ item.at|date:"d.m.Y" }}{% if item.title != item.original_name %} · {{ item.original_name }}{% endif %}</span></a>
+          {% if office %}
+            <p class="ws-doc-flags">
+              {% if item.has_prices %}<span class="status status--warn">Contient des prix</span>{% endif %}
+              {% if item.team_visible %}<span class="status status--ok">Visible par l'équipe</span>{% else %}<span class="status status--off">Bureau seulement</span>{% endif %}
+            </p>
+            {% if not sheet.closed %}
+              <p class="ws-doc-actions">
+                <a class="button secondary i-edit" href="{% url 'worksites:document_edit' number item.pk %}">Modifier<span class="visually-hidden"> {{ item.title }}</span></a>
+                <form method="post" action="{% url 'worksites:document_remove' number item.pk %}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="secondary i-trash">Retirer<span class="visually-hidden"> {{ item.title }}</span></button></form>
+              </p>
+            {% endif %}
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">{{ empty }}</p>
+  {% endif %}
+</section>

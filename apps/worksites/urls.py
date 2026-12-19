@@ -1,0 +1,52 @@
+"""Adresses des chantiers (specs/011-chantiers/contracts/routes.md), sous /chantiers/."""
+
+from django.urls import path
+
+from . import views, views_files
+from .converters import NUMBER
+
+app_name = "worksites"
+
+ONE = f"<{NUMBER}:number>"
+STEP = f"{ONE}/etapes/<int:step_id>"
+
+urlpatterns = [
+    path("", views.worksite_list, name="list"),
+    path("nouveau/", views.create, name="create"),
+    path(f"{ONE}/", views.detail, name="detail"),
+    path(f"{ONE}/modifier/", views.edit, name="edit"),
+    path(f"{ONE}/annuler/", views.cancel, name="cancel"),
+    path(f"{ONE}/reactiver/", views.restore, name="restore"),
+    path(f"{ONE}/facture/", views.invoice, name="invoice"),
+    path(f"{ONE}/etapes/nouvelle/", views.step_add, name="step_add"),
+    path(f"{STEP}/modifier/", views.step_edit, name="step_edit"),
+    path(f"{STEP}/retirer/", views.step_remove, name="step_remove"),
+    path(f"{STEP}/terminer/", views.step_done, name="step_done"),
+    path(f"{STEP}/rouvrir/", views.step_reopen, name="step_reopen"),
+    path(f"{ONE}/photos/ajouter/", views_files.photo_add, name="photo_add"),
+    path(f"{ONE}/photos/<int:photo_id>/retirer/", views_files.photo_remove, name="photo_remove"),
+    path(f"{ONE}/photos/<int:photo_id>/", views_files.photo, name="photo"),
+    path(f"{ONE}/photos/<int:photo_id>/vignette/", views_files.photo_thumb, name="photo_thumb"),
+    path(f"{ONE}/observations/nouvelle/", views_files.observation_add, name="observation_add"),
+    path(
+        f"{ONE}/observations/<int:observation_id>/retirer/",
+        views_files.observation_remove,
+        name="observation_remove",
+    ),
+    path(f"{ONE}/documents/ajouter/", views_files.document_add, name="document_add"),
+    path(
+        f"{ONE}/documents/<int:document_id>/modifier/",
+        views_files.document_edit,
+        name="document_edit",
+    ),
+    path(
+        f"{ONE}/documents/<int:document_id>/retirer/",
+        views_files.document_remove,
+        name="document_remove",
+    ),
+    path(
+        f"{ONE}/documents/<int:document_id>/fichier/",
+        views_files.document_file,
+        name="document_file",
+    ),
+]

@@ -16,7 +16,7 @@ from PIL import Image
 
 from apps.interventions import fieldwork, photos
 from apps.interventions.models import MaterialLine, TimeEntry
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -226,15 +226,11 @@ def test_photo_of_another_intervention_is_not_served(login_client, technicien, e
 def test_no_billing_or_price_on_field_screens(login_client, technicien, mine, name, status):
     factories.force_status(mine, status)
     response = login_client(technicien).get(_url(name, mine), follow=True)
-    page = response.content.decode()
-    for text in HIDDEN:
-        assert text not in page, (name, status, text)
+    pages.assert_absent(response.content.decode(), HIDDEN, (name, status))
 
 
 def test_planning_pages_show_no_billing(login_client, technicien, mine):
     client = login_client(technicien)
     factories.force_status(mine, "facturee")
     for url in (reverse("field:planning"), reverse("field:week"), "/"):
-        page = client.get(url).content.decode()
-        for text in HIDDEN:
-            assert text not in page, (url, text)
+        pages.assert_absent(client.get(url).content.decode(), HIDDEN, url)

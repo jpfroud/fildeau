@@ -258,17 +258,19 @@
   - Fait le 19.12.2026 : suite navigateur complète dans le kit aux polices de la CI, 85 parcours verts, dans l'ordre de la CI ; `tests/e2e/test_billing.py` suit le lien renommé « Corriger les heures et la durée comptée ».
 - [x] T043 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring : têtes des migrations de `main` à `74e140b`, mis en ligne par le run « Déployer le dev partagé » 50461040729 (PR 45) ; relu à la livraison (T049) : si un autre lot est mis en ligne entre-temps (F14 et sa `0005`), ses têtes le remplacent (revue technique, constat 1.4). Fait le 19.12.2026 : têtes de `main` à `abe3bb5` (PR 49, lot F8), mis en ligne par le run 50480056904, F14 compris (PR 48, run 50472612949) : interventions 0009, notifications 0005, worksites, chat, maintenance et documents 0001 ; à relire à la livraison
 - [x] T044 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/015-heures/tasks.md` si un écart reste
-- [ ] T045 Documentation dans `docs/` :
+- [x] T045 Documentation dans `docs/` :
   - `docs/project/decisions.md` (D-260 à D-269) ;
   - `docs/security/threat-model.md` (TM-055 à TM-059) et `docs/security/controls.md` ;
   - `docs/design/look-noir-premium.md` (classes `ts-`) ;
   - `docs/operations/runbook.md` : valider, rouvrir, corriger, exporter, lire un écart, arrêter un chronomètre ; aucune étape du serveur ;
   - `docs/architecture/overview.md` (app `timesheets`, registres) ;
   - `docs/plans/backlog.md` (F6) et `docs/plans/current.md` (état des tests et de la CI).
-- [ ] T046 Look, avec le kit `.local/recette-look/outils-f6/` :
+  - Fait le 19.12.2026 (`cadac5e`) : menaces TM-055 à TM-059 et leurs preuves, runbook « Heures », classes `ts-` et écrans, architecture et registres, précisions des décisions, backlog (B-32, B-40, B-41), section du lot dans `current.md` et relevés des mises en ligne des PR 48 et 49 ; l'état des tests et de la CI y entre avec T047.
+- [x] T046 Look, avec le kit `.local/recette-look/outils-f6/` :
   - `look_seed.py` et `capture.py` repris pour les écrans des heures ;
   - planches côte à côte s1-16 (liste des employés, semaine de tous), s1-14 (fiche d'un employé et carte du mois), s1-07 (accueil du technicien) ;
   - planches regardées avant d'en parler ; chemins envoyés ; conteneurs du kit arrêtés.
+  - Fait le 19.12.2026 : kit `look_seed_f6.py` (heures en plus, dépannages fictifs finis) après `seed_demo_hours`, `capture_f6.py` ; six planches regardées une à une (`.local/recette-look/planches-f6/`, hors dépôt) : employés et semaine de tous (s1-16), fiche d'un employé et fiche des heures (s1-14), accueil et « Mes heures » (s1-07). Un écart corrigé : la carte « Heures – <mois> » de la fiche d'un employé passe en lignes libellé / valeur comme s1-14 (`.ts-month-rows`), avec son test (`tests/staff/test_views.py`). Relevés hors du lot, sans y toucher (en-tête de `base.html`) : à 1024 × 576, la vague du menu couvre « Paramètres » ; au téléphone du bureau, la loupe de la recherche (F8) chevauche la goutte du logo.
 - [ ] T047 Contrôles complets, résultats dans `docs/plans/current.md` :
   - `ruff check`, `ruff format --check` ; suite complète et couverture ; E2E ;
   - Bandit (commande de la CI) ; `makemigrations --check` ; contrôle des migrations ; contrôles du socle (`PYTHONUTF8=1`) ;

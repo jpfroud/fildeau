@@ -4549,6 +4549,14 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-totals dd, .ts-month-figures dd { margin: 0.2rem 0 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ts-month-figures dd.ts-plus { color: var(--green-text); }
 .ts-month-figures { margin-bottom: 0; }
+/* Carte « Heures – <mois> » de la fiche d'un employé, comme s1-14 : une ligne par chiffre,
+   libellé à gauche, valeur à droite ; le titre garde sa ligne, « Voir tout » passe dessous s'il le faut. */
+.ts-month-card .card-head { flex-wrap: wrap; row-gap: 0; }
+.ts-month-card .see-all { margin-left: auto; }
+.ts-month-rows { display: block; }
+.ts-month-rows > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.75rem; padding: 0.6rem 0.25rem; background: none; border: 0; border-top: 1px solid var(--edge); border-radius: 0; }
+.ts-month-rows dt { color: var(--text); font-size: 1rem; font-weight: 400; }
+.ts-month-rows dd { margin: 0; }
 
 /* Jours en détail. */
 .ts-days { list-style: none; display: grid; gap: 0.5rem; margin: 0; padding: 0; }

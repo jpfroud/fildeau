@@ -135,6 +135,10 @@ def test_the_hours_tile_and_card_come_from_the_hours_app(login_client, bureau, t
     page = client.get(reverse("staff:detail", args=[technicien.pk])).content.decode()
     assert "Heures effectuées" in page and "Heures supplémentaires" in page
     assert f'<a class="staff-tile i-clock" href="/heures/{technicien.pk}/">Heures</a>' in page
+    # Comme la maquette : une ligne par chiffre ; aucun commentaire du gabarit n'est montré.
+    assert '<section class="card ts-month-card" aria-labelledby="heures-mois">' in page
+    assert '<dl class="ts-month-figures ts-month-rows">' in page
+    assert "{#" not in page and "#}" not in page
     page = client.get(reverse("staff:detail", args=[bureau.pk])).content.decode()
     assert "Heures effectuées" not in page
     assert '<a class="staff-tile i-clock" href="/heures/">Heures</a>' in page

@@ -45,6 +45,9 @@ class Kind(models.TextChoices):
     # Groupes de discussion (spec 012) : une ligne non lue par personne et par groupe (D-235).
     CHAT_MESSAGE = "chat_message", "Nouveau message"
     CHAT_ADDED = "chat_added", "Ajout à un groupe"
+    # Bons reçus (spec 009, D-239) : une ligne par réception, pour le bureau.
+    ORDER_RECEIVED = "order_received", "Bon reçu"
+    # Chantiers (lot F5, D-223) : une ligne par étape en retard, pour la Direction.
     WORKSITE_LATE = "worksite_late", "Chantier en retard"
 
 
@@ -55,6 +58,7 @@ TO_OFFICE = "office"  # fiche du bureau seulement
 TO_LEAVE_REVIEW = "leave_review"  # congés à décider (Direction)
 TO_MY_LEAVE = "my_leave"
 TO_CHAT = "chat"  # conversation du groupe, pour un membre seulement
+TO_ORDERS = "orders"  # « Bons reçus », pour le bureau
 TO_WORKSITE = "worksite"  # fiche du chantier, si la personne le voit encore (lot F5)
 
 
@@ -117,6 +121,9 @@ KINDS = {
     # lit à l'affichage de la cloche, pour un membre seulement.
     Kind.CHAT_MESSAGE: KindInfo("Nouveau message", "Nouveau message", TO_CHAT),
     Kind.CHAT_ADDED: KindInfo("Ajout à un groupe", "Ajout à un groupe", TO_CHAT),
+    # Texte de la cloche calculé à la réception (nombre, e-mail ou dépôt et qui a déposé :
+    # apps/notifications/intake.py) ; vers l'appareil, ni expéditeur, ni objet, ni fichier.
+    Kind.ORDER_RECEIVED: KindInfo("{facts}", "Bon reçu", TO_ORDERS),
     # Lot F5 (D-223, FR-031) : numéros du chantier et des étapes, dates de fin ; jamais un nom,
     # une adresse ou un prix ; pas une urgence.
     Kind.WORKSITE_LATE: KindInfo(

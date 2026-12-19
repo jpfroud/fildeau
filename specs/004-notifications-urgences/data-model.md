@@ -33,6 +33,7 @@ Types (`kind`) et texte envoyé à l'appareil (seulement le type et le numéro, 
 | `leave_request` | Direction | « Nouvelle demande de congé » |
 | `leave_cancelled` | Direction | « Congé annulé » |
 | `leave_decision` | employé | « Réponse à votre demande de congé » |
+| `order_received` | bureau et Direction, sauf qui a déposé (spécification 009, FR-031, D-239) | « Bon reçu » |
 
 Plusieurs changements dans un même enregistrement : une seule notification par intervenant (FR-011), du type le plus fort (`removed` > `cancelled` > `assigned` > `reopened` > `moved`), dont le texte résume le reste (« Intervention n° 2026-0142 déplacée et rouverte : jeudi 24, 14:00 »).
 

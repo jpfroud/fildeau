@@ -6,7 +6,7 @@
 
 ## Summary
 
-Une application `worksites` au-dessus du planning tient les chantiers : fiche (client et lieu du répertoire, devis réservé au bureau, responsable, équipe par défaut, photo), étapes numérotées et datées avec leur équipe, fin et réouverture avec historique, photos par étape, observations, plans et documents choisis par le bureau (jamais ceux qui portent des prix), annulation et référence de facture. Dates, état et avancement se calculent des étapes. Le planning, l'accueil, le tableau de bord et « À facturer » lisent les chantiers par un seul fournisseur inscrit au démarrage dans `apps/interventions/sites.py` (barres vertes, « Sur chantier », cartes « Étape n sur N », compteurs et blocs), sans migration dans `interventions`. Les retards se calculent à l'affichage ; la Direction en est notifiée une fois par étape et par date de fin, par un contrôle ajouté à la passe de la minute du lot F2 (type `worksite_late`, migration `notifications/0003` compatible), sans nouvelle tâche du serveur.
+Une application `worksites` au-dessus du planning tient les chantiers : fiche (client et lieu du répertoire, devis réservé au bureau, responsable, équipe par défaut, photo), étapes numérotées et datées avec leur équipe, fin et réouverture avec historique, photos par étape, observations, plans et documents choisis par le bureau (jamais ceux qui portent des prix), annulation et référence de facture. Dates, état et avancement se calculent des étapes. Le planning, l'accueil, le tableau de bord et « À facturer » lisent les chantiers par un seul fournisseur inscrit au démarrage dans `apps/interventions/sites.py` (barres vertes, « Sur chantier », cartes « Étape n sur N », compteurs et blocs), sans migration dans `interventions`. Les retards se calculent à l'affichage ; la Direction en est notifiée une fois par étape et par date de fin, par un contrôle ajouté à la passe de la minute du lot F2 (type `worksite_late`, migration `notifications/0004` compatible), sans nouvelle tâche du serveur.
 
 ## Technical Context
 
@@ -14,7 +14,7 @@ Une application `worksites` au-dessus du planning tient les chantiers : fiche (c
 
 **Primary Dependencies**: aucune nouvelle (Pillow et la chaîne des photos déjà là, `apps/interventions/photos.py`).
 
-**Storage**: PostgreSQL 18 ; migration `worksites/0001_initial` (créations seulement) et `notifications/0003` (champ facultatif, choix, contrainte du type refaite), compatibles avec la version en service (D-071 ; contrôle partagé `apps/core/migration_safety.py`). Aucune migration dans `interventions`, `directory`, `accounts`, `core` ni `staff`. Fichiers sous `MEDIA_ROOT/chantiers/photos/` et `MEDIA_ROOT/chantiers/documents/`.
+**Storage**: PostgreSQL 18 ; migration `worksites/0001_initial` (créations seulement) et `notifications/0004` (champ facultatif, choix, contrainte du type refaite), compatibles avec la version en service (D-071 ; contrôle partagé `apps/core/migration_safety.py`). Aucune migration dans `interventions`, `directory`, `accounts`, `core` ni `staff`. Fichiers sous `MEDIA_ROOT/chantiers/photos/` et `MEDIA_ROOT/chantiers/documents/`.
 
 **Testing**: pytest + pytest-django sur PostgreSQL éphémère (règles pures ; intégration ; droits négatifs par rôle et par adresse ; fuite du devis cherchée dans chaque réponse du terrain ; concurrence de deux fins et de deux passes ; migration) ; Playwright pour trois des cinq critères du lot (planning et onglet de chaque intervenant, rappel sans photo, « À facturer » ; retard et prix par les tests d'intégration), axe (bureau 1280 × 800, téléphone 390 × 844) et aucun défilement horizontal à 320 px.
 
@@ -142,7 +142,7 @@ Deux PR, dans l'ordre (D-270) : d'abord la PR préparatoire des notifications (l
 |---|---|---|
 | Registre `apps/interventions/sites.py` | le planning ne peut pas importer `worksites` | importer `worksites` dans `interventions` : frontières cassées |
 | Modèles `Photo` et `Document` propres | `Attachment` exige une intervention | le réutiliser : migration de `interventions` |
-| Migration `notifications/0003` | type nouveau et lien vers le chantier | texte seul sans lien : notification inutilisable au téléphone |
+| Migration `notifications/0004` | type nouveau et lien vers le chantier | texte seul sans lien : notification inutilisable au téléphone |
 | PR préparatoire des notifications (D-270) | la version précédente doit lire le type nouveau après un retour arrière (D-071) | une seule PR : la version précédente, intolérante, échouerait sur la liste des notifications |
 
 ## Revue technique GStack (plan-eng-review, 19.12.2026)
@@ -200,7 +200,7 @@ Cible fixe : `specs/011-chantiers/plan.md` (avec `spec.md`, `research.md`, `data
 | P5 | « rien avant 7 h ni un jour fermé, sinon une requête » (plan.md:25) | `apps/core/working_hours.py:44` | faux dans l'ordre de research.md (constat 4.1) |
 | P6 | « une requête de plus par page du planning » (plan.md:25) | `specs/011-chantiers/data-model.md:76` | faux [estimated] : deux (constat 4.2) |
 | P7 | liste et compteurs en une requête annotée | `specs/011-chantiers/data-model.md:37` | vrai |
-| P8 | migration `notifications/0003` admise et compatible | `apps/core/migration_safety.py:83` | vrai |
+| P8 | migration `notifications/0004` admise et compatible | `apps/core/migration_safety.py:83` | vrai |
 | P9 | la version en service lit le type par `KINDS[...]` en deux endroits (research.md:54) | `apps/notifications/push.py:209` | incomplet : quatre (constat 1.4) |
 | P10 | la cloche compte des lignes sans lire le type | `apps/notifications/services.py:90` | vrai |
 | P11 | « l'ancienne version (déjà tolérante) » au retour arrière (plan.md:136) | `docs/project/decisions.md:303` | vrai seulement après la mise en ligne de T004 (constat 1.5) |
@@ -339,7 +339,7 @@ Mémoire et cache : vignettes des chantiers dans le cache `vignettes` existant, 
 - R5 : `private_file` et `thumbnail_response` ; pièces jointes migrées ; contracts/routes.md : `no-store`.
 - R6 (D-274) : comptes de la Direction lus avant la prise ; cas limite de la spec.
 - R7 (D-275, suite faite dans ce lot) : alerte de « Planifier » quand un intervenant affecté est sur un chantier (`planning_alerts`) ; spec FR-026 ; tâche T049.
-- Corrections sans question : quatre lectures du type tolérantes (D-270, T004) ; ordre de la passe et nombre de requêtes (« Performance Goals », research.md R4) ; deux requêtes pour les étapes d'une période (T028) ; une requête pour les deux pastilles (T037) ; `FOR_EVERYONE` (T002) ; lecture unique du déploiement de la PR préparatoire avant la fusion automatique (T047) ; renumérotation de `notifications/0002` si F10 fusionne d'abord (T047 ; fait : F10 a fusionné d'abord, `0003_worksite_late`) ; passe des retards atomique à l'intérieur de `push.deferred()` (T031).
+- Corrections sans question : quatre lectures du type tolérantes (D-270, T004) ; ordre de la passe et nombre de requêtes (« Performance Goals », research.md R4) ; deux requêtes pour les étapes d'une période (T028) ; une requête pour les deux pastilles (T037) ; `FOR_EVERYONE` (T002) ; lecture unique du déploiement de la PR préparatoire avant la fusion automatique (T047) ; renumérotation de `notifications/0002` si F10 fusionne d'abord (T047 ; fait : F10 puis les bons reçus ont fusionné d'abord, `0004_worksite_late`) ; passe des retards atomique à l'intérieur de `push.deferred()` (T031).
 
 ## Decision ledger
 

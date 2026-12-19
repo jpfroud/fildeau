@@ -146,7 +146,7 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
     if (notification_model := _model(historical_apps, "notifications", "Notification")) is not None:
         # Une notification d'avant les groupes de discussion (spec 012, T023) et les chantiers
         # (spec 011) : gardée telle quelle par les migrations qui ajoutent le groupe et le nombre
-        # de messages (notifications 0002), puis le chantier (0003).
+        # de messages (notifications 0002), le type « Bon reçu » (0003), puis le chantier (0004).
         notification_model.objects.create(
             recipient=worker, kind="assigned", intervention=intervention, text="Affectation"
         )

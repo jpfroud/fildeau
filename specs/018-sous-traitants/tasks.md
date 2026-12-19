@@ -119,9 +119,9 @@
 
 **Independent Test**: un sous-traitant sur une étape de cette semaine a sa ligne et sa barre aux bons jours ; la semaine suivante, sans étape, aucune ligne.
 
-- [ ] T043 [US7] Fusionner `origin/main` dans la branche avant le planning (F6, F9 : écrans et notifications) ; suite de tests et contrat R8 verts
-- [ ] T044 [US7] Tests d'abord `tests/subcontractors/test_planning.py` (R8 ; FR-029) : semaine et tableau de bord (`office_week`) : une ligne par sous-traitant qui a une étape dans la semaine, après les employés, triée par nom, entreprise sous le nom, barre aux bons jours ; semaine sans étape → aucune ligne ; mois et jour : sous-traitants après les employés, avec leur entreprise ; une lecture de plus au plus (T12) ; lignes des techniciens inchangées
-- [ ] T045 [US7] `office_week` dans `apps/interventions/planning.py`, `agenda.month` et `agenda.day` dans `apps/interventions/agenda.py`, gabarits `apps/interventions/templates/interventions/planning/{_week,month,day}.html` (nom de l'entreprise) ; carte du planning du tableau de bord qui défile dans sa carte si les lignes dépassent (D-138, D-207) ; T044 vert
+- [X] T043 [US7] Fusionner `origin/main` dans la branche avant le planning (F6, F9 : écrans et notifications) ; suite de tests et contrat R8 verts (19.12.2026 : `main` n'a pas bougé depuis la fusion de T026, `23af2a1` ; suite complète relancée sur la tranche 5)
+- [X] T044 [US7] Tests d'abord `tests/subcontractors/test_planning.py` (R8 ; FR-029) : semaine et tableau de bord (`office_week`) : une ligne par sous-traitant qui a une étape dans la semaine, après les employés, triée par nom, entreprise sous le nom, barre aux bons jours ; semaine sans étape → aucune ligne ; mois et jour : sous-traitants après les employés, avec leur entreprise ; une lecture de plus au plus (T12) ; lignes des techniciens inchangées
+- [X] T045 [US7] `office_week` dans `apps/interventions/planning.py`, `agenda.month` et `agenda.day` dans `apps/interventions/agenda.py`, gabarits `apps/interventions/templates/interventions/planning/{_week,month,day}.html` (nom de l'entreprise) ; carte du planning du tableau de bord qui défile dans sa carte si les lignes dépassent (D-138, D-207) ; T044 vert
 
 **Checkpoint**: US7 complète.
 

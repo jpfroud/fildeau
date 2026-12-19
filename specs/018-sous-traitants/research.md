@@ -68,7 +68,7 @@ Choix techniques du plan, avec leurs raisons et les variantes écartées. Les d�
 
 ## R8 : Planning du bureau
 
-**Decision** : `office_week` ajoute, après les lignes des employés, une ligne par sous-traitant qui a une étape dans la semaine (comptes lus en une requête avec leur entreprise), triées par nom ; le nom de l'entreprise s'affiche sous le nom ; les couleurs viennent du mécanisme des intervenants (`colors.markers`). Le mois et le jour, qui ajoutent déjà les personnes des étapes, placent les sous-traitants après les employés, avec leur entreprise.
+**Decision** : `office_week` ajoute, après les lignes des employés, une ligne par sous-traitant qui a une étape dans la semaine (comptes lus en une requête avec leur entreprise), triées par nom ; le nom de l'entreprise suit le nom, entre parenthèses, à la place des remarques des intervenants (« compte désactivé ») : sur la carte étroite du tableau de bord, il passe sous le nom ; les couleurs viennent du mécanisme des intervenants (`colors.markers`), calculées en une fois pour toutes les lignes. Le mois et le jour, qui ajoutent déjà les personnes des étapes, placent les sous-traitants après les employés, avec leur entreprise (même remarque). Le compte et l'entreprise viennent avec l'étape (lecture des équipes) : aucune lecture de plus.
 
 **Rationale** : aujourd'hui `office_week` ne garde que les barres des lignes existantes (techniciens actifs et affectés) : les étapes d'un sous-traitant disparaîtraient de la semaine et du tableau de bord.
 

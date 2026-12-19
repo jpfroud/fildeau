@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load static chat %}
+{% block title %}{{ group.name }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Conversation d'un groupe (spec 012, FR-007 à FR-012) : en-tête (retour, nom, membres, notifications), bulles (les siennes à droite), séparateurs de jour, zone d'écriture collée en bas. Sans script : formulaires et liens classiques ; avec chat.js : envoi sans rechargement et rafraîchissement d'environ 15 s (D-236). #}
+  <div class="chat"{% if live %} data-chat data-poll="{% url 'chat:poll' group.pk %}" data-older="{% url 'chat:older' group.pk %}" data-away="{% url 'chat:away' group.pk %}" data-last="{{ last }}" data-oldest="{{ oldest }}"{% endif %}>
+    <div class="chat-head">
+      <a class="back" href="{% url 'chat:groups' %}"><span class="visually-hidden">Retour aux groupes</span></a>
+      <span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span>
+      <div class="chat-head-main">
+        <h1 class="chat-title">{{ group.name }}</h1>
+        <p class="chat-subtitle"><a href="{% url 'chat:members' group.pk %}">{{ people }} membre{{ people|pluralize }}</a>{% if not group.is_active %} · <span class="chat-tag">Archivé</span>{% endif %}</p>
+      </div>
+      <form method="post" action="{% url 'chat:mute' group.pk %}" class="chat-mute">
+        {% csrf_token %}
+        <input type="hidden" name="muted" value="{{ membership.muted|yesno:'0,1' }}">
+        <button type="submit" class="chat-tool {% if membership.muted %}chat-tool--muted i-bell-off{% else %}i-bell{% endif %}"><span class="visually-hidden">{% if membership.muted %}Rétablir les notifications de ce groupe{% else %}Couper les notifications de ce groupe{% endif %}</span></button>
+      </form>
+      <a class="chat-tool i-users" href="{% url 'chat:members' group.pk %}"><span class="visually-hidden">{% if manager %}Gérer les membres{% else %}Voir les membres{% endif %}</span></a>
+    </div>
+    {% if membership.muted %}<p class="hint chat-muted-hint">Notifications coupées pour ce groupe : les nouveaux messages comptent quand même dans les non-lus.</p>{% endif %}
+    {% if not group.is_active %}<p class="chat-notice" data-notice>Ce groupe est archivé : vous pouvez le lire, mais plus y écrire.</p>{% endif %}
+    <section class="chat-thread" aria-label="Messages" data-thread>
+      {% if paged %}<p class="chat-jump"><a href="{% url 'chat:conversation' group.pk %}">Revenir aux derniers messages</a></p>{% endif %}
+      {% if older %}<p class="chat-jump"><a class="chat-older" href="{% url 'chat:conversation' group.pk %}?avant={{ oldest }}" data-older-link>Messages précédents</a></p>{% endif %}
+      <ol class="chat-messages" data-messages>{% include "chat/_messages.html" with messages=messages_shown %}</ol>
+    </section>
+    <p class="visually-hidden" role="status" data-chat-status></p>
+    {% if form and not paged %}
+      <form class="chat-compose" method="post" action="{% url 'chat:send' group.pk %}" enctype="multipart/form-data" novalidate data-compose>
+        {% csrf_token %}
+        {{ form.token }}{{ form.apres }}
+        {{ form.files }}<label class="chat-attach i-attach" for="{{ form.files.id_for_label }}"><span class="visually-hidden">Joindre des photos ou des documents (PDF), 10 au plus</span></label>
+        <label class="visually-hidden" for="{{ form.text.id_for_label }}">Message</label>
+        {{ form.text }}
+        <button type="submit" class="chat-send i-send"><span class="visually-hidden">Envoyer</span></button>
+        <p class="chat-chosen" data-chosen hidden></p>
+        <p class="preparing chat-preparing" data-preparing role="status" hidden>Préparation des photos…</p>
+        <p class="send-error chat-errors" data-errors role="alert"{% if not errors %} hidden{% endif %}>{{ errors|join:" " }}</p>
+      </form>
+    {% endif %}
+  </div>
+  <script src="{% static 'chat/chat.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,343 @@
+"""Groupes de discussion dans un vrai navigateur (spec 012 ; T033).
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_notifications.py ; chaque passage crée
+son propre groupe, au nom unique : les tests partagent la même base. Deux navigateurs ouverts
+côte à côte se voient écrire sans recharger la page (rafraîchissement d'environ 15 s, D-236).
+Les images sont fabriquées par le code (aucun fichier binaire dans Git).
+"""
+
+import io
+import os
+import re
+import secrets
+import string
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import pytest
+from axe_playwright_python.sync_playwright import Axe
+from PIL import Image
+from playwright.sync_api import Browser, Page, expect
+
+BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
+DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
+REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
+PHONE = pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})
+DESK = {"width": 1280, "height": 800}
+TECHNICIAN = "Démo Technicien · Technicien"  # case « Membres » de technicien.demo
+WIDTHS = (320, 390, 768, 1024, 1280, 1440)
+ARRIVAL_BUDGET_S = 20  # FR-011, SC-002 : chez les autres en 20 s au plus (environ 15 s, D-236)
+PREPARED_BUDGET = 700 * 1024  # field.js, BUDGET : la photo réduite dans le téléphone
+UPLOAD_BUDGET = PREPARED_BUDGET + 8192  # corps de l'envoi : la photo préparée et le formulaire
+SESSION_ENDED = "Votre session est terminée : rechargez la page pour vous reconnecter."
+ARCHIVED = "Ce groupe est archivé"
+# Écarts à la politique de sécurité du contenu (CSP), notés dès l'ouverture de chaque page.
+WATCH_CSP = """
+window.cspViolations = [];
+document.addEventListener("securitypolicyviolation", (event) => {
+    window.cspViolations.push(event.violatedDirective + " " + (event.blockedURI || ""));
+});
+"""
+# Trace de la préparation des photos (comme tests/e2e/test_stabilisation.py) : chaque fois que
+# « Préparation des photos » paraît ou disparaît, l'état est noté avec celui du bouton d'envoi.
+WATCH_PREPARATION = """() => {
+    const status = document.querySelector("[data-preparing]");
+    const send = status.closest("form").querySelector("button[type=submit]");
+    window.preparation = [];
+    new MutationObserver(() => {
+        window.preparation.push([!status.hidden, send.disabled]);
+    }).observe(status, {attributes: true, attributeFilter: ["hidden"]});
+}"""
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(autouse=True)
+def _server_configured():
+    if BASE_URL and DEMO_PASSWORD:
+        return
+    message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+    if REQUIRED:
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+def _token() -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+
+
+def _label(text: str) -> re.Pattern:
+    """Libellé exact ; Django ajoute « : » en français."""
+    return re.compile(rf"^{re.escape(text)}\s*:?$")
+
+
+def _login(page: Page, username: str) -> None:
+    page.goto(f"{BASE_URL}/connexion/")
+    page.get_by_label(_label("Identifiant")).fill(username)
+    page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
+    page.get_by_role("button", name="Se connecter").click()
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
+
+
+@contextmanager
+def _browser(browser: Browser, username: str, viewport=DESK) -> Iterator[Page]:
+    """Un autre navigateur (sa propre session), connecté avec ce compte."""
+    context = browser.new_context(viewport=viewport, locale="fr-CH", timezone_id="Europe/Zurich")
+    context.add_init_script(WATCH_CSP)
+    try:
+        page = context.new_page()
+        _login(page, username)
+        yield page
+    finally:
+        context.close()
+
+
+def _create_group(page: Page, name: str, *members: str) -> str:
+    """« Nouveau groupe » : nom et membres ; la conversation s'ouvre. Rend son adresse."""
+    page.goto(f"{BASE_URL}/discussions/")
+    page.locator("main").get_by_role("link", name="Nouveau groupe").click()
+    page.get_by_label(_label("Nom du groupe")).fill(name)
+    for member in members:
+        page.get_by_label(member, exact=True).check()
+    page.get_by_role("button", name="Créer le groupe").click()
+    expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
+    return page.url
+
+
+def _compose(page: Page):
+    return page.get_by_label(_label("Message"))
+
+
+def _send(page: Page, text: str) -> None:
+    """Un message en deux gestes (SC-004) : l'écrire, puis « Envoyer »."""
+    _compose(page).fill(text)
+    page.get_by_role("button", name="Envoyer", exact=True).click()
+    expect(page.locator(".chat-msg--mine", has_text=text)).to_be_visible()
+    expect(_compose(page)).to_have_value("")
+
+
+def _today_separators(page: Page) -> int:
+    return page.locator(".chat-day", has_text="Aujourd'hui").count()
+
+
+def _no_horizontal_scroll(page: Page) -> bool:
+    return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def _accessible(page: Page) -> None:
+    """Aucune violation grave ou critique d'axe-core sur l'écran affiché."""
+    results = Axe().run(page)
+    serious = [v for v in results.response["violations"] if v["impact"] in {"serious", "critical"}]
+    assert not serious, results.generate_report()
+
+
+def _no_csp_violation(page: Page) -> None:
+    assert page.evaluate("window.cspViolations || []") == []
+
+
+def _big_photo() -> bytes:
+    """Photo de 12 Mpx (4000 × 3000), le pire cas du terrain (D-061) : du grain sur un
+    dégradé, que le JPEG compresse mal."""
+    size = (4000, 3000)
+    grain = Image.merge("RGB", [Image.effect_noise(size, 50) for _ in range(3)])
+    gradient = Image.linear_gradient("L").resize(size)
+    across = gradient.transpose(Image.Transpose.ROTATE_90).resize(size)
+    picture = Image.blend(Image.merge("RGB", (gradient, across, gradient)), grain, 0.7)
+    buffer = io.BytesIO()
+    picture.save(buffer, format="JPEG", quality=93)
+    return buffer.getvalue()
+
+
+@PHONE
+def test_a_message_reaches_the_other_browser_and_the_draft_stays(page: Page):
+    """US1 et US2 : le bureau crée un groupe et écrit ; le technicien voit la pastille, ouvre
+    le groupe, commence un brouillon ; le message suivant du bureau arrive chez lui sans
+    recharger la page, en 20 s au plus, brouillon intact et sans second « Aujourd'hui » ; sa
+    réponse arrive au bureau de la même façon (FR-007, FR-011, FR-018, SC-002, SC-004)."""
+    token = _token()
+    name = f"Chantier {token}"
+    page.context.add_init_script(WATCH_CSP)
+    with _browser(page.context.browser, "bureau.demo") as office:
+        _create_group(office, name, TECHNICIAN)
+        _send(office, f"Premier message {token}")
+
+        # Pastille rouge sur la tuile de l'accueil et au menu, puis sur la rangée du groupe.
+        _login(page, "technicien.demo")
+        tile = page.locator(".quick-grid a", has_text="Groupes de discussion")
+        expect(tile.locator(".quick-badge")).to_be_visible()
+        page.goto(f"{BASE_URL}/discussions/")
+        row = page.locator("a.chat-row", has_text=name)
+        expect(row.locator(".chat-badge")).to_have_text("(1 non lu)")  # lu ainsi à l'écran
+        row.click()
+        expect(page.get_by_text(f"Premier message {token}")).to_be_visible()
+
+        # Un brouillon en cours ; le bureau écrit : le message arrive sur la même page.
+        page.evaluate("window.sameDocument = true")
+        _compose(page).fill("Brouillon en cours")
+        started = time.monotonic()
+        _send(office, f"Deuxième message {token}")
+        arrived = page.get_by_text(f"Deuxième message {token}")
+        expect(arrived).to_be_visible(timeout=ARRIVAL_BUDGET_S * 1000)
+        took = time.monotonic() - started
+        # gstack-timing-ok: le délai est le critère lui-même (SC-002, environ 15 s attendues).
+        assert took < ARRIVAL_BUDGET_S, f"{took:.1f} s"
+        assert page.evaluate("window.sameDocument === true")
+        expect(_compose(page)).to_have_value("Brouillon en cours")
+        assert _today_separators(page) == 1
+
+        # La réponse, en deux gestes ; elle arrive au bureau sans qu'il recharge.
+        _send(page, f"Réponse {token}")
+        expect(office.get_by_text(f"Réponse {token}")).to_be_visible(
+            timeout=ARRIVAL_BUDGET_S * 1000
+        )
+        assert _today_separators(office) == 1
+        _no_csp_violation(page)
+        _no_csp_violation(office)
+
+
+@PHONE
+def test_a_photo_from_the_phone_is_prepared_then_sent(page: Page, tmp_path):
+    """US1 : une photo de 12 Mpx part du téléphone en trois gestes au plus (trombone, choix,
+    « Envoyer ») ; elle est réduite dans le téléphone avant l'envoi, « Préparation des
+    photos… » montré pendant ce temps avec l'envoi inactif (FR-008, SC-004 ; revue, constat
+    de qualité n° 4)."""
+    token = _token()
+    photo = tmp_path / f"vanne-{token}.jpg"
+    photo.write_bytes(_big_photo())
+    assert photo.stat().st_size > 5_000_000
+    page.context.add_init_script(WATCH_CSP)
+    with _browser(page.context.browser, "bureau.demo") as office:
+        _create_group(office, f"Photos {token}", TECHNICIAN)
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/discussions/")
+    page.locator("a.chat-row", has_text=f"Photos {token}").click()
+    posts = []
+    page.on(
+        "request",
+        lambda request: (
+            posts.append(request)
+            if request.method == "POST" and request.url.endswith("/envoyer/")
+            else None
+        ),
+    )
+    page.evaluate(WATCH_PREPARATION)
+    send = page.get_by_role("button", name="Envoyer", exact=True)
+    page.get_by_label(
+        _label("Joindre des photos ou des documents (PDF), 10 au plus")
+    ).set_input_files(photo)
+    expect(page.locator("[data-chosen]")).to_contain_text(photo.name)
+    expect(send).to_be_enabled(timeout=15_000)
+    assert [True, True] in page.evaluate("window.preparation")
+    send.click()
+    sent = page.locator(".chat-msg--mine .chat-photo img")
+    expect(sent).to_be_visible()
+    expect(sent).to_have_attribute("alt", re.compile(r"^Photo 1"))
+    (post,) = posts
+    body = int(post.header_value("content-length") or 0)
+    assert 0 < body < UPLOAD_BUDGET, f"envoi de {body} octets"
+    _no_csp_violation(page)
+
+
+@PHONE
+def test_retract_then_archive_reach_the_open_conversation(page: Page):
+    """US3 et US4 : l'auteur retire son message, qui devient « Message retiré » chez les
+    autres sans recharger ; la Direction archive le groupe : la page ouverte du technicien
+    passe en lecture seule, sans zone d'écriture (FR-013, FR-014, FR-016)."""
+    token = _token()
+    name = f"Archive {token}"
+    browser = page.context.browser
+    page.context.add_init_script(WATCH_CSP)
+    with _browser(browser, "bureau.demo") as office:
+        url = _create_group(office, name, TECHNICIAN)
+        _login(page, "technicien.demo")
+        page.goto(url)
+        _send(page, f"À retirer {token}")
+        expect(office.get_by_text(f"À retirer {token}")).to_be_visible(
+            timeout=ARRIVAL_BUDGET_S * 1000
+        )
+
+        mine = page.locator(".chat-msg--mine", has_text=f"À retirer {token}")
+        mine.locator("summary", has_text="Actions du message").click()
+        mine.get_by_role("button", name="Retirer").click()
+        expect(page.locator(".chat-msg--mine .chat-text--retracted")).to_have_text("Message retiré")
+        expect(page.get_by_text(f"À retirer {token}")).to_have_count(0)
+        expect(office.get_by_text(f"À retirer {token}")).to_have_count(
+            0, timeout=ARRIVAL_BUDGET_S * 1000
+        )
+        expect(office.locator(".chat-text--retracted")).to_have_text("Message retiré")
+
+    with _browser(browser, "direction.demo") as direction:
+        direction.goto(f"{BASE_URL}/discussions/tous/")
+        item = direction.locator(".chat-all-item", has_text=name)
+        expect(item).not_to_contain_text("À retirer")  # jamais un message (FR-002a)
+        item.get_by_role("link", name="Membres").click()
+        direction.get_by_role("button", name="Archiver le groupe").click()
+        # Non membre, la Direction revient à « Tous les groupes », où le groupe est marqué.
+        expect(
+            direction.get_by_text("Groupe archivé : il reste lisible par ses membres.")
+        ).to_be_visible()
+        expect(direction.locator(".chat-all-item", has_text=name)).to_contain_text("Archivé")
+
+    expect(page.locator(".chat-notice", has_text=ARCHIVED)).to_be_visible(
+        timeout=ARRIVAL_BUDGET_S * 1000
+    )
+    expect(page.locator("form.chat-compose")).to_have_count(0)
+    page.goto(f"{BASE_URL}/discussions/")
+    archived = page.locator(".chat-archived")
+    archived.locator("summary").click()
+    expect(archived.locator("a.chat-row", has_text=name)).to_be_visible()
+    _no_csp_violation(page)
+
+
+@PHONE
+def test_an_ended_session_stops_the_refresh_and_says_so(page: Page):
+    """FR-011 : la session terminée, le rafraîchissement s'arrête et le dit ; la page ne
+    reçoit jamais la page de connexion et la saisie reste (revue R7)."""
+    token = _token()
+    with _browser(page.context.browser, "bureau.demo") as office:
+        url = _create_group(office, f"Session {token}", TECHNICIAN)
+    _login(page, "technicien.demo")
+    page.goto(url)
+    _compose(page).fill("Texte à garder")
+    page.context.clear_cookies()
+    # La page redevient visible : un rafraîchissement part tout de suite.
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.locator(".chat-notice", has_text=SESSION_ENDED)).to_be_visible(
+        timeout=ARRIVAL_BUDGET_S * 1000
+    )
+    expect(_compose(page)).to_have_value("Texte à garder")
+    expect(_compose(page)).to_be_disabled()
+    expect(page.get_by_label(_label("Mot de passe"))).to_have_count(0)
+
+
+def test_group_screens_fit_from_320_to_1440_px_and_pass_axe(browser: Browser):
+    """Listes, conversation, membres et création : aucun défilement de côté de 320 à 1440 px,
+    aucune violation grave d'axe au téléphone et au bureau, aucun écart à la CSP."""
+    token = _token()
+    with _browser(browser, "bureau.demo") as office:
+        url = _create_group(
+            office, f"Largeurs {token} avec un nom de groupe assez long", TECHNICIAN
+        )
+        _send(office, f"Une adresse https://exemple.ch/{token}/{'tres-long-' * 6}fin")
+        pages = [
+            f"{BASE_URL}/discussions/",
+            url,
+            f"{url}membres/",
+            f"{BASE_URL}/discussions/nouveau/",
+        ]
+        for width in WIDTHS:
+            office.set_viewport_size({"width": width, "height": 800})
+            for address in pages:
+                office.goto(address)
+                assert _no_horizontal_scroll(office), f"{address} à {width} px"
+                if width in (390, 1280):
+                    _accessible(office)
+                _no_csp_violation(office)
+    with _browser(browser, "technicien.demo", viewport={"width": 320, "height": 640}) as phone:
+        for address in (f"{BASE_URL}/discussions/", url, f"{url}membres/"):
+            phone.goto(address)
+            assert _no_horizontal_scroll(phone), f"{address} à 320 px"
+            _accessible(phone)
+            _no_csp_violation(phone)

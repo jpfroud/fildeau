@@ -1,0 +1,102 @@
+"""Ce que les pages des groupes affichent d'un message (FR-006, FR-007) : auteur, initiales,
+séparateur de jour, ligne d'information, aperçu de la liste. Tout reste du texte : les gabarits
+l'échappent ; seul le texte d'un message passe par ``text.linkify`` (FR-010)."""
+
+from datetime import timedelta
+
+from django.db.models import Max
+from django.utils import dateformat, timezone
+from django.utils.text import Truncator, capfirst
+
+from apps.interventions.colors import initials, short_name
+
+from .models import Event, Message
+
+PREVIEW_LENGTH = 70
+
+
+def day_label(day, today) -> str:
+    """« Aujourd'hui », « Hier », « Lundi 14 décembre » (et l'année si elle n'est pas en cours)."""
+    if day == today:
+        return "Aujourd'hui"
+    if day == today - timedelta(days=1):
+        return "Hier"
+    return capfirst(dateformat.format(day, "l j F" if day.year == today.year else "l j F Y"))
+
+
+def event_text(message) -> str:
+    """Texte d'une ligne d'information : « Camille R. a ajouté Lou F. »."""
+    who = short_name(message.author)
+    themselves = message.subject_id == message.author_id
+    match message.event:
+        case Event.CREATED:
+            return f"{who} a créé le groupe"
+        case Event.ADDED:
+            if themselves:
+                return f"{who} a rejoint le groupe"
+            return f"{who} a ajouté {short_name(message.subject)}"
+        case Event.REMOVED:
+            if themselves:
+                return f"{who} a quitté le groupe"
+            return f"{who} a retiré {short_name(message.subject)}"
+        case Event.RENAMED:
+            return f"{who} a renommé le groupe : {message.text}"
+        case Event.ARCHIVED:
+            return f"{who} a archivé le groupe"
+        case Event.REACTIVATED:
+            return f"{who} a réactivé le groupe"
+    return who
+
+
+def decorate(messages, *, viewer, people=()) -> list:
+    """Prépare chaque message pour ``chat/_message.html`` : le sien ou non, nom court, initiales
+    (distinctes parmi les personnes du groupe), jour, heure, ligne d'information."""
+    authors = {message.author_id: message.author for message in messages}
+    authors.update({person.pk: person for person in people})
+    badges = initials(authors.values())
+    today = timezone.localdate()
+    for message in messages:
+        local = timezone.localtime(message.created_at)
+        message.mine = message.author_id == viewer.pk
+        message.who = short_name(message.author)
+        message.badge = badges.get(message.author_id, "")
+        message.time = local.strftime("%H:%M")
+        message.day = day_label(local.date(), today) if getattr(message, "opens_day", False) else ""
+        message.line = event_text(message) if message.is_event else ""
+    return list(messages)
+
+
+def preview(message, *, viewer) -> str:
+    """Début du dernier message ou de la dernière ligne d'information (FR-006)."""
+    if message is None:
+        return ""
+    if message.is_event:
+        return event_text(message)
+    if message.is_retracted:
+        return "Message retiré"
+    if message.text:
+        body = Truncator(" ".join(message.text.split())).chars(PREVIEW_LENGTH)
+    else:
+        found = list(message.files.all())
+        body = "Photo" if found and found[0].is_photo else "Document"
+    who = "Vous" if message.author_id == viewer.pk else short_name(message.author)
+    return f"{who} : {body}"
+
+
+def last_messages(group_ids) -> dict[int, Message]:
+    """Dernier message (ou ligne d'information) de chacun de ces groupes : deux lectures."""
+    ids = list(group_ids)
+    if not ids:
+        return {}
+    last = (
+        Message.objects.filter(group_id__in=ids)
+        .values("group_id")
+        .annotate(last=Max("id"))
+        .values("last")
+    )
+    rows = (
+        Message.objects.filter(id__in=last)
+        .select_related("author", "subject")
+        .prefetch_related("files")
+    )
+    return {message.group_id: message for message in rows}

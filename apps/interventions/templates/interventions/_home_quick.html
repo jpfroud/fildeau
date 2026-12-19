@@ -4,7 +4,7 @@
     <h2 id="acces-rapide">Accès rapide</h2>
     <ul class="quick-grid">
       {% for link in quick_links %}
-        <li><a class="quick-link {{ link.icon }}" href="{% url link.view %}">{{ link.label }}{% if link.view == "intake:inbox" and nav_orders %} <span class="quick-badge">{{ nav_orders }}<span class="visually-hidden"> bons à traiter</span></span>{% endif %}</a></li>
+        <li><a class="quick-link {{ link.icon }}" href="{% url link.view %}">{{ link.label }}{% if link.view == "intake:inbox" and nav_orders %} <span class="quick-badge">{{ nav_orders }}<span class="visually-hidden"> bons à traiter</span></span>{% elif link.view == "chat:groups" and nav_chat %} <span class="quick-badge"><span class="visually-hidden">(</span>{{ nav_chat.shown }}<span class="visually-hidden"> {{ nav_chat.unit }})</span></span>{% endif %}</a></li>
       {% endfor %}
     </ul>
   </section>

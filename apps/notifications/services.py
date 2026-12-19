@@ -16,10 +16,12 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import IntegerField, Subquery
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
+from apps.chat.access import member_group_names, menu_unread
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.colors import short_name
 
@@ -29,15 +31,19 @@ from .models import (
     MAX_DEVICES,
     MAX_TEXT,
     RETENTION_DAYS,
+    TO_CHAT,
     TO_INTERVENTION,
     TO_LEAVE_REVIEW,
     TO_MY_LEAVE,
     TO_OFFICE,
     TO_URGENT,
     Device,
+    Kind,
     Notification,
     State,
     UrgentDispatch,
+    chat_text,
+    kind_info,
 )
 
 PAGE_SIZE = 50
@@ -58,7 +64,15 @@ def name_of(user) -> str:
 
 
 def notify(
-    recipients, kind, *, actor, intervention=None, dispatch=None, leave=None, facts: str = ""
+    recipients,
+    kind,
+    *,
+    actor,
+    intervention=None,
+    dispatch=None,
+    leave=None,
+    chat_group=None,
+    facts: str = "",
 ) -> list[Notification]:
     """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009)."""
     ids = {getattr(person, "pk", person) for person in recipients}
@@ -76,6 +90,7 @@ def notify(
                 intervention=intervention,
                 dispatch=dispatch,
                 leave=leave,
+                chat_group=chat_group,
                 text=text,
             )
             for user in users
@@ -86,8 +101,102 @@ def notify(
     return created
 
 
+# Groupes de discussion (spec 012) ---------------------------------------------------------------
+
+
+def notify_chat_message(message, recipients, actor) -> list[Notification]:
+    """Chaque destinataire garde une seule ligne non lue par groupe (D-235) : reprise (nombre + 1,
+    « 3 nouveaux messages », heure remise à maintenant), sinon créée ; puis un envoi à l'appareil
+    par message, après la validation (research.md R4).
+
+    Appelé dans la transaction de l'envoi, sous le verrou du groupe : deux envois d'un groupe ne
+    se croisent pas. Les lignes reprises sont verrouillées d'abord : une lecture simultanée
+    (``mark_chat_read``) passe avant (la ligne lue n'est pas reprise, une autre est créée) ou
+    après (elle marque lue la ligne reprise, et la conversation montre ce message) ; rien
+    n'est perdu."""
+    ids = {person.pk for person in recipients if person.is_active}
+    ids.discard(getattr(actor, "pk", None))
+    if not ids:
+        return []
+    now = timezone.now()
+    with transaction.atomic():
+        found = list(
+            Notification.objects.select_for_update()
+            .filter(
+                kind=Kind.CHAT_MESSAGE,
+                chat_group_id=message.group_id,
+                read_at__isnull=True,
+                recipient_id__in=ids,
+            )
+            .order_by("pk")
+        )
+        for note in found:
+            note.count += 1
+            note.text = chat_text(note.count)
+            note.created_at = now
+        if found:
+            Notification.objects.bulk_update(found, ["count", "text", "created_at"])
+        missing = sorted(ids - {note.recipient_id for note in found})
+        created = Notification.objects.bulk_create(
+            Notification(
+                recipient_id=pk,
+                kind=Kind.CHAT_MESSAGE,
+                chat_group_id=message.group_id,
+                count=1,
+                text=chat_text(1),
+                created_at=now,
+            )
+            for pk in missing
+        )
+    touched = found + created
+    pks = [note.pk for note in touched]
+    transaction.on_commit(lambda: push.start(pks))
+    return touched
+
+
+def notify_chat_added(group, user, actor) -> list[Notification]:
+    """« Ajout à un groupe » pour la personne ajoutée (FR-017) ; jamais pour qui s'ajoute."""
+    return notify([user], Kind.CHAT_ADDED, actor=actor, chat_group=group)
+
+
+def mark_chat_read(group, user) -> int:
+    """Conversation lue : ses lignes non lues de la cloche aussi, par une mise à jour
+    conditionnelle (research.md R4)."""
+    return Notification.objects.filter(
+        recipient=user,
+        chat_group=group,
+        kind__in=(Kind.CHAT_MESSAGE, Kind.CHAT_ADDED),
+        read_at__isnull=True,
+    ).update(read_at=timezone.now())
+
+
 def unread_count(user) -> int:
     return Notification.objects.filter(recipient=user, read_at__isnull=True).count()
+
+
+class _Counted(Subquery):
+    """Nombre de lignes d'une requête, lu à l'intérieur d'une autre."""
+
+    template = "(SELECT COUNT(*) FROM (%(subquery)s) AS counted)"
+    output_field = IntegerField()
+
+
+def shell_counts(user) -> tuple[int, int]:
+    """Notifications non lues (cloche) et messages non lus des groupes (pastille du menu), en une
+    seule lecture de la base : chaque écran garde son budget de requêtes (D-042, SC-008)."""
+    bell = Notification.objects.filter(recipient=user, read_at__isnull=True)
+    chat = menu_unread(user)
+    counts = (
+        get_user_model()
+        .objects.filter(pk=user.pk)
+        .annotate(
+            bell=_Counted(bell.order_by().values("pk")),
+            chat=_Counted(chat.order_by().values("pk")),
+        )
+        .values_list("bell", "chat")
+        .first()
+    )
+    return counts or (0, 0)
 
 
 def mark_all_read(user) -> int:
@@ -129,9 +238,14 @@ def _recipient_of(user, dispatch_ids) -> set[int]:
     )
 
 
-def link(user, note: Notification, *, visible: set[int], received: set[int]) -> str:
-    """Page à ouvrir si la personne y a encore accès (FR-003, FR-013) ; vide sinon."""
-    target = KINDS[note.kind].target
+def link(user, note: Notification, *, visible: set[int], received: set[int], groups=None) -> str:
+    """Page à ouvrir si la personne y a encore accès (FR-003, FR-013) ; vide sinon. ``groups`` :
+    groupes de discussion dont elle est encore membre (``chat.access.member_group_names``)."""
+    target = kind_info(note.kind).target
+    if target == TO_CHAT:
+        if note.chat_group_id and note.chat_group_id in (groups or {}):
+            return reverse("chat:conversation", args=[note.chat_group_id])
+        return ""
     number = note.intervention.number if note.intervention_id else ""
     if target == TO_URGENT and note.dispatch_id in received:
         return reverse("notifications:card", args=[note.dispatch_id])
@@ -147,14 +261,25 @@ def link(user, note: Notification, *, visible: set[int], received: set[int]) -> 
     return ""
 
 
+def _groups(user, notes) -> dict[int, str]:
+    """Noms des groupes de discussion de ces lignes dont la personne est encore membre : une
+    lecture, par la porte de ``chat`` (revue technique de la spec 012, R7)."""
+    ids = {note.chat_group_id for note in notes if note.chat_group_id}
+    return member_group_names(user, ids) if ids else {}
+
+
 def rows(user, notes) -> list[Row]:
     """Lignes de la liste, en un nombre fixe de lectures (la page en garde 50)."""
     notes = list(notes)
     visible, offers = _visible(user, notes)
     received = _recipient_of(user, {note.dispatch_id for note in notes if note.dispatch_id})
+    groups = _groups(user, notes)
     found = []
     for note in notes:
-        url = link(user, note, visible=visible, received=received)
+        url = link(user, note, visible=visible, received=received, groups=groups)
+        if note.chat_group_id:
+            found.append(Row(note, url, title=groups.get(note.chat_group_id, "")))
+            continue
         shown = note.intervention_id in visible or note.dispatch_id in offers
         intervention = note.intervention if shown else None
         found.append(
@@ -183,7 +308,8 @@ def open_notification(user, pk: int) -> tuple[Notification, str]:
         note.save(update_fields=["read_at"])
     visible, _ = _visible(user, [note])
     received = _recipient_of(user, [note.dispatch_id] if note.dispatch_id else [])
-    return note, link(user, note, visible=visible, received=received)
+    groups = _groups(user, [note])
+    return note, link(user, note, visible=visible, received=received, groups=groups)
 
 
 def purge(now=None) -> str:

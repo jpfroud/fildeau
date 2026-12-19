@@ -75,6 +75,9 @@ INSTALLED_APPS = [
     # Chantiers (lot F5, spec 011) : au-dessus du planning, qui le lit par son registre
     # apps/interventions/sites.py sans l'importer (tests/test_boundaries.py).
     "apps.worksites",
+    # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers, qui les
+    # lisent par leurs registres sans l'importer (tests/test_boundaries.py, D-265).
+    "apps.timesheets",
     # Groupes de discussion (spec 012) : au-dessus d'interventions, sous les notifications.
     "apps.chat",
     # Entretiens périodiques (spec 014) : au-dessus d'interventions et de directory, sous les

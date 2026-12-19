@@ -1,0 +1,14 @@
+{# Ses demandes de correction dans « Mes heures » (US5) : les plus récentes, avec leur état et la réponse de la Direction. #}
+<section class="card ts-requests" aria-labelledby="ts-my-requests-title">
+  <div class="ts-month-head">
+    <h2 id="ts-my-requests-title" class="ts-card-title i-send">Mes demandes de correction</h2>
+    <a class="see-all" href="{{ request_url }}">Demander<span class="visually-hidden"> une correction</span></a>
+  </div>
+  {% if requests %}
+    <ul class="ts-request-list">
+      {% for row in requests %}{% include "timesheets/_request.html" with show_person=False %}{% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">Un oubli ou une erreur dans vos heures ? Demandez une correction à la Direction.</p>
+  {% endif %}
+</section>

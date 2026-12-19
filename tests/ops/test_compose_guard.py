@@ -47,9 +47,37 @@ def test_other_commands_use_the_version_in_service(in_service, server_root, args
     assert image == fildeau.image_ref(DIGEST_A)
 
 
-def test_compose_needs_a_version_in_service(server):
-    assert run("compose", "ps", server=server) == 2
-    assert server.passthrough_calls == []
+@pytest.mark.parametrize(
+    "args",
+    [
+        [],
+        ["up", "--detach", "app"],
+        ["run", "--rm", "--no-deps", "-T", "app", "python", "manage.py", "check"],
+        ["restart", "caddy"],
+        ["start", "db"],
+        ["down"],
+        ["pull"],
+        ["config", "--hash", "*"],
+    ],
+)
+@pytest.mark.parametrize("instance", [(), ("--preprod",)])
+def test_compose_needs_a_version_in_service(server, preprod, instance, args):
+    target = preprod if instance else server
+    assert run(*instance, "compose", *args, server=target) == 2
+    assert target.passthrough_calls == []
+
+
+@pytest.mark.parametrize("args", [["stop"], ["ps"], ["logs", "--tail", "50", "db"]])
+@pytest.mark.parametrize("instance", [(), ("--preprod",)])
+def test_stop_ps_and_logs_work_before_the_first_deployment(server, preprod, instance, args):
+    """Premier déploiement en échec (serveur, 19.12.2026) : base et Caddy démarrés, aucune
+    version en service. Ces commandes ne créent, ne démarrent ni ne tirent rien : l'image
+    exigée par compose.yaml est une référence factice (correctif T4, D-320)."""
+    target = preprod if instance else server
+    assert run(*instance, "compose", *args, server=target) == 0
+    ((command, image),) = target.passthrough_calls
+    assert command[-len(args) :] == args
+    assert image == fildeau.image_ref(fildeau.NO_VERSION_DIGEST)
 
 
 # --- Options avant la sous-commande (revue de sécurité du lot T4) ---------------------------

@@ -44,6 +44,9 @@ MAX_QUERIES = 16
 # nombre ; à la semaine et à l'accueil du technicien, trois de plus (horaires, jours fériés et
 # fermetures) seulement s'il a une étape ces jours-là.
 MAX_QUERIES_WITH_SITES = MAX_QUERIES + 2 + 3
+# Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, huit de plus pour
+# le compteur « Heures du jour » : la journée comptée, lue en neuf requêtes au lieu d'une.
+HOME_HOURS_QUERIES = 8
 # Lot F8 (spec 016, T031) : une de plus à la fiche, les documents rangés de l'intervention, de
 # son lieu et de son immeuble, en une lecture quel que soit leur nombre
 # (tests/documents/test_boxes.py::test_the_worker_tiles_are_read_in_one_query).
@@ -935,4 +938,4 @@ def test_screens_with_worksites_read_a_fixed_number_of_queries(
         for n in range(1, 5):
             busy(n)
         assert _queries(field, url) == one
-    assert one <= MAX_QUERIES_WITH_SITES
+    assert one <= MAX_QUERIES_WITH_SITES + (HOME_HOURS_QUERIES if name == "home" else 0)

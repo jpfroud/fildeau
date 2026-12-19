@@ -10,6 +10,7 @@ from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Mod
 from django.db.models.lookups import Exact
+from django.utils import timezone
 
 from apps.interventions.models import ABSENCE_PERIODS
 
@@ -263,3 +264,76 @@ class LeaveRequest(models.Model):
     @property
     def is_accepted(self) -> bool:
         return self.status == LeaveStatus.ACCEPTED
+
+
+# Jours de travail (lot F6, spec 015, D-268) : les sept jours, du lundi au dimanche.
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+HALF_DAY_FIELDS = tuple(
+    f"{weekday}_{part}" for weekday in WEEKDAYS for part in ("morning", "afternoon")
+)
+
+
+class WorkSchedule(models.Model):
+    """Jours de travail d'une personne à partir d'une date (temps partiels, FR-030, D-268).
+
+    Le réglage d'un jour est la ligne de plus grand ``valid_from`` jusqu'à ce jour ; sans
+    ligne, toutes les demi-journées. Une même date se met à jour (l'ancienne valeur au
+    journal) ; une autre date crée une ligne : l'historique reste. Une demi-journée cochée un
+    jour où l'entreprise n'a pas de plage ne compte pas (horaires de l'entreprise).
+    """
+
+    employee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="personne",
+        on_delete=models.PROTECT,
+        related_name="work_schedules",
+    )
+    valid_from = models.DateField("à partir du")
+    monday_morning = models.BooleanField("lundi matin", default=True)
+    monday_afternoon = models.BooleanField("lundi après-midi", default=True)
+    tuesday_morning = models.BooleanField("mardi matin", default=True)
+    tuesday_afternoon = models.BooleanField("mardi après-midi", default=True)
+    wednesday_morning = models.BooleanField("mercredi matin", default=True)
+    wednesday_afternoon = models.BooleanField("mercredi après-midi", default=True)
+    thursday_morning = models.BooleanField("jeudi matin", default=True)
+    thursday_afternoon = models.BooleanField("jeudi après-midi", default=True)
+    friday_morning = models.BooleanField("vendredi matin", default=True)
+    friday_afternoon = models.BooleanField("vendredi après-midi", default=True)
+    saturday_morning = models.BooleanField("samedi matin", default=True)
+    saturday_afternoon = models.BooleanField("samedi après-midi", default=True)
+    sunday_morning = models.BooleanField("dimanche matin", default=True)
+    sunday_afternoon = models.BooleanField("dimanche après-midi", default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="saisi par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("saisi le", default=timezone.now)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="modifié par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    updated_at = models.DateTimeField("modifié le", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "jours de travail"
+        verbose_name_plural = "jours de travail"
+        ordering = ["employee", "-valid_from"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "valid_from"], name="staff_workschedule_one_per_date"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"jours de travail {self.pk}"
+
+    def half_days(self, weekday: int) -> tuple[bool, bool]:
+        """Matin et après-midi travaillés ce jour de la semaine (0 pour lundi)."""
+        name = WEEKDAYS[weekday]
+        return getattr(self, f"{name}_morning"), getattr(self, f"{name}_afternoon")

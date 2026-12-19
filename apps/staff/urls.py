@@ -17,6 +17,7 @@ urlpatterns = [
     path("employes/<int:pk>/conges/droit/", views.entitlement, name="entitlement"),
     path("employes/<int:pk>/conges/ajouter/", views.leave_add, name="leave_add"),
     path("employes/<int:pk>/absences/", views.employee_absences, name="employee_absences"),
+    path("employes/<int:pk>/jours-de-travail/", views.schedule, name="schedule"),
     path("conges/", views.leave_overview, name="leave"),
     path("conges/<int:leave_id>/accepter/", views.leave_accept, name="leave_accept"),
     path("conges/<int:leave_id>/refuser/", views.leave_refuse, name="leave_refuse"),

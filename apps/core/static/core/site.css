@@ -1491,7 +1491,12 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   .person--sub .sub-meta, .person--sub .status { grid-column: 2; }
   .person--sub .status, .sub-meta { white-space: normal; }
 }
+/* Fiche d'un sous-traitant (FR-030) : la pastille de l'accès passe sous le nom quand la ligne
+   manque de place, et un nom ou un chantier sans coupure possible revient à la ligne. */
+.sub-card .job-title { flex-wrap: wrap; }
+.sub-card .job-title h2 { flex: 1 1 8rem; overflow-wrap: anywhere; }
 .sub-steps { display: grid; gap: 0.6rem; margin: 0.3rem 0 0; padding: 0; list-style: none; }
+.sub-steps li { min-width: 0; overflow-wrap: anywhere; }
 .sub-step-dates { display: block; color: #d4e0e9; font-size: 0.875rem; }
 .sub-company { margin-top: 1.5rem; }
 
@@ -2197,6 +2202,8 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 .profile-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .profile-name { margin: 0; font-size: 1.25rem; }
 .profile-head .hint { margin: 0.15rem 0 0; }
+/* Nom et entreprise sans coupure possible (lot F11, FR-030) : retour à la ligne dans la colonne. */
+.profile-head > div { min-width: 0; overflow-wrap: anywhere; }
 .profile-logout { margin: 0.5rem 0 0; }
 
 /* ---------------------------------------------------------------------------------------- */

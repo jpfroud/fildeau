@@ -1,7 +1,7 @@
 """Pages des véhicules (lot F12, spec 019, US2, FR-013 à FR-018, contracts/routes.md). Un lundi
 fixe ; données fictives seulement."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.fleet import services
-from apps.fleet.models import Vehicle
+from apps.fleet.models import FleetSettings, Vehicle
 
 pytestmark = pytest.mark.django_db
 
@@ -216,3 +216,13 @@ def test_an_unknown_vehicle_is_not_found(login_client, bureau):
         assert client.get(reverse(name, args=[999])).status_code == 404
     for name in ("fleet:vehicle_retire", "fleet:vehicle_restore"):
         assert client.post(reverse(name, args=[999])).status_code == 404
+
+
+def test_the_direction_is_warned_when_the_deadline_check_is_late(login_client, direction, bureau):
+    """research.md R8 : lundi 9 h, aucun contrôle réussi depuis plus de 26 heures ; la Direction
+    seule le voit, et plus du tout quand le contrôle est à jour."""
+    warning = "n'ont pas été contrôlées depuis plus de 26 heures"
+    assert warning in _page(login_client(direction))
+    assert warning not in _page(login_client(bureau))
+    FleetSettings.objects.create(pk=1, deadlines_checked_at=timezone.now() - timedelta(hours=25))
+    assert warning not in _page(login_client(direction))

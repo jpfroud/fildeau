@@ -174,6 +174,8 @@ def vehicles(request):
             "rows": rows,
             "retired": False,
             "direction": _direction(request),
+            # Contrôle des échéances en panne (research.md R8) : la Direction le voit ici.
+            "check_late": _direction(request) and deadlines.check_is_late(timezone.now()),
             "tiles": {
                 "fleet": len(rows),
                 "soon": stages.count(Stage.SOON),

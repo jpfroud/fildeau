@@ -60,6 +60,10 @@ class Kind(models.TextChoices):
     # seuil par article, pour la Direction.
     STOCK_TAKEN = "stock_taken", "Prise au dépôt"
     STOCK_LOW = "stock_low", "Stock à racheter"
+    # Géolocalisation (lot F12, D-312) : une ligne par alerte d'échéance d'un véhicule, pour la
+    # Direction.
+    VEHICLE_SOON = "vehicle_soon", "Échéance proche"
+    VEHICLE_OVERDUE = "vehicle_overdue", "Échéance dépassée"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -77,6 +81,7 @@ TO_HOURS_REVIEW = "hours_review"  # demandes de correction des heures, pour la D
 TO_MY_HOURS = "my_hours"  # « Mes heures », si la personne intervient encore (lot F6)
 TO_STOCK_MOVEMENTS = "stock_movements"  # mouvements du dépôt, pour le bureau (spec 017)
 TO_STOCK_ARTICLE = "stock_article"  # fiche de l'article, pour le bureau, s'il existe encore
+TO_VEHICLE = "vehicle"  # fiche du véhicule, pour le bureau et la Direction (lot F12)
 
 
 @dataclass(frozen=True)
@@ -167,6 +172,10 @@ KINDS = {
     # libellé seulement.
     Kind.STOCK_TAKEN: KindInfo("{facts}", "Prise au dépôt", TO_STOCK_MOVEMENTS),
     Kind.STOCK_LOW: KindInfo("{facts}", "Stock à racheter", TO_STOCK_ARTICLE),
+    # Géolocalisation (lot F12, FR-022) : à la cloche, le texte composé par ``fleet`` (seuil, nom,
+    # plaque, échéance et date) ; vers l'appareil, le libellé seulement, aucun nom.
+    Kind.VEHICLE_SOON: KindInfo("{facts}", "Échéance proche d'un véhicule", TO_VEHICLE),
+    Kind.VEHICLE_OVERDUE: KindInfo("{facts}", "Échéance dépassée d'un véhicule", TO_VEHICLE),
 }
 # Types regroupés en une ligne non lue par personne (nombre + 1) : chaque élément alerte
 # l'appareil, étiquette ``fildeau-<id>-<nombre>`` (spec 012, research.md R4 ; spec 017, revue R5).
@@ -257,6 +266,16 @@ class Notification(models.Model):
     stock_article = models.ForeignKey(
         "stock.Article",
         verbose_name="article du dépôt",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    # Géolocalisation (lot F12) : le véhicule d'une alerte d'échéance, ouvert depuis la cloche ;
+    # nommé par sa chaîne, sans import (tests/test_boundaries.py).
+    vehicle = models.ForeignKey(
+        "fleet.Vehicle",
+        verbose_name="véhicule",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,

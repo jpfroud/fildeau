@@ -212,8 +212,9 @@ class Position(models.Model):
 
 class FleetSettings(models.Model):
     """Réglage de la rubrique : une seule ligne (identifiant 1), créée au premier geste de la
-    Direction, jamais à la lecture. La réception des positions exige la date de l'information
-    écrite des employés et la confirmation du règlement (D-311)."""
+    Direction ou au premier contrôle des échéances, jamais à la lecture. La réception des
+    positions exige la date de l'information écrite des employés et la confirmation du règlement
+    (D-311)."""
 
     reception_on = models.BooleanField("réception des positions activée", default=False)
     informed_on = models.DateField("information écrite des employés le", null=True, blank=True)

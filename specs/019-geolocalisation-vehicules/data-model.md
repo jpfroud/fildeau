@@ -75,7 +75,7 @@ Contrainte : une seule ligne (`pk = 1`), créée au premier geste ; contrainte �
 
 - Types nouveaux : `vehicle_soon` (« Échéance proche ») et `vehicle_overdue` (« Échéance dépassée »), cible « fiche du véhicule » pour qui a encore le droit de l'ouvrir.
 - Colonne nouvelle : `vehicle` (FK `fleet.Vehicle`, facultative, `SET_NULL`).
-- Texte de la cloche : « Échéance proche : Fourgon 1 (GE 123456), expertise le 15.01.2027 » ; vers l'appareil : « Véhicule : échéance proche » (aucun nom).
+- Texte de la cloche : « Échéance proche : Fourgon 1 (GE 123456), expertise le 15.01.2027 » ; vers l'appareil : « Échéance proche d'un véhicule » ou « Échéance dépassée d'un véhicule » (aucun nom ; sans deux-points, règle des textes vers l'appareil de la spec 004, FR-006).
 
 ## Journal (`AuditEntry`, existant)
 

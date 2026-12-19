@@ -539,6 +539,8 @@ def test_notifications_read_the_fleet_only_through_its_door():
     revue D4) : ni les modèles, ni les services, ni les vues de ``fleet``."""
     found = _read_by_notifications("apps.fleet")
     assert {name for _, name in found} <= set(FLEET_DOORS), found
+    # Le test ne passe pas à vide : les alertes des échéances passent bien par cette porte.
+    assert ("notifications/fleet.py", "apps.fleet.deadlines") in found
 
 
 def test_notifications_read_the_stock_only_through_its_door():

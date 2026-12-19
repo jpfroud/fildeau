@@ -20,6 +20,7 @@
       <p>Aucun véhicule retiré du parc.</p>
     {% endif %}
   {% else %}
+    {% if check_late %}<div class="notice" role="status"><p>Les échéances n'ont pas été contrôlées depuis plus de 26 heures : les alertes ne partent peut-être plus. Signalez-le à la personne qui s'occupe du serveur.</p></div>{% endif %}
     <section aria-labelledby="resume-vehicules">
       <h2 id="resume-vehicules" class="visually-hidden">Résumé du parc</h2>
       <ul class="summary vehicle-tiles">

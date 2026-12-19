@@ -43,6 +43,16 @@ STALE_FORM = "Cet envoi a déjà servi : rechargez la page, puis renvoyez votre 
 NOT_ACTIVE_ACCOUNT = "Seuls les comptes actifs peuvent être ajoutés."
 NOT_A_MEMBER = "Cette personne n'est plus membre du groupe."
 ARCHIVED = "Ce groupe est archivé : on ne peut plus y écrire."
+# Sous-traitants (lot F11, FR-028) : les étapes d'un chantier décident de leur place dans son
+# groupe ; aucun geste à la main ne les ajoute ni ne les retire.
+SUBCONTRACTOR_BY_STEPS = (
+    "Un sous-traitant rejoint le groupe de ses chantiers par les étapes : "
+    "ajoutez-le à l'équipe d'une étape du chantier."
+)
+SUBCONTRACTOR_LEAVES_BY_STEPS = (
+    "Un sous-traitant quitte le groupe de ses chantiers par les étapes : "
+    "retirez-le de l'équipe de ses étapes."
+)
 # Conversation ouverte et utilisée : pas de notification pendant 30 s (research.md R3).
 PRESENCE = timedelta(seconds=30)
 # Nouveaux messages rendus par un rafraîchissement ; au-delà, le suivant part aussitôt.
@@ -249,6 +259,11 @@ def _add(group, user, actor) -> Membership:
     return membership
 
 
+def _refuse_subcontractors(users) -> None:
+    if any(user.is_subcontractor for user in users):
+        raise ValidationError(SUBCONTRACTOR_BY_STEPS)
+
+
 # Groupes et membres (US1, US5) ----------------------------------------------------------------
 
 
@@ -258,6 +273,7 @@ def create_group(*, actor, name, members=()) -> Group:
     prévenu (« Ajout à un groupe », FR-017)."""
     if not actor.allows("office"):
         raise PermissionDenied
+    _refuse_subcontractors(members)
     name = clean_name(name)
     if _name_taken(name):
         raise ValidationError(NAME_TAKEN)
@@ -297,6 +313,7 @@ def add_members(group, *, actor, users) -> list[Membership]:
     group = _lock(group)
     _require_active(group)
     _require_manager(actor, group)
+    _refuse_subcontractors(users)
     present = set(Membership.objects.filter(group=group).values_list("user_id", flat=True))
     added = []
     for user in {user.pk: user for user in users}.values():
@@ -313,6 +330,8 @@ def remove_member(group, *, actor, user) -> None:
     group = _lock(group)
     _require_active(group)
     _require_manager(actor, group)
+    if user.is_subcontractor:
+        raise ValidationError(SUBCONTRACTOR_LEAVES_BY_STEPS)
     deleted, _ = Membership.objects.filter(group=group, user=user).delete()
     if not deleted:
         raise ValidationError(NOT_A_MEMBER)
@@ -363,6 +382,56 @@ def reactivate(group, *, actor) -> None:
     _named(lambda: group.save(update_fields=["archived_at", "archived_by"]))
     _event(group, actor, Event.REACTIVATED)
     _journal("chat.reactivate", actor=actor, group=group)
+
+
+# Groupes liés à un chantier (lot F11, R6, D-308) ----------------------------------------------
+#
+# Appelés seulement par la réconciliation des sous-traitants (tests/test_boundaries.py), avec
+# les lignes d'information, le journal et les notifications habituels, mais sans les contrôles
+# « gère le groupe » ni « groupe actif » : un retrait d'équipe retire le sous-traitant tout de
+# suite, même d'un groupe archivé (cloisonnement, TM-074).
+
+
+@transaction.atomic
+def linked_create(*, actor, name, members=()) -> Group:
+    """Groupe d'un chantier : la personne qui a agi en est membre, comme pour toute création ;
+    les autres membres (comptes actifs) sont ajoutés et prévenus. Un nom déjà pris lève
+    l'erreur de la base dans ce point de sauvegarde : l'appelant essaie le suivant."""
+    group = Group.objects.create(name=clean_name(name), created_by=actor)
+    line = _event(group, actor, Event.CREATED)
+    Membership.objects.create(group=group, user=actor, last_read_id=line.id)
+    _journal("chat.create", actor=actor, group=group)
+    for user in {user.pk: user for user in members if user.pk != actor.pk}.values():
+        if user.is_active:
+            _add(group, user, actor)
+    Membership.objects.filter(group=group, user=actor).update(
+        last_read_id=group.messages.order_by("-id").values_list("id", flat=True).first()
+    )
+    return group
+
+
+@transaction.atomic
+def linked_add(group, *, actor, users) -> list[Membership]:
+    """Membres ajoutés à un groupe lié, archivé ou non ; déjà membre ou désactivé : rien."""
+    group = _lock(group)
+    present = set(Membership.objects.filter(group=group).values_list("user_id", flat=True))
+    return [
+        _add(group, user, actor)
+        for user in {user.pk: user for user in users}.values()
+        if user.pk not in present and user.is_active
+    ]
+
+
+@transaction.atomic
+def linked_remove(group, *, actor, user) -> bool:
+    """Membre retiré d'un groupe lié, archivé ou non ; rend False s'il n'en était pas membre."""
+    group = _lock(group)
+    deleted, _ = Membership.objects.filter(group=group, user=user).delete()
+    if not deleted:
+        return False
+    _event(group, actor, Event.REMOVED, subject=user)
+    _journal("chat.member_remove", actor=actor, group=group, field="member", value=user.pk)
+    return True
 
 
 # Messages (US2, US4) -------------------------------------------------------------------------

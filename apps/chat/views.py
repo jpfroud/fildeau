@@ -121,7 +121,7 @@ def create(request):
 def _members_page(request, group, membership, *, status=200, **forms):
     manager = can_manage(request.user, membership) and group.is_active
     memberships = list(
-        group.memberships.select_related("user", "added_by").order_by("added_at", "id")
+        group.memberships.select_related("user__company", "added_by").order_by("added_at", "id")
     )
     context = {
         "group": group,

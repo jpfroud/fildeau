@@ -16,8 +16,16 @@ class SubcontractorsConfig(AppConfig):
 
     def ready(self):
         from apps.directory import history
+        from apps.worksites import signals as worksite_signals
 
-        from . import boxes
+        from . import boxes, groups
 
         # Bloc « Sous-traitants » de la fiche d'une entreprise du Répertoire (FR-006).
         history.register_company(boxes.company_subcontractors)
+        # Groupe du chantier (R6, D-308) : il suit les étapes ; la fin annoncée s'y écrit.
+        worksite_signals.team_changed.connect(
+            groups.on_team_changed, dispatch_uid="subcontractors.groups.team_changed"
+        )
+        worksite_signals.end_announced.connect(
+            groups.on_end_announced, dispatch_uid="subcontractors.groups.end_announced"
+        )

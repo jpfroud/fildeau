@@ -568,3 +568,18 @@ def test_timesheets_read_the_exports_only_through_the_spreadsheet():
     assert {name for _, name in found} <= set(EXPORT_DOORS), found
     others = sorted(set(FORBIDDEN) - TOP - {"exports", "timesheets"})
     assert all("apps.exports" in FORBIDDEN[app] for app in others)
+
+
+def test_only_the_subcontractors_call_the_linked_group_services():
+    """Les groupes liés à un chantier (lot F11, R6) s'écrivent sans les contrôles « gère le
+    groupe » ni « groupe actif » : seuls les sous-traitants (réconciliation) les appellent."""
+    callers = sorted(
+        path.relative_to(APPS).as_posix()
+        for path in APPS.rglob("*.py")
+        if re.search(r"\blinked_(create|add|remove)\(", path.read_text(encoding="utf-8"))
+    )
+    assert all(
+        name == "chat/services.py" or name.startswith("subcontractors/") for name in callers
+    ), callers
+    # Le test ne passe pas à vide : la réconciliation des groupes les appelle bien.
+    assert "subcontractors/groups.py" in callers

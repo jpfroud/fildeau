@@ -652,6 +652,12 @@ def plural(count: int, word: str) -> str:
     return f"{count} {word}{'s' if abs(count) > 1 else ''}"
 
 
+def domain_names(value: str) -> list[str]:
+    """Noms du site dans FILDEAU_DOMAIN, séparés par des virgules ou des espaces comme les
+    adresses d'un site Caddy ; la surveillance sonde le premier (revue R10, spec 013)."""
+    return [name for name in re.split(r"[\s,]+", value.strip()) if name]
+
+
 def alert_body(lines: Sequence[str], trial: bool = False) -> str:
     """Corps du signal d'alerte, en français : ni nom du serveur, ni adresse, ni donnée."""
     return (
@@ -1829,17 +1835,47 @@ class Ops:
         return self.memory.disk_alert, f"{measure} (alerte dès {int(DISK_ALERT)} %)."
 
     def check_certificate(self, domain: str, trial: bool) -> tuple[bool, str] | None:
-        expiry = self.system.certificate_expiry(domain) if domain else None
-        if expiry is None:
+        """Certificat de chaque nom du site (revue R10). Un seul nom : « du site ». Plusieurs :
+        chaque nom désigné par son rang dans FILDEAU_DOMAIN, jamais par le nom lui-même (le
+        signal part chez le service d'alerte) ; un certificat illisible est un défaut quand un
+        autre se lit, la sonde ne visant que le premier nom. Aucun lisible : mesure impossible.
+        """
+        names = domain_names(domain)
+        expiries = [self.system.certificate_expiry(name) for name in names]
+        if all(expiry is None for expiry in expiries):
             return None
-        left = expiry - self.system.epoch()
-        measure = f"Certificat du site valable encore {plural(int(left // 86400), 'jour')}"
+        now = self.system.epoch()
+        if len(names) == 1:
+            left = expiries[0] - now
+            measure = f"Certificat du site valable encore {plural(int(left // 86400), 'jour')}"
+            if trial:
+                return True, f"{measure} (seuil d'essai : toujours)."
+            return left < CERTIFICATE_DAYS * 86400, (
+                f"{measure} (alerte sous {CERTIFICATE_DAYS} jours) : le renouvellement "
+                "automatique ne se fait plus."
+            )
+        measures: list[str] = []
+        faults: list[str] = []
+        for rank, expiry in enumerate(expiries, 1):
+            name = f"Certificat du nom {rank} du site (FILDEAU_DOMAIN)"
+            if expiry is None:
+                measures.append(f"nom {rank} illisible")
+                faults.append(f"{name} illisible : ce nom ne répond pas en HTTPS.")
+                continue
+            left = expiry - now
+            days = plural(int(left // 86400), "jour")
+            measures.append(f"nom {rank} valable encore {days}")
+            if left < CERTIFICATE_DAYS * 86400:
+                faults.append(
+                    f"{name} valable encore {days} (alerte sous {CERTIFICATE_DAYS} jours) : "
+                    "le renouvellement automatique ne se fait plus."
+                )
         if trial:
-            return True, f"{measure} (seuil d'essai : toujours)."
-        return left < CERTIFICATE_DAYS * 86400, (
-            f"{measure} (alerte sous {CERTIFICATE_DAYS} jours) : le renouvellement automatique "
-            "ne se fait plus."
-        )
+            return True, (
+                f"Certificats du site (FILDEAU_DOMAIN) : {', '.join(measures)} "
+                "(seuil d'essai : toujours)."
+            )
+        return bool(faults), " ".join(faults)
 
     def check_errors(self, trial: bool) -> tuple[bool, str] | None:
         """Erreurs du serveur des 5 dernières minutes, comptées dans le journal de app et
@@ -2036,7 +2072,8 @@ class Ops:
         if not url.startswith("https://"):
             return "off"
         domain = self.server_settings().get("FILDEAU_DOMAIN", "")
-        if not domain or not self.system.probe(f"https://{domain}/healthz"):
+        names = domain_names(domain)
+        if not names or not self.system.probe(f"https://{names[0]}/healthz"):
             # Pas de signal : le service externe alerte après 5 minutes sans signal.
             return "down"
         lines = self.alert_lines(domain)

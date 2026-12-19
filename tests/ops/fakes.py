@@ -214,6 +214,8 @@ class FakeServer:
         self.accepts = True
         self.wall = NOW
         self.certificate_end: float | None = NOW + 60 * DAY
+        # Fin du certificat d'un nom en particulier (domaine à plusieurs noms) ; sinon la même.
+        self.certificate_ends: dict[str, float | None] = {}
         self.certificate_hosts: list[str] = []
         self.disks: dict[str, tuple[int, float] | None] = {
             str(root): (1, 40.0), "/var/lib/docker": (1, 40.0), "/": (1, 40.0),
@@ -280,7 +282,7 @@ class FakeServer:
 
     def certificate_expiry(self, host: str, port: int = 443, cafile=None) -> float | None:
         self.certificate_hosts.append(host)
-        return self.certificate_end
+        return self.certificate_ends.get(host, self.certificate_end)
 
     def disk_usage(self, path: str) -> tuple[int, float] | None:
         return self.disks.get(path)

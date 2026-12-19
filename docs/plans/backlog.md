@@ -48,7 +48,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-20 Heure précise, journée ou demi-journée | [F14] | Fait (L2) | — |
 | B-21 Un ou plusieurs ouvriers | [JP] [F20] [F84] [E] | Fait (L2) | — |
 | B-22 Accueil du bureau : résumé en haut, planning en dessous | [F13] | En partie (L2) : look en cours, puis un bloc par lot | look, F2, F5, F8 |
-| B-23 Notification des changements importants | [F56] | À faire | F2 |
+| B-23 Notification des changements importants | [F56] | Fait (F2) | F2 |
 | B-30 L'ouvrier retrouve ses interventions (adresse, appel, documents) | [JP] [E] | Fait (L3) | — |
 | B-31 Heures simples, rapport commun, heures de chacun | [JP] [F22] [F84] [E] | Fait (L3) | — |
 | B-32 Chronomètre en plus de la durée prévue, dépassement, chronomètre commun | [F18] [F78]–[F88] [E] | En partie (L3 : Démarrer / Terminer) | F6 |
@@ -60,8 +60,8 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-38 Très simple, peu de clics | [F164] [F214] [E] | Exigence de chaque lot | tous |
 | B-40 8 h par jour, pause fixe, heures supplémentaires, validation hebdomadaire | [F62]–[F92] [E] | À faire ; horaires de l'entreprise faits (002) | F6 |
 | B-41 Une urgence remplace les heures de chantier | [F58] [F74] | À faire | F6 |
-| B-42 Circuit d'urgence, « J'ai pris connaissance » | [F52] [F54] [E] | À faire ; indicateur d'urgence fait (B-80) | F2 |
-| B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des décisions avec F2 | F4 |
+| B-42 Circuit d'urgence, « J'ai pris connaissance » | [F52] [F54] [E] | Fait (F2) ; indicateur d'urgence fait (B-80) | F2 |
+| B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des demandes et des décisions : fait (F2) | F4 |
 | B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | À faire | F5, F7 |
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
 | B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures avec F6, documents plus tard | F4 |
@@ -83,7 +83,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-77 Rien n'est supprimé | [E] | Fait (V1) ; règle de chaque lot | tous |
 | B-78 Intervention sans bon, bon rattaché plus tard | [E] | Fait (L1) ; rattachement depuis la boîte des bons ; tableau de suivi | F3, F15 |
 | B-79 Vue de suivi globale du bureau | [E] | Fait (L5) ; suivi des chantiers | F5, F15 |
-| B-80 Priorité normale ou urgente | [E] | Fait (L1) ; circuit d'urgence : B-42 | F2 |
+| B-80 Priorité normale ou urgente | [E] | Fait (L1) ; circuit d'urgence : B-42, fait (F2) | F2 |
 | B-81 Documents rangés par lieu ou chantier, recherche | [E] | En partie (pièces jointes d'une intervention) | F8 |
 
 Compléments relevés hors de la liste B-xx :
@@ -182,6 +182,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `deploy/`, `scripts/`, `.github/workflows/`, `docs/operations/` ; aucune application Django.
 - En parallèle : le look maintenant, puis tout lot fonctionnel ; jamais avec T4 (mêmes fichiers).
 - Suite venue de F4 (R21) : signaler l'échec de la purge de la nuit (`purge_expired`, lancée avant la sauvegarde avec `ExecStartPre=-` : un échec ne se voit aujourd'hui que dans le journal du service).
+- Suite venue de F2 (R21 de la spécification 004) : signaler une relève des bons qui échoue à chaque passage (`fildeau intake-fetch`), comme le motif « notifications » de F2 (heure du dernier passage réussi notée, alerte après 10 minutes).
 - JP : accord pour créer la tâche planifiée mensuelle, dans le cloud de Claude (D-126 ; même consigne sur son poste en secours).
 - État (18.12.2026) : livré par la PR du lot (spécification 006, D-120 à D-126) ; motifs essayés sur le serveur et acceptés ; bilan d'essai écrit sur le Drive. Reste : étape `files` après la fusion, CodeQL dans le gate après une PR de Dependabot, tâche mensuelle avec l'accord de JP (« Suites » de la spécification).
 
@@ -225,6 +226,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `notifications` (migrations ; l'envoi d'urgence y vit aussi, pour ne pas migrer `interventions` en même temps que F1), crochets dans la planification et l'annulation (`apps/interventions`), en-tête (`base.html` : cloche), fichier de service des notifications à la racine du site, tâche périodique du serveur (alerte et effacement).
 - En parallèle : F3, F4, T4.
 - JP : rien (les clés des notifications sont créées sur le serveur) ; vrais téléphones au premier usage.
+- État (19.12.2026) : livré par la PR du lot (spécification 004, D-210 à D-219) : cloche avec pastille et liste des notifications, notifications web par appareil (page « Appareils » du profil, notification d'essai), changements importants du planning, demandes et décisions de congé (point d'appel de F4, D-188), urgences à un intervenant ou proposées à l'équipe (« Je la prends » : une seule prise, même à vingt en même temps), alerte au bureau après le délai réglé par la Direction, état au tableau de bord, au planning et sur la fiche, effacement après 90 jours. Planches côte à côte avec les maquettes hors du dépôt. Reste : l'étape `files` puis `fildeau push-setup` sur le serveur (runbook, « Notifications et urgences ») ; essais sur de vrais téléphones au premier usage ; suite R20 : changement d'abonnement par le navigateur (`pushsubscriptionchange`), si des appareils deviennent muets ; la notification au bureau à l'arrivée d'un bon (suite de F3) n'est pas dans la spécification 004 : un type de notification et un appel, quand F3 la reprendra.
 
 ### F3 — Bons régie et demandes reçues
 

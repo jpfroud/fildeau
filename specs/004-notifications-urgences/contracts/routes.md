@@ -7,7 +7,7 @@ Pages rendues par le serveur sous la CSP stricte ; seule l'activation d'un appar
 | Méthode | Adresse | Nom | Droit | Rôle |
 |---|---|---|---|---|
 | GET | `/notifications/` | `notifications:list` | connecté | liste des siennes, plus récentes d'abord, 50 par page (`?page=`) ; remplace la page « bientôt » à la même adresse (D-144) |
-| GET | `/notifications/pastille/` | `notifications:bell` | connecté | JSON `{"unread": n}`, relu toutes les 60 s par `bell.js` (`fetch` sans suivre de redirection, R7) ; `Cache-Control: no-store` ; anonyme : redirection vers la connexion, gardée par le script comme un échec |
+| GET | `/notifications/pastille/` | `notifications:bell` | connecté | JSON `{"unread": n, "badge": "3" ou "9+", "spoken": "3 notifications non lues"}` (nombre, texte du point rouge et texte caché, calculés par le serveur comme dans `base.html`), relu toutes les 60 s par `bell.js` (`fetch` sans suivre de redirection, R7) ; `Cache-Control: no-store` ; anonyme : redirection vers la connexion, gardée par le script comme un échec |
 | GET | `/notifications/<id>/` | `notifications:open` | connecté, destinataire | marque lue, puis redirige vers la page liée si la personne y a encore accès, sinon affiche la notification sans lien (FR-003, FR-013) ; 404 pour la notification d'un autre |
 | POST | `/notifications/tout-lu/` | `notifications:read_all` | connecté | « Tout marquer comme lu » |
 

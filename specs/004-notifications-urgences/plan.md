@@ -57,7 +57,7 @@ Une nouvelle application Django `notifications` porte la cloche (notifications d
 ### Notifications et pastille (D-216)
 
 - `apps/notifications/services.py` est le seul module qui crée des notifications : `notify(recipients, kind, *, intervention=None, dispatch=None, leave=None, facts=None, actor)` écarte l'auteur (FR-009) et les comptes inactifs, compose le texte de la cloche à partir de la table `KINDS` de `models.py` (pour chaque type : libellé de la cloche, texte de l'appareil, règle du lien ; une seule table pour les deux textes), crée les lignes dans sa propre transaction (aussi quand il est appelé après une validation, comme pour les congés) et programme l'envoi aux appareils après la validation (`transaction.on_commit` → `push.start`, R12).
-- Pastille : processeur de contexte `notifications.context_processors.bell` (`nav_unread`, compte paresseux, compte connecté seulement) ; dans `base.html`, la cloche mène à `notifications:list` et porte un point rouge avec le nombre (« 9+ ») et le texte caché « 3 notifications non lues ». `bell.js` relit le nombre (`notifications:bell`, réponse JSON `{"unread": n}`) toutes les 60 s **seulement si la page est visible**, et aussitôt quand elle redevient visible. Cette requête ne prolonge jamais la session : la vue la marque passive (`accounts.sessions.passive`) et l'intergiciel de session du projet (`apps.accounts.middleware.SessionMiddleware`, sous-classe de celui de Django, à sa place dans `MIDDLEWARE`) ne l'enregistre pas quand rien n'y a changé ; seule une vraie page compte comme une utilisation (`SESSION_SAVE_EVERY_REQUEST`, expiration après 7 jours sans utilisation, R17). Appel `fetch(…, {redirect: "manual"})` : un `XMLHttpRequest` (donc `htmx.ajax`) suit toujours une redirection (R7) ; le nombre et le texte caché changent par `textContent` ; une redirection (session expirée) ou une erreur garde l'ancienne pastille (jamais la page de connexion dans l'en-tête), la page suivante mène à la connexion.
+- Pastille : processeur de contexte `notifications.context_processors.bell` (`nav_unread`, compte paresseux, compte connecté seulement) ; dans `base.html`, la cloche mène à `notifications:list` et porte un point rouge avec le nombre (« 9+ ») et le texte caché « 3 notifications non lues ». `bell.js` relit le nombre (`notifications:bell`, réponse JSON `{"unread": n, "badge": …, "spoken": …}` : le texte du point et le texte caché viennent du serveur, comme dans `base.html`) toutes les 60 s **seulement si la page est visible**, et aussitôt quand elle redevient visible. Cette requête ne prolonge jamais la session : la vue la marque passive (`accounts.sessions.passive`) et l'intergiciel de session du projet (`apps.accounts.middleware.SessionMiddleware`, sous-classe de celui de Django, à sa place dans `MIDDLEWARE`) ne l'enregistre pas quand rien n'y a changé ; seule une vraie page compte comme une utilisation (`SESSION_SAVE_EVERY_REQUEST`, expiration après 7 jours sans utilisation, R17). Appel `fetch(…, {redirect: "manual"})` : un `XMLHttpRequest` (donc `htmx.ajax`) suit toujours une redirection (R7) ; le nombre et le texte caché changent par `textContent` ; une redirection (session expirée) ou une erreur garde l'ancienne pastille (jamais la page de connexion dans l'en-tête), la page suivante mène à la connexion.
 - Liste : 50 par page, plus récentes d'abord ; chaque ligne : type, numéro, objet (ou son remplaçant), adresse courte et heure, lus à l'affichage **seulement si la personne voit encore l'intervention** (`interventions_visible_to`, ou la fiche réduite d'une proposition ouverte) ; sinon le texte gardé, sans lien (FR-013).
 - Ouvrir (`/notifications/<id>/`) : marque lue, puis redirige vers la page liée si l'accès existe encore (fiche du bureau ou du technicien, fiche de l'urgence, page des congés), sinon affiche la notification seule. « Tout marquer comme lu » en `POST`.
 
@@ -818,7 +818,7 @@ Passe de la minute : fildeau-notifications.timer → fildeau notifications-tick 
   heure notée : state/notifications-tick ──► fildeau watch : motif « notifications » après 10 minutes (R14)
 
 Pastille : bell.js (page visible, 60 s) ─ fetch(redirect: "manual") ─► /notifications/pastille/
-  JSON {"unread": n}, requête passive : session non prolongée (R17) ; redirection ou erreur : ancienne pastille (R7)
+  JSON {"unread": n, "badge", "spoken"}, requête passive : session non prolongée (R17) ; redirection ou erreur : ancienne pastille (R7)
 ```
 Diagrammes en commentaire dans le code : `apps/notifications/urgent.py` (états d'un envoi, ordre des verrous), `apps/interventions/extensions.py` (registres et contrat de `cause`).
 
@@ -846,51 +846,51 @@ finding above. Run with Claude Code or Codex; checkbox as you ship.
 
 Hypothèse d'effort : rapports par défaut (fonctionnalité ~30x, tests ~50x, architecture ~5x).
 
-- [ ] **T1 (P1, human: ~1 j / CC: ~40min)** — interventions (planification) — Cœur commun, `mark_urgent`, `plan_urgent`, `cause`, sans changer la V1
+- [x] **T1 (P1, human: ~1 j / CC: ~40min)** — interventions (planification) — Cœur commun, `mark_urgent`, `plan_urgent`, `cause`, sans changer la V1
   - Surfaced by: Architecture n°1 et n°5 (R2, R6), Tests n°1 (R11), outside n°4 (R15)
   - Files: `apps/interventions/services.py`, `apps/interventions/billing.py`, `apps/interventions/extensions.py`, `tests/interventions/`, `tests/test_boundaries.py`
   - Verify: `pytest tests/interventions tests/test_boundaries.py -q` (assertions existantes inchangées)
-- [ ] **T2 (P1, human: ~1 j / CC: ~40min)** — notifications (urgences) — `urgent.py` seul écrivain, ordre des verrous, fermeture des interventions terminées
+- [x] **T2 (P1, human: ~1 j / CC: ~40min)** — notifications (urgences) — `urgent.py` seul écrivain, ordre des verrous, fermeture des interventions terminées
   - Surfaced by: Step 0 n°1 (R1), Architecture n°3 et n°4 (R4, R5)
   - Files: `apps/notifications/urgent.py`, `tests/notifications/test_urgent.py`, `tests/notifications/test_concurrency.py`, `tests/notifications/test_alerts.py`
   - Verify: `pytest tests/notifications -q`
-- [ ] **T3 (P1, human: ~1 j / CC: ~30min)** — notifications (envoi) — Chiffrement, suffixe d'Apple, jeton de l'heure, envoi hors de la requête
+- [x] **T3 (P1, human: ~1 j / CC: ~30min)** — notifications (envoi) — Chiffrement, suffixe d'Apple, jeton de l'heure, envoi hors de la requête
   - Surfaced by: Architecture n°2 (R3), Qualité du code n°2 (R8), outside n°1 (R12)
   - Files: `apps/notifications/webpush.py`, `apps/notifications/push.py`, `tests/notifications/test_webpush.py`, `tests/notifications/test_push.py`
   - Verify: `pytest tests/notifications/test_webpush.py tests/notifications/test_push.py -q`
-- [ ] **T4 (P1, human: ~6 h / CC: ~25min)** — notifications (navigateur) — Pastille par `fetch`, activation depuis le geste, service worker qui affiche toujours
+- [x] **T4 (P1, human: ~6 h / CC: ~25min)** — notifications (navigateur) — Pastille par `fetch`, activation depuis le geste, service worker qui affiche toujours
   - Surfaced by: Qualité du code n°1 et n°3 (R7, R9), amendement du service worker
   - Files: `apps/notifications/static/notifications/`, `apps/notifications/views.py`, `tests/e2e/test_notifications.py`
   - Verify: `pytest tests/e2e/test_notifications.py`
-- [ ] **T5 (P2, human: ~3 h / CC: ~15min)** — accounts (session) — Requête passive de la pastille
+- [x] **T5 (P2, human: ~3 h / CC: ~15min)** — accounts (session) — Requête passive de la pastille
   - Surfaced by: outside n°6 (R17)
   - Files: `apps/accounts/middleware.py`, `apps/accounts/sessions.py`, `config/settings.py`, `tests/accounts/test_passive_session.py`
   - Verify: `pytest tests/accounts -q`
-- [ ] **T6 (P1, human: ~4 h / CC: ~20min)** — deploy (clés) — `push-setup` par `exec`, `env_file`, vérification
+- [x] **T6 (P1, human: ~4 h / CC: ~20min)** — deploy (clés) — `push-setup` par `exec`, `env_file`, vérification
   - Surfaced by: Architecture n°6 (R10), outside n°5 (R16)
   - Files: `deploy/bin/fildeau.py`, `deploy/compose.yaml`, `apps/notifications/management/commands/push_keys.py`, `tests/ops/test_notifications.py`, `tests/ops/test_compose_contract.py`
   - Verify: `pytest tests/ops -q`
-- [ ] **T7 (P1, human: ~4 h / CC: ~20min)** — deploy (passe de la minute) — Passe pendant les opérations, heure notée, motif « notifications »
+- [x] **T7 (P1, human: ~4 h / CC: ~20min)** — deploy (passe de la minute) — Passe pendant les opérations, heure notée, motif « notifications »
   - Surfaced by: outside n°2 et n°3 (R13, R14)
   - Files: `deploy/bin/fildeau.py`, `deploy/systemd/fildeau-notifications.service`, `deploy/systemd/fildeau-notifications.timer`, `deploy/server/bootstrap.sh`, `tests/ops/test_notifications.py`
   - Verify: `pytest tests/ops -q`
-- [ ] **T8 (P2, human: ~2 h / CC: ~10min)** — notifications (comptes) — Récepteur de désactivation sans effet pour un compte actif
+- [x] **T8 (P2, human: ~2 h / CC: ~10min)** — notifications (comptes) — Récepteur de désactivation sans effet pour un compte actif
   - Surfaced by: outside n°8 (R19)
   - Files: `apps/notifications/apps.py`, `tests/notifications/test_alerts.py`
   - Verify: `pytest tests/notifications/test_alerts.py -q`
-- [ ] **T9 (P2, human: ~2 h / CC: ~10min)** — docs (exploitation) — Runbook « Notifications » : version de Docker Compose, retour arrière
+- [x] **T9 (P2, human: ~2 h / CC: ~10min)** — docs (exploitation) — Runbook « Notifications » : version de Docker Compose, retour arrière
   - Surfaced by: outside n°5 et n°7 (R16, R18)
   - Files: `docs/operations/runbook.md`
   - Verify: relecture
-- [ ] **T10 (P2, human: ~2 h / CC: ~10min)** — tests (performance) — Nombre de requêtes fixe (tableau de bord, planning, notifications)
+- [x] **T10 (P2, human: ~2 h / CC: ~10min)** — tests (performance) — Nombre de requêtes fixe (tableau de bord, planning, notifications)
   - Surfaced by: Performance (états des urgences en une lecture), Tests (exigence)
   - Files: `tests/notifications/test_queries.py`
   - Verify: `pytest tests/notifications/test_queries.py -q`
-- [ ] **T11 (P1, human: ~1 j / CC: ~40min)** — notifications (parcours) — Tests des règles, des droits et parcours E2E
+- [x] **T11 (P1, human: ~1 j / CC: ~40min)** — notifications (parcours) — Tests des règles, des droits et parcours E2E
   - Surfaced by: Test review (29 manques, dont 4 E2E)
   - Files: `tests/notifications/`, `tests/e2e/test_notifications.py`, `tests/test_access_inventory.py`, `tests/core/test_coming_soon.py`
   - Verify: `pytest tests/notifications -q` ; `pytest tests/e2e/test_notifications.py`
-- [ ] **T12 (P3, human: ~30min / CC: ~5min)** — docs (backlog) — Suites R20 et R21
+- [x] **T12 (P3, human: ~30min / CC: ~5min)** — docs (backlog) — Suites R20 et R21
   - Surfaced by: TODO R20, R21
   - Files: `docs/plans/backlog.md`
   - Verify: relecture
@@ -917,6 +917,23 @@ Aucune : chaque choix de cette revue a une réponse (décisions automatiques aut
 - Lake Score: 16/16 = answers picking a 10/10 option / answers scored for Completeness
 
 Suppressed findings: none.
+
+## Mise en œuvre (19.12.2026)
+
+Choix faits en construisant le lot, dans le cadre de la spécification et de cette revue :
+
+- Tests regroupés : la concurrence (`test_concurrency.py` du plan) et les alertes (`test_alerts.py`) sont dans `tests/notifications/test_urgent.py` (vingt prises simultanées ; prise et action du bureau en même temps, sans interblocage ni réponse perdue) ; le compte désactivé, dans `test_services.py` et `test_urgent.py` ; le nombre de requêtes fixe des pages (T10), dans `test_queries.py`.
+- Un compte du bureau qui intervient aussi sur le terrain reçoit la carte réduite d'une urgence qui lui est envoyée ou proposée, et peut la prendre, comme un technicien.
+- « Je la prends » après une autre prise : « Déjà prise par Tom T. » (`urgent.taken_by`, un seul point après l'initiale). Une demande changée entre l'ouverture du formulaire d'envoi et l'envoi : rien n'est envoyé, message `STALE_DISPATCH` (même contrôle de version que la V1).
+- Passe de la minute : aussi pendant une sauvegarde, une mise en ligne ou un retour arrière (R13), remise seulement pendant la page de maintenance ; heure de la dernière passe réussie notée pour le motif « notifications ».
+- `fildeau push-setup` : paire créée par `compose exec` dans l'application en service (R10), fichier relu par un nouveau conteneur de l'application ; si ce contrôle échoue, le fichier est retiré et la commande rend le code 12. Docker Compose 2.24 ou plus récent est exigé (`env_file` facultatif) : `bootstrap.sh` refuse avant toute installation.
+- Écrans, après les planches côte à côte : pastille du tableau de bord qui porte l'état court de l'urgence (« Sans réponse », « Prise »…), texte complet pour les lecteurs d'écran ; au planning du jour, état court avec le texte complet en info-bulle (la ligne débordait à 1024 et 1280 px) ; encadré compact « Urgences à traiter » sur l'accueil du téléphone ; titre court « Envoyer en urgence » (il tient dans la barre du haut dès 1024 px) ; « Tout marquer comme lu » au-dessus de la liste, comme « Ajouter un employé » (s1-16).
+- Correctif du service worker, trouvé par le parcours E2E du protocole de Chromium : un message illisible, `null` ou sans lien valable ouvrait « /undefined » ; il ouvre désormais la liste des notifications, avec le texte par défaut.
+- Revue de sécurité dédiée et revue `/gstack-review` du diff : quatre corrections, chacune avec son test de régression.
+  - Fiche réduite (`views_urgent.card`) : le détail ne se lit que pour une proposition encore ouverte, ou pour l'urgence ouverte de la personne qui l'a reçue ou prise tant que l'intervention est à elle au planning (`interventions_assigned_to`). Avant, celui qui avait pris une urgence d'équipe la lisait encore après qu'elle lui avait été retirée, annulée ou remplacée (`tests/notifications/test_views.py`).
+  - « Rouverte » (`planning.changes`) : seulement un retour au planning (statut hors de `PLANNABLE` vers `PLANNABLE`). Avant, « Facturée » et « Non facturable » envoyaient « Intervention rouverte » au technicien (`tests/notifications/test_planning.py`).
+  - Pastille : vue décorée par `sessions.passive_view`, connue comme passive dès `process_view` ; le rappel du jour de la double authentification attend une vraie page. Avant, il écrivait dans la session, qui était prolongée une fois par jour (`tests/accounts/test_passive_session.py`).
+  - Activation d'un appareil (`devices.js`) : seuls les messages écrits pour la personne s'affichent ; une erreur du navigateur ou une page d'erreur reçue à la place du JSON laisse place au message général (`tests/e2e/test_notifications.py`, navigateur simulé).
 
 ## GSTACK REVIEW REPORT
 

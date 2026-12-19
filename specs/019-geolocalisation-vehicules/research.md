@@ -20,7 +20,7 @@ Un test épingle l'empreinte de chaque fichier copié (`tests/fleet/test_leaflet
 
 **Sous la CSP stricte** : Leaflet place ses éléments par les propriétés de style du DOM (permises par `style-src 'self'`), pas par des attributs `style` ; le drapeau de sa mention de source est un SVG à attributs `fill`. Les fenêtres et étiquettes des repères reçoivent des éléments construits avec `textContent`, jamais une chaîne HTML (aucune donnée de Fildeau interprétée comme HTML).
 
-**Revue technique (19.12.2026, D8)** : le `package.json` de l'archive npm est copié avec la bibliothèque (épinglé par le même test) ; il nomme la bibliothèque et sa version pour l'inventaire (ligne SEC-01) et pour l'analyse de l'image par Trivy, à constater au premier passage de la CI (sinon veille manuelle au runbook).
+**Revue technique (19.12.2026, D8)** : le `package.json` de l'archive npm, réduit au nom, à la version et à la licence (l'original porte 27 dépendances de construction, que l'inventaire des dépendances de GitHub prendrait pour celles de Fildeau ; relecture de la checklist, CHK037), est copié avec la bibliothèque (épinglé par le même test) ; il nomme la bibliothèque et sa version pour l'inventaire (ligne SEC-01) et pour l'analyse de l'image par Trivy, à constater au premier passage de la CI (sinon veille manuelle au runbook).
 
 ## R2 — Fond de carte : carte nationale grise de swisstopo (D-314)
 

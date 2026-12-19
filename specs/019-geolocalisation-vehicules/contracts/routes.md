@@ -21,21 +21,21 @@ Refus : personne non connectée → redirection vers la connexion (sauf `fleet:t
 
 ## Données de la carte (`fleet:map_data`)
 
-Réponse JSON, `Cache-Control: no-store`. Aucun nom de personne, de client, de chantier ni aucune adresse : seulement des coordonnées et les identifiants des lieux de la page (`lieu-i-<numéro>` pour une intervention, `lieu-s-<étape>` pour une étape de chantier), dont la page porte le texte.
+Réponse JSON, `Cache-Control: no-store`. Aucun nom de personne, de client, de chantier ni aucune adresse : seulement des coordonnées, l'heure des positions et les identifiants des lieux et des véhicules de la page (`lieu-i-<numéro>` pour une intervention, `lieu-s-<étape>` pour une étape de chantier, `vehicule-<numéro>` pour un véhicule), dont la page porte le texte (aucun texte saisi, TM-078).
 
 ```json
 {
   "markers": [{"lat": 46.20448, "lon": 6.14403, "places": ["lieu-i-1234", "lieu-s-56"]}],
   "unplaced": ["lieu-i-1250"],
   "waiting": 0,
-  "vehicles": [{"label": "Fourgon 1 · GE 123456", "time": "09:42", "lat": 46.2, "lon": 6.14}]
+  "vehicles": [{"id": "vehicule-7", "time": "09:42", "lat": 46.2, "lon": 6.14}]
 }
 ```
 
 - `markers` : un repère par adresse convertie (FR-004), avec les lieux qui la partagent.
 - `unplaced` : lieux dont l'adresse n'a pas pu être placée (FR-006).
 - `waiting` : adresses laissées pour l'ouverture suivante (bornes atteintes ou fournisseur en pause) ; la page redemande une seule fois après 5 s.
-- `vehicles` : présent seulement pour la Direction, quand la réception est activée et le secret posé ; dernière position du jour de chaque véhicule du parc (FR-026). Pour tout autre compte, la clé n'existe pas.
+- `vehicles` : présent seulement pour la Direction, quand la réception est activée et le secret posé ; dernière position du jour de chaque véhicule du parc (FR-026) : identifiant, heure de la mesure et coordonnées ; le nom et la plaque sont dans la liste « Véhicules (positions du jour) » de la page. Pour tout autre compte, la clé n'existe pas.
 
 ## Page de la carte (`fleet:map`)
 

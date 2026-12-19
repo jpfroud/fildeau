@@ -151,7 +151,7 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 - **Traceur qui envoie trop souvent ou un message trop gros** : refusé sans rien garder ; les autres pages de Fildeau restent disponibles.
 - **Position datée du futur ou de plus de 30 jours** : ignorée, rien n'est gardé.
 - **Positions d'un véhicule retiré du parc** : plus reçues ; celles déjà gardées s'effacent au bout de 30 jours, comme les autres.
-- **Secret retiré du serveur alors que la réception est activée** : la réception est de fait coupée (tout envoi refusé) ; la Direction voit que le secret manque.
+- **Secret retiré du serveur alors que la réception est activée** : la réception est de fait coupée (tout envoi refusé) ; la Direction voit que le secret manque. Dans ce cas comme après une coupure par la Direction, les positions déjà gardées ne sont plus montrées ; elles s'effacent au bout de 30 jours, comme les autres.
 - **Heures de l'entreprise non saisies** : heures de travail par défaut, du lundi au vendredi de 7 h à 19 h, jours fériés exclus.
 
 ## Requirements *(mandatory)*
@@ -214,8 +214,8 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 
 **Journal, conservation et exploitation**
 
-- **FR-034**: Chaque nouvelle donnée DOIT avoir une durée de conservation écrite, appliquée par l'effacement de la nuit : positions 30 jours ; adresses converties effacées après 13 mois sans servir à aucun lieu (aucun nom) ; véhicules, traces de leurs alertes et réglage de la réception gardés, jamais effacés (B-77).
-- **FR-035**: Le runbook DOIT décrire l'activation des positions (secret du fournisseur, identifiants des traceurs, activation par la Direction, essai, retour à l'état coupé) et ce qui attend JP ; aucune étape n'est faite sur le serveur réel dans ce lot sans cet accord.
+- **FR-034**: Chaque nouvelle donnée DOIT avoir une durée de conservation écrite, appliquée par l'effacement de la nuit : positions 30 jours ; adresses converties effacées après 13 mois sans servir à aucun lieu (aucun nom) ; véhicules, traces de leurs alertes et réglage de la réception gardés, jamais effacés (B-77). Les sauvegardes chiffrées de la nuit, faites après l'effacement, gardent ces données jusqu'à leur rotation (12 mois au plus) et ne servent qu'à une restauration ; une position restaurée de plus de 30 jours n'est jamais montrée et s'efface la nuit suivante.
+- **FR-035**: Le runbook DOIT décrire l'activation des positions (secret du fournisseur, identifiants des traceurs, activation par la Direction, essai, retour à l'état coupé), le changement du secret, les points que l'information écrite des employés doit couvrir (données gardées et but, heures, durées dans la base et dans les sauvegardes, qui les voit, droit d'accès) et ce qui attend JP ; aucune étape n'est faite sur le serveur réel dans ce lot sans cet accord.
 - **FR-036**: Les données fictives de démonstration DOIVENT comprendre des véhicules et des lieux du jour (dont un en France voisine), pour les parcours et la préproduction ; aucune donnée réelle.
 
 ### Key Entities
@@ -256,4 +256,4 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 ## Dependencies
 
 - Lots livrés : planning (002), notifications (004), chantiers (F5, spec 011), employés (F4, spec 010), recherche globale (F8, spec 016), look « Noir Premium ».
-- Ce qui attend JP (activation seulement) : traceurs choisis avec le client (achat et abonnement), information écrite des employés et règlement (nLPD, OLT 3), secret du fournisseur posé sur le serveur ; puis l'activation par la Direction dans Fildeau.
+- Ce qui attend JP (activation seulement) : traceurs choisis avec le client (achat et abonnement) et leur fournisseur, qui reçoit les positions avant Fildeau (sous-traitant au sens de la nLPD : contrat, pays et durée de conservation de ses données) ; information écrite des employés et règlement (nLPD, OLT 3) ; secret du fournisseur posé sur le serveur ; format du fournisseur s'il ne parle pas OsmAnd ; contact éventuel dans le User-Agent de la conversion ; puis l'activation par la Direction dans Fildeau.

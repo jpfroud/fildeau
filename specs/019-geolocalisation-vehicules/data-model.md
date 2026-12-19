@@ -85,8 +85,8 @@ Contrainte : une seule ligne (`pk = 1`), créée au premier geste ; contrainte �
 
 | Donnée | Durée | Effacée par |
 |---|---|---|
-| Position | 30 jours après le jour de la mesure | crochet `purge_expired` de `fleet`, chaque nuit |
+| Position | 30 jours après le jour de la mesure | crochet `purge_expired` de `fleet`, chaque nuit (toute position de plus de 30 jours : une nuit manquée se rattrape la suivante) |
 | Adresse convertie | 13 mois sans servir | même crochet |
 | Véhicule, alerte envoyée, réglage | gardés | — |
 
-Le crochet rend la ligne « Géolocalisation : N position(s) et M adresse(s) convertie(s) effacée(s). » (rien quand les deux nombres sont nuls).
+Le crochet rend la ligne « Géolocalisation : N position(s) et M adresse(s) convertie(s) effacée(s). » (rien quand les deux nombres sont nuls). Les sauvegardes chiffrées, faites après l'effacement, gardent ces données jusqu'à leur rotation (12 mois au plus : `RETENTION` de `deploy/bin/fildeau.py`), pour une restauration seulement (FR-034).

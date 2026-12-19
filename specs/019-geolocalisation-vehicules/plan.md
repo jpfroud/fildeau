@@ -83,7 +83,7 @@ Changements hors de `fleet`, réduits au nécessaire :
 - Formulaire : nom, plaque (normalisée « GE 123456 », canton parmi les 26 codes suisses), conducteur habituel (comptes actifs, ordre alphabétique), deux échéances (dates), identifiant du traceur (Direction seulement : champ absent pour le Bureau et ignoré s'il est envoyé).
 - Services : `create`, `update` (verrou de la ligne, journal par champ, avant et après), `retire`, `restore` (refusé avec un message si la plaque ou l'identifiant est repris entre-temps) ; unicité vérifiée par le formulaire et garantie par la base (`IntegrityError` rendue en message).
 - Liste : tuiles « Véhicules du parc », « Échéances proches », « Échéances dépassées » ; lignes : nom en gras, plaque et conducteur dessous (« compte désactivé » si le compte l'est), pastille d'état avec un mot et la date la plus proche, chevron ; lien « Véhicules retirés (n) » ; pour la Direction, l'état de la réception des positions et le lien vers son réglage, et l'avertissement du contrôle des échéances en retard (R8).
-- Recherche : `VehicleSearch` inscrite sous « vehicules » (fin d'`ORDER`) ; lit le nom et la plaque seulement, jamais l'identifiant du traceur (FR-016, amendement de la revue ; test).
+- Recherche : `VehicleSearch` inscrite sous « vehicules » (fin d'`ORDER`) ; lit le nom et la plaque seulement, jamais l'identifiant du traceur (FR-013 et FR-019, amendement de la revue ; test).
 
 ### Alertes des échéances (`apps/fleet/deadlines.py`, `apps/notifications/fleet.py`, R8, FR-020 à FR-022)
 
@@ -97,7 +97,7 @@ Changements hors de `fleet`, réduits au nécessaire :
 - Heures de travail (D-317) : `planning.working_day(day)`, `company_hours()` et `DayHours.of(...).ranges()` (revue D5), la même règle que les alertes et les retards des chantiers.
 - Enregistrement : `Position` du (véhicule, jour) créée ou remplacée si la mesure est plus récente (`select_for_update` sur la ligne du jour ; création concurrente départagée par la contrainte d'unicité).
 - Réglage (`fleet:reception`) : secret « posé » ou « absent » (jamais montré), réception « activée » ou « coupée », qui et quand, date de l'information, dernière position reçue ; activation (formulaire : date de l'information, pas dans le futur ; case du règlement) refusée sans secret ; coupure ; journal.
-- Affichage : dans `carte.json`, pour la Direction seulement, réception activée et secret posé : dernière position du jour de chaque véhicule du parc ; et, sous la liste des lieux, une liste « Véhicules (positions du jour) » pour la Direction (équivalent textuel).
+- Affichage : dans `carte.json`, pour la Direction seulement, réception activée et secret posé : dernière position du jour de chaque véhicule du parc (identifiant `vehicule-<numéro>`, heure et coordonnées seulement, aucun texte saisi : TM-078) ; et, sous la liste des lieux, une liste « Véhicules (positions du jour) » pour la Direction (équivalent textuel : nom, plaque et heure ; la fenêtre d'un repère de véhicule en reprend le texte). Une coupure de la réception ou le retrait du secret cachent aussitôt les positions déjà gardées ; elles s'effacent au bout de 30 jours, comme les autres.
 
 ### Droits (R9, FR-026, FR-029, FR-030)
 
@@ -112,15 +112,15 @@ Politique déclarée sur chaque vue ; tests paramétrés : chaque route × chaqu
 
 ### Journal
 
-Ajout, modification (par champ), retrait, remise au parc ; activation (avec la date de l'information) et coupure de la réception. Rien pour les positions ni les conversions.
+Ajout, modification (par champ), retrait, remise au parc ; activation (avec la date de l'information) et coupure de la réception. Rien pour les positions ni les conversions. Aucune page de ce lot ne montre ce journal : l'identifiant du traceur qui y est écrit (avant et après) n'est lu par aucun compte du Bureau.
 
 ### Exploitation et « Pour JP » (R12, FR-034, FR-035)
 
 - Effacement de la nuit : crochet `FleetConfig.purge_expired`, qui réunit `tracking.purge(today)` (positions de plus de 30 jours) et `geocoding.purge(today)` (adresses de 13 mois sans usage) en une ligne au compte rendu (chaque propriétaire efface sa table, revue D2) ; la commande `purge_expired` isole chaque crochet (revue D9) : un échec, écrit au journal (app et type seulement), n'empêche pas les suivants, et la commande finit avec un code non nul ; runbook (« Effacement de la nuit ») complété.
-- Leaflet : `package.json` d'origine copié avec la bibliothèque et épinglé par le test des empreintes ; ligne SEC-01 de `docs/security/controls.md` ; au premier passage de la CI, constater si Trivy liste `leaflet` 1.9.4 dans l'image, sinon veille manuelle écrite au runbook (revue D8).
+- Leaflet : `package.json` réduit au nom, à la version et à la licence de celui de l'archive npm (l'original porte 27 dépendances de construction, que l'inventaire des dépendances de GitHub prendrait pour celles de Fildeau et signalerait à tort), copié avec la bibliothèque et épinglé par le test des empreintes ; ligne SEC-01 de `docs/security/controls.md` ; au premier passage de la CI, constater si Trivy liste `leaflet` 1.9.4 dans l'image (l'analyse de la nuit de la version en service la suivra alors), sinon veille manuelle écrite au runbook : le mainteneur lit chaque mois, et à chaque lot qui touche la carte, les avis de sécurité du dépôt de Leaflet et la base OSV ; une faille élevée ou critique se traite comme celles des autres dépendances (revue D8, relecture de la checklist).
 - `deploy/compose.yaml` : `config/trackers.env`, `required: false`.
-- Runbook : « Positions des véhicules : activation » (choix des traceurs et du fournisseur avec le client, information écrite des employés et règlement, secret de 32 caractères au moins dans `config/trackers.env`, étape `files`, mise en ligne, identifiants des traceurs par la Direction, activation, essai, coupure et retour à l'état coupé) ; « Mettre à jour la bibliothèque de carte » ; « Fond de carte ou conversion indisponible ».
-- « Pour JP » : traceurs et abonnement (coût), information écrite et règlement (nLPD, OLT 3), secret du fournisseur, contact éventuel dans le User-Agent de la conversion, adaptation du format si le fournisseur ne parle pas OsmAnd.
+- Runbook : « Positions des véhicules : activation » (choix des traceurs et du fournisseur avec le client, information écrite des employés et règlement, secret tiré au hasard sur le serveur, de 32 caractères au moins, dans `config/trackers.env` (0600, comme `config/push.env` ; jamais dans Git, une conversation, un argument ni le journal), étape `files`, mise en ligne, identifiants des traceurs par la Direction, activation, essai, coupure et retour à l'état coupé), avec le responsable de chaque étape (JP, le client, la Direction), le changement du secret (fuite soupçonnée ou changement de fournisseur : couper la réception, poser le nouveau secret, déployer la version en service pour que l'application le lise, sans coupure, le donner au fournisseur, réactiver ; les envois avec l'ancien secret reçoivent 404) et les points que l'information écrite des employés doit couvrir (données gardées et but, heures de travail, durées dans la base et dans les sauvegardes, qui les voit, droit d'accès) ; « Mettre à jour la bibliothèque de carte » ; « Fond de carte ou conversion indisponible ».
+- « Pour JP » : traceurs et abonnement (coût) ; fournisseur des traceurs, qui reçoit les positions avant Fildeau, à toute heure (sous-traitant au sens de la nLPD : contrat, pays et durée de conservation de ses données, réglage de l'envoi) ; information écrite et règlement (nLPD, OLT 3 ; points préparés au runbook, durée dans les sauvegardes comprise) ; secret du fournisseur ; contact éventuel dans le User-Agent de la conversion ; adaptation du format si le fournisseur ne parle pas OsmAnd.
 
 ### Données fictives (FR-036)
 
@@ -189,11 +189,11 @@ docs/                                 # decisions.md, security/threat-model.md, 
 
 ## Rollout
 
-Fusion par D-078 (fusion automatique après une revue propre, mise en ligne du dev partagé après la CI de `main`) : migrations additives, aucun geste sur le serveur. Après la mise en ligne : la carte et les véhicules sont utilisables ; la réception des positions reste coupée (aucun `config/trackers.env`). L'activation des positions suit le runbook, sur décision de JP et du client.
+Fusion par D-078 (fusion automatique après une revue propre, mise en ligne du dev partagé après la CI de `main`) : migrations additives, aucun geste sur le serveur. Après la mise en ligne : la carte et les véhicules sont utilisables ; la réception des positions reste coupée (aucun `config/trackers.env`). L'activation des positions suit le runbook, sur décision de JP et du client. Retour arrière (`rollback`, sans coupure) : les tables nouvelles restent (migrations additives) ; l'ancienne version ignore la rubrique, montre une alerte d'un type qu'elle ne connaît pas avec son texte enregistré et l'entrée générique (`kind_info`, `UNKNOWN_KIND`, `apps/notifications/models.py:153`) ; la réception disparaît avec la version (404).
 
 ## Complexity Tracking
 
-Aucun écart à la constitution. Deux choix à surveiller : une bibliothèque copiée hors de Dependabot (compensée par le test des empreintes, le `package.json` d'origine dans l'image et la procédure de mise à jour, revue D8) ; un échec du contrôle des échéances ne change pas le code de sortie de la passe (compensé par l'avertissement de la page des véhicules, research.md R8).
+Aucun écart à la constitution. Deux choix à surveiller : une bibliothèque copiée hors de Dependabot (compensée par le test des empreintes, le `package.json` réduit (nom, version, licence) dans l'image et la procédure de mise à jour, revue D8) ; un échec du contrôle des échéances ne change pas le code de sortie de la passe (compensé par l'avertissement de la page des véhicules, research.md R8).
 
 ## Revue technique GStack (plan-eng-review, 19.12.2026)
 
@@ -345,7 +345,7 @@ Dispositions : 1 accepté (R1, D3) ; 2 accepté (R2, D4) ; 3 accepté (R3, D5) ;
 
 1. [INFORMATIONAL] (confidence: 8/10) `specs/019-geolocalisation-vehicules/contracts/positions.md:9`, `:26`, `:31` — « Corps … 2 Kio au plus » et « 413 » : lire `request.POST` ou `request.body` avant le contrôle lirait jusqu'à la limite par défaut de Django (2,5 Mo), et un corps envoyé par morceaux n'a pas de `Content-Length`. Amendement sans question (mise en œuvre nécessaire du contrat approuvé) : lecture bornée du flux (2 049 octets au plus), 413 au-delà quel que soit l'en-tête, analyse par `QueryDict` de ces octets, texte non UTF-8 → 400 ; tests : corps de 2 049 octets, corps par morceaux.
 2. [INFORMATIONAL] (confidence: 7/10) `specs/019-geolocalisation-vehicules/contracts/routes.md:20`, `specs/019-geolocalisation-vehicules/spec.md:206` — « technicien → 403 partout » et « Chaque adresse du lot DOIT être refusée (403) à un technicien » alors que `fleet:tracker` répond 404 à tous sans le secret. Correction sans question (aucun comportement changé) : « chaque page du lot » ; la réception des traceurs répond 404 à tout envoi sans le bon secret, technicien compris.
-3. [INFORMATIONAL] (confidence: 7/10) `specs/019-geolocalisation-vehicules/plan.md:85` (2d60608), `specs/019-geolocalisation-vehicules/contracts/routes.md:12` — « Recherche : `VehicleSearch` » sans les champs lus, alors que l'identifiant du traceur est réservé à la Direction. Amendement sans question (application de FR-016) : la recherche lit le nom et la plaque seulement ; test : un identifiant de traceur ne trouve rien.
+3. [INFORMATIONAL] (confidence: 7/10) `specs/019-geolocalisation-vehicules/plan.md:85` (2d60608), `specs/019-geolocalisation-vehicules/contracts/routes.md:12` — « Recherche : `VehicleSearch` » sans les champs lus, alors que l'identifiant du traceur est réservé à la Direction. Amendement sans question (application de FR-013 et FR-019) : la recherche lit le nom et la plaque seulement ; test : un identifiant de traceur ne trouve rien.
 
 Erreurs des fournisseurs (délai, nom inconnu, TLS, code autre que 200, redirection, réponse trop grosse, JSON invalide, forme inattendue) : déjà listées par `research.md` (lignes 62 à 65) ; chaque branche a son test (section 3). Dispositions : 1, 2, 3 acceptés sans question (amendements).
 
@@ -425,7 +425,7 @@ Indisponible (OUTSIDE_VOICE_UNAVAILABLE) : Codex n'est pas installé sur le post
 - D5 (R3) : `working_day` déplacée dans `apps/interventions/planning.py`, même corps, importée sous le même nom par `notifications/worksites.py` ; alertes et positions l'utilisent (plan « Technical Context », « Changements hors de fleet », « Positions »).
 - D6 (R4) : constante `TILES` de `apps/fleet/views.py`, attributs `data-` de la zone de carte, `img-src` de la carte tirée de la même constante, test (plan « Carte », recherche R10).
 - D7 (R5) : l'inventaire vérifie que `fleet:tracker` est la seule vue exemptée du jeton CSRF (plan « Positions », « Droits », « Testing »).
-- D8 (R6) : `package.json` d'origine copié et épinglé ; ligne SEC-01 ; constat de Trivy au premier passage de la CI, sinon veille manuelle au runbook (plan « Exploitation », « Complexity Tracking », recherche R1).
+- D8 (R6) : `package.json` (nom, version et licence de l'archive npm, réduit à la relecture de la checklist, CHK037) copié et épinglé ; ligne SEC-01 ; constat de Trivy au premier passage de la CI, sinon veille manuelle au runbook (plan « Exploitation », « Complexity Tracking », recherche R1).
 - D9 (R7) : `purge_expired` isole chaque crochet ; code non nul à la fin si l'un a échoué ; test (plan « Changements hors de fleet », « Exploitation »).
 - D10 (R8) : contrat de non-régression complet (plan « Constraints », « Testing », tranche 1 ; détail dans le registre et le Test Plan).
 - D11 (R9) : garde automatique contre toute sortie réseau des tests ; E2E avec adresses converties créées par le test, tuiles interceptées, écoute des violations de la politique de contenu, fond de carte en erreur simulé (plan « Testing », « Conversion »).
@@ -565,7 +565,7 @@ B) Inventaire et analyse (recommended)
 State: approved
 Actual answer: B) Inventaire et analyse (recommended) — décision automatique autorisée (19.12.2026)
 Accepted scope: `apps/fleet/static/fleet/leaflet/package.json` (celui de l'archive npm vérifiée) copié et épinglé par `tests/fleet/test_leaflet_files.py` ; ligne SEC-01 de `docs/security/controls.md` (Leaflet 1.9.4, fichiers copiés, veille) ; au premier passage de la CI, constater dans le tableau de Trivy si `leaflet` 1.9.4 est listée ; sinon, veille manuelle écrite au runbook (« Mettre à jour la bibliothèque de carte »)
-History: none
+History: amendé le 19.12.2026 à la relecture de la checklist (CHK037), décision automatique autorisée : le `package.json` copié est réduit au nom, à la version et à la licence, l'original portant 27 dépendances de construction que l'inventaire des dépendances de GitHub prendrait pour celles de Fildeau ; veille manuelle précisée (avis du dépôt de Leaflet et base OSV, chaque mois et à chaque lot qui touche la carte)
 
 ### R7: Chaque crochet de l'effacement de la nuit tourne
 Finding: Architecture n°7 (conservation des données), INFORMATIONAL, confidence 7/10, `apps/core/management/commands/purge_expired.py:31`, `config/settings.py:85`, `config/settings.py:87`, `docs/operations/runbook.md:166`, relecteur natif
@@ -633,7 +633,7 @@ Actual answer: B) Garde et E2E fermés (recommended) — décision automatique a
 Accepted scope: garde automatique dans `tests/conftest.py` : tout appel du transport réel de la conversion lève une erreur ; faux transport enregistreur pour SC-003 ; E2E (`tests/e2e/test_fleet.py`) : lignes `GeocodedAddress` créées par le test, tuiles servies par `page.route`, aucune `securitypolicyviolation`, fond de carte en erreur simulé (phrase et liste complète)
 History: none
 
-Approval readiness: PASS — vérifiés : D2 (structure : B) ; R1 (D3 : B) ; R2 (D4 : B) ; R3 (D5 : B) ; R4 (D6 : B) ; R5 (D7 : B) ; R6 (D8 : B) ; R7 (D9 : B) ; R8 (D10 : A, contrat de non-régression approuvé tel quel) ; R9 (D11 : B). Chaque réponse est l'« Actual answer » de son registre, décision automatique autorisée (consigne de JP du 18.12.2026, consigne du lot du 19.12.2026). Amendements sans question : mise en œuvre de FR-016, de FR-029 et du contrat des positions, approuvés à la clarification (D-310 à D-313), sans comportement nouveau.
+Approval readiness: PASS — vérifiés : D2 (structure : B) ; R1 (D3 : B) ; R2 (D4 : B) ; R3 (D5 : B) ; R4 (D6 : B) ; R5 (D7 : B) ; R6 (D8 : B) ; R7 (D9 : B) ; R8 (D10 : A, contrat de non-régression approuvé tel quel) ; R9 (D11 : B). Chaque réponse est l'« Actual answer » de son registre, décision automatique autorisée (consigne de JP du 18.12.2026, consigne du lot du 19.12.2026). Amendements sans question : mise en œuvre de FR-013 et FR-019, de FR-029 et du contrat des positions, approuvés à la clarification (D-310 à D-313), sans comportement nouveau.
 
 ## Fin de la revue (plan-eng-review)
 
@@ -759,7 +759,7 @@ finding above. Run with Claude Code or Codex; checkbox as you ship.
   - Surfaced by: Architecture n°5 (R5, D7) — première exemption sans garde-fou
   - Files: `tests/test_access_inventory.py`
   - Verify: `uv run pytest tests/test_access_inventory.py`
-- [ ] **T6 (P2, human: ~2h / CC: ~10min)** — supply-chain — `package.json` de Leaflet épinglé, ligne SEC-01, constat de Trivy
+- [ ] **T6 (P2, human: ~2h / CC: ~10min)** — supply-chain — `package.json` réduit de Leaflet (nom, version, licence) épinglé, ligne SEC-01, constat de Trivy, veille écrite
   - Surfaced by: Architecture n°6 (R6, D8) — bibliothèque copiée hors de l'inventaire
   - Files: `apps/fleet/static/fleet/leaflet/package.json`, `tests/fleet/test_leaflet_files.py`, `docs/security/controls.md`, `docs/operations/runbook.md`
   - Verify: test des empreintes vert ; tableau de Trivy du premier passage de la CI lu
@@ -776,7 +776,7 @@ finding above. Run with Claude Code or Codex; checkbox as you ship.
   - Files: `tests/fleet/test_rights.py`
   - Verify: chaque route × Direction, Bureau, technicien, non connecté
 - [ ] **T10 (P1, human: ~1h / CC: ~5min)** — search — `VehicleSearch` lit le nom et la plaque seulement
-  - Surfaced by: Qualité du code n°3 — FR-016, identifiant du traceur réservé à la Direction
+  - Surfaced by: Qualité du code n°3 — FR-013 et FR-019, identifiant du traceur réservé à la Direction
   - Files: `apps/fleet/search.py`, `tests/fleet/test_search.py`
   - Verify: un identifiant de traceur ne trouve rien
 - [ ] **T11 (P1, human: ~3h / CC: ~10min)** — regression — Contrat de non-régression : menu, accès rapide, CSP littérale, `working_day`, `office_week`

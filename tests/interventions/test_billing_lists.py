@@ -14,7 +14,7 @@ from django.urls import reverse
 
 from apps.interventions import views_billing
 from apps.interventions.models import Status, TimeEntry
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -199,4 +199,4 @@ def test_technician_navigation_has_none_of_them(login_client, technicien):
     page = login_client(technicien).get(reverse("home")).content.decode()
     for name in ("billing:to_invoice", "billing:to_reschedule", "billing:tracking"):
         assert reverse(name) not in page
-    assert "À facturer" not in page and "Suivi" not in page
+    pages.assert_absent(page, ("À facturer", "Suivi"))

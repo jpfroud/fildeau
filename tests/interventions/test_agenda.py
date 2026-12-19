@@ -14,7 +14,7 @@ from apps.core.models import SiteSettings, WorkingDay
 from apps.interventions import agenda, planning
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment, Intervention, Status
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -363,8 +363,8 @@ def test_day_page(office, bureau, technicien):
     assert f"Dépannage – </span>{urgent.location.building.street_line}" in page
     assert "?jour=2026-12-13" in page and "?jour=2026-12-15" in page and ">Aujourd'hui</a>" in page
     assert f'href="{reverse("planning:absences")}?jour=2026-12-14"' in page
-    content = page[page.index("<main") :].lower()  # le menu du bureau nomme « À facturer »
-    assert "chf" not in content and "factur" not in content and "prix" not in content
+    content = page[page.index("<main") :]  # le menu du bureau nomme « À facturer »
+    pages.assert_absent(content, ("chf", "factur", "prix"), ignore_case=True)
 
 
 def test_day_page_without_appointments(office):

@@ -146,7 +146,7 @@ Une mesure impossible (GitHub ou Docker injoignable) ne déclenche pas d'alerte 
 
 ### Analyse du code (CodeQL, D-123)
 
-Job `codeql` de la CI (Python et workflows), à chaque PR, push sur `main` et chaque nuit. Seuil : aucune alerte, vérifié sur les fichiers SARIF par `scripts/codeql_threshold.py` (tableau dans le résumé du job). Non bloquant au départ (hors de `CI Success` : la mise en ligne ne l'attend pas) ; il entre dans le gate après avoir tourné sur une PR de Dependabot (D17). Une alerte : la corriger ; une exception seulement écrite, datée et approuvée, dans `.github/codeql/codeql-config.yml` et `docs/security/controls.md`.
+Job `codeql` de la CI (Python et workflows), à chaque PR, push sur `main` et chaque nuit. Seuil : aucune alerte, vérifié sur les fichiers SARIF par `scripts/codeql_threshold.py` (tableau dans le résumé du job). Bloquant depuis le 19.12.2026 : requis par `CI Success`, donc par la fusion et la mise en ligne automatiques, après avoir réussi sur une PR lancée par Dependabot (PR 27, D17). Une alerte sur une PR : la fusion attend sa correction. Un échec sur `main` : la mise en ligne automatique de ce commit est sautée ; une alerte se corrige par une PR, dont la fusion remet la mise en ligne en route ; une panne passagère de GitHub se relance une fois (job échoué seulement), en le notant. Une alerte : la corriger ; une exception seulement écrite, datée et approuvée, dans `.github/codeql/codeql-config.yml` et `docs/security/controls.md`.
 
 ### Exceptions de Trivy (EXC-02, D-135)
 

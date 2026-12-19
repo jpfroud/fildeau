@@ -26,7 +26,7 @@ from apps.notifications.models import (
     State,
     UrgentDispatch,
 )
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -415,8 +415,7 @@ def test_the_card_is_only_for_who_received_it(
     assert "Fuite au 2e" in page
     assert "J'ai pris connaissance" in page
     assert "Je ne peux pas" in page
-    for hidden in ("CHF", "Factur", "Régie Fictive", "Journal"):
-        assert hidden not in page
+    pages.assert_absent(page, ("CHF", "Factur", "Régie Fictive", "Journal"))
 
 
 def test_the_card_shows_the_contact_only_to_who_sees_the_sheet(

@@ -1,8 +1,9 @@
 """Conversation d'un groupe (contracts/routes.md, §Conversation et §Fichiers ; FR-007 à FR-019).
 
 Chaque adresse d'un groupe répond 403 à qui n'en est pas membre, Direction comprise, et 404
-pour un groupe inconnu (``access.membership_or_403``). Le rafraîchissement et la présence sont
-des requêtes passives : elles ne prolongent jamais la session (R17 de F2).
+pour un groupe inconnu (``access.membership_or_403``). Le rafraîchissement, la présence et les
+vignettes des photos sont des requêtes passives : elles ne prolongent jamais la session (R17 de
+F2).
 """
 
 import uuid
@@ -256,11 +257,13 @@ def file(request, pk):
     return response
 
 
+@sessions.passive_view
 @authenticated
 @require_GET
 def thumb(request, pk):
     """Vignette d'une photo (480 px), gardée en mémoire sous une clé propre aux groupes ; lue
-    seulement après le contrôle d'appartenance et de retrait."""
+    seulement après le contrôle d'appartenance et de retrait. Requête passive : le navigateur la
+    charge seul quand le rafraîchissement apporte une photo (TM-039, revue de sécurité)."""
     item = _file_of(request, pk)
     if not item.is_photo:
         raise Http404

@@ -94,6 +94,7 @@ Une configuration invalide est refusée et l'ancienne reste active. Un changemen
 - Notifications (spec 004, D-212) : celles de plus de 90 jours, lues ou non, et les appareils des comptes désactivés (nombres au journal).
 - Employés (D-075, D-186) : sans durée choisie par la Direction (page « Congés / Vacances »), seules les photos des comptes désactivés sont effacées (« aucune durée de conservation choisie, aucune absence ni demande effacée ») ; avec une durée (2, 3, 5 ou 10 ans après le dernier jour) : demandes de congé, absences du planning et droits annuels plus anciens, nombres au journal (`staff.purge`). Le journal garde les dates des absences et des congés effacés (TM-020, R20).
 - Groupes de discussion (spec 012, D-238) : rien n'est effacé ; messages et fichiers sont gardés tant que le groupe existe, même archivé (fichiers dans `media/discussions/`, sauvegardés comme les autres). Un message retiré par son auteur perd tout de suite son texte et ses fichiers.
+- Documents de la rubrique (spec 016, FR-027) : aucune durée de conservation, rien n'est effacé la nuit. Un document retiré par le bureau garde sa ligne et son journal (qui, quand, quel document) ; son fichier est effacé juste après l'enregistrement du retrait. Un effacement impossible ne fait pas échouer le retrait : il reste noté au journal de l'application (« Fichier d'un document retiré non effacé », avec le chemin interne seulement).
 - Rien d'autre : aucune donnée métier n'est effacée sans une règle écrite et sa décision.
 
 ### Restauration réelle
@@ -239,6 +240,15 @@ Rien de nouveau ne tourne sur le serveur : la **passe de la minute** du lot F2 (
 | La Direction ne reçoit pas un avis de retard attendu | Le contrôle ne signale qu'en jour ouvré, à partir de 7 h, et une seule fois par étape et par date de fin (une réouverture sans nouvelle date ne refait pas d'avis) ; sans compte actif de la Direction, rien n'est envoyé. L'étape est de toute façon rouge sur la fiche, la liste, les échéances et le planning. |
 
 **Retour arrière vers une version d'avant le lot F5** : la passe redevient celle du lot F2 et l'heure de `state/worksites-check` est notée à chaque passe réussie (aucune fausse alerte « chantiers ») ; les tables des chantiers restent dans la base, inutilisées ; les avis de retard déjà envoyés restent lisibles dans la cloche, sans lien (D-270).
+
+## Documents et vidéos (lot F8, D-280 à D-289)
+
+Rien de nouveau ne tourne sur le serveur et Caddy ne change pas : un envoi de la rubrique « Documents » compte 10 fichiers et 200 Mo au plus, sous les 220 Mo par requête que Caddy accepte déjà.
+
+- **Où** : `media/documents/<année>/` sous `/srv/fildeau/data/`, sauvegardés et copiés hors du serveur comme les autres fichiers (aucun réglage). Chaque fichier a un nom tiré au hasard, jamais le nom envoyé.
+- **Ce que les vidéos ajoutent** : MP4 et MOV de 50 Mo au plus chacune (PDF et images : 20 Mo). Une minute filmée au téléphone pèse de 30 à 100 Mo selon l'appareil : quelques vidéos par semaine ajoutent de l'ordre d'un à quelques Go par an au disque, puis autant à chaque copie de sauvegarde qui les garde. Les sauvegardes ne recopient que les fichiers nouveaux ; une vidéo retirée quitte le disque tout de suite et les sauvegardes à la fin de leur rétention.
+- **Comment ils sont servis** : par l'application, après le contrôle des droits à chaque demande, sans compression ni transformation (`Cache-Control: no-store, no-transform`), jamais gardés par le navigateur ni par un intermédiaire. Les vidéos sont servies par morceaux (`Range`, réponse 206) pour démarrer vite au téléphone et avancer dans la vidéo ; une demande sans fin précisée reçoit 4 Mio au plus, et chaque morceau occupe un fil de l'application le temps de l'envoyer (quelques secondes sur un réseau mobile faible). Si les vidéos deviennent nombreuses, la suite possible est que Caddy serve les fichiers après le contrôle des droits (recherche R5 de la spécification 016) : nouvelle décision, pas un réglage.
+- **Si le disque monte** (alerte « Disque » dès 85 %) : suivre la ligne « Disque presque plein » d'« Incidents » ; `du -sh /srv/fildeau/data/media/documents` donne la place prise par la rubrique (une taille, aucun nom). Le bureau peut retirer les vidéos devenues inutiles (le fichier quitte le disque aussitôt) ; ne jamais supprimer un fichier à la main dans `data/` ni `backups/`. Agrandir le disque reste le geste normal, avec l'accord de JP.
 
 ## Restauration complète sur un nouveau serveur (serveur perdu, SC-006)
 

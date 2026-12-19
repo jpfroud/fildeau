@@ -1,0 +1,24 @@
+{# « Documents récents » du tableau de bord (s1-13, lot F8) : les trois derniers documents rangés que la personne peut ouvrir, l'icône de leur nature (R11), leur nom et « Ajouté aujourd'hui – 10:14 », « hier » ou la date ; « Voir tout » vers la vue « Documents ». #}
+<section class="card doc-recent" aria-labelledby="documents-recents">
+  <div class="card-head">
+    <h2 id="documents-recents" class="card-title i-file">Documents récents</h2>
+    <a class="see-all" href="{{ box.context.list_url }}">Voir tout<span class="visually-hidden"> : la rubrique « Documents »</span></a>
+  </div>
+  {% if box.context.lines %}
+    <ul class="doc-recent-rows">
+      {% for line in box.context.lines %}
+        <li>
+          <a class="doc-recent-row" href="{{ line.row.url }}">
+            <span class="doc-tile doc-tile--{{ line.row.nature }} {{ line.row.icon }}" aria-hidden="true"></span>
+            <span class="doc-recent-text">
+              <span class="doc-recent-title"><span class="visually-hidden">{{ line.row.nature_label }} : </span>{{ line.row.title }}</span>
+              <span class="doc-recent-when">{{ line.added }}</span>
+            </span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">Aucun document rangé pour l'instant.</p>
+  {% endif %}
+</section>

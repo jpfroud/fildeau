@@ -76,6 +76,7 @@ COLUMNS = (
     "row_worksite",
     "row_building",
     "row_location",
+    "row_number",
     "row_team",
     "row_prices",
     "row_filed",
@@ -226,6 +227,7 @@ def _documents_aligned(found):
         row_worksite=_null(),
         row_building=F("building_id"),
         row_location=F("location_id"),
+        row_number=Value("", output_field=CharField()),
         row_team=F("team_visible"),
         row_prices=F("has_prices"),
         row_filed=Value(True, output_field=BooleanField()),
@@ -271,6 +273,7 @@ def _attachments_aligned(found):
         row_worksite=_null(),
         row_building=_null(),
         row_location=_null(),
+        row_number=F("intervention__number"),
         row_team=F("visible_to_field"),
         row_prices=Value(False, output_field=BooleanField()),
         row_filed=Case(
@@ -318,6 +321,7 @@ def _worksite_documents_aligned(found):
         row_worksite=F("worksite_id"),
         row_building=_null(),
         row_location=_null(),
+        row_number=F("worksite__number"),
         row_team=F("team_visible"),
         row_prices=F("has_prices"),
         row_filed=Value(True, output_field=BooleanField()),
@@ -350,6 +354,7 @@ def _worksite_photos_aligned(found):
         row_worksite=F("worksite_id"),
         row_building=_null(),
         row_location=_null(),
+        row_number=F("worksite__number"),
         row_team=Value(True, output_field=BooleanField()),
         row_prices=Value(False, output_field=BooleanField()),
         row_filed=Value(False, output_field=BooleanField()),
@@ -492,9 +497,38 @@ def rows(user, found: list[dict]) -> list[Row]:
         )
         if worksite is not None:
             row.target_label = f"Chantier {worksite.number} · {worksite.name}"
-        row.url = _url(row, office=office, intervention=intervention, worksite=worksite)
+        row.url = _url(row.source, row.id, row.nature, item["row_number"], office=office)
         result.append(row)
     return result
+
+
+def latest(user, filters: Filters, size: int) -> list[Row]:
+    """Les derniers fichiers de la liste, en une lecture : titre, nature, date et adresse,
+    sans rattachement ni auteur (tableau de bord, « Documents récents »)."""
+    branches = list(_branches(user, filters))
+    if not branches:
+        return []
+    aligned = [align(found) for found, align in branches]
+    combined = aligned[0].union(*aligned[1:], all=True) if len(aligned) > 1 else aligned[0]
+    office = user.allows("office")
+    return [
+        Row(
+            source=item["row_source"],
+            id=item["row_id"],
+            title=item["row_title"],
+            nature=item["row_nature"],
+            at=item["row_at"],
+            url=_url(
+                item["row_source"],
+                item["row_id"],
+                item["row_nature"],
+                item["row_number"],
+                office=office,
+            ),
+            target_label="",
+        )
+        for item in combined.order_by("-row_at", "-row_source", "-row_id")[:size]
+    ]
 
 
 def _by_id(queryset, ids) -> dict:
@@ -502,16 +536,15 @@ def _by_id(queryset, ids) -> dict:
     return {item.pk: item for item in queryset.filter(pk__in=ids)} if ids else {}
 
 
-def _url(row: Row, *, office: bool, intervention, worksite) -> str:
+def _url(source: str, pk: int, nature: str, number: str, *, office: bool) -> str:
     """Chaque rangée mène à sa place (D-281) : la fiche du document, les pièces jointes de
-    l'intervention, ou l'onglet du chantier."""
-    if row.source == DOC:
-        return reverse("documents:detail", args=[row.id])
-    if row.source == ATT and intervention is not None:
+    l'intervention, ou l'onglet du chantier ; ``number`` (colonne ``row_number``) : le numéro
+    de l'intervention ou du chantier, lu avec la rangée."""
+    if source == DOC:
+        return reverse("documents:detail", args=[pk])
+    if source == ATT:
         if office:
-            return reverse("interventions:detail", args=[intervention.number]) + "#pieces-jointes"
-        return reverse("field:detail", args=[intervention.number]) + "#documents"
-    if worksite is not None:
-        tab = "photos" if row.source == WSPHOTO else row.nature + "s"
-        return reverse("worksites:detail", args=[worksite.number]) + f"?onglet={tab}"
-    return ""
+            return reverse("interventions:detail", args=[number]) + "#pieces-jointes"
+        return reverse("field:detail", args=[number]) + "#documents"
+    tab = "photos" if source == WSPHOTO else nature + "s"
+    return reverse("worksites:detail", args=[number]) + f"?onglet={tab}"

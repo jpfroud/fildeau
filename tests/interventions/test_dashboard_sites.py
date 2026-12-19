@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.interventions import sites
+from apps.interventions import library, sites
 from apps.interventions.context_processors import shell
 from apps.interventions.models import Status
 from apps.worksites import services
@@ -58,9 +58,12 @@ def test_counters_follow_d220(office, bureau, technicien):
     factories.planned(bureau, [technicien], MONDAY, "matin")
     factories.intervention(bureau)  # à planifier
     tiles = _tiles(office.get(reverse("home")).content.decode())
+    # Lot F8 (D-282) : « Documents récents » en troisième tuile ; « À planifier » reste sur
+    # l'accueil du bureau au téléphone (FR-024).
     assert tiles == {
         "Interventions du jour": "1",
         "Chantiers en cours": "2",
+        "Documents récents": "0",
         "À planifier": "1",
         "À facturer": "1",
     }
@@ -151,7 +154,7 @@ def test_badges_come_from_one_lazy_count(bureau, technicien):
 
 
 def test_without_worksites_app_the_blocks_stay_soon(office):
-    with sites.use():
+    with sites.use(), library.use():  # ni chantiers ni documents : la page d'avant les lots
         page = office.get(reverse("home")).content.decode()
     assert "Chantiers en cours" not in _tiles(page)
     assert page.count("Bientôt") >= 3

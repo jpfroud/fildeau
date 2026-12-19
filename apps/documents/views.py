@@ -141,7 +141,7 @@ def documents(request):
     views = [
         {
             "label": label,
-            "current": key == filters.view,
+            "selected": key == filters.view,
             "url": filters.query(
                 vue="" if key == catalog.VIEW_DOCUMENTS else key,
                 nature=filters.nature if key == catalog.VIEW_ALL or filters.nature != "bon" else "",

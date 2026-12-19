@@ -1,6 +1,7 @@
 """Vidéos de la rubrique : structure vérifiée, rien n'est décodé (lot F8 ; research.md R4)."""
 
 import io
+import pathlib
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -34,6 +35,16 @@ def test_a_mov_is_accepted_under_its_extension():
 )
 def test_description_at_the_end_or_fragments_are_accepted(content):
     assert video.check(videos.upload(content)).content_type == MP4
+
+
+def test_the_video_recorded_by_the_browser_for_the_e2e_is_accepted():
+    """La vidéo de l'E2E (research.md R12) : VP9 dans un MP4 en fragments, écrite par
+    l'enregistreur du navigateur ; si le contrôle change, ce test le dit avant l'E2E."""
+    content = (pathlib.Path(__file__).parents[1] / "assets" / "une-seconde.mp4").read_bytes()
+    assert content[4:12] == b"ftypisom"
+    checked = video.check(videos.upload(content, "une-seconde.mp4"))
+    assert checked.content_type == MP4
+    assert checked.size == len(content)
 
 
 def test_m4v_is_an_mp4_extension():

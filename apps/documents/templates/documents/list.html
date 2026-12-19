@@ -6,7 +6,7 @@
   {# Rubrique « Documents » au style de la liste de référence (s1-16, D-281) : vues en onglets, recherche à loupe et « Ajouter un document » (bureau) en tête ; filtres en listes déroulantes ; une rangée par fichier (icône de sa nature, titre, rattachement, date et auteur, pastille de visibilité au bureau, chevron) ; pages « Précédent / Suivant ». Le terrain n'y trouve que ce qu'on lui montre (R3). #}
   <div class="list-bar doc-list-bar">
     <nav class="tabs doc-views" aria-label="Vue de la liste">
-      {% for view in views %}<a href="{{ view.url }}"{% if view.current %} aria-current="page"{% endif %}>{{ view.label }}</a>{% endfor %}
+      {% for view in views %}<a href="{{ view.url }}"{% if view.selected %} aria-current="page"{% endif %}>{{ view.label }}</a>{% endfor %}
     </nav>
     <form method="get" role="search" class="list-search list-search--bar i-search">
       {% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}

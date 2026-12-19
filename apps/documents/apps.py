@@ -13,7 +13,7 @@ class DocumentsConfig(AppConfig):
     def ready(self):
         from apps.core import search
         from apps.directory import history
-        from apps.interventions import extensions
+        from apps.interventions import extensions, library
         from apps.worksites import boxes as worksite_boxes
 
         from . import boxes
@@ -27,3 +27,5 @@ class DocumentsConfig(AppConfig):
         extensions.register_file_tiles(boxes.intervention_tiles)
         # Documents de l'immeuble sous les plans et documents d'un chantier (D-289).
         worksite_boxes.register(boxes.worksite_documents)
+        # Tuile et bloc « Documents récents » du tableau de bord (s1-13, D-282).
+        library.register(boxes.LIBRARY)

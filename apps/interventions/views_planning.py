@@ -23,6 +23,7 @@ from . import (
     agenda,
     extensions,
     fieldwork,
+    library,
     planning,
     services,
     sites,
@@ -59,6 +60,8 @@ def home(request):
         # Chantiers (lot F5, D-220) : compteurs et blocs du fournisseur inscrit.
         context["sites"] = sites.provider().office(today)
         context["to_invoice"] = context["summary"]["a_facturer"] + context["sites"].to_invoice
+        # Rubrique « Documents » (lot F8, s1-13) : troisième tuile et bloc « Documents récents ».
+        context["library"] = library.provider().office(user, today)
         context["week"] = planning.office_week(monday)
         context["urgent"] = planning.urgent_open(visible, today=today)
         context["today_lines"] = planning.today_interventions(visible, today=today)

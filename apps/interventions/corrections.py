@@ -26,9 +26,9 @@ from django.utils import timezone
 
 from apps.core.audit import record
 
-from . import fieldwork
+from . import fieldwork, timekeeping
 from .access import check_office
-from .models import Intervention, MaterialLine, TimeEntry
+from .models import Intervention, MaterialLine, Status, TimeEntry, duration_label
 from .planning import name_order
 from .services import StaleVersionError
 
@@ -123,12 +123,14 @@ def add_hours(
     start_time=None,
     end_time=None,
     duration_minutes=None,
+    outside_hours=False,
 ) -> TimeEntry:
     current = _locked(intervention, actor)
     _check_version(current, version)
-    minutes = fieldwork._minutes(start_time, end_time, duration_minutes)
+    minutes = fieldwork._minutes(start_time, end_time, duration_minutes, outside_hours)
     fieldwork._check_day(current, day)
     worker = _locked_worker(current, worker)
+    timekeeping.check_open([worker.pk], [day], actor=actor)
     fieldwork._check_worker_day(worker, day, start_time, end_time, minutes)
     entry = TimeEntry.objects.create(
         intervention=current,
@@ -137,6 +139,7 @@ def add_hours(
         start_time=start_time,
         end_time=end_time,
         duration_minutes=None if start_time is not None else duration_minutes,
+        outside_hours=bool(outside_hours),
         entered_by=actor,
     )
     _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
@@ -155,22 +158,29 @@ def correct_hours(
     start_time=None,
     end_time=None,
     duration_minutes=None,
+    outside_hours=False,
 ) -> TimeEntry | None:
-    """Nouvelle ligne à la place de l'ancienne, marquée retirée ; None si rien ne change."""
+    """Nouvelle ligne à la place de l'ancienne, marquée retirée ; None si rien ne change (la
+    marque « en dehors des heures » comprise, lot F6)."""
     current = _locked(intervention, actor)
     old = _line(TimeEntry, current, entry_id, HOURS_GONE)
     _check_version(current, version)
-    minutes = fieldwork._minutes(start_time, end_time, duration_minutes)
+    minutes = fieldwork._minutes(start_time, end_time, duration_minutes, outside_hours)
     duration = None if start_time is not None else duration_minutes
-    if (old.day, old.start_time, old.end_time, old.duration_minutes) == (
+    outside_hours = bool(outside_hours)
+    if (old.day, old.start_time, old.end_time, old.duration_minutes, old.outside_hours) == (
         day,
         start_time,
         end_time,
         duration,
+        outside_hours,
     ):
         return None
     fieldwork._check_day(current, day)
     worker = get_user_model().objects.select_for_update().get(pk=old.worker_id)
+    # L'ancien jour et le nouveau : déplacer une heure hors d'une semaine validée, ou vers elle,
+    # est refusé (lot F6, FR-014).
+    timekeeping.check_open([worker.pk], [old.day, day], actor=actor)
     fieldwork._check_worker_day(worker, day, start_time, end_time, minutes, exclude=old.pk)
     _remove(old, actor)
     new = TimeEntry.objects.create(
@@ -180,6 +190,7 @@ def correct_hours(
         start_time=start_time,
         end_time=end_time,
         duration_minutes=duration,
+        outside_hours=outside_hours,
         entered_by=actor,
         visit_id=old.visit_id,
     )
@@ -193,9 +204,47 @@ def remove_hours(intervention, entry_id, *, actor, version) -> None:
     current = _locked(intervention, actor)
     entry = _line(TimeEntry, current, entry_id, HOURS_GONE)
     _check_version(current, version)
+    timekeeping.check_open([entry.worker_id], [entry.day], actor=actor)
     _remove(entry, actor)
     _journal("time_entry.remove", current, actor, entry.worker.display_name, old=entry.label)
     _bump(current)
+
+
+# Durée comptée et chronomètre (lot F6, D-262, D-263, research.md R4, R5) ---------------------
+
+INVOICED_COUNTED = "Cette intervention est facturée : sa durée comptée ne change plus."
+
+
+@transaction.atomic
+def set_counted(intervention, *, actor, version, minutes) -> bool:
+    """Durée comptée d'un dépannage, déplacement compris (Bureau ou Direction) ; None l'efface.
+    Faux si rien ne change. Refusée une fois l'intervention facturée ; au journal."""
+    current = _locked(intervention, actor)
+    _check_version(current, version)
+    if current.status == Status.FACTUREE:
+        raise ValidationError(INVOICED_COUNTED)
+    if current.counted_minutes == minutes:
+        return False
+    old = current.counted_minutes
+    current.counted_minutes = minutes
+    _bump(current, "counted_minutes")
+    _journal(
+        "intervention.counted",
+        current,
+        actor,
+        "counted_minutes",
+        duration_label(old) if old else "",
+        duration_label(minutes) if minutes else "",
+    )
+    return True
+
+
+@transaction.atomic
+def stop_timer(intervention, *, actor, timer) -> bool:
+    """« Arrêter le chronomètre » depuis la fiche du bureau, sans heures (lot F6, R4) ; faux
+    si le démarrage ne tourne plus."""
+    current = _locked(intervention, actor)
+    return fieldwork._stop(current, actor, timer)
 
 
 # Matériel -----------------------------------------------------------------------------------

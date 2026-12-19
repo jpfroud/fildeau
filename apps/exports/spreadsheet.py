@@ -10,6 +10,11 @@ autre langue, autre tableur) : toutes ses valeurs sont entre guillemets, et un c
 formule après une virgule, une tabulation ou un saut de ligne, même précédé d'espaces ou de
 guillemets, reçoit lui aussi une apostrophe (revue de sécurité de L6, B2, et revue de la PR 14,
 D-066).
+
+Les heures (lot F6, D-269) lisent aussi ce module, par cette seule porte : titres de la feuille
+et du document, largeurs et cellules ``Decimal`` (un nombre au format ``0.00`` dans le tableur,
+deux décimales et un point dans le CSV). Les valeurs par défaut gardent les exports existants à
+l'identique.
 """
 
 import csv
@@ -17,6 +22,7 @@ import io
 import re
 from collections.abc import Iterable, Sequence
 from datetime import date
+from decimal import Decimal
 
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
@@ -31,6 +37,7 @@ AFTER_SEPARATOR = re.compile(r'([,\t\r\n][\s"]*)([=+\-@])')
 # Caractères de contrôle qu'un fichier .xlsx (XML) ne peut pas contenir ; invisibles à l'écran.
 UNWRITABLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 DATE_FORMAT = "DD.MM.YYYY"
+NUMBER_FORMAT = "0.00"
 SHEET_TITLE = "Suivi"
 DOCUMENT_TITLE = "Suivi des interventions"
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -41,7 +48,7 @@ HEADER_FONT = Font(bold=True)
 TOP = Alignment(vertical="top")
 WRAPPED = Alignment(vertical="top", wrap_text=True)
 
-type Cell = str | date
+type Cell = str | date | Decimal
 
 
 def neutralize(value: str) -> str:
@@ -50,7 +57,10 @@ def neutralize(value: str) -> str:
 
 
 def cell_text(value: Cell) -> str:
-    """Valeur écrite : une date comme à l'écran (JJ.MM.AAAA), un texte nettoyé puis neutralisé."""
+    """Valeur écrite : une date comme à l'écran (JJ.MM.AAAA), un nombre à deux décimales avec un
+    point (« 8.50 »), un texte nettoyé puis neutralisé."""
+    if isinstance(value, Decimal):
+        return f"{value:.2f}"
     if isinstance(value, date):
         return f"{value:%d.%m.%Y}"
     return neutralize(UNWRITABLE.sub("", value))
@@ -58,6 +68,8 @@ def cell_text(value: Cell) -> str:
 
 def csv_text(value: Cell) -> str:
     """Valeur du CSV : comme dans le tableur, et neutralisée aussi après un séparateur (B2)."""
+    if isinstance(value, Decimal):
+        return cell_text(value)
     return AFTER_SEPARATOR.sub(r"\1'\2", cell_text(value))
 
 
@@ -72,7 +84,10 @@ def csv_bytes(columns: Sequence[str], rows: Iterable[Sequence[Cell]]) -> bytes:
 
 
 def _cell(sheet, value: Cell, *, wrapped: bool) -> WriteOnlyCell:
-    if isinstance(value, date):
+    if isinstance(value, Decimal):
+        cell = WriteOnlyCell(sheet, value=value)
+        cell.number_format = NUMBER_FORMAT  # valeur exacte, affichée à deux décimales
+    elif isinstance(value, date):
         cell = WriteOnlyCell(sheet, value=value)
         cell.number_format = DATE_FORMAT
     else:
@@ -83,16 +98,24 @@ def _cell(sheet, value: Cell, *, wrapped: bool) -> WriteOnlyCell:
     return cell
 
 
-def xlsx_bytes(columns: Sequence[str], rows: Iterable[Sequence[Cell]]) -> bytes:
-    """Tableur d'une feuille « Suivi » : en-têtes figés avec filtre, dates triables."""
+def xlsx_bytes(
+    columns: Sequence[str],
+    rows: Iterable[Sequence[Cell]],
+    *,
+    sheet_title: str = SHEET_TITLE,
+    title: str = DOCUMENT_TITLE,
+    widths: Sequence[int] = WIDTHS,
+) -> bytes:
+    """Tableur d'une feuille (« Suivi » par défaut) : en-têtes figés avec filtre, dates
+    triables, nombres additionnables."""
     workbook = Workbook(write_only=True)
     workbook.properties.creator = "Fildeau"
     workbook.properties.lastModifiedBy = "Fildeau"
-    workbook.properties.title = DOCUMENT_TITLE
-    sheet = workbook.create_sheet(SHEET_TITLE)
+    workbook.properties.title = title
+    sheet = workbook.create_sheet(sheet_title)
     # Avant la première ligne : le mode d'écriture en continu écrit d'abord la vue et les colonnes.
     sheet.freeze_panes = "A2"
-    for index, width in enumerate(WIDTHS[: len(columns)], start=1):
+    for index, width in enumerate(widths[: len(columns)], start=1):
         sheet.column_dimensions[get_column_letter(index)].width = width
     header = []
     for column in columns:

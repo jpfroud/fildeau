@@ -411,3 +411,12 @@ def test_steps_beyond_today_are_coming(field, site, bureau, technicien):
     coming = page[page.index('id="a-venir"') :]
     assert f"{site.name} – {later.label}" in coming
     assert Step.objects.get() == later
+
+
+def test_the_worksite_hours_are_for_the_office_only(field, office, site, step, technicien):
+    """Lot F6 (US7, D-221, D-264) : « Heures jusqu'à maintenant » au panneau du bureau, jamais
+    au terrain, ni dans ses pages ni dans ses réponses."""
+    assert "Heures jusqu'à maintenant" in office.get(_detail(site)).content.decode()
+    for url in _field_pages(site, step):
+        page = field.get(url).content.decode()
+        pages.assert_absent(page, ("Heures jusqu'à maintenant", "Heures jusqu&#x27;à"), url)

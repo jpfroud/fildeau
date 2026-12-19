@@ -23,7 +23,7 @@ fildeau [--preprod] <commande> [options]
 | `check` | refusé (code 2) | parcours essentiels (version en service) | `RESULT check ok steps=<n> durations=check=<s>` |
 | `reset` | refusé (code 2) | base recréée, migrée, rôles posés, données fictives, application redémarrée | `RESULT reset ok accounts=<n> durations=…` |
 | `db-mode <single\|runtime\|protected>` | admis (accord de JP, runbook) | admis | `RESULT db-mode ok mode=<mode> backup=<snapshot> durations=…` |
-| `compose …` | comme aujourd'hui | idem (projet `fildeau-preprod`) | code de Compose |
+| `compose …` | comme aujourd'hui | idem (projet `fildeau-preprod`) | code de Compose ; sans version en service, dans les deux instances : `stop`, `ps` et `logs` seulement, le reste refusé (code 2, D-320) |
 | `offsite-setup`, `monitor-setup`, `watch`, `intake-setup`, `intake-fetch`, `intake-off`, `push-setup`, `notifications-tick`, `restore-test` | comme aujourd'hui | refusés (code 2) ; toute commande non classée l'est aussi (liste fermée, testée) | — |
 
 La restauration depuis la copie hors du serveur n'est pas une commande de `fildeau` (procédure du runbook) : en préproduction, elle n'a rien à lire, puisque `offsite-setup` y est refusé et qu'aucun `config/offsite.env` n'existe.
@@ -48,7 +48,8 @@ Seule la commande `fildeau` écrit ces lignes `RESULT`. Elle lit la dernière li
 Les étapes sont `pull`, `services`, `fictitious`, `backup`, `rehearsal`, `migrate`, `roles`, `switch` :
 
 - `fictitious` est sautée au premier déploiement, car aucune version n'est en service ;
-- `roles` n'a lieu qu'en mode `runtime` ou `protected` ; en échec, code 7 (`RESULT deploy failed step=roles`), la version en service reste (T011, proposé (agent), à valider au premier usage).
+- `roles` n'a lieu qu'en mode `runtime` ou `protected` ; en échec, code 7 (`RESULT deploy failed step=roles`), la version en service reste (T011, proposé (agent), à valider au premier usage) ;
+- les empreintes de la vraie base (sauvegarde, et après `migrate` en maintenance) se connectent en propriétaire des tables en `runtime` et `protected`, identifiants passés par leur nom : un premier déploiement sur une base neuve n'attend pas le rôle d'exécution, que l'étape `roles` crée (D-320).
 
 En production, les étapes restent celles d'aujourd'hui, avec `roles` après `migrate` seulement en mode `runtime` ou `protected`.
 

@@ -537,7 +537,7 @@ def test_db_state_without_runtime_role_gives_another_code(base):
     assert state.triggers == {}
 
 
-SEEDS = ("seed_demo", "seed_demo_staff", "seed_demo_planning", "seed_demo_worksites")
+SEEDS = fildeau.DEMO_SEEDS  # comme fildeau --preprod reset (heures du lot F6 comprises)
 # Contrôle des comptes fictifs (préproduction), lancé par fildeau dans la version en service.
 CHECKS = ("fictitious_check",)
 # Code de l'application lancé dans un seul processus par temps : commandes, puis journal.

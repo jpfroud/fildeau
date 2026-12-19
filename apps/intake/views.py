@@ -161,6 +161,7 @@ def upload(request):
                 form.add_error("bons", error)
         if not form.errors:
             orders = services.store(prepared, source=Source.DEPOT, actor=request.user)
+            services.announce(orders, request.user)  # le reste du bureau, après la validation
             if len(orders) == 1:
                 messages.success(request, "Bon déposé : il est à traiter.")
                 return redirect("intake:detail", pk=orders[0].pk)

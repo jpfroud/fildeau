@@ -1,7 +1,8 @@
 """Point d'appel unique des notifications des bons reçus (D-239, spécification 009).
 
-``services`` appelle ``orders_received`` après la validation de chaque réception : un dépôt du
-bureau ou un e-mail de la boîte des bons (ses bons, ou sa ligne « à vérifier » sans fichier).
+``services.announce`` appelle ``orders_received`` après la validation de chaque réception : un
+dépôt du bureau, ou une relève de la boîte des bons avec tous ses e-mails (bons et lignes
+« à vérifier » sans fichier), une fois.
 Les notifications (spec 004) s'y inscrivent au démarrage par ``register`` : cette app ne les
 importe pas (tests/test_boundaries.py), comme les congés (``apps/staff/notify.py``, D-188).
 """

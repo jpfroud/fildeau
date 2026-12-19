@@ -31,7 +31,7 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 
 ### Session 2026-12-19
 
-- Q: La notification au bureau, que le lot F2 n'a pas livrée ? → A: Elle arrive à part (D-239, proposée par l'agent, à valider au premier usage) : à chaque réception (un dépôt, ou un e-mail de la boîte des bons), « Bon reçu » dans la cloche de chaque compte actif du bureau et de la Direction, sauf la personne qui a déposé ; elle ouvre « Bons reçus » ; vers l'appareil « Bon reçu » seulement (FR-031).
+- Q: La notification au bureau, que le lot F2 n'a pas livrée ? → A: Elle arrive à part (D-239, proposée par l'agent, à valider au premier usage) : à chaque réception (un dépôt, ou une relève de la boîte des bons avec tous ses e-mails), « Bon reçu » dans la cloche de chaque compte actif du bureau et de la Direction, sauf la personne qui a déposé ; elle ouvre « Bons reçus » ; vers l'appareil « Bon reçu » seulement (FR-031).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -204,7 +204,7 @@ Le menu du bureau montre le nombre de bons à traiter. Les techniciens n'ont auc
 - **FR-028**: « Bons régie / Demandes » DOIT ouvrir « Bons reçus » ; la pastille du menu DOIT compter les bons à traiter ; les onglets « Bons reçus » et « À planifier » DOIVENT montrer leur nombre.
 - **FR-029**: Toutes les pages et fichiers des bons DOIVENT être réservés au bureau (403 pour un technicien, contrôle côté serveur) ; « Paramètres », « Bons régie » à la Direction.
 - **FR-030**: Les nouvelles pages DOIVENT suivre le système de design (rangées en cartes, pastilles, boutons de la partie C1 du look), au bureau et au téléphone (aucun défilement horizontal, cibles de 44 px), avec des libellés, des messages d'erreur liés aux champs et une alternative textuelle aux images.
-- **FR-031** (19.12.2026, D-239) : Chaque réception (un dépôt, ou un e-mail de la boîte des bons) DOIT prévenir chaque compte actif du bureau et de la Direction, sauf la personne qui a déposé, par une notification « Bon reçu » : « Bon déposé par Lou L. », « 3 bons reçus par e-mail », « Bon reçu par e-mail, à vérifier » (e-mail sans pièce jointe utilisable) ; elle DOIT ouvrir « Bons reçus » et n'envoyer à l'appareil que « Bon reçu » (ni expéditeur, ni objet, ni nom de fichier) ; jamais aux techniciens ; une réception annulée ne prévient personne, et une erreur de notification n'empêche jamais l'enregistrement du bon.
+- **FR-031** (19.12.2026, D-239) : Chaque réception (un dépôt, ou une relève de la boîte des bons avec tous ses e-mails : une seule notification par passage, même pour les 50 e-mails d'un passage de la première relève) DOIT prévenir chaque compte actif du bureau et de la Direction, sauf la personne qui a déposé, par une notification « Bon reçu » : « Bon déposé par Lou L. », « 3 bons reçus par e-mail », « Bon reçu par e-mail, à vérifier » (ligne sans fichier : e-mail sans pièce jointe utilisable), « 3 bons reçus par e-mail, dont 1 à vérifier » (pièce jointe écartée à côté de bons, FR-005) ; elle DOIT ouvrir « Bons reçus » et n'envoyer à l'appareil que « Bon reçu » (ni expéditeur, ni objet, ni nom de fichier) ; jamais aux techniciens ; une réception annulée ne prévient personne, et une erreur de notification n'empêche jamais l'enregistrement du bon.
 
 ### Key Entities
 

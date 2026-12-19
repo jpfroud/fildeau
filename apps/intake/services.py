@@ -118,10 +118,14 @@ def _create(item: Prepared, name: str, *, source, actor, envelope) -> ReceivedOr
     return order
 
 
-def _announce(orders: list[ReceivedOrder], actor) -> None:
-    """Le bureau est prévenu après la validation (D-239) : rien si la réception est annulée,
-    par exemple pour un e-mail déjà reçu par une autre relève."""
-    transaction.on_commit(lambda: notify.orders_received(orders, actor))
+def announce(orders: list[ReceivedOrder], actor=None) -> None:
+    """Le bureau est prévenu d'une réception, une fois, après la validation (D-239) : rien si
+    elle est annulée. Une réception : un dépôt (``actor``, la personne qui a déposé), ou une
+    relève de la boîte des bons, tous ses e-mails ensemble (``actor`` vide) ; jamais un e-mail
+    à la fois, ni ses bons d'un côté et sa ligne « à vérifier » de l'autre (revue GStack)."""
+    if orders:
+        received = list(orders)
+        transaction.on_commit(lambda: notify.orders_received(received, actor))
 
 
 def store(
@@ -130,18 +134,17 @@ def store(
     """Fichiers écrits sous un nom tiré au hasard, puis lignes et journal en une transaction.
 
     Un échec (dont un e-mail déjà reçu : contrainte unique, FR-006) efface les fichiers écrits.
+    La réception (le dépôt, ou toute la relève) prévient le bureau ensuite : ``announce``.
     """
     written: list[str] = []
     try:
         for item in prepared:
             written.append(save_upload(generated_name(FOLDER, item.checked), item.content))
         with transaction.atomic():
-            orders = [
+            return [
                 _create(item, name, source=source, actor=actor, envelope=envelope)
                 for item, name in zip(prepared, written, strict=True)
             ]
-            _announce(orders, actor)
-            return orders
     except BaseException:
         for name in written:
             default_storage.delete(name)
@@ -163,7 +166,6 @@ def store_problem(problem: str, *, envelope: Envelope) -> ReceivedOrder:
             object_id=order.pk,
             new_value=f"{order.get_source_display()} : {order.get_problem_display()}",
         )
-        _announce([order], None)
     return order
 
 

@@ -74,7 +74,7 @@ Rattachement (formulaire) : depuis la rubrique, « Entreprise » ou « Intervent
 
 ### Liste réunie (`apps/documents/catalog.py`, R2, D-281)
 
-Quatre requêtes alignées (data-model.md), construites par une seule fonction depuis une seule liste de colonnes (toutes en annotations nommées, mêmes types, même ordre), filtrées par les droits (R3) et les filtres de la page, réunies (`union(all=True)`), triées par date, sorte, identifiant décroissants, coupées par page de 25 ; nombre total = somme des quatre comptages (mêmes filtres) ; puis une lecture par sorte présente dans la page pour les objets liés (rattachement, auteur). Avant la fusion de F5, la branche des chantiers manque et la réunion en compte trois. Vue « Documents » : rubrique entière, plans et documents des chantiers, pièces jointes de nature « Document » ; « Tous les fichiers » : tout. Chaque rangée mène à sa place : fiche du document (rubrique), fiche de l'intervention à ses pièces jointes (V1), onglet « Plans », « Documents » ou « Photos » du chantier (F5).
+Quatre requêtes alignées (data-model.md), construites par une seule fonction depuis une seule liste de colonnes (toutes en annotations nommées, mêmes types, même ordre), filtrées par les droits (R3) et les filtres de la page, réunies (`union(all=True)`), triées par date, sorte, identifiant décroissants, coupées par page de 25 ; nombre total = somme des quatre comptages (mêmes filtres) ; puis une lecture par sorte présente dans la page pour les objets liés (rattachement, auteur). Avant la fusion de F5, les deux branches des chantiers (plans et documents, photos) manquent et la réunion en compte deux. Vue « Documents » : rubrique entière, plans et documents des chantiers, pièces jointes de nature « Document » ; « Tous les fichiers » : tout. Chaque rangée mène à sa place : fiche du document (rubrique), fiche de l'intervention à ses pièces jointes (V1), onglet « Plans », « Documents » ou « Photos » du chantier (F5).
 
 ### Droits (R3, D-280)
 
@@ -147,7 +147,7 @@ specs/016-documents-recherche/
 ├── data-model.md
 ├── quickstart.md
 ├── contracts/routes.md
-├── checklists/requirements.md
+├── checklists/requirements.md, checklists/securite-et-droits.md
 └── tasks.md
 ```
 

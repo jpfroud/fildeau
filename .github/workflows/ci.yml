@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  UV_VERSION: "0.13.14"
+  UV_VERSION: "0.14.0"
   PYTHON_VERSION: "3.14"
   IMAGE: ghcr.io/${{ github.repository }}
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
@@ -374,15 +374,14 @@ jobs:
           push-to-registry: true
 
   # Analyse du code par CodeQL (SEC-02, D-123) : Python et workflows, à chaque PR, push sur
-  # main et chaque jour. Seuil : aucune alerte. Non bloquante pour l'instant : continue-on-error
-  # et hors de « CI Success », car la mise en ligne automatique (deploy.yml) attend une CI
-  # réussie. Elle entre dans le gate après avoir tourné sur une PR de Dependabot (D17) : droits
-  # explicites ci-dessous, ceux que GitHub accorde aussi aux PR de Dependabot.
+  # main et chaque jour. Seuil : aucune alerte. Bloquante depuis le 19.12.2026 : requise par
+  # « CI Success », donc par la fusion et la mise en ligne automatiques (deploy.yml), après
+  # avoir réussi sur une PR lancée par Dependabot (PR 27, D17). Droits explicites ci-dessous,
+  # ceux que GitHub accorde aussi aux PR de Dependabot.
   codeql:
     name: codeql (${{ matrix.language }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    continue-on-error: true
     permissions:
       contents: read
       security-events: write
@@ -411,7 +410,7 @@ jobs:
   ci-success:
     name: CI Success
     if: ${{ always() }}
-    needs: [quality, unit-integration, e2e, security, build]
+    needs: [quality, unit-integration, e2e, security, build, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -423,4 +422,4 @@ jobs:
       - name: Tous les contrôles du produit sont requis
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-        run: python3 scripts/check_ci_gate.py --required quality unit-integration e2e security build
+        run: python3 scripts/check_ci_gate.py --required quality unit-integration e2e security build codeql

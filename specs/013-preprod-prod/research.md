@@ -90,7 +90,7 @@ Choix techniques du lot, faits sans attendre (consigne de JP du 18.12.2026). Cha
   - Propriétaire : `fildeau_app`, comme aujourd'hui (migrations, commande de déploiement).
   - Exécution : `fildeau_runtime` (`LOGIN`, sans autre attribut), avec `SELECT`, `INSERT`, `UPDATE` et `DELETE` sur les tables et l'usage des séquences, plus les droits par défaut `FOR ROLE fildeau_app` pour les tables à venir.
   - En `protected` : `REVOKE UPDATE, DELETE, TRUNCATE ON core_auditentry` pour `fildeau_runtime`, et deux déclencheurs, `BEFORE UPDATE OR DELETE … FOR EACH ROW` et `BEFORE TRUNCATE … FOR EACH STATEMENT`, qui refusent à tous.
-  - Le SQL est produit par `fildeau.py`, rejoué sans effet après chaque migration, et envoyé à `psql` dans le conteneur de la base. Le mot de passe y est lu par `\getenv`, jamais en argument ni dans un fichier.
+  - Le SQL est produit par `fildeau.py`, rejoué sans effet après chaque migration, et envoyé à `psql` dans le conteneur de la base. Le mot de passe n'y va qu'en empreinte SCRAM (`FILDEAU_DB_RUNTIME_VERIFIER`, calculée par `fildeau.py` d'après `config/.env`, nouveau sel à chaque passage), lue par `\getenv`, jamais en argument, ni dans un fichier, ni en clair dans le SQL ou les journaux de PostgreSQL (affiné à l'implémentation, T010, proposé (agent), à valider au premier usage).
 - **Rationale** :
   - D-070 et EXC-01 : un rôle d'exécution qui n'est pas propriétaire ne peut ni modifier le journal, ni retirer les déclencheurs, ni se redonner des droits.
   - Pas de déclencheur dans une migration de Django : `flush` et les tests transactionnels vident les tables par `TRUNCATE`, que le déclencheur refuserait.

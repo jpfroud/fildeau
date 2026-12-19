@@ -127,6 +127,15 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
       - run: uv sync --locked
+      # Rôles de la base (tests/ops/test_db_roles.py, spec 013) : psql 15 ou plus, pour \getenv.
+      # Livré avec l'image du runner (PostgreSQL 16) ; installé, version 16, s'il manque.
+      - name: Client psql (rôles de la base)
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install --yes --no-install-recommends postgresql-client-16
+          fi
+          psql --version
       - name: Tests unitaires et d'intégration (PostgreSQL 18 éphémère, couverture)
         run: uv run pytest -m "not e2e" --cov --cov-report=term --cov-report=xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -41,7 +41,7 @@ Ce lot n'ajoute aucune table à l'application. Ses « données » sont des fichi
 | `FILDEAU_ALLOWED_HOSTS` | absente | `localhost` | hôtes admis par Django |
 | `FILDEAU_CSRF_TRUSTED_ORIGINS` | absente (puis explicite au passage au domaine du client) | vide | origines de confiance |
 | `FILDEAU_DB_MODE` | absente (`single`) | `protected` | mode de la base |
-| `FILDEAU_DB_RUNTIME_USER`, `FILDEAU_DB_RUNTIME_PASSWORD` | absentes en `single` | `fildeau_runtime`, tiré à l'installation | rôle de l'application |
+| `FILDEAU_DB_RUNTIME_USER`, `FILDEAU_DB_RUNTIME_PASSWORD` | absentes en `single` | `fildeau_runtime`, tiré à l'installation (ASCII imprimable, sans espace) | rôle de l'application ; la base n'en reçoit que l'empreinte SCRAM |
 
 **Cohérence**, vérifiée par `fildeau` avant toute action :
 

@@ -40,10 +40,12 @@ commun aux deux instances : jamais deux remplacements à la fois.
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import functools
 import getpass
 import hashlib
+import hmac
 import http.client
 import json
 import os
@@ -203,6 +205,27 @@ TICK_ALERT = 600
 LATE_CHECK_FAILED = 3
 WORKSITES_STATE = "worksites-check"
 RESTIC_NO_REPOSITORY = 10  # code de sortie de restic : dépôt inexistant
+# Rôles de la base (D-246, R6 de la spec 013) : propriétaire des tables (migrations, comme
+# aujourd'hui), rôle d'exécution de l'application (modes runtime et protected) et journal
+# protégé (mode protected). Le SQL est envoyé à psql en postgres dans le conteneur de la base ;
+# le mot de passe du rôle d'exécution n'y va qu'en empreinte SCRAM, lue par \getenv (psql 15 ou
+# plus) dans l'environnement, jamais en argument ni en clair dans le SQL.
+DB_MODES = ("single", "runtime", "protected")
+DATABASE = "fildeau"
+OWNER_ROLE = "fildeau_app"
+RUNTIME_ROLE = "fildeau_runtime"
+JOURNAL = "core_auditentry"
+JOURNAL_FUNCTION = "fildeau_journal_refuse"
+JOURNAL_TRIGGERS = {
+    "fildeau_journal_no_update": "BEFORE UPDATE OR DELETE ON public.{table} FOR EACH ROW",
+    "fildeau_journal_no_truncate": "BEFORE TRUNCATE ON public.{table} FOR EACH STATEMENT",
+}
+RUNTIME_VERIFIER = "FILDEAU_DB_RUNTIME_VERIFIER"
+SCRAM_ITERATIONS = 4096  # valeur par défaut de PostgreSQL (scram_iterations)
+SQL_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}")
+PSQL_OPTIONS = ("--no-psqlrc", "--quiet", "--set", "ON_ERROR_STOP=1")
+# Verrous du SQL des rôles : une requête qui écrit au journal n'attend jamais plus de 10 s.
+ROLES_LOCK_TIMEOUT = "10s"
 
 # Codes de sortie (contracts/ops.md).
 OK = 0
@@ -572,6 +595,109 @@ def alert_body(lines: Sequence[str], trial: bool = False) -> str:
         + "".join(f"- {line}\n" for line in lines)
         + "Que faire : runbook, section « Surveillance et alertes ».\n"
     )
+
+
+def scram_verifier(password: str, *, salt: bytes | None = None) -> str:
+    """Empreinte SCRAM-SHA-256 du mot de passe, au format que PostgreSQL garde tel quel
+    (RFC 5803) : le mot de passe en clair n'est jamais envoyé au serveur de la base, ni ne peut
+    finir dans ses journaux. Mot de passe ASCII imprimable sans espace, comme ceux que tire
+    bootstrap.sh : la préparation SASLprep de PostgreSQL le laisse alors inchangé."""
+    if not password or not all(33 <= ord(char) <= 126 for char in password):
+        raise ValueError("mot de passe du rôle d'exécution vide ou non admis")
+    salt = secrets.token_bytes(16) if salt is None else salt
+    salted = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, SCRAM_ITERATIONS)
+    stored = hashlib.sha256(hmac.digest(salted, b"Client Key", "sha256")).digest()
+    server = hmac.digest(salted, b"Server Key", "sha256")
+    salt_b64, stored_b64, server_b64 = (
+        base64.b64encode(v).decode() for v in (salt, stored, server)
+    )
+    return f"SCRAM-SHA-256${SCRAM_ITERATIONS}:{salt_b64}${stored_b64}:{server_b64}"
+
+
+def roles_sql(
+    mode: str,
+    *,
+    database: str = DATABASE,
+    owner: str = OWNER_ROLE,
+    runtime: str = RUNTIME_ROLE,
+    table: str = JOURNAL,
+) -> str:
+    """SQL qui pose le mode de la base, en une transaction, rejoué sans effet (D-246).
+
+        single     aucun SQL : l'application se connecte en propriétaire des tables ; un rôle
+                   d'exécution laissé par un mode précédent reste, sans connexion
+        runtime    rôle d'exécution créé s'il manque (LOGIN seulement), mot de passe reposé
+                   d'après l'empreinte reçue (nouveau sel à chaque passage, ce qui permet
+                   aussi de le changer), droits sur les tables, les séquences et celles à
+                   venir du propriétaire ; journal modifiable, déclencheurs retirés s'il y en a
+        protected  idem, puis UPDATE, DELETE et TRUNCATE du journal retirés au rôle
+                   d'exécution, et deux déclencheurs qui les refusent à tous les rôles
+
+    Un déclencheur n'est créé, réactivé ou retiré que s'il le faut : rejoué, le SQL ne prend
+    aucun verrou sur le journal. Lancé par psql en postgres, base de l'instance.
+    """
+    if mode not in DB_MODES:
+        raise ValueError(f"mode de la base inconnu : {mode}")
+    for name in (database, owner, runtime, table):
+        if not SQL_NAME.fullmatch(name):
+            raise ValueError(f"nom SQL non admis : {name}")
+    if mode == "single":
+        return ""
+    triggers = [
+        f"SELECT 'DROP TRIGGER {name} ON public.{table}' WHERE EXISTS (SELECT FROM pg_trigger "  # noqa: S608 — noms contrôlés par SQL_NAME
+        f"WHERE tgname = '{name}' AND tgrelid = 'public.{table}'::regclass) \\gexec"
+        for name in JOURNAL_TRIGGERS
+    ]
+    if mode == "protected":
+        triggers = [
+            f'REVOKE UPDATE, DELETE, TRUNCATE ON public.{table} FROM "{runtime}";',
+            f"CREATE OR REPLACE FUNCTION public.{JOURNAL_FUNCTION}() RETURNS trigger "
+            "LANGUAGE plpgsql AS $fn$",
+            "BEGIN",
+            "    RAISE EXCEPTION 'journal protégé (D-070) : % refusé sur %', TG_OP, TG_TABLE_NAME",
+            "        USING ERRCODE = 'insufficient_privilege';",
+            "END",
+            "$fn$;",
+        ]
+        for name, when in JOURNAL_TRIGGERS.items():
+            triggers += [
+                f"SELECT 'CREATE TRIGGER {name} {when.format(table=table)} EXECUTE FUNCTION "  # noqa: S608 — noms contrôlés par SQL_NAME
+                f"public.{JOURNAL_FUNCTION}()' WHERE NOT EXISTS (SELECT FROM pg_trigger WHERE "
+                f"tgname = '{name}' AND tgrelid = 'public.{table}'::regclass) \\gexec",
+                f"SELECT 'ALTER TABLE public.{table} ENABLE TRIGGER {name}' WHERE EXISTS (SELECT "  # noqa: S608 — noms contrôlés par SQL_NAME
+                f"FROM pg_trigger WHERE tgname = '{name}' AND tgrelid = 'public.{table}'::regclass "
+                "AND tgenabled <> 'O') \\gexec",
+            ]
+    lines = [
+        f"\\getenv runtime_verifier {RUNTIME_VERIFIER}",
+        "\\if :{?runtime_verifier}",
+        "\\else",
+        "\\set runtime_verifier ''",
+        "\\endif",
+        "SELECT :'runtime_verifier' !~ "
+        "'^SCRAM-SHA-256\\$[0-9]+:[A-Za-z0-9+/=]+\\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$' "
+        "AS runtime_verifier_invalid \\gset",
+        "\\if :runtime_verifier_invalid",
+        f"DO $$ BEGIN RAISE EXCEPTION '{RUNTIME_VERIFIER} absente ou invalide'; END $$;",
+        "\\endif",
+        "BEGIN;",
+        f"SET LOCAL lock_timeout = '{ROLES_LOCK_TIMEOUT}';",
+        f"SELECT 'CREATE ROLE \"{runtime}\"' WHERE NOT EXISTS "  # noqa: S608 — noms contrôlés par SQL_NAME
+        f"(SELECT FROM pg_roles WHERE rolname = '{runtime}') \\gexec",
+        f'ALTER ROLE "{runtime}" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION '
+        "NOBYPASSRLS PASSWORD :'runtime_verifier';",
+        f'GRANT CONNECT ON DATABASE "{database}" TO "{runtime}";',
+        f'GRANT USAGE ON SCHEMA public TO "{runtime}";',
+        f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "{runtime}";',
+        f'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "{runtime}";',
+        f'ALTER DEFAULT PRIVILEGES FOR ROLE "{owner}" IN SCHEMA public '
+        f'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "{runtime}";',
+        f'ALTER DEFAULT PRIVILEGES FOR ROLE "{owner}" IN SCHEMA public '
+        f'GRANT USAGE, SELECT ON SEQUENCES TO "{runtime}";',
+        *triggers,
+        "COMMIT;",
+    ]
+    return "".join(line + "\n" for line in lines)
 
 
 @dataclass

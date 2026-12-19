@@ -31,7 +31,8 @@
   {# Look « Noir Premium » (docs/design/look-noir-premium.md) : au bureau, menu latéral et barre du haut ; au téléphone, en-tête, menu en tiroir et onglets en bas. #}
   {# Classe sur ce conteneur, pas sur body : hx-boost ne remplace que le contenu de body (par exemple par la connexion, session expirée). #}
   {% with current=request.resolver_match.view_name %}{% nav_section as section %}
-  <div class="page {% if user.is_authenticated %}signed-in{% else %}signed-out{% endif %}">
+  {# « has-search-link » : la loupe du téléphone est là (bureau) ; l'en-tête lui fait de la place (D-209). #}
+  <div class="page {% if user.is_authenticated %}signed-in{% if user.is_office %} has-search-link{% endif %}{% else %}signed-out{% endif %}">
   {% if user.is_authenticated %}
     <header class="site-header">
       {# Téléphone : le menu s'ouvre en tiroir (popover, sans script) ; au bureau, il est toujours affiché. #}
@@ -62,6 +63,8 @@
           <a class="nav-link i-chat" href="{% url 'chat:groups' %}"{% if section == "discussions" %} aria-current="page"{% endif %}><span class="nav-text">Groupes de discussion</span>{% if nav_chat %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_chat.shown }}<span class="visually-hidden"> {{ nav_chat.unit }})</span></span>{% endif %}</a>
         {% endif %}
       </nav>
+      {# Bureau : traînée lumineuse du bas du menu, après la dernière rubrique, jamais dessus (D-209). #}
+      <span class="side-streak" aria-hidden="true"></span>
     </header>
   {% else %}
     <header class="site-header">

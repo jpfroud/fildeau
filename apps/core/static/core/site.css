@@ -332,9 +332,11 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   text-transform: uppercase;
   text-decoration: none;
 }
-/* Logo des « Réglages » sur le fond sombre, sans cadre (D-084). */
+/* Logo des « Réglages » sur le fond sombre, sans cadre (D-084) ; plus large que sa colonne, il
+   rétrécit au lieu d'en sortir (min-width: 0), jamais sous la loupe ni la cloche (D-209). */
 .brand-logo {
   display: block;
+  min-width: 0;
   max-height: 5.3rem;
   max-width: 12.5rem;
   width: auto;
@@ -353,6 +355,9 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   height: 1.5rem;
   background: linear-gradient(180deg, #6fdcff, #0a6cff);
 }
+
+/* Traînée du bas du menu latéral : au bureau seulement (voir plus bas). */
+.side-streak { display: none; }
 
 /* Menu : au téléphone, un tiroir (popover) ; au bureau, toujours affiché à gauche. Fermé, le
    tiroir reste caché par le navigateur : aucun « display » ici hors de l'état ouvert. */
@@ -632,28 +637,28 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     align-items: stretch;
     gap: 1.6rem;
     height: 100vh;
-    padding: 0.5rem 0.5rem 7rem;
+    padding: 0.5rem 0.5rem 1.95rem;
     overflow-y: auto;
     scrollbar-width: none;
     background: linear-gradient(180deg, #000d18, #010b14 70%, #010d18);
     border-right: 1px solid rgba(20, 130, 170, 0.55);
     box-shadow: 1px 0 0 rgba(0, 0, 0, 0.6), 6px 0 18px rgba(0, 90, 160, 0.12);
   }
-  /* Traînée lumineuse en bas du menu latéral (arc bleu → vert, M4). */
-  .signed-in .site-header::after {
-    position: fixed;
-    left: 0;
-    right: auto;
-    bottom: 1.95rem;
-    width: 14rem;
-    height: 7.65rem;
-    background-image: var(--streak-side);
-  }
-  /* Écran peu haut (« Employés » : 576 px) : traînée plus petite et plus basse, comme sur sa
-     maquette ; le menu entier, « Paramètres » compris, reste au-dessus d'elle (D-136). */
-  @media (max-height: 44rem) {
-    .signed-in .site-header { padding-bottom: 5.2rem; }
-    .signed-in .site-header::after { bottom: 0.6rem; width: 11rem; height: 4.4rem; }
+  /* Traînée lumineuse en bas du menu latéral (arc bleu → vert, M4) : un élément du menu, après
+     sa dernière rubrique, jamais dessus, à toutes les hauteurs d'écran (D-209). En bas de l'écran
+     quand la place le permet (la place libre va au-dessus d'elle) ; moins haute quand le menu
+     est long ; plus bas encore, le menu défile et elle reste sous sa dernière rubrique. Au moins
+     0,4 rem sous elle (l'écart du menu, moins sa marge négative). La traînée du téléphone, sous
+     l'en-tête, n'est pas celle-ci. */
+  .signed-in .site-header::after { content: none; }
+  .signed-in .site-nav[popover] { margin-bottom: auto; }
+  .side-streak {
+    display: block;
+    flex: 0 1 7.65rem;
+    min-height: 3rem;
+    margin: -1.2rem -0.5rem 0;
+    background: var(--streak-side) center / 100% 100% no-repeat;
+    pointer-events: none;
   }
   .menu-button, .nav-close { display: none; }
   /* Logo à la place et à la taille de celui de la maquette : un bloc de 181 × 107 px sur un
@@ -708,6 +713,18 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   .nav-link .nav-text { min-width: 0; }
   /* Pastille rouge de 27 px, chiffre blanc bien lisible (M4). */
   .nav-badge { min-width: 1.65rem; height: 1.65rem; margin-right: 0.35rem; font-size: 1rem; }
+  /* Écran peu haut (« Employés » : 576 px) : traînée plus petite et plus basse, comme sur sa
+     maquette (D-136) ; logo et rubriques serrés comme elle, 0,9 rem sous le logo et rubriques au
+     pas de 38 px ; avec une rubrique de plus que la maquette, la traînée rétrécit encore pour
+     tenir en entier sous la dernière (D-209). */
+  @media (max-height: 44rem) {
+    .signed-in .site-header { gap: 0.9rem; padding-bottom: 0.6rem; }
+    .side-streak { flex-basis: 4.4rem; min-height: 2.5rem; width: 11rem; margin-top: -0.5rem; }
+    .nav-link { min-height: 37px; }
+    .nav-link[aria-current="page"] { min-height: 41px; }
+    .nav-link--two { min-height: 43px; }
+    .nav-link--two[aria-current="page"] { min-height: 47px; }
+  }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }
   /* Traînée lumineuse sous l'en-tête de la page : derrière la fin de la date, jusque sous le
@@ -4043,7 +4060,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
     forced-color-adjust: none;
     background: CanvasText;
   }
-  .site-header::after, .signed-in .main-col::before { display: none; }
+  .site-header::after, .side-streak, .signed-in .main-col::before { display: none; }
   .chip { border-color: CanvasText; }
   .nav-link[aria-current="page"], .tab[aria-current="page"] { border: 2px solid CanvasText; }
   /* Le code QR garde son noir sur blanc : les applications doivent pouvoir le lire. */
@@ -4080,7 +4097,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   }
   body { background: #ffffff; }
   .page.signed-in { display: block; }
-  .site-nav, .topbar, .tabbar, .menu-button, .skip, .site-header::after, .signed-in .main-col::before { display: none; }
+  .site-nav, .topbar, .tabbar, .menu-button, .skip, .site-header::after, .side-streak, .signed-in .main-col::before { display: none; }
   .site-header, .signed-in .site-header { position: static; height: auto; padding: 0 0 1rem; border: 0; background: none; }
   .content, .signed-in .content { padding: 0; }
   h1 { margin-right: 0; }
@@ -4785,9 +4802,15 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Recherche globale (lot F8, spec 016) : classes propres « search- », loupe du téléphone.  */
 /* ---------------------------------------------------------------------------------------- */
 
-/* Loupe à côté de la cloche, au téléphone seulement (FR-016) : même carré que la cloche. */
+/* Loupe à côté de la cloche, au téléphone seulement (FR-016) : même carré que la cloche. Les
+   deux colonnes de côté de l'en-tête prennent la largeur des deux carrés et de leur écart : le
+   logo reste au milieu de l'écran, comme sur s1-07 (deux icônes à droite, logo au milieu), un
+   peu plus petit, et ne les touche jamais (D-209). */
 .search-link { display: none; }
 @media (max-width: 63.99rem) {
+  .has-search-link .site-header {
+    grid-template-columns: calc(88px + 0.75rem) minmax(0, 1fr) calc(88px + 0.75rem);
+  }
   .search-link {
     display: inline-flex;
     align-items: center;

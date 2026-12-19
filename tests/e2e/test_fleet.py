@@ -60,6 +60,11 @@ OFFICE = {"width": 1280, "height": 800}
 NARROW = {"width": 320, "height": 700}
 # Pire cas des mots longs (comme tests/e2e/test_worksites.py) : un mot de 30 lettres larges.
 WIDE = "W" + "m" * 29
+# Les mêmes 30 lettres larges dans un autre ordre, pour les lieux du jour (rue, localité, objet) :
+# les tests des autres lots cherchent les immeubles dont un mot commence par WIDE et n'en
+# montrent que 8 ; ceux de ce lot ne doivent jamais les en chasser (E2E de la PR 57 : la
+# recherche d'adresse des entretiens ne montrait plus son immeuble).
+WIDE_PLACE = "m" * 29 + "W"
 TILES = re.compile(r"^https://wmts\.geo\.admin\.ch/")
 # Cibles mesurées comme dans tests/e2e/test_documents.py (FR-033) : boutons, liens-boutons, onglets,
 # rangées des listes (toute la rangée d'un lieu ou d'un véhicule ouvre sa fiche), liens de retour et
@@ -207,9 +212,9 @@ def _day(token: str) -> list[dict]:
     """Cinq interventions d'aujourd'hui à cinq adresses fictives : quatre converties (dont une
     en France voisine), une non ; un objet, une rue et une localité au pire cas des mots longs."""
     places = [
-        [f"Rue {WIDE} {token}", "3", "1204", "Exempleville", "matin",
-         f"Contrôle {WIDE}", ["46.2044", "6.1432"]],
-        [f"Avenue des Repères {token}", "8", "1205", WIDE, "apres_midi",
+        [f"Rue {WIDE_PLACE} {token}", "3", "1204", "Exempleville", "matin",
+         f"Contrôle {WIDE_PLACE}", ["46.2044", "6.1432"]],
+        [f"Avenue des Repères {token}", "8", "1205", WIDE_PLACE, "apres_midi",
          f"Fuite {token}", ["46.1983", "6.1422"]],
         [f"Chemin du Plan {token}", "21", "1207", "Exempleville", "journee",
          f"Chauffe-eau {token}", ["46.2100", "6.1580"]],

@@ -253,6 +253,10 @@ class FakeServer:
         # config/.env à son démarrage, comme docker compose.
         self.journal_protected = False
         self.app_users = dict.fromkeys(("app", NEXT), self.env_db_user())
+        # Rôles absents de la base : une base neuve n'a le rôle d'exécution qu'après l'étape
+        # roles (premier déploiement de la préproduction, 19.12.2026). PostgreSQL refuse alors
+        # la connexion d'un conteneur éphémère ou de l'application sous ce rôle.
+        self.missing_roles: set[str] = set()
         self.db_state_answer: str | None = None
         self.db_state_scripts: list[str] = []
 
@@ -331,10 +335,23 @@ class FakeServer:
             code = self.fail_calls[operation].pop(0)
             if code:
                 return fildeau.Result(code, "", f"{operation} : échec simulé")
+        if (refusal := self.refused_connection(args, env)) is not None:
+            return refusal
         handler = getattr(self, "do_" + operation.replace("-", "_"), None)
         if handler is None:
             return fildeau.Result(0)
         return handler(args, image=image, stdin_path=stdin_path, stdout_path=stdout_path)
+
+    def refused_connection(self, args: list[str], env) -> fildeau.Result | None:
+        """Conteneur éphémère sur la vraie base (docker compose run) sous un rôle absent : refus
+        de PostgreSQL, comme sur le serveur. Rôle passé par son nom (-e FILDEAU_DB_USER), sinon
+        celui de config/.env (compose.yaml)."""
+        if args[:2] != ["docker", "compose"] or args[8] != "run":
+            return None
+        user = (env or {})["FILDEAU_DB_USER"] if "FILDEAU_DB_USER" in args else self.env_db_user()
+        if user not in self.missing_roles:
+            return None
+        return fildeau.Result(1, "", f'FATAL: password authentication failed for user "{user}"')
 
     def switch_files(self) -> frozenset[str]:
         switch = self.root / "state" / "switch"
@@ -578,6 +595,8 @@ class FakeServer:
         script = Path(stdin_path).read_text(encoding="utf-8")
         self.roles_scripts.append(script)
         self.journal_protected = "REVOKE UPDATE, DELETE, TRUNCATE" in script
+        if f'CREATE ROLE "{fildeau.RUNTIME_ROLE}"' in script:
+            self.missing_roles.discard(fildeau.RUNTIME_ROLE)
         return self.ok()
 
     def do_health(self, args, **_):
@@ -590,6 +609,8 @@ class FakeServer:
         image = self.running[service]
         if image is None:
             return fildeau.Result(1, "", f'service "{service}" is not running')
+        if self.app_users[service] in self.missing_roles:
+            return fildeau.Result(1, "", "password authentication failed")
         digest = image.split("@", 1)[1]
         if self.unhealthy or digest in self.unhealthy_digests:
             return fildeau.Result(1, "", "Connection refused")

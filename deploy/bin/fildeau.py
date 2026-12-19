@@ -123,6 +123,11 @@ WORK_HOURS = (7, 19)
 TEMPORARY_DIR = "/tmp"  # dossier du conteneur  # noqa: S108  # nosec B108
 TEMPORARY_VOLUME = {"Type": "volume", "Name": f"{PROJECT}_tmp", "Destination": TEMPORARY_DIR}
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+# fildeau compose sans version en service (premier déploiement pas encore fait, ou en échec) :
+# seules ces commandes, qui ne créent, ne démarrent ni ne tirent rien, sont admises ; l'image
+# exigée par compose.yaml est alors une référence factice, jamais tirée (correctif T4, D-320).
+COMPOSE_WITHOUT_VERSION = frozenset({"stop", "ps", "logs"})
+NO_VERSION_DIGEST = "sha256:" + "0" * 64
 TAG = re.compile(r"[A-Za-z0-9._-]{1,64}")
 BACKUP_ATTEMPTS = 3
 HEALTH_TIMEOUT = 120
@@ -1470,10 +1475,15 @@ class Ops:
         return revision
 
     def fingerprint(self, digest: str, code: int) -> dict:
+        """Empreintes de la vraie base et des fichiers (data_fingerprint, des comptages
+        seulement) dans un conteneur éphémère connecté en propriétaire des tables
+        (owner_credentials) : elles ne dépendent pas du rôle d'exécution, absent d'une base
+        neuve jusqu'à l'étape roles (correctif T4, D-320)."""
+        owner, extra = self.owner_credentials()
         output = self.compose(
-            "run", "--rm", "--no-deps", "-T", "app",
+            "run", "--rm", "--no-deps", "-T", *owner, "app",
             "python", "manage.py", "data_fingerprint",
-            digest=digest, code=code,
+            digest=digest, code=code, extra_env=extra,
         ).stdout  # fmt: skip
         return parse_manifest(output, code)
 
@@ -2581,19 +2591,23 @@ class Ops:
         self.system.sleep(DRAIN_DELAY)
         self.compose("stop", NEXT_SERVICE, digest=digest, code=UNHEALTHY)
 
+    def owner_credentials(self) -> tuple[list[str], dict[str, str]]:
+        """Options et environnement d'un conteneur éphémère connecté en propriétaire des
+        tables : migrations (D-246) et empreintes (D-320). En runtime et protected,
+        l'application tourne sous le rôle d'exécution ; les identifiants du propriétaire
+        passent par leur nom (-e NOM), jamais en argument. En single : rien à ajouter,
+        l'application est déjà le propriétaire."""
+        if self.db_mode() == "single":
+            return [], {}
+        return ["-e", "FILDEAU_DB_USER", "-e", "FILDEAU_DB_PASSWORD"], {
+            "FILDEAU_DB_USER": OWNER_ROLE,
+            "FILDEAU_DB_PASSWORD": self.server_settings()["FILDEAU_APP_DB_PASSWORD"],
+        }
+
     def migrate(self, digest: str) -> None:
-        """migrate dans un conteneur éphémère de la version visée. En runtime et protected,
-        l'application tourne sous le rôle d'exécution : les migrations gardent le propriétaire,
-        dont les identifiants passent par leur nom (-e NOM), jamais en argument (D-246).
-        En single : appel d'aujourd'hui."""
-        owner: list[str] = []
-        extra: dict[str, str] = {}
-        if self.db_mode() != "single":
-            owner = ["-e", "FILDEAU_DB_USER", "-e", "FILDEAU_DB_PASSWORD"]
-            extra = {
-                "FILDEAU_DB_USER": OWNER_ROLE,
-                "FILDEAU_DB_PASSWORD": self.server_settings()["FILDEAU_APP_DB_PASSWORD"],
-            }
+        """migrate dans un conteneur éphémère de la version visée, en propriétaire des tables
+        (owner_credentials). En single : appel d'aujourd'hui."""
+        owner, extra = self.owner_credentials()
         self.compose(
             "run", "--rm", "--no-deps", "-T", *owner, "app",
             "python", "manage.py", "migrate", "--noinput",
@@ -3187,7 +3201,15 @@ class Ops:
         reason = refused_compose(args)
         if reason:
             raise OpsError(REFUSED, f"refusé : {reason}")
-        digest = self.require_current()
+        digest = self.read_state("current")
+        if digest is None:
+            if not args or args[0] not in COMPOSE_WITHOUT_VERSION:
+                raise OpsError(
+                    REFUSED,
+                    "aucune version en service : déployer d'abord (seuls stop, ps et logs "
+                    "sont admis avant)",
+                )
+            digest = NO_VERSION_DIGEST
         return self.system.passthrough([*self.compose_base(), *args], env=self.compose_env(digest))
 
 

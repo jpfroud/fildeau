@@ -147,8 +147,9 @@ def occupant(request, pk):
         else:
             messages.success(request, f"Occupant enregistré : {person.name}.")
             return redirect("directory:location", pk=location.pk)
-    current = services.current_occupancy(location)
-    context = {"location": location, "form": form, "current": current}
+    # « occupancy », pas « current » : base.html nomme déjà « current » la vue affichée (menu).
+    occupancy = services.current_occupancy(location)
+    context = {"location": location, "form": form, "occupancy": occupancy}
     return render(request, "directory/occupant_form.html", context)
 
 

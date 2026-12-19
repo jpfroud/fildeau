@@ -1,7 +1,10 @@
 """Gestion des comptes par la Direction (FR-003, FR-004, FR-006, FR-010)."""
 
+from datetime import datetime
+
 import pytest
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from tests.conftest import PASSWORD
@@ -59,17 +62,36 @@ def test_account_actions_are_refused_to_the_office(bureau, technicien, login_cli
 
 
 def test_direction_sees_the_account_list(direction, technicien, login_client):
-    response = login_client(direction).get("/comptes/")
+    # L'ancienne liste des comptes est devenue la page « Employés » (lot F4, D-180).
+    response = login_client(direction).get("/comptes/", follow=True)
+    assert response.redirect_chain == [("/employes/", 302)]
     assert response.status_code == 200
     content = response.content.decode()
-    assert "technicien.test" in content
-    assert "Créer un compte" in content
+    assert technicien.display_name in content
+    # Rangées de la maquette s1-16 (D-201) : l'identifiant est dans « Compte et accès ».
+    assert "technicien.test" not in content
+    # Page « Employés » de la maquette (D-141) : créer un compte, c'est ajouter un employé.
+    assert "Ajouter un employé" in content
+
+
+def test_account_page_shows_the_last_login(direction, technicien, login_client):
+    # La dernière connexion a quitté la liste « Employés » (maquette s1-16, D-201).
+    client = login_client(direction)
+    page = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert "technicien.test" in page and "Dernière connexion : aucune" in page
+    technicien.last_login = timezone.make_aware(datetime(2026, 12, 15, 21, 10))
+    technicien.save(update_fields=["last_login"])
+    page = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert "Dernière connexion : le 15.12.2026 à 21:10" in page
 
 
 def test_create_technician_with_provisional_password(direction, login_client):
     response = _create(login_client(direction))
     assert response.status_code == 302
     created = User.objects.get(username="nouveau.tech")
+    # Sa fiche d'employé est créée avec le compte ; on la complète ensuite (lot F4).
+    assert response.url == f"/employes/{created.pk}/"
+    assert created.employee.activity_rate == 100
     assert created.role == "technicien"
     assert created.is_field_worker is True
     assert created.must_change_password is True
@@ -83,6 +105,20 @@ def test_create_technician_with_provisional_password(direction, login_client):
 def test_office_account_is_not_a_field_worker_by_default(direction, login_client):
     _create(login_client(direction), username="nouveau.bureau", role="bureau")
     assert User.objects.get(username="nouveau.bureau").is_field_worker is False
+
+
+def test_role_choice_has_no_empty_entry_and_starts_on_technician(
+    direction, technicien, login_client
+):
+    """D-168 : plus de « --------- » ; le rôle qui a le moins de droits proposé d'avance."""
+    client = login_client(direction)
+    create = client.get("/comptes/nouveau/").content.decode()
+    assert "---------" not in create
+    assert '<option value="technicien" selected>' in create
+    detail = client.get(f"/comptes/{technicien.pk}/").content.decode()
+    assert "---------" not in detail
+    assert _create(client, role="").status_code == 200
+    assert not User.objects.filter(username="nouveau.tech").exists()
 
 
 def test_office_cannot_create_an_account(bureau, login_client):

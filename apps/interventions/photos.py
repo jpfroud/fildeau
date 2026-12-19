@@ -214,11 +214,16 @@ def check(uploaded) -> CheckedFile:
 
 
 @contextlib.contextmanager
-def _decoding_turn(name: str) -> Iterator[None]:
-    """Tour de décodage : un seul à la fois dans le conteneur. Après DECODING_WAIT secondes
-    d'attente, ValidationError : le serveur est occupé."""
-    deadline = time.monotonic() + DECODING_WAIT
-    if not DECODING.acquire(timeout=DECODING_WAIT):
+def decoding_turn(name: str, wait: float | None = None) -> Iterator[None]:
+    """Tour de décodage : un seul à la fois dans le conteneur, et entre les conteneurs qui
+    partagent /tmp : photos, logo du rapport PDF (D-065, T1 D-157), lecture des bons PDF et
+    relève de la boîte des bons (spec 009, R2).
+
+    Après ``wait`` secondes d'attente (par défaut DECODING_WAIT, lu à chaque appel),
+    ValidationError de code BUSY : le serveur est occupé."""
+    wait = max(0.0, DECODING_WAIT if wait is None else wait)
+    deadline = time.monotonic() + wait
+    if not DECODING.acquire(timeout=wait):
         raise _busy(name)
     try:
         if fcntl is None:
@@ -241,24 +246,31 @@ def _decoding_turn(name: str) -> Iterator[None]:
         DECODING.release()
 
 
-def reduce(uploaded) -> ReducedPhoto:
-    """Photo contrôlée puis réduite, ou ValidationError en français simple."""
+def reduce(
+    uploaded, *, longest_side: int = LONGEST_SIDE, wait: float | None = None
+) -> ReducedPhoto:
+    """Photo contrôlée puis réduite, ou ValidationError en français simple.
+
+    ``longest_side`` : grand côté au plus (2048 px pour le terrain ; la photo d'une fiche
+    d'employé est plus petite, lot F4) ; mêmes contrôles et même garde dans les deux cas.
+    ``wait`` : attente du tour de décodage (decoding_turn) ; la relève des bons, que personne
+    n'attend, patiente plus longtemps qu'un envoi depuis l'application (spec 009, R7)."""
     checked = check(uploaded)
     name = f"{PurePosixPath(checked.original_name).stem}.jpg"
     buffer = io.BytesIO()
-    with _decoding_turn(checked.original_name):
+    with decoding_turn(checked.original_name, wait):
         uploaded.seek(0)
         try:
             with Image.open(uploaded, formats=list(IMAGES)) as image:
                 profile = image.info.get("icc_profile")
                 # JPEG : décodé directement à une taille proche de la cible (moins de mémoire).
-                image.draft("RGB", (LONGEST_SIDE, LONGEST_SIDE))
+                image.draft("RGB", (longest_side, longest_side))
                 if image.width * image.height > MAX_FULL_DECODE_PIXELS:
                     # JPEG très allongé : draft() ne le réduit pas, il serait décodé en entier.
                     raise _too_large_jpeg(checked.original_name)
                 # Réduite d'abord, tournée ensuite : le cadre est carré, le résultat est le
                 # même, et seule l'image réduite est copiée.
-                image.thumbnail((LONGEST_SIDE, LONGEST_SIDE), Image.Resampling.LANCZOS)
+                image.thumbnail((longest_side, longest_side), Image.Resampling.LANCZOS)
                 upright = ImageOps.exif_transpose(image)
                 flat = _on_white(upright)
                 # Nouvelle image sans les informations de l'originale (EXIF, GPS, XMP…).
@@ -273,3 +285,35 @@ def reduce(uploaded) -> ReducedPhoto:
     return ReducedPhoto(
         content, CheckedFile(JPEG, len(content), hashlib.sha256(content).hexdigest(), name)
     )
+
+
+# Vignettes (D-147) : 480 px au plus sur le grand côté, assez pour une tuile de 125 px sur un
+# écran à trois points par pixel ; environ 30 ko.
+THUMB_SIDE = 480
+THUMB_QUALITY = 70
+
+
+class ThumbnailError(Exception):
+    """Fichier absent ou illisible : pas de vignette."""
+
+
+def thumbnail(stored) -> bytes:
+    """Vignette JPEG d'une photo enregistrée par ``reduce`` (JPEG de 2048 px au plus).
+
+    Sans tour de décodage : un tel fichier, décodé par draft() au quart de sa taille, demande
+    moins d'un mégaoctet. Un fichier plus grand que ce que ``reduce`` écrit n'est pas décodé.
+    """
+    buffer = io.BytesIO()
+    try:
+        with stored.open("rb") as handle, Image.open(handle, formats=["JPEG"]) as image:
+            if image.width > LONGEST_SIDE or image.height > LONGEST_SIDE:
+                raise ThumbnailError
+            profile = image.info.get("icc_profile")
+            image.draft("RGB", (THUMB_SIDE, THUMB_SIDE))
+            image.thumbnail((THUMB_SIDE, THUMB_SIDE), Image.Resampling.LANCZOS)
+            small = image if image.mode in JPEG_MODES else image.convert("RGB")
+            options = {"icc_profile": profile} if profile else {}
+            small.save(buffer, format="JPEG", quality=THUMB_QUALITY, optimize=True, **options)
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+        raise ThumbnailError from error
+    return buffer.getvalue()

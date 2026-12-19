@@ -1,0 +1,262 @@
+"""Accueil du téléphone (D-119 ; spec 007, US5, FR-040 à FR-043, SC-005 ; lot F1, T027).
+
+Le bureau reçoit, dans la même page que le tableau de bord, l'accueil du téléphone : la feuille
+de style montre l'un au téléphone, l'autre sur grand écran (contrôlé par les tests E2E). Le
+technicien n'a que l'accueil du téléphone, sans aucun bloc du bureau : ces blocs ne sont pas
+produits (tests négatifs).
+"""
+
+import re
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+
+from apps.core import sections
+from apps.core.audit import record
+from apps.interventions import activities, planning
+from apps.interventions.models import Intervention, Priority, Status
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+# Pages et actions du bureau : jamais dans l'accueil d'un technicien (FR-042, SC-005).
+OFFICE_ONLY = (
+    "intake:inbox",
+    "billing:tracking",
+    "billing:to_invoice",
+    "billing:to_reschedule",
+    "planning:month",
+    "planning:to_plan",
+    "directory:index",
+    "staff:list",
+    "soon:geolocalisation",
+    "soon:tableaux",
+    "site_settings",
+    "interventions:create",
+)
+QUICK = {
+    "technicien": ["soon:chantiers", "field:planning", "soon:discussions"],
+    "bureau": [
+        "intake:inbox",
+        "billing:tracking",
+        "soon:chantiers",
+        "planning:month",
+        "staff:list",
+        "soon:geolocalisation",
+        "soon:discussions",
+        "soon:tableaux",
+    ],
+    "direction": [
+        "intake:inbox",
+        "billing:tracking",
+        "soon:chantiers",
+        "planning:month",
+        "staff:list",
+        "soon:geolocalisation",
+        "soon:discussions",
+        "soon:tableaux",
+        "site_settings",
+    ],
+}
+
+
+def _home(client) -> str:
+    return client.get(reverse("home")).content.decode()
+
+
+def _phone(page: str) -> str:
+    """L'accueil du téléphone du bureau : après le tableau de bord, avant la barre d'onglets."""
+    return page[page.index('<div class="home-phone">') : page.index('<nav class="tabbar"')]
+
+
+def _block(page: str, pattern: str) -> str:
+    return re.search(pattern, page, re.S).group(0)
+
+
+def _hrefs(block: str) -> list[str]:
+    return re.findall(r'href="([^"]+)"', block)
+
+
+def _unique_ids(page: str) -> bool:
+    ids = re.findall(r'\sid="([^"]+)"', page)
+    return len(ids) == len(set(ids))
+
+
+def test_office_gets_the_phone_home_after_the_dashboard(login_client, bureau, technicien):
+    job = factories.planned(bureau, [technicien], planning.today())
+    page = _home(login_client(bureau))
+    desk = page[page.index('<div class="home-desk">') : page.index('<div class="home-phone">')]
+    phone = _phone(page)
+    assert "<h1>Tableau de bord</h1>" in desk and "Bonjour" not in desk
+    markers = [
+        "Bonjour Basile",
+        'aria-label="Chiffres du bureau"',
+        f'href="{reverse("interventions:create")}"',
+        'id="acces-rapide"',
+        'id="activites"',
+    ]
+    positions = [phone.index(marker) for marker in markers]
+    assert positions == sorted(positions)
+    assert "Nouvelle intervention" in phone
+    # Ce compte du bureau n'intervient pas : ni « Mes interventions du jour », ni photos (FR-040).
+    assert "Mes interventions du jour" not in phone and "Ajouter des photos" not in phone
+    activity_list = _block(phone, r'<ul class="activity-list">.*?</ul>')
+    assert reverse("interventions:detail", args=[job.number]) in _hrefs(activity_list)
+    # Deux accueils dans une page : aucun identifiant en double (lecteurs d'écran, axe).
+    assert _unique_ids(page)
+
+
+def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, technicien):
+    today = planning.today()
+    factories.planned(bureau, [technicien], today, "matin", priority=Priority.URGENT)
+    factories.planned(bureau, [technicien], today, "apres_midi")
+    factories.planned(bureau, [technicien], today + timedelta(days=7), priority=Priority.URGENT)
+    factories.intervention(bureau)  # à planifier
+    phone = _phone(_home(login_client(bureau)))
+    tiles = _block(phone, r'<ul class="mini-tiles" aria-label="Chiffres du bureau">.*?</ul>')
+    assert re.findall(r'<span class="count">(\d+)</span>', tiles) == ["2", "1", "0", "0"]
+    assert '<span class="visually-hidden">dont </span>1 urgente</span>' in tiles
+    assert _hrefs(tiles) == [
+        reverse("planning:day"),
+        reverse("planning:to_plan"),
+        reverse("billing:to_reschedule"),
+        reverse("billing:to_invoice"),
+    ]
+
+
+def test_office_tiles_show_no_urgent_flag_without_urgent_of_the_day(
+    login_client, bureau, technicien
+):
+    factories.planned(bureau, [technicien], planning.today())
+    factories.intervention(bureau, priority=Priority.URGENT)  # urgente, mais pas du jour
+    assert "tile-flag" not in _phone(_home(login_client(bureau)))
+
+
+@pytest.mark.parametrize("role", ["technicien", "bureau", "direction"])
+def test_quick_access_holds_only_what_the_role_may_open(role, request, login_client):
+    user = request.getfixturevalue(role)
+    views = [link.view for link in sections.quick_links(user)]
+    assert views == QUICK[role]
+    client = login_client(user)
+    for name in views:
+        assert client.get(reverse(name)).status_code == 200, name
+    quick = _block(_home(client), r'<ul class="quick-grid">.*?</ul>')
+    assert _hrefs(quick) == [reverse(name) for name in views]
+
+
+def test_technician_home_has_no_office_block(login_client, bureau, technicien):
+    job = factories.planned(bureau, [technicien], planning.today(), priority=Priority.URGENT)
+    finished = factories.planned(bureau, [technicien], planning.today() + timedelta(days=7))
+    factories.force_status(finished, Status.FACTUREE)
+    response = login_client(technicien).get(reverse("home"))
+    page = response.content.decode()
+    assert "Accès rapide" in page and job.number in page
+    for name in OFFICE_ONLY:
+        assert f'href="{reverse(name)}"' not in page, name
+    for absent in (
+        "Nouvelle intervention",
+        "Dernières activités",
+        "activity",
+        "Demande reçue",
+        "Intervention planifiée",
+        "À facturer",
+        "Facturée",
+        "Suivi",
+        "Répertoire",
+        "home-desk",
+        "home-phone",
+        "tile-flag",
+    ):
+        assert absent not in page, absent
+    # Les blocs du bureau ne sont pas calculés pour lui (FR-042).
+    assert "activities" not in response.context and "summary" not in response.context
+
+
+def test_add_photos_leads_to_each_intervention_in_progress(
+    login_client, bureau, technicien, technicien_b
+):
+    started = factories.planned(bureau, [technicien], planning.today(), "matin")
+    factories.force_status(started, Status.EN_COURS)
+    factories.planned(bureau, [technicien], planning.today(), "apres_midi")  # pas démarrée
+    elsewhere = factories.planned(bureau, [technicien_b], planning.today(), "matin")
+    factories.force_status(elsewhere, Status.EN_COURS)  # en cours, mais pas la sienne
+    client = login_client(technicien)
+    actions = _block(_home(client), r'<div class="home-actions">.*?</div>')
+    photos = reverse("field:photos", args=[started.number])
+    assert _hrefs(actions) == [photos]
+    assert "Ajouter des photos" in actions
+    assert client.get(photos).status_code == 200
+    # Plus rien en cours : plus de bouton.
+    factories.force_status(started, Status.TERMINEE)
+    page = _home(client)
+    assert "Ajouter des photos" not in page and "home-actions" not in page
+
+
+def test_office_worker_who_intervenes_sees_his_day_and_photos(login_client, make_user, bureau):
+    worker = make_user("bureau.terrain.test", role="bureau", first_name="Bea", is_field_worker=True)
+    job = factories.planned(bureau, [worker], planning.today())
+    factories.force_status(job, Status.EN_COURS)
+    page = _home(login_client(worker))
+    phone = _phone(page)
+    assert "Mes interventions du jour" in phone and job.number in phone
+    assert reverse("field:photos", args=[job.number]) in _hrefs(phone)
+    quick = _block(phone, r'<ul class="quick-grid">.*?</ul>')
+    assert reverse("field:planning") in _hrefs(quick)
+    assert _unique_ids(page)
+
+
+def test_latest_activities_are_the_last_ten_events(bureau):
+    jobs = [factories.intervention(bureau) for _ in range(activities.SIZE + 1)]
+    found = activities.latest(Intervention.objects.all())
+    assert [activity.intervention for activity in found] == jobs[::-1][: activities.SIZE]
+    assert {(a.text, a.icon, a.who) for a in found} == {
+        ("Demande reçue", "i-clipboard", "Basile Bureau")
+    }
+
+
+@pytest.mark.parametrize(
+    ("action", "new", "text"),
+    [
+        ("intervention.status", "Planifiée", "Intervention planifiée"),
+        ("intervention.status", "En cours", "Intervention démarrée"),
+        ("intervention.status", "Terminée", "Intervention terminée"),
+        ("intervention.status", "À poursuivre", "Mise « À poursuivre »"),
+        ("intervention.status", "Facturée", "Intervention facturée"),
+        ("intervention.status", "Statut inconnu", "Changement de statut"),
+        (
+            "visit.record",
+            "Passage 1 · Intervention terminée · Signature du client · récapitulatif SHA-256 0",
+            "Bon signé par le client",
+        ),
+        (
+            "visit.record",
+            "Passage 2 · À poursuivre · Client absent · récapitulatif SHA-256 0",
+            "Passage noté, client absent",
+        ),
+        (
+            "visit.record",
+            "Passage 3 · À poursuivre · Refus de signer · récapitulatif SHA-256 0",
+            "Passage noté, refus de signer",
+        ),
+    ],
+)
+def test_each_event_reads_as_a_short_sentence(bureau, action, new, text):
+    job = factories.intervention(bureau)
+    record(action, object_type="intervention", object_id=job.pk, field="status", new_value=new)
+    latest = activities.latest(Intervention.objects.all())[0]
+    assert (latest.text, latest.who, latest.intervention) == (text, "Système", job)
+
+
+def test_other_journal_lines_are_not_activities(bureau):
+    job = factories.intervention(bureau)
+    record(
+        "intervention.update",
+        actor=bureau,
+        object_type="intervention",
+        object_id=job.pk,
+        field="description",
+        new_value="Autre description fictive.",
+    )
+    record("auth.login", actor=bureau)
+    assert [a.text for a in activities.latest(Intervention.objects.all())] == ["Demande reçue"]

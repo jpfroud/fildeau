@@ -87,6 +87,27 @@ def test_app_is_protected_and_uses_the_application_role(compose):
     assert "FILDEAU_DOMAIN" in app["environment"]["DJANGO_ALLOWED_HOSTS"]
 
 
+def test_old_secret_keys_reach_the_app_and_are_optional(compose):
+    """D-161 : un changement de clé garde l'ancienne en secours ; sans elle, rien ne manque."""
+    fallbacks = compose["services"]["app"]["environment"]["DJANGO_SECRET_KEY_FALLBACKS"]
+    assert fallbacks == "${DJANGO_SECRET_KEY_FALLBACKS:-}"
+    assert (
+        compose["services"]["app-next"]["environment"] == compose["services"]["app"]["environment"]
+    )
+
+
+def test_push_keys_reach_every_app_container_only_through_their_file(compose):
+    """D-211, R16 : chaque conteneur de l'application (mise en ligne, passe de la minute,
+    relève des bons, fildeau compose) lit les clés des notifications dans config/push.env,
+    facultatif ; elles ne sont jamais dans environment (qui l'emporterait) ni ailleurs."""
+    for name in ("app", "app-next"):
+        service = compose["services"][name]
+        assert service["env_file"] == [{"path": "/srv/fildeau/config/push.env", "required": False}]
+        assert not any(key.startswith("FILDEAU_PUSH") for key in service["environment"])
+    for name in ("caddy", "db"):
+        assert "env_file" not in compose["services"][name]
+
+
 def test_app_is_limited_and_has_no_extra_privilege(compose):
     """Revue de sécurité de L6, B4 (D-067) : mémoire et processus bornés, aucun droit ajouté,
     code en lecture seule ; seuls /tmp et les pièces jointes s'écrivent. /tmp est sur le disque,
@@ -102,6 +123,12 @@ def test_app_is_limited_and_has_no_extra_privilege(compose):
     assert app["restart"] == "unless-stopped"
     assert "cap_add" not in app
     assert "privileged" not in app
+
+
+def test_database_memory_is_limited(compose):
+    """Revue de sécurité de L6, B4 ; T1 (D-158) : la base a sa limite de mémoire, sous celle de
+    l'application ; ensemble, base, application et sa copie de relève tiennent dans le serveur."""
+    assert compose["services"]["db"]["mem_limit"] == "1g"
 
 
 def test_database_is_created_by_the_init_script(compose):

@@ -1,0 +1,522 @@
+"""Pages de la cloche, des appareils et des urgences, et leurs droits (spec 004, T008 à T011,
+T017 à T020 ; contracts/routes.md). Tests négatifs : chacun ne voit que ce qui le concerne.
+"""
+
+import json
+from datetime import time, timedelta
+
+import pytest
+from django.contrib.messages import get_messages
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import escape
+
+from apps.interventions import billing
+from apps.notifications import urgent, views, views_urgent
+from apps.notifications.models import (
+    Device,
+    Kind,
+    Mode,
+    Notification,
+    NotificationSettings,
+    State,
+    UrgentDispatch,
+)
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+ENDPOINT = "https://fcm.googleapis.com/fcm/send/appareil-fictif"
+POINT = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+SIXTEEN = "BTBZMqHH6r4Tts7J_aSIgg"
+
+
+def _notes(user, count, **extra):
+    return Notification.objects.bulk_create(
+        Notification(recipient=user, kind=Kind.ASSIGNED, text=f"Affectation n° {n}", **extra)
+        for n in range(count)
+    )
+
+
+def _device(user, number=1):
+    return Device.objects.create(
+        user=user,
+        endpoint=f"{ENDPOINT}-{number}",
+        p256dh=POINT,
+        auth=SIXTEEN,
+        name="Chrome sur Android",
+    )
+
+
+def _messages(response) -> list[str]:
+    return [str(message) for message in get_messages(response.wsgi_request)]
+
+
+def _send(intervention, worker, actor):
+    intervention.refresh_from_db()
+    return urgent.send_designated(
+        intervention,
+        worker=worker,
+        start=time(9, 7),
+        duration=60,
+        message="Fuite au 2e",
+        version=intervention.version,
+        actor=actor,
+    ).dispatch
+
+
+def _propose(intervention, actor):
+    intervention.refresh_from_db()
+    return urgent.propose_to_team(
+        intervention, duration=60, message="", version=intervention.version, actor=actor
+    )
+
+
+# Cloche (FR-002) --------------------------------------------------------------------------------
+
+
+def test_the_bell_shows_nine_plus_and_says_the_number(login_client, technicien):
+    _notes(technicien, 12)
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    assert '<span class="bell-dot" aria-hidden="true">9+</span>' in page
+    assert "12 notifications non lues" in page
+    assert f'href="{reverse("notifications:list")}"' in page
+
+
+def test_the_bell_without_unread_hides_its_dot(login_client, bureau):
+    page = login_client(bureau).get(reverse("home")).content.decode()
+    assert '<span class="bell-dot" hidden aria-hidden="true">0</span>' in page
+    assert "Aucune notification non lue" in page
+
+
+def test_the_bell_count_is_json_never_cached(login_client, technicien):
+    _notes(technicien, 1)
+    response = login_client(technicien).get(reverse("notifications:bell"))
+    assert response.json() == {"unread": 1, "badge": "1", "spoken": "1 notification non lue"}
+    assert response["Cache-Control"] == "no-store"
+
+
+def test_a_visitor_is_sent_to_the_login_page(client):
+    for name in ("notifications:list", "notifications:bell", "notifications:devices"):
+        response = client.get(reverse(name))
+        assert response.status_code == 302
+        assert response["Location"].startswith("/connexion/")
+
+
+# Liste (FR-003) -------------------------------------------------------------------------------
+
+
+def _list_queries(client) -> int:
+    client.get(reverse("notifications:list"))
+    with CaptureQueriesContext(connection) as captured:
+        response = client.get(reverse("notifications:list"))
+    assert response.status_code == 200
+    return len(captured)
+
+
+def test_the_list_reads_a_fixed_number_of_times(login_client, bureau, technicien, request_for):
+    client = login_client(technicien)
+    job = factories.planned(bureau, [technicien], timezone.localdate() + timedelta(days=1))
+    few = _list_queries(client)
+    for _ in range(3):
+        _notes(technicien, 20, intervention=job)
+    assert _list_queries(client) == few
+    page = client.get(reverse("notifications:list")).content.decode()
+    assert page.count('class="ntf-link"') == 50
+    assert "?page=2" in page
+
+
+def test_the_list_marks_unread_with_words_and_reads_all(login_client, technicien, technicien_b):
+    _notes(technicien, 2)
+    other = _notes(technicien_b, 1)[0]
+    client = login_client(technicien)
+    page = client.get(reverse("notifications:list")).content.decode()
+    assert page.count("Non lue : </span>") == 2
+    assert "Tout marquer comme lu" in page
+    assert client.get(reverse("notifications:read_all")).status_code == 405
+    response = client.post(reverse("notifications:read_all"))
+    assert response.status_code == 302
+    assert not Notification.objects.filter(recipient=technicien, read_at__isnull=True).exists()
+    other.refresh_from_db()
+    assert other.read_at is None
+    assert "Tout marquer comme lu" not in client.get(reverse("notifications:list")).content.decode()
+
+
+def test_opening_goes_to_the_page_or_shows_the_text_alone(
+    login_client, bureau, technicien, technicien_b
+):
+    day = timezone.localdate() + timedelta(days=2)
+    job = factories.planned(bureau, [technicien], day)
+    note = Notification.objects.get(recipient=technicien, kind=Kind.ASSIGNED)
+    client = login_client(technicien)
+    response = client.get(reverse("notifications:open", args=[note.pk]))
+    assert response["Location"] == reverse("field:detail", args=[job.number])
+    factories.planned(bureau, [technicien_b], day, intervention_=job)
+    page = client.get(reverse("notifications:open", args=[note.pk])).content.decode()
+    assert "Cette page n'est plus accessible depuis votre compte." in page
+    assert job.title not in page
+    assert (
+        login_client(technicien_b).get(reverse("notifications:open", args=[note.pk])).status_code
+        == 404
+    )
+
+
+# Appareils (FR-004, FR-005) ----------------------------------------------------------------------
+
+
+def test_devices_page_without_server_keys_says_so(login_client, technicien):
+    page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
+    assert "ne sont pas encore en service" in page
+    assert 'data-key=""' in page
+    assert "Aucun appareil" in page
+
+
+def test_devices_page_lists_ones_own_devices(login_client, technicien, technicien_b, push_keys):
+    _device(technicien)
+    _device(technicien_b, 2)
+    page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
+    assert f'data-key="{push_keys}"' in page
+    assert page.count('class="card ntf-device"') == 1
+    assert "Activer sur cet appareil" in page
+
+
+def test_subscribe_creates_the_device_and_sends_a_test(
+    login_client, technicien, push_service, django_capture_on_commit_callbacks
+):
+    client = login_client(technicien)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            reverse("notifications:subscribe"),
+            {"endpoint": ENDPOINT, "p256dh": POINT, "auth": SIXTEEN},
+            HTTP_USER_AGENT="Mozilla/5.0 (Linux; Android 15) Chrome/131.0.0.0 Mobile Safari/537",
+        )
+    assert response.json() == {"ok": True}
+    device = Device.objects.get(user=technicien)
+    assert device.name == "Chrome sur Android"
+    assert len(push_service.calls) == 1
+    assert push_service.calls[0]["url"] == ENDPOINT
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"endpoint": "https://192.0.2.10/push", "p256dh": POINT, "auth": SIXTEEN},
+        {"endpoint": ENDPOINT, "p256dh": SIXTEEN, "auth": SIXTEEN},
+        {"endpoint": ENDPOINT, "p256dh": POINT},
+        {"endpoint": "x" * 1001, "p256dh": POINT, "auth": SIXTEEN},
+    ],
+)
+def test_a_refused_subscription_is_a_plain_400(login_client, technicien, data):
+    response = login_client(technicien).post(reverse("notifications:subscribe"), data)
+    assert response.status_code == 400
+    assert response.json() == {"ok": False, "message": views.REFUSED}
+    assert not Device.objects.exists()
+
+
+def test_test_and_remove_only_ones_own_device(login_client, technicien, technicien_b):
+    mine, theirs = _device(technicien), _device(technicien_b, 2)
+    client = login_client(technicien)
+    for name in ("notifications:test", "notifications:remove"):
+        assert client.post(reverse(name, args=[theirs.pk])).status_code == 404
+        assert client.get(reverse(name, args=[mine.pk])).status_code == 405
+    response = client.post(reverse("notifications:test", args=[mine.pk]))
+    assert "Notification d'essai envoyée à « Chrome sur Android »." in _messages(response)[0]
+    response = client.post(reverse("notifications:remove", args=[mine.pk]))
+    assert response["Location"] == reverse("notifications:devices")
+    assert list(Device.objects.all()) == [theirs]
+
+
+def test_the_service_worker_is_served_at_the_root_without_cache(client):
+    response = client.get(reverse("notifications:service_worker"))
+    assert reverse("notifications:service_worker") == "/sw.js"
+    assert response.status_code == 200
+    assert response["Content-Type"] == "text/javascript; charset=utf-8"
+    assert response["Cache-Control"] == "no-cache"
+    assert b"showNotification" in response.content
+    assert b'addEventListener("fetch"' not in response.content
+
+
+def test_the_profile_links_to_the_devices(login_client, technicien):
+    page = login_client(technicien).get(reverse("accounts:profile")).content.decode()
+    assert f'href="{reverse("notifications:devices")}"' in page
+
+
+# Envoi d'une urgence depuis la fiche du bureau (FR-014 à FR-017) ----------------------------------
+
+
+def test_only_the_office_sends_an_urgency(login_client, technicien, open_request):
+    client = login_client(technicien)
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    assert client.get(url).status_code == 403
+    assert client.post(url, {"mode": Mode.TEAM}).status_code == 403
+    assert not UrgentDispatch.objects.exists()
+
+
+def test_the_office_page_offers_to_send_then_shows_the_state(
+    login_client, bureau, technicien, open_request
+):
+    client = login_client(bureau)
+    detail = reverse("interventions:detail", args=[open_request.number])
+    page = client.get(detail).content.decode()
+    assert "Envoyer en urgence" in page
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    form = client.get(url).content.decode()
+    assert "Tom Terrain" in form
+    open_request.refresh_from_db()
+    response = client.post(
+        url,
+        {
+            "mode": Mode.DESIGNATED,
+            "worker": technicien.pk,
+            "start": "09:07",
+            "duration": 60,
+            "message": "Fuite au 2e",
+            "version": open_request.version,
+        },
+    )
+    assert response["Location"] == detail
+    assert _messages(response) == [
+        f"Urgence {open_request.number} envoyée à Tom Terrain, aujourd'hui à 09:05. Le bureau "
+        "est alerté s'il ne répond pas dans les 10 minutes."
+    ]
+    page = client.get(detail).content.decode()
+    assert "Envoyée à Tom T. · " in page
+    assert "Renvoyer" in page
+    assert "Nouvel envoi" in page
+
+
+def test_a_stale_form_sends_nothing_and_says_so(login_client, bureau, technicien, open_request):
+    client = login_client(bureau)
+    response = client.post(
+        reverse("notifications:dispatch", args=[open_request.number]),
+        {"mode": Mode.TEAM, "duration": 60, "version": open_request.version + 1},
+    )
+    assert response.status_code == 200
+    assert escape(views_urgent.STALE_DISPATCH) in response.content.decode()
+    assert not UrgentDispatch.objects.exists()
+
+
+def test_the_form_asks_for_the_worker(login_client, bureau, technicien, open_request):
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    data = {"mode": Mode.DESIGNATED, "duration": 60, "version": open_request.version}
+    page = login_client(bureau).post(url, data).content.decode()
+    assert "Choisissez l&#x27;intervenant qui reçoit l&#x27;urgence." in page
+    assert "Indiquez l&#x27;heure de début." in page
+    assert not UrgentDispatch.objects.exists()
+
+
+def test_without_field_accounts_the_form_explains_it(login_client, bureau, open_request):
+    client = login_client(bureau)
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    assert "Aucun compte n'intervient sur le terrain." in client.get(url).content.decode()
+    data = {"mode": Mode.TEAM, "duration": 60, "version": open_request.version}
+    page = client.post(url, data).content.decode()
+    assert "Aucun intervenant n&#x27;est disponible" in page
+    assert not UrgentDispatch.objects.exists()
+
+
+def test_a_finished_request_is_no_longer_sent(login_client, bureau, open_request):
+    factories.force_status(open_request, "terminee")
+    response = login_client(bureau).get(
+        reverse("notifications:dispatch", args=[open_request.number])
+    )
+    assert response["Location"] == reverse("interventions:detail", args=[open_request.number])
+    assert "ne s'envoie plus en urgence" in _messages(response)[0]
+
+
+def test_resend_and_withdraw_are_for_the_office(login_client, bureau, technicien, open_request):
+    dispatch = _propose(open_request, bureau)
+    for name in ("notifications:resend", "notifications:withdraw"):
+        assert login_client(technicien).post(reverse(name, args=[dispatch.pk])).status_code == 403
+    client = login_client(bureau)
+    response = client.post(reverse("notifications:withdraw", args=[dispatch.pk]))
+    assert "plus personne ne peut la prendre" in _messages(response)[0]
+    response = client.post(reverse("notifications:resend", args=[dispatch.pk]))
+    assert _messages(response)[-1] == urgent.NOT_WAITING
+
+
+# Fiche réduite, réponse et prise (FR-018, FR-019, FR-026) -----------------------------------------
+
+
+def test_the_card_is_only_for_who_received_it(
+    login_client, bureau, technicien, technicien_b, open_request
+):
+    dispatch = _send(open_request, technicien, bureau)
+    url = reverse("notifications:card", args=[dispatch.pk])
+    for other in (technicien_b, bureau):  # le bureau suit l'urgence sur la fiche du bureau
+        assert login_client(other).get(url).status_code == 404
+    page = login_client(technicien).get(url).content.decode()
+    assert "Fuite au 2e" in page
+    assert "J'ai pris connaissance" in page
+    assert "Je ne peux pas" in page
+    for hidden in ("CHF", "Factur", "Régie Fictive", "Journal"):
+        assert hidden not in page
+
+
+def test_an_office_account_on_the_field_takes_a_proposal_too(
+    login_client, bureau, make_user, open_request
+):
+    boss = make_user("bureau.terrain", first_name="Noé", last_name="Robinet", is_field_worker=True)
+    dispatch = _propose(open_request, bureau)
+    note = Notification.objects.get(recipient=boss, kind=Kind.URGENT_OFFER)
+    client = login_client(boss)
+    response = client.get(reverse("notifications:open", args=[note.pk]))
+    assert response["Location"] == reverse("notifications:card", args=[dispatch.pk])
+    assert "Je la prends" in client.get(response["Location"]).content.decode()
+    response = client.post(reverse("notifications:take", args=[dispatch.pk]))
+    assert response["Location"] == reverse("field:detail", args=[open_request.number])
+    assert client.get(response["Location"]).status_code == 200
+
+
+def test_answering_from_the_card(login_client, bureau, technicien, technicien_b, open_request):
+    dispatch = _send(open_request, technicien, bureau)
+    url = reverse("notifications:answer", args=[dispatch.pk])
+    assert login_client(technicien_b).post(url, {"answer": "ok"}).status_code == 404
+    client = login_client(technicien)
+    response = client.post(url, {"answer": "peut-être"})
+    assert _messages(response) == ["Choisissez votre réponse."]
+    response = client.post(url, {"answer": "non", "reason": "Déjà sur un chantier"})
+    assert response["Location"] == reverse("notifications:card", args=[dispatch.pk])
+    dispatch.refresh_from_db()
+    assert dispatch.state == State.DECLINED
+    page = client.get(response["Location"]).content.decode()
+    assert "Cette urgence n&#x27;est plus en cours." not in page
+    assert "Vous avez répondu que vous ne pouvez pas" in page
+
+
+def test_taking_from_the_card_then_too_late(
+    login_client, bureau, technicien, technicien_b, open_request
+):
+    dispatch = _propose(open_request, bureau)
+    url = reverse("notifications:take", args=[dispatch.pk])
+    response = login_client(technicien).post(url)
+    assert response["Location"] == reverse("field:detail", args=[open_request.number])
+    assert _messages(response)[0].startswith(
+        f"C'est noté : l'intervention {open_request.number} est à vous"
+    )
+    late = login_client(technicien_b)
+    response = late.post(url)
+    assert _messages(response) == ["Déjà prise par Tom T."]
+    page = late.get(reverse("notifications:card", args=[dispatch.pk])).content.decode()
+    assert "Déjà prise par Tom T.<" in page
+    assert "Je la prends" not in page
+
+
+@pytest.mark.parametrize("change", ["planifiee-avec-un-autre", "annulee", "envoyee-a-un-autre"])
+def test_after_taking_closed_urgencies_show_nothing_more(
+    login_client, bureau, technicien, technicien_b, open_request, change
+):
+    """Prise, puis le bureau la confie à un autre, l'annule ou l'envoie de nouveau : la fiche
+    de la proposition ne montre plus rien de l'intervention à celui qui l'avait prise (FR-026,
+    TM-023), ni « Elle est à vous »."""
+    dispatch = _propose(open_request, bureau)
+    client = login_client(technicien)
+    client.post(reverse("notifications:take", args=[dispatch.pk]))
+    url = reverse("notifications:card", args=[dispatch.pk])
+    page = client.get(url).content.decode()
+    assert "Elle est à vous" in page
+    place = escape(open_request.location.building.street_line)
+    assert place in page
+    open_request.refresh_from_db()
+    if change == "planifiee-avec-un-autre":
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        factories.planned(bureau, [technicien_b], tomorrow, intervention_=open_request)
+    elif change == "annulee":
+        billing.apply(
+            open_request,
+            billing.CANCEL,
+            actor=bureau,
+            version=open_request.version,
+            reason="Plus nécessaire",
+        )
+    else:
+        _send(open_request, technicien_b, bureau)
+    dispatch.refresh_from_db()
+    assert dispatch.state in (State.CLOSED, State.REPLACED)
+    page = client.get(url).content.decode()
+    assert "Cette urgence n&#x27;est plus en cours." in page
+    for hidden in ("Fuite sous", place, "Elle est à vous", "Ouvrir la fiche", "Je la prends"):
+        assert hidden not in page
+
+
+def test_only_recipients_take(login_client, bureau, technicien, make_user, open_request):
+    dispatch = _propose(open_request, bureau)
+    newcomer = make_user("technicien.nouveau", role="technicien")
+    url = reverse("notifications:take", args=[dispatch.pk])
+    assert login_client(newcomer).post(url).status_code == 404
+    assert login_client(technicien).get(url).status_code == 405
+
+
+# Encadrés des pages du planning (D-214) -----------------------------------------------------------
+
+
+def test_the_field_pages_show_what_waits_for_an_answer(
+    login_client, bureau, technicien, technicien_b, request_for
+):
+    designated = request_for(subject="Robinet qui fuit")
+    _send(designated, technicien, bureau)
+    _propose(request_for(subject="Inondation"), bureau)
+    client = login_client(technicien)
+    for name in ("home", "field:planning"):
+        page = client.get(reverse(name)).content.decode()
+        assert "Urgences à traiter" in page
+        assert page.count('class="urg-waiting-link"') == 2
+    detail = client.get(reverse("field:detail", args=[designated.number])).content.decode()
+    assert "J'ai pris connaissance" in detail
+    other = login_client(technicien_b).get(reverse("field:planning")).content.decode()
+    assert other.count('class="urg-waiting-link"') == 1
+
+
+def test_a_technician_never_gets_the_office_box(login_client, bureau, technicien, open_request):
+    dispatch = _send(open_request, technicien, bureau)
+    page = (
+        login_client(technicien)
+        .get(reverse("field:detail", args=[open_request.number]))
+        .content.decode()
+    )
+    assert reverse("notifications:resend", args=[dispatch.pk]) not in page
+    assert "Envoyer en urgence" not in page
+
+
+# Délai d'alerte (FR-021, D-219) ------------------------------------------------------------------
+
+
+def test_only_the_direction_sets_the_alert_delay(login_client, bureau, technicien):
+    for user in (bureau, technicien):
+        assert login_client(user).get(reverse("notifications:settings")).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [
+        ("4", "Choisissez au moins 5 minutes."),
+        ("61", "Choisissez au plus 60 minutes."),
+        ("", "Indiquez un délai en minutes."),
+        ("dix", "Indiquez un délai en minutes."),
+    ],
+)
+def test_the_alert_delay_stays_between_5_and_60(login_client, direction, value, error):
+    response = login_client(direction).post(
+        reverse("notifications:settings"), {"alert_delay": value}
+    )
+    assert error in response.content.decode()
+    assert NotificationSettings.load().alert_delay == 10
+
+
+def test_the_direction_saves_the_alert_delay(login_client, direction):
+    client = login_client(direction)
+    page = client.get(reverse("notifications:settings")).content.decode()
+    assert 'value="10"' in page
+    assert ">Notifications<" in page  # onglet des paramètres
+    response = client.post(reverse("notifications:settings"), {"alert_delay": "25"})
+    assert response["Location"] == reverse("notifications:settings")
+    assert NotificationSettings.load().alert_delay == 25
+
+
+def test_the_bell_json_has_no_detail(login_client, bureau, technicien, open_request):
+    _send(open_request, technicien, bureau)
+    body = login_client(technicien).get(reverse("notifications:bell")).content.decode()
+    assert json.loads(body)["unread"] == 1
+    assert open_request.number not in body

@@ -3,14 +3,19 @@
 Une couleur ne va jamais seule : le repère porte toujours les initiales ou le nom. Chaque
 intervenant reçoit sa couleur à la première lecture d'un planning qui le montre, sous un verrou
 consultatif de transaction (deux entiers, R5), puis la garde : la même dans le mois, le jour et
-la semaine. La palette et ses contrastes sont vérifiés par un test qui relit site.css.
+la semaine. La Direction peut la changer depuis la fiche de l'employé (``choose_color``, lot
+F4), sous le même verrou. La palette et ses contrastes sont vérifiés par un test qui relit
+site.css.
 """
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
+
+from apps.core.audit import record
 
 from .access import worker_note
 from .models import PlanningColor, WorkerColor
@@ -58,6 +63,38 @@ def colors_for(workers) -> dict[int, str]:
 def _free_color(used: Counter) -> str:
     """Première couleur libre de la palette, sinon la moins employée (ordre de la palette)."""
     return min(PALETTE, key=lambda color: (used[color], PALETTE.index(color)))
+
+
+@transaction.atomic
+def choose_color(worker, color: str, *, actor) -> list:
+    """Couleur de planning choisie par la Direction (lot F4, D-073), journalisée.
+
+    Rend les autres intervenants actifs du terrain qui ont déjà cette couleur : un
+    avertissement, jamais un refus (12 couleurs pour une équipe qui peut grandir). Sous le
+    verrou des couleurs : une attribution automatique simultanée relit ce choix."""
+    if not (actor is not None and actor.is_authenticated and actor.allows("direction")):
+        raise PermissionDenied
+    if color not in PALETTE:
+        raise ValidationError("Choisissez une couleur de la liste.")
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, LOCK_COLORS])
+    old = WorkerColor.objects.filter(worker_id=worker.pk).values_list("color", flat=True).first()
+    if old != color:
+        WorkerColor.objects.update_or_create(worker_id=worker.pk, defaults={"color": color})
+        record(
+            "planning_color.change",
+            actor=actor,
+            object_type="account",
+            object_id=worker.pk,
+            old_value=old or "",
+            new_value=color,
+        )
+    return list(
+        get_user_model()
+        .objects.filter(is_active=True, is_field_worker=True, planning_color__color=color)
+        .exclude(pk=worker.pk)
+        .order_by("last_name", "first_name", "username")
+    )
 
 
 # Initiales ----------------------------------------------------------------------------------

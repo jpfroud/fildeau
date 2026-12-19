@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Employés{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <h1 class="page-title i-users">Employés</h1>
+  {# Page « Employés » de la maquette du menu final (s1-16, D-141, D-187) : recherche et #}
+  {# « Ajouter un employé » en tête, une rangée par employé comme la maquette (photo ou #}
+  {# initiales, nom et fonction, pastille de l'état du jour, chevron), puis les quatre tuiles. #}
+  {# Identifiant, dernière connexion et double authentification : « Compte et accès » (D-201). #}
+  {# Le Bureau ne voit que les employés actifs (revue R2). #}
+  <div class="list-bar">
+    {% include "core/_list_search.html" with label="Rechercher un employé" placeholder="Rechercher un employé…" %}
+    {% if direction %}<a class="button i-plus" href="{% url 'accounts:create' %}">Ajouter un employé</a>{% endif %}
+  </div>
+  {% if rows %}
+    <ul class="staff-list">
+      {% for row in rows %}
+        <li>
+          <a class="person{% if not row.user.is_active %} person--off{% endif %}" href="{% url 'staff:detail' row.user.pk %}">
+            {% include "staff/_avatar.html" with person=row.user url=row.photo_url %}
+            <span class="person-name"><span class="person-title">{{ row.user.display_name }}</span><span class="person-role">{{ row.subtitle }}</span></span>
+            <span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif search %}
+    <p>Aucun employé ne correspond à « {{ search }} ».</p>
+  {% endif %}
+  <nav class="staff-tiles" aria-label="Organisation des employés">
+    <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}">Planning</a>
+    <a class="staff-tile i-clock" href="{% url 'soon:heures' %}">Heures</a>
+    <a class="staff-tile i-plane" href="{% url 'staff:leave' %}">Congés / Vacances</a>
+    <a class="staff-tile i-aid" href="{% url 'planning:absences' %}">Absences</a>
+  </nav>
+{% endblock %}

@@ -77,10 +77,33 @@ Lancée en continu par le service systemd `fildeau-watch` (utilisateur `deploy`,
 | `certificat` | fin de validité du certificat présenté par `FILDEAU_DOMAIN` (vérifié) | moins de 14 jours |
 | `erreurs` | lignes `ERROR django.request` (format de Django) ou `WORKER TIMEOUT` (format de gunicorn), reconnues en début de ligne, des journaux de `app` et `app-next` des 5 dernières minutes ; comptées, jamais transmises | 3 ou plus |
 | `scan` | API publique de GitHub, sans jeton, lue chaque heure (nouvel essai 10 min après un échec de lecture) : dernier run planifié de `ci.yml` sur `main` réussi, ou dont le job `build` a réussi | aucun ni hier ni aujourd'hui (jours UTC) |
+| `notifications` | heure de la dernière passe de la minute des notifications, notée dans `state/notifications-tick` (spec 004, R14) ; rien tant que le minuteur n'a jamais tourné | plus de 10 minutes |
 
 Signal accepté : réponse 200 qui commence par « OK ». Une mesure impossible ne donne pas d'alerte : journalisée une fois, puis son retour. Le service externe alerte par e-mail au premier échec, puis après 5 minutes sans signal (application, Caddy, base ou serveur en panne), et une fois revenu à la normale. Journal : seulement les changements (« application joignable », « alerte envoyée : <motifs> », « application injoignable de l'extérieur (/healthz) », « surveillance non configurée ») ; un signal impossible à envoyer ne l'arrête pas. Sans `MONITOR_APP_URL` : ne contrôle rien. `--once` : un seul contrôle, `RESULT watch <ok|alert|down|off>`. Arrêt (SIGTERM) : code 143.
 
-`--essai <motif>…` (D-122 ; `disque`, `certificat`, `erreurs`, `scan`) : vraies mesures, seuil d'essai (toujours en alerte), un seul signal d'échec précédé de « ESSAI (aucune panne) » ; ne change rien sur le serveur, le signal suivant du service termine l'alerte. Sortie : `RESULT watch essai <motifs> accepted` ; code 2 si la surveillance n'est pas configurée ; code 8 si une mesure demandée est impossible ou si le signal est refusé.
+`--essai <motif>…` (D-122 ; `disque`, `certificat`, `erreurs`, `scan`, `notifications`) : vraies mesures, seuil d'essai (toujours en alerte), un seul signal d'échec précédé de « ESSAI (aucune panne) » ; ne change rien sur le serveur, le signal suivant du service termine l'alerte. Sortie : `RESULT watch essai <motifs> accepted` ; code 2 si la surveillance n'est pas configurée ; code 8 si une mesure demandée est impossible ou si le signal est refusé.
+
+## `fildeau intake-setup --address <adresse> --server <serveur IMAP> [--port 993]` (spec 009, D-178)
+
+Lancée par la personne qui gère Fildeau sur le serveur, avec un terminal, une fois la boîte des bons créée. Contrôle l'adresse (identifiant de la boîte), le nom du serveur (un nom, sans `https://`) et le port avant de rien demander : sinon code 2. Demande le mot de passe sans écho (espaces de bord retirés ; vide, ou avec un caractère de contrôle ou un séparateur de ligne Unicode (U+0085, U+2028, U+2029), que le fichier relu couperait : code 2, rien d'enregistré). Essai de connexion en lecture seule par la version en service (`manage.py intake_fetch --check`, conteneur éphémère) : refus ou boîte injoignable, code 11, rien d'enregistré. Puis écrit `config/intake.env` (0600) et fait une première relève. Relancée : remplace l'adresse ou le mot de passe. Sortie : `RESULT intake-setup ok first=<état>`.
+
+## `fildeau intake-fetch` (spec 009, D-179)
+
+Lancée toutes les 5 minutes par le minuteur `fildeau-intake.timer` (service `fildeau-intake`, utilisateur `deploy`, seulement si `config/intake.env` existe, 4 minutes au plus). Sans `config/intake.env` : `RESULT intake-fetch off`. Un déploiement, une sauvegarde ou une restauration en cours (verrou des opérations, sonde sans attente) : passage sauté, `RESULT intake-fetch skipped`. Sinon, `manage.py intake_fetch` dans un conteneur éphémère de la version en service ; les valeurs de la boîte passent par l'environnement du seul `docker compose run` (`-e NOM` sans valeur), jamais en argument. Seule la ligne `RESULT intake …` du conteneur est lue (état et nombres, jamais d'adresse, d'objet ni de texte du serveur). Relève réussie ou déjà en cours : `RESULT intake-fetch <ok|busy> emails=<n> bons=<n> lignes=<n>` ; échec : code 11 avec l'état (`auth`, `connection`, `certificate`, `limit`, `other`).
+
+## `fildeau intake-off` (spec 009)
+
+Retire `config/intake.env`, puis note la relève « pas activée » dans l'application (`manage.py intake_fetch --disable`) : la page des réglages le dit et le minuteur ne lance plus rien. Sortie : `RESULT intake-off ok <removed|already-off>` ; si l'application n'a pas pu le noter, code 11 (fichier déjà retiré : relancer la commande).
+
+## `fildeau push-setup` (spec 004, D-211)
+
+Lancée une fois par la session principale sur le serveur (runbook, « Notifications »). Refusée (code 2) sans version en service, si `config/push.env` existe déjà (de nouvelles clés rendraient muets les appareils déjà activés : le retirer à la main d'abord, runbook) ou pendant une opération (verrou regardé, jamais pris). Fait créer une paire de clés VAPID par l'application en service (`compose exec -T app python manage.py push_keys` : la sortie d'un `exec` ne va pas au journal du conteneur), la lit par un tube et contrôle sa forme (deux lignes `NOM=valeur`) ; elle n'est jamais affichée, journalisée ni passée en argument, même en cas d'échec. Puis écrit `config/push.env` (0600) et vérifie qu'un nouveau conteneur de l'application y lit une paire valide (`compose run --rm --no-deps -T app python manage.py push_keys --check` → `RESULT push keys ok`) ; sinon (Docker Compose antérieur à 2.24, par exemple), le fichier est retiré : code 12, rien n'est gardé. Les clés sont servies à la mise en ligne suivante. Sortie : `RESULT push-setup created durations=keys=<s>,check=<s>`.
+
+`compose.yaml` fait lire `config/push.env` par chaque conteneur de l'application (`env_file` de `x-app`, `required: false`) : aucune commande ne transmet les clés ; les conteneurs de répétition (`docker run` sur une base temporaire) ne les ont pas.
+
+## `fildeau notifications-tick` (spec 004, D-212)
+
+Lancée chaque minute par le minuteur `fildeau-notifications.timer` (service `fildeau-notifications`, utilisateur `deploy`, 50 s au plus). `manage.py notifications_tick` dans un conteneur éphémère de la version en service : fermeture des envois d'urgence d'interventions sorties du planning, alerte au bureau des envois sans réponse à l'échéance, envoi aux appareils. Passe aussi pendant une sauvegarde, une mise en ligne ou un retour arrière (ils supportent des écritures) ; seulement remise pendant la page de maintenance (`state/switch/maintenance`) : `RESULT notifications-tick skipped`. Version en service sans la commande (retour arrière avant le lot F2) : `RESULT notifications-tick absent`. Seule la ligne `RESULT notifications …` du conteneur est lue (des nombres) : `RESULT notifications-tick ok alerts=<n> pushed=<n> failed=<n>` ; sinon code 12 avec le seul code de sortie du conteneur. L'heure de la passe (faite, remise ou `absent`) est notée dans `state/notifications-tick` pour le motif `notifications` de `watch` ; jamais après un échec.
 
 ## `fildeau compose <arguments docker compose>`
 
@@ -104,4 +127,6 @@ Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <c
 | 8 | Nouvelle version en mauvaise santé |
 | 9 | Copie hors du serveur en échec ou mal configurée (la sauvegarde locale vérifiée reste) |
 | 10 | Migration incompatible avec la version en service (ou image qui ne sait pas le dire) : déployer avec `--maintenance`, hors des heures de travail |
+| 11 | Relève des bons en échec (`intake-fetch`), boîte refusée ou injoignable (`intake-setup`, rien d'enregistré), `config/intake.env` incomplet, ou arrêt non noté par l'application (`intake-off`) |
+| 12 | Notifications : passe de la minute en échec (`notifications-tick`), clés non créées ou non lues par un nouveau conteneur (`push-setup`, rien n'est gardé) |
 | 143 | Arrêt demandé (SIGTERM) : version en service remise en marche |

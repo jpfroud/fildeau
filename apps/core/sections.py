@@ -1,0 +1,190 @@
+"""Rubriques du menu final des maquettes (M5) et pages « bientôt » (look « Noir Premium », D-144).
+
+Le menu suit l'ordre de la maquette du menu final : chaque rubrique y figure dès maintenant.
+Une rubrique dont la fonction n'existe pas encore ouvre une page qui le dit, sans aucune donnée
+inventée ; le lot de la fonction remplace cette page par la sienne, à la même adresse.
+"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Soon:
+    title: str
+    icon: str
+    text: str
+    section: str
+
+
+# Textes en français simple : ce que la rubrique fera, sans date promise.
+SOON = {
+    "chantiers": Soon(
+        "Chantiers",
+        "i-helmet",
+        "Suivre chaque chantier étape par étape : avancement, photos, plans et documents, "
+        "au bureau comme sur le téléphone.",
+        "chantiers",
+    ),
+    "heures": Soon(
+        "Heures",
+        "i-clock",
+        "Les heures de chacun : journée de 8 h, pause, heures supplémentaires et validation "
+        "chaque semaine.",
+        "employees",
+    ),
+    "geolocalisation": Soon(
+        "Géolocalisation",
+        "i-pin",
+        "La carte et les véhicules de l'entreprise, avec leur position une fois les traceurs "
+        "installés.",
+        "geolocation",
+    ),
+    "discussions": Soon(
+        "Groupes de discussion",
+        "i-chat",
+        "Échanger par groupes, au bureau et sur les chantiers, à la place des groupes de "
+        "messagerie.",
+        "discussions",
+    ),
+    "tableaux": Soon(
+        "Tableaux",
+        "i-chart",
+        "Les tableaux de suivi et les statistiques, pour remplacer les fichiers Excel.",
+        "tables",
+    ),
+}
+# Pages « bientôt » ouvertes à tous les rôles ; les autres sont réservées au bureau. La cloche
+# a sa page depuis le lot F2 (spec 004).
+FOR_EVERYONE = frozenset({"chantiers", "discussions"})
+
+
+@dataclass(frozen=True)
+class Tab:
+    view: str
+    label: str
+
+
+# Onglets des rubriques (D-144) : les écrans sortis du menu restent à un clic, dans leur rubrique.
+# Toutes ces pages sont réservées au bureau (Paramètres : à la Direction) ; les onglets ne
+# s'affichent qu'au bureau.
+TABS = {
+    "requests": (
+        Tab("intake:inbox", "Bons reçus"),
+        Tab("interventions:list", "Demandes"),
+        Tab("planning:to_plan", "À planifier"),
+        Tab("directory:index", "Répertoire"),
+    ),
+    "interventions": (
+        Tab("billing:tracking", "Suivi"),
+        Tab("billing:to_reschedule", "À reprogrammer"),
+        Tab("billing:to_invoice", "À facturer"),
+    ),
+    "settings": (
+        Tab("site_settings", "Entreprise"),
+        Tab("working_hours", "Horaires"),
+        Tab("staff:holidays", "Jours fériés"),
+        Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
+        Tab("intake:mailbox", "Bons régie"),
+        Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
+    ),
+}
+# Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
+# par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.
+TAB_COUNTS = {
+    "intake:inbox": "nav_orders",
+    "planning:to_plan": "nav_to_plan",
+}
+SECTION_NAMES = {
+    "requests": "Bons régie / Demandes",
+    "interventions": "Interventions",
+    "settings": "Paramètres",
+}
+
+# Rubrique ouverte (aria-current) d'après la vue : d'abord le nom exact, puis le préfixe.
+EXACT = {
+    "home": "home",
+    "interventions:list": "requests",
+    "interventions:create": "requests",
+    "planning:to_plan": "requests",
+    "billing:tracking": "interventions",
+    "billing:to_reschedule": "interventions",
+    "billing:to_invoice": "interventions",
+    "site_settings": "settings",
+    "working_hours": "settings",
+    "intake:mailbox": "settings",
+    "accounts:profile": "profile",
+    "accounts:password_change": "profile",
+    "field:planning": "planning",
+    "field:week": "planning",
+    # Lot F4 (spec 010) : « Mes congés » est dans « Profil », les jours fériés dans Paramètres.
+    "staff:my_leave": "profile",
+    "staff:my_leave_new": "profile",
+    "staff:my_leave_cancel": "profile",
+    "staff:holidays": "settings",
+    "staff:closure_add": "settings",
+    "staff:closure_remove": "settings",
+    # Lot F2 (spec 004) : appareils dans « Profil », délai d'alerte dans Paramètres ; l'envoi
+    # d'une urgence part de la fiche d'une intervention, sa fiche réduite de l'accueil.
+    "notifications:devices": "profile",
+    "notifications:settings": "settings",
+    "notifications:dispatch": "interventions",
+    "notifications:card": "home",
+}
+PREFIXES = (
+    ("phrases:", "settings"),
+    ("directory:", "requests"),
+    ("intake:", "requests"),
+    ("interventions:", "interventions"),
+    ("planning:", "planning"),
+    ("accounts:", "employees"),
+    ("staff:", "employees"),
+    ("field:", "home"),
+)
+
+
+def section_of(match) -> str:
+    """Rubrique du menu à marquer comme ouverte pour la vue demandée ("" : aucune)."""
+    if match is None:
+        return ""
+    name = match.view_name
+    if name.startswith("soon:"):
+        soon = SOON.get(name.removeprefix("soon:"))
+        return soon.section if soon else ""
+    if name in EXACT:
+        return EXACT[name]
+    for prefix, section in PREFIXES:
+        if name.startswith(prefix):
+            return section
+    return ""
+
+
+@dataclass(frozen=True)
+class Quick:
+    view: str
+    label: str
+    icon: str
+    policy: str
+
+
+# « Accès rapide » de l'accueil du téléphone (D-119, FR-040) : les rubriques du menu, dans son
+# ordre, chacune avec la politique d'accès de sa page. Seules celles que le rôle peut ouvrir sont
+# produites : un technicien n'y voit ni bons régie, ni employés, ni géolocalisation, ni tableaux
+# (FR-042) ; les tests ouvrent chaque lien avec le rôle qui le voit. Les traits d'union
+# conditionnels (\u00ad) coupent les mots longs dans les tuiles étroites, comme la maquette (s1-17).
+QUICK = (
+    Quick("intake:inbox", "Bons régie / Demandes", "i-clipboard", "office"),
+    Quick("billing:tracking", "Inter\u00adventions", "i-wrench", "office"),
+    Quick("soon:chantiers", "Chantiers", "i-helmet", "authenticated"),
+    Quick("planning:month", "Planning", "i-calendar", "office"),
+    Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
+    Quick("staff:list", "Employés", "i-users", "office"),
+    Quick("soon:geolocalisation", "Géo\u00adlocalisation", "i-pin", "office"),
+    Quick("soon:discussions", "Groupes de discussion", "i-chat", "authenticated"),
+    Quick("soon:tableaux", "Tableaux", "i-chart", "office"),
+    Quick("site_settings", "Paramètres", "i-gear", "direction"),
+)
+
+
+def quick_links(user) -> list[Quick]:
+    """Rubriques de l'« Accès rapide » que ce compte peut ouvrir, dans l'ordre du menu."""
+    return [link for link in QUICK if user.allows(link.policy)]

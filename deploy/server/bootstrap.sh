@@ -315,6 +315,14 @@ copy_file() {
     log "installé : $dest"
 }
 
+# Docker Compose 2.24 ou plus récent : env_file facultatif (required: false) de compose.yaml.
+compose_supports_optional_env_file() {
+    local version
+    version="$(docker compose version --short 2>/dev/null)" || return 1
+    [[ $version =~ ^v?([0-9]+)\.([0-9]+) ]] || return 1
+    (( BASH_REMATCH[1] > 2 || (BASH_REMATCH[1] == 2 && BASH_REMATCH[2] >= 24) ))
+}
+
 # files <dossier deploy> [commit] : commande fildeau, deploy-entry, Compose, Caddy et timers,
 # depuis un export de main (git archive). Ne touche ni aux données, ni aux secrets.
 install_files() {
@@ -328,6 +336,10 @@ install_files() {
     if ! id "$DEPLOY_USER" >/dev/null 2>&1 || [ ! -f "$ROOT_DIR/PROTECTED_DATA" ]; then
         die "lancer d'abord : bootstrap.sh install --domain <nom>"
     fi
+    # compose.yaml lit config/push.env s'il existe (required: false, spec 004) : Docker Compose
+    # 2.24 ou plus récent, sinon chaque commande docker compose échouerait. Rien n'est installé.
+    compose_supports_optional_env_file \
+        || die "Docker Compose 2.24 ou plus récent attendu : mettre Docker à jour d'abord (runbook)"
     make_dir 0750 "root:$DEPLOY_USER" "$ROOT_DIR/bin"
     make_dir 0750 "root:$DEPLOY_USER" "$ROOT_DIR/deploy"
     # Caddyfile et page de maintenance : un dossier monté dans Caddy (rechargement sans
@@ -356,7 +368,10 @@ install_files() {
     if [ "$changed" -eq 1 ]; then
         systemctl daemon-reload
     fi
-    systemctl enable --now --quiet fildeau-backup.timer fildeau-restore-test.timer
+    # Relève des bons (spec 009) : le minuteur tourne, mais rien ne se lance sans
+    # config/intake.env (fildeau intake-setup). Notifications (spec 004) : passe chaque minute.
+    systemctl enable --now --quiet fildeau-backup.timer fildeau-restore-test.timer \
+        fildeau-intake.timer fildeau-notifications.timer
     # Surveillance (FR-054) : relancée pour prendre la nouvelle commande fildeau.
     systemctl enable --quiet fildeau-watch.service
     systemctl restart fildeau-watch.service

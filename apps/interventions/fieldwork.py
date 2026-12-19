@@ -1,5 +1,10 @@
 """Le terrain : démarrer, heures, matériel, photos, compte rendu et fin (US4, D-035 à D-040).
 
+Depuis F1 (D-191), la seule fin sur le terrain est ``record_visit`` : un passage avec la preuve
+du client (signature et nom, « Client absent » ou « Refus de signer ») et le récapitulatif signé.
+Les fins sans preuve de la V1 (« terminée », « à poursuivre ») n'existent plus : ``record_visit``
+fait leur travail (statut, motif de T1, démarrages effacés, jeton) avec le passage (SC-002).
+
 Chaque écriture suit le même ordre, dans une transaction :
 
 1. l'intervention est relue et verrouillée parmi celles affectées à l'intervenant ; sinon
@@ -27,23 +32,31 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.core.audit import record
 
-from . import attachments
+from . import attachments, visits
 from .access import interventions_assigned_to
 from .appointments import long_date
 from .models import (
     FIELD_OPEN,
     MAX_DAY_MINUTES,
+    MAX_REMARK,
+    MAX_SIGNER_NAME,
     Assignment,
     Attachment,
     AttachmentKind,
+    ContinueAccess,
     ContinueReason,
     FieldSubmission,
     Intervention,
     MaterialLine,
     Status,
     TimeEntry,
+    Visit,
+    VisitOutcome,
+    VisitProof,
+    VisitSignature,
 )
 from .planning import name_order, today
+from .text import squeeze
 
 FORM_USED_ELSEWHERE = (
     "Ce formulaire a déjà servi pour un autre envoi. Rechargez la page, puis recommencez."
@@ -53,10 +66,44 @@ CENTS = Decimal("0.01")
 MAX_REPORT = 10_000
 MAX_REASON = 1_000
 SUGGESTIONS = 200
+# Plages d'heures actives d'une personne sur un jour, toutes interventions confondues : une
+# toutes les demi-heures en moyenne (T1, B1, D-156).
+MAX_DAY_ENTRIES = 48
+# Règles du motif de « À poursuivre » ([F160], [F162], D-035, D-151).
+KIND_REQUIRED = "Choisissez le motif."
+PIECE_REQUIRED = "Décrivez la pièce manquante."
+ACCESS_REQUIRED = "Choisissez pourquoi l'accès est impossible."
+ACCESS_OTHER_REQUIRED = "Précisez pourquoi l'accès est impossible."
+OTHER_REQUIRED = "Précisez le motif."
+# Passage signé (F1, FR-007, FR-013, FR-016).
+OUTCOME_REQUIRED = "Choisissez l'issue : « Intervention terminée » ou « À poursuivre »."
+PROOF_REQUIRED = (
+    "Choisissez la preuve : la signature du client, « Client absent » ou « Refus de signer »."
+)
+NAME_REQUIRED = "Écrivez le nom de la personne qui signe."
+NAME_TOO_LONG = f"Le nom fait {MAX_SIGNER_NAME} caractères au plus."
+REMARK_TOO_LONG = f"La remarque fait {MAX_REMARK} caractères au plus."
+COVERED_HOURS = "Ces heures font partie d'un passage signé : seul le bureau peut les corriger."
+COVERED_MATERIAL = "Ce matériel fait partie d'un passage signé : seul le bureau peut le corriger."
 
 
 class FieldLockedError(ValidationError):
     """L'intervention n'est plus « Planifiée » ni « En cours » : plus rien ne se modifie."""
+
+
+class CoveredLineError(ValidationError):
+    """La ligne fait partie d'un passage signé : seul le bureau la corrige (FR-016)."""
+
+
+class SummaryChangedError(ValidationError):
+    """Le récapitulatif a changé pendant la signature (D-193) : rien n'est enregistré."""
+
+    def __init__(self):
+        super().__init__(
+            "Le récapitulatif a changé pendant la signature (saisie d'un collègue ou correction "
+            "du bureau) : rien n'est enregistré. Montrez le nouveau récapitulatif au client, "
+            "puis faites signer à nouveau."
+        )
 
 
 class ReportConflictError(ValidationError):
@@ -246,10 +293,17 @@ def _locked_workers(current, workers) -> list:
 
 
 def _check_worker_day(worker, day, start_time, end_time, minutes, *, exclude=None) -> None:
-    """Pas de chevauchement ni plus de 24 heures ce jour-là ; ``exclude`` : la ligne corrigée."""
+    """Pas de chevauchement, ni plus de 24 heures, ni plus de ``MAX_DAY_ENTRIES`` plages ce
+    jour-là ; ``exclude`` : la ligne corrigée (une correction remplace, elle n'ajoute pas)."""
     others = TimeEntry.objects.filter(worker=worker, day=day, removed_at__isnull=True)
     if exclude is not None:
         others = others.exclude(pk=exclude)
+    if others.count() >= MAX_DAY_ENTRIES:
+        raise ValidationError(
+            f"{worker.display_name} a déjà {MAX_DAY_ENTRIES} plages d'heures le "
+            f"{long_date(day)} : rien n'est enregistré. Regroupez des plages, ou retirez celles "
+            "en trop."
+        )
     if start_time is not None:
         clash = (
             others.filter(start_time__lt=end_time, end_time__gt=start_time)
@@ -335,6 +389,8 @@ def remove_time_entry(intervention, entry_id, *, actor) -> bool:
     _check_open(current)
     if entry.is_removed:
         return False
+    if entry.visit_id is not None:
+        raise CoveredLineError(COVERED_HOURS)
     entry.removed_at = timezone.now()
     entry.removed_by = actor
     entry.save(update_fields=["removed_at", "removed_by"])
@@ -393,6 +449,8 @@ def remove_material(intervention, line_id, *, actor) -> bool:
     _check_open(current)
     if line.is_removed:
         return False
+    if line.visit_id is not None:
+        raise CoveredLineError(COVERED_MATERIAL)
     line.removed_at = timezone.now()
     line.removed_by = actor
     line.save(update_fields=["removed_at", "removed_by"])
@@ -425,7 +483,7 @@ def material_suggestions(user) -> list[str]:
 # Photos -------------------------------------------------------------------------------------
 
 
-def add_photos_from(intervention, reduce, *, actor, token) -> Outcome:
+def add_photos_from(intervention, reduce, *, actor, token, label="") -> Outcome:
     """Photos décodées seulement pour un formulaire neuf et une intervention ouverte (D-065).
 
     ``reduce`` décode et réduit les photos (``PhotoForm.reduce``) : il n'est appelé qu'après
@@ -436,12 +494,13 @@ def add_photos_from(intervention, reduce, *, actor, token) -> Outcome:
     with transaction.atomic():
         if _prepare(intervention, actor, token)[1]:
             return REPLAYED
-    return add_photos(intervention, reduce(), actor=actor, token=token)
+    return add_photos(intervention, reduce(), actor=actor, token=token, label=label)
 
 
 @transaction.atomic
-def add_photos(intervention, photos, *, actor, token) -> Outcome:
-    """Photos déjà réduites (``photos.reduce``), visibles du bureau et des affectés (D-038)."""
+def add_photos(intervention, photos, *, actor, token, label="") -> Outcome:
+    """Photos déjà réduites (``photos.reduce``), visibles du bureau et des affectés (D-038) ;
+    l'étiquette choisie à l'envoi vaut pour chacune (F1, FR-023)."""
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
@@ -453,6 +512,7 @@ def add_photos(intervention, photos, *, actor, token) -> Outcome:
         current,
         [(AttachmentKind.PHOTO, photo.as_file(), photo.checked) for photo in photos],
         actor=actor,
+        label=label,
     )
     try:
         _store_token(current, actor, token)
@@ -487,6 +547,28 @@ def remove_photo(intervention, attachment_id, *, actor) -> bool:
         raise Http404("Photo introuvable.")
     _check_open(current)
     return attachments.remove_attachment(photo, actor=actor)
+
+
+@transaction.atomic
+def set_photo_label(intervention, attachment_id, label, *, actor) -> bool:
+    """Étiquette d'une photo changée sur le terrain (F1, FR-023) : intervention ouverte et
+    photo visible par le terrain, de n'importe quel intervenant affecté ; sinon 404."""
+    current = _lock(intervention, actor)
+    photo = (
+        Attachment.objects.select_for_update()
+        .filter(
+            pk=attachment_id,
+            intervention=current,
+            kind=AttachmentKind.PHOTO,
+            visible_to_field=True,
+            removed_at__isnull=True,
+        )
+        .first()
+    )
+    if photo is None:
+        raise Http404("Photo introuvable.")
+    _check_open(current)
+    return attachments.set_label(photo, label, actor=actor)
 
 
 # Compte rendu -------------------------------------------------------------------------------
@@ -561,52 +643,248 @@ def end_warnings(intervention, actor) -> list[str]:
     return warnings
 
 
-@transaction.atomic
-def finish(intervention, *, actor, token) -> Outcome:
-    """« Intervention terminée » : ensuite, plus rien ne se modifie sur le terrain."""
-    current, replayed = _prepare(intervention, actor, token)
-    if replayed:
-        return REPLAYED
-    _set_status(current, Status.TERMINEE, actor)
-    _clear_starts(current)
-    _store_token(current, actor, token)
-    return Outcome()
-
-
 def _reason_label(kind) -> str:
     return ContinueReason(kind).label if kind else ""
 
 
-@transaction.atomic
-def to_continue(intervention, *, actor, token, kind, reason="") -> Outcome:
-    """« À poursuivre » avec un motif (US4-9) ; le bureau la reprogrammera (L4)."""
-    current, replayed = _prepare(intervention, actor, token)
-    if replayed:
-        return REPLAYED
-    reason = clean_report(reason)
+def _access_label(access) -> str:
+    return ContinueAccess(access).label if access else ""
+
+
+def continue_problems(kind, access, reason) -> dict[str, str]:
+    """Règles du motif de « À poursuivre » ([F160], [F162], D-151), par champ du formulaire ;
+    vide si le motif est complet. ``reason`` est déjà nettoyée ; ``access`` ne compte que pour
+    « Accès impossible ». Le formulaire et ``record_visit`` appliquent les mêmes."""
     if kind not in ContinueReason.values:
-        raise ValidationError("Choisissez le motif.")
-    if kind == ContinueReason.AUTRE and not reason:
-        raise ValidationError("Précisez le motif.")
+        return {"kind": KIND_REQUIRED}
+    if kind == ContinueReason.ACCES_IMPOSSIBLE:
+        if access not in ContinueAccess.values:
+            return {"access": ACCESS_REQUIRED}
+        if access == ContinueAccess.AUTRE and not reason:
+            return {"reason": ACCESS_OTHER_REQUIRED}
+    elif not reason:
+        piece = kind == ContinueReason.PIECE_MANQUANTE
+        return {"reason": PIECE_REQUIRED if piece else OTHER_REQUIRED}
     if len(reason) > MAX_REASON:
-        raise ValidationError(f"Le motif fait {MAX_REASON} caractères au plus.")
-    before_kind, before_reason = current.continue_reason_kind, current.continue_reason
-    current.continue_reason_kind = kind
-    current.continue_reason = reason
-    _set_status(
-        current, Status.A_POURSUIVRE, actor, also=("continue_reason_kind", "continue_reason")
+        return {"reason": f"Le motif fait {MAX_REASON} caractères au plus."}
+    return {}
+
+
+def _write_reason(current, actor, kind, access, reason, photo) -> None:
+    before = (
+        current.continue_reason_kind,
+        current.continue_access,
+        current.continue_reason,
+        current.continue_photo if current.continue_photo_id else None,
     )
-    if kind != before_kind:
+    current.continue_reason_kind = kind
+    current.continue_access = access
+    current.continue_reason = reason
+    current.continue_photo = photo
+    _set_status(
+        current,
+        Status.A_POURSUIVRE,
+        actor,
+        also=("continue_reason_kind", "continue_access", "continue_reason", "continue_photo"),
+    )
+    changes = (
+        ("continue_reason_kind", _reason_label(before[0]), _reason_label(kind)),
+        ("continue_access", _access_label(before[1]), _access_label(access)),
+        ("continue_reason", before[2], reason),
+    )
+    for field, old, new in changes:
+        if old != new:
+            _journal("intervention.update", current, actor, field, old, new)
+    # Photos comparées par pièce jointe : deux photos peuvent porter le même nom.
+    old_photo = before[3]
+    if getattr(old_photo, "pk", None) != getattr(photo, "pk", None):
         _journal(
             "intervention.update",
             current,
             actor,
-            "continue_reason_kind",
-            _reason_label(before_kind),
-            _reason_label(kind),
+            "continue_photo",
+            old_photo.original_name if old_photo else "",
+            photo.original_name if photo else "",
         )
-    if reason != before_reason:
-        _journal("intervention.update", current, actor, "continue_reason", before_reason, reason)
-    _clear_starts(current)
-    _store_token(current, actor, token)
-    return Outcome()
+
+
+# Passage signé (F1, D-191 à D-193) ----------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Proof:
+    """Preuve retenue : la signature (nom et image dessinée par le serveur) ou une mention."""
+
+    kind: str
+    signer_name: str = ""
+    remark: str = ""
+    image: bytes = b""
+
+
+@dataclass(frozen=True)
+class VisitEnd:
+    """Issue et preuve contrôlées d'un passage."""
+
+    outcome: str
+    proof: Proof
+    kind: str = ""
+    access: str = ""
+    reason: str = ""
+
+
+def proof_problems(
+    proof, signer_name, remark, strokes, *, draw=True
+) -> tuple[dict[str, str], Proof | None]:
+    """Règles de la preuve (FR-007, FR-013) par champ du formulaire, et la preuve retenue.
+
+    La signature exige le nom et des traits lisibles, assez longs (``visits.parse_strokes``) ;
+    les mentions gardent une remarque facultative. Ce qui ne va pas avec la preuve choisie
+    (nom ou traits d'une mention, remarque d'une signature) est ignoré. ``draw`` : dessiner
+    l'image (le formulaire ne fait que lire les traits).
+    """
+    if proof not in VisitProof.values:
+        return {"proof": PROOF_REQUIRED}, None
+    if proof != VisitProof.SIGNATURE:
+        remark = squeeze(remark)
+        if len(remark) > MAX_REMARK:
+            return {"remark": REMARK_TOO_LONG}, None
+        return {}, Proof(proof, remark=remark)
+    problems = {}
+    name = squeeze(signer_name)
+    if not name:
+        problems["signer_name"] = NAME_REQUIRED
+    elif len(name) > MAX_SIGNER_NAME:
+        problems["signer_name"] = NAME_TOO_LONG
+    image = b""
+    try:
+        strokes = visits.parse_strokes(strokes)
+        if draw:
+            image = visits.render(strokes)
+    except ValidationError as error:
+        problems["strokes"] = error.messages[0]
+    if problems:
+        return problems, None
+    return {}, Proof(proof, signer_name=name, image=image)
+
+
+def _checked_end(outcome, kind, access, reason, proof, signer_name, remark, strokes) -> VisitEnd:
+    """Issue, motif et preuve retenus ; ValidationError par champ pour tout ce qui manque."""
+    problems = {}
+    if outcome not in VisitOutcome.values:
+        problems["outcome"] = OUTCOME_REQUIRED
+    elif outcome == VisitOutcome.A_POURSUIVRE:
+        reason = clean_report(reason)
+        access = access if kind == ContinueReason.ACCES_IMPOSSIBLE else ""
+        problems.update(continue_problems(kind, access, reason))
+    proof_errors, checked = proof_problems(proof, signer_name, remark, strokes)
+    problems.update(proof_errors)
+    if problems:
+        raise ValidationError({field: [message] for field, message in problems.items()})
+    if outcome == VisitOutcome.TERMINEE:
+        return VisitEnd(outcome, checked)
+    return VisitEnd(outcome, checked, kind=kind, access=access, reason=reason)
+
+
+def record_visit(
+    intervention,
+    reduce,
+    *,
+    actor,
+    token,
+    shown,
+    outcome,
+    proof,
+    kind="",
+    access="",
+    reason="",
+    signer_name="",
+    remark="",
+    strokes="",
+) -> Outcome:
+    """« Terminer et envoyer le rapport » (US1) : la seule fin sur le terrain (SC-002).
+
+    1. Transaction courte : verrou, jeton déjà reçu (D-040), intervention ouverte, issue et
+       motif (règles de T1), preuve ; l'image de la signature est dessinée ici.
+    2. Photo facultative du motif de « À poursuivre » décodée verrou rendu (``reduce``, D-065).
+    3. Transaction : tout est revérifié ; le récapitulatif recalculé doit avoir l'empreinte
+       montrée (``shown``, D-193), sinon rien n'est enregistré ; puis statut (règles de la V1),
+       passage, signature, lignes couvertes, journal et jeton, ensemble ou pas du tout (FR-008).
+    """
+    with transaction.atomic():
+        if _prepare(intervention, actor, token)[1]:
+            return REPLAYED
+        end = _checked_end(outcome, kind, access, reason, proof, signer_name, remark, strokes)
+    photo = reduce() if end.outcome == VisitOutcome.A_POURSUIVRE else None
+    return _record_visit(intervention, actor=actor, token=token, shown=shown, end=end, photo=photo)
+
+
+@transaction.atomic
+def _record_visit(intervention, *, actor, token, shown, end, photo) -> Outcome:
+    current, replayed = _prepare(intervention, actor, token)
+    if replayed:
+        return REPLAYED
+    summary, covered = visits.build_summary(current)
+    if summary.fingerprint() != shown:
+        raise SummaryChangedError()
+    added = []
+    if photo is not None:
+        added = attachments.add_all(
+            current, [(AttachmentKind.PHOTO, photo.as_file(), photo.checked)], actor=actor
+        )
+    try:
+        if end.outcome == VisitOutcome.TERMINEE:
+            _set_status(current, Status.TERMINEE, actor)
+        else:
+            reason_photo = added[0] if added else None
+            _write_reason(current, actor, end.kind, end.access, end.reason, reason_photo)
+        _clear_starts(current)
+        _store_visit(current, actor, end, summary, covered)
+        _store_token(current, actor, token)
+    except Exception:
+        # Jamais de fichier sans sa ligne : la photo de cet envoi est effacée aussitôt.
+        for attachment in added:
+            default_storage.delete(attachment.file.name)
+        raise
+    return Outcome(added=tuple(added))
+
+
+def _store_visit(current, actor, end, summary, covered) -> Visit:
+    now = timezone.now()
+    text = summary.recorded_with(end.outcome, now).to_json()
+    visit = Visit.objects.create(
+        intervention=current,
+        recorded_by=actor,
+        recorded_at=now,
+        outcome=end.outcome,
+        proof=end.proof.kind,
+        signer_name=end.proof.signer_name,
+        remark=end.proof.remark,
+        summary=text,
+        continue_reason_kind=end.kind,
+        continue_access=end.access,
+        continue_reason=end.reason,
+    )
+    if end.proof.image:
+        VisitSignature.objects.create(visit=visit, image=end.proof.image)
+    # Exactement ce que le récapitulatif a compté (R1) ; sous le verrou, rien n'a pu changer.
+    for model, ids in (
+        (TimeEntry, covered.hours),
+        (MaterialLine, covered.material),
+        (Attachment, covered.photos),
+    ):
+        if ids and model.objects.filter(pk__in=ids, visit__isnull=True).update(visit=visit) != len(
+            ids
+        ):
+            raise RuntimeError("Lignes du récapitulatif changées sous le verrou.")
+    # Empreintes du texte enregistré et de l'image (R2, R16, R17) ; ni nom ni remarque.
+    number = Visit.objects.filter(intervention=current).count()
+    parts = [
+        f"Passage {number}",
+        VisitOutcome(end.outcome).label,
+        VisitProof(end.proof.kind).label,
+        f"récapitulatif SHA-256 {visits.sha256(text)}",
+    ]
+    if end.proof.image:
+        parts.append(f"signature SHA-256 {visits.sha256(end.proof.image)}")
+    _journal("visit.record", current, actor, "visit", new=" · ".join(parts))
+    return visit

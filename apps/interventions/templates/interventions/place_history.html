@@ -19,7 +19,7 @@
               <td><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
               <td>{{ intervention.created_at|date:"d.m.Y" }}</td>
               {% if show_place %}<td>{{ intervention.location.place }}</td>{% endif %}
-              <td>{{ intervention.description|truncatechars:80 }}</td>
+              <td>{{ intervention.title }}</td>
               <td><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></td>
             </tr>
           {% endfor %}

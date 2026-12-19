@@ -1,0 +1,35 @@
+"""Adresses des employés, des congés et des jours fériés (contracts/routes.md, spec 010)."""
+
+from django.urls import path
+
+from . import views
+
+app_name = "staff"
+
+urlpatterns = [
+    path("employes/", views.employee_list, name="list"),
+    path("employes/<int:pk>/", views.employee_detail, name="detail"),
+    path("employes/<int:pk>/modifier/", views.employee_edit, name="edit"),
+    path("employes/<int:pk>/photo/ajouter/", views.photo_set, name="photo_set"),
+    path("employes/<int:pk>/photo/retirer/", views.photo_remove, name="photo_remove"),
+    path("employes/<int:pk>/photo/", views.photo, name="photo"),
+    path("employes/<int:pk>/conges/", views.employee_leave, name="employee_leave"),
+    path("employes/<int:pk>/conges/droit/", views.entitlement, name="entitlement"),
+    path("employes/<int:pk>/conges/ajouter/", views.leave_add, name="leave_add"),
+    path("employes/<int:pk>/absences/", views.employee_absences, name="employee_absences"),
+    path("conges/", views.leave_overview, name="leave"),
+    path("conges/<int:leave_id>/accepter/", views.leave_accept, name="leave_accept"),
+    path("conges/<int:leave_id>/refuser/", views.leave_refuse, name="leave_refuse"),
+    path("conges/<int:leave_id>/retirer/", views.leave_withdraw, name="leave_withdraw"),
+    path("conges/conservation/", views.retention, name="retention"),
+    path("profil/conges/", views.my_leave, name="my_leave"),
+    path("profil/conges/nouvelle/", views.my_leave_new, name="my_leave_new"),
+    path("profil/conges/<int:leave_id>/annuler/", views.my_leave_cancel, name="my_leave_cancel"),
+    path("reglages/jours-feries/", views.holidays_settings, name="holidays"),
+    path("reglages/jours-feries/fermetures/", views.closure_add, name="closure_add"),
+    path(
+        "reglages/jours-feries/fermetures/<int:closure_id>/retirer/",
+        views.closure_remove,
+        name="closure_remove",
+    ),
+]

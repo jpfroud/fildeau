@@ -1,0 +1,117 @@
+"""Rubriques à venir du menu final (D-144) : une page qui le dit, sans donnée, aux bons rôles.
+
+Chaque rubrique du menu de la maquette figure dès maintenant ; tant que son lot n'est pas fait,
+elle ouvre une page « Bientôt dans Fildeau ». Les pages du bureau restent refusées aux
+intervenants, comme les autres écrans du bureau (contrôle côté serveur).
+"""
+
+from datetime import date
+
+import pytest
+from django.http import Http404
+from django.test import RequestFactory
+from django.urls import reverse
+from django.utils.html import escape
+
+from apps.core import views
+from apps.core.sections import FOR_EVERYONE, SOON, section_of
+from tests import factories
+
+OFFICE_ONLY = sorted(set(SOON) - FOR_EVERYONE)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("slug", sorted(SOON))
+def test_office_sees_each_coming_soon_page(login_client, bureau, slug):
+    response = login_client(bureau).get(reverse(f"soon:{slug}"))
+    assert response.status_code == 200
+    page = response.content.decode()
+    soon = SOON[slug]
+    assert f'<h1 class="page-title {soon.icon}">{escape(soon.title)}</h1>' in page
+    assert "Bientôt dans Fildeau" in page
+    assert escape(soon.text) in page
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("slug", OFFICE_ONLY)
+def test_technician_is_refused_the_office_pages(login_client, technicien, slug):
+    assert login_client(technicien).get(reverse(f"soon:{slug}")).status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("slug", sorted(FOR_EVERYONE))
+def test_technician_sees_the_pages_for_everyone_without_billing(login_client, technicien, slug):
+    response = login_client(technicien).get(reverse(f"soon:{slug}"))
+    assert response.status_code == 200
+    page = response.content.decode()
+    for word in ("facturer", "Facturation", "Prix", "CHF"):
+        assert word not in page, word
+
+
+@pytest.mark.django_db
+def test_coming_soon_page_shows_no_data(login_client, bureau, technicien):
+    item = factories.planned(bureau, [technicien], date(2026, 12, 14))
+    page = login_client(bureau).get(reverse("soon:chantiers")).content.decode()
+    content = page[page.index('<main id="contenu"') :]
+    assert item.number not in content
+    assert item.location.building.street not in content
+
+
+@pytest.mark.django_db
+def test_a_page_is_only_served_by_its_own_view(bureau):
+    request = RequestFactory().get("/")
+    request.user = bureau
+    with pytest.raises(Http404):
+        views.coming_soon(request, slug="heures")
+    with pytest.raises(Http404):
+        views.coming_soon_office(request, slug="chantiers")
+    with pytest.raises(Http404):
+        views.coming_soon_office(request, slug="inconnue")
+
+
+class _Match:
+    def __init__(self, view_name):
+        self.view_name = view_name
+
+
+@pytest.mark.parametrize(
+    ("view_name", "section"),
+    [
+        ("home", "home"),
+        ("interventions:list", "requests"),
+        ("interventions:create", "requests"),
+        ("planning:to_plan", "requests"),
+        ("directory:index", "requests"),
+        ("billing:tracking", "interventions"),
+        ("billing:to_invoice", "interventions"),
+        ("interventions:detail", "interventions"),
+        ("planning:week", "planning"),
+        ("accounts:list", "employees"),
+        ("accounts:detail", "employees"),
+        ("staff:list", "employees"),
+        ("staff:leave", "employees"),
+        ("staff:employee_leave", "employees"),
+        ("accounts:profile", "profile"),
+        # « Mes congés » relève du profil ; les jours fériés, des paramètres (lot F4).
+        ("staff:my_leave", "profile"),
+        ("staff:my_leave_new", "profile"),
+        ("staff:holidays", "settings"),
+        ("staff:closure_add", "settings"),
+        ("soon:heures", "employees"),
+        ("soon:chantiers", "chantiers"),
+        ("notifications:list", ""),
+        ("notifications:devices", "profile"),
+        ("notifications:settings", "settings"),
+        ("soon:inconnue", ""),
+        ("site_settings", "settings"),
+        ("field:planning", "planning"),
+        ("field:detail", "home"),
+        ("inconnue", ""),
+    ],
+)
+def test_section_of_marks_the_open_menu_entry(view_name, section):
+    assert section_of(_Match(view_name)) == section
+
+
+def test_no_match_marks_nothing():
+    assert section_of(None) == ""

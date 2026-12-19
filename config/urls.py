@@ -12,6 +12,7 @@ urlpatterns = [
     path("reglages/", views_settings.site_settings, name="site_settings"),
     path("reglages/logo/", views_settings.site_logo, name="site_logo"),
     path("reglages/horaires/", views_settings.working_hours, name="working_hours"),
+    path("reglages/phrases-types/", include("apps.interventions.urls_phrases")),
     path("", include("apps.accounts.urls")),
     path("", include("apps.directory.urls")),
     path("", include("apps.interventions.urls_planning")),
@@ -19,6 +20,15 @@ urlpatterns = [
     path("interventions/", include("apps.interventions.urls")),
     path("mes-interventions/", include("apps.interventions.urls_field")),
     path("pieces-jointes/", include("apps.interventions.urls_attachments")),
+    # Employés, congés et jours fériés (spec 010) : /employes/…, /conges/…, /profil/conges/…
+    path("", include("apps.staff.urls")),
     # Exports de L5 : /exports/liste.xlsx, /exports/liste.csv, /interventions/<numéro>/rapport.pdf
     path("", include("apps.exports.urls")),
+    # Bons reçus (spec 009) : /bons/… et l'état de la relève, /reglages/bons/
+    path("", include("apps.intake.urls")),
+    # Cloche, appareils et urgences (spec 004) : /notifications/…, /profil/notifications/…,
+    # /urgences/…, /reglages/notifications/ et le service worker /sw.js
+    path("", include("apps.notifications.urls")),
+    # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
+    path("", include("apps.core.urls_soon")),
 ]

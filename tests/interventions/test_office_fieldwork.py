@@ -14,9 +14,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.interventions import fieldwork, photos, planning, services
-from apps.interventions.models import ContinueReason, Status
+from apps.interventions.models import ContinueAccess, ContinueReason, Status
 from apps.interventions.planning import Appointment
-from tests import factories, files
+from tests import factories, field_ends, files
 
 pytestmark = pytest.mark.django_db
 
@@ -106,7 +106,7 @@ def test_removed_hours_are_not_counted(office, worked, technicien):
 
 
 def test_office_sees_the_reason_to_continue(office, worked, technicien):
-    fieldwork.to_continue(
+    field_ends.to_continue(
         worked,
         actor=technicien,
         token=uuid.uuid4(),
@@ -120,9 +120,13 @@ def test_office_sees_the_reason_to_continue(office, worked, technicien):
 
 def test_home_counts_what_is_to_reschedule_and_to_bill(office, bureau, technicien, worked, today):
     other = factories.planned(bureau, [technicien], today)
-    fieldwork.finish(worked, actor=technicien, token=uuid.uuid4())
-    fieldwork.to_continue(
-        other, actor=technicien, token=uuid.uuid4(), kind=ContinueReason.ACCES_IMPOSSIBLE
+    field_ends.finish(worked, actor=technicien, token=uuid.uuid4())
+    field_ends.to_continue(
+        other,
+        actor=technicien,
+        token=uuid.uuid4(),
+        kind=ContinueReason.ACCES_IMPOSSIBLE,
+        access=ContinueAccess.OCCUPANT_ABSENT,
     )
     counts = planning.summary()
     assert (counts["a_reprogrammer"], counts["a_facturer"]) == (1, 1)

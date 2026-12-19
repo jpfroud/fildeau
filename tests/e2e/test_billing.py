@@ -15,7 +15,15 @@ from zoneinfo import ZoneInfo
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.test_field import DESKTOP, PHONE, TECHNICIAN, _field_url, _message, _open
+from tests.e2e.test_field import (
+    DESKTOP,
+    PHONE,
+    TECHNICIAN,
+    _field_url,
+    _finish,
+    _message,
+    _open,
+)
 from tests.e2e.test_planning import (
     BASE_URL,
     VIEWPORTS,
@@ -48,9 +56,10 @@ def _checked(page: Page, heading: str) -> None:
 
 
 def _tile(page: Page, name: str) -> None:
-    """Depuis l'accueil du bureau, le compteur devenu lien (D-049)."""
+    """Depuis l'accueil du bureau, le compteur devenu lien (D-049) : celui du tableau de bord sur
+    grand écran, celui de l'accueil du téléphone au téléphone (D-119)."""
     page.goto(f"{BASE_URL}/")
-    page.locator(".summary a.tile").filter(has_text=name).click()
+    page.locator(".summary a.tile:visible, a.mini-tile:visible").filter(has_text=name).click()
     _checked(page, name)
 
 
@@ -83,15 +92,11 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     phone.get_by_label(_label("Ou une durée")).fill("1:30")
     phone.get_by_role("button", name="Enregistrer les heures").click()
     _message(phone, "Heures enregistrées.")
-    phone.get_by_role("link", name="Fin de l'intervention", exact=True).click()
-    phone.get_by_role("button", name="Intervention terminée").click()
-    _message(phone, f"Intervention {first} terminée.")
+    phone.get_by_role("link", name="Rapport d'intervention", exact=True).click()
+    _finish(phone)
     _open(phone, second)
-    phone.get_by_role("link", name="Fin de l'intervention", exact=True).click()
-    phone.get_by_label("Pièce manquante", exact=True).check()
-    phone.get_by_label(_label("Précision")).fill(f"Vanne {token}")
-    phone.get_by_role("button", name="Mettre « À poursuivre »").click()
-    _message(phone, f"Intervention {second} mise « À poursuivre ».")
+    phone.get_by_role("link", name="Rapport d'intervention", exact=True).click()
+    _finish(phone, kind="Pièce manquante", reason=f"Vanne {token}")
 
     # Le bureau la trouve dans « À facturer » ; la seconde n'y est pas.
     _tile(office, "À facturer")
@@ -123,7 +128,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     _accessible(office)
 
     # Visible dans la vue de suivi, filtrée par état et par référence.
-    office.locator(".site-nav").get_by_role("link", name="Suivi", exact=True).click()
+    office.locator(".site-nav").get_by_role("link", name="Interventions", exact=True).click()
     _checked(office, "Suivi")
     office.get_by_label(_label("État")).select_option("facturee")
     office.get_by_label(_label("Rechercher")).fill(reference)

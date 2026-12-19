@@ -6,6 +6,7 @@ Casse, accents et abréviations des rues ne comptent pas (D-023).
 """
 
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from django import forms
 from django.db.models import Q
@@ -26,7 +27,16 @@ UNKNOWN_CHOICE = "Ce choix n'existe pas : choisissez dans la liste."
 BAD_DATE = "Date : jj.mm.aaaa, par exemple 14.12.2026."
 DATE_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
 
-COLUMNS = ("Numéro", "Date", "Demandeur", "Adresse et lieu", "État", "Référence de facture")
+# « Objet » : le titre de l'intervention (F1, FR-002, FR-029), neutralisé dans les exports.
+COLUMNS = (
+    "Numéro",
+    "Date",
+    "Objet",
+    "Demandeur",
+    "Adresse et lieu",
+    "État",
+    "Référence de facture",
+)
 
 # Date de l'intervention : premier jour du rendez-vous, sinon jour de réception à Zurich.
 INTERVENTION_DATE = Coalesce("appointment_start_date", TruncDate("created_at"))
@@ -102,6 +112,17 @@ def _search(text: str) -> Q:
     return condition
 
 
+def searched(queryset, params) -> tuple:
+    """Liste réduite à la recherche « q » (M5, D-140) : la même recherche que le suivi."""
+    text = (params.get("q") or "").strip()[:100]
+    return (queryset.filter(_search(text)) if text else queryset), text
+
+
+def search_context(text: str) -> dict:
+    """Texte cherché, pour le champ, et paramètre que gardent les liens des pages suivantes."""
+    return {"search": text, "query": urlencode({"q": text}) if text else ""}
+
+
 def filter_interventions(queryset, filters: dict):
     """La liste de la vue de suivi, la plus récente d'abord : une seule fonction (CA-8)."""
     state = filters.get("etat") or TO_PROCESS
@@ -133,6 +154,7 @@ def row(intervention) -> tuple[str, ...]:
     return (
         intervention.number,
         f"{intervention.intervention_date:%d.%m.%Y}",
+        intervention.title,
         intervention.requester.name,
         f"{location.building}\n{location.place}",
         intervention.get_status_display(),

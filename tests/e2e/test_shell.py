@@ -48,7 +48,7 @@ def test_menu_search_and_account(page: Page, screen: str):
         _accessible(page)
         page.get_by_role("button", name="Fermer le menu").click()
         expect(nav).to_be_hidden()
-        expect(menu(page).get_by_role("link", name="À planifier")).to_be_visible()
+        expect(menu(page).get_by_role("link", name="Bons régie / Demandes")).to_be_visible()
         page.keyboard.press("Escape")
         expect(nav).to_be_hidden()
     else:
@@ -62,20 +62,27 @@ def test_menu_search_and_account(page: Page, screen: str):
         expect(page.get_by_role("heading", name="Suivi", exact=True)).to_be_visible()
         expect(page.get_by_label(_label("État"))).to_have_value("toutes")
 
-    # Menu du compte : Échap le ferme et rend le focus à son bouton ; un clic à côté le ferme.
     chip = page.locator(".account-chip")
-    panel = page.locator(".account-panel")
-    chip.click()
-    expect(panel).to_be_visible()
-    _accessible(page)
-    page.keyboard.press("Escape")
-    expect(panel).to_be_hidden()
-    expect(chip).to_be_focused()
-    chip.click()
-    page.locator("main").click(position={"x": 4, "y": 4})  # à gauche, hors du menu ouvert
-    expect(panel).to_be_hidden()
-    chip.click()
-    panel.get_by_role("link", name="Profil", exact=True).click()
+    if screen == "telephone":
+        # En-tête des maquettes s1-08 et s1-09 : la cloche seule ; le compte est sous l'onglet
+        # « Profil » (D-145).
+        expect(chip).to_be_hidden()
+        expect(page.locator(".bell")).to_be_visible()
+        page.locator(".tabbar").get_by_role("link", name="Profil", exact=True).click()
+    else:
+        # Menu du compte : Échap le ferme et rend le focus à son bouton ; un clic à côté le ferme.
+        panel = page.locator(".account-panel")
+        chip.click()
+        expect(panel).to_be_visible()
+        _accessible(page)
+        page.keyboard.press("Escape")
+        expect(panel).to_be_hidden()
+        expect(chip).to_be_focused()
+        chip.click()
+        page.locator("main").click(position={"x": 4, "y": 4})  # à gauche, hors du menu ouvert
+        expect(panel).to_be_hidden()
+        chip.click()
+        panel.get_by_role("link", name="Profil", exact=True).click()
     expect(page.get_by_role("heading", name="Profil", exact=True)).to_be_visible()
     expect(page.locator("main")).to_contain_text("Changer mon mot de passe")
     assert _no_horizontal_scroll(page)
@@ -87,15 +94,13 @@ def test_menu_search_and_account(page: Page, screen: str):
 def test_technician_menu_and_tabs(page: Page, screen: str):
     _login(page, "technicien.demo")
     links = menu(page).get_by_role("link")
-    expect(links).to_have_count(2)
-    expect(links.nth(0)).to_have_text("Accueil")
-    expect(links.nth(1)).to_have_text("Mon planning")
+    expect(links).to_have_text(["Accueil", "Planning", "Chantiers", "Groupes de discussion"])
     expect(page.locator(".top-search")).to_have_count(0)
     expect(page.locator(".new-request")).to_have_count(0)
     if screen == "telephone":
         page.keyboard.press("Escape")
         tabs = page.locator(".tabbar").get_by_role("link")
-        expect(tabs).to_have_text(["Accueil", "Planning", "Profil"])
+        expect(tabs).to_have_text(["Accueil", "Planning", "Chantiers", "Profil"])
         tabs.nth(1).click()
         expect(page.get_by_role("heading", name="Mon planning")).to_be_visible()
         expect(tabs.nth(1)).to_have_attribute("aria-current", "page")

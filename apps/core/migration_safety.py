@@ -5,11 +5,17 @@ un retour arrière redémarre l'ancienne version sans migration arrière. Une mi
 laisser l'ancien code fonctionner sur la base migrée et ne jamais détruire ni réécrire de
 données. Règle unique, partagée par le contrôle de la CI (tests/test_migration_safety.py) et
 par la commande pending_migrations, lancée par le déploiement sur la copie de la base.
+
+Une opération qui ne vient pas de Django est refusée tant que ce contrôle ne la connaît pas
+(lot F4, revue R4) ; la seule admise, ``CreateRowsForEach``, ne remplit qu'une table créée par
+la même migration.
 """
 
 from django.apps import apps as django_apps
 from django.db import migrations
 from django.db.models.fields import NOT_PROVIDED
+
+from .migration_operations import CreateRowsForEach
 
 # Opérations qui suppriment, renomment ou réécrivent des données réelles.
 DESTRUCTIVE = (
@@ -82,7 +88,12 @@ def migration_problems(app_label: str, migration, state_before) -> list[str]:
     problems = []
     for operation in operations:
         where = f"{app_label}.{migration.name} : {operation.describe()}"
-        if isinstance(operation, DESTRUCTIVE):
+        if isinstance(operation, CreateRowsForEach):
+            if operation.model_name_lower not in created_here:
+                problems.append(f"{where} (remplit une table que cette migration ne crée pas)")
+        elif not type(operation).__module__.startswith("django."):
+            problems.append(f"{where} (opération inconnue de ce contrôle)")
+        elif isinstance(operation, DESTRUCTIVE):
             problems.append(f"{where} (supprime, renomme ou réécrit des données)")
         elif isinstance(operation, migrations.AddField):
             field = operation.field

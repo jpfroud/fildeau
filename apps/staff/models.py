@@ -1,0 +1,265 @@
+"""Employés, congés et jours fériés (lot F4, spec 010, data-model.md).
+
+Couche au-dessus du planning (D-180) : les absences et les couleurs de planning restent celles
+de 002 (``apps.interventions``), lues et écrites par ses fonctions, sans migration chez elle.
+Aucune donnée de santé : les motifs restent ceux du planning (Congé, Formation, Autre).
+"""
+
+from django.conf import settings
+from django.db import models
+from django.db.models import F, Q
+from django.db.models.functions import Mod
+from django.db.models.lookups import Exact
+
+from apps.interventions.models import ABSENCE_PERIODS
+
+PERIODS = [value for value, _ in ABSENCE_PERIODS]
+ACTIVITY_RATES = list(range(5, 101, 5))
+RETENTION_YEARS = (2, 3, 5, 10)
+YEARS = (2000, 2100)
+
+
+class Employee(models.Model):
+    """Fiche d'un employé : une par compte (créée avec le compte, ``signals``)."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        verbose_name="compte",
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="employee",
+    )
+    job_title = models.CharField("fonction", max_length=60, blank=True, default="")
+    work_phone = models.CharField("téléphone professionnel", max_length=30, blank=True, default="")
+    start_date = models.DateField("entrée en fonction", null=True, blank=True)
+    activity_rate = models.PositiveSmallIntegerField("taux d'activité (%)", default=100)
+    # Nom du fichier enregistré (staff-photos/…), jamais une adresse ; vide : initiales.
+    photo = models.CharField("photo", max_length=200, blank=True, default="")
+
+    class Meta:
+        verbose_name = "fiche d'employé"
+        verbose_name_plural = "fiches d'employés"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(activity_rate__in=ACTIVITY_RATES),
+                name="staff_employee_activity_rate_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"fiche {self.user_id}"
+
+
+class StaffSettings(models.Model):
+    """Réglages des employés (une seule ligne, pk = 1) : canton, jours fériés travaillés,
+    durée de conservation. Vide : jours fériés inconnus et rien n'est effacé (D-075)."""
+
+    canton = models.CharField("canton", max_length=2, blank=True, default="")
+    # Codes des jours fériés que l'entreprise travaille (catalogue de ``holidays``).
+    worked_holidays = models.JSONField("jours fériés travaillés", default=list, blank=True)
+    retention_years = models.PositiveSmallIntegerField(
+        "durée de conservation (années)", null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = "réglages des employés"
+        verbose_name_plural = "réglages des employés"
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1), name="staff_settings_single_row"),
+            models.CheckConstraint(
+                condition=Q(retention_years__isnull=True) | Q(retention_years__in=RETENTION_YEARS),
+                name="staff_settings_retention_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "réglages des employés"
+
+
+class Closure(models.Model):
+    """Fermeture de l'entreprise (vacances de fin d'année, pont…) : jours fermés au planning,
+    jamais comptés dans les vacances (D-100). Donnée de l'entreprise : un retrait l'efface."""
+
+    start_date = models.DateField("premier jour")
+    end_date = models.DateField("dernier jour")
+    label = models.CharField("libellé", max_length=60)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="saisie par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("saisie le", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "fermeture"
+        verbose_name_plural = "fermetures"
+        ordering = ["start_date", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_date__gte=F("start_date")), name="staff_closure_dates_ordered"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.label
+
+
+class LeaveEntitlement(models.Model):
+    """Droit annuel aux vacances d'un employé, par demi-journées, avec son report."""
+
+    employee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="employé",
+        on_delete=models.CASCADE,
+        related_name="leave_entitlements",
+    )
+    year = models.PositiveSmallIntegerField("année")
+    days = models.DecimalField("droit (jours)", max_digits=5, decimal_places=1)
+    carryover = models.DecimalField("report (jours)", max_digits=5, decimal_places=1, default=0)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="saisi par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    updated_at = models.DateTimeField("saisi le", auto_now=True)
+
+    class Meta:
+        verbose_name = "droit annuel"
+        verbose_name_plural = "droits annuels"
+        constraints = [
+            models.UniqueConstraint(fields=["employee", "year"], name="staff_entitlement_unique"),
+            models.CheckConstraint(
+                condition=Q(year__gte=YEARS[0], year__lte=YEARS[1]),
+                name="staff_entitlement_year_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(days__gte=0, days__lte=365), name="staff_entitlement_days_range"
+            ),
+            models.CheckConstraint(
+                condition=Q(carryover__gte=-365, carryover__lte=365),
+                name="staff_entitlement_carryover_range",
+            ),
+            models.CheckConstraint(
+                condition=Exact(Mod(F("days") * 2, 1), 0), name="staff_entitlement_days_half"
+            ),
+            models.CheckConstraint(
+                condition=Exact(Mod(F("carryover") * 2, 1), 0),
+                name="staff_entitlement_carryover_half",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"droit {self.year} de {self.employee_id}"
+
+
+class LeaveKind(models.TextChoices):
+    VACANCES = "vacances", "Vacances"  # compte dans le solde
+    CONGE = "conge", "Congé"  # congé spécial : ne compte pas
+
+
+# Libellés montrés (D-202) : pour un employé, tout est un « congé » ; le type « Congé » se lit
+# donc « Congé spécial » dans le formulaire et les listes. Les choix enregistrés ne changent pas
+# (aucune migration).
+KIND_LABELS = {LeaveKind.VACANCES: "Vacances", LeaveKind.CONGE: "Congé spécial"}
+
+
+class LeaveStatus(models.TextChoices):
+    PENDING = "pending", "En attente"
+    ACCEPTED = "accepted", "Acceptée"
+    REFUSED = "refused", "Refusée"
+    CANCELLED = "cancelled", "Annulée"
+    WITHDRAWN = "withdrawn", "Retirée"
+
+
+class LeaveRequest(models.Model):
+    """Demande de congé d'un employé et sa décision (data-model.md, transitions dans ``leave``).
+
+    La remarque et le motif ne vont jamais au journal. Une demande acceptée d'un intervenant
+    porte l'absence « Congé » créée au planning ; une purge qui efface cette absence laisse la
+    demande sans lien (SET_NULL, revue R14)."""
+
+    employee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="employé",
+        on_delete=models.PROTECT,
+        related_name="leave_requests",
+    )
+    kind = models.CharField("type", max_length=10, choices=LeaveKind.choices)
+    start_date = models.DateField("premier jour")
+    end_date = models.DateField("dernier jour")
+    period = models.CharField("moment", max_length=10, choices=ABSENCE_PERIODS)
+    note = models.CharField("remarque", max_length=200, blank=True, default="")
+    status = models.CharField(
+        "état", max_length=10, choices=LeaveStatus.choices, default=LeaveStatus.PENDING
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="saisie par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("demandée le", auto_now_add=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="décidée par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    decided_at = models.DateTimeField("décidée le", null=True, blank=True)
+    decision_note = models.CharField("motif", max_length=200, blank=True, default="")
+    absence = models.ForeignKey(
+        "interventions.Absence",
+        verbose_name="absence du planning",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "demande de congé"
+        verbose_name_plural = "demandes de congé"
+        ordering = ["start_date", "pk"]
+        indexes = [
+            models.Index(fields=["employee", "start_date"], name="staff_leave_employee_start"),
+            models.Index(fields=["status", "start_date"], name="staff_leave_status_start"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_date__gte=F("start_date")), name="staff_leave_dates_ordered"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=LeaveKind.values), name="staff_leave_kind_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(period__in=PERIODS), name="staff_leave_period_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=LeaveStatus.values), name="staff_leave_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(status=LeaveStatus.PENDING, decided_at__isnull=True)
+                | (~Q(status=LeaveStatus.PENDING) & Q(decided_at__isnull=False)),
+                name="staff_leave_decision_complete",
+            ),
+            models.CheckConstraint(
+                condition=Q(absence__isnull=True)
+                | Q(status__in=[LeaveStatus.ACCEPTED, LeaveStatus.WITHDRAWN]),
+                name="staff_leave_absence_when_accepted",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"demande {self.pk}"
+
+    @property
+    def is_pending(self) -> bool:
+        return self.status == LeaveStatus.PENDING
+
+    @property
+    def is_accepted(self) -> bool:
+        return self.status == LeaveStatus.ACCEPTED

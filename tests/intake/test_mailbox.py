@@ -1,0 +1,444 @@
+"""Relève de la boîte des bons (spec 009, FR-003 à FR-007, FR-024, R3, R4, R10, R11).
+
+Boîte IMAP simulée sur 127.0.0.1 (tests/intake/fake_imap.py) : jamais de vraie boîte ni de
+vrai mot de passe. Critères du backlog : le même e-mail relevé deux fois ne crée qu'un bon ;
+le corps n'est jamais gardé ; la relève ne touche jamais à la boîte.
+"""
+
+import contextlib
+import email
+import email.policy
+import io
+import ssl
+from email.message import EmailMessage
+
+import pytest
+from django.core.management import call_command
+from django.db import connection
+
+from apps.core.models import AuditEntry
+from apps.intake import mailbox
+from apps.intake.models import MailboxProblem, MailboxState, Problem, Reading, ReceivedOrder
+from tests import files
+
+from . import fake_imap, samples
+
+pytestmark = pytest.mark.django_db
+
+SETTINGS = mailbox.Settings("imap.fictif.test", 993, fake_imap.USER, fake_imap.PASSWORD)
+WRITES = ("SELECT", "STORE", "COPY", "MOVE", "EXPUNGE", "APPEND", "DELETE", "CREATE")
+
+
+@pytest.fixture
+def box():
+    return fake_imap.Mailbox()
+
+
+@pytest.fixture
+def connect(box):
+    with fake_imap.serve(box) as connect_:
+        yield connect_
+
+
+def run(connect, settings=SETTINGS, **kwargs):
+    return mailbox.fetch(settings, connect=connect, **kwargs)
+
+
+def _state():
+    return MailboxState.objects.get(id=1)
+
+
+def _texts():
+    """Tout le texte gardé : lignes des bons et journal."""
+    rows = list(ReceivedOrder.objects.values_list()) + list(AuditEntry.objects.values_list())
+    return " ".join(str(value) for row in rows for value in row)
+
+
+def test_first_pass_keeps_attachments_and_headers_never_the_body(connect, box, regie, media):
+    box.add(samples.message(samples.pdf_attachment()))
+    box.add(
+        samples.message(
+            ("bon.jpg", samples.photo(), "image/jpeg"), message_id="<photo@regie-fictive.test>"
+        )
+    )
+    box.add(samples.message(message_id="<vide@regie-fictive.test>"))
+    outcome, counts = run(connect)
+    assert outcome == "ok"
+    assert counts.text() == "emails=3 bons=2 lignes=1"
+    pdf, photo, line = ReceivedOrder.objects.order_by("pk")
+    assert (pdf.sender, pdf.sender_name) == (samples.REGIE_EMAIL, "Gérance Fictive")
+    assert pdf.subject == f"Bon de travail {samples.REFERENCE}"
+    assert pdf.sent_at == samples.SENT
+    assert pdf.reading == Reading.FOUND and pdf.proposed_reference == samples.REFERENCE
+    assert pdf.proposed_requester == regie
+    assert photo.reading == Reading.NONE and photo.is_photo
+    assert line.problem == Problem.NO_ATTACHMENT and not line.has_file
+    assert samples.BODY_MARK not in _texts()
+    assert len(files.stored_files(media)) == 2
+    state = _state()
+    assert state.enabled and state.address == fake_imap.USER
+    assert (state.uidvalidity, state.last_uid) == (fake_imap.UIDVALIDITY, 3)
+    assert state.last_success_at and not state.problem and state.pending_uid is None
+
+
+def test_same_email_fetched_twice_creates_one_bon(connect, box):
+    box.add(samples.message(samples.pdf_attachment()))
+    run(connect)
+    state = _state()
+    state.last_uid = 0  # relève reprise depuis le début : rien n'est recréé
+    state.save()
+    outcome, counts = run(connect)
+    assert (outcome, counts.emails) == ("ok", 0)
+    box.uidvalidity += 1  # boîte recréée : nouveaux UID, mêmes e-mails
+    assert run(connect)[0] == "ok"
+    assert ReceivedOrder.objects.count() == 1
+
+
+def test_mailbox_is_never_changed(connect, box):
+    box.add(samples.message(samples.pdf_attachment()))
+    run(connect)
+    commands = box.commands
+    assert "EXAMINE INBOX" in commands
+    assert not [command for command in commands if command.split()[0] in WRITES]
+    fetches = [command for command in commands if command.startswith("UID FETCH")]
+    assert fetches and all("BODY.PEEK[" in command for command in fetches)
+
+
+def test_next_pass_asks_only_for_new_emails(connect, box):
+    box.add(samples.message(message_id="<un@regie-fictive.test>"))
+    run(connect)
+    box.add(samples.message(message_id="<deux@regie-fictive.test>"))
+    outcome, counts = run(connect)
+    assert (outcome, counts.emails) == ("ok", 1)
+    assert "UID SEARCH UID 2:*" in box.commands
+    assert run(connect)[1].emails == 0  # « 3:* » rend encore l'UID 2 : ignoré
+
+
+def test_wrong_password_is_reported_and_kept_nowhere(connect, box):
+    box.password = "autre-mot-de-passe"
+    outcome, counts = run(connect)
+    assert outcome == MailboxProblem.AUTH and counts.emails == 0
+    state = _state()
+    assert state.problem == MailboxProblem.AUTH and state.problem_since
+    first = state.problem_since
+    run(connect)
+    assert _state().problem_since == first  # la panne garde sa date de début
+    assert fake_imap.PASSWORD not in _texts()
+
+
+def test_accented_password_uses_authenticate_plain(connect, box):
+    box.password = "mot-de-passe-été"
+    settings = mailbox.Settings("imap.fictif.test", 993, fake_imap.USER, "mot-de-passe-été")
+    assert run(connect, settings)[0] == "ok"
+    assert "AUTHENTICATE PLAIN" in box.commands
+
+
+def test_refused_email_is_retried_then_becomes_a_line(connect, box):
+    box.add(samples.message(message_id="<poison@regie-fictive.test>"))
+    box.add(samples.message(samples.pdf_attachment(), message_id="<sain@regie-fictive.test>"))
+    box.refuse_fetch = {1}
+    for tries in (1, 2, 3):
+        assert run(connect)[0] == MailboxProblem.OTHER
+        state = _state()
+        assert (state.pending_uid, state.pending_tries, state.last_uid) == (1, tries, 0)
+    outcome, counts = run(connect)
+    assert outcome == "ok" and counts.text() == "emails=2 bons=1 lignes=1"
+    line = ReceivedOrder.objects.get(problem=Problem.UNREADABLE_MESSAGE)
+    assert not line.has_file
+    assert _state().last_uid == 2
+
+
+def test_connection_cut_is_read_again_at_the_next_pass(connect, box):
+    box.add(samples.message(samples.pdf_attachment()))
+    box.drop_fetch = {1}
+    assert run(connect)[0] == MailboxProblem.CONNECTION
+    assert _state().last_uid == 0
+    box.drop_fetch = set()
+    assert run(connect)[0] == "ok"
+    assert ReceivedOrder.objects.count() == 1
+
+
+def test_daily_limit_stops_the_pass(connect, box, monkeypatch):
+    monkeypatch.setattr(mailbox, "PER_DAY", 1)
+    box.add(samples.message(message_id="<un@regie-fictive.test>"))
+    box.add(samples.message(message_id="<deux@regie-fictive.test>"))
+    outcome, counts = run(connect)
+    assert outcome == MailboxProblem.LIMIT and counts.emails == 1
+    assert _state().problem == MailboxProblem.LIMIT and _state().last_uid == 1
+
+
+def test_pass_time_limit_leaves_the_rest_for_later(connect, box):
+    for number in range(3):
+        box.add(samples.message(message_id=f"<m{number}@regie-fictive.test>"))
+    ticks = iter([0, 0, 0, 500, 500, 500, 500, 500, 500])
+    outcome, counts = run(connect, clock=lambda: next(ticks))
+    assert outcome == "ok" and counts.emails == 1
+    assert _state().last_uid == 1
+
+
+def test_attachment_rules(connect, box):
+    pdf = samples.bon_pdf()
+    box.add(
+        samples.message(
+            ("bon.pdf", pdf, "application/pdf"),
+            ("copie.pdf", pdf, "application/pdf"),
+            ("photo.heic", samples.heic(), "image/heic"),
+            ("archive.zip", b"PK\x03\x04" + b"\x00" * 30_000, "application/zip"),
+            samples.png_logo(),
+            inline=("image/png", files.image_bytes("PNG", (60, 30))),
+        )
+    )
+    outcome, counts = run(connect)
+    assert outcome == "ok" and counts.text() == "emails=1 bons=1 lignes=1"
+    assert ReceivedOrder.objects.get(problem="").original_name == "bon.pdf"
+    assert ReceivedOrder.objects.get(problem=Problem.HEIC).subject
+
+
+def test_only_an_unsupported_attachment_makes_a_line(connect, box):
+    box.add(samples.message(("archive.zip", b"PK\x03\x04" + b"\x00" * 30_000, "application/zip")))
+    run(connect)
+    assert ReceivedOrder.objects.get().problem == Problem.UNSUPPORTED
+
+
+def test_more_than_ten_bons_in_one_email(connect, box):
+    bons = [
+        (f"bon-{index}.pdf", samples.bon_pdf(f"BT-{index:04d}"), "application/pdf")
+        for index in range(11)
+    ]
+    box.add(samples.message(*bons))
+    outcome, counts = run(connect)
+    assert outcome == "ok" and counts.text() == "emails=1 bons=10 lignes=1"
+    assert ReceivedOrder.objects.filter(problem=Problem.TOO_MANY).count() == 1
+
+
+def test_forwarded_email_gives_its_attachments(connect, box):
+    inner = email.message_from_bytes(samples.message(samples.pdf_attachment()))
+    outer = EmailMessage()
+    outer["From"] = "secretariat@regie-fictive.test"
+    outer["Subject"] = "TR: Bon de travail"
+    outer["Message-ID"] = "<transfert@regie-fictive.test>"
+    outer.set_content("Voir le message transféré.")
+    outer.add_attachment(inner)
+    box.add(outer.as_bytes(policy=email.policy.SMTP))
+    assert run(connect)[1].orders == 1
+
+
+def test_too_large_email_is_never_downloaded(connect, box):
+    box.add(samples.message(samples.pdf_attachment()))
+    box.announced[1] = 40 * 1024 * 1024
+    outcome, counts = run(connect)
+    assert outcome == "ok" and counts.lines == 1
+    assert ReceivedOrder.objects.get().problem == Problem.MESSAGE_TOO_LARGE
+    assert not [command for command in box.commands if "BODY.PEEK[]" in command]
+
+
+def test_email_without_message_id_is_keyed_by_its_uid(connect, box):
+    box.add(samples.message(message_id=None))
+    box.add(samples.message(message_id=None))
+    run(connect)
+    keys = set(ReceivedOrder.objects.values_list("message_key", flat=True))
+    assert len(keys) == 2
+
+
+def test_check_connects_without_reading_or_noting(connect, box):
+    box.add(samples.message())
+    assert mailbox.check(SETTINGS, connect=connect) == "ok"
+    assert not [command for command in box.commands if command.startswith("UID")]
+    assert not MailboxState.objects.exists()
+    box.password = "autre"
+    assert mailbox.check(SETTINGS, connect=connect) == MailboxProblem.AUTH
+
+
+@pytest.mark.parametrize(
+    ("error", "problem"),
+    [
+        (ssl.SSLCertVerificationError("certificat fictif"), MailboxProblem.CERTIFICATE),
+        (ConnectionRefusedError(), MailboxProblem.CONNECTION),
+        (TimeoutError(), MailboxProblem.CONNECTION),
+    ],
+)
+def test_connection_failures(error, problem):
+    def connect(*args, **kwargs):
+        raise error
+
+    assert run(connect)[0] == problem
+    assert mailbox.check(SETTINGS, connect=connect) == problem
+
+
+def test_another_relève_running_changes_nothing(connect, box, monkeypatch):
+    @contextlib.contextmanager
+    def taken():
+        yield False
+
+    monkeypatch.setattr(mailbox, "advisory_lock", taken)
+    box.add(samples.message())
+    assert run(connect)[0] == "busy"
+    assert not MailboxState.objects.exists() and not ReceivedOrder.objects.exists()
+
+
+def test_advisory_lock_is_exclusive():
+    other = connection.copy()
+    try:
+        with other.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock(%s)", [mailbox.LOCK_ID])
+            assert cursor.fetchone()[0]
+        with mailbox.advisory_lock() as got:
+            assert not got
+        with other.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(%s)", [mailbox.LOCK_ID])
+        with mailbox.advisory_lock() as got:
+            assert got
+    finally:
+        other.close()
+
+
+def test_disable_marks_the_relève_off():
+    MailboxState.objects.create(id=1, enabled=True, address=fake_imap.USER)
+    mailbox.disable()
+    assert not _state().enabled
+
+
+# En-têtes (R11) : décodés, nettoyés, jamais d'erreur sur un en-tête mal formé.
+
+
+def _parsed(raw: bytes):
+    return email.message_from_bytes(raw, policy=email.policy.compat32)
+
+
+@pytest.mark.parametrize(
+    ("raw", "subject"),
+    [
+        (b"Subject: =?utf-8?q?Bon_=C3=A9t=C3=A9?=\r\n\r\n", "Bon été"),
+        (b"Subject: Bon \xc3\xa9t\xc3\xa9\r\n\r\n", "Bon été"),
+        (b"Subject: Bon \xe9t\xe9\r\n\r\n", "Bon été"),
+        (b"Subject: =?inconnu?q?Bon?=\r\n\r\n", "=?inconnu?q?Bon?="),
+        (b"Subject: =?utf-8?b?Q?=\r\n\r\n", "=?utf-8?b?Q?="),
+        (b"Subject: =?utf-8?q?=FF?=\r\n\r\n", "=?utf-8?q?=FF?="),
+        (b"Subject: Bon\x1b[31m rouge\x07\r\n\r\n", "Bon [31m rouge"),
+        (b"Subject: =?utf-8?q?A=0D=0ABcc=3A_x?=\r\n\r\n", "A Bcc: x"),
+        ("Subject: Bon\u202e fdp.exe\r\n\r\n".encode(), "Bon fdp.exe"),
+        (b"Subject: Bon de\r\n travail\r\n\r\n", "Bon de travail"),
+    ],
+    ids=[
+        "rfc2047",
+        "utf8-brut",
+        "latin1-brut",
+        "jeu-inconnu",
+        "base64-casse",
+        "octets-invalides",
+        "controle",
+        "crlf",
+        "sens-force",
+        "replie",
+    ],
+)
+def test_subject_is_decoded_and_cleaned(raw, subject):
+    assert mailbox.header_text(_parsed(raw), "Subject", 300) == subject
+
+
+def test_sender_is_lowercased_and_checked():
+    raw = b"From: =?utf-8?q?G=C3=A9rance?= <BONS@Regie-Fictive.TEST>\r\n\r\n"
+    assert mailbox.sender_of(_parsed(raw)) == ("bons@regie-fictive.test", "Gérance")
+    assert mailbox.sender_of(_parsed(b"From: pas une adresse\r\n\r\n"))[0] == ""
+    assert mailbox.sender_of(_parsed(b"\r\n")) == ("", "")
+
+
+def test_encoded_sender_name_never_changes_the_address():
+    comma = b"From: =?utf-8?q?R=C3=A9gie_Fictive=2C_Gen=C3=A8ve?= <bons@regie-fictive.test>\r\n\r\n"
+    assert mailbox.sender_of(_parsed(comma)) == ("bons@regie-fictive.test", "Régie Fictive, Genève")
+    spoof = b"From: =?utf-8?q?x_=3Cdirection=40entreprise.test=3E?= <inconnu@ailleurs.test>\r\n\r\n"
+    assert mailbox.sender_of(_parsed(spoof))[0] == "inconnu@ailleurs.test"
+    raw = "From: Gérance Fictive <bons@regie-fictive.test>\r\n\r\n".encode()
+    assert mailbox.sender_of(_parsed(raw)) == ("bons@regie-fictive.test", "Gérance Fictive")
+
+
+def test_bad_date_is_unknown():
+    assert mailbox.sent_at_of(_parsed(b"Date: demain matin\r\n\r\n")) is None
+    naive = mailbox.sent_at_of(_parsed(b"Date: Fri, 18 Dec 2026 09:30:00 -0000\r\n\r\n"))
+    assert naive is not None and naive.tzinfo is not None
+
+
+def test_long_header_is_cut():
+    raw = b"Subject: " + b"a" * 5000 + b"\r\n\r\n"
+    assert len(mailbox.header_text(_parsed(raw), "Subject", 300)) == 300
+
+
+def test_deeply_nested_email_is_walked_with_a_bound():
+    part = EmailMessage()
+    part.set_content("fin")
+    for _ in range(400):
+        outer = EmailMessage()
+        outer.make_mixed()
+        outer.attach(part)
+        part = outer
+    assert mailbox.attachments_of(part) == []
+
+
+# Commande du serveur (contracts/routes.md) : sortie sans texte, codes de sortie distincts.
+
+
+def _env(monkeypatch, password=fake_imap.PASSWORD):
+    given = ("imap.fictif.test", "", fake_imap.USER, password)
+    values = dict(zip(mailbox.ENVIRONMENT, given, strict=True))
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+
+
+def _command(*args):
+    out = io.StringIO()
+    code = 0
+    try:
+        call_command("intake_fetch", *args, stdout=out)
+    except SystemExit as exit_:
+        code = exit_.code
+    return code, out.getvalue()
+
+
+@pytest.fixture
+def ssl_box(connect, monkeypatch):
+    monkeypatch.setattr(mailbox.imaplib, "IMAP4_SSL", connect)
+
+
+def test_command_without_configuration_is_off(monkeypatch):
+    for name in mailbox.ENVIRONMENT:
+        monkeypatch.delenv(name, raising=False)
+    assert _command() == (mailbox.OFF, "RESULT intake off : relève non configurée\n")
+
+
+def test_command_prints_only_numbers(ssl_box, box, monkeypatch):
+    _env(monkeypatch)
+    box.add(samples.message(samples.pdf_attachment()))
+    assert _command() == (0, "RESULT intake ok emails=1 bons=1 lignes=0\n")
+
+
+def test_command_failure_exit_codes_hide_secrets(ssl_box, box, monkeypatch):
+    _env(monkeypatch, password="mauvais-mot-de-passe")
+    code, output = _command()
+    assert code == mailbox.AUTH
+    assert output == "RESULT intake auth emails=0 bons=0 lignes=0\n"
+    assert _command("--check") == (mailbox.AUTH, "RESULT intake check auth\n")
+
+
+def test_command_check_and_disable(ssl_box, monkeypatch):
+    _env(monkeypatch)
+    assert _command("--check") == (0, "RESULT intake check ok\n")
+    assert not MailboxState.objects.exists()
+    assert _command("--disable") == (0, "RESULT intake off\n")
+    assert not _state().enabled
+
+
+def test_command_hides_unexpected_errors(monkeypatch):
+    _env(monkeypatch)
+
+    def broken(settings):
+        raise RuntimeError(f"erreur qui cite {settings.password}")
+
+    monkeypatch.setattr(mailbox, "fetch", broken)
+    assert _command() == (mailbox.OTHER, "RESULT intake other (RuntimeError)\n")
+
+
+def test_variable_names_match_the_server_script():
+    """Les noms vivent dans deux programmes (R6) : une divergence couperait la relève."""
+    from tests.ops.fakes import load
+
+    assert load("fildeau_ops", "fildeau.py").INTAKE_ENVIRONMENT == mailbox.ENVIRONMENT

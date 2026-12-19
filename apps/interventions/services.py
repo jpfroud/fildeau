@@ -15,7 +15,7 @@ from apps.core.audit import record
 from apps.directory import services as directory
 from apps.directory.models import RequesterKind
 
-from . import absences, planning
+from . import absences, extensions, planning
 from .access import check_office
 from .appointments import Appointment
 from .models import (
@@ -26,6 +26,7 @@ from .models import (
     Priority,
     Status,
 )
+from .text import squeeze
 
 STALE = (
     "Cette demande a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
@@ -40,6 +41,7 @@ EDITABLE = (
     "onsite_contact_role",
     "invoice_recipient",
     "work_order_ref",
+    "subject",  # F1, D-190 : l'objet se modifie à tout statut (FR-001)
     "description",
     "priority",
 )
@@ -100,6 +102,7 @@ def create_intervention(
     onsite_contact_role="",
     invoice_recipient=None,
     work_order_ref="",
+    subject="",
 ) -> Intervention:
     intervention = Intervention.objects.create(
         number=allocate_number(),
@@ -109,6 +112,7 @@ def create_intervention(
         onsite_contact_role=onsite_contact_role if onsite_contact else "",
         invoice_recipient=invoice_recipient,
         work_order_ref=work_order_ref.strip(),
+        subject=squeeze(subject),
         description=description.strip(),
         priority=priority,
         created_by=actor,
@@ -211,6 +215,7 @@ def submit_request(data: dict, *, actor) -> Intervention:
         description=data["description"],
         priority=data["priority"],
         work_order_ref=data["work_order_ref"],
+        subject=data.get("subject", ""),
         **resolve_parties(data, actor=actor),
     )
 
@@ -252,6 +257,7 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
     changes = resolve_parties(data, actor=actor)
     changes.update(
         work_order_ref=data["work_order_ref"].strip(),
+        subject=squeeze(data.get("subject", "")),
         description=data["description"].strip(),
         priority=data["priority"],
     )
@@ -308,6 +314,63 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
     current = Intervention.objects.select_for_update().get(pk=intervention.pk)
     if current.version != version:
         raise StaleVersionError(STALE_PLANNING)
+    return _plan_locked(current, appointment=appointment, workers=workers, actor=actor)
+
+
+def plan_urgent(current, *, appointment, workers, actor) -> PlanningResult:
+    """Cœur commun pour un envoi d'urgence ou une prise (spec 004, revue technique R2, R15).
+
+    Appelé seulement par ``notifications.urgent`` (test des frontières), sur une intervention
+    déjà verrouillée par ``mark_urgent`` ou par la prise, après ses propres contrôles : ni
+    contrôle du bureau (un intervenant qui prend une proposition planifie pour lui-même), ni
+    second contrôle de version. Mêmes règles, même journal ; ``cause`` : une urgence.
+    """
+    appointment.validate()
+    return _plan_locked(
+        current, appointment=appointment, workers=workers, actor=actor, cause=extensions.URGENT
+    )
+
+
+URGENT_STATUS = "La demande {number} ne s'envoie plus en urgence : elle est « {status} »."
+
+
+@transaction.atomic
+def mark_urgent(intervention, *, version, actor, statuses) -> Intervention:
+    """Priorité « Urgente » au moment d'un envoi d'urgence (spec 004, FR-016, FR-017).
+
+    L'intervention est verrouillée en premier (même ordre des verrous partout : intervention,
+    puis envoi ; revue technique R4), sa version contrôlée une seule fois (FR-047) et son
+    statut vérifié (``statuses``, FR-014). La version augmente même si la priorité était déjà
+    « Urgente » : un formulaire de modification ouvert avant l'envoi reçoit « modifiée
+    entre-temps » au lieu de remettre l'ancienne priorité (R15). Rend la ligne verrouillée.
+    """
+    check_office(actor)
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    if current.version != version:
+        raise StaleVersionError(STALE_PLANNING)
+    if current.status not in statuses:
+        raise NotPlannableError(
+            URGENT_STATUS.format(number=current.number, status=current.get_status_display())
+        )
+    before = current.priority
+    current.priority = Priority.URGENT
+    current.version += 1
+    current.save(update_fields=["priority", "version", "updated_at"])
+    if before != current.priority:
+        record(
+            "intervention.update",
+            actor=actor,
+            object_type="intervention",
+            object_id=current.pk,
+            field="priority",
+            old_value=_shown(current, "priority", before),
+            new_value=_shown(current, "priority", current.priority),
+        )
+    return current
+
+
+def _plan_locked(current, *, appointment, workers, actor, cause="") -> PlanningResult:
+    """Cœur commun de la planification, sur une intervention déjà verrouillée (R2)."""
     if current.status not in PLANNABLE:
         raise NotPlannableError(not_plannable_message(current))
     assigned = {a.worker_id: a for a in current.assignments.select_related("worker")}
@@ -380,6 +443,14 @@ def plan_intervention(intervention, *, appointment, workers, version, actor) -> 
         journal("assignment.add", "worker", new=worker.display_name)
     if status != old_status:
         journal("intervention.status", "status", Status(old_status).label, Status(status).label)
+    # Notifications et urgences (spec 004, D-214) : dans la transaction de l'enregistrement.
+    extensions.planning_changed(
+        current,
+        extensions.PlanningSnapshot(old_status, before, frozenset(assigned)),
+        extensions.PlanningSnapshot(status, appointment, frozenset(wanted)),
+        actor,
+        cause,
+    )
     if status not in planning.BUSY:
         return PlanningResult(changed=True)
     return PlanningResult(

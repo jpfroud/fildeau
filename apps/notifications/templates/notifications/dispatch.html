@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Envoyer en urgence · Demande {{ intervention.number }}{% endblock %}
+{% block content %}
+  {# Envoi d'une urgence (spec 004, US1 et US2, FR-014 à FR-017) : à un intervenant choisi, planifiée aujourd'hui avec l'heure et la durée ; ou proposée à l'équipe, le premier qui la prend l'a. #}
+  <p><a href="{% url 'interventions:detail' intervention.number %}">← Demande {{ intervention.number }}</a></p>
+  {# Titre court, comme « Corriger les heures » : il tient dans la barre du haut dès 1024 px ; le numéro est dans le lien de retour et l'onglet. #}
+  <h1>Envoyer en urgence</h1>
+  <p class="detail-title">{{ intervention.title }}</p>
+  <p>{{ intervention.location.building }}<br><span class="hint">{{ intervention.location.place }}</span></p>
+  {% if replaces %}
+    <p class="notice">Cette demande a déjà une urgence en cours ({{ replaces.get_state_display|lower }}) : ce nouvel envoi la remplace.</p>
+  {% endif %}
+  <form method="post" class="request-form urg-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    {% elif form.errors %}
+      <div class="errors" role="alert"><p>L'urgence n'est pas envoyée : corrigez les éléments signalés.</p></div>
+    {% endif %}
+    {{ form.version }}
+    <div class="section">
+      <div class="field{% if form.mode.errors %} has-error{% endif %}">{{ form.mode.as_field_group }}</div>
+    </div>
+    <fieldset class="section">
+      <legend>Un intervenant choisi</legend>
+      {% if form.worker.field.queryset.exists %}
+        <div class="field{% if form.worker.errors %} has-error{% endif %}">{{ form.worker.as_field_group }}</div>
+      {% else %}
+        <p>Aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
+      {% endif %}
+      <div class="field narrow{% if form.start.errors %} has-error{% endif %}">{{ form.start.as_field_group }}</div>
+      <p class="hint">L'intervention est planifiée aujourd'hui avec ce seul intervenant, de cette heure jusqu'à la fin de la durée estimée ; elle devient « Planifiée ».</p>
+    </fieldset>
+    <div class="section">
+      <div class="field narrow{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
+      <div class="field{% if form.message.errors %} has-error{% endif %}">{{ form.message.as_field_group }}</div>
+    </div>
+    <p class="hint">Proposée à l'équipe, elle part vers chaque intervenant actif qui n'est pas absent maintenant ; son rendez-vous et ses intervenants ne changent qu'au moment où quelqu'un la prend. Sans réponse après le délai réglé par la Direction, tout le bureau est alerté.</p>
+    <div class="actions"><button type="submit" class="urg-send">Envoyer l'urgence</button></div>
+  </form>
+{% endblock %}

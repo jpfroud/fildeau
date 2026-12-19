@@ -33,8 +33,18 @@ x-app: &app
     FILDEAU_DB_USER: fildeau_app
     FILDEAU_DB_PASSWORD: ${FILDEAU_APP_DB_PASSWORD:?}
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    # Anciennes clés, vide d'habitude : seulement le temps d'un changement de clé (runbook,
+    # « Secrets » ; D-161).
+    DJANGO_SECRET_KEY_FALLBACKS: ${DJANGO_SECRET_KEY_FALLBACKS:-}
     DJANGO_ALLOWED_HOSTS: ${FILDEAU_DOMAIN:?}
     DJANGO_CSRF_TRUSTED_ORIGINS: https://${FILDEAU_DOMAIN:?}
+  # Clés des notifications web (spec 004, D-211) : créées sur le serveur par « fildeau
+  # push-setup » et lues ici par chaque conteneur de l'application, quelle que soit la commande
+  # qui le crée ; la commande fildeau ne les transmet jamais. Facultatives : sans elles, seuls
+  # les appareils restent muets. Docker Compose 2.24 ou plus récent (required: false).
+  env_file:
+    - path: /srv/fildeau/config/push.env
+      required: false
   volumes:
     - type: bind
       source: /srv/fildeau/data/media
@@ -104,6 +114,11 @@ services:
   db:
     image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     restart: unless-stopped
+    # Mémoire bornée (revue de sécurité de L6, B4 ; T1, D-158) : la base ne prive jamais
+    # l'application ni Caddy. Réglages par défaut de PostgreSQL (128 Mo de cache partagé) :
+    # quelques centaines de Mo en service. Prise en compte à la recréation du service, hors
+    # des heures de travail (D-071, runbook).
+    mem_limit: 1g
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       # Rôle applicatif non superutilisateur, créé à l'initialisation (deploy/db-init).

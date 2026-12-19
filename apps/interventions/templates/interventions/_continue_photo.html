@@ -1,0 +1,2 @@
+{# Photo jointe au motif de « À poursuivre » (D-151), si elle n'est pas retirée ; « field » : seulement si le bureau ne l'a pas masquée (D-020). La vue des pièces jointes revérifie les droits. #}
+{% with photo=intervention.continue_photo_shown %}{% if photo %}{% if not field or photo.visible_to_field %} · <a class="continue-photo" href="{% url 'attachments:serve' photo.pk %}">Voir la photo<span class="visually-hidden"> du motif</span></a>{% endif %}{% endif %}{% endwith %}

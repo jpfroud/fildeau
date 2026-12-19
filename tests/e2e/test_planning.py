@@ -17,7 +17,7 @@ from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
 from tests import files
-from tests.e2e.shell import logout, menu, new_request
+from tests.e2e.shell import logout, new_request, section_tab
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -128,12 +128,14 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
 
     # Le bureau voit son résumé ; la demande arrive avec un bon (masqué) et un plan (visible).
     _login(page, "bureau.demo")
-    expect(page.locator(".summary")).to_be_visible()
+    # Au téléphone, les chiffres de l'accueil du téléphone ; sur grand écran, ceux du tableau de
+    # bord (D-119, FR-043).
+    figures = page.get_by_role("list", name="Chiffres du bureau")
+    expect(figures if screen == "telephone" else page.locator(".summary")).to_be_visible()
     assert _no_horizontal_scroll(page)
     _accessible(page)
     first = _new_request(page, token, ("Bon de travail", work_order), ("Autres documents", drawing))
-    menu(page).get_by_role("link", name="À planifier").click()
-    expect(page.get_by_role("heading", name="À planifier")).to_be_visible()
+    section_tab(page, "Bons régie / Demandes", "À planifier")
     assert _no_horizontal_scroll(page)
     _accessible(page)
 
@@ -141,7 +143,7 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     _plan(page, first, slot="Matin", check=both, day=_today())
     expect(page.locator(".details")).to_contain_text("le matin")
     _accessible(page)
-    menu(page).get_by_role("link", name="À planifier").click()
+    section_tab(page, "Bons régie / Demandes", "À planifier")
     expect(page.locator("main").get_by_role("link", name=first, exact=True)).to_have_count(0)
 
     # Un second rendez-vous qui chevauche : averti, mais l'affectation est gardée (US3-4).
@@ -168,9 +170,10 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
 
     # Le second technicien la trouve dans « Mon planning », avec le plan mais sans le bon.
     _login(page, "technicien2.demo")
-    expect(page.get_by_role("heading", name="Mon planning")).to_be_visible()
+    expect(page.get_by_role("heading", name="Mes interventions du jour")).to_be_visible()
     page.get_by_role("link", name=re.compile(re.escape(first))).first.click()
-    expect(page.get_by_role("heading", name=re.compile(rf"^Intervention {first}"))).to_be_visible()
+    heading = re.compile(rf"^Dépannage, intervention {re.escape(first)}$")
+    expect(page.get_by_role("heading", name=heading)).to_be_visible()
     detail_url = page.url
     expect(page.get_by_role("link", name=drawing.name)).to_be_visible()
     expect(page.get_by_text(work_order.name)).to_have_count(0)
@@ -191,7 +194,8 @@ def test_plan_for_two_workers_then_open_it_on_the_field(page: Page, screen: str,
     assert response is not None and response.status == 404
     _logout(page)
     _login(page, "technicien.demo")
-    page.get_by_role("link", name=re.compile(rf"^Après-midi · {re.escape(first)}")).click()
+    card = re.compile(rf"^Dépannage Après-midi .*, intervention {re.escape(first)}\b")
+    page.get_by_role("link", name=card).click()
     # Créneau court à l'écran, rendez-vous complet pour les lecteurs d'écran (D-087).
     expect(page.locator(".slot")).to_contain_text("l'après-midi")
     expect(page.get_by_text(f"Robinet {token} qui fuit.")).to_be_visible()

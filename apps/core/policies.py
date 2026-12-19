@@ -13,6 +13,7 @@ from functools import wraps
 
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseNotAllowed
 
 PUBLIC = "public"
 POLICIES = frozenset({PUBLIC, "authenticated", "office", "direction", "field", "office_or_field"})
@@ -41,3 +42,17 @@ def access_policy(policy: str):
 
 
 public_view = access_policy(PUBLIC)
+
+
+def refuse_head(view):
+    """405 à ``HEAD`` (T1, D-152) : pour une vue qui produit et journalise un fichier
+    (exports), rien n'est fait pour une réponse que personne ne reçoit.
+    ``HeadAsGetMiddleware`` laisse ``REQUEST_METHOD`` à ``HEAD``."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if request.META.get("REQUEST_METHOD", "").upper() == "HEAD":
+            return HttpResponseNotAllowed(["GET"])
+        return view(request, *args, **kwargs)
+
+    return wrapped

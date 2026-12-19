@@ -4,7 +4,7 @@ Les jours sont ceux de Zurich (TIME_ZONE). Une semaine va du lundi au dimanche (
 Les règles du rendez-vous sont dans ``appointments`` (D-032).
 """
 
-import re
+import math
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.core.working_hours import company_hours
 
+from . import closures, extensions
 from .access import interventions_assigned_to, worker_note
 from .appointments import (
     MONTHS,
@@ -28,6 +29,7 @@ from .appointments import (
 from .availability import DayHours
 from .colors import markers
 from .models import FIELD_OPEN, IN_PLANNING, Assignment, Intervention, Priority, Status
+from .text import headline
 
 __all__ = ["Appointment", "overlapping_days"]
 
@@ -197,18 +199,53 @@ class Cell(list):
 
 @dataclass(frozen=True)
 class Bar:
-    """Une intervention sur la ligne d'un intervenant : une barre de son premier à son dernier
-    jour montré cette semaine (M4, D-130). Colonnes comptées à partir de 1."""
+    """Une intervention sur la ligne d'un intervenant (M4, D-130, D-137). Colonnes en
+    demi-journées, comptées à partir de 1 : la barre commence à la demi-journée où commence son
+    rendez-vous et couvre au moins tout son créneau jusqu'à son dernier jour montré ; elle
+    s'allonge pour montrer son libellé entier, comme sur la maquette, sans dépasser la semaine.
+    Le créneau exact reste écrit dans la barre pour les lecteurs d'écran et dans son infobulle."""
 
     entry: Entry
     start: int
     span: int
     before: bool  # le rendez-vous commence avant le premier jour montré
     after: bool  # il continue après le dernier jour montré
+    place: str = ""  # la rue et le numéro
+
+    @property
+    def kind(self) -> str:
+        return KIND_LABEL
+
+    @property
+    def label(self) -> str:
+        """« Dépannage – Rue de Lausanne 42 » : la nature, puis la rue (M4)."""
+        return f"{KIND_LABEL} – {self.place}"
 
 
-def _bars(cells: list[Cell], shown: list[date]) -> list[Bar]:
-    columns = {day: index for index, day in enumerate(shown, start=1)}
+# Toute intervention de la V1 est un dépannage ; les chantiers arrivent avec leur lot (F5).
+KIND_LABEL = Intervention.kind_label
+# Largeur d'un libellé de barre au corps de la maquette (12,5 px, demi-gras) : marges, bord,
+# icône et espace (48 px), puis environ 6,6 px par caractère.
+BAR_CHROME_PX = 48
+BAR_CHAR_PX = 6.6
+# Largeur des jours (sans la colonne des noms) sur un écran de 1280 px : tableau de bord et page
+# de la semaine. Plus large, la barre garde de la place ; plus étroit, le libellé finit par « … ».
+DASHBOARD_LANE_PX = 600
+WEEK_LANE_PX = 860
+
+
+def label_halves(label: str, days: int, lane_px: int) -> int:
+    """Demi-journées qu'il faut pour écrire ce libellé en entier dans une semaine de ``days``."""
+    half = lane_px / (2 * days)
+    return math.ceil((BAR_CHROME_PX + BAR_CHAR_PX * len(label)) / half)
+
+
+def _bars(cells: list[Cell], shown: list[date], lane_px: int) -> list[Bar]:
+    """Barres d'une ligne. Une barre s'allonge seulement dans la place libre, jusqu'à la barre
+    suivante ou au bout de la semaine : seules des interventions qui se croisent vraiment
+    passent l'une sous l'autre, et la ligne reste serrée (M4). Faute de place, le libellé
+    s'abrège (la rue seule, puis « … ») ; il reste entier dans l'infobulle."""
+    columns = {day: index for index, day in enumerate(shown)}
     found: dict[int, list] = {}
     for cell in cells:
         column = columns.get(cell.day)
@@ -216,18 +253,24 @@ def _bars(cells: list[Cell], shown: list[date]) -> list[Bar]:
             continue
         for entry in cell:
             found.setdefault(entry.intervention.pk, [entry, column, column])[2] = column
-    bars = []
+    halves = 2 * len(shown)
+    placed = []
     for entry, first, last in found.values():
         appointment = Appointment.of(entry.intervention)
-        bars.append(
-            Bar(
-                entry=entry,
-                start=first,
-                span=last - first + 1,
-                before=appointment.start_date < shown[first - 1],
-                after=appointment.end_date > shown[last - 1],
-            )
-        )
+        before = appointment.start_date < shown[first]
+        after = appointment.end_date > shown[last]
+        begin, finish = appointment.minutes()
+        start = 2 * first + (1 if begin >= NOON and not before else 0)
+        end = 2 * last + (0 if finish <= NOON and not after else 1)
+        placed.append((entry, start, end, before, after))
+    starts = [start for _, start, _, _, _ in placed]
+    bars = []
+    for entry, start, end, before, after in placed:
+        place = entry.intervention.location.building.street_line
+        room = min((other for other in starts if other > end), default=halves) - start
+        wanted = label_halves(f"{KIND_LABEL} – {place}", len(shown), lane_px)
+        span = max(end - start + 1, min(wanted, room))
+        bars.append(Bar(entry, start + 1, span, before, after, place))
     return sorted(bars, key=lambda bar: (bar.start, bar.entry.order))
 
 
@@ -251,10 +294,19 @@ class OfficeWeek:
     days: list[date] = field(init=False)
     # Jours en colonnes : ceux où l'entreprise est ouverte, et tout jour avec un rendez-vous.
     shown: list[date] = field(init=False)
+    # Jours fériés observés et fermetures de la semaine (lot F4) ; connus si le canton est choisi.
+    holidays: dict[date, str] = field(default_factory=dict)
+    holidays_known: bool = True
 
     def __post_init__(self):
         self.days = [self.monday + timedelta(days=n) for n in range(7)]
         self.shown = list(self.days)
+
+    @property
+    def headers(self) -> list[tuple[date, str]]:
+        """Colonnes : chaque jour montré et, s'il est fermé, le nom du jour férié ou de la
+        fermeture (en-tête « Fermé · nom »)."""
+        return [(day, self.holidays.get(day, "")) for day in self.shown]
 
     @property
     def previous(self) -> date:
@@ -305,8 +357,12 @@ def name_order(worker) -> tuple:
     return (worker.last_name.casefold(), worker.first_name.casefold(), worker.username)
 
 
-def office_week(monday: date, *, today: date | None = None) -> OfficeWeek:
-    """Une ligne par intervenant actif du terrain, plus ceux encore affectés cette semaine."""
+def office_week(
+    monday: date, *, today: date | None = None, lane_px: int = DASHBOARD_LANE_PX
+) -> OfficeWeek:
+    """Une ligne par intervenant actif du terrain, plus ceux encore affectés cette semaine.
+
+    ``lane_px`` : largeur des jours à l'écran de référence, pour la longueur des barres."""
     week = OfficeWeek(monday=monday, rows=[], today=today or _current_day())
     assignments = list(_week_assignments(monday))
     workers = {
@@ -329,8 +385,10 @@ def office_week(monday: date, *, today: date | None = None) -> OfficeWeek:
     opened = open_weekdays()
     busy = {cell.day for row in week.rows for cell in row.cells if cell}
     week.shown = [day for day in week.days if day.weekday() in opened or day in busy]
+    closed = closures.closed_days(week.days[0], week.days[-1])
+    week.holidays, week.holidays_known = closed.days, closed.known
     for row in week.rows:
-        row.bars = _bars(row.cells, week.shown)
+        row.bars = _bars(row.cells, week.shown, lane_px)
     return week
 
 
@@ -356,6 +414,19 @@ class WorkerWeek:
     @property
     def label(self) -> str:
         return week_label(self.monday)
+
+
+def shown_interventions(*, week=None, lists=None, worker_week=None, visits=()) -> list:
+    """Interventions affichées par une page du planning : de quoi lire, en une fois, l'état
+    de leurs urgences ouvertes (spec 004, FR-023 ; ``extensions.urgent_states``)."""
+    found = list(visits)
+    if week is not None:
+        found += [bar.entry.intervention for row in week.rows for bar in row.bars]
+    if lists is not None:
+        found += [entry.intervention for entry in (*lists.today, *lists.upcoming, *lists.late)]
+    if worker_week is not None:
+        found += [entry.intervention for day in worker_week.days for entry in day.entries]
+    return list({item.pk: item for item in found}.values())
 
 
 def worker_week(worker, monday: date) -> WorkerWeek:
@@ -421,20 +492,22 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
 
 
 def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
-    """Vrais comptages (D-034) ; « À reprogrammer » et « À facturer » viennent du terrain (L3)."""
+    """Vrais comptages (D-034) ; « À reprogrammer » et « À facturer » viennent du terrain (L3).
+
+    « Interventions du jour » compte, comme la maquette (M4, D-138), toutes celles du jour au
+    planning, faites comprises : autant que de lignes dans le bloc du même nom.
+    """
     day = today or _current_day()
     queryset = Intervention.objects.all() if interventions is None else interventions
+    of_the_day = Q(
+        status__in=IN_PLANNING, appointment_start_date__lte=day, appointment_end_date__gte=day
+    )
     return queryset.aggregate(
         a_planifier=Count("pk", filter=Q(status=Status.A_PLANIFIER)),
         urgentes=Count("pk", filter=Q(priority=Priority.URGENT, status__in=OPEN)),
-        aujourdhui=Count(
-            "pk",
-            filter=Q(
-                status__in=BUSY,
-                appointment_start_date__lte=day,
-                appointment_end_date__gte=day,
-            ),
-        ),
+        aujourdhui=Count("pk", filter=of_the_day),
+        # « Dont urgentes » de l'accueil du téléphone (D-119, FR-040).
+        urgentes_du_jour=Count("pk", filter=of_the_day & Q(priority=Priority.URGENT)),
         a_reprogrammer=Count("pk", filter=Q(status=Status.A_POURSUIVRE)),
         a_facturer=Count("pk", filter=Q(status=Status.TERMINEE)),
     )
@@ -444,7 +517,8 @@ def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
 
 # Lignes des cartes du tableau de bord ; « Voir tout » mène à la liste complète.
 URGENT_ROWS = 4
-TODAY_ROWS = 6
+URGENT_SCAN = 200
+TODAY_ROWS = 5
 
 
 def day_word(day: date, today: date) -> str:
@@ -467,23 +541,8 @@ def moment(intervention, today: date) -> str:
     return f"{day_word(day, today)} – {part}"
 
 
+# Libellés courts des cartes du tableau de bord (M4) : le titre, coupé par la règle commune.
 HEADLINE_CHARS = 24
-
-
-def headline(text: str, limit: int = HEADLINE_CHARS) -> str:
-    """Début de la description pour titrer une ligne (M4 : « Fuite d'eau – Rue du Stand 14 »).
-
-    La première phrase de la première ligne écrite, coupée au dernier mot entier avant ``limit``
-    caractères, avec « … » quand elle est coupée.
-    """
-    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
-    first = re.split(r"(?<=[.!?])\s", first, maxsplit=1)[0].rstrip(".!?;:, ")
-    if len(first) <= limit:
-        return first
-    # Espace cherché jusqu'à ``limit`` compris : un mot qui finit juste à la limite reste entier.
-    space = first.rfind(" ", 0, limit + 1)
-    head = first[:space] if space > limit // 2 else first[:limit]
-    return head.rstrip(" ,;:–-") + "…"
 
 
 @dataclass(frozen=True)
@@ -495,6 +554,7 @@ class DashLine:
     when: str = ""
     tone: str = ""  # icône d'état des interventions du jour (M4) : coche, horloge, alerte
     label: str = ""  # début de la description, devant la rue (urgentes)
+    urgent_state: object = None  # état de l'urgence ouverte (spec 004, FR-023), sinon rien
 
 
 DONE = (Status.TERMINEE, Status.FACTUREE, Status.NON_FACTURABLE)
@@ -510,9 +570,13 @@ def day_tone(intervention) -> str:
 
 
 def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
-    """Urgentes à traiter (D-034) : sans rendez-vous d'abord, puis dans l'ordre des rendez-vous."""
+    """Urgentes à traiter (D-034, FR-024 de la spec 004) : sans réponse et refusées d'abord,
+    puis en attente, puis urgentes sans envoi, puis prises (états lus par
+    ``extensions.urgent_states``) ; à rang égal, sans rendez-vous d'abord, puis dans l'ordre
+    des rendez-vous. Les urgentes ouvertes sont peu nombreuses : lues en entier (au plus
+    ``URGENT_SCAN``) pour les ranger, puis coupées à ``URGENT_ROWS``."""
     day = today or _current_day()
-    found = (
+    found = list(
         interventions.filter(priority=Priority.URGENT, status__in=OPEN)
         .select_related("location__building")
         .annotate(start_minute=START_MINUTE)
@@ -521,9 +585,44 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
             "start_minute",
             "created_at",
             "pk",
-        )[:URGENT_ROWS]
+        )[:URGENT_SCAN]
     )
-    return [DashLine(i, moment(i, day), label=headline(i.description)) for i in found]
+    states = extensions.urgent_states(found)
+    found.sort(key=lambda i: states[i.pk].rank if i.pk in states else extensions.NO_DISPATCH_RANK)
+    return [
+        DashLine(
+            i,
+            moment(i, day),
+            label=headline(i.title, HEADLINE_CHARS),
+            urgent_state=states.get(i.pk),
+        )
+        for i in found[:URGENT_ROWS]
+    ]
+
+
+def urgent_days(first: date, last: date) -> dict[date, list]:
+    """Jours du planning du mois où une urgence ouverte a son rendez-vous (spec 004, FR-023) :
+    l'état de chacune, la plus pressante d'abord. Deux lectures, quel que soit le mois."""
+    found = list(
+        Intervention.objects.filter(
+            priority=Priority.URGENT,
+            status__in=OPEN,
+            appointment_start_date__lte=last,
+            appointment_end_date__gte=first,
+        ).order_by("pk")[:URGENT_SCAN]
+    )
+    states = extensions.urgent_states(found)
+    days: dict[date, list] = {}
+    for item in found:
+        if item.pk not in states:
+            continue
+        day = max(item.appointment_start_date, first)
+        while day <= min(item.appointment_end_date, last):
+            days.setdefault(day, []).append(states[item.pk])
+            day += timedelta(days=1)
+    for shown in days.values():
+        shown.sort(key=lambda state: state.rank)
+    return days
 
 
 def today_interventions(interventions, *, today: date | None = None) -> list[DashLine]:

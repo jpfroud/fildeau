@@ -4,6 +4,8 @@ Réservés au Bureau et à la Direction (FR-005) ; chaque lecture passe par
 ``interventions_visible_to`` (droits par objet).
 """
 
+from dataclasses import dataclass
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -15,7 +17,7 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES
 from apps.directory.services import current_occupancy
 
-from . import attachments, services
+from . import attachments, extensions, services, tracking, visits
 from .access import interventions_visible_to, worker_note
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .models import ContactRole, Priority, duration_label
@@ -41,9 +43,14 @@ def visible_intervention(request, number):
     return get_object_or_404(queryset, number=number)
 
 
-def _form_page(request, form, **context):
+def request_form_page(request, form, *, template="interventions/request_form.html", **context):
+    """Formulaire d'une demande (FR-021) ; aussi celui d'un bon reçu, prérempli (spec 009, R3).
+
+    Le gabarit d'un bon étend celui des demandes par deux blocs neutres (``form_intro``,
+    ``work_order_field``) : ce gabarit-ci ne connaît pas l'app des bons.
+    """
     context |= {"form": form, "pickers": form.pickers(), "common_places": COMMON_PLACES}
-    return render(request, "interventions/request_form.html", context)
+    return render(request, template, context)
 
 
 @office
@@ -55,8 +62,10 @@ def intervention_list(request):
         .select_related("requester", "location__building")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )
+    interventions, text = tracking.searched(interventions, request.GET)
     page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
-    return render(request, "interventions/list.html", {"page": page})
+    context = {"page": page, **tracking.search_context(text)}
+    return render(request, "interventions/list.html", context)
 
 
 @office
@@ -77,7 +86,7 @@ def create(request):
             message = f"Demande {intervention.number} enregistrée"
             messages.success(request, f"{message}{with_attachments(len(added))}.")
             return redirect("interventions:detail", number=intervention.number)
-    return _form_page(request, form, attachment_form=files, title="Nouvelle demande")
+    return request_form_page(request, form, attachment_form=files, title="Nouvelle demande")
 
 
 def with_attachments(count: int) -> str:
@@ -110,9 +119,43 @@ def detail_page(request, intervention, *, add_form=None):
             )
         ],
         "plannable": intervention.status in PLANNABLE,
+        # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
+        "detail_boxes": extensions.detail_boxes(request, intervention),
+        "label_choices": list(attachments.LABELS.items()),
         **fieldwork_summary(intervention),
+        **visits_section(intervention),
     }
     return render(request, "interventions/detail.html", context)
+
+
+@dataclass(frozen=True)
+class VisitRow:
+    """Un passage sur la fiche du bureau : le passage, son récapitulatif relu, sa marque."""
+
+    visit: object
+    summary: object  # ``visits.Summary``, ou None pour une version inconnue (R8)
+    correction: object  # ``visits.Correction``, ou None
+
+
+def visits_section(intervention) -> dict:
+    """Passages et signatures (F1, FR-025, FR-016) : au plus trois requêtes, quel que soit le
+    nombre de passages (revue T10). Les images se chargent à part (``visit_signature``)."""
+    found = list(intervention.visits.select_related("recorded_by"))
+    marks = visits.corrections(intervention) if found else {}
+    rows = []
+    for visit in found:
+        try:
+            summary = visits.Summary.from_json(visit.summary)
+        except ValueError:
+            summary = None
+        rows.append(VisitRow(visit, summary, marks.get(visit.pk)))
+    return {
+        "visit_rows": rows,
+        "has_visits": bool(found),
+        "report_changed_after": visits.report_changed_after(
+            found[-1] if found else None, intervention.report
+        ),
+    }
 
 
 def fieldwork_summary(intervention) -> dict:
@@ -170,7 +213,7 @@ def update(request, number):
             else:
                 messages.info(request, "Aucune modification.")
             return redirect("interventions:detail", number=intervention.number)
-    return _form_page(
+    return request_form_page(
         request,
         form,
         title=f"Modifier la demande {intervention.number}",

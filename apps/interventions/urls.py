@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_attachments, views_billing, views_planning
+from . import views, views_attachments, views_billing, views_planning, views_visits
 from .converters import NUMBER
 
 app_name = "interventions"
@@ -36,4 +36,10 @@ urlpatterns = [
     ),
     path(f"{ONE}/compte-rendu/", views_billing.report, name="report"),
     path(f"{ONE}/journal/", views_billing.journal, name="journal"),
+    # Passages signés (F1, D-195) : l'image d'une signature, bureau seulement.
+    path(
+        f"{ONE}/passages/<int:visit_id>/signature/",
+        views_visits.signature,
+        name="visit_signature",
+    ),
 ]

@@ -12,20 +12,24 @@
     </nav>
     {% if not view.is_today %}<a class="today-link" href="{% url 'planning:day' %}">Aujourd'hui</a>{% endif %}
   </div>
-  {% if view.closed %}<p class="notice">Jour fermé selon les horaires de l'entreprise.</p>{% endif %}
+  {% if view.holiday %}<p class="notice">Entreprise fermée ce jour : {{ view.holiday }}.</p>{% elif view.closed %}<p class="notice">Jour fermé selon les horaires de l'entreprise.</p>{% endif %}
 
   <section aria-labelledby="rendez-vous">
     <h2 id="rendez-vous">Rendez-vous</h2>
     {% if view.visits %}
+      {# Une rangée par rendez-vous, avec la barre de la semaine et du tableau de bord (D-137) : l'heure, la barre « Dépannage – rue » (rouge et alerte si urgente) qui mène à la demande, son numéro, sa pastille d'état, puis les intervenants. #}
       <ol class="appointments">
         {% for visit in view.visits %}
-          <li>
-            <p><strong class="when">{{ visit.when }}</strong> · <a href="{% url 'interventions:detail' visit.intervention.number %}">{{ visit.intervention.number }}</a>{% if visit.intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %} <span class="{{ visit.intervention|status_class }}">{{ visit.intervention.get_status_display }}</span></p>
-            <p class="hint">{{ visit.intervention.location.building.street_line }}</p>
-            <ul class="people">
-              {% for marker in visit.people %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
-            </ul>
-          </li>
+          {% with intervention=visit.intervention %}
+            <li>
+              <strong class="when">{{ visit.when }}</strong>
+              <span class="bar visit-bar{% if intervention.is_urgent %} bar--urgent{% endif %}"><a class="bar-link {% if intervention.is_urgent %}i-alert{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="Dépannage – {{ intervention.location.building.street_line }} · {{ intervention.number }} · {{ intervention.title }}"><span class="bar-place"><span class="bar-kind">Dépannage – </span>{{ intervention.location.building.street_line }}</span><span class="visit-num">{{ intervention.number }}</span></a></span>
+              <span class="visit-state">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% with state=urgent_states|urgent_of:intervention %}{% if state %}<span class="urg-state urg-state--{{ state.tone }}" title="{{ state.text }}"><span aria-hidden="true">{{ state.short|default:state.text }}</span><span class="visually-hidden">{{ state.text }}</span></span> {% endif %}{% endwith %}<span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></span>
+              <ul class="people">
+                {% for marker in visit.people %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
+              </ul>
+            </li>
+          {% endwith %}
         {% endfor %}
       </ol>
     {% else %}
@@ -36,9 +40,11 @@
   <section aria-labelledby="disponibilites">
     <h2 id="disponibilites">Qui est disponible</h2>
     {% if not view.hours_set %}
-      <p class="notice">Horaires non renseignés : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Saisir les horaires</a>{% else %}La Direction les saisit dans « Réglages ».{% endif %}</p>
+      <p class="notice">Horaires non renseignés : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Saisir les horaires</a>{% else %}La Direction les saisit dans « Paramètres ».{% endif %}</p>
     {% elif not view.tracked %}
-      <p class="notice">Absences non confirmées : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Confirmer dans les réglages</a>{% else %}La Direction le confirme dans « Réglages ».{% endif %}</p>
+      <p class="notice">Absences non confirmées : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Confirmer dans les paramètres</a>{% else %}La Direction le confirme dans « Paramètres ».{% endif %}</p>
+    {% elif not view.holidays_known %}
+      {% include "interventions/planning/_holidays_notice.html" %}
     {% endif %}
     {% if view.workers %}
       <ul class="availability">

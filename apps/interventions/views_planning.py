@@ -14,10 +14,12 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.core import sections
 from apps.core.policies import access_policy
 
-from . import absences, agenda, fieldwork, planning, services
-from .access import interventions_visible_to
+from . import absences, activities, agenda, extensions, fieldwork, planning, services, tracking
+from .access import interventions_assigned_to, interventions_visible_to
+from .forms_field import StartForm
 from .forms_planning import AbsenceForm, PlanForm
 from .models import Absence, Assignment, Status, duration_label
 from .views import PAGE_SIZE, URGENT_FIRST, visible_intervention
@@ -47,13 +49,42 @@ def home(request):
         context["week"] = planning.office_week(monday)
         context["urgent"] = planning.urgent_open(visible, today=today)
         context["today_lines"] = planning.today_interventions(visible, today=today)
-    elif user.allows("field"):
-        # Intervenant du terrain : son planning, comme sur /mes-interventions/ (D-035), et ses
-        # chiffres du jour (maquette de l'accueil du téléphone) : jamais de prix (FR-004).
-        context["field_lists"] = planning.worker_lists(user, today=today)
-        minutes = fieldwork.minutes_of(user, today)
-        context["hours_today"] = duration_label(minutes) if minutes else "0 h"
+        # Au téléphone, l'accueil du bureau (D-119, FR-041) : ses dernières activités.
+        context["activities"] = activities.latest(visible)
+    if user.allows("field"):
+        _field_home(request, user, today, context)
+        # Urgences qui attendent sa réponse, propositions comprises (spec 004, FR-026).
+        context["top_boxes"] = extensions.detail_boxes(request, None, for_field=True)
+    if user.is_office or user.allows("field"):
+        # « Accès rapide » (FR-040) : les seules rubriques que ce compte peut ouvrir (FR-042).
+        context["quick_links"] = sections.quick_links(user)
+    # État des urgences ouvertes sur les barres et les cartes (spec 004, FR-023) : une lecture.
+    context["urgent_states"] = extensions.urgent_states(
+        planning.shown_interventions(week=context.get("week"), lists=context.get("field_lists"))
+    )
     return render(request, "interventions/home.html", context)
+
+
+def _field_home(request, user, today, context) -> None:
+    """Accueil de qui intervient (s1-07, D-146), même du bureau : jamais de prix (FR-004)."""
+    # Son planning, comme sur /mes-interventions/ (D-035), et ses chiffres du jour.
+    lists = planning.worker_lists(user, today=today)
+    context["field_lists"] = lists
+    minutes = fieldwork.minutes_of(user, today)
+    context["hours_today"] = duration_label(minutes) if minutes else "0 h"
+    # « Aujourd'hui » ou « À venir », comme la maquette (s1-07, D-146) ; le bouton vert sur la
+    # prochaine à démarrer du jour, sauf si une autre est déjà en cours.
+    context["view"] = "a-venir" if request.GET.get("vue") == "a-venir" else "aujourdhui"
+    jobs = [entry.intervention for entry in lists.today]
+    if not any(job.status == Status.EN_COURS for job in jobs):
+        ready = next((job for job in jobs if job.status == Status.PLANIFIEE), None)
+        if ready is not None:
+            context["start_number"] = ready.number
+            context["start_form"] = StartForm()
+    # « Ajouter des photos » (D-119, FR-040) : vers chaque intervention en cours où il intervient.
+    context["photo_jobs"] = list(
+        interventions_assigned_to(user).filter(status=Status.EN_COURS).order_by("number")
+    )
 
 
 @office
@@ -61,10 +92,12 @@ def home(request):
 def week(request):
     monday = planning.week_from(request.GET.get("semaine"))
     today = planning.today()
+    shown = planning.office_week(monday, lane_px=planning.WEEK_LANE_PX)
     context = {
-        "week": planning.office_week(monday),
+        "week": shown,
         "tab": "week",
         "tab_day": today if planning.monday_of(today) == monday else monday,
+        "urgent_states": extensions.urgent_states(planning.shown_interventions(week=shown)),
     }
     return render(request, "interventions/planning/week.html", context)
 
@@ -74,7 +107,14 @@ def week(request):
 def month(request):
     """Le mois (US1) : qui travaille chaque jour ; toucher un jour ouvre ce jour."""
     current = agenda.month(agenda.month_from(request.GET.get("mois")))
-    context = {"month": current, "tab": "month", "tab_day": current.tab_day}
+    shown = (current.weeks[0][0].day, current.weeks[-1][-1].day)
+    context = {
+        "month": current,
+        "tab": "month",
+        "tab_day": current.tab_day,
+        # Spec 004, FR-023 : l'état des urgences ouvertes sur le jour de leur rendez-vous.
+        "urgent_days": planning.urgent_days(*shown),
+    }
     return render(request, "interventions/planning/month.html", context)
 
 
@@ -83,7 +123,13 @@ def month(request):
 def day(request):
     """Le jour (US2, US4) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant."""
     view = agenda.day(agenda.day_from(request.GET.get("jour")))
-    context = {"view": view, "tab": "day", "tab_day": view.tab_day}
+    shown = planning.shown_interventions(visits=[visit.intervention for visit in view.visits])
+    context = {
+        "view": view,
+        "tab": "day",
+        "tab_day": view.tab_day,
+        "urgent_states": extensions.urgent_states(shown),
+    }
     return render(request, "interventions/planning/day.html", context)
 
 
@@ -121,11 +167,16 @@ def absence_list(request):
 @office
 @require_POST
 def absence_remove(request, absence_id):
-    """Retire une absence (FR-014) : elle reste en base, marquée retirée et journalisée."""
+    """Retire une absence (FR-014) : elle reste en base, marquée retirée et journalisée.
+    L'absence d'un congé accepté se retire par le congé (garde du lot F4) : message."""
     try:
         removed = absences.remove_absence(absence_id, actor=request.user)
     except Absence.DoesNotExist:
         raise Http404 from None
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+        return redirect("planning:absences")
     if removed:
         messages.success(request, "Absence retirée.")
     else:
@@ -143,8 +194,10 @@ def to_plan(request):
         .select_related("location__building")
         .order_by(URGENT_FIRST, "created_at", "pk")
     )
+    interventions, text = tracking.searched(interventions, request.GET)
     page = Paginator(interventions, PAGE_SIZE).get_page(request.GET.get("page"))
-    return render(request, "interventions/planning/to_plan.html", {"page": page})
+    context = {"page": page, **tracking.search_context(text)}
+    return render(request, "interventions/planning/to_plan.html", context)
 
 
 def _report(request, intervention, result) -> None:

@@ -48,7 +48,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-20 Heure précise, journée ou demi-journée | [F14] | Fait (L2) | — |
 | B-21 Un ou plusieurs ouvriers | [JP] [F20] [F84] [E] | Fait (L2) | — |
 | B-22 Accueil du bureau : résumé en haut, planning en dessous | [F13] | En partie (L2) : look en cours, puis un bloc par lot | look, F2, F5, F8 |
-| B-23 Notification des changements importants | [F56] | À faire | F2 |
+| B-23 Notification des changements importants | [F56] | Fait (F2) | F2 |
 | B-30 L'ouvrier retrouve ses interventions (adresse, appel, documents) | [JP] [E] | Fait (L3) | — |
 | B-31 Heures simples, rapport commun, heures de chacun | [JP] [F22] [F84] [E] | Fait (L3) | — |
 | B-32 Chronomètre en plus de la durée prévue, dépassement, chronomètre commun | [F18] [F78]–[F88] [E] | En partie (L3 : Démarrer / Terminer) | F6 |
@@ -60,16 +60,16 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-38 Très simple, peu de clics | [F164] [F214] [E] | Exigence de chaque lot | tous |
 | B-40 8 h par jour, pause fixe, heures supplémentaires, validation hebdomadaire | [F62]–[F92] [E] | À faire ; horaires de l'entreprise faits (002) | F6 |
 | B-41 Une urgence remplace les heures de chantier | [F58] [F74] | À faire | F6 |
-| B-42 Circuit d'urgence, « J'ai pris connaissance » | [F52] [F54] [E] | À faire ; indicateur d'urgence fait (B-80) | F2 |
-| B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | En partie (002 : absences saisies par le bureau) | F4 |
+| B-42 Circuit d'urgence, « J'ai pris connaissance » | [F52] [F54] [E] | Fait (F2) ; indicateur d'urgence fait (B-80) | F2 |
+| B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des demandes et des décisions : fait (F2) | F4 |
 | B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | À faire | F5, F7 |
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
-| B-52 Employés : fiches, congés, vacances | [F204] [F209] | À faire | F4 |
+| B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures avec F6, documents plus tard | F4 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
 | B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | À faire | F10 |
 | B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) | F15 |
 | B-56 Dépôt, gestion des stocks | [F240] [E] | À faire | F9 |
-| B-57 Import des e-mails et PDF des régies | [JP] [E] | À faire ; relève des e-mails à activer par JP | F3 |
+| B-57 Import des e-mails et PDF des régies | [JP] [E] | Fait (F3) ; relève des e-mails à activer par JP | F3 |
 | B-58 Intégration de bexio | [JP] [E] | En partie (L4 : référence saisie à la main) ; à activer par JP | F13 |
 | B-59 Accès limités des sous-traitants | [JP] [E] | À faire | F11 |
 | B-60 Rapport rédigé par IA | [E] | Hors programme (le client y renonce s'il faut payer) ; phrases types à la place (D-094) | F1 |
@@ -83,7 +83,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-77 Rien n'est supprimé | [E] | Fait (V1) ; règle de chaque lot | tous |
 | B-78 Intervention sans bon, bon rattaché plus tard | [E] | Fait (L1) ; rattachement depuis la boîte des bons ; tableau de suivi | F3, F15 |
 | B-79 Vue de suivi globale du bureau | [E] | Fait (L5) ; suivi des chantiers | F5, F15 |
-| B-80 Priorité normale ou urgente | [E] | Fait (L1) ; circuit d'urgence : B-42 | F2 |
+| B-80 Priorité normale ou urgente | [E] | Fait (L1) ; circuit d'urgence : B-42, fait (F2) | F2 |
 | B-81 Documents rangés par lieu ou chantier, recherche | [E] | En partie (pièces jointes d'une intervention) | F8 |
 
 Compléments relevés hors de la liste B-xx :
@@ -109,12 +109,12 @@ Les maquettes restent hors Git (documents du client). Les quatre de référence 
 | Écran | Ce qu'il montre | État au 18.12.2026 | Lot |
 |---|---|---|---|
 | Tableau de bord du bureau (référence) | Résumé du jour, planning des équipes (semaine, mois, aujourd'hui), interventions urgentes, échéances des chantiers, interventions du jour, chantiers en cours avec avancement, documents récents ; recherche, cloche, profil | En cours (look, avec les données qui existent) | look, F2, F5, F8 |
-| Employés, avec le menu final (référence) | Liste (photo, nom, fonction, en poste ou en congé), recherche, ajout, tuiles Planning, Heures, Congés / Vacances, Absences | À faire | F4, F6 |
+| Employés, avec le menu final (référence) | Liste (photo, nom, fonction, en poste ou en congé), recherche, ajout, tuiles Planning, Heures, Congés / Vacances, Absences | Fait (F4) ; tuile « Heures » avec F6 | F4, F6 |
 | Fiche de dépannage au téléphone (référence) | Objet, statut, heure, adresse et itinéraire, contact et appel, description, documents et photos, « Démarrer l'intervention » | Fait (L3), restylé par le look ; objet : F1 | look, F1 |
 | Rapport d'intervention au téléphone (référence) | Durée, travaux effectués (dictée), photos, matériel, signature du client, « Terminer et envoyer le rapport » | En partie (L3 : heures, matériel, photos, compte rendu, fin) | F1 |
 | Accueil du technicien (secondaire) | Chiffres du jour, Aujourd'hui / À venir, cartes des interventions et du chantier du jour | En partie (L3 « Mon planning ») | look, F5, F6 |
 | Chantier au téléphone (secondaire) | Avancement, étapes datées avec photos, onglets Photos, Plans, Documents, actions | À faire | F5, F7 |
-| Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | À faire, en plus simple (tuiles de la référence) | F4, F6 |
+| Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | Fait en plus simple (F4, D-187 : en-tête, tuiles, solde et demandes en attente) ; heures avec F6, documents plus tard | F4, F6 |
 | Propositions de couleurs au téléphone (cinq, aucune choisie) | Accueils du technicien et du bureau : compteurs du jour, « Accès rapide », interventions et chantiers du jour, « Dernières activités », « Nouvelle intervention », « Ajouter des photos » ; tableau de bord du patron au téléphone | Couleurs non retenues (thème possible plus tard, D-118), onglets écartés ; contenu repris sur l'accueil du téléphone (D-119) | T1, puis F2, F3, F5, F6, F10 |
 
 ## Menu final et onglets du téléphone (cible, D-091)
@@ -144,7 +144,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | Rang | Lot | But | Dépend de | Peut avancer en parallèle avec | Attend de JP |
 |---|---|---|---|---|---|
 | 0 | Look « Noir Premium » (en cours, autre session) | Écrans actuels quasi identiques aux maquettes | — | T3 | — |
-| 1 | T3 Surveillance et maintenance (livré par sa PR le 18.12.2026, spécification 006) | Être prévenu avant la panne ; bilan mensuel | — | look, puis tout lot fonctionnel (pas T4) | Accord pour la tâche planifiée mensuelle (D-126) |
+| 1 | T3 Surveillance et maintenance (livré par sa PR le 18.12.2026, spécification 006) | Être prévenu avant la panne ; bilan mensuel | — | look, puis tout lot fonctionnel (pas T4) | Tâche planifiée mensuelle non créée : facultative selon JP le 18.12.2026 (D-126) |
 | 2 | T1 Stabilisation de la V1 | Retirer les limites connues de la V1 ; accueil au téléphone (D-119) | look | T2 | Rien |
 | 3 | T2 Double authentification | Un mot de passe volé ne suffit plus | look | T1, F1 | Activer la sienne (2 minutes) |
 | 4 | F1 Bon de travail signé (spécification 003) | Rapport complet et signé sur le téléphone | T1 | T2, F3, F4 | Rien |
@@ -181,6 +181,8 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Critères d'acceptation : chaque nouveau motif d'alerte, provoqué sans risque, part et est accepté par le service d'alerte ; CodeQL tourne sur une PR ; un bilan d'essai est écrit sur le Drive ; aucun détail d'infrastructure dans Git ; runbook à jour.
 - Touche : `deploy/`, `scripts/`, `.github/workflows/`, `docs/operations/` ; aucune application Django.
 - En parallèle : le look maintenant, puis tout lot fonctionnel ; jamais avec T4 (mêmes fichiers).
+- Suite venue de F4 (R21) : signaler l'échec de la purge de la nuit (`purge_expired`, lancée avant la sauvegarde avec `ExecStartPre=-` : un échec ne se voit aujourd'hui que dans le journal du service).
+- Suite venue de F2 (R21 de la spécification 004) : signaler une relève des bons qui échoue à chaque passage (`fildeau intake-fetch`), comme le motif « notifications » de F2 (heure du dernier passage réussi notée, alerte après 10 minutes).
 - JP : accord pour créer la tâche planifiée mensuelle, dans le cloud de Claude (D-126 ; même consigne sur son poste en secours).
 - État (18.12.2026) : livré par la PR du lot (spécification 006, D-120 à D-126) ; motifs essayés sur le serveur et acceptés ; bilan d'essai écrit sur le Drive. Reste : étape `files` après la fusion, CodeQL dans le gate après une PR de Dependabot, tâche mensuelle avec l'accord de JP (« Suites » de la spécification).
 
@@ -192,6 +194,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `apps/interventions` (photos, fin de passage, motifs : migration ; accueil), `apps/core` (middleware, logo, journal : migration), `apps/core/static/core/field.js`, `deploy/`.
 - En parallèle : T2.
 - JP : rien.
+- État (18.12.2026) : livré par la PR du lot sauf l'accueil au téléphone (spécification 007, D-150 à D-158) ; photo de 12 Mpx en « 4G lente » : 7,0 s au lieu de 95 s. Limite de mémoire de la base en service depuis le 18.12.2026 (19 h 21). Accueil au téléphone (D-119) : fait par le lot F1 (T027, PR suivant la PR 32). Reste : HEIC sur un vrai iPhone à la recette (« Suites » de la spécification).
 
 ### T2 — Double authentification
 
@@ -201,6 +204,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `apps/accounts` (migration), gabarits de connexion ; une bibliothèque éprouvée, épinglée, choisie au plan.
 - En parallèle : T1, F1.
 - JP : activer sa propre double authentification à sa connexion suivante.
+- État (18.12.2026) : livré par la PR du lot (spécification 008, D-160 à D-169), fusion et mise en ligne automatiques ; section ajoutée au guide du client. Reste : JP active la sienne dans les 7 jours qui suivent sa première connexion, relevé de la mise en ligne au lot suivant (« Suites » de la spécification).
 
 ### F1 — Bon de travail signé (spécification 003)
 
@@ -211,6 +215,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `apps/interventions` (migration : objet, signatures, étiquettes ; phrases types), gabarits du terrain et de la fiche, `apps/exports` (rapport), `apps/core/static/core/` (zone de signature, sans bibliothèque externe).
 - En parallèle : T2, F3, F4.
 - JP : rien.
+- État (18.12.2026) : livré par la PR 32 (spécification 003, D-190 à D-199), fusion et mise en ligne automatiques : objet, passages signés, écran « Rapport d'intervention » avec l'habillage de la partie C2 du look, signatures au bureau et dans le PDF, phrases types, étiquettes et données fictives. Réglage fin des écrans du téléphone à la maquette (T026, écran de signature sans menu compris) et accueil au téléphone (D-119, T027) : PR suivant la PR 32. Reste : questions au client sur la conservation et la valeur de preuve (D-199).
 
 ### F2 — Notifications et urgences (spécification 004)
 
@@ -221,6 +226,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `notifications` (migrations ; l'envoi d'urgence y vit aussi, pour ne pas migrer `interventions` en même temps que F1), crochets dans la planification et l'annulation (`apps/interventions`), en-tête (`base.html` : cloche), fichier de service des notifications à la racine du site, tâche périodique du serveur (alerte et effacement).
 - En parallèle : F3, F4, T4.
 - JP : rien (les clés des notifications sont créées sur le serveur) ; vrais téléphones au premier usage.
+- État (19.12.2026) : livré par la PR du lot (spécification 004, D-210 à D-219) : cloche avec pastille et liste des notifications, notifications web par appareil (page « Appareils » du profil, notification d'essai), changements importants du planning, demandes et décisions de congé (point d'appel de F4, D-188), urgences à un intervenant ou proposées à l'équipe (« Je la prends » : une seule prise, même à vingt en même temps), alerte au bureau après le délai réglé par la Direction, état au tableau de bord, au planning et sur la fiche, effacement après 90 jours. Planches côte à côte avec les maquettes hors du dépôt. Reste : l'étape `files` puis `fildeau push-setup` sur le serveur (runbook, « Notifications et urgences ») ; essais sur de vrais téléphones au premier usage ; suite R20 : changement d'abonnement par le navigateur (`pushsubscriptionchange`), si des appareils deviennent muets ; la notification au bureau à l'arrivée d'un bon (suite de F3) n'est pas dans la spécification 004 : un type de notification et un appel, quand F3 la reprendra.
 
 ### F3 — Bons régie et demandes reçues
 
@@ -231,6 +237,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `intake` (migrations), préremplissage de la création de demande (`apps/interventions`, sans migration), tâche périodique du serveur (relève), bibliothèque de lecture des PDF éprouvée et épinglée.
 - En parallèle : F1, F2, F4 (une ligne chacun dans le menu).
 - JP : créer la boîte dédiée (chez l'hébergeur de messagerie du client, ou une boîte gratuite), poser son mot de passe sur le serveur par le script prévu (jamais dans une conversation) et, avec le client, faire suivre les bons des régies vers elle. Si la messagerie du client est Microsoft 365, la relève passe par une autorisation OAuth (prévue au plan).
+- État (18.12.2026) : livré par la PR du lot (spécification 009, D-170 à D-179, ADR-0006) : dépôt d'un PDF ou d'une photo au bureau et au téléphone, lecture isolée du texte des PDF (pypdf), propositions, « Créer la demande », « Rattacher », « Classer sans suite » et « Remettre à traiter », doublons signalés, purge à 90 jours, relève IMAP en lecture seule toutes les 5 minutes (`fildeau intake-setup`, `intake-fetch`, `intake-off`), page « Bons régie » dans Paramètres. Bon PDF fictif devenu demande préremplie en 2,8 s au passage dans le navigateur. Reste : JP active la boîte (runbook, « Relève des bons » ; étape `files` d'abord) ; suites : relève Microsoft 365 par OAuth (construite seulement si la boîte du client l'exige), notification au bureau à l'arrivée d'un bon (avec F2), expéditeur non authentifié signalé (en-tête `Authentication-Results`, une fois le fournisseur de la boîte connu), lecture des photos à revoir sur de vrais bons (D-097).
 
 ### F4 — Employés, congés et jours fériés
 
@@ -241,6 +248,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `staff` (migrations) ; `apps/interventions` (planning, disponibilité et absences, sans migration) ; `apps/accounts` (Comptes devient Employés).
 - En parallèle : F1, F2, F3.
 - JP : rien ; la Direction choisit le canton et saisit les droits annuels.
+- État (18.12.2026) : livré par la PR du lot (spécification 010, D-180 à D-189), « Mes congés » dans « Profil » compris (R19, la partie C2 du look étant fusionnée). Reste : durée du journal pour les absences et les congés effacés, à décider avec le client (R20) ; notifications des décisions avec F2 (point d'appel `notify_leave_decision`, D-188) ; tuile « Heures » avec F6 ; documents de l'employé (onglet de s1-14), plus tard.
 
 ### F5 — Chantiers
 

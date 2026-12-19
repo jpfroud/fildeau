@@ -38,6 +38,12 @@ UNKNOWN_COMMAND = "Unknown command: 'pending_migrations'\nType 'manage.py help' 
 NOW = datetime(2026, 12, 18, 10, 0, tzinfo=UTC).timestamp()
 DAY = 86400
 SCAN_RUN = {"id": 101, "created_at": "2026-12-18T09:50:12Z", "conclusion": "success"}
+# Clés des notifications web créées par push_keys (spec 004) : valeurs fictives, de la forme
+# attendue (base64url, 87 et 43 caractères), pour vérifier qu'elles ne sortent jamais.
+PUSH_PUBLIC = "B" + "q" * 86
+PUSH_PRIVATE = "p" * 43
+PUSH_OUTPUT = f"FILDEAU_PUSH_PUBLIC_KEY={PUSH_PUBLIC}\nFILDEAU_PUSH_PRIVATE_KEY={PUSH_PRIVATE}\n"
+TICK_OK = "RESULT notifications alerts=0 pushed=0 failed=0\n"
 
 
 def load(name: str, filename: str):
@@ -152,6 +158,13 @@ class FakeServer:
         self.container_logs: dict[str, str] = {"c1": ""}
         self.github: dict[str, object] = {fildeau.SCAN_RUNS: {"workflow_runs": [SCAN_RUN]}}
         self.github_calls: list[str] = []
+        # Relève des bons (spec 009) : réponses successives de intake_fetch (code, sortie).
+        self.intake_answers: list[tuple[int, str]] = []
+        # Notifications (spec 004) : réponses successives (code, sortie, erreurs) de push_keys,
+        # de push_keys --check et de notifications_tick.
+        self.push_answers: list[tuple[int, str, str]] = []
+        self.check_answers: list[tuple[int, str, str]] = []
+        self.tick_answers: list[tuple[int, str, str]] = []
         # Empreinte complète des fichiers (D19) : durée simulée de chaque calcul, en secondes.
         self.fingerprint_delay = 0.0
         self.media_added_during_backup = False
@@ -262,7 +275,15 @@ class FakeServer:
                 return "stop-next" if NEXT in services else "stop-app"
             if sub[0] == "config":
                 return "config"
+            if sub[0] == "exec" and "push_keys" in words:
+                return "push-keys"
             if sub[0] == "run":
+                if "intake_fetch" in words:
+                    return "intake"
+                if "push_keys" in words:
+                    return "push-check"
+                if "notifications_tick" in words:
+                    return "notifications"
                 return "fingerprint" if "data_fingerprint" in words else "migrate"
             if "pg_dump" in words:
                 return "dump"
@@ -334,6 +355,35 @@ class FakeServer:
             return fildeau.Result(1, "", "manifest unknown")
         self.local_images.add(digest)
         return self.ok()
+
+    def do_intake(self, args, **_):
+        if self.intake_answers:
+            code, out = self.intake_answers.pop(0)
+            return fildeau.Result(code, out, "")
+        if "--check" in args:
+            return self.ok("RESULT intake check ok\n")
+        if "--disable" in args:
+            return self.ok("RESULT intake off\n")
+        return self.ok("RESULT intake ok emails=0 bons=0 lignes=0\n")
+
+    def do_push_keys(self, args, **_):
+        if self.push_answers:
+            return fildeau.Result(*self.push_answers.pop(0))
+        return self.ok(PUSH_OUTPUT)
+
+    def do_push_check(self, args, **_):
+        if self.check_answers:
+            return fildeau.Result(*self.check_answers.pop(0))
+        # Nouveau conteneur : il lit config/push.env lui-même (env_file de compose.yaml).
+        values = fildeau.read_env(self.root / "config" / "push.env")
+        if values.get("FILDEAU_PUSH_PRIVATE_KEY") == PUSH_PRIVATE:
+            return self.ok("RESULT push keys ok\n")
+        return fildeau.Result(1, "RESULT push keys missing\n", "")
+
+    def do_notifications(self, args, **_):
+        if self.tick_answers:
+            return fildeau.Result(*self.tick_answers.pop(0))
+        return self.ok(TICK_OK)
 
     def do_fingerprint(self, args, **_):
         self.clock += self.fingerprint_delay

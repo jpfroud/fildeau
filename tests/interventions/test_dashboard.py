@@ -4,6 +4,7 @@ Tuiles, planning de la semaine en barres (jours ouverts et jours avec un rendez-
 interventions urgentes et interventions du jour ; rien de la facturation pour le terrain.
 """
 
+import re
 from datetime import date, time, timedelta
 
 import pytest
@@ -12,6 +13,7 @@ from django.urls import reverse
 from apps.core.models import WorkingDay
 from apps.interventions import planning
 from apps.interventions.models import Intervention, Priority, Status
+from apps.interventions.text import headline
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -63,24 +65,85 @@ def test_week_shows_open_days_and_every_day_with_an_appointment(bureau, technici
 # --- Barres ------------------------------------------------------------------------------------
 
 
-def test_a_bar_spans_the_days_of_its_appointment(bureau, technicien):
+def _place(street="Rue Courte", number="1"):
+    return factories.location(factories.building(street=street, number=number))
+
+
+def test_a_bar_spans_the_half_days_of_its_appointment(bureau, technicien):
+    # Mardi et mercredi, journée : de la 3e à la 6e demi-journée (lundi = 1 et 2).
     tuesday = MONDAY + timedelta(days=1)
+    wednesday = tuesday + timedelta(days=1)
     two_days = factories.planned(
-        bureau, [technicien], tuesday, "journee", end=tuesday + timedelta(days=1)
+        bureau, [technicien], tuesday, "journee", end=wednesday, location_=_place()
     )
     (row,) = planning.office_week(MONDAY).rows
     (bar,) = row.bars
     assert bar.entry.intervention == two_days
-    assert (bar.start, bar.span, bar.before, bar.after) == (2, 2, False, False)
+    assert (bar.start, bar.span, bar.before, bar.after) == (3, 4, False, False)
+    assert bar.label == "Dépannage – Rue Courte 1"
+
+
+def test_a_bar_starts_at_its_half_day(bureau, technicien):
+    factories.planned(bureau, [technicien], MONDAY + timedelta(days=2), "apres_midi")
+    friday = MONDAY + timedelta(days=4)
+    factories.planned(bureau, [technicien], friday, "heure", start_time=time(8), end_time=time(9))
+    (row,) = planning.office_week(MONDAY).rows
+    afternoon, morning = row.bars
+    assert afternoon.start == 6  # mercredi après-midi
+    assert morning.start == 9  # vendredi matin
+
+
+def test_a_short_bar_grows_to_write_its_label_but_not_over_the_next_one(bureau, technicien):
+    # D-137 : la barre d'un matin s'allonge dans la place libre pour écrire « Dépannage – rue »,
+    # jusqu'à la barre suivante ou au bout de la semaine ; jamais avant son créneau.
+    long_street = _place("Avenue des Exemples Fictifs", "12")
+    first = factories.planned(bureau, [technicien], MONDAY, "matin", location_=long_street)
+    (row,) = planning.office_week(MONDAY).rows
+    (alone,) = row.bars
+    wanted = planning.label_halves(alone.label, 5, planning.DASHBOARD_LANE_PX)
+    assert (alone.start, alone.span) == (1, wanted)
+    assert wanted > 1
+    factories.planned(bureau, [technicien], MONDAY + timedelta(days=1), "matin")
+    (row,) = planning.office_week(MONDAY).rows
+    squeezed, after = row.bars
+    assert squeezed.entry.intervention == first
+    assert (squeezed.start, squeezed.span) == (1, 2)
+    assert after.start == 3
+
+
+def test_a_bar_never_goes_past_the_end_of_the_week(bureau, technicien):
+    friday = MONDAY + timedelta(days=4)
+    far = _place("Chemin Très Long Fictif", "99")
+    factories.planned(bureau, [technicien], friday, "apres_midi", location_=far)
+    (row,) = planning.office_week(MONDAY).rows
+    (bar,) = row.bars
+    assert (bar.start, bar.span) == (10, 1)
+
+
+def test_overlapping_appointments_keep_their_true_place(bureau, technicien):
+    # Deux rendez-vous le même matin : les deux barres commencent au même endroit et passent
+    # l'une sous l'autre (placement « dense » de la grille).
+    one = factories.planned(bureau, [technicien], MONDAY, "matin")
+    two = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(10), end_time=time(11)
+    )
+    (row,) = planning.office_week(MONDAY).rows
+    assert [bar.entry.intervention for bar in row.bars] == [one, two]
+    assert [bar.start for bar in row.bars] == [1, 1]
 
 
 def test_a_bar_from_the_previous_week_touches_the_edge(bureau, technicien):
     factories.planned(
-        bureau, [technicien], MONDAY - timedelta(days=2), "journee", end=MONDAY + timedelta(days=1)
+        bureau,
+        [technicien],
+        MONDAY - timedelta(days=2),
+        "journee",
+        end=MONDAY + timedelta(days=1),
+        location_=_place(),
     )
     (row,) = planning.office_week(MONDAY).rows
     (bar,) = row.bars
-    assert (bar.start, bar.span, bar.before, bar.after) == (1, 2, True, False)
+    assert (bar.start, bar.span, bar.before, bar.after) == (1, 4, True, False)
 
 
 def test_bars_of_a_row_are_in_day_then_time_order(bureau, technicien):
@@ -98,8 +161,9 @@ def test_week_page_draws_one_bar_per_worker(office, bureau, technicien, technici
     page = office.get(reverse("planning:week") + "?semaine=2026-12-14").content.decode()
     detail = reverse("interventions:detail", args=[both.number])
     assert page.count(f'href="{detail}"') == 2
-    assert "at-1 span-2" in page
+    assert "at-1 span-4" in page
     assert "days-5" in page
+    assert ">Équipes / Ouvriers</th>" in page
     assert "14 au 20 décembre 2026" in page
     assert 'class="week-step i-chevron-left"' in page
 
@@ -116,14 +180,17 @@ def test_urgent_bar_says_it_in_words_not_only_in_red(office, bureau, technicien)
 
 
 def test_headline_is_the_first_sentence_cut_at_a_word():
-    assert planning.headline("Fuite d'eau. Le locataire a coupé l'eau.") == "Fuite d'eau"
-    assert planning.headline("\n  WC bouché au 2e\nAppeler avant.") == "WC bouché au 2e"
-    assert planning.headline("Remplacement du chauffe-eau électrique") == "Remplacement du…"
+    def short(text):
+        return headline(text, planning.HEADLINE_CHARS)
+
+    assert short("Fuite d'eau. Le locataire a coupé l'eau.") == "Fuite d'eau"
+    assert short("\n  WC bouché au 2e\nAppeler avant.") == "WC bouché au 2e"
+    assert short("Remplacement du chauffe-eau électrique") == "Remplacement du…"
     # Regression: revue GStack de la partie B2 — le mot qui finit juste à la limite était perdu.
     sink = "Fuite d'eau sous l'évier de la cuisine"
-    assert planning.headline(sink) == "Fuite d'eau sous l'évier…"
-    assert planning.headline("a" * 30) == "a" * 24 + "…"
-    assert planning.headline("") == ""
+    assert short(sink) == "Fuite d'eau sous l'évier…"
+    assert short("a" * 30) == "a" * 24 + "…"
+    assert short("") == ""
 
 
 def test_moment_says_when_in_short(bureau, technicien):
@@ -195,16 +262,50 @@ def test_dashboard_blocks_are_where_the_mockup_puts_them(office, bureau, technic
     today = factories.planned(bureau, [technicien], planning.today())
     page = office.get("/").content.decode()
     assert "<h1>Tableau de bord</h1>" in page
-    markers = ['class="summary"', 'id="planning-equipes"', 'id="urgentes"', 'id="du-jour"']
+    markers = [
+        'class="summary"',
+        'id="planning-equipes"',
+        'id="urgentes"',
+        'id="echeances"',
+        'id="du-jour"',
+        'id="chantiers-en-cours"',
+        'id="documents-recents"',
+    ]
     positions = [page.index(marker) for marker in markers]
     assert positions == sorted(positions)
     assert "Interventions urgentes (1)" in page
     assert "Fuite d&#x27;eau – " in page
     assert today.number in page
     assert "planning planning--compact" in page
-    # Pas de tuile pour une fonction qui n'existe pas encore (D-086), ni « Urgentes ».
-    for absent in ("Chantiers", "Documents récents", "Échéances", '<span class="label">Urgentes'):
-        assert absent not in page, absent
+    # Les tuiles du tableau de bord ; l'accueil du téléphone, qui le suit, a les siennes (D-119).
+    desk = page[page.index('<div class="home-desk">') : page.index('<div class="home-phone">')]
+    labels = re.findall(r'<span class="label">([^<]+)</span>', desk)
+    assert labels == ["Interventions du jour", "À planifier", "À reprogrammer", "À facturer"]
+
+
+def test_blocks_of_future_functions_say_so_and_invent_nothing(office, bureau, technicien):
+    # D-138 : échéances et chantiers en cours (F5), documents récents (F8) ont leur cadre de la
+    # maquette, « Bientôt » et une phrase vraie ; aucune ligne, aucun chiffre.
+    factories.planned(bureau, [technicien], planning.today())
+    page = office.get("/").content.decode()
+    soon = re.findall(r'<section class="card dash-soon".*?</section>', page, re.S)
+    assert len(soon) == 3
+    for block in soon:
+        assert '<span class="soon-tag">Bientôt</span>' in block
+        assert '<p class="dash-empty">' in block
+        assert "<li" not in block and "href=" not in block
+        assert not re.search(r"\d", re.sub(r"<[^>]+>", "", block))
+
+
+def test_today_tile_counts_every_intervention_of_the_day(office, bureau, technicien):
+    factories.planned(bureau, [technicien], planning.today(), "matin")
+    finished = factories.planned(bureau, [technicien], planning.today(), "apres_midi")
+    factories.force_status(finished, Status.TERMINEE)
+    factories.planned(bureau, [technicien], planning.today() + timedelta(days=7))
+    assert planning.summary()["aujourdhui"] == 2
+    page = office.get("/").content.decode()
+    tile = re.search(r'<a class="tile" href="/planning/jour/">.*?</a>', page, re.S).group(0)
+    assert '<span class="count">2</span>' in tile
 
 
 def test_dashboard_says_when_a_card_is_empty(office):
@@ -217,7 +318,7 @@ def test_field_worker_home_shows_no_dashboard_and_no_billing(login_client, burea
     invoiced = factories.planned(bureau, [technicien], planning.today(), priority=Priority.URGENT)
     factories.force_status(invoiced, Status.FACTUREE)
     page = login_client(technicien).get("/").content.decode()
-    assert "Mon planning" in page
+    assert "Mes interventions du jour" in page
     for absent in (
         "Tableau de bord</h1>",
         'id="urgentes"',

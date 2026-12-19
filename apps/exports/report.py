@@ -7,6 +7,10 @@ des personnes, contact sur place, occupant, destinataire de la facture : ``pdf.R
 de place pour eux. Les photos sont décodées une à une et réduites ; une photo ou un logo
 illisible laisse une mention ou rien, jamais une erreur, et un avertissement dans les journaux
 techniques. Le logo réduit est gardé en mémoire : décodé une fois par processus (D-057).
+
+Passages signés (F1, FR-026) : date et heure, issue, image de la signature et nom, ou « Client
+absent » / « Refus de signer », et la marque de correction ; jamais la remarque ni le motif.
+Les lignes qu'aucun passage ne couvre portent « Ajouté après le dernier passage » (FR-016).
 """
 
 import functools
@@ -14,14 +18,16 @@ import io
 import logging
 from collections import defaultdict
 
+from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.utils import timezone
 from PIL import Image
 
 from apps.core.site_settings import MAX_LOGO_PIXELS, current_settings
 from apps.core.uploads import IMAGES
+from apps.interventions import photos, visits
 from apps.interventions.appointments import long_date
-from apps.interventions.models import AttachmentKind, duration_label
+from apps.interventions.models import AttachmentKind, VisitProof, duration_label
 from apps.interventions.planning import name_order
 
 from . import pdf
@@ -88,8 +94,10 @@ def _photo(attachment) -> tuple[bytes, int, int] | None:
 def _logo(name: str) -> bytes:
     """Logo réduit, gardé en mémoire par nom de fichier : décodé une fois par processus, pas à
     chaque rapport. Un nouveau logo a toujours un nouveau nom (nom généré, D-029) ; une erreur
-    n'est jamais gardée (``lru_cache`` ne retient que les résultats)."""
-    with default_storage.open(name, "rb") as stream:
+    n'est jamais gardée (``lru_cache`` ne retient que les résultats). Décodé dans le tour des
+    photos (un décodage à la fois dans le conteneur, D-065, T1 D-157) : 16 millions de points
+    au plus, il coûte autant qu'une grande photo."""
+    with default_storage.open(name, "rb") as stream, photos.decoding_turn("logo"):
         logo, _, _ = _reduced(
             stream, longest=LOGO_LONGEST_SIDE, transparent=True, max_pixels=MAX_LOGO_PIXELS
         )
@@ -106,21 +114,30 @@ def _company() -> tuple[str, bytes | None]:
             logo = _logo(settings.logo.name)
         except UNREADABLE as error:
             _unreadable("logo", error)
+        except ValidationError as error:
+            if error.code != photos.BUSY:
+                raise
+            # Serveur occupé : le rapport sort sans logo ; le suivant réessaiera.
+            logger.warning("Rapport PDF : serveur occupé, logo laissé de côté cette fois.")
     return settings.company_name, logo
 
 
-def _hours(intervention):
-    """Une ligne par jour et par intervenant (lignes actives), puis les totaux (D-055)."""
+def _hours(intervention, has_visits: bool):
+    """Une ligne par jour et par intervenant (lignes actives), puis les totaux (D-055) ; les
+    lignes ajoutées après le dernier passage ont leur propre ligne, marquée (F1, FR-016)."""
     entries = intervention.time_entries.filter(removed_at__isnull=True).select_related("worker")
     days: dict[tuple, list] = defaultdict(list)
     workers = {}
     for entry in entries:
-        days[(entry.day, entry.worker_id)].append(entry)
+        after = visits.added_after_last_visit(entry, has_visits)
+        days[(entry.day, entry.worker_id, after)].append(entry)
         workers[entry.worker_id] = entry.worker
     rows = []
     totals: dict[int, int] = defaultdict(int)
-    for day, worker_id in sorted(days, key=lambda key: (key[0], name_order(workers[key[1]]))):
-        found = days[(day, worker_id)]
+    for day, worker_id, after in sorted(
+        days, key=lambda key: (key[0], name_order(workers[key[1]]), key[2])
+    ):
+        found = days[(day, worker_id, after)]
         timed = sorted((entry for entry in found if entry.start_time), key=lambda e: e.start_time)
         minutes = sum(entry.minutes for entry in found)
         totals[worker_id] += minutes
@@ -131,6 +148,7 @@ def _hours(intervention):
                 workers[worker_id].display_name,
                 spans or "—",
                 duration_label(minutes),
+                added_after=after,
             )
         )
     ordered = sorted(totals, key=lambda worker_id: name_order(workers[worker_id]))
@@ -149,23 +167,89 @@ def _photos(intervention) -> tuple[pdf.Photo, ...]:
     photos = []
     for number, attachment in enumerate(shown.order_by("uploaded_at", "pk"), start=1):
         added = timezone.localtime(attachment.uploaded_at)
+        label = f"{attachment.get_label_display()} · " if attachment.label else ""
         caption = (
-            f"Photo {number} · ajoutée le {added:%d.%m.%Y} par "
+            f"Photo {number} · {label}ajoutée le {added:%d.%m.%Y} par "
             f"{attachment.uploaded_by.display_name}"
         )
         photos.append(pdf.Photo(caption, *(_photo(attachment) or (None, 0, 0))))
     return tuple(photos)
 
 
+SIGNATURE_UNREADABLE = "Signature illisible."
+CORRECTED = "Corrigé par le bureau après la signature, le {at:%d.%m.%Y}."
+
+
+def _signature(visit) -> tuple[bytes, int, int] | None:
+    """PNG de la signature, vérifié avant la mise en page : une image abîmée laisse une mention."""
+    data = bytes(visit.signature.image)
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.verify()
+            if image.format != "PNG":
+                raise ValueError(image.format)
+            width, height = image.size
+    except UNREADABLE as error:
+        _unreadable(f"signature du passage {visit.pk}", error)
+        return None
+    return data, width, height
+
+
+def _visits(intervention) -> tuple[tuple[pdf.Visit, ...], bool]:
+    """Passages dans l'ordre (FR-026) ; images lues avec les passages, en une requête. Et si
+    le compte rendu a changé depuis le dernier passage (FR-016)."""
+    found = list(intervention.visits.select_related("signature"))
+    marks = visits.corrections(intervention) if found else {}
+    blocks = []
+    for visit in found:
+        recorded = f"{timezone.localtime(visit.recorded_at):%d.%m.%Y à %H:%M}"
+        outcome = visits.OUTCOME_LINES[visit.outcome]
+        mark = marks.get(visit.pk)
+        correction = CORRECTED.format(at=timezone.localtime(mark.at)) if mark else ""
+        if visit.proof != VisitProof.SIGNATURE:
+            mention = visit.get_proof_display()
+            blocks.append(pdf.Visit(recorded, outcome, mention=mention, correction=correction))
+            continue
+        signature = _signature(visit)
+        if signature is None:
+            blocks.append(
+                pdf.Visit(
+                    recorded,
+                    outcome,
+                    signer=visit.signer_name,
+                    mention=f"{SIGNATURE_UNREADABLE} Nom : {visit.signer_name}.",
+                    correction=correction,
+                )
+            )
+            continue
+        data, width, height = signature
+        blocks.append(
+            pdf.Visit(
+                recorded,
+                outcome,
+                signer=visit.signer_name,
+                signature=data,
+                width=width,
+                height=height,
+                correction=correction,
+            )
+        )
+    last = found[-1] if found else None
+    return tuple(blocks), visits.report_changed_after(last, intervention.report)
+
+
 def build(intervention, *, produced_at) -> pdf.Report:
     """Le rapport d'une intervention, établi à ``produced_at`` (heure de Zurich)."""
     company, logo = _company()
-    hours, hour_totals, hours_total = _hours(intervention)
+    passages, report_changed = _visits(intervention)
+    has_visits = bool(passages)
+    hours, hour_totals, hours_total = _hours(intervention, has_visits)
     location = intervention.location
     assignments = intervention.assignments.select_related("worker")
     return pdf.Report(
         number=intervention.number,
         produced_on=f"{timezone.localtime(produced_at):%d.%m.%Y à %H:%M}",
+        title=intervention.title,
         company=company,
         logo=logo,
         status=intervention.field_status_display,
@@ -183,9 +267,16 @@ def build(intervention, *, produced_at) -> pdf.Report:
         hour_totals=hour_totals,
         hours_total=hours_total,
         material=tuple(
-            pdf.MaterialRow(line.quantity_display, line.unit, line.label)
+            pdf.MaterialRow(
+                line.quantity_display,
+                line.unit,
+                line.label,
+                added_after=visits.added_after_last_visit(line, has_visits),
+            )
             for line in intervention.material_lines.filter(removed_at__isnull=True)
         ),
         report=intervention.report,
         photos=_photos(intervention),
+        visits=passages,
+        report_changed=report_changed,
     )

@@ -162,6 +162,7 @@ def test_summary_counts_by_status(bureau, technicien):
         "a_planifier": 2,
         "urgentes": 3,  # à planifier, planifiée et à poursuivre ; ni terminée ni annulée
         "aujourdhui": 1,
+        "urgentes_du_jour": 1,  # celle du jour, urgente (accueil du téléphone, D-119)
         "a_reprogrammer": 1,
         "a_facturer": 1,
     }

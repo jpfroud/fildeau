@@ -168,8 +168,11 @@ def test_object_rights_go_through_a_filtered_query(
 
 
 def test_office_menu_is_hidden_from_technicians(login_client, bureau, technicien):
-    office_home = login_client(bureau).get("/").content.decode()
+    office = login_client(bureau)
+    # D-144 : « Nouvelle demande » et l'onglet « Répertoire » sont dans la page des demandes.
+    requests_page = office.get(reverse("interventions:list")).content.decode()
+    office_pages = office.get("/").content.decode() + requests_page
     field_home = login_client(technicien).get("/").content.decode()
     for link in ("Nouvelle demande", "Demandes", "Répertoire"):
-        assert link in office_home
+        assert link in office_pages
         assert link not in field_home

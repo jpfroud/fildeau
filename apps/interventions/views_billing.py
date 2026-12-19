@@ -63,9 +63,11 @@ def to_invoice(request):
         .prefetch_related(Prefetch("time_entries", queryset=kept_hours, to_attr="kept_hours"))
         .order_by(URGENT_FIRST, "intervention_date", "created_at", "pk")
     )
+    interventions, text = tracking.searched(interventions, request.GET)
     page = _page(request, interventions, PAGE_SIZE)
     rows = [(intervention, _total(intervention.kept_hours)) for intervention in page.object_list]
-    return render(request, "interventions/billing/to_invoice.html", {"page": page, "rows": rows})
+    context = {"page": page, "rows": rows, **tracking.search_context(text)}
+    return render(request, "interventions/billing/to_invoice.html", context)
 
 
 def _total(entries) -> str:
@@ -80,11 +82,13 @@ def to_reschedule(request):
         interventions_visible_to(request.user)
         .filter(status=Status.A_POURSUIVRE)
         .annotate(intervention_date=tracking.INTERVENTION_DATE)
-        .select_related("location__building")
+        .select_related("location__building", "continue_photo")
         .order_by(URGENT_FIRST, "intervention_date", "created_at", "pk")
     )
+    interventions, text = tracking.searched(interventions, request.GET)
     page = _page(request, interventions, PAGE_SIZE)
-    return render(request, "interventions/billing/to_reschedule.html", {"page": page})
+    context = {"page": page, **tracking.search_context(text)}
+    return render(request, "interventions/billing/to_reschedule.html", context)
 
 
 @office
@@ -503,6 +507,18 @@ ACTIONS = {
     "attachment.visibility": "Visibilité d'une pièce jointe",
     "attachment.remove": "Pièce jointe retirée",
     "export.report_pdf": "Rapport PDF produit",  # L5, D-056
+    "visit.record": "Passage enregistré",  # F1, D-191 : issue, preuve et empreintes
+    "attachment.label": "Étiquette d'une photo",  # F1, D-197
+    # Urgences (spec 004, D-217) : écrites par l'app des notifications, lues ici.
+    "urgence.send": "Urgence envoyée",
+    "urgence.propose": "Urgence proposée à l'équipe",
+    "urgence.resend": "Urgence renvoyée",
+    "urgence.answer": "Réponse à l'urgence",
+    "urgence.take": "Urgence prise",
+    "urgence.alert": "Urgence sans réponse",
+    "urgence.withdrawn": "Proposition d'urgence retirée",
+    "urgence.replaced": "Urgence remplacée par un nouvel envoi",
+    "urgence.closed": "Urgence fermée",
 }
 FIELDS = {
     "status": "Statut",
@@ -510,9 +526,14 @@ FIELDS = {
     "invoice_ref": "Référence de facture",
     "closing_reason": "Motif",
     "continue_reason_kind": "Motif de « À poursuivre »",
+    "continue_access": "Raison de l'accès impossible",  # T1, D-151
     "continue_reason": "Précision du motif",
+    "continue_photo": "Photo du motif",
     "appointment": "Rendez-vous",
     "worker": "Intervenant",
+    "visit": "Passage",
+    "label": "Étiquette",
+    "urgent": "Urgence",
     **{
         name: str(Intervention._meta.get_field(name).verbose_name).capitalize()
         for name in services.EDITABLE

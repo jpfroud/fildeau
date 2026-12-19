@@ -2,7 +2,8 @@
 """Commande d'exploitation du dev partagé de Fildeau.
 
 Sous-commandes : deploy, rollback, backup, restore-test, compose, offsite-setup,
-monitor-setup et watch (contrat :
+monitor-setup, watch, intake-setup, intake-fetch, intake-off, push-setup et
+notifications-tick (contrat :
 specs/001-v1-intervention-complete/contracts/ops.md ; mode d'emploi :
 docs/operations/runbook.md). Tourne sous l'utilisateur deploy, bibliothèque standard
 seulement (Python 3.12+). Chaque sous-commande journalise (journalctl -t fildeau), sort avec
@@ -16,7 +17,8 @@ la copie app-next ; Caddy aiguille les requêtes selon les fichiers de state/swi
 
 Surveillance (FR-054, spec 006) : chaque minute, watch signale que l'application répond, ou
 l'alerte avec ses motifs (disque, certificat, erreurs du serveur, contrôle de sécurité
-quotidien de GitHub) ; watch --essai provoque ces motifs sans rien changer au serveur.
+quotidien de GitHub, passe de la minute des notifications) ; watch --essai provoque ces
+motifs sans rien changer au serveur.
 """
 
 from __future__ import annotations
@@ -100,7 +102,7 @@ SCAN_RUNS = (
 SCAN_JOB = "build"
 SCAN_REFRESH = 3600
 SCAN_RETRY = 600
-TRIALS = ("disque", "certificat", "erreurs", "scan")
+TRIALS = ("disque", "certificat", "erreurs", "scan", "notifications")
 TRIAL_HEADER = (
     "ESSAI (aucune panne) : alerte provoquée pour vérifier l'envoi ; "
     "elle se termine d'elle-même à la minute suivante.\n"
@@ -122,6 +124,40 @@ OFFSITE_KEYS = (
 )
 # Surveillance (FR-054) : adresses de signal du service externe, dans config/monitor.env.
 MONITOR_URL = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[!-~]*)?")
+# Relève des bons (spec 009) : boîte IMAP dans config/intake.env (intake-setup), mot de passe
+# saisi sans écho. Mêmes noms que apps/intake/mailbox.py, comparés par un test (R6) ; les
+# valeurs passent au conteneur par l'environnement de docker compose, jamais en argument.
+INTAKE_ENVIRONMENT = (
+    "FILDEAU_INTAKE_IMAP_HOST",
+    "FILDEAU_INTAKE_IMAP_PORT",
+    "FILDEAU_INTAKE_IMAP_USER",
+    "FILDEAU_INTAKE_IMAP_PASSWORD",
+)
+IMAP_SERVER = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
+MAILBOX_USER = re.compile(r"[!-~]{1,254}")
+# Ni caractère de contrôle ni séparateur de ligne Unicode (U+0085, U+2028, U+2029) : le
+# fichier relu par read_env (splitlines) couperait le mot de passe là (revue F3).
+MAILBOX_PASSWORD = re.compile(r"[^\x00-\x1f\x7f-\x9f\u2028\u2029]{1,256}")
+# Dernière ligne de la commande intake_fetch : état et nombres seulement (contracts/routes.md).
+INTAKE_LINE = re.compile(
+    r"RESULT intake ((?:check )?[a-z]+(?: \([A-Za-z]+\))?(?: emails=\d+ bons=\d+ lignes=\d+)?)"
+)
+INTAKE_BUSY = 7  # code de intake_fetch : une autre relève tourne déjà
+# Notifications (spec 004) : les clés des notifications web sont créées sur le serveur par
+# push-setup et rangées dans config/push.env, que chaque conteneur de l'application lit lui-même
+# (env_file de compose.yaml, D-211, R16) : cette commande ne les transmet jamais, ne les
+# affiche jamais et ne les écrit jamais au journal. Mêmes noms que la commande push_keys.
+PUSH_NAMES = ("FILDEAU_PUSH_PUBLIC_KEY", "FILDEAU_PUSH_PRIVATE_KEY")
+# Clés P-256 en base64url sans remplissage : point public de 65 octets, clé privée de 32.
+PUSH_VALUES = (re.compile(r"[A-Za-z0-9_-]{87}"), re.compile(r"[A-Za-z0-9_-]{43}"))
+PUSH_CHECKED = "RESULT push keys ok"
+# Passe de la minute (D-212) : seule sa ligne RESULT est lue, des nombres seulement.
+TICK_LINE = re.compile(r"RESULT notifications (alerts=\d+ pushed=\d+ failed=\d+)")
+TICK_UNKNOWN = "Unknown command: 'notifications_tick'"
+# Heure (secondes UTC) de la dernière passe ; motif « notifications » de la surveillance
+# quand elle a plus de 10 minutes (R14).
+TICK_STATE = "notifications-tick"
+TICK_ALERT = 600
 RESTIC_NO_REPOSITORY = 10  # code de sortie de restic : dépôt inexistant
 
 # Codes de sortie (contracts/ops.md).
@@ -135,6 +171,8 @@ MIGRATION_FAILED = 7
 UNHEALTHY = 8
 OFFSITE_FAILED = 9
 INCOMPATIBLE = 10
+INTAKE_FAILED = 11
+NOTIFICATIONS_FAILED = 12
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le domaine autorisé.
@@ -395,6 +433,21 @@ def read_env(path: Path) -> dict[str, str]:
     return values
 
 
+def push_keys_from(output: str) -> dict[str, str] | None:
+    """Les deux lignes ``NOM=valeur`` de ``push_keys``, contrôlées ; None pour toute autre
+    sortie. Jamais de valeur dans un message : la sortie reste ici, en mémoire."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if len(lines) != len(PUSH_NAMES):
+        return None
+    values: dict[str, str] = {}
+    for line, name, form in zip(lines, PUSH_NAMES, PUSH_VALUES, strict=True):
+        key, _, value = line.partition("=")
+        if key != name or not form.fullmatch(value):
+            return None
+        values[name] = value
+    return values
+
+
 def is_healthy(output: str, version: str) -> bool:
     with contextlib.suppress(ValueError):
         health = json.loads(output)
@@ -545,6 +598,14 @@ class Ops:
     @property
     def monitor_file(self) -> Path:
         return self.config_dir / "monitor.env"
+
+    @property
+    def intake_file(self) -> Path:
+        return self.config_dir / "intake.env"
+
+    @property
+    def push_file(self) -> Path:
+        return self.config_dir / "push.env"
 
     # --- Outils ---------------------------------------------------------------------------
 
@@ -730,6 +791,24 @@ class Ops:
         if current is None:
             raise OpsError(REFUSED, "aucune version en service : déployer d'abord")
         return current
+
+    def operation_running(self) -> bool:
+        """Vrai si une opération (déploiement, sauvegarde, restauration) tient le verrou.
+
+        Le verrou est seulement regardé, jamais gardé : une opération n'attend jamais la
+        relève des bons et n'échoue jamais à cause d'elle."""
+        import fcntl  # Serveur Linux seulement.
+
+        path = self.state_dir / "lock"
+        if not path.exists():
+            return False
+        with open(path, "a", encoding="utf-8") as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(handle, fcntl.LOCK_UN)
+        return False
 
     def check_proxy(self) -> None:
         """Caddy doit lire l'aiguillage (state/switch) : sinon une bascule couperait le service."""
@@ -1354,6 +1433,31 @@ class Ops:
             "échec."
         )
 
+    def check_notifications(self, trial: bool) -> tuple[bool, str] | None:
+        """Passe de la minute des notifications (R14), seul chemin de l'alerte au bureau des
+        urgences sans réponse : alerte quand la dernière passe notée a plus de 10 minutes
+        (minuteur arrêté, passe en échec à chaque minute). Rien tant que le minuteur n'a
+        jamais tourné : aucune heure notée."""
+        try:
+            text = (self.state_dir / TICK_STATE).read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return None if trial else (False, "")
+        except OSError:
+            return None
+        try:
+            last = float(text)
+        except ValueError:
+            return None
+        age = self.system.epoch() - last
+        minutes = plural(max(0, int(age // 60)), "minute")
+        measure = f"Dernière passe des notifications il y a {minutes}"
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        return age > TICK_ALERT, (
+            f"{measure} (alerte après {TICK_ALERT // 60} minutes) : l'alerte au bureau des "
+            "urgences sans réponse ne part plus."
+        )
+
     def alert_lines(self, domain: str, trials: Collection[str] = ()) -> list[str]:
         """Motifs constatés (phrases) ; les mesures impossibles sont journalisées une fois."""
         checks: dict[str, Callable[[bool], tuple[bool, str] | None]] = {
@@ -1361,6 +1465,7 @@ class Ops:
             "certificat": functools.partial(self.check_certificate, domain),
             "erreurs": self.check_errors,
             "scan": self.check_scan,
+            "notifications": self.check_notifications,
         }
         lines: list[str] = []
         alerts: list[str] = []
@@ -1456,6 +1561,201 @@ class Ops:
         write_private(self.monitor_file, {"MONITOR_BACKUP_URL": backup, "MONITOR_APP_URL": app})
         # Premier signal de l'application tout de suite ; celui des sauvegardes cette nuit.
         return self.watch_once()
+
+    # --- Relève des bons (spec 009) -------------------------------------------------------
+
+    def intake_settings(self) -> dict[str, str] | None:
+        """Boîte des bons, ou None tant que intake-setup n'a pas été fait (ou après intake-off)."""
+        if not self.intake_file.exists():
+            return None
+        values = read_env(self.intake_file)
+        settings = {name: values.get(name, "") for name in INTAKE_ENVIRONMENT}
+        host, _, user, password = settings.values()
+        if not host or not user or not password:
+            raise OpsError(
+                INTAKE_FAILED, "config/intake.env incomplet : relancer fildeau intake-setup"
+            )
+        return settings
+
+    def run_intake(self, settings: dict[str, str], *args: str) -> tuple[int, str]:
+        """intake_fetch dans un conteneur éphémère de la version en service.
+
+        Retourne son code de sortie et son état (« ok emails=… », « check auth »…), lu dans sa
+        seule ligne RESULT ; jamais d'autre texte du conteneur dans le journal."""
+        digest = self.require_current()
+        names = [part for name in settings for part in ("-e", name)]
+        result = self.run(
+            [
+                *self.compose_base(), "run", "--rm", "--no-deps", "-T", *names,
+                "app", "python", "manage.py", "intake_fetch", *args,
+            ],
+            what="relève des bons",
+            code=INTAKE_FAILED,
+            check=False,
+            env={**os.environ, "FILDEAU_IMAGE": image_ref(digest), **settings},
+        )  # fmt: skip
+        outcome = ""
+        for line in reversed(result.stdout.splitlines()):
+            if match := INTAKE_LINE.match(line.strip()):
+                outcome = match.group(1)
+                break
+        return result.returncode, outcome or f"code={result.returncode}"
+
+    def intake_fetch(self) -> str:
+        """Une relève (minuteur fildeau-intake.timer, toutes les 5 minutes)."""
+        settings = self.intake_settings()
+        if settings is None:
+            return "off"
+        if self.operation_running():
+            # Sauvegarde ou déploiement en cours : la relève suivante reprendra les e-mails.
+            self.log("relève des bons remise au passage suivant : une opération est en cours")
+            return "skipped"
+        code, outcome = self.run_intake(settings)
+        if code not in (OK, INTAKE_BUSY):
+            raise OpsError(INTAKE_FAILED, f"relève des bons en échec : {outcome}")
+        return outcome
+
+    def intake_setup(self, address: str, server: str, port: int) -> str:
+        """Mise en place par JP (spec 009) : mot de passe saisi sans écho, gardé s'il marche."""
+        address, server = address.strip(), server.strip().lower().removesuffix(".")
+        if not MAILBOX_USER.fullmatch(address):
+            raise OpsError(REFUSED, "adresse de la boîte non valide : rien n'est enregistré")
+        if not IMAP_SERVER.fullmatch(server) or ".." in server:
+            raise OpsError(
+                REFUSED, "serveur IMAP non valide (un nom, sans https://) : rien n'est enregistré"
+            )
+        if not 1 <= port <= 65535:
+            raise OpsError(REFUSED, "port non valide : rien n'est enregistré")
+        password = self.system.ask_secret(
+            "Mot de passe de la boîte des bons (rien ne s'affiche) : "
+        ).strip()
+        if not MAILBOX_PASSWORD.fullmatch(password):
+            raise OpsError(REFUSED, "mot de passe vide ou non valide : rien n'est enregistré")
+        settings = dict(
+            zip(INTAKE_ENVIRONMENT, (server, str(port), address, password), strict=True)
+        )
+        self.check_environment()
+        with self.step("check"):
+            code, outcome = self.run_intake(settings, "--check")
+        if code != OK:
+            raise OpsError(
+                INTAKE_FAILED, f"boîte refusée ou injoignable ({outcome}) : rien n'est enregistré"
+            )
+        write_private(self.intake_file, settings)
+        # Première relève tout de suite ; ensuite le minuteur, toutes les 5 minutes.
+        with self.step("fetch"):
+            code, outcome = self.run_intake(settings)
+        return f"first={outcome.replace(' ', ',')}"
+
+    def intake_off(self) -> str:
+        """Relève arrêtée : config/intake.env retiré, puis la page dit « pas activée »."""
+        self.require_current()
+        existed = self.intake_file.exists()
+        if existed:
+            self.intake_file.unlink()
+        code, outcome = self.run_intake({}, "--disable")
+        if code != OK:
+            raise OpsError(
+                INTAKE_FAILED,
+                f"relève arrêtée, mais la page la dit encore active ({outcome}) : relancer "
+                "fildeau intake-off",
+            )
+        return "removed" if existed else "already-off"
+
+    # --- Notifications (spec 004) ---------------------------------------------------------
+
+    def app_command(self, digest: str, *command: str, what: str, run: bool = True) -> Result:
+        """Commande de manage.py dans un conteneur éphémère de la version en service (run) ou
+        dans l'application en service (exec). Les clés des notifications n'y passent jamais :
+        chaque conteneur les lit lui-même dans config/push.env (compose.yaml, R16)."""
+        where = ["run", "--rm", "--no-deps", "-T"] if run else ["exec", "-T"]
+        return self.run(
+            [*self.compose_base(), *where, "app", "python", "manage.py", *command],
+            what=what,
+            code=NOTIFICATIONS_FAILED,
+            check=False,
+            env={**os.environ, "FILDEAU_IMAGE": image_ref(digest)},
+        )
+
+    def push_setup(self) -> str:
+        """Clés des notifications web (D-211), une fois, par la session principale.
+
+        Créées par l'application en service (exec : sa sortie ne va pas au journal du
+        conteneur, R10) et lues par un tube ; jamais affichées ni journalisées, même en cas
+        d'échec. Rangées dans config/push.env (0600), puis un nouveau conteneur de
+        l'application doit y lire une paire valide (R16) ; sinon rien n'est gardé. Servies à la
+        mise en ligne suivante. Refusée si le fichier existe : changer de clés rend muets les
+        appareils déjà activés (runbook, « Notifications »).
+        """
+        self.check_environment()
+        digest = self.require_current()
+        if self.push_file.exists():
+            raise OpsError(
+                REFUSED,
+                "config/push.env existe déjà : de nouvelles clés rendraient muets les appareils "
+                "activés (runbook, « Notifications ») ; rien n'est changé",
+            )
+        if self.operation_running():
+            raise OpsError(REFUSED, "une opération est en cours : relancer push-setup ensuite")
+        with self.step("keys"):
+            created = self.app_command(digest, "push_keys", what="création des clés", run=False)
+            values = push_keys_from(created.stdout) if created.returncode == OK else None
+            if values is None:
+                raise OpsError(
+                    NOTIFICATIONS_FAILED,
+                    f"clés non créées (code={created.returncode}) : rien n'est enregistré",
+                )
+            write_private(self.push_file, values)
+        try:
+            with self.step("check"):
+                checked = self.app_command(digest, "push_keys", "--check", what="contrôle des clés")
+                lines = [line.strip() for line in checked.stdout.splitlines()]
+                if checked.returncode != OK or PUSH_CHECKED not in lines:
+                    raise OpsError(
+                        NOTIFICATIONS_FAILED,
+                        "clés non lues par un nouveau conteneur de l'application (Docker "
+                        f"Compose 2.24 ou plus récent ? code={checked.returncode}) : rien n'est "
+                        "gardé",
+                    )
+        except BaseException:
+            # Contrôle en échec ou interrompu : aucune clé gardée, push-setup se relance.
+            self.push_file.unlink(missing_ok=True)
+            raise
+        self.log("clés des notifications créées : servies à la prochaine mise en ligne")
+        return "created"
+
+    def stamp_tick(self) -> None:
+        self.write_state_value(TICK_STATE, f"{self.system.epoch():.0f}")
+
+    def notifications_tick(self) -> str:
+        """Une passe de la minute (minuteur fildeau-notifications.timer, D-212).
+
+        Aussi pendant une sauvegarde, une mise en ligne ou un retour arrière, qui supportent des
+        écritures en cours (R13) : l'alerte au bureau n'attend pas. Remise seulement pendant la
+        page de maintenance, dont la comparaison des empreintes ne supporte aucune écriture.
+        Une version en service sans la commande (retour arrière avant le lot F2) : « absent ».
+        L'heure de la passe est notée, sauf échec, pour le motif « notifications » de watch.
+        """
+        if self.switch_on(SWITCH_MAINTENANCE):
+            self.stamp_tick()
+            return "skipped"
+        digest = self.require_current()
+        result = self.app_command(digest, "notifications_tick", what="passe des notifications")
+        if result.returncode != OK and TICK_UNKNOWN in result.stderr:
+            self.stamp_tick()
+            return "absent"
+        outcome = ""
+        for line in reversed(result.stdout.splitlines()):
+            if match := TICK_LINE.fullmatch(line.strip()):
+                outcome = match.group(1)
+                break
+        if result.returncode != OK or not outcome:
+            # Ni la sortie ni les erreurs du conteneur au journal : le code seulement.
+            raise OpsError(
+                NOTIFICATIONS_FAILED, f"passe des notifications en échec : code={result.returncode}"
+            )
+        self.stamp_tick()
+        return f"ok {outcome}"
 
     # --- Déploiement ---------------------------------------------------------------------
 
@@ -1879,6 +2179,28 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "monitor-setup", help="adresses de signal de la surveillance (FR-054), saisies au clavier"
     )
+    intake = commands.add_parser(
+        "intake-setup",
+        help="relève de la boîte des bons (spec 009) ; mot de passe saisi au clavier, essayé "
+        "avant d'être enregistré",
+    )
+    intake.add_argument("--address", required=True, help="adresse (identifiant) de la boîte")
+    intake.add_argument("--server", required=True, help="serveur IMAP du fournisseur de la boîte")
+    intake.add_argument("--port", type=int, default=993, help="port IMAP sur TLS (993)")
+    commands.add_parser(
+        "intake-fetch", help="une relève de la boîte des bons (minuteur, toutes les 5 minutes)"
+    )
+    commands.add_parser("intake-off", help="arrête la relève de la boîte des bons")
+    commands.add_parser(
+        "push-setup",
+        help="crée les clés des notifications web dans config/push.env, sans les afficher "
+        "(spec 004)",
+    )
+    commands.add_parser(
+        "notifications-tick",
+        help="une passe des notifications : alerte au bureau des urgences sans réponse "
+        "(minuteur, chaque minute)",
+    )
     watch = commands.add_parser(
         "watch",
         help="signale chaque minute que l'application répond, ou l'alerte avec ses motifs "
@@ -1891,8 +2213,8 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="+",
         choices=TRIALS,
         metavar="MOTIF",
-        help="provoque une alerte d'essai avec ces motifs (disque, certificat, erreurs, scan), "
-        "sans rien changer au serveur",
+        help="provoque une alerte d'essai avec ces motifs (disque, certificat, erreurs, scan, "
+        "notifications), sans rien changer au serveur",
     )
     return parser
 
@@ -1922,6 +2244,16 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         return f"RESULT offsite-setup ok snapshots={count}"
     if command == "monitor-setup":
         return f"RESULT monitor-setup ok app={ops.monitor_setup()}"
+    if command == "intake-setup":
+        return f"RESULT intake-setup ok {ops.intake_setup(args.address, args.server, args.port)}"
+    if command == "intake-fetch":
+        return f"RESULT intake-fetch {ops.intake_fetch()}"
+    if command == "intake-off":
+        return f"RESULT intake-off ok {ops.intake_off()}"
+    if command == "push-setup":
+        return f"RESULT push-setup {ops.push_setup()}"
+    if command == "notifications-tick":
+        return f"RESULT notifications-tick {ops.notifications_tick()}"
     if command == "watch":
         if args.essai:
             return f"RESULT watch {ops.watch_trial(args.essai)}"

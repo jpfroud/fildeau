@@ -58,7 +58,7 @@ L'intervenant a fini sa visite. Il ouvre « Rapport d'intervention » : l'écran
 **Acceptance Scenarios**:
 
 1. **Given** une nouvelle demande avec l'objet « Recherche de fuite », **When** elle est planifiée, **Then** la liste, le planning, la fiche, la carte du téléphone et le rapport PDF la titrent « Recherche de fuite ».
-2. **Given** une demande existante sans objet, **When** elle s'affiche, **Then** son titre est la première ligne de la description, coupée à 80 caractères.
+2. **Given** une demande existante sans objet, **When** elle s'affiche, **Then** son titre est le début de la description (la première phrase de sa première ligne), coupé à 80 caractères au dernier mot entier, comme les libellés du tableau de bord.
 3. **Given** un objet de 81 caractères ou fait seulement d'espaces, **When** le bureau enregistre, **Then** le premier est refusé avec un message clair et le second compte comme vide.
 
 ---
@@ -134,14 +134,14 @@ Sur la fiche, le bureau voit chaque passage : date et heure, intervenant qui l'a
 **Objet de l'intervention (US2)**
 
 - **FR-001**: Le bureau DOIT pouvoir saisir un objet facultatif d'au plus 80 caractères à la création d'une demande et le modifier ensuite, à tout statut ; un objet fait seulement d'espaces compte comme vide ; chaque changement passe au journal.
-- **FR-002**: L'objet DOIT servir de titre dans les listes du bureau, le planning, la fiche, les écrans du téléphone et le rapport PDF ; sans objet, le titre est la première ligne de la description, coupée à 80 caractères.
+- **FR-002**: L'objet DOIT servir de titre dans les listes du bureau, le planning, la fiche, les écrans du téléphone et le rapport PDF ; sans objet, le titre est le début de la description (la première phrase de sa première ligne), coupé à 80 caractères au dernier mot entier, avec « … » (même règle que les libellés du tableau de bord, revue technique R6).
 - **FR-003**: Le technicien DOIT voir l'objet de ses interventions, sans pouvoir le modifier.
 
 **Rapport d'intervention et fin du passage (US1)**
 
 - **FR-004**: La page de fin de la V1 DOIT devenir l'écran « Rapport d'intervention » : durée du passage (heures de chaque intervenant et total), travaux effectués, photos (vignettes, ajout), matériel (liste, ajout), avertissements de la V1, choix de l'issue, signature du client et bouton « Terminer et envoyer le rapport » ; chaque partie mène à sa page de saisie de la V1 (une action par écran).
-- **FR-005**: Le récapitulatif d'un passage DOIT couvrir ce qui a été saisi depuis la fin du passage précédent (ou depuis le début) : lignes d'heures actives (jour, intervenant, plages ou durée), lignes de matériel actives, nombre de photos ajoutées ; et le compte rendu commun en entier.
-- **FR-006**: Le récapitulatif montré au client NE DOIT contenir ni prix, ni donnée de facturation, ni motif d'« À poursuivre », ni journal, ni coordonnées de personnes ; il dit « Travaux terminés » ou « Travaux à poursuivre ».
+- **FR-005**: Le récapitulatif d'un passage DOIT couvrir ce qui a été saisi depuis la fin du passage précédent (ou depuis le début) : lignes d'heures actives (jour, intervenant, plages ou durée), lignes de matériel actives, nombre de photos ajoutées ; et le compte rendu commun en entier. Précision (revue technique, R15) : il couvre ce qu'aucun passage ne couvre encore ; sans passage antérieur (intervention commencée avant la mise en service, terminée par le bureau puis rouverte), le premier passage couvre donc tout le travail déjà saisi, jour par jour.
+- **FR-006**: Le récapitulatif montré au client NE DOIT contenir ni prix, ni donnée de facturation, ni motif d'« À poursuivre », ni journal, ni coordonnées de personnes ; il dit « Travaux terminés » ou « Travaux à poursuivre ». Précision (revue de sécurité) : son titre est l'objet seul, sinon « Intervention <numéro> », jamais le début de la description, texte du bureau.
 - **FR-007**: « Terminer et envoyer le rapport » DOIT exiger l'issue (avec son motif pour « À poursuivre », règles de la V1) et exactement l'une des trois preuves : une signature avec le nom du signataire, « Client absent » ou « Refus de signer » ; sinon rien n'est enregistré et l'écran dit ce qui manque, sans perdre la signature tracée ni les saisies.
 - **FR-008**: L'enregistrement de la fin DOIT être indivisible : changement de statut (règles de la V1, démarrages en cours effacés), passage, preuve et récapitulatif signé sont enregistrés ensemble ou pas du tout, sous le contrôle de version de la V1.
 - **FR-009**: Un même envoi répété (double toucher, nouvel essai après coupure) NE DOIT enregistrer qu'un passage.
@@ -154,13 +154,13 @@ Sur la fiche, le bureau voit chaque passage : date et heure, intervenant qui l'a
 - **FR-013**: Le nom du signataire (100 caractères au plus) DOIT accompagner toute signature ; la remarque (300 caractères au plus) est facultative pour « Client absent » et « Refus de signer ».
 - **FR-014**: Chaque passage DOIT garder : la date et l'heure (Zurich), l'intervenant qui l'a enregistré, l'issue, la preuve (signature et nom, ou mention et remarque) et le récapitulatif tel qu'il a été montré au client.
 - **FR-015**: Une signature, une mention ou un récapitulatif signé NE DOIT jamais pouvoir être modifié ni retiré, par aucun rôle ; le système n'offre aucune action pour le faire.
-- **FR-016**: Quand le bureau corrige ensuite une ligne d'heures ou de matériel couverte par un passage, ce passage DOIT être marqué « corrigé par le bureau après la signature » (fiche et PDF), sans que le récapitulatif signé change.
+- **FR-016**: Quand le bureau corrige ensuite une ligne d'heures ou de matériel couverte par un passage, ce passage DOIT être marqué « corrigé par le bureau après la signature » (fiche et PDF), sans que le récapitulatif signé change. Une ligne d'heures ou de matériel ajoutée après le dernier passage DOIT porter « ajouté après le dernier passage » (fiche et PDF) tant qu'aucun passage ne la couvre (revue technique, R14). De même, un compte rendu modifié après le dernier passage DOIT porter « Modifié après le dernier passage » (fiche et PDF), la copie signée restant dans le passage (revue de sécurité).
 - **FR-017**: L'image d'une signature NE DOIT être servie qu'au bureau et dans le rapport PDF, jamais à un technicien, et sans mise en cache.
 - **FR-018**: Une intervention terminée par le bureau (D-044) NE DOIT pas créer de passage ni demander de signature.
 
 **Travaux effectués : phrases types et dictée (US3)**
 
-- **FR-019**: La Direction DOIT pouvoir gérer, dans Paramètres, une liste de phrases types : ajouter (200 caractères au plus), modifier, classer, désactiver ; 100 phrases actives au plus ; aucune n'est fournie d'avance.
+- **FR-019**: La Direction DOIT pouvoir gérer, dans « Paramètres » (onglet « Phrases types »), une liste de phrases types : ajouter (200 caractères au plus), modifier, classer, désactiver ; 100 phrases actives au plus ; aucune n'est fournie d'avance.
 - **FR-020**: Sur l'écran des travaux effectués, l'intervenant DOIT pouvoir ajouter une phrase type active en un toucher, à la fin du texte et sur une nouvelle ligne, sans effacer ce qui est écrit ; la règle de la V1 contre l'écrasement d'un texte changé entre-temps (D-039) s'applique.
 - **FR-021**: L'écran DOIT rappeler que la dictée se fait avec le micro du clavier du téléphone ; l'application NE DOIT enregistrer aucun son, et la politique de sécurité du contenu reste inchangée (aucun accès au micro).
 - **FR-022**: Une phrase désactivée ou modifiée NE DOIT pas changer les textes déjà écrits.
@@ -229,3 +229,7 @@ Sur la fiche, le bureau voit chaque passage : date et heure, intervenant qui l'a
 5. **Les remarques « client absent » ou « refus » doivent-elles figurer sur le PDF ?** Appliqué : non, seulement sur la fiche du bureau.
 6. **Quelles phrases types voulez-vous au départ ?** Appliqué : aucune ; la Direction les saisit dans Paramètres.
 7. **Vos régies acceptent-elles une signature sur téléphone comme preuve ?** Appliqué : oui, comme le bon papier signé ; à confirmer.
+
+## Suites
+
+- Passages et signatures en ajout seul dans la base : retrait au rôle de l'application du droit de les modifier ou de les effacer, sans exception, avec le journal (D-070), avant la production (revue technique du plan, TODO D14).

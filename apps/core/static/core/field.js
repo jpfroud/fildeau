@@ -73,4 +73,183 @@
       sending.textContent = "Envoi en cours… " + Math.floor((100 * detail.loaded) / detail.total) + " %";
     }
   });
+
+  /* Photos préparées dans le téléphone avant l'envoi (T1, D-150) : 2048 points au plus sur le
+     grand côté, en JPEG, comme le serveur les garde. L'envoi part en quelques secondes même
+     sur un réseau faible ; une photo que le téléphone sait lire (HEIC de l'iPhone) part en
+     JPEG ; une photo préparée part sans ses informations (position, appareil). Un JPEG déjà
+     petit part tel quel. Lecture par une adresse data: (CSP inchangée). Le serveur recontrôle
+     et réduit chaque photo reçue : si le téléphone n'y arrive pas, l'original part. */
+  var LONGEST = 2048;
+  /* 700 Ko : 8 s au plus en « 4G lente » (750 kbit/s montant), préparation comprise sous 15 s
+     même sur un téléphone lent (SC-001). Une photo courante fait 300 à 600 Ko à 0,82. */
+  var BUDGET = 700 * 1024;
+  var QUALITIES = [0.82, 0.72, 0.62, 0.52, 0.42];
+  var pending = new WeakMap();
+
+  function readAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(reader.error); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function loadImage(url) {
+    return new Promise(function (resolve, reject) {
+      var image = new Image();
+      image.onload = function () { resolve(image); };
+      image.onerror = function () { reject(new Error("illisible")); };
+      image.src = url;
+    });
+  }
+
+  function jpegOf(canvas, quality) {
+    return new Promise(function (resolve) {
+      canvas.toBlob(resolve, "image/jpeg", quality);
+    });
+  }
+
+  function jpegName(name) {
+    var dot = name.lastIndexOf(".");
+    return (dot > 0 ? name.slice(0, dot) : name || "photo") + ".jpg";
+  }
+
+  /* La photo réduite, ou l'originale si le navigateur ne sait pas la lire ou la réduire. */
+  function reduced(file) {
+    var canvas = document.createElement("canvas");
+    if (!canvas.getContext || !canvas.toBlob || typeof File !== "function") {
+      return Promise.resolve(file);
+    }
+    return readAsDataUrl(file).then(loadImage).then(function (image) {
+      var width = image.naturalWidth;
+      var height = image.naturalHeight;
+      if (!width || !height) {
+        return file;
+      }
+      if (file.type === "image/jpeg" && file.size <= BUDGET && Math.max(width, height) <= LONGEST) {
+        return file; // déjà à la taille gardée : pas de seconde compression
+      }
+      var scale = Math.min(1, LONGEST / Math.max(width, height));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      var context = canvas.getContext("2d");
+      context.fillStyle = "#ffffff"; // transparence sur fond blanc, comme le serveur
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      var best = null;
+      var attempt = function (index) {
+        return jpegOf(canvas, QUALITIES[index]).then(function (blob) {
+          if (blob && (!best || blob.size < best.size)) {
+            best = blob;
+          }
+          if (blob && blob.size > BUDGET && index + 1 < QUALITIES.length) {
+            return attempt(index + 1);
+          }
+          return best;
+        });
+      };
+      return attempt(0).then(function (blob) {
+        canvas.width = 0; // mémoire rendue tout de suite (Safari)
+        canvas.height = 0;
+        if (!blob) {
+          return file;
+        }
+        return new File([blob], jpegName(file.name), { type: "image/jpeg", lastModified: file.lastModified });
+      });
+    }).catch(function () {
+      return file;
+    });
+  }
+
+  /* Au-delà de 30 s pour une photo, l'original part : le bouton ne reste jamais bloqué. */
+  function reducedInTime(file) {
+    return Promise.race([
+      reduced(file),
+      new Promise(function (resolve) {
+        setTimeout(function () { resolve(file); }, 30000);
+      })
+    ]);
+  }
+
+  function reducedAll(files) {
+    var results = [];
+    var chain = Promise.resolve();
+    files.forEach(function (file) {
+      chain = chain.then(function () { // l'une après l'autre : la mémoire du téléphone
+        return reducedInTime(file).then(function (result) { results.push(result); });
+      });
+    });
+    return chain.then(function () { return results; });
+  }
+
+  function replaceFiles(input, files) {
+    try {
+      var transfer = new DataTransfer();
+      files.forEach(function (file) { transfer.items.add(file); });
+      input.files = transfer.files;
+    } catch (error) {
+      // Navigateur sans DataTransfer : les originaux partent.
+    }
+  }
+
+  /* Boutons d'envoi inactifs pendant la préparation ; seuls ceux mis inactifs ici reviennent. */
+  function setPreparing(form, delta) {
+    var count = (pending.get(form) || 0) + delta;
+    pending.set(form, count);
+    var status = slot(form, "preparing");
+    if (status) {
+      status.hidden = count === 0;
+    }
+    if (count > 0) {
+      form.querySelectorAll("button[type=submit]:enabled, button:not([type]):enabled").forEach(function (button) {
+        button.disabled = true;
+        button.setAttribute("data-prepared-off", "");
+      });
+    } else {
+      form.querySelectorAll("button[data-prepared-off]").forEach(function (button) {
+        button.disabled = false;
+        button.removeAttribute("data-prepared-off");
+      });
+    }
+  }
+
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input.matches || !input.matches("input[type=file][data-reduce]")) {
+      return;
+    }
+    // Chaque nouveau choix, même vide, rend caduque la préparation en cours : une photo
+    // retirée entre-temps ne revient pas.
+    var run = String(Number(input.getAttribute("data-reduce-run") || "0") + 1);
+    input.setAttribute("data-reduce-run", run);
+    if (!input.files.length || typeof DataTransfer !== "function") {
+      return;
+    }
+    var form = input.form;
+    if (form) {
+      setPreparing(form, 1);
+    }
+    reducedAll(Array.prototype.slice.call(input.files)).then(function (files) {
+      // Choix changé entre-temps : seul le dernier compte.
+      if (input.getAttribute("data-reduce-run") === run) {
+        replaceFiles(input, files);
+      }
+    }).finally(function () {
+      if (form) {
+        setPreparing(form, -1);
+      }
+    });
+  });
+
+  /* Rien ne part pendant la préparation (avant HTMX, en phase de capture). */
+  document.addEventListener("submit", function (event) {
+    if ((pending.get(event.target) || 0) > 0) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
 })();

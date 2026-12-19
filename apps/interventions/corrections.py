@@ -11,6 +11,10 @@ ordre, dans une transaction :
 
 Corriger une ligne la marque retirée et la remplace par une nouvelle, en une seule entrée de
 journal ; rien n'est jamais supprimé. Le bureau ne change pas le statut en corrigeant.
+
+Lignes couvertes par un passage signé (F1, FR-016, R13) : la nouvelle ligne reprend le passage
+de l'ancienne ; le passage n'est jamais écrit, sa marque « corrigé par le bureau après la
+signature » se calcule à la lecture (``visits.corrections``) d'après la ligne retirée.
 """
 
 from django.contrib.auth import get_user_model
@@ -177,6 +181,7 @@ def correct_hours(
         end_time=end_time,
         duration_minutes=duration,
         entered_by=actor,
+        visit_id=old.visit_id,
     )
     _journal("time_entry.update", current, actor, worker.display_name, old.label, new.label)
     _bump(current)
@@ -222,7 +227,12 @@ def correct_material(
         return None
     _remove(old, actor)
     new = MaterialLine.objects.create(
-        intervention=current, quantity=quantity, unit=unit, label=label, added_by=actor
+        intervention=current,
+        quantity=quantity,
+        unit=unit,
+        label=label,
+        added_by=actor,
+        visit_id=old.visit_id,
     )
     _journal("material.update", current, actor, old.label, str(old), str(new))
     _bump(current)

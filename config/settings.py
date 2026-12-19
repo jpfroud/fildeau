@@ -47,6 +47,9 @@ if not SECRET_KEY:
         )
     # Poste local et tests seulement : refusé ci-dessus dès que les données sont protégées.
     SECRET_KEY = "django-insecure-poste-local-et-tests-uniquement"  # noqa: S105  # nosec B105
+# Anciennes clés gardées le temps d'un changement de clé : sessions, signatures et secrets de
+# la double authentification restent lisibles (runbook, « Secrets » ; D-161).
+SECRET_KEY_FALLBACKS = env_list("DJANGO_SECRET_KEY_FALLBACKS")
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
@@ -54,13 +57,23 @@ CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 # Commit de l'image, affiché par /healthz.
 FILDEAU_VERSION = os.environ.get("FILDEAU_VERSION", "unknown")
 
+# Notifications des appareils (spec 004, D-210) : paire VAPID créée sur le serveur par
+# « fildeau push-setup » (config/push.env), jamais dans Git. Vides : la cloche et l'alerte au
+# bureau marchent, les appareils ne reçoivent rien.
+FILDEAU_PUSH_PUBLIC_KEY = os.environ.get("FILDEAU_PUSH_PUBLIC_KEY", "")
+FILDEAU_PUSH_PRIVATE_KEY = os.environ.get("FILDEAU_PUSH_PRIVATE_KEY", "")
+
 INSTALLED_APPS = [
     # Les apps du projet d'abord : leurs commandes remplacent celles de Django (garde-fous).
     "apps.core",
     "apps.accounts",
     "apps.directory",
     "apps.interventions",
+    "apps.staff",
     "apps.exports",
+    "apps.intake",
+    # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
+    "apps.notifications",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -73,10 +86,13 @@ INSTALLED_APPS = [
 # Pas de django.contrib.admin : l'administration Django n'est pas utilisée.
 
 MIDDLEWARE = [
+    # HEAD traité comme GET, contenu retiré en dernier (T1, D-152) : le premier de la liste.
+    "apps.core.middleware.HeadAsGetMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    # Celui de Django, sauf qu'une requête passive (pastille) ne prolonge pas la session (R17).
+    "apps.accounts.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     # request.htmx : les formulaires du terrain répondent par HX-Redirect (D-040).
     "django_htmx.middleware.HtmxMiddleware",
@@ -86,6 +102,8 @@ MIDDLEWARE = [
     "apps.accounts.middleware.SessionPolicyMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "apps.accounts.middleware.PasswordChangeRequiredMiddleware",
+    # Double authentification : rappel du délai, puis activation obligatoire (D-162).
+    "apps.accounts.middleware.TwoFactorPolicyMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
 ]
@@ -105,6 +123,8 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.site",
                 "apps.interventions.context_processors.shell",
+                "apps.intake.context_processors.shell",
+                "apps.notifications.context_processors.bell",
             ],
         },
     },
@@ -218,6 +238,17 @@ MEDIA_ROOT = Path(os.environ.get("FILDEAU_MEDIA_ROOT", BASE_DIR / "media"))
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+# Mémoire de chaque processus, rien sur le disque. « vignettes » : les vignettes des photos du
+# terrain (D-147), faites une fois par le serveur ; 300 au plus, environ 40 ko chacune.
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "vignettes": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "vignettes",
+        "TIMEOUT": 24 * 3600,
+        "OPTIONS": {"MAX_ENTRIES": 300},
+    },
 }
 
 LOGGING = {

@@ -1,0 +1,331 @@
+"""Bons reçus des régies : dépôt du bureau ou relève de la boîte des bons (spec 009, D-097).
+
+Un bon reçu n'est pas encore une demande : le bureau le transforme en demande, le rattache à
+une demande existante ou le classe sans suite. Le fichier traité devient la pièce jointe
+« Bon de travail » de la demande (D-020) ; le texte lu dans un PDF n'est jamais gardé, seules
+les propositions le sont (FR-013).
+"""
+
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import models
+from django.db.models import OuterRef, Q, Subquery
+from django.utils import timezone
+
+FOLDER = "bons-recus"
+
+
+class Source(models.TextChoices):
+    DEPOT = "depot", "Dépôt"
+    EMAIL = "email", "E-mail"
+
+
+class OrderStatus(models.TextChoices):
+    A_TRAITER = "a_traiter", "À traiter"
+    DEMANDE = "demande", "Demande créée"
+    RATTACHE = "rattache", "Rattaché"
+    SANS_SUITE = "sans_suite", "Sans suite"
+
+
+class Problem(models.TextChoices):
+    """Raison d'une ligne sans fichier (e-mail sans pièce jointe utilisable, FR-005)."""
+
+    NO_ATTACHMENT = "no_attachment", "E-mail sans pièce jointe"
+    UNSUPPORTED = "unsupported", "Pièce jointe d'un type que Fildeau ne lit pas"
+    TOO_LARGE = "too_large", "Pièce jointe de plus de 20 Mo"
+    HEIC = "heic", "Photo HEIC (iPhone), que Fildeau ne lit pas"
+    TOO_MANY = "too_many", "Plus de 10 pièces jointes : les suivantes ne sont pas reprises"
+    MESSAGE_TOO_LARGE = "message_too_large", "E-mail de plus de 30 Mo, non relevé"
+    UNREADABLE_MESSAGE = "unreadable_message", "E-mail illisible pour Fildeau"
+
+
+class Reading(models.TextChoices):
+    NONE = "none", "Non lu"
+    FOUND = "found", "Texte lu"
+    NO_TEXT = "no_text", "Sans texte (PDF scanné)"
+    UNREADABLE = "unreadable", "Texte illisible"
+
+
+class ProposedFrom(models.TextChoices):
+    SENDER = "sender", "Expéditeur déjà utilisé pour cette régie"
+    EMAIL = "email", "Même adresse e-mail que la régie"
+    DOMAIN = "domain", "Même domaine d'e-mail que la régie"
+    TEXT = "text", "Nom de la régie lu dans le PDF"
+
+
+class ReceivedOrderQuerySet(models.QuerySet):
+    def to_process(self):
+        return self.filter(status=OrderStatus.A_TRAITER)
+
+    def with_duplicates(self):
+        """Doublon (FR-020, D-176) : la première ligne reçue avant celle-ci avec le même contenu.
+
+        Calculé dans la requête (sous-requête sur l'empreinte indexée), jamais ligne par ligne
+        (revue technique, R9)."""
+        earlier = (
+            self.model._default_manager.filter(sha256=OuterRef("sha256"), pk__lt=OuterRef("pk"))
+            .exclude(sha256="")
+            .order_by("pk")
+        )
+        return self.annotate(
+            duplicate_of_id=Subquery(earlier.values("pk")[:1]),
+            duplicate_received_at=Subquery(earlier.values("received_at")[:1]),
+        )
+
+
+class ReceivedOrder(models.Model):
+    """Un fichier reçu (dépôt ou pièce jointe d'un e-mail), ou un e-mail sans fichier utilisable."""
+
+    source = models.CharField("provenance", max_length=10, choices=Source.choices)
+    status = models.CharField(
+        "état", max_length=12, choices=OrderStatus.choices, default=OrderStatus.A_TRAITER
+    )
+    received_at = models.DateTimeField("reçu le", default=timezone.now)
+    # Vide pour une ligne sans fichier, et après traitement (le fichier devient la pièce jointe).
+    file = models.FileField("fichier", max_length=200, blank=True)
+    original_name = models.CharField("nom du fichier", max_length=255, blank=True)
+    content_type = models.CharField("type", max_length=50, blank=True)
+    size = models.PositiveIntegerField("taille (octets)", default=0)
+    # Empreinte du contenu reçu (avant la réduction d'une photo) : doublons (FR-020, D-176).
+    sha256 = models.CharField("empreinte SHA-256", max_length=64, blank=True, db_index=True)
+    problem = models.CharField("raison", max_length=20, choices=Problem.choices, blank=True)
+    sender = models.CharField("expéditeur", max_length=254, blank=True)
+    sender_name = models.CharField("nom de l'expéditeur", max_length=200, blank=True)
+    subject = models.CharField("objet", max_length=300, blank=True)
+    sent_at = models.DateTimeField("envoyé le", null=True, blank=True)
+    # SHA-256 du Message-ID, à défaut de « UIDVALIDITY:UID » ; vide pour un dépôt (FR-006).
+    message_key = models.CharField("clé de l'e-mail", max_length=64, blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="déposé par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="received_orders+",
+    )
+    reading = models.CharField(
+        "lecture du PDF", max_length=12, choices=Reading.choices, default=Reading.NONE
+    )
+    proposed_requester = models.ForeignKey(
+        "directory.Requester",
+        verbose_name="régie proposée",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    proposed_from = models.CharField(
+        "provenance de la proposition", max_length=10, choices=ProposedFrom.choices, blank=True
+    )
+    proposed_reference = models.CharField("référence proposée", max_length=100, blank=True)
+    proposed_street = models.CharField("rue proposée", max_length=200, blank=True)
+    proposed_number = models.CharField("numéro proposé", max_length=20, blank=True)
+    proposed_postal_code = models.CharField("NPA proposé", max_length=5, blank=True)
+    proposed_city = models.CharField("localité proposée", max_length=100, blank=True)
+    proposed_building = models.ForeignKey(
+        "directory.Building",
+        verbose_name="immeuble proposé",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    intervention = models.ForeignKey(
+        "interventions.Intervention",
+        verbose_name="demande",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="received_orders+",
+    )
+    attachment = models.ForeignKey(
+        "interventions.Attachment",
+        verbose_name="pièce jointe",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    dismiss_reason = models.CharField("motif", max_length=200, blank=True)
+    processed_at = models.DateTimeField("traité le", null=True, blank=True)
+    processed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="traité par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="processed_orders+",
+    )
+
+    objects = ReceivedOrderQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "bon reçu"
+        verbose_name_plural = "bons reçus"
+        ordering = ["received_at", "pk"]
+        indexes = [
+            models.Index(fields=["status", "received_at"], name="intake_order_status_received"),
+        ]
+        constraints = [
+            # Un même e-mail relevé deux fois ne recrée rien (FR-006) ; une seule ligne sans
+            # fichier par e-mail (empreinte vide).
+            models.UniqueConstraint(
+                fields=["message_key", "sha256"],
+                condition=~Q(message_key=""),
+                name="intake_receivedorder_once_per_message",
+            ),
+            models.CheckConstraint(
+                condition=Q(source__in=Source.values),
+                name="intake_receivedorder_source_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=OrderStatus.values),
+                name="intake_receivedorder_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(reading__in=Reading.values),
+                name="intake_receivedorder_reading_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(problem="") | Q(problem__in=Problem.values),
+                name="intake_receivedorder_problem_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(status=OrderStatus.A_TRAITER) | Q(processed_at__isnull=False),
+                name="intake_receivedorder_processed_dated",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=OrderStatus.SANS_SUITE) | ~Q(dismiss_reason=""),
+                name="intake_receivedorder_dismiss_reason",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status__in=[OrderStatus.DEMANDE, OrderStatus.RATTACHE])
+                | Q(intervention__isnull=False),
+                name="intake_receivedorder_intervention_set",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.original_name or self.subject or f"Bon {self.pk}"
+
+    @property
+    def has_file(self) -> bool:
+        return bool(self.file)
+
+    @property
+    def is_pdf(self) -> bool:
+        return self.content_type == "application/pdf"
+
+    @property
+    def is_photo(self) -> bool:
+        return self.content_type.startswith("image/")
+
+    @property
+    def is_open(self) -> bool:
+        return self.status == OrderStatus.A_TRAITER
+
+    @property
+    def title(self) -> str:
+        """Nom de la ligne dans la liste et sur la fiche."""
+        if self.original_name:
+            return self.original_name
+        if self.subject:
+            return self.subject
+        return "E-mail sans objet" if self.source == Source.EMAIL else f"Bon {self.pk}"
+
+    @property
+    def tone(self) -> str:
+        """Couleur de la pastille d'état (système de design de la partie C1)."""
+        if self.status == OrderStatus.A_TRAITER:
+            return "warn"
+        return "off" if self.status == OrderStatus.SANS_SUITE else "ok"
+
+    @property
+    def proposed_address(self) -> str:
+        street = f"{self.proposed_street} {self.proposed_number}".strip()
+        place = f"{self.proposed_postal_code} {self.proposed_city}".strip()
+        return ", ".join(part for part in (street, place) if part)
+
+
+class SenderMemory(models.Model):
+    """Régie retenue pour une adresse d'expéditeur (FR-010, D-173)."""
+
+    address = models.CharField("adresse", max_length=254, unique=True)
+    requester = models.ForeignKey(
+        "directory.Requester",
+        verbose_name="régie",
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    # Adresse déjà utilisée pour deux régies différentes (adresse de transfert, par exemple) :
+    # elle ne propose plus rien.
+    ambiguous = models.BooleanField("ambiguë", default=False)
+    updated_at = models.DateTimeField("mis à jour le", auto_now=True)
+
+    class Meta:
+        verbose_name = "expéditeur retenu"
+        verbose_name_plural = "expéditeurs retenus"
+
+    def __str__(self) -> str:
+        return self.address
+
+
+class MailboxProblem(models.TextChoices):
+    AUTH = "auth", "Identifiant ou mot de passe refusé"
+    CONNECTION = "connection", "Serveur de la boîte injoignable"
+    CERTIFICATE = "certificate", "Certificat du serveur de la boîte refusé"
+    LIMIT = "limit", "Plus de 300 e-mails reçus aujourd'hui"
+    OTHER = "other", "Erreur inattendue"
+
+
+class MailboxState(models.Model):
+    """État de la relève : une seule ligne, écrite par la seule relève (intake/mailbox.py)."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    enabled = models.BooleanField("activée", default=False)
+    address = models.CharField("adresse relevée", max_length=254, blank=True)
+    # Numéros IMAP : entiers de 32 bits sans signe.
+    uidvalidity = models.BigIntegerField("UIDVALIDITY", null=True, blank=True)
+    last_uid = models.BigIntegerField("dernier UID relevé", default=0)
+    # E-mail en cours de lecture, noté avant sa lecture (e-mail qui fait échouer la relève, R4).
+    pending_uid = models.BigIntegerField("UID en cours", null=True, blank=True)
+    pending_tries = models.PositiveSmallIntegerField("essais sur cet e-mail", default=0)
+    last_run_at = models.DateTimeField("dernière relève", null=True, blank=True)
+    last_success_at = models.DateTimeField("dernière relève réussie", null=True, blank=True)
+    problem = models.CharField("panne", max_length=12, choices=MailboxProblem.choices, blank=True)
+    problem_since = models.DateTimeField("en panne depuis", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "état de la relève"
+        verbose_name_plural = "état de la relève"
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1), name="intake_mailboxstate_single_row"),
+            models.CheckConstraint(
+                condition=Q(problem="") | Q(problem__in=MailboxProblem.values),
+                name="intake_mailboxstate_problem_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.address or "Relève des bons"
+
+    def status(self, now) -> str:
+        """« pas activée », « en panne » (panne notée, ou aucune relève depuis 20 minutes),
+        sinon « active » (data-model.md)."""
+        if not self.enabled:
+            return MAILBOX_OFF
+        if self.problem or self.last_run_at is None or self.last_run_at < now - STALE:
+            return MAILBOX_DOWN
+        return MAILBOX_ACTIVE
+
+    def down_since(self, now):
+        """Début de la panne en cours : panne notée, sinon dernière relève (relève arrêtée)."""
+        if self.status(now) != MAILBOX_DOWN:
+            return None
+        return self.problem_since if self.problem else self.last_run_at
+
+
+MAILBOX_OFF, MAILBOX_ACTIVE, MAILBOX_DOWN = "off", "active", "down"
+# Relève attendue toutes les 5 minutes : au-delà de 20 minutes sans relève, elle est en panne.
+STALE = timedelta(minutes=20)

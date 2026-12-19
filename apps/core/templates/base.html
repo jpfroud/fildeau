@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
+  {# Icône d'onglet (T1, D-154) : la goutte de Fildeau, jamais le logo de l'entreprise (D-029). #}
+  <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
+  <link rel="icon" href="{% static 'core/icons/favicon.svg' %}" type="image/svg+xml">
   {# Écran d'accueil du téléphone (FR-050, D-041) : manifeste et icônes, sans service worker. #}
   <link rel="manifest" href="{% static 'core/manifest.webmanifest' %}">
   <link rel="apple-touch-icon" href="{% static 'core/icons/apple-touch-icon.png' %}">
@@ -17,37 +20,43 @@
     <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true}'>
     {% htmx_script %}
     <script src="{% static 'core/field.js' %}" defer></script>
+    <script src="{% static 'core/signature.js' %}" defer></script>
     <script src="{% static 'core/shell.js' %}" defer></script>
+    <script src="{% static 'notifications/bell.js' %}" defer></script>
+    <script src="{% static 'notifications/devices.js' %}" defer></script>
   {% endif %}
 </head>
 <body>
   <a class="skip" href="#contenu">Aller au contenu</a>
   {# Look « Noir Premium » (docs/design/look-noir-premium.md) : au bureau, menu latéral et barre du haut ; au téléphone, en-tête, menu en tiroir et onglets en bas. #}
   {# Classe sur ce conteneur, pas sur body : hx-boost ne remplace que le contenu de body (par exemple par la connexion, session expirée). #}
-  {% with current=request.resolver_match.view_name %}
+  {% with current=request.resolver_match.view_name %}{% nav_section as section %}
   <div class="page {% if user.is_authenticated %}signed-in{% else %}signed-out{% endif %}">
   {% if user.is_authenticated %}
     <header class="site-header">
       {# Téléphone : le menu s'ouvre en tiroir (popover, sans script) ; au bureau, il est toujours affiché. #}
       <button type="button" class="menu-button" popovertarget="site-nav" aria-label="Menu"><span class="menu-icon" aria-hidden="true"></span></button>
-      <a class="brand" href="{% url 'home' %}">{% if site_settings.logo %}<img class="brand-logo" src="{% url 'site_logo' %}?v={{ site_settings.logo_version }}" alt=""><span class="brand-name visually-hidden">{{ site_settings.company_name|default:"Fildeau" }}</span>{% else %}<span class="brand-mark" aria-hidden="true"></span><span class="brand-name">{{ site_settings.company_name|default:"Fildeau" }}</span>{% endif %}</a>
-      {# Ordre du menu final des maquettes (D-081) : seules les rubriques qui existent. #}
+      <a class="brand" href="{% url 'home' %}">{% if site_settings.logo_on_disk %}<img class="brand-logo" src="{% url 'site_logo' %}?v={{ site_settings.logo_version }}" alt=""><span class="brand-name visually-hidden">{{ site_settings.company_name|default:"Fildeau" }}</span>{% else %}<span class="brand-mark" aria-hidden="true"></span><span class="brand-name">{{ site_settings.company_name|default:"Fildeau" }}</span>{% endif %}</a>
+      {# Menu final de la maquette, dans son ordre (D-144) : chaque rubrique y est ; celles dont la fonction arrive plus tard ouvrent une page qui le dit. Les écrans de la V1 sont des onglets de « Bons régie / Demandes d'intervention » et d'« Interventions ». #}
       <nav id="site-nav" class="site-nav" aria-label="Navigation principale" popover>
         <button type="button" class="nav-close" popovertarget="site-nav" popovertargetaction="hide" aria-label="Fermer le menu"><span class="nav-close-icon" aria-hidden="true"></span></button>
-        <a class="nav-link i-home" href="{% url 'home' %}"{% if current == "home" %} aria-current="page"{% endif %}>{% if user.is_office %}Tableau de bord{% else %}Accueil{% endif %}</a>
         {% if user.is_office %}
-          <a class="nav-link i-clipboard" href="{% url 'interventions:list' %}"{% if current == "interventions:list" or current == "interventions:create" %} aria-current="page"{% endif %}>Demandes</a>
-          <a class="nav-link i-calendar-plus" href="{% url 'planning:to_plan' %}"{% if current == "planning:to_plan" %} aria-current="page"{% endif %}>À planifier{% if nav_to_plan %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_to_plan }}<span class="visually-hidden"> en attente)</span></span>{% endif %}</a>
-          <a class="nav-link i-calendar" href="{% url 'planning:month' %}"{% if current == "planning:month" or current == "planning:week" or current == "planning:day" or current == "planning:absences" %} aria-current="page"{% endif %}>Planning</a>
-          <a class="nav-link i-refresh" href="{% url 'billing:to_reschedule' %}"{% if current == "billing:to_reschedule" %} aria-current="page"{% endif %}>À reprogrammer</a>
-          <a class="nav-link i-receipt" href="{% url 'billing:to_invoice' %}"{% if current == "billing:to_invoice" %} aria-current="page"{% endif %}>À facturer</a>
-          <a class="nav-link i-chart" href="{% url 'billing:tracking' %}"{% if current == "billing:tracking" %} aria-current="page"{% endif %}>Suivi</a>
-        {% endif %}
-        {% if user.is_field_worker %}<a class="nav-link i-calendar-check" href="{% url 'field:planning' %}"{% if current == "field:planning" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
-        {% if user.is_office %}<a class="nav-link i-building" href="{% url 'directory:index' %}"{% if current == "directory:index" %} aria-current="page"{% endif %}>Répertoire</a>{% endif %}
-        {% if user.role == "direction" %}
-          <a class="nav-link i-users" href="{% url 'accounts:list' %}"{% if current == "accounts:list" %} aria-current="page"{% endif %}>Comptes</a>
-          <a class="nav-link i-gear" href="{% url 'site_settings' %}"{% if current == "site_settings" or current == "working_hours" %} aria-current="page"{% endif %}>Réglages</a>
+          <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Tableau de bord</a>
+          <a class="nav-link nav-link--two i-clipboard" href="{% url 'intake:inbox' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie / Demandes</span>{% if nav_orders %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_orders }}<span class="visually-hidden"> à traiter)</span></span>{% endif %}</a>
+          <a class="nav-link i-wrench" href="{% url 'billing:tracking' %}"{% if section == "interventions" %} aria-current="page"{% endif %}>Interventions</a>
+          <a class="nav-link i-helmet" href="{% url 'soon:chantiers' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
+          <a class="nav-link i-calendar" href="{% url 'planning:month' %}"{% if section == "planning" and current != "field:planning" and current != "field:week" %} aria-current="page"{% endif %}>Planning</a>
+          {% if user.is_field_worker %}<a class="nav-link i-calendar-check" href="{% url 'field:planning' %}"{% if current == "field:planning" or current == "field:week" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
+          <a class="nav-link i-users" href="{% url 'staff:list' %}"{% if section == "employees" %} aria-current="page"{% endif %}>Employés</a>
+          <a class="nav-link i-pin" href="{% url 'soon:geolocalisation' %}"{% if section == "geolocation" %} aria-current="page"{% endif %}>Géolocalisation</a>
+          <a class="nav-link i-chat" href="{% url 'soon:discussions' %}"{% if section == "discussions" %} aria-current="page"{% endif %}>Groupes de discussion</a>
+          <a class="nav-link i-chart" href="{% url 'soon:tableaux' %}"{% if section == "tables" %} aria-current="page"{% endif %}>Tableaux</a>
+          {% if user.role == "direction" %}<a class="nav-link i-gear" href="{% url 'site_settings' %}"{% if section == "settings" %} aria-current="page"{% endif %}>Paramètres</a>{% endif %}
+        {% else %}
+          <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Accueil</a>
+          {% if user.is_field_worker %}<a class="nav-link i-calendar" href="{% url 'field:planning' %}"{% if section == "planning" %} aria-current="page"{% endif %}>Planning</a>{% endif %}
+          <a class="nav-link i-helmet" href="{% url 'soon:chantiers' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
+          <a class="nav-link i-chat" href="{% url 'soon:discussions' %}"{% if section == "discussions" %} aria-current="page"{% endif %}>Groupes de discussion</a>
         {% endif %}
       </nav>
     </header>
@@ -58,17 +67,20 @@
   {% endif %}
   <div class="main-col">
     {% if user.is_authenticated %}
-      <div class="topbar">
-        {% if user.is_office %}
+      {# Région nommée : la recherche, la cloche et le compte sont dans un repère, lus comme un ensemble (axe, « region »). #}
+      <nav class="topbar" aria-label="Recherche, notifications et compte">
+        {# Une page qui a sa propre recherche en tête de liste la retire d'ici, comme la maquette « Employés » (D-140). #}
+        {% block top_search %}{% if user.is_office %}
           {# Recherche du « Suivi » (numéro, adresse, demandeur, contact, références), comme la barre de recherche des maquettes. #}
-          <form class="top-search i-search" role="search" method="get" action="{% url 'billing:tracking' %}">
+          <form class="top-search i-search" role="search" aria-label="Recherche des interventions" method="get" action="{% url 'billing:tracking' %}">
             <label class="visually-hidden" for="recherche-globale">Rechercher une intervention</label>
             {# Recherche dans tous les états, facturées comprises (le « Suivi » seul montre ce qui reste à traiter). #}
             <input type="hidden" name="etat" value="toutes">
-            <input type="search" id="recherche-globale" name="q" maxlength="100" placeholder="N°, adresse, demandeur…">
+            <input type="search" id="recherche-globale" name="q" maxlength="100" placeholder="Rechercher (n°, adresse…)">
           </form>
-          <a class="button new-request i-plus" href="{% url 'interventions:create' %}">Nouvelle demande</a>
-        {% endif %}
+        {% endif %}{% endblock %}
+        {# Cloche des maquettes (s1-13, s1-07 ; spec 004, FR-002) : point rouge avec le nombre de non lues (« 9+ »), lu par les lecteurs d'écran ; bell.js le relit toutes les 60 s quand la page est visible. #}
+        <a class="bell i-bell" href="{% url 'notifications:list' %}" data-bell="{% url 'notifications:bell' %}"><span class="visually-hidden">Notifications : </span><span class="visually-hidden bell-spoken">{{ nav_bell.spoken }}</span><span class="bell-dot"{% if not nav_bell.count %} hidden{% endif %} aria-hidden="true">{{ nav_bell.badge }}</span></a>
         {# Le compte : profil, mot de passe et déconnexion (D-083). #}
         <details class="account-menu">
           <summary class="account-chip">
@@ -86,7 +98,7 @@
             </form>
           </div>
         </details>
-      </div>
+      </nav>
     {% endif %}
     <main id="contenu" class="content">
       {% if messages %}
@@ -100,16 +112,17 @@
     </main>
   </div>
   {% if user.is_authenticated %}
-    {# Onglets du téléphone (maquettes M1 et M2) : seules les rubriques qui existent. #}
+    {# Onglets du téléphone : ceux des maquettes de la fiche et du rapport (s1-08, s1-09) pour le terrain, « Chantiers » compris (page « bientôt » jusqu'à F5) ; l'onglet allumé suit la rubrique, comme le menu : la fiche et ses saisies sont sous « Accueil » (D-145), « Mes congés » et le mot de passe sous « Profil » (lot F4). #}
     <nav class="tabbar" aria-label="Raccourcis">
-      <a class="tab i-home" href="{% url 'home' %}"{% if current == "home" %} aria-current="page"{% endif %}>Accueil</a>
+      <a class="tab i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Accueil</a>
       {% if user.is_office %}
         <a class="tab i-clipboard" href="{% url 'interventions:list' %}"{% if current == "interventions:list" or current == "interventions:create" %} aria-current="page"{% endif %}>Demandes</a>
         <a class="tab i-calendar" href="{% url 'planning:month' %}"{% if current == "planning:month" or current == "planning:week" or current == "planning:day" or current == "planning:absences" %} aria-current="page"{% endif %}>Planning</a>
       {% elif user.is_field_worker %}
-        <a class="tab i-calendar" href="{% url 'field:planning' %}"{% if current == "field:planning" %} aria-current="page"{% endif %}>Planning</a>
+        <a class="tab i-calendar" href="{% url 'field:planning' %}"{% if section == "planning" %} aria-current="page"{% endif %}>Planning</a>
+        <a class="tab i-helmet" href="{% url 'soon:chantiers' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
       {% endif %}
-      <a class="tab i-user" href="{% url 'accounts:profile' %}"{% if current == "accounts:profile" %} aria-current="page"{% endif %}>Profil</a>
+      <a class="tab i-user" href="{% url 'accounts:profile' %}"{% if section == "profile" %} aria-current="page"{% endif %}>Profil</a>
     </nav>
   {% endif %}
   </div>

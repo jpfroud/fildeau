@@ -3,8 +3,9 @@
 {% block content %}
   <p><a href="{% url 'interventions:detail' intervention.number %}">← Demande {{ intervention.number }}</a></p>
   <h1>{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} la demande {{ intervention.number }}</h1>
-  {% if intervention.status == "a_poursuivre" %}<p class="notice">À poursuivre : {{ intervention.continue_reason_display }}</p>{% endif %}
+  {% if intervention.status == "a_poursuivre" %}<p class="notice">À poursuivre : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</p>{% endif %}
   <p>{{ intervention.location.building }}<br><span class="hint">{{ intervention.location.place }}</span></p>
+  {% if intervention.subject %}<p class="detail-title">{{ intervention.subject }}</p>{% endif %}
   <p>{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{{ intervention.description|linebreaksbr }}</p>
   <form method="post" class="request-form" novalidate>
     {% csrf_token %}

@@ -1,0 +1,650 @@
+"""Écrans des employés, des congés et des jours fériés (lot F4, contracts/routes.md).
+
+Bureau (Direction et Bureau) : liste, fiches, congés et absences, en lecture pour le Bureau,
+qui ne voit que les employés actifs (404 sur la page d'un compte désactivé, revue R10).
+Direction : modifications, photo, décisions, réglages. Chaque employé : « Mes congés ».
+Les règles et le journal sont dans les services ; une erreur de saisie répond 200 avec le
+message sous son champ.
+"""
+
+from dataclasses import dataclass
+from datetime import date
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
+from django.db.models import Q
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from apps.core.policies import access_policy
+from apps.interventions import colors
+from apps.interventions.models import Absence, PlanningColor, WorkerColor
+
+from . import balance, holidays, leave, photos, presence, purge
+from .employees import FIELDS, employee_of, save_employee
+from .forms import (
+    ClosureForm,
+    EmployeeForm,
+    EntitlementForm,
+    HolidaySettingsForm,
+    LeaveForm,
+    PhotoForm,
+    RefuseForm,
+    RetentionForm,
+    year_from,
+)
+from .models import Closure, LeaveEntitlement, LeaveKind, LeaveRequest, LeaveStatus
+
+office = access_policy("office")
+direction_only = access_policy("direction")
+connected = access_policy("authenticated")
+
+User = get_user_model()
+# Absences montrées sur la page d'un employé : les plus récentes d'abord.
+ABSENCES_SHOWN = 100
+
+
+@dataclass(frozen=True)
+class Row:
+    """Une ligne de la liste « Employés » : compte, fiche, état du jour, photo."""
+
+    user: object
+    employee: object
+    state: presence.Presence
+
+    @property
+    def photo_url(self) -> str:
+        return photos.url(self.employee)
+
+    @property
+    def subtitle(self) -> str:
+        """Fonction, sinon le rôle (FR-002)."""
+        return self.employee.job_title or self.user.get_role_display()
+
+
+def _is_direction(request) -> bool:
+    return request.user.allows("direction")
+
+
+def _employee_user(request, pk):
+    """Compte d'une fiche ; le Bureau reçoit 404 pour un compte désactivé (revue R10)."""
+    user = get_object_or_404(User.objects.select_related("employee"), pk=pk)
+    if not user.is_active and not _is_direction(request):
+        raise Http404
+    return user
+
+
+def _today() -> date:
+    return timezone.localdate()
+
+
+# Liste et fiche ------------------------------------------------------------------------------
+
+
+@office
+@require_GET
+def employee_list(request):
+    """« Employés » (maquette s1-16) : recherche, ajout, une ligne par employé, tuiles."""
+    direction = _is_direction(request)
+    users = User.objects.select_related("employee").order_by(
+        "-is_active", "last_name", "first_name", "username"
+    )
+    # Le Bureau ne voit que les employés actifs (revue R2) ; la Direction voit tout le monde.
+    if not direction:
+        users = users.filter(is_active=True)
+    search = (request.GET.get("q") or "").strip()[:100]
+    for word in search.split():
+        found = (
+            Q(first_name__icontains=word)
+            | Q(last_name__icontains=word)
+            | Q(employee__job_title__icontains=word)
+        )
+        if direction:
+            found |= Q(username__icontains=word)
+        users = users.filter(found)
+    users = list(users)
+    states = presence.presences(users, _today())
+    # Rangées de la maquette (D-201) : identifiant, connexion et double authentification sont
+    # dans « Compte et accès ».
+    rows = [Row(user, employee_of(user), states[user.pk]) for user in users]
+    return render(
+        request,
+        "staff/employee_list.html",
+        {"rows": rows, "search": search, "direction": direction},
+    )
+
+
+@office
+@require_GET
+def employee_detail(request, pk):
+    """Fiche d'un employé (s1-14 en plus simple) : en-tête, une tuile par page, puis les cartes
+    « Congés / Vacances » et « Demandes en attente » de la colonne de droite de la maquette."""
+    user = _employee_user(request, pk)
+    employee = employee_of(user)
+    today = _today()
+    pending = LeaveRequest.objects.filter(employee=user, status=LeaveStatus.PENDING)
+    return render(
+        request,
+        "staff/employee_detail.html",
+        {
+            "person": user,
+            "employee": employee,
+            "photo_url": photos.url(employee),
+            "state": presence.presence(user, today),
+            "direction": _is_direction(request),
+            "balance": balance.balance(user.pk, today.year),
+            "pending_rows": _rows(pending.select_related("employee").order_by("start_date", "pk")),
+            "today": today,
+        },
+    )
+
+
+def _color_of(user) -> str:
+    return WorkerColor.objects.filter(worker=user).values_list("color", flat=True).first() or ""
+
+
+def _edit_page(request, user, *, form=None, photo_form=None, status=200):
+    employee = employee_of(user)
+    if form is None:
+        form = EmployeeForm(
+            initial={name: getattr(employee, name) for name in FIELDS},
+            field_worker=user.is_field_worker,
+            color=_color_of(user),
+        )
+    return render(
+        request,
+        "staff/employee_edit.html",
+        {
+            "person": user,
+            "employee": employee,
+            "photo_url": photos.url(employee),
+            "form": form,
+            "photo_form": photo_form or PhotoForm(),
+        },
+        status=status,
+    )
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def employee_edit(request, pk):
+    """Fiche et couleur de planning (Direction, FR-005)."""
+    user = get_object_or_404(User.objects.select_related("employee"), pk=pk)
+    if request.method == "GET":
+        return _edit_page(request, user)
+    color = _color_of(user)
+    form = EmployeeForm(request.POST, field_worker=user.is_field_worker, color=color)
+    if not form.is_valid():
+        return _edit_page(request, user, form=form)
+    changed = save_employee(user, form.cleaned_data, actor=request.user)
+    new_color = form.cleaned_data.get("color") or ""
+    if user.is_field_worker and new_color and new_color != color:
+        others = colors.choose_color(user, new_color, actor=request.user)
+        changed.append("color")
+        if others:
+            names = ", ".join(other.display_name for other in others)
+            label = PlanningColor(new_color).label
+            messages.warning(
+                request,
+                f"La couleur « {label} » est aussi celle de {names} : les initiales les "
+                "distinguent au planning.",
+            )
+    messages.success(request, "Fiche enregistrée." if changed else "Rien n'a changé.")
+    return redirect("staff:detail", pk=user.pk)
+
+
+@direction_only
+@require_POST
+def photo_set(request, pk):
+    """Photo avec l'accord de la personne (FR-006) : contrôlée, réduite, l'ancienne effacée."""
+    user = get_object_or_404(User.objects.select_related("employee"), pk=pk)
+    form = PhotoForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            reduced = photos.reduce(form.cleaned_data["photo"])
+        except ValidationError as error:
+            form.add_error("photo", error)
+        else:
+            photos.set_photo(user, reduced, actor=request.user)
+            messages.success(request, "Photo enregistrée.")
+            return redirect("staff:edit", pk=user.pk)
+    return _edit_page(request, user, photo_form=form)
+
+
+@direction_only
+@require_POST
+def photo_remove(request, pk):
+    user = get_object_or_404(User, pk=pk)
+    if photos.remove_photo(user, actor=request.user):
+        messages.success(request, "Photo retirée.")
+    else:
+        messages.info(request, "Cette fiche n'avait pas de photo.")
+    return redirect("staff:edit", pk=user.pk)
+
+
+@connected
+@require_GET
+def photo(request, pk):
+    """Photo d'une fiche : au bureau, ou à la personne elle-même ; sinon 404 (FR-006)."""
+    viewer = request.user
+    if viewer.pk != pk and not viewer.allows("office"):
+        raise Http404
+    user = get_object_or_404(User.objects.select_related("employee"), pk=pk)
+    if not user.is_active and not viewer.allows("direction"):
+        raise Http404
+    employee = employee_of(user)
+    if not employee.photo:
+        raise Http404
+    try:
+        handle = default_storage.open(employee.photo, "rb")
+    except FileNotFoundError:
+        raise Http404 from None
+    response = FileResponse(handle, content_type="image/jpeg", filename="photo.jpg")
+    response["Cache-Control"] = "private, max-age=3600"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+# Congés d'un employé ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LeaveRow:
+    leave: LeaveRequest
+    days: object
+
+    @property
+    def counts(self) -> bool:
+        return self.leave.kind == LeaveKind.VACANCES
+
+
+def _rows(requests) -> list[LeaveRow]:
+    """Demandes et leurs jours comptés (jours fermés lus une fois pour toute la liste)."""
+    requests = list(requests)
+    if not requests:
+        return []
+    closed = holidays.closed_days(
+        min(item.start_date for item in requests), max(item.end_date for item in requests)
+    )
+    return [
+        LeaveRow(
+            item, balance.counted_days(item.start_date, item.end_date, item.period, closed.days)
+        )
+        for item in requests
+    ]
+
+
+def _entitlement_form(user, year: int, data=None) -> EntitlementForm:
+    row = LeaveEntitlement.objects.filter(employee=user, year=year).first()
+    initial = {
+        "year": year,
+        "days": row.days if row else None,
+        "carryover": row.carryover if row else 0,
+    }
+    return EntitlementForm(data, initial=initial)
+
+
+def _employee_leave_page(request, user, year: int, *, form=None, status=200):
+    requests = (
+        LeaveRequest.objects.filter(employee=user)
+        .filter(
+            Q(status=LeaveStatus.PENDING) | Q(start_date__year__lte=year, end_date__year__gte=year)
+        )
+        .select_related("employee")
+        .order_by("-start_date", "-pk")
+    )
+    direction = _is_direction(request)
+    return render(
+        request,
+        "staff/employee_leave.html",
+        {
+            "person": user,
+            "year": year,
+            "balance": balance.balance(user.pk, year),
+            "rows": _rows(requests),
+            "direction": direction,
+            "entitlement_form": form or (_entitlement_form(user, year) if direction else None),
+            "today": _today(),
+        },
+        status=status,
+    )
+
+
+@office
+@require_GET
+def employee_leave(request, pk):
+    """Solde, demandes et congés d'un employé ; décisions et droit annuel pour la Direction."""
+    user = _employee_user(request, pk)
+    return _employee_leave_page(request, user, year_from(request.GET.get("annee")))
+
+
+@direction_only
+@require_POST
+def entitlement(request, pk):
+    """Droit annuel et report d'une année (FR-017), au journal."""
+    user = get_object_or_404(User, pk=pk)
+    form = EntitlementForm(request.POST)
+    if not form.is_valid():
+        year = year_from(request.POST.get("year"))
+        return _employee_leave_page(request, user, year, form=form)
+    data = form.cleaned_data
+    if leave.save_entitlement(
+        user, data["year"], data["days"], data["carryover"], actor=request.user
+    ):
+        messages.success(request, f"Droit annuel {data['year']} enregistré.")
+    else:
+        messages.info(request, "Rien n'a changé.")
+    return redirect(f"{reverse('staff:employee_leave', args=[user.pk])}?annee={data['year']}")
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def leave_add(request, pk):
+    """Saisie directe d'un congé accepté (FR-009) : absence au planning pour un intervenant."""
+    user = get_object_or_404(User, pk=pk)
+    form = LeaveForm(request.POST or None, own=False)
+    if request.method == "POST" and form.is_valid():
+        try:
+            outcome = leave.add_leave(user, form.cleaned_data, actor=request.user)
+        except ValidationError as error:
+            for message in error.messages:
+                form.add_error(None, message)
+        else:
+            messages.success(request, "Congé enregistré et accepté.")
+            for alert in outcome.alerts:
+                messages.warning(request, alert)
+            return redirect("staff:employee_leave", pk=user.pk)
+    return render(request, "staff/leave_add.html", {"person": user, "form": form})
+
+
+@office
+@require_GET
+def employee_absences(request, pk):
+    """Absences du planning de l'employé (lecture) ; elles se saisissent au planning."""
+    user = _employee_user(request, pk)
+    absences = Absence.objects.filter(worker=user, removed_at__isnull=True).order_by(
+        "-start_date", "-pk"
+    )[:ABSENCES_SHOWN]
+    return render(
+        request,
+        "staff/employee_absences.html",
+        {"person": user, "absences": absences, "today": _today()},
+    )
+
+
+# Congés / Vacances (bureau) ---------------------------------------------------------------------
+
+
+# Pages d'un employé où se prend une décision (champ caché « back » des formulaires).
+BACK_PAGES = {"employee": "staff:employee_leave", "detail": "staff:detail"}
+
+
+def _back(request, employee_id):
+    """Retour après une décision : la fiche ou la page des congés de l'employé, sinon
+    « Congés / Vacances »."""
+    page = BACK_PAGES.get(request.POST.get("back", ""))
+    if page and employee_id:
+        return redirect(page, pk=employee_id)
+    return redirect("staff:leave")
+
+
+def _employee_of_leave(leave_id) -> int | None:
+    return LeaveRequest.objects.filter(pk=leave_id).values_list("employee_id", flat=True).first()
+
+
+@office
+@require_GET
+def leave_overview(request):
+    """Demandes à décider, congés à venir et soldes de l'année (FR-009, D-187)."""
+    direction = _is_direction(request)
+    today = _today()
+    year = year_from(request.GET.get("annee"), today=today)
+    pending = leave.pending()
+    upcoming = leave.upcoming(today)
+    people = User.objects.filter(is_active=True).select_related("employee")
+    if not direction:
+        pending = pending.filter(employee__is_active=True)
+        upcoming = upcoming.filter(employee__is_active=True)
+    people = list(people.order_by("last_name", "first_name", "username"))
+    closed = balance.year_closed_days(year)
+    balances = balance.balances([person.pk for person in people], year, closed=closed)
+    return render(
+        request,
+        "staff/leave_overview.html",
+        {
+            "direction": direction,
+            "year": year,
+            "pending": _rows(pending),
+            "upcoming": _rows(upcoming),
+            "balances": [(person, balances[person.pk]) for person in people],
+            "holidays_known": closed.known,
+            "today": today,
+            "retention_form": RetentionForm(
+                initial={"retention_years": holidays.current_settings().retention_years}
+            )
+            if direction
+            else None,
+            "refuse_form": RefuseForm(),
+        },
+    )
+
+
+@direction_only
+@require_POST
+def leave_accept(request, leave_id):
+    employee_id = _employee_of_leave(leave_id)
+    if employee_id is None:
+        raise Http404
+    try:
+        outcome = leave.accept(leave_id, actor=request.user)
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+    else:
+        messages.success(request, "Demande acceptée.")
+        for alert in outcome.alerts:
+            messages.warning(request, alert)
+    return _back(request, employee_id)
+
+
+@direction_only
+@require_POST
+def leave_refuse(request, leave_id):
+    employee_id = _employee_of_leave(leave_id)
+    if employee_id is None:
+        raise Http404
+    form = RefuseForm(request.POST)
+    note = form.cleaned_data["note"] if form.is_valid() else ""
+    try:
+        leave.refuse(leave_id, actor=request.user, note=note)
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+    else:
+        messages.success(request, "Demande refusée.")
+    return _back(request, employee_id)
+
+
+@direction_only
+@require_POST
+def leave_withdraw(request, leave_id):
+    employee_id = _employee_of_leave(leave_id)
+    if employee_id is None:
+        raise Http404
+    try:
+        leave.withdraw(leave_id, actor=request.user)
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+    else:
+        messages.success(request, "Congé retiré : il a quitté le planning.")
+    return _back(request, employee_id)
+
+
+@direction_only
+@require_POST
+def retention(request):
+    """Durée de conservation des absences et des congés (FR-019)."""
+    form = RetentionForm(request.POST)
+    if form.is_valid():
+        if purge.save_retention(form.cleaned_data["retention_years"], actor=request.user):
+            messages.success(request, "Durée de conservation enregistrée.")
+        else:
+            messages.info(request, "Rien n'a changé.")
+    else:
+        messages.error(request, "Choisissez une durée de la liste.")
+    return redirect("staff:leave")
+
+
+# Mes congés -----------------------------------------------------------------------------------
+
+
+@connected
+@require_GET
+def my_leave(request):
+    """« Mes congés » : solde de l'année et demandes de la personne seule (FR-008)."""
+    year = year_from(request.GET.get("annee"))
+    requests = (
+        LeaveRequest.objects.filter(employee=request.user)
+        .filter(
+            Q(status=LeaveStatus.PENDING) | Q(start_date__year__lte=year, end_date__year__gte=year)
+        )
+        .order_by("-start_date", "-pk")
+    )
+    return render(
+        request,
+        "staff/my_leave.html",
+        {
+            "year": year,
+            "balance": balance.balance(request.user.pk, year),
+            "rows": _rows(requests),
+            "today": _today(),
+        },
+    )
+
+
+@connected
+@require_http_methods(["GET", "POST"])
+def my_leave_new(request):
+    """Nouvelle demande pour soi (FR-007) : en attente de la Direction."""
+    form = LeaveForm(request.POST or None, own=True)
+    if request.method == "POST" and form.is_valid():
+        try:
+            leave.request_leave(form.cleaned_data, actor=request.user)
+        except ValidationError as error:
+            for message in error.messages:
+                form.add_error(None, message)
+        else:
+            messages.success(request, "Demande envoyée : elle attend la décision de la Direction.")
+            return redirect("staff:my_leave")
+    return render(request, "staff/my_leave_new.html", {"form": form})
+
+
+@connected
+@require_POST
+def my_leave_cancel(request, leave_id):
+    """Annule sa demande en attente ; la demande d'un autre n'existe pas pour lui (404)."""
+    try:
+        leave.cancel(leave_id, actor=request.user)
+    except LeaveRequest.DoesNotExist:
+        raise Http404 from None
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+    else:
+        messages.success(request, "Demande annulée.")
+    return redirect("staff:my_leave")
+
+
+# Jours fériés et fermetures ----------------------------------------------------------------------
+
+
+def _holidays_page(request, *, form=None, closure_form=None, status=200):
+    staff_settings = holidays.current_settings()
+    year = year_from(request.GET.get("annee"))
+    worked = set(staff_settings.worked_holidays or ())
+    if form is None:
+        form = HolidaySettingsForm(
+            canton=staff_settings.canton,
+            year=year,
+            initial={
+                "canton": staff_settings.canton,
+                "observed": [
+                    holiday.code
+                    for holiday in holidays.canton_holidays(staff_settings.canton)
+                    if holiday.code not in worked
+                ],
+            },
+        )
+    return render(
+        request,
+        "staff/holidays.html",
+        {
+            "year": year,
+            "canton": staff_settings.canton,
+            "canton_name": holidays.CANTONS.get(staff_settings.canton, ("", ()))[0],
+            "form": form,
+            "closure_form": closure_form or ClosureForm(),
+            "closures": Closure.objects.filter(end_date__gte=date(year, 1, 1)).order_by(
+                "start_date", "pk"
+            ),
+        },
+        status=status,
+    )
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def holidays_settings(request):
+    """« Jours fériés et fermetures » (Paramètres, FR-013, FR-014)."""
+    if request.method == "GET":
+        return _holidays_page(request)
+    staff_settings = holidays.current_settings()
+    year = year_from(request.GET.get("annee"))
+    form = HolidaySettingsForm(request.POST, canton=staff_settings.canton, year=year)
+    if not form.is_valid():
+        return _holidays_page(request, form=form)
+    changed = holidays.save_settings(
+        canton=form.cleaned_data["canton"],
+        observed=form.cleaned_data["observed"],
+        actor=request.user,
+    )
+    if changed == "canton":
+        messages.success(request, "Canton enregistré : vérifiez la liste de ses jours fériés.")
+    elif changed:
+        messages.success(request, "Jours fériés enregistrés.")
+    else:
+        messages.info(request, "Rien n'a changé.")
+    return redirect(f"{reverse('staff:holidays')}?annee={year}")
+
+
+@direction_only
+@require_POST
+def closure_add(request):
+    form = ClosureForm(request.POST)
+    if not form.is_valid():
+        return _holidays_page(request, closure_form=form)
+    data = form.cleaned_data
+    holidays.add_closure(
+        start_date=data["start_date"],
+        end_date=data["end_date"],
+        label=" ".join(data["label"].split()),
+        actor=request.user,
+    )
+    messages.success(request, "Fermeture ajoutée : ces jours sont « Fermé » au planning.")
+    return redirect(f"{reverse('staff:holidays')}?annee={data['start_date'].year}")
+
+
+@direction_only
+@require_POST
+def closure_remove(request, closure_id):
+    if holidays.remove_closure(closure_id, actor=request.user):
+        messages.success(request, "Fermeture retirée.")
+    else:
+        messages.info(request, "Cette fermeture était déjà retirée.")
+    return redirect("staff:holidays")

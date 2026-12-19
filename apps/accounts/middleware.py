@@ -2,12 +2,21 @@ from datetime import UTC, datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.sessions.middleware import SessionMiddleware as DjangoSessionMiddleware
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
+from django_htmx.http import HttpResponseClientRedirect
+
+from . import sessions, two_factor
 
 LOGIN_AT_KEY = "fildeau_login_at"
 MAX_SESSION_AGE = timedelta(days=30)
 PASSWORD_CHANGE_ALLOWED_VIEWS = frozenset({"accounts:password_change", "accounts:logout"})
+TWO_FACTOR_ALLOWED_VIEWS = frozenset(
+    {"accounts:two_factor", "accounts:password_change", "accounts:logout"}
+)
 
 
 def _login_time(request) -> datetime | None:
@@ -18,6 +27,28 @@ def _login_time(request) -> datetime | None:
         return datetime.fromtimestamp(float(value), tz=UTC)
     except TypeError, ValueError, OverflowError:
         return None
+
+
+class SessionMiddleware(DjangoSessionMiddleware):
+    """Intergiciel de session de Django, sauf pour une requête passive (``sessions``, R17).
+
+    Une requête passive dont la session n'a pas changé n'est ni enregistrée ni renvoyée dans
+    le cookie : l'expiration reste celle de la dernière vraie page. Une session vidée (limite
+    de 30 jours, révocation, déconnexion) ou modifiée suit la règle de Django.
+    """
+
+    def process_response(self, request, response):
+        session = getattr(request, "session", None)
+        if session is not None and sessions.is_passive(request):
+            try:
+                unchanged = not session.modified and not session.is_empty()
+            except AttributeError:
+                unchanged = False
+            if unchanged:
+                if session.accessed:
+                    patch_vary_headers(response, ("Cookie",))
+                return response
+        return super().process_response(request, response)
 
 
 class SessionPolicyMiddleware:
@@ -63,3 +94,44 @@ class PasswordChangeRequiredMiddleware:
         if match is not None and match.view_name in PASSWORD_CHANGE_ALLOWED_VIEWS:
             return None
         return redirect("accounts:password_change")
+
+
+class TwoFactorPolicyMiddleware:
+    """Délai de la double authentification d'un compte du bureau (D-162, ``two_factor``).
+
+    Ne concerne que les sessions ouvertes par mot de passe pendant le délai (repère de
+    session) : rappel au plus une fois par jour, jamais dans une réponse partielle ; passé la
+    date limite et toujours sans application, seules l'activation, le changement de mot de
+    passe, la déconnexion et les pages publiques restent ouvertes.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return None
+        htmx = bool(getattr(request, "htmx", False))
+        # Ni dans une réponse partielle, ni pour une vue passive (pastille, R17) : le rappel
+        # écrirait dans la session, qui serait prolongée ; la page suivante le fait.
+        quiet = htmx or sessions.is_passive_view(view_func)
+        decision, deadline = two_factor.session_policy(
+            request, can_remind=request.method == "GET" and not quiet
+        )
+        if decision == "remind":
+            messages.warning(request, two_factor.reminder_text(deadline))
+            return None
+        if decision != "restrict":
+            return None
+        if getattr(view_func, "access_policy", None) == "public":
+            return None
+        match = request.resolver_match
+        if match is not None and match.view_name in TWO_FACTOR_ALLOWED_VIEWS:
+            return None
+        if htmx:
+            return HttpResponseClientRedirect(reverse("accounts:two_factor"))
+        return redirect("accounts:two_factor")

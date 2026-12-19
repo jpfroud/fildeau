@@ -23,14 +23,17 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé au 14.12.2026 : a8ff5f5 (PR 19, sans migration). Ses
-# dernières migrations sont venues avec 3af8fc4 (PR 18, planning par mois et par jour) : core
-# 0003_working_hours et interventions 0006_absences_colors.
+# Version en service sur le dev partagé au 18.12.2026 : 2651bc1 (PR 36, employés et congés),
+# relevée au début du lot F2 depuis le run 50387575381. Ses migrations les plus récentes :
+# accounts 0002_two_factor (PR 29), core 0004 et interventions 0007, intake 0001 (PR 33) et
+# staff 0001 (PR 36).
 LAST_DEPLOYED = [
-    ("accounts", "0001_initial"),
-    ("core", "0003_working_hours"),
+    ("accounts", "0002_two_factor"),
+    ("core", "0004_auditentry_object_index"),
     ("directory", "0001_initial"),
-    ("interventions", "0006_absences_colors"),
+    ("interventions", "0007_continue_access_photo"),
+    ("intake", "0001_initial"),
+    ("staff", "0001_initial"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"

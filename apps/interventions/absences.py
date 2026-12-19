@@ -1,10 +1,17 @@
 """Absences des intervenants (US3, FR-012 à FR-015, D-075).
 
-Ajout et retrait journalisés, jamais d'effacement ni de modification : une correction est un
-retrait suivi d'une nouvelle saisie. Les jours et le moment d'une absence suivent les règles
-des rendez-vous (``Absence.span()``, ``overlapping_days``, R6). Les alertes ne bloquent jamais.
+Ajout et retrait journalisés, jamais de modification : une correction est un retrait suivi
+d'une nouvelle saisie. Seul effacement : la conservation choisie par la Direction
+(``purge_ended_before``, D-186), jamais sans elle. Les jours et le moment d'une absence suivent
+les règles des rendez-vous (``Absence.span()``, ``overlapping_days``, R6). Les alertes ne
+bloquent jamais.
+
+Une absence née d'un congé accepté (lot F4) se retire par le congé : l'app des employés
+inscrit une garde (``register_removal_guard``) qui refuse le retrait direct, sans que ce module
+l'importe (tests/test_boundaries.py).
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -15,14 +22,26 @@ from django.utils import timezone
 
 from apps.core.audit import record
 
+from . import closures
 from .access import check_office
 from .appointments import SHORT, Appointment, long_date, overlapping_days
-from .models import Absence, Assignment
+from .models import Absence, AbsenceReason, Assignment
 from .planning import BUSY
 
 # Liste : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015).
 RECENT_DAYS = 30
 NOT_A_WORKER = "Choisissez un intervenant."
+
+# Garde de retrait : lève ValidationError (message pour la personne) pour refuser le retrait.
+RemovalGuard = Callable[[Absence], None]
+_removal_guards: list[RemovalGuard] = []
+
+
+def register_removal_guard(guard: RemovalGuard) -> RemovalGuard:
+    """Appelée au démarrage par l'app des employés (une seule fois par fonction)."""
+    if guard not in _removal_guards:
+        _removal_guards.append(guard)
+    return guard
 
 
 def describe(absence: Absence) -> str:
@@ -44,6 +63,31 @@ def in_force(start: date, end: date):
     return Absence.objects.filter(
         removed_at__isnull=True, start_date__lte=end, end_date__gte=start
     ).select_related("worker")
+
+
+def away_on(day: date) -> dict[int, str]:
+    """Motif de l'absence en vigueur ce jour, par intervenant (page « Employés », D-141). Deux
+    absences le même jour (matin et après-midi) : le congé l'emporte, sinon la première saisie."""
+    found: dict[int, str] = {}
+    absences = Absence.objects.filter(
+        removed_at__isnull=True, start_date__lte=day, end_date__gte=day
+    ).order_by("pk")
+    for worker_id, reason in absences.values_list("worker_id", "reason"):
+        if worker_id not in found or reason == AbsenceReason.CONGE:
+            found[worker_id] = reason
+    return found
+
+
+def away_at(day: date, minute: int) -> set[int]:
+    """Intervenants absents à cette minute de ce jour (proposition d'une urgence, spec 004,
+    FR-017) : le matin couvre le jour jusqu'à 12 h, l'après-midi à partir de 12 h, comme les
+    rendez-vous (``appointments.SLOT_MINUTES``) ; seul endroit qui le dit pour une heure."""
+    found: set[int] = set()
+    for absence in in_force(day, day):
+        first, last = absence.span().minutes()
+        if first <= minute < last:
+            found.add(absence.worker_id)
+    return found
 
 
 def recent(today: date):
@@ -130,12 +174,15 @@ def remove_absence(absence_id: int, *, actor) -> bool:
     """Marque l'absence retirée (qui, quand) ; faux si elle l'était déjà (rien n'est écrit).
 
     L'absence est relue sous verrou : deux retraits simultanés ne laissent qu'une ligne de
-    journal (R7). Absence.DoesNotExist si elle n'existe pas.
+    journal (R7). Absence.DoesNotExist si elle n'existe pas ; ValidationError si une garde
+    refuse (absence d'un congé accepté : elle se retire par le congé).
     """
     check_office(actor)
     absence = Absence.objects.select_for_update().get(pk=absence_id)
     if absence.is_removed:
         return False
+    for guard in _removal_guards:
+        guard(absence)
     absence.removed_at = timezone.now()
     absence.removed_by = actor
     absence.save(update_fields=["removed_at", "removed_by"])
@@ -149,17 +196,36 @@ def remove_absence(absence_id: int, *, actor) -> bool:
     return True
 
 
+def purge_ended_before(cutoff: date) -> int:
+    """Efface les absences (retirées ou non) dont le dernier jour est avant ``cutoff`` ; rend
+    leur nombre. Seulement pour la conservation choisie par la Direction (D-075, D-186) :
+    l'appelant tient sa propre transaction et note le nombre au journal."""
+    _, deleted = Absence.objects.filter(end_date__lt=cutoff).delete()
+    return deleted.get(Absence._meta.label, 0)
+
+
+def _closed_alerts(appointment) -> list[str]:
+    """Une alerte par jour fermé du rendez-vous (jour férié observé ou fermeture, lot F4)."""
+    closed = closures.closed_days(appointment.start_date, appointment.end_date)
+    return [
+        f"Attention : le {long_date(day)} est fermé ({name})."
+        for day, name in sorted(closed.days.items())
+        if appointment.start_date <= day <= appointment.end_date
+    ]
+
+
 def planning_alerts(intervention) -> list[str]:
-    """Après « Planifier » : une alerte par intervenant affecté absent au rendez-vous (R3)."""
+    """Après « Planifier » : une alerte par jour fermé du rendez-vous (lot F4), puis par
+    intervenant affecté absent au rendez-vous (R3). Aucune ne bloque."""
     appointment = Appointment.of(intervention)
     if not appointment:
         return []
+    alerts = _closed_alerts(appointment)
     absences = (
         in_force(appointment.start_date, appointment.end_date)
         .filter(worker__in=Assignment.objects.filter(intervention=intervention).values("worker"))
         .order_by("worker__last_name", "worker__first_name", "start_date", "pk")
     )
-    alerts = []
     for absence in absences:
         days = overlapping_days(appointment, absence.span())
         if days:

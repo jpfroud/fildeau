@@ -1,15 +1,15 @@
-# Architecture — à concevoir après le cadrage
+# Architecture
 
-Statut : aucune stack choisie. Un monolithe modulaire est un candidat par défaut, pas une décision. Pas de microservices ni multitenancy sans besoin démontré.
+Statut : rempli le 18.12.2026 par l'agent du lot F3, à partir du code, des tests de frontières et des ADR ; à compléter au fil des lots. Monolithe modulaire, sans microservices ni multitenancy (aucun besoin démontré). Le détail et les raisons sont dans les ADR ; ce document les relie.
 
-- Contexte système, acteurs, dépendances externes et frontières :
-- Choix de stack, versions LTS, justification et alternatives :
-- Domaines et responsabilités, frontières testables :
-- Diagramme des flux et dépendances :
-- Modèle de données, invariants, sources de vérité et migrations :
-- Authentification, autorisations et isolation :
-- API, contrats d'intégration, erreurs et compatibilité :
-- Stockage, sauvegarde, restauration et rétention :
-- Déploiement, réseau, capacité, observabilité :
-- Règles architecturales à automatiser (ArchUnit, dependency-cruiser, équivalent) :
-- Liens ADR et threat model :
+- Contexte système, acteurs, dépendances externes et frontières : une entreprise d'installation sanitaire ; Direction et Bureau (poste et téléphone), techniciens (téléphone) ; une seule entrée publique (Caddy, HTTPS). Dépendances externes : stockage objet hors du serveur (sauvegardes chiffrées), Healthchecks (signaux sortants), GitHub (CI, registre d'images, déploiement), depuis F3 la boîte e-mail des bons (IMAP sur TLS, en lecture seule). Acteurs et frontières détaillés : `docs/security/threat-model.md`.
+- Choix de stack, versions LTS, justification et alternatives : Django 5.2 (Python 3.14), PostgreSQL 18, gabarits serveur et HTMX (CSP stricte, aucun script en ligne), gunicorn, Docker Compose et Caddy sur un VPS (ADR-0001) ; rapport PDF par ReportLab (ADR-0003) ; lecture du texte des PDF reçus par pypdf dans un processus isolé (ADR-0006, D-170).
+- Domaines et responsabilités, frontières testables : applications Django en couches, `core` (socle : rubriques, envois, journal, réglages) ← `accounts` (comptes, rôles, double authentification) ← `directory` (répertoire : régies, immeubles, contacts) ← `interventions` (demandes, planning, terrain, photos, pièces jointes) ← `exports` (tableur, CSV, rapport PDF), et `intake` (bons reçus, F3) qui s'appuie sur `interventions` sans dépendre de `exports`. Une couche n'importe jamais une couche au-dessus d'elle ; le socle n'importe aucune application métier.
+- Diagramme des flux et dépendances : navigateur → Caddy → gunicorn (Django) → PostgreSQL et fichiers ; minuteurs systemd du serveur → conteneurs éphémères de la version en service (sauvegarde, test de restauration, purge de nuit, relève des bons toutes les 5 minutes) ; fichier reçu → contrôle sur le contenu → lecteur de PDF isolé et borné (ou chaîne des photos) → bon à traiter → demande (formulaire de la V1 prérempli).
+- Modèle de données, invariants, sources de vérité et migrations : modèles par application (`apps/*/models.py`) ; migrations additives, toujours compatibles avec la version encore en service (D-071, contrôlé en CI et à la répétition du déploiement ; sinon code 10). Bons reçus : `specs/009-bons-regie/data-model.md`.
+- Authentification, autorisations et isolation : session Django, limites de connexion (django-axes), double authentification pour la Direction et le Bureau (D-160 à D-169) ; droits contrôlés côté serveur par une politique déclarée sur chaque vue (`access_policy`) ; techniciens limités à leurs interventions, jamais de prix ni de facturation ; bons reçus réservés au bureau.
+- API, contrats d'intégration, erreurs et compatibilité : pages HTML et fragments HTMX, pas d'API publique ; contrats des routes dans `specs/*/contracts/routes.md`, commandes du serveur dans `specs/001-v1-intervention-complete/contracts/ops.md` (codes de sortie).
+- Stockage, sauvegarde, restauration et rétention : base et fichiers en montages de l'hôte ; fichiers servis seulement par des vues qui vérifient les droits ; sauvegarde restic vérifiée chaque nuit et avant chaque déploiement, copie hors du serveur, restauration testée chaque dimanche (ADR-0002) ; purge de nuit (sessions, traces de connexion, bons classés sans suite après 90 jours).
+- Déploiement, réseau, capacité, observabilité : image immuable désignée par son digest, attestation de provenance ; déploiement et retour arrière sans interruption (ADR-0004), fusion et mise en ligne automatiques (ADR-0005) ; surveillance par Healthchecks et motifs d'alerte (runbook).
+- Règles architecturales à automatiser : `tests/test_boundaries.py` (couches des applications), `tests/test_access_inventory.py` (politique d'accès sur chaque vue), contrôle des migrations compatibles en CI.
+- Liens ADR et threat model : `docs/adr/` (0001 à 0006), `docs/security/threat-model.md`, `docs/security/controls.md`, `docs/operations/runbook.md`.

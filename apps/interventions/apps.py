@@ -8,7 +8,8 @@ class InterventionsConfig(AppConfig):
     verbose_name = "Interventions"
 
     def ready(self):
-        # Le répertoire affiche l'historique des demandes sans dépendre de cette app.
+        # Le répertoire affiche l'historique des demandes sans dépendre de cette app. L'état du
+        # jour de la page « Employés » est calculé par l'app des employés (lot F4, revue R1).
         from apps.directory import history
 
         from .history import place_history

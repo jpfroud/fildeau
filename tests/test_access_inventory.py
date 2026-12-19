@@ -8,7 +8,17 @@ from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from apps.core.policies import POLICIES, access_policy
 
-EXPECTED_PUBLIC = {"accounts:login", "healthz"}
+# Le code de la double authentification (T2) : publiques, elles n'ouvrent rien sans connexion
+# en attente valable (tests/accounts/test_two_factor_login.py). Le service worker des
+# notifications (spec 004, D-213) : un fichier fixe, sans donnée, que le navigateur recharge
+# lui-même, sans cookie de session (tests/notifications/test_views.py).
+EXPECTED_PUBLIC = {
+    "accounts:login",
+    "accounts:login_code",
+    "accounts:login_recovery",
+    "healthz",
+    "notifications:service_worker",
+}
 
 
 def _patterns(resolver=None, namespace=None):
@@ -58,16 +68,17 @@ def test_anonymous_visitor_is_sent_to_login(name):
     pattern = dict(ROUTES)[name]
     kwargs = {name: _sample(conv) for name, conv in pattern.pattern.converters.items()}
     url = reverse(name, kwargs=kwargs)
-    for method in ("get", "post"):
+    for method in ("get", "head", "post"):  # HEAD comme GET depuis T1 (D-152)
         response = getattr(Client(), method)(url)
         assert response.status_code == 302, (name, method)
         assert response.url.startswith("/connexion/?next="), (name, method)
 
 
 def test_mixed_policy_only_opens_files():
-    """« office_or_field » sert seulement à ouvrir une pièce jointe ; le filtre par objet décide."""
+    """« office_or_field » sert seulement à ouvrir une pièce jointe ou la vignette d'une photo
+    (D-147) ; le filtre par objet décide."""
     mixed = {name for name, p in ROUTES if p.callback.access_policy == "office_or_field"}
-    assert mixed == {"attachments:serve"}
+    assert mixed == {"attachments:serve", "attachments:thumb"}
 
 
 def test_unknown_policy_is_rejected():

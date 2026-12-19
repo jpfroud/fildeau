@@ -7,14 +7,17 @@ sans mise en cache et avec le type reconnu à l'envoi (jamais deviné par le nav
 """
 
 from django.contrib import messages
-from django.http import FileResponse, Http404
+from django.core.cache import caches
+from django.core.exceptions import ValidationError
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
 
-from . import attachments, services
+from . import attachments, photos, services
 from .forms import LaterWorkOrderForm
+from .models import AttachmentKind
 from .views import detail_page, visible_intervention, with_attachments
 
 office = access_policy("office")
@@ -63,6 +66,48 @@ def serve(request, pk):
     response["Cache-Control"] = "no-store"
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+@access_policy("office_or_field")
+@require_GET
+def thumb(request, pk):
+    """Vignette d'une photo du terrain (D-147) : mêmes droits que le fichier lui-même. Faite
+    une fois par le serveur puis gardée en mémoire ; la clé porte l'empreinte du fichier."""
+    attachment = _attachment(request, pk)
+    if attachment.is_removed or not attachment.has_thumbnail:
+        raise Http404
+    cache = caches["vignettes"]
+    key = f"vignette:{attachment.pk}:{attachment.sha256}"
+    content = cache.get(key)
+    if content is None:
+        try:
+            content = photos.thumbnail(attachment.file)
+        except photos.ThumbnailError:
+            raise Http404 from None
+        cache.set(key, content)
+    response = HttpResponse(content, content_type=photos.JPEG)
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@office
+@require_POST
+def label(request, pk):
+    """Étiquette d'une photo au bureau (F1, FR-023) : à tout statut ; une autre pièce : 404."""
+    attachment = _attachment(request, pk)
+    if attachment.is_removed or attachment.kind != AttachmentKind.PHOTO:
+        raise Http404
+    wanted = request.POST.get("label", "")
+    try:
+        changed = attachments.set_label(attachment, wanted, actor=request.user)
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    else:
+        if changed:
+            text = attachments.LABELS[wanted]
+            messages.success(request, f"« {attachment.original_name} » : étiquette « {text} ».")
+    return _back_to(attachment)
 
 
 @office

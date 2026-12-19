@@ -4601,6 +4601,11 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .search-count { color: var(--muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
 .search-group .row-list { margin-bottom: 0; }
 .search-group .row-card-title, .search-group .row-name .hint { overflow-wrap: anywhere; }
+/* Rangées de la hauteur de s1-16 (53 px, comme la rubrique « Documents ») : le détail colle au
+   titre ; une rangée s'allonge seulement si le titre ou le détail passe sur deux lignes. */
+.search-group .row-list { gap: 0.35rem; }
+.search-group a.row-card { min-height: 3.3rem; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+.search-group .row-name .hint { margin: 0; }
 .search-empty { color: var(--muted); }
 /* Pastille neutre « n à planifier » (lot F8, D-282) : un nombre à traiter, pas une alerte. */
 .nav-badge--neutral {
@@ -4613,7 +4618,6 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
    la nature dans le rond de la photo, pastille de visibilité, chevron) et fiche en cartes C2
    (s1-08). Le rouge du PDF et le bleu de la photo viennent du bloc « Documents récents » de
    s1-13 (R11). */
-.doc-list-bar { flex-wrap: wrap; }
 /* Rubrique « Documents » au téléphone : cibles de 44 px (FR-025) pour les onglets, la recherche
    et « Effacer » (40 px dans la barre de la liste de référence, réglée pour le bureau). */
 @media (max-width: 63.99rem) {
@@ -4691,6 +4695,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
 .doc-head h1 { overflow-wrap: anywhere; }
 .doc-card .job-title { flex-wrap: wrap; }
+.doc-card .job-title h2 { min-width: 0; overflow-wrap: anywhere; }
 .doc-card .job-title .status { margin-left: auto; }
 /* Bloc « Documents » des fiches : écarté comme l'historique des demandes, sans en prendre le nom. */
 .doc-box { margin-top: 2rem; }

@@ -150,6 +150,17 @@ def test_a_trapped_label_stays_text_on_the_page(office, bureau):
     assert "&lt;img src=x onerror=alert(1)&gt;" in page
 
 
+def test_the_page_is_titled_by_the_nature_and_the_card_by_the_name(office, bureau):
+    """Comme la fiche s1-08 (« Dépannage » en titre, le sujet dans la grande carte)."""
+    document = factories.document(
+        bureau, name="essai.mp4", content=videos.mp4(), content_type="video/mp4"
+    )
+    page = office.get(reverse("documents:detail", args=[document.pk])).content.decode()
+    assert "<h1>Vidéo</h1>" in page
+    assert '<h2 id="doc-title">essai.mp4</h2>' in page
+    assert "<title>essai.mp4" in page
+
+
 def test_the_office_page_shows_its_gestures_and_the_worker_page_does_not(
     office, field, bureau, mine
 ):

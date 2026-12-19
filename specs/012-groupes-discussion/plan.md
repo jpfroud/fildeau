@@ -94,7 +94,7 @@ Cet ordre garantit qu'une ligne de la cloche n'est jamais marquée lue pour un m
 ### Non-lus (D-237)
 
 - `Membership.last_read_id` : à l'ajout, le dernier message du groupe (l'historique est visible mais pas « non lu », FR-002b) ; à l'ouverture et au rafraîchissement actif, le plus grand de l'actuel et du dernier message montré (`seen`) ; à l'envoi, le sien ; il ne recule jamais.
-- Non-lus d'un groupe : messages d'identifiant plus grand, ni à soi, ni lignes d'information, ni retirés. Une requête groupée pour la liste ; une requête de comptage (groupes actifs) pour la pastille du menu et de la tuile, par le processeur de contexte paresseux `chat.context_processors.shell` (`nav_chat`, compte connecté seulement), affichée « 99+ » au-delà de 99.
+- Non-lus d'un groupe : messages d'identifiant plus grand, ni à soi, ni lignes d'information, ni retirés. Une requête groupée pour la liste ; pour la pastille du menu et de la tuile, le comptage des groupes actifs (`chat.access.menu_unread`, mis en forme par `menu_badge`) est lu avec celui de la cloche, en une seule requête, par le processeur de contexte paresseux de la cloche (`notifications.context_processors.bell` : `nav_bell` et `nav_chat`, compte connecté seulement ; `notifications.services.shell_counts`), affiché « 99+ » au-delà de 99. Mise en œuvre (19.12.2026) : un processeur `chat.context_processors` à part ajoutait une requête et faisait passer l'écran du terrain à 17 requêtes pour un budget de 16 (D-042) ; le budget n'a pas été changé.
 
 ### Notifications (D-235, `apps/notifications/chat.py`)
 
@@ -154,26 +154,30 @@ apps/chat/
 ├── unread.py                # non-lus par groupe, total du menu
 ├── text.py                  # liens dans le texte (échappé, http(s) seulement)
 ├── notify.py                # point d'appel (D-231)
-├── context_processors.py    # nav_chat (pastille du menu et de la tuile)
+├── display.py               # auteur, initiales, jours, lignes d'information, aperçu
+├── templatetags/chat.py     # filtres des gabarits (initiales, heures, liens)
 ├── forms.py
 ├── urls.py
 ├── views.py                 # liste, tous, création, membres, archivage
 ├── views_conversation.py    # conversation, rafraîchissement, précédents, envoi, présence, retrait, fichiers
 ├── migrations/0001_initial.py
 ├── static/chat/chat.js
-└── templates/chat/          # list.html, all.html, create.html, conversation.html,
-                             # _messages.html, _message.html, members.html
+└── templates/chat/          # list.html, _group_row.html, all.html, create.html,
+                             # conversation.html, _messages.html, _message.html, members.html
 apps/notifications/
 ├── models.py                # Kind.CHAT_MESSAGE, Kind.CHAT_ADDED, TO_CHAT, chat_group, count, contrainte
-├── services.py              # notify(chat_group=…), notify_chat_message, mark_chat_read, link, rows
+├── services.py              # notify(chat_group=…), notify_chat_message, mark_chat_read, link, rows,
+│                            # shell_counts (cloche et pastille des groupes en une lecture)
+├── context_processors.py    # bell : nav_bell et nav_chat
 ├── chat.py                  # auditeurs inscrits dans chat.notify
 ├── push.py                  # étiquette propre à chaque message regroupé
 ├── apps.py                  # inscription
 └── migrations/0002_chat.py
 apps/core/sections.py, apps/core/templates/base.html, apps/core/static/core/site.css,
 apps/interventions/templates/interventions/_home_quick.html, config/settings.py, config/urls.py
-tests/chat/                  # test_models, test_services, test_access, test_views, test_poll,
-                             # test_unread, test_presence (seen, away), test_text, test_files,
+tests/chat/                  # test_models, test_services, test_access, test_notify, test_send,
+                             # test_poll, test_conversation, test_unread, test_presence (seen,
+                             # away), test_retract, test_archive, test_text, test_files,
                              # test_concurrency, test_performance
 tests/notifications/test_chat.py, tests/e2e/test_chat.py, tests/test_boundaries.py
 ```

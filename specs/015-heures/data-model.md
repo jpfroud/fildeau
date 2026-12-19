@@ -2,7 +2,7 @@
 
 Tous les comptes sont des `accounts.User`. Clés étrangères en `PROTECT`, sauf mention. Rien ne s'efface (B-77) : retraits doux et lignes gardées. Chaque geste va au journal (`core.audit.record`) dans la même transaction.
 
-## Champs ajoutés à `interventions` (migration `0009`)
+## Champs ajoutés à `interventions` (migration `0010`, après `0009_kind_due_date` du lot F14)
 
 ### `Intervention.counted_minutes`
 

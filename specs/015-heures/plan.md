@@ -30,7 +30,7 @@ Aucune tâche ni aucun minuteur du serveur : rien à faire sur le serveur pour c
 
 **Storage**: PostgreSQL 18. Quatre migrations, toutes compatibles avec la version en service (D-071 ; contrôle partagé `apps/core/migration_safety.py`) :
 
-- `interventions/0009` : deux champs, l'un facultatif, l'autre avec `db_default`, et deux contraintes de contrôle ;
+- `interventions/0010` (après `0009_kind_due_date` du lot F14, fusionné avant) : deux champs, l'un facultatif, l'autre avec `db_default`, et deux contraintes de contrôle ;
 - `staff/0002` : création d'une table ;
 - `timesheets/0001_initial` : créations ;
 - `notifications/0005` : choix du type et contrainte refaite, comme `0004`. La branche du lot F14 porte déjà `0005_maintenance.py` : si elle fusionne avant, la nôtre devient `0006`, régénérée par `makemigrations` sur le modèle fusionné (les types des deux lots), jamais renommée à la main (revue technique, constat 1.4).
@@ -160,7 +160,7 @@ Le compteur de l'accueil reçoit son adresse de son fournisseur, sans nommer la 
 - « Arrêter sans enregistrer » : chaque intervenant affecté (`field:stop`, depuis la page « Terminer ») et le bureau (`interventions:timer_stop`, depuis la fiche) remettent le démarrage à zéro sans heures, avec sa référence ; au journal (`assignment.stop`). Un démarrage qui ne tourne plus : information, rien ne change.
 - « Fin de l'intervention » au terrain et « Terminée » ou « Annulée » au bureau effacent tous les démarrages, comme avant le lot (`fieldwork._clear_starts`) : le chronomètre commun s'arrête sans heures, après l'avertissement ; un « Terminer » resté ouvert est ensuite refusé (FR-023 ; revue technique, constat 1.5).
 
-**Durée comptée et marque**, migration `interventions/0009` :
+**Durée comptée et marque**, migration `interventions/0010` :
 
 - `Intervention.counted_minutes` : facultatif, de 5 à 5995 par 5 ;
 - `TimeEntry.outside_hours` : faux par défaut en base, permis seulement pour une durée sans heures.
@@ -315,7 +315,7 @@ apps/timesheets/
 ├── forms.py, views.py, views_mine.py, views_export.py, urls.py
 ├── management/commands/seed_demo_hours.py
 └── templates/timesheets/…
-apps/interventions/timekeeping.py, schedules.py, counted.py (nouveaux) ; models.py, migrations/0009_…, fieldwork.py, corrections.py, forms_field.py, forms (heures du bureau), views_field.py, views.py, views_billing.py, views_planning.py, agenda.py, availability.py ; gabarits de l'accueil, du terrain, des heures et de la fiche du bureau, de « À facturer » et du planning du jour
+apps/interventions/timekeeping.py, schedules.py, counted.py (nouveaux) ; models.py, migrations/0010_…, fieldwork.py, corrections.py, forms_field.py, forms (heures du bureau), views_field.py, views.py, views_billing.py, views_planning.py, agenda.py, availability.py ; gabarits de l'accueil, du terrain, des heures et de la fiche du bureau, de « À facturer » et du planning du jour
 apps/staff/models.py (WorkSchedule), migrations/0002_…, schedules.py, hours.py (nouveaux), presence.py, forms.py, views.py, urls.py, apps.py ; gabarits de la liste, de la fiche et des jours de travail
 apps/worksites/hours.py (nouveau), sheets.py, views.py, templates/worksites/_office_panel.html
 apps/notifications/models.py, migrations/0005_…, services.py, hours.py (nouveau), apps.py
@@ -354,7 +354,7 @@ Aucune étape du serveur, donc aucune note de relais d'étape serveur. La PR por
 | App `timesheets` et quatre registres | les heures lisent les interventions, les employés et les chantiers ; ces couches ne peuvent pas l'importer | tout mettre dans `staff` : il devrait lire `worksites`, son voisin interdit ; tout calculer dans `interventions` : il devrait lire les jours fériés, l'entrée et les jours de travail de `staff` |
 | Relevé JSON d'une semaine validée | une semaine validée ne change plus, même si une absence ou un jour férié change après (FR-016) | recalculer toujours : la semaine validée bougerait ; stocker chaque journée : une table de plus, lue et écrite entière avec la semaine |
 | Table `WorkSchedule` dans `staff` | temps partiels et planning (suite de 002) | le taux d'activité : il ne dit pas quels jours |
-| Migration `interventions/0009` | durée comptée et marque d'une durée (D-262, D-260) | une table à part : une jointure de plus pour chaque calcul des heures et de « À facturer » |
+| Migration `interventions/0010` | durée comptée et marque d'une durée (D-262, D-260) | une table à part : une jointure de plus pour chaque calcul des heures et de « À facturer » |
 
 ## Revue technique GStack (plan-eng-review, 19.12.2026)
 

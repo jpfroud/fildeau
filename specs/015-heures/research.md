@@ -164,7 +164,7 @@ Absences, congés, jours fériés, fermetures, horaires et jours de travail ne l
 
 ## R5. Durée comptée, heures facturables, marque d'une durée (D-262, D-267)
 
-**Décision** : migration `interventions/0009`.
+**Décision** : migration `interventions/0010` (après `0009_kind_due_date` du lot F14).
 
 - `Intervention.counted_minutes` : `PositiveIntegerField`, facultatif. Contrôle : vide, ou de 5 à 5995 par 5.
 - `TimeEntry.outside_hours` : `BooleanField(default=False, db_default=False)`. Contrôle : faux, ou une durée sans heures.

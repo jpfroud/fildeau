@@ -17,7 +17,7 @@
 
   <section class="job-card" aria-labelledby="objet">
     <div class="job-title">
-      <span class="icon-box i-wrench" aria-hidden="true"></span>
+      <span class="icon-box {% if intervention.is_maintenance %}icon-box--maintenance i-refresh{% else %}i-wrench{% endif %}" aria-hidden="true"></span>
       <h2 id="objet">{{ intervention.title|default:intervention.location.place }}</h2>
       {% if intervention.is_urgent %}<span class="badge urgent">Urgent</span>{% endif %}
     </div>

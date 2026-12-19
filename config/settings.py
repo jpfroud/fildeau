@@ -80,6 +80,9 @@ INSTALLED_APPS = [
     "apps.timesheets",
     # Groupes de discussion (spec 012) : au-dessus d'interventions, sous les notifications.
     "apps.chat",
+    # Entretiens périodiques (spec 014) : au-dessus d'interventions et de directory, sous les
+    # notifications.
+    "apps.maintenance",
     # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
     "apps.notifications",
     "django.contrib.auth",

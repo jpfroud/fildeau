@@ -1,0 +1,12 @@
+{# Encadré « Entretien périodique » de la fiche du bureau d'une demande d'entretien (spec 014, FR-017, D-259) : l'entretien, son échéance, le lien vers l'entretien. Jamais sur la fiche du technicien. #}
+{% with rule=box.context.rule occurrence=box.context.occurrence %}
+  <section class="card rule-box" aria-labelledby="entretien-periodique">
+    <div class="card-head">
+      <h2 id="entretien-periodique" class="card-title">Entretien périodique</h2>
+      <span class="job-kind job-kind--maintenance"><span>Entretien</span></span>
+    </div>
+    <p><strong>{{ rule.subject }}</strong></p>
+    <p>Échéance le {{ occurrence.due_date|date:"d.m.Y" }}.</p>
+    <div class="actions"><a class="button secondary" href="{% url 'maintenance:detail' rule.pk %}">Voir l'entretien</a></div>
+  </section>
+{% endwith %}

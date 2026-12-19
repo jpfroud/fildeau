@@ -19,7 +19,11 @@ groupes (CHAT_LINKS). Heures (lot F6, spec 015) : timesheets s'appuie sur interv
 et worksites, qui le lisent par leurs registres sans l'importer (D-265) ; des exports, il ne lit
 que les fonctions pures du tableur (EXPORT_DOORS, revue technique R2) ; les notifications le
 lisent par son point d'appel (TIMESHEET_DOORS) ; les tuiles « Heures » des employés, le profil
-et les rubriques nomment ses routes (TIMESHEET_LINKS). Rien d'autre.
+et les rubriques nomment ses routes (TIMESHEET_LINKS). Entretiens périodiques (spec 014) :
+``maintenance`` s'appuie sur interventions et directory, sous notifications, sans lien avec
+staff, exports, intake, chat, worksites ni timesheets ; aucune app du dessous ne l'importe, les
+notifications ne lisent que son point d'appel (MAINTENANCE_DOORS) et seul l'onglet de la
+rubrique « Demandes » nomme ses routes (MAINTENANCE_LINKS). Rien d'autre.
 """
 
 import ast
@@ -39,6 +43,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
         "apps.timesheets",
@@ -50,6 +55,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
         "apps.timesheets",
@@ -60,6 +66,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
         "apps.timesheets",
@@ -74,6 +81,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
         "apps.timesheets",
@@ -86,6 +94,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
         "apps.timesheets",
@@ -96,6 +105,7 @@ FORBIDDEN = {
     "exports": (
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
         "apps.timesheets",
@@ -106,6 +116,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.staff",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
         "apps.timesheets",
@@ -118,6 +129,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
         "apps.timesheets",
     ),
@@ -127,6 +139,7 @@ FORBIDDEN = {
         "apps.staff",
         "apps.exports",
         "apps.intake",
+        "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
         "apps.timesheets",
@@ -134,7 +147,19 @@ FORBIDDEN = {
     # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
     # demandes de correction partent par apps/timesheets/notify.py, sans nommer qui écoute.
     # Des exports, il ne lit que le tableur (EXPORT_DOORS, test ci-dessous).
-    "timesheets": ("apps.intake", "apps.chat", "apps.notifications"),
+    "timesheets": ("apps.intake", "apps.chat", "apps.maintenance", "apps.notifications"),
+    # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
+    # le service de la V1) ; ses événements partent par apps/maintenance/notify.py, sans nommer
+    # qui écoute ; il s'inscrit dans les registres du planning et de la fiche d'un lieu.
+    "maintenance": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.timesheets",
+    ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
     # NOTIFICATION_LINKS nomment ses routes.
@@ -153,6 +178,9 @@ TIMESHEET_DOORS = ("apps.timesheets.notify",)
 # La seule porte des exports pour les heures (lot F6, revue technique R2) : les fonctions pures
 # du tableur et du CSV. Ni les vues, ni le rapport, ni le PDF des exports.
 EXPORT_DOORS = ("apps.exports.spreadsheet",)
+# La porte des entretiens pour les notifications (spec 014, research.md R8) : l'inscription des
+# auditeurs. Ni les modèles, ni le passage, ni les vues des entretiens.
+MAINTENANCE_DOORS = ("apps.maintenance.notify",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -235,6 +263,10 @@ CHAT_LINKS = {
     "interventions/templates/interventions/_home_quick.html": ["chat:groups"],
 }
 
+# Liens des autres apps vers les entretiens (spec 014) : l'onglet « Entretiens » de la rubrique
+# « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
+MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
+
 
 def _imports(path: Path):
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -308,6 +340,12 @@ def test_lower_apps_name_only_these_chat_routes():
     assert _named(lower, r"chat:\w+") == CHAT_LINKS
 
 
+def test_other_apps_name_only_these_maintenance_routes():
+    """Aucune app du dessous n'importe ``maintenance`` ; seul l'onglet nomme ses routes."""
+    others = sorted(set(FORBIDDEN) - {"maintenance", "notifications"})
+    assert _named(others, r"maintenance:\w+") == MAINTENANCE_LINKS
+
+
 def _modules(path: Path, package: str):
     """Modules de ``package`` importés par ce fichier, ``from apps.chat import notify`` compris."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -344,6 +382,14 @@ def test_notifications_read_the_received_orders_only_through_their_door():
     assert {name for _, name in found} <= set(INTAKE_DOORS), found
     # Le test ne passe pas à vide : l'auditeur des bons est bien inscrit par cette porte.
     assert ("notifications/apps.py", "apps.intake.notify") in found
+
+
+def test_notifications_read_the_maintenance_only_through_its_door():
+    """Les notifications ne lisent des entretiens que leur point d'appel (research.md R8)."""
+    found = _read_by_notifications("apps.maintenance")
+    assert {name for _, name in found} <= set(MAINTENANCE_DOORS), found
+    # Le test ne passe pas à vide : les auditeurs des entretiens sont bien inscrits par cette porte.
+    assert ("notifications/maintenance.py", "apps.maintenance.notify") in found
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

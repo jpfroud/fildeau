@@ -2301,7 +2301,8 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 /* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : la rue seule. */
 .bar { container-type: inline-size; }
 @container (max-width: 13rem) {
-  .bar-kind { display: none; }
+  /* Caché à l'écran seulement : la nature reste lue par les lecteurs d'écran (lot F14). */
+  .bar-kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
@@ -4629,4 +4630,72 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 }
 @media (forced-colors: active) {
   .ts-cell, .ts-day, .ts-totals > div, .ts-month-figures > div, .ts-strip-day { border: 1px solid CanvasText; }
+}
+
+/* ---------------------------------------------------------------------------------------- */
+/* Entretiens périodiques (lot F14, spec 014, D-256)                                          */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Pastille « Entretien » de la famille « Dépannage » (bleu, clé) et « Chantier » (vert,
+   casque) : même forme, violet et flèches de la répétition ; le mot est toujours écrit, jamais
+   la couleur seule (FR-019). Texte clair sur fond sombre : contraste au-dessus de 4,5:1. */
+.job-kind--maintenance::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d4bcff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 12a8.5 8.5 0 1 1-2.5-6l2.5 2.5'/%3E%3Cpath d='M20.5 3.5v5h-5'/%3E%3C/svg%3E"), linear-gradient(180deg, #3b1f70, #26124b);
+  box-shadow: inset 0 0 0 1px rgba(186, 148, 255, 0.7);
+}
+.job-kind--maintenance span { color: #f3ecff; background: rgba(84, 46, 156, 0.62); border-color: rgba(186, 148, 255, 0.68); }
+/* Carte du téléphone (s1-07) : liseré violet, comme le vert de « Chantier » ; une urgence
+   garde son rouge. */
+.field-list > li.job.is-maintenance { border-left-color: #a77bff; box-shadow: var(--card-shadow), -3px 0 12px rgba(150, 90, 255, 0.35); }
+.field-list > li.job.is-maintenance:hover { border-left-color: #a77bff; }
+/* « À planifier » : la pastille et « Échéance le … » passent sur deux lignes quand la place
+   manque (1024 px), sans élargir la colonne du numéro ni couper « Planifier ». */
+table.row-table td.number .hint.due-hint { white-space: normal; }
+.due-hint .due-date { white-space: nowrap; }
+/* Titre de la fiche d'une demande : la pastille à distance du numéro. */
+h1 > .job-kind--maintenance { margin-left: 0.6rem; vertical-align: middle; }
+/* Tuile de la fiche du téléphone (s1-08) : flèches de la répétition sur fond violet. */
+.icon-box--maintenance { color: #e6d8ff; background: linear-gradient(180deg, #3b1f70, #26124b); border-color: #a77bff; box-shadow: 0 0 12px rgba(150, 90, 255, 0.45), inset 0 0 10px rgba(186, 148, 255, 0.2); }
+/* Barre du planning et du tableau de bord : tube violet, même dessin que les barres bleues. */
+.bar--maintenance {
+  background: linear-gradient(180deg, #8a52f2 0%, #6834c8 22%, #3d1b84 50%, #5c2cb0 78%, #7d47e2 100%);
+  border-color: #b48cff;
+  box-shadow: 0 0 8px rgba(150, 90, 255, 0.65), inset 0 0 6px rgba(200, 170, 255, 0.35);
+}
+.bar--maintenance:hover { border-color: #d8c4ff; box-shadow: 0 0 14px rgba(150, 90, 255, 0.85), inset 0 0 6px rgba(200, 170, 255, 0.35); }
+/* Rangées de la liste au style « Employés » (s1-16) : pastille d'icône, objet, lieu, rythme et
+   prochaine échéance sur deux lignes, état assez large pour « Demande en retard ». */
+.rule-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content; padding-right: 3rem; }
+.rule-row .person-name { gap: 0.05rem; }
+.rule-icon { color: #9fe6ff; }
+.rule-icon::before { width: 1.45rem; height: 1.45rem; }
+.rule-states { flex-wrap: wrap; max-width: 100%; margin: 0.25rem 0 1rem; }
+.rule-block .card-head { flex-wrap: wrap; }
+/* Choix du lieu : les immeubles trouvés, puis leurs lieux connus en liens. */
+.place-list { display: grid; gap: 0.75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.place-building { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
+a.suggestion { display: flex; align-items: center; min-height: 44px; padding: 0.4rem 0.9rem; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+a.suggestion:hover { background: var(--accent-soft); }
+a.suggestion:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* Aperçu du rythme pendant la saisie, et échéances de la fiche. */
+.rule-preview { margin-top: 0.5rem; padding: 0.75rem 0.9rem; background: rgba(8, 24, 36, 0.75); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.rule-preview p { margin: 0 0 0.35rem; }
+.preview-steps, .rule-steps { margin: 0; padding-left: 1.4rem; }
+.preview-steps li, .rule-steps li { margin: 0.2rem 0; font-variant-numeric: tabular-nums; }
+.rule-requests, .rule-journal { margin: 0; padding-left: 1.2rem; }
+.rule-requests li, .rule-journal li { margin: 0.3rem 0; overflow-wrap: anywhere; }
+/* Un mot long (objet, lieu, demandeur, description) passe à la ligne, jamais de défilement de
+   côté à 320 px (E2E du lot, pire cas des mots longs) : titre de la fiche de l'entretien, et
+   définitions de toutes les fiches (celle de la demande les montrait aussi trop larges). */
+h1.rule-heading { overflow-wrap: anywhere; }
+dl.details dd { min-width: 0; overflow-wrap: anywhere; }
+.rule-box .card-head { flex-wrap: wrap; }
+@media (max-width: 48rem) {
+  .rule-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
+  /* Au téléphone, l'objet, le lieu et la prochaine échéance passent à la ligne au lieu d'être
+     coupés : la date reste lisible (planche f14-13). */
+  .rule-row .person-title, .rule-row .person-role { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (forced-colors: active) {
+  .job-kind--maintenance span, .bar--maintenance { border: 1px solid CanvasText; }
 }

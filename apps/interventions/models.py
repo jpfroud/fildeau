@@ -25,6 +25,14 @@ class Priority(models.TextChoices):
     URGENT = "urgent", "Urgente"
 
 
+class Kind(models.TextChoices):
+    """Nature d'une demande (F14, research.md R5) : un dépannage, sauf une demande créée par un
+    entretien périodique (``apps.maintenance``)."""
+
+    DEPANNAGE = "depannage", "Dépannage"
+    ENTRETIEN = "entretien", "Entretien"
+
+
 class Status(models.TextChoices):
     """Tous les états sont déclarés dès L1 ; les transitions arrivent avec leurs livraisons."""
 
@@ -136,6 +144,16 @@ class Intervention(models.Model):
     status = models.CharField(
         "statut", max_length=20, choices=Status.choices, default=Status.A_PLANIFIER
     )
+    # Nature et échéance (F14) : « depannage » posé aussi dans la base, pour la version d'avant
+    # qui insère des demandes sans connaître la colonne (D-071) ; échéance d'un entretien.
+    kind = models.CharField(
+        "nature",
+        max_length=12,
+        choices=Kind.choices,
+        default=Kind.DEPANNAGE,
+        db_default=Kind.DEPANNAGE.value,
+    )
+    due_date = models.DateField("échéance", null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="créée par",
@@ -234,6 +252,10 @@ class Intervention(models.Model):
             models.CheckConstraint(
                 condition=Q(status__in=Status.values),
                 name="interventions_intervention_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=Kind.values),
+                name="interventions_intervention_kind_valid",
             ),
             models.CheckConstraint(
                 condition=Q(onsite_contact_role__in=["", *ContactRole.values]),
@@ -346,9 +368,15 @@ class Intervention(models.Model):
             return "À réaliser"
         return self.field_status_display
 
-    # Nature : toutes sont des dépannages jusqu'aux chantiers (F5) ; pastille des cartes et
-    # titre de la fiche du téléphone (D-146), début des barres du planning (D-137).
-    kind_label = "Dépannage"
+    @property
+    def kind_label(self) -> str:
+        """Nature : pastille des cartes et titre de la fiche du téléphone (D-146), début des
+        barres du planning (D-137) ; « Dépannage », ou « Entretien » (F14)."""
+        return self.get_kind_display()
+
+    @property
+    def is_maintenance(self) -> bool:
+        return self.kind == Kind.ENTRETIEN
 
     @property
     def bill_to(self) -> Requester:

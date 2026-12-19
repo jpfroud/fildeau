@@ -596,6 +596,8 @@ ACTIONS = {
     "urgence.withdrawn": "Proposition d'urgence retirée",
     "urgence.replaced": "Urgence remplacée par un nouvel envoi",
     "urgence.closed": "Urgence fermée",
+    # Entretiens périodiques (lot F14, D-253) : écrit par le passage quotidien, lu ici.
+    "intervention.maintenance": "Créée par l'entretien périodique",
 }
 FIELDS = {
     "status": "Statut",
@@ -611,6 +613,7 @@ FIELDS = {
     "visit": "Passage",
     "label": "Étiquette",
     "urgent": "Urgence",
+    "due_date": "Échéance",
     **{
         name: str(Intervention._meta.get_field(name).verbose_name).capitalize()
         for name in services.EDITABLE

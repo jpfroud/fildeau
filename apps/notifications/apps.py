@@ -6,7 +6,7 @@ class NotificationsConfig(AppConfig):
 
     Les apps du dessous ignorent celle-ci : elle s'inscrit au démarrage dans leurs registres
     (planning, états et encadrés des urgences, congés ; D-214 ; groupes de discussion, D-231 ;
-    bons reçus, D-239), comme ``staff`` pour les absences.
+    bons reçus, D-239 ; entretiens périodiques, D-254), comme ``staff`` pour les absences.
     """
 
     default_auto_field = "django.db.models.BigAutoField"
@@ -18,7 +18,7 @@ class NotificationsConfig(AppConfig):
         from apps.interventions import extensions
         from apps.staff import notify
 
-        from . import boxes, chat, intake, leave, planning, signals, urgent  # noqa: F401
+        from . import boxes, chat, intake, leave, maintenance, planning, signals, urgent  # noqa: F401
 
         extensions.register_planning_listener(planning.on_planning_changed)
         extensions.register_urgent_states(urgent.states)
@@ -28,6 +28,8 @@ class NotificationsConfig(AppConfig):
         chat.register()
         # Bons reçus (spec 009, D-239) : le bureau est prévenu de chaque réception.
         received.register(intake.on_orders_received)
+        # Entretiens périodiques (spec 014, D-254) : une notification par passage et par type.
+        maintenance.register()
 
     def purge_expired(self) -> str:
         """Crochet de la purge de nuit (D-177) : notifications de plus de 90 jours (FR-008) et

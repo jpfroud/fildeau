@@ -5,7 +5,7 @@ Vérification locale avec des données fictives seulement, jamais sur le dev par
 1. **Base et migrations.** Sur une base locale jetable :
    - `uv run python manage.py migrate` ;
    - `uv run python manage.py makemigrations --check --dry-run` ne trouve rien ;
-   - `uv run pytest tests/test_migration_safety.py tests/test_data_intact.py` passe. Les migrations `interventions/0009`, `staff/0002`, `timesheets/0001` et `notifications/0005` (ou `0006`, revue technique constat 1.4) sont compatibles avec la version en service.
+   - `uv run pytest tests/test_migration_safety.py tests/test_data_intact.py` passe. Les migrations `interventions/0010`, `staff/0002`, `timesheets/0001` et `notifications/0006` (régénérées après celles du lot F14, revue technique constat 1.4) sont compatibles avec la version en service.
 2. **Données fictives.** `seed_demo`, `seed_demo_planning`, `seed_demo_staff`, `seed_demo_worksites`, puis `seed_demo_hours` (research.md R11). Relancée, la commande ne duplique rien ; sur une base protégée, elle refuse.
 3. **Semaine fictive** (SC-001). Bureau → `/heures/?semaine=<lundi de la semaine fictive>` : le technicien de démonstration a 8 h, 8 h, 11 h, « Congé », « Férié · … », total 27 h, en plus 3 h.
    - Sa fiche `/heures/<id>/` montre les interventions du mardi et du mercredi.

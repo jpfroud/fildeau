@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load shell %}
+{% block title %}Entretiens{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <h1 class="page-title i-refresh">Entretiens</h1>
+  {# Entretiens périodiques (spec 014, D-256) : onglet de la rubrique « Bons régie / Demandes », #}
+  {# « Nouvel entretien » en tête ; filtre par état en contrôle segmenté ; une rangée par #}
+  {# entretien au style de la liste « Employés » (s1-16), triée par prochaine échéance (FR-014). #}
+  <div class="list-bar">
+    {% section_tabs %}
+    <a class="button i-plus" href="{% url 'maintenance:create' %}">Nouvel entretien</a>
+  </div>
+  <nav class="segmented rule-states" aria-label="État des entretiens">
+    {% for key, label, count, selected in filters %}<a href="{% url 'maintenance:list' %}{% if key != 'actifs' %}?etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+  </nav>
+  {% if rows %}
+    {% if state == "actifs" %}<p class="hint">Les prochaines échéances d'abord. La demande de chaque échéance arrive dans « À planifier » le jour indiqué.</p>{% endif %}
+    <ul class="staff-list rule-list">
+      {% for row in rows %}<li>{% include "maintenance/_row.html" %}</li>{% endfor %}
+    </ul>
+  {% elif state == "actifs" %}
+    <p>Aucun entretien. Ajoutez-en un ici, ou depuis la fiche d'un lieu du répertoire.</p>
+  {% elif state == "suspendus" %}
+    <p>Aucun entretien suspendu.</p>
+  {% else %}
+    <p>Aucun entretien arrêté.</p>
+  {% endif %}
+{% endblock %}

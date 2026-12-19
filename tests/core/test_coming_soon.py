@@ -81,6 +81,8 @@ class _Match:
         ("interventions:list", "requests"),
         ("interventions:create", "requests"),
         ("planning:to_plan", "requests"),
+        ("maintenance:list", "requests"),
+        ("maintenance:detail", "requests"),
         ("directory:index", "requests"),
         ("billing:tracking", "interventions"),
         ("billing:to_invoice", "interventions"),

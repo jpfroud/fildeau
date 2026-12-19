@@ -426,6 +426,8 @@ def test_timer_runs_the_pass_every_minute_under_deploy():
     assert "SyslogIdentifier=fildeau" in unit
     bootstrap = text("server", "bootstrap.sh")
     assert "fildeau-intake.timer fildeau-notifications.timer" in bootstrap
+    # Lot F14 : le passage des entretiens est activé avec les autres minuteurs (R8).
+    assert "fildeau-notifications.timer fildeau-recurring.timer" in bootstrap
     # Étape files refusée avant toute copie si Docker Compose ne sait pas lire un env_file
     # facultatif (compose.yaml, R16).
     check = bootstrap.index("compose_supports_optional_env_file \\")

@@ -4510,6 +4510,18 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   box-shadow: inset 0 0 0 1px rgba(186, 148, 255, 0.7);
 }
 .job-kind--maintenance span { color: #f3ecff; background: rgba(84, 46, 156, 0.62); border-color: rgba(186, 148, 255, 0.68); }
+/* Carte du téléphone (s1-07) : liseré violet, comme le vert de « Chantier » ; une urgence
+   garde son rouge. */
+.field-list > li.job.is-maintenance { border-left-color: #a77bff; box-shadow: var(--card-shadow), -3px 0 12px rgba(150, 90, 255, 0.35); }
+.field-list > li.job.is-maintenance:hover { border-left-color: #a77bff; }
+/* « À planifier » : la pastille et « Échéance le … » passent sur deux lignes quand la place
+   manque (1024 px), sans élargir la colonne du numéro ni couper « Planifier ». */
+table.row-table td.number .hint.due-hint { white-space: normal; }
+.due-hint .due-date { white-space: nowrap; }
+/* Titre de la fiche d'une demande : la pastille à distance du numéro. */
+h1 > .job-kind--maintenance { margin-left: 0.6rem; vertical-align: middle; }
+/* Tuile de la fiche du téléphone (s1-08) : flèches de la répétition sur fond violet. */
+.icon-box--maintenance { color: #e6d8ff; background: linear-gradient(180deg, #3b1f70, #26124b); border-color: #a77bff; box-shadow: 0 0 12px rgba(150, 90, 255, 0.45), inset 0 0 10px rgba(186, 148, 255, 0.2); }
 /* Barre du planning et du tableau de bord : tube violet, même dessin que les barres bleues. */
 .bar--maintenance {
   background: linear-gradient(180deg, #8a52f2 0%, #6834c8 22%, #3d1b84 50%, #5c2cb0 78%, #7d47e2 100%);
@@ -4546,6 +4558,9 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .rule-box .card-head { flex-wrap: wrap; }
 @media (max-width: 48rem) {
   .rule-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
+  /* Au téléphone, l'objet, le lieu et la prochaine échéance passent à la ligne au lieu d'être
+     coupés : la date reste lisible (planche f14-13). */
+  .rule-row .person-title, .rule-row .person-role { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (forced-colors: active) {
   .job-kind--maintenance span, .bar--maintenance { border: 1px solid CanvasText; }

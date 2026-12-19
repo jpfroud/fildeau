@@ -75,8 +75,13 @@ def test_the_phone_home_shows_the_pill_and_no_price(login_client, technicien, ma
     home = technician.get(reverse("home")).content.decode()
     assert PILL in home
     assert '<span class="job-kind"><span>Dépannage</span></span>' in home
+    # Liseré violet de la carte, comme le vert de « Chantier » ; le dépannage garde le sien.
+    assert home.count('<li class="job is-maintenance') == 1
     detail = technician.get(reverse("field:detail", args=[maintenance.number])).content.decode()
     assert '<h1><span aria-hidden="true">Entretien</span>' in detail
+    assert 'class="icon-box icon-box--maintenance i-refresh"' in detail
+    other = technician.get(reverse("field:detail", args=[repair.number])).content.decode()
+    assert 'class="icon-box i-wrench"' in other and "icon-box--maintenance" not in other
     for page in (home, detail):
         content = page[page.index("<main") :]
         pages.assert_absent(content, ("chf", "factur", "prix"), ignore_case=True)
@@ -86,7 +91,10 @@ def test_to_plan_shows_the_pill_and_the_due_date(login_client, bureau, rule):
     occurrence = factories.occurrence(rule, datetime.date(2027, 8, 31))
     repair = factories.intervention(bureau)
     page = login_client(bureau).get(reverse("planning:to_plan")).content.decode()
-    assert f"{PILL} Échéance le 31.08.2027" in page
+    # La pastille et la date passent sur deux lignes quand la place manque (1024 px) : la date
+    # reste d'un seul tenant.
+    assert f'{PILL} <span class="due-date">Échéance le 31.08.2027</span>' in page
+    assert '<span class="hint due-hint">' in page
     assert occurrence.intervention.number in page and repair.number in page
     assert page.count("job-kind--maintenance") == 1
 

@@ -1,4 +1,4 @@
-{# Un jour (FR-009) : son type, sa journée de base, ses interventions et heures supplémentaires notées, son total et son surplus. #}
+{# Un jour (FR-009) : son type, sa journée de base, ses interventions et heures supplémentaires notées, son total et son surplus ; dans « Mes heures », « Demander une correction » pour ce jour. #}
 <li id="{{ day.anchor }}" class="ts-day{% if day.today %} is-today{% endif %}">
   <div class="ts-day-head">
     <h3 class="ts-day-name">{{ day.name }}{% if day.today %}<span class="hint"> · aujourd'hui</span>{% endif %}</h3>
@@ -13,4 +13,5 @@
   {% endif %}
   {% if day.count.outside %}<p class="hint ts-day-line">Dont {{ day.outside_text }} hors des heures de travail</p>{% endif %}
   {% if day.count.surplus %}<p class="ts-surplus">Au-delà de 16 h : {{ day.surplus_text }}, non compté</p>{% endif %}
+  {% if request_url and not day.future %}<p class="ts-day-line"><a class="ts-day-request" href="{{ request_url }}?jour={{ day.day|date:'Y-m-d' }}">Demander une correction<span class="visually-hidden"> pour {{ day.name }}</span></a></p>{% endif %}
 </li>

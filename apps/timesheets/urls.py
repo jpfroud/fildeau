@@ -18,7 +18,15 @@ urlpatterns = [
         views.overtime_remove,
         name="overtime_remove",
     ),
+    path("heures/demandes/", views.requests, name="requests"),
+    path("heures/demandes/<int:pk>/repondre/", views.request_answer, name="request_answer"),
     path("profil/heures/", views_mine.mine, name="mine"),
+    path("profil/heures/correction/", views_mine.my_request_new, name="my_request_new"),
+    path(
+        "profil/heures/correction/<int:pk>/retirer/",
+        views_mine.my_request_withdraw,
+        name="my_request_withdraw",
+    ),
     path("profil/heures/supplementaires/", views_mine.my_overtime_add, name="my_overtime_add"),
     path(
         "profil/heures/supplementaires/<int:pk>/retirer/",

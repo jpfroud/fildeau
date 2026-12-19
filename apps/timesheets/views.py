@@ -11,6 +11,8 @@ from datetime import date, timedelta
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Case, IntegerField, Value, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -22,9 +24,9 @@ from apps.interventions import agenda, planning
 from apps.staff import photos
 from apps.staff.models import Employee
 
-from . import days, overtime, pages, weeks
-from .forms import OvertimeForm
-from .models import Overtime
+from . import corrections, days, overtime, pages, weeks
+from .forms import AnswerForm, OvertimeForm
+from .models import CorrectionRequest, Overtime, RequestStatus
 
 # Liens qui règlent un refus (US2, scénario 8) : horaires et canton dans « Réglages ».
 REFUSAL_LINKS = {
@@ -117,6 +119,7 @@ def week(request):
             ],
             "common": [refusal_view(refusal) for refusal in found.common],
             "can_validate": request.user.allows("direction") and not found.common,
+            "waiting": CorrectionRequest.objects.filter(status=RequestStatus.PENDING).count(),
         },
     )
 
@@ -294,3 +297,69 @@ def overtime_remove(request, pk):
     entry = get_object_or_404(Overtime, pk=pk)
     removed_message(request, lambda: overtime.remove(entry.pk, actor=request.user))
     return redirect(_week_url("timesheets:person", planning.monday_of(entry.day), entry.worker_id))
+
+
+# Demandes de correction (US5, FR-028, FR-029) -----------------------------------------------
+
+REQUESTS_PER_PAGE = 50
+
+
+def _request_week_url(item) -> str:
+    return _week_url("timesheets:person", planning.monday_of(item.day), item.worker_id)
+
+
+@access_policy("office")
+@require_GET
+def requests(request):
+    """Les demandes de correction : en attente d'abord, puis traitées et retirées (50 par
+    page). Le Bureau les lit ; seule la Direction y répond."""
+    found = (
+        CorrectionRequest.objects.select_related("worker", "answered_by")
+        .annotate(
+            waiting=Case(
+                When(status=RequestStatus.PENDING, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        .order_by("waiting", "-created_at", "-pk")
+    )
+    page = Paginator(found, REQUESTS_PER_PAGE).get_page(request.GET.get("page"))
+    direction = request.user.allows("direction")
+    rows = [
+        pages.request_row(
+            item,
+            week_url=_request_week_url(item),
+            answer_url=reverse("timesheets:request_answer", args=[item.pk]) if direction else "",
+        )
+        for item in page
+    ]
+    context = {
+        "page": page,
+        "rows": rows,
+        "waiting": CorrectionRequest.objects.filter(status=RequestStatus.PENDING).count(),
+    }
+    return render(request, "timesheets/requests.html", context)
+
+
+@access_policy("direction")
+@require_http_methods(["GET", "POST"])
+def request_answer(request, pk):
+    """La Direction répond à une demande en attente, ce qui la traite et notifie la personne."""
+    item = get_object_or_404(
+        CorrectionRequest.objects.select_related("worker", "answered_by"), pk=pk
+    )
+    if not item.is_pending:
+        messages.info(request, corrections.GONE)
+        return redirect("timesheets:requests")
+    form = AnswerForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            corrections.answer(item.pk, actor=request.user, text=form.cleaned_data["answer"])
+        except ValidationError as error:
+            messages.info(request, " ".join(error.messages))
+        else:
+            messages.success(request, f"Réponse envoyée à {item.worker.display_name}.")
+        return redirect("timesheets:requests")
+    context = {"form": form, "row": pages.request_row(item, week_url=_request_week_url(item))}
+    return render(request, "timesheets/answer_form.html", context)

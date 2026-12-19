@@ -11,7 +11,7 @@
   {% if row.differs or row.pending or refusal or can_validate and row.to_validate %}
     <div class="ts-row-foot">
       {% if row.differs %}<p class="hint ts-differs">Écart avec le calcul du moment : {{ row.differs|join:", " }}.</p>{% endif %}
-      {% if row.pending %}<p class="hint">{{ row.pending }} demande{{ row.pending|pluralize }} de correction en attente.</p>{% endif %}
+      {% if row.pending %}<p class="hint"><a href="{% url 'timesheets:requests' %}">{{ row.pending }} demande{{ row.pending|pluralize }} de correction en attente<span class="visually-hidden"> de {{ row.person.display_name }}</span></a></p>{% endif %}
       {% if refusal %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
       {% if can_validate and row.to_validate %}
         <form method="post" action="{% url 'timesheets:validate' row.person.pk %}">

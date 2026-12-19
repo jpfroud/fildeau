@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Répondre à {{ row.person }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Réponse de la Direction (US5, FR-029) : la demande passe à « Traitée » et la personne est notifiée ; la correction elle-même se fait dans ses heures (semaine rouverte si elle est validée). #}
+  <div class="page-head">
+    <a class="back" href="{% url 'timesheets:requests' %}"><span class="visually-hidden">Retour aux demandes</span></a>
+    <h1 class="page-title i-send">Répondre à {{ row.person }}</h1>
+  </div>
+  <section class="card ts-requests">
+    <ul class="ts-request-list">{% include "timesheets/_request.html" with show_person=False %}</ul>
+  </section>
+  <section class="card ts-answer-form">
+    <form method="post" action="{% url 'timesheets:request_answer' row.pk %}" class="request-form" novalidate>
+      {% csrf_token %}
+      {% if form.errors %}<div class="errors" role="alert"><p>Rien n'est envoyé : corrigez les éléments signalés.</p></div>{% endif %}
+      <div class="field{% if form.answer.errors %} has-error{% endif %}">{{ form.answer.as_field_group }}</div>
+      <p class="hint">Corrigez d'abord ses heures si besoin (rouvrez la semaine si elle est validée). La demande passe à « Traitée » et {{ row.person }} est notifié.</p>
+      <div class="actions"><button type="submit" class="cta i-send">Envoyer la réponse</button></div>
+    </form>
+  </section>
+{% endblock %}

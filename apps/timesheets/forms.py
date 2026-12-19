@@ -1,7 +1,8 @@
-"""Formulaires des heures (lot F6, spec 015) : heures supplémentaires notées (US4).
+"""Formulaires des heures (lot F6, spec 015) : heures supplémentaires notées (US4), demandes
+de correction et réponses (US5).
 
-Les règles sont revérifiées par le service (``overtime.add``) sous la garde des semaines
-validées : le formulaire ne fait que lire la saisie.
+Les règles sont revérifiées par les services (``overtime``, ``corrections``) : le formulaire ne
+fait que lire la saisie.
 """
 
 from django import forms
@@ -9,7 +10,7 @@ from django import forms
 from apps.worksites.models import Worksite
 
 from . import overtime
-from .models import MAX_NOTE
+from .models import MAX_MESSAGE, MAX_NOTE
 
 
 class SiteChoice(forms.ModelChoiceField):
@@ -62,3 +63,32 @@ class OvertimeForm(forms.Form):
             "worksite": data["worksite"],
             "note": data["note"],
         }
+
+
+class CorrectionForm(forms.Form):
+    """Demande de correction d'un de ses jours (FR-028) : rappel, pas de détail médical."""
+
+    day = forms.DateField(
+        label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+    )
+    message = forms.CharField(
+        label="Ce qu'il faut corriger",
+        max_length=MAX_MESSAGE,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        help_text=(
+            f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de détail médical : "
+            "« absent » ou « malade » suffit."
+        ),
+    )
+
+
+class AnswerForm(forms.Form):
+    """Réponse de la Direction (FR-029) : facultative, elle traite la demande."""
+
+    answer = forms.CharField(
+        label="Réponse",
+        required=False,
+        max_length=MAX_MESSAGE,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        help_text=f"Facultative, {MAX_MESSAGE} caractères au plus.",
+    )

@@ -5,6 +5,10 @@ dépassement, ni prix. Une personne qui n'intervient pas sur le terrain : 403 (p
 ``field``).
 """
 
+from datetime import date
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -13,8 +17,12 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.policies import access_policy
 from apps.interventions import planning
 
-from . import overtime, pages, views
-from .models import Overtime
+from . import corrections, overtime, pages, views
+from .forms import CorrectionForm
+from .models import CorrectionRequest, Overtime
+
+# Ses demandes dans « Mes heures » : les plus récentes (les autres restent au journal).
+MY_REQUESTS = 10
 
 
 def _mine_url(monday) -> str:
@@ -41,10 +49,20 @@ def mine(request):
             else ""
         ),
     )
+    found = CorrectionRequest.objects.filter(worker=user).select_related("worker", "answered_by")
+    requests = [
+        pages.request_row(
+            item,
+            withdraw_url=reverse("timesheets:my_request_withdraw", args=[item.pk]),
+        )
+        for item in found.order_by("-created_at", "-pk")[:MY_REQUESTS]
+    ]
     context = {
         "week": week,
         "overtime": rows,
         "overtime_add": reverse("timesheets:my_overtime_add"),
+        "requests": requests,
+        "request_url": reverse("timesheets:my_request_new"),
     }
     return render(request, "timesheets/mine.html", context)
 
@@ -71,3 +89,49 @@ def my_overtime_remove(request, pk):
     entry = get_object_or_404(Overtime, pk=pk, worker=request.user, entered_by=request.user)
     views.removed_message(request, lambda: overtime.remove(entry.pk, actor=request.user, mine=True))
     return redirect(_mine_url(planning.monday_of(entry.day)))
+
+
+def _asked_day(value, today):
+    """Le jour de ``?jour=`` s'il est valable et passé, sinon aujourd'hui."""
+    try:
+        day = date.fromisoformat(value or "")
+    except ValueError:
+        return today
+    return day if day.year in planning.YEARS and day <= today else today
+
+
+@access_policy("field")
+@require_http_methods(["GET", "POST"])
+def my_request_new(request):
+    """Il demande une correction pour un de ses jours (FR-028), même dans une semaine validée ;
+    la Direction est notifiée."""
+    today = timezone.localdate()
+    form = CorrectionForm(
+        request.POST or None, initial={"day": _asked_day(request.GET.get("jour"), today)}
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            item = corrections.create(
+                request.user, day=form.cleaned_data["day"], message=form.cleaned_data["message"]
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(
+                request,
+                f"Demande de correction du {item.day:%d.%m.%Y} envoyée à la Direction.",
+            )
+            return redirect(_mine_url(planning.monday_of(item.day)))
+    return render(request, "timesheets/request_form.html", {"form": form})
+
+
+@access_policy("field")
+@require_POST
+def my_request_withdraw(request, pk):
+    """Il retire sa demande tant qu'elle est en attente (404 pour celle d'un autre)."""
+    item = get_object_or_404(CorrectionRequest, pk=pk, worker=request.user)
+    if corrections.withdraw(item.pk, actor=request.user):
+        messages.success(request, "Demande de correction retirée.")
+    else:
+        messages.info(request, corrections.NOT_PENDING)
+    return redirect(_mine_url(planning.monday_of(item.day)))

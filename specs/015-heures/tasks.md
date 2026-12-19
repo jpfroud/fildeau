@@ -177,18 +177,18 @@
 **Goal**: la personne demande, la Direction répond, chacun est notifié.
 **Independent Test**: spec §US5.
 
-- [ ] T030 [US5] Tests d'abord (`tests/timesheets/test_requests.py`, `tests/notifications/test_hours.py`) :
+- [x] T030 [US5] Tests d'abord (`tests/timesheets/test_requests.py`, `tests/notifications/test_hours.py`) :
   - `tests/timesheets/test_requests.py` : pour un de ses jours ; 1 à 500 caractères ; une en attente par jour ; au plus cinq par jour, retirées comprises ; permise dans une semaine validée ; retrait d'une demande en attente seulement ; réponse par la Direction seulement ; Bureau 403 en GET et en POST ; 404 au technicien pour celle d'un autre ; journal sans message ni réponse ;
   - `tests/notifications/test_hours.py` : `hours_request` vers chaque compte actif de la Direction, `hours_answer` vers la personne ; vers l'appareil, ni nom ni message ; jamais urgente ; liens, et accès perdu ; migration `0005`.
-- [ ] T031 [US5] Service `apps/timesheets/corrections.py` et porte des notifications :
+- [x] T031 [US5] Service `apps/timesheets/corrections.py` et porte des notifications :
   - data-model.md `CorrectionRequest.worker`, `CorrectionRequest.day`, `CorrectionRequest.message`, `CorrectionRequest.status`, `CorrectionRequest.withdrawn_at`, `CorrectionRequest.answered_at`, `CorrectionRequest.answered_by`, `CorrectionRequest.answer`, avec la limite de cinq demandes créées par personne et par jour (data-model.md, états de `CorrectionRequest`) ;
   - porte `apps/timesheets/notify.py` : `register`, `notify_request` après la transaction, jamais d'exception.
-- [ ] T032 [US5] Notifications (research.md R8) dans `apps/notifications/models.py` :
+- [x] T032 [US5] Notifications (research.md R8) dans `apps/notifications/models.py` :
   - data-model.md `Notification.kind` : `hours_request` et `hours_answer` après `worksite_late`, cibles `hours_review` et `my_hours`, dans `apps/notifications/models.py` ;
-  - migration `apps/notifications/migrations/0005_hours_kinds.py` faite comme `0004` ; la branche du lot F14 porte déjà `0005_maintenance.py` : si elle fusionne avant, la nôtre devient `0006`, régénérée par `makemigrations` sur le modèle fusionné, jamais renommée à la main (revue technique, constat 1.4) ;
+  - migration `apps/notifications/migrations/0006_hours_kinds.py` faite comme `0004` : le lot F14 a fusionné avant avec `0005_maintenance.py`, la nôtre est donc `0006`, régénérée par `makemigrations` sur le modèle fusionné, jamais renommée à la main (revue technique, constat 1.4) ;
   - `apps/notifications/services.py` (`link`) ;
   - auditeur `apps/notifications/hours.py`, inscrit dans `apps/notifications/apps.py` ; `TIMESHEET_DOORS`.
-- [ ] T033 [US5] Vues des demandes (`apps/timesheets/views.py`, `views_mine.py`) :
+- [x] T033 [US5] Vues des demandes (`apps/timesheets/views.py`, `views_mine.py`) :
   - `timesheets:requests` et `request_answer` dans `apps/timesheets/views.py` ; `my_request_new` et `my_request_withdraw` dans `apps/timesheets/views_mine.py` ;
   - gabarits `requests.html`, `request_form.html` (rappel : pas de détail médical), `answer_form.html` ;
   - demandes et réponses dans `mine.html` ; pastilles dans `week.html` et `person.html` ;

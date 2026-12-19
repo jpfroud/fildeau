@@ -18,6 +18,7 @@ from apps.interventions.planning import TITLE_LEAD, week_title
 from apps.staff import schedules as staff_schedules
 
 from . import days, overtime, rules
+from .models import CorrectionRequest, RequestStatus
 
 # État d'une semaine (FR-009) : libellé, ton de la pastille (research.md R10).
 FUTURE = ("À venir", "off")
@@ -256,3 +257,56 @@ def overtime_rows(person, monday: date, *, validated: bool, remove_url) -> list[
         url = "" if validated else remove_url(entry)
         rows.append(OvertimeRow(text, entry.entered_by.display_name, url))
     return rows
+
+
+# Demandes de correction (US5) : pastille de l'état, comme les états de s1-16.
+REQUEST_TONES = {
+    RequestStatus.PENDING: "warn",
+    RequestStatus.ANSWERED: "ok",
+    RequestStatus.WITHDRAWN: "off",
+}
+
+
+def _moment(value) -> str:
+    return f"{timezone.localtime(value):%d.%m.%Y à %H:%M}"
+
+
+@dataclass(frozen=True)
+class RequestRow:
+    """Une demande de correction : la personne, le jour, l'état, le message et la réponse."""
+
+    pk: int
+    person: str
+    day: str
+    sent: str
+    status: str
+    tone: str
+    message: str
+    answer: str = ""
+    answered: str = ""
+    week_url: str = ""
+    answer_url: str = ""
+    withdraw_url: str = ""
+
+
+def request_row(item: CorrectionRequest, *, week_url="", answer_url="", withdraw_url=""):
+    """« mardi 22.12.2026 », envoyée le…, « En attente » ; la réponse et qui l'a donnée."""
+    answered = ""
+    if item.status == RequestStatus.ANSWERED:
+        answered = f"Réponse de {item.answered_by.display_name} le {_moment(item.answered_at)}"
+    elif item.status == RequestStatus.WITHDRAWN:
+        answered = f"Retirée le {_moment(item.withdrawn_at)}"
+    return RequestRow(
+        pk=item.pk,
+        person=item.worker.display_name,
+        day=long_date(item.day),
+        sent=f"Envoyée le {_moment(item.created_at)}",
+        status=item.get_status_display(),
+        tone=REQUEST_TONES.get(item.status, "off"),
+        message=item.message,
+        answer=item.answer,
+        answered=answered,
+        week_url=week_url,
+        answer_url=answer_url if item.is_pending else "",
+        withdraw_url=withdraw_url if item.is_pending else "",
+    )

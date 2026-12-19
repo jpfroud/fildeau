@@ -26,7 +26,7 @@ from apps.staff import schedules as staff_schedules
 from apps.staff.models import Employee
 
 from . import rules
-from .models import Overtime, WeekValidation
+from .models import CorrectionRequest, Overtime, WeekValidation
 
 HOURS_MISSING = (
     "Horaires de l'entreprise non saisis : la journée de base n'est pas comptée, seules les "
@@ -60,6 +60,7 @@ def ever_tracked(user) -> bool:
         or TimeEntry.objects.filter(worker=user).exists()
         or Overtime.objects.filter(worker=user).exists()
         or WeekValidation.objects.filter(worker=user).exists()
+        or CorrectionRequest.objects.filter(worker=user).exists()
     )
 
 

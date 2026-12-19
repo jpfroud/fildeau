@@ -164,7 +164,11 @@ def test_a_pending_request_shows_next_to_the_button(clock, login_client, directi
     assert "1 demande de correction en attente pour cette semaine." in page
     assert f'action="/heures/{worker.pk}/valider/"' in page
     week_page = _page(login_client(direction).get(WEEK_URL))
-    assert "1 demande de correction en attente." in week_page
+    # Le compte mène aux demandes (US5) ; le nom de la personne est lu par les lecteurs d'écran.
+    assert (
+        '<a href="/heures/demandes/">1 demande de correction en attente'
+        '<span class="visually-hidden"> de Tom Terrain</span></a>'
+    ) in week_page
 
 
 def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(

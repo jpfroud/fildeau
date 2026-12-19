@@ -14,7 +14,7 @@
   <section class="card ts-validation" aria-labelledby="ts-validation-title">
     <h2 id="ts-validation-title" class="ts-card-title i-check-circle">Validation de la semaine</h2>
     {% if differs %}<p class="notice ts-differs">Écart avec le calcul du moment : {{ differs|join:", " }}. Le relevé validé reste ce qui est affiché et exporté.</p>{% endif %}
-    {% if pending %}<p class="hint">{{ pending }} demande{{ pending|pluralize }} de correction en attente pour cette semaine.</p>{% endif %}
+    {% if pending %}<p class="hint">{{ pending }} demande{{ pending|pluralize }} de correction en attente pour cette semaine. <a href="{% url 'timesheets:requests' %}">Voir les demandes</a></p>{% endif %}
     {% if refusal %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
     {% if direction %}
       {% if week.validation %}

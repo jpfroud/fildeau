@@ -8,6 +8,9 @@
     <h1 class="page-title i-clock">Heures</h1>
   </div>
   {% include "timesheets/_notices.html" with notices=week.notices %}
+  <ul class="rows rows--links ts-request-link">
+    <li><a class="row-link i-send" href="{% url 'timesheets:requests' %}">Demandes de correction{% if waiting %} <span class="badge ts-waiting">{{ waiting }}<span class="visually-hidden"> en attente</span></span>{% endif %}</a></li>
+  </ul>
   <section class="card ts-everyone" aria-labelledby="ts-week-title">
     <div class="week-head ts-week-head">
       <nav class="week-nav" aria-label="Semaines">

@@ -413,6 +413,8 @@ def test_notifications_read_the_hours_only_through_their_door():
     """Les notifications ne lisent des heures que leur point d'appel (lot F6)."""
     found = _read_by_notifications("apps.timesheets")
     assert {name for _, name in found} <= set(TIMESHEET_DOORS), found
+    # Le test ne passe pas à vide : l'auditeur des demandes est bien inscrit par cette porte.
+    assert ("notifications/hours.py", "apps.timesheets.notify") in found
 
 
 def test_timesheets_read_the_exports_only_through_the_spreadsheet():

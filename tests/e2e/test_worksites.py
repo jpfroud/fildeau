@@ -42,7 +42,8 @@ WIDE = "W" + "m" * 29
 # lecteurs d'écran, ne compte pas) : le message d'un échec.
 SIDEWAYS = """() => {
   const width = document.documentElement.clientWidth;
-  const beyond = (box) => box.width > 0 && box.right > width + 1;
+  // Aucune tolérance : le contrôle (scrollWidth <= innerWidth) échoue dès que le bord dépasse.
+  const beyond = (box) => box.width > 0 && box.right > width + 0.01;
   const clipped = (element) => {
     for (let node = element; node && node !== document.body; node = node.parentElement) {
       if (getComputedStyle(node).overflowX !== "visible") return true;

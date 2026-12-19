@@ -5,8 +5,10 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "codeql_threshold.py"
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "codeql_threshold.py"
 spec = importlib.util.spec_from_file_location("codeql_threshold", SCRIPT)
 threshold = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(threshold)
@@ -72,3 +74,20 @@ def test_result_without_location_is_still_counted():
     assert threshold.alerts({"runs": [{"results": [{"ruleId": "py/x"}]}]}) == [
         ("py/x", "warning", "?")
     ]
+
+
+def test_codeql_blocks_through_the_gate():
+    """D-123 : CodeQL entre dans « CI Success » après avoir réussi sur une PR lancée par
+    Dependabot (PR 27, run 50328169404, 18.12.2026, D17) : plus de continue-on-error, job
+    requis par le gate (donc par la fusion et la mise en ligne automatiques), droits explicites
+    que GitHub accorde aussi aux PR de Dependabot."""
+    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    codeql = ci["jobs"]["codeql"]
+    assert "continue-on-error" not in codeql
+    assert all("continue-on-error" not in step for step in codeql["steps"])
+    assert codeql["permissions"] == {"contents": "read", "security-events": "write"}
+    assert "codeql_threshold.py" in codeql["steps"][-1]["run"]
+    gate = ci["jobs"]["ci-success"]
+    assert "codeql" in gate["needs"]
+    check = next(step["run"] for step in gate["steps"] if "check_ci_gate.py" in step.get("run", ""))
+    assert "codeql" in check.split("--required", 1)[1].split()

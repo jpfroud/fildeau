@@ -4546,6 +4546,22 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
    (s1-08). Le rouge du PDF et le bleu de la photo viennent du bloc « Documents récents » de
    s1-13 (R11). */
 .doc-list-bar { flex-wrap: wrap; }
+/* Rubrique « Documents » au téléphone : cibles de 44 px (FR-025) pour les onglets, la recherche
+   et « Effacer » (40 px dans la barre de la liste de référence, réglée pour le bureau). */
+@media (max-width: 63.99rem) {
+  .doc-list-bar .tabs a,
+  .doc-list-bar .list-search--bar input[type="search"],
+  .doc-list-bar .list-search-clear { min-height: 44px; }
+}
+/* Cases à cocher du formulaire : la case devant son libellé, sur une rangée de 44 px que tout le
+   libellé coche (FR-025) ; l'aide dessous. Ordre du code inchangé (libellé, aide, case). */
+.doc-form .field.check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.65rem; }
+.doc-form .field.check input[type="checkbox"] { grid-row: 1; grid-column: 1; margin: 0; }
+.doc-form .field.check label { grid-row: 1; grid-column: 2; display: flex; align-items: center; min-height: 44px; margin-bottom: 0; }
+.doc-form .field.check .helptext, .doc-form .field.check div[id$="_helptext"], .doc-form .field.check .errorlist { grid-column: 2; margin-top: 0; }
+/* Ajout, modification, retrait : un nom ou une adresse d'un seul long mot passe à la ligne
+   (titre, retour, choix du rattachement) au lieu de faire défiler la page de côté à 320 px. */
+.doc-page { overflow-wrap: anywhere; }
 .doc-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 0.9rem; margin: 0 0 0.9rem; }
 .doc-filter { display: flex; flex-direction: column; gap: 0.25rem; }
 .doc-filter label { color: var(--label); font-size: 0.8125rem; font-weight: 600; }
@@ -4608,6 +4624,8 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .doc-head h1 { overflow-wrap: anywhere; }
 .doc-card .job-title { flex-wrap: wrap; }
 .doc-card .job-title .status { margin-left: auto; }
+/* Bloc « Documents » des fiches : écarté comme l'historique des demandes, sans en prendre le nom. */
+.doc-box { margin-top: 2rem; }
 .icon-box.doc-box--document { color: #ffc7cb; background: linear-gradient(180deg, #5a1218, #2a070a); border-color: #ff5a64; box-shadow: 0 0 12px rgba(255, 60, 70, 0.4); }
 .doc-file-name { overflow-wrap: anywhere; }
 .content section.doc-preview { display: grid; gap: 0.7rem; }
@@ -4619,16 +4637,17 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .doc-actions .button::before { width: 1.15rem; height: 1.15rem; }
 /* Tableau de bord (s1-13, lot F8) : tuile « Documents récents » (icône de document sur le carré
    bleu) ; bloc « Documents récents » : icône de la nature sur un carré arrondi (PDF rouge,
-   photo bleue), nom, « Ajouté aujourd'hui – 10:14 » ; chaque rangée encadrée, comme la maquette. */
+   photo bleue), nom, « Ajouté aujourd'hui – 10:14 » ; chaque rangée encadrée, comme la maquette,
+   à sa taille (44 px) : le bloc garde la hauteur des « Interventions du jour » (un écran, D-138). */
 .summary a.docs-tile { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3Cpath d='M9 9h2M9 13h6M9 17h6'/%3E%3C/svg%3E"); }
-.doc-recent-rows { list-style: none; display: grid; gap: 0.5rem; margin: 0; padding: 0; }
+.doc-recent-rows { list-style: none; display: grid; gap: 0.3rem; margin: 0; padding: 0; }
 .doc-recent-row {
   display: grid;
-  grid-template-columns: 2.9rem minmax(0, 1fr);
+  grid-template-columns: 2.1rem minmax(0, 1fr);
   align-items: center;
-  column-gap: 0.85rem;
+  column-gap: 0.75rem;
   min-height: 44px;
-  padding: 0.4rem 0.75rem 0.4rem 0.45rem;
+  padding: 0.2rem 0.75rem 0.2rem 0.5rem;
   color: var(--text);
   text-decoration: none;
   background: linear-gradient(180deg, rgba(10, 26, 42, 0.9), rgba(4, 14, 26, 0.9));
@@ -4636,8 +4655,8 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   border-radius: var(--radius-sm);
 }
 .doc-recent-row:hover { border-color: rgba(34, 211, 245, 0.55); }
-.doc-recent-row .doc-tile { width: 2.9rem; height: 2.9rem; border-radius: 9px; }
-.doc-recent-row .doc-tile::before { width: 1.35rem; height: 1.35rem; }
+.doc-recent-row .doc-tile { width: 2.1rem; height: 2.1rem; border-radius: 7px; }
+.doc-recent-row .doc-tile::before { width: 1.1rem; height: 1.1rem; }
 .doc-recent-text { display: flex; flex-direction: column; min-width: 0; }
 .doc-recent-title { overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .doc-recent-when { color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; }

@@ -190,7 +190,7 @@ tests/documents/             # test_models, test_video, test_ranges, test_access
                              # test_services, test_views, test_files, test_boxes,
                              # test_concurrency, test_performance
 tests/core/test_search.py, tests/<app>/test_search.py, tests/e2e/test_documents.py,
-tests/e2e/test_search.py, tests/files/ (vidéo VP9 de test), tests/test_boundaries.py
+tests/e2e/test_search.py, tests/assets/une-seconde.mp4 (vidéo VP9 de test), tests/test_boundaries.py
 ```
 
 **Structure Decision**: une app Django de plus, comme `worksites` et `chat` ; les fournisseurs de recherche dans leur app ; le socle ne connaît que ses registres.

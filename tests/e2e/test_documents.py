@@ -1,0 +1,515 @@
+"""Rubrique « Documents » et tableau de bord dans un vrai navigateur (lot F8, spec 016 : T022,
+T028, T032, T041 et T043).
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py : chaque passage invente
+sa demande avec un mot tiré au hasard et y range ses fichiers. Le bureau ajoute deux PDF depuis
+la fiche de l'immeuble, une vidéo par le numéro de l'intervention, et se voit refuser « prix »
+avec « équipe » ; il retrouve ses fichiers dans la liste (vues, filtres, recherche, pages) et
+ouvre une rangée de chaque sorte. Au téléphone, le technicien lit la vidéo depuis la carte
+« Documents / Photos ». Le tableau de bord tient sur un écran de 1280 × 720 (D-138). Chaque
+écran passe axe ; au téléphone, ses cibles font 44 px (FR-025) et il tient à 320 px. Le pire
+cas (un mot de 30 lettres larges) a son propre parcours, à 320 px.
+"""
+
+import os
+import pathlib
+import re
+import secrets
+import string
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.shell import logout, menu
+from tests.e2e.test_planning import (
+    BASE_URL,
+    DEMO_PASSWORD,
+    VIEWPORTS,
+    _accessible,
+    _label,
+    _login,
+    _new_request,
+    _no_horizontal_scroll,
+    _plan,
+    _today,
+)
+from tests.e2e.test_worksites import _add_step, _create, _document, _sideways
+from tests.e2e.test_worksites import _today as _day
+from tests.files import PDF, image_bytes
+
+pytestmark = pytest.mark.e2e
+
+PHONE = {"width": 390, "height": 844}
+NARROW = {"width": 320, "height": 700}
+DESKTOP = {"width": 1280, "height": 800}
+DESK_720 = {"width": 1280, "height": 720}
+# Sur 1280 × 720, la place de la rangée du bas du tableau de bord (D-138) : le planning garde
+# 100vh − 30rem (site.css) ; titre et date 84 px, tuiles 67, deux écarts de 16, marge du bas 32,
+# en-tête et bords du planning 50 : il reste 215 px, la hauteur des « Interventions du jour »
+# à cinq rangées (201 px), comme la maquette s1-13.
+BOTTOM_ROW = 215
+TECHNICIAN = "Démo Technicien"
+# Vidéo de test (research.md R12) : une seconde de VP9 dans un MP4, écrite une fois par
+# l'enregistreur du navigateur ; le Chromium des tests ne lit pas le H.264.
+VIDEO = pathlib.Path(__file__).parents[1] / "assets" / "une-seconde.mp4"
+# Pire cas des mots longs (comme tests/e2e/test_worksites.py) : un seul mot de 30 lettres, sans
+# coupure possible, la plus large des majuscules puis la plus large des minuscules.
+WIDE = "W" + "m" * 29
+# Cibles tactiles (FR-025) : boutons, rangées, onglets, pages, champs et choix (le libellé d'une
+# case à cocher la coche) ; un lien pris dans une phrase en est exempté (WCAG 2.5.8, « en ligne »).
+TARGETS = (
+    "a.button, button, a.doc-row, a.doc-recent-row, a.back, a.media-tile, .tabs a, "
+    ".pagination a, .list-search-clear, .doc-filters-clear, label:has(> input[type=radio]), "
+    ".field.check label, select, textarea, "
+    "input:not([type=hidden]):not([type=radio]):not([type=checkbox])"
+)
+PRICES_STAY = (
+    "Un document qui contient des prix reste au bureau : décochez « Montré à l'équipe » "
+    "ou « Contient des prix »."
+)
+
+
+@pytest.fixture(autouse=True)
+def _server_configured():
+    if BASE_URL and DEMO_PASSWORD:
+        return
+    message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+    if os.environ.get("E2E_REQUIRED") == "1":
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+def _token() -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(10))
+
+
+def _pdf(name: str) -> dict:
+    return {"name": name, "mimeType": "application/pdf", "buffer": PDF}
+
+
+def _video(name: str) -> dict:
+    return {"name": name, "mimeType": "video/mp4", "buffer": VIDEO.read_bytes()}
+
+
+def _message(page: Page, text: str) -> None:
+    """Message affiché en haut de la page après un envoi."""
+    expect(page.locator("ul.messages").get_by_text(text, exact=True)).to_be_visible()
+
+
+def _beyond(page: Page, scope: str) -> list[str]:
+    """Éléments de ``scope`` qui dépassent le bord droit de l'écran, avec leur bord."""
+    return page.locator(scope).first.evaluate(
+        """(scope) => [scope, ...scope.querySelectorAll("*")]
+          .map((element) => [element, element.getBoundingClientRect()])
+          .filter(([, box]) => box.width > 0 && box.right > document.documentElement.clientWidth)
+          .map(([element, box]) => `${element.tagName} ${Math.round(box.right)} px`)"""
+    )
+
+
+def _small_targets(page: Page, scope: str = "main") -> list[str]:
+    """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille."""
+    return page.locator(scope).first.evaluate(
+        """(scope, selector) => [...scope.querySelectorAll(selector)]
+          .filter((element) => element.getClientRects().length)
+          .map((element) => [element, element.getBoundingClientRect()])
+          .filter(([, box]) => box.width < 44 || box.height < 44)
+          .map(([element, box]) => {
+            const name = (element.innerText || element.name || element.tagName).trim();
+            return `${name.slice(0, 40)} ${Math.round(box.width)}×${Math.round(box.height)}`;
+          })""",
+        TARGETS,
+    )
+
+
+def _screen_ok(page: Page, screen: str, scope: str = "main") -> None:
+    """Un écran du lot : axe sans violation grave, aucun défilement de côté ; au téléphone, des
+    cibles de 44 px dans ``scope`` et aucun défilement de côté à 320 px non plus."""
+    assert _no_horizontal_scroll(page), _sideways(page)
+    _accessible(page)
+    if screen != "telephone":
+        return
+    small = _small_targets(page, scope)
+    assert not small, small
+    page.set_viewport_size(NARROW)
+    assert _no_horizontal_scroll(page), _sideways(page)
+    page.set_viewport_size(PHONE)
+
+
+def _add(page: Page, files: list, *, number="", label="", team=False, prices=False) -> None:
+    """« Ajouter un document » depuis la rubrique : l'intervention par son numéro (l'entreprise
+    sinon), les fichiers, le libellé et la visibilité."""
+    page.goto(f"{BASE_URL}/documents/ajouter/")
+    expect(page.get_by_role("heading", name="Ajouter un document")).to_be_visible()
+    if number:
+        page.get_by_label("Intervention (n°)", exact=True).check()
+        page.get_by_label(_label("Numéro de l'intervention")).fill(number)
+    page.get_by_label(_label("Fichiers")).set_input_files(files=files)
+    if label:
+        page.get_by_label(_label("Libellé (facultatif)")).fill(label)
+    if team:
+        page.get_by_label("Montré à l'équipe", exact=True).check()
+    if prices:
+        page.get_by_label(_label("Contient des prix")).check()
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    _message(page, f"{len(files)} documents ajoutés." if len(files) > 1 else "Document ajouté.")
+
+
+def _site_photo(page: Page, sheet: str, step: str, name: str) -> None:
+    page.goto(f"{BASE_URL}{sheet}photos/ajouter/")
+    page.get_by_label(_label("Étape")).select_option(label=step)
+    page.get_by_label(_label("Choisir des photos")).set_input_files(
+        files=[{"name": name, "mimeType": "image/png", "buffer": image_bytes()}]
+    )
+    page.get_by_role("button", name="Envoyer les photos").click()
+    expect(page.get_by_text(f"1 photo ajoutée à l'étape « {step} ».")).to_be_visible()
+
+
+def _open_field(page: Page, number: str) -> None:
+    """Au téléphone du technicien, la fiche de son intervention du jour (D-146, D-148)."""
+    page.goto(f"{BASE_URL}/")
+    today = page.locator("ul.field-list").first
+    today.get_by_role("link", name=re.compile(rf"intervention {re.escape(number)}\b")).click()
+    heading = re.compile(rf"^Dépannage, intervention {re.escape(number)}$")
+    expect(page.get_by_role("heading", name=heading)).to_be_visible()
+
+
+def _rows(page: Page, text: str):
+    return page.locator("a.doc-row").filter(has_text=text)
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
+    """T022 : deux PDF depuis la fiche de l'immeuble (déjà choisi), une vidéo par le numéro de
+    l'intervention, et « prix » avec « équipe » refusé sans perdre la saisie."""
+    token = _token()
+    building = f"Rue {token} 7, 1000 Exempleville"
+    _login(page, "bureau.demo")
+    number = _new_request(page, token)
+
+    # Depuis l'intervention, la fiche de son immeuble : son bloc « Documents », vide.
+    page.locator("main").get_by_role("link", name=building, exact=True).click()
+    box = page.locator("section.doc-box")
+    expect(box.get_by_role("heading", name="Documents (0)")).to_be_visible()
+    expect(box).to_contain_text("Aucun document rangé ici.")
+    _screen_ok(page, screen, "section.doc-box")
+
+    # « Ajouter un document » : l'immeuble est déjà choisi, « Bureau seulement » aussi.
+    box.get_by_role("link", name="Ajouter un document").click()
+    expect(page.get_by_role("heading", name="Ajouter un document")).to_be_visible()
+    expect(page.get_by_label(f"Immeuble : {building}", exact=True)).to_be_checked()
+    expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
+    _screen_ok(page, screen)
+    page.get_by_label(_label("Fichiers")).set_input_files(
+        files=[_pdf(f"colonnes-{token}.pdf"), _pdf(f"schema-{token}.pdf")]
+    )
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    _message(page, "2 documents ajoutés.")
+    expect(box.get_by_role("heading", name="Documents (2)")).to_be_visible()
+    for name in (f"colonnes-{token}.pdf", f"schema-{token}.pdf"):
+        expect(box.locator("a.doc-row").filter(has_text=name)).to_contain_text("Bureau seulement")
+    _screen_ok(page, screen, "section.doc-box")
+
+    # Une vidéo sur l'intervention, par son numéro, depuis la rubrique du menu.
+    menu(page).get_by_role("link", name="Documents", exact=True).click()
+    expect(page.get_by_role("heading", name="Documents", exact=True)).to_be_visible()
+    page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
+    page.get_by_label("Intervention (n°)", exact=True).check()
+    page.get_by_label(_label("Numéro de l'intervention")).fill(number)
+    page.get_by_label(_label("Fichiers")).set_input_files(files=[_video(f"visite-{token}.mp4")])
+    page.get_by_label("Montré à l'équipe", exact=True).check()
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    _message(page, "Document ajouté.")
+    video = _rows(page, f"visite-{token}.mp4")
+    expect(video).to_contain_text(f"Intervention {number}")
+    expect(video).to_contain_text("Montré à l'équipe")
+
+    # « Contient des prix » avec « Montré à l'équipe » : refusé, la saisie reste.
+    page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
+    page.get_by_label("Intervention (n°)", exact=True).check()
+    page.get_by_label(_label("Numéro de l'intervention")).fill(number)
+    page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"devis-{token}.pdf")])
+    page.get_by_label("Montré à l'équipe", exact=True).check()
+    page.get_by_label(_label("Contient des prix")).check()
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    expect(page.get_by_role("alert")).to_contain_text(
+        "Rien n'est rangé : corrigez les éléments signalés."
+    )
+    expect(page.get_by_text(PRICES_STAY, exact=True)).to_be_visible()
+    expect(page.get_by_label("Intervention (n°)", exact=True)).to_be_checked()
+    expect(page.get_by_label(_label("Numéro de l'intervention"))).to_have_value(number)
+    expect(page.get_by_label("Montré à l'équipe", exact=True)).to_be_checked()
+    expect(page.get_by_label(_label("Contient des prix"))).to_be_checked()
+    _screen_ok(page, screen)
+    page.goto(f"{BASE_URL}/documents/?q={token}")
+    expect(page.locator("#doc-count")).to_have_text("3 documents")
+    logout(page)
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str, tmp_path):
+    """T028 : vues, filtres, recherche et pages sans perdre les filtres ; une rangée de chaque
+    sorte (document rangé, pièce jointe, plan et photo de chantier) mène à sa place."""
+    token = _token()
+    notice = tmp_path / f"notice-{token}.pdf"
+    notice.write_bytes(PDF)
+    _login(page, "bureau.demo")
+    number = _new_request(page, token, ("Autres documents", notice))
+    # 26 relevés du même mot : deux pages de 25 (dix fichiers au plus par envoi).
+    for first in (1, 11, 21):
+        last = min(first + 10, 27)
+        _add(page, [_pdf(f"releve-{token}-{rank:02d}.pdf") for rank in range(first, last)])
+    _add(page, [_pdf(f"consigne-{token}.pdf")], number=number)
+    site = _create(page, token, f"Villa {token}")
+    sheet = f"/chantiers/{site}/"
+    step = f"Pose {token}"
+    _add_step(page, step, _day(), _day())
+    _document(page, sheet, token)
+    _site_photo(page, sheet, step, f"photo-{token}.png")
+
+    # Chercher dans la liste : 26 relevés, la consigne, la pièce jointe et le plan du chantier.
+    menu(page).get_by_role("link", name="Documents", exact=True).click()
+    page.get_by_label("Rechercher un document").fill(token)
+    page.get_by_label("Rechercher un document").press("Enter")
+    expect(page.locator("#doc-count")).to_have_text("29 documents")
+    expect(page.locator("a.doc-row")).to_have_count(25)
+    _screen_ok(page, screen)
+    page.get_by_role("link", name="Suivante →").click()
+    expect(page).to_have_url(re.compile(rf"[?&]q={token}\b"))
+    expect(page.locator("a.doc-row")).to_have_count(4)
+    expect(page.get_by_text("Page 2 sur 2")).to_be_visible()
+    _screen_ok(page, screen)
+
+    # Filtrer garde la recherche ; passer de page garde les deux.
+    page.get_by_label("Nature").select_option(label="Documents")
+    page.get_by_role("button", name="Filtrer").click()
+    expect(page).to_have_url(re.compile(rf"nature=document&q={token}|q={token}&nature=document"))
+    expect(page.locator("#doc-count")).to_have_text("28 documents")
+    page.get_by_role("link", name="Suivante →").click()
+    expect(page).to_have_url(re.compile(r"page=2"))
+    expect(page).to_have_url(re.compile(r"nature=document"))
+    expect(page).to_have_url(re.compile(rf"q={token}"))
+    expect(page.locator("a.doc-row")).to_have_count(3)
+    expect(page.get_by_label("Nature")).to_have_value("document")
+    expect(page.get_by_label("Rechercher un document")).to_have_value(token)
+
+    # « Tous les fichiers » : la photo du chantier en plus ; la recherche reste.
+    page.get_by_role("link", name="Tout afficher").click()
+    page.get_by_label("Rechercher un document").fill(token)
+    page.get_by_label("Rechercher un document").press("Enter")
+    page.locator(".doc-views").get_by_role("link", name="Tous les fichiers").click()
+    expect(page).to_have_url(re.compile(r"vue=tous"))
+    expect(page.locator("#doc-count")).to_have_text("30 fichiers")
+    _screen_ok(page, screen)
+
+    # Une rangée de chaque sorte mène à sa place.
+    page.get_by_label("Rechercher un document").fill(f"photo-{token}")
+    page.get_by_label("Rechercher un document").press("Enter")
+    _rows(page, f"photo-{token}").click()
+    expect(page).to_have_url(re.compile(rf"/chantiers/{site}/\?onglet=photos$"))
+    for text, place in (
+        (f"Plan {token}", rf"/chantiers/{site}/\?onglet=plans$"),
+        (f"notice-{token}", rf"/interventions/{number}/#pieces-jointes$"),
+        (f"consigne-{token}", r"/documents/\d+/$"),
+    ):
+        # Chacune par sa propre recherche : la pièce jointe, la plus ancienne, est en page 2.
+        page.goto(f"{BASE_URL}/documents/?vue=tous&q={text}")
+        _rows(page, text).click()
+        expect(page).to_have_url(re.compile(place))
+    expect(page.get_by_role("heading", name=f"consigne-{token}.pdf")).to_be_visible()
+    expect(page.locator("#doc-target + p")).to_have_text(f"Intervention {number}")
+    _screen_ok(page, screen)
+    logout(page)
+
+
+def test_the_technician_plays_a_video_on_the_phone(new_context):
+    """T032 : au téléphone, la carte « Documents / Photos » montre les documents montrés à
+    l'équipe (jamais « bureau seulement » ni « contient des prix ») ; la vidéo se lit (réponse
+    206, durée lue, aucune erreur) et se télécharge ; la rubrique du technicien n'ajoute rien."""
+    token = _token()
+    office = new_context(viewport=DESKTOP).new_page()
+    phone = new_context(viewport=PHONE).new_page()
+    _login(office, "bureau.demo")
+    number = _new_request(office, token)
+    _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today())
+    _add(office, [_video(f"visite-{token}.mp4")], number=number, team=True)
+    _add(office, [_pdf(f"interne-{token}.pdf")], number=number)
+    _add(office, [_pdf(f"devis-{token}.pdf")], number=number, prices=True)
+    logout(office)
+
+    _login(phone, "technicien.demo")
+    _open_field(phone, number)
+    card = phone.locator("section.media-card")
+    expect(card.get_by_role("heading", name="Documents / Photos (1)")).to_be_visible()
+    expect(card.get_by_role("link", name=f"visite-{token}.mp4")).to_be_visible()
+    expect(card).not_to_contain_text(f"interne-{token}")
+    expect(card).not_to_contain_text(f"devis-{token}")
+    _screen_ok(phone, "telephone")
+
+    # La vidéo : lue par morceaux (206), sa durée lue, aucune erreur ; « Télécharger la vidéo ».
+    with phone.expect_response(
+        lambda response: re.search(r"/documents/\d+/fichier/$", response.url) is not None
+    ) as answer:
+        card.get_by_role("link", name=f"visite-{token}.mp4").click()
+    assert answer.value.status == 206
+    assert answer.value.headers["content-type"] == "video/mp4"
+    expect(phone.get_by_role("heading", name=f"visite-{token}.mp4")).to_be_visible()
+    phone.wait_for_function(
+        "() => { const v = document.querySelector('video.doc-video');"
+        " return v && (v.readyState >= 1 || v.error); }"
+    )
+    state = phone.locator("video.doc-video").evaluate(
+        "(video) => ({duration: video.duration, error: video.error && video.error.code})"
+    )
+    assert state["error"] is None and 0.9 <= state["duration"] <= 1.2, state
+    download = phone.get_by_role("link", name="Télécharger la vidéo")
+    expect(download).to_have_attribute("href", re.compile(r"/documents/\d+/fichier/\?"))
+    expect(phone.get_by_role("link", name="Modifier")).to_have_count(0)
+    expect(phone.get_by_role("link", name="Retirer")).to_have_count(0)
+    _screen_ok(phone, "telephone")
+
+    # Sa rubrique « Documents » : ce qu'on lui montre, sans « Ajouter un document ».
+    menu(phone).get_by_role("link", name="Documents", exact=True).click()
+    expect(phone.get_by_role("heading", name="Documents", exact=True)).to_be_visible()
+    expect(phone.get_by_role("link", name="Ajouter un document")).to_have_count(0)
+    phone.get_by_label("Rechercher un document").fill(token)
+    phone.get_by_label("Rechercher un document").press("Enter")
+    expect(phone.locator("#doc-count")).to_have_text("1 document")
+    expect(_rows(phone, f"visite-{token}.mp4")).to_be_visible()
+    _screen_ok(phone, "telephone")
+    response = phone.goto(f"{BASE_URL}/documents/ajouter/")
+    assert response is not None and response.status == 403
+    phone.goto(f"{BASE_URL}/")
+    logout(phone)
+
+
+@pytest.mark.browser_context_args(viewport=DESK_720)
+def test_the_dashboard_shows_recent_documents_on_one_screen(page: Page):
+    """T041 : la troisième tuile et le bloc « Documents récents » (s1-13), l'entrée du menu,
+    le champ de l'en-tête et la pastille « à planifier » ; le bloc tient dans la rangée du bas
+    de 1280 × 720 (D-138) ; puis 320 px."""
+    token = _token()
+    _login(page, "bureau.demo")
+    _new_request(page, token)  # une demande à planifier de plus : la pastille de « Planning »
+    _add(page, [_pdf(f"plan-{token}.pdf")])
+    page.goto(f"{BASE_URL}/")
+    desk = page.locator(".home-desk")
+    expect(desk.locator(".summary .tile .label")).to_have_text(
+        ["Interventions du jour", "Chantiers en cours", "Documents récents", "À facturer"]
+    )
+    block = desk.locator("section.doc-recent")
+    expect(block.get_by_role("heading", name="Documents récents")).to_be_visible()
+    first = block.locator("a.doc-recent-row").first
+    expect(first).to_contain_text(f"plan-{token}.pdf")
+    expect(first).to_contain_text(re.compile(r"Ajouté aujourd'hui – \d\d:\d\d"))
+    assert 1 <= block.locator("a.doc-recent-row").count() <= 3
+    nav = menu(page)
+    expect(nav.get_by_role("link", name="Documents", exact=True)).to_be_visible()
+    expect(nav.locator("#nav-a-planifier")).to_have_text(re.compile(r"^\d+ à planifier$"))
+    expect(
+        page.get_by_placeholder("Rechercher (intervention, chantier, document…)")
+    ).to_be_visible()
+    # Le bloc du lot ne grandit pas la rangée du bas (D-138) ; la page entière dépend aussi des
+    # blocs des chantiers, mesurés par leur lot.
+    height = block.evaluate(
+        """(card) => card.lastElementChild.getBoundingClientRect().bottom
+          - card.getBoundingClientRect().top + parseFloat(getComputedStyle(card).paddingBottom)"""
+    )
+    assert height <= BOTTOM_ROW, height
+    _accessible(page)
+
+    # La tuile mène à la vue « Documents » des sept derniers jours, au même nombre.
+    count = desk.locator("a.docs-tile .count").inner_text()
+    desk.locator("a.docs-tile").click()
+    expect(page).to_have_url(re.compile(r"/documents/\?periode=7j$"))
+    expect(page.locator("#doc-count")).to_have_text(re.compile(rf"^{count} documents?$"))
+    page.goto(f"{BASE_URL}/")
+    block.get_by_role("link", name=re.compile("^Voir tout")).click()
+    expect(page).to_have_url(re.compile(r"/documents/$"))
+
+    page.goto(f"{BASE_URL}/")
+    page.set_viewport_size(NARROW)
+    assert _no_horizontal_scroll(page), _sideways(page)
+    _accessible(page)
+    logout(page)
+
+
+def _narrow(
+    page: Page, path: str, wide: list, small: list, scope: str = "main", *, whole: bool = True
+) -> None:
+    """Un écran à 320 px : s'il défile de côté ou si une cible fait moins de 44 px, il est noté
+    (tous les écrans sont vus avant l'échec). ``whole=False`` : seule la partie du lot (``scope``)
+    est jugée, sur une page d'un autre lot."""
+    if path:
+        page.goto(f"{BASE_URL}{path}")
+    expect(page.locator("main")).to_be_visible()
+    if whole and not _no_horizontal_scroll(page):
+        wide.append((path or page.url, _sideways(page)))
+    elif not whole and (beyond := _beyond(page, scope)):
+        wide.append((path or page.url, beyond))
+    if found := _small_targets(page, scope):
+        small.append((path or page.url, found))
+
+
+@pytest.mark.browser_context_args(viewport=NARROW)
+def test_long_words_never_scroll_sideways(page: Page, new_context):
+    """T043, pire cas : un mot de 30 lettres larges dans la demande, son immeuble, les noms et
+    libellés des documents et un numéro refusé ; aucun écran du lot ne défile de côté à 320 px
+    et leurs cibles font 44 px, au bureau comme au téléphone du technicien."""
+    wide: list = []
+    small: list = []
+    _login(page, "bureau.demo")
+    number = _new_request(page, WIDE)
+    _plan(page, number, slot="Matin", check=[TECHNICIAN], day=_today())
+    _add(page, [_pdf(f"{WIDE}.pdf")], number=number, label=f"Plan {WIDE}", team=True)
+    _add(page, [_video(f"{WIDE}.mp4")], number=number, team=True)
+    page.goto(f"{BASE_URL}/documents/?q={WIDE}")
+    rows = page.locator("a.doc-row")
+    hrefs = [rows.nth(rank).get_attribute("href") for rank in range(rows.count())]
+    details = [href for href in hrefs if re.fullmatch(r"/documents/\d+/", href or "")]
+    assert len(details) >= 2
+    page.goto(f"{BASE_URL}/interventions/{number}/")
+    building = page.locator("main").get_by_role("link", name=re.compile(rf"^Rue {WIDE} 7"))
+    building_path = building.first.get_attribute("href")
+    for path, scope in (
+        ("/documents/", "main"),
+        (f"/documents/?q={WIDE}", "main"),
+        (f"/documents/?vue=tous&q={WIDE}", "main"),
+        *((detail, "main") for detail in details[:2]),
+        (f"{details[0]}modifier/", "main"),
+        (f"{details[0]}retirer/", "main"),
+        (f"/documents/ajouter/?intervention={number}", "main"),
+        (building_path, "section.doc-box"),
+        (f"/recherche/?q={WIDE}", "main"),
+        ("/", "main"),
+    ):
+        _narrow(page, path, wide, small, scope)
+    # Fiche de l'intervention au bureau : seule la sous-liste « Documents rangés » est du lot.
+    _narrow(page, f"/interventions/{number}/", wide, small, ".filed-documents", whole=False)
+
+    # Un numéro refusé : le message le répète, sans défilement de côté.
+    page.goto(f"{BASE_URL}/documents/ajouter/")
+    page.get_by_label("Intervention (n°)", exact=True).check()
+    page.get_by_label(_label("Numéro de l'intervention")).fill(WIDE[:20])
+    page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {WIDE}")
+    page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    expect(
+        page.get_by_text(f"Aucune intervention ne porte le numéro « {WIDE[:20]} ».")
+    ).to_be_visible()
+    _narrow(page, "", wide, small)
+    logout(page)
+
+    # Au téléphone du technicien : la carte, la fiche de la vidéo et sa rubrique.
+    phone = new_context().new_page()  # 320 px, comme ce test (browser_context_args)
+    _login(phone, "technicien.demo")
+    _open_field(phone, number)
+    expect(phone.locator("section.media-card")).to_contain_text(f"Plan {WIDE}")
+    _narrow(phone, "", wide, small, "section.media-card")
+    phone.locator("section.media-card").get_by_role("link", name=f"{WIDE}.mp4").click()
+    expect(phone.get_by_role("heading", name=f"{WIDE}.mp4")).to_be_visible()
+    _narrow(phone, "", wide, small)
+    _narrow(phone, f"/documents/?q={WIDE}", wide, small)
+    phone.goto(f"{BASE_URL}/")
+    logout(phone)
+    assert not wide, wide
+    assert not small, small

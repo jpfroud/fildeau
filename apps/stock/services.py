@@ -37,8 +37,11 @@ from apps.worksites.models import Worksite
 from . import display, notify
 from .models import LIMIT, Article, Family, Kind, Movement, StockSettings
 
-# Contrainte qui tranche deux envois simultanés du même formulaire (revue R2).
+# Contraintes qui tranchent deux envois simultanés du même formulaire sans verrou commun (revue
+# R2) : le jeton de la prise ; pour deux interventions différentes, celui de la V1 (clé de
+# ``FieldSubmission``), écrit avant la prise (/gstack-review du 19.12.2026).
 ONE_TAKE_PER_FORM = "stock_movement_token_unique"
+ONE_SUBMISSION_PER_FORM = "interventions_fieldsubmission_pkey"
 
 GONE_INTERVENTION = "Cette intervention n'est pas ou plus parmi les vôtres : rien n'est enregistré."
 GONE_WORKSITE = "Ce chantier n'est pas ou plus parmi les vôtres : rien n'est enregistré."
@@ -91,11 +94,15 @@ def take(*, actor, article, quantity, unit, token, intervention=None, worksite=N
         with transaction.atomic():
             return _take(actor, article, quantity, unit, token, intervention, worksite, target)
     except IntegrityError as error:
-        if ONE_TAKE_PER_FORM not in str(error):
+        if not any(name in str(error) for name in (ONE_TAKE_PER_FORM, ONE_SUBMISSION_PER_FORM)):
             raise
-    # Deux envois simultanés du même jeton sans verrou commun (deux articles différents après
-    # un retour arrière) : le premier a gagné, ce second reçoit la réponse de renvoi (R2).
-    return _replay(Movement.objects.get(token=token), actor, article, quantity, target)
+    # Deux envois simultanés du même jeton sans verrou commun (deux articles, ou deux
+    # interventions, après un retour arrière) : le premier a gagné, ce second reçoit la réponse
+    # de renvoi (R2) ; un jeton pris par un autre formulaire du terrain est refusé de même.
+    found = Movement.objects.filter(token=token).first()
+    if found is None:
+        raise ValidationError(FORM_USED)
+    return _replay(found, actor, article, quantity, target)
 
 
 def _take(actor, article, quantity, unit, token, intervention, worksite, target) -> TakeResult:

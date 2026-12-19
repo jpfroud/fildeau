@@ -115,6 +115,28 @@ def test_one_token_for_two_articles_at_once_is_settled_without_error(technicien,
     assert Article.objects.get(pk=other.pk).quantity == Decimal("5")
 
 
+def test_one_token_for_two_interventions_at_once_is_settled_without_error(
+    technicien, bureau, item, job
+):
+    """Le même formulaire envoyé au même instant pour deux interventions (choix changé après un
+    retour arrière) : sans verrou commun, le jeton d'envoi de la V1 refuse le second, qui reçoit
+    « Ce formulaire a déjà servi », jamais une erreur 500 (revue R2).
+
+    Régression : trouvée par /gstack-review le 2026-12-19 ; l'erreur de doublon du jeton de la
+    V1 remontait telle quelle."""
+    with transaction.atomic():
+        other = factories.planned(bureau, [technicien], timezone.localdate())
+    token = uuid.uuid4()
+    outcomes = race(
+        _take(technicien, item, {"intervention": job}, token),
+        _take(technicien, item, {"intervention": other}, token),
+    )
+    assert outcomes["second"] == [services.FORM_USED]
+    assert Movement.objects.filter(kind=Kind.TAKE).count() == 1
+    assert MaterialLine.objects.count() == 1
+    assert Article.objects.get(pk=item.pk).quantity == Decimal("9")
+
+
 # Bureau (US2, US4) --------------------------------------------------------------------------
 
 

@@ -45,6 +45,8 @@ class Kind(models.TextChoices):
     # Groupes de discussion (spec 012) : une ligne non lue par personne et par groupe (D-235).
     CHAT_MESSAGE = "chat_message", "Nouveau message"
     CHAT_ADDED = "chat_added", "Ajout à un groupe"
+    # Bons reçus (spec 009, D-239) : une ligne par réception, pour le bureau.
+    ORDER_RECEIVED = "order_received", "Bon reçu"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -54,6 +56,7 @@ TO_OFFICE = "office"  # fiche du bureau seulement
 TO_LEAVE_REVIEW = "leave_review"  # congés à décider (Direction)
 TO_MY_LEAVE = "my_leave"
 TO_CHAT = "chat"  # conversation du groupe, pour un membre seulement
+TO_ORDERS = "orders"  # « Bons reçus », pour le bureau
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,9 @@ KINDS = {
     # lit à l'affichage de la cloche, pour un membre seulement.
     Kind.CHAT_MESSAGE: KindInfo("Nouveau message", "Nouveau message", TO_CHAT),
     Kind.CHAT_ADDED: KindInfo("Ajout à un groupe", "Ajout à un groupe", TO_CHAT),
+    # Texte de la cloche calculé à la réception (nombre, e-mail ou dépôt et qui a déposé :
+    # apps/notifications/intake.py) ; vers l'appareil, ni expéditeur, ni objet, ni fichier.
+    Kind.ORDER_RECEIVED: KindInfo("{facts}", "Bon reçu", TO_ORDERS),
 }
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais

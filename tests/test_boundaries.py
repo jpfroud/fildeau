@@ -4,9 +4,10 @@ core ← accounts ← directory ← interventions ← staff ← exports : une ap
 app qui dépend d'elle ; intake (bons reçus) s'appuie sur interventions, à côté de staff et
 d'exports, sans lien avec eux ; chat (groupes de discussion, spec 012) s'appuie aussi sur
 interventions (chaîne des photos), sans lien avec staff, exports ni intake ; notifications
-(spec 004) est la dernière couche : elle lit le planning, les congés et les groupes, et aucune
-app ne l'importe ; des groupes, elle ne lit que le point d'appel et ``member_group_names``
-(CHAT_DOORS). Exceptions, par le nom des routes seulement : les boutons d'export de la vue de
+(spec 004) est la dernière couche : elle lit le planning, les congés, les groupes et les bons
+reçus, et aucune app ne l'importe ; des groupes, elle ne lit que le point d'appel et
+``member_group_names`` (CHAT_DOORS) ; des bons reçus, que leur point d'appel (INTAKE_DOORS,
+D-239). Exceptions, par le nom des routes seulement : les boutons d'export de la vue de
 suivi et de la fiche d'une intervention nomment les trois routes d'``exports`` (L5) ; le menu,
 les rubriques, les pages d'un compte, le profil et l'avis du planning mènent aux pages des
 employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les rubriques mènent aux
@@ -73,14 +74,17 @@ FORBIDDEN = {
     # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
     "chat": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications"),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
-    # planning, des congés et des groupes ; seuls les liens de NOTIFICATION_LINKS nomment ses
-    # routes.
-    "notifications": ("apps.exports", "apps.intake"),
+    # planning, des congés, des groupes et des bons reçus ; seuls les liens de
+    # NOTIFICATION_LINKS nomment ses routes.
+    "notifications": ("apps.exports",),
 }
 
 # Les deux portes des groupes pour les notifications (D-231, revue R7) : l'inscription des
 # auditeurs et le nom des groupes dont la personne est membre. Rien d'autre de ``chat``.
 CHAT_DOORS = ("apps.chat.notify", "apps.chat.access")
+# La porte des bons reçus pour les notifications (D-239) : l'inscription des auditeurs. Ni les
+# modèles, ni les services, ni les vues des bons.
+INTAKE_DOORS = ("apps.intake.notify",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -202,30 +206,42 @@ def test_lower_apps_name_only_these_chat_routes():
     assert _named(lower, r"chat:\w+") == CHAT_LINKS
 
 
-def _chat_modules(path: Path):
-    """Modules de ``chat`` importés par ce fichier, ``from apps.chat import notify`` compris."""
+def _modules(path: Path, package: str):
+    """Modules de ``package`` importés par ce fichier, ``from apps.chat import notify`` compris."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            yield from (alias.name for alias in node.names if alias.name.startswith("apps.chat"))
+            yield from (alias.name for alias in node.names if alias.name.startswith(package))
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            if node.module == "apps.chat":
-                yield from (f"apps.chat.{alias.name}" for alias in node.names)
-            elif node.module.startswith("apps.chat."):
+            if node.module == package:
+                yield from (f"{package}.{alias.name}" for alias in node.names)
+            elif node.module.startswith(f"{package}."):
                 yield node.module
+
+
+def _read_by_notifications(package: str) -> set:
+    return {
+        (path.relative_to(APPS).as_posix(), name)
+        for path in (APPS / "notifications").rglob("*.py")
+        for name in _modules(path, package)
+    }
 
 
 def test_notifications_read_the_groups_only_through_their_two_doors():
     """Les notifications ne lisent des groupes que le point d'appel et ``member_group_names``
     (revue R7) : ni les modèles, ni les services, ni les vues des groupes."""
-    found = {
-        (path.relative_to(APPS).as_posix(), name)
-        for path in (APPS / "notifications").rglob("*.py")
-        for name in _chat_modules(path)
-    }
+    found = _read_by_notifications("apps.chat")
     assert {name for _, name in found} <= set(CHAT_DOORS), found
     # Le test ne passe pas à vide : les auditeurs des groupes sont bien inscrits par cette porte.
     assert ("notifications/chat.py", "apps.chat.notify") in found
+
+
+def test_notifications_read_the_received_orders_only_through_their_door():
+    """Les notifications ne lisent des bons reçus que leur point d'appel (D-239)."""
+    found = _read_by_notifications("apps.intake")
+    assert {name for _, name in found} <= set(INTAKE_DOORS), found
+    # Le test ne passe pas à vide : l'auditeur des bons est bien inscrit par cette porte.
+    assert ("notifications/apps.py", "apps.intake.notify") in found
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

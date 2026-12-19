@@ -36,6 +36,7 @@ from .models import (
     TO_LEAVE_REVIEW,
     TO_MY_LEAVE,
     TO_OFFICE,
+    TO_ORDERS,
     TO_URGENT,
     Device,
     Kind,
@@ -258,6 +259,8 @@ def link(user, note: Notification, *, visible: set[int], received: set[int], gro
         return reverse("staff:leave")
     if target == TO_MY_LEAVE:
         return reverse("staff:my_leave")
+    if target == TO_ORDERS and user.allows("office"):
+        return reverse("intake:inbox")
     return ""
 
 

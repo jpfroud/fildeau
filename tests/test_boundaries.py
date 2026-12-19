@@ -18,11 +18,15 @@ employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les rubriques 
 notifications (NOTIFICATION_LINKS) ; le menu et les rubriques mènent à la liste des chantiers
 (WORKSITE_LINKS) ; le menu, les rubriques et la tuile de l'accueil du téléphone mènent aux
 groupes (CHAT_LINKS) ; le menu et les rubriques mènent à la rubrique « Documents »
-(DOCUMENT_LINKS). Entretiens périodiques (spec 014) : ``maintenance`` s'appuie sur
-interventions et directory, sous notifications, sans lien avec staff, exports, intake, chat ni
-worksites ; aucune app du dessous ne l'importe, les notifications ne lisent que son point
-d'appel (MAINTENANCE_DOORS) et seul l'onglet de la rubrique « Demandes » nomme ses routes
-(MAINTENANCE_LINKS). Rien d'autre.
+(DOCUMENT_LINKS). Heures (lot F6, spec 015) : timesheets s'appuie sur interventions, staff
+et worksites, qui le lisent par leurs registres sans l'importer (D-265) ; des exports, il ne lit
+que les fonctions pures du tableur (EXPORT_DOORS, revue technique R2) ; les notifications le
+lisent par son point d'appel (TIMESHEET_DOORS) ; les tuiles « Heures » des employés, le profil
+et les rubriques nomment ses routes (TIMESHEET_LINKS). Entretiens périodiques (spec 014) :
+``maintenance`` s'appuie sur interventions et directory, sous notifications, sans lien avec
+staff, exports, intake, chat, worksites, timesheets ni documents ; aucune app du dessous ne
+l'importe, les notifications ne lisent que son point d'appel (MAINTENANCE_DOORS) et seul
+l'onglet de la rubrique « Demandes » nomme ses routes (MAINTENANCE_LINKS). Rien d'autre.
 """
 
 import ast
@@ -45,6 +49,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
     "accounts": (
@@ -57,6 +62,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
     "directory": (
@@ -68,11 +74,14 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
     # Il lit les chantiers par apps/interventions/sites.py, où l'app des chantiers s'inscrit (F5).
+    # Il reçoit la garde des semaines validées et le compteur « Heures du jour » par
+    # apps/interventions/timekeeping.py, et les jours de travail par schedules.py (lot F6).
     "interventions": (
         "apps.staff",
         "apps.exports",
@@ -81,11 +90,13 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
     # Ses décisions de congé partent par apps/staff/notify.py (D-188), sans nommer qui écoute.
+    # La carte « Heures – <mois> » de la fiche lui vient par apps/staff/hours.py (lot F6).
     "staff": (
         "apps.exports",
         "apps.intake",
@@ -93,9 +104,11 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
-    # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
+    # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe, sauf les heures
+    # (lot F6), qui ne lisent que ses fonctions pures du tableur (EXPORT_DOORS) ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
     "exports": (
         "apps.intake",
@@ -103,6 +116,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
@@ -114,10 +128,12 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
     # du planning (sites.py) ; leurs retards partent par les notifications, qui les lisent.
+    # Le total des heures d'un chantier leur vient par apps/worksites/hours.py (lot F6).
     "worksites": (
         "apps.staff",
         "apps.exports",
@@ -125,6 +141,7 @@ FORBIDDEN = {
         "apps.chat",
         "apps.maintenance",
         "apps.notifications",
+        "apps.timesheets",
         "apps.documents",
     ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
@@ -136,6 +153,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
     # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
@@ -148,6 +166,17 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.maintenance",
+        "apps.timesheets",
+    ),
+    # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
+    # demandes de correction partent par apps/timesheets/notify.py, sans nommer qui écoute.
+    # Des exports, il ne lit que le tableur (EXPORT_DOORS, test ci-dessous).
+    "timesheets": (
+        "apps.intake",
+        "apps.chat",
+        "apps.maintenance",
+        "apps.notifications",
+        "apps.documents",
     ),
     # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
     # le service de la V1) ; ses événements partent par apps/maintenance/notify.py, sans nommer
@@ -159,6 +188,7 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
         "apps.documents",
     ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
@@ -173,6 +203,12 @@ CHAT_DOORS = ("apps.chat.notify", "apps.chat.access")
 # La porte des bons reçus pour les notifications (D-239) : l'inscription des auditeurs. Ni les
 # modèles, ni les services, ni les vues des bons.
 INTAKE_DOORS = ("apps.intake.notify",)
+# La porte des heures pour les notifications (lot F6) : l'inscription des auditeurs des
+# demandes de correction. Ni les modèles, ni les services, ni les vues des heures.
+TIMESHEET_DOORS = ("apps.timesheets.notify",)
+# La seule porte des exports pour les heures (lot F6, revue technique R2) : les fonctions pures
+# du tableur et du CSV. Ni les vues, ni le rapport, ni le PDF des exports.
+EXPORT_DOORS = ("apps.exports.spreadsheet",)
 # La porte des entretiens pour les notifications (spec 014, research.md R8) : l'inscription des
 # auditeurs. Ni les modèles, ni le passage, ni les vues des entretiens.
 MAINTENANCE_DOORS = ("apps.maintenance.notify",)
@@ -229,6 +265,25 @@ NOTIFICATION_LINKS = {
 WORKSITE_LINKS = {
     "core/sections.py": ["worksites:list"],
     "core/templates/base.html": ["worksites:list"],
+}
+
+# Liens des autres apps vers les heures (lot F6) : les tuiles « Heures » de la liste et de la
+# fiche des employés, « Mes heures » du profil et les rubriques. Le compteur de l'accueil du
+# téléphone reçoit l'adresse de « Mes heures » de son fournisseur, sans nommer la route ; les
+# notifications, dernière couche, mènent aux demandes et à « Mes heures ».
+TIMESHEET_LINKS = {
+    "accounts/templates/accounts/profile.html": ["timesheets:mine"],
+    "core/sections.py": [
+        "timesheets:mine",
+        "timesheets:my_overtime_add",
+        "timesheets:my_overtime_remove",
+        "timesheets:my_request_new",
+        "timesheets:my_request_withdraw",
+    ],
+    # Tuiles « Heures » de s1-16 et s1-14 (FR-036) ; la fiche des heures d'une personne vient
+    # de la carte du mois, que l'app des heures rend (apps.staff.hours).
+    "staff/templates/staff/employee_detail.html": ["timesheets:week"],
+    "staff/templates/staff/employee_list.html": ["timesheets:week"],
 }
 
 # Liens des autres apps vers la rubrique « Documents » (spec 016, FR-001) : le menu et les
@@ -392,3 +447,30 @@ def test_only_the_urgent_dispatches_plan_without_the_office_checks():
         if "plan_urgent(" in path.read_text(encoding="utf-8")
     )
     assert callers == ["interventions/services.py", "notifications/urgent.py"]
+
+
+def test_other_apps_name_only_these_timesheet_routes():
+    """Seuls ces liens nomment les routes des heures (hors notifications, dernière couche)."""
+    others = sorted(set(FORBIDDEN) - {"timesheets", "notifications"})
+    assert _named(others, r"timesheets:\w+") == TIMESHEET_LINKS
+
+
+def test_notifications_read_the_hours_only_through_their_door():
+    """Les notifications ne lisent des heures que leur point d'appel (lot F6)."""
+    found = _read_by_notifications("apps.timesheets")
+    assert {name for _, name in found} <= set(TIMESHEET_DOORS), found
+    # Le test ne passe pas à vide : l'auditeur des demandes est bien inscrit par cette porte.
+    assert ("notifications/hours.py", "apps.timesheets.notify") in found
+
+
+def test_timesheets_read_the_exports_only_through_the_spreadsheet():
+    """Les heures ne lisent des exports que les fonctions pures du tableur (revue technique,
+    R2) : ni ses vues, ni le rapport, ni le PDF ; aucune autre app n'importe les exports."""
+    found = {
+        (path.relative_to(APPS).as_posix(), name)
+        for path in (APPS / "timesheets").rglob("*.py")
+        for name in _modules(path, "apps.exports")
+    }
+    assert {name for _, name in found} <= set(EXPORT_DOORS), found
+    others = sorted(set(FORBIDDEN) - {"exports", "timesheets"})
+    assert all("apps.exports" in FORBIDDEN[app] for app in others)

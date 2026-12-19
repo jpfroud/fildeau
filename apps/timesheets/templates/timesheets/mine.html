@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Mes heures{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# « Mes heures » (lot F6, FR-009) : sa semaine, ses heures supplémentaires et ses demandes de correction, le mois en cours et ses jours de travail ; jamais ce qui est réservé au bureau (FR-021). Pas de maquette : style s1-16 et C2 (research.md R10). #}
+  <div class="page-head">
+    <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
+    <h1 class="page-title i-clock">Mes heures</h1>
+  </div>
+  {% include "timesheets/_notices.html" with notices=week.notices %}
+  {% url 'timesheets:mine' as week_url %}
+  {% include "timesheets/_week.html" with week=week week_url=week_url %}
+  {% include "timesheets/_overtime.html" with rows=overtime add_url=overtime_add %}
+  {% include "timesheets/_requests_mine.html" %}
+  {% include "timesheets/_month.html" with month=week.month %}
+  {% include "timesheets/_schedule.html" with schedule=week.schedule %}
+{% endblock %}

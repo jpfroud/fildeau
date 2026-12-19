@@ -1,0 +1,25 @@
+{# Une personne dans la semaine de tous (s1-16) : la rangée mène à sa fiche des heures ; dessous, ses sept jours (libellés courts, nom complet caché), l'écart, ses demandes en attente (FR-013) et « Valider ». #}
+<li class="ts-row">
+  <a class="person" href="{% url 'timesheets:person' row.person.pk %}?semaine={{ week.monday|date:'Y-m-d' }}">
+    {% include "staff/_avatar.html" with person=row.person url=photo_url %}
+    <span class="person-name"><span class="person-title">{{ row.person.display_name }}</span><span class="person-role">{{ row.total }}{% if row.totals.extra %}, dont {{ row.extra }} en plus{% endif %}</span></span>
+    <span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span>
+  </a>
+  <ul class="ts-strip" aria-label="Jours de {{ row.person.display_name }}">
+    {% for day in row.days %}<li class="ts-strip-day{% if day.count.total %} has-hours{% endif %}"><span class="ts-strip-name" aria-hidden="true">{{ day.short_name }}</span><span class="visually-hidden">{{ day.full_name }} : </span><span class="ts-strip-value">{{ day.count.short }}</span></li>{% endfor %}
+  </ul>
+  {% if row.differs or row.pending or refusal or can_validate and row.to_validate %}
+    <div class="ts-row-foot">
+      {% if row.differs %}<p class="hint ts-differs">Écart avec le calcul du moment : {{ row.differs|join:", " }}.</p>{% endif %}
+      {% if row.pending %}<p class="hint"><a href="{% url 'timesheets:requests' %}">{{ row.pending }} demande{{ row.pending|pluralize }} de correction en attente<span class="visually-hidden"> de {{ row.person.display_name }}</span></a></p>{% endif %}
+      {% if refusal %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
+      {% if can_validate and row.to_validate %}
+        <form method="post" action="{% url 'timesheets:validate' row.person.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
+          <button type="submit" class="button secondary i-check">Valider<span class="visually-hidden"> la semaine de {{ row.person.display_name }}</span></button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+</li>

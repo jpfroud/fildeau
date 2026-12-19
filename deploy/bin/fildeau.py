@@ -280,8 +280,15 @@ JOURNEYS_HOST = "localhost"
 # Secrets des comptes fictifs (config/demo.env, préproduction) : passés par leur nom.
 DEMO_KEYS = ("FILDEAU_DEMO_PASSWORD", "FILDEAU_DEMO_TOTP_DIRECTION", "FILDEAU_DEMO_TOTP_BUREAU")
 # Commandes seed_demo* de apps/ lancées par reset, seed_demo d'abord (les autres s'appuient
-# sur ses comptes) ; un test compare cette liste aux commandes trouvées dans apps/.
-DEMO_SEEDS = ("seed_demo", "seed_demo_staff", "seed_demo_planning", "seed_demo_worksites")
+# sur ses comptes) ; un test compare cette liste aux commandes trouvées dans apps/. Les heures
+# fictives (lot F6) viennent en dernier : elles prennent les semaines passées des comptes.
+DEMO_SEEDS = (
+    "seed_demo",
+    "seed_demo_staff",
+    "seed_demo_planning",
+    "seed_demo_worksites",
+    "seed_demo_hours",
+)
 # reset : base recréée vide, comme deploy/db-init/10-app-role.sh (IF EXISTS : un reset
 # interrompu entre les deux instructions se relance).
 RESET_SQL = (

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Demandes de correction des heures{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Demandes de correction (lot F6, US5, FR-029) : en attente d'abord, puis traitées et retirées ; le Bureau les lit, la Direction y répond. Rien ne s'efface. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'timesheets:week' %}"><span class="visually-hidden">Retour aux heures</span></a>
+    <h1 class="page-title i-clock">Demandes de correction</h1>
+  </div>
+  <section class="card ts-requests" aria-labelledby="ts-requests-title">
+    <h2 id="ts-requests-title" class="ts-card-title i-send">{% if waiting %}{{ waiting }} demande{{ waiting|pluralize }} en attente{% else %}Aucune demande en attente{% endif %}</h2>
+    {% if rows %}
+      <ul class="ts-request-list">
+        {% for row in rows %}{% include "timesheets/_request.html" with show_person=True %}{% endfor %}
+      </ul>
+      {% if page.has_other_pages %}
+        <nav class="pagination" aria-label="Pages">
+          {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Précédente</a>{% endif %}
+          <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
+          {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivante →</a>{% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <p class="hint">Aucune demande de correction pour le moment.</p>
+    {% endif %}
+  </section>
+{% endblock %}

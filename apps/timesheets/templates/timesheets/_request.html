@@ -1,0 +1,25 @@
+{# Une demande de correction (US5, FR-028, FR-029) : le jour, l'état écrit en toutes lettres, le message et la réponse ; « Répondre » pour la Direction, « Retirer » pour la personne tant qu'elle est en attente. #}
+<li class="ts-request">
+  <div class="ts-request-head">
+    <p class="ts-request-title">{% if show_person %}{{ row.person }} · {% endif %}{{ row.day|capfirst }}</p>
+    <span class="status status--{{ row.tone }}">{{ row.status }}</span>
+  </div>
+  <p class="hint ts-request-line">{{ row.sent }}</p>
+  <p class="ts-request-message">{{ row.message }}</p>
+  {% if row.answered %}<p class="ts-request-answer"><span class="hint">{{ row.answered }}{% if row.answer %} :{% endif %}</span>{% if row.answer %} {{ row.answer }}{% endif %}</p>{% endif %}
+  {% if row.week_url or row.answer_url or row.withdraw_url %}
+    <div class="ts-request-actions">
+      {% if row.week_url %}<a href="{{ row.week_url }}">Voir la semaine<span class="visually-hidden"> de {{ row.person }}, {{ row.day }}</span></a>{% endif %}
+      {% if row.answer_url %}<a class="button secondary i-send" href="{{ row.answer_url }}">Répondre<span class="visually-hidden"> à {{ row.person }}, {{ row.day }}</span></a>{% endif %}
+      {% if row.withdraw_url %}
+        <details class="remove">
+          <summary>Retirer<span class="visually-hidden"> la demande du {{ row.day }}</span></summary>
+          <form method="post" action="{{ row.withdraw_url }}">
+            {% csrf_token %}
+            <button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> de la demande du {{ row.day }}</span></button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+  {% endif %}
+</li>

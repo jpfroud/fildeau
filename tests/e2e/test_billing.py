@@ -43,6 +43,9 @@ pytestmark = pytest.mark.e2e
 # Lien « Interventions » du menu, avec sa pastille rouge quand des demandes sont à reprogrammer
 # (D-220, lot F5) : « Interventions (2 à reprogrammer) » pour un lecteur d'écran.
 INTERVENTIONS = re.compile(r"^Interventions( \(\d+ à reprogrammer\))?$")
+# Lien de la fiche du bureau vers « Corriger les heures », page qui règle aussi la durée comptée
+# depuis le lot F6 (FR-018).
+HOURS_LINK = "Corriger les heures et la durée comptée"
 
 
 def _tomorrow() -> str:
@@ -123,8 +126,9 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     expect(_row(office, second)).to_have_count(0)
     _row(office, first).get_by_role("link", name=first, exact=True).click()
 
-    # Il corrige une heure : la ligne d'origine reste, marquée retirée.
-    office.get_by_role("link", name="Corriger les heures", exact=True).click()
+    # Il corrige une heure : la ligne d'origine reste, marquée retirée. Depuis le lot F6, la même
+    # page règle aussi la durée comptée, que le lien nomme.
+    office.get_by_role("link", name=HOURS_LINK, exact=True).click()
     _checked(office, "Corriger les heures")
     office.get_by_role("link", name=re.compile(rf"^Corriger {TECHNICIAN},")).click()
     _checked(office, "Corriger des heures")
@@ -215,7 +219,7 @@ def test_every_new_office_screen(page: Page, screen: str):
 
     # Heures ajoutées par le bureau, puis corrigées, puis retirées en deux gestes.
     _detail(page, number)
-    page.get_by_role("link", name="Corriger les heures", exact=True).click()
+    page.get_by_role("link", name=HOURS_LINK, exact=True).click()
     _checked(page, "Corriger les heures")
     page.get_by_label(TECHNICIAN, exact=True).check()
     page.get_by_label(_label("Jour")).fill(_today())

@@ -15,7 +15,7 @@ Toutes les pages demandent une connexion (aucune route publique : `tests/test_ac
 
 Un document retiré : 404 sur la fiche, le fichier, la modification ; il n'apparaît dans aucune liste, recherche ou encadré.
 
-## Recherche globale (`apps/core/urls.py`, sans espace)
+## Recherche globale (`config/urls.py`, sans espace : le socle n'a pas de fichier de routes)
 
 | Route | Adresse | Méthodes | Qui | Contrat |
 |---|---|---|---|---|
@@ -28,6 +28,9 @@ Un document retiré : 404 sur la fiche, le fichier, la modification ; il n'appar
 | `home` | troisième tuile « Documents récents » et bloc du même nom (D-281) ; plus de tuile « À planifier » (D-282) |
 | listes qui cherchent avec `tracking.searched` (demandes, suivi, facturation, à planifier, rattachement d'un bon) | trouvent aussi par l'objet et la description (R7) ; tout ce qu'elles trouvaient reste trouvé (revue, R6) |
 | liste des employés, liste des bons reçus (`q`) | même règle (morceau de mot ou du texte), sans accents ; le Bureau ne voit toujours que les comptes actifs (revue, R5) |
+| `intake:inbox` | `etat=tous` : tous les bons, les plus récents d'abord, sans onglet (le « Voir tout » du groupe « Bons reçus ») ; tout autre état inconnu ramène à « À traiter » comme avant |
+| `worksites:list` (`q`) | même règle (chaque mot, un morceau du nom, du numéro, de la rue, de la localité ou du client pour le bureau), sans accents |
+| `directory:index` (`q`) | même recherche ; « Les 20 premiers sur N : précisez la recherche » sous un type coupé à 20 |
 | fiche d'une intervention (bureau et terrain) | téléphone : documents rangés (intervention, lieu, immeuble) dans la carte « Documents / Photos », comptés avec les pièces jointes ; bureau : sous-liste « Documents rangés » et « Ajouter un document » sous « Pièces jointes » (revue, R4) |
 | `directory:building`, `directory:location` | bloc « Documents » et « Ajouter un document » |
 | fiche d'un chantier (après F5) | documents de son immeuble, sous ses plans et documents (D-289) |

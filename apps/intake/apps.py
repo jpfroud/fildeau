@@ -8,6 +8,14 @@ class IntakeConfig(AppConfig):
     name = "apps.intake"
     verbose_name = "Bons reçus"
 
+    def ready(self):
+        # Groupe « Bons reçus » de la recherche globale (lot F8, R6).
+        from apps.core import search
+
+        from .search import ReceivedOrderSearch
+
+        search.register("bons", ReceivedOrderSearch())
+
     def purge_expired(self) -> str:
         """Crochet de la purge de nuit (apps/core/management/commands/purge_expired.py, D-177)."""
         from . import services

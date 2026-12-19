@@ -4496,3 +4496,44 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .chat-compose, .chat-head .chat-tool, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }
   .chat-bubble, .chat-msg--mine .chat-bubble { color: #000000; background: #ffffff; border: 1px solid #9aa3ad; box-shadow: none; }
 }
+
+/* ---------------------------------------------------------------------------------------- */
+/* Recherche globale (lot F8, spec 016) : classes propres « search- », loupe du téléphone.  */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Loupe à côté de la cloche, au téléphone seulement (FR-016) : même carré que la cloche. */
+.search-link { display: none; }
+@media (max-width: 63.99rem) {
+  .search-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    color: #f2f7fb;
+    text-decoration: none;
+    background: rgba(1, 12, 21, 0.8);
+    border: 1px solid rgba(150, 190, 215, 0.4);
+    border-radius: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .search-link::before { width: 1.35rem; height: 1.35rem; }
+  .search-link[aria-current="page"] { border-color: rgba(34, 211, 245, 0.7); }
+}
+/* Page de recherche : un groupe par carte, rangées de s1-16 (row-card), « Voir tout ». */
+.search-field .hint { margin: 0.4rem 0 0; }
+.search-group { margin: 0 0 1rem; }
+.search-group .card-head { flex-wrap: wrap; }
+.search-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; min-width: 0; margin: 0; font-size: 1.15rem; }
+.search-group-name { overflow-wrap: anywhere; }
+.search-count { color: var(--muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.search-group .row-list { margin-bottom: 0; }
+.search-group .row-card-title, .search-group .row-name .hint { overflow-wrap: anywhere; }
+.search-empty { color: var(--muted); }
+/* Pastille neutre « n à planifier » (lot F8, D-282) : un nombre à traiter, pas une alerte. */
+.nav-badge--neutral {
+  background: linear-gradient(180deg, #2b4d68, #173049);
+  border: 1px solid rgba(150, 190, 215, 0.5);
+  box-shadow: none;
+}
+.button .nav-badge { margin-left: 0.45rem; }

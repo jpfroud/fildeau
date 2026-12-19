@@ -195,13 +195,17 @@ def test_badge_is_lazy_and_only_for_the_office(bureau, technicien, django_assert
 
 
 @pytest.mark.django_db
-def test_office_search_goes_to_tracking(login_client, bureau):
+def test_office_search_goes_to_the_global_search(login_client, bureau):
+    """Lot F8 (FR-016, revue R6) : le champ de s1-13 mène à la recherche globale."""
     page = login_client(bureau).get(reverse("home")).content.decode()
     form = _block(page, '<form class="top-search', "</form>")
-    assert f'action="{reverse("billing:tracking")}"' in form
+    assert f'action="{reverse("search")}"' in form
     assert 'name="q"' in form and 'method="get"' in form
     assert '<label class="visually-hidden" for="recherche-globale">' in form
-    assert '<input type="hidden" name="etat" value="toutes">' in form
+    assert 'placeholder="Rechercher (intervention, chantier, document…)"' in form
+    assert 'name="etat"' not in form
+    # Téléphone : la loupe à côté de la cloche.
+    assert f'<a class="search-link i-search" href="{reverse("search")}">' in page
 
 
 @pytest.mark.django_db
@@ -305,3 +309,20 @@ def test_server_error_page_renders_without_context():
     assert "<h1>Une erreur est survenue</h1>" in page
     assert 'rel="stylesheet"' in page
     assert 'class="page signed-out"' in page
+
+
+@pytest.mark.django_db
+def test_planning_carries_a_neutral_badge_of_what_is_to_plan(login_client, bureau, technicien):
+    """Lot F8 (D-282, FR-024) : « n à planifier » sur « Planning », absente à 0 ; le lien garde
+    son nom, le nombre est lu en description."""
+    client = login_client(bureau)
+    assert "nav-a-planifier" not in client.get(reverse("home")).content.decode()
+    for _ in range(2):
+        factories.intervention(bureau)
+    nav = _nav(client.get(reverse("home")).content.decode())
+    assert (
+        'aria-describedby="nav-a-planifier"><span class="nav-text">Planning</span>'
+        '<span class="nav-badge nav-badge--neutral" aria-hidden="true">2</span></a>'
+    ) in nav
+    assert '<span id="nav-a-planifier" class="visually-hidden">2 à planifier</span>' in nav
+    assert "nav-a-planifier" not in login_client(technicien).get(reverse("home")).content.decode()

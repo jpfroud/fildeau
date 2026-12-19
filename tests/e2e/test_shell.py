@@ -16,7 +16,6 @@ from tests.e2e.test_planning import (
     DEMO_PASSWORD,
     VIEWPORTS,
     _accessible,
-    _label,
     _login,
     _no_horizontal_scroll,
 )
@@ -52,15 +51,14 @@ def test_menu_search_and_account(page: Page, screen: str):
         page.keyboard.press("Escape")
         expect(nav).to_be_hidden()
     else:
-        # Menu toujours affiché ; la recherche cherche dans tous les états, dans le « Suivi ».
+        # Menu toujours affiché ; le champ de l'en-tête ouvre la recherche globale (lot F8).
         expect(nav).to_be_visible()
         expect(page.get_by_role("button", name="Menu", exact=True)).to_be_hidden()
         expect(page.locator(".tabbar")).to_be_hidden()
-        page.get_by_label("Rechercher une intervention").fill("2026")
+        page.get_by_label("Rechercher dans Fildeau").fill("2026")
         page.keyboard.press("Enter")
-        expect(page).to_have_url(re.compile(r"/suivi/\?etat=toutes&q=2026$"))
-        expect(page.get_by_role("heading", name="Suivi", exact=True)).to_be_visible()
-        expect(page.get_by_label(_label("État"))).to_have_value("toutes")
+        expect(page).to_have_url(re.compile(r"/recherche/\?q=2026$"))
+        expect(page.get_by_role("heading", name="Recherche", exact=True)).to_be_visible()
 
     chip = page.locator(".account-chip")
     if screen == "telephone":

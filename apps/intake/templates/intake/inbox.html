@@ -22,18 +22,19 @@
       <p>En attendant, déposez les bons à la main.</p>
     </div>
   {% endif %}
+  {# « Tous » (lot F8) n'a pas d'onglet : c'est la liste du « Voir tout » de la recherche globale. #}
   <nav class="segmented intake-states" aria-label="État des bons">
     {% for key, label, count, selected in filters %}<a href="?{% if key != 'a-traiter' %}etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if page.object_list %}
-    <p class="hint">{% if search %}Résultats pour « {{ search }} » : l{% else %}L{% endif %}{% if state == "a-traiter" %}es bons les plus anciens d'abord.{% else %}es derniers traités d'abord.{% endif %}</p>
+    <p class="hint">{% if search %}Résultats pour « {{ search }} » : l{% else %}L{% endif %}{% if state == "a-traiter" %}es bons les plus anciens d'abord.{% elif state == "tous" %}es bons de tous les états, les plus récents d'abord.{% else %}es derniers traités d'abord.{% endif %}</p>
     <div class="table-wrap">
       <table class="row-table intake-table">
         <thead>
           <tr>
             <th scope="col">Bon</th>
             <th scope="col">Provenance</th>
-            <th scope="col">{% if state == "a-traiter" %}Proposé{% else %}Suite donnée{% endif %}</th>
+            <th scope="col">{% if state == "a-traiter" %}Proposé{% elif state == "tous" %}Proposé ou suite donnée{% else %}Suite donnée{% endif %}</th>
             <th scope="col">État</th>
           </tr>
         </thead>

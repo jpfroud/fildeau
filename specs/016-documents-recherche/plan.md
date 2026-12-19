@@ -91,12 +91,12 @@ Vue `search` du socle (politique `office`, 403 au terrain) : texte coupé à 100
 | Groupe (app) | Prédicat (le même que « Voir tout ») | Droits | « Voir tout » |
 |---|---|---|---|
 | Interventions (`interventions/search.py`) | `tracking._search` : numéro et références du bon et de la facture par morceau ; demandeur, contact, occupants, adresse par début de mot ; objet et description ajoutés (début de mot, sans accents) | bureau : toutes | suivi filtré (`etat=toutes`, `q`) |
-| Chantiers (`worksites/search.py`, après F5) | prédicat de la liste des chantiers de F5 | bureau : tous | liste des chantiers filtrée |
+| Chantiers (`worksites/search.py`, après F5) | `search_filter` de la liste des chantiers de F5 : chaque mot est un morceau du nom, du numéro, de la rue, de la localité ou du client (bureau seulement), désormais sans accents | `worksites_visible_to` (bureau : tous) | liste des chantiers filtrée (`etat=tous`, `q`) |
 | Documents (`documents/search.py`) | titre et nom d'origine des quatre sortes, début de mot, sans accents (un prédicat pour la vue et le groupe) | R3 | vue « Tous les fichiers » filtrée |
-| Immeubles, demandeurs, personnes (`directory/search.py`, trois fournisseurs) | `search.buildings`, `search.requesters`, `search.persons` (clés normalisées) | bureau | répertoire filtré |
+| Immeubles, demandeurs, personnes (`directory/search.py`, trois fournisseurs) | `search.buildings`, `search.requesters`, `search.persons` (clés normalisées) ; les personnes en deux lectures (leur logement actuel distingue les homonymes) | bureau | répertoire filtré, qui annonce « Les 20 premiers sur N » quand il coupe |
 | Employés (`staff/search.py`, tiré de la vue) | prénom, nom, fonction par morceau de mot, sans accents ; identifiant pour la Direction | Bureau : comptes actifs ; Direction : tous | liste des employés filtrée |
-| Bons reçus (`intake/search.py`, tiré de la vue) | champs de `SEARCHED` (expéditeur, objet, nom du fichier, propositions) par morceau du texte, sans accents | bureau | bons reçus filtrés |
-| Groupes (`chat/search.py`) | nom | membre ; Direction : tous (nom et membres, D-230) | — |
+| Bons reçus (`intake/search.py`, tiré de la vue) | champs de `SEARCHED` (expéditeur, objet, nom du fichier, propositions) par morceau du texte, sans accents | bureau | bons reçus filtrés, vue « Tous » (`etat=tous`, sans onglet, les plus récents d'abord) |
+| Groupes (`chat/search.py`) | nom, par début de mot, sans accents | membre ; Direction : tous (nom et membres, D-230 ; un groupe dont elle n'est pas membre mène à ses membres) | — |
 
 En-tête : le champ de la maquette (« Rechercher (intervention, chantier, document…) ») au grand écran pour le bureau, vers `search` ; au téléphone, une loupe à côté de la cloche. Les listes qui ont leur propre recherche en tête gardent leur règle (D-140). Le prédicat commun des listes d'interventions (`tracking.searched` : demandes, suivi, facturation, à planifier, rattachement d'un bon) gagne l'objet et la description (R7) : ces listes trouvent ce qu'elles trouvaient, et davantage (revue, R6).
 

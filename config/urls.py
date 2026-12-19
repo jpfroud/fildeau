@@ -9,6 +9,8 @@ from apps.interventions import views_planning
 urlpatterns = [
     path("", views_planning.home, name="home"),
     path("healthz", core_views.healthz, name="healthz"),
+    # Recherche globale du bureau (lot F8, spec 016) : chaque app y inscrit son groupe.
+    path("recherche/", core_views.search_page, name="search"),
     path("reglages/", views_settings.site_settings, name="site_settings"),
     path("reglages/logo/", views_settings.site_logo, name="site_logo"),
     path("reglages/horaires/", views_settings.working_hours, name="working_hours"),

@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from apps.core.search import containing
 from apps.directory.models import Building
 from apps.interventions import photos as photo_chain
 from apps.interventions.attachments import MAX_FILES
@@ -382,16 +383,18 @@ def team_names(users) -> str:
 
 def search_filter(text: str, *, with_client: bool) -> Q:
     """Recherche de la liste (FR-001), mot à mot : nom, numéro, rue, localité, et le client
-    pour le bureau ; le terrain ne lit pas le client, il ne cherche pas par lui (D-221)."""
+    pour le bureau ; le terrain ne lit pas le client, il ne cherche pas par lui (D-221).
+    Accents et majuscules ignorés (lot F8, R7) : la règle du groupe « Chantiers » de la
+    recherche globale, qui mène à cette liste."""
     query = Q()
     for word in text.split():
         found = (
-            Q(name__icontains=word)
-            | Q(number__icontains=word)
-            | Q(building__street__icontains=word)
-            | Q(building__city__icontains=word)
+            containing("name", word)
+            | containing("number", word)
+            | containing("building__street", word)
+            | containing("building__city", word)
         )
         if with_client:
-            found |= Q(requester__name__icontains=word)
+            found |= containing("requester__name", word)
         query &= found
     return query

@@ -33,6 +33,7 @@ ORDER = (
     "employes",
     "bons",
     "groupes",
+    "vehicules",
 )
 MAX_LENGTH = 100
 MIN_CHARACTERS = 2

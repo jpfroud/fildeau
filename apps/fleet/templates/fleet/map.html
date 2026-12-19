@@ -1,10 +1,70 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load static shell %}
 {% block title %}Carte du jour{% endblock %}
 {% block content %}
+  <link rel="stylesheet" href="{% static 'fleet/leaflet/leaflet.css' %}">
+  <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
   <h1 class="page-title i-pin">Carte du jour</h1>
   {# Rubrique « Géolocalisation » (lot F12, s1-16) : onglets « Carte du jour » et « Véhicules ». #}
   <div class="list-bar">
     {% section_tabs %}
   </div>
+  {% if places or positions %}
+    {# Carte et liste des lieux du jour (FR-001 à FR-007) : la liste, rendue ici, suffit sans #}
+    {# script ; la carte est dessinée par map.js, fond de carte décrit par les attributs data- #}
+    {# (TILES, une seule écriture), repères demandés à carte.json (coordonnées seulement). #}
+    <div class="day-map">
+      {# Carte sans nom de région : la zone de la carte porte seule le nom « Carte des lieux du jour ». #}
+      <section class="card day-map-card">
+        <div class="card-head">
+          <h2 id="carte-titre" class="i-pin">Carte des lieux du jour</h2>
+          <span class="day-map-date">{{ day }}</span>
+        </div>
+        <div class="day-map-area" id="carte" role="region" aria-label="Carte des lieux du jour" data-source="{% url 'fleet:map_data' %}" data-tiles="{{ tiles.url }}" data-attribution="{{ tiles.attribution }}" data-min-zoom="{{ tiles.min_zoom }}" data-max-zoom="{{ tiles.max_zoom }}" data-max-native-zoom="{{ tiles.max_native_zoom }}"></div>
+        <p class="day-map-failed" role="status" hidden>La carte ne s'affiche pas ; la liste reste complète.</p>
+        <p class="hint">Chaque lieu est dans la liste{% if places|length > 1 %} des {{ places|length }} lieux{% endif %}, avec son adresse, sa plage horaire et les intervenants prévus.</p>
+      </section>
+      <div class="day-map-lists">
+        <section class="card day-places" aria-labelledby="lieux-titre">
+          <div class="card-head">
+            <h2 id="lieux-titre" class="i-list">Lieux du jour ({{ places|length }})</h2>
+          </div>
+          {% if places %}
+            <ul class="day-place-list">
+              {% for place in places %}{% include "fleet/_place.html" %}{% endfor %}
+            </ul>
+          {% else %}
+            <p class="day-map-empty">Aucun lieu prévu aujourd'hui au planning de l'équipe.</p>
+          {% endif %}
+        </section>
+        {% if positions is not None %}
+          {# Positions du jour (US4, FR-026) : Direction seule, réception activée et secret posé ; la dernière position du jour de chaque véhicule, avec son heure. Les repères (map.js) reprennent le texte de cette liste. #}
+          <section class="card day-vehicles" aria-labelledby="vehicules-titre">
+            <div class="card-head">
+              <h2 id="vehicules-titre" class="i-van">Véhicules (positions du jour)</h2>
+            </div>
+            {% if positions %}
+              <ul class="day-vehicle-list">
+                {% for position in positions %}
+                  <li class="day-vehicle" id="vehicule-{{ position.vehicle_id }}">
+                    <span class="day-place-icon i-van" aria-hidden="true"></span>
+                    <span class="day-place-text">
+                      <a class="day-place-title day-vehicle-name" href="{% url 'fleet:vehicle' position.vehicle_id %}">{{ position.vehicle.name }}</a>
+                      <span class="day-place-line day-vehicle-line"><span class="vehicle-plate">{{ position.vehicle.plate }}</span> · position de {{ position.measured_at|time:"H:i" }}</span>
+                    </span>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="day-map-empty">Aucune position reçue aujourd'hui.</p>
+            {% endif %}
+          </section>
+        {% endif %}
+      </div>
+    </div>
+    <script src="{% static 'fleet/leaflet/leaflet.js' %}" defer></script>
+    <script src="{% static 'fleet/map.js' %}" defer></script>
+  {% else %}
+    <p class="day-map-empty">Aucun lieu prévu aujourd'hui au planning de l'équipe. <a href="{% url 'planning:day' %}">Voir le planning du jour</a></p>
+  {% endif %}
 {% endblock %}

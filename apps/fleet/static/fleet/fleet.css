@@ -1,0 +1,210 @@
+/* Géolocalisation (lot F12, spec 019) : feuille de la rubrique, chargée par ses seules pages.
+   Carte du jour dans un cadre (cartes de s1-13), liste des lieux en rangées (liste « Employés »
+   de s1-16) ; fond de carte gris de swisstopo inversé et assombri, repères dorés (research.md R2).
+   Variables, cartes, pastilles d'état et icônes : celles de core/site.css. */
+
+/* Carte et liste : côte à côte sur un grand écran, la liste au-dessous au téléphone (FR-003). */
+.day-map { display: grid; gap: 1rem; align-items: start; }
+/* « hidden » l'emporte sur l'affichage des boutons et des lignes de la feuille commune. */
+.day-map [hidden] { display: none !important; }
+@media (min-width: 64rem) {
+  .day-map { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+}
+.day-map .card { margin: 0; }
+.day-map-date { color: var(--muted); font-size: 0.9375rem; white-space: nowrap; }
+.day-map-area {
+  height: 27rem;
+  overflow: hidden;
+  background: #061521;
+  border: 1px solid var(--edge-strong);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+@media (max-width: 40rem) {
+  .day-map-area { height: 19rem; }
+}
+.day-map-failed { margin: 0.6rem 0 0; color: var(--amber-text); font-weight: 600; }
+.day-map-empty { margin: 1rem 0; }
+
+/* Leaflet dans le look « Noir Premium » : fond sombre, commandes et mention aux couleurs du site. */
+.day-map-area.leaflet-container { font: inherit; background: #061521; }
+.day-map-tiles { filter: grayscale(1) invert(1) brightness(0.78) contrast(1.12); }
+.day-map-area .leaflet-bar { border: 1px solid var(--edge-strong); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45); }
+.day-map-area .leaflet-bar a {
+  color: var(--text);
+  background: linear-gradient(180deg, #11283a, #0a1b28);
+  border-bottom-color: var(--edge);
+}
+.day-map-area .leaflet-bar a:hover, .day-map-area .leaflet-bar a:focus { color: #ffffff; background: #163550; }
+.day-map-area .leaflet-control-attribution {
+  color: var(--muted);
+  background: rgba(2, 14, 24, 0.82);
+  border-top-left-radius: 6px;
+}
+.day-map-area .leaflet-popup-content-wrapper,
+.day-map-area .leaflet-popup-tip {
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(23, 41, 56, 0.98), rgba(11, 25, 36, 0.98));
+  border: 1px solid rgba(150, 190, 215, 0.32);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+.day-map-area .leaflet-popup-close-button { color: var(--muted); }
+.day-map-popup p { margin: 0.35rem 0; overflow-wrap: anywhere; }
+.day-map-popup .day-map-popup-address { margin-top: 0; color: var(--label); font-weight: 600; }
+.day-map-popup a { display: block; color: var(--accent); font-weight: 700; }
+.day-map-popup span { color: #d4e0e9; font-size: 0.875rem; }
+
+/* Repère doré : une goutte, le nombre de lieux quand l'adresse en a plusieurs (FR-004). */
+.day-map-marker { background: none; border: 0; }
+.day-map-pin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: #241a00;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  background: radial-gradient(circle at 35% 30%, #fff1b0, #f5c400 45%, #b88a00);
+  border: 2px solid #fff6cc;
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 0 10px rgba(245, 196, 0, 0.75), 0 3px 8px rgba(0, 0, 0, 0.6);
+  transform: rotate(-45deg);
+}
+.day-map-pin:empty::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: #241a00;
+  border-radius: 999px;
+}
+.day-map-pin:not(:empty) { line-height: 1; }
+.leaflet-marker-icon:focus-visible .day-map-pin { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Lieux du jour : une rangée par lieu, au style de la liste « Employés » (s1-16). */
+.day-place-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
+.day-place {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.9rem;
+  min-height: 3.3rem;
+  padding: 0.45rem 0.85rem;
+  background: linear-gradient(180deg, rgba(23, 41, 56, 0.96), rgba(11, 25, 36, 0.96));
+  border: 1px solid rgba(150, 190, 215, 0.32);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(200, 235, 255, 0.07), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+.day-place-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  background: radial-gradient(circle at 50% 30%, #1d4a6c, #0a2437);
+  border: 1px solid rgba(92, 200, 255, 0.45);
+  border-radius: 999px;
+}
+.day-place-icon::before { margin: 0; }
+.day-place-text { display: flex; flex-direction: column; min-width: 0; }
+.day-place-title { overflow: hidden; color: var(--text); font-weight: 700; line-height: 1.3; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.day-place-title:hover, .day-place-title:focus-visible { color: #ffffff; text-decoration: underline; }
+.day-place-line { overflow: hidden; color: #d4e0e9; font-size: 0.875rem; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.day-place-unplaced { color: var(--amber-text); font-size: 0.8125rem; font-weight: 600; }
+.day-place-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
+.day-place-side .status { min-height: 1.6rem; padding: 0 0.7rem; font-size: 0.8125rem; }
+.day-place-show {
+  min-height: 1.9rem;
+  padding: 0.15rem 0.6rem;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  background: none;
+  border: 1px solid rgba(92, 200, 255, 0.45);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.day-place-show:hover, .day-place-show:focus-visible { color: #ffffff; border-color: var(--accent); }
+@media (max-width: 30rem) {
+  .day-place { grid-template-columns: 2.2rem minmax(0, 1fr); row-gap: 0.4rem; }
+  .day-place-icon { width: 2.2rem; height: 2.2rem; }
+  .day-place-side { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; }
+  .day-place-title, .day-place-line { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* Positions du jour (US4, Direction seule) : rangées comme les lieux, repère bleu carré, distinct
+   des gouttes dorées des lieux. */
+.day-map-lists { display: grid; gap: 1rem; align-content: start; }
+.day-vehicle-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
+.day-vehicle {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.9rem;
+  min-height: 3.3rem;
+  padding: 0.45rem 0.85rem;
+  background: linear-gradient(180deg, rgba(23, 41, 56, 0.96), rgba(11, 25, 36, 0.96));
+  border: 1px solid rgba(150, 190, 215, 0.32);
+  border-radius: 10px;
+}
+.day-map-van {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: radial-gradient(circle at 35% 30%, #e3f6ff, #5cc8ff 45%, #1d6a99);
+  border: 2px solid #e8f7ff;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(92, 200, 255, 0.7), 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+.day-map-van::before { width: 16px; height: 16px; margin: 0; background-color: #04263d; }
+.leaflet-marker-icon:focus-visible .day-map-van { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 30rem) {
+  .day-vehicle { grid-template-columns: 2.2rem minmax(0, 1fr); }
+  .day-vehicle .day-place-title, .day-vehicle .day-place-line { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* Véhicules (US2) : rangées au style « Employés » (s1-16) : pastille d'icône d'un véhicule, nom,
+   plaque et conducteur, état en mots avec la date la plus proche (assez large pour « Échéance
+   dépassée »), chevron ; tuiles comme le tableau de bord (s1-13) : le parc en bleu, les
+   échéances proches en ambre, les dépassées en rouge, chacune avec son libellé. */
+.i-van { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E"); }
+.vehicle-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content; padding-right: 3rem; }
+.vehicle-avatar { color: #9fe6ff; }
+.vehicle-avatar::before { width: 1.5rem; height: 1.5rem; }
+.vehicle-plate { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.vehicle-state { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+.vehicle-due { color: #d4e0e9; font-size: 0.875rem; white-space: nowrap; }
+.vehicle-list-title { margin: 0.5rem 0 0.75rem; }
+/* Un nom long (pire cas des mots longs) passe à la ligne dans le titre de la fiche et le lien
+   de retour du formulaire : jamais de défilement de côté à 320 px. */
+h1.vehicle-heading, .vehicle-back { overflow-wrap: anywhere; }
+.vehicle-heading { min-width: 0; }
+.vehicle-retired-link { margin: 1rem 0 0; }
+.vehicle-tiles .tile { cursor: default; }
+.summary .vehicle-tile--fleet { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E"); }
+.summary .vehicle-tile--soon {
+  --tile: #f5c400;
+  --tile-glow: rgba(245, 196, 0, 0.5);
+  --tile-box: linear-gradient(180deg, #8a6a00 0%, #5c4600 48%, #3a2c00 100%);
+  --tile-box-edge: #ffd85a;
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffe58a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+.summary .vehicle-tile--overdue {
+  --tile: #ff4b55;
+  --tile-glow: rgba(255, 60, 70, 0.5);
+  --tile-box: linear-gradient(180deg, #b0141f 0%, #7a0d16 48%, #4d070d 100%);
+  --tile-box-edge: #ff8a85;
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd2d0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+}
+@media (max-width: 48rem) {
+  .vehicle-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
+  .vehicle-state { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
+  .vehicle-row .person-title, .vehicle-row .person-role { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (forced-colors: active) {
+  .summary .vehicle-tile--soon, .summary .vehicle-tile--overdue { border: 2px solid CanvasText; }
+}

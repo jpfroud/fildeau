@@ -29,6 +29,7 @@ class Request:
     path: str
     params: dict[str, str]
     headers: dict[str, str]
+    timeout: float = 3
 
 
 # Réponse prévue : une réponse fixe, ou une fonction de la demande (exception comprise : une
@@ -47,8 +48,8 @@ class FakeGeocoder:
     def reply(self, host: str, answer: Answer) -> None:
         self.answers[host] = answer
 
-    def __call__(self, host, path, params, headers) -> Reply:
-        request = Request(host, path, dict(params), dict(headers))
+    def __call__(self, host, path, params, headers, timeout=3) -> Reply:
+        request = Request(host, path, dict(params), dict(headers), timeout)
         self.requests.append(request)
         assert host in self.answers, f"Aucune réponse prévue pour {host}"
         answer = self.answers[host]

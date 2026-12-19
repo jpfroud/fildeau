@@ -24,41 +24,41 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Relire le code touché :
+- [X] T001 Relire le code touché :
   - `apps/worksites` : `models.py`, `services.py` (`_locked`, `update_worksite`, `WORKSITE_FIELDS`, `remove_step`, `step_has_photo`), `files.py` (`add_photos`, `remove_photo`, `remove_observation`), `access.py` (`can_remove`), `states.py` (`summary`), `sheets.py` (`sheet`, `office_panel`, `history`, `history_text`, `FIELD_NAMES`), `provider.py` (`office`), `forms.py` (`WorksiteForm`, `PhotosMixin`, `ObservationForm`), `views.py`, `views_files.py`, `urls.py`, `hours.py`, `seed_demo_worksites.py` ;
   - gabarits `detail.html`, `_office_panel.html`, `_observation.html`, `observation_form.html`, `_step.html`, `_to_invoice_box.html` ;
   - ailleurs : `apps/timesheets/sites.py`, `apps/core/sections.py` (`TABS`, `EXACT`), `apps/core/static/core/shell.js` et `site.css` (icônes, `@media print`), `apps/notifications/urgent.py` (`set_alert_delay`) ;
   - tests : `tests/worksites/make.py` (`QUOTE_AMOUNT_TEXTS`), `tests/worksites/test_views_field.py`, `tests/test_boundaries.py`, `tests/test_access_inventory.py`, `tests/test_data_intact.py`.
-- [ ] T002 Kit local `.local/recette-look/outils-f7/` dans la copie `fildeau`, hors Git : copie de `outils-f6`, port 8805, conteneurs `fildeau-f7-*`, réseau `fildeau-f7`, `FILDEAU_REPO` vers `fildeau-f7`, sa propre copie du mot de passe de test.
+- [X] T002 Kit local `.local/recette-look/outils-f7/` dans la copie `fildeau`, hors Git : copie de `outils-f6`, port 8805, conteneurs `fildeau-f7-*`, réseau `fildeau-f7`, `FILDEAU_REPO` vers `fildeau-f7`, sa propre copie du mot de passe de test.
 - [ ] T003 [P] Relevé des mises en ligne D-078 dans `docs/plans/current.md`, avant T037 :
   - fusion de `main` après la PR 55, avec sa note « PR 53 fusionnée, déploiement sauté, mise en ligne avec le correctif de la PR 55 » ;
   - la mise en ligne de la PR 55, qui met aussi en ligne le lot F6, avec les preuves envoyées par la session principale (run, sonde, version, pages protégées).
 
 ## Phase 2: Foundational (bloque toutes les stories)
 
-- [ ] T004 [P] Modèles `apps/worksites/models.py` et migration `apps/worksites/migrations/0002_finance.py`, seulement des ajouts, avec les contraintes de data-model.md :
+- [X] T004 [P] Modèles `apps/worksites/models.py` et migration `apps/worksites/migrations/0002_finance.py`, seulement des ajouts, avec les contraintes de data-model.md :
   - data-model.md `ExtraWork.worksite`, `ExtraWork.step`, `ExtraWork.text`, `ExtraWork.author`, `ExtraWork.created_at`, `ExtraWork.state`, `ExtraWork.classified_at`, `ExtraWork.classified_by`, `ExtraWork.after_invoice`, `ExtraWork.removed_at`, `ExtraWork.removed_by` ;
   - data-model.md `Deposit.worksite`, `Deposit.amount`, `Deposit.date`, `Deposit.reference`, `Deposit.created_at`, `Deposit.created_by`, `Deposit.removed_at`, `Deposit.removed_by` ;
   - data-model.md `LabourCost.id`, `LabourCost.hourly_rate`, `LabourCost.updated_at`, `LabourCost.updated_by` ;
   - data-model.md `Worksite.hours_budget` et `Photo.extra_work` ;
   - numéro de la migration choisi après avoir relu les migrations de `worksites` sur les branches sœurs ;
   - tests `tests/worksites/test_models.py` : chaque contrainte refuse sa valeur interdite ; `tests/test_migration_safety.py` passe.
-- [ ] T005 [P] Calculs purs dans `apps/worksites/finance.py` (research.md R4, D-338), en `Decimal`, arrondi `ROUND_HALF_UP`. Tests d'abord dans `tests/worksites/test_finance_rules.py` :
+- [X] T005 [P] Calculs purs dans `apps/worksites/finance.py` (research.md R4, D-338), en `Decimal`, arrondi `ROUND_HALF_UP`. Tests d'abord dans `tests/worksites/test_finance_rules.py` :
   - reste à facturer sur le devis, jamais négatif ; excédent des acomptes ; devis absent ; devis à 0 ;
   - main-d'œuvre au centime ; rentabilité ; part du devis au dixième (aucune pour un devis à 0) ; perte ; coût absent ;
   - budget consommé en pour cent entier ; dépassement ;
   - minutes à `None` : rien de calculé ;
   - arrondis à la moitié ;
   - cas du critère SC-001 : CHF 6 272,50, CHF 5 727,50, 47,7 % ; CHF 5 500,00 d'acomptes et CHF 6 500,00 de reste.
-- [ ] T006 [P] Champ `AmountField` dans `apps/worksites/forms.py` (research.md R4 ; tâche T3 de la revue) :
+- [X] T006 [P] Champ `AmountField` dans `apps/worksites/forms.py` (research.md R4 ; tâche T3 de la revue) :
   - champ texte `inputmode="decimal"`, `autocomplete="off"`, lecture sur le serveur, bornes données par chaque champ ;
   - tests d'abord dans `tests/worksites/test_amounts.py` : formes admises (« 12'500.50 », « 12 500,50 », « 12’500 », espaces insécables), formes refusées (point et virgule mêlés, plus de deux décimales, nul, négatif, au-delà de la borne), chacune avec son message.
-- [ ] T007 [P] Registre des heures du lot F6 (D-337 ; tâche T6 de la revue) :
+- [X] T007 [P] Registre des heures du lot F6 (D-337 ; tâche T6 de la revue) :
   - data-model.md `WorksiteHours.minutes` dans `apps/worksites/hours.py`, `None` par défaut ;
   - rempli par `apps/timesheets/sites.py` avec le total arrondi qu'écrit déjà `total` ;
   - tests `tests/worksites/test_hours_registry.py` (sans fournisseur : `None`) et `tests/timesheets/test_sites.py` (minutes égales au total affiché) ;
   - pages du lot F6 inchangées.
-- [ ] T008 [P] Relecture des réponses du terrain dans `tests/worksites/test_finance_access.py` (research.md R9 ; tâche T12 de la revue) :
+- [X] T008 [P] Relecture des réponses du terrain dans `tests/worksites/test_finance_access.py` (research.md R9 ; tâche T12 de la revue) :
   - liste des éléments interdits : mots du lot, valeurs machine `to_classify`, `billable`, `not_billable`, `after_invoice`, classes `fin-` d'état, montants distinctifs écrits de toutes les manières suisses comme `QUOTE_AMOUNT_TEXTS` ;
   - aide `_field_pages`, que chaque story complète.
 

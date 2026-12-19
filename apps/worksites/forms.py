@@ -6,6 +6,9 @@ intervenants actifs du terrain. Une personne qui ne l'est plus reste proposée t
 déjà choisie : l'enregistrer ne la retire jamais sans le dire.
 """
 
+import re
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -24,9 +27,20 @@ from apps.interventions.forms import (
 from apps.interventions.forms_field import PHOTO_TYPES
 from apps.interventions.planning import name_order
 
-from .models import MAX_LABEL, MAX_NAME, MAX_OBSERVATION, MAX_REFERENCE, DocumentKind
+from .models import (
+    MAX_AMOUNT,
+    MAX_LABEL,
+    MAX_NAME,
+    MAX_OBSERVATION,
+    MAX_REFERENCE,
+    DocumentKind,
+)
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+# Séparateurs des milliers admis (research.md R4) : apostrophes droite et typographique,
+# espaces, espaces insécables (fine et normale).
+GROUPING = str.maketrans("", "", "'’ \u00a0\u202f\u2009")
+AMOUNT_PATTERN = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 ORDER_FIRST = "La fin de l'étape ne peut pas précéder son début."
 TOO_MANY = f"Envoyez {MAX_FILES} photos au plus à la fois."
 PRICES_HIDDEN = (
@@ -46,6 +60,75 @@ def field_workers(keep=()):
     """Intervenants actifs du terrain (équipes), plus les membres déjà choisis."""
     active = get_user_model().objects.filter(is_active=True, is_field_worker=True)
     return _people(active, keep)
+
+
+class AmountField(forms.Field):
+    """Montant en francs saisi à la suisse (spec 020, research.md R4, TM-083).
+
+    Champ texte (``inputmode="decimal"``) : un ``type="number"`` refuserait « 12'500 » dans le
+    navigateur (revue, constat 2.2). Lu ici, sur le serveur : « 12'500.50 », « 12 500,50 »,
+    « 12’500 » ; refusés : point et virgule mêlés, plus de deux décimales, hors des bornes que
+    chaque champ donne. Un montant enregistré se réaffiche sans séparateur (« 48763.20 ») et
+    se relit tel quel.
+    """
+
+    widget = forms.TextInput
+    MAX_LENGTH = 30
+    default_error_messages = {
+        "required": "Indiquez le montant.",
+        "invalid": "Écrivez un montant en francs, par exemple 12'500.50.",
+        "mixed": (
+            "Écrivez les centimes après un point ou une virgule, sans mêler les deux "
+            "(par exemple 12'500.50)."
+        ),
+        "decimals": "Deux décimales au plus : les centimes.",
+        "negative": "Le montant ne peut pas être négatif.",
+        "min_value": "Le montant doit être plus grand que zéro.",
+        "max_value": "Ce montant est trop grand.",
+    }
+
+    def __init__(self, *, min_value=Decimal("0.01"), max_value=MAX_AMOUNT, **kwargs):
+        self.min_value = min_value
+        self.max_value = max_value
+        super().__init__(**kwargs)
+
+    def widget_attrs(self, widget):
+        attrs = super().widget_attrs(widget)
+        attrs.update(
+            {"inputmode": "decimal", "autocomplete": "off", "maxlength": str(self.MAX_LENGTH)}
+        )
+        return attrs
+
+    def prepare_value(self, value):
+        if isinstance(value, Decimal):
+            return format(value, "f")
+        return value
+
+    def _refuse(self, code: str):
+        raise ValidationError(self.error_messages[code], code=code)
+
+    def to_python(self, value) -> Decimal | None:
+        text = str(value if value is not None else "").strip()
+        if not text:
+            return None
+        if len(text) > self.MAX_LENGTH:
+            self._refuse("invalid")
+        text = text.translate(GROUPING)
+        if "." in text and "," in text:
+            self._refuse("mixed")
+        text = text.replace(",", ".")
+        if not AMOUNT_PATTERN.fullmatch(text):
+            self._refuse("invalid")
+        if "." in text and len(text.split(".", 1)[1]) > 2:
+            self._refuse("decimals")
+        amount = Decimal(text)
+        if amount < 0:
+            self._refuse("negative")
+        if amount < self.min_value:
+            self._refuse("min_value")
+        if amount > self.max_value:
+            self._refuse("max_value")
+        return amount
 
 
 class PeopleField(forms.ModelMultipleChoiceField):

@@ -110,22 +110,22 @@ def test_starting_again_keeps_the_first_time(planned, technicien, technicien_b):
     first = Assignment.objects.get(intervention=planned, worker=technicien).started_at
     assert not fieldwork.start(planned, actor=technicien, token=_token()).changed
     assert Assignment.objects.get(intervention=planned, worker=technicien).started_at == first
-    # Le collègue démarre aussi : l'intervention reste « En cours », un seul changement.
-    fieldwork.start(planned, actor=technicien_b, token=_token())
-    assert Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
+    # Le collègue démarre aussi : chronomètre commun (lot F6, FR-023), rien n'est noté pour lui.
+    outcome = fieldwork.start(planned, actor=technicien_b, token=_token())
+    assert not outcome.changed
+    assert (outcome.started_by, outcome.started_at) == ("Tom Terrain", first)
+    assert Assignment.objects.get(intervention=planned, worker=technicien_b).started_at is None
     assert len(_journal(planned, "intervention.status")) == 2  # À planifier → Planifiée → En cours
 
 
 def test_the_time_noted_by_start_is_journalised(planned, technicien, technicien_b):
-    """Revue de sécurité de L6, R3 (D-069) : qui a démarré, à quelle heure ; une seule fois."""
+    """Revue de sécurité de L6, R3 (D-069) : qui a démarré, à quelle heure ; une seule fois.
+    Le chronomètre est commun (lot F6, FR-023) : le second « Démarrer » ne note rien."""
     fieldwork.start(planned, actor=technicien, token=_token())
     fieldwork.start(planned, actor=technicien, token=_token())
     fieldwork.start(planned, actor=technicien_b, token=_token())
     entries = _journal(planned, "assignment.start")
-    assert [(entry.actor, entry.field) for entry in entries] == [
-        (technicien, "Tom Terrain"),
-        (technicien_b, "Lou Lavabo"),
-    ]
+    assert [(entry.actor, entry.field) for entry in entries] == [(technicien, "Tom Terrain")]
     started = Assignment.objects.get(intervention=planned, worker=technicien).started_at
     assert entries[0].new_value == f"{timezone.localtime(started):%H:%M}"
 

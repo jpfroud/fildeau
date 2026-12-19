@@ -61,7 +61,24 @@
   {# Saisies du terrain (US4-10), corrigées par le bureau sur leurs pages (L4, D-047). #}
   <section aria-labelledby="heures">
     <h2 id="heures">Heures</h2>
-    <p><a href="{% url 'interventions:hours' intervention.number %}">Corriger les heures</a></p>
+    <p><a href="{% url 'interventions:hours' intervention.number %}">Corriger les heures et la durée comptée</a></p>
+    {# Chronomètre commun (lot F6, FR-024) : qui l'a démarré, depuis quand ; arrêt sans heures. #}
+    {% if timer %}
+      <div class="notice ts-timer">
+        <p>Chronomètre démarré par {{ timer.worker.display_name }} {{ timer.label }}.</p>
+        <form method="post" action="{% url 'interventions:timer_stop' intervention.number %}">
+          {% csrf_token %}
+          <input type="hidden" name="timer" value="{{ timer.reference }}">
+          <button type="submit" class="button secondary">Arrêter le chronomètre sans enregistrer</button>
+        </form>
+      </div>
+    {% endif %}
+    {# Durée comptée, heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020). #}
+    <dl class="ts-billable">
+      <div><dt>Durée comptée</dt><dd>{{ billable.counted_text|default:"Pas fixée" }}</dd></div>
+      <div><dt>Heures facturables</dt><dd>{{ billable.billable_text|default:"—" }}</dd></div>
+      <div><dt>Dépassement</dt><dd{% if billable.overrun %} class="ts-overrun"{% endif %}>{{ billable.overrun_text|default:"—" }}</dd></div>
+    </dl>
     {% if hours %}
       <div class="table-wrap">
         <table>

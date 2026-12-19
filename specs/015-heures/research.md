@@ -144,7 +144,7 @@ Absences, congés, jours fériés, fermetures, horaires et jours de travail ne l
    - démarré un jour précédent : le jour du démarrage, la durée écoulée arrondie à la minute (24 h au plus ; au-delà, aucune heure n'est proposée : la saisie à la main, une fois enregistrée, arrête le chronomètre) et la marque ;
    - champ caché `timer` = clé de l'affectation et heure du démarrage.
 4. **Enregistrement** : `record_hours(…, from_timer=True, timer=…)`.
-   - Sous le verrou de l'intervention, il vérifie que ce démarrage tourne encore. Sinon : « Le chronomètre a déjà été arrêté : les heures de l'équipe sont enregistrées. Ajoutez les vôtres avec « Ajouter des heures » si elles manquent. »
+   - Sous le verrou de l'intervention, il vérifie que ce démarrage tourne encore. Sinon : « Le chronomètre a déjà été arrêté : les heures de l'équipe sont enregistrées. Ajoutez les vôtres avec « Saisir des heures » si elles manquent. »
    - Il remet ce démarrage à zéro.
 5. **Retrait ou désactivation.**
    - Retrait de l'intervenant qui a démarré : son affectation disparaît avec le démarrage, rien n'est enregistré, un autre peut démarrer.

@@ -1,0 +1,459 @@
+"""Chronomètre commun d'une intervention (lot F6, spec 015, US3, FR-022 à FR-024, D-263).
+
+Un seul chronomètre par intervention : le premier « Démarrer » le tient, les autres voient
+« Démarrée par … à … » ; « Terminer » propose les mêmes heures à toute l'équipe active et
+l'arrête ; chacun, et le bureau, peut l'arrêter sans heures. Les démarrages d'avant le lot se
+terminent encore, un par un. L'heure du serveur est fixée par ``clock``.
+"""
+
+import html
+import re
+import uuid
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.core.models import AuditEntry
+from apps.interventions import billing, fieldwork, services
+from apps.interventions.models import Assignment, Status, TimeEntry
+from apps.interventions.planning import Appointment
+from tests import factories, field_ends, locks
+
+pytestmark = pytest.mark.django_db
+
+ZURICH = ZoneInfo("Europe/Zurich")
+DAY = date(2026, 12, 21)  # un lundi
+# Passage à l'heure d'été en 2027 : le dimanche 28 mars, de 2 h à 3 h.
+DST_EVE = date(2027, 3, 27)
+
+
+def _moment(day, hour, minute=0):
+    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=ZURICH)
+
+
+class Clock:
+    def __init__(self, monkeypatch):
+        self.monkeypatch = monkeypatch
+
+    def set(self, moment):
+        self.monkeypatch.setattr(timezone, "now", lambda: moment)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """L'heure du serveur : le lundi 21.12.2026 à 10 h, sauf avis contraire."""
+    clock = Clock(monkeypatch)
+    clock.set(_moment(DAY, 10))
+    return clock
+
+
+def _planned(clock, bureau, workers, day, now):
+    """Intervention planifiée une semaine plus tôt, puis l'horloge à ``now``."""
+    clock.set(_moment(day - timedelta(days=7), 9))
+    intervention = factories.planned(bureau, workers, day)
+    clock.set(now)
+    return intervention
+
+
+@pytest.fixture
+def planned(clock, bureau, technicien, technicien_b):
+    return _planned(clock, bureau, [technicien, technicien_b], DAY, _moment(DAY, 10))
+
+
+@pytest.fixture
+def tom(clock, login_client, technicien):
+    return login_client(technicien)
+
+
+@pytest.fixture
+def lou(clock, login_client, technicien_b):
+    return login_client(technicien_b)
+
+
+def _token():
+    return str(uuid.uuid4())
+
+
+def _url(name, intervention):
+    return reverse(f"field:{name}", args=[intervention.number])
+
+
+def _page(response) -> str:
+    return html.unescape(response.content.decode())
+
+
+def _after(client, response) -> str:
+    """La page où mène la redirection, avec ses messages."""
+    assert response.status_code == 302, response.status_code
+    return _page(client.get(response.url))
+
+
+def _started(intervention, worker):
+    return Assignment.objects.get(intervention=intervention, worker=worker).started_at
+
+
+def _start(client, intervention):
+    return client.post(_url("start", intervention), {"token": _token()})
+
+
+def _finish_page(client, intervention) -> str:
+    response = client.get(_url("hours", intervention), {"terminer": "1"})
+    assert response.status_code == 200
+    return _page(response)
+
+
+def _finish(client, intervention, timer, workers, **times):
+    data = {
+        "token": _token(),
+        "day": times.pop("day", DAY).isoformat(),
+        "from_timer": "1",
+        "timer": timer,
+        "workers": [worker.pk for worker in workers],
+        **times,
+    }
+    return client.post(_url("hours", intervention), data)
+
+
+def _checked(page, user) -> bool:
+    return re.search(rf'name="workers" value="{user.pk}"[^>]*checked', page) is not None
+
+
+def _journal(intervention, action):
+    return list(
+        AuditEntry.objects.filter(
+            object_type="intervention", object_id=str(intervention.pk), action=action
+        ).order_by("pk")
+    )
+
+
+# Un seul chronomètre ------------------------------------------------------------------------
+
+
+def test_the_first_start_holds_the_timer_for_the_team(tom, lou, planned, technicien, technicien_b):
+    _start(tom, planned)
+    assert _started(planned, technicien) == _moment(DAY, 10)
+    page = _after(lou, _start(lou, planned))
+    assert (
+        "L'intervention a déjà été démarrée par Tom Terrain à 10:00 : rien n'est noté, "
+        "« Terminer » vaut pour toute l'équipe." in page
+    )
+    assert _started(planned, technicien_b) is None
+    assert len(_journal(planned, "assignment.start")) == 1
+    # Chez Lou : qui l'a démarrée et quand, « Terminer », jamais « Démarrer ».
+    assert "Démarrée par Tom Terrain à 10:00." in page
+    assert "Terminer</a>" in page
+    assert "Démarrer l'intervention" not in page
+    # Chez Tom : « Démarrée à », sans son nom.
+    mine = _page(tom.get(_url("detail", planned)))
+    assert "Démarrée à 10:00." in mine
+    assert "Démarrée par" not in mine
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_simultaneous_starts_note_one_timer(clock, bureau, technicien, technicien_b):
+    planned = _planned(clock, bureau, [technicien, technicien_b], DAY, _moment(DAY, 10))
+    outcomes = locks.race(
+        lambda: fieldwork.start(planned, actor=technicien, token=_token()),
+        lambda: fieldwork.start(planned, actor=technicien_b, token=_token()),
+    )
+    assert outcomes["first"].changed
+    assert not outcomes["second"].changed
+    assert outcomes["second"].started_by == "Tom Terrain"
+    assert Assignment.objects.filter(intervention=planned, started_at__isnull=False).count() == 1
+
+
+# « Terminer » pour l'équipe -----------------------------------------------------------------
+
+
+def test_finish_offers_the_same_hours_to_the_whole_active_team(
+    clock, tom, lou, planned, technicien, technicien_b
+):
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    page = _finish_page(lou, planned)
+    timer = fieldwork.running_timer(planned)
+    assert f'name="timer" value="{timer.reference}"' in page
+    assert 'name="start_time" value="10:00"' in page
+    assert 'name="end_time" value="11:30"' in page
+    assert _checked(page, technicien) and _checked(page, technicien_b)
+    assert "(Tom Terrain), fin à l'heure actuelle" in page
+    response = _finish(
+        lou,
+        planned,
+        timer.reference,
+        [technicien, technicien_b],
+        start_time="10:00",
+        end_time="11:30",
+    )
+    assert response.status_code == 302
+    entries = TimeEntry.objects.filter(intervention=planned).order_by("worker__last_name")
+    assert [(entry.worker, entry.minutes) for entry in entries] == [
+        (technicien_b, 90),
+        (technicien, 90),
+    ]
+    assert fieldwork.running_timer(planned) is None
+    # Chacun reste libre de décocher : « Ajouter des heures » reste à chacun (FR-023).
+    assert "Démarrer l'intervention" in _page(tom.get(_url("detail", planned)))
+
+
+def test_a_second_finish_is_refused_and_records_nothing(
+    clock, tom, lou, planned, technicien, technicien_b
+):
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11))
+    timer = fieldwork.running_timer(planned).reference
+    _finish(tom, planned, timer, [technicien], start_time="10:00", end_time="11:00")
+    response = _finish(lou, planned, timer, [technicien_b], start_time="10:00", end_time="11:00")
+    assert response.status_code == 200
+    assert fieldwork.TIMER_GONE in _page(response)
+    assert list(TimeEntry.objects.values_list("worker", flat=True)) == [technicien.pk]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_simultaneous_finishes_record_once(clock, bureau, technicien, technicien_b):
+    planned = _planned(clock, bureau, [technicien, technicien_b], DAY, _moment(DAY, 10))
+    fieldwork.start(planned, actor=technicien, token=_token())
+    clock.set(_moment(DAY, 11))
+    timer = fieldwork.running_timer(planned).reference
+
+    def finish(worker):
+        return lambda: fieldwork.record_hours(
+            planned,
+            actor=worker,
+            token=_token(),
+            day=DAY,
+            start_time=_moment(DAY, 10).time(),
+            end_time=_moment(DAY, 11).time(),
+            duration_minutes=None,
+            workers=[worker],
+            from_timer=True,
+            timer=timer,
+        )
+
+    outcomes = locks.race(finish(technicien), finish(technicien_b))
+    assert outcomes["second"] == [fieldwork.TIMER_GONE]
+    assert TimeEntry.objects.count() == 1
+    assert fieldwork.running_timer(planned) is None
+
+
+def test_past_midnight_offers_the_elapsed_duration_on_the_start_day(
+    clock, tom, planned, technicien
+):
+    clock.set(_moment(DAY, 22))
+    _start(tom, planned)
+    clock.set(_moment(DAY + timedelta(days=1), 1, 30))
+    page = _finish_page(tom, planned)
+    assert f'name="day" value="{DAY.isoformat()}"' in page
+    assert 'name="duration" value="3:30"' in page
+    assert re.search(r'name="outside_hours"[^>]*checked', page)
+    assert 'name="start_time" value=' not in page
+    assert "la durée écoulée est proposée, au jour du démarrage" in page
+    timer = fieldwork.running_timer(planned).reference
+    response = _finish(tom, planned, timer, [technicien], duration="3:30", outside_hours="on")
+    assert response.status_code == 302
+    entry = TimeEntry.objects.get()
+    assert (entry.day, entry.minutes, entry.outside_hours) == (DAY, 210, True)
+    assert fieldwork.running_timer(planned) is None
+
+
+def test_beyond_24_hours_nothing_is_offered_and_the_entry_stops_the_timer(
+    clock, tom, planned, technicien
+):
+    clock.set(_moment(DAY, 8))
+    _start(tom, planned)
+    clock.set(_moment(DAY + timedelta(days=1), 9))
+    page = _finish_page(tom, planned)
+    assert "Le chronomètre tourne depuis plus de 24 heures" in page
+    assert 'name="duration" value=' not in page
+    assert 'name="start_time" value=' not in page
+    timer = fieldwork.running_timer(planned).reference
+    response = _finish(tom, planned, timer, [technicien], start_time="08:00", end_time="17:00")
+    assert response.status_code == 302
+    assert TimeEntry.objects.get().minutes == 540
+    assert fieldwork.running_timer(planned) is None
+
+
+def test_on_the_clock_change_day_the_real_elapsed_time_is_offered(
+    clock, bureau, login_client, technicien
+):
+    """De 22 h le samedi à 6 h le dimanche du passage à l'heure d'été : 7 h, pas 8 h."""
+    planned = _planned(clock, bureau, [technicien], DST_EVE, _moment(DST_EVE, 22))
+    client = login_client(technicien)
+    _start(client, planned)
+    clock.set(_moment(DST_EVE + timedelta(days=1), 6))
+    page = _finish_page(client, planned)
+    assert f'name="day" value="{DST_EVE.isoformat()}"' in page
+    assert 'name="duration" value="7:00"' in page
+
+
+# Arrêter sans enregistrer -------------------------------------------------------------------
+
+
+def test_any_assigned_worker_can_stop_the_timer_without_hours(tom, lou, planned):
+    _start(tom, planned)
+    page = _finish_page(lou, planned)
+    timer = fieldwork.running_timer(planned).reference
+    assert "Arrêter sans enregistrer" in page
+    assert f'name="timer" value="{timer}"' in page
+    page = _after(lou, lou.post(_url("stop", planned), {"timer": timer}))
+    assert "Chronomètre arrêté : aucune heure n'est enregistrée." in page
+    assert fieldwork.running_timer(planned) is None
+    assert not TimeEntry.objects.exists()
+    (entry,) = _journal(planned, "assignment.stop")
+    assert (entry.actor.last_name, entry.field, entry.old_value) == (
+        "Lavabo",
+        "Tom Terrain",
+        "21.12.2026 10:00",
+    )
+    # Le même arrêt, renvoyé : rien ne change.
+    page = _after(lou, lou.post(_url("stop", planned), {"timer": timer}))
+    assert fieldwork.TIMER_NOT_RUNNING in page
+    assert len(_journal(planned, "assignment.stop")) == 1
+
+
+def test_the_office_sees_and_stops_the_timer(clock, login_client, tom, bureau, planned):
+    _start(tom, planned)
+    office = login_client(bureau)
+    detail = reverse("interventions:detail", args=[planned.number])
+    page = _page(office.get(detail))
+    assert "Chronomètre démarré par Tom Terrain à 10:00." in page
+    timer = fieldwork.running_timer(planned).reference
+    stop = reverse("interventions:timer_stop", args=[planned.number])
+    response = office.post(stop, {"timer": timer})
+    assert response.url == detail
+    page = _after(office, response)
+    assert "Chronomètre arrêté : aucune heure n'est enregistrée." in page
+    assert "Chronomètre démarré" not in page
+    (entry,) = _journal(planned, "assignment.stop")
+    assert entry.actor == bureau
+    # Un démarrage d'un autre jour se lit avec sa date.
+    clock.set(_moment(DAY, 23))
+    _start(tom, planned)
+    clock.set(_moment(DAY + timedelta(days=1), 7))
+    assert "Chronomètre démarré par Tom Terrain le 21.12.2026 à 23:00." in _page(office.get(detail))
+
+
+def test_a_technician_cannot_use_the_office_stop(tom, planned):
+    _start(tom, planned)
+    timer = fieldwork.running_timer(planned).reference
+    stop = reverse("interventions:timer_stop", args=[planned.number])
+    assert tom.post(stop, {"timer": timer}).status_code == 403
+    assert fieldwork.running_timer(planned) is not None
+
+
+def test_a_worker_not_assigned_cannot_stop(clock, bureau, tom, technicien_b):
+    theirs = _planned(clock, bureau, [technicien_b], DAY, _moment(DAY, 10))
+    fieldwork.start(theirs, actor=technicien_b, token=_token())
+    timer = fieldwork.running_timer(theirs).reference
+    assert tom.post(_url("stop", theirs), {"timer": timer}).status_code == 404
+    assert fieldwork.running_timer(theirs) is not None
+
+
+@pytest.mark.parametrize("timer", ["", "abc", "1|pas-une-date", "999999|2026-12-21T10:00:00+01:00"])
+def test_a_wrong_reference_changes_nothing(tom, planned, timer):
+    _start(tom, planned)
+    page = _after(tom, tom.post(_url("stop", planned), {"timer": timer}))
+    assert fieldwork.TIMER_NOT_RUNNING in page
+    assert fieldwork.running_timer(planned) is not None
+
+
+# Démarrages d'avant le lot, intervenant retiré ou désactivé ---------------------------------
+
+
+def test_starts_from_before_the_lot_finish_one_by_one(
+    clock, tom, lou, planned, technicien, technicien_b
+):
+    Assignment.objects.filter(intervention=planned, worker=technicien).update(
+        started_at=_moment(DAY, 8)
+    )
+    Assignment.objects.filter(intervention=planned, worker=technicien_b).update(
+        started_at=_moment(DAY, 8, 10)
+    )
+    clock.set(_moment(DAY, 9))
+    assert 'name="start_time" value="08:00"' in _finish_page(tom, planned)
+    assert 'name="start_time" value="08:10"' in _finish_page(lou, planned)
+    own = fieldwork.running_timer(planned, technicien).reference
+    _finish(tom, planned, own, [technicien], start_time="08:00", end_time="09:00")
+    assert _started(planned, technicien) is None
+    assert _started(planned, technicien_b) == _moment(DAY, 8, 10)
+    # Il en reste un : Tom le voit, et son « Démarrer » ne note rien.
+    page = _after(tom, _start(tom, planned))
+    assert "L'intervention a déjà été démarrée par Lou Lavabo à 08:10" in page
+    assert _started(planned, technicien) is None
+
+
+def test_a_removed_starter_takes_the_timer_away(clock, bureau, tom, lou, planned, technicien):
+    _start(tom, planned)
+    planned.refresh_from_db()
+    services.plan_intervention(
+        planned,
+        appointment=Appointment(DAY, DAY, "matin", None, None),
+        workers=[planned.assignments.get(worker__last_name="Lavabo").worker],
+        version=planned.version,
+        actor=bureau,
+    )
+    assert fieldwork.running_timer(planned) is None
+    page = _page(lou.get(_url("detail", planned)))
+    assert "Démarrer l'intervention" in page
+    assert "Démarrée par" not in page
+
+
+def test_a_deactivated_starter_is_not_offered_but_the_timer_finishes(
+    clock, tom, lou, planned, technicien, technicien_b
+):
+    _start(tom, planned)
+    technicien.is_active = False
+    technicien.save(update_fields=["is_active"])
+    clock.set(_moment(DAY, 11))
+    page = _finish_page(lou, planned)
+    assert f'name="workers" value="{technicien.pk}"' not in page
+    assert _checked(page, technicien_b)
+    timer = fieldwork.running_timer(planned).reference
+    _finish(lou, planned, timer, [technicien_b], start_time="10:00", end_time="11:00")
+    assert list(TimeEntry.objects.values_list("worker", flat=True)) == [technicien_b.pk]
+    assert fieldwork.running_timer(planned) is None
+
+
+# Clôture pendant qu'un « Terminer » est ouvert (revue technique, constat 1.5) ---------------
+
+
+def _close_in_the_field(planned, technicien_b, bureau):
+    field_ends.finish(planned, actor=technicien_b, token=_token())
+
+
+def _complete_at_the_office(planned, technicien_b, bureau):
+    planned.refresh_from_db()
+    billing.apply(planned, billing.COMPLETE, actor=bureau, version=planned.version)
+
+
+def _cancel_at_the_office(planned, technicien_b, bureau):
+    planned.refresh_from_db()
+    billing.apply(planned, billing.CANCEL, actor=bureau, version=planned.version, reason="Erreur")
+
+
+@pytest.mark.parametrize(
+    ("close", "status", "code"),
+    [
+        (_close_in_the_field, Status.TERMINEE, 302),
+        (_complete_at_the_office, Status.TERMINEE, 302),
+        (_cancel_at_the_office, Status.ANNULEE, 404),
+    ],
+    ids=["fin-au-terrain", "terminee-au-bureau", "annulee-au-bureau"],
+)
+def test_a_finish_left_open_after_closing_records_nothing(
+    clock, tom, planned, technicien, technicien_b, bureau, close, status, code
+):
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11))
+    _finish_page(tom, planned)
+    timer = fieldwork.running_timer(planned).reference
+    close(planned, technicien_b, bureau)
+    planned.refresh_from_db()
+    assert planned.status == status
+    assert fieldwork.running_timer(planned) is None
+    response = _finish(tom, planned, timer, [technicien], start_time="10:00", end_time="11:00")
+    assert response.status_code == code
+    assert not TimeEntry.objects.exists()

@@ -133,6 +133,8 @@ class Outcome:
     replayed: bool = False
     added: tuple = ()
     started_at: datetime | None = None
+    # Chronomètre commun (lot F6, D-263) : qui l'avait déjà démarré, si ce n'est pas soi.
+    started_by: str = ""
 
 
 REPLAYED = Outcome(changed=False, replayed=True)
@@ -216,26 +218,131 @@ def _clear_starts(current) -> None:
 # Démarrer -----------------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class Timer:
+    """Le chronomètre qui tourne sur une intervention : l'affectation qui porte le démarrage,
+    qui l'a démarré et quand (lot F6, D-263, research.md R4)."""
+
+    assignment_id: int
+    worker: object
+    started_at: datetime
+
+    @property
+    def reference(self) -> str:
+        """Champ caché ``timer`` : la clé de l'affectation et l'heure exacte du démarrage."""
+        return f"{self.assignment_id}|{self.started_at.isoformat()}"
+
+    def label(self) -> str:
+        """« à 07:45 », ou « le 21.12.2026 à 07:45 » s'il date d'un autre jour."""
+        when = timezone.localtime(self.started_at)
+        at = f"à {when:%H:%M}"
+        return at if when.date() == timezone.localdate() else f"le {when:%d.%m.%Y} {at}"
+
+
+def timer_among(assignments, user=None) -> Timer | None:
+    """Parmi ces affectations (avec leur intervenant) : le démarrage de ``user`` s'il en a un
+    (chronomètre d'avant le lot), sinon le plus ancien de l'intervention."""
+    running = sorted(
+        (a for a in assignments if a.started_at is not None), key=lambda a: (a.started_at, a.pk)
+    )
+    if not running:
+        return None
+    own = next((a for a in running if user is not None and a.worker_id == user.pk), None)
+    chosen = own or running[0]
+    return Timer(chosen.pk, chosen.worker, chosen.started_at)
+
+
+def running_timer(intervention, user=None) -> Timer | None:
+    """Le chronomètre qui tourne sur cette intervention (une requête)."""
+    return timer_among(
+        Assignment.objects.filter(intervention=intervention, started_at__isnull=False)
+        .select_related("worker")
+        .order_by("started_at", "pk"),
+        user,
+    )
+
+
+def _parse_timer(reference: str) -> tuple[int, datetime] | None:
+    key, _, moment = (reference or "").partition("|")
+    try:
+        return int(key), datetime.fromisoformat(moment)
+    except ValueError:
+        return None
+
+
+def _running_assignment(current, reference: str):
+    """L'affectation verrouillée dont le démarrage est encore celui du champ ``timer`` ; None
+    s'il ne tourne plus (arrêté, terminé, intervention close ou intervenant retiré)."""
+    parsed = _parse_timer(reference)
+    if parsed is None:
+        return None
+    key, moment = parsed
+    assignment = (
+        Assignment.objects.select_for_update(of=("self",))
+        .select_related("worker")
+        .filter(pk=key, intervention=current)
+        .first()
+    )
+    if assignment is None or assignment.started_at != moment:
+        return None
+    return assignment
+
+
+TIMER_GONE = (
+    "Le chronomètre a déjà été arrêté : les heures de l'équipe sont enregistrées. Ajoutez les "
+    "vôtres avec « Saisir des heures » si elles manquent."
+)
+TIMER_NOT_RUNNING = "Le chronomètre ne tourne plus : rien n'a changé."
+
+
 @transaction.atomic
 def start(intervention, *, actor, token) -> Outcome:
-    """« Démarrer » : heure notée sur l'affectation, « En cours » au premier démarrage."""
+    """« Démarrer » : un seul chronomètre par intervention (lot F6, D-263) ; déjà démarrée par
+    un autre, rien n'est noté. « En cours » au premier démarrage."""
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
+    running = running_timer(current, actor)
+    if running is not None:
+        _store_token(current, actor, token)
+        by = "" if running.worker.pk == actor.pk else running.worker.display_name
+        return Outcome(changed=False, started_at=running.started_at, started_by=by)
     assignment = Assignment.objects.select_for_update().get(intervention=current, worker=actor)
-    changed = False
-    if assignment.started_at is None:
-        assignment.started_at = timezone.now()
-        assignment.save(update_fields=["started_at"])
-        # L'heure notée est journalisée (revue de sécurité de L6, R3, D-069).
-        started = f"{timezone.localtime(assignment.started_at):%H:%M}"
-        _journal("assignment.start", current, actor, actor.display_name, new=started)
-        changed = True
+    assignment.started_at = timezone.now()
+    assignment.save(update_fields=["started_at"])
+    # L'heure notée est journalisée (revue de sécurité de L6, R3, D-069).
+    started = f"{timezone.localtime(assignment.started_at):%H:%M}"
+    _journal("assignment.start", current, actor, actor.display_name, new=started)
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
-        changed = True
     _store_token(current, actor, token)
-    return Outcome(changed=changed, started_at=assignment.started_at)
+    return Outcome(changed=True, started_at=assignment.started_at)
+
+
+def _stop(current, actor, reference: str) -> bool:
+    """Arrête le chronomètre sans heures, au journal (``assignment.stop``) ; faux s'il ne
+    tourne plus."""
+    assignment = _running_assignment(current, reference)
+    if assignment is None:
+        return False
+    started = timezone.localtime(assignment.started_at)
+    assignment.started_at = None
+    assignment.save(update_fields=["started_at"])
+    _journal(
+        "assignment.stop",
+        current,
+        actor,
+        assignment.worker.display_name,
+        old=f"{started:%d.%m.%Y %H:%M}",
+    )
+    return True
+
+
+@transaction.atomic
+def stop_timer(intervention, *, actor, timer) -> bool:
+    """« Arrêter sans enregistrer » au terrain, par un intervenant affecté (lot F6, R4)."""
+    current = _lock(intervention, actor)
+    return _stop(current, actor, timer)
 
 
 def running_starts(worker_ids, start: date, end: date) -> dict[int, tuple[datetime, str]]:
@@ -370,12 +477,21 @@ def record_hours(
     duration_minutes=None,
     outside_hours=False,
     from_timer=False,
+    timer="",
 ) -> Outcome:
     """Heures pour soi et, avec les mêmes heures, pour des collègues affectés (FR-037, D-036) ;
-    une durée seule peut être marquée « en dehors des heures de travail » (lot F6, FR-004)."""
+    une durée seule peut être marquée « en dehors des heures de travail » (lot F6, FR-004).
+
+    « Terminer » (``from_timer``) : le chronomètre du champ ``timer`` doit tourner encore, puis
+    il s'arrête (lot F6, R4) ; un second « Terminer » est refusé, rien n'est enregistré."""
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
+    running = None
+    if from_timer and timer:
+        running = _running_assignment(current, timer)
+        if running is None:
+            raise ValidationError(TIMER_GONE)
     minutes = _minutes(start_time, end_time, duration_minutes, outside_hours)
     _check_day(current, day)
     chosen = _locked_workers(current, workers)
@@ -399,7 +515,11 @@ def record_hours(
         entries.append(entry)
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
-    if from_timer:
+    if running is not None:
+        running.started_at = None
+        running.save(update_fields=["started_at"])
+    elif from_timer:
+        # Formulaire d'avant le lot F6 (sans champ ``timer``) : son propre démarrage.
         Assignment.objects.filter(intervention=current, worker=actor).update(started_at=None)
     _store_token(current, actor, token)
     return Outcome(added=tuple(entries))

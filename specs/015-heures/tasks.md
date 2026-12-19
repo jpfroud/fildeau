@@ -127,23 +127,23 @@
 **Goal**: la durée comptée et les heures facturables au bureau seulement ; un seul chronomètre par intervention.
 **Independent Test**: spec §US3 (2 h 30 comptées, dépassement de 45 min, deux intervenants, aucun mot réservé au terrain).
 
-- [ ] T023 [US3] Tests d'abord dans `tests/interventions/` :
+- [x] T023 [US3] Tests d'abord dans `tests/interventions/` :
   - `tests/interventions/test_counted.py` : bureau seulement, version, refus si « Facturée », effacement, journal ;
   - `tests/interventions/test_billable.py` : heures facturables, dépassement, « — » pour une ligne de chantier ;
   - `tests/interventions/test_common_timer.py` : un démarrage par intervention ; second « Démarrer » informé, rien n'est noté ; deux « Démarrer » et deux « Terminer » simultanés (`tests/locks.py`) ; « Terminer » propose l'équipe active cochée ; second « Terminer » refusé ; passé minuit ; au-delà de 24 h ; jour de changement d'heure (temps réellement écoulé) ; arrêt sans enregistrer au terrain et au bureau ; 403 du technicien sur `interventions:timer_stop`, 404 du non affecté sur `field:stop` ; démarrages d'avant le lot ; intervenant retiré ou désactivé ; « Fin de l'intervention » au terrain (ou « Terminée », « Annulée » au bureau) puis « Terminer » resté ouvert : refusé, rien enregistré (revue technique, constat 1.5) ;
   - `tests/interventions/test_hours_leaks.py` (SC-004) : accueil, fiche, heures, compte rendu, « Rapport d'intervention » et notifications du terrain sans « Durée comptée », « facturable », « Dépassement », « À facturer » ni « CHF », le texte relu sans les champs cachés ; les heures saisies des collègues de l'intervention restent visibles (FR-021).
-- [ ] T024 [US3] Durée comptée (D-262, D-267), `apps/interventions/counted.py` :
+- [x] T024 [US3] Durée comptée (D-262, D-267), `apps/interventions/counted.py` :
   - `apps/interventions/counted.py` : `billable(entries, counted) -> Billable` ;
   - `apps/interventions/corrections.py` : `set_counted`, data-model.md `Intervention.counted_minutes`, journal `intervention.counted` ;
   - formulaire dans `apps/interventions/forms_billing.py` : « 2 h 30 », « 2:30 », « 2.5 » ;
   - route `interventions:counted` dans `apps/interventions/urls.py` et `apps/interventions/views_billing.py` ;
   - inventaire `tests/test_access_inventory.py`.
-- [ ] T025 [US3] Écrans du bureau (`apps/interventions/views.py`, `views_billing.py`) :
+- [x] T025 [US3] Écrans du bureau (`apps/interventions/views.py`, `views_billing.py`) :
   - `apps/interventions/views.py` (`fieldwork_summary` : durée comptée, heures facturables, dépassement, chronomètre qui tourne) et `interventions/detail.html` ;
   - formulaire de la durée comptée dans `billing/hours.html` ;
   - colonnes « Heures facturables » et « Dépassement » dans `apps/interventions/views_billing.py` (`to_invoice`) et `billing/to_invoice.html`, « — » pour les lignes de chantier ;
   - le rapport PDF garde les heures saisies : test dans `tests/exports/test_report.py`.
-- [ ] T026 [US3] Chronomètre commun (D-263, D-267, research.md R4) dans `apps/interventions/fieldwork.py` et `views_field.py` :
+- [x] T026 [US3] Chronomètre commun (D-263, D-267, research.md R4) dans `apps/interventions/fieldwork.py` et `views_field.py` :
   - `apps/interventions/fieldwork.py` : `start` refuse un second démarrage ; `running_timer` ; `running_starts(worker_ids, start, end)` pour la validation (une requête, revue technique R1) ; `record_hours(from_timer, timer)` vérifie le démarrage, puis le remet à zéro ; `stop_timer`, journal `assignment.stop` ;
   - `apps/interventions/views_field.py` : `detail` (« Démarrée à » ou « Démarrée par … à … ») ; `hours?terminer=1` (équipe active cochée, passé minuit, au-delà de 24 h, champ caché `timer`) ; `stop` ;
   - `apps/interventions/urls_field.py` (`field:stop`) ; gabarits `field/detail.html` et `field/hours.html` ;

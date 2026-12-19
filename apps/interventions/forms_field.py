@@ -167,6 +167,8 @@ class TimeEntryForm(FieldForm, HoursForm):
         error_messages={"required": "Choisissez au moins un intervenant."},
     )
     from_timer = forms.BooleanField(required=False, widget=forms.HiddenInput)
+    # Chronomètre commun (lot F6, R4) : l'affectation et l'heure du démarrage repris.
+    timer = forms.CharField(required=False, max_length=80, widget=forms.HiddenInput)
 
     def __init__(self, *args, intervention, user, **kwargs):
         super().__init__(*args, **kwargs)
@@ -187,6 +189,7 @@ class TimeEntryForm(FieldForm, HoursForm):
             **self.times(),
             "workers": list(data["workers"]),
             "from_timer": data["from_timer"],
+            "timer": data["timer"],
         }
 
 

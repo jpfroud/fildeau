@@ -21,8 +21,10 @@ from apps.core.policies import access_policy
 
 from . import billing, corrections, fieldwork, services, sites, tracking
 from .access import interventions_visible_to
+from .counted import billable
 from .forms_billing import (
     INCOMPLETE,
+    CountedForm,
     OfficeHoursCorrectionForm,
     OfficeHoursForm,
     OfficeMaterialForm,
@@ -65,7 +67,15 @@ def to_invoice(request):
     )
     interventions, text = tracking.searched(interventions, request.GET)
     page = _page(request, interventions, PAGE_SIZE)
-    rows = [(intervention, _total(intervention.kept_hours)) for intervention in page.object_list]
+    # Heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020).
+    rows = [
+        (
+            intervention,
+            _total(intervention.kept_hours),
+            billable(intervention.kept_hours, intervention.counted_minutes),
+        )
+        for intervention in page.object_list
+    ]
     context = {"page": page, "rows": rows, **tracking.search_context(text)}
     if not text and page.number == 1:
         # Chantiers terminés sans référence de facture, en tête (lot F5, FR-060).
@@ -236,14 +246,27 @@ def _line_or_list(request, model, intervention, line_id, gone, name):
     return line, None
 
 
-def _hours_page(request, intervention, form):
-    entries = intervention.time_entries.select_related("worker", "entered_by", "removed_by")
+def _counted_form(intervention, data=None) -> CountedForm:
+    minutes = intervention.counted_minutes
+    initial = {
+        "version": intervention.version,
+        "counted": duration_label(minutes) if minutes else "",
+    }
+    return CountedForm(data, initial=initial)
+
+
+def _hours_page(request, intervention, form, counted_form=None):
+    entries = list(intervention.time_entries.select_related("worker", "entered_by", "removed_by"))
+    kept = [entry for entry in entries if not entry.is_removed]
     context = {
         "intervention": intervention,
         "form": form,
-        "entries": [entry for entry in entries if not entry.is_removed],
+        "entries": kept,
         "removed": [entry for entry in entries if entry.is_removed],
         "invoiced": intervention.status == Status.FACTUREE,
+        # Durée comptée et heures facturables (lot F6, FR-018 à FR-020).
+        "counted_form": counted_form or _counted_form(intervention),
+        "billable": billable(kept, intervention.counted_minutes),
     }
     return render(request, "interventions/billing/hours.html", context)
 
@@ -276,6 +299,56 @@ def hours(request, number):
             _corrected(request, intervention, "Heures ajoutées.")
             return redirect("interventions:hours", number=number)
     return _hours_page(request, intervention, form)
+
+
+@office
+@require_POST
+def set_counted(request, number):
+    """Durée comptée d'un dépannage, déplacement compris (lot F6, FR-018) ; vide l'efface."""
+    intervention = visible_intervention(request, number)
+    form = CountedForm(request.POST)
+    if form.is_valid():
+        minutes = form.cleaned_data["counted"]
+        try:
+            changed = corrections.set_counted(
+                intervention,
+                actor=request.user,
+                version=form.cleaned_data["version"],
+                minutes=minutes,
+            )
+        except StaleVersionError as stale:
+            intervention = visible_intervention(request, number)
+            _keep(form, intervention, stale)
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            if not changed:
+                messages.info(request, NOTHING_CHANGED)
+            elif minutes is None:
+                messages.success(
+                    request, "Durée comptée effacée : les heures saisies sont facturées."
+                )
+            else:
+                messages.success(request, f"Durée comptée enregistrée : {duration_label(minutes)}.")
+            return redirect("interventions:hours", number=number)
+    hours_form = OfficeHoursForm(
+        workers=corrections.eligible_workers(intervention),
+        initial={"version": intervention.version},
+    )
+    return _hours_page(request, intervention, hours_form, counted_form=form)
+
+
+@office
+@require_POST
+def timer_stop(request, number):
+    """« Arrêter le chronomètre » sans heures, depuis la fiche (lot F6, FR-023, FR-024)."""
+    intervention = visible_intervention(request, number)
+    timer = request.POST.get("timer", "")
+    if corrections.stop_timer(intervention, actor=request.user, timer=timer):
+        messages.success(request, "Chronomètre arrêté : aucune heure n'est enregistrée.")
+    else:
+        messages.info(request, fieldwork.TIMER_NOT_RUNNING)
+    return redirect("interventions:detail", number=number)
 
 
 @office

@@ -1,6 +1,6 @@
 # Runbook — dev partagé
 
-Le dev partagé reçoit des **données réelles durables**. Règle absolue : jamais de remise à zéro, de suppression de volume ou de données de démonstration ; une sauvegarde vérifiée précède chaque déploiement. Le nom du serveur, son adresse et les accès sont dans la fiche « Exploitation » du dossier Drive privé, jamais dans ce dépôt public. Détail des commandes et des codes de sortie : [`contracts/ops.md`](../../specs/001-v1-intervention-complete/contracts/ops.md).
+Le dev partagé reçoit des **données réelles durables**. Règle absolue : jamais de remise à zéro, de suppression de volume ou de données de démonstration ; une sauvegarde vérifiée précède chaque déploiement. Le nom du serveur, son adresse et les accès sont dans la fiche « Exploitation » du dossier Drive privé, jamais dans ce dépôt public. Détail des commandes et des codes de sortie : [`contracts/ops.md`](../../specs/001-v1-intervention-complete/contracts/ops.md). La préproduction (lot T4), sur le même serveur, ne reçoit que des données fictives : « Préproduction ».
 
 ## Pour JP : l'essentiel (responsable de la maintenance)
 
@@ -16,6 +16,7 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 - **Notifications et urgences** (lot F2, D-210 à D-219) : rien à faire pour toi. La cloche marche sans rien sur le serveur ; les notifications sur les téléphones et les ordinateurs demandent des clés propres au serveur, créées une fois par la session principale (`fildeau push-setup`, jamais affichées), et l'alerte au bureau quand personne ne répond à une urgence part de la passe de la minute (« Notifications et urgences »).
 - **Restaurer pour de vrai** : seulement avec ton accord explicite, en deux temps, jamais par un agent seul (« Restauration réelle »). Serveur perdu : « Restauration complète sur un nouveau serveur », chemin jamais répété en entier (essai proposé sur un serveur temporaire, coût à accepter).
 - **Fichiers du serveur** (`deploy/`) : le déploiement (bouton ou automatique) ne livre que l'image. Après une fusion qui change `deploy/`, lancer l'étape `files` (commande en tête de `deploy/server/bootstrap.sh`), puis appliquer comme dit dans « Secrets » (dernier point). **Mise en place du déploiement sans interruption, une seule fois** : `files`, puis `fildeau compose up --detach caddy`, qui recrée Caddy avec l'aiguillage (quelques secondes de coupure : hors des heures de travail). Sans cela, `fildeau deploy` refuse (code 2) et ne touche à rien. Ensuite, une modification de Caddy se recharge sans coupure (« Modifier Caddy »).
+- **Préproduction** (lot T4, D-240 à D-249) : une seconde copie de Fildeau sur le même serveur, avec sa base, ses fichiers et ses sauvegardes à part, **uniquement des données fictives**, joignable seulement par un tunnel SSH (ni domaine, ni certificat, sans coût). Une fois installée et activée par la session principale (« Préproduction : installation et bascule »), chaque mise en ligne passe d'abord par elle : même image, déploiement complet, puis les parcours essentiels de chaque rôle (connexion avec le code, menus, une demande fictive, refus du technicien, déconnexion). La production ne part que si tout passe ; sinon elle n'est pas touchée et le résumé du run le dit (« Si la préproduction bloque les mises en ligne »). Rien à faire pour toi au quotidien. **Tes décisions** : « Ce qui attend JP ».
 - **Ce qu'il ne faut jamais faire** : voir « Interdits ». Nom du serveur, adresse et accès : fiche « Exploitation » du Drive privé.
 
 ## Vue d'ensemble
@@ -33,6 +34,7 @@ Le dev partagé reçoit des **données réelles durables**. Règle absolue : jam
 | Surveillance (FR-054) | Healthchecks.io (offre gratuite) : alerte par e-mail si une sauvegarde échoue ou manque depuis plus de 26 h, ou si l'application ne répond plus depuis plus de 5 min ; motifs du contrôle « application » (disque, certificat, erreurs, contrôle quotidien, D-120) ; adresses de signal dans `config/monitor.env` (0600) ; service `fildeau-watch` |
 | Relève des bons (lot F3) | minuteur `fildeau-intake.timer` toutes les 5 minutes, seulement si `config/intake.env` (0600) existe : conteneur éphémère de la version en service (« Relève des bons ») |
 | Notifications et urgences (lot F2) | minuteur `fildeau-notifications.timer` chaque minute : alerte au bureau des urgences sans réponse, conteneur éphémère de la version en service ; clés des notifications web dans `config/push.env` (0600), lues par chaque conteneur de l'application (« Notifications et urgences ») |
+| Préproduction (lot T4, spec 013) | `/srv/fildeau-preprod/` (marque `FICTITIOUS_DATA`) : `config/` (`.env`, `demo.env`, `restic-password`, 0600), `data/`, `state/`, `backups/` (sauvegardes locales seulement) ; projet Compose `fildeau-preprod`, mêmes fichiers d'exploitation que la production (`/srv/fildeau/deploy/`, commande `fildeau --preprod`) ; Caddy sur `127.0.0.1:8798` seulement ; aucune minuterie, aucune copie hors du serveur, aucune surveillance. Verrou commun aux deux instances : `/srv/fildeau/state/host-lock` |
 | Journal | `sudo journalctl -t fildeau -t deploy-entry` (`deploy-entry` : refus de la porte SSH des déploiements) |
 
 **Copie hors du serveur (D-009)** : **obligatoire avant les premières données réelles** ; tant qu'elle n'est pas faite (`RESULT backup ok … offsite=none`), une panne du disque emporte aussi les sauvegardes. Mise en place : section « Copie hors du serveur ».
@@ -61,11 +63,84 @@ Lancé en root (`sudo` sans `-iu deploy`), `fildeau` refuse (code 2) : les fichi
 5. **Code 10** (migration incompatible avec la version en service : suppression, renommage, réécriture de données, champ rendu obligatoire, colonne rétrécie…) : rien n'a été touché. Soit la migration est refaite en deux temps (d'abord une version qui n'utilise plus la donnée, ensuite la migration, règle d'ADR-0002), soit, avec l'accord de JP, action `deploy-maintenance` hors des heures de travail : page de maintenance, sauvegarde finale application arrêtée, migration, empreintes comparées, démarrage. Après coup, **plus de retour arrière vers la version remplacée** (elle ne lit plus la base) : `fildeau` refuse le retour et le redéploiement de cette version ; en cas de problème, déployer un correctif. Ne jamais redéployer une version plus ancienne qu'elle. La mise en ligne automatique s'arrête aussi au code 10 : son run échoue et son résumé le dit en clair ; jamais de `deploy-maintenance` automatique.
 6. **« Le site n'a pas répondu à GitHub »** (avant l'opération) : la mise en ligne automatique ne part pas, faute de preuve possible ; le bouton continue avec un avertissement. Motif « erreur TLS » ou « Adresse du site absente » : le secret `DEPLOY_HOST` n'est pas le nom du site (adresse IP, autre nom) ; JP pose le secret `DEPLOY_DOMAIN` (« Secrets »), puis relance le run (« Re-run all jobs ») ou lance le bouton. Autre motif : vérifier le site (« Incidents », alerte « application »).
 
-Un seul déploiement à la fois, bouton et automatique confondus : celui qui tourne n'est jamais annulé ; un seul attend, et un plus récent remplace celui qui attend (le relancer s'il le faut). Si la connexion tombe, le déploiement va au bout sur le serveur ; relancer le bouton ensuite est sans risque (verrou, code 3 si le précédent tourne encore ; une bascule interrompue est défaite au déploiement suivant, qui remet d'abord la version en service seule).
+Un seul déploiement à la fois, bouton et automatique confondus : celui qui tourne n'est jamais annulé ; un seul attend, et un plus récent remplace celui qui attend (le relancer s'il le faut). Si la connexion tombe, le déploiement va au bout sur le serveur ; relancer le bouton ensuite est sans risque (verrou, code 3 si le précédent tourne encore ; une bascule interrompue est défaite au déploiement suivant, qui remet d'abord la version en service seule). Préproduction activée : ses déploiements et ceux de la production partagent ce tour (`deploy-dev-partage`) ; un run plus ancien ne remet jamais une version plus ancienne par-dessus une plus récente (contrôle « `main` a avancé » au début de chaque étape). Si une fusion n'a pas été mise en ligne (run annulé ou remplacé) et qu'aucune fusion plus récente ne l'a emportée, relancer le bouton.
 
 ## Revenir à la version précédente
 
 Bouton « Déployer le dev partagé » avec l'action `rollback`, ou `fildeau rollback`. Même bascule sans interruption que le déploiement, après une sauvegarde vérifiée ; aucune migration arrière : les migrations restent compatibles avec la version précédente (vérifié en CI et à la répétition). Refusé après une migration incompatible (voir « Déployer », point 5). Retour à une version d'avant la double authentification (lot T2) : le temps du retour, chacun se connecte avec le seul mot de passe ; ses tables restent (rien n'est perdu) et tout reprend au déploiement suivant, codes, délais et codes de secours compris. Ensuite, ne pas relancer la CI de `main` du commit retiré : sa réussite le remettrait en ligne automatiquement (D-078) ; corriger par un nouveau commit, que sa fusion mettra en ligne. Retour à une version d'avant le bon de travail signé (lot F1) : elle termine encore les interventions sans signature (sa page de fin) ; rien n'est perdu (passages, signatures, objets, étiquettes et phrases types restent dans la base et reviennent avec la version suivante) ; les heures et le matériel saisis pendant le retour porteront « Ajouté après le dernier passage ». À éviter tant que des techniciens travaillent, sauf panne ; le compte rendu du retour le dit. Retour à une version d'avant les groupes de discussion (lot F10) : groupes, messages et fichiers restent dans la base et reviennent avec la version suivante ; le menu « Groupes de discussion » mène de nouveau à la page « Bientôt dans Fildeau » ; les notifications des groupes restent dans la cloche avec leur texte (« 3 nouveaux messages »), sans lien, et rien ne part vers les appareils (lecture tolérante des types, D-270, depuis la PR 42). Un retour plus loin, vers une version d'avant la PR 42 : la page « Notifications » d'une personne qui a reçu une notification d'un groupe depuis moins de 90 jours ne s'ouvre plus (la cloche compte toujours juste) ; redéployer une version récente dès que possible. Le compte rendu du retour le dit.
+
+### Retour arrière exercé : préproduction, puis production (lot T4)
+
+- **En préproduction, sans risque** (une fois la préproduction installée) : bouton « Déployer le dev partagé », action `rollback`, cible `preprod` (`gh workflow run deploy.yml --ref main -f action=rollback -f target=preprod`). Seul le job de la préproduction tourne : sauvegarde vérifiée, version précédente remise sans interruption, pas de parcours après un retour arrière. La production n'est pas touchée : sa version, dans le résumé, ne change pas. Puis `deploy` avec la même cible, pour revenir à la version de `main`. Comme en production, le retour vers une version remplacée par une migration incompatible est refusé.
+- **En production** : cible `production` (par défaut). Le retour arrière va **directement** en production, sans passer par la préproduction (réparer au plus vite), que la préproduction soit activée ou non. Jamais automatique.
+- **Exercice en production**, une fois, par la session principale, hors des heures de travail (la version précédente peut ne pas avoir les écrans du dernier lot) : `rollback`, puis `deploy` du commit en service. Preuves de tout déploiement (D-071) : sonde « Toutes en 200 : aucune coupure », version qui change puis revient, contrôles « Tout est conforme ». Relevé daté dans `docs/plans/current.md` ; jusque-là, la mention « à essayer une fois » de « Pour JP : l'essentiel » reste.
+
+## Préproduction (lot T4, spec 013, D-240 à D-249)
+
+Seconde instance de Fildeau sur le même serveur, pour essayer chaque version avant la production : **données fictives seulement**, joignable par un tunnel SSH seulement. Même commande que la production, avec l'option `--preprod` (notée « fildeau --preprod <commande> » ci-dessous) :
+
+```bash
+sudo -iu deploy /srv/fildeau/bin/fildeau --preprod <commande>
+```
+
+- **Admises** : `deploy` (maintenance comprise, à toute heure : personne n'y travaille), `rollback`, `backup` (locale seulement, `offsite=none`), `compose`, `db-mode`, et deux commandes propres à la préproduction, refusées en production : `check` (parcours essentiels de chaque rôle : `RESULT check ok steps=<n> durations=check=<s>`) et `reset` (« Remettre la préproduction à neuf »). Toutes les autres (`offsite-setup`, `monitor-setup`, `watch`, `intake-*`, `push-setup`, `notifications-tick`, `restore-test`, `recurring-requests`) sont refusées (code 2).
+- **Garde-fous** : chaque commande exige la bonne marque (`PROTECTED_DATA` en production, `FICTITIOUS_DATA` en préproduction, jamais les deux) et le bon projet Compose ; sinon `RESULT … failed step=environment`, code 2, rien n'est fait. Chaque déploiement de la préproduction vérifie d'abord, dans la version en service, que tous les comptes sont fictifs (nom en `.demo`) : sinon `RESULT deploy failed step=fictitious`, code 2, avant toute sauvegarde.
+- **Un remplacement à la fois sur le serveur** : `deploy`, `rollback`, `reset`, `db-mode`, `check` et `restore-test` prennent un verrou commun aux deux instances. Pris ailleurs : code 3, rien n'est fait ; attendre la fin de l'autre opération, puis relancer.
+- **Mémoire** : application limitée à 768 Mo et base à 512 Mo ; avec la production en plein remplacement, 6,25 Go de limites sur les 8 Go du serveur (mémoire réelle relevée à l'installation, étape 10).
+- **Parcours essentiels** (`check`, après chaque déploiement de la préproduction) : connexion de la Direction, du Bureau et d'un technicien (mot de passe, puis code à 6 chiffres), chaque lien des menus de l'accueil, feuilles de style et scripts, une demande fictive créée puis relue (Bureau), refus du suivi des interventions au technicien, déconnexion. Échec : `RESULT check failed step=<rôle>:<étape> status=<code>`, code 14. Rien d'autre n'est écrit : ni contenu de page, ni identifiant, ni adresse.
+
+### Préproduction : installation et bascule
+
+Étapes du serveur, faites par la session principale **hors des heures de travail** (en semaine avant 7 h ou après 19 h, heure suisse, ou le week-end ; relever l'heure d'abord : `TZ=Europe/Zurich date` sur le serveur). Chaque étape s'arrête au premier écart. La production reste servie pendant toute l'installation : aucun de ses services n'est recréé. Contrôles détaillés : [`quickstart.md`](../../specs/013-preprod-prod/quickstart.md), §4.
+
+1. **Empreintes, puis étape `files`** : d'abord `sudo grep -cE '^(COMPOSE_PROJECT_NAME|FILDEAU_DATA_PROTECTED|FILDEAU_DB_RUNTIME_)' /srv/fildeau/config/.env` doit afficher `0` (un compte, aucune valeur : sinon, après l'étape `files`, chaque commande de la production, minuteries comprises, serait refusée à `step=environment` ; retirer ces lignes d'abord). Puis `fildeau compose config --hash '*'` (noter les lignes de `db` et `caddy`), étape `files` (commande en tête de `deploy/server/bootstrap.sh`) : `RESULT files ok <commit>` ; puis de nouveau `fildeau compose config --hash '*'` : mêmes empreintes pour `db` et `caddy`. La sonde extérieure de la production ne voit aucune coupure. Puis `fildeau backup` : `RESULT backup ok` (les contrôles que chaque commande fait désormais, réglages et montages des conteneurs, acceptent la production ; un refus `step=environment`, code 2, bloquerait aussi la sauvegarde de la nuit et les mises en ligne). Retour : l'étape `files` du commit précédent, mêmes empreintes contrôlées.
+2. **`bootstrap.sh preprod`** : même commande que l'étape `files`, avec `preprod` à la place de `files "$d/deploy" <commit>`. Attendu : `RESULT preprod ok` ; `/srv/fildeau-preprod` avec `FICTITIOUS_DATA`, sans `PROTECTED_DATA` ; `config/.env` et `config/demo.env` en 0600 (secrets tirés sur le serveur, jamais affichés). Refus si Docker est plus ancien que 28 ou si `DOCKER_INSECURE_NO_IPTABLES_RAW` est posée : le port local de la préproduction serait joignable depuis le réseau. Mettre Docker à jour redémarre tous les conteneurs, donc coupe le service : hors des heures de travail, sauvegarde vérifiée d'abord, et le compte rendu le dit. Retour : `fildeau --preprod compose stop` ; rien de la production n'est touché.
+3. **Premier déploiement**, base de la préproduction encore vide : `fildeau --preprod deploy <digest en service>` (le digest est dans `/srv/fildeau/state/current`), puis `fildeau --preprod reset`, puis `fildeau --preprod check`. Attendu : trois lignes `RESULT … ok`, et `docker ps` donne les mêmes heures de démarrage qu'avant pour `fildeau-caddy-1` et `fildeau-db-1`.
+4. **Tour des modes de la base**, répétition de la procédure prévue pour la production (« Rôles de la base en deux temps ») : la préproduction s'installe en `protected` ; `fildeau --preprod db-mode runtime`, puis `single`, `runtime` et `protected`, chacun suivi de `fildeau --preprod check`. Attendu : quatre `RESULT db-mode ok mode=<mode> …` et des parcours `ok` après chaque passage.
+5. **Isolement** : `ss -ltn` montre la préproduction sur `127.0.0.1:8798` seulement ; depuis le poste, sans tunnel, le port 8798 du serveur ne répond pas ; `docker network ls` montre des réseaux distincts ; `fildeau --preprod intake-fetch` et `fildeau --preprod offsite-setup` donnent le code 2.
+6. **Tunnel** : « Ouvrir la préproduction », connexion de `bureau.demo` avec son code.
+7. **Seconde clé de déploiement et environnement `preprod`**, depuis le poste de JP, par la session principale :
+   - clé générée sur le poste, sans phrase de passe : `ssh-keygen -t ed25519 -N '' -C fildeau-preprod -f <dossier temporaire>/fildeau-preprod` ;
+   - environnement GitHub `preprod`, réservé à `main`, sans approbation (la préproduction n'attend jamais) : `echo '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' | gh api -X PUT 'repos/{owner}/{repo}/environments/preprod' --input -`, puis `gh api -X POST 'repos/{owner}/{repo}/environments/preprod/deployment-branch-policies' -f name=main -f type=branch` ;
+   - secrets de l'environnement `preprod` : `DEPLOY_SSH_KEY`, la clé privée (`gh secret set DEPLOY_SSH_KEY --env preprod < <dossier temporaire>/fildeau-preprod`) ; `DEPLOY_HOST` et `DEPLOY_KNOWN_HOSTS`, mêmes valeurs que dans `dev-partage` (fiche « Exploitation », `known_hosts` déjà vérifié) ; `DEPLOY_DOMAIN` seulement s'il existe dans `dev-partage` ;
+   - sur le serveur, même commande que l'étape `files`, avec `deploy-key --preprod '<clé publique>'` : `RESULT deploy-key ok preprod`. La ligne de la production est gardée ; la nouvelle ne lance que `deploy-entry --preprod` (préproduction seulement : `deploy`, `rollback` et `check`). Une même clé pour les deux instances est refusée. Une ligne non reconnue ou en double dans `authorized_keys` (fin de ligne Windows, commentaire de deux mots, autre clé) arrête la commande sans rien écrire (`ligne(s) non reconnue(s) ou en double`, puis `clé non installée`) : regarder le fichier (`sudo cat ~deploy/.ssh/authorized_keys`, des clés publiques seulement), remettre la ligne de la production dans sa forme (`restrict,command="/srv/fildeau/bin/deploy-entry" ssh-ed25519 <clé> <commentaire d'un mot>`), puis relancer ;
+   - puis effacer la clé privée du poste : elle ne sert que dans GitHub.
+
+   Retour : environnement `preprod` supprimé dans GitHub (la ligne du serveur, limitée à la préproduction, ne sert plus), ou `deploy-key --preprod` avec une nouvelle clé.
+8. **Activation, puis essais** : `gh variable set PREPROD_ENABLED --body true` (`true` exactement : `false` ou une variable absente laissent la production seule et le bouton refuse la cible `preprod` ; toute autre valeur arrête chaque mise en ligne, « Valeur de PREPROD_ENABLED non reconnue »). Aussitôt, essais par le bouton, cible `preprod` : `deploy`, puis `rollback`, puis `deploy` (`gh workflow run deploy.yml --ref main -f action=<action> -f target=preprod`). Attendu : trois runs verts, les lignes `RESULT` de la préproduction dans le résumé, la version de la production inchangée. Un essai en échec : `gh variable delete PREPROD_ENABLED` tout de suite (les fusions reprennent le chemin d'avant), corriger, puis recommencer cette étape. Ensuite, la mise en ligne suivante (fusion, ou bouton `deploy` du commit en service) passe par la préproduction, puis par la production. Le résumé montre la route (« préproduction (déploiement, parcours essentiels), puis production »), les lignes `RESULT` et `RESULT check` de la préproduction, « Même image que celle essayée en préproduction », puis la production comme aujourd'hui, avec une sonde sans erreur. Durée ajoutée attendue : moins de 5 minutes.
+9. **Échec provoqué** : un compte non fictif créé en préproduction (`fildeau --preprod compose run --rm --no-deps app python manage.py create_account --username essai --role bureau`, mot de passe tapé au clavier), puis bouton `deploy`. Attendu : refus de la préproduction à l'étape `fictitious` (code 2), run en échec, « Production : non essayée », version de la production inchangée. Puis `fildeau --preprod reset` et `check` : `ok`.
+10. **Retour arrière exercé en production et mémoire** : « Retour arrière exercé » ; pendant un remplacement de la production, `free -m` et `docker stats --no-stream` : au moins 1 Go doit rester libre pour le système, sinon « Serveur plus grand ».
+
+**Après une mise à jour de Docker** (sauvegarde vérifiée d'abord, hors des heures de travail : elle redémarre les conteneurs) : refaire le contrôle de l'étape 5 (`ss -ltn`, essai du port 8798 depuis le poste sans tunnel) ; la version et les options du démon ne sont vérifiées qu'à l'installation.
+
+**Retour en arrière de la bascule** : `gh variable delete PREPROD_ENABLED`. La mise en ligne reprend le chemin d'avant (production seule, « Préproduction : non activée » dans le résumé). La préproduction peut rester arrêtée (`fildeau --preprod compose stop`) sans gêner la production.
+
+### Ouvrir la préproduction
+
+1. Depuis le poste, avec le compte d'administration du serveur (nom et compte : fiche « Exploitation » du Drive privé) : `ssh -N -L 8798:127.0.0.1:8798 <administrateur>@<serveur>`. Le tunnel reste ouvert tant que la commande tourne.
+2. Navigateur du même poste : http://localhost:8798. Il doit accepter les cookies, « sécurisés » compris (les navigateurs courants les acceptent sur `localhost`).
+3. Comptes fictifs : `direction.demo`, `bureau.demo`, `technicien.demo`, etc. Mot de passe commun et secrets des codes à 6 chiffres (Direction et Bureau) : `sudo cat /srv/fildeau-preprod/config/demo.env` sur le serveur ; saisir le secret à la main dans une application d'authentification (« clé de configuration »). Ne jamais les coller dans une conversation ni un ticket : ils ouvrent la préproduction.
+
+On n'y voit que des données fictives ; ce qu'on y saisit disparaît à la remise à neuf suivante.
+
+### Remettre la préproduction à neuf
+
+`fildeau --preprod reset`, **à la main seulement**, jamais automatique : arrête l'application, recrée la base de la préproduction, la migre, pose les rôles du mode en cours, recharge les données fictives (`seed_demo` avec les secrets de `config/demo.env`, puis `seed_demo_staff`, `seed_demo_planning` et `seed_demo_worksites`) et redémarre l'application. Attendu : `RESULT reset ok accounts=<n> durations=…`, puis `fildeau --preprod check` : `ok`. Refusée sans `--preprod`, sans la marque `FICTITIOUS_DATA` ou avec `PROTECTED_DATA`, hors du projet `fildeau-preprod`, ou sans version en service (premier déploiement d'abord).
+
+Quand : après l'échec provoqué, un compte non fictif signalé (`step=fictitious`, ou `RESULT check failed step=comptes`), ou des données fictives abîmées par un essai. Les fichiers joints fictifs restent, sans ligne en base.
+
+Échec en cours de route : `RESULT reset failed step=<étape>`. La préproduction reste arrêtée ; rien n'est perdu (données fictives) ; les mises en ligne échouent à ses parcours, donc la production attend. Relancer `reset`, qui repart du début. Code 3 : une autre opération tient le verrou de l'hôte ; attendre, puis relancer.
+
+### Si la préproduction bloque les mises en ligne
+
+Une préproduction en échec arrête la mise en ligne : la production n'est pas touchée, et le résumé du run dit « Production : non essayée ». Lire la section « Préproduction » du résumé :
+
+- `RESULT deploy failed step=<étape>` : comme pour la production (« Incidents »). `step=fictitious` : un compte non fictif, « Remettre la préproduction à neuf ». Code 10 à `step=rehearsal` : migration incompatible, comme en production (« Déployer », point 5). Refus sur le journal en mode `protected` : « Journal protégé et migration de données » ;
+- `RESULT check failed step=<rôle>:<étape> status=<code>` (par exemple `bureau:demande status=500`) : un parcours essentiel échoue, c'est le rôle de la préproduction. La version a un défaut : la corriger par un nouveau commit, que sa fusion mettra en ligne. Si la version n'est pas en cause (préproduction abîmée) : « Remettre la préproduction à neuf », puis relancer le run ;
+- code 3 : une autre opération tenait le verrou de l'hôte (son nom est au journal du serveur : `journalctl -t fildeau --since today | grep 'en cours sur le serveur'`) ; relancer le run après sa fin ;
+- « Image différente de celle essayée en préproduction » : relancer le bouton ; les deux étapes repartent avec la même image.
+
+**En urgence**, quand un correctif doit partir en production alors que la préproduction échoue pour une raison qui ne tient pas à la version, **avec l'accord de JP** : `gh variable delete PREPROD_ENABLED`, bouton `deploy` (production seule, comme avant la bascule, mêmes preuves), puis `gh variable set PREPROD_ENABLED --body true` dès la fin du run, et relevé dans `docs/plans/current.md` (date, motif, run). Jamais pour faire passer une version dont les parcours échouent.
 
 ## Modifier Caddy
 
@@ -90,12 +165,14 @@ Une configuration invalide est refusée et l'ancienne reste active. Un changemen
 
 `purge_expired` passe avant la sauvegarde de la nuit (`fildeau-backup.service`, `ExecStartPre=-` : un échec n'empêche pas la sauvegarde ; il ne se voit que dans le journal du service, alerte prévue avec T3, R21). Une ligne par application : `journalctl -u fildeau-backup --since today`.
 
-- Sessions expirées et traces de connexion de plus de 90 jours.
-- Notifications (spec 004, D-212) : celles de plus de 90 jours, lues ou non, et les appareils des comptes désactivés (nombres au journal).
+- Sessions expirées et traces de connexion (`django-axes`) de plus de 90 jours : « Sessions expirées supprimées ; <n> trace(s) ancienne(s) supprimée(s). »
+- Notifications (spec 004, D-212) : celles de plus de 90 jours, lues ou non, et les appareils des comptes désactivés : « Notifications effacées : <n> ; appareils retirés : <n>. »
 - Employés (D-075, D-186) : sans durée choisie par la Direction (page « Congés / Vacances »), seules les photos des comptes désactivés sont effacées (« aucune durée de conservation choisie, aucune absence ni demande effacée ») ; avec une durée (2, 3, 5 ou 10 ans après le dernier jour) : demandes de congé, absences du planning et droits annuels plus anciens, nombres au journal (`staff.purge`). Le journal garde les dates des absences et des congés effacés (TM-020, R20).
+- Bons reçus (lot F3, spec 009, D-177) : les bons classés « Sans suite » depuis plus de 90 jours, avec leur fichier (effacé une fois la suppression enregistrée), et les fichiers de `media/bons-recus/` de plus de 2 jours qu'aucun bon ne nomme (écrits juste avant une interruption). Les autres bons restent (« À traiter », « Demande créée », « Rattaché »). « Bons reçus : <n> bon(s) sans suite de plus de 90 jours effacé(s) ; <n> fichier(s) sans ligne effacé(s). » (aucune ligne quand rien n'est effacé) ; au journal de l'application, `bon.purge` avec le nombre de bons.
 - Groupes de discussion (spec 012, D-238) : rien n'est effacé ; messages et fichiers sont gardés tant que le groupe existe, même archivé (fichiers dans `media/discussions/`, sauvegardés comme les autres). Un message retiré par son auteur perd tout de suite son texte et ses fichiers.
+- Entretiens périodiques (lot F14) : rien n'est effacé.
 - Documents de la rubrique (spec 016, FR-027) : aucune durée de conservation, rien n'est effacé la nuit. Un document retiré par le bureau garde sa ligne et son journal (qui, quand, quel document) ; son fichier est effacé juste après l'enregistrement du retrait. Un effacement impossible ne fait pas échouer le retrait : il reste noté au journal de l'application (« Fichier d'un document retiré non effacé », avec le chemin interne seulement).
-- Rien d'autre : aucune donnée métier n'est effacée sans une règle écrite et sa décision.
+- Rien d'autre : aucune donnée métier n'est effacée sans une règle écrite et sa décision. Liste relue le 19.12.2026 (lot T4) contre `apps/core/management/commands/purge_expired.py` et les crochets `purge_expired()` des applications (`apps/intake`, `apps/notifications`, `apps/staff`, seuls à en avoir un). La préproduction (données fictives) n'a pas de sauvegarde de nuit, donc pas d'effacement de la nuit.
 
 ### Restauration réelle
 
@@ -280,6 +357,96 @@ Il faut : la clé SSH de JP, le mot de passe restic et les clés S3 (gestionnair
 5. Bouton de déploiement : nouvelle clé de déploiement (`bootstrap.sh deploy-key`), secrets `DEPLOY_HOST` et `DEPLOY_KNOWN_HOSTS` de l'environnement GitHub `dev-partage` mis à jour (et `DEPLOY_DOMAIN`, s'il existe : nom du nouveau serveur) ; puis « Déployer le dev partagé » sur le commit de ce digest (sauvegarde, empreintes, démarrage de l'application et de Caddy, certificat).
 6. Contrôles : `/healthz`, `fildeau backup` (copie hors du serveur comprise), `fildeau restore-test`, connexion de JP. Garder `restore-test/recuperation` jusqu'à la validation de JP, puis le supprimer (il contient des données et des secrets).
 
+## Ce qui attend JP (lot T4, spec 013)
+
+Procédures prêtes ; rien n'est engagé, chacune attend ta réponse (compte rendu du lot T4, « Pour JP »). Prix lus le 19.12.2026 sur les pages publiques d'OVHcloud, hors taxes (sources en fin de section) ; à revoir au moment de commander.
+
+### Rôles de la base en deux temps (D-070, EXC-01)
+
+But : que l'application ne puisse plus modifier ni effacer le journal des actions (`core_auditentry`), même si quelqu'un en prend le contrôle. Aujourd'hui, elle se connecte avec le rôle propriétaire des tables (`fildeau_app`) : la protection du journal n'existe que dans son code (exception EXC-01, réexamen à la mise en production, ou le 31.03.2027 au plus tard).
+
+Trois modes, un pas à la fois (`fildeau db-mode <mode>`, `single` ↔ `runtime` ↔ `protected`) :
+
+- `single` : aujourd'hui, un seul rôle ;
+- `runtime` (premier temps) : l'application se connecte avec un rôle d'exécution, `fildeau_runtime`, qui n'est pas propriétaire ; `fildeau_app` ne sert plus qu'aux migrations ; aucun changement de propriétaire des tables ;
+- `protected` (second temps) : en plus, `fildeau_runtime` perd `UPDATE`, `DELETE` et `TRUNCATE` sur le journal, et deux déclencheurs refusent toute modification et tout effacement du journal, à tous, propriétaire compris.
+
+Chaque passage : verrou, sauvegarde vérifiée d'abord, réglages de `config/.env` réécrits d'un coup, rôles posés, application remplacée sans interruption (entre `single` et `runtime`), puis contrôles : en `runtime`, au moins une connexion de `fildeau_runtime` et aucune de `fildeau_app` venant de l'application ; en `protected`, modification du journal refusée et deux déclencheurs actifs. Échec : ancien `config/.env` remis, application remise, `RESULT db-mode failed step=<étape>` ; contrôles encore en écart après 30 s : code 14.
+
+Procédure sur la production, **avec l'accord de JP**, en semaine hors des heures de travail :
+
+1. Répétée d'abord en préproduction (installation, étape 4) : quatre passages réussis, parcours `ok` après chacun.
+2. `fildeau db-mode runtime` : `RESULT db-mode ok mode=runtime backup=<instantané> …`, sonde extérieure sans erreur (bouton `deploy` du commit en service pour les preuves). Puis une journée d'usage normal.
+3. Sans incident : `fildeau db-mode protected` : `RESULT db-mode ok mode=protected …`.
+4. Retour, à chaque temps : `fildeau db-mode runtime`, puis `fildeau db-mode single` (mêmes contrôles, inversés ; le rôle `fildeau_runtime` reste, sans connexion).
+5. Relevé dans `docs/plans/current.md` ; EXC-01 est levée au second temps (`docs/security/controls.md`).
+
+Les déploiements suivent le mode : après chaque migration, les droits du rôle d'exécution sont reposés (étape `roles` ; en échec, code 7, la version en service reste). Après une restauration sur un nouveau serveur, l'installation repart en `single` : refaire chaque temps (points 2 et 3).
+
+**Journal protégé et migration de données** : en `protected`, une migration qui modifierait des lignes du journal est refusée par les déclencheurs, dès la répétition de la préproduction (la production n'est alors pas essayée). Aucune migration ne doit le faire, et la CI signale déjà toute migration `RunSQL` ou `RunPython`. Si l'une en a vraiment besoin : avec l'accord de JP, `db-mode runtime` (préproduction, puis production), déployer, puis revenir en `protected`.
+
+### Domaine du client (D-010)
+
+But : servir Fildeau sous un nom du domaine du client, au lieu du nom du serveur. Coût prévu : aucun (un enregistrement dans la zone DNS d'un domaine qui existe déjà), à confirmer chez le registraire du client, dont la page n'a pas été lue.
+
+1. JP : enregistrement DNS (`A`, et `AAAA` si le serveur a une adresse IPv6) du nouveau nom vers l'adresse du serveur (fiche « Exploitation »), chez le registraire du client.
+2. Hors des heures de travail, dans `/srv/fildeau/config/.env` : `FILDEAU_DOMAIN=<nouveau nom>, <ancien nom>` (une virgule **et** une espace entre les deux : Caddy refuse une virgule seule, et l'application lit la liste de ses noms à la virgule ; le premier nom est celui de la surveillance) et `FILDEAU_CSRF_TRUSTED_ORIGINS=https://<nouveau nom>,https://<ancien nom>`. Valider d'abord, sans rien recréer : `fildeau compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`. Puis `fildeau compose up --detach caddy` (Caddy recréé : quelques secondes de coupure), puis le bouton `deploy` du commit en service : l'application relit ses réglages, sans interruption.
+3. Vérifier le certificat du nouveau nom (`https://<nouveau nom>/healthz` depuis le poste) **avant** de l'annoncer. La surveillance sonde le premier nom et contrôle le certificat de chacun.
+4. Secret `DEPLOY_DOMAIN` mis au nouveau nom dans les environnements GitHub `dev-partage` et `preprod`.
+5. Prévenir les utilisateurs de la nouvelle adresse ; les notifications des téléphones et des ordinateurs sont à réactiver (un abonnement est lié à son adresse).
+6. L'ancien nom reste servi jusqu'à ce que JP le retire (même procédure, avec un seul nom).
+
+Retour : anciennes valeurs des deux réglages, `fildeau compose up --detach caddy`, bouton `deploy`, `DEPLOY_DOMAIN` remis.
+
+### Verrouillage des copies (D-063)
+
+Aujourd'hui, la copie hors du serveur garde les versions effacées ou remplacées 30 jours (versionnement et règle de cycle de vie), mais les clés du serveur peuvent effacer ces versions : un serveur compromis pourrait effacer la copie. Deux options, la première d'abord :
+
+1. **Clé du serveur sans droit d'effacer les versions** (recommandée).
+   - Protège : un serveur compromis, ou une erreur, peut encore marquer des objets comme effacés ou les remplacer, mais leurs versions précédentes restent 30 jours, donc la copie des 30 derniers jours se récupère. Ne protège pas d'une personne qui aurait la main sur le compte OVHcloud de JP.
+   - Mise en place : espace client, Object Storage, nouvel utilisateur pour le serveur, avec une règle d'accès (JSON) qui permet de lire, écrire, lister et effacer les objets courants du conteneur, mais refuse l'effacement des versions (`s3:DeleteObjectVersion`), le changement du versionnement et du cycle de vie, et la suppression du conteneur (noms exacts des droits à relire dans le guide du fournisseur ce jour-là). Puis `fildeau offsite-setup` avec les nouvelles clés (tapées au clavier), et suppression de l'ancien utilisateur.
+   - Effets : `forget` et `prune` inchangés (ils effacent des objets courants : permis ; les versions restent 30 jours, comme aujourd'hui) ; sauvegarde de la nuit et sa copie inchangées.
+   - Essai : avec les nouvelles clés, l'effacement d'une version d'un objet d'essai est refusé ; puis `fildeau backup` (`offsite=ok`) et `fildeau restore-test`.
+   - Coût : aucun de plus (les versions sont déjà gardées 30 jours) ; stockage « Standard » à 0,0071 € HT par Gio et par mois, trafic sortant et requêtes gratuits : toujours moins de 1 € HT par mois aux volumes actuels.
+2. **Verrouillage des objets (Object Lock) dans un nouveau conteneur**.
+   - Protège en plus d'une personne qui aurait tous les droits sur le conteneur : aucune version verrouillée ne s'efface avant la fin de sa durée (par exemple 30 jours), même par le titulaire du compte en mode « conformité ».
+   - Mise en place : nouveau conteneur créé avec le verrouillage (il ne s'active qu'à la création), durée par défaut de 30 jours, même règle de cycle de vie ; `fildeau offsite-setup --bucket <nouveau>` (copie les instantanés), `fildeau restore-test` depuis la nouvelle copie, puis suppression de l'ancien conteneur après validation de JP.
+   - Effets : `forget` et `prune` marchent encore (ils posent des marques d'effacement) ; les versions verrouillées restent jusqu'à la fin de leur durée, puis la règle de cycle de vie les retire : à peu près le volume d'aujourd'hui. Risque : restic doit savoir écrire dans un conteneur verrouillé ; essayer d'abord sur un conteneur d'essai (`init`, `backup`, `forget`, `prune`, `check`) ; en cas d'échec, rester à l'option 1.
+   - Coût : aucun supplément affiché pour le verrouillage sur les pages du produit et des prix ; même stockage « Standard » (0,0071 € HT par Gio et par mois) : moins de 1 € HT par mois aux volumes actuels.
+
+### Restauration sur un serveur temporaire (SC-006)
+
+But : répéter une fois tout le chemin « Restauration complète sur un nouveau serveur », chronométré (objectif : moins de 2 heures), sans toucher à la production.
+
+- Serveur : instance Public Cloud facturée à l'heure, par exemple `b3-8` (8 Go, 2 vCores) à 0,0512 € HT de l'heure, plus 100 Go de stockage local à 0,0146 € HT de l'heure : environ 0,07 € HT de l'heure, soit environ 0,40 € HT pour une demi-journée (6 h). Autre choix : `b2-7` (7 Go, 50 Go de SSD compris) à 0,0709 € HT de l'heure.
+- Nom : un enregistrement DNS provisoire dans le domaine du client (D-010), retiré après l'essai ; sans lui, l'essai s'arrête avant HTTPS.
+- Étapes de « Restauration complète sur un nouveau serveur », avec ces différences, pour que rien ne touche la production :
+  1. instance créée par JP (espace client, avec sa clé SSH) ; `harden`, `install --domain <nom provisoire>`, `files` ; puis `sudo systemctl stop 'fildeau-*.timer' fildeau-watch.service` (minuteries arrêtées jusqu'au redémarrage : ne pas redémarrer l'instance) ;
+  2. clé S3 en lecture seule, créée pour l'essai (jamais celles du serveur) ;
+  3. de `config/`, copier seulement `.env` et `restic-password` : jamais `offsite.env`, `monitor.env`, `intake.env` ni `push.env` (le serveur d'essai écrirait dans la copie, enverrait des alertes, lirait la boîte des bons ou notifierait les téléphones) ;
+  4. base restaurée comme décrit ;
+  5. au lieu du bouton : `docker login ghcr.io` avec un jeton de JP en lecture seule des paquets, tapé au clavier, puis `fildeau deploy <digest>` ; ne jamais changer les secrets des environnements GitHub ;
+  6. contrôles : `/healthz` et certificat du nom provisoire, connexion de JP ; chaque étape chronométrée.
+- Ensuite, le jour même : instance et son disque supprimés (ils contiennent des données réelles et des secrets), enregistrement DNS retiré, clé en lecture seule et jeton supprimés ; durées relevées dans `docs/plans/current.md`, et la mention « jamais répété en entier » mise à jour.
+
+### Approbation de la production (constitution, principe V ; FR-024)
+
+Aujourd'hui, et après la bascule, la production part toute seule après une préproduction réussie (D-078, D-116). La constitution demande « pas de déploiement automatique en production » : à la mise en production, JP choisit de garder l'automatique (la constitution est alors modifiée, décision écrite) ou d'exiger son approbation.
+
+- Réglage, gratuit pour un dépôt public : GitHub → Settings → Environments → `dev-partage` → « Required reviewers » : JP. Le job de la production attend alors son approbation dans le run (« Review deployments ») ; la préproduction (environnement `preprod`, sans approbation) n'attend jamais. Aucun changement de code ; retirer la personne pour revenir à l'automatique. Le bouton (`rollback`, `deploy-maintenance`) passe aussi par `dev-partage` : il attendra aussi l'approbation.
+- À vérifier ce jour-là : la préproduction et la production partagent le tour `deploy-dev-partage` ; un job de production qui attend l'approbation garde peut-être ce tour, et la préproduction de la fusion suivante attendrait alors l'approbation ou le refus. L'essayer avec deux fusions rapprochées ; approuver ou refuser sans tarder.
+
+### Serveur plus grand
+
+Seulement si la mémoire relevée l'exige (installation, étape 10 : moins de 1 Go libre pendant un remplacement de la production). Sinon, rien à faire ; en attendant une décision, la préproduction peut rester arrêtée (`gh variable delete PREPROD_ENABLED`, puis `fildeau --preprod compose stop`), sans coût. Gamme VPS d'OVHcloud (« à partir de », HT par mois) : 8 Go (4 vCores, 75 Go) 7,21 € ; 12 Go (6 vCores, 100 Go) 10,40 € ; 24 Go (8 vCores, 200 Go) 19,96 €. La différence dépend de l'offre en cours (espace client). Passage : montée en gamme sur place si l'espace client la propose (redémarrage, donc hors des heures de travail), sinon nouveau serveur (« Restauration complète sur un nouveau serveur »).
+
+### Sources des prix (lues le 19.12.2026)
+
+- https://www.ovhcloud.com/fr/public-cloud/prices/ : Object Storage « Standard », 0,00000972 € HT par Gio et par heure (environ 0,0071 € HT par Gio et par mois), trafic sortant, trafic entrant et requêtes gratuits ; instances `b3-8` (0,0512 € HT de l'heure) et `b2-7` (0,0709 € HT de l'heure) ; stockage local, 0,0001458 € HT par Go et par heure.
+- https://www.ovhcloud.com/fr/public-cloud/object-storage/ : verrouillage des objets (modèle WORM) proposé, sans prix à part.
+- https://www.ovhcloud.com/fr/vps/ : gamme VPS.
+- Domaine : page du registraire du client non lue ; coût prévu nul, à confirmer.
+
 ## Comptes
 
 Premier compte Direction, puis tout compte de secours (le mot de passe est saisi au clavier, jamais transmis) :
@@ -323,6 +490,8 @@ Les deux ferment les sessions du compte, oublient ses appareils reconnus et ouvr
 | Déploiement en échec | Lire la ligne `RESULT … failed step=<étape>` (ou le motif `refusé : …` de la porte SSH, rien n'a alors été touché) et `sudo journalctl -t fildeau -t deploy-entry`. L'ancienne version tourne ; la sauvegarde « avant » est dans restic. Corriger, puis redéployer. |
 | Mise en ligne automatique en échec (run rouge après une fusion) | Lire le résumé du run : ligne « Serveur » (comme au bouton, ci-dessus), « Le site n'a pas répondu à GitHub » (rien n'a été fait : « Déployer », point 6), code 10 (« Déployer », point 5), « Coupure » de la sonde ou « écart(s) » des contrôles (la version est en service : vérifier, corriger ou revenir en arrière). Une fois corrigé : relancer le run si son commit est encore le dernier de `main`, sinon la fusion suivante part d'elle-même ; ou le bouton. |
 | Résumé « Rien à faire » | Normal : `main` a avancé (le commit suivant part après sa propre CI) ou cette version est déjà en service. Si la CI du commit suivant échoue, rien ne part : la corriger, ou déployer par le bouton le commit voulu. |
+| Mise en ligne arrêtée par la préproduction (« Production : non essayée ») | La production n'a pas été touchée : « Si la préproduction bloque les mises en ligne ». |
+| Code 3 (verrou de l'hôte) sur une commande de la production ou de la préproduction | Une autre opération tourne sur le serveur (déploiement, `check`, `reset`, `db-mode`, test de restauration) : son instance, sa commande et son heure de départ sont au journal (`journalctl -t fildeau --since today`, ligne « une autre opération est en cours sur le serveur (… depuis …) »). Attendre sa fin, puis relancer. Le test de restauration de la nuit attend lui-même 30 minutes, puis alerte (motif « sauvegarde »). Des `check` de la préproduction à la suite, sans run GitHub ni session qui les explique : la clé de la préproduction est peut-être volée ; retirer sa ligne (`sudo sed -i '/deploy-entry --preprod/d' ~deploy/.ssh/authorized_keys`, la ligne de la production reste), supprimer le secret `DEPLOY_SSH_KEY` de l'environnement `preprod`, puis `gh variable delete PREPROD_ENABLED`. |
 | Service arrêté après une interruption | Si aucun déploiement ne tourne : `fildeau compose up --detach app` relance la version en service, ou `fildeau rollback`. |
 | Déploiement refusé, code 10 (migration incompatible) | Rien n'a été touché : « Déployer », point 5. |
 | Déploiement refusé : Caddy sans aiguillage | L'étape `files` ou la recréation de Caddy manque : « Pour JP : l'essentiel », « Fichiers du serveur ». |
@@ -348,5 +517,7 @@ Les deux ferment les sessions du compte, oublient ses appareils reconnus et ouvr
 - Supprimer ou modifier quoi que ce soit dans `/srv/fildeau/data/` ou `/srv/fildeau/backups/`, ou lancer `restic forget` à la main.
 - Charger des données de démonstration ou vider la base : les commandes concernées refusent sur le serveur (`FILDEAU_DATA_PROTECTED=1`).
 - Afficher ou interroger les données réelles depuis un agent : contrôles par comptages et empreintes seulement.
+- Mettre des données réelles dans la préproduction (restaurer une sauvegarde de la production, y importer une base ou des fichiers), poser `PROTECTED_DATA` dans `/srv/fildeau-preprod` ou y retirer `FICTITIOUS_DATA` : la préproduction ne reçoit que des données fictives (contrôle des comptes à chaque déploiement).
+- Lancer à la main une commande sur la préproduction (`deploy`, `rollback`, `reset`, `db-mode`) pendant une mise en ligne en cours (run « Déployer le dev partagé » dans GitHub) : ses parcours essentiels porteraient sur une autre version que celle essayée. Attendre la fin du run.
 - Migration destructive sans les deux temps et l'accord explicite de JP.
 - Recréer `app`, `caddy` ou `db` à la main (`fildeau compose up --detach …`, `restart`) pendant les heures de travail : cela coupe le service ; le déploiement (bouton ou automatique) remplace l'application sans coupure. Poser ou retirer à la main les fichiers de `state/switch/` : seule la commande `fildeau` les gère.

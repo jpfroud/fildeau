@@ -1,6 +1,12 @@
 """Fichiers du dev partagé (T047, lacune 13) : lus et contrôlés, jamais lancés ici.
 
-La validation par Docker lui-même (docker compose config, caddy validate) est faite en CI.
+La validation par Docker lui-même (docker compose config, caddy validate) est faite en CI,
+avec les valeurs de la production et avec celles de la préproduction.
+
+Deux instances, un seul compose.yaml (spec 013, R2) : chaque valeur propre à une instance
+est une variable dont la valeur par défaut est celle de la production d'aujourd'hui. La
+fixture compose les rend par leur valeur par défaut : les assertions de la production,
+inchangées, vérifient ainsi que rien n'a changé pour elle (contrat R9 (a)).
 """
 
 import re
@@ -9,13 +15,75 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.ops.fakes import PREPROD_ENV, PREPROD_SECRETS
+
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 PINNED = re.compile(r"@sha256:[0-9a-f]{64}$")
+# Variables d'instance et leur valeur par défaut : la production d'aujourd'hui (data-model.md,
+# « Réglages » ; Instance.FILDEAU_DATA_PROTECTED, Instance.Ports de Caddy).
+DEFAULTS = {
+    "FILDEAU_ROOT": "/srv/fildeau",
+    "FILDEAU_HTTP_PUBLISH": "80",
+    "FILDEAU_HTTPS_PUBLISH": "443",
+    "FILDEAU_APP_MEM_LIMIT": "2g",
+    "FILDEAU_DB_MEM_LIMIT": "1g",
+    "FILDEAU_DATA_PROTECTED": "1",
+    "FILDEAU_DB_RUNTIME_USER": "fildeau_app",
+    "FILDEAU_DB_RUNTIME_PASSWORD": "${FILDEAU_APP_DB_PASSWORD:?}",
+    "FILDEAU_ALLOWED_HOSTS": "${FILDEAU_DOMAIN:?}",
+    "FILDEAU_CSRF_TRUSTED_ORIGINS": "https://${FILDEAU_DOMAIN:?}",
+}
+# Vide reste vide (aucune origine de confiance en préproduction) : sans deux-points.
+EMPTY_KEPT = {"FILDEAU_CSRF_TRUSTED_ORIGINS"}
+# Valeurs de la préproduction, racine du serveur ; FILDEAU_DATA_PROTECTED imposé par fildeau.
+PREPROD = {
+    **PREPROD_ENV,
+    **PREPROD_SECRETS,
+    "FILDEAU_ROOT": "/srv/fildeau-preprod",
+    "FILDEAU_DATA_PROTECTED": "0",
+}
+REFERENCE = re.compile(r"\$\{(" + "|".join(DEFAULTS) + r")(:?-)")
+
+
+def references(text: str) -> list[tuple[str, str, str, int, int]]:
+    """Chaque ${NOM:-défaut} ou ${NOM-défaut} d'une variable d'instance : nom, forme,
+    défaut (lui-même éventuellement ${…}), début et fin dans le texte."""
+    found = []
+    for match in REFERENCE.finditer(text):
+        depth, position = 1, match.end()
+        while depth:
+            if text.startswith("${", position):
+                depth += 1
+                position += 2
+                continue
+            if text[position] == "}":
+                depth -= 1
+            position += 1
+        default = text[match.end() : position - 1]
+        found.append((match.group(1), match.group(2), default, match.start(), position))
+    return found
+
+
+def render(values: dict[str, str]) -> dict:
+    """compose.yaml dont les variables d'instance prennent ces valeurs, ou leur valeur par
+    défaut ; les autres variables (image, domaine, secrets) restent telles quelles."""
+    text = (DEPLOY / "compose.yaml").read_text(encoding="utf-8")
+    for name, form, default, start, end in reversed(references(text)):
+        value = values.get(name)
+        if value is None or (value == "" and form == ":-"):
+            value = default
+        text = text[:start] + value + text[end:]
+    return yaml.safe_load(text)
 
 
 @pytest.fixture(scope="module")
 def compose():
-    return yaml.safe_load((DEPLOY / "compose.yaml").read_text(encoding="utf-8"))
+    return render({})
+
+
+@pytest.fixture(scope="module")
+def preprod():
+    return render(PREPROD)
 
 
 def mounts(service: dict) -> dict:
@@ -252,9 +320,108 @@ def test_no_host_or_address_in_deploy_files():
         assert "ovh" not in content.lower(), path
 
 
+# --- Préproduction (spec 013) : mêmes fichiers, autres valeurs ------------------------------
+
+
+def test_instance_variables_default_to_todays_values():
+    """R2, R9 (a) : chaque valeur propre à une instance a pour défaut celle d'aujourd'hui ;
+    sans config/.env de préproduction, Compose voit le fichier d'avant (empreintes de
+    config --hash de app, caddy et db identiques, relevées sur le poste pour la PR)."""
+    text = (DEPLOY / "compose.yaml").read_text(encoding="utf-8")
+    found = references(text)
+    assert {name for name, *_ in found} == set(DEFAULTS)
+    for name, form, default, *_ in found:
+        assert default == DEFAULTS[name], name
+        assert form == ("-" if name in EMPTY_KEPT else ":-"), name
+    # Aucune variable d'instance sans valeur par défaut.
+    for name in DEFAULTS:
+        assert "${" + name + "}" not in text, name
+        assert "${" + name + ":?" not in text, name
+
+
+def test_preprod_publishes_on_the_local_interface_only(preprod):
+    """D-245, TM-043 : la préproduction n'est joignable que par un tunnel SSH."""
+    ports = preprod["services"]["caddy"]["ports"]
+    assert sorted(ports) == ["127.0.0.1:8798:80", "127.0.0.1:8799:443", "127.0.0.1:8799:443/udp"]
+    for name in ("app", "app-next", "db"):
+        assert "ports" not in preprod["services"][name], name
+
+
+def test_preprod_limits_hosts_and_role(preprod):
+    """Mémoire de la préproduction (R9 du plan), hôte localhost (site :80, R3), aucune
+    origine de confiance, rôle d'exécution de la base (mode protected, D-246), données
+    fictives (garde-fous levés, imposés par fildeau d'après la marque)."""
+    services = preprod["services"]
+    assert (services["app"]["mem_limit"], services["db"]["mem_limit"]) == ("768m", "512m")
+    environment = services["app"]["environment"]
+    assert environment["DJANGO_ALLOWED_HOSTS"] == "localhost"
+    assert not environment["DJANGO_CSRF_TRUSTED_ORIGINS"]
+    assert environment["FILDEAU_DB_USER"] == "fildeau_runtime"
+    assert environment["FILDEAU_DB_PASSWORD"] == PREPROD_SECRETS["FILDEAU_DB_RUNTIME_PASSWORD"]
+    assert environment["FILDEAU_DATA_PROTECTED"] == "0"
+    assert services["app-next"] == {**services["app"], "profiles": ["rollout"]}
+
+
+def strings(value) -> list[str]:
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in strings(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in strings(item)]
+    return [value] if isinstance(value, str) else []
+
+
+def test_preprod_reads_no_file_of_the_production(preprod):
+    """TM-040 : aucun chemin de l'hôte sous /srv/fildeau/ dans la configuration de la
+    préproduction, montages et env_file (push.env) compris ; seuls les fichiers communs de
+    deploy/ (Caddyfile, initialisation de la base) sont partagés, par chemin relatif."""
+    assert not [text for text in strings(preprod) if "/srv/fildeau/" in text]
+    services = preprod["services"]
+    assert services["app"]["env_file"] == [
+        {"path": "/srv/fildeau-preprod/config/push.env", "required": False}
+    ]
+    sources = [
+        mount["source"]
+        for service in services.values()
+        for mount in service.get("volumes", [])
+        if mount["type"] == "bind"
+    ]
+    shared = [source for source in sources if not source.startswith("/srv/fildeau-preprod/")]
+    assert sorted(shared) == ["./caddy", "./db-init"]
+
+
+def test_ci_validates_both_instances():
+    """Docker valide Compose et le Caddyfile avec les valeurs de chaque instance (T005)."""
+    ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
+    step = next(
+        step
+        for step in ci["jobs"]["quality"]["steps"]
+        if "Compose et Caddy" in step.get("name", "")
+    )
+    script = step["run"]
+    for value in (
+        "FILDEAU_DOMAIN=:80",
+        "COMPOSE_PROJECT_NAME=fildeau-preprod",
+        "FILDEAU_HTTP_PUBLISH=127.0.0.1:8798",
+        "FILDEAU_DATA_PROTECTED=0",
+    ):
+        assert value in script, value
+    assert script.count("config --quiet") == 4
+    assert script.count("caddy validate") == 2
+
+
 # --- Bouton de déploiement (.github/workflows/deploy.yml) ------------------------------------
 
 WORKFLOW = DEPLOY.parent / ".github" / "workflows" / "deploy.yml"
+# Contrôles du plan, communs aux jobs de la préproduction et de la production (spec 013, R7).
+PLAN_SCRIPT = DEPLOY.parent / "scripts" / "deploy_plan.sh"
+# Déclenchements d'avant le lot T4, inchangés : chaque job qui touche au serveur les exige.
+EVENT_CONDITION = (
+    "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || "
+    "(github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && "
+    "github.event.workflow_run.conclusion == 'success' && "
+    "github.event.workflow_run.head_branch == 'main' && "
+    "github.event.workflow_run.head_repository.full_name == github.repository))"
+)
 
 
 @pytest.fixture(scope="module")
@@ -287,13 +454,18 @@ def test_automatic_deploy_only_after_the_green_ci_of_a_push_to_main(workflow):
         "types": ["completed"],
         "branches": ["main"],
     }
-    assert " ".join(workflow["jobs"]["deploy"]["if"].split()) == (
-        "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || "
-        "(github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && "
-        "github.event.workflow_run.conclusion == 'success' && "
-        "github.event.workflow_run.head_branch == 'main' && "
-        "github.event.workflow_run.head_repository.full_name == github.repository))"
-    )
+    # Spec 013 : la condition d'avant reste entière dans chaque job ; la route et la réussite
+    # de la préproduction s'y ajoutent devant (écart consigné dans tasks.md, « Convergence »).
+    conditions = {
+        name: " ".join(job["if"].split()) for name, job in workflow["jobs"].items() if name != "tag"
+    }
+    assert conditions == {
+        "route": EVENT_CONDITION,
+        "preprod": "needs.route.outputs.preprod == 'true' && " + EVENT_CONDITION,
+        "deploy": "!cancelled() && needs.route.outputs.production == 'true' && "
+        "(needs.route.outputs.preprod != 'true' || needs.preprod.outputs.passed == 'true') && "
+        + EVENT_CONDITION,
+    }
     # « CI » est ci.yml, qui construit et atteste l'image vérifiée avant le déploiement.
     ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
     assert ci["name"] == "CI"
@@ -319,7 +491,7 @@ def test_deployed_image_is_the_attested_ci_image(workflow):
         "--deny-self-hosted-runners",
     ):
         assert option in image
-    assert "CI%20Success" in steps(workflow, "deploy")["plan"]["run"]
+    assert "CI%20Success" in PLAN_SCRIPT.read_text(encoding="utf-8")
 
 
 def test_maintenance_deploy_is_a_separate_choice(workflow):
@@ -333,7 +505,7 @@ def test_maintenance_deploy_is_a_separate_choice(workflow):
     assert 'deploy-maintenance) command="deploy $DIGEST --maintenance" ;;' in server
     assert "rollback) command=rollback ;;" in server
     # Automatique : toujours deploy (D-078).
-    assert "action=deploy auto=true" in job["plan"]["run"]
+    assert "action=deploy auto=true" in PLAN_SCRIPT.read_text(encoding="utf-8")
     # Les deux déploiements vérifient l'image ; le retour arrière n'en a pas besoin.
     assert job["image"]["if"] == (
         "steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'"
@@ -379,3 +551,106 @@ def test_inputs_and_secrets_never_go_straight_into_scripts():
     for job in yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"].values():
         for step in job["steps"]:
             assert "${{" not in step.get("run", ""), step.get("name")
+
+
+# --- Mise en ligne en deux étapes (spec 013, contracts/ops-preprod.md, D-243) ----------------
+
+
+def test_target_input_defaults_to_production(workflow):
+    target = workflow[True]["workflow_dispatch"]["inputs"]["target"]
+    assert target["type"] == "choice"
+    assert target["options"] == ["production", "preprod"]
+    assert target["default"] == "production"
+
+
+def test_route_has_no_environment_no_secret_and_no_right(workflow):
+    """Un refus n'envoie rien et ne crée aucun environnement (research.md, R4)."""
+    route = workflow["jobs"]["route"]
+    assert "environment" not in route and "needs" not in route and "concurrency" not in route
+    assert route["permissions"] == {}
+    assert "secrets." not in yaml.safe_dump(route, allow_unicode=True)
+    assert steps(workflow, "route")["route"]["env"] == {
+        "EVENT": "${{ github.event_name }}",
+        "INPUT_ACTION": "${{ inputs.action }}",
+        "INPUT_TARGET": "${{ inputs.target }}",
+        "PREPROD_ENABLED": "${{ vars.PREPROD_ENABLED }}",
+    }
+    assert route["outputs"] == {
+        "preprod": "${{ steps.route.outputs.preprod }}",
+        "production": "${{ steps.route.outputs.production }}",
+    }
+
+
+def test_preprod_runs_first_in_its_own_environment(workflow):
+    preprod = workflow["jobs"]["preprod"]
+    assert preprod["needs"] == "route"
+    assert preprod["environment"] == "preprod"
+    assert set(preprod["permissions"].values()) == {"read"}
+    # Même groupe que la production : jamais deux remplacements à la fois (FR-007).
+    assert preprod["concurrency"] == workflow["jobs"]["deploy"]["concurrency"]
+    assert preprod["outputs"] == {
+        "digest": "${{ steps.server.outputs.digest }}",
+        "passed": "${{ steps.check.outputs.passed }}",
+    }
+    job = steps(workflow, "preprod")
+    assert job["check"]["if"] == "steps.server.outcome == 'success'"
+    assert job["not-tried"]["if"] == "failure()"
+    assert job["not-tried"]["env"] == {"PRODUCTION": "${{ needs.route.outputs.production }}"}
+    # Ni sonde ni contrôles du site public, ni étiquette : la préproduction n'est pas en ligne.
+    assert not {"probe", "probe-report", "checks"} & set(job)
+    order = [step.get("id") for step in preprod["steps"]]
+    assert order.index("plan") < order.index("image") < order.index("server")
+    assert order.index("server") < order.index("check") < order.index("not-tried")
+    checkout = preprod["steps"][0]
+    assert checkout["uses"] == workflow["jobs"]["deploy"]["steps"][0]["uses"]
+    assert checkout["with"] == {"persist-credentials": False}
+
+
+def test_preprod_sends_its_image_like_the_production(workflow):
+    """Même image vérifiée, même envoi au serveur : les deux étapes sont recopiées à
+    l'identique ; seuls les secrets de l'environnement (la clé de la préproduction et sa
+    commande forcée, deploy-entry --preprod) font la différence."""
+    preprod, production = steps(workflow, "preprod"), steps(workflow, "deploy")
+    for step_id in ("image", "server"):
+        for key in ("if", "env", "run"):
+            assert preprod[step_id].get(key) == production[step_id].get(key), (step_id, key)
+    check = preprod["check"]
+    assert (
+        '"deploy@$DEPLOY_HOST" check < /dev/null > "$RUNNER_TEMP/check.log" 2>&1' in (check["run"])
+    )
+    assert "tee" not in check["run"]
+    assert "grep -E '^(RESULT check |refusé : )'" in check["run"]
+
+
+def test_production_follows_a_passed_preprod_with_the_same_image(workflow):
+    deploy = workflow["jobs"]["deploy"]
+    assert deploy["needs"] == ["route", "preprod"]
+    same = steps(workflow, "deploy")["same-image"]
+    assert " ".join(same["if"].split()) == (
+        "steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback' && "
+        "needs.route.outputs.preprod == 'true'"
+    )
+    assert same["env"] == {
+        "DIGEST": "${{ steps.image.outputs.digest }}",
+        "TRIED": "${{ needs.preprod.outputs.digest }}",
+    }
+    order = [step.get("id") for step in deploy["steps"]]
+    assert order.index("image") < order.index("same-image") < order.index("probe")
+    assert order.index("probe") < order.index("server")
+
+
+def test_actions_are_pinned_by_commit(workflow):
+    for name, job in workflow["jobs"].items():
+        for step in job["steps"]:
+            if "uses" in step:
+                assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", step["uses"]), name
+
+
+def test_plan_script_is_checked_by_shellcheck():
+    ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
+    shell = next(
+        step["run"]
+        for step in ci["jobs"]["quality"]["steps"]
+        if step.get("name") == "Scripts shell"
+    )
+    assert "scripts/deploy_plan.sh" in shell.split()

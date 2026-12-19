@@ -9,7 +9,7 @@ Entreprise d'un ou de plusieurs sous-traitants, montrée dans le Répertoire (R1
 | Champ | Type | Règles |
 |---|---|---|
 | `name` | texte, 120 | obligatoire ; espaces de début et de fin retirés |
-| `name_key` | texte, 120 | calculé à l'enregistrement : minuscules, sans accents, mots séparés par une espace (même règle que `directory/normalize.text`, à partir de `core/search.fold`) ; **unique** (`accounts_company_name_key_unique`) ; jamais vide (`accounts_company_name_key_not_empty`) |
+| `name_key` | texte, 255 | calculé à l'enregistrement par `core.normalize.name_key` (règle du Répertoire déplacée dans le socle, revue technique R1 : minuscules, sans accents, ligatures développées, ponctuation et espaces réduites à une espace, coupée à 255 caractères comme les clés du Répertoire : un nom de 120 caractères peut s'allonger, « œ » devient « oe ») ; **unique** (`accounts_company_name_key_unique`) ; jamais vide (`accounts_company_name_key_not_empty`) |
 | `trade` | texte, 80 | « Métier » ; facultatif |
 | `phone` | texte, 30 | facultatif |
 | `email` | e-mail, 254 | facultatif |
@@ -20,6 +20,7 @@ Entreprise d'un ou de plusieurs sous-traitants, montrée dans le Répertoire (R1
 
 - Jamais supprimée : `User.company` est en `PROTECT` et aucune vue ne supprime.
 - Ordre par défaut : `name_key`.
+- Écritures par les comptes seulement (revue technique R7) : `Company.objects.for_name(name, trade, actor)` crée l'entreprise ou reprend celle de même clé, y compris quand une création simultanée fait échouer l'unicité (erreur relue dans un point de sauvegarde) ; `company.update_from(data, actor)` modifie et recalcule la clé (clé d'une autre entreprise → erreur du formulaire) ; journal `company.create` et `company.update`.
 
 ## accounts.User (colonnes nouvelles)
 
@@ -49,7 +50,9 @@ Méthodes et filtres (aucune colonne) :
 - `is_subcontractor` : `role == "sous_traitant"` ;
 - `access_open(today)` : vrai pour un compte qui n'est pas sous-traitant ; pour un sous-traitant, `today <= access_ends_on` ;
 - `allows(policy)` : faux pour toute politique quand `access_open` est faux ; politique nouvelle `subcontractor` (sous-traitant dont l'accès court) ; politique nouvelle `worksite` (bureau, terrain, ou sous-traitant dont l'accès court) ;
-- `User.objects.reachable(today)` : comptes actifs, sans les sous-traitants dont l'accès est terminé (notifications).
+- `User.objects.reachable(today)` : comptes actifs, sans les sous-traitants dont l'accès est terminé (notifications) ;
+- `User.objects.staff()` : tous les comptes sauf les sous-traitants ; sert « Employés » et son groupe de la recherche globale, « Congés », les fiches d'employé et de compte (404 pour un sous-traitant), le signal des employés et le choix du responsable d'un chantier (revue technique R6) ;
+- `set_provisional_password(password)` : mot de passe, `must_change_password` vrai, `sessions_revoked_at` à maintenant ; l'enregistrement de `account_password_reset`, devenu méthode du compte (revue technique R1).
 
 ### Cycle de vie d'un compte sous-traitant
 
@@ -62,7 +65,7 @@ créé (mot de passe provisoire, sans double authentification)
 double authentification réinitialisée par le bureau → actif sans application → réactivation à la connexion suivante
 ```
 
-Le compte reste `is_active` : la fin d'accès suffit (R4) ; la Direction ne voit pas les sous-traitants dans « Comptes ».
+Le compte reste `is_active` : la fin d'accès suffit (R4) ; les pages du personnel (« Employés », qui remplace « Comptes » depuis D-180, et « Congés ») ne les comptent jamais (`staff()`).
 
 ## worksites.Step (colonnes nouvelles)
 
@@ -91,11 +94,14 @@ Lien entre un chantier et son groupe de discussion (R6, D-308).
 
 Le lien n'est jamais retiré : un chantier annulé garde son groupe (ses sous-traitants en sont retirés) ; le même groupe resservira si le chantier est rétabli.
 
+Groupe créé par la réconciliation : nom « numéro · nom du chantier », le nom du chantier (120 caractères au plus) coupé pour que le nom, suffixe « (n) » compris, tienne dans les 60 caractères de `chat.Group.name` ; nom pris sans tenir compte de la casse (`chat_group_name_unique`) → suffixe suivant, chaque essai dans un point de sauvegarde. Membres à la création : responsable, équipe par défaut et équipes des étapes (comptes actifs seulement) et sous-traitants voulus (revue technique, qualité n° 3 et n° 4).
+
 ## Lectures et index
 
 - `User.company` et `Step.announced_by` : index des liens (automatiques).
 - Aucun index sur `access_ends_on` : quelques dizaines de comptes.
 - Liste des sous-traitants : une lecture (comptes et entreprises), plus une pour le nombre de leurs chantiers (agrégat par compte) et une pour l'état de la double authentification.
+- Groupe d'un chantier lu par un sous-traitant : messages et fichiers depuis `Membership.added_at` (`Message.created_at` au moins égal), appartenance déjà lue par chaque vue : aucune lecture de plus ; l'index `chat_message_group_id` sert toujours la page et la relève (revue technique R5).
 
 ## Migrations
 

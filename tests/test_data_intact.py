@@ -31,9 +31,10 @@ LAST_DEPLOYED = [
     ("accounts", "0002_two_factor"),
     ("core", "0004_auditentry_object_index"),
     ("directory", "0001_initial"),
-    ("interventions", "0007_continue_access_photo"),
+    ("interventions", "0008_visits"),
     ("intake", "0001_initial"),
     ("staff", "0001_initial"),
+    ("notifications", "0001_initial"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"

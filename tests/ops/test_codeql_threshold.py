@@ -91,3 +91,19 @@ def test_codeql_blocks_through_the_gate():
     assert "codeql" in gate["needs"]
     check = next(step["run"] for step in gate["steps"] if "check_ci_gate.py" in step.get("run", ""))
     assert "codeql" in check.split("--required", 1)[1].split()
+
+
+def test_a_pull_request_gets_the_full_analysis_of_main():
+    """D-321 : une PR est analysée comme `main`. Sans ces deux réglages, l'action CodeQL (v4.39.7)
+    analyse une PR en base incrémentale (« overlay ») et ne garde que les alertes des lignes
+    modifiées (« diff-informed ») : PR 53 verte (run 50497727427, 0 alerte), puis `main` rouge sur
+    le même arbre (run 50498940214, 1 alerte `py/polynomial-redos`). Réglés pour tout le job :
+    chaque langue et chaque événement ; aucune étape ne les remplace."""
+    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    codeql = ci["jobs"]["codeql"]
+    assert codeql["env"] == {
+        "CODEQL_OVERLAY_DATABASE_MODE": "none",
+        "CODEQL_ACTION_DIFF_INFORMED_QUERIES": "false",
+    }
+    for step in codeql["steps"]:
+        assert not set(step.get("env", {})) & set(codeql["env"])

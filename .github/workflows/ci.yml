@@ -102,7 +102,9 @@ jobs:
   unit-integration:
     name: unit-integration
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 25 min depuis le 19.12.2026 (15 avant) : après F7 et F12, la suite dépasse 15 min ; les PR 57
+    # et 58 ont été annulées par le délai à 15 min 15 s (runs 50518652529 et 50518653823).
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
@@ -417,6 +419,12 @@ jobs:
       fail-fast: false
       matrix:
         language: [python, actions]
+    # D-321 : une PR reçoit l'analyse complète de main. Sans ces deux réglages, l'action analyse
+    # une PR en base incrémentale (« overlay ») et ne garde que les alertes des lignes modifiées
+    # (« diff-informed ») : PR 53 verte, puis main rouge sur le même arbre (py/polynomial-redos).
+    env:
+      CODEQL_OVERLAY_DATABASE_MODE: none
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -229,8 +229,12 @@ def _emit_after_commit(events: list) -> None:
 
 # Textes lus par le terrain (nom, famille, unité, emplacement) : aucune somme d'argent (D-290,
 # R8). « montant » reste permis, mot du métier (montant de bâti-support, seconde relecture).
+# Une monnaie se reconnaît seule ou collée au nombre (« 12CHF », « chf12 ») ; « Fr » sans point
+# seulement contre un nombre (« Fr 12 », « 12 fr »), pour laisser « Frein 12 mm » (QA, ISSUE-001).
 _MONEY = re.compile(
-    r"\b(?:chf|sfr|eur)(?=\d|\b)|\bfrancs\b|\bprix\b|\bfr\.|€|\d\s*\.\s*[–-]", re.IGNORECASE
+    r"(?:\b|(?<=\d))(?:chf|sfr|eur)(?=\d|\b)|\bfrancs?\b|\bprix\b|\bfr\.|\bfr(?=\s*\d)"
+    r"|(?<=\d)\s*fr\b|€|\d\s*\.\s*[–-]",
+    re.IGNORECASE,
 )
 MONEY = "Les techniciens lisent ce texte : n'y écrivez aucune somme d'argent."
 FAMILY_TAKEN = "Une famille porte déjà ce nom."

@@ -103,6 +103,14 @@ def test_only_an_empty_family_is_removed(bureau):
         "Joint 3 €",
         "EUR 4",
         "SFr 2",
+        # Régression : ISSUE-001, monnaie collée au nombre ou « Fr » sans point acceptés.
+        # Trouvé par /qa le 2026-12-19 (rapport : .local/qa-f9/run-20261219T132302Z).
+        "Joints 12CHF",
+        "Joint 12EUR",
+        "Fr 12 joints",
+        "Joint 12 fr",
+        "Joint 12fr",
+        "1 franc",
     ],
 )
 def test_a_sum_of_money_is_recognised(text):
@@ -120,6 +128,8 @@ def test_a_sum_of_money_is_recognised(text):
         "Étagère 3",
         "Frein de porte",
         "Coude 90°",
+        "Frein 12 mm",
+        "Joint 12 frontal",
     ],
 )
 def test_ordinary_words_are_not_money(text):
@@ -131,6 +141,11 @@ def test_money_is_refused_in_every_text_read_by_the_field(bureau):
     assert refused(services.create_family, actor=bureau, name="Prix bas") == {
         "name": [services.MONEY]
     }
+    # Régression : ISSUE-001 (/qa du 2026-12-19), les deux familles acceptées dans le navigateur.
+    for name in ("Joints 12CHF", "Fr 12 joints"):
+        assert refused(services.create_family, actor=bureau, name=name) == {
+            "name": [services.MONEY]
+        }
     assert refused(
         new_article, bureau, family, name="Joint 2 CHF", unit="CHF", location="Fr. 5"
     ) == {"name": [services.MONEY], "unit": [services.MONEY], "location": [services.MONEY]}

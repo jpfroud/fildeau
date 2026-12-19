@@ -9,3 +9,21 @@ class DocumentsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.documents"
     verbose_name = "Documents"
+
+    def ready(self):
+        from apps.core import search
+        from apps.directory import history
+        from apps.interventions import extensions
+        from apps.worksites import boxes as worksite_boxes
+
+        from . import boxes
+        from .search import DocumentSearch
+
+        # Groupe « Documents » de la recherche globale (R6, D-283).
+        search.register("documents", DocumentSearch())
+        # Bloc « Documents » des fiches d'un immeuble et d'un lieu (FR-005).
+        history.register(boxes.place_documents)
+        # Documents rangés sur la fiche d'une intervention, au bureau et au téléphone (R4).
+        extensions.register_file_tiles(boxes.intervention_tiles)
+        # Documents de l'immeuble sous les plans et documents d'un chantier (D-289).
+        worksite_boxes.register(boxes.worksite_documents)

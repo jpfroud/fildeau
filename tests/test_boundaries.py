@@ -17,7 +17,8 @@ les rubriques, les pages d'un compte, le profil et l'avis du planning mènent au
 employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les rubriques mènent aux
 notifications (NOTIFICATION_LINKS) ; le menu et les rubriques mènent à la liste des chantiers
 (WORKSITE_LINKS) ; le menu, les rubriques et la tuile de l'accueil du téléphone mènent aux
-groupes (CHAT_LINKS). Rien d'autre.
+groupes (CHAT_LINKS) ; le menu et les rubriques mènent à la rubrique « Documents »
+(DOCUMENT_LINKS). Rien d'autre.
 """
 
 import ast
@@ -195,6 +196,14 @@ WORKSITE_LINKS = {
     "core/templates/base.html": ["worksites:list"],
 }
 
+# Liens des autres apps vers la rubrique « Documents » (spec 016, FR-001) : le menu et les
+# rubriques (tuile de l'« Accès rapide », rubrique ouverte). Les fiches, la recherche et le
+# tableau de bord reçoivent leurs adresses de la rubrique, par les registres du dessous.
+DOCUMENT_LINKS = {
+    "core/sections.py": ["documents:list"],
+    "core/templates/base.html": ["documents:list"],
+}
+
 # Liens des couches inférieures vers les groupes (spec 012) : le menu, la rubrique et la tuile
 # « Groupes de discussion » de l'accueil du téléphone, avec sa pastille (D-119, FR-025).
 CHAT_LINKS = {
@@ -269,6 +278,12 @@ def test_other_apps_name_only_these_worksite_routes():
     documents, au-dessus des chantiers)."""
     others = sorted(set(FORBIDDEN) - {"worksites", "notifications", "documents"})
     assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
+
+
+def test_other_apps_name_only_these_document_routes():
+    """Aucune app n'importe ``documents`` ; seuls le menu et les rubriques nomment ses routes."""
+    others = sorted(set(FORBIDDEN) - {"documents"})
+    assert _named(others, r"documents:\w+") == DOCUMENT_LINKS
 
 
 def test_lower_apps_name_only_these_chat_routes():

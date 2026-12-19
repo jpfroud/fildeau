@@ -186,6 +186,19 @@
       <p>Aucune pièce jointe.</p>
     {% endif %}
 
+    {% if filed_shown %}
+      {# Documents rangés (lot F8) : ceux de l'intervention, de son lieu et de son immeuble ; l'ajout part avec l'intervention déjà choisie (revue, R4). #}
+      <h3>Documents rangés</h3>
+      {% if filed_tiles %}
+        <ul class="attachments filed-documents">
+          {% for tile in filed_tiles %}<li><a class="name" href="{{ tile.url }}">{{ tile.title }}</a> <span class="hint">{{ tile.nature }}</span></li>{% endfor %}
+        </ul>
+      {% else %}
+        <p>Aucun document rangé.</p>
+      {% endif %}
+      {% for tile in filed_actions %}<p><a class="button secondary i-plus" href="{{ tile.url }}">{{ tile.title }}</a></p>{% endfor %}
+    {% endif %}
+
     <h3>Ajouter des pièces jointes</h3>
     <form method="post" action="{% url 'interventions:attachments_add' intervention.number %}" enctype="multipart/form-data" class="request-form" novalidate>
       {% csrf_token %}

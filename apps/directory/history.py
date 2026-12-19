@@ -1,8 +1,10 @@
-"""Historique des demandes d'un immeuble ou d'un lieu, sur sa fiche (FR-029, CA-9).
+"""Blocs des apps du dessus sur la fiche d'un immeuble ou d'un lieu : l'historique des
+demandes (FR-029, CA-9) et, depuis le lot F8, les documents qui y sont rangés.
 
-Le répertoire ne connaît pas les demandes (frontière directory ← interventions) : l'app qui
-les gère enregistre au démarrage une fonction qui rend cet historique en HTML, dans le
-respect des droits de la personne connectée.
+Le répertoire ne connaît ni les demandes ni les documents (frontières directory ←
+interventions ← documents) : chaque app enregistre au démarrage une fonction qui rend son bloc
+en HTML, dans le respect des droits de la personne connectée, dans l'ordre des apps. Le
+contrat ne change pas.
 """
 
 from collections.abc import Callable

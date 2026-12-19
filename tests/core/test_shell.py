@@ -37,6 +37,7 @@ OFFICE_MENU = (
     ("worksites:list", "Chantiers"),
     ("planning:month", "Planning"),
     ("staff:list", "Employés"),
+    ("documents:list", "Documents"),  # lot F8 (FR-001) : icône dossier, après « Employés »
     ("soon:geolocalisation", "Géolocalisation"),
     ("chat:groups", "Groupes de discussion"),
     ("soon:tableaux", "Tableaux"),
@@ -72,10 +73,12 @@ def _hrefs(block):
 def test_technician_menu_has_only_his_screens(login_client, technicien):
     page = login_client(technicien).get(reverse("home")).content.decode()
     nav, tabs = _nav(page), _tabbar(page)
+    # Lot F8 (FR-001, D-284) : « Documents » après « Chantiers », en lecture seule.
     assert _hrefs(nav) == {
         reverse("home"),
         reverse("field:planning"),
         reverse("worksites:list"),
+        reverse("documents:list"),
         reverse("chat:groups"),
     }
     # Quatre onglets comme la fiche de la maquette (s1-08, D-145) : « Chantiers » mène à la
@@ -326,3 +329,16 @@ def test_planning_carries_a_neutral_badge_of_what_is_to_plan(login_client, burea
     ) in nav
     assert '<span id="nav-a-planifier" class="visually-hidden">2 à planifier</span>' in nav
     assert "nav-a-planifier" not in login_client(technicien).get(reverse("home")).content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ["technicien", "bureau"])
+def test_the_documents_section_is_in_the_menu_and_marked_open(role, request, login_client):
+    """Lot F8 (FR-001) : « Documents » (icône dossier) au menu des deux rôles, après « Chantiers »
+    au terrain ; la rubrique est marquée ouverte sur sa liste."""
+    page = login_client(request.getfixturevalue(role)).get(reverse("documents:list"))
+    nav = _nav(page.content.decode())
+    link = re.search(r'<a class="nav-link i-folder"[^>]*>Documents</a>', nav)
+    assert link and 'aria-current="page"' in link.group(0)
+    if role == "technicien":
+        assert nav.index(">Chantiers<") < nav.index(">Documents<") < nav.index("Groupes de")

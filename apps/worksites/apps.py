@@ -19,3 +19,4 @@ class WorksitesConfig(AppConfig):
         sites.register(PROVIDER)
         # Groupe « Chantiers » de la recherche globale (lot F8, R6).
         search.register("chantiers", WorksiteSearch())
+        # Les encadrés de la fiche (``boxes``) sont inscrits par les apps du dessus (lot F8).

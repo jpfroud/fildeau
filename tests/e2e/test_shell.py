@@ -92,7 +92,9 @@ def test_menu_search_and_account(page: Page, screen: str):
 def test_technician_menu_and_tabs(page: Page, screen: str):
     _login(page, "technicien.demo")
     links = menu(page).get_by_role("link")
-    expect(links).to_have_text(["Accueil", "Planning", "Chantiers", "Groupes de discussion"])
+    expect(links).to_have_text(
+        ["Accueil", "Planning", "Chantiers", "Documents", "Groupes de discussion"]
+    )
     expect(page.locator(".top-search")).to_have_count(0)
     expect(page.locator(".new-request")).to_have_count(0)
     if screen == "telephone":

@@ -15,7 +15,17 @@ from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
-from django.db.models import BigIntegerField, BooleanField, Case, CharField, F, Q, Value, When
+from django.db.models import (
+    BigIntegerField,
+    BooleanField,
+    Case,
+    CharField,
+    Count,
+    F,
+    Q,
+    Value,
+    When,
+)
 from django.db.models.functions import Cast, Coalesce, NullIf
 from django.urls import reverse
 from django.utils import timezone
@@ -412,14 +422,31 @@ def _branches(user, filters: Filters):
             yield found, align
 
 
+def _total(branches) -> int:
+    """Somme des comptages des branches, mêmes filtres (revue, constat 7 : jamais le comptage
+    d'une réunion), en une lecture : un comptage par branche, réunis, additionnés ici."""
+    counted = [
+        found.order_by()
+        .annotate(row_all=Value(1))
+        .values("row_all")
+        .annotate(row_count=Count("pk"))
+        .values_list("row_count", flat=True)
+        for found, _ in branches
+    ]
+    if not counted:
+        return 0
+    combined = counted[0].union(*counted[1:], all=True) if len(counted) > 1 else counted[0]
+    return sum(combined)
+
+
 def count(user, filters: Filters) -> int:
     """Nombre de fichiers de la liste : la somme des comptages des branches."""
-    return sum(found.count() for found, _ in _branches(user, filters))
+    return _total(list(_branches(user, filters)))
 
 
 def page(user, filters: Filters, number: int = 1, *, size: int = PAGE_SIZE) -> Page:
     branches = list(_branches(user, filters))
-    total = sum(found.count() for found, _ in branches)
+    total = _total(branches)
     pages = max(1, -(-total // size))
     number = min(max(1, number), pages)
     if not total:

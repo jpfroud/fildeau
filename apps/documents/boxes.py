@@ -1,0 +1,119 @@
+"""Documents de la rubrique montrés sur les fiches des autres apps (lot F8 ; contracts/routes.md
+« Registres », R3, R4, D-289).
+
+Les apps du dessous ne connaissent pas la rubrique (tests/test_boundaries.py) : elle s'inscrit
+au démarrage dans leurs registres (``DocumentsConfig.ready``). Chaque bloc ne montre que ce
+que la personne peut ouvrir (``documents_visible_to``), comme la liste et la fiche.
+"""
+
+from django.db.models import Exists, OuterRef, Q
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils.safestring import SafeString
+
+from apps.directory.models import Location
+from apps.interventions.extensions import Tile
+
+from . import catalog, targets
+from .access import documents_visible_to
+
+# Fiches du répertoire : les plus récents d'abord ; au-delà, la rubrique.
+SHOWN_ON_PLACES = 20
+ADD_LABEL = "Ajouter un document"
+
+
+def _rows(documents) -> list[catalog.Row]:
+    """Rangées de la rubrique (``documents/_row.html``) pour ces documents de la rubrique."""
+    return [
+        catalog.Row(
+            source=catalog.DOC,
+            id=document.pk,
+            title=document.title,
+            nature=document.nature,
+            at=document.uploaded_at,
+            url=reverse("documents:detail", args=[document.pk]),
+            target_label=targets.label(document.target),
+            author=document.uploaded_by.display_name,
+            team_visible=document.team_visible,
+            has_prices=document.has_prices,
+        )
+        for document in documents
+    ]
+
+
+def _box(request, found, *, title: str, empty: str, add_query: str) -> SafeString:
+    """Bloc de rangées de la rubrique (``documents/_box.html``) : les plus récents d'abord."""
+    found = found.select_related(
+        "building", "location__building", "intervention", "uploaded_by"
+    ).order_by("-uploaded_at", "-pk")
+    total = found.count()
+    office = request.user.allows("office")
+    context = {
+        "title": title,
+        "empty": empty,
+        "rows": _rows(found[:SHOWN_ON_PLACES]),
+        "total": total,
+        "shown": min(total, SHOWN_ON_PLACES),
+        "office": office,
+        "add_url": f"{reverse('documents:add')}?{add_query}" if office else "",
+    }
+    return render_to_string("documents/_box.html", context, request=request)
+
+
+def place_documents(request, *, building=None, location=None) -> SafeString:
+    """Bloc « Documents » de la fiche d'un immeuble ou d'un lieu (``directory.history``) :
+    les documents qui leur sont rattachés et « Ajouter un document » prérempli (FR-005)."""
+    visible = documents_visible_to(request.user)
+    if location is not None:
+        found, query = visible.filter(location=location), f"lieu={location.pk}"
+    elif building is not None:
+        found, query = visible.filter(building=building), f"immeuble={building.pk}"
+    else:
+        return SafeString("")
+    return _box(
+        request, found, title="Documents", empty="Aucun document rangé ici.", add_query=query
+    )
+
+
+def worksite_documents(request, worksite) -> SafeString:
+    """Sous les plans et documents d'un chantier (``worksites.boxes``) : ceux de son immeuble
+    que la personne peut ouvrir ; l'ajout ne propose que cet immeuble (D-289)."""
+    found = documents_visible_to(request.user).filter(building_id=worksite.building_id)
+    return _box(
+        request,
+        found,
+        title="Documents de l'immeuble",
+        empty="Aucun document rangé sur l'immeuble.",
+        add_query=f"chantier={worksite.number}",
+    )
+
+
+def intervention_tiles(request, intervention, *, for_field: bool = False) -> list[Tile]:
+    """Documents de l'intervention, de son lieu et de son immeuble que la personne peut ouvrir
+    (``interventions.extensions.file_tiles``) ; au bureau, avec « Ajouter un document »."""
+    # Une lecture, que l'intervention vienne avec son lieu ou non (le lieu est obligatoire).
+    same_building = Exists(
+        Location.objects.filter(pk=intervention.location_id, building_id=OuterRef("building_id"))
+    )
+    found = (
+        documents_visible_to(request.user)
+        .filter(
+            Q(intervention=intervention)
+            | Q(location_id=intervention.location_id)
+            | (Q(building__isnull=False) & same_building)
+        )
+        .order_by("-uploaded_at", "-pk")
+    )
+    tiles = [
+        Tile(
+            title=document.title,
+            nature=catalog.LABELS[document.nature],
+            url=reverse("documents:detail", args=[document.pk]),
+            icon=catalog.ICONS[document.nature],
+        )
+        for document in found
+    ]
+    if not for_field and request.user.allows("office"):
+        add_url = f"{reverse('documents:add')}?intervention={intervention.number}"
+        tiles.append(Tile(ADD_LABEL, "", add_url, "i-plus", is_action=True))
+    return tiles

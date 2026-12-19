@@ -12,6 +12,9 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
   planning, fiches ; FR-023), une lecture par page.
 - ``detail_boxes`` : encadrés inscrits sur la fiche du bureau ou du technicien (urgence et
   bouton « Envoyer en urgence ») : les gabarits du planning ne nomment aucune route du dessus.
+- ``file_tiles`` : fichiers rangés ailleurs (rubrique « Documents », lot F8) que la personne
+  peut ouvrir, montrés avec ceux de l'intervention : au téléphone dans la carte « Documents /
+  Photos » de s1-08, au bureau sous « Pièces jointes » avec le geste d'ajout (revue, R4).
 
 Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'avant (R11).
 """
@@ -128,21 +131,54 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     return boxes
 
 
+@dataclass(frozen=True)
+class Tile:
+    """Fichier rangé par une app du dessus (titre, nature, adresse, icône), ou geste sur ces
+    fichiers (``is_action`` : « Ajouter un document », au bureau seulement)."""
+
+    title: str
+    nature: str
+    url: str
+    icon: str
+    is_action: bool = False
+
+
+TileMaker = Callable[..., list]
+_tile_makers: list[TileMaker] = []
+
+
+def register_file_tiles(maker: TileMaker) -> TileMaker:
+    if maker not in _tile_makers:
+        _tile_makers.append(maker)
+    return maker
+
+
+def file_tiles(request, intervention, *, for_field: bool = False) -> list[Tile]:
+    """Fichiers rangés ailleurs que la personne peut ouvrir, pour la fiche de l'intervention
+    (bureau, ou technicien avec ``for_field``) ; vide sans app inscrite."""
+    tiles: list[Tile] = []
+    for maker in _tile_makers:
+        tiles.extend(maker(request, intervention, for_field=for_field))
+    return tiles
+
+
 @contextmanager
 def use(
     *,
     listeners: Iterable[PlanningListener] = (),
     readers: Iterable[StateReader] = (),
     makers: Iterable[BoxMaker] = (),
+    tiles: Iterable[TileMaker] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
-    saved = (list(_planning_listeners), list(_state_readers), list(_box_makers))
-    _planning_listeners[:], _state_readers[:], _box_makers[:] = (
+    saved = (list(_planning_listeners), list(_state_readers), list(_box_makers), list(_tile_makers))
+    _planning_listeners[:], _state_readers[:], _box_makers[:], _tile_makers[:] = (
         list(listeners),
         list(readers),
         list(makers),
+        list(tiles),
     )
     try:
         yield
     finally:
-        _planning_listeners[:], _state_readers[:], _box_makers[:] = saved
+        _planning_listeners[:], _state_readers[:], _box_makers[:], _tile_makers[:] = saved

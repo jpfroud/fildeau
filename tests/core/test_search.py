@@ -158,9 +158,8 @@ def test_every_registered_provider_has_a_key_of_the_order():
 
 
 def test_every_key_of_the_order_has_its_provider():
-    """Chaque rubrique inscrit son groupe ; celui des documents arrive avec la rubrique (T027),
-    qui rend cet ensemble vide."""
-    assert set(search.ORDER) - set(search.registered()) == {"documents"}
+    """Chaque rubrique inscrit son groupe, les documents compris (T027)."""
+    assert set(search.ORDER) - set(search.registered()) == set()
 
 
 def test_the_order_of_the_groups_is_fixed():
@@ -259,7 +258,9 @@ def test_the_page_has_its_own_field_and_not_the_header_one(login_client, bureau,
 @pytest.mark.django_db
 def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
     """Les vrais fournisseurs ensemble : un groupe par rubrique, une lecture chacun (deux pour
-    les personnes, avec leur logement actuel), quel que soit le nombre de résultats (T12)."""
+    les personnes, avec leur logement actuel), quel que soit le nombre de résultats (T12).
+    Les documents, sans résultat ici, lisent leur nombre en une lecture ; avec des résultats,
+    leur nombre fixe de lectures est vérifié dans tests/documents/test_search.py."""
     from datetime import date
 
     from django.db import connection

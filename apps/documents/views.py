@@ -82,7 +82,8 @@ def _origin(request) -> _Origin:
         )
         return _Origin(
             places=[site.building],
-            back_url=reverse("worksites:detail", args=[site.number]),
+            # Retour à l'onglet où le bloc de l'immeuble montre le document rangé.
+            back_url=reverse("worksites:detail", args=[site.number]) + "?onglet=documents",
             back_label=f"Chantier {site.number} · {site.name}",
         )
     return _Origin()

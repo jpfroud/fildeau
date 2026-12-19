@@ -6,7 +6,7 @@
     <span class="job-top"><span class="job-kind"><span>{{ job.kind_label }}</span></span> <span class="job-when i-clock"><span>{% if show_days %}{{ entry.days|capfirst }} · <span class="job-time">{{ entry.when }}</span>{% else %}<span class="job-time">{{ entry.when|capfirst }}</span>{% endif %}</span></span></span>
     <span class="job-subject">{{ job.title|default:job.number }}<span class="visually-hidden">, intervention {{ job.number }}</span></span>
     <span class="job-addr i-pin">{{ job.location.building.street_line }}, {{ job.location.building.city }}</span>
-    {% if job.is_urgent or job.status != "planifiee" %}<span class="job-tags">{% if job.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% if job.status != "planifiee" %}<span class="{{ job|field_status_class }}">{{ job.field_label }}</span>{% endif %}</span>{% endif %}
+    {% if job.is_urgent or job.status != "planifiee" %}<span class="job-tags">{% if job.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% with state=urgent_states|urgent_of:job %}{% if state %}<span class="urg-state urg-state--{{ state.tone }}">{{ state.text }}</span> {% endif %}{% endwith %}{% if job.status != "planifiee" %}<span class="{{ job|field_status_class }}">{{ job.field_label }}</span>{% endif %}</span>{% endif %}
   </a>
   {% if start_form and job.number == start_number %}
     <form method="post" action="{% url 'field:start' job.number %}" class="job-start" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>

@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from apps.core.working_hours import company_hours
 
-from . import closures
+from . import closures, extensions
 from .access import interventions_assigned_to, worker_note
 from .appointments import (
     MONTHS,
@@ -416,6 +416,19 @@ class WorkerWeek:
         return week_label(self.monday)
 
 
+def shown_interventions(*, week=None, lists=None, worker_week=None, visits=()) -> list:
+    """Interventions affichées par une page du planning : de quoi lire, en une fois, l'état
+    de leurs urgences ouvertes (spec 004, FR-023 ; ``extensions.urgent_states``)."""
+    found = list(visits)
+    if week is not None:
+        found += [bar.entry.intervention for row in week.rows for bar in row.bars]
+    if lists is not None:
+        found += [entry.intervention for entry in (*lists.today, *lists.upcoming, *lists.late)]
+    if worker_week is not None:
+        found += [entry.intervention for day in worker_week.days for entry in day.entries]
+    return list({item.pk: item for item in found}.values())
+
+
 def worker_week(worker, monday: date) -> WorkerWeek:
     """Les jours de la semaine où cet intervenant a une intervention, dans l'ordre."""
     interventions = [
@@ -504,6 +517,7 @@ def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
 
 # Lignes des cartes du tableau de bord ; « Voir tout » mène à la liste complète.
 URGENT_ROWS = 4
+URGENT_SCAN = 200
 TODAY_ROWS = 5
 
 
@@ -540,6 +554,7 @@ class DashLine:
     when: str = ""
     tone: str = ""  # icône d'état des interventions du jour (M4) : coche, horloge, alerte
     label: str = ""  # début de la description, devant la rue (urgentes)
+    urgent_state: object = None  # état de l'urgence ouverte (spec 004, FR-023), sinon rien
 
 
 DONE = (Status.TERMINEE, Status.FACTUREE, Status.NON_FACTURABLE)
@@ -555,9 +570,13 @@ def day_tone(intervention) -> str:
 
 
 def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
-    """Urgentes à traiter (D-034) : sans rendez-vous d'abord, puis dans l'ordre des rendez-vous."""
+    """Urgentes à traiter (D-034, FR-024 de la spec 004) : sans réponse et refusées d'abord,
+    puis en attente, puis urgentes sans envoi, puis prises (états lus par
+    ``extensions.urgent_states``) ; à rang égal, sans rendez-vous d'abord, puis dans l'ordre
+    des rendez-vous. Les urgentes ouvertes sont peu nombreuses : lues en entier (au plus
+    ``URGENT_SCAN``) pour les ranger, puis coupées à ``URGENT_ROWS``."""
     day = today or _current_day()
-    found = (
+    found = list(
         interventions.filter(priority=Priority.URGENT, status__in=OPEN)
         .select_related("location__building")
         .annotate(start_minute=START_MINUTE)
@@ -566,9 +585,44 @@ def urgent_open(interventions, *, today: date | None = None) -> list[DashLine]:
             "start_minute",
             "created_at",
             "pk",
-        )[:URGENT_ROWS]
+        )[:URGENT_SCAN]
     )
-    return [DashLine(i, moment(i, day), label=headline(i.title, HEADLINE_CHARS)) for i in found]
+    states = extensions.urgent_states(found)
+    found.sort(key=lambda i: states[i.pk].rank if i.pk in states else extensions.NO_DISPATCH_RANK)
+    return [
+        DashLine(
+            i,
+            moment(i, day),
+            label=headline(i.title, HEADLINE_CHARS),
+            urgent_state=states.get(i.pk),
+        )
+        for i in found[:URGENT_ROWS]
+    ]
+
+
+def urgent_days(first: date, last: date) -> dict[date, list]:
+    """Jours du planning du mois où une urgence ouverte a son rendez-vous (spec 004, FR-023) :
+    l'état de chacune, la plus pressante d'abord. Deux lectures, quel que soit le mois."""
+    found = list(
+        Intervention.objects.filter(
+            priority=Priority.URGENT,
+            status__in=OPEN,
+            appointment_start_date__lte=last,
+            appointment_end_date__gte=first,
+        ).order_by("pk")[:URGENT_SCAN]
+    )
+    states = extensions.urgent_states(found)
+    days: dict[date, list] = {}
+    for item in found:
+        if item.pk not in states:
+            continue
+        day = max(item.appointment_start_date, first)
+        while day <= min(item.appointment_end_date, last):
+            days.setdefault(day, []).append(states[item.pk])
+            day += timedelta(days=1)
+    for shown in days.values():
+        shown.sort(key=lambda state: state.rank)
+    return days
 
 
 def today_interventions(interventions, *, today: date | None = None) -> list[DashLine]:

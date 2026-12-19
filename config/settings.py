@@ -57,6 +57,12 @@ CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 # Commit de l'image, affiché par /healthz.
 FILDEAU_VERSION = os.environ.get("FILDEAU_VERSION", "unknown")
 
+# Notifications des appareils (spec 004, D-210) : paire VAPID créée sur le serveur par
+# « fildeau push-setup » (config/push.env), jamais dans Git. Vides : la cloche et l'alerte au
+# bureau marchent, les appareils ne reçoivent rien.
+FILDEAU_PUSH_PUBLIC_KEY = os.environ.get("FILDEAU_PUSH_PUBLIC_KEY", "")
+FILDEAU_PUSH_PRIVATE_KEY = os.environ.get("FILDEAU_PUSH_PRIVATE_KEY", "")
+
 INSTALLED_APPS = [
     # Les apps du projet d'abord : leurs commandes remplacent celles de Django (garde-fous).
     "apps.core",
@@ -66,6 +72,8 @@ INSTALLED_APPS = [
     "apps.staff",
     "apps.exports",
     "apps.intake",
+    # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
+    "apps.notifications",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -83,7 +91,8 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    # Celui de Django, sauf qu'une requête passive (pastille) ne prolonge pas la session (R17).
+    "apps.accounts.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     # request.htmx : les formulaires du terrain répondent par HX-Redirect (D-040).
     "django_htmx.middleware.HtmxMiddleware",
@@ -115,6 +124,7 @@ TEMPLATES = [
                 "apps.core.context_processors.site",
                 "apps.interventions.context_processors.shell",
                 "apps.intake.context_processors.shell",
+                "apps.notifications.context_processors.bell",
             ],
         },
     },

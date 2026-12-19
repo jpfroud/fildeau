@@ -35,6 +35,15 @@ def status_class(intervention) -> str:
 
 
 @register.filter
+def urgent_of(states, intervention):
+    """État de l'urgence ouverte d'une intervention (spec 004, FR-023), lu dans le
+    dictionnaire de la page (``extensions.urgent_states``) ; ``None`` sans urgence ouverte."""
+    if not states:
+        return None
+    return states.get(getattr(intervention, "pk", intervention))
+
+
+@register.filter
 def field_status_class(intervention) -> str:
     """Classes de la pastille montrée au terrain : celle de « Terminée » après la facturation."""
     status = intervention.status

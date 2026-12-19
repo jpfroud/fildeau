@@ -14,6 +14,8 @@
     <ul class="rows rows--links">
       {# Lot F4 (D-189) : ses congés, son solde et ses demandes ; pour tout le monde. #}
       <li><a class="row-link i-plane" href="{% url 'staff:my_leave' %}">Mes congés</a></li>
+      {# Lot F2 (spec 004, FR-004) : activer les notifications de l'appareil, voir et retirer ses appareils. #}
+      <li><a class="row-link i-bell" href="{% url 'notifications:devices' %}">Notifications sur mes appareils</a></li>
       <li><a class="row-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></li>
       <li><a class="row-link i-shield" href="{% url 'accounts:two_factor' %}">Double authentification<span class="hint">{{ two_factor_state.label|capfirst }}</span></a></li>
     </ul>

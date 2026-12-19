@@ -9,8 +9,16 @@ from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from apps.core.policies import POLICIES, access_policy
 
 # Le code de la double authentification (T2) : publiques, elles n'ouvrent rien sans connexion
-# en attente valable (tests/accounts/test_two_factor_login.py).
-EXPECTED_PUBLIC = {"accounts:login", "accounts:login_code", "accounts:login_recovery", "healthz"}
+# en attente valable (tests/accounts/test_two_factor_login.py). Le service worker des
+# notifications (spec 004, D-213) : un fichier fixe, sans donnée, que le navigateur recharge
+# lui-même, sans cookie de session (tests/notifications/test_views.py).
+EXPECTED_PUBLIC = {
+    "accounts:login",
+    "accounts:login_code",
+    "accounts:login_recovery",
+    "healthz",
+    "notifications:service_worker",
+}
 
 
 def _patterns(resolver=None, namespace=None):

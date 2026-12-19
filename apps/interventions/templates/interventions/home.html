@@ -23,14 +23,14 @@
       <div class="dash-side">
         <section class="card dash-urgent" aria-labelledby="urgentes">
           <h2 id="urgentes" class="card-title i-alert">Interventions urgentes ({{ summary.urgentes }})</h2>
-          {# Rang de chaque ligne : la description en bref et la rue, le rendez-vous ; le numéro pour les lecteurs d'écran. #}
+          {# Rang de chaque ligne : la description en bref et la rue, le rendez-vous ; le numéro pour les lecteurs d'écran. La pastille dit « Urgent », ou l'état de l'urgence envoyée en bref (en entier pour les lecteurs d'écran et dans l'infobulle). #}
           {% if urgent %}
             <ul class="dash-rows">
               {% for line in urgent %}
                 <li>
-                  <a class="dash-row dash-row--urgent i-file" href="{% url 'interventions:detail' line.intervention.number %}" title="{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}">
+                  <a class="dash-row dash-row--urgent i-file" href="{% url 'interventions:detail' line.intervention.number %}" title="{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}{% if line.urgent_state %} · {{ line.urgent_state.text }}{% endif %}">
                     <span class="dash-row-text"><span class="dash-row-title">{% if line.label %}{{ line.label }} – {% endif %}{{ line.intervention.location.building.street_line }}</span> <span class="dash-row-sub">{{ line.moment }}<span class="visually-hidden">, {{ line.intervention.number }}</span></span></span>
-                    <span class="badge urgent">Urgent</span>
+                    {% if line.urgent_state %}<span class="badge urg-badge urg-badge--{{ line.urgent_state.tone }}"><span aria-hidden="true">{{ line.urgent_state.short|default:line.urgent_state.text }}</span><span class="visually-hidden">Urgence : {{ line.urgent_state.text }}</span></span>{% else %}<span class="badge urgent">Urgent</span>{% endif %}
                   </a>
                 </li>
               {% endfor %}

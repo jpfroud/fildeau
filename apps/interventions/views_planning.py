@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core import sections
 from apps.core.policies import access_policy
 
-from . import absences, activities, agenda, fieldwork, planning, services, tracking
+from . import absences, activities, agenda, extensions, fieldwork, planning, services, tracking
 from .access import interventions_assigned_to, interventions_visible_to
 from .forms_field import StartForm
 from .forms_planning import AbsenceForm, PlanForm
@@ -53,9 +53,15 @@ def home(request):
         context["activities"] = activities.latest(visible)
     if user.allows("field"):
         _field_home(request, user, today, context)
+        # Urgences qui attendent sa réponse, propositions comprises (spec 004, FR-026).
+        context["top_boxes"] = extensions.detail_boxes(request, None, for_field=True)
     if user.is_office or user.allows("field"):
         # « Accès rapide » (FR-040) : les seules rubriques que ce compte peut ouvrir (FR-042).
         context["quick_links"] = sections.quick_links(user)
+    # État des urgences ouvertes sur les barres et les cartes (spec 004, FR-023) : une lecture.
+    context["urgent_states"] = extensions.urgent_states(
+        planning.shown_interventions(week=context.get("week"), lists=context.get("field_lists"))
+    )
     return render(request, "interventions/home.html", context)
 
 
@@ -86,10 +92,12 @@ def _field_home(request, user, today, context) -> None:
 def week(request):
     monday = planning.week_from(request.GET.get("semaine"))
     today = planning.today()
+    shown = planning.office_week(monday, lane_px=planning.WEEK_LANE_PX)
     context = {
-        "week": planning.office_week(monday, lane_px=planning.WEEK_LANE_PX),
+        "week": shown,
         "tab": "week",
         "tab_day": today if planning.monday_of(today) == monday else monday,
+        "urgent_states": extensions.urgent_states(planning.shown_interventions(week=shown)),
     }
     return render(request, "interventions/planning/week.html", context)
 
@@ -99,7 +107,14 @@ def week(request):
 def month(request):
     """Le mois (US1) : qui travaille chaque jour ; toucher un jour ouvre ce jour."""
     current = agenda.month(agenda.month_from(request.GET.get("mois")))
-    context = {"month": current, "tab": "month", "tab_day": current.tab_day}
+    shown = (current.weeks[0][0].day, current.weeks[-1][-1].day)
+    context = {
+        "month": current,
+        "tab": "month",
+        "tab_day": current.tab_day,
+        # Spec 004, FR-023 : l'état des urgences ouvertes sur le jour de leur rendez-vous.
+        "urgent_days": planning.urgent_days(*shown),
+    }
     return render(request, "interventions/planning/month.html", context)
 
 
@@ -108,7 +123,13 @@ def month(request):
 def day(request):
     """Le jour (US2, US4) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant."""
     view = agenda.day(agenda.day_from(request.GET.get("jour")))
-    context = {"view": view, "tab": "day", "tab_day": view.tab_day}
+    shown = planning.shown_interventions(visits=[visit.intervention for visit in view.visits])
+    context = {
+        "view": view,
+        "tab": "day",
+        "tab_day": view.tab_day,
+        "urgent_states": extensions.urgent_states(shown),
+    }
     return render(request, "interventions/planning/day.html", context)
 
 

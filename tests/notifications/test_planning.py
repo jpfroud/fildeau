@@ -1,0 +1,165 @@
+"""Notifications des changements du planning (spec 004, T007 ; FR-009 à FR-013, D-214).
+
+L'auditeur est appelé dans la transaction de chaque enregistrement du planning : affectation,
+retrait, déplacement, annulation, réouverture. Comptes et données fictifs.
+"""
+
+from datetime import date, time, timedelta
+
+import pytest
+from django.utils import timezone
+
+from apps.interventions import billing, extensions, services
+from apps.interventions.appointments import Appointment, AppointmentSlot
+from apps.interventions.models import Status
+from apps.notifications import planning
+from apps.notifications.models import Kind, Notification
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+MONDAY = date(2026, 12, 21)
+
+
+def _texts(user) -> list[str]:
+    notes = Notification.objects.filter(recipient=user).order_by("pk")
+    return list(notes.values_list("text", flat=True))
+
+
+def _kinds(user) -> list[str]:
+    notes = Notification.objects.filter(recipient=user).order_by("pk")
+    return list(notes.values_list("kind", flat=True))
+
+
+def _plan(job, workers, day, actor, slot="matin", **times):
+    return factories.planned(actor, workers, day, slot, intervention_=job, **times)
+
+
+def _apply(job, action, actor, **extra):
+    job.refresh_from_db()
+    return billing.apply(job, action, actor=actor, version=job.version, **extra)
+
+
+def test_assigned_workers_get_the_appointment(bureau, technicien, technicien_b, open_request):
+    job = _plan(open_request, [technicien, technicien_b], MONDAY, bureau)
+    expected = f"Affectation n° {job.number} : lundi 21.12.2026, le matin"
+    assert _texts(technicien) == [expected]
+    assert _texts(technicien_b) == [expected]
+    assert _texts(bureau) == []
+
+
+def test_removed_moved_and_added_each_get_one_message(
+    bureau, technicien, technicien_b, make_user, open_request
+):
+    third = make_user("technicien.c.test", role="technicien", first_name="Max", last_name="Prêt")
+    job = _plan(open_request, [technicien, technicien_b], MONDAY, bureau)
+    Notification.objects.all().delete()
+    _plan(job, [technicien, third], MONDAY + timedelta(days=1), bureau, "apres_midi")
+    assert _texts(technicien_b) == [f"Retiré de l'intervention n° {job.number}"]
+    assert _texts(technicien) == [
+        f"Intervention n° {job.number} déplacée : mardi 22.12.2026, l'après-midi"
+    ]
+    assert _texts(third) == [f"Affectation n° {job.number} : mardi 22.12.2026, l'après-midi"]
+
+
+def test_hours_moved_the_same_day_count_as_a_move(bureau, technicien, open_request):
+    start, end = time(8), time(10)
+    job = _plan(open_request, [technicien], MONDAY, bureau, "heure", start_time=start, end_time=end)
+    _plan(job, [technicien], MONDAY, bureau, "heure", start_time=time(9), end_time=end)
+    assert _kinds(technicien) == [Kind.ASSIGNED, Kind.MOVED]
+    assert _texts(technicien)[-1].endswith("de 09:00 à 10:00")
+
+
+def test_nothing_for_a_change_outside_the_planning(bureau, technicien, open_request):
+    job = _plan(open_request, [technicien], MONDAY, bureau)
+    job.refresh_from_db()
+    services.set_work_order_ref(job, "BT-FICTIF-1", actor=bureau)
+    _plan(job, [technicien], MONDAY, bureau)  # même rendez-vous : rien n'est enregistré
+    assert _kinds(technicien) == [Kind.ASSIGNED]
+
+
+def test_back_to_be_planned_tells_who_is_removed(bureau, technicien, open_request):
+    job = _plan(open_request, [technicien], MONDAY, bureau)
+    job.refresh_from_db()
+    services.plan_intervention(
+        job, appointment=Appointment(), workers=[], version=job.version, actor=bureau
+    )
+    assert _kinds(technicien) == [Kind.ASSIGNED, Kind.REMOVED]
+
+
+def test_cancel_and_reactivate(bureau, technicien, open_request):
+    job = _plan(open_request, [technicien], MONDAY, bureau)
+    _apply(job, billing.CANCEL, bureau, reason="Le locataire a réparé lui-même")
+    _apply(job, billing.REACTIVATE, bureau)
+    assert _texts(technicien)[1:] == [
+        f"Intervention n° {job.number} annulée",
+        f"Intervention n° {job.number} rouverte",
+    ]
+    # Le motif d'annulation n'est jamais dans une notification (FR-027).
+    assert not Notification.objects.filter(text__contains="locataire").exists()
+
+
+def test_complete_says_nothing_and_reopen_tells_the_worker(bureau, technicien, open_request):
+    job = _plan(open_request, [technicien], MONDAY, bureau)
+    _apply(job, billing.COMPLETE, bureau)
+    assert _kinds(technicien) == [Kind.ASSIGNED]
+    _apply(job, billing.REOPEN, bureau)
+    assert _kinds(technicien) == [Kind.ASSIGNED, Kind.REOPENED]
+
+
+def test_billing_says_nothing_to_the_worker(bureau, technicien, open_request):
+    """« Facturée », « Non facturable » et « Remettre à facturer » : l'intervenant voit toujours
+    « Terminée » et jamais la facturation (D-031) ; ni « rouverte », ni autre chose."""
+    job = _plan(open_request, [technicien], MONDAY, bureau)
+    _apply(job, billing.COMPLETE, bureau)
+    _apply(job, billing.INVOICE, bureau, reference="FA-1001")
+    _apply(job, billing.BACK_TO_COMPLETED, bureau)
+    _apply(job, billing.NOT_BILLABLE, bureau, reason="Garantie du chauffe-eau")
+    _apply(job, billing.BACK_TO_COMPLETED, bureau)
+    assert _kinds(technicien) == [Kind.ASSIGNED]
+
+
+def test_the_author_is_never_notified(make_user, technicien, open_request):
+    boss = make_user("bureau.terrain", first_name="Noé", last_name="Robinet", is_field_worker=True)
+    _plan(open_request, [boss, technicien], MONDAY, boss)
+    assert _kinds(boss) == []
+    assert _kinds(technicien) == [Kind.ASSIGNED]
+
+
+def _snapshot(status, day=MONDAY, workers=(1, 2)):
+    appointment = Appointment(day, day, AppointmentSlot.MATIN) if day else Appointment()
+    return extensions.PlanningSnapshot(status, appointment, frozenset(workers))
+
+
+def test_the_strongest_change_wins_for_each_worker():
+    before = _snapshot(Status.PLANIFIEE, workers=(1, 2))
+    after = _snapshot(Status.ANNULEE, MONDAY + timedelta(days=1), workers=(2, 3))
+    found = planning.changes(before, after)
+    assert found[1] == (Kind.REMOVED, "")
+    assert found[2] == (Kind.CANCELLED, "")
+    assert found[3][0] == Kind.ASSIGNED
+
+
+def test_an_urgent_cause_only_tells_who_is_removed():
+    before = _snapshot(Status.A_PLANIFIER, None, workers=(1,))
+    after = _snapshot(Status.PLANIFIEE, MONDAY, workers=(2,))
+    assert planning.changes(before, after, extensions.URGENT) == {1: (Kind.REMOVED, "")}
+
+
+def test_reopened_and_moved_together():
+    before = _snapshot(Status.TERMINEE, workers=(1,))
+    after = _snapshot(Status.EN_COURS, MONDAY + timedelta(days=7), workers=(1,))
+    kind, facts = planning.changes(before, after)[1]
+    assert kind == Kind.REOPENED
+    assert facts == " et déplacée : lundi 28.12.2026, le matin"
+
+
+def test_a_listener_error_cancels_the_planning(bureau, technicien, open_request):
+    def broken(*args):
+        raise RuntimeError("panne")
+
+    with extensions.use(listeners=[broken]), pytest.raises(RuntimeError):
+        _plan(open_request, [technicien], timezone.localdate(), bureau)
+    open_request.refresh_from_db()
+    assert open_request.status == Status.A_PLANIFIER
+    assert not open_request.assignments.exists()

@@ -52,15 +52,10 @@ SOON = {
         "Les tableaux de suivi et les statistiques, pour remplacer les fichiers Excel.",
         "tables",
     ),
-    "notifications": Soon(
-        "Notifications",
-        "i-bell",
-        "Les alertes des urgences et des changements importants, avec une pastille sur la cloche.",
-        "",
-    ),
 }
-# Pages « bientôt » ouvertes à tous les rôles ; les autres sont réservées au bureau.
-FOR_EVERYONE = frozenset({"chantiers", "discussions", "notifications"})
+# Pages « bientôt » ouvertes à tous les rôles ; les autres sont réservées au bureau. La cloche
+# a sa page depuis le lot F2 (spec 004).
+FOR_EVERYONE = frozenset({"chantiers", "discussions"})
 
 
 @dataclass(frozen=True)
@@ -90,6 +85,7 @@ TABS = {
         Tab("staff:holidays", "Jours fériés"),
         Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
         Tab("intake:mailbox", "Bons régie"),
+        Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
     ),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
@@ -127,6 +123,12 @@ EXACT = {
     "staff:holidays": "settings",
     "staff:closure_add": "settings",
     "staff:closure_remove": "settings",
+    # Lot F2 (spec 004) : appareils dans « Profil », délai d'alerte dans Paramètres ; l'envoi
+    # d'une urgence part de la fiche d'une intervention, sa fiche réduite de l'accueil.
+    "notifications:devices": "profile",
+    "notifications:settings": "settings",
+    "notifications:dispatch": "interventions",
+    "notifications:card": "home",
 }
 PREFIXES = (
     ("phrases:", "settings"),

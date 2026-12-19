@@ -22,6 +22,8 @@
     <script src="{% static 'core/field.js' %}" defer></script>
     <script src="{% static 'core/signature.js' %}" defer></script>
     <script src="{% static 'core/shell.js' %}" defer></script>
+    <script src="{% static 'notifications/bell.js' %}" defer></script>
+    <script src="{% static 'notifications/devices.js' %}" defer></script>
   {% endif %}
 </head>
 <body>
@@ -77,8 +79,8 @@
             <input type="search" id="recherche-globale" name="q" maxlength="100" placeholder="Rechercher (n°, adresse…)">
           </form>
         {% endif %}{% endblock %}
-        {# Cloche de la maquette : les notifications arrivent avec leur lot ; d'ici là, sa page le dit, sans pastille inventée (D-144). #}
-        <a class="bell i-bell" href="{% url 'soon:notifications' %}"><span class="visually-hidden">Notifications</span></a>
+        {# Cloche des maquettes (s1-13, s1-07 ; spec 004, FR-002) : point rouge avec le nombre de non lues (« 9+ »), lu par les lecteurs d'écran ; bell.js le relit toutes les 60 s quand la page est visible. #}
+        <a class="bell i-bell" href="{% url 'notifications:list' %}" data-bell="{% url 'notifications:bell' %}"><span class="visually-hidden">Notifications : </span><span class="visually-hidden bell-spoken">{{ nav_bell.spoken }}</span><span class="bell-dot"{% if not nav_bell.count %} hidden{% endif %} aria-hidden="true">{{ nav_bell.badge }}</span></a>
         {# Le compte : profil, mot de passe et déconnexion (D-083). #}
         <details class="account-menu">
           <summary class="account-chip">

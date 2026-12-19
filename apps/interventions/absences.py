@@ -78,6 +78,18 @@ def away_on(day: date) -> dict[int, str]:
     return found
 
 
+def away_at(day: date, minute: int) -> set[int]:
+    """Intervenants absents à cette minute de ce jour (proposition d'une urgence, spec 004,
+    FR-017) : le matin couvre le jour jusqu'à 12 h, l'après-midi à partir de 12 h, comme les
+    rendez-vous (``appointments.SLOT_MINUTES``) ; seul endroit qui le dit pour une heure."""
+    found: set[int] = set()
+    for absence in in_force(day, day):
+        first, last = absence.span().minutes()
+        if first <= minute < last:
+            found.add(absence.worker_id)
+    return found
+
+
 def recent(today: date):
     """Absences de la page « Absences » : par premier jour, puis par nom."""
     return (

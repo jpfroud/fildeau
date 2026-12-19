@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+  {# La cloche (spec 004, US5, FR-003) : les plus récentes d'abord ; toucher une notification la marque lue et ouvre la page concernée si la personne y a encore accès. #}
+  <div class="page-head">
+    <h1 class="page-title i-bell">Notifications</h1>
+  </div>
+  {# Dans la page, au-dessus de la liste, comme « Ajouter un employé » (maquette s1-16) : le titre reste seul dans la barre du haut. #}
+  {% if nav_bell.count %}
+    <form method="post" action="{% url 'notifications:read_all' %}" class="ntf-read-all">
+      {% csrf_token %}
+      <button type="submit" class="button secondary">Tout marquer comme lu</button>
+    </form>
+  {% endif %}
+  {% if rows %}
+    <ul class="ntf-list">
+      {% for row in rows %}
+        {% include "notifications/_row.html" with row=row %}
+      {% endfor %}
+    </ul>
+    {% include "interventions/billing/_pages.html" with page=page %}
+  {% else %}
+    <p class="hint">Aucune notification pour l'instant. Les affectations, les changements de planning et les urgences qui vous concernent s'afficheront ici.</p>
+  {% endif %}
+  <p class="hint ntf-devices-hint"><a href="{% url 'notifications:devices' %}">Recevoir aussi les notifications sur cet appareil</a></p>
+{% endblock %}

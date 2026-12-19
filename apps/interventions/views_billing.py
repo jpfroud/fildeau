@@ -509,6 +509,16 @@ ACTIONS = {
     "export.report_pdf": "Rapport PDF produit",  # L5, D-056
     "visit.record": "Passage enregistré",  # F1, D-191 : issue, preuve et empreintes
     "attachment.label": "Étiquette d'une photo",  # F1, D-197
+    # Urgences (spec 004, D-217) : écrites par l'app des notifications, lues ici.
+    "urgence.send": "Urgence envoyée",
+    "urgence.propose": "Urgence proposée à l'équipe",
+    "urgence.resend": "Urgence renvoyée",
+    "urgence.answer": "Réponse à l'urgence",
+    "urgence.take": "Urgence prise",
+    "urgence.alert": "Urgence sans réponse",
+    "urgence.withdrawn": "Proposition d'urgence retirée",
+    "urgence.replaced": "Urgence remplacée par un nouvel envoi",
+    "urgence.closed": "Urgence fermée",
 }
 FIELDS = {
     "status": "Statut",
@@ -523,6 +533,7 @@ FIELDS = {
     "worker": "Intervenant",
     "visit": "Passage",
     "label": "Étiquette",
+    "urgent": "Urgence",
     **{
         name: str(Intervention._meta.get_field(name).verbose_name).capitalize()
         for name in services.EDITABLE

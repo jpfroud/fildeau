@@ -24,7 +24,7 @@
             <li>
               <strong class="when">{{ visit.when }}</strong>
               <span class="bar visit-bar{% if intervention.is_urgent %} bar--urgent{% endif %}"><a class="bar-link {% if intervention.is_urgent %}i-alert{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="Dépannage – {{ intervention.location.building.street_line }} · {{ intervention.number }} · {{ intervention.title }}"><span class="bar-place"><span class="bar-kind">Dépannage – </span>{{ intervention.location.building.street_line }}</span><span class="visit-num">{{ intervention.number }}</span></a></span>
-              <span class="visit-state">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}<span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></span>
+              <span class="visit-state">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% with state=urgent_states|urgent_of:intervention %}{% if state %}<span class="urg-state urg-state--{{ state.tone }}" title="{{ state.text }}"><span aria-hidden="true">{{ state.short|default:state.text }}</span><span class="visually-hidden">{{ state.text }}</span></span> {% endif %}{% endwith %}<span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></span>
               <ul class="people">
                 {% for marker in visit.people %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
               </ul>

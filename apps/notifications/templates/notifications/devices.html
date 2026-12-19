@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Notifications sur mes appareils{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Activer les notifications de l'appareil qu'on tient (spec 004, US6, FR-004, FR-005) ; voir et retirer ses appareils. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
+    <h1 class="page-title i-bell">Notifications sur mes appareils</h1>
+  </div>
+
+  <section class="card ntf-activate" aria-labelledby="cet-appareil" id="ntf-activate" data-key="{{ public_key }}" data-subscribe="{% url 'notifications:subscribe' %}" data-worker="{% url 'notifications:service_worker' %}">
+    <h2 id="cet-appareil">Cet appareil</h2>
+    <p>Recevez sur ce téléphone ou cet ordinateur les urgences, les affectations et les changements de vos interventions, même quand Fildeau est fermé. La cloche en haut de chaque page reste la référence.</p>
+    {% csrf_token %}
+    {% if not public_key %}
+      <p class="notice" data-state="off">Les notifications des appareils ne sont pas encore en service. La cloche et les alertes du bureau marchent déjà.</p>
+    {% else %}
+      {# Sans script, ou avant qu'il ait lu l'état du navigateur : l'explication la plus générale. #}
+      <p class="notice" data-state="unsupported">Ce navigateur ne peut pas recevoir les notifications de Fildeau. Utilisez Chrome, Edge, Firefox ou Safari à jour ; sur iPhone, ajoutez d'abord Fildeau à l'écran d'accueil.</p>
+      <div class="notice" data-state="ios" hidden>
+        <p><strong>Sur iPhone, ajoutez d'abord Fildeau à l'écran d'accueil.</strong></p>
+        <ol class="ntf-steps">
+          <li>Dans Safari, touchez le bouton Partager (le carré avec une flèche vers le haut).</li>
+          <li>Touchez « Sur l'écran d'accueil », puis « Ajouter ».</li>
+          <li>Ouvrez Fildeau depuis sa nouvelle icône, revenez sur cette page et touchez « Activer sur cet appareil ».</li>
+        </ol>
+      </div>
+      <div class="notice" data-state="denied" hidden>
+        <p><strong>Les notifications de Fildeau sont refusées sur cet appareil.</strong></p>
+        <p>Pour les redonner : sur Android, touchez le cadenas à côté de l'adresse, puis « Autorisations » et « Notifications » ; sur iPhone, ouvrez Réglages, puis Notifications et Fildeau ; sur ordinateur, cliquez sur le cadenas à côté de l'adresse. Revenez ensuite sur cette page.</p>
+      </div>
+      <p class="notice" data-state="error" role="alert" hidden></p>
+      <div class="actions" data-state="ready" hidden>
+        <button type="button" class="button i-bell" data-activate>Activer sur cet appareil</button>
+      </div>
+      <p class="hint" data-state="busy" role="status" hidden>Activation en cours…</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="mes-appareils">
+    <h2 id="mes-appareils">Mes appareils</h2>
+    {% if devices %}
+      <ul class="ntf-devices">
+        {% for device in devices %}
+          <li class="card ntf-device">
+            <div class="ntf-device-text">
+              <p class="ntf-device-name">{{ device.name }}</p>
+              <p class="hint">Activé le {{ device.activated_at|date:"d.m.Y à H:i" }}{% if device.failing %} · le dernier envoi n'est pas arrivé{% endif %}</p>
+            </div>
+            <div class="ntf-device-actions">
+              <form method="post" action="{% url 'notifications:test' device.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="button secondary">Essayer</button>
+              </form>
+              <form method="post" action="{% url 'notifications:remove' device.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="button secondary">Retirer<span class="visually-hidden"> {{ device.name }}</span></button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="hint">Aucun appareil : les notifications ne s'affichent que dans la cloche.</p>
+    {% endif %}
+  </section>
+{% endblock %}

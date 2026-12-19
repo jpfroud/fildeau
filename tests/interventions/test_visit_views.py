@@ -24,7 +24,7 @@ from apps.interventions.models import (
     VisitProof,
     VisitSignature,
 )
-from tests import factories, field_ends
+from tests import factories, field_ends, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -127,8 +127,8 @@ def test_the_page_shows_the_summary_the_choices_and_one_button(field, planned, t
 
 def test_the_page_shows_no_price_billing_or_contact(field, planned):
     page = field.get(_url("visit", planned)).content.decode()
-    for hidden in ("BON-7788", "Dominique", "000 333", "CHF", "Prix", "factur", "Régie"):
-        assert hidden not in page, hidden
+    hidden = ("BON-7788", "Dominique", "000 333", "CHF", "Prix", "factur", "Régie")
+    pages.assert_absent(page, hidden)
 
 
 def _recap(page) -> str:
@@ -143,7 +143,8 @@ def test_the_client_sees_the_subject_never_the_description(field, planned):
         subject="", description="Facturer au propriétaire, M. Exemple 079 000 00 00."
     )
     page = field.get(_url("visit", planned)).content.decode()
-    assert "Facturer" not in page and f"Intervention {planned.number}" in _recap(page)
+    pages.assert_absent(page, "Facturer")
+    assert f"Intervention {planned.number}" in _recap(page)
     Intervention.objects.filter(pk=planned.pk).update(subject="Fuite à la cuisine")
     assert "Fuite à la cuisine" in _recap(field.get(_url("visit", planned)).content.decode())
 

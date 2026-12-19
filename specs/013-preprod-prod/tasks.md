@@ -306,4 +306,4 @@ Non fait, consigné : `check` ne dit pas quel digest il a essayé. Le verrou de 
 - [x] T070 `fildeau compose` sans version en service : `stop`, `ps` et `logs` seulement, référence d'image factice, le reste refusé dans les deux instances (`deploy/bin/fildeau.py`, `tests/ops/test_compose_guard.py`) per D-320
 - [x] T071 Documentation : runbook (« Préproduction : installation et bascule », étapes 2, 3 et 5 ; « Rôles de la base en deux temps »), `quickstart.md` (étapes 4 et 5, arguments factices d'`offsite-setup`), `contracts/ops-preprod.md`, `data-model.md`, `plan.md`, D-320 (`docs/project/decisions.md`)
 - [x] T072 Relevé de l'installation du 19.12.2026 (étapes 0 à 3, par la session principale) et de la mise en ligne de la PR 51 dans `docs/plans/current.md`
-- [ ] T073 Revue GStack du diff (`/gstack-review`), propre avant la PR ; PR, puis fusion automatique (D-078)
+- [x] T073 Revue GStack du diff (`/gstack-review`), propre avant la PR (deux constats informatifs, corrigés dans 034d080) ; PR, puis fusion automatique (D-078)

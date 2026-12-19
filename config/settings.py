@@ -86,6 +86,10 @@ INSTALLED_APPS = [
     # Rubrique « Documents » (lot F8, spec 016) : au-dessus des interventions et des chantiers,
     # qu'elle lit ; elle s'inscrit dans leurs registres et aucune app ne l'importe.
     "apps.documents",
+    # Rubrique « Géolocalisation » (lot F12, spec 019) : au-dessus des interventions, des
+    # immeubles et des chantiers, qu'elle lit ; les notifications ne lisent que sa porte
+    # apps.fleet.deadlines (tests/test_boundaries.py, D-319).
+    "apps.fleet",
     # Dépôt et stocks (lot F9, spec 017) : au-dessus des interventions et des chantiers, sous
     # les notifications ; il s'inscrit dans leurs registres et aucune app ne l'importe.
     "apps.stock",
@@ -268,6 +272,26 @@ CACHES = {
         "OPTIONS": {"MAX_ENTRIES": 300},
     },
 }
+
+# Géolocalisation (lot F12, spec 019, D-315) : conversion des adresses par le serveur, chez
+# swisstopo (Suisse) et la Géoplateforme de l'IGN (France voisine), sans clé ni compte. Toute
+# valeur autre que on, 1, true ou yes coupe les demandes : seules les adresses déjà converties
+# sont placées (serveur des E2E de la CI, kit du look). Le User-Agent est générique par défaut ;
+# un contact s'y ajoute sur décision de JP (« Pour JP »).
+FLEET_GEOCODING = env_bool("FLEET_GEOCODING", default=True)
+FLEET_GEOCODER_USER_AGENT = (
+    os.environ.get("FLEET_GEOCODER_USER_AGENT", "").strip() or "geocodage/1.0"
+)
+# Réception des positions des traceurs (D-311, contracts/positions.md) : secret du fournisseur,
+# posé sur le serveur dans config/trackers.env (runbook, « Positions des véhicules :
+# activation »), jamais dans Git, la base ni un journal. Tenu pour absent sous 32 caractères :
+# la réception reste coupée tant qu'il manque, même activée par la Direction.
+FLEET_TRACKER_SECRET_MIN_LENGTH = 32
+_tracker_secret = os.environ.get("FLEET_TRACKER_SECRET", "").strip()
+FLEET_TRACKER_SECRET = (
+    _tracker_secret if len(_tracker_secret) >= FLEET_TRACKER_SECRET_MIN_LENGTH else ""
+)
+del _tracker_secret
 
 LOGGING = {
     "version": 1,

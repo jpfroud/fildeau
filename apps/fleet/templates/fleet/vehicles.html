@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static shell %}
+{% block title %}{% if retired %}Véhicules retirés{% else %}Véhicules{% endif %}{% endblock %}
+{% block content %}
+  <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
+  <h1 class="page-title i-van">Véhicules</h1>
+  {# Onglet « Véhicules » de la rubrique « Géolocalisation » (lot F12, US2) : onglets et « Ajouter un véhicule » en tête, comme la liste de référence (s1-16) ; tuiles comme le tableau de bord (s1-13, FR-016) ; une rangée par véhicule : nom, plaque et conducteur, état des échéances en mots avec la date la plus proche, chevron (FR-015). #}
+  <div class="list-bar fleet-bar">
+    {% section_tabs %}
+    {% if not retired %}<a class="button i-plus" href="{% url 'fleet:vehicle_add' %}">Ajouter un véhicule</a>{% endif %}
+  </div>
+  {% if retired %}
+    <p class="vehicle-back"><a href="{% url 'fleet:vehicles' %}">← Véhicules du parc</a></p>
+    <h2 class="vehicle-list-title">Véhicules retirés ({{ rows|length }})</h2>
+    {% if rows %}
+      <ul class="staff-list vehicle-list">
+        {% for row in rows %}{% include "fleet/_vehicle_row.html" %}{% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun véhicule retiré du parc.</p>
+    {% endif %}
+  {% else %}
+    {% if check_late %}<div class="notice" role="status"><p>Les échéances n'ont pas été contrôlées depuis plus de 26 heures : les alertes ne partent peut-être plus. Signalez-le à la personne qui s'occupe du serveur.</p></div>{% endif %}
+    <section aria-labelledby="resume-vehicules">
+      <h2 id="resume-vehicules" class="visually-hidden">Résumé du parc</h2>
+      <ul class="summary vehicle-tiles">
+        <li><div class="tile vehicle-tile--fleet"><span class="count">{{ tiles.fleet }}</span> <span class="label">Véhicules du parc</span></div></li>
+        <li><div class="tile vehicle-tile--soon"><span class="count">{{ tiles.soon }}</span> <span class="label">Échéances proches</span><span class="visually-hidden"> : véhicules dont la plus proche échéance tombe dans 30 jours ou moins</span></div></li>
+        <li><div class="tile vehicle-tile--overdue"><span class="count">{{ tiles.overdue }}</span> <span class="label">Échéances dépassées</span><span class="visually-hidden"> : véhicules dont une échéance est passée</span></div></li>
+      </ul>
+    </section>
+    {% if rows %}
+      <ul class="staff-list vehicle-list" aria-label="Véhicules du parc">
+        {% for row in rows %}{% include "fleet/_vehicle_row.html" %}{% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun véhicule au parc. Ajoutez le premier avec « Ajouter un véhicule ».</p>
+    {% endif %}
+    {% if retired_count %}<p class="vehicle-retired-link"><a href="?retires=1">Véhicules retirés ({{ retired_count }})</a></p>{% endif %}
+    {% if direction %}<p class="vehicle-retired-link"><a href="{% url 'fleet:reception' %}">Positions des véhicules</a></p>{% endif %}
+  {% endif %}
+{% endblock %}

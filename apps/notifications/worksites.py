@@ -9,12 +9,14 @@ enfin la prise des étapes et un message par chantier, dans une seule transactio
 dans le ``push.deferred()`` de la commande : les envois partent de la passe elle-même.
 """
 
-from datetime import date, datetime, time
+from datetime import datetime, time
 
 from django.db import transaction
 from django.utils import timezone
 
-from apps.interventions import closures, planning
+# Jour ouvré : dans le planning depuis le lot F12 (revue D5), même règle pour les retards des
+# chantiers, les alertes des véhicules et les positions des traceurs.
+from apps.interventions.planning import working_day
 from apps.worksites import late
 
 from . import services
@@ -42,13 +44,6 @@ def facts(steps) -> str:
             ends.append(text)
     ranks = _join([str(step.position) for step in steps])
     return f"{word} {ranks} en retard (fin prévue {_join(ends)})"
-
-
-def working_day(day: date) -> bool:
-    """Jour d'ouverture de l'entreprise, hors jour férié observé et fermeture (D-223)."""
-    if day.weekday() not in planning.open_weekdays():
-        return False
-    return day not in closures.closed_days(day, day).days
 
 
 def notify_late_steps(now: datetime | None = None) -> int:

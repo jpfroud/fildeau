@@ -123,6 +123,15 @@ def open_days(first: date, last: date) -> frozenset[date]:
     return working_days(first, last, open_weekdays(), closures.closed_days(first, last).days)
 
 
+def working_day(day: date) -> bool:
+    """Jour d'ouverture de l'entreprise, hors jour férié observé et fermeture (D-223). Déplacée
+    des notifications par le lot F12 (revue D5), même corps : retards des chantiers, alertes des
+    véhicules et positions des traceurs suivent la même règle."""
+    if day.weekday() not in open_weekdays():
+        return False
+    return day not in closures.closed_days(day, day).days
+
+
 def site_days(start: date, end: date, days: frozenset[date]) -> list[date]:
     """Jours qu'une étape occupe (D-271) : ses jours ouvrés, parmi ceux lus pour la page. Un
     jour fermé n'est jamais occupé ; une étape posée sur des jours fermés n'en occupe aucun."""
@@ -764,3 +773,44 @@ def today_interventions(interventions, *, today: date | None = None) -> list[Das
         .order_by("start_minute", "number")[:TODAY_ROWS]
     )
     return [DashLine(i, moment(i, day), Appointment.of(i).when(), day_tone(i)) for i in found]
+
+
+# Planning d'un jour (lot F12, spec 019, research.md R6, D-313) ------------------------------
+
+
+@dataclass(frozen=True)
+class TeamDay:
+    """Ce que le planning de l'équipe montre un jour donné : les affectations (intervention,
+    lieu et immeuble lus avec) et les étapes de chantier, une par intervenant de leur équipe
+    montré ce jour-là. La carte du jour en fait ses lieux (``apps.fleet.places``)."""
+
+    day: date
+    assignments: tuple[Assignment, ...]
+    spans: tuple[sites.SiteSpan, ...]
+
+
+def _shown_workers(monday: date) -> set[int]:
+    """Intervenants qui ont une ligne dans la semaine du bureau : les actifs du terrain, plus
+    ceux encore affectés cette semaine (``office_week``), en une lecture."""
+    assigned = _week_assignments(monday).values("worker_id")
+    shown = Q(is_active=True, is_field_worker=True) | Q(pk__in=assigned)
+    return set(get_user_model().objects.filter(shown).values_list("pk", flat=True))
+
+
+def team_day(day: date, *, today: date | None = None) -> TeamDay:
+    """Le planning de l'équipe pour un seul jour, mêmes règles que la semaine du bureau : chaque
+    affectation d'une intervention du planning (``IN_PLANNING``, jamais une annulée) dont le
+    rendez-vous couvre ce jour, même un jour fermé ; chaque étape de chantier qui occupe ce jour
+    ouvré (D-271), sur la ligne d'un intervenant montré. Horaires, jours fermés et intervenants
+    ne sont lus que s'il y a une étape ce jour-là. ``today`` : le jour des états des étapes."""
+    assignments = Assignment.objects.filter(
+        intervention__status__in=IN_PLANNING,
+        intervention__appointment_start_date__lte=day,
+        intervention__appointment_end_date__gte=day,
+    ).select_related("worker", "intervention__location__building")
+    found = tuple(assignments)
+    spans = sites.provider().spans(day, day, today=today or _current_day())
+    if not spans or not working_day(day):
+        return TeamDay(day, found, ())
+    shown = _shown_workers(monday_of(day))
+    return TeamDay(day, found, tuple(span for span in spans if span.worker_id in shown))

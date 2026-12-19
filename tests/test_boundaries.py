@@ -56,6 +56,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     "accounts": (
@@ -70,6 +71,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     "directory": (
@@ -83,6 +85,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
@@ -100,6 +103,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
@@ -115,6 +119,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe, sauf les heures
@@ -128,6 +133,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
@@ -141,6 +147,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
@@ -155,6 +162,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
@@ -168,6 +176,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
@@ -181,6 +190,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.maintenance",
         "apps.timesheets",
+        "apps.fleet",
         "apps.stock",
     ),
     # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
@@ -192,6 +202,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
     ),
     # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
@@ -204,6 +215,21 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
+        "apps.documents",
+        "apps.fleet",
+        "apps.stock",
+    ),
+    # Géolocalisation (lot F12, spec 019, D-319) : lit le socle, les comptes, le répertoire, le
+    # planning et les chantiers ; aucune app du dessous ne l'importe ; les notifications ne
+    # lisent que sa porte des échéances (FLEET_DOORS).
+    "fleet": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.maintenance",
+        "apps.notifications",
         "apps.timesheets",
         "apps.documents",
         "apps.stock",
@@ -221,6 +247,7 @@ FORBIDDEN = {
         "apps.timesheets",
         "apps.documents",
         "apps.notifications",
+        "apps.fleet",
     ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
@@ -246,6 +273,10 @@ MAINTENANCE_DOORS = ("apps.maintenance.notify",)
 # La porte du dépôt pour les notifications (spec 017, research.md R6) : l'inscription des
 # auditeurs. Ni les modèles, ni les services, ni les vues du dépôt.
 STOCK_DOORS = ("apps.stock.notify",)
+
+# La porte de la géolocalisation pour les notifications (lot F12, revue D4) : les échéances
+# réservées par ``fleet`` ; ni ses modèles, ni ses vues, ni ses services.
+FLEET_DOORS = ("apps.fleet.deadlines",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -356,6 +387,14 @@ STOCK_LINKS = {
     "core/templates/base.html": ["stock:index", "stock:take"],
 }
 
+# Liens des autres apps vers la géolocalisation (lot F12, D-319) : le menu, la rubrique ouverte,
+# ses deux onglets et la tuile de l'« Accès rapide ». La cloche nomme la fiche d'un véhicule
+# depuis les notifications, dernière couche (test ci-dessous).
+FLEET_LINKS = {
+    "core/sections.py": ["fleet:map", "fleet:vehicles"],
+    "core/templates/base.html": ["fleet:map"],
+}
+
 
 def _imports(path: Path):
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -448,6 +487,13 @@ def test_other_apps_name_only_these_maintenance_routes():
     assert _named(others, r"maintenance:\w+") == MAINTENANCE_LINKS
 
 
+def test_other_apps_name_only_these_fleet_routes():
+    """Aucune app du dessous n'importe ``fleet`` ; seuls le menu et les rubriques nomment ses
+    routes (lot F12)."""
+    others = sorted(set(FORBIDDEN) - {"fleet", "notifications"})
+    assert _named(others, r"fleet:\w+") == FLEET_LINKS
+
+
 def test_other_apps_name_only_these_stock_routes():
     """Aucune app du dessous n'importe ``stock`` ; seuls le menu et les rubriques nomment ses
     routes (contracts/routes.md, « Rubriques, menu et tuile »)."""
@@ -499,6 +545,15 @@ def test_notifications_read_the_maintenance_only_through_its_door():
     assert {name for _, name in found} <= set(MAINTENANCE_DOORS), found
     # Le test ne passe pas à vide : les auditeurs des entretiens sont bien inscrits par cette porte.
     assert ("notifications/maintenance.py", "apps.maintenance.notify") in found
+
+
+def test_notifications_read_the_fleet_only_through_its_door():
+    """Les notifications ne lisent de la géolocalisation que les échéances réservées (lot F12,
+    revue D4) : ni les modèles, ni les services, ni les vues de ``fleet``."""
+    found = _read_by_notifications("apps.fleet")
+    assert {name for _, name in found} <= set(FLEET_DOORS), found
+    # Le test ne passe pas à vide : les alertes des échéances passent bien par cette porte.
+    assert ("notifications/fleet.py", "apps.fleet.deadlines") in found
 
 
 def test_notifications_read_the_stock_only_through_its_door():

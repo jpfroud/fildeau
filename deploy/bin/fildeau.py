@@ -287,6 +287,7 @@ DEMO_SEEDS = (
     "seed_demo_staff",
     "seed_demo_planning",
     "seed_demo_worksites",
+    "seed_demo_fleet",
     "seed_demo_hours",
 )
 # reset : base recréée vide, comme deploy/db-init/10-app-role.sh (IF EXISTS : un reset

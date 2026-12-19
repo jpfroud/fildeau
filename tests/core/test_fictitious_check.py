@@ -75,12 +75,13 @@ def seed_commands() -> list[str]:
 
 
 def test_every_seed_command_creates_only_fictitious_accounts(monkeypatch, settings, tmp_path):
-    """Chaque commande seed_demo* de apps/ (seed_demo_worksites et seed_demo_hours comprises)."""
+    """Chaque commande seed_demo* de apps/ (seed_demo_worksites, seed_demo_hours et
+    seed_demo_fleet comprises)."""
     settings.MEDIA_ROOT = tmp_path / "media"
     monkeypatch.setenv("FILDEAU_DEMO_PASSWORD", "Demo-Fictif-2026!")
     commands = seed_commands()
     expected = {"seed_demo", "seed_demo_staff", "seed_demo_planning", "seed_demo_worksites"}
-    assert expected | {"seed_demo_hours"} <= set(commands)
+    assert expected | {"seed_demo_hours", "seed_demo_fleet"} <= set(commands)
     # seed_demo d'abord : les autres s'appuient sur ses comptes.
     for command in ["seed_demo", *[name for name in commands if name != "seed_demo"]]:
         call_command(command, stdout=io.StringIO(), stderr=io.StringIO())

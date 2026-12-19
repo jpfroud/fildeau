@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Positions des véhicules{% endblock %}
+{% block content %}
+  <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
+  <p class="vehicle-back"><a href="{% url 'fleet:vehicles' %}">← Véhicules</a></p>
+  <h1 class="page-title i-pin">Positions des véhicules</h1>
+  {# Réglage de la réception (US4, FR-024, D-311) : Direction seule. Deux clés : le secret du fournisseur posé sur le serveur (dit « posé » ou « absent », jamais montré) et l'activation ici, avec la date de l'information écrite des employés et le règlement. #}
+  <p class="detail-status">
+    {% if settings.reception_on and secret %}<span class="status status--ok">Réception activée</span>{% else %}<span class="status status--off">Réception coupée</span>{% endif %}
+    {% if settings.changed_at %} · {% if settings.reception_on %}activée{% else %}coupée{% endif %} le {{ settings.changed_at|date:"d.m.Y à H:i" }}{% if settings.changed_by %} par {{ settings.changed_by.display_name }}{% endif %}{% endif %}
+  </p>
+  <section class="card" aria-labelledby="reception-cles">
+    <h2 id="reception-cles" class="card-title">Les deux clés</h2>
+    <dl class="details reception-details">
+      <dt>Secret du fournisseur</dt><dd>{% if secret %}posé sur le serveur{% else %}absent : à poser sur le serveur (runbook){% endif %}</dd>
+      <dt>Activation dans Fildeau</dt><dd>{% if settings.reception_on %}activée{% else %}coupée{% endif %}</dd>
+      <dt>Information écrite des employés</dt><dd>{{ settings.informed_on|date:"d.m.Y"|default:"pas saisie" }}</dd>
+      <dt>Dernière position reçue</dt><dd>{% if last %}{{ last.vehicle.name }} ({{ last.vehicle.plate }}), le {{ last.received_at|date:"d.m.Y à H:i" }}{% else %}aucune{% endif %}</dd>
+    </dl>
+    <p class="hint">Positions gardées seulement pendant les heures de travail, 30 jours au plus, vues par la Direction seule. Jamais de localisation des téléphones.</p>
+  </section>
+  {% if settings.reception_on %}
+    <form method="post" action="{% url 'fleet:reception_off' %}" class="actions">
+      {% csrf_token %}
+      <button type="submit" class="danger">Couper la réception</button>
+    </form>
+  {% elif secret %}
+    <section class="card" aria-labelledby="reception-activer">
+      <h2 id="reception-activer" class="card-title">Activer la réception</h2>
+      <form method="post" action="{% url 'fleet:reception_on' %}" class="request-form" novalidate>
+        {% csrf_token %}
+        {% include "core/form.html" %}
+        <div class="actions"><button type="submit">Activer la réception</button></div>
+      </form>
+    </section>
+  {% else %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    <p class="reception-blocked">Le secret du fournisseur des traceurs n'est pas posé sur le serveur : l'activation attend cette étape (runbook, « Positions des véhicules : activation »).</p>
+  {% endif %}
+{% endblock %}

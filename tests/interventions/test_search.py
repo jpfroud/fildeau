@@ -87,11 +87,15 @@ def test_the_group_counts_like_the_tracking_list(office, bureau):
     assert len(_tracking(office, "fuite")) == 12
 
 
-def test_a_hit_shows_number_subject_address_and_state(bureau, boiler):
+def test_a_hit_shows_number_subject_kind_address_and_state(bureau, boiler):
     factories.force_status(boiler, "facturee")
     (hit,) = _group(bureau, "chauffe").hits
     assert hit.title == f"{boiler.number} · Chauffe-eau en panne"
-    assert str(boiler.location.building) in hit.detail and "Facturée" in hit.detail
+    assert hit.detail == f"Dépannage · {boiler.location.building} · Facturée"
+    # Un entretien (F14) le dit, comme sa pastille sur les autres écrans.
+    type(boiler).objects.filter(pk=boiler.pk).update(kind="entretien")
+    (hit,) = _group(bureau, "chauffe").hits
+    assert hit.detail.startswith("Entretien · ")
     assert hit.url == reverse("interventions:detail", args=[boiler.number])
     assert hit.icon == "i-wrench"
 

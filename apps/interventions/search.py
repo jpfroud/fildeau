@@ -29,7 +29,14 @@ class InterventionSearch:
         hits = [
             Hit(
                 title=f"{intervention.number} · {intervention.title}",
-                detail=f"{intervention.location.building} · {intervention.get_status_display()}",
+                # Nature comme sur les autres écrans (« Dépannage » ou « Entretien », F14).
+                detail=" · ".join(
+                    (
+                        intervention.kind_label,
+                        str(intervention.location.building),
+                        intervention.get_status_display(),
+                    )
+                ),
                 url=reverse("interventions:detail", args=[intervention.number]),
                 icon="i-wrench",
             )

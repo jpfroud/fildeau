@@ -241,7 +241,7 @@
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T029 Données fictives dans `apps/worksites/management/commands/seed_demo_worksites.py` (research.md R9) : travaux supplémentaires dans les trois états, dont un noté après la facture ; deux acomptes ; un budget ; un coût horaire. Tests `tests/worksites/test_seed.py` : refus sur une base protégée, relance sans doublon.
+- [X] T029 Données fictives dans `apps/worksites/management/commands/seed_demo_worksites.py` (research.md R9) : travaux supplémentaires dans les trois états, dont un noté après la facture ; deux acomptes ; un budget ; un coût horaire. Tests `tests/worksites/test_seed.py` : refus sur une base protégée, relance sans doublon.
 - [ ] T030 E2E `tests/e2e/test_finance.py`, en polices de la CI :
   - au téléphone, un technicien note un travail avec des photos ;
   - au bureau : classement, acomptes, budget ;

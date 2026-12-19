@@ -16,7 +16,10 @@ import pytest
 from tests.ops.fakes import (
     DIGEST_A,
     DIGEST_B,
+    DIGEST_C,
+    NEXT,
     PREPROD_PROJECT,
+    WORKING_HOURS,
     fildeau,
     is_locked,
     result_line,
@@ -359,3 +362,86 @@ def test_health_check_no_longer_reads_the_domain(preprod_in_service, capsys):
         for call in preprod_in_service.calls_for(operation):
             assert call[-1] == fildeau.HEALTH_SCRIPT
             assert ":80" not in call
+
+
+# --- Déploiement et retour arrière de la préproduction (T013, contrat §deploy) ---------------
+
+INCOMPATIBLE = {
+    "pending": ["interventions.0042_remove_note"],
+    "incompatible": ["interventions.0042_remove_note : supprime interventions.note"],
+}
+
+
+def steps_of(line: str) -> list[str]:
+    return [item.split("=")[0] for item in line.split("durations=")[1].split(",")]
+
+
+def test_preprod_deploy_follows_its_steps(preprod_in_service, preprod_root, capsys):
+    assert preprod_run("deploy", DIGEST_B, server=preprod_in_service) == 0
+    line = result_line(capsys)
+    assert line.startswith(f"RESULT deploy ok {DIGEST_B} backup=snap")
+    assert steps_of(line) == [
+        "pull",
+        "services",
+        "backup",
+        "rehearsal",
+        "migrate",
+        "roles",
+        "switch",
+    ]
+    assert state(preprod_root, "current") == DIGEST_B
+    assert state(preprod_root, "previous") == DIGEST_A
+    assert preprod_in_service.running["app"] == fildeau.image_ref(DIGEST_B)
+
+
+def test_preprod_maintenance_at_any_time(preprod_in_service, in_service, capsys):
+    """Préproduction : données fictives, personne au travail ; la production attend le soir."""
+    preprod_in_service.local_now = WORKING_HOURS
+    assert preprod_run("deploy", DIGEST_B, "--maintenance", server=preprod_in_service) == 0
+    assert "up-app" in preprod_in_service.ops
+    capsys.readouterr()
+    in_service.local_now = WORKING_HOURS
+    assert run("deploy", DIGEST_B, "--maintenance", server=in_service) == fildeau.REFUSED
+    assert "pull" not in in_service.ops
+
+
+def test_preprod_backup_never_leaves_the_server(preprod_in_service, preprod_root, capsys):
+    """Aucune copie hors du serveur, même avec un fichier offsite.env déposé par erreur."""
+    values = dict.fromkeys(fildeau.OFFSITE_KEYS, "fictif")
+    values["OFFSITE_REPOSITORY"] = "s3:stockage.exemple.test/fildeau-preprod"
+    (preprod_root / "config" / "offsite.env").write_text(
+        "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
+    )
+    assert preprod_run("backup", server=preprod_in_service) == 0
+    line = result_line(capsys)
+    assert line.startswith("RESULT backup ok snap")
+    assert " offsite=none" in line
+    assert not any(op.startswith("offsite-") for op in preprod_in_service.ops)
+    assert any("aucune copie hors du serveur" in log for log in preprod_in_service.logs)
+
+
+def test_preprod_refuses_an_incompatible_migration(preprod_in_service, preprod_root, capsys):
+    preprod_in_service.pending_report = INCOMPATIBLE
+    assert preprod_run("deploy", DIGEST_B, server=preprod_in_service) == fildeau.INCOMPATIBLE
+    assert result_line(capsys).startswith("RESULT deploy failed step=rehearsal")
+    assert "migrate" not in preprod_in_service.ops
+    assert state(preprod_root, "current") == DIGEST_A
+
+
+def test_preprod_failed_switch_keeps_the_running_version(preprod_in_service, preprod_root, capsys):
+    preprod_in_service.unhealthy_digests = {DIGEST_B}
+    assert preprod_run("deploy", DIGEST_B, server=preprod_in_service) == fildeau.UNHEALTHY
+    assert result_line(capsys).startswith("RESULT deploy failed step=switch")
+    assert preprod_in_service.running == {"app": fildeau.image_ref(DIGEST_A), NEXT: None}
+    assert state(preprod_root, "current") == DIGEST_A
+
+
+def test_preprod_rollback(preprod_in_service, preprod_root, capsys):
+    (preprod_root / "state" / "previous").write_text(DIGEST_C + "\n", encoding="utf-8")
+    preprod_in_service.local_images.add(DIGEST_C)
+    assert preprod_run("rollback", server=preprod_in_service) == 0
+    line = result_line(capsys)
+    assert line.startswith(f"RESULT rollback ok {DIGEST_C} backup=snap")
+    assert steps_of(line) == ["pull", "services", "backup", "switch"]
+    assert state(preprod_root, "current") == DIGEST_C
+    assert preprod_in_service.running["app"] == fildeau.image_ref(DIGEST_C)

@@ -1517,6 +1517,9 @@ class Ops:
             ):
                 snapshot, _, _ = self.backup(digest, tag, stack=stack, work=work)
             self.log(f"instantané local {snapshot} vérifié")
+            if self.preprod:
+                self.log("aucune copie hors du serveur : données fictives (spec 013)")
+                return snapshot, "none"
             if self.offsite_settings() is None:
                 self.log("copie hors du serveur non configurée (D-009) : fildeau offsite-setup")
                 return snapshot, "none"
@@ -2308,8 +2311,14 @@ class Ops:
                     "lit plus la base ; déployer un correctif (runbook)",
                 )
             # Page de maintenance déjà affichée (échec d'une migration) : le service est déjà
-            # coupé, le correctif part sans attendre le soir.
-            if maintenance and current is not None and not self.switch_on(SWITCH_MAINTENANCE):
+            # coupé, le correctif part sans attendre le soir. Préproduction : à toute heure
+            # (données fictives, personne n'y travaille).
+            if (
+                maintenance
+                and current is not None
+                and not self.preprod
+                and not self.switch_on(SWITCH_MAINTENANCE)
+            ):
                 self.check_off_hours()
             # Premier déploiement : rien ne tourne, aucune version à garder en service.
             maintenance = maintenance or current is None

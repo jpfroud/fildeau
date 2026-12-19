@@ -125,7 +125,7 @@ On n'y voit que des données fictives ; ce qu'on y saisit disparaît à la remis
 
 ### Remettre la préproduction à neuf
 
-`fildeau --preprod reset`, **à la main seulement**, jamais automatique : arrête l'application, recrée la base de la préproduction, la migre, pose les rôles du mode en cours, recharge les données fictives (`seed_demo` avec les secrets de `config/demo.env`, puis `seed_demo_staff`, `seed_demo_planning` et `seed_demo_worksites`) et redémarre l'application. Attendu : `RESULT reset ok accounts=<n> durations=…`, puis `fildeau --preprod check` : `ok`. Refusée sans `--preprod`, sans la marque `FICTITIOUS_DATA` ou avec `PROTECTED_DATA`, hors du projet `fildeau-preprod`, ou sans version en service (premier déploiement d'abord).
+`fildeau --preprod reset`, **à la main seulement**, jamais automatique : arrête l'application, recrée la base de la préproduction, la migre, pose les rôles du mode en cours, recharge les données fictives (`seed_demo` avec les secrets de `config/demo.env`, puis `seed_demo_staff`, `seed_demo_planning`, `seed_demo_worksites` et `seed_demo_hours`) et redémarre l'application. Attendu : `RESULT reset ok accounts=<n> durations=…`, puis `fildeau --preprod check` : `ok`. Refusée sans `--preprod`, sans la marque `FICTITIOUS_DATA` ou avec `PROTECTED_DATA`, hors du projet `fildeau-preprod`, ou sans version en service (premier déploiement d'abord).
 
 Quand : après l'échec provoqué, un compte non fictif signalé (`step=fictitious`, ou `RESULT check failed step=comptes`), ou des données fictives abîmées par un essai. Les fichiers joints fictifs restent, sans ligne en base.
 

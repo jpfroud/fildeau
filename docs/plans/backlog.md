@@ -43,7 +43,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-07 Jamais de facturation ni de prix pour les ouvriers | [F38] [F116] [JP] [E] | Fait (V1) ; règle de chaque lot | tous |
 | B-08 « À poursuivre » avec motif, liste « À reprogrammer », motifs précis | [F156]–[F162] | En partie (L3, L4) : motifs précis à faire | T1 |
 | B-09 Dépannage sur plusieurs jours, un rapport final | [F154] | Fait (L3) | — |
-| B-10 Interventions récurrentes, répétition personnalisable | [F50] | À faire | F14 |
+| B-10 Interventions récurrentes, répétition personnalisable | [F50] | Fait (F14, spécification 014) ; tous les N jours, semaines, mois ou années, sans glissement | F14 |
 | B-11 Historique par immeuble et logement | [JP] [F40] | Fait (L1) | — |
 | B-20 Heure précise, journée ou demi-journée | [F14] | Fait (L2) | — |
 | B-21 Un ou plusieurs ouvriers | [JP] [F20] [F84] [E] | Fait (L2) | — |
@@ -160,7 +160,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | 14 | F11 Sous-traitants | Accès limité aux seuls chantiers | T2, F5, F8, F10 | F12 | Rien (confidentialité : le client) |
 | 15 | F12 Géolocalisation et véhicules | Carte du jour, véhicules | F5 | F11 | Traceurs : coût, juridique, secret (activation) |
 | 16 | F13 bexio | Plus de double saisie des factures | F5, F6, F7 | F14 | Accès à l'API bexio, secrets (activation) |
-| 17 | F14 Entretiens périodiques | Demandes créées d'avance | F2 | F13 | Rien |
+| 17 | F14 Entretiens périodiques (livré par sa PR le 19.12.2026, spécification 014) | Demandes créées d'avance | F2 | F13 | Rien (étape serveur du minuteur : note de relais) |
 | 18 | F15 Tableaux, statistiques, reprise Excel | Remplacer les fichiers Excel | F5, F6, F7 | T4 | Rien |
 | 19 | T4 Préproduction et mise en production | Essayer avant de mettre en ligne ; passer en production | T3 | tout lot fonctionnel à partir de F2 | Domaine, approbations, coûts éventuels |
 | 20 | R Recette complète et guide | Tout vérifier de bout en bout ; guide version 2 | tous | — | Comptes du client, partage du guide, vrais téléphones, validation des décisions |
@@ -340,6 +340,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 
 ### F14 — Entretiens périodiques
 
+- État : livré par sa PR le 19.12.2026 (spécification 014, décisions D-250 à D-259, menaces TM-050 à TM-054) ; minuteur du serveur installé par l'étape `files` de JP.
 - But : ne plus oublier les entretiens réguliers (D-111).
 - Contenu : règles par lieu, fréquence entièrement réglable, demande créée 30 jours avant l'échéance dans « À planifier », marquée « Entretien » ; suspension, arrêt, historique.
 - Critères d'acceptation : une règle « tous les 6 mois » crée chaque demande une seule fois, au bon jour, même si la tâche tourne deux fois (tests) ; les échéances ne glissent pas.

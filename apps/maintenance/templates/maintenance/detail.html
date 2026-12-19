@@ -60,7 +60,7 @@
     <h2 id="demandes-creees" class="card-title">Demandes créées</h2>
     {% if occurrences %}
       <ul class="rule-requests">
-        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Demande {{ occurrence.intervention.number }}</a> · échéance du {{ occurrence.due_date|date:"d.m.Y" }} · <span class="{{ occurrence.intervention|status_class }}">{{ occurrence.intervention.get_status_display }}</span></li>{% endfor %}
+        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Demande {{ occurrence.intervention.number }}</a> · échéance du {{ occurrence.due_date|date:"d.m.Y" }} · créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }} · <span class="{{ occurrence.intervention|status_class }}">{{ occurrence.intervention.get_status_display }}</span></li>{% endfor %}
       </ul>
       {% if more_occurrences %}<p class="hint">Les {{ occurrences|length }} dernières seulement.</p>{% endif %}
     {% else %}
@@ -71,7 +71,7 @@
   <section class="card" aria-labelledby="journal-entretien">
     <h2 id="journal-entretien" class="card-title">Journal</h2>
     <ul class="rule-journal">
-      {% for entry in journal %}<li><span class="hint">{{ entry.at|date:"d.m.Y à H:i" }}</span> · {{ entry.what }}{% if entry.detail %} : {{ entry.detail }}{% endif %}{% if entry.actor %} · {{ entry.actor.display_name }}{% endif %}</li>{% endfor %}
+      {% for entry in journal %}<li><span class="hint">{{ entry.at|date:"d.m.Y à H:i" }}</span> · {{ entry.what }}{% if entry.detail %} : {{ entry.detail }}{% endif %}{% if entry.actor %} · {{ entry.actor.display_name }}{% else %} · Système{% endif %}</li>{% endfor %}
     </ul>
   </section>
 {% endblock %}

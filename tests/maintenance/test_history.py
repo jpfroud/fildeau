@@ -4,7 +4,10 @@ français simple, encadré de la fiche de la demande et son journal."""
 import datetime
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.audit import record
 from apps.interventions.models import Intervention, Kind
@@ -49,13 +52,39 @@ def test_the_detail_lists_created_requests_and_the_journal(login_client, bureau,
         field="due_date",
         new_value="2028-01-15",
     )
+    later = factories.occurrence(served, D(2028, 1, 15)).intervention
     page = (
         login_client(bureau).get(reverse("maintenance:detail", args=[served.pk])).content.decode()
     )
-    assert f"Demande {job.number}</a> · échéance du 15.07.2027" in page
-    assert "Modifié : Objet : Détartrage du chauffe-eau → Contrôle annuel" in page
-    assert "Demande non créée : Échéance du 15.01.2028" in page
-    assert "Basile Bureau" in page
+    created = f"{timezone.localtime(job.created_at):%d.%m.%Y}"
+    first = f"Demande {job.number}</a> · échéance du 15.07.2027 · créée le {created} · "
+    assert first in page
+    # La plus récente d'abord, avec son statut actuel.
+    assert page.index(f"Demande {later.number}</a> · échéance du 15.01.2028") < page.index(first)
+    assert "À planifier</span>" in page
+    assert "Modifié : Objet : Détartrage du chauffe-eau → Contrôle annuel · Basile Bureau" in page
+    assert "Demande non créée : Échéance du 15.01.2028 · Système" in page
+
+
+def test_the_detail_reads_a_fixed_number_of_times(login_client, bureau, served, today):
+    office = login_client(bureau)
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            office.get(reverse("maintenance:detail", args=[served.pk]))
+        return len(queries)
+
+    few = count()
+    for month in range(1, 13):
+        factories.occurrence(served, D(2029, month, 1))
+        record(
+            "maintenance.failed",
+            object_type=services.OBJECT_TYPE,
+            object_id=served.pk,
+            field="due_date",
+            new_value=f"2029-{month:02d}-01",
+        )
+    assert count() == few
 
 
 def test_the_request_journal_says_it_came_from_the_rule(login_client, bureau, served, today):

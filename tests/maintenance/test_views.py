@@ -237,3 +237,32 @@ def test_a_double_click_on_suspend_does_nothing_more(login_client, bureau, rule,
         office.post(reverse("maintenance:suspend", args=[rule.pk]), {"version": 1})
     rule.refresh_from_db()
     assert (rule.state, rule.version) == (State.SUSPENDED, 2)
+
+
+def test_a_late_rule_is_edited_without_changing_its_date(login_client, bureau, rule, monkeypatch):
+    """Passage pas encore fait : l'échéance du 31.08 est passée et sans demande. Corriger l'objet
+    garde la série et sa date ; aucune erreur « aujourd'hui ou plus tard »."""
+    from django.utils import timezone
+
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: D(2027, 9, 2))
+    office = login_client(bureau)
+    page = office.get(reverse("maintenance:edit", args=[rule.pk]))
+    assert page.context["form"].initial["next_due"] == D(2027, 8, 31)
+    data = _post(
+        rule.location,
+        rule.requester,
+        subject="Objet corrigé",
+        description=rule.description,
+        every="6",
+        unit="month",
+        next_due="2027-08-31",
+        version=str(rule.version),
+    )
+    response = office.post(reverse("maintenance:edit", args=[rule.pk]), data)
+    assert response.status_code == 302
+    rule.refresh_from_db()
+    assert (rule.subject, rule.first_due, rule.counts_from) == (
+        "Objet corrigé",
+        D(2027, 8, 31),
+        D(2027, 8, 31),
+    )

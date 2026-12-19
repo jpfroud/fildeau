@@ -21,8 +21,8 @@ Attendu : tout passe. En particulier : chaque route du lot × Direction, Bureau,
 ## Parcours à la main (kit du look, port 8804)
 
 1. Bureau, grand écran : menu → « Géolocalisation » : liste des lieux du jour à côté de la carte ; un lieu de la liste → son repère ; un repère → ses lieux ; un lieu en France voisine a son repère.
-2. Onglet « Véhicules » : tuiles (parc, échéances proches, dépassées) ; ajouter « Fourgon 1 », plaque fictive « GE 000001 », expertise dans 20 jours → « Échéance proche » ; reporter d'un an → « À jour » ; retirer puis remettre au parc.
-3. Recherche de l'en-tête : « fourgon » ou « GE 000001 » → groupe « Véhicules ».
+2. Onglet « Véhicules » : tuiles (parc, échéances proches, dépassées) ; ajouter « Fourgon 1 », plaque fictive « GE 000004 », expertise dans 20 jours → « Échéance proche » ; reporter d'un an → « À jour » ; retirer puis remettre au parc.
+3. Recherche de l'en-tête : « fourgon » ou « GE 000004 » → groupe « Véhicules ».
 4. Direction : « Positions des véhicules » (depuis la page des véhicules) : « Secret du fournisseur : absent » → activation impossible, raison dite. Avec le secret d'essai posé dans l'environnement local : activation (date de l'information, règlement) ; puis un envoi d'essai :
 
    ```text

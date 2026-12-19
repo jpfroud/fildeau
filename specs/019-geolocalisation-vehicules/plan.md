@@ -35,11 +35,11 @@ Une nouvelle app Django `fleet` porte la rubrique « Géolocalisation » (adress
 | Principe | Vérification | État |
 |---|---|---|
 | I. Produit vérifiable | Critères Given/When/Then et SC mesurables ; choix faits sans attendre consignés en décisions proposées (D-310 à D-319) ; SC-001 et SC-002 mesurés par des tests sur données fictives | OK |
-| II. Simplicité et réversibilité | Une app ; lieux calculés depuis le planning, jamais copiés ; une ligne de position par véhicule et par jour ; aucune dépendance Python ; fond de carte et conversion publics, remplaçables (un module par fournisseur) ; aucun changement du serveur pour ce lot | OK |
+| II. Simplicité et réversibilité | Une app ; lieux calculés depuis le planning, jamais copiés ; une ligne de position par véhicule et par jour ; aucune dépendance Python ; fond de carte et conversion publics, remplaçables (un module par fournisseur) ; aucun service du serveur recréé (une étape `files` sans urgence après la fusion) | OK |
 | III. Sécurité et confidentialité | Droits côté serveur sur chaque vue (403 technicien, Direction seule pour les positions) ; adresse seule vers les fournisseurs (testé) ; deux clés pour les positions, secret hors du dépôt, comparaison à temps constant, refus sans lecture de la base ; minimisation (ni vitesse, ni cap, ni trajet ; heures de travail ; 30 jours) ; CSP élargie aux seules images du fond de carte, sur la seule page de la carte ; menaces TM-075 à TM-079 ; flux de données inscrits à la politique (nLPD) | OK |
 | IV. Tests et CI | Négatifs pour chaque refus, droits de chaque route, données envoyées aux fournisseurs, concurrence (alertes uniques, position du jour), E2E au téléphone et à 320 px ; aucun seuil abaissé, aucun contrôle retiré | OK |
 | V. Chaîne de production sûre | Leaflet vérifié par deux sources indépendantes et épinglé par un test ; procédure de mise à jour écrite ; même artefact et mêmes scans ; mise en ligne du dev partagé par D-078 seulement | OK |
-| VI. Exploitation et durabilité des données | Migrations additives et compatibles (D-071) ; effacement de la nuit (positions 30 jours, adresses 13 mois) ; aucun geste sur le serveur dans ce lot ; activation des positions décrite au runbook ; aucune donnée fictive sur le dev partagé | OK |
+| VI. Exploitation et durabilité des données | Migrations additives et compatibles (D-071) ; effacement de la nuit (positions 30 jours, adresses 13 mois) ; une étape `files` sans urgence après la fusion, sans service recréé ; activation des positions décrite au runbook ; aucune donnée fictive sur le dev partagé | OK |
 | VII. Responsabilité humaine | Traceurs, abonnement, information écrite des employés, règlement et secret : à JP et au client (« Pour JP ») ; activation par la Direction seulement ; décisions « à valider au premier usage » | OK |
 | VIII. Connaissances et preuves | Spec, recherche (sources datées, vérifications à la main), modèle, contrats, tâches dans `specs/019-geolocalisation-vehicules/` ; conclusions de la revue technique intégrées ici | OK |
 
@@ -124,7 +124,7 @@ Ajout, modification (par champ), retrait, remise au parc ; activation (avec la d
 
 ### Données fictives (FR-036)
 
-`seed_demo` : trois véhicules (une échéance proche, une dépassée, une à jour ; plaques « GE 000001 » à « GE 000003 », conducteurs fictifs) ; interventions et une étape de chantier aujourd'hui, dont une adresse publique en France voisine ; refusé sur un environnement protégé (règle actuelle).
+`seed_demo_fleet` (commande de `fleet`, ajoutée à `DEMO_SEEDS` de `deploy/bin/fildeau.py`) : trois véhicules aux noms génériques (une échéance proche, une dépassée, une à jour ; plaques « GE 000001 » à « GE 000003 », conducteurs fictifs) ; interventions et une étape de chantier aujourd'hui, dont une adresse publique en France voisine ; refusé sur un environnement protégé (règle actuelle).
 
 ## Tranches d'implémentation
 
@@ -189,7 +189,7 @@ docs/                                 # decisions.md, security/threat-model.md, 
 
 ## Rollout
 
-Fusion par D-078 (fusion automatique après une revue propre, mise en ligne du dev partagé après la CI de `main`) : migrations additives, aucun geste sur le serveur. Après la mise en ligne : la carte et les véhicules sont utilisables ; la réception des positions reste coupée (aucun `config/trackers.env`). L'activation des positions suit le runbook, sur décision de JP et du client. Retour arrière (`rollback`, sans coupure) : les tables nouvelles restent (migrations additives) ; l'ancienne version ignore la rubrique, montre une alerte d'un type qu'elle ne connaît pas avec son texte enregistré et l'entrée générique (`kind_info`, `UNKNOWN_KIND`, `apps/notifications/models.py:153`) ; la réception disparaît avec la version (404).
+Fusion par D-078 (fusion automatique après une revue propre, mise en ligne du dev partagé après la CI de `main`) : migrations additives ; aucune étape urgente sur le serveur : l'étape `files` après la fusion installe `deploy/compose.yaml` et `deploy/bin/fildeau.py`, sans service recréé, à toute heure (la préproduction a les véhicules fictifs après elle). Après la mise en ligne : la carte et les véhicules sont utilisables ; la réception des positions reste coupée (aucun `config/trackers.env`). L'activation des positions suit le runbook, sur décision de JP et du client. Retour arrière (`rollback`, sans coupure) : les tables nouvelles restent (migrations additives) ; l'ancienne version ignore la rubrique, montre une alerte d'un type qu'elle ne connaît pas avec son texte enregistré et l'entrée générique (`kind_info`, `UNKNOWN_KIND`, `apps/notifications/models.py:153`) ; la réception disparaît avec la version (404).
 
 ## Complexity Tracking
 

@@ -108,8 +108,8 @@ La politique de chaque page reste celle du socle. Seule la page de la carte reç
 
 Fournisseur « vehicules » inscrit au registre de la recherche (`apps/core/search.py`, clé ajoutée en fin d'`ORDER`) : bureau et Direction seulement, véhicules du parc, nom ou plaque (plaque comparée sans espaces).
 
-## R12 — Exploitation : aucun geste sur le serveur pour ce lot
+## R12 — Exploitation : aucun geste urgent sur le serveur pour ce lot
 
 - Sortie vers swisstopo et l'IGN : permise (pare-feu `default allow outgoing` ; réseau `frontend` de l'application non interne).
-- `deploy/compose.yaml` lit `config/trackers.env` s'il existe (`required: false`) : sans ce fichier, la réception reste coupée. L'étape `files` et le fichier ne sont utiles qu'à l'activation des positions (runbook, « Pour JP »).
+- `deploy/compose.yaml` lit `config/trackers.env` s'il existe (`required: false`) : sans ce fichier, la réception reste coupée. Le fichier n'est utile qu'à l'activation des positions (runbook, « Pour JP ») ; l'étape `files` après la fusion (sans service recréé, à toute heure, sans urgence) installe ce `compose.yaml` et le `deploy/bin/fildeau.py` dont `DEMO_SEEDS` gagne `seed_demo_fleet` (véhicules fictifs de la préproduction) ; amendé le 19.12.2026 (analyse de cohérence).
 - Effacement de la nuit : crochet `purge_expired` de l'app ; passe des notifications : commande existante ; aucun minuteur, aucun code de sortie nouveau (le code 15 réservé reste libre).

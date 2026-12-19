@@ -152,7 +152,7 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 - **Position datée du futur ou de plus de 30 jours** : ignorée, rien n'est gardé.
 - **Positions d'un véhicule retiré du parc** : plus reçues ; celles déjà gardées s'effacent au bout de 30 jours, comme les autres.
 - **Secret retiré du serveur alors que la réception est activée** : la réception est de fait coupée (tout envoi refusé) ; la Direction voit que le secret manque. Dans ce cas comme après une coupure par la Direction, les positions déjà gardées ne sont plus montrées ; elles s'effacent au bout de 30 jours, comme les autres.
-- **Heures de l'entreprise non saisies** : heures de travail par défaut, du lundi au vendredi de 7 h à 19 h, jours fériés exclus.
+- **Heures de l'entreprise non saisies** : heures de travail par défaut, du lundi au vendredi de 7 h à 19 h, jours fériés et fermetures exclus.
 
 ## Requirements *(mandatory)*
 
@@ -196,7 +196,7 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 
 - **FR-023**: Le système DOIT offrir une réception des positions des traceurs de véhicule, dans un format ouvert et documenté, protégée par un secret du fournisseur gardé sur le serveur, hors du dépôt.
 - **FR-024**: La réception DOIT rester coupée (tout envoi refusé, rien n'est gardé) tant que les deux clés ne sont pas réunies : le secret du fournisseur posé sur le serveur, et l'activation par la Direction dans Fildeau. L'activation n'est possible qu'avec le secret posé, et exige la date de l'information écrite des employés et la confirmation du règlement ; la Direction DOIT pouvoir couper la réception à tout moment ; chaque activation et chaque coupure passent au journal (qui, quand, date de l'information).
-- **FR-025**: Une position DOIT être gardée seulement si elle vient d'un traceur connu d'un véhicule du parc, avec le bon secret, mesurée pendant les heures de travail de l'entreprise (plages du matin et de l'après-midi des jours ouverts saisies dans les Paramètres, hors jours fériés ; à défaut d'heures saisies, du lundi au vendredi de 7 h à 19 h) ; sinon elle est refusée ou ignorée, sans rien garder.
+- **FR-025**: Une position DOIT être gardée seulement si elle vient d'un traceur connu d'un véhicule du parc, avec le bon secret, mesurée pendant les heures de travail de l'entreprise (plages du matin et de l'après-midi des jours ouverts saisies dans les Paramètres, hors jours fériés et fermetures de l'entreprise ; à défaut d'heures saisies, du lundi au vendredi de 7 h à 19 h) ; sinon elle est refusée ou ignorée, sans rien garder.
 - **FR-026**: Seule la Direction DOIT voir les positions et le réglage de la réception : sur la carte du jour, la dernière position du jour de chaque véhicule équipé, avec son heure ; aucun autre rôle ne voit de position, ni dans les pages ni dans les réponses du serveur.
 - **FR-027**: Les positions DOIVENT être effacées automatiquement après 30 jours, chaque nuit, avec leur nombre au journal du serveur.
 - **FR-028**: La réception DOIT refuser un envoi trop gros ou trop fréquent d'un même traceur, sans gêner les autres pages de Fildeau.

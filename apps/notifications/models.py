@@ -52,6 +52,10 @@ class Kind(models.TextChoices):
     # Entretiens périodiques (spec 014, D-254) : une ligne par passage de la tâche, pour le bureau.
     MAINTENANCE_DUE = "maintenance_due", "Entretien à planifier"
     MAINTENANCE_FAILED = "maintenance_failed", "Entretien non créé"
+    # Heures (lot F6, research.md R8) : demande de correction vers la Direction, réponse vers la
+    # personne ; jamais urgentes.
+    HOURS_REQUEST = "hours_request", "Demande de correction des heures"
+    HOURS_ANSWER = "hours_answer", "Réponse sur les heures"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -65,6 +69,8 @@ TO_ORDERS = "orders"  # « Bons reçus », pour le bureau
 TO_WORKSITE = "worksite"  # fiche du chantier, si la personne le voit encore (lot F5)
 TO_TO_PLAN = "to_plan"  # la demande d'entretien, sinon « À planifier », pour le bureau
 TO_MAINTENANCE = "maintenance"  # liste des entretiens, pour le bureau
+TO_HOURS_REVIEW = "hours_review"  # demandes de correction des heures, pour la Direction
+TO_MY_HOURS = "my_hours"  # « Mes heures », si la personne intervient encore (lot F6)
 
 
 @dataclass(frozen=True)
@@ -138,6 +144,18 @@ KINDS = {
     # vers l'appareil, le libellé seulement : ni objet, ni lieu (FR-007, FR-018).
     Kind.MAINTENANCE_DUE: KindInfo("{facts}", "Entretien à planifier", TO_TO_PLAN),
     Kind.MAINTENANCE_FAILED: KindInfo("{facts}", "Entretien non créé", TO_MAINTENANCE),
+    # Lot F6 (FR-029) : à la cloche, le prénom et l'initiale de la personne et le jour ; vers
+    # l'appareil, le libellé seulement : ni nom, ni message, ni réponse.
+    Kind.HOURS_REQUEST: KindInfo(
+        "Demande de correction des heures{facts}",
+        "Demande de correction des heures",
+        TO_HOURS_REVIEW,
+    ),
+    Kind.HOURS_ANSWER: KindInfo(
+        "Réponse à votre demande de correction{facts}",
+        "Réponse à votre demande de correction",
+        TO_MY_HOURS,
+    ),
 }
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Heures{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Semaine de tous (lot F6, US2, FR-010), tuile « Heures » de « Employés » : une rangée par personne suivie au style de s1-16 (photo ou initiales, nom, total, état), puis ses sept jours ; la Direction valide une personne, ou toutes d'un geste (FR-012). #}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:list' %}"><span class="visually-hidden">Retour à la liste des employés</span></a>
+    <h1 class="page-title i-clock">Heures</h1>
+  </div>
+  {% include "timesheets/_notices.html" with notices=week.notices %}
+  <ul class="rows rows--links ts-request-link">
+    <li><a class="row-link i-send" href="{% url 'timesheets:requests' %}">Demandes de correction{% if waiting %} <span class="badge ts-waiting">{{ waiting }}<span class="visually-hidden"> en attente</span></span>{% endif %}</a></li>
+  </ul>
+  <section class="card ts-everyone" aria-labelledby="ts-week-title">
+    <div class="week-head ts-week-head">
+      <nav class="week-nav" aria-label="Semaines">
+        <a class="week-step i-chevron-left" href="{% url 'timesheets:week' %}?semaine={{ previous|date:'Y-m-d' }}"><span class="visually-hidden">Semaine précédente</span></a>
+        <h2 id="ts-week-title" class="week-title"><span class="week-title-lead">Semaine du </span>{{ dates }}</h2>
+        <a class="week-step i-chevron-right" href="{% url 'timesheets:week' %}?semaine={{ next|date:'Y-m-d' }}"><span class="visually-hidden">Semaine suivante</span></a>
+      </nav>
+      {% if can_validate and week.to_validate %}
+        <form class="ts-validate-all" method="post" action="{% url 'timesheets:validate_all' %}">
+          {% csrf_token %}
+          <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
+          <button type="submit" class="button i-check">Valider la semaine pour tous ({{ week.to_validate }})</button>
+        </form>
+      {% endif %}
+    </div>
+    {% for refusal in common %}
+      <p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>
+    {% endfor %}
+    {% if rows %}
+      <ul class="ts-people">
+        {% for row, photo_url, refusal in rows %}{% include "timesheets/_row.html" %}{% endfor %}
+      </ul>
+    {% else %}
+      <p class="hint">Personne n'intervient sur le terrain pour le moment.</p>
+    {% endif %}
+  </section>
+{% endblock %}

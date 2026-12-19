@@ -29,7 +29,7 @@
   {% endif %}
   <nav class="staff-tiles" aria-label="Organisation des employés">
     <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}">Planning</a>
-    <a class="staff-tile i-clock" href="{% url 'soon:heures' %}">Heures</a>
+    <a class="staff-tile i-clock" href="{% url 'timesheets:week' %}">Heures</a>
     <a class="staff-tile i-plane" href="{% url 'staff:leave' %}">Congés / Vacances</a>
     <a class="staff-tile i-aid" href="{% url 'planning:absences' %}">Absences</a>
   </nav>

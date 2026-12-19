@@ -7,6 +7,7 @@ une formule ; le CSV s'ouvre dans Excel en français (UTF-8 avec BOM, point-virg
 import csv
 import io
 from datetime import date, datetime
+from decimal import Decimal
 
 import pytest
 from openpyxl import load_workbook
@@ -222,3 +223,48 @@ def test_xlsx_with_no_row_has_its_headers():
 def test_file_name_carries_only_the_day():
     assert spreadsheet.filename("xlsx", date(2026, 12, 14)) == "suivi-2026-12-14.xlsx"
     assert spreadsheet.filename("csv", date(2027, 1, 5)) == "suivi-2027-01-05.csv"
+
+
+# Heures (lot F6, D-269) : titres, largeurs et nombres, les exports existants inchangés ----------
+
+
+def test_defaults_keep_the_existing_exports_identical():
+    plain = spreadsheet.xlsx_bytes(COLUMNS, ROWS)
+    named = spreadsheet.xlsx_bytes(
+        COLUMNS,
+        ROWS,
+        sheet_title=spreadsheet.SHEET_TITLE,
+        title=spreadsheet.DOCUMENT_TITLE,
+        widths=spreadsheet.WIDTHS,
+    )
+    first, second = _sheet(plain), _sheet(named)
+    assert first[0].sheetnames == second[0].sheetnames == ["Suivi"]
+    assert [[c.value for c in row] for row in first[1].iter_rows()] == [
+        [c.value for c in row] for row in second[1].iter_rows()
+    ]
+    assert spreadsheet.csv_bytes(COLUMNS, ROWS) == spreadsheet.csv_bytes(COLUMNS, list(ROWS))
+
+
+def test_a_decimal_is_an_exact_number_shown_with_two_decimals():
+    hours = Decimal(20) / Decimal(60)
+    content = spreadsheet.xlsx_bytes(
+        ("Jour", "Heures"),
+        [(date(2026, 12, 1), Decimal("8.5")), (date(2026, 12, 2), hours)],
+        sheet_title="Heures 2026-12",
+        title="Heures 12.2026",
+        widths=(12, 10),
+    )
+    workbook, sheet = _sheet(content)
+    assert workbook.sheetnames == ["Heures 2026-12"]
+    assert workbook.properties.title == "Heures 12.2026"
+    assert sheet["B2"].value == 8.5 and sheet["B2"].number_format == "0.00"
+    assert sheet["B3"].data_type == "n"
+    assert abs(sheet["B3"].value - 1 / 3) < 1e-12
+    assert sheet.column_dimensions["B"].width == 10
+
+
+def test_a_decimal_has_two_decimals_and_a_point_in_the_csv():
+    assert spreadsheet.cell_text(Decimal(20) / Decimal(60)) == "0.33"
+    assert spreadsheet.csv_text(Decimal("8.5")) == "8.50"
+    content = spreadsheet.csv_bytes(("Heures",), [(Decimal("1.5"),), (Decimal(0),)])
+    assert _csv_rows(content) == [["Heures"], ["1.50"], ["0.00"]]

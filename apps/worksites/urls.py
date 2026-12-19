@@ -38,6 +38,12 @@ urlpatterns = [
     path(f"{EXTRA}/classer/", views_finance.extra_classify, name="extra_classify"),
     path(f"{EXTRA}/retirer/", views_finance.extra_remove, name="extra_remove"),
     path(f"{ONE}/recapitulatif/", views_finance.recap, name="recap"),
+    path(f"{ONE}/acomptes/nouveau/", views_finance.deposit_add, name="deposit_add"),
+    path(
+        f"{ONE}/acomptes/<int:deposit_id>/retirer/",
+        views_finance.deposit_remove,
+        name="deposit_remove",
+    ),
     path(f"{ONE}/documents/ajouter/", views_files.document_add, name="document_add"),
     path(
         f"{ONE}/documents/<int:document_id>/modifier/",

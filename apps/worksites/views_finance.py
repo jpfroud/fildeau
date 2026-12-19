@@ -8,21 +8,25 @@ Le terrain ne reçoit jamais l'état d'un travail, ni dans une page ni dans un m
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django_htmx.http import HttpResponseClientRedirect
 
 from apps.core.policies import access_policy
 
 from . import extras, files, finance, sheets, states
-from .forms import ExtraWorkForm
-from .models import ExtraWork, ExtraWorkState, Worksite
+from .forms import DepositForm, ExtraWorkForm, LabourCostForm
+from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Worksite
 from .views import refused, to_detail, visible_worksite
 from .views_files import _cancelled, _chosen_step, _page, _sent
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
+direction = access_policy("direction")
 FORM = "worksites/extra_form.html"
+DEPOSIT_FORM = "worksites/deposit_form.html"
+FINANCE = "suivi-financier"  # ancre de la carte « Suivi financier » sur la fiche
 
 
 def _work(worksite, work_id) -> ExtraWork:
@@ -120,3 +124,90 @@ def recap(request, number):
         "today": today,
     }
     return render(request, "worksites/recap.html", context)
+
+
+def _to_card(request, worksite):
+    """Retour à la carte « Suivi financier » de la fiche ; par HX-Redirect pour HTMX (D-040)."""
+    response = to_detail(worksite)
+    location = f"{response['Location']}#{FINANCE}"
+    if request.htmx:
+        return HttpResponseClientRedirect(location)
+    response["Location"] = location
+    return response
+
+
+def _deposit_refused(request, worksite) -> bool:
+    """Chantier annulé ou facturé : retour à la fiche avec le message, rien n'est changé."""
+    for refused_state, text in (
+        (worksite.is_cancelled, finance.DEPOSIT_CANCELLED),
+        (worksite.is_invoiced, finance.DEPOSIT_INVOICED),
+    ):
+        if refused_state:
+            messages.error(request, text)
+            return True
+    return False
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def deposit_add(request, number):
+    """Acompte : montant, date (aujourd'hui proposé), référence bexio facultative (FR-012) ;
+    refusé sur un chantier annulé ou facturé. Aucun appel à bexio (lot F13)."""
+    worksite = visible_worksite(request, number)
+    if _deposit_refused(request, worksite):
+        return _to_card(request, worksite)
+    today = timezone.localdate()
+    if request.method != "POST":
+        return _page(request, DEPOSIT_FORM, worksite, DepositForm(today=today))
+    form = DepositForm(request.POST, today=today)
+    if not form.is_valid():
+        return _page(request, DEPOSIT_FORM, worksite, form)
+    data = form.cleaned_data
+    try:
+        finance.add_deposit(
+            worksite,
+            actor=request.user,
+            amount=data["amount"],
+            day=data["day"],
+            reference=data["reference"],
+        )
+    except ValidationError as error:
+        form.add_error(None, error)
+        return _page(request, DEPOSIT_FORM, worksite, form)
+    messages.success(request, f"Acompte de {finance.chf(data['amount'])} enregistré.")
+    return _to_card(request, worksite)
+
+
+@office
+@require_POST
+def deposit_remove(request, number, deposit_id):
+    """Retrait doux d'un acompte (FR-013) : il sort des totaux et reste au journal."""
+    worksite = visible_worksite(request, number)
+    deposit = get_object_or_404(Deposit.objects.filter(worksite=worksite), pk=deposit_id)
+    try:
+        if finance.remove_deposit(deposit, actor=request.user):
+            messages.success(request, f"Acompte de {finance.chf(deposit.amount)} retiré.")
+        else:
+            messages.info(request, finance.DEPOSIT_GONE)
+    except ValidationError as error:
+        refused(request, error)
+    return _to_card(request, worksite)
+
+
+@direction
+@require_http_methods(["GET", "POST"])
+def cost_settings(request):
+    """Onglet « Coût horaire » de Paramètres (FR-017, D-334) : montant actuel, dernier
+    réglage, changements passés ; la Direction seulement (FR-019)."""
+    current = LabourCost.objects.select_related("updated_by").filter(pk=1).first()
+    initial = {"hourly_rate": current.hourly_rate} if current else {}
+    form = LabourCostForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        rate = form.cleaned_data["hourly_rate"]
+        if finance.set_rate(rate, actor=request.user):
+            messages.success(request, f"Coût horaire enregistré : {finance.rate_text(rate)}.")
+        else:
+            messages.info(request, "Le coût horaire n'a pas changé.")
+        return redirect("hourly_cost:settings")
+    context = {"form": form, "cost": current, "changes": finance.rate_changes()}
+    return render(request, "worksites/cost_settings.html", context)

@@ -46,6 +46,7 @@ WORKSITE_FIELDS = {
     "building": "Lieu",
     "quote_reference": "Référence du devis",
     "quote_amount": "Montant du devis",
+    "hours_budget": "Budget d'heures",
     "manager": "Responsable",
     "cover": "Photo du chantier",
 }
@@ -128,7 +129,7 @@ def _set_team(obj, team, *, actor, action: str, object_type: str) -> bool:
 
 def create_worksite(*, actor, name, requester, building, team=(), **details) -> Worksite:
     """Chantier « En préparation », numéroté à l'envoi (FR-002) ; ``details`` : référence et
-    montant du devis, responsable."""
+    montant du devis, budget d'heures (lot F7), responsable."""
     worksite = Worksite.objects.create(
         number=allocate_number(),
         name=name,

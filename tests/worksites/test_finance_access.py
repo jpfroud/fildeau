@@ -200,3 +200,61 @@ def test_a_technician_outside_the_team_gets_nothing_of_a_work(
         reverse("worksites:photo_thumb", args=[site.number, photo.pk]),
     ):
         assert outsider.get(url).status_code == 404, url
+
+
+def _office_addresses(site, deposit, work) -> list[tuple[str, dict]]:
+    """Chaque adresse du bureau et de la Direction du lot, avec un envoi qui changerait tout."""
+    number = site.number
+    today = f"{make.today():%Y-%m-%d}"
+    return [
+        (reverse("worksites:extra_classify", args=[number, work.pk]), {"state": "billable"}),
+        (reverse("worksites:deposit_add", args=[number]), {"amount": "10", "day": today}),
+        (reverse("worksites:deposit_remove", args=[number, deposit.pk]), {}),
+        (reverse("worksites:recap", args=[number]), {}),
+        (reverse("hourly_cost:settings"), {"hourly_rate": "99"}),
+    ]
+
+
+def _state(site) -> tuple:
+    return (
+        list(Deposit.objects.filter(worksite=site).values_list("pk", "removed_at")),
+        list(ExtraWork.objects.filter(worksite=site).order_by("pk").values_list("state")),
+        list(LabourCost.objects.values_list("hourly_rate", flat=True)),
+    )
+
+
+def test_every_office_address_of_the_lot_refuses_the_field(field, site, step, bureau, technicien):
+    """T024 : 403 sur chaque adresse du bureau du lot, en lecture comme en envoi ; rien ne
+    change et la réponse ne dit rien du lot."""
+    finance_data(site, bureau)
+    make.finish(step, bureau)
+    deposit = Deposit.objects.get(worksite=site)
+    work = ExtraWork.objects.filter(worksite=site, state=ExtraWorkState.TO_CLASSIFY).first()
+    before = _state(site)
+    for url, data in _office_addresses(site, deposit, work):
+        for response in (field.get(url), field.post(url, data)):
+            assert response.status_code == 403, url
+            assert_field_safe(response.content.decode(), url)
+    assert _state(site) == before
+
+
+def test_the_office_never_receives_the_profitability_or_the_rate(office, site, step, bureau):
+    """FR-019 : ni la fiche, ni le récapitulatif, ni « À facturer », ni l'accueil ne disent la
+    rentabilité ou le coût horaire au Bureau ; sa page lui répond 403."""
+    finance_data(site, bureau)
+    make.finish(step, bureau)
+    urls = [
+        *(_detail(site, tab) for tab in ("", "etapes", "photos", "plans", "documents")),
+        reverse("worksites:recap", args=[site.number]),
+        reverse("billing:to_invoice"),
+        reverse("home"),
+        reverse("worksites:list"),
+    ]
+    secret = ("Rentabilité", "Coût horaire", "Main-d", *amount_texts(HOURLY_RATE))
+    for url in urls:
+        response = office.get(url)
+        assert response.status_code == 200, url
+        pages.assert_absent(response.content.decode(), secret, url)
+    assert office.get(reverse("hourly_cost:settings")).status_code == 403
+    assert office.post(reverse("hourly_cost:settings"), {"hourly_rate": "1"}).status_code == 403
+    assert list(LabourCost.objects.values_list("hourly_rate", flat=True)) == [HOURLY_RATE]

@@ -7,6 +7,7 @@ déjà choisie : l'enregistrer ne la retire jamais sans le dire.
 """
 
 import re
+from datetime import date
 from decimal import Decimal
 
 from django import forms
@@ -166,13 +167,26 @@ class WorksiteForm(DirectoryChoices, forms.Form):
     quote_reference = forms.CharField(
         label="Référence du devis (bexio)", required=False, max_length=MAX_REFERENCE
     )
-    quote_amount = forms.DecimalField(
+    # Saisie suisse (lot F7, research.md R2 et R4) : vide, « 0 », « 48763.20 » et « 48763 »
+    # admis comme avant, « 12'500.50 » aussi ; le montant réaffiché se relit tel quel.
+    quote_amount = AmountField(
         label="Montant du devis (CHF)",
         required=False,
-        min_value=0,
-        max_digits=12,
-        decimal_places=2,
-        error_messages={"min_value": "Le montant du devis ne peut pas être négatif."},
+        min_value=Decimal("0"),
+        error_messages={"negative": "Le montant du devis ne peut pas être négatif."},
+    )
+    hours_budget = forms.IntegerField(
+        label="Budget d'heures (facultatif)",
+        required=False,
+        min_value=1,
+        max_value=99999,
+        help_text="En heures entières. La carte « Suivi financier » le compare aux heures du "
+        "chantier.",
+        error_messages={
+            "invalid": "Écrivez un nombre d'heures entier, par exemple 80.",
+            "min_value": "Le budget d'heures est d'au moins 1 heure.",
+            "max_value": "Le budget d'heures ne dépasse pas 99 999 heures.",
+        },
     )
     manager = PersonField(
         label="Responsable (facultatif)",
@@ -219,6 +233,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
             "building_id": worksite.building_id,
             "quote_reference": worksite.quote_reference,
             "quote_amount": worksite.quote_amount,
+            "hours_budget": worksite.hours_budget,
             "manager": worksite.manager_id,
             "team": [person.pk for person in worksite.team.all()],
             "cover": worksite.cover_id,
@@ -444,6 +459,53 @@ class ExtraWorkForm(PhotosMixin, forms.Form):
         cleaned = super().clean()
         self._clean_photos(cleaned)
         return cleaned
+
+
+class LabourCostForm(forms.Form):
+    """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0,01 à CHF 999,99 de l'heure, le
+    même pour tous les intervenants ; réglé par la Direction."""
+
+    hourly_rate = AmountField(
+        label="Coût horaire moyen (CHF de l'heure)",
+        max_value=Decimal("999.99"),
+        help_text="Salaire et charges d'une heure de travail, en moyenne. Par exemple 65.00.",
+        error_messages={"max_value": "Le coût horaire ne dépasse pas CHF 999,99 de l'heure."},
+    )
+
+
+FIRST_DEPOSIT_DAY = date(2000, 1, 1)
+
+
+class DepositForm(forms.Form):
+    """Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse, date
+    (aujourd'hui proposé, ni après aujourd'hui ni avant 2000), référence bexio facultative."""
+
+    amount = AmountField(label="Montant (CHF)")
+    day = forms.DateField(
+        label="Date",
+        widget=DATE_INPUT,
+        error_messages={"required": "Indiquez la date de l'acompte.", "invalid": "Date invalide."},
+    )
+    # Espaces de bord retirés par le champ lui-même (data-model.md).
+    reference = forms.CharField(
+        label="Référence bexio (facultative)",
+        required=False,
+        max_length=MAX_REFERENCE,
+        help_text="Par exemple le numéro de la facture d'acompte dans bexio.",
+    )
+
+    def __init__(self, *args, today: date, **kwargs):
+        kwargs.setdefault("initial", {"day": today})
+        super().__init__(*args, **kwargs)
+        self.today = today
+
+    def clean_day(self) -> date:
+        day = self.cleaned_data["day"]
+        if day > self.today:
+            raise ValidationError("La date d'un acompte ne peut pas être après aujourd'hui.")
+        if day < FIRST_DEPOSIT_DAY:
+            raise ValidationError("La date d'un acompte ne peut pas être avant le 01.01.2000.")
+        return day
 
 
 class DocumentForm(forms.Form):

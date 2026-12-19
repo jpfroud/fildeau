@@ -3894,6 +3894,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-recap-back { margin: 0 0 0.5rem; }
 .fin-recap-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .fin-recap-card { margin: 0 0 1rem; }
+/* Titre en flex (icône) : un nom fait d'un seul mot très long se coupe au lieu de faire défiler la page à 320 px, comme le titre de la fiche (.ws-card-text h2). */
+.fin-recap-card h2.card-title { overflow-wrap: anywhere; }
 .fin-recap-card--warn { border-color: rgba(255, 191, 71, 0.55); }
 .fin-recap-ref { margin-left: 0.4rem; overflow-wrap: anywhere; }
 .fin-works { list-style: none; display: grid; gap: 0.6rem; margin: 0; padding: 0; }
@@ -3913,6 +3915,58 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-excess dt, .fin-excess dd { color: #ffbf47; }
 .fin-excess dt::before { width: 1rem; height: 1rem; margin-right: 0.3rem; background-color: currentColor; vertical-align: -0.15rem; }
 .fin-recap-date { margin-top: 0.5rem; }
+
+/* Carte « Suivi financier » du panneau du bureau (lot F7, FR-014 à FR-018) : devis, acomptes,
+   reste, nombres de travaux, budget d'heures ; rentabilité à la Direction seulement. Un état ne
+   se lit jamais à la couleur seule : mots et icône l'accompagnent. */
+.fin-card { margin: 1rem 0; padding-top: 0.75rem; border-top: 1px solid var(--edge); }
+.fin-card > .ws-sub { margin-top: 0; }
+.fin-sub { margin: 1rem 0 0.45rem; font-size: 0.95rem; color: var(--label); }
+.fin-quote { border-top: 0; padding-top: 0; margin-bottom: 0.25rem; }
+.fin-quote dd { font-weight: 700; }
+.fin-add { margin: 0 0 0.75rem; }
+.fin-extra-more { margin: 0.6rem 0 0; color: #ffd479; overflow-wrap: anywhere; }
+.fin-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0 0 0.4rem; padding: 0; }
+.fin-counts li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.fin-count { font-weight: 700; font-variant-numeric: tabular-nums; }
+.fin-budget-use { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; margin: 0 0 0.4rem; }
+.fin-budget-percent { font-weight: 700; font-variant-numeric: tabular-nums; }
+.fin-budget-bar {
+  display: block;
+  width: 100%;
+  height: 0.7rem;
+  -webkit-appearance: none;
+  appearance: none;
+  overflow: hidden;
+  color: #8ef03a;
+  background: #26343e;
+  border: 0;
+  border-radius: 999px;
+}
+.fin-budget-bar::-webkit-progress-bar { background: #26343e; border-radius: 999px; }
+.fin-budget-bar::-webkit-progress-value { background: linear-gradient(180deg, #b0ff48, #5fd11c); border-radius: 999px; }
+.fin-budget-bar::-moz-progress-bar { background: linear-gradient(180deg, #b0ff48, #5fd11c); border-radius: 999px; }
+.fin-budget--over .fin-budget-bar { color: #ff5a5a; }
+.fin-budget--over .fin-budget-bar::-webkit-progress-value { background: linear-gradient(180deg, #ff7a7a, #d81f2a); }
+.fin-budget--over .fin-budget-bar::-moz-progress-bar { background: linear-gradient(180deg, #ff7a7a, #d81f2a); }
+.fin-over, .fin-loss { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--danger-text); font-weight: 700; }
+.fin-over { margin: 0.45rem 0 0; }
+.fin-over::before, .fin-loss::before { width: 1rem; height: 1rem; background-color: #ff4b4b; }
+.fin-profit { margin-top: 1rem; padding: 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--edge-strong); border-radius: var(--radius-sm); }
+.fin-profit > .fin-sub { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.fin-profit > .fin-sub::before { width: 1rem; height: 1rem; background-color: currentColor; }
+.fin-profit--loss { border-color: rgba(255, 75, 75, 0.6); }
+.fin-direction { padding: 0.05rem 0.45rem; border: 1px solid var(--edge-strong); border-radius: 999px; color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.fin-profit .fin-balance { border-top: 0; padding-top: 0; }
+.fin-profit .hint { margin: 0.5rem 0 0; }
+.fin-share { white-space: nowrap; }
+.fin-missing { margin: 0 0 0.4rem; color: var(--amber-text); overflow-wrap: anywhere; }
+.fin-rate-link { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
+.fin-rate-link::before { width: 1rem; height: 1rem; background-color: currentColor; }
+/* Onglet « Coût horaire » de Paramètres (FR-017). */
+.fin-cost-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0; }
+.fin-cost-now strong { font-size: 1.3rem; color: var(--green-text); }
+.fin-cost-changes { margin-top: 1rem; }
 @media print {
   .fin-print, .fin-recap-back { display: none; }
   .fin-recap-card { break-inside: avoid-page; border: 1px solid #9aa3ad; box-shadow: none; }

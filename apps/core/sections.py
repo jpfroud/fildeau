@@ -68,6 +68,7 @@ TABS = {
         Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
         Tab("intake:mailbox", "Bons régie"),
         Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
+        Tab("hourly_cost:settings", "Coût horaire"),  # F7 (D-334) : rentabilité des chantiers
     ),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
@@ -113,6 +114,8 @@ EXACT = {
     "notifications:devices": "profile",
     "notifications:settings": "settings",
     "notifications:dispatch": "interventions",
+    # Lot F7 (spec 020) : le coût horaire moyen, onglet de Paramètres (Direction).
+    "hourly_cost:settings": "settings",
     "notifications:card": "home",
     # Lot F6 (spec 015) : « Mes heures » et ses gestes sont dans « Profil » ; les pages des
     # heures du bureau sont dans « Employés » (PREFIXES).

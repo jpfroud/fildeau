@@ -18,8 +18,8 @@ from django.utils import timezone
 from apps.core.models import AuditEntry
 
 from . import extras as extra_works
+from . import finance, states
 from . import hours as site_hours
-from . import states
 from .access import can_act_on_step, can_remove
 from .forms import team_names
 from .models import (
@@ -303,6 +303,8 @@ class OfficePanel:
     is_invoiced: bool = False
     # Total des heures jusqu'à maintenant (lot F6, D-264), par l'app des heures ; None sans elle.
     hours: site_hours.WorksiteHours | None = None
+    # Carte « Suivi financier » (lot F7) ; sa rentabilité n'existe que pour la Direction.
+    finance: finance.FinanceCard | None = None
 
 
 @dataclass
@@ -338,6 +340,7 @@ FIELD_NAMES = {
     "building": "lieu",
     "quote_reference": "référence du devis",
     "quote_amount": "montant du devis",
+    "hours_budget": "budget d'heures",
     "manager": "responsable",
     "cover": "photo du chantier",
     "team": "équipe",
@@ -443,8 +446,12 @@ def _when(at, who) -> str:
 
 
 def office_panel(
-    worksite: Worksite, steps: dict, *, finished: bool, works: dict | None = None
+    worksite: Worksite, steps: dict, *, finished: bool, works=(), direction: bool = False
 ) -> OfficePanel:
+    """Panneau du bureau ; ``works`` : tous les travaux supplémentaires du chantier, retirés
+    compris (l'historique les nomme, la carte compte ceux qui restent)."""
+    names = {work.pk: extra_works.excerpt(work.text) for work in works}
+    hours = site_hours.of(worksite, timezone.now())
     return OfficePanel(
         client=worksite.requester.name,
         client_phone=worksite.requester.phone,
@@ -455,11 +462,14 @@ def office_panel(
         invoice_reference=worksite.invoice_reference,
         invoiced=_when(worksite.invoiced_at, worksite.invoiced_by),
         cancelled=_when(worksite.cancelled_at, worksite.cancelled_by),
-        history=history(worksite, steps, works),
+        history=history(worksite, steps, names),
         finished=finished,
         is_cancelled=worksite.is_cancelled,
         is_invoiced=worksite.is_invoiced,
-        hours=site_hours.of(worksite, timezone.now()),
+        hours=hours,
+        finance=finance.card(
+            worksite, works=works, hours=hours, finished=finished, direction=direction
+        ),
     )
 
 
@@ -611,7 +621,8 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             worksite,
             by_pk,
             finished=summary.state in (states.FINISHED, states.INVOICED),
-            works={work.pk: extra_works.excerpt(work.text) for work in works},
+            works=works,
+            direction=user.allows("direction"),
         )
         if office
         else None,

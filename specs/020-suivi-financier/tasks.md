@@ -169,7 +169,7 @@
 **Goal**: ajouter et retirer des acomptes ; la carte « Suivi financier » avec le devis, les acomptes et le reste à facturer.
 **Independent Test**: spec §US4 (devis CHF 12 000,00 ; acomptes de CHF 3 000,00 et CHF 2 500,00 : total CHF 5 500,00, reste CHF 6 500,00 ; un acompte retiré sort des totaux et reste au journal).
 
-- [ ] T021 [US4] Acomptes : `finance.add_deposit` et `finance.remove_deposit` (verrou du chantier, puis son état lu). Tests d'abord dans `tests/worksites/test_deposits.py`.
+- [X] T021 [US4] Acomptes : `finance.add_deposit` et `finance.remove_deposit` (verrou du chantier, puis son état lu). Tests d'abord dans `tests/worksites/test_deposits.py`.
   - `DepositForm` dans `apps/worksites/forms.py` :
     - data-model.md `Deposit.amount` par `AmountField` ;
     - data-model.md `Deposit.date` : aujourd'hui (Zurich) proposé ;
@@ -184,7 +184,7 @@
     - acompte pendant la saisie de la référence de facture ;
     - date future ou avant 2000 refusée ;
     - formes du quickstart refusées (« 0 », « -5 », « 12.345 », « 1.000,50 »).
-- [ ] T022 [US4] Carte « Suivi financier », construite par `finance.card` et passée par `sheets.office_panel`, rendue par `apps/worksites/templates/worksites/_finance_card.html` dans `_office_panel.html`, après « Heures jusqu'à maintenant ». Tests dans `tests/worksites/test_finance_views.py`, qui épinglent l'écriture exacte (« CHF 12 000,00 ») et chaque cas.
+- [X] T022 [US4] Carte « Suivi financier », construite par `finance.card` et passée par `sheets.office_panel`, rendue par `apps/worksites/templates/worksites/_finance_card.html` dans `_office_panel.html`, après « Heures jusqu'à maintenant ». Tests dans `tests/worksites/test_finance_views.py`, qui épinglent l'écriture exacte (« CHF 12 000,00 ») et chaque cas.
   - Contenu :
     - devis ;
     - acomptes : liste, total, « Ajouter un acompte », « Retirer » ;
@@ -194,23 +194,23 @@
     - lien « Récapitulatif » pour un chantier terminé ou facturé.
   - Chaque montant s'écrit « CHF » suivi de `floatformat:"2g"` (research.md R4 ; tâche T4 de la revue).
   - Nombre de requêtes de la fiche épinglé avec 50 travaux et 20 acomptes, au bureau et au terrain (plan, « Testing »).
-- [ ] T023 [US4] Montant du devis par `AmountField` dans `WorksiteForm`, avec le contrat de non-régression (research.md R2 et R4 ; tâche T3 de la revue). Tests dans `tests/worksites/test_office_gestures.py` :
+- [X] T023 [US4] Montant du devis par `AmountField` dans `WorksiteForm`, avec le contrat de non-régression (research.md R2 et R4 ; tâche T3 de la revue). Tests dans `tests/worksites/test_office_gestures.py` :
   - vide, « 0 », « 48763.20 » et « 48763 » admis comme avant ;
   - « 12'500.50 » admis ;
   - « -1 » refusé avec « Le montant du devis ne peut pas être négatif. » ;
   - le montant réaffiché se relit sans erreur ;
   - journal du champ inchangé.
-- [ ] T024 [US4] Adresses des acomptes ajoutées aux refus du terrain dans `tests/worksites/test_finance_access.py` : 403 sur chaque adresse du bureau du lot, rien n'est changé.
+- [X] T024 [US4] Adresses des acomptes ajoutées aux refus du terrain dans `tests/worksites/test_finance_access.py` : 403 sur chaque adresse du bureau du lot, rien n'est changé.
 
 ## Phase 7: User Story 5 - Budget d'heures facultatif (P2)
 
 **Goal**: le budget sur la fiche, comparé aux heures du chantier dans la carte.
 **Independent Test**: spec §US5 (80 h et 96 h 30 : « 96 h 30 sur 80 h », « Dépassé de 16 h 30 » ; sans budget, aucune ligne).
 
-- [ ] T025 [US5] data-model.md `Worksite.hours_budget` : champ « Budget d'heures (facultatif) » de `WorksiteForm`, saisi, changé et effacé par le bureau. Gabarit `apps/worksites/templates/worksites/form.html`.
+- [X] T025 [US5] data-model.md `Worksite.hours_budget` : champ « Budget d'heures (facultatif) » de `WorksiteForm`, saisi, changé et effacé par le bureau. Gabarit `apps/worksites/templates/worksites/form.html`.
   - Suivi au journal par `services.update_worksite` (`WORKSITE_FIELDS`), avec son nom dans `sheets.FIELD_NAMES`.
   - Tests dans `tests/worksites/test_office_gestures.py` : bornes, nombre entier, effacement, journal.
-- [ ] T026 [US5] Ligne du budget dans la carte (`finance.card`, `_finance_card.html`). Tests dans `tests/worksites/test_finance_views.py` :
+- [X] T026 [US5] Ligne du budget dans la carte (`finance.card`, `_finance_card.html`). Tests dans `tests/worksites/test_finance_views.py` :
   - heures du chantier, budget, part consommée ;
   - au-delà, le dépassement en mots, avec une icône et une couleur ; écart écrit par `duration_label` ;
   - sans budget, aucune ligne ;
@@ -221,7 +221,7 @@
 **Goal**: le coût horaire dans Paramètres, la rentabilité dans la carte, pour la Direction seulement.
 **Independent Test**: spec §US6 (devis CHF 12 000,00, 96 h 30, CHF 65,00 de l'heure : CHF 6 272,50, CHF 5 727,50, 47,7 % ; le Bureau et le technicien n'en voient rien).
 
-- [ ] T027 [US6] Coût horaire (data-model.md `LabourCost.hourly_rate` par `AmountField`). Tests d'abord dans `tests/worksites/test_labour_cost.py` et `tests/test_boundaries.py`.
+- [X] T027 [US6] Coût horaire (data-model.md `LabourCost.hourly_rate` par `AmountField`). Tests d'abord dans `tests/worksites/test_labour_cost.py` et `tests/test_boundaries.py`.
   - Lecture : `finance.current_rate`, par `filter(pk=1).first()`.
   - Réglage : `finance.set_rate`. Le premier réglage passe par `get_or_create(pk=1, defaults=…)`, les suivants par `select_for_update().get(pk=1)` avant de lire l'ancien montant. Le journal `labour_cost.update` (ancien et nouveau montant) n'a une ligne que si le montant change, le premier réglage compris, avec un ancien montant vide (tâche T5 de la revue).
   - `LabourCostForm`.
@@ -234,7 +234,7 @@
     - même montant : aucune ligne au journal ;
     - le Bureau et le technicien reçoivent 403, sans onglet ni lien ;
     - l'historique d'un chantier ne montre jamais le coût horaire.
-- [ ] T028 [US6] Rentabilité dans la carte, calculée seulement si `user.allows("direction")` ; sinon la carte reçoit `profit=None` et aucun coût horaire.
+- [X] T028 [US6] Rentabilité dans la carte, calculée seulement si `user.allows("direction")` ; sinon la carte reçoit `profit=None` et aucun coût horaire.
   - Contenu : détail (devis, heures, main-d'œuvre) ; part du devis ; « Perte de CHF … » en mots et en couleur ; mention des semaines pas encore validées ; ce qui manque, avec un lien vers « Coût horaire » ; « Heures pas disponibles » sans chiffre.
   - Tests dans `tests/worksites/test_finance_views.py` : SC-001 exact.
   - Tests dans `tests/worksites/test_finance_access.py` : contexte et texte du Bureau sans rentabilité ni coût horaire.

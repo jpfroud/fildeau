@@ -4,6 +4,7 @@ changer. Comptes et données fictifs."""
 
 import re
 from datetime import timedelta
+from decimal import Decimal
 from html import escape
 
 import pytest
@@ -179,6 +180,79 @@ def test_sheet_edit_page_is_prefilled_and_says_when_nothing_changed(office, bure
     assert response.status_code == 200
     assert Worksite.objects.get(pk=site.pk).name == "Villa des Essais"
     assert not AuditEntry.objects.filter(action="worksite.update").exists()
+
+
+def _sheet_data(site, **changes) -> dict:
+    return {
+        "name": site.name,
+        "requester_id": site.requester_id,
+        "building_id": site.building_id,
+        "quote_reference": make.QUOTE_REFERENCE,
+        **changes,
+    }
+
+
+@pytest.mark.parametrize(
+    ("text", "stored"),
+    [
+        ("", None),
+        ("0", Decimal("0.00")),
+        ("48763.20", Decimal("48763.20")),
+        ("48763", Decimal("48763.00")),
+        ("12'500.50", Decimal("12500.50")),
+        ("12 500,50", Decimal("12500.50")),
+    ],
+)
+def test_the_quote_amount_reads_as_before_and_the_swiss_way(office, bureau, text, stored):
+    """Lot F7 (research.md R2 et R4, tâche T3 de la revue) : contrat de non-régression du
+    montant du devis passé en saisie suisse."""
+    site = make.worksite(bureau, quote_amount=None)
+    url = reverse("worksites:edit", args=[site.number])
+    response = office.post(url, _sheet_data(site, quote_amount=text))
+    assert response.status_code == 302, text
+    assert Worksite.objects.get(pk=site.pk).quote_amount == stored
+
+
+def test_a_negative_quote_is_refused_and_the_redisplayed_amount_reads_back(office, bureau):
+    site = make.worksite(bureau)
+    url = reverse("worksites:edit", args=[site.number])
+    page = office.post(url, _sheet_data(site, quote_amount="-1")).content.decode()
+    assert escape("Le montant du devis ne peut pas être négatif.") in page
+    assert Worksite.objects.get(pk=site.pk).quote_amount == make.QUOTE_AMOUNT
+    page = office.get(url).content.decode()
+    assert 'value="48763.20"' in page and 'inputmode="decimal"' in page
+    response = office.post(url, _sheet_data(site, quote_amount="48763.20"), follow=True)
+    assert _said(response, "Aucun changement.")  # réaffiché, il se relit tel quel
+    office.post(url, _sheet_data(site, quote_amount="50'000"))
+    entry = AuditEntry.objects.get(action="worksite.update", field="quote_amount")
+    assert (entry.old_value, entry.new_value) == ("48763.20", "50000")  # journal inchangé
+
+
+def test_the_hours_budget_is_saved_changed_and_cleared(office, bureau):
+    """Lot F7 (FR-015, D-333, tâche T025) : bornes, nombre entier, effacement, journal."""
+    site = make.worksite(bureau)
+    url = reverse("worksites:edit", args=[site.number])
+    data = _sheet_data(site, quote_amount="48763.20")
+    for sent, expected in (("80", 80), ("99999", 99999), ("", None)):
+        response = office.post(url, {**data, "hours_budget": sent})
+        assert response.status_code == 302, sent
+        assert Worksite.objects.get(pk=site.pk).hours_budget == expected
+    for sent, message in (
+        ("0", "Le budget d'heures est d'au moins 1 heure."),
+        ("100000", "Le budget d'heures ne dépasse pas 99 999 heures."),
+        ("12.5", "Écrivez un nombre d'heures entier, par exemple 80."),
+    ):
+        page = office.post(url, {**data, "hours_budget": sent}).content.decode()
+        assert escape(message) in page, sent
+    assert Worksite.objects.get(pk=site.pk).hours_budget is None
+    entries = AuditEntry.objects.filter(action="worksite.update", field="hours_budget")
+    assert sorted((e.old_value, e.new_value) for e in entries) == [
+        ("", "80"),
+        ("80", "99999"),
+        ("99999", ""),
+    ]
+    page = office.get(_detail(site)).content.decode()
+    assert "budget d&#x27;heures : — → 80" in page
 
 
 def test_a_photo_removed_meanwhile_is_not_chosen_as_the_cover(bureau):

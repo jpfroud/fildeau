@@ -2835,6 +2835,10 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .field-menu a[href$="/photos/"] { --icon: var(--i-camera); }
 .field-menu a[href$="/compte-rendu/"] { --icon: var(--i-pen); }
 .field-menu a[href$="/fin/"] { --icon: var(--i-check-circle); }
+/* Plus petits téléphones (lot F9) : « d'intervention », en troisième colonne depuis la tuile du
+   dépôt (D-298), débordait de l'écran à 320 px ; le mot se coupe dans sa tuile (après la règle
+   des tuiles, pour l'emporter sur sa marge). */
+@media (max-width: 22rem) { .field-menu .button { padding-inline: 0.15rem; overflow-wrap: anywhere; } }
 
 details.remove summary {
   display: inline-flex;
@@ -3080,6 +3084,11 @@ a.mini-tile:hover { border-color: rgba(34, 211, 245, 0.5); }
   box-shadow: inset 0 1px 0 var(--sheen), 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 .quick-link::before { width: 1.7rem; height: 1.7rem; background-color: var(--cyan); }
+/* Plus petits téléphones (lot F9) : « Géolocalisation », en quatrième colonne depuis la tuile du
+   dépôt, débordait de l'écran à 320 px ; le nom se coupe dans sa tuile, un peu plus petit. */
+@media (max-width: 22rem) {
+  .quick-link { padding-inline: 0.1rem; font-size: 0.7rem; overflow-wrap: anywhere; }
+}
 .quick-link:hover { border-color: rgba(34, 211, 245, 0.5); }
 .quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: #e3303a; border-radius: 999px; }
 @media (min-width: 40rem) {

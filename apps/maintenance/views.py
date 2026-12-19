@@ -166,6 +166,8 @@ def _preview_context(values, rule=None) -> dict | None:
     return {
         "rhythm": schedule.describe(values["every"], values["unit"]),
         "steps": schedule.upcoming(rhythm, since, served),
+        # Jour de création déjà arrivé : la demande vient au passage suivant (spec, cas limites).
+        "today": timezone.localdate(),
     }
 
 
@@ -199,6 +201,7 @@ def detail(request, pk):
         "rule": rule,
         "row": row,
         "steps": steps,
+        "today": today,
         "occurrences": occurrences[:REQUESTS_SHOWN],
         "more_occurrences": len(occurrences) > REQUESTS_SHOWN,
         "workers": rule.usual_workers.order_by("last_name", "first_name", "username"),

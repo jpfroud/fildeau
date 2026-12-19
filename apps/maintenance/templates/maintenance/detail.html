@@ -27,7 +27,7 @@
     {% if rule.state == "active" %}
       {% if steps %}
         <ol class="rule-steps">
-          {% for step in steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong> · demande prévue le {{ step.created|date:"d.m.Y" }}</li>{% endfor %}
+          {% for step in steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong> · {% if step.created <= today %}demande au plus tard demain matin{% else %}demande prévue le {{ step.created|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
         </ol>
       {% else %}
         <p>Terminé : plus aucune échéance{% if rule.ends_on %} après le {{ rule.ends_on|date:"d.m.Y" }}{% endif %}.</p>

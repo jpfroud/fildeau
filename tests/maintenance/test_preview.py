@@ -20,6 +20,25 @@ def test_the_preview_shows_the_rhythm_and_three_dates(login_client, bureau, toda
     assert "29.02.2028" in page and "31.08.2028" in page
 
 
+# Regression: ISSUE-001 — jour de création déjà arrivé affiché « demande prévue le » (date passée)
+# Found by /qa on 2026-12-19
+# Report: .local/qa-f14/run-20261219T084209Z/qa-report-localhost-8799-2026-12-19.md
+def test_a_creation_day_already_come_says_tomorrow_morning(login_client, bureau, today):
+    """Jour de création passé ou du jour : la demande vient au passage suivant du serveur
+    (spec, cas limites), jamais « prévue » à une date déjà passée."""
+    office = login_client(bureau)
+    url = reverse("maintenance:preview")
+    past = office.get(url, {**FIVE, "next_due": "2027-07-20"}).content.decode()
+    assert "Échéance le <strong>20.07.2027</strong> · demande au plus tard demain matin" in past
+    assert "prévue le 20.06.2027" not in past
+    # L'échéance suivante garde son jour : 20.01.2028 moins 30 jours.
+    assert "Échéance le <strong>20.01.2028</strong> · demande prévue le 21.12.2027" in past
+    this_day = office.get(url, {**FIVE, "next_due": "2027-07-31"}).content.decode()
+    assert "Échéance le <strong>31.07.2027</strong> · demande au plus tard demain matin" in this_day
+    tomorrow = office.get(url, {**FIVE, "next_due": "2027-08-01"}).content.decode()
+    assert "Échéance le <strong>01.08.2027</strong> · demande prévue le 02.07.2027" in tomorrow
+
+
 def test_incomplete_or_wrong_values_give_a_plain_hint(login_client, bureau, today):
     office = login_client(bureau)
     for values in ({}, {**FIVE, "every": "0"}, {**FIVE, "next_due": "demain"}):

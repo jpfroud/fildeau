@@ -66,6 +66,21 @@ def test_the_office_saves_a_rule_from_the_location_page(login_client, bureau, pl
     assert "Entretien enregistré" in detail  # journal
 
 
+# Regression: ISSUE-001 — jour de création déjà arrivé affiché « demande prévue le » (date passée)
+# Found by /qa on 2026-12-19
+# Report: .local/qa-f14/run-20261219T084209Z/qa-report-localhost-8799-2026-12-19.md
+def test_the_detail_says_tomorrow_morning_for_a_creation_day_already_come(
+    login_client, bureau, today
+):
+    """Entretien enregistré dix-neuf jours avant son échéance : la demande vient au passage
+    suivant du serveur (spec, cas limites), la fiche ne montre pas une date passée."""
+    rule = factories.maintenance_rule(bureau, first_due=D(2027, 7, 20), counts_from=today)
+    url = reverse("maintenance:detail", args=[rule.pk])
+    detail = login_client(bureau).get(url).content.decode()
+    assert "Échéance le <strong>20.07.2027</strong> · demande au plus tard demain matin" in detail
+    assert "prévue le 20.06.2027" not in detail
+
+
 def test_without_a_place_the_page_asks_for_one(login_client, bureau, place, today):
     office = login_client(bureau)
     page = office.get(reverse("maintenance:create")).content.decode()

@@ -136,6 +136,18 @@ def test_ordinary_words_are_not_money(text):
     assert not services.has_money(text)
 
 
+def test_long_runs_of_spaces_keep_the_same_answer():
+    """Alerte CodeQL py/polynomial-redos (PR 56) : une longue suite d'espaces entre le nombre et
+    la monnaie, ou après « Fr », donne la même réponse qu'une seule espace."""
+    spaces = " " * 50_000
+    assert services.has_money(f"Joint 12{spaces}fr")
+    assert services.has_money(f"Fr{spaces}12 joints")
+    assert services.has_money(f"20{spaces}.{spaces}–")
+    assert not services.has_money(f"Joint 12{spaces}")
+    assert not services.has_money(f"Frein{spaces}12 mm")
+    assert not services.has_money(spaces)
+
+
 def test_money_is_refused_in_every_text_read_by_the_field(bureau):
     family = services.create_family(actor=bureau, name="Raccords")
     assert refused(services.create_family, actor=bureau, name="Prix bas") == {

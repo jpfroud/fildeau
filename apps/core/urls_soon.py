@@ -11,7 +11,6 @@ app_name = "soon"
 
 urlpatterns = [
     path("chantiers/", views.coming_soon, {"slug": "chantiers"}, name="chantiers"),
-    path("discussions/", views.coming_soon, {"slug": "discussions"}, name="discussions"),
     path("heures/", views.coming_soon_office, {"slug": "heures"}, name="heures"),
     path(
         "geolocalisation/",

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Nouveau groupe{% endblock %}
+{% block content %}
+  {# « Nouveau groupe » (FR-001) : nom et membres (comptes actifs, par rôle) ; l'auteur en fait partie ; chaque membre choisi est prévenu (« Ajout à un groupe »). #}
+  <div class="page-head">
+    <a class="back" href="{% url 'chat:groups' %}"><span class="visually-hidden">Retour aux groupes</span></a>
+    <h1 class="page-title i-chat">Nouveau groupe</h1>
+  </div>
+  <form method="post" class="card chat-form" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <div class="actions"><button type="submit" class="button i-plus">Créer le groupe</button></div>
+  </form>
+{% endblock %}

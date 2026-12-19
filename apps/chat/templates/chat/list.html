@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Groupes de discussion{% endblock %}
+{% block content %}
+  {# Liste des groupes (spec 012, FR-006) : rangées comme la liste des employés (s1-16) au bureau, cartes au téléphone (C2) ; du plus récemment actif au plus ancien ; « Groupes archivés » repliés. #}
+  <h1 class="page-title i-chat">Groupes de discussion</h1>
+  {% if user.is_office %}
+    <div class="chat-bar">
+      <a class="button i-plus" href="{% url 'chat:create' %}">Nouveau groupe</a>
+      {% if user.role == "direction" %}<a class="button secondary i-list" href="{% url 'chat:all' %}">Tous les groupes</a>{% endif %}
+    </div>
+  {% endif %}
+  {% if active %}
+    <ul class="chat-list">
+      {% for row in active %}{% include "chat/_group_row.html" %}{% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">{% if user.is_office %}Aucun groupe pour l'instant. Créez-en un avec « Nouveau groupe » : les personnes choisies seront prévenues.{% else %}Vous ne faites partie d'aucun groupe pour l'instant. Le bureau vous ajoutera aux groupes de vos chantiers.{% endif %}</p>
+  {% endif %}
+  {% if archived %}
+    <details class="chat-archived">
+      <summary>Groupes archivés ({{ archived|length }})</summary>
+      <p class="hint">Lecture seule : on ne peut plus y écrire.</p>
+      <ul class="chat-list">
+        {% for row in archived %}{% include "chat/_group_row.html" %}{% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+{% endblock %}

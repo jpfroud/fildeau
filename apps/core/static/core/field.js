@@ -116,8 +116,13 @@
     return (dot > 0 ? name.slice(0, dot) : name || "photo") + ".jpg";
   }
 
-  /* La photo réduite, ou l'originale si le navigateur ne sait pas la lire ou la réduire. */
+  /* La photo réduite, ou l'originale si le navigateur ne sait pas la lire ou la réduire. Un
+     document qui n'est pas une image (un PDF joint à un message, spec 012) part tel quel, sans
+     essai de lecture ; un fichier sans type est essayé comme avant. */
   function reduced(file) {
+    if (file.type && file.type.indexOf("image/") !== 0) {
+      return Promise.resolve(file);
+    }
     var canvas = document.createElement("canvas");
     if (!canvas.getContext || !canvas.toBlob || typeof File !== "function") {
       return Promise.resolve(file);

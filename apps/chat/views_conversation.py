@@ -1,0 +1,284 @@
+"""Conversation d'un groupe (contracts/routes.md, §Conversation et §Fichiers ; FR-007 à FR-019).
+
+Chaque adresse d'un groupe répond 403 à qui n'en est pas membre, Direction comprise, et 404
+pour un groupe inconnu (``access.membership_or_403``). Le rafraîchissement, la présence et les
+vignettes des photos sont des requêtes passives : elles ne prolongent jamais la session (R17 de
+F2).
+"""
+
+import uuid
+
+from django.contrib import messages
+from django.core.cache import caches
+from django.core.exceptions import ValidationError
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.views.decorators.http import require_GET, require_POST
+
+from apps.accounts import sessions
+from apps.core.policies import access_policy
+from apps.interventions import photos
+
+from . import display, services
+from .access import can_manage, membership_or_403
+from .forms import MessageForm
+from .models import Membership, Message, MessageFile
+
+authenticated = access_policy("authenticated")
+
+
+def _number(value) -> int | None:
+    try:
+        number = int(value)
+    except TypeError, ValueError:
+        return None
+    return number if number >= 0 else None
+
+
+def _people(group) -> list:
+    """Membres du groupe : leurs initiales restent distinctes d'une page à l'autre."""
+    return [m.user for m in Membership.objects.filter(group=group).select_related("user")]
+
+
+def _html(request, group, reading) -> str:
+    """Messages rendus pour le script (rafraîchissement, envoi, messages précédents)."""
+    if not reading.messages:
+        return ""
+    shown = display.decorate(reading.messages, viewer=request.user, people=_people(group))
+    return render_to_string(
+        "chat/_messages.html", {"messages": shown, "group": group}, request=request
+    )
+
+
+def _json(payload, *, status=200) -> JsonResponse:
+    response = JsonResponse(payload, status=status)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def _page(request, membership, reading, *, paged=False, text="", errors=(), status=200):
+    """La conversation ; un envoi refusé (sans script) garde le texte saisi, avec un jeton neuf :
+    rien n'a été écrit avec l'ancien. Groupe archivé pendant l'écriture : plus de zone
+    d'écriture, le texte refusé reste à l'écran, à copier (cas limite de la spec, revue GStack)."""
+    group = membership.group
+    people = _people(group)
+    form = None
+    if group.is_active:
+        form = MessageForm(initial={"text": text, "token": uuid.uuid4(), "apres": reading.last})
+    context = {
+        "group": group,
+        "membership": membership,
+        "messages_shown": display.decorate(reading.messages, viewer=request.user, people=people),
+        "people": len(people),
+        "older": reading.older,
+        "oldest": reading.messages[0].id if reading.messages else 0,
+        "last": reading.last,
+        "form": form,
+        "kept": text if form is None and text.strip() else "",
+        "errors": list(errors),
+        "paged": paged,
+        "live": group.is_active and not paged,
+        "manager": can_manage(request.user, membership),
+    }
+    response = render(request, "chat/conversation.html", context, status=status)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@authenticated
+@require_GET
+def conversation(request, pk):
+    """Les 50 derniers messages, tout marqué lu (FR-019) ; ``?avant=`` : les 50 d'avant, sans
+    script et sans rien marquer."""
+    membership = membership_or_403(request.user, pk)
+    before = _number(request.GET.get("avant"))
+    if before is None:
+        return _page(request, membership, services.seen(membership))
+    return _page(request, membership, services.latest(membership.group, before=before), paged=True)
+
+
+@sessions.passive_view
+@authenticated
+@require_GET
+def poll(request, pk):
+    """Rafraîchissement (D-236) : les messages d'après ``apres``, les retraits depuis
+    ``depuis`` ; ``actif=1`` (page utilisée) : lus, présence notée, ligne de la cloche lue."""
+    membership = membership_or_403(request.user, pk)
+    group = membership.group
+    after_id = _number(request.GET.get("apres")) or 0
+    if request.GET.get("actif") == "1":
+        reading = services.seen(membership, after_id=after_id)
+    else:
+        reading = services.after(group, after_id)
+    since = _number(request.GET.get("depuis"))
+    return _json(
+        {
+            "html": _html(request, group, reading),
+            "last": reading.last,
+            "more": reading.newer,
+            "retracted": services.retracted_since(group, since) if since else [],
+            "writable": group.is_active,
+            "notice": "" if group.is_active else services.ARCHIVED,
+        }
+    )
+
+
+@authenticated
+@require_GET
+def older(request, pk):
+    """« Messages précédents » : les 50 d'avant ``avant`` (JSON pour le script)."""
+    membership = membership_or_403(request.user, pk)
+    before = _number(request.GET.get("avant"))
+    if before is None:
+        return _json({"errors": ["Adresse incomplète : rechargez la page."]}, status=400)
+    reading = services.latest(membership.group, before=before)
+    return _json(
+        {
+            "html": _html(request, membership.group, reading),
+            "oldest": reading.messages[0].id if reading.messages else before,
+            "more": reading.older,
+        }
+    )
+
+
+def _wants_json(request) -> bool:
+    return "application/json" in request.headers.get("Accept", "")
+
+
+@authenticated
+@require_POST
+def send(request, pk):
+    """Envoi (D-234) : JSON pour le script (messages d'après ``apres`` et jeton neuf), sinon
+    retour à la conversation ; un refus garde le texte saisi."""
+    membership = membership_or_403(request.user, pk)
+    group = membership.group
+    form = MessageForm(request.POST, request.FILES)
+    status, errors = 400, []
+    if not form.is_valid():
+        errors = [services.STALE_FORM] if "token" in form.errors else []
+        errors += [text for name, found in form.errors.items() if name != "token" for text in found]
+    else:
+        try:
+            services.post(
+                group,
+                author=request.user,
+                text=form.cleaned_data["text"],
+                uploads=form.cleaned_data["files"],
+                token=form.cleaned_data["token"],
+            )
+        except services.Archived:
+            status, errors = 409, [services.ARCHIVED]
+        except ValidationError as error:
+            errors = error.messages
+    if errors:
+        if _wants_json(request):
+            return _json({"errors": errors, "writable": status != 409}, status=status)
+        if status == 409:
+            messages.error(request, services.ARCHIVED)
+        reading = services.latest(group)
+        text = request.POST.get("text", "")
+        return _page(request, membership, reading, text=text, errors=errors, status=status)
+    if not _wants_json(request):
+        return redirect("chat:conversation", group.pk)
+    reading = services.seen(membership, after_id=form.cleaned_data.get("apres") or 0)
+    return _json(
+        {
+            "html": _html(request, group, reading),
+            "last": reading.last,
+            "more": reading.newer,
+            "token": str(uuid.uuid4()),
+        }
+    )
+
+
+@sessions.passive_view
+@authenticated
+@require_POST
+def away(request, pk):
+    """La page est cachée (``navigator.sendBeacon``) : présence vidée (research.md R3)."""
+    services.away(membership_or_403(request.user, pk))
+    return HttpResponse(status=204)
+
+
+@authenticated
+@require_POST
+def mute(request, pk):
+    """Notifications du groupe coupées ou rétablies, pour soi seul (FR-016)."""
+    membership = membership_or_403(request.user, pk)
+    muted = request.POST.get("muted") == "1"
+    services.set_muted(membership, muted)
+    messages.success(
+        request,
+        "Notifications de ce groupe coupées." if muted else "Notifications de ce groupe rétablies.",
+    )
+    return redirect("chat:conversation", membership.group_id)
+
+
+@authenticated
+@require_POST
+def retract(request, pk, message_id):
+    """« Retirer » (FR-012) : l'auteur seul, groupe actif ; un message d'un autre groupe : 404."""
+    membership = membership_or_403(request.user, pk)
+    try:
+        services.retract(membership.group, message_id, actor=request.user)
+    except Message.DoesNotExist:
+        raise Http404 from None
+    except services.Archived:
+        if _wants_json(request):
+            return _json({"errors": [services.ARCHIVED], "writable": False}, status=409)
+        messages.error(request, services.ARCHIVED)
+        return redirect("chat:conversation", membership.group_id)
+    if _wants_json(request):
+        return _json({"retracted": message_id})
+    messages.success(request, "Message retiré.")
+    return redirect("chat:conversation", membership.group_id)
+
+
+def _file_of(request, pk) -> MessageFile:
+    """Le fichier d'un message, pour un membre de son groupe ; retiré ou absent : 404."""
+    item = get_object_or_404(MessageFile.objects.select_related("message"), pk=pk)
+    membership_or_403(request.user, item.message.group_id)
+    if item.message.is_retracted:
+        raise Http404
+    return item
+
+
+@authenticated
+@require_GET
+def file(request, pk):
+    """Photo ou PDF d'un message (TM-036) : type reconnu à l'envoi, jamais deviné, sans cache."""
+    item = _file_of(request, pk)
+    try:
+        handle = item.file.open("rb")
+    except FileNotFoundError:
+        raise Http404 from None
+    response = FileResponse(handle, content_type=item.content_type, filename=item.original_name)
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@sessions.passive_view
+@authenticated
+@require_GET
+def thumb(request, pk):
+    """Vignette d'une photo (480 px), gardée en mémoire sous une clé propre aux groupes ; lue
+    seulement après le contrôle d'appartenance et de retrait. Requête passive : le navigateur la
+    charge seul quand le rafraîchissement apporte une photo (TM-039, revue de sécurité)."""
+    item = _file_of(request, pk)
+    if not item.is_photo:
+        raise Http404
+    cache = caches["vignettes"]
+    key = f"vignette-chat:{item.pk}:{item.sha256}"
+    content = cache.get(key)
+    if content is None:
+        try:
+            content = photos.thumbnail(item.file)
+        except photos.ThumbnailError:
+            raise Http404 from None
+        cache.set(key, content)
+    response = HttpResponse(content, content_type=photos.JPEG)
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response

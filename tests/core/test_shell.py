@@ -38,7 +38,7 @@ OFFICE_MENU = (
     ("planning:month", "Planning"),
     ("staff:list", "Employés"),
     ("soon:geolocalisation", "Géolocalisation"),
-    ("soon:discussions", "Groupes de discussion"),
+    ("chat:groups", "Groupes de discussion"),
     ("soon:tableaux", "Tableaux"),
 )
 # Écrans du bureau rangés en onglets dans leur rubrique : plus dans le menu.
@@ -76,7 +76,7 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         reverse("home"),
         reverse("field:planning"),
         reverse("soon:chantiers"),
-        reverse("soon:discussions"),
+        reverse("chat:groups"),
     }
     # Quatre onglets comme la fiche de la maquette (s1-08, D-145) : « Chantiers » mène à sa page
     # « bientôt » jusqu'au lot des chantiers.

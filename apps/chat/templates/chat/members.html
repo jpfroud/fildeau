@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load chat shell %}
+{% block title %}Membres · {{ group.name }}{% endblock %}
+{% block content %}
+  {# Membres d'un groupe (FR-002, FR-002a, FR-020) : visibles des membres et de la Direction ; ajout, retrait et nom changés par le bureau du groupe ou la Direction, groupe actif seulement ; archivage et réactivation : Direction. #}
+  <div class="page-head">
+    <a class="back" href="{% if membership %}{% url 'chat:conversation' group.pk %}{% else %}{% url 'chat:all' %}{% endif %}"><span class="visually-hidden">{% if membership %}Retour à la conversation{% else %}Retour à tous les groupes{% endif %}</span></a>
+    <h1 class="page-title i-users">Membres</h1>
+  </div>
+  <p class="chat-group-name"><span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span> <strong>{{ group.name }}</strong>{% if not group.is_active %} <span class="chat-tag">Archivé</span>{% endif %}</p>
+  {% if not group.is_active %}<p class="hint">Ce groupe est archivé : ses membres et son nom ne changent plus, et on ne peut plus y écrire.</p>{% endif %}
+  <ul class="chat-members">
+    {% for item in memberships %}
+      <li class="chat-member{% if not item.user.is_active %} chat-member--off{% endif %}">
+        <span class="person-avatar" aria-hidden="true">{{ item.user|initials }}</span>
+        <span class="chat-member-main">
+          <span class="chat-member-name">{{ item.user.display_name }}{% if item.user.pk == user.pk %} (vous){% endif %}{% if not item.user.is_active %} <span class="chat-tag">compte désactivé</span>{% endif %}</span>
+          <span class="chat-member-role">{{ item.user.get_role_display }} · {% if not item.added_by_id %}a créé le groupe{% elif item.added_by_id == item.user_id %}a rejoint le groupe{% else %}ajouté par {{ item.added_by|short }}{% endif %} le {{ item.added_at|date:"d.m.Y" }}</span>
+        </span>
+        {% if manager %}
+          <form method="post" class="chat-member-remove">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="user" value="{{ item.user.pk }}">
+            <button type="submit" class="secondary">{% if item.user.pk == user.pk %}Quitter le groupe{% else %}Retirer<span class="visually-hidden"> {{ item.user.display_name }}</span>{% endif %}</button>
+          </form>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  {% if manager %}
+    <section class="card chat-manage" aria-labelledby="ajouter">
+      <h2 id="ajouter">Ajouter des membres</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add">
+        {% if add_form.fields.members.queryset.exists %}
+          {% include "core/form.html" with form=add_form %}
+          <div class="actions"><button type="submit" class="button i-plus">Ajouter</button></div>
+        {% else %}
+          <p class="hint">Tous les comptes actifs font déjà partie du groupe.</p>
+        {% endif %}
+      </form>
+    </section>
+    <section class="card chat-manage" aria-labelledby="renommer">
+      <h2 id="renommer">Renommer le groupe</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="rename">
+        {% include "core/form.html" with form=rename_form %}
+        <div class="actions"><button type="submit" class="button secondary i-edit">Renommer</button></div>
+      </form>
+    </section>
+  {% endif %}
+  {% if user.role == "direction" %}
+    <section class="card chat-manage" aria-labelledby="archivage">
+      <h2 id="archivage">{% if group.is_active %}Archiver le groupe{% else %}Réactiver le groupe{% endif %}</h2>
+      {% if group.is_active %}
+        <p class="hint">Un groupe archivé reste lisible par ses membres, mais plus personne n'y écrit. Vous pourrez le réactiver.</p>
+        <form method="post" action="{% url 'chat:archive' group.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="secondary i-folder">Archiver le groupe</button>
+        </form>
+      {% else %}
+        <p class="hint">Le groupe redevient actif : ses membres peuvent de nouveau y écrire.</p>
+        <form method="post" action="{% url 'chat:reactivate' group.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="secondary i-refresh">Réactiver le groupe</button>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

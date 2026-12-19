@@ -26,6 +26,9 @@ urlpatterns = [
     path("", include("apps.exports.urls")),
     # Bons reçus (spec 009) : /bons/… et l'état de la relève, /reglages/bons/
     path("", include("apps.intake.urls")),
+    # Groupes de discussion (spec 012) : /discussions/…, à l'adresse de l'ancienne page
+    # « Bientôt » de la rubrique (D-144).
+    path("discussions/", include("apps.chat.urls")),
     # Cloche, appareils et urgences (spec 004) : /notifications/…, /profil/notifications/…,
     # /urgences/…, /reglages/notifications/ et le service worker /sw.js
     path("", include("apps.notifications.urls")),

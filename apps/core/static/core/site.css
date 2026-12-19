@@ -3973,7 +3973,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .dash-row.ws-deadline { gap: 0.55rem; min-height: 1.7rem; padding: 0 0.6rem; }
 .ws-deadline .dash-row-title { font-size: 0.8125rem; }
 .ws-deadline-icon::before { width: 1.1rem; height: 1.1rem; background-color: var(--lime); }
-/* « Voir tout » des échéances : le chevron seul, cible de 44 px. */
+/* « Voir tout » des échéances : le chevron seul, 44 px de large ; 24 px de haut dans la colonne
+   de droite du tableau de bord (D-207). */
 .ws-see-all { justify-content: flex-end; min-width: 44px; }
 .ws-deadline--late .ws-deadline-icon::before { background-color: #ff4b4b; }
 .ws-deadline-end { display: inline-flex; flex: none; align-items: center; gap: 0.35rem; margin-left: auto; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }

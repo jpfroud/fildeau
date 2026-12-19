@@ -423,6 +423,25 @@ Leaflet 1.9.4 est copié dans `apps/fleet/static/fleet/leaflet/` (licence, scrip
 | Un lieu est faux sur la carte | Le repère n'est pas au bon endroit. | Corriger l'adresse de l'immeuble ; la nouvelle adresse est convertie à la prochaine ouverture de la carte. |
 
 **Retour arrière vers une version d'avant le lot F12** : `fildeau rollback` seul. L'ancienne version ignore les tables de la rubrique (véhicules, positions, adresses converties, réglage), qui restent dans la base et reviennent avec la version suivante ; la rubrique disparaît du menu le temps du retour arrière.
+## Suivi financier des chantiers (lot F7, D-330 à D-339)
+
+Rien de nouveau ne tourne sur le serveur : aucune tâche, aucun minuteur, aucune étape de fichiers, aucune notification. La migration `worksites/0002` n'ajoute que des tables et des champs facultatifs (compatible avec la version en service, D-071). Les totaux, le reste à facturer, le budget consommé et la rentabilité se calculent à la lecture.
+
+**Premier usage, par la Direction** (gestes dans l'application, aucune commande) : « Paramètres › Coût horaire », saisir le coût horaire moyen (salaire et charges d'une heure, le même pour tous). Sans lui, la carte « Suivi financier » écrit ce qui manque, avec le lien vers cet onglet.
+
+**Classer un travail supplémentaire** : fiche du chantier › onglet « Étapes » › bloc « Travaux supplémentaires » : « À facturer » ou « Non facturable » ; le classement se change jusqu'à la facture. Un travail ne se modifie pas : on le retire et on le note de nouveau.
+
+**Rouvrir la facturation** (classer un travail noté après la facture, retirer un acompte d'un chantier facturé) : effacer la référence de la facture sur la fiche (le chantier revient dans « À facturer »), faire le geste, puis saisir de nouveau la référence. Chaque geste reste au journal et dans l'historique du chantier.
+
+**Acomptes** : carte « Suivi financier » › « Ajouter un acompte » (montant en saisie suisse, date, référence bexio en simple texte, sans échange avec bexio) ; « Retirer » le sort des totaux, il reste au journal.
+
+| Panne | Que faire |
+|---|---|
+| « Ce chantier est facturé : … ne changent plus » | Normal : rouvrir la facturation (ci-dessus). |
+| « Heures pas disponibles » dans la carte | Les heures du chantier ne sont pas lues (app des heures absente ou ancienne version) : rien à faire sur le serveur ; la carte se remplit avec la version qui les donne. |
+| La rentabilité manque pour la Direction | La carte nomme ce qui manque : le montant du devis (« Modifier la fiche ») ou le coût horaire (« Paramètres › Coût horaire »). |
+
+**Retour arrière vers une version d'avant le lot F7** : `fildeau rollback` seul. L'ancienne version ignore les tables et les champs du lot (travaux supplémentaires, acomptes, coût horaire, budget d'heures, lien des photos aux travaux), qui restent dans la base et reviennent avec la version suivante ; les photos des travaux supplémentaires restent sur le chantier, lisibles dans l'onglet « Photos ».
 
 ## Restauration complète sur un nouveau serveur (serveur perdu, SC-006)
 

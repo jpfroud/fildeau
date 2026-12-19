@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Acompte{% endblock %}
+{% block content %}
+  <p><a href="{% url 'worksites:detail' number %}#suivi-financier">← Chantier {{ number }} · {{ name }}</a></p>
+  <h1>Ajouter un acompte</h1>
+  {# Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse (« 12'500.50 »), date proposée aujourd'hui, référence bexio en simple texte, sans appel à bexio (lot F13). Bureau seulement. #}
+  <form method="post" class="stack ws-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>L'acompte n'est pas enregistré : corrigez les éléments signalés.</p></div>{% endif %}
+    <div class="field{% if form.amount.errors %} has-error{% endif %}">{{ form.amount.as_field_group }}</div>
+    <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
+    <div class="field{% if form.reference.errors %} has-error{% endif %}">{{ form.reference.as_field_group }}</div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'acompte</button></div>
+  </form>
+{% endblock %}

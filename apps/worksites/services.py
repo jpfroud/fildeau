@@ -27,7 +27,10 @@ FROZEN_FOR_FIELD = "Ce chantier est terminé : ses étapes ne changent plus."
 INVOICED_CODE = "invoiced"
 CANCELLED = "Ce chantier est annulé : réactivez-le d'abord."
 STEP_DONE = "Une étape terminée ne se retire pas : rouvrez-la d'abord."
-STEP_USED = "Cette étape a des photos ou des observations : elle ne se retire pas."
+STEP_USED = (
+    "Cette étape a des photos, des observations ou des travaux supplémentaires : "
+    "elle ne se retire pas."
+)
 NOT_FINISHED = (
     "Le chantier n'est pas terminé : la référence de facture attend la fin de ses étapes."
 )
@@ -43,6 +46,7 @@ WORKSITE_FIELDS = {
     "building": "Lieu",
     "quote_reference": "Référence du devis",
     "quote_amount": "Montant du devis",
+    "hours_budget": "Budget d'heures",
     "manager": "Responsable",
     "cover": "Photo du chantier",
 }
@@ -125,7 +129,7 @@ def _set_team(obj, team, *, actor, action: str, object_type: str) -> bool:
 
 def create_worksite(*, actor, name, requester, building, team=(), **details) -> Worksite:
     """Chantier « En préparation », numéroté à l'envoi (FR-002) ; ``details`` : référence et
-    montant du devis, responsable."""
+    montant du devis, budget d'heures (lot F7), responsable."""
     worksite = Worksite.objects.create(
         number=allocate_number(),
         name=name,
@@ -313,7 +317,8 @@ def update_step(step: Step, *, actor, team=None, **values) -> list[str]:
 
 
 def remove_step(step: Step, *, actor) -> bool:
-    """Retrait doux (FR-005) : seulement une étape non terminée, sans photo ni observation."""
+    """Retrait doux (FR-005) : seulement une étape non terminée, sans photo, observation ni
+    travail supplémentaire (lot F7) non retirés."""
     worksite, current = _locked_step(step)
     _check_steps_open(worksite)
     if current.removed_at is not None:
@@ -323,6 +328,7 @@ def remove_step(step: Step, *, actor) -> bool:
     if (
         current.photos.filter(removed_at__isnull=True).exists()
         or current.observations.filter(removed_at__isnull=True).exists()
+        or current.extra_works.filter(removed_at__isnull=True).exists()
     ):
         raise ValidationError(STEP_USED)
     current.removed_at, current.removed_by = timezone.now(), actor
@@ -347,7 +353,8 @@ class Finish:
 
 
 def step_has_photo(step: Step) -> bool:
-    """Photos non retirées de l'étape, celles des observations de l'étape comprises."""
+    """Photos non retirées de l'étape, celles de ses observations et de ses travaux
+    supplémentaires comprises (elles portent l'étape)."""
     return step.photos.filter(removed_at__isnull=True).exists()
 
 

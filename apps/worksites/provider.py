@@ -7,7 +7,8 @@ ne porte un prix, une facture ou un client : ce qui va au terrain (``SiteSpan``,
 Nombre de requêtes, quel que soit le nombre d'étapes : ``spans`` deux (étapes de la période
 avec leurs intervenants, par la table des équipes ; étapes actives de ces chantiers, pour le
 rang et les segments) ; ``field`` deux de même (étapes à venir et en retard ensemble) ;
-``office`` une, plus une pour les échéances quand les blocs sont demandés.
+``office`` une, plus une pour les échéances quand les blocs sont demandés ; la boîte « À
+facturer » en lit une de plus, seulement quand elle est rendue (lot F7, ``finance.InvoiceLines``).
 """
 
 from datetime import date
@@ -18,7 +19,7 @@ from django.urls import reverse
 from apps.interventions.extensions import Box
 from apps.interventions.sites import AHEAD, FieldSites, OfficeSites, SiteSpan
 
-from . import sheets, states
+from . import finance, sheets, states
 from .models import Step, Worksite
 
 # Lignes des blocs du tableau de bord (FR-051, FR-052) ; trois échéances, comme s1-13, pour que
@@ -144,10 +145,7 @@ class Provider:
                     "list_url": found.running_url,
                 },
             ),
-            invoice_box=Box(
-                INVOICE_BOX,
-                {"cards": [sheets.card(row, today, office=True) for row in finished]},
-            ),
+            invoice_box=_invoice_box(finished, today),
         )
 
     def field(self, user, today: date) -> FieldSites:
@@ -168,6 +166,16 @@ class Provider:
 
 
 PROVIDER = Provider()
+
+
+def _invoice_box(finished, today: date) -> Box:
+    """« Chantiers terminés (n) » de « À facturer » : les cartes tout de suite, les nombres
+    de travaux supplémentaires au rendu de la boîte seulement (lot F7, constat 4.1)."""
+    cards = [(row.pk, sheets.card(row, today, office=True)) for row in finished]
+    return Box(
+        INVOICE_BOX,
+        {"cards": [card for _pk, card in cards], "lines": finance.InvoiceLines(cards)},
+    )
 
 
 def _running_cards(running, today: date) -> list[sheets.Card]:

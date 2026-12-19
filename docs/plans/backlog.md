@@ -62,7 +62,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-41 Une urgence remplace les heures de chantier | [F58] [F74] | Fait (F6 : sans double compte pendant les plages, en plus hors des heures jusqu'à 16 h) | F6 |
 | B-42 Circuit d'urgence, « J'ai pris connaissance » | [F52] [F54] [E] | Fait (F2) ; indicateur d'urgence fait (B-80) | F2 |
 | B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des demandes et des décisions : fait (F2) | F4 |
-| B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | En partie (F5 : étapes, photos, plans et documents sans prix, retards, « À facturer ») ; travaux supplémentaires, acomptes et rentabilité avec F7 | F5, F7 |
+| B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | En partie (F5 : étapes, photos, plans et documents sans prix, retards, « À facturer ») ; travaux supplémentaires, acomptes, budget d'heures et rentabilité écrits et testés sur la branche du lot F7, pas encore livrés | F5, F7 |
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
 | B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures faites (F6), documents plus tard | F4 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
@@ -96,7 +96,7 @@ Compléments relevés hors de la liste B-xx :
 | Blocs du tableau de bord : interventions du jour, chantiers en cours, documents récents, à facturer, interventions urgentes, échéances des chantiers | Maquette du tableau de bord | look, F2, F5, F8 |
 | Solde de vacances (droit, pris, restant), demandes en attente | Maquette secondaire de la fiche d'un employé | F4 |
 | Accueil du technicien : chiffres du jour (interventions, chantier, heures du jour, à reprogrammer) | Maquette secondaire de l'accueil | look, F5 (compteur « Chantier » et carte du chantier : fait), F6 (« Heures du jour » : fait) |
-| Chantier au téléphone : avancement, étapes, photos, plans, documents, observation, travaux supplémentaires | Maquette secondaire du chantier | F5 (fait, sauf travaux supplémentaires), F7 |
+| Chantier au téléphone : avancement, étapes, photos, plans, documents, observation, travaux supplémentaires | Maquette secondaire du chantier | F5 (fait) ; travaux supplémentaires : F7, sur sa branche, pas encore livré |
 | Véhicules ; Statistiques | Maquette du tableau de bord, [E] | F12 ; F15 |
 | Rubriques ajoutées en fin de conception : employés [F204], bons régie [F217], géolocalisation [F218], groupes [F220], tableaux [F222], dépôt [F240] | Messages du client | F4, F3, F12, F10, F15, F9 |
 | Pas de devis, de facturation ni de dossier client dans l'application (bexio les garde) | [F200] | règle (F13 ne crée que des brouillons dans bexio) |
@@ -113,7 +113,7 @@ Les maquettes restent hors Git (documents du client). Les quatre de référence 
 | Fiche de dépannage au téléphone (référence) | Objet, statut, heure, adresse et itinéraire, contact et appel, description, documents et photos, « Démarrer l'intervention » | Fait (L3), restylé par le look ; objet : F1 | look, F1 |
 | Rapport d'intervention au téléphone (référence) | Durée, travaux effectués (dictée), photos, matériel, signature du client, « Terminer et envoyer le rapport » | En partie (L3 : heures, matériel, photos, compte rendu, fin) | F1 |
 | Accueil du technicien (secondaire) | Chiffres du jour, Aujourd'hui / À venir, cartes des interventions et du chantier du jour | En partie (L3 « Mon planning ») ; compteur « Chantier » et carte du chantier faits (F5) ; « Heures du jour » fait (F6) | look, F5, F6 |
-| Chantier au téléphone (secondaire) | Avancement, étapes datées avec photos, onglets Photos, Plans, Documents, actions | Fait (F5, dessiné comme la fiche de référence) ; travaux supplémentaires avec F7 | F5, F7 |
+| Chantier au téléphone (secondaire) | Avancement, étapes datées avec photos, onglets Photos, Plans, Documents, actions | Fait (F5, dessiné comme la fiche de référence) ; quatrième tuile « Travaux supplémentaires » : F7, sur sa branche, pas encore livrée | F5, F7 |
 | Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | Fait en plus simple (F4, D-187 : en-tête, tuiles, solde et demandes en attente) ; carte « Heures – <mois> » faite (F6), documents plus tard | F4, F6 |
 | Propositions de couleurs au téléphone (cinq, aucune choisie) | Accueils du technicien et du bureau : compteurs du jour, « Accès rapide », interventions et chantiers du jour, « Dernières activités », « Nouvelle intervention », « Ajouter des photos » ; tableau de bord du patron au téléphone | Couleurs non retenues (thème possible plus tard, D-118), onglets écartés ; contenu repris sur l'accueil du téléphone (D-119) | T1, puis F2, F3, F5, F6, F10 |
 

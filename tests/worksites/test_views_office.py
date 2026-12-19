@@ -6,10 +6,11 @@ from datetime import timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.core.models import AuditEntry
-from apps.worksites import files, services
-from apps.worksites.models import Document, DocumentKind, Step, Worksite
+from apps.worksites import extras, files, services, sheets
+from apps.worksites.models import Document, DocumentKind, ExtraWork, Step, Worksite
 from tests import factories
 from tests import files as test_files
 from tests.worksites import make
@@ -231,6 +232,7 @@ def test_technician_posts_to_office_forms_change_nothing(login_client, bureau, t
         has_prices=False,
         team_visible=True,
     )
+    work = extras.add(site, actor=technicien, text="Travail fictif de l'équipe")
     requester = factories.requester(name="Régie Intruse SA")
     building = factories.building(street="Rue Intruse", city="Testville")
     number, today = site.number, make.today().isoformat()
@@ -264,6 +266,7 @@ def test_technician_posts_to_office_forms_change_nothing(login_client, bureau, t
             {"kind": "document", "label": "Intrus", "has_prices": "on"},
         ),
         (reverse("worksites:document_remove", args=[number, document.pk]), {}),
+        (reverse("worksites:extra_classify", args=[number, work.pk]), {"state": "billable"}),
     ]
     client = login_client(technicien)  # sa connexion est au journal, avant le compte
     stored = sorted(test_files.stored_files(media))
@@ -280,6 +283,8 @@ def test_technician_posts_to_office_forms_change_nothing(login_client, bureau, t
     assert Document.objects.count() == 1
     document.refresh_from_db()
     assert (document.removed_at, document.has_prices, document.label) == (None, False, "")
+    work.refresh_from_db()
+    assert (work.state, work.classified_at) == ("to_classify", None)
 
 
 def test_office_rows_show_the_client(office, bureau):
@@ -350,3 +355,72 @@ def test_cancelled_worksite_is_read_only_until_restored(office, bureau):
     assert "annulé" in response.content.decode()
     office.post(reverse("worksites:restore", args=[site.number]))
     assert "Ajouter des photos" in office.get(_detail(site)).content.decode()
+
+
+# Travaux supplémentaires au bureau (lot F7, US2 ; T016, T017) ---------------------------------
+
+EXTRA_TEXT = "Remplacement d'une vanne d'arrêt"
+
+
+def _extras_block(page):
+    return page[page.index('id="ws-extras-title"') :]
+
+
+def test_the_office_reads_states_and_classifies(office, bureau, technicien):
+    site = make.worksite(bureau, team=[technicien])
+    work = extras.add(site, actor=technicien, text=EXTRA_TEXT)
+    block = _extras_block(office.get(_detail(site)).content.decode())
+    assert '<span class="status status--warn">À classer</span>' in block
+    excerpt = escape(extras.excerpt(EXTRA_TEXT))
+    for label in ("À facturer", "Non facturable"):
+        name = (
+            f'<span class="visually-hidden">Classer « </span>{label}'
+            f'<span class="visually-hidden"> » : {excerpt}</span>'
+        )
+        assert name in block, label
+    extras.classify(work, "billable", actor=bureau)
+    block = _extras_block(office.get(_detail(site)).content.decode())
+    assert '<span class="status status--live">À facturer</span>' in block
+    assert "Classer « </span>À facturer" not in block  # déjà son état
+    assert "Classer « </span>Non facturable" in block
+    assert "Retirer<span" in block  # le bureau retire tant que ce n'est pas facturé
+
+
+def test_an_invoiced_site_writes_the_refusal_instead_of_the_buttons(office, bureau, technicien):
+    site = make.worksite(bureau, team=[technicien])
+    step = make.step(site, bureau, team=[technicien])
+    make.finish(step, bureau)
+    services.set_invoice(site, "FA-ESSAI-3", actor=bureau)
+    extras.add(site, actor=technicien, text=EXTRA_TEXT)
+    block = _extras_block(office.get(_detail(site)).content.decode())
+    assert escape(extras.INVOICED) in block
+    assert "Noté après la facture" in block
+    assert "Classer « " not in block and "Retirer<span" not in block
+
+
+def test_the_field_view_of_a_work_has_none_of_the_office_fields(
+    login_client, office, bureau, technicien
+):
+    site = make.worksite(bureau, team=[technicien])
+    extras.add(site, actor=technicien, text=EXTRA_TEXT)
+    [mine] = office.get(_detail(site)).context["sheet"].extras
+    assert type(mine) is sheets.OfficeExtraWorkView and mine.state == "to_classify"
+    [theirs] = login_client(technicien).get(_detail(site)).context["sheet"].extras
+    assert type(theirs) is sheets.ExtraWorkView
+    for name in ("state", "state_label", "after_invoice", "choices", "classify_url"):
+        assert not hasattr(theirs, name), name
+
+
+def test_the_history_reads_each_gesture_on_a_work(office, bureau, technicien):
+    site = make.worksite(bureau, team=[technicien])
+    work = extras.add(site, actor=technicien, text=EXTRA_TEXT)
+    extras.classify(work, "billable", actor=bureau)
+    extras.classify(work, "not_billable", actor=bureau)
+    extras.remove(work, actor=bureau)
+    page = office.get(_detail(site)).content.decode()
+    text = escape(EXTRA_TEXT)
+    assert f"Travail supplémentaire noté : {text}" in page
+    assert f"Travail supplémentaire « {text} » classé : À classer → À facturer" in page
+    assert f"Travail supplémentaire « {text} » classé : À facturer → Non facturable" in page
+    assert f"Travail supplémentaire retiré : {text}" in page
+    assert ExtraWork.objects.get().removed_at is not None

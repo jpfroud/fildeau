@@ -9,11 +9,21 @@ from django.urls import reverse
 
 from apps.core.models import AuditEntry
 from apps.notifications.models import Notification
-from apps.worksites import files, services
-from apps.worksites.models import Document, DocumentKind, Observation, Photo, Step
+from apps.worksites import extras, files, services, sheets
+from apps.worksites.models import (
+    Document,
+    DocumentKind,
+    ExtraWork,
+    Observation,
+    Photo,
+    Step,
+)
 from tests import files as test_files
 from tests import pages
 from tests.worksites import make
+
+# Champs de la vue du bureau d'un travail supplémentaire, jamais dans celle du terrain (D-330).
+OFFICE_ONLY_FIELDS = ("state", "state_label", "after_invoice", "choices", "classify_url", "tone")
 
 pytestmark = pytest.mark.django_db
 
@@ -260,6 +270,7 @@ OFFICE_ROUTES = {
     "worksites:document_add",
     "worksites:document_edit",
     "worksites:document_remove",
+    "worksites:extra_classify",
 }
 # Ce qu'une personne de l'équipe ferait : pour l'intrus, « introuvable » (404).
 FIELD_ATTEMPTS = {
@@ -275,12 +286,16 @@ FIELD_ATTEMPTS = {
     ("worksites:observation_add", "post"),
     ("worksites:observation_remove", "post"),
     ("worksites:document_file", "get"),
+    ("worksites:extra_add", "get"),
+    ("worksites:extra_add", "post"),
+    ("worksites:extra_remove", "post"),
 }
 
 
 def _every_route(site, step, bureau, technicien):
     photo = make.photo(site, technicien, step_=step)
     observation = files.add_observation(site, actor=technicien, text="Fictive.", step=step)
+    work = extras.add(site, actor=technicien, text="Travail fictif.", step=step)
     document = files.add_document(
         site,
         test_files.pdf("plan.pdf"),
@@ -312,6 +327,9 @@ def _every_route(site, step, bureau, technicien):
         ("worksites:document_edit", [number, document.pk]),
         ("worksites:document_remove", [number, document.pk]),
         ("worksites:document_file", [number, document.pk]),
+        ("worksites:extra_add", [number]),
+        ("worksites:extra_classify", [number, work.pk]),
+        ("worksites:extra_remove", [number, work.pk]),
     ]
 
 
@@ -337,6 +355,7 @@ def test_a_technician_outside_every_team_reaches_nothing(
                     "label": "Intrus",
                     "name": "Intrus",
                     "invoice_reference": "FA-0",
+                    "state": "billable",
                 }
             status = getattr(outsider, method)(url, data).status_code
             if (name, method) in FIELD_ATTEMPTS:
@@ -354,6 +373,8 @@ def test_a_technician_outside_every_team_reaches_nothing(
     assert Photo.objects.filter(removed_at__isnull=True).count() == 1
     assert Observation.objects.filter(removed_at__isnull=True).count() == 1
     assert Document.objects.filter(removed_at__isnull=True).count() == 1
+    work = ExtraWork.objects.get()
+    assert (work.removed_at, work.state) == (None, "to_classify")
 
 
 def test_photo_files_follow_the_worksite_rights(
@@ -420,3 +441,42 @@ def test_the_worksite_hours_are_for_the_office_only(field, office, site, step, t
     for url in _field_pages(site, step):
         page = field.get(url).content.decode()
         pages.assert_absent(page, ("Heures jusqu'à maintenant", "Heures jusqu&#x27;à"), url)
+
+
+# Travaux supplémentaires (lot F7, US1 ; T010) -------------------------------------------------
+
+
+def _tiles(page):
+    return re.findall(r'class="ws-action ws-action--(\w+)', page)
+
+
+def test_three_tiles_on_the_phone_of_the_team_four_at_the_office(field, office, site, bureau):
+    assert _tiles(field.get(_detail(site)).content.decode()) == ["photo", "note", "extra"]
+    page = office.get(_detail(site)).content.decode()
+    assert _tiles(page) == ["photo", "doc", "note", "extra"]
+    url = reverse("worksites:extra_add", args=[site.number])
+    assert f'href="{url}">Travaux supplé&shy;mentaires</a>' in page
+    services.cancel(site, actor=bureau)
+    assert _tiles(office.get(_detail(site)).content.decode()) == []
+
+
+def test_the_team_reads_the_works_newest_first_without_any_state(
+    field, site, step, bureau, technicien
+):
+    first = extras.add(site, actor=technicien, text="Premier travail fictif", step=step)
+    ExtraWork.objects.filter(pk=first.pk).update(created_at=first.created_at.replace(year=2025))
+    extras.add(site, actor=bureau, text="Second travail fictif")
+    gone = extras.add(site, actor=technicien, text="Travail retiré fictif")
+    extras.remove(gone, actor=technicien)
+    page = field.get(_detail(site)).content.decode()
+    block = page[page.index('id="ws-extras-title"') :]
+    assert "Travaux supplémentaires (2)" in block
+    assert block.index("Second travail fictif") < block.index("Premier travail fictif")
+    assert "Travail retiré fictif" not in page
+    assert "Basile Bureau" in block and "Tom Terrain" in block
+    assert "étape « Colonnes »" in block
+    assert block.count("Retirer<span") == 1  # le sien seulement, encore à classer
+    response = field.get(_detail(site))
+    shown = response.context["sheet"].extras
+    assert all(type(work) is sheets.ExtraWorkView for work in shown)
+    assert not any(hasattr(work, name) for work in shown for name in OFFICE_ONLY_FIELDS)

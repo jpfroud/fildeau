@@ -69,6 +69,7 @@ TABS = {
         Tab("intake:mailbox", "Bons régie"),
         Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
         Tab("stock:settings", "Dépôt"),  # F9 (D-293) : notifications de prise
+        Tab("hourly_cost:settings", "Coût horaire"),  # F7 (D-334) : rentabilité des chantiers
     ),
     # Lot F9 (spec 017) : la liste des articles, les familles et les mouvements du dépôt.
     "depot": (
@@ -122,6 +123,8 @@ EXACT = {
     "notifications:devices": "profile",
     "notifications:settings": "settings",
     "notifications:dispatch": "interventions",
+    # Lot F7 (spec 020) : le coût horaire moyen, onglet de Paramètres (Direction).
+    "hourly_cost:settings": "settings",
     "notifications:card": "home",
     # Lot F6 (spec 015) : « Mes heures » et ses gestes sont dans « Profil » ; les pages des
     # heures du bureau sont dans « Employés » (PREFIXES).

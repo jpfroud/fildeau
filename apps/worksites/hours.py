@@ -16,10 +16,16 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class WorksiteHours:
-    """« 22 h 30 » en tout, et (nom, « 7 h 30 ») par personne, par nom."""
+    """« 22 h 30 » en tout, et (nom, « 7 h 30 ») par personne, par nom.
+
+    ``minutes`` (lot F7, D-337) : le même total, en minutes entières, pour le budget d'heures
+    et la rentabilité. ``None`` par défaut : un fournisseur qui ne le donne pas laisse le
+    suivi financier écrire « Heures pas disponibles », jamais 0 h (revue technique, 1.4).
+    """
 
     total: str
     people: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+    minutes: int | None = None
 
 
 class EmptyProvider:

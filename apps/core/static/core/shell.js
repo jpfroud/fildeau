@@ -1,5 +1,7 @@
 /* Menu du compte (D-083) : il se ferme avec Échap ou un clic à côté, comme le tiroir du menu.
-   Sans ce fichier, il s'ouvre et se ferme toujours par son bouton (élément details). */
+   Sans ce fichier, il s'ouvre et se ferme toujours par son bouton (élément details).
+   Bouton « Imprimer » ([data-print], récapitulatif d'un chantier, lot F7) : aucun script dans
+   la page, la CSP ne change pas ; sans ce fichier, l'impression du navigateur suffit. */
 (function () {
   "use strict";
 
@@ -15,6 +17,14 @@
         menu.open = false;
       }
     });
+  });
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest("[data-print]");
+    if (button) {
+      event.preventDefault();
+      window.print();
+    }
   });
 
   document.addEventListener("keydown", function (event) {

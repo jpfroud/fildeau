@@ -29,6 +29,10 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 - Q: Microsoft 365 ? → A: Si la messagerie du client est Microsoft 365, la relève par mot de passe est refusée par Microsoft : il faut une autorisation OAuth (application inscrite dans l'annuaire du client par son administrateur). Prévu au plan (connexion IMAP « XOAUTH2 »), pas construit dans ce lot : on ne peut pas l'essayer sans le compte du client. Une boîte chez un autre hébergeur, ou gratuite, marche sans cela (D-178, « Suites »).
 - Q: La notification au bureau ? → A: Elle arrive avec le lot F2 (notifications) ; d'ici là, la pastille du menu montre les bons à traiter, sans notification inventée.
 
+### Session 2026-12-19
+
+- Q: La notification au bureau, que le lot F2 n'a pas livrée ? → A: Elle arrive à part (D-239, proposée par l'agent, à valider au premier usage) : à chaque réception (un dépôt, ou une relève de la boîte des bons avec tous ses e-mails), « Bon reçu » dans la cloche de chaque compte actif du bureau et de la Direction, sauf la personne qui a déposé ; elle ouvre « Bons reçus » ; vers l'appareil « Bon reçu » seulement (FR-031).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Le bureau dépose un bon PDF et crée la demande préremplie (Priority: P1)
@@ -200,6 +204,7 @@ Le menu du bureau montre le nombre de bons à traiter. Les techniciens n'ont auc
 - **FR-028**: « Bons régie / Demandes » DOIT ouvrir « Bons reçus » ; la pastille du menu DOIT compter les bons à traiter ; les onglets « Bons reçus » et « À planifier » DOIVENT montrer leur nombre.
 - **FR-029**: Toutes les pages et fichiers des bons DOIVENT être réservés au bureau (403 pour un technicien, contrôle côté serveur) ; « Paramètres », « Bons régie » à la Direction.
 - **FR-030**: Les nouvelles pages DOIVENT suivre le système de design (rangées en cartes, pastilles, boutons de la partie C1 du look), au bureau et au téléphone (aucun défilement horizontal, cibles de 44 px), avec des libellés, des messages d'erreur liés aux champs et une alternative textuelle aux images.
+- **FR-031** (19.12.2026, D-239) : Chaque réception (un dépôt, ou une relève de la boîte des bons avec tous ses e-mails : une seule notification par passage, même pour les 50 e-mails d'un passage de la première relève) DOIT prévenir chaque compte actif du bureau et de la Direction, sauf la personne qui a déposé, par une notification « Bon reçu » : « Bon déposé par Lou L. », « 3 bons reçus par e-mail », « Bon reçu par e-mail, à vérifier » (ligne sans fichier : e-mail sans pièce jointe utilisable), « 3 bons reçus par e-mail, dont 1 à vérifier » (pièce jointe écartée à côté de bons, FR-005) ; elle DOIT ouvrir « Bons reçus » et n'envoyer à l'appareil que « Bon reçu » (ni expéditeur, ni objet, ni nom de fichier) ; jamais aux techniciens ; une réception annulée ne prévient personne, et une erreur de notification n'empêche jamais l'enregistrement du bon.
 
 ### Key Entities
 
@@ -235,4 +240,4 @@ Le menu du bureau montre le nombre de bons à traiter. Les techniciens n'ont auc
 
 État réel à la fin du lot : voir `docs/plans/current.md`, section « Bons régie et demandes reçues ».
 
-- **Plus tard** : relève Microsoft 365 par OAuth (XOAUTH2, application inscrite par l'administrateur du client) ; notification au bureau à l'arrivée d'un bon (F2) ; lecture des photos (reconnaissance de texte) à revoir sur de vrais bons (D-097) ; signaler un expéditeur dont l'authenticité n'est pas confirmée (en-tête `Authentication-Results` ajouté par la boîte : SPF, DKIM, DMARC), une fois le fournisseur de la boîte connu (revue technique du plan, TODO D17).
+- **Plus tard** : relève Microsoft 365 par OAuth (XOAUTH2, application inscrite par l'administrateur du client) ; lecture des photos (reconnaissance de texte) à revoir sur de vrais bons (D-097) ; signaler un expéditeur dont l'authenticité n'est pas confirmée (en-tête `Authentication-Results` ajouté par la boîte : SPF, DKIM, DMARC), une fois le fournisseur de la boîte connu (revue technique du plan, TODO D17).

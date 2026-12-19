@@ -2,12 +2,17 @@
 
 core ← accounts ← directory ← interventions ← staff ← exports : une app n'importe jamais une
 app qui dépend d'elle ; intake (bons reçus) s'appuie sur interventions, à côté de staff et
-d'exports, sans lien avec eux ; notifications (spec 004) est la dernière couche : elle lit le
-planning et les congés, et aucune app ne l'importe. Exceptions, par le nom des routes
-seulement : les boutons d'export de la vue de suivi et de la fiche d'une intervention nomment
-les trois routes d'``exports`` (L5) ; le menu, les rubriques, les pages d'un compte, le profil
-et l'avis du planning mènent aux pages des employés (lot F4, STAFF_LINKS) ; la cloche du menu,
-le profil et les rubriques mènent aux notifications (NOTIFICATION_LINKS). Rien d'autre.
+d'exports, sans lien avec eux ; chat (groupes de discussion, spec 012) s'appuie aussi sur
+interventions (chaîne des photos), sans lien avec staff, exports ni intake ; notifications
+(spec 004) est la dernière couche : elle lit le planning, les congés, les groupes et les bons
+reçus, et aucune app ne l'importe ; des groupes, elle ne lit que le point d'appel et
+``member_group_names`` (CHAT_DOORS) ; des bons reçus, que leur point d'appel (INTAKE_DOORS,
+D-239). Exceptions, par le nom des routes seulement : les boutons d'export de la vue de
+suivi et de la fiche d'une intervention nomment les trois routes d'``exports`` (L5) ; le menu,
+les rubriques, les pages d'un compte, le profil et l'avis du planning mènent aux pages des
+employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les rubriques mènent aux
+notifications (NOTIFICATION_LINKS) ; le menu, les rubriques et la tuile de l'accueil du
+téléphone mènent aux groupes (CHAT_LINKS). Rien d'autre.
 """
 
 import ast
@@ -26,6 +31,7 @@ FORBIDDEN = {
         "apps.staff",
         "apps.exports",
         "apps.intake",
+        "apps.chat",
         "apps.notifications",
     ),
     "accounts": (
@@ -34,6 +40,7 @@ FORBIDDEN = {
         "apps.staff",
         "apps.exports",
         "apps.intake",
+        "apps.chat",
         "apps.notifications",
     ),
     "directory": (
@@ -41,25 +48,43 @@ FORBIDDEN = {
         "apps.staff",
         "apps.exports",
         "apps.intake",
+        "apps.chat",
         "apps.notifications",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
-    "interventions": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications"),
+    "interventions": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+    ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
     # Ses décisions de congé partent par apps/staff/notify.py (D-188), sans nommer qui écoute.
-    "staff": ("apps.exports", "apps.intake", "apps.notifications"),
+    "staff": ("apps.exports", "apps.intake", "apps.chat", "apps.notifications"),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
-    "exports": ("apps.intake", "apps.notifications"),
+    "exports": ("apps.intake", "apps.chat", "apps.notifications"),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
-    "intake": ("apps.exports", "apps.staff", "apps.notifications"),
+    "intake": ("apps.exports", "apps.staff", "apps.chat", "apps.notifications"),
+    # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
+    # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
+    "chat": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications"),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
-    # planning et des congés ; seuls les liens de NOTIFICATION_LINKS nomment ses routes.
-    "notifications": ("apps.exports", "apps.intake"),
+    # planning, des congés, des groupes et des bons reçus ; seuls les liens de
+    # NOTIFICATION_LINKS nomment ses routes.
+    "notifications": ("apps.exports",),
 }
+
+# Les deux portes des groupes pour les notifications (D-231, revue R7) : l'inscription des
+# auditeurs et le nom des groupes dont la personne est membre. Rien d'autre de ``chat``.
+CHAT_DOORS = ("apps.chat.notify", "apps.chat.access")
+# La porte des bons reçus pour les notifications (D-239) : l'inscription des auditeurs. Ni les
+# modèles, ni les services, ni les vues des bons.
+INTAKE_DOORS = ("apps.intake.notify",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -104,6 +129,14 @@ NOTIFICATION_LINKS = {
         "notifications:settings",
     ],
     "core/templates/base.html": ["notifications:bell", "notifications:list"],
+}
+
+# Liens des couches inférieures vers les groupes (spec 012) : le menu, la rubrique et la tuile
+# « Groupes de discussion » de l'accueil du téléphone, avec sa pastille (D-119, FR-025).
+CHAT_LINKS = {
+    "core/sections.py": ["chat:groups"],
+    "core/templates/base.html": ["chat:groups"],
+    "interventions/templates/interventions/_home_quick.html": ["chat:groups"],
 }
 
 
@@ -165,6 +198,50 @@ def test_other_apps_name_only_these_notification_routes():
     """Aucune app n'importe ``notifications`` ; seuls ces liens nomment ses routes."""
     others = sorted(set(FORBIDDEN) - {"notifications"})
     assert _named(others, r"notifications:\w+") == NOTIFICATION_LINKS
+
+
+def test_lower_apps_name_only_these_chat_routes():
+    """Aucune app du dessous n'importe ``chat`` ; seuls ces liens nomment ses routes."""
+    lower = sorted(set(FORBIDDEN) - {"chat", "notifications"})
+    assert _named(lower, r"chat:\w+") == CHAT_LINKS
+
+
+def _modules(path: Path, package: str):
+    """Modules de ``package`` importés par ce fichier, ``from apps.chat import notify`` compris."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            yield from (alias.name for alias in node.names if alias.name.startswith(package))
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            if node.module == package:
+                yield from (f"{package}.{alias.name}" for alias in node.names)
+            elif node.module.startswith(f"{package}."):
+                yield node.module
+
+
+def _read_by_notifications(package: str) -> set:
+    return {
+        (path.relative_to(APPS).as_posix(), name)
+        for path in (APPS / "notifications").rglob("*.py")
+        for name in _modules(path, package)
+    }
+
+
+def test_notifications_read_the_groups_only_through_their_two_doors():
+    """Les notifications ne lisent des groupes que le point d'appel et ``member_group_names``
+    (revue R7) : ni les modèles, ni les services, ni les vues des groupes."""
+    found = _read_by_notifications("apps.chat")
+    assert {name for _, name in found} <= set(CHAT_DOORS), found
+    # Le test ne passe pas à vide : les auditeurs des groupes sont bien inscrits par cette porte.
+    assert ("notifications/chat.py", "apps.chat.notify") in found
+
+
+def test_notifications_read_the_received_orders_only_through_their_door():
+    """Les notifications ne lisent des bons reçus que leur point d'appel (D-239)."""
+    found = _read_by_notifications("apps.intake")
+    assert {name for _, name in found} <= set(INTAKE_DOORS), found
+    # Le test ne passe pas à vide : l'auditeur des bons est bien inscrit par cette porte.
+    assert ("notifications/apps.py", "apps.intake.notify") in found
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

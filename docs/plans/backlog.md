@@ -66,7 +66,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
 | B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures avec F6, documents plus tard | F4 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
-| B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | À faire | F10 |
+| B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | Fait (F10) | F10 |
 | B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) | F15 |
 | B-56 Dépôt, gestion des stocks | [F240] [E] | À faire | F9 |
 | B-57 Import des e-mails et PDF des régies | [JP] [E] | Fait (F3) ; relève des e-mails à activer par JP | F3 |
@@ -132,7 +132,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | Documents | Tous les fichiers, filtres | Non | F8 |
 | Dépôt / Stocks | Articles par famille, prises | Non | F9 |
 | Géolocalisation | Carte du jour ; onglet Véhicules | Non | F12 |
-| Groupes de discussion | Groupes et messages, nombre de non lus | Non | F10 |
+| Groupes de discussion | Groupes et messages, nombre de non lus | Oui (012) | F10 |
 | Tableaux | Vues de suivi et export ; onglet Statistiques | Non (« Suivi » de la V1 en tient lieu) | F15 |
 | Paramètres | Entreprise, horaires ; puis fériés, phrases types, coût horaire, dépôt, bexio, adresse des bons | Oui (« Réglages ») | chaque lot |
 | En-tête | Recherche ; cloche ; profil | Profil (look) | F8 ; F2 |
@@ -237,7 +237,8 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `intake` (migrations), préremplissage de la création de demande (`apps/interventions`, sans migration), tâche périodique du serveur (relève), bibliothèque de lecture des PDF éprouvée et épinglée.
 - En parallèle : F1, F2, F4 (une ligne chacun dans le menu).
 - JP : créer la boîte dédiée (chez l'hébergeur de messagerie du client, ou une boîte gratuite), poser son mot de passe sur le serveur par le script prévu (jamais dans une conversation) et, avec le client, faire suivre les bons des régies vers elle. Si la messagerie du client est Microsoft 365, la relève passe par une autorisation OAuth (prévue au plan).
-- État (18.12.2026) : livré par la PR du lot (spécification 009, D-170 à D-179, ADR-0006) : dépôt d'un PDF ou d'une photo au bureau et au téléphone, lecture isolée du texte des PDF (pypdf), propositions, « Créer la demande », « Rattacher », « Classer sans suite » et « Remettre à traiter », doublons signalés, purge à 90 jours, relève IMAP en lecture seule toutes les 5 minutes (`fildeau intake-setup`, `intake-fetch`, `intake-off`), page « Bons régie » dans Paramètres. Bon PDF fictif devenu demande préremplie en 2,8 s au passage dans le navigateur. Reste : JP active la boîte (runbook, « Relève des bons » ; étape `files` d'abord) ; suites : relève Microsoft 365 par OAuth (construite seulement si la boîte du client l'exige), notification au bureau à l'arrivée d'un bon (avec F2), expéditeur non authentifié signalé (en-tête `Authentication-Results`, une fois le fournisseur de la boîte connu), lecture des photos à revoir sur de vrais bons (D-097).
+- État (18.12.2026) : livré par la PR du lot (spécification 009, D-170 à D-179, ADR-0006) : dépôt d'un PDF ou d'une photo au bureau et au téléphone, lecture isolée du texte des PDF (pypdf), propositions, « Créer la demande », « Rattacher », « Classer sans suite » et « Remettre à traiter », doublons signalés, purge à 90 jours, relève IMAP en lecture seule toutes les 5 minutes (`fildeau intake-setup`, `intake-fetch`, `intake-off`), page « Bons régie » dans Paramètres. Bon PDF fictif devenu demande préremplie en 2,8 s au passage dans le navigateur. Reste : JP active la boîte (runbook, « Relève des bons » ; étape `files` d'abord) ; suites : relève Microsoft 365 par OAuth (construite seulement si la boîte du client l'exige), expéditeur non authentifié signalé (en-tête `Authentication-Results`, une fois le fournisseur de la boîte connu), lecture des photos à revoir sur de vrais bons (D-097).
+- État (19.12.2026) : notification au bureau à l'arrivée d'un bon livrée à part (D-239, FR-031 de la spécification 009) : « Bon reçu » dans la cloche du bureau et de la Direction à chaque dépôt et à chaque relève de la boîte qui apporte des bons (une notification par passage), sauf pour qui a déposé ; « Bon reçu » seulement vers l'appareil.
 
 ### F4 — Employés, congés et jours fériés
 
@@ -298,7 +299,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - En parallèle : F10.
 - JP : rien ; le client saisit ses articles, ou les importe avec F15.
 
-### F10 — Groupes de discussion
+### F10 — Groupes de discussion (spécification 012)
 
 - But : remplacer les groupes de messagerie, dans l'application (D-107).
 - Contenu : groupes et membres ; messages texte, photos, documents ; notification à chaque message (coupée par groupe au choix) ; non lus au menu ; message retiré par son auteur ; groupe archivé par la Direction ; conversation ouverte rafraîchie toutes les 15 s environ.
@@ -306,6 +307,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `chat` (migrations).
 - En parallèle : F9.
 - JP : rien. Si le client préfère un simple lien vers ses groupes WhatsApp, le lot se réduit à ce lien.
+- État (19.12.2026) : livré par la PR du lot (spécification 012, D-230 à D-238) : groupes créés et gérés par le bureau, « Tous les groupes » pour la Direction (sans les messages), messages, photos réduites dans le téléphone et documents PDF (contrôles de la V1), notifications à chaque message (coupées par groupe, pas pendant la lecture), non-lus au menu et sur la tuile du téléphone, message retiré par son auteur, groupe archivé par la Direction (lecture seule), rafraîchissement d'environ 15 s sans prolonger la session. Reste : décisions « proposé (agent) » à valider au premier usage ; durée de conservation des messages à trancher par le client (gardés tant que le groupe existe, D-238).
 
 ### F11 — Sous-traitants
 

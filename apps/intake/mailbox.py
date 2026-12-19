@@ -412,6 +412,9 @@ class Fetcher:
         self.connect = connect or imaplib.IMAP4_SSL
         self.clock = clock
         self.counts = Counts()
+        # Bons et lignes enregistrés pendant la relève : le bureau en est prévenu une fois, à
+        # la fin (D-239), même pour 50 e-mails de la première relève.
+        self.received: list[ReceivedOrder] = []
         self.client = None
 
     def open(self) -> None:
@@ -511,6 +514,7 @@ class Fetcher:
 
     def store(self, received: Received, envelope: services.Envelope) -> None:
         orders = []
+        lines = []
         try:
             with transaction.atomic():
                 if received.prepared:
@@ -518,7 +522,7 @@ class Fetcher:
                         received.prepared, source=Source.EMAIL, envelope=envelope
                     )
                 if received.problem:
-                    services.store_problem(received.problem, envelope=envelope)
+                    lines.append(services.store_problem(received.problem, envelope=envelope))
         except IntegrityError:
             # Déjà reçu par une autre relève (contrainte unique) : rien n'est recréé.
             self._forget(orders)
@@ -526,6 +530,7 @@ class Fetcher:
         except BaseException:
             self._forget(orders)
             raise
+        self.received += orders + lines
         self.counts.emails += 1
         self.counts.orders += len(orders)
         self.counts.lines += 1 if received.problem else 0
@@ -595,6 +600,9 @@ def fetch(settings: Settings, *, connect=None, clock=time.monotonic) -> tuple[st
         else:
             since = state.problem_since if state.problem == outcome else None
             _note(state, problem=outcome, problem_since=since or timezone.now())
+        # Une notification pour toute la relève (D-239), même arrêtée en route : les e-mails
+        # déjà enregistrés sont à traiter.
+        services.announce(fetcher.received)
         return outcome, fetcher.counts
 
 

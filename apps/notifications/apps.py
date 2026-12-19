@@ -5,8 +5,8 @@ class NotificationsConfig(AppConfig):
     """Cloche, notifications des appareils et urgences (spec 004) : dernière couche.
 
     Les apps du dessous ignorent celle-ci : elle s'inscrit au démarrage dans leurs registres
-    (planning, états et encadrés des urgences, congés ; D-214), comme ``staff`` pour les
-    absences.
+    (planning, états et encadrés des urgences, congés ; D-214 ; groupes de discussion, D-231 ;
+    bons reçus, D-239), comme ``staff`` pour les absences.
     """
 
     default_auto_field = "django.db.models.BigAutoField"
@@ -14,15 +14,20 @@ class NotificationsConfig(AppConfig):
     verbose_name = "Notifications"
 
     def ready(self):
+        from apps.intake import notify as received
         from apps.interventions import extensions
         from apps.staff import notify
 
-        from . import boxes, leave, planning, signals, urgent  # noqa: F401  (récepteurs)
+        from . import boxes, chat, intake, leave, planning, signals, urgent  # noqa: F401
 
         extensions.register_planning_listener(planning.on_planning_changed)
         extensions.register_urgent_states(urgent.states)
         extensions.register_detail_box(boxes.detail_boxes)
         notify.register(leave.on_leave_event)
+        # Groupes de discussion (spec 012) : messages, ajouts et lectures.
+        chat.register()
+        # Bons reçus (spec 009, D-239) : le bureau est prévenu de chaque réception.
+        received.register(intake.on_orders_received)
 
     def purge_expired(self) -> str:
         """Crochet de la purge de nuit (D-177) : notifications de plus de 90 jours (FR-008) et

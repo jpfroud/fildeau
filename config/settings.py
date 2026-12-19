@@ -72,6 +72,8 @@ INSTALLED_APPS = [
     "apps.staff",
     "apps.exports",
     "apps.intake",
+    # Groupes de discussion (spec 012) : au-dessus d'interventions, sous les notifications.
+    "apps.chat",
     # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
     "apps.notifications",
     "django.contrib.auth",
@@ -124,6 +126,7 @@ TEMPLATES = [
                 "apps.core.context_processors.site",
                 "apps.interventions.context_processors.shell",
                 "apps.intake.context_processors.shell",
+                # Cloche et pastille des groupes de discussion, en une lecture (spec 012).
                 "apps.notifications.context_processors.bell",
             ],
         },

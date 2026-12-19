@@ -1,9 +1,11 @@
 """Rien ne recouvre le menu ni le logo (look « Noir Premium », D-209).
 
 Bureau : la traînée lumineuse du bas du menu reste sous la dernière rubrique à toutes les
-hauteurs d'écran, comme sur les maquettes s1-13 et s1-16 ; le menu défile s'il le faut.
-Téléphone : la loupe de la recherche et la cloche ne touchent jamais le logo, sa goutte comprise,
-et le logo reste au milieu de l'écran, comme sur s1-07 et s1-08.
+hauteurs d'écran, comme sur les maquettes s1-13 et s1-16, rubrique fermée ou ouverte (plus haute
+de 2 px en bas) ; le menu défile s'il le faut.
+Téléphone : ni le bouton du menu ni rien de la barre du haut (la loupe de la recherche, la cloche)
+ne touche le logo, sa goutte comprise, et le logo reste au milieu de l'écran, comme sur s1-07 et
+s1-08.
 
 Boîtes englobantes lues dans le navigateur, avec les polices de la CI (plus larges que celles
 du poste). Même serveur et mêmes comptes fictifs que tests/e2e/test_access.py.
@@ -79,7 +81,7 @@ BOXES = """() => {
     left: Math.min(a.left, b.left), top: Math.min(a.top, b.top),
     right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom),
   }));
-  const selector = '.menu-button, .topbar .search-link, .topbar .bell';
+  const selector = '.menu-button, .topbar > *';
   const buttons = [...document.querySelectorAll(selector)]
     .filter((element) => element.getClientRects().length)
     .map((element) => ({name: element.className, ...box(element)}));
@@ -113,32 +115,37 @@ def _apart(a: dict, b: dict) -> bool:
 @pytest.mark.parametrize(("username", "last"), LAST_LINKS)
 def test_the_wave_of_the_menu_stays_under_its_last_link(page: Page, username: str, last: str):
     _login(page, username)
+    header = page.locator(".site-header")
+    links = page.locator("#site-nav .nav-link")
+    wave = header.locator(".side-streak")
+    page.goto(f"{BASE_URL}/")
+    # La dernière rubrique fermée (tableau de bord), puis ouverte sur sa page : plus haute.
+    pages = [("/", "fermée"), (links.last.get_attribute("href"), "ouverte")]
     for width, height in DESKTOPS:
         page.set_viewport_size({"width": width, "height": height})
-        page.goto(f"{BASE_URL}/")
-        header = page.locator(".site-header")
-        links = page.locator("#site-nav .nav-link")
-        expect(links.last).to_have_text(last)
-        wave = header.locator(".side-streak")
-        expect(wave).to_be_visible()
-        for scrolled in (False, True):
-            if scrolled:  # menu défilé jusqu'en bas : la traînée suit
-                header.evaluate(SCROLL_TO_END)
-            link, streak, sidebar = (
-                links.last.bounding_box(),
-                wave.bounding_box(),
-                header.bounding_box(),
-            )
-            where = f"{width} × {height}{' (menu défilé)' if scrolled else ''}"
-            assert link["y"] + link["height"] + CLEARANCE <= streak["y"], (
-                f"{where} : {last} recouvert"
-            )
-            assert sidebar["x"] <= streak["x"], f"{where} : traînée hors du menu"
-            assert streak["x"] + streak["width"] <= sidebar["x"] + sidebar["width"], where
-        if (width, height) in MOCKUP_SIZES:
-            header.evaluate(SCROLL_TO_TOP)
-            streak = wave.bounding_box()
-            assert streak["y"] + streak["height"] <= height, f"{width} × {height} : traînée coupée"
+        for path, state in pages:
+            page.goto(f"{BASE_URL}{path}")
+            expect(links.last).to_have_text(last)
+            if state == "ouverte":
+                expect(links.last).to_have_attribute("aria-current", "page")
+            expect(wave).to_be_visible()
+            for scrolled in (False, True):
+                if scrolled:  # menu défilé jusqu'en bas : la traînée suit
+                    header.evaluate(SCROLL_TO_END)
+                link, streak, sidebar = (
+                    links.last.bounding_box(),
+                    wave.bounding_box(),
+                    header.bounding_box(),
+                )
+                where = f"{width} × {height}, {last} {state}{' (menu défilé)' if scrolled else ''}"
+                assert link["y"] + link["height"] + CLEARANCE <= streak["y"], f"{where} : recouvert"
+                assert sidebar["x"] <= streak["x"], f"{where} : traînée hors du menu"
+                assert streak["x"] + streak["width"] <= sidebar["x"] + sidebar["width"], where
+            if (width, height) in MOCKUP_SIZES:
+                header.evaluate(SCROLL_TO_TOP)
+                streak = wave.bounding_box()
+                where = f"{width} × {height}, {last} {state}"
+                assert streak["y"] + streak["height"] <= height, f"{where} : traînée coupée"
 
 
 @pytest.mark.parametrize("username", ["bureau.demo", "technicien.demo"])

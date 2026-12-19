@@ -4723,8 +4723,34 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   border-radius: var(--radius-sm);
 }
 .doc-recent-row:hover { border-color: rgba(34, 211, 245, 0.55); }
-.doc-recent-row .doc-tile { width: 2.1rem; height: 2.1rem; border-radius: 7px; }
-.doc-recent-row .doc-tile::before { width: 1.1rem; height: 1.1rem; }
+/* Icône par sorte de fichier, comme la maquette : PDF en document rouge à coin plié marqué
+   « PDF », image et vidéo en dessin bleu lumineux, sans fond. */
+.doc-recent-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; }
+.doc-recent-icon::before { width: 1.85rem; height: 1.85rem; background-color: #38d6ff; filter: drop-shadow(0 0 4px rgba(34, 211, 245, 0.6)); }
+.doc-recent-icon--pdf {
+  position: relative;
+  width: 1.6rem;
+  height: 1.95rem;
+  margin-left: 0.25rem;
+  padding-top: 0.35rem;
+  color: #fff;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  background: linear-gradient(180deg, #e8222c, #b80f18);
+  border-radius: 3px;
+  clip-path: polygon(0 0, 66% 0, 100% 27%, 100% 100%, 0 100%);
+}
+.doc-recent-icon--pdf::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 34%;
+  height: 27%;
+  content: "";
+  background: linear-gradient(225deg, transparent 50%, #ff8f95 50%);
+}
 .doc-recent-text { display: flex; flex-direction: column; min-width: 0; }
 .doc-recent-title { overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .doc-recent-when { color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; }

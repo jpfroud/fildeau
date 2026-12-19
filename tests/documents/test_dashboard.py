@@ -82,6 +82,26 @@ def test_the_block_shows_the_three_last_with_when_they_were_added(office, bureau
     assert box.index("Plan des colonnes") < box.index("Devis") < box.index("Schéma")
 
 
+def test_each_row_shows_the_icon_of_its_kind_of_file(office, bureau):
+    """Comme s1-13 : un PDF (un plan compris) en document rouge marqué « PDF », une image en
+    dessin bleu ; l'icône est muette (la nature est lue par le lecteur d'écran)."""
+    factories.document(bureau, label="Plan des colonnes", is_plan=True)
+    factories.document(
+        bureau,
+        name="chantier.jpg",
+        content=test_files.image_bytes("JPEG"),
+        content_type="image/jpeg",
+        label="Photo du chantier",
+    )
+    box = _box(office.get("/").content.decode())
+    rows = re.findall(r'<a class="doc-recent-row".*?</a>', box, re.S)
+    image, pdf = rows  # la plus récente d'abord
+    icon = '<span class="doc-recent-icon doc-recent-icon--{}" aria-hidden="true">'
+    assert icon.format("image i-image") in image
+    assert icon.format("pdf") + "PDF</span>" in pdf
+    assert '<span class="visually-hidden">Plan : </span>Plan des colonnes' in pdf
+
+
 def test_without_documents_the_block_says_so(office):
     box = _box(office.get("/").content.decode())
     assert "Aucun document rangé pour l'instant." in box

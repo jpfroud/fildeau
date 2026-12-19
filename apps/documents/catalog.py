@@ -69,6 +69,7 @@ COLUMNS = (
     "row_id",
     "row_title",
     "row_name",
+    "row_type",
     "row_nature",
     "row_at",
     "row_author",
@@ -214,6 +215,7 @@ def _documents_aligned(found):
         row_id=F("pk"),
         row_title=_title(with_label=True),
         row_name=F("original_name"),
+        row_type=F("content_type"),
         row_nature=Case(
             When(content_type__in=sorted(VIDEOS), then=Value(Nature.VIDEO.value)),
             When(is_plan=True, then=Value(Nature.PLAN.value)),
@@ -261,6 +263,7 @@ def _attachments_aligned(found):
         row_id=F("pk"),
         row_title=_title(with_label=False),
         row_name=F("original_name"),
+        row_type=F("content_type"),
         row_nature=Case(
             When(kind=AttachmentKind.BON, then=Value(Nature.BON.value)),
             When(kind=AttachmentKind.PHOTO, then=Value(Nature.PHOTO.value)),
@@ -310,6 +313,7 @@ def _worksite_documents_aligned(found):
         row_id=F("pk"),
         row_title=_title(with_label=True),
         row_name=F("original_name"),
+        row_type=F("content_type"),
         row_nature=Case(
             When(kind=WorksiteKind.PLAN, then=Value(Nature.PLAN.value)),
             default=Value(Nature.DOCUMENT.value),
@@ -347,6 +351,8 @@ def _worksite_photos_aligned(found):
         row_id=F("pk"),
         row_title=_title(with_label=False),
         row_name=F("original_name"),
+        # Une photo de chantier est une image ; son type n'est pas enregistré.
+        row_type=Value("image/*", output_field=CharField()),
         row_nature=Value(Nature.PHOTO.value, output_field=CharField()),
         row_at=F("uploaded_at"),
         row_author=F("uploaded_by_id"),
@@ -390,10 +396,21 @@ class Row:
     author: str = ""
     team_visible: bool = False
     has_prices: bool = False
+    content_type: str = ""
 
     @property
     def icon(self) -> str:
         return ICONS.get(self.nature, "i-file")
+
+    @property
+    def file_kind(self) -> str:
+        """Sorte du fichier, pour l'icône du bloc « Documents récents » (s1-13 : PDF rouge, image
+        bleue) : ``pdf``, ``video`` ou ``image`` (un plan en PDF a l'icône d'un PDF)."""
+        if self.content_type == "application/pdf":
+            return "pdf"
+        if self.content_type.startswith("video/"):
+            return "video"
+        return "image"
 
     @property
     def nature_label(self) -> str:
@@ -494,6 +511,7 @@ def rows(user, found: list[dict]) -> list[Row]:
             author=author.display_name if author else "",
             team_visible=item["row_team"],
             has_prices=item["row_prices"],
+            content_type=item["row_type"],
         )
         if worksite is not None:
             row.target_label = f"Chantier {worksite.number} · {worksite.name}"
@@ -526,6 +544,7 @@ def latest(user, filters: Filters, size: int) -> list[Row]:
                 office=office,
             ),
             target_label="",
+            content_type=item["row_type"],
         )
         for item in combined.order_by("-row_at", "-row_source", "-row_id")[:size]
     ]

@@ -1,4 +1,4 @@
-{# « Documents récents » du tableau de bord (s1-13, lot F8) : les trois derniers documents rangés que la personne peut ouvrir, l'icône de leur nature (R11), leur nom et « Ajouté aujourd'hui – 10:14 », « hier » ou la date ; « Voir tout » vers la vue « Documents ». #}
+{# « Documents récents » du tableau de bord (s1-13, lot F8) : les trois derniers documents rangés que la personne peut ouvrir, l'icône de leur sorte de fichier (PDF rouge, image bleue, comme s1-13), leur nom et « Ajouté aujourd'hui – 10:14 », « hier » ou la date ; « Voir tout » vers la vue « Documents ». #}
 <section class="card doc-recent" aria-labelledby="documents-recents">
   <div class="card-head">
     <h2 id="documents-recents" class="card-title i-file">Documents récents</h2>
@@ -9,7 +9,7 @@
       {% for line in box.context.lines %}
         <li>
           <a class="doc-recent-row" href="{{ line.row.url }}">
-            <span class="doc-tile doc-tile--{{ line.row.nature }} {{ line.row.icon }}" aria-hidden="true"></span>
+            {% with kind=line.row.file_kind %}<span class="doc-recent-icon doc-recent-icon--{{ kind }}{% if kind == 'image' %} i-image{% elif kind == 'video' %} i-video{% endif %}" aria-hidden="true">{% if kind == 'pdf' %}PDF{% endif %}</span>{% endwith %}
             <span class="doc-recent-text">
               <span class="doc-recent-title"><span class="visually-hidden">{{ line.row.nature_label }} : </span>{{ line.row.title }}</span>
               <span class="doc-recent-when">{{ line.added }}</span>

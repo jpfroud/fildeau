@@ -31,9 +31,14 @@ Règles communes :
 
 ## Rubriques, menu et tuile
 
-- `core/sections.py` : `PREFIXES` gagne `("stock:", "depot")` ; `EXACT` : `stock:settings` → `settings` ; `TABS["settings"]` gagne `Tab("stock:settings", "Dépôt")` après « Notifications » ; `QUICK` gagne, après « Employés », `Quick("stock:index", "Dépôt", "i-box", "office")` et `Quick("stock:take", "Dépôt", "i-box", "field", unless="office")` ; `Quick` gagne le champ facultatif `unless` (politique qui cache la tuile), lu par `quick_links` : une personne du bureau qui va sur le terrain n'a que la tuile du bureau (revue R4).
-- `core/templates/base.html` : au bureau, `stock:index` après « Employés » ; au terrain, `stock:take` après « Chantiers » pour qui va sur le terrain ; `aria-current` quand la rubrique est `depot`.
+- `core/sections.py` : `PREFIXES` gagne `("stock:", "depot")` ; `EXACT` : `stock:settings` → `settings` ; `TABS["settings"]` gagne `Tab("stock:settings", "Dépôt")` après « Notifications » ; `QUICK` gagne, après « Documents » (F8), `Quick("stock:index", "Dépôt", "i-box", "office")` et `Quick("stock:take", "Dépôt", "i-box", "field", unless="office")` ; `Quick` gagne le champ facultatif `unless` (politique qui cache la tuile), lu par `quick_links` : une personne du bureau qui va sur le terrain n'a que la tuile du bureau (revue R4).
+- `core/templates/base.html` : au bureau, `stock:index` après « Documents » ; au terrain, `stock:take` après « Documents » pour qui va sur le terrain ; `aria-current` quand la rubrique est `depot`.
 - `tests/test_boundaries.py` : `STOCK_LINKS = {"core/sections.py": ["stock:index", "stock:settings", "stock:take"], "core/templates/base.html": ["stock:index", "stock:take"]}`.
+
+## Recherche globale (lot F8, D-091, D-283)
+
+- `apps/core/search.py` : `ORDER` gagne `"depot"` après `"employes"` (`tests/core/test_search.py` étendu, jamais réduit).
+- `apps/stock/search.py` : `ArticleSearch` (titre « Dépôt »), inscrit par `StockConfig.ready()` sous la clé `depot` ; bureau seulement (aucun groupe pour un autre compte) ; articles non archivés trouvés par la règle de `stock:index` (`q`, filtre « Tous ») : chaque mot tapé est un morceau du nom, de la famille ou de l'emplacement (`apps.core.search.containing`) ; dix résultats et le nombre total en une lecture ; un résultat : le nom, « Famille · emplacement · 8 pce », le lien `stock:article`, l'icône `i-box` ; « Voir tout » vers `stock:index?q=`.
 
 ## Points d'extension (code seulement)
 
@@ -43,9 +48,9 @@ Règles communes :
 - `register_material_listener(listener)` ; `material_removed(line, actor)` : appelé par `fieldwork.remove_material` dans sa transaction, après que la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (rien n'est retiré).
 - `use(…, actions=(), material_listeners=())` remplace aussi ces registres le temps d'un bloc (tests).
 
-### `apps/worksites/extensions.py` (nouveau)
+### `apps/worksites/boxes.py` (registre de F8, étendu)
 
-- `register_sheet_box(maker)` ; `sheet_boxes(request, worksite, *, office: bool) -> list[Box]` (`Box` d'`interventions.extensions`) : rendus par `worksites/detail.html` à la fin de l'onglet « Étapes », au bureau et au terrain ; `use(makers=())` pour les tests.
+- `register(maker, *, tabs=PAPERS)` (`PAPERS = ("plans", "documents")`, les onglets des documents de F8) ; `boxes(request, worksite, tab) -> list[SafeString]` : encadrés HTML des apps inscrites pour cet onglet, rendus par `worksites/detail.html` à la fin de l'onglet affiché, au bureau et au terrain ; le dépôt s'inscrit pour `etapes` ; `use(makers=())` pour les tests.
 
 ### `apps/stock/notify.py`
 

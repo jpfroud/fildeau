@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-19
 
-**Status**: Clarifiée le 19.12.2026 (cinq questions, D-290 à D-294). Rédigée en autonomie sur consigne de la session principale du 19.12.2026 (choix recommandés, consignés comme décisions « proposé (agent), à valider au premier usage »).
+**Status**: Clarifiée le 19.12.2026 (cinq questions, D-290 à D-294). Rédigée en autonomie sur consigne de la session principale du 19.12.2026 (choix recommandés, consignés comme décisions « proposé (agent), à valider au premier usage »). Amendée le 19.12.2026 après la fusion du lot F8 (documents et recherche) : « Dépôt » après « Documents » au menu et à l'accès rapide, groupe « Dépôt » de la recherche globale (FR-031).
 
 **Input**: Lot F9 du programme (`docs/plans/backlog.md`, section « F9 — Dépôt / stocks ») : savoir ce qui sort du dépôt, sans commandes ni prix (D-106). Familles et articles (unité, quantité, seuil, emplacement) ; « J'ai pris » sur le téléphone, avec la ligne de matériel ajoutée à l'intervention ou au chantier ; notification à la Direction à chaque prise (désactivable) et sous le seuil ; entrées et inventaires avec journal ; stock négatif signalé. Besoin B-56 de la discovery : le client a demandé « Dépôt / gestion des stocks » en dernier [F240], et pas de gestion des commandes dans l'application [F118].
 
@@ -127,7 +127,7 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 
 **Acceptance Scenarios**:
 
-1. **Given** un compte du bureau, **When** il ouvre le menu, **Then** « Dépôt » y est, après « Employés », et mène à la liste des articles.
+1. **Given** un compte du bureau, **When** il ouvre le menu, **Then** « Dépôt » y est, après « Documents » (qui suit « Employés »), et mène à la liste des articles.
 2. **Given** un technicien, **When** il ouvre l'accueil du téléphone, **Then** l'accès rapide montre « Dépôt », qui ouvre « J'ai pris au dépôt ».
 3. **Given** un écran de 320 px et un article au nom très long, **When** la page s'affiche, **Then** rien ne défile de côté.
 
@@ -161,7 +161,7 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 - **FR-001**: Le bureau DOIT pouvoir créer, renommer et retirer des familles ; un nom de famille est unique (sans tenir compte des majuscules ni des espaces en trop) ; une famille qui contient au moins un article, archivé compris, ne se retire pas.
 - **FR-002**: Le bureau DOIT pouvoir créer un article avec sa famille, son nom, son unité, son stock de départ, un seuil d'alerte facultatif et un emplacement facultatif ; deux articles de la même famille ne portent pas le même nom. Aucun champ de prix, de fournisseur ni de commande n'existe.
 - **FR-003**: Les quantités DOIVENT accepter au plus deux décimales ; une prise et une entrée sont plus grandes que 0 ; un inventaire et un seuil sont à 0 ou plus ; le stock peut devenir négatif ; les bornes sont les mêmes que pour une ligne de matériel de la V1.
-- **FR-004**: La liste du bureau DOIT montrer les articles par famille, avec le nom, l'emplacement, le stock et l'unité, et signaler « À racheter » (stock au seuil ou en dessous) et « Stock négatif » ; elle DOIT offrir une recherche (nom, famille, emplacement) et les filtres « Tous », « À racheter », « Stock négatif » et « Archivés », chacun avec son nombre.
+- **FR-004**: La liste du bureau DOIT montrer les articles par famille, avec le nom, l'emplacement, le stock et l'unité, et signaler « À racheter » (stock au seuil ou en dessous) et « Stock négatif » ; elle DOIT offrir une recherche (chaque mot tapé est un morceau du nom, de la famille ou de l'emplacement, accents et majuscules ignorés) et les filtres « Tous », « À racheter », « Stock négatif » et « Archivés », chacun avec son nombre.
 - **FR-005**: La fiche d'un article DOIT montrer ses informations, son stock et ses mouvements du plus récent au plus ancien, par pages.
 - **FR-006**: Le bureau DOIT pouvoir modifier le nom, la famille, l'unité, le seuil et l'emplacement d'un article ; le stock ne change que par une prise, une annulation, une entrée ou un inventaire. Une modification faite sur un écran périmé (une autre modification, un archivage ou une réactivation passés entre-temps) est refusée sans rien écraser ; une prise ou un autre mouvement ne la fait pas refuser.
 - **FR-007**: Le bureau DOIT pouvoir archiver et réactiver un article ; un article ne se supprime jamais. Un article archivé n'est plus proposé aux prises.
@@ -200,12 +200,16 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 
 - **FR-026**: La liste du bureau, la fiche, les formulaires d'article et de famille, les entrées, les inventaires et les mouvements DOIVENT être réservés au bureau ; Paramètres › Dépôt à la Direction ; tout autre compte reçoit un refus (403), pour chaque adresse et chaque méthode.
 - **FR-027**: Aucune page du dépôt NE DOIT montrer de prix, de montant, de statut de facturation ni « à facturer », à aucun rôle ; les listes d'interventions et de chantiers proposées au terrain montrent seulement ce que le technicien voit déjà sur ses écrans ; le terrain ne voit ni la liste du bureau ni les mouvements des autres (D-290), sauf, sur la fiche d'un chantier qu'il peut ouvrir, les prises rattachées à ce chantier (FR-028).
-- **FR-028**: Le menu du bureau DOIT montrer « Dépôt » après « Employés » ; le menu et l'accès rapide du téléphone DOIVENT montrer « Dépôt » à ceux qui vont sur le terrain ; la fiche d'une intervention au téléphone DOIT offrir « J'ai pris au dépôt » à côté du matériel ; la fiche d'un chantier DOIT montrer « Matériel pris au dépôt » (prises, quantité, personne, jour) et offrir « J'ai pris au dépôt » à son équipe.
+- **FR-028**: Le menu du bureau DOIT montrer « Dépôt » après « Documents » (qui suit « Employés ») ; le menu et l'accès rapide du téléphone DOIVENT montrer « Dépôt » à ceux qui vont sur le terrain, après « Documents » ; la fiche d'une intervention au téléphone DOIT offrir « J'ai pris au dépôt » à côté du matériel ; la fiche d'un chantier DOIT montrer « Matériel pris au dépôt » (prises, quantité, personne, jour) et offrir « J'ai pris au dépôt » à son équipe.
 
 **Look et volume**
 
 - **FR-029**: Les écrans DOIVENT suivre les maquettes « Noir Premium » : les listes comme la liste « Employés » (s1-16), les écrans du téléphone comme l'accueil et la fiche (s1-07, s1-08) ; jusqu'à 320 px de large, sans défilement de côté.
 - **FR-030**: La liste, la fiche, les mouvements et la recherche du téléphone DOIVENT rester aussi rapides avec 1 000 articles et 10 000 mouvements qu'avec 10.
+
+**Recherche globale (bureau)**
+
+- **FR-031**: La recherche globale du bureau DOIT montrer un groupe « Dépôt », après « Employés » : les articles non archivés trouvés par la règle de la recherche de la liste « Dépôt » (FR-004), avec le nom, la famille, l'emplacement, le stock et l'unité, le même nombre que cette liste et « Voir tout » vers la liste filtrée ; jamais au terrain, qui n'a pas la recherche globale (D-091, D-283).
 
 ### Key Entities *(include if feature involves data)*
 

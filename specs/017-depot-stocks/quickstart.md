@@ -18,7 +18,7 @@ Attendu : tous verts ; les E2E tournent dans l'image aux polices de la CI (`fild
 
 ## Parcours
 
-1. **Articles (bureau)** : `bureau.demo` ouvre « Dépôt » (menu, après « Employés »), crée la famille « Raccords », puis l'article « Joint 40 mm » (pce, 10, seuil 5, « Étagère 3 »). Attendu : la rangée montre 10 pce, sans pastille ; le journal note la création.
+1. **Articles (bureau)** : `bureau.demo` ouvre « Dépôt » (menu, après « Documents »), crée la famille « Raccords », puis l'article « Joint 40 mm » (pce, 10, seuil 5, « Étagère 3 »). Attendu : la rangée montre 10 pce, sans pastille ; le journal note la création ; la recherche globale « joint » montre le groupe « Dépôt » avec l'article.
 2. **Prise depuis une intervention (téléphone, 390 et 320 px)** : `technicien.demo` ouvre une intervention « Planifiée » qui lui est affectée, touche « J'ai pris au dépôt » (après « Matériel »), tape « joint », choisit l'article, écrit 2, enregistre. Attendu : message « C'est noté », « Mes prises du jour » montre la prise ; l'écran « Matériel » de l'intervention montre « 2 pce Joint 40 mm » ; au bureau, le stock est à 8 et « Mouvements » montre la prise. Toucher deux fois « Enregistrer la prise » très vite : une seule prise, aucune page d'erreur.
 3. **Notification** : `direction.demo` ouvre la cloche. Attendu : « Prise au dépôt : 2 pce Joint 40 mm (… ) » ; une deuxième prise donne « 2 prises au dépôt » sur la même ligne.
 4. **Seuil** : prise de 3 pce (stock 8 → 5). Attendu : alerte « À racheter : Joint 40 mm, 5 pce » une seule fois ; une prise de plus n'en envoie pas d'autre ; la liste montre « À racheter ».

@@ -12,7 +12,7 @@ from django.urls import reverse
 
 from apps.interventions import attachments, services
 from apps.interventions.planning import Appointment
-from tests import factories, files
+from tests import factories, files, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -65,8 +65,7 @@ def _detail(intervention):
 
 
 def _assert_nothing_hidden(page):
-    for text in HIDDEN:
-        assert text not in page, text
+    pages.assert_absent(page, HIDDEN)
 
 
 def test_detail_shows_what_the_worker_needs(field, assigned):

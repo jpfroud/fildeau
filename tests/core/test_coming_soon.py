@@ -15,7 +15,7 @@ from django.utils.html import escape
 
 from apps.core import views
 from apps.core.sections import FOR_EVERYONE, SOON, section_of
-from tests import factories
+from tests import factories, pages
 
 OFFICE_ONLY = sorted(set(SOON) - FOR_EVERYONE)
 
@@ -44,8 +44,7 @@ def test_technician_sees_the_pages_for_everyone_without_billing(login_client, te
     response = login_client(technicien).get(reverse(f"soon:{slug}"))
     assert response.status_code == 200
     page = response.content.decode()
-    for word in ("facturer", "Facturation", "Prix", "CHF"):
-        assert word not in page, word
+    pages.assert_absent(page, ("facturer", "Facturation", "Prix", "CHF"), slug)
 
 
 @pytest.mark.django_db

@@ -38,6 +38,13 @@ x-app: &app
     DJANGO_SECRET_KEY_FALLBACKS: ${DJANGO_SECRET_KEY_FALLBACKS:-}
     DJANGO_ALLOWED_HOSTS: ${FILDEAU_DOMAIN:?}
     DJANGO_CSRF_TRUSTED_ORIGINS: https://${FILDEAU_DOMAIN:?}
+  # Clés des notifications web (spec 004, D-211) : créées sur le serveur par « fildeau
+  # push-setup » et lues ici par chaque conteneur de l'application, quelle que soit la commande
+  # qui le crée ; la commande fildeau ne les transmet jamais. Facultatives : sans elles, seuls
+  # les appareils restent muets. Docker Compose 2.24 ou plus récent (required: false).
+  env_file:
+    - path: /srv/fildeau/config/push.env
+      required: false
   volumes:
     - type: bind
       source: /srv/fildeau/data/media

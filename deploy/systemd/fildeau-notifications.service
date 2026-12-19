@@ -1,0 +1,23 @@
+# Passe de la minute des notifications (spec 004, runbook « Notifications ») : alerte au bureau
+# des urgences sans réponse, fermeture des envois d'interventions sorties du planning, envoi
+# aux appareils. Lancé par fildeau-notifications.timer. Un passage ne commence pas tant que le
+# précédent tourne (oneshot). Sans clés des notifications web, seuls les appareils restent muets.
+[Unit]
+Description=Fildeau : passe de la minute des notifications
+Documentation=https://github.com/jpfroud/fildeau/blob/main/docs/operations/runbook.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+SyslogIdentifier=fildeau
+ExecStart=/srv/fildeau/bin/fildeau notifications-tick
+# Une passe dure quelques secondes (envoi aux appareils : 8 s au plus) ; au-delà de 50 s, elle
+# est arrêtée et la suivante reprend à la minute.
+TimeoutStartSec=50s
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077

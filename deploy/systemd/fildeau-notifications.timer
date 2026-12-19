@@ -1,0 +1,11 @@
+[Unit]
+Description=Fildeau : passe des notifications chaque minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+# Serveur arrêté : pas de rattrapage, la passe suivante voit tout ce qui est échu.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -59,7 +59,8 @@ def _json(payload, *, status=200) -> JsonResponse:
 
 def _page(request, membership, reading, *, paged=False, text="", errors=(), status=200):
     """La conversation ; un envoi refusé (sans script) garde le texte saisi, avec un jeton neuf :
-    rien n'a été écrit avec l'ancien."""
+    rien n'a été écrit avec l'ancien. Groupe archivé pendant l'écriture : plus de zone
+    d'écriture, le texte refusé reste à l'écran, à copier (cas limite de la spec, revue GStack)."""
     group = membership.group
     people = _people(group)
     form = None
@@ -74,6 +75,7 @@ def _page(request, membership, reading, *, paged=False, text="", errors=(), stat
         "oldest": reading.messages[0].id if reading.messages else 0,
         "last": reading.last,
         "form": form,
+        "kept": text if form is None and text.strip() else "",
         "errors": list(errors),
         "paged": paged,
         "live": group.is_active and not paged,

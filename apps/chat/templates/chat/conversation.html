@@ -39,6 +39,12 @@
         <p class="preparing chat-preparing" data-preparing role="status" hidden>Préparation des photos…</p>
         <p class="send-error chat-errors" data-errors role="alert"{% if not errors %} hidden{% endif %}>{{ errors|join:" " }}</p>
       </form>
+    {% elif kept %}
+      {# Groupe archivé pendant l'écriture : l'envoi est refusé, le texte saisi reste, à copier (cas limite de la spec). chat.js construit le même bloc sur une page ouverte. #}
+      <div class="chat-kept">
+        <label for="chat-kept-text">Votre message n'est pas parti : le voici, pour le copier.</label>
+        <textarea id="chat-kept-text" class="chat-kept-text" readonly rows="3">{{ kept }}</textarea>
+      </div>
     {% endif %}
   </div>
   <script src="{% static 'chat/chat.js' %}" defer></script>

@@ -4014,6 +4014,10 @@ div.chat-pick input[type="checkbox"] { flex: none; width: 1.3rem; height: 1.3rem
 .chat-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; color: #dbe6ee; font-size: 0.875rem; }
 .chat-chosen[hidden], .chat-preparing[hidden], .chat-errors[hidden] { display: none; }
 button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: var(--text); font-size: 0.85rem; background: linear-gradient(180deg, #0f2333, #0a1a26); border: 1px solid var(--edge-strong); box-shadow: inset 0 1px 0 var(--sheen); }
+/* Groupe archivé pendant l'écriture : le texte refusé reste à l'écran, à copier. */
+.chat-kept { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
+.chat-kept label { color: var(--muted); font-size: 0.9rem; }
+.chat-kept-text { width: 100%; min-height: 4.5rem; max-height: 14rem; resize: vertical; field-sizing: content; }
 .chat-group-name strong { overflow-wrap: anywhere; }
 @media (max-width: 63.99rem) {
   html:has(.chat-compose) { scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }

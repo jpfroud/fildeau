@@ -155,7 +155,8 @@ def test_a_message_reaches_the_other_browser_and_the_draft_stays(page: Page):
     """US1 et US2 : le bureau crée un groupe et écrit ; le technicien voit la pastille, ouvre
     le groupe, commence un brouillon ; le message suivant du bureau arrive chez lui sans
     recharger la page, en 20 s au plus, brouillon intact et sans second « Aujourd'hui » ; sa
-    réponse arrive au bureau de la même façon (FR-007, FR-011, FR-018, SC-002, SC-004)."""
+    réponse arrive au bureau de la même façon ; ce qu'il écrit pendant un envoi reste
+    (FR-007, FR-011, FR-018, SC-002, SC-004)."""
     token = _token()
     name = f"Chantier {token}"
     page.context.add_init_script(WATCH_CSP)
@@ -193,6 +194,26 @@ def test_a_message_reaches_the_other_browser_and_the_draft_stays(page: Page):
             timeout=ARRIVAL_BUDGET_S * 1000
         )
         assert _today_separators(office) == 1
+
+        # Texte écrit et fichier choisi pendant un envoi (photo lente au téléphone) : ils
+        # restent une fois l'envoi abouti ; seul ce qui est parti est vidé (revue GStack).
+        page.evaluate(
+            """([sent, typed]) => {
+                const form = document.querySelector("form.chat-compose");
+                const field = form.querySelector("textarea");
+                field.value = sent;
+                form.requestSubmit();
+                field.value = typed;
+                const picked = new DataTransfer();
+                picked.items.add(new File(["%PDF-1.4"], "plan.pdf", {type: "application/pdf"}));
+                form.querySelector("input[type=file]").files = picked.files;
+            }""",
+            [f"Envoi lent {token}", "Écrit pendant l'envoi"],
+        )
+        expect(page.locator(".chat-msg--mine", has_text=f"Envoi lent {token}")).to_be_visible()
+        expect(_compose(page)).to_have_value("Écrit pendant l'envoi")
+        chosen = "document.querySelector('form.chat-compose input[type=file]').files.length"
+        assert page.evaluate(chosen) == 1
         _no_csp_violation(page)
         _no_csp_violation(office)
 
@@ -244,7 +265,8 @@ def test_a_photo_from_the_phone_is_prepared_then_sent(page: Page, tmp_path):
 def test_retract_then_archive_reach_the_open_conversation(page: Page):
     """US3 et US4 : l'auteur retire son message, qui devient « Message retiré » chez les
     autres sans recharger ; la Direction archive le groupe : la page ouverte du technicien
-    passe en lecture seule, sans zone d'écriture (FR-013, FR-014, FR-016)."""
+    passe en lecture seule, sans zone d'écriture, et le texte qu'il écrivait reste, à copier
+    (FR-004, FR-013, FR-014, FR-016 ; cas limite de la spec)."""
     token = _token()
     name = f"Archive {token}"
     browser = page.context.browser
@@ -268,6 +290,10 @@ def test_retract_then_archive_reach_the_open_conversation(page: Page):
         )
         expect(office.locator(".chat-text--retracted")).to_have_text("Message retiré")
 
+    # Cas limite de la spec : le technicien écrit encore quand le groupe est archivé ; son texte
+    # reste à l'écran, à copier (revue GStack).
+    draft = f"Brouillon {token}\nà garder"
+    page.locator("form.chat-compose textarea").fill(draft)
     with _browser(browser, "direction.demo") as direction:
         direction.goto(f"{BASE_URL}/discussions/tous/")
         item = direction.locator(".chat-all-item", has_text=name)
@@ -284,6 +310,7 @@ def test_retract_then_archive_reach_the_open_conversation(page: Page):
         timeout=ARRIVAL_BUDGET_S * 1000
     )
     expect(page.locator("form.chat-compose")).to_have_count(0)
+    expect(page.locator(".chat-kept-text")).to_have_value(draft)
     page.goto(f"{BASE_URL}/discussions/")
     archived = page.locator(".chat-archived")
     archived.locator("summary").click()

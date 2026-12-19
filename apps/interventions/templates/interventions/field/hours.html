@@ -15,7 +15,8 @@
       <p class="notice">Début repris de « Démarrer »{% if timer.worker.pk != user.pk %} ({{ timer.worker.display_name }}){% endif %}, fin à l'heure actuelle : corrigez-les si besoin. Les mêmes heures valent pour chaque personne cochée.</p>
     {% endif %}
   {% endif %}
-  <form method="post" action="{% url 'field:hours' intervention.number %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
+  {# Pendant « Terminer », l'envoi garde « ?terminer=1 » : refusé, il revient sur la page de fin, avec sa phrase et « Arrêter sans enregistrer » (QA du lot F6). #}
+  <form method="post" action="{% url 'field:hours' intervention.number %}{% if timer %}?terminer=1{% endif %}" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
     {% csrf_token %}{% include "interventions/field/_return.html" %}
     {% include "interventions/field/_errors.html" %}
     {{ form.token }}{{ form.from_timer }}{{ form.timer }}

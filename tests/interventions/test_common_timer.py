@@ -314,6 +314,36 @@ def test_any_assigned_worker_can_stop_the_timer_without_hours(tom, lou, planned)
     assert len(_journal(planned, "assignment.stop")) == 1
 
 
+def test_a_refused_finish_keeps_the_timer_notice_and_its_stop(tom, planned, technicien):
+    """« Terminer » envoyé dans la minute du démarrage : fin égale au début, refusé. La page
+    revenue reste celle de la fin (formulaire vers « ?terminer=1 ») : la phrase du démarrage et
+    « Arrêter sans enregistrer » y restent (QA du lot F6)."""
+    _start(tom, planned)
+    page = _finish_page(tom, planned)
+    finish = f'action="{_url("hours", planned)}?terminer=1"'
+    assert finish in page
+    timer = fieldwork.running_timer(planned).reference
+    data = {
+        "token": _token(),
+        "day": DAY.isoformat(),
+        "from_timer": "1",
+        "timer": timer,
+        "workers": [technicien.pk],
+        "start_time": "10:00",
+        "end_time": "10:00",
+    }
+    response = tom.post(f"{_url('hours', planned)}?terminer=1", data)
+    assert response.status_code == 200
+    page = _page(response)
+    assert "La fin doit suivre le début." in page
+    assert finish in page
+    assert "Début repris de « Démarrer », fin à l'heure actuelle" in page
+    assert "Arrêter sans enregistrer" in page
+    assert f'name="timer" value="{timer}"' in page
+    assert fieldwork.running_timer(planned).reference == timer
+    assert not TimeEntry.objects.exists()
+
+
 def test_the_office_sees_and_stops_the_timer(clock, login_client, tom, bureau, planned):
     _start(tom, planned)
     office = login_client(bureau)

@@ -248,6 +248,25 @@ Signalé à la convergence de F8 et repris par la session principale : avec les 
 |---|---|---|
 | Cases « Contient des prix » et « Visible par l'équipe » de 24 px | Corrigé (D-208) : rangées de 44 px que tout le libellé coche, comme le formulaire de la rubrique « Documents » | — |
 
+## Partie F : traînée du menu et loupe du téléphone (après F8, 19.12.2026)
+
+Signalé par la session F6 sur ses planches (f6-1 à f6-4) et repris par la session principale : depuis l'entrée « Documents » du menu (lot F8), la traînée du bas du menu couvrait « Paramètres » sur la plupart des écrans d'ordinateur ; au téléphone, côté bureau, la loupe de la recherche chevauchait la goutte du logo. Même méthode et mêmes formats que les parties précédentes ; planches avant et après hors Git : `.local/recette-look/planches-look-f/`.
+
+**Menu du bureau** (s1-13, 1280 × 720 ; s1-16, 1024 × 576)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Traînée sur « Paramètres » (1280 × 720 : 8 px ; 1024 × 600 et 1024 × 576 : en entier) et sur « Tableaux » du Bureau (1024 × 576) | Corrigé (D-209) : la traînée suit la dernière rubrique, jamais dessus ; le menu défile s'il ne tient pas | — |
+| Rubriques au pas de 39 px et logo à 1,6 rem du menu sur 576 px de haut | Pas de 38 px et 0,9 rem sous 704 px de haut, comme s1-16 (D-209) | — |
+| Traînée moins haute pour la Direction à 1024 × 576 (44 px au lieu de 70) | Gardé (D-209) | Une rubrique de plus que la maquette (« Documents », F8) : la traînée rétrécit pour rester entière sous « Paramètres » sans faire défiler le menu ; le Bureau, dix rubriques comme la maquette, garde celle de s1-16 |
+
+**En-tête du téléphone, côté bureau** (s1-07, s1-08 : 390 px)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Loupe sur la goutte du logo ; à 320 px, loupe sur le nom de l'entreprise et cloche sur un logo large | Corrigé (D-209) : la colonne de droite de l'en-tête prend la loupe et la cloche ; un logo trop large rétrécit dans sa colonne au lieu d'en sortir | — |
+| Logo du bureau un peu à gauche du milieu (centré entre le menu et les deux boutons) | Gardé (D-209) | La loupe (FR-016 de la spécification 016) n'est pas sur les maquettes : le logo garde leur taille plutôt que de rétrécir pour rester au milieu ; le technicien garde l'en-tête des maquettes, logo au milieu |
+
 ## Suites
 
 - Lots des fonctionnalités (programme, D-090 et suivantes) : chantiers (barres vertes, carte « Chantiers en cours », onglet et tuile du téléphone), documents récents, échéances, cloche des notifications, signature du client au rapport (F1), objet court dans les barres du planning du bureau (au téléphone : fait, D-146), vignettes des images jointes par le bureau (les photos du terrain en ont, D-147).

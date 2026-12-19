@@ -628,6 +628,17 @@ Petite branche `look-e-retouches` depuis `main` après la fusion de la PR 49 (co
 - **Tests** : section « État des tests et CI ».
 - **Suite** : la case de consentement de la fiche d'un employé (`apps/staff`, « field checkbox » et non « field check ») n'a pas été mesurée au téléphone.
 
+## Retouches du look, partie F (19.12.2026, spécification 005, D-209)
+
+Petite branche `look-f-menu-loupe` depuis `main` après la fusion de la PR 50 (copie de travail `fildeau-look-e`), demandée par la session principale à la suite des planches de F6. Détail : spécification 005, « Partie F ».
+
+- **Traînée du bas du menu (D-209)** : posée en bas de l'écran (`position: fixed`), elle couvrait « Paramètres » depuis l'entrée « Documents » du menu (F8). Elle devient un élément du menu (`span.side-streak` après la navigation, décoratif et muet) : en bas de l'écran quand la place le permet, moins haute quand le menu est long, et le menu défile quand il ne tient plus. Sous 704 px de haut, logo et rubriques serrés comme s1-16 (0,9 rem, pas de 38 px). Mesures du kit, de 1024 × 576 à 1920 × 1080 : au moins 6,4 px entre la dernière rubrique et la traînée, sans défilement du menu (traînée entière de 44 px pour la Direction à 1024 × 576) ; positions inchangées partout où le menu tenait déjà au-dessus d'elle.
+- **En-tête du téléphone (D-209)** : pour un compte du bureau (classe `has-search-link` de la page), la colonne de droite prend la loupe et la cloche (deux carrés de 44 px et leur écart) ; le logo, plus large que sa colonne, rétrécit au lieu d'en sortir. À 390 px, logo de 200 px entre le menu et la loupe (11 px de chaque côté) ; à 320 px, logo de 136 px et 8 px avant la loupe.
+- **Test** : `tests/e2e/test_shell_overlaps.py` compare les boîtes englobantes dans les polices de la CI : la traînée sous la dernière rubrique, menu défilé ou non, pour la Direction et le Bureau ; loupe et cloche loin du logo pour le Bureau et le technicien, avec des logos de trois formes et le nom le plus long. Écrit d'abord, il échouait sur `main` (traînée absente de la page ; loupe et cloche sur le logo à 320 px).
+- **Planches** (hors dépôt, regardées) : `.local/recette-look/planches-look-f/` (maquette, avant, après) : tableau de bord à 1280 × 720, « Employés » à 1024 × 576, téléphone du bureau à 390 et 320 px, téléphone du technicien à 320 px.
+- **Spécification 016** : T048 (livraison de F8) cochée ; la PR 49 est fusionnée et en ligne (relevé dans la section du lot F8).
+- **Tests** : section « État des tests et CI ».
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

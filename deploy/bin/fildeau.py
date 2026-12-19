@@ -489,9 +489,14 @@ def refused_compose(args: Sequence[str]) -> str | None:
 
 def write_private(path: Path, values: dict[str, str]) -> None:
     """Fichier d'environnement lisible par deploy seulement (secrets jamais en argument)."""
+    write_private_text(path, "".join(f"{key}={value}\n" for key, value in values.items()))
+
+
+def write_private_text(path: Path, text: str) -> None:
+    """Fichier lisible par deploy seulement."""
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-        handle.writelines(f"{key}={value}\n" for key, value in values.items())
+        handle.write(text)
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -597,12 +602,17 @@ def alert_body(lines: Sequence[str], trial: bool = False) -> str:
     )
 
 
+def valid_runtime_password(password: str | None) -> bool:
+    """Mot de passe du rôle d'exécution admis : ASCII imprimable, sans espace, non vide."""
+    return bool(password) and all(33 <= ord(char) <= 126 for char in password)
+
+
 def scram_verifier(password: str, *, salt: bytes | None = None) -> str:
     """Empreinte SCRAM-SHA-256 du mot de passe, au format que PostgreSQL garde tel quel
     (RFC 5803) : le mot de passe en clair n'est jamais envoyé au serveur de la base, ni ne peut
     finir dans ses journaux. Mot de passe ASCII imprimable sans espace, comme ceux que tire
     bootstrap.sh : la préparation SASLprep de PostgreSQL le laisse alors inchangé."""
-    if not password or not all(33 <= ord(char) <= 126 for char in password):
+    if not valid_runtime_password(password):
         raise ValueError("mot de passe du rôle d'exécution vide ou non admis")
     salt = secrets.token_bytes(16) if salt is None else salt
     salted = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, SCRAM_ITERATIONS)
@@ -612,6 +622,39 @@ def scram_verifier(password: str, *, salt: bytes | None = None) -> str:
         base64.b64encode(v).decode() for v in (salt, stored, server)
     )
     return f"SCRAM-SHA-256${SCRAM_ITERATIONS}:{salt_b64}${stored_b64}:{server_b64}"
+
+
+def check_db_mode(settings: dict[str, str]) -> None:
+    """Réglages du mode de la base cohérents (D-246), sinon refus (code 2) avant toute action.
+
+    single (ou absent) : aucune clé FILDEAU_DB_RUNTIME_* ; runtime et protected : utilisateur
+    fildeau_runtime, son mot de passe admis, et celui du propriétaire pour les migrations.
+    """
+    mode = settings.get("FILDEAU_DB_MODE", "single")
+    if mode not in DB_MODES:
+        raise OpsError(REFUSED, f"config/.env : FILDEAU_DB_MODE inconnu ({', '.join(DB_MODES)})")
+    runtime_keys = sorted(key for key in settings if key.startswith("FILDEAU_DB_RUNTIME_"))
+    if mode == "single":
+        if runtime_keys:
+            raise OpsError(
+                REFUSED, f"config/.env : mode single, {', '.join(runtime_keys)} à retirer"
+            )
+        return
+    if settings.get("FILDEAU_DB_RUNTIME_USER") != RUNTIME_ROLE:
+        raise OpsError(
+            REFUSED, f"config/.env : mode {mode}, FILDEAU_DB_RUNTIME_USER={RUNTIME_ROLE} attendu"
+        )
+    if not valid_runtime_password(settings.get("FILDEAU_DB_RUNTIME_PASSWORD")):
+        raise OpsError(
+            REFUSED,
+            f"config/.env : mode {mode}, mot de passe du rôle d'exécution absent ou non admis "
+            "(ASCII imprimable, sans espace)",
+        )
+    if not settings.get("FILDEAU_APP_DB_PASSWORD"):
+        raise OpsError(
+            REFUSED,
+            f"config/.env : mode {mode}, mot de passe du propriétaire absent (migrations)",
+        )
 
 
 def roles_sql(
@@ -864,8 +907,16 @@ class Ops:
             **extra,
         }
 
-    def compose(self, *args: str, digest: str, code: int, check: bool = True, **kwargs) -> Result:
-        env = self.compose_env(digest)
+    def compose(
+        self,
+        *args: str,
+        digest: str,
+        code: int,
+        check: bool = True,
+        extra_env: dict[str, str] | None = None,
+        **kwargs,
+    ) -> Result:
+        env = self.compose_env(digest, **(extra_env or {}))
         return self.run(
             [*self.compose_base(), *args],
             what=f"docker compose {args[0]}",
@@ -984,6 +1035,11 @@ class Ops:
                 REFUSED,
                 "config/.env : FILDEAU_DATA_PROTECTED est imposé par fildeau, jamais réglé ici",
             )
+        check_db_mode(settings)
+
+    def db_mode(self) -> str:
+        """Mode de la base de l'instance (config/.env, contrôlé par check_db_mode)."""
+        return self.server_settings().get("FILDEAU_DB_MODE", "single")
 
     def check_environment(self) -> None:
         self.check_instance()
@@ -2133,10 +2189,38 @@ class Ops:
         self.compose("stop", NEXT_SERVICE, digest=digest, code=UNHEALTHY)
 
     def migrate(self, digest: str) -> None:
+        """migrate dans un conteneur éphémère de la version visée. En runtime et protected,
+        l'application tourne sous le rôle d'exécution : les migrations gardent le propriétaire,
+        dont les identifiants passent par leur nom (-e NOM), jamais en argument (D-246).
+        En single : appel d'aujourd'hui."""
+        owner: list[str] = []
+        extra: dict[str, str] = {}
+        if self.db_mode() != "single":
+            owner = ["-e", "FILDEAU_DB_USER", "-e", "FILDEAU_DB_PASSWORD"]
+            extra = {
+                "FILDEAU_DB_USER": OWNER_ROLE,
+                "FILDEAU_DB_PASSWORD": self.server_settings()["FILDEAU_APP_DB_PASSWORD"],
+            }
         self.compose(
-            "run", "--rm", "--no-deps", "-T", "app",
+            "run", "--rm", "--no-deps", "-T", *owner, "app",
             "python", "manage.py", "migrate", "--noinput",
-            digest=digest, code=MIGRATION_FAILED,
+            digest=digest, code=MIGRATION_FAILED, extra_env=extra,
+        )  # fmt: skip
+
+    def ensure_db_roles(self, digest: str, work: Path) -> None:
+        """Étape roles (D-246) : le SQL du mode (roles_sql), rejoué sans effet, envoyé à psql
+        en postgres dans le conteneur db de l'instance, par un fichier privé de l'espace de
+        travail ; empreinte SCRAM du mot de passe passée par son nom (-e NOM), jamais en
+        argument. Échec : code 7, la version en service reste."""
+        settings = self.server_settings()
+        script = work / "roles.sql"
+        write_private_text(script, roles_sql(settings.get("FILDEAU_DB_MODE", "single")))
+        verifier = scram_verifier(settings["FILDEAU_DB_RUNTIME_PASSWORD"])
+        self.compose(
+            "exec", "-T", "-e", RUNTIME_VERIFIER, "db",
+            "psql", *PSQL_OPTIONS, "--username", "postgres", "--dbname", DATABASE,
+            digest=digest, code=MIGRATION_FAILED, stdin_path=script,
+            extra_env={RUNTIME_VERIFIER: verifier},
         )  # fmt: skip
 
     def pending_migrations(
@@ -2250,6 +2334,9 @@ class Ops:
                 else:
                     with self.step("migrate"):
                         self.migrate(digest)
+                    if self.db_mode() != "single":
+                        with self.step("roles"):
+                            self.ensure_db_roles(digest, work)
                     with self.step("switch"):
                         try:
                             self.rollout(digest, version)
@@ -2300,6 +2387,9 @@ class Ops:
                         MIGRATION_FAILED,
                         "empreintes différentes après la migration : " + "; ".join(lost),
                     )
+            if self.db_mode() != "single":
+                with self.step("roles"):
+                    self.ensure_db_roles(digest, work)
             with self.step("start"):
                 self.compose(
                     "up", "--detach", "--no-deps", "--force-recreate", "app",

@@ -114,6 +114,19 @@ def state(root: Path, name: str) -> str | None:
     return path.read_text(encoding="utf-8").strip() if path.exists() else None
 
 
+def write_env(root: Path, **changes: str | None) -> None:
+    """Modifie le config/.env d'une instance (None : clé retirée)."""
+    values = fildeau.read_env(root / "config" / ".env")
+    for key, value in changes.items():
+        if value is None:
+            values.pop(key, None)
+        else:
+            values[key] = value
+    (root / "config" / ".env").write_text(
+        "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
+    )
+
+
 def is_locked(path: Path) -> bool:
     """Vrai si un verrou (flock) est tenu sur ce fichier par un autre descripteur."""
     if not path.exists():
@@ -215,6 +228,8 @@ class FakeServer:
         # Verrous relevés à chaque commande (spec 013) : fichiers surveillés, état tenu ou non.
         self.watched_locks: list[Path] = []
         self.locks_held: list[tuple[bool, ...]] = []
+        # SQL des rôles reçu par psql sur l'entrée standard (étape roles, spec 013).
+        self.roles_scripts: list[str] = []
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -325,6 +340,8 @@ class FakeServer:
                 return "config"
             if sub[0] == "exec" and "push_keys" in words:
                 return "push-keys"
+            if sub[0] == "exec" and "psql" in words:
+                return "roles"
             if sub[0] == "run":
                 if "intake_fetch" in words:
                     return "intake"
@@ -480,6 +497,10 @@ class FakeServer:
 
     def do_stop_both(self, args, **_):
         self.running = dict.fromkeys(self.running)
+        return self.ok()
+
+    def do_roles(self, args, stdin_path=None, **_):
+        self.roles_scripts.append(Path(stdin_path).read_text(encoding="utf-8"))
         return self.ok()
 
     def do_health(self, args, **_):

@@ -22,24 +22,12 @@ from tests.ops.fakes import (
     result_line,
     run,
     state,
+    write_env,
 )
 
 
 def preprod_run(*argv: str, server) -> int:
     return run("--preprod", *argv, server=server)
-
-
-def write_env(root, **changes: str | None) -> None:
-    """Modifie le config/.env d'une instance (None : clé retirée)."""
-    values = fildeau.read_env(root / "config" / ".env")
-    for key, value in changes.items():
-        if value is None:
-            values.pop(key, None)
-        else:
-            values[key] = value
-    (root / "config" / ".env").write_text(
-        "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
-    )
 
 
 def files(root) -> dict[str, bytes]:

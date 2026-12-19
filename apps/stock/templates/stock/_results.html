@@ -1,0 +1,3 @@
+{# Fragment de la recherche pendant la frappe (HTMX, R7) : la liste remplace « #take-results » ; le nombre remplace le texte de la zone annoncée, hors de la liste (FR-032). #}
+<p id="take-count" hx-swap-oob="innerHTML">{% include "stock/_count.html" %}</p>
+{% include "stock/_list.html" %}

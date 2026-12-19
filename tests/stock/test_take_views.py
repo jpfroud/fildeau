@@ -1,0 +1,243 @@
+"""Écran « J'ai pris au dépôt » (spec 017, US1, T015) : recherche, préchoix, envoi, messages de
+refus près de leur champ, « C'est noté » et « Mes prises du jour ». Données fictives."""
+
+import uuid
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import escape
+
+from apps.interventions import fieldwork
+from apps.interventions.models import MaterialLine
+from apps.stock import forms, queries, services
+from apps.stock.models import Article, Kind, Movement
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+URL = reverse("stock:take")
+
+
+def page(response) -> str:
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def post(client, article, *, pour, quantity="2", token=None, unit=None, **extra):
+    data = {
+        "token": str(token or uuid.uuid4()),
+        "article": article.pk,
+        "unit": article.unit if unit is None else unit,
+        "quantity": quantity,
+        "pour": pour,
+    }
+    return client.post(URL, data, **extra)
+
+
+# Recherche --------------------------------------------------------------------------------
+
+
+def test_the_page_offers_the_families_and_no_take_yet(field, item):
+    html = page(field.get(URL))
+    assert "J'ai pris au dépôt" in html and "Chercher un article" in html
+    assert escape(item.family.name) in html
+    assert "Aucune prise aujourd'hui." in html
+
+
+def test_a_search_finds_by_name_family_or_place_ignoring_accents(field, bureau):
+    family = factories.family(bureau, name="Raccords d'essai")
+    factories.article(bureau, family, name="Coude 90°", location="Étagère B")
+    for typed in ("coude", "RACCORDS", "etagere b"):
+        html = page(field.get(URL, {"q": typed}))
+        assert "Coude 90°" in html and "1 article" in html, typed
+
+
+def test_one_letter_searches_nothing(field, item):
+    html = page(field.get(URL, {"q": "j"}))
+    assert escape(item.name) not in html
+
+
+def test_archived_articles_are_never_offered(field, bureau, item):
+    Article.objects.filter(pk=item.pk).update(archived_at=timezone.now(), archived_by=bureau)
+    html = page(field.get(URL, {"q": "joint"}))
+    assert escape(item.name) not in html and "Aucun article trouvé." in html
+
+
+def test_more_than_twenty_results_ask_to_narrow(field, bureau):
+    family = factories.family(bureau, name="Joints")
+    for number in range(queries.FIELD_RESULTS + 1):
+        factories.article(bureau, family, name=f"Joint d'essai {number:02d}")
+    html = page(field.get(URL, {"q": "joint"}))
+    assert "Précisez votre recherche" in html
+    assert html.count('class="take-item"') == queries.FIELD_RESULTS
+
+
+def test_the_live_search_returns_only_its_fragment(field, item):
+    response = field.get(URL, {"q": "joint"}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="take-results")
+    html = page(response)
+    assert "<html" not in html and escape(item.name) in html
+    assert 'id="take-count" hx-swap-oob="innerHTML"' in html and "1 article" in html
+
+
+def test_a_family_button_lists_its_articles(field, item):
+    html = page(field.get(URL, {"famille": item.family.pk}))
+    assert escape(item.name) in html
+
+
+# Formulaire de la prise -------------------------------------------------------------------
+
+
+def test_choosing_an_article_opens_its_form_with_its_unit(field, item, job, site):
+    html = page(field.get(URL, {"article": item.pk}))
+    assert "Enregistrer la prise" in html and "Reste 10 pce" in html
+    assert 'name="unit" value="pce"' in html and 'name="token"' in html
+    assert f'value="intervention-{job.number}"' in html
+    assert f'value="chantier-{site.number}"' in html and "Rien de précis" in html
+
+
+def test_the_intervention_given_by_the_address_is_preselected(field, item, job):
+    html = page(field.get(URL, {"article": item.pk, "intervention": job.number}))
+    assert f'value="intervention-{job.number}" checked' in html
+
+
+def test_a_target_outside_his_lists_is_ignored_silently(field, item, technicien_b, bureau):
+    other = factories.planned(bureau, [technicien_b], timezone.localdate())
+    html = page(field.get(URL, {"article": item.pk, "intervention": other.number}))
+    assert " checked" not in html and other.number not in html
+
+
+def test_an_archived_article_in_the_address_is_ignored(field, bureau, item):
+    Article.objects.filter(pk=item.pk).update(archived_at=timezone.now(), archived_by=bureau)
+    html = page(field.get(URL, {"article": item.pk}))
+    assert "Enregistrer la prise" not in html
+
+
+# Envoi ------------------------------------------------------------------------------------
+
+
+def test_a_take_is_noted_and_listed_today(field, item, job):
+    response = post(field, item, pour=f"intervention-{job.number}")
+    assert response.status_code == 302
+    assert response["Location"] == f"{URL}?intervention={job.number}"
+    html = page(field.get(response["Location"]))
+    assert (
+        escape(f"C'est noté : 2 pce Joint d'essai 40 mm, pour l'intervention {job.number}.") in html
+    )
+    assert "Mes prises du jour" in html and f"Intervention {job.number}" in html
+    assert Article.objects.get(pk=item.pk).quantity == Decimal("8")
+
+
+def test_a_take_for_nothing_returns_to_the_plain_page(field, item):
+    response = post(field, item, pour=forms.NOTHING)
+    assert (response.status_code, response["Location"]) == (302, URL)
+
+
+def test_an_htmx_take_redirects_the_whole_page(field, item):
+    response = post(field, item, pour=forms.NOTHING, HTTP_HX_REQUEST="true")
+    assert response["HX-Redirect"] == URL
+
+
+def test_the_same_form_sent_again_says_noted_once(field, item):
+    token = uuid.uuid4()
+    for _ in range(2):
+        assert post(field, item, pour=forms.NOTHING, token=token).status_code == 302
+    assert Movement.objects.filter(kind=Kind.TAKE).count() == 1
+
+
+@pytest.mark.parametrize(
+    ("data", "field_name", "message"),
+    [
+        ({"pour": ""}, "pour", forms.CHOOSE_TARGET),
+        ({"pour": "intervention-"}, "pour", forms.CHOOSE_TARGET),
+        ({"pour": "facture-12"}, "pour", forms.CHOOSE_TARGET),
+        ({"quantity": "0"}, "quantity", "La quantité doit être plus grande que 0."),
+        ({"quantity": ""}, "quantity", "Quantité : un nombre, par exemple 2 ou 1,5."),
+    ],
+)
+def test_a_refused_field_says_why_next_to_it(field, item, data, field_name, message):
+    values = {"pour": forms.NOTHING} | data
+    html = page(post(field, item, **values))
+    assert escape(message) in html
+    assert not Movement.objects.filter(kind=Kind.TAKE).exists()
+
+
+def test_a_missing_article_asks_to_choose_one(field):
+    data = {"token": str(uuid.uuid4()), "unit": "pce", "quantity": "1", "pour": forms.NOTHING}
+    html = page(field.post(URL, data))
+    assert escape(forms.CHOOSE_ARTICLE) in html
+
+
+def test_an_unknown_article_asks_to_choose_one(field, item):
+    data = {
+        "token": str(uuid.uuid4()),
+        "article": item.pk + 999,
+        "unit": "pce",
+        "quantity": "1",
+        "pour": forms.NOTHING,
+    }
+    html = page(field.post(URL, data))
+    assert escape(forms.CHOOSE_ARTICLE) in html
+
+
+def test_a_forged_intervention_is_refused_without_saying_if_it_exists(field, item):
+    html = page(post(field, item, pour="intervention-1999-9999"))
+    assert escape(services.GONE_INTERVENTION) in html
+    assert not MaterialLine.objects.exists()
+
+
+def test_a_closed_intervention_gives_the_v1_message(field, item, job):
+    factories.force_status(job, "terminee")
+    job.refresh_from_db()
+    html = page(post(field, item, pour=f"intervention-{job.number}"))
+    assert escape(fieldwork.locked_message(job)) in html
+
+
+def test_a_unit_changed_meanwhile_is_refused_next_to_the_quantity(field, item):
+    Article.objects.filter(pk=item.pk).update(unit="m")
+    html = page(post(field, item, pour=forms.NOTHING, unit="pce"))
+    assert escape(services.UNIT_CHANGED) in html and 'aria-invalid="true"' in html
+
+
+def test_a_form_used_for_another_take_asks_to_reload(field, bureau, item):
+    other = factories.article(bureau, name="Coude d'essai 90°")
+    token = uuid.uuid4()
+    post(field, item, pour=forms.NOTHING, token=token)
+    html = page(post(field, other, pour=forms.NOTHING, token=token))
+    assert escape(services.FORM_USED) in html
+
+
+# « Mes prises du jour » ---------------------------------------------------------------------
+
+
+def test_a_take_whose_line_was_removed_shows_why_it_cannot_be_cancelled(
+    field, technicien, bureau, item, job
+):
+    services.take(
+        actor=technicien,
+        article=item,
+        quantity="1",
+        unit="pce",
+        token=uuid.uuid4(),
+        intervention=job,
+    )
+    MaterialLine.objects.update(removed_at=timezone.now(), removed_by=bureau)
+    assert escape(queries.LINE_GONE) in page(field.get(URL))
+
+
+def test_a_take_whose_unit_changed_shows_why_it_cannot_be_cancelled(field, technicien, item):
+    services.take(actor=technicien, article=item, quantity="1", unit="pce", token=uuid.uuid4())
+    Article.objects.filter(pk=item.pk).update(unit="m")
+    assert escape(queries.UNIT_CHANGED_SINCE) in page(field.get(URL))
+
+
+def test_only_his_takes_of_today_are_listed(field, technicien, technicien_b, item):
+    services.take(actor=technicien_b, article=item, quantity="4", unit="pce", token=uuid.uuid4())
+    mine = services.take(
+        actor=technicien, article=item, quantity="1", unit="pce", token=uuid.uuid4()
+    ).movement
+    Movement.objects.filter(pk=mine.pk).update(created_at=timezone.now() - timedelta(days=1))
+    html = page(field.get(URL))
+    assert "Aucune prise aujourd'hui." in html

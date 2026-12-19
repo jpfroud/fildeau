@@ -38,6 +38,7 @@ OFFICE_MENU = (
     ("planning:month", "Planning"),
     ("staff:list", "Employés"),
     ("documents:list", "Documents"),  # lot F8 (FR-001) : icône dossier, après « Employés »
+    ("stock:index", "Dépôt"),  # lot F9 (spec 017) : après « Documents »
     ("soon:geolocalisation", "Géolocalisation"),
     ("chat:groups", "Groupes de discussion"),
     ("soon:tableaux", "Tableaux"),
@@ -80,6 +81,7 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         reverse("field:planning"),
         reverse("worksites:list"),
         reverse("documents:list"),
+        reverse("stock:take"),
         reverse("chat:groups"),
     }
     # Quatre onglets comme la fiche de la maquette (s1-08, D-145) : « Chantiers » mène à la
@@ -343,3 +345,18 @@ def test_the_documents_section_is_in_the_menu_and_marked_open(role, request, log
     assert link and 'aria-current="page"' in link.group(0)
     if role == "technicien":
         assert nav.index(">Chantiers<") < nav.index(">Documents<") < nav.index("Groupes de")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("role", "name"), [("technicien", "stock:take"), ("bureau", "stock:index")]
+)
+def test_the_depot_section_is_in_the_menu_and_marked_open(role, name, request, login_client):
+    """Lot F9 (spec 017) : « Dépôt » (icône boîte) après « Documents » ; la liste du bureau ou
+    « J'ai pris au dépôt » au terrain ; la rubrique est marquée ouverte sur sa page."""
+    page = login_client(request.getfixturevalue(role)).get(reverse(name))
+    nav = _nav(page.content.decode())
+    link = re.search(r'<a class="nav-link i-box"[^>]*>Dépôt</a>', nav)
+    assert link and f'href="{reverse(name)}"' in link.group(0)
+    assert 'aria-current="page"' in link.group(0)
+    assert nav.index(">Documents<") < nav.index(">Dépôt<")

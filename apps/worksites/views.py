@@ -122,10 +122,14 @@ def detail(request, number):
         tab = "etapes"
     today = timezone.localdate()
     sheet = sheets.sheet(worksite, request.user, today, field_documents(request.user, worksite))
-    context = {"sheet": sheet, "tab": tab, "number": worksite.number}
-    if tab in {"plans", "documents"}:
-        # Lot F8 (D-289) : sous ses plans et documents, ceux de son immeuble (rubrique).
-        context["boxes"] = boxes.boxes(request, worksite)
+    context = {
+        "sheet": sheet,
+        "tab": tab,
+        "number": worksite.number,
+        # Encadrés des apps du dessus pour l'onglet affiché : sous les plans et documents, ceux
+        # de l'immeuble (lot F8, D-289) ; sous les étapes, le matériel pris au dépôt (lot F9).
+        "boxes": boxes.boxes(request, worksite, tab),
+    }
     if sheet.office is not None:
         context["invoice_form"] = InvoiceForm(
             initial={"invoice_reference": sheet.office.invoice_reference}

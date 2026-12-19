@@ -31,6 +31,7 @@ ORDER = (
     "demandeurs",
     "personnes",
     "employes",
+    "depot",
     "bons",
     "groupes",
 )

@@ -724,6 +724,13 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     .nav-link[aria-current="page"] { min-height: 41px; }
     .nav-link--two { min-height: 43px; }
     .nav-link--two[aria-current="page"] { min-height: 47px; }
+    /* Lot F9 : avec « Dépôt », le menu de la Direction a douze rubriques, deux de plus que la
+       maquette ; elles se serrent de 3 px (pas de 35 px) pour que la traînée tienne encore en
+       entier sous « Paramètres » (D-209, tests/e2e/test_shell_overlaps.py). */
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { min-height: 34px; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 38px; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two { min-height: 40px; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two[aria-current="page"] { min-height: 44px; }
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }
@@ -2852,6 +2859,10 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .field-menu a[href$="/photos/"] { --icon: var(--i-camera); }
 .field-menu a[href$="/compte-rendu/"] { --icon: var(--i-pen); }
 .field-menu a[href$="/fin/"] { --icon: var(--i-check-circle); }
+/* Plus petits téléphones (lot F9) : « d'intervention », en troisième colonne depuis la tuile du
+   dépôt (D-298), débordait de l'écran à 320 px ; le mot se coupe dans sa tuile (après la règle
+   des tuiles, pour l'emporter sur sa marge). */
+@media (max-width: 22rem) { .field-menu .button { padding-inline: 0.15rem; overflow-wrap: anywhere; } }
 
 details.remove summary {
   display: inline-flex;
@@ -3097,6 +3108,11 @@ a.mini-tile:hover { border-color: rgba(34, 211, 245, 0.5); }
   box-shadow: inset 0 1px 0 var(--sheen), 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 .quick-link::before { width: 1.7rem; height: 1.7rem; background-color: var(--cyan); }
+/* Plus petits téléphones (lot F9) : « Géolocalisation », en quatrième colonne depuis la tuile du
+   dépôt, débordait de l'écran à 320 px ; le nom se coupe dans sa tuile, un peu plus petit. */
+@media (max-width: 22rem) {
+  .quick-link { padding-inline: 0.1rem; font-size: 0.7rem; overflow-wrap: anywhere; }
+}
 .quick-link:hover { border-color: rgba(34, 211, 245, 0.5); }
 .quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: #e3303a; border-radius: 999px; }
 @media (min-width: 40rem) {
@@ -4988,3 +5004,189 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-recent-text { display: flex; flex-direction: column; min-width: 0; }
 .doc-recent-title { overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .doc-recent-when { color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; }
+
+/* ---------------------------------------------------------------------------------------- */
+/* Dépôt (lot F9, spec 017) : classes propres « stock- » (bureau) et « take- » (téléphone).  */
+/* ---------------------------------------------------------------------------------------- */
+
+/* « J'ai pris au dépôt » : une flèche qui sort d'un bac, pour ne pas la confondre avec la boîte
+   de « Matériel » sur la fiche du terrain (même carré de menu, FR-028). */
+:root { --i-box-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 11v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8'/%3E%3Cpath d='M3 11h18'/%3E%3Cpath d='M12 16V3'/%3E%3Cpath d='m8 7 4-4 4 4'/%3E%3C/svg%3E"); }
+.i-box-out, .field-menu .button.i-box-out { --icon: var(--i-box-out); }
+/* Liste du bureau au style « Employés » (s1-16) : rangée-lien de 53 px (pastille d'icône, nom,
+   famille et emplacement, stock et unité, état, chevron), une famille après l'autre sans carte
+   autour, comme les rangées de la maquette. Aucune maquette du dépôt (D-290). */
+.stock-filters { flex-wrap: wrap; max-width: 100%; margin: 0 0 1.1rem; }
+.content section.stock-family { margin: 0 0 1.1rem; padding: 0; background: none; border: 0; box-shadow: none; }
+.stock-family-title { margin: 0 0 0.45rem 0.2rem; color: var(--label); font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.stock-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content 9.2rem; padding-right: 3rem; }
+.stock-icon { color: #9fe6ff; }
+.stock-icon::before { width: 1.45rem; height: 1.45rem; }
+.stock-qty { justify-self: end; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stock-qty.is-negative, .take-stock.is-negative, .stock-card-qty.is-negative { color: var(--danger-text); }
+.stock-row .status { grid-column: 4; }
+/* Familles : la rangée n'est pas un lien (pas de chevron) ; « Renommer » et « Retirer » au bout. */
+.stock-family-add { max-width: 32rem; margin: 0 0 1.2rem; }
+.stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr) auto; padding-right: 1rem; }
+.stock-family-row::after { content: none; }
+.stock-family-row:hover { border-color: rgba(150, 190, 215, 0.32); }
+.stock-family-row .person-title a { color: var(--text); text-decoration: none; }
+/* Le nom mène aux articles de la famille : souligné au survol et au focus, comme un lien. */
+.stock-family-row .person-title a:hover, .stock-family-row .person-title a:focus-visible { text-decoration: underline; }
+.stock-family-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.stock-family-actions form { margin: 0; }
+.stock-family-actions .button, .stock-family-actions button { min-height: 44px; }
+/* Fiche d'un article : carte d'en-tête, stock en grand (jamais la couleur seule : « Stock
+   négatif » est écrit), gestes ; mouvements en rangées. */
+/* Titres qui portent un nom saisi (article, chantier) : un mot très long passe à la ligne
+   à 320 px au lieu de faire défiler la page de côté (FR-032). */
+h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
+.stock-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.stock-card-meta { min-width: 0; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.stock-card-qty { margin: 0.6rem 0 0.4rem; font-size: 1.15rem; font-weight: 600; }
+.stock-card-number { font-size: 2.6rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stock-card-facts { display: grid; gap: 0.35rem; margin: 0 0 0.9rem; }
+.stock-card-facts div { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
+.stock-card-facts dt { color: var(--label); font-weight: 600; }
+.stock-card-facts dt::after { content: " :"; }
+.stock-card-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.stock-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
+.stock-actions form { margin: 0; }
+.stock-actions .button, .stock-actions button { min-height: 44px; }
+.stock-form-current { margin: 0 0 1rem; }
+.stock-move-list { display: grid; gap: 0; margin: 0 0 0.6rem; padding: 0; list-style: none; }
+.stock-move {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) max-content;
+  gap: 0.15rem 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid rgba(126, 170, 196, 0.16);
+}
+.stock-move:last-child { border-bottom: 0; }
+.stock-move-when { grid-row: 1 / span 3; color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.stock-move-what { min-width: 0; overflow-wrap: anywhere; }
+.stock-move-after { color: var(--muted); font-size: 0.9375rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stock-move-who, .stock-move-note { grid-column: 2 / span 2; min-width: 0; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.stock-move-note { font-style: italic; }
+/* Encadré « Matériel pris au dépôt » de la fiche d'un chantier (FR-028). */
+.stock-box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-bottom: 0.6rem; }
+.stock-box-head h2 { display: flex; align-items: center; gap: 0.55rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.stock-box-head h2::before { width: 1.4rem; height: 1.4rem; background-color: var(--cyan); }
+.stock-box-head .button { min-height: 44px; }
+.stock-box-list { margin: 0 0 0.5rem; padding: 0; list-style: none; }
+.stock-box-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
+.stock-box-list li:last-child { border-bottom: 0; }
+.stock-box-what { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.stock-box-meta { color: var(--muted); font-size: 0.875rem; }
+.stock-box-more { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+/* « J'ai pris au dépôt » au téléphone (s1-07, s1-08) : recherche, articles en cartes de 44 px
+   au moins, familles en boutons, carte de l'article choisi, choix « Pour » en rangées comme
+   les cartes du terrain, « Mes prises du jour » avec « Annuler ». Aucun prix (D-290). */
+.take-search { margin: 0 0 0.6rem; }
+.take-search label { display: block; margin: 0 0 0.35rem; font-weight: 600; }
+.take-search-row { display: flex; gap: 0.5rem; }
+.take-search-row input[type="search"] { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+.take-search-row button { flex: none; min-height: 44px; }
+.take-hint { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.875rem; }
+.take-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
+.take-count:empty { display: none; }
+.take-results, .take-families { display: grid; gap: 0.45rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.take-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.1rem 0.8rem;
+  min-height: 44px;
+  padding: 0.6rem 0.9rem;
+  color: var(--text);
+  text-decoration: none;
+  background: linear-gradient(180deg, rgba(23, 41, 56, 0.96), rgba(11, 25, 36, 0.96));
+  border: 1px solid rgba(150, 190, 215, 0.32);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(200, 235, 255, 0.07), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+.take-item:hover { border-color: rgba(34, 211, 245, 0.5); }
+.take-item:focus-visible, .take-family:focus-visible, .take-choice:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.take-item .take-name { grid-column: 1; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
+.take-item .take-meta { grid-column: 1; color: #d4e0e9; font-size: 0.875rem; overflow-wrap: anywhere; }
+.take-item .take-stock { grid-column: 2; grid-row: 1 / span 2; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.take-subtitle { margin: 0.4rem 0 0.5rem; font-size: 1.05rem; }
+.take-families { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.take-family {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  background: linear-gradient(180deg, rgba(12, 36, 52, 0.95), rgba(5, 20, 31, 0.95));
+  border: 1.5px solid rgba(60, 195, 245, 0.7);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.take-family:hover { border-color: #5cd8ff; }
+.content section.take-chosen { padding: 1rem 1rem 0.85rem; }
+.take-chosen .take-name { margin: 0; font-size: 1.375rem; line-height: 1.2; overflow-wrap: anywhere; }
+.take-chosen .take-meta { margin: 0.6rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.take-chosen .take-stock { margin: 0.45rem 0 0.2rem; font-size: 1.1rem; font-weight: 700; }
+.take-change { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.take-unit { color: var(--muted); font-weight: 400; }
+fieldset.take-for { margin: 0; padding: 0; border: 0; }
+fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
+.take-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  margin: 0 0 0.45rem;
+  padding: 0.55rem 0.85rem;
+  background: linear-gradient(180deg, rgba(23, 41, 56, 0.96), rgba(11, 25, 36, 0.96));
+  border: 1px solid rgba(150, 190, 215, 0.32);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.take-choice:has(input:checked) { border-color: var(--active-edge); box-shadow: 0 0 10px rgba(0, 150, 255, 0.35), inset 0 0 0 1px rgba(0, 150, 255, 0.25); }
+.take-choice input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--cyan); }
+.take-choice-text { display: flex; flex-direction: column; min-width: 0; }
+.take-choice-title { font-weight: 700; overflow-wrap: anywhere; }
+.take-choice-meta { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.content section.take-today { margin-top: 1.2rem; }
+.take-list { margin: 0; padding: 0; list-style: none; }
+/* Une prise du jour : quoi, puis pour quoi et l'heure ; « Annuler » à droite des deux lignes,
+   même à 320 px (les noms passent à la ligne). */
+.take-done {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid rgba(126, 170, 196, 0.16);
+}
+.take-done:last-child { border-bottom: 0; }
+.take-what { grid-column: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.take-target { grid-column: 1; min-width: 0; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.take-cancel { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.take-cancel button { min-height: 44px; }
+.take-note { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; }
+.take-empty { margin: 0; color: var(--muted); }
+.stock-settings { max-width: 46rem; }
+@media (max-width: 48rem) {
+  .stock-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
+  .stock-row .stock-qty, .stock-row .status { grid-column: 2; justify-self: start; }
+  .stock-row .person-title, .stock-row .person-role { white-space: normal; overflow-wrap: anywhere; }
+  .stock-family-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 0.8rem; }
+  .stock-family-row .person-title { white-space: normal; overflow-wrap: anywhere; }
+  .stock-family-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .stock-move { grid-template-columns: minmax(0, 1fr); }
+  .stock-move-when { grid-row: auto; }
+  .stock-move-who, .stock-move-note { grid-column: 1; }
+  .stock-move-after { white-space: normal; }
+}
+@media (forced-colors: active) {
+  .take-item, .take-choice, .take-family { border: 1px solid CanvasText; }
+  .take-choice:has(input:checked) { outline: 2px solid Highlight; }
+}

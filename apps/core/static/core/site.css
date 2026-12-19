@@ -724,6 +724,13 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     .nav-link[aria-current="page"] { min-height: 41px; }
     .nav-link--two { min-height: 43px; }
     .nav-link--two[aria-current="page"] { min-height: 47px; }
+    /* Lot F9 : avec « Dépôt », le menu de la Direction a douze rubriques, deux de plus que la
+       maquette ; elles se serrent de 3 px (pas de 35 px) pour que la traînée tienne encore en
+       entier sous « Paramètres » (D-209, tests/e2e/test_shell_overlaps.py). */
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { min-height: 34px; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 38px; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two { min-height: 40px; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two[aria-current="page"] { min-height: 44px; }
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }

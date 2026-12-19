@@ -69,7 +69,8 @@ def test_counters_follow_d220(office, bureau, technicien):
     }
 
 
-def test_deadlines_show_five_steps_late_first(office, bureau):
+def test_deadlines_show_three_steps_late_first(office, bureau):
+    # Trois, comme s1-13 : sous les urgentes, à côté du planning sur 1280 × 720 (D-207).
     site = make.worksite(bureau, name="Villa Échéances")
     for n in range(6):
         make.step(site, bureau, label=f"Étape {n}", start=MONDAY, end=MONDAY + timedelta(days=n))
@@ -89,7 +90,7 @@ def test_deadlines_show_five_steps_late_first(office, bureau):
     block = page[page.index('id="echeances"') :]
     block = block[: block.index("</section>")]
     labels = re.findall(r"Chantier Villa Échéances – ([^<]+)<", block)
-    assert labels == ["Retard", "Étape 0", "Étape 1", "Étape 2", "Étape 3"]
+    assert labels == ["Retard", "Étape 0", "Étape 1"]
     assert block.count("ws-deadline--late") == 1 and "En retard" in block
     assert "Finie" not in block and "Annulée" not in block
     # « Voir tout » vers la liste des chantiers (FR-051).
@@ -103,7 +104,7 @@ def test_running_block_shows_three_closest_ends(office, bureau):
     page = office.get(reverse("home")).content.decode()
     block = page[page.index('id="chantiers-en-cours"') :]
     block = block[: block.index("</section>")]
-    assert "Chantiers en cours (4)" in block
+    assert "Chantiers en cours</span>&nbsp;(4)</h2>" in block
     names = re.findall(r'<span class="ws-running-title">([^<]+)', block)
     assert [name.strip() for name in names] == ["Fin proche", "Fin moyenne", "Fin lointaine"]
     # Illustration sans photo, barre et pourcentage écrit, « Voir tout » vers « En cours ».

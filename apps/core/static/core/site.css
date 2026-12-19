@@ -1058,6 +1058,14 @@ form.request-form { max-width: 46rem; }
 .field { margin-bottom: 1.1rem; }
 .field label { display: block; margin-bottom: 0.35rem; color: #e6eef5; font-weight: 700; }
 .field input[type="checkbox"] { width: 1.5rem; height: 1.5rem; vertical-align: middle; }
+/* Rangée d'une case à cocher (« field check » : documents de la rubrique et d'un chantier) : la
+   case devant son libellé, sur une rangée de 44 px que tout le libellé coche, comme les autres
+   commandes tactiles (FR-025, D-208) ; l'aide dessous. Ordre du code inchangé (libellé, aide,
+   case). */
+.field.check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.65rem; }
+.field.check input[type="checkbox"] { grid-row: 1; grid-column: 1; margin: 0; }
+.field.check label { grid-row: 1; grid-column: 2; display: flex; align-items: center; min-height: 44px; margin-bottom: 0; }
+.field.check .helptext, .field.check div[id$="_helptext"], .field.check .errorlist { grid-column: 2; margin-top: 0; }
 .field .helptext, .field div[id$="_helptext"] { margin-top: 0.3rem; color: var(--muted); font-size: 0.9rem; }
 
 input[type="text"], input[type="password"], input[type="email"], input[type="tel"],
@@ -1914,6 +1922,16 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-planning { grid-area: planning; }
   .dash-side { grid-area: side; display: flex; flex-direction: column; gap: 0.6rem; }
   .dash-side > .dash-soon { flex: 1 1 auto; }
+  /* La colonne de droite prend la hauteur du planning sans jamais l'agrandir (contain: size,
+     D-207) : deux urgentes, puis les échéances jusqu'au bas de la carte, comme s1-13. Si leurs
+     lignes n'y tenaient pas (texte agrandi), elles défileraient dans leur carte, comme le
+     planning ; la page, elle, ne grandit pas (D-138). */
+  .dash-side { contain: size; }
+  .dash-side > .ws-deadlines { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+  .dash-side .ws-deadline-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  /* « Voir tout » des deux cartes de droite réduit à son chevron, à 24 px de haut (la cible
+     minimale des écrans d'ordinateur, WCAG 2.2) : l'en-tête garde la hauteur de son titre. */
+  .dash-side .see-all { min-height: 1.5rem; }
   .dash-bottom { grid-area: bottom; grid-template-columns: minmax(0, 340fr) minmax(0, 353fr) minmax(0, 318fr); gap: 0.75rem; }
   .dashboard .summary { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
   .dashboard .card { padding: 0.55rem 0.7rem 0.7rem; }
@@ -1925,13 +1943,16 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-planning > :not(h2, .week-head) { grid-column: 1 / -1; align-self: start; }
   .dash-planning .week-head { justify-content: flex-end; gap: 0.4rem; }
   .dash-planning .week-head .week-nav { margin-left: 2rem; }
-  /* Le planning garde la place des autres blocs : il remplit sa carte, à la hauteur de la
-     colonne de droite (urgentes, échéances des chantiers), sans l'agrandir (contain: size) ;
-     s'il a plus de lignes, il défile dans sa carte, en-tête des jours fixe. */
+  /* Le planning garde la place des autres blocs : sa carte a une hauteur tirée de celle de
+     l'écran, que le tableau remplit sans l'agrandir (contain: size) ; la colonne de droite
+     (urgentes, échéances des chantiers) s'aligne sur elle. S'il a plus de lignes, il défile dans
+     sa carte, en-tête des jours fixe ; un en-tête sur deux lignes (police plus large que celle de
+     la maquette) se prend sur le tableau, jamais sur la page (D-138, D-207). */
+  .dashboard .dash-planning { height: calc(max(13rem, 100vh - 30rem) + 3.375rem); }
   .dash-planning .table-wrap {
     align-self: stretch;
     contain: size;
-    min-height: max(13rem, calc(100vh - 30rem));
+    min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
   }
@@ -1965,7 +1986,15 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-planning .today-link { min-height: 26px; padding: 0 0.45rem; border-radius: 8px; }
 }
 .dash-planning .table-wrap { margin: 0 -0.2rem; }
-.dash-more { margin: 0.4rem 0 0; text-align: right; }
+/* « Voir tout » des urgentes (D-207) : le chevron seul, à droite du titre ; le mot reste lu. Le
+   titre reste sur une ligne : ses mots se coupent au besoin, jamais le nombre. */
+.dash-urgent .card-head { gap: 0.25rem; }
+.dash-see-all { flex: none; justify-content: flex-end; min-width: 1.5rem; margin-right: -0.4rem; }
+/* Titres des cartes du tableau de bord sur une ligne (D-207) : avec une police plus large que
+   celle de la maquette, leurs mots se coupent (…), jamais le nombre ; la carte garde sa hauteur. */
+.dashboard h2.dash-title { min-width: 0; gap: 0; white-space: nowrap; }
+.dashboard h2.dash-title::before { margin-right: 0.6rem; }
+.dash-title-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Lignes des cartes du tableau de bord : icône, texte, badge ou état ; chevron pour ouvrir. */
 .dash-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
@@ -3912,16 +3941,19 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   --tile-box: linear-gradient(180deg, #2f9a22 0%, #1b6e17 50%, #0f4a10 100%);
   --tile-box-edge: #8dff4a;
 }
-.ws-running-rows { list-style: none; display: grid; gap: 0.5rem; margin: 0; padding: 0; }
+/* Rangées à la taille de s1-13 (D-207) : photo de 64 px de large, nom et pourcentage en 14 px,
+   rangée de 46 px ; les trois tiennent dans la rangée du bas du tableau de bord sur 1280 × 720
+   (D-138). */
+.ws-running-rows { list-style: none; display: grid; gap: 0.25rem; margin: 0; padding: 0; }
 .ws-running-row {
   display: grid;
-  grid-template-columns: 5.4rem minmax(0, 1fr);
+  grid-template-columns: 4rem minmax(0, 1fr);
   grid-template-areas: "photo name" "photo bar";
   align-items: center;
   column-gap: 0.75rem;
-  row-gap: 0.25rem;
+  row-gap: 0.2rem;
   min-height: 44px;
-  padding: 0.3rem;
+  padding: 0.2rem 0.3rem;
   color: var(--text);
   text-decoration: none;
   border-radius: var(--radius-sm);
@@ -3929,24 +3961,27 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-running-row:hover { background: rgba(34, 211, 245, 0.06); }
 .ws-running-row .ws-photo { grid-area: photo; aspect-ratio: 16 / 10; border-radius: 6px; }
 /* Le nom coupé au besoin, jamais « En retard » écrit à sa suite (FR-030). */
-.ws-running-name { grid-area: name; display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-weight: 600; }
+.ws-running-name { grid-area: name; display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
 .ws-running-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ws-running-name .status { flex: none; min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; }
+.ws-running-name .status { flex: none; min-height: 1.15rem; padding: 0 0.5rem; font-size: 0.72rem; }
 .ws-running-row .ws-progress { grid-area: bar; }
+.ws-running-row .ws-percent { font-size: 0.875rem; line-height: 1.3; }
 /* Une ligne serrée par échéance (s1-13) : casque vert, « Chantier nom – étape », date à droite ;
    en retard : trait et casque rouges, « En retard » écrit devant la date. */
-.ws-deadline-rows { gap: 0.3rem; }
-.dash-row.ws-deadline { gap: 0.55rem; min-height: 2.15rem; padding: 0.15rem 0.6rem; }
+.ws-deadline-rows { gap: 0.15rem; }
+/* Rangées de 27 px, comme s1-13 (D-207) : trois tiennent sous les urgentes, à côté du planning. */
+.dash-row.ws-deadline { gap: 0.55rem; min-height: 1.7rem; padding: 0 0.6rem; }
 .ws-deadline .dash-row-title { font-size: 0.8125rem; }
 .ws-deadline-icon::before { width: 1.1rem; height: 1.1rem; background-color: var(--lime); }
-/* « Voir tout » des échéances : le chevron seul, cible de 44 px. */
+/* « Voir tout » des échéances : le chevron seul, 44 px de large ; 24 px de haut dans la colonne
+   de droite du tableau de bord (D-207). */
 .ws-see-all { justify-content: flex-end; min-width: 44px; }
 .ws-deadline--late .ws-deadline-icon::before { background-color: #ff4b4b; }
 .ws-deadline-end { display: inline-flex; flex: none; align-items: center; gap: 0.35rem; margin-left: auto; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .ws-deadline-end .status { min-height: 0; padding: 0; color: var(--danger-text); font-size: 0.75rem; background: none; border: 0; box-shadow: none; }
 .ws-deadline-end .status::before { display: none; }
 .dash-row.ws-deadline--late { border-left: 3px solid #ff3b47; box-shadow: -3px 0 10px rgba(255, 40, 50, 0.25); }
-.ws-deadline--late .ws-deadline-end { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.15; }
+.ws-deadline--late .ws-deadline-end { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.05; }
 
 /* Planning : barre verte d'une étape (semaine, tableau de bord), rouge si elle est en retard ;
    pastille verte au mois ; « Sur chantier » au jour. */
@@ -4802,12 +4837,6 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   .doc-list-bar .list-search--bar input[type="search"],
   .doc-list-bar .list-search-clear { min-height: 44px; }
 }
-/* Cases à cocher du formulaire : la case devant son libellé, sur une rangée de 44 px que tout le
-   libellé coche (FR-025) ; l'aide dessous. Ordre du code inchangé (libellé, aide, case). */
-.doc-form .field.check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.65rem; }
-.doc-form .field.check input[type="checkbox"] { grid-row: 1; grid-column: 1; margin: 0; }
-.doc-form .field.check label { grid-row: 1; grid-column: 2; display: flex; align-items: center; min-height: 44px; margin-bottom: 0; }
-.doc-form .field.check .helptext, .doc-form .field.check div[id$="_helptext"], .doc-form .field.check .errorlist { grid-column: 2; margin-top: 0; }
 /* Ajout, modification, retrait : un nom ou une adresse d'un seul long mot passe à la ligne
    (titre, retour, choix du rattachement) au lieu de faire défiler la page de côté à 320 px. */
 .doc-page { overflow-wrap: anywhere; }

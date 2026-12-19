@@ -1,7 +1,7 @@
 {# « Documents récents » du tableau de bord (s1-13, lot F8) : les trois derniers documents rangés que la personne peut ouvrir, l'icône de leur sorte de fichier (PDF rouge, image bleue, comme s1-13), leur nom et « Ajouté aujourd'hui – 10:14 », « hier » ou la date ; « Voir tout » vers la vue « Documents ». #}
 <section class="card doc-recent" aria-labelledby="documents-recents">
   <div class="card-head">
-    <h2 id="documents-recents" class="card-title i-file">Documents récents</h2>
+    <h2 id="documents-recents" class="card-title i-file dash-title"><span class="dash-title-words">Documents récents</span></h2>
     <a class="see-all" href="{{ box.context.list_url }}">Voir tout<span class="visually-hidden"> : la rubrique « Documents »</span></a>
   </div>
   {% if box.context.lines %}

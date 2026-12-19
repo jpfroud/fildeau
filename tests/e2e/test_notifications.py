@@ -179,6 +179,17 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     expect(box.locator(".urg-state")).to_have_text(re.compile(rf"^Envoyée à Démo T\. · {CLOCK}$"))
     expect(page.locator(".badge.urgent").first).to_be_visible()
     _checked(page)
+    if screen == "bureau":
+        # Tableau de bord : panneau « Interventions urgentes (n) », la pastille de chaque ligne
+        # envoyée dit l'état de son urgence (s1-13). Envoyée et sans réponse, elle passe avant
+        # les urgentes sans envoi (FR-024) : la première des deux lignes (D-207) a sa pastille.
+        # Une fois prise en compte, elle vient après les autres, souvent hors de la carte.
+        page.goto(f"{BASE_URL}/")
+        panel = page.locator(".dash-urgent")
+        heading = re.compile(r"^Interventions urgentes \(\d+\)$")
+        expect(panel.get_by_role("heading", name=heading)).to_be_visible()
+        expect(panel.locator(".dash-row--urgent").first.locator(".urg-badge")).to_be_visible()
+        _checked(page)
     logout(page)
 
     # L'intervenant la voit à la cloche, ouvre sa fiche réduite et confirme (FR-019, FR-026).
@@ -208,16 +219,6 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     expect(page.locator(".urg-box .urg-state")).to_have_text(
         re.compile(rf"^Prise en compte par Démo T\. à {CLOCK}$")
     )
-    if screen == "bureau":
-        # Tableau de bord : panneau « Interventions urgentes (n) », la pastille de chaque ligne
-        # envoyée dit l'état de son urgence (s1-13) ; une prise en compte vient après les
-        # autres, peut-être hors de la liste.
-        page.goto(f"{BASE_URL}/")
-        panel = page.locator(".dash-urgent")
-        heading = re.compile(r"^Interventions urgentes \(\d+\)$")
-        expect(panel.get_by_role("heading", name=heading)).to_be_visible()
-        expect(panel.locator(".urg-badge").first).to_be_visible()
-        _checked(page)
 
 
 @PHONE

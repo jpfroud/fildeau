@@ -2,10 +2,12 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.core.models import AuditEntry
-from apps.worksites import services
+from apps.worksites import extras, services
 from apps.worksites.models import Worksite
 from apps.worksites.provider import PROVIDER
 from tests import pages
@@ -107,3 +109,97 @@ def test_field_sees_finished_never_invoiced(login_client, technicien, finished, 
         page = client.get(url).content.decode()
         assert "Terminé" in page
         pages.assert_absent(page, ("Facturé", "facturé", "FA-55", "À facturer", "facture"), url)
+
+
+# Travaux supplémentaires dans « À facturer » (lot F7, US3 ; T020, SC-002) ----------------------
+
+
+def _to_invoice(office) -> str:
+    return office.get(reverse("billing:to_invoice")).content.decode()
+
+
+def _line(page: str) -> str:
+    start = page.index('<li class="fin-line">')
+    return page[start : page.index("</li>", start)]
+
+
+def _work(site, actor, text, state=None, *, by=None):
+    work = extras.add(site, actor=actor, text=text)
+    if state:
+        extras.classify(work, state, actor=by or actor)
+    return work
+
+
+def test_the_line_counts_works_and_its_recap_link_follows_it(office, finished, bureau):
+    _work(finished, bureau, "Vanne fictive", "billable")
+    _work(finished, bureau, "Siphon fictif")
+    _work(finished, bureau, "Raccord fictif")
+    _work(finished, bureau, "Nettoyage fictif", "not_billable")
+    gone = _work(finished, bureau, "Retiré fictif", "billable")
+    extras.remove(gone, actor=bureau)
+    line = _line(_to_invoice(office))
+    assert "1 travail supplémentaire à facturer · 2 à classer" in line
+    detail = reverse("worksites:detail", args=[finished.number])
+    recap = reverse("worksites:recap", args=[finished.number])
+    assert line.startswith(f'<li class="fin-line"><a class="dash-row" href="{detail}">')
+    # La ligne se ferme avant le lien « Récapitulatif » : aucun lien dans un lien.
+    assert line.count("<a ") == 2 and line.index("</a>") < line.index(f'href="{recap}"')
+    assert "Récapitulatif" in line
+
+
+@pytest.mark.parametrize(
+    ("states", "expected"),
+    [
+        (("billable", "billable"), "2 travaux supplémentaires à facturer"),
+        ((None,), "1 travail supplémentaire à classer"),
+        ((None, None), "2 travaux supplémentaires à classer"),
+    ],
+)
+def test_counts_are_written_with_their_plurals(office, finished, bureau, states, expected):
+    for rank, state in enumerate(states):
+        _work(finished, bureau, f"Travail fictif {rank}", state)
+    assert expected in _line(_to_invoice(office))
+
+
+def test_a_site_without_billable_work_writes_no_count(office, finished, bureau):
+    _work(finished, bureau, "Nettoyage fictif", "not_billable")
+    line = _line(_to_invoice(office))
+    assert "fin-line-extras" not in line and "à facturer" not in line
+
+
+def test_an_invoiced_site_is_listed_apart_until_its_late_work_is_classified(
+    office, finished, bureau
+):
+    services.set_invoice(finished, "FA-13", actor=bureau)
+    work = _work(finished, bureau, "Fuite fictive après la facture")
+    page = _to_invoice(office)
+    assert "Chantiers terminés (0)" in page and "Notés après la facture (1)" in page
+    assert "1 travail supplémentaire noté après la facture, à classer" in page
+    assert f'href="{reverse("worksites:detail", args=[finished.number])}"' in page
+    home = office.get(reverse("home")).content.decode()
+    assert '<span class="count">0</span> <span class="label">À facturer</span>' in home
+    services.set_invoice(finished, "", actor=bureau)
+    extras.classify(work, "not_billable", actor=bureau)
+    services.set_invoice(finished, "FA-14", actor=bureau)
+    assert "Notés après la facture" not in _to_invoice(office)
+
+
+def test_the_billing_page_reads_a_fixed_number_of_queries(office, bureau):
+    """20 chantiers terminés avec leurs travaux : autant de requêtes qu'avec un seul."""
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert office.get(reverse("billing:to_invoice")).status_code == 200
+        return len(queries)
+
+    def finished_site(rank):
+        site = make.worksite(bureau, name=f"Villa fictive {rank}")
+        make.finish(make.step(site, bureau), bureau)
+        _work(site, bureau, f"Travail fictif {rank}", "billable")
+        _work(site, bureau, f"Autre travail fictif {rank}")
+
+    finished_site(0)
+    small = count()
+    for rank in range(1, 20):
+        finished_site(rank)
+    assert count() == small

@@ -142,7 +142,7 @@
 **Goal**: le récapitulatif d'un chantier terminé ou facturé, imprimable ; les nombres de travaux et le lien dans « À facturer ».
 **Independent Test**: spec §US3 (dernière étape terminée ; « 1 travail supplémentaire à facturer » dans « À facturer » ; le récapitulatif liste le travail avec ses photos, pas les non facturables parmi ceux à facturer).
 
-- [ ] T018 [US3] Récapitulatif : contenu construit par `finance.recap` dans `apps/worksites/finance.py`. Tests d'abord dans `tests/worksites/test_recap.py`.
+- [X] T018 [US3] Récapitulatif : contenu construit par `finance.recap` dans `apps/worksites/finance.py`. Tests d'abord dans `tests/worksites/test_recap.py`.
   - Vue `recap` : politique `office`, puis l'objet du chantier. Adresse `worksites:recap`. Gabarit `apps/worksites/templates/worksites/recap.html`.
   - Servi pour un chantier « Terminé » ou « Facturé » ; sinon retour à la fiche avec le message du plan.
   - Contenu :
@@ -155,8 +155,8 @@
   - Politique inscrite dans l'inventaire.
   - Le technicien reçoit 403.
   - Nombre de requêtes du récapitulatif épinglé, avec 50 travaux et 20 acomptes.
-- [ ] T019 [P] [US3] Gestionnaire `[data-print]` dans `apps/core/static/core/shell.js` (tâche T10 de la revue) : bouton « Imprimer » du récapitulatif, aucun script en ligne, en-tête CSP inchangée.
-- [ ] T020 [US3] « À facturer » (tâches T8 et T11 de la revue) :
+- [X] T019 [P] [US3] Gestionnaire `[data-print]` dans `apps/core/static/core/shell.js` (tâche T10 de la revue) : bouton « Imprimer » du récapitulatif, aucun script en ligne, en-tête CSP inchangée.
+- [X] T020 [US3] « À facturer » (tâches T8 et T11 de la revue) :
   - `provider.Provider.office` lit en une requête groupée, au rendu de la boîte seulement, le nombre de travaux non retirés par état des chantiers terminés ;
   - la ligne de `apps/worksites/templates/worksites/_to_invoice_box.html` montre « 1 travail supplémentaire à facturer » et « 2 à classer », avec les pluriels ;
   - la ligne mène toujours à la fiche ; le lien « Récapitulatif » la suit dans le même élément de liste, jamais dedans ;

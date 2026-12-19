@@ -8,14 +8,15 @@ Le terrain ne reçoit jamais l'état d'un travail, ni dans une page ni dans un m
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.shortcuts import get_object_or_404
-from django.views.decorators.http import require_http_methods, require_POST
+from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
 
-from . import extras, files
+from . import extras, files, finance, sheets, states
 from .forms import ExtraWorkForm
-from .models import ExtraWork, ExtraWorkState
+from .models import ExtraWork, ExtraWorkState, Worksite
 from .views import refused, to_detail, visible_worksite
 from .views_files import _cancelled, _chosen_step, _page, _sent
 
@@ -97,3 +98,25 @@ def extra_remove(request, number, work_id):
     except ValidationError as error:
         refused(request, error)
     return to_detail(worksite)
+
+
+@office
+@require_GET
+def recap(request, number):
+    """Récapitulatif d'un chantier « Terminé » ou « Facturé » (FR-008, D-331), imprimable ;
+    sinon retour à la fiche avec un message. Jamais la rentabilité, même pour la Direction."""
+    worksite = visible_worksite(request, number)
+    today = timezone.localdate()
+    row = sheets.rows(Worksite.objects.filter(pk=worksite.pk), today).get()
+    summary = states.summary(row, today)
+    if summary.state not in (states.FINISHED, states.INVOICED):
+        messages.error(request, finance.RECAP_LATER)
+        return to_detail(worksite)
+    context = {
+        "card": sheets.card(row, today, office=True),
+        "quote": worksite.quote_amount,
+        "invoice_reference": worksite.invoice_reference,
+        "recap": finance.recap(worksite),
+        "today": today,
+    }
+    return render(request, "worksites/recap.html", context)

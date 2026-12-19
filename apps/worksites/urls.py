@@ -37,6 +37,7 @@ urlpatterns = [
     path(f"{ONE}/travaux-supplementaires/nouveau/", views_finance.extra_add, name="extra_add"),
     path(f"{EXTRA}/classer/", views_finance.extra_classify, name="extra_classify"),
     path(f"{EXTRA}/retirer/", views_finance.extra_remove, name="extra_remove"),
+    path(f"{ONE}/recapitulatif/", views_finance.recap, name="recap"),
     path(f"{ONE}/documents/ajouter/", views_files.document_add, name="document_add"),
     path(
         f"{ONE}/documents/<int:document_id>/modifier/",

@@ -6,6 +6,7 @@
 #   sudo bash bootstrap.sh files <dossier deploy> [commit]  # fildeau, Compose, Caddy, timers
 #   sudo bash bootstrap.sh deploy-key '<clé publique>'      # clé de la CI, limitée à deploy-entry
 #   sudo bash bootstrap.sh deploy-key --preprod '<autre clé>'  # seconde clé : deploy-entry --preprod
+#   sudo bash bootstrap.sh preprod                 # préproduction : /srv/fildeau-preprod (spec 013)
 #
 # Fichiers d'exploitation depuis main (docs/operations/runbook.md) :
 #   git archive origin/main deploy | ssh <admin> 'd=$(mktemp -d) && tar -xf - -C "$d" &&
@@ -19,6 +20,9 @@ set -euo pipefail
 ADMIN_USER="${FILDEAU_ADMIN_USER:-ubuntu}"
 DEPLOY_USER="deploy"
 ROOT_DIR="/srv/fildeau"
+# Préproduction (spec 013) : seconde instance, données fictives, mêmes fichiers d'exploitation.
+PREPROD_DIR="/srv/fildeau-preprod"
+PREPROD_PROJECT="fildeau-preprod"
 # Utilisateurs des images : postgres (image officielle) et application (Dockerfile).
 POSTGRES_UID=999
 APP_UID=10001
@@ -206,25 +210,32 @@ make_dir() {
     chmod "$1" "$3"
 }
 
-create_tree() {
-    make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR"
+# instance_tree <racine> : dossiers d'une instance (production ou préproduction), sans bin/ ni
+# deploy/ (une seule copie, celle de la production).
+instance_tree() {
+    local root="$1" dir
+    make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$root"
     for dir in state state/switch restore-test; do
-        make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR/$dir"
+        make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$root/$dir"
     done
+    make_dir 0700 "$DEPLOY_USER:$DEPLOY_USER" "$root/config"
+    make_dir 0700 "$DEPLOY_USER:$DEPLOY_USER" "$root/backups"
+    make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$root/data"
+    # Données en montages de l'hôte (contracts/ops.md), jamais en volumes Docker.
+    make_dir 0700 "$POSTGRES_UID:$POSTGRES_UID" "$root/data/postgres"
+    # Fichiers joints : écrits par l'application, lisibles par deploy pour la sauvegarde.
+    make_dir 2750 "$APP_UID:$DEPLOY_USER" "$root/data/media"
+    # Certificats et configuration de Caddy (image officielle, root) : /data et /config.
+    for dir in caddy caddy/data caddy/config; do
+        make_dir 0700 root:root "$root/data/$dir"
+    done
+}
+
+create_tree() {
+    instance_tree "$ROOT_DIR"
     # Commande et fichiers d'exploitation : lus par deploy, modifiés par root seulement.
     for dir in bin deploy; do
         make_dir 0750 "root:$DEPLOY_USER" "$ROOT_DIR/$dir"
-    done
-    make_dir 0700 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR/config"
-    make_dir 0700 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR/backups"
-    make_dir 0750 "$DEPLOY_USER:$DEPLOY_USER" "$ROOT_DIR/data"
-    # Données en montages de l'hôte (contracts/ops.md), jamais en volumes Docker.
-    make_dir 0700 "$POSTGRES_UID:$POSTGRES_UID" "$ROOT_DIR/data/postgres"
-    # Fichiers joints : écrits par l'application, lisibles par deploy pour la sauvegarde.
-    make_dir 2750 "$APP_UID:$DEPLOY_USER" "$ROOT_DIR/data/media"
-    # Certificats et configuration de Caddy (image officielle, root) : /data et /config.
-    for dir in caddy caddy/data caddy/config; do
-        make_dir 0700 root:root "$ROOT_DIR/data/$dir"
     done
     if [ ! -f "$ROOT_DIR/PROTECTED_DATA" ]; then
         printf '%s\n' "Données réelles : jamais de remise à zéro (AGENTS.md, FR-018)." \
@@ -263,11 +274,13 @@ create_secrets() {
     chmod 0600 "$env_file" "$pw_file"
 }
 
+# init_restic [racine] : dépôt local des sauvegardes de l'instance (production par défaut).
 init_restic() {
-    local repo="$ROOT_DIR/backups/restic"
+    local root="${1:-$ROOT_DIR}"
+    local repo="$root/backups/restic"
     if [ ! -f "$repo/config" ]; then
         sudo -u "$DEPLOY_USER" restic init --repo "$repo" \
-            --password-file "$ROOT_DIR/config/restic-password" >/dev/null
+            --password-file "$root/config/restic-password" >/dev/null
         log "dépôt restic créé : $repo"
     fi
 }
@@ -445,6 +458,113 @@ install_deploy_key() {
     log "RESULT deploy-key ok${option:+ preprod}"
 }
 
+# --- Préproduction (spec 013) ----------------------------------------------------------------
+
+# Version du démon Docker : 28 ou plus, qui protège un port publié sur 127.0.0.1 par ses
+# règles iptables (table raw), sans l'option qui les retire (research.md R3, TM-043).
+docker_server_version() {
+    docker version --format '{{.Server.Version}}'
+}
+
+docker_daemon_environment() {
+    local pid
+    pid="$(pidof dockerd)" || return 0
+    tr '\0' '\n' <"/proc/${pid%% *}/environ"
+}
+
+check_docker_for_preprod() {
+    local version
+    version="$(docker_server_version 2>/dev/null)" || die "Docker ne répond pas"
+    if ! [[ ${version%%.*} =~ ^[0-9]+$ ]] || [ "${version%%.*}" -lt 28 ]; then
+        die "Docker ${version:-inconnu} : 28 ou plus requis (mise à jour hors des heures de travail)"
+    fi
+    if docker_daemon_environment | grep -q '^DOCKER_INSECURE_NO_IPTABLES_RAW='; then
+        die "DOCKER_INSECURE_NO_IPTABLES_RAW posée : le port local de la préproduction serait joignable"
+    fi
+}
+
+new_totp_secret() {
+    python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode())'
+}
+
+# append_missing <fichier> <clé> <valeur> : ajoute la clé si elle manque, sans toucher aux autres.
+append_missing() {
+    grep -q "^$2=" "$1" || printf '%s=%s\n' "$2" "$3" >>"$1"
+}
+
+# Réglages et secrets de la préproduction (data-model.md) : écrits une fois, jamais régénérés
+# ni affichés. Une valeur présente est gardée, comme le mode de la base changé ensuite par
+# fildeau --preprod db-mode (ses clés ne sont posées qu'avec lui).
+create_preprod_settings() {
+    local env_file="$PREPROD_DIR/config/.env" demo_file="$PREPROD_DIR/config/demo.env"
+    local pw_file="$PREPROD_DIR/config/restic-password" key
+    (
+        umask 077
+        touch "$env_file" "$demo_file"
+        append_missing "$env_file" FILDEAU_DOMAIN ":80"
+        append_missing "$env_file" COMPOSE_PROJECT_NAME "$PREPROD_PROJECT"
+        append_missing "$env_file" FILDEAU_ROOT "$PREPROD_DIR"
+        append_missing "$env_file" FILDEAU_HTTP_PUBLISH "127.0.0.1:8798"
+        append_missing "$env_file" FILDEAU_HTTPS_PUBLISH "127.0.0.1:8799"
+        append_missing "$env_file" FILDEAU_APP_MEM_LIMIT "768m"
+        append_missing "$env_file" FILDEAU_DB_MEM_LIMIT "512m"
+        append_missing "$env_file" FILDEAU_ALLOWED_HOSTS "localhost"
+        append_missing "$env_file" FILDEAU_CSRF_TRUSTED_ORIGINS ""
+        for key in DJANGO_SECRET_KEY POSTGRES_PASSWORD FILDEAU_APP_DB_PASSWORD; do
+            if ! grep -q "^${key}=" "$env_file"; then
+                append_missing "$env_file" "$key" "$(new_secret)"
+                log "secret généré : $key"
+            fi
+        done
+        if ! grep -q '^FILDEAU_DB_MODE=' "$env_file"; then
+            append_missing "$env_file" FILDEAU_DB_MODE protected
+            append_missing "$env_file" FILDEAU_DB_RUNTIME_USER fildeau_runtime
+            if ! grep -q '^FILDEAU_DB_RUNTIME_PASSWORD=' "$env_file"; then
+                append_missing "$env_file" FILDEAU_DB_RUNTIME_PASSWORD "$(new_secret)"
+                log "secret généré : FILDEAU_DB_RUNTIME_PASSWORD"
+            fi
+        fi
+        if ! grep -q '^FILDEAU_DEMO_PASSWORD=' "$demo_file"; then
+            append_missing "$demo_file" FILDEAU_DEMO_PASSWORD "$(new_secret)"
+            log "secret généré : FILDEAU_DEMO_PASSWORD"
+        fi
+        for key in FILDEAU_DEMO_TOTP_DIRECTION FILDEAU_DEMO_TOTP_BUREAU; do
+            if ! grep -q "^${key}=" "$demo_file"; then
+                append_missing "$demo_file" "$key" "$(new_totp_secret)"
+                log "secret généré : $key"
+            fi
+        done
+        if [ ! -s "$pw_file" ]; then
+            new_secret >"$pw_file"
+            log "secret généré : mot de passe restic"
+        fi
+    )
+    chown "$DEPLOY_USER:$DEPLOY_USER" "$env_file" "$demo_file" "$pw_file"
+    chmod 0600 "$env_file" "$demo_file" "$pw_file"
+}
+
+# preprod : seconde instance sur ce serveur (D-240), données fictives seulement, sans minuterie,
+# sans copie hors du serveur ni surveillance ; commande et fichiers d'exploitation de la
+# production (fildeau --preprod). Idempotent ; ne touche jamais à /srv/fildeau.
+install_preprod() {
+    [ $# -eq 0 ] || die "usage : bootstrap.sh preprod (sans argument)"
+    [ -x "$ROOT_DIR/bin/fildeau" ] || die "lancer d'abord : bootstrap.sh install, puis files"
+    id "$DEPLOY_USER" >/dev/null 2>&1 || die "utilisateur $DEPLOY_USER absent : bootstrap.sh install"
+    [ ! -e "$PREPROD_DIR/PROTECTED_DATA" ] \
+        || die "$PREPROD_DIR/PROTECTED_DATA présente : données réelles, préproduction refusée"
+    check_docker_for_preprod
+    instance_tree "$PREPROD_DIR"
+    if [ ! -f "$PREPROD_DIR/FICTITIOUS_DATA" ]; then
+        printf '%s\n' "Données fictives seulement : préproduction (spec 013)." \
+            >"$PREPROD_DIR/FICTITIOUS_DATA"
+        chmod 0644 "$PREPROD_DIR/FICTITIOUS_DATA"
+        log "marqueur posé : $PREPROD_DIR/FICTITIOUS_DATA"
+    fi
+    create_preprod_settings
+    init_restic "$PREPROD_DIR"
+    log "RESULT preprod ok"
+}
+
 main() {
     [ "$(id -u)" -eq 0 ] || die "à lancer avec sudo"
     case "${1:-}" in
@@ -461,8 +581,12 @@ main() {
             shift
             install_deploy_key "$@"
             ;;
+        preprod)
+            shift
+            install_preprod "$@"
+            ;;
         *)
-            die "usage : bootstrap.sh harden | install --domain <nom> | files <dossier deploy> [commit] | deploy-key [--preprod] '<clé publique>'"
+            die "usage : bootstrap.sh harden | install --domain <nom> | files <dossier deploy> [commit] | deploy-key [--preprod] '<clé publique>' | preprod"
             ;;
     esac
 }

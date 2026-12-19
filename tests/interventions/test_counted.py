@@ -84,6 +84,8 @@ def test_a_long_run_of_spaces_is_refused_at_once(head):
     started = time.perf_counter()
     with pytest.raises(ValidationError) as caught:
         parse_counted(head + " " * 100_000 + "x")
+    # gstack-timing-ok: le délai est le critère lui-même (quelques millisecondes attendues,
+    # environ 20 s par saisie avant la correction).
     assert time.perf_counter() - started < 1
     assert caught.value.messages == [COUNTED_INVALID]
 

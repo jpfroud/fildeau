@@ -7,13 +7,13 @@ sans mise en cache et avec le type reconnu à l'envoi (jamais deviné par le nav
 """
 
 from django.contrib import messages
-from django.core.cache import caches
 from django.core.exceptions import ValidationError
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.uploads import private_file
 
 from . import attachments, photos, services
 from .forms import LaterWorkOrderForm
@@ -56,16 +56,9 @@ def serve(request, pk):
     attachment = _attachment(request, pk)
     if attachment.is_removed:
         raise Http404
-    try:
-        handle = attachment.file.open("rb")
-    except FileNotFoundError:
-        raise Http404 from None
-    response = FileResponse(
-        handle, content_type=attachment.content_type, filename=attachment.original_name
+    return private_file(
+        attachment.file, content_type=attachment.content_type, filename=attachment.original_name
     )
-    response["Cache-Control"] = "no-store"
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
 
 
 @access_policy("office_or_field")
@@ -76,19 +69,9 @@ def thumb(request, pk):
     attachment = _attachment(request, pk)
     if attachment.is_removed or not attachment.has_thumbnail:
         raise Http404
-    cache = caches["vignettes"]
-    key = f"vignette:{attachment.pk}:{attachment.sha256}"
-    content = cache.get(key)
-    if content is None:
-        try:
-            content = photos.thumbnail(attachment.file)
-        except photos.ThumbnailError:
-            raise Http404 from None
-        cache.set(key, content)
-    response = HttpResponse(content, content_type=photos.JPEG)
-    response["Cache-Control"] = "no-store"
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
+    return photos.thumbnail_response(
+        attachment.file, key=f"vignette:{attachment.pk}:{attachment.sha256}"
+    )
 
 
 @office

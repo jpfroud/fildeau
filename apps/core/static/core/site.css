@@ -1838,8 +1838,8 @@ dl.details dd { margin: 0; }
   .summary .count { font-size: 1.55rem; }
 }
 /* Icônes des tuiles : traits cyan (vert lime pour « À facturer ») dessinés en image ; le carré
-   de couleur est le fond. Les tuiles des chantiers et des documents de la maquette attendent
-   leurs lots (F5, F8) : « À planifier » et « À reprogrammer » prennent leur place (D-138). */
+   de couleur est le fond. La tuile des chantiers est dans la partie « Chantiers » (lot F5) ;
+   celle des documents attend le lot F8 : « À planifier » prend sa place (D-138, D-220). */
 .summary a[href="/a-planifier/"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='M12 13v5M9.5 15.5h5'/%3E%3C/svg%3E"); }
 .summary a[href="/planning/jour/"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.6 6.4a4.2 4.2 0 0 0-5.5 5.3L3.8 17a1.9 1.9 0 0 0 2.7 2.7l5.3-5.3a4.2 4.2 0 0 0 5.3-5.5L14.4 11.6l-2.2-.4-.4-2.2z'/%3E%3C/svg%3E"); }
 .summary a[href="/a-reprogrammer/"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 12a8.5 8.5 0 1 1-2.5-6l2.5 2.5'/%3E%3Cpath d='M20.5 3.5v5h-5'/%3E%3C/svg%3E"); }
@@ -1918,9 +1918,16 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-planning > :not(h2, .week-head) { grid-column: 1 / -1; align-self: start; }
   .dash-planning .week-head { justify-content: flex-end; gap: 0.4rem; }
   .dash-planning .week-head .week-nav { margin-left: 2rem; }
-  /* Le planning garde la place des autres blocs ; s'il a plus de lignes, il défile dans sa
-     carte, en-tête des jours fixe. */
-  .dash-planning .table-wrap { max-height: max(13rem, calc(100vh - 30rem)); overflow-y: auto; scrollbar-width: thin; }
+  /* Le planning garde la place des autres blocs : il remplit sa carte, à la hauteur de la
+     colonne de droite (urgentes, échéances des chantiers), sans l'agrandir (contain: size) ;
+     s'il a plus de lignes, il défile dans sa carte, en-tête des jours fixe. */
+  .dash-planning .table-wrap {
+    align-self: stretch;
+    contain: size;
+    min-height: max(13rem, calc(100vh - 30rem));
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
   .dash-planning table.planning thead th { position: sticky; top: 0; z-index: 1; background-color: #081d2d; }
 }
 /* « Semaine du » s'efface quand la carte est étroite ; les dates et les lecteurs d'écran restent. */
@@ -1973,7 +1980,9 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 .dash-row:hover { border-color: rgba(34, 211, 245, 0.55); }
 .dash-row::before { width: 1.25rem; height: 1.25rem; background-color: #e8f1f8; }
 .dash-row-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
-.dash-row-title { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 0.9375rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+/* « position: relative » : le texte caché pour les lecteurs d'écran d'un titre coupé reste dans
+   son cadre, sinon il élargit la page (défilement horizontal). */
+.dash-row-title { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 0.9375rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .dash-row-sub { color: #dfe8ef; font-size: 0.875rem; }
 /* Urgentes (M4) : trait rouge à gauche ; titre sur toute la largeur, puis le rendez-vous et le
    badge « Urgent » sur la même ligne ; chevron à droite. */
@@ -3521,6 +3530,435 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .urg-person > input:checked + .person--pick { border: 3px solid Highlight; }
   .urg-person > input:checked + .person--pick::after { forced-color-adjust: none; background-color: Highlight; }
 }
+
+/* ---------------------------------------------------------------------------------------- */
+/* Chantiers (lot F5, spec 011) : classes propres « ws- », aucune classe partagée renommée.  */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Vert des chantiers (s1-07, s1-13) : tube vert, contour lime, halo ; même dessin que le tube
+   bleu des interventions. Texte blanc sur le vert assombri (contraste 4,5:1 au moins). */
+:root {
+  --ws-tube: linear-gradient(180deg, #3f9f17 0%, #2b7a0e 22%, #154d06 50%, #24700c 78%, #3b9616 100%);
+  --ws-edge: #7ee23f;
+  --ws-glow: rgba(120, 230, 50, 0.55);
+  --ws-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23041019' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E");
+}
+.i-check { --icon: var(--i-check); }
+
+/* En-tête de la fiche (s1-10) : retour carré, casque cyan et « Chantier », état à droite. */
+/* Sur le plus petit téléphone (320 px), l'état passe sous le titre plutôt que de déborder. */
+.ws-head { flex-wrap: wrap; row-gap: 0.4rem; margin-bottom: 0.7rem; }
+.ws-title { display: flex; align-items: center; gap: 0.55rem; font-size: 1.55rem; line-height: 1.2; }
+.ws-title-icon::before { width: 2.1rem; height: 2.1rem; background-color: var(--cyan); }
+.ws-state { flex: none; margin-left: auto; }
+/* États en mot avec leur icône (s1-10) : coche, lecture, horloge, alerte ; jamais la couleur seule. */
+:is(.ws-head, .ws-step-state) .status::before {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-mask: var(--ws-state-icon, var(--i-dot)) center / contain no-repeat;
+  mask: var(--ws-state-icon, var(--i-dot)) center / contain no-repeat;
+}
+.ws-step-state .status--ok { --ws-state-icon: var(--i-check); }
+.ws-step-state .status--live { --ws-state-icon: var(--i-play); }
+.ws-step-state .status--off { --ws-state-icon: var(--i-clock); }
+:is(.ws-head, .ws-step-state) .status--late { --ws-state-icon: var(--i-alert); }
+/* Chantier : « En cours » (vert) avec la lecture, « En préparation » avec l'horloge,
+   « Terminé » (bleu) avec la coche. */
+.ws-head .status--ok { --ws-state-icon: var(--i-play); }
+.ws-head .status--warn { --ws-state-icon: var(--i-clock); }
+.ws-head .status--live { --ws-state-icon: var(--i-check); }
+
+/* Carte du chantier : photo (ou illustration) à gauche, nom, lieu, dates ; avancement dessous. */
+.content section.ws-card { padding: 0.75rem 0.85rem 0.8rem; }
+.ws-card-top { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); align-items: center; gap: 0.8rem; }
+@media (min-width: 48rem) {
+  .ws-card-top { grid-template-columns: 11rem minmax(0, 1fr); gap: 1.1rem; }
+}
+.ws-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #0b1a24;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.ws-card-text { min-width: 0; }
+.ws-card-text h2 { margin: 0; font-size: 1.3rem; line-height: 1.2; overflow-wrap: anywhere; }
+.ws-number { margin: 0.1rem 0 0.35rem; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.ws-line { display: flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.3; }
+.ws-line::before { width: 1.15rem; height: 1.15rem; background-color: #c9d6e0; }
+.ws-overall { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.75rem; margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
+.ws-overall-label { font-weight: 600; white-space: nowrap; }
+.ws-late-note { display: flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0 0; color: var(--danger-text); font-weight: 600; }
+.ws-late-note::before { background-color: #ff4b4b; }
+
+/* Avancement : barre <progress> vert lime (rouge si une étape est en retard), pourcentage écrit. */
+.ws-progress { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+.ws-progress progress {
+  flex: 1 1 auto;
+  min-width: 3rem;
+  height: 0.7rem;
+  -webkit-appearance: none;
+  appearance: none;
+  overflow: hidden;
+  color: #8ef03a;
+  background: #26343e;
+  border: 0;
+  border-radius: 999px;
+}
+.ws-progress progress::-webkit-progress-bar { background: #26343e; border-radius: 999px; }
+.ws-progress progress::-webkit-progress-value { background: linear-gradient(180deg, #b0ff48, #5fd11c); border-radius: 999px; }
+.ws-progress progress::-moz-progress-bar { background: linear-gradient(180deg, #b0ff48, #5fd11c); border-radius: 999px; }
+.ws-progress--late progress { color: #ff5a5a; }
+.ws-progress--late progress::-webkit-progress-value { background: linear-gradient(180deg, #ff7a7a, #d81f2a); }
+.ws-progress--late progress::-moz-progress-bar { background: linear-gradient(180deg, #ff7a7a, #d81f2a); }
+.ws-percent { flex: none; min-width: 3.1rem; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Onglets de la fiche (s1-10) : quatre cases, icône au-dessus du mot ; l'onglet ouvert cerné
+   de bleu lumineux, comme la rubrique ouverte du menu. */
+.ws-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 0 0.8rem;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+.ws-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  min-height: 4.3rem;
+  padding: 0.45rem 0.1rem;
+  color: var(--text);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  border-left: 1px solid var(--border);
+}
+.ws-tab:first-child { border-left: 0; }
+.ws-tab::before { width: 1.6rem; height: 1.6rem; }
+@media (min-width: 30rem) {
+  .ws-tab { font-size: 0.875rem; }
+}
+.ws-tab[aria-current="page"] {
+  color: #ffffff;
+  background: linear-gradient(180deg, #0b4f9a, #06305f);
+  border-left-color: transparent;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1.5px var(--active-edge), 0 0 12px var(--primary-glow);
+}
+.ws-tab[aria-current="page"]::before { background-color: var(--accent); }
+.ws-tab[aria-current="page"] + .ws-tab { border-left-color: transparent; }
+
+/* Frise des étapes (s1-10) : une carte par étape, son rond sur le fil ; terminée en vert,
+   en cours en bleu (carte cernée), en retard en rouge, à venir en gris ; deux photos et « +n ». */
+.content section.ws-steps-block { padding: 0; background: none; border: 0; box-shadow: none; }
+.ws-steps { list-style: none; display: grid; gap: 0.7rem; margin: 0 0 0.9rem; padding: 0; }
+/* Le rond, le texte de l'étape et ses photos sur la même ligne ; ses gestes et ses observations
+   dessous, sur toute la largeur (le corps de l'étape s'efface de la grille). */
+.ws-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.9rem minmax(0, 1fr) auto;
+  grid-auto-rows: min-content;
+  column-gap: 0.5rem;
+  padding: 0.7rem 0.6rem 0.75rem 0.4rem;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+.ws-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 2.75rem;
+  bottom: calc(-0.7rem - 2.1rem);
+  left: calc(0.4rem + 0.95rem - 1.5px);
+  width: 3px;
+  background: #4d5d69;
+  border-radius: 2px;
+}
+.ws-step--done:not(:last-child)::after { background: var(--lime); box-shadow: 0 0 6px rgba(154, 240, 42, 0.55); }
+.ws-step--current:not(:last-child)::after { background: linear-gradient(180deg, var(--cyan), #4d5d69); }
+.ws-step-mark {
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 1.7rem;
+  height: 1.7rem;
+  margin: 0.05rem auto 0;
+  background: var(--bg);
+  border: 3px solid #8b9aa6;
+  border-radius: 50%;
+}
+.ws-step--done .ws-step-mark { background: var(--ws-check) center / 1.05rem no-repeat, var(--lime); border-color: var(--lime); box-shadow: 0 0 8px rgba(154, 240, 42, 0.6); }
+.ws-step--current .ws-step-mark { border-color: var(--cyan); box-shadow: 0 0 8px rgba(34, 211, 245, 0.7); }
+.ws-step--late .ws-step-mark { border-color: #ff4b4b; box-shadow: 0 0 8px rgba(255, 60, 60, 0.6); }
+.ws-step--current { border-color: var(--active-edge); box-shadow: var(--card-shadow), 0 0 14px rgba(0, 150, 255, 0.45); }
+.ws-step--late { border-color: rgba(255, 90, 90, 0.75); }
+.ws-step-body { display: contents; }
+.ws-step-body > * { grid-column: 2; min-width: 0; }
+.ws-step-mark { grid-column: 1; grid-row: 1; }
+.ws-step-photos { grid-column: 3; grid-row: 1 / span 3; }
+.ws-step-body > :is(.ws-step-actions, .ws-notes) { grid-column: 2 / -1; }
+.ws-step-title { margin: 0 0 0.25rem; font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
+.ws-step-rank { display: block; font-size: 1.1rem; font-weight: 700; }
+.ws-step--done .ws-step-rank { color: var(--lime); }
+.ws-step--current .ws-step-rank { color: var(--cyan); }
+.ws-step--late .ws-step-rank { color: var(--danger-text); }
+.ws-step-label { display: block; overflow-wrap: anywhere; }
+.ws-step-body > .ws-line { gap: 0.35rem; font-size: 0.85rem; }
+.ws-step-body > .ws-line::before { width: 1rem; height: 1rem; }
+.ws-step-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; margin: 0.4rem 0 0; }
+.ws-step-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; }
+.ws-step-body > .hint { margin: 0.35rem 0 0; }
+.ws-step-actions form { margin: 0; }
+.ws-step-actions :is(.button, button) { min-height: 44px; padding: 0 0.65rem; font-size: 0.85rem; }
+/* Gestes secondaires de l'étape : le mot seul, pour tenir sur une ligne au téléphone. */
+.ws-step-actions .secondary::before { display: none; }
+.ws-done { color: #ffffff; background: linear-gradient(180deg, #3f9a17, #2a740c); border: 1px solid #7ee23f; box-shadow: 0 0 10px rgba(120, 230, 50, 0.3); }
+.ws-done:hover { background: linear-gradient(180deg, #46a81a, #2f7f0e); }
+.ws-step-photos { list-style: none; display: grid; grid-template-columns: repeat(2, 4.35rem); align-self: start; gap: 0.35rem; margin: 0; padding: 0; }
+@media (max-width: 23rem) {
+  .ws-step-photos { grid-column: 2 / -1; grid-row: auto; margin-top: 0.5rem; }
+}
+@media (min-width: 64rem) {
+  .ws-step-photos { grid-template-columns: repeat(2, 7.5rem); }
+}
+
+/* Vignettes : l'image remplit la case, « +n » posé en bas à droite. */
+.ws-thumb { position: relative; display: block; overflow: hidden; background: #0b1a24; border: 1px solid var(--edge); border-radius: 10px; }
+.ws-thumb img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+.ws-thumb--small { width: 3.2rem; }
+.ws-thumb--large img { aspect-ratio: 4 / 3; }
+.ws-more { position: absolute; right: 0.3rem; bottom: 0.3rem; padding: 0.05rem 0.45rem; color: #ffffff; font-weight: 700; background: rgba(2, 10, 16, 0.78); border-radius: 8px; }
+
+/* Observations : texte, auteur et moment, petites vignettes. */
+.ws-sub { margin: 1rem 0 0.5rem; font-size: 1.05rem; }
+.ws-notes { list-style: none; display: grid; gap: 0.5rem; margin: 0.6rem 0 0; padding: 0; }
+.ws-note { padding: 0.6rem 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-left: 3px solid var(--lime); border-radius: var(--radius-sm); }
+.ws-note-text { margin: 0 0 0.2rem; overflow-wrap: anywhere; }
+.ws-note .hint { margin: 0; }
+.ws-note-photos { list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.45rem 0 0; padding: 0; }
+.ws-inline-form { display: inline; margin: 0; }
+/* « Retirer » d'une photo ou d'une observation : un mot souligné, cible de 44 px. */
+.ws-inline-form .link-button {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.ws-inline-form .link-button:hover { color: #9fe0ff; background: none; }
+.ws-add-step { margin: 0 0 0.9rem; }
+
+/* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos en bleu,
+   observation en vert. */
+.ws-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 0.55rem; margin: 0 0 1rem; }
+.ws-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 5.1rem;
+  padding: 0.55rem 0.4rem;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  background: linear-gradient(180deg, #13212b, #0b151c);
+  border: 1.5px solid var(--edge-strong);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 var(--sheen);
+}
+.ws-action::before { width: 1.8rem; height: 1.8rem; }
+.ws-action--photo { background: linear-gradient(180deg, #0b3560, #071f3a); border-color: var(--active-edge); box-shadow: 0 0 10px rgba(0, 150, 255, 0.35); }
+.ws-action--photo::before { background-color: var(--accent); }
+.ws-action--note { background: linear-gradient(180deg, #133a12, #0a230a); border-color: var(--ws-edge); box-shadow: 0 0 10px rgba(120, 230, 50, 0.3); }
+.ws-action--note::before { background-color: var(--lime); }
+.ws-action:hover { border-color: #8cc8ff; }
+
+/* Onglets Photos, Plans, Documents. */
+.ws-gallery { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem; margin: 0; padding: 0; }
+.ws-gallery-item .hint { margin: 0.3rem 0 0; font-size: 0.8rem; }
+.ws-docs { list-style: none; display: grid; gap: 0.55rem; margin: 0; padding: 0; }
+.ws-doc { padding: 0.6rem 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+/* L'icône, puis le titre et dessous sa date et son nom de fichier ; côte à côte sur un grand écran. */
+.ws-doc-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.65rem;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+}
+.ws-doc-link::before { grid-row: 1 / span 2; width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
+.ws-doc-link .hint { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
+.ws-doc-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  .ws-doc-link { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ws-doc-link::before { grid-row: auto; }
+  .ws-doc-link .hint { grid-column: 3; text-align: right; }
+}
+.ws-doc-flags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0; }
+.ws-doc-flags .status { min-height: 1.5rem; padding: 0 0.6rem; font-size: 0.78rem; }
+.ws-doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.45rem 0 0; }
+
+/* Panneau du bureau : client, devis, responsable, équipe en deux colonnes ; référence de facture. */
+.ws-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.6rem 1.25rem; margin: 0 0 0.9rem; }
+.ws-facts dt { color: var(--label); font-size: 0.85rem; font-weight: 600; }
+.ws-facts dd { margin: 0.1rem 0 0; overflow-wrap: anywhere; }
+.ws-invoice { margin: 0 0 0.9rem; padding: 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.ws-office-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
+.ws-office-actions form { margin: 0; }
+.ws-history { list-style: none; display: grid; gap: 0.35rem; margin: 0; padding: 0; }
+.ws-history li { padding-left: 0.65rem; border-left: 2px solid var(--border); }
+.ws-history-text { overflow-wrap: anywhere; }
+.ws-reminder { flex-wrap: wrap; }
+
+/* Liste des chantiers au style de la liste de référence (s1-16) : une rangée-lien par chantier
+   (photo, nom et numéro, lieu, dates, avancement, état). */
+.ws-list-bar { flex-wrap: wrap; }
+.ws-list { list-style: none; display: grid; gap: 0.55rem; margin: 0; padding: 0; }
+.ws-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) minmax(9rem, 13rem) 9.4rem;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 4.6rem;
+  padding: 0.5rem 2.4rem 0.5rem 0.55rem;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--chevron) no-repeat right 0.8rem center / 1rem, var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+.ws-row:hover { border-color: rgba(34, 211, 245, 0.55); }
+.ws-row .ws-photo { aspect-ratio: 16 / 10; border-radius: 8px; }
+.ws-row-main { display: grid; gap: 0.1rem; min-width: 0; }
+.ws-row-name { overflow: hidden; font-size: 1.02rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row-sub { overflow: hidden; color: #dbe6ee; font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row-number { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ws-row-dates { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.ws-row-dates::before { width: 0.95rem; height: 0.95rem; }
+/* Client (bureau seulement, FR-001) à la suite des dates : coupé avant elles ; au téléphone, sur
+   sa propre ligne, sous les dates (à 320 px, dates et client ne tiennent pas sur une ligne). */
+.ws-row-period { flex: none; }
+.ws-row-client { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row .ws-state { justify-self: start; }
+@media (max-width: 47.99rem) {
+  .ws-row { grid-template-columns: 4.6rem minmax(0, 1fr); grid-template-areas: "photo main" "photo progress" "state state"; row-gap: 0.4rem; padding-right: 2.2rem; }
+  .ws-row .ws-photo { grid-area: photo; align-self: start; }
+  .ws-row-main { grid-area: main; }
+  .ws-row-progress { grid-area: progress; }
+  .ws-row .ws-state { grid-area: state; justify-self: start; }
+  .ws-row-dates { flex-wrap: wrap; row-gap: 0.1rem; }
+  .ws-row-client { flex: 1 0 100%; padding-left: 1.3rem; }
+  .ws-row-dot { display: none; }
+}
+
+/* Tableau de bord (s1-13) : tuile « Chantiers en cours » au casque vert ; « Chantiers en
+   cours (n) » : photo, nom et barre ; « Échéances chantiers » : casque vert, date à droite. */
+.summary a.ws-tile {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4ff3c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18h18'/%3E%3Cpath d='M5 18v-3a7 7 0 0 1 14 0v3'/%3E%3Cpath d='M10 8.5V6h4v2.5'/%3E%3C/svg%3E");
+  --tile-box: linear-gradient(180deg, #2f9a22 0%, #1b6e17 50%, #0f4a10 100%);
+  --tile-box-edge: #8dff4a;
+}
+.ws-running-rows { list-style: none; display: grid; gap: 0.5rem; margin: 0; padding: 0; }
+.ws-running-row {
+  display: grid;
+  grid-template-columns: 5.4rem minmax(0, 1fr);
+  grid-template-areas: "photo name" "photo bar";
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.25rem;
+  min-height: 44px;
+  padding: 0.3rem;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+.ws-running-row:hover { background: rgba(34, 211, 245, 0.06); }
+.ws-running-row .ws-photo { grid-area: photo; aspect-ratio: 16 / 10; border-radius: 6px; }
+/* Le nom coupé au besoin, jamais « En retard » écrit à sa suite (FR-030). */
+.ws-running-name { grid-area: name; display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-weight: 600; }
+.ws-running-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-running-name .status { flex: none; min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; }
+.ws-running-row .ws-progress { grid-area: bar; }
+/* Une ligne serrée par échéance (s1-13) : casque vert, « Chantier nom – étape », date à droite ;
+   en retard : trait et casque rouges, « En retard » écrit devant la date. */
+.ws-deadline-rows { gap: 0.3rem; }
+.dash-row.ws-deadline { gap: 0.55rem; min-height: 2.15rem; padding: 0.15rem 0.6rem; }
+.ws-deadline .dash-row-title { font-size: 0.8125rem; }
+.ws-deadline-icon::before { width: 1.1rem; height: 1.1rem; background-color: var(--lime); }
+/* « Voir tout » des échéances : le chevron seul, cible de 44 px. */
+.ws-see-all { justify-content: flex-end; min-width: 44px; }
+.ws-deadline--late .ws-deadline-icon::before { background-color: #ff4b4b; }
+.ws-deadline-end { display: inline-flex; flex: none; align-items: center; gap: 0.35rem; margin-left: auto; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.ws-deadline-end .status { min-height: 0; padding: 0; color: var(--danger-text); font-size: 0.75rem; background: none; border: 0; box-shadow: none; }
+.ws-deadline-end .status::before { display: none; }
+.dash-row.ws-deadline--late { border-left: 3px solid #ff3b47; box-shadow: -3px 0 10px rgba(255, 40, 50, 0.25); }
+.ws-deadline--late .ws-deadline-end { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.15; }
+
+/* Planning : barre verte d'une étape (semaine, tableau de bord), rouge si elle est en retard ;
+   pastille verte au mois ; « Sur chantier » au jour. */
+.ws-bar { background: var(--ws-tube); border-color: var(--ws-edge); box-shadow: 0 0 8px var(--ws-glow), inset 0 0 6px rgba(170, 255, 120, 0.3); }
+.ws-bar:hover { border-color: #b4ff7a; box-shadow: 0 0 14px rgba(120, 230, 50, 0.8), inset 0 0 6px rgba(170, 255, 120, 0.3); }
+.ws-bar--late {
+  background: linear-gradient(180deg, #e02a36 0%, #b3141f 22%, #6e0a12 50%, #a8121d 78%, #d8222e 100%);
+  border-color: #ff5a64;
+  box-shadow: 0 0 8px rgba(255, 40, 50, 0.6), inset 0 0 6px rgba(255, 150, 160, 0.3);
+}
+@media (min-width: 64rem) {
+  table.month .chip.ws-chip { background: var(--ws-tube); border-color: var(--ws-edge); box-shadow: 0 0 8px var(--ws-glow), inset 0 0 6px rgba(170, 255, 120, 0.3); }
+}
+.chip.ws-chip { border-color: var(--ws-edge); }
+.availability .ws-site { color: #c6ff9a; }
+
+/* Accueil du technicien (s1-07) : carte verte « Chantier », « Étape n sur N » et un segment
+   par étape (fait et en cours en vert, à venir en gris, en retard en rouge). */
+.field-list > li.job.ws-job { border-left-color: var(--ws-edge); box-shadow: var(--card-shadow), -3px 0 12px rgba(120, 230, 50, 0.3); }
+/* Dessin estompé à droite : un plan d'étage (la maquette montre un plan), pas le robinet. */
+.field-list > li.job.ws-job::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='none' stroke='%23b9cbd8' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 16h112v80H22z'/%3E%3Cpath d='M22 58h48M70 16v28M70 66v30M96 58h38M96 58v-6'/%3E%3Cpath d='M70 44a14 14 0 0 1 14 14'/%3E%3Cpath d='M34 28h24v18H34zM106 70h18v16h-18z' stroke-dasharray='4 4'/%3E%3C/svg%3E");
+}
+.field-list > li.job.ws-job--late { border-left-color: #ff4b55; box-shadow: var(--card-shadow), -3px 0 12px rgba(255, 60, 70, 0.3); }
+.ws-job .job-kind::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4ff3c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18h18'/%3E%3Cpath d='M5 18v-3a7 7 0 0 1 14 0v3'/%3E%3Cpath d='M10 8.5V6h4v2.5'/%3E%3C/svg%3E");
+  box-shadow: inset 0 0 0 1px rgba(126, 226, 63, 0.7);
+}
+.ws-job .job-kind span { color: #e6ffd6; background: rgba(30, 100, 20, 0.6); border-color: rgba(126, 226, 63, 0.65); }
+.ws-job-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin-top: 0.2rem; }
+.ws-job-rank { flex: none; color: #eef5fb; font-size: 0.85rem; font-weight: 700; }
+.ws-segments { display: flex; flex: 1 1 8rem; gap: 0.35rem; max-width: 12rem; }
+.ws-segment { flex: 1 1 0; height: 0.45rem; background: #5b6a75; border-radius: 999px; }
+.ws-segment--done, .ws-segment--current { background: linear-gradient(180deg, #b0ff48, #5fd11c); box-shadow: 0 0 6px rgba(140, 255, 60, 0.5); }
+.ws-segment--late { background: #ff4b4b; box-shadow: 0 0 6px rgba(255, 60, 60, 0.5); }
+.ws-job-steps .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; }
+
+/* Onglets d'une rubrique : le nombre rouge « À reprogrammer » à côté du mot (D-220). */
+.section-tabs .nav-badge { margin-left: 0.4rem; }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Accessibilité : mouvement réduit, couleurs forcées ; impression.                          */

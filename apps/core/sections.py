@@ -18,13 +18,6 @@ class Soon:
 
 # Textes en français simple : ce que la rubrique fera, sans date promise.
 SOON = {
-    "chantiers": Soon(
-        "Chantiers",
-        "i-helmet",
-        "Suivre chaque chantier étape par étape : avancement, photos, plans et documents, "
-        "au bureau comme sur le téléphone.",
-        "chantiers",
-    ),
     "heures": Soon(
         "Heures",
         "i-clock",
@@ -54,8 +47,8 @@ SOON = {
     ),
 }
 # Pages « bientôt » ouvertes à tous les rôles ; les autres sont réservées au bureau. La cloche
-# a sa page depuis le lot F2 (spec 004).
-FOR_EVERYONE = frozenset({"chantiers", "discussions"})
+# a sa page depuis le lot F2 (spec 004), les chantiers depuis le lot F5 (spec 011).
+FOR_EVERYONE = frozenset({"discussions"})
 
 
 @dataclass(frozen=True)
@@ -93,7 +86,10 @@ TABS = {
 TAB_COUNTS = {
     "intake:inbox": "nav_orders",
     "planning:to_plan": "nav_to_plan",
+    "billing:to_reschedule": "nav_to_reschedule",
 }
+# Onglets dont le nombre est une alerte (lot F5, D-220) : pastille rouge à côté du nom.
+TAB_ALERTS = frozenset({"billing:to_reschedule"})
 SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
     "interventions": "Interventions",
@@ -139,6 +135,8 @@ PREFIXES = (
     ("accounts:", "employees"),
     ("staff:", "employees"),
     ("field:", "home"),
+    # Lot F5 (spec 011) : la liste, la fiche et chaque geste d'un chantier.
+    ("worksites:", "chantiers"),
 )
 
 
@@ -174,7 +172,7 @@ class Quick:
 QUICK = (
     Quick("intake:inbox", "Bons régie / Demandes", "i-clipboard", "office"),
     Quick("billing:tracking", "Inter\u00adventions", "i-wrench", "office"),
-    Quick("soon:chantiers", "Chantiers", "i-helmet", "authenticated"),
+    Quick("worksites:list", "Chantiers", "i-helmet", "authenticated"),
     Quick("planning:month", "Planning", "i-calendar", "office"),
     Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),

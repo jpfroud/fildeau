@@ -131,7 +131,8 @@ def test_home_counts_what_is_to_reschedule_and_to_bill(office, bureau, technicie
     counts = planning.summary()
     assert (counts["a_reprogrammer"], counts["a_facturer"]) == (1, 1)
     page = office.get("/").content.decode()
-    assert re.search(r'<span class="count">1</span>\s*<span class="label">À reprogrammer', page)
+    # « À reprogrammer » : nombre rouge du menu (lot F5, D-220) ; « À facturer » : sa tuile.
+    assert '<span class="visually-hidden"> (1 à reprogrammer)</span>' in page
     assert re.search(r'<span class="count">1</span>\s*<span class="label">À facturer', page)
 
 

@@ -3,7 +3,7 @@
 from django import template
 from django.urls import reverse
 
-from apps.core.sections import SECTION_NAMES, TAB_COUNTS, TABS, section_of
+from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, section_of
 
 register = template.Library()
 
@@ -20,7 +20,8 @@ def section_tabs(context) -> dict:
     """Onglets de la rubrique de la page (D-144), au bureau seulement ; l'onglet ouvert marqué.
 
     Un onglet de TAB_COUNTS porte son nombre (« Bons reçus (3) », spec 009, D-175), lu dans le
-    contexte : core n'importe pas les apps qui le calculent.
+    contexte : core n'importe pas les apps qui le calculent. Celui d'un onglet de TAB_ALERTS
+    est une pastille rouge (« À reprogrammer », lot F5, D-220), lue « (3) » de même.
     """
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
@@ -31,8 +32,12 @@ def section_tabs(context) -> dict:
     tabs = []
     for tab in TABS[section]:
         count = context.get(TAB_COUNTS.get(tab.view, ""))
+        current = tab.view == match.view_name
+        if tab.view in TAB_ALERTS:
+            tabs.append((reverse(tab.view), tab.label, current, count or 0))
+            continue
         label = f"{tab.label} ({count})" if count else tab.label
-        tabs.append((reverse(tab.view), label, tab.view == match.view_name))
+        tabs.append((reverse(tab.view), label, current, 0))
     return {"tabs": tabs, "label": SECTION_NAMES[section]}
 
 

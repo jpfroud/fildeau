@@ -43,8 +43,8 @@
         {% if user.is_office %}
           <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Tableau de bord</a>
           <a class="nav-link nav-link--two i-clipboard" href="{% url 'intake:inbox' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie / Demandes</span>{% if nav_orders %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_orders }}<span class="visually-hidden"> à traiter)</span></span>{% endif %}</a>
-          <a class="nav-link i-wrench" href="{% url 'billing:tracking' %}"{% if section == "interventions" %} aria-current="page"{% endif %}>Interventions</a>
-          <a class="nav-link i-helmet" href="{% url 'soon:chantiers' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
+          <a class="nav-link i-wrench" href="{% url 'billing:tracking' %}"{% if section == "interventions" %} aria-current="page"{% endif %}><span class="nav-text">Interventions</span>{% if nav_to_reschedule %}<span class="visually-hidden"> ({{ nav_to_reschedule }} à reprogrammer)</span><span class="nav-badge" aria-hidden="true">{{ nav_to_reschedule }}</span>{% endif %}</a>
+          <a class="nav-link i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
           <a class="nav-link i-calendar" href="{% url 'planning:month' %}"{% if section == "planning" and current != "field:planning" and current != "field:week" %} aria-current="page"{% endif %}>Planning</a>
           {% if user.is_field_worker %}<a class="nav-link i-calendar-check" href="{% url 'field:planning' %}"{% if current == "field:planning" or current == "field:week" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
           <a class="nav-link i-users" href="{% url 'staff:list' %}"{% if section == "employees" %} aria-current="page"{% endif %}>Employés</a>
@@ -55,7 +55,7 @@
         {% else %}
           <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Accueil</a>
           {% if user.is_field_worker %}<a class="nav-link i-calendar" href="{% url 'field:planning' %}"{% if section == "planning" %} aria-current="page"{% endif %}>Planning</a>{% endif %}
-          <a class="nav-link i-helmet" href="{% url 'soon:chantiers' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
+          <a class="nav-link i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
           <a class="nav-link i-chat" href="{% url 'soon:discussions' %}"{% if section == "discussions" %} aria-current="page"{% endif %}>Groupes de discussion</a>
         {% endif %}
       </nav>
@@ -112,7 +112,7 @@
     </main>
   </div>
   {% if user.is_authenticated %}
-    {# Onglets du téléphone : ceux des maquettes de la fiche et du rapport (s1-08, s1-09) pour le terrain, « Chantiers » compris (page « bientôt » jusqu'à F5) ; l'onglet allumé suit la rubrique, comme le menu : la fiche et ses saisies sont sous « Accueil » (D-145), « Mes congés » et le mot de passe sous « Profil » (lot F4). #}
+    {# Onglets du téléphone : ceux des maquettes de la fiche et du rapport (s1-08, s1-09) pour le terrain, « Chantiers » compris (lot F5) ; l'onglet allumé suit la rubrique, comme le menu : la fiche et ses saisies sont sous « Accueil » (D-145), « Mes congés » et le mot de passe sous « Profil » (lot F4). #}
     <nav class="tabbar" aria-label="Raccourcis">
       <a class="tab i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Accueil</a>
       {% if user.is_office %}
@@ -120,7 +120,7 @@
         <a class="tab i-calendar" href="{% url 'planning:month' %}"{% if current == "planning:month" or current == "planning:week" or current == "planning:day" or current == "planning:absences" %} aria-current="page"{% endif %}>Planning</a>
       {% elif user.is_field_worker %}
         <a class="tab i-calendar" href="{% url 'field:planning' %}"{% if section == "planning" %} aria-current="page"{% endif %}>Planning</a>
-        <a class="tab i-helmet" href="{% url 'soon:chantiers' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
+        <a class="tab i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
       {% endif %}
       <a class="tab i-user" href="{% url 'accounts:profile' %}"{% if section == "profile" %} aria-current="page"{% endif %}>Profil</a>
     </nav>

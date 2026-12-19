@@ -51,7 +51,7 @@ def test_technician_sees_the_pages_for_everyone_without_billing(login_client, te
 @pytest.mark.django_db
 def test_coming_soon_page_shows_no_data(login_client, bureau, technicien):
     item = factories.planned(bureau, [technicien], date(2026, 12, 14))
-    page = login_client(bureau).get(reverse("soon:chantiers")).content.decode()
+    page = login_client(bureau).get(reverse("soon:heures")).content.decode()
     content = page[page.index('<main id="contenu"') :]
     assert item.number not in content
     assert item.location.building.street not in content
@@ -64,7 +64,7 @@ def test_a_page_is_only_served_by_its_own_view(bureau):
     with pytest.raises(Http404):
         views.coming_soon(request, slug="heures")
     with pytest.raises(Http404):
-        views.coming_soon_office(request, slug="chantiers")
+        views.coming_soon_office(request, slug="discussions")
     with pytest.raises(Http404):
         views.coming_soon_office(request, slug="inconnue")
 
@@ -98,7 +98,8 @@ class _Match:
         ("staff:holidays", "settings"),
         ("staff:closure_add", "settings"),
         ("soon:heures", "employees"),
-        ("soon:chantiers", "chantiers"),
+        ("worksites:list", "chantiers"),
+        ("worksites:detail", "chantiers"),
         ("notifications:list", ""),
         ("notifications:devices", "profile"),
         ("notifications:settings", "settings"),
@@ -111,6 +112,13 @@ class _Match:
 )
 def test_section_of_marks_the_open_menu_entry(view_name, section):
     assert section_of(_Match(view_name)) == section
+
+
+def test_pages_for_everyone_are_coming_soon_pages():
+    """Une rubrique faite sort des deux listes ensemble (revue du plan F5) : sinon sa vue
+    « bientôt » répondrait encore, pour personne."""
+    assert set(SOON) >= FOR_EVERYONE
+    assert "chantiers" not in SOON
 
 
 def test_no_match_marks_nothing():

@@ -2,7 +2,7 @@
 {% block title %}{% if summary %}Tableau de bord{% else %}Accueil{% endif %}{% endblock %}
 {% block content %}
   {% if summary %}
-    {# Tableau de bord du bureau (maquette M4, D-131, D-138) : les blocs de la maquette à leur place, sur un écran ; ceux des fonctions à venir (échéances et chantiers en cours : F5 ; documents récents : F8) ont leur cadre et disent qu'ils arrivent, sans données inventées. Seul visible sur grand écran (FR-043) ; au téléphone, l'accueil du téléphone qui suit (D-119). #}
+    {# Tableau de bord du bureau (maquettes M4 et s1-13, D-131, D-138, D-220) : les blocs de la maquette à leur place, sur un écran ; « Documents récents » (lot F8) a son cadre et dit qu'il arrive, sans données inventées. Avec les chantiers (lot F5), le deuxième compteur devient « Chantiers en cours », « À planifier » prend la place de « Documents récents » et « À reprogrammer » passe en pastille rouge sur l'entrée « Interventions » du menu ; leurs blocs viennent de l'app des chantiers (``sites``). Seul visible sur grand écran (FR-043) ; au téléphone, l'accueil du téléphone qui suit (D-119). #}
     <div class="home-desk">
     <h1>Tableau de bord</h1>
     <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
@@ -11,9 +11,15 @@
         <h2 id="resume" class="visually-hidden">Résumé</h2>
         <ul class="summary">
           <li><a class="tile" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Interventions du jour</span></a></li>
-          <li><a class="tile" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
-          <li><a class="tile" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
-          <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+          {% if sites.active %}
+            <li><a class="tile ws-tile" href="{{ sites.running_url }}"><span class="count">{{ sites.running }}</span> <span class="label">Chantiers en cours</span></a></li>
+            <li><a class="tile" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
+            <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice }}</span> <span class="label">À facturer</span></a></li>
+          {% else %}
+            <li><a class="tile" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
+            <li><a class="tile" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
+            <li><a class="tile" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+          {% endif %}
         </ul>
       </section>
       <section class="card dash-planning" aria-labelledby="planning-equipes">
@@ -40,6 +46,7 @@
             <p class="hint">Aucune intervention urgente à traiter.</p>
           {% endif %}
         </section>
+        {% if sites.deadlines_box %}{% include sites.deadlines_box.template with box=sites.deadlines_box %}{% else %}
         <section class="card dash-soon" aria-labelledby="echeances">
           <div class="card-head">
             <h2 id="echeances" class="card-title i-calendar">Échéances chantiers</h2>
@@ -47,6 +54,7 @@
           </div>
           <p class="dash-empty">Les échéances des chantiers s'afficheront ici avec la gestion des chantiers.</p>
         </section>
+        {% endif %}
       </div>
       <div class="dash-bottom">
         <section class="card dash-today" aria-labelledby="du-jour">
@@ -72,6 +80,7 @@
             <p class="hint">Aucune intervention au planning aujourd'hui.</p>
           {% endif %}
         </section>
+        {% if sites.running_box %}{% include sites.running_box.template with box=sites.running_box %}{% else %}
         <section class="card dash-soon" aria-labelledby="chantiers-en-cours">
           <div class="card-head">
             <h2 id="chantiers-en-cours" class="card-title i-helmet">Chantiers en cours</h2>
@@ -79,6 +88,7 @@
           </div>
           <p class="dash-empty">Les chantiers en cours et leur avancement s'afficheront ici avec la gestion des chantiers.</p>
         </section>
+        {% endif %}
         <section class="card dash-soon" aria-labelledby="documents-recents">
           <div class="card-head">
             <h2 id="documents-recents" class="card-title i-file">Documents récents</h2>

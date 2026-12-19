@@ -2,9 +2,12 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import Http404
 
-from apps.core.uploads import MEGABYTE, check_file
+from apps.core.uploads import MEGABYTE, check_file, private_file
 
 HEIF_BRANDS = ("heic", "heix", "hevc", "mif1", "msf1")
 
@@ -28,3 +31,29 @@ def test_other_unknown_files_keep_the_usual_message():
     unknown = SimpleUploadedFile("notes.txt", b"\x00\x00\x00\x18ftypisom" + b"\x00" * 80)
     with pytest.raises(ValidationError, match="ni un PDF ni une image"):
         check_file(unknown, max_size=MEGABYTE)
+
+
+def test_private_file_is_never_cached_nor_sniffed(tmp_path):
+    """Contrat commun des fichiers servis après le contrôle des droits (revue du plan F5, R5)."""
+    storage = FileSystemStorage(location=tmp_path)
+    name = storage.save("plan.pdf", ContentFile(b"%PDF-1.4 essai"))
+    response = private_file(
+        storage.open(name), content_type="application/pdf", filename="plan du sous-sol.pdf"
+    )
+    assert response["Content-Type"] == "application/pdf"
+    assert response["Cache-Control"] == "no-store"
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert "plan du sous-sol.pdf" in response["Content-Disposition"]
+    assert b"".join(response.streaming_content) == b"%PDF-1.4 essai"
+
+
+class _Gone:
+    """Fichier d'un champ dont le fichier a disparu du stockage."""
+
+    def open(self, mode):
+        raise FileNotFoundError
+
+
+def test_private_file_missing_is_404():
+    with pytest.raises(Http404):
+        private_file(_Gone(), content_type="application/pdf", filename="parti.pdf")

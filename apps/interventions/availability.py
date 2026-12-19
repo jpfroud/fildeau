@@ -5,8 +5,10 @@ si les horaires de ce jour sont saisis, que la Direction a confirmé que les abs
 dans Fildeau et que l'intervenant n'a ce jour-là aucune intervention sans heure précise :
 jamais par simple absence de rendez-vous (consigne de JP). Étapes, dans l'ordre :
 
-1. lignes d'absence (moment, motif), puis d'intervention (horaire, numéro) ; un intervenant
-   désactivé ou qui n'intervient plus sur le terrain s'arrête là (R2) ;
+1. lignes d'absence (moment, motif), puis « Sur chantier » (lot F5 : une étape de son équipe
+   occupe ce jour, D-271), puis d'intervention (horaire, numéro) ; un intervenant désactivé ou
+   qui n'intervient plus sur le terrain s'arrête là (R2) ; sur chantier, il n'est jamais
+   « Disponible » ce jour-là (FR-021) ;
 2. jour férié observé ou fermeture de l'entreprise (lot F4, ``closures``) : « Fermé · nom »
    s'il n'a aucune ligne (une urgence ce jour-là reste montrée), jamais « Disponible » ;
    horaires non saisis : « Rien de planifié » s'il n'a aucune ligne ;
@@ -26,6 +28,7 @@ from .appointments import END_OF_DAY, NOON, SHORT, AppointmentSlot
 
 ABSENT = "absent"
 INTERVENTION = "intervention"
+SITE = "ws-site"  # classe de la ligne (classes du lot F5 préfixées ws-)
 AVAILABLE = "available"
 FULL = "full"
 NOTHING = "nothing"
@@ -35,6 +38,7 @@ UNSPECIFIED = "heure non précisée"
 NOTHING_PLANNED = "Rien de planifié"
 OUT_OF_HOURS = "Hors horaires"
 CLOSED_DAY = "Fermé"
+ON_SITE = "Sur chantier"
 NO_FREE_RANGE = "Aucune plage libre"
 ABSENT_WHEN = {
     AppointmentSlot.JOURNEE: "Absent",
@@ -112,10 +116,20 @@ class DayWork:
 
 
 @dataclass(frozen=True)
+class DaySite:
+    """Une étape de chantier qui occupe ce jour (lot F5, D-271) : « Chantier X – Étape »."""
+
+    title: str
+    number: str
+    url: str
+
+
+@dataclass(frozen=True)
 class Line:
     kind: str
     text: str
-    number: str = ""  # demande concernée (ligne d'intervention)
+    number: str = ""  # demande ou chantier concerné
+    url: str = ""  # fiche du chantier (ligne « Sur chantier »)
 
 
 def _absence_line(absence: DayAbsence) -> Line:
@@ -126,6 +140,10 @@ def _work_line(work: DayWork) -> Line:
     return Line(INTERVENTION, f"En intervention {work.when}", work.number)
 
 
+def _site_line(site: DaySite) -> Line:
+    return Line(SITE, f"{ON_SITE} : {site.title}", site.number, site.url)
+
+
 def lines_for(
     *,
     absences: list[DayAbsence],
@@ -134,17 +152,22 @@ def lines_for(
     tracked: bool,
     note: str = "",
     closed_label: str = "",
+    sites: tuple[DaySite, ...] | list[DaySite] = (),
 ) -> list[Line]:
     """État d'un intervenant pour un jour ; ``hours`` vaut None tant qu'ils ne sont pas saisis.
 
     ``tracked`` : absences confirmées et jours fériés connus ; ``closed_label`` : nom du jour
-    férié observé ou de la fermeture de ce jour (vide : jour ordinaire).
+    férié observé ou de la fermeture de ce jour (vide : jour ordinaire) ; ``sites`` : étapes de
+    ses équipes qui occupent ce jour (jamais un jour fermé, D-271).
     """
     absences = sorted(absences, key=lambda absence: PERIOD_ORDER.index(absence.period))
     works = sorted(works, key=lambda work: (work.start, work.end, work.number))
     lines = [_absence_line(absence) for absence in absences]
+    lines += [
+        _site_line(site) for site in sorted(sites, key=lambda site: (site.number, site.title))
+    ]
     lines += [_work_line(work) for work in works]
-    if note:
+    if note or sites:
         return lines
     if closed_label:
         return lines or [Line(CLOSED, f"{CLOSED_DAY} · {closed_label}")]

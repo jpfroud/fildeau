@@ -412,6 +412,16 @@ def test_ci_validates_both_instances():
 # --- Bouton de déploiement (.github/workflows/deploy.yml) ------------------------------------
 
 WORKFLOW = DEPLOY.parent / ".github" / "workflows" / "deploy.yml"
+# Contrôles du plan, communs aux jobs de la préproduction et de la production (spec 013, R7).
+PLAN_SCRIPT = DEPLOY.parent / "scripts" / "deploy_plan.sh"
+# Déclenchements d'avant le lot T4, inchangés : chaque job qui touche au serveur les exige.
+EVENT_CONDITION = (
+    "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || "
+    "(github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && "
+    "github.event.workflow_run.conclusion == 'success' && "
+    "github.event.workflow_run.head_branch == 'main' && "
+    "github.event.workflow_run.head_repository.full_name == github.repository))"
+)
 
 
 @pytest.fixture(scope="module")
@@ -444,13 +454,18 @@ def test_automatic_deploy_only_after_the_green_ci_of_a_push_to_main(workflow):
         "types": ["completed"],
         "branches": ["main"],
     }
-    assert " ".join(workflow["jobs"]["deploy"]["if"].split()) == (
-        "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || "
-        "(github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && "
-        "github.event.workflow_run.conclusion == 'success' && "
-        "github.event.workflow_run.head_branch == 'main' && "
-        "github.event.workflow_run.head_repository.full_name == github.repository))"
-    )
+    # Spec 013 : la condition d'avant reste entière dans chaque job ; la route et la réussite
+    # de la préproduction s'y ajoutent devant (écart consigné dans tasks.md, « Convergence »).
+    conditions = {
+        name: " ".join(job["if"].split()) for name, job in workflow["jobs"].items() if name != "tag"
+    }
+    assert conditions == {
+        "route": EVENT_CONDITION,
+        "preprod": "needs.route.outputs.preprod == 'true' && " + EVENT_CONDITION,
+        "deploy": "!cancelled() && needs.route.outputs.production == 'true' && "
+        "(needs.route.outputs.preprod != 'true' || needs.preprod.outputs.passed == 'true') && "
+        + EVENT_CONDITION,
+    }
     # « CI » est ci.yml, qui construit et atteste l'image vérifiée avant le déploiement.
     ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
     assert ci["name"] == "CI"
@@ -476,7 +491,7 @@ def test_deployed_image_is_the_attested_ci_image(workflow):
         "--deny-self-hosted-runners",
     ):
         assert option in image
-    assert "CI%20Success" in steps(workflow, "deploy")["plan"]["run"]
+    assert "CI%20Success" in PLAN_SCRIPT.read_text(encoding="utf-8")
 
 
 def test_maintenance_deploy_is_a_separate_choice(workflow):
@@ -490,7 +505,7 @@ def test_maintenance_deploy_is_a_separate_choice(workflow):
     assert 'deploy-maintenance) command="deploy $DIGEST --maintenance" ;;' in server
     assert "rollback) command=rollback ;;" in server
     # Automatique : toujours deploy (D-078).
-    assert "action=deploy auto=true" in job["plan"]["run"]
+    assert "action=deploy auto=true" in PLAN_SCRIPT.read_text(encoding="utf-8")
     # Les deux déploiements vérifient l'image ; le retour arrière n'en a pas besoin.
     assert job["image"]["if"] == (
         "steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'"
@@ -536,3 +551,106 @@ def test_inputs_and_secrets_never_go_straight_into_scripts():
     for job in yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"].values():
         for step in job["steps"]:
             assert "${{" not in step.get("run", ""), step.get("name")
+
+
+# --- Mise en ligne en deux étapes (spec 013, contracts/ops-preprod.md, D-243) ----------------
+
+
+def test_target_input_defaults_to_production(workflow):
+    target = workflow[True]["workflow_dispatch"]["inputs"]["target"]
+    assert target["type"] == "choice"
+    assert target["options"] == ["production", "preprod"]
+    assert target["default"] == "production"
+
+
+def test_route_has_no_environment_no_secret_and_no_right(workflow):
+    """Un refus n'envoie rien et ne crée aucun environnement (research.md, R4)."""
+    route = workflow["jobs"]["route"]
+    assert "environment" not in route and "needs" not in route and "concurrency" not in route
+    assert route["permissions"] == {}
+    assert "secrets." not in yaml.safe_dump(route, allow_unicode=True)
+    assert steps(workflow, "route")["route"]["env"] == {
+        "EVENT": "${{ github.event_name }}",
+        "INPUT_ACTION": "${{ inputs.action }}",
+        "INPUT_TARGET": "${{ inputs.target }}",
+        "PREPROD_ENABLED": "${{ vars.PREPROD_ENABLED }}",
+    }
+    assert route["outputs"] == {
+        "preprod": "${{ steps.route.outputs.preprod }}",
+        "production": "${{ steps.route.outputs.production }}",
+    }
+
+
+def test_preprod_runs_first_in_its_own_environment(workflow):
+    preprod = workflow["jobs"]["preprod"]
+    assert preprod["needs"] == "route"
+    assert preprod["environment"] == "preprod"
+    assert set(preprod["permissions"].values()) == {"read"}
+    # Même groupe que la production : jamais deux remplacements à la fois (FR-007).
+    assert preprod["concurrency"] == workflow["jobs"]["deploy"]["concurrency"]
+    assert preprod["outputs"] == {
+        "digest": "${{ steps.server.outputs.digest }}",
+        "passed": "${{ steps.check.outputs.passed }}",
+    }
+    job = steps(workflow, "preprod")
+    assert job["check"]["if"] == "steps.server.outcome == 'success'"
+    assert job["not-tried"]["if"] == "failure()"
+    assert job["not-tried"]["env"] == {"PRODUCTION": "${{ needs.route.outputs.production }}"}
+    # Ni sonde ni contrôles du site public, ni étiquette : la préproduction n'est pas en ligne.
+    assert not {"probe", "probe-report", "checks"} & set(job)
+    order = [step.get("id") for step in preprod["steps"]]
+    assert order.index("plan") < order.index("image") < order.index("server")
+    assert order.index("server") < order.index("check") < order.index("not-tried")
+    checkout = preprod["steps"][0]
+    assert checkout["uses"] == workflow["jobs"]["deploy"]["steps"][0]["uses"]
+    assert checkout["with"] == {"persist-credentials": False}
+
+
+def test_preprod_sends_its_image_like_the_production(workflow):
+    """Même image vérifiée, même envoi au serveur : les deux étapes sont recopiées à
+    l'identique ; seuls les secrets de l'environnement (la clé de la préproduction et sa
+    commande forcée, deploy-entry --preprod) font la différence."""
+    preprod, production = steps(workflow, "preprod"), steps(workflow, "deploy")
+    for step_id in ("image", "server"):
+        for key in ("if", "env", "run"):
+            assert preprod[step_id].get(key) == production[step_id].get(key), (step_id, key)
+    check = preprod["check"]
+    assert (
+        '"deploy@$DEPLOY_HOST" check < /dev/null > "$RUNNER_TEMP/check.log" 2>&1' in (check["run"])
+    )
+    assert "tee" not in check["run"]
+    assert "grep -E '^(RESULT check |refusé : )'" in check["run"]
+
+
+def test_production_follows_a_passed_preprod_with_the_same_image(workflow):
+    deploy = workflow["jobs"]["deploy"]
+    assert deploy["needs"] == ["route", "preprod"]
+    same = steps(workflow, "deploy")["same-image"]
+    assert " ".join(same["if"].split()) == (
+        "steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback' && "
+        "needs.route.outputs.preprod == 'true'"
+    )
+    assert same["env"] == {
+        "DIGEST": "${{ steps.image.outputs.digest }}",
+        "TRIED": "${{ needs.preprod.outputs.digest }}",
+    }
+    order = [step.get("id") for step in deploy["steps"]]
+    assert order.index("image") < order.index("same-image") < order.index("probe")
+    assert order.index("probe") < order.index("server")
+
+
+def test_actions_are_pinned_by_commit(workflow):
+    for name, job in workflow["jobs"].items():
+        for step in job["steps"]:
+            if "uses" in step:
+                assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", step["uses"]), name
+
+
+def test_plan_script_is_checked_by_shellcheck():
+    ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
+    shell = next(
+        step["run"]
+        for step in ci["jobs"]["quality"]["steps"]
+        if step.get("name") == "Scripts shell"
+    )
+    assert "scripts/deploy_plan.sh" in shell.split()

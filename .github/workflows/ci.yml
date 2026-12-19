@@ -55,7 +55,7 @@ jobs:
       - name: Contrôles Django
         run: uv run python manage.py check --fail-level WARNING
       - name: Scripts shell
-        run: shellcheck deploy/db-init/*.sh deploy/server/*.sh
+        run: shellcheck deploy/db-init/*.sh deploy/server/*.sh scripts/deploy_plan.sh
       - name: Fichiers du dev partagé (Compose et Caddy validés par Docker)
         env:
           FILDEAU_IMAGE: ghcr.io/${{ github.repository }}@sha256:0000000000000000000000000000000000000000000000000000000000000000

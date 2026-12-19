@@ -479,7 +479,9 @@ check_docker_for_preprod() {
     if ! [[ ${version%%.*} =~ ^[0-9]+$ ]] || [ "${version%%.*}" -lt 28 ]; then
         die "Docker ${version:-inconnu} : 28 ou plus requis (mise à jour hors des heures de travail)"
     fi
-    if docker_daemon_environment | grep -q '^DOCKER_INSECURE_NO_IPTABLES_RAW='; then
+    # Sans tube : avec pipefail, grep -q qui s'arrête tôt ferait échouer tr (SIGPIPE), et le
+    # contrôle passerait à tort (SC2337).
+    if grep -q '^DOCKER_INSECURE_NO_IPTABLES_RAW=' < <(docker_daemon_environment); then
         die "DOCKER_INSECURE_NO_IPTABLES_RAW posée : le port local de la préproduction serait joignable"
     fi
 }

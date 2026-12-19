@@ -10,13 +10,20 @@
 # l'environnement dev-partage (DEPLOY_HOST, DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY ; DEPLOY_DOMAIN,
 # facultatif : nom du site, s'il n'est pas DEPLOY_HOST), réservé à main, et n'apparaissent ni
 # dans le journal ni dans le résumé, publics.
+#
+# Préproduction (spec 013, contracts/ops-preprod.md, D-243) : avec la variable du dépôt
+# PREPROD_ENABLED=true, chaque mise en ligne essaie d'abord la même image en préproduction
+# (job preprod, environnement preprod, sa propre clé : déploiement complet, puis parcours
+# essentiels de chaque rôle), et la production ne part que si tout y est passé. Sans la
+# variable, le job route envoie directement à la production, comme avant (contrat R9).
+# L'entrée target=preprod du bouton essaie une action en préproduction seule.
 name: Déployer le dev partagé
 run-name: >-
   ${{ github.event_name == 'workflow_run'
   && format('Mise en ligne automatique après la CI de main ({0}, {1}) : {2}',
   github.event.workflow_run.event, github.event.workflow_run.conclusion,
   github.event.workflow_run.head_sha)
-  || format('Bouton : {0} {1}', inputs.action, inputs.commit) }}
+  || format('Bouton : {0} {1} {2}', inputs.action, inputs.target, inputs.commit) }}
 
 on:
   workflow_run:
@@ -38,6 +45,14 @@ on:
         type: string
         required: false
         default: ""
+      target:
+        description: >-
+          production : la préproduction d'abord quand elle est activée (variable
+          PREPROD_ENABLED), puis la production ; un retour arrière va directement à la
+          production. preprod : la préproduction seule (essayer une version ou un retour arrière)
+        type: choice
+        options: [production, preprod]
+        default: production
 
 permissions: {}
 
@@ -49,12 +64,287 @@ defaults:
     shell: bash
 
 jobs:
-  deploy:
-    name: Déployer
-    # Bouton : sur main seulement. Automatique : CI réussie d'un push vers main de ce dépôt ;
-    # jamais pour une PR, un fork, une CI planifiée ou lancée à la main, ni un autre dépôt.
+  route:
+    name: Route (préproduction, puis production)
+    # Mêmes déclenchements que les déploiements ; ni environnement, ni secret, ni droit : un
+    # refus (préproduction non activée, action inconnue) ne crée aucun environnement et n'envoie
+    # rien. Sorties : preprod et production, true ou false.
     if: >-
       github.ref == 'refs/heads/main'
+      && (github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'workflow_run'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      preprod: ${{ steps.route.outputs.preprod }}
+      production: ${{ steps.route.outputs.production }}
+    steps:
+      - name: Étapes de cette mise en ligne (entrées du bouton, PREPROD_ENABLED)
+        id: route
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_ACTION: ${{ inputs.action }}
+          INPUT_TARGET: ${{ inputs.target }}
+          PREPROD_ENABLED: ${{ vars.PREPROD_ENABLED }}
+        run: |
+          note() { printf '%s\n' "$@" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          if [ "$EVENT" = workflow_run ]; then
+            # Automatique (D-078) : deploy vers la production, quelles que soient les entrées.
+            action=deploy target=production
+          else
+            action="$INPUT_ACTION" target="${INPUT_TARGET:-production}"
+          fi
+          case "$action" in
+            deploy | deploy-maintenance | rollback) ;;
+            *)
+              echo "::error::Action inconnue : rien n'est fait."
+              exit 1
+              ;;
+          esac
+          # Seule la valeur true active la préproduction (contracts/ops-preprod.md).
+          enabled=false
+          if [ "$PREPROD_ENABLED" = true ]; then enabled=true; fi
+          case "$target" in
+            preprod)
+              if [ "$enabled" != true ]; then
+                note "- **Préproduction non activée : rien n'est fait.** Runbook, « Préproduction : installation et bascule »."
+                echo "::error::Préproduction non activée (variable PREPROD_ENABLED du dépôt) : rien n'est fait."
+                exit 1
+              fi
+              preprod=true production=false route="préproduction seule"
+              ;;
+            production)
+              if [ "$enabled" = true ] && [ "$action" != rollback ]; then
+                preprod=true production=true
+                route="préproduction (déploiement, parcours essentiels), puis production"
+              else
+                # Retour arrière de la production : directement, pour réparer au plus vite.
+                preprod=false production=true route="production seule"
+              fi
+              ;;
+            *)
+              echo "::error::Cible inconnue : rien n'est fait."
+              exit 1
+              ;;
+          esac
+          echo "preprod=$preprod" >> "$GITHUB_OUTPUT"
+          echo "production=$production" >> "$GITHUB_OUTPUT"
+          note "### Route : $action, $route" ""
+          if [ "$enabled" != true ]; then note "- Préproduction : non activée."; fi
+
+  preprod:
+    name: Préproduction (même image, puis parcours essentiels)
+    needs: route
+    # Comme la production, sur main seulement ; jamais quand la route ne passe pas par elle (un
+    # environnement absent serait créé, sans règle, par le premier job qui le nomme).
+    if: >-
+      needs.route.outputs.preprod == 'true'
+      && github.ref == 'refs/heads/main'
+      && (github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'workflow_run'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Ses propres secrets DEPLOY_* : la clé de la préproduction, dont la commande forcée est
+    # deploy-entry --preprod (deploy, rollback et check seulement, fildeau --preprod).
+    environment: preprod
+    # Même groupe que la production : jamais deux remplacements à la fois sur le serveur.
+    concurrency:
+      group: deploy-dev-partage
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      checks: read
+      packages: read
+      attestations: read
+    outputs:
+      digest: ${{ steps.server.outputs.digest }}
+      # true seulement si le déploiement (ou le retour arrière) et les parcours sont ok.
+      passed: ${{ steps.check.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Que faire (action, commit sur main, CI Success vert, version en production)
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          INPUT_ACTION: ${{ inputs.action }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+          RUN_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          FILDEAU_SITE_URL: https://${{ secrets.DEPLOY_DOMAIN || secrets.DEPLOY_HOST }}
+        run: bash scripts/deploy_plan.sh --stage preprod
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Digest de l'image et provenance vérifiée
+        id: image
+        if: steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.plan.outputs.sha }}
+        run: |
+          digest="$(docker buildx imagetools inspect "$IMAGE:sha-$COMMIT" --format '{{.Manifest.Digest}}')"
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Image introuvable pour ce commit."
+            exit 1
+          fi
+          # Image construite et contrôlée par ci.yml sur main, pour ce commit exactement.
+          gh attestation verify "oci://$IMAGE@$digest" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+            --source-ref refs/heads/main \
+            --source-digest "$COMMIT" \
+            --deny-self-hosted-runners
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Image vérifiée : $IMAGE@$digest (commit $COMMIT)"
+      - name: Sur le serveur (sauvegarde vérifiée d'abord)
+        id: server
+        if: steps.plan.outputs.go == 'true'
+        env:
+          ACTION: ${{ steps.plan.outputs.action }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          # Lecture seule, valable le temps du job ; transmis sur l'entrée standard.
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          case "$ACTION" in
+            deploy) command="deploy $DIGEST" ;;
+            deploy-maintenance) command="deploy $DIGEST --maintenance" ;;
+            rollback) command=rollback ;;
+            *)
+              # Jamais de retour arrière par défaut : une action inconnue n'envoie rien.
+              echo "::error::Action inconnue : rien n'est envoyé au serveur."
+              exit 1
+              ;;
+          esac
+          if [ "$ACTION" != rollback ] && ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Digest de l'image manquant : rien n'est envoyé au serveur."
+            exit 1
+          fi
+          umask 077
+          ssh_dir="$RUNNER_TEMP/ssh"
+          mkdir -p "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          set +e
+          # Journal public : seule la ligne RESULT (étape, durées, digest) ou le motif de refus
+          # de deploy-entry y figure, jamais le détail du serveur (chemins de fichiers,
+          # adresses) : sudo journalctl -t fildeau -t deploy-entry.
+          printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | ssh -T \
+            -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            "deploy@$DEPLOY_HOST" "$command" > "$RUNNER_TEMP/server.log" 2>&1
+          code="${PIPESTATUS[1]}"
+          set -e
+          rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"
+          # RESULT de fildeau, ou motif de refus de deploy-entry (messages fixes, sans valeur).
+          result="$(grep -E '^(RESULT |refusé : )' "$RUNNER_TEMP/server.log" | tail -n 1 || true)"
+          rm -f "$RUNNER_TEMP/server.log"
+          if [ -z "$result" ] && [ "$code" = 255 ]; then
+            result="Connexion SSH impossible (code 255) : secrets DEPLOY_*, empreinte du serveur ou réseau."
+          fi
+          result="${result:-Aucune ligne RESULT (code $code) : contracts/ops.md.}"
+          echo "$result"
+          echo "- Serveur : \`$result\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = 10 ]; then
+            # Rien n'a été touché (runbook, « Déployer », point 5) ; jamais deploy-maintenance ici.
+            message="Migration incompatible avec la version en service (code 10) : rien n'a été déployé, l'ancienne version reste en service."
+            {
+              echo "- **$message** Refaire la migration en deux temps, ou, avec l'accord de JP et hors des heures de travail, lancer le bouton avec l'action \`deploy-maintenance\` (runbook, « Déployer », point 5)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$message"
+            exit 1
+          fi
+          if [ "$code" != 0 ]; then
+            echo "::error::Échec sur le serveur (code $code) : runbook, puis sudo journalctl -t fildeau -t deploy-entry."
+            exit 1
+          fi
+          deployed="$(sed -nE 's/^RESULT (deploy|rollback) ok (sha256:[0-9a-f]{64}) .*/\2/p' <<<"$result")"
+          echo "digest=$deployed" >> "$GITHUB_OUTPUT"
+      - name: Parcours essentiels de chaque rôle (fildeau check)
+        id: check
+        if: steps.server.outcome == 'success'
+        env:
+          ACTION: ${{ steps.plan.outputs.action }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          note() { printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; }
+          if [ "$ACTION" = rollback ]; then
+            # Après un déploiement seulement (contracts/ops-preprod.md) : la version remise est
+            # peut-être plus ancienne que les parcours.
+            note "- Parcours essentiels : non lancés après un retour arrière."
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          ssh_dir="$RUNNER_TEMP/ssh"
+          mkdir -p "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          set +e
+          # Rien sur l'entrée standard : check ne lit rien. Journal public : la ligne RESULT
+          # check (rôle, étape, code) ou le motif de refus de deploy-entry, jamais le détail.
+          ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o LogLevel=ERROR -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            "deploy@$DEPLOY_HOST" check < /dev/null > "$RUNNER_TEMP/check.log" 2>&1
+          code=$?
+          set -e
+          rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"
+          result="$(grep -E '^(RESULT check |refusé : )' "$RUNNER_TEMP/check.log" | tail -n 1 || true)"
+          rm -f "$RUNNER_TEMP/check.log"
+          if [ -z "$result" ] && [ "$code" = 255 ]; then
+            result="Connexion SSH impossible (code 255) : secrets DEPLOY_* de l'environnement preprod, empreinte du serveur ou réseau."
+          fi
+          result="${result:-Aucune ligne RESULT (code $code) : contracts/ops-preprod.md.}"
+          echo "$result"
+          note "- Parcours essentiels : \`$result\`"
+          if [ "$code" != 0 ] || [[ "$result" != "RESULT check ok "* ]]; then
+            echo "::error::Parcours essentiels en échec (code $code) : runbook, « Si la préproduction bloque les mises en ligne »."
+            exit 1
+          fi
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+      - name: Production non essayée (préproduction en échec)
+        id: not-tried
+        if: failure()
+        env:
+          PRODUCTION: ${{ needs.route.outputs.production }}
+        run: |
+          if [ "$PRODUCTION" = true ]; then
+            echo "- **Production : non essayée**, la préproduction a échoué. Runbook, « Si la préproduction bloque les mises en ligne »." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy:
+    name: Déployer
+    needs: [route, preprod]
+    # Bouton : sur main seulement. Automatique : CI réussie d'un push vers main de ce dépôt ;
+    # jamais pour une PR, un fork, une CI planifiée ou lancée à la main, ni un autre dépôt. Part
+    # quand la route le demande, et, si la préproduction est sur la route, après sa réussite.
+    if: >-
+      !cancelled()
+      && needs.route.outputs.production == 'true'
+      && (needs.route.outputs.preprod != 'true' || needs.preprod.outputs.passed == 'true')
+      && github.ref == 'refs/heads/main'
       && (github.event_name == 'workflow_dispatch'
       || (github.event_name == 'workflow_run'
       && github.event.workflow_run.event == 'push'
@@ -90,71 +380,7 @@ jobs:
           INPUT_COMMIT: ${{ inputs.commit }}
           RUN_COMMIT: ${{ github.event.workflow_run.head_sha }}
           FILDEAU_SITE_URL: https://${{ secrets.DEPLOY_DOMAIN || secrets.DEPLOY_HOST }}
-        run: |
-          note() { printf '%s\n' "$@" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          if [ "$EVENT" = workflow_run ]; then
-            # Mise en ligne automatique (D-078) : jamais deploy-maintenance ni rollback.
-            action=deploy auto=true commit="$RUN_COMMIT" origin="automatique, après la CI de main"
-          else
-            action="$INPUT_ACTION" auto=false commit="${INPUT_COMMIT:-$GITHUB_SHA}" origin=bouton
-          fi
-          case "$action" in
-            deploy | deploy-maintenance | rollback) ;;
-            *)
-              echo "::error::Action inconnue : rien n'est fait."
-              exit 1
-              ;;
-          esac
-          echo "action=$action" >> "$GITHUB_OUTPUT"
-          note "### Dev partagé : $action ($origin)" ""
-          if [ "$action" != rollback ]; then
-            if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "::error::Commit attendu : 40 caractères hexadécimaux."
-              exit 1
-            fi
-            head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
-            status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$head" --jq .status)"
-            if [ "$status" != identical ] && [ "$status" != ahead ]; then
-              echo "::error::Ce commit n'est pas sur main."
-              exit 1
-            fi
-            # CI Success de GitHub Actions (app 15368), le gate exigé par la protection de main.
-            conclusion="$(gh api \
-              "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=CI%20Success&filter=latest" \
-              --jq '[.check_runs[] | select(.app.id == 15368)][0].conclusion // "absent"')"
-            if [ "$conclusion" != success ]; then
-              echo "::error::CI Success n'est pas vert pour ce commit ($conclusion)."
-              exit 1
-            fi
-            note "- Commit : \`$commit\`, sur main, CI Success vert."
-            if [ "$auto" = true ] && [ "$commit" != "$head" ]; then
-              # Jamais une version plus ancienne par-dessus une plus récente.
-              note "- **Rien à faire** : main a avancé (\`$head\`) ; ce commit plus récent part en ligne après sa propre CI."
-              echo "go=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "sha=$commit" >> "$GITHUB_OUTPUT"
-          fi
-          if before="$(python3 scripts/deploy_probe.py version 2> "$RUNNER_TEMP/version.err")"; then
-            note "- Version en service avant : \`$before\`."
-            if [ "$auto" = true ] && [ "$before" = "$commit" ]; then
-              note "- **Rien à faire** : cette version est déjà en service."
-              echo "go=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          else
-            # Motif : un message fixe du script, sans adresse ; tout autre texte est écarté.
-            reason="$(grep -E '^(/healthz : |Adresse du site )' "$RUNNER_TEMP/version.err" | tail -n 1 || true)"
-            reason="${reason:-Motif inconnu.}"
-            if [ "$auto" = true ]; then
-              note "- **Le site n'a pas répondu à GitHub : rien n'est déployé automatiquement.** $reason Runbook, « Déployer »."
-              echo "::error::Le site n'a pas répondu avant la mise en ligne : rien n'est déployé."
-              exit 1
-            fi
-            note "- Version en service avant : inconnue, le site n'a pas répondu à GitHub ; le bouton continue. $reason"
-            echo "::warning::Le site n'a pas répondu avant l'opération."
-          fi
-          echo "go=true" >> "$GITHUB_OUTPUT"
+        run: bash scripts/deploy_plan.sh --stage production
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -184,6 +410,21 @@ jobs:
             --deny-self-hosted-runners
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Image vérifiée : $IMAGE@$digest (commit $COMMIT)"
+      - name: Même image que celle essayée en préproduction
+        id: same-image
+        if: >-
+          steps.plan.outputs.go == 'true' && steps.plan.outputs.action != 'rollback'
+          && needs.route.outputs.preprod == 'true'
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+          TRIED: ${{ needs.preprod.outputs.digest }}
+        run: |
+          if [ "$DIGEST" != "$TRIED" ]; then
+            echo "- **Image différente de celle essayée en préproduction : rien n'est déployé.** Relancer le bouton : les deux étapes repartent avec la même image." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Image différente de celle essayée en préproduction : rien n'est déployé."
+            exit 1
+          fi
+          echo "- Même image que celle essayée en préproduction : \`$DIGEST\`." >> "$GITHUB_STEP_SUMMARY"
       - name: Sonde extérieure (/healthz toutes les 200 ms, pendant l'opération)
         id: probe
         if: steps.plan.outputs.go == 'true'

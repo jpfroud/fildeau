@@ -1,9 +1,11 @@
 """Bouton et mise en ligne automatique (.github/workflows/deploy.yml, D-078, ADR-0005).
 
-Les scripts des étapes « plan » et « server » sont lancés pour de vrai par bash, avec un faux
-gh, un faux ssh et un site simulé (aucun réseau, aucun serveur réel) : qui déclenche quoi, sur
-quel commit, et ce que le run dit quand il s'arrête. La forme du workflow (déclencheurs,
-conditions, droits) est vérifiée dans test_compose_contract.py.
+Les scripts des étapes « plan » (scripts/deploy_plan.sh, revue R7 de la spec 013) et
+« server », de la route et des parcours de la préproduction (spec 013, contracts/ops-preprod.md)
+sont lancés pour de vrai par bash, avec un faux gh, un faux ssh et un site simulé (aucun
+réseau, aucun serveur réel) : qui déclenche quoi, sur quel commit, et ce que le run dit quand il
+s'arrête. La forme du workflow (déclencheurs, conditions, droits) est vérifiée dans
+test_compose_contract.py.
 """
 
 import json
@@ -22,7 +24,13 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = yaml.safe_load(
     (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
 )
-STEPS = {step["id"]: step for step in WORKFLOW["jobs"]["deploy"]["steps"] if "id" in step}
+JOBS = {
+    name: {step["id"]: step for step in job["steps"] if "id" in step}
+    for name, job in WORKFLOW["jobs"].items()
+}
+STEPS = JOBS["deploy"]  # la production (dev partagé)
+PREPROD = JOBS["preprod"]
+PLAN_SCRIPT = ROOT / "scripts" / "deploy_plan.sh"
 COMMIT = "c" * 40
 NEWER = "d" * 40
 DIGEST = "sha256:" + "e" * 64
@@ -80,12 +88,12 @@ def step(tmp_path):
     def read(name: str) -> str:
         return (tmp_path / name).read_text(encoding="utf-8")
 
-    def run(step_id: str, env: dict, gh: dict | None = None) -> Result:
+    def execute(command: list, env: dict, gh: dict | None) -> Result:
         (tmp_path / "gh.json").write_text(json.dumps(gh or {}), encoding="utf-8")
         for name in ("output", "summary", "gh-calls", "ssh-calls"):
             (tmp_path / name).write_text("", encoding="utf-8")
         completed = subprocess.run(  # noqa: S603 : script du workflow, lu dans le dépôt
-            [BASH, "--noprofile", "--norc", "-eo", "pipefail", "-c", STEPS[step_id]["run"]],
+            command,
             cwd=ROOT,
             env={
                 "PATH": f"{fakes}{os.pathsep}{os.environ['PATH']}",
@@ -114,7 +122,19 @@ def step(tmp_path):
             read("ssh-calls").splitlines(),
         )
 
-    return run
+    class Runner:
+        def __call__(self, step_id: str, env: dict, gh: dict | None = None, *, job="deploy"):
+            """Une étape du workflow, comme GitHub la lance (shell bash par défaut)."""
+            script = JOBS[job][step_id]["run"]
+            return execute(
+                [BASH, "--noprofile", "--norc", "-eo", "pipefail", "-c", script], env, gh
+            )
+
+        def script(self, args: list, env: dict, gh: dict | None = None) -> Result:
+            """scripts/deploy_plan.sh avec ces arguments."""
+            return execute([BASH, str(PLAN_SCRIPT), *args], env, gh)
+
+    return Runner()
 
 
 def automatic(site, commit: str = COMMIT) -> dict:
@@ -383,3 +403,274 @@ def test_other_failures_stop_the_run(step, code, output, line):
     assert line in result.summary
     assert f"::error::Échec sur le serveur (code {code})" in result.log
     assert "digest" not in result.outputs
+
+
+# --- Que faire, avant la préproduction (spec 013, revue R3 et R7) -----------------------------
+
+
+def test_both_jobs_run_the_same_plan_with_their_stage():
+    """Une seule règle « commit de main, CI verte » avant les deux étapes (revue, R7)."""
+    assert STEPS["plan"]["run"].strip() == "bash scripts/deploy_plan.sh --stage production"
+    assert PREPROD["plan"]["run"].strip() == "bash scripts/deploy_plan.sh --stage preprod"
+    assert PREPROD["plan"]["env"] == STEPS["plan"]["env"]
+
+
+def test_preprod_tries_the_head_of_main_after_its_ci(step, site):
+    result = step("plan", automatic(site), github(), job="preprod")
+    assert result.code == 0, result.log
+    assert result.outputs == {"action": "deploy", "sha": COMMIT, "go": "true"}
+    assert "### Préproduction : deploy (automatique, après la CI de main)" in result.summary
+    assert f"- Commit : `{COMMIT}`, sur main, CI Success vert." in result.summary
+    # La version lue est celle de la production, par la sonde publique (revue, R3).
+    assert f"- Version en production : `{VERSION_OLD}`." in result.summary
+    assert "127.0.0.1" not in result.log + result.summary
+
+
+def test_preprod_is_left_alone_for_a_version_already_in_production(step, site):
+    """Relance de la même version : rien n'est essayé ni mis en ligne (spec, US1, scénario 6)."""
+    site.version = COMMIT
+    result = step("plan", automatic(site), github(), job="preprod")
+    assert result.code == 0, result.log
+    assert result.outputs == {"action": "deploy", "sha": COMMIT, "go": "false"}
+    assert (
+        "- **Rien à faire** : cette version est déjà en production ; la préproduction n'est "
+        "pas touchée."
+    ) in result.summary
+
+
+def test_preprod_never_tries_an_older_version(step, site):
+    result = step("plan", automatic(site), github(head=NEWER, compare="ahead"), job="preprod")
+    assert result.code == 0, result.log
+    assert result.outputs == {"action": "deploy", "go": "false"}
+    assert f"- **Rien à faire** : main a avancé (`{NEWER}`)" in result.summary
+    assert site.requests == []
+
+
+@pytest.mark.parametrize(
+    ("answers", "message"),
+    [
+        (github(ci="failure"), "CI Success n'est pas vert pour ce commit (failure)."),
+        (github(ci="absent"), "CI Success n'est pas vert pour ce commit (absent)."),
+        (github(compare="behind"), "Ce commit n'est pas sur main."),
+    ],
+)
+def test_preprod_keeps_the_checks_of_today(step, site, answers, message):
+    result = step("plan", automatic(site), answers, job="preprod")
+    assert result.code == 1
+    assert f"::error::{message}" in result.log
+    assert "go" not in result.outputs
+
+
+def test_preprod_tries_nothing_automatically_when_the_site_is_silent(step, site):
+    site.health_status = 503
+    result = step("plan", automatic(site), github(), job="preprod")
+    assert result.code == 1
+    assert "go" not in result.outputs
+    assert "::error::Le site n'a pas répondu avant la mise en ligne : rien n'est déployé." in (
+        result.log
+    )
+
+
+def test_button_on_preprod_goes_on_when_the_site_is_silent(step, site):
+    site.health_status = 503
+    result = step("plan", button(site, "deploy"), github(head=NEWER), job="preprod")
+    assert result.code == 0, result.log
+    assert result.outputs == {"action": "deploy", "sha": NEWER, "go": "true"}
+    assert (
+        "- Version en production : inconnue, le site n'a pas répondu à GitHub ; le bouton continue."
+    ) in result.summary
+
+
+@pytest.mark.parametrize(
+    "args",
+    [[], ["--stage"], ["--stage", "test"], ["--stage", "preprod", "en-plus"], ["preprod"]],
+)
+def test_plan_needs_its_stage(step, site, args):
+    result = step.script(args, automatic(site), github())
+    assert result.code == 1
+    assert (
+        "::error::Étape attendue : --stage production ou --stage preprod ; rien n'est fait."
+    ) in result.log
+    assert result.outputs == {}
+    assert result.gh_calls == [] and site.requests == []
+
+
+# --- Route : préproduction, puis production (contracts/ops-preprod.md, data-model « Route ») --
+
+
+def route(event="workflow_run", action="", target="", enabled=None) -> dict:
+    env = {"EVENT": event, "INPUT_ACTION": action, "INPUT_TARGET": target}
+    if enabled is not None:  # variable du dépôt absente : GitHub passe une valeur vide
+        env["PREPROD_ENABLED"] = enabled
+    return env
+
+
+def test_route_without_the_variable_is_today_path(step):
+    """Contrat R9 (b) : sans PREPROD_ENABLED, la production seule, comme avant le lot T4."""
+    result = step("route", route(), job="route")
+    assert result.code == 0, result.log
+    assert result.outputs == {"preprod": "false", "production": "true"}
+    assert "### Route : deploy, production seule" in result.summary
+    assert "- Préproduction : non activée." in result.summary
+
+
+@pytest.mark.parametrize("value", ["", "false", "True", "TRUE", "1", "oui", " true", "true "])
+def test_only_true_turns_preprod_on(step, value):
+    result = step("route", route(enabled=value), job="route")
+    assert result.code == 0, result.log
+    assert result.outputs == {"preprod": "false", "production": "true"}
+
+
+@pytest.mark.parametrize(
+    ("event", "action", "target", "steps"),
+    [
+        ("workflow_run", "", "", ("true", "true")),
+        # Automatique : deploy vers la production, quelles que soient les entrées.
+        ("workflow_run", "rollback", "preprod", ("true", "true")),
+        ("workflow_dispatch", "deploy", "production", ("true", "true")),
+        ("workflow_dispatch", "deploy-maintenance", "production", ("true", "true")),
+        ("workflow_dispatch", "deploy", "", ("true", "true")),
+        # Retour arrière de la production : directement, pour réparer au plus vite.
+        ("workflow_dispatch", "rollback", "production", ("false", "true")),
+        ("workflow_dispatch", "deploy", "preprod", ("true", "false")),
+        ("workflow_dispatch", "deploy-maintenance", "preprod", ("true", "false")),
+        ("workflow_dispatch", "rollback", "preprod", ("true", "false")),
+    ],
+)
+def test_route_with_preprod_on(step, event, action, target, steps):
+    result = step("route", route(event, action, target, "true"), job="route")
+    assert result.code == 0, result.log
+    assert result.outputs == {"preprod": steps[0], "production": steps[1]}
+    assert "non activée" not in result.summary
+
+
+def test_route_says_both_steps(step):
+    result = step("route", route(enabled="true"), job="route")
+    assert (
+        "### Route : deploy, préproduction (déploiement, parcours essentiels), puis production"
+    ) in result.summary
+
+
+@pytest.mark.parametrize("action", ["deploy", "deploy-maintenance", "rollback"])
+def test_button_goes_straight_to_production_while_preprod_is_off(step, action):
+    result = step("route", route("workflow_dispatch", action, "production"), job="route")
+    assert result.code == 0, result.log
+    assert result.outputs == {"preprod": "false", "production": "true"}
+
+
+@pytest.mark.parametrize("enabled", [None, "", "false"])
+@pytest.mark.parametrize("action", ["deploy", "deploy-maintenance", "rollback"])
+def test_preprod_target_is_refused_while_preprod_is_off(step, action, enabled):
+    result = step("route", route("workflow_dispatch", action, "preprod", enabled), job="route")
+    assert result.code == 1
+    assert (
+        "::error::Préproduction non activée (variable PREPROD_ENABLED du dépôt) : rien n'est fait."
+    ) in result.log
+    assert "- **Préproduction non activée : rien n'est fait.**" in result.summary
+    assert result.outputs == {}
+
+
+@pytest.mark.parametrize(
+    ("action", "target", "message"),
+    [
+        ("", "production", "Action inconnue : rien n'est fait."),
+        ("supprimer", "preprod", "Action inconnue : rien n'est fait."),
+        ("deploy rollback", "production", "Action inconnue : rien n'est fait."),
+        ("deploy", "staging", "Cible inconnue : rien n'est fait."),
+        ("rollback", "preprod production", "Cible inconnue : rien n'est fait."),
+    ],
+)
+def test_route_refuses_unknown_inputs(step, action, target, message):
+    result = step("route", route("workflow_dispatch", action, target, "true"), job="route")
+    assert result.code == 1
+    assert f"::error::{message}" in result.log
+    assert result.outputs == {}
+
+
+# --- Préproduction : parcours essentiels, puis feu vert de la production ----------------------
+
+CHECK_OK = "détail /srv/fildeau-preprod/state\nRESULT check ok steps=20 durations=check=41\n"
+
+
+def check_env(action: str = "deploy", *, code: int = 0, output: str = CHECK_OK) -> dict:
+    return {
+        "ACTION": action,
+        "DEPLOY_HOST": "serveur.exemple.test",
+        "DEPLOY_KNOWN_HOSTS": "serveur.exemple.test ssh-ed25519 AAAAfictif",
+        "DEPLOY_SSH_KEY": "clé-fictive-preprod",
+        "FAKE_SSH_CODE": str(code),
+        "FAKE_SSH_OUTPUT": output,
+    }
+
+
+def test_preprod_passes_only_after_its_journeys(step, tmp_path):
+    result = step("check", check_env(), job="preprod")
+    assert result.code == 0, result.log
+    assert result.ssh_calls == ["check"]
+    assert result.outputs == {"passed": "true"}
+    line = "RESULT check ok steps=20 durations=check=41"
+    assert f"- Parcours essentiels : `{line}`" in result.summary
+    assert result.log.strip() == line
+    # Rien sur l'entrée standard (check ne lit rien) ; clé effacée après usage.
+    assert (tmp_path / "ssh-stdin").read_text(encoding="utf-8") == "clé présente"
+    assert not (tmp_path / "runner" / "ssh" / "key").exists()
+    for secret in ("/srv/fildeau", "serveur.exemple.test", "clé-fictive-preprod"):
+        assert secret not in result.log + result.summary
+
+
+@pytest.mark.parametrize(
+    ("code", "output", "line"),
+    [
+        (
+            14,
+            "RESULT check failed step=bureau:ecriture status=500 durations=check=12\n",
+            "`RESULT check failed step=bureau:ecriture status=500 durations=check=12`",
+        ),
+        (14, "RESULT check failed step=inconnue durations=check=3\n", "step=inconnue"),
+        (2, "RESULT check failed step=comptes durations=-\n", "step=comptes"),
+        (2, "refusé : commande non autorisée\n", "`refusé : commande non autorisée`"),
+        (255, "", "Connexion SSH impossible (code 255)"),
+        (0, "", "Aucune ligne RESULT (code 0)"),
+        (0, "RESULT check failed step=direction:code status=refuse durations=\n", "status=refuse"),
+    ],
+)
+def test_preprod_fails_when_its_journeys_fail(step, code, output, line):
+    result = step("check", check_env(code=code, output=output), job="preprod")
+    assert result.code == 1
+    assert line in result.summary
+    assert f"::error::Parcours essentiels en échec (code {code})" in result.log
+    assert "passed" not in result.outputs
+
+
+def test_no_journeys_after_a_rollback(step):
+    result = step("check", check_env("rollback"), job="preprod")
+    assert result.code == 0, result.log
+    assert result.ssh_calls == []
+    assert result.outputs == {"passed": "true"}
+    assert "- Parcours essentiels : non lancés après un retour arrière." in result.summary
+
+
+@pytest.mark.parametrize(("production", "said"), [("true", True), ("false", False), ("", False)])
+def test_failed_preprod_says_production_was_not_tried(step, production, said):
+    result = step("not-tried", {"PRODUCTION": production}, job="preprod")
+    assert result.code == 0, result.log
+    assert ("- **Production : non essayée**, la préproduction a échoué." in result.summary) is said
+
+
+# --- Production après la préproduction : la même image ----------------------------------------
+
+
+def test_production_takes_the_image_tried_in_preprod(step):
+    result = step("same-image", {"DIGEST": DIGEST, "TRIED": DIGEST})
+    assert result.code == 0, result.log
+    assert f"- Même image que celle essayée en préproduction : `{DIGEST}`." in result.summary
+
+
+@pytest.mark.parametrize("tried", ["sha256:" + "f" * 64, ""])
+def test_production_refuses_another_image(step, tried):
+    result = step("same-image", {"DIGEST": DIGEST, "TRIED": tried})
+    assert result.code == 1
+    assert (
+        "::error::Image différente de celle essayée en préproduction : rien n'est déployé."
+    ) in result.log
+    assert "- **Image différente de celle essayée en préproduction" in result.summary

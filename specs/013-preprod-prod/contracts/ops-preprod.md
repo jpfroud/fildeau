@@ -121,7 +121,7 @@ Ni hôte, ni adresse, ni secret.
 
 **Refus du job `route`**, sans rien envoyer : `target=preprod` avec la préproduction non activée ; action inconnue.
 
-**Refus du job de production** : un digest différent de celui que la préproduction a essayé.
+**Refus du job de production** : un digest différent de celui que la préproduction a essayé. Les étapes « image » et « serveur » du job `preprod` sont celles de la production, recopiées à l'identique, ce qu'un test vérifie : seuls les secrets de l'environnement `preprod` (sa clé, donc sa commande forcée) changent, et la production reste telle quelle jusqu'à la bascule (contrat R9 (d)).
 
 ## Commande `manage.py essential_journeys`
 

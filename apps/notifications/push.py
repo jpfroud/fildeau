@@ -31,7 +31,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import webpush
-from .models import KINDS, Device, Notification
+from .models import KINDS, Device, Notification, kind_info
 
 logger = logging.getLogger(__name__)
 
@@ -78,8 +78,9 @@ def keys() -> Keys | None:
 
 
 def push_text(kind: str, number: str) -> str:
-    """Texte vers l'appareil : le type et le numéro, rien d'autre (FR-006)."""
-    return KINDS[kind].device.format(number=number)
+    """Texte vers l'appareil : le type et le numéro, rien d'autre (FR-006) ; vide pour un type
+    que cette version ne connaît pas (D-270)."""
+    return kind_info(kind).device.format(number=number)
 
 
 def _payload(body: str, url: str, tag: str) -> bytes:
@@ -196,17 +197,21 @@ def deliver(notification_ids) -> Report:
     ids = list(notification_ids)
     if found is None or not ids:
         return Report()
-    notes = list(
-        Notification.objects.filter(pk__in=ids, recipient__is_active=True).select_related(
-            "intervention"
-        )
-    )
+    notes = [
+        note
+        for note in Notification.objects.filter(
+            pk__in=ids, recipient__is_active=True
+        ).select_related("intervention")
+        # Type écrit par une version suivante, lu après un retour arrière : rien vers les
+        # appareils (D-270).
+        if note.kind in KINDS
+    ]
     devices: dict[int, list[Device]] = {}
     users = {note.recipient_id for note in notes}
     for device in Device.objects.filter(user_id__in=users, user__is_active=True):
         devices.setdefault(device.user_id, []).append(device)
     jobs = [
-        (device, payload_for(note), KINDS[note.kind].urgent)
+        (device, payload_for(note), kind_info(note.kind).urgent)
         for note in notes
         for device in devices.get(note.recipient_id, [])
     ]

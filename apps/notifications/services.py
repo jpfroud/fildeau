@@ -38,6 +38,7 @@ from .models import (
     Notification,
     State,
     UrgentDispatch,
+    kind_info,
 )
 
 PAGE_SIZE = 50
@@ -131,7 +132,7 @@ def _recipient_of(user, dispatch_ids) -> set[int]:
 
 def link(user, note: Notification, *, visible: set[int], received: set[int]) -> str:
     """Page à ouvrir si la personne y a encore accès (FR-003, FR-013) ; vide sinon."""
-    target = KINDS[note.kind].target
+    target = kind_info(note.kind).target
     number = note.intervention.number if note.intervention_id else ""
     if target == TO_URGENT and note.dispatch_id in received:
         return reverse("notifications:card", args=[note.dispatch_id])

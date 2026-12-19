@@ -141,6 +141,7 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 - Intervention signée, annulée ou retirée au technicien entre l'ouverture du formulaire et l'enregistrement : la prise est refusée avec la raison, rien n'est enregistré.
 - Chantier annulé ou terminé entre-temps, ou dont le technicien ne fait plus partie : la prise est refusée, rien n'est enregistré.
 - Article archivé entre l'ouverture du formulaire et l'enregistrement : la prise est refusée.
+- Chantier terminé ou annulé, ou quitté par la personne, après une prise du jour : son auteur peut encore l'annuler le jour même (le matériel revient au dépôt) ; elle disparaît de l'encadré du chantier.
 - Inventaire ouvert pendant qu'un mouvement arrive : l'enregistrement est refusé sans rien écraser, avec le stock à jour ; une modification d'article n'est refusée que si une autre modification, un archivage ou une réactivation est passé entre-temps ; une prise, une entrée ou un inventaire dont l'unité a changé entre l'ouverture et l'envoi est refusé (« L'unité de l'article a changé : vérifiez la quantité »).
 - Seuil modifié alors que l'article est déjà en dessous : pas d'alerte à ce moment ; la liste le montre « À racheter ».
 - Article sans seuil : aucune alerte de seuil ; s'il devient négatif, une alerte « Stock négatif » part une fois.
@@ -168,12 +169,12 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 **« J'ai pris » (terrain)**
 
 - **FR-008**: Toute personne active qui va sur le terrain DOIT pouvoir signaler une prise ; les autres comptes reçoivent un refus (403) (D-294).
-- **FR-009**: Le choix de l'article DOIT se faire en tapant quelques lettres ou par famille ; chaque résultat montre la famille, le nom, le stock, l'unité et l'emplacement (D-290) ; jamais d'article archivé ; au plus 20 résultats à la fois.
+- **FR-009**: Le choix de l'article DOIT se faire en tapant au moins deux lettres ou par famille ; chaque résultat montre la famille, le nom, le stock, l'unité et l'emplacement (D-290) ; jamais d'article archivé ; au plus 20 résultats à la fois.
 - **FR-010**: La prise DOIT pouvoir être rattachée, au choix, à une intervention affectée à la personne et encore « Planifiée » ou « En cours », à un chantier en préparation ou en cours qu'elle peut ouvrir, ou à rien. Ouverte depuis une intervention ou un chantier, la page l'a déjà choisi (D-294).
 - **FR-011**: Enregistrer une prise DOIT, en une seule opération : baisser le stock de la quantité ; noter un mouvement « Prise » (personne, moment, article, quantité, unité, stock après, intervention ou chantier) ; pour une intervention, y ajouter la ligne de matériel par les règles de la V1 (quantité, unité, nom de l'article, à son nom) ; pour un chantier, la montrer sur la fiche du chantier. Si une partie échoue, rien n'est enregistré.
 - **FR-012**: Le stock NE DOIT JAMAIS bloquer une prise : une prise plus grande que le stock est enregistrée et le stock devient négatif.
 - **FR-013**: Un même formulaire envoyé plusieurs fois, même au même instant (double appui), DOIT n'enregistrer qu'une prise, sans page d'erreur ; renvoyé pour un autre article (retour arrière), il est refusé sans rien enregistrer.
-- **FR-014**: Des prises, annulations, entrées et inventaires simultanés DOIVENT tous compter : le stock d'un article est toujours égal à son stock de départ plus la somme de ses mouvements.
+- **FR-014**: Des prises, annulations, entrées et inventaires simultanés DOIVENT tous compter : le stock d'un article est toujours égal à la somme de ses mouvements, stock de départ compris (le stock de départ est son premier mouvement).
 - **FR-015**: La personne DOIT voir ses prises du jour (« Mes prises du jour »), avec l'article, la quantité et l'intervention ou le chantier, et un moyen d'annuler chacune.
 
 **Correction d'une prise**
@@ -185,12 +186,12 @@ Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au tél�
 
 - **FR-018**: Le bureau DOIT pouvoir enregistrer une entrée : quantité et note facultative (« Livraison », « Retour de chantier ») ; le stock augmente d'autant.
 - **FR-019**: Le bureau DOIT pouvoir enregistrer un inventaire : quantité comptée et note facultative ; le stock devient la quantité comptée et le mouvement note l'écart. Un inventaire est refusé si un mouvement est passé ou si l'unité a changé depuis l'ouverture de l'écran : rien n'est écrasé et le nouveau stock est affiché.
-- **FR-020**: Le bureau DOIT voir « Mouvements » : tous les mouvements du plus récent au plus ancien, par pages, filtrés par type (prises, annulations, entrées, inventaires), avec l'article, la quantité, le stock après, la personne, la note et l'intervention ou le chantier.
+- **FR-020**: Le bureau DOIT voir « Mouvements » : tous les mouvements du plus récent au plus ancien, par pages, filtrés par type (prises, annulations, entrées, inventaires, stocks de départ) ou par chantier, avec l'article, la quantité, le stock après, la personne, la note et l'intervention ou le chantier.
 - **FR-021**: La création, chaque modification (ancienne et nouvelle valeur), l'archivage et la réactivation d'un article ou d'une famille, ainsi que le réglage des notifications, DOIVENT être notés au journal avec la personne et le moment.
 
 **Notifications (Direction)**
 
-- **FR-022**: À chaque prise, chaque compte Direction actif sauf l'auteur DOIT recevoir une notification « Prise au dépôt : <quantité> <unité> <article> (<personne>) » ; tant qu'elle n'est pas lue, les prises suivantes s'ajoutent à la même ligne (« 3 prises au dépôt ») ; l'appareil reçoit « Prise au dépôt » seulement ; la notification ouvre « Mouvements » ; ni technicien ni Bureau ne la reçoivent (D-293).
+- **FR-022**: À chaque prise, chaque compte Direction actif sauf l'auteur DOIT recevoir une notification « Prise au dépôt : <quantité> <unité> <article> (<personne>) » ; tant qu'elle n'est pas lue, les prises suivantes s'ajoutent à la même ligne (« 3 prises au dépôt ») ; l'appareil reçoit « Prise au dépôt » seulement, une alerte à chaque prise même quand la cloche les regroupe (revue R5) ; la notification ouvre « Mouvements » ; ni technicien ni Bureau ne la reçoivent (D-293).
 - **FR-023**: La Direction DOIT pouvoir couper et rétablir les notifications de prise dans Paramètres › Dépôt (« Prévenir la Direction à chaque prise », activé par défaut) ; les alertes de seuil ne se coupent pas (D-293).
 - **FR-024**: Quand un mouvement amène un article à son seuil ou en dessous alors qu'il était au-dessus, chaque compte Direction actif, auteur du mouvement compris, DOIT recevoir une alerte « À racheter : <article>, <stock> <unité> » ; sans seuil, quand le stock devient négatif, « Stock négatif : <article>, <stock> <unité> ». Une alerte ne repart qu'après une remontée au-dessus du seuil (ou de zéro). Aucune alerte pour un article archivé. L'appareil reçoit « Stock à racheter » seulement ; l'alerte ouvre la fiche de l'article (D-291).
 - **FR-025**: Une notification qui ne peut pas être envoyée NE DOIT JAMAIS empêcher ni défaire un mouvement.

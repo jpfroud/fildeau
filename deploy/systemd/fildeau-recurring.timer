@@ -1,0 +1,12 @@
+[Unit]
+Description=Fildeau : passage des entretiens périodiques chaque jour à 07:00
+
+[Timer]
+# Heure suisse (serveur réglé sur Europe/Zurich) : après la sauvegarde (02:30), la restauration
+# d'essai du dimanche (03:30) et le redémarrage automatique (04:30), avant la journée (7 h 30).
+OnCalendar=*-*-* 07:00:00
+# Serveur arrêté à l'heure prévue : passage au démarrage suivant, qui crée les demandes dues.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

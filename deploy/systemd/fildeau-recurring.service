@@ -1,0 +1,23 @@
+# Passage quotidien des entretiens périodiques (lot F14, D-255, runbook « Entretiens
+# périodiques ») : crée la demande de chaque échéance dont le jour de création est arrivé, une
+# seule fois, et prévient le bureau. Lancé chaque matin par fildeau-recurring.timer. Un passage
+# ne commence pas tant que le précédent tourne (oneshot).
+[Unit]
+Description=Fildeau : passage quotidien des entretiens périodiques
+Documentation=https://github.com/jpfroud/fildeau/blob/main/docs/operations/runbook.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+SyslogIdentifier=fildeau
+ExecStart=/srv/fildeau/bin/fildeau recurring-requests
+# Un passage dure moins d'une minute, conteneur jetable compris ; au-delà de 10 minutes il est
+# arrêté : l'entretien en cours n'a ni demande ni échéance servie, le passage suivant le reprend.
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077

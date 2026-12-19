@@ -5,6 +5,7 @@ tant que l'intervention n'est pas facturée ; au journal. Le terrain n'y a jamai
 """
 
 import html
+import time
 from datetime import date
 
 import pytest
@@ -62,12 +63,29 @@ def _journal(intervention):
         ("45 min", 45),
         ("0:05", 5),
         ("99 h 55", 5995),
+        ("2 h 30 min", 150),
+        ("2h30min", 150),
+        ("2\th\t30", 150),
+        ("2  h  30", 150),
+        ("2\u00a0h\u00a030", 150),
+        ("45\u00a0min", 45),
         ("", None),
         ("   ", None),
     ],
 )
 def test_the_counted_duration_is_read_like_the_hours(text, minutes):
     assert parse_counted(text) == minutes
+
+
+@pytest.mark.parametrize("head", ["1h", "1 :", "1 h 5"])
+def test_a_long_run_of_spaces_is_refused_at_once(head):
+    """Ancienne lecture : retour arrière quadratique, plusieurs secondes pour 100 000 espaces
+    (CodeQL py/polynomial-redos). Le formulaire borne déjà la saisie à 12 caractères."""
+    started = time.perf_counter()
+    with pytest.raises(ValidationError) as caught:
+        parse_counted(head + " " * 100_000 + "x")
+    assert time.perf_counter() - started < 1
+    assert caught.value.messages == [COUNTED_INVALID]
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,12 @@
 """Fichiers du dev partagé (T047, lacune 13) : lus et contrôlés, jamais lancés ici.
 
-La validation par Docker lui-même (docker compose config, caddy validate) est faite en CI.
+La validation par Docker lui-même (docker compose config, caddy validate) est faite en CI,
+avec les valeurs de la production et avec celles de la préproduction.
+
+Deux instances, un seul compose.yaml (spec 013, R2) : chaque valeur propre à une instance
+est une variable dont la valeur par défaut est celle de la production d'aujourd'hui. La
+fixture compose les rend par leur valeur par défaut : les assertions de la production,
+inchangées, vérifient ainsi que rien n'a changé pour elle (contrat R9 (a)).
 """
 
 import re
@@ -9,13 +15,75 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.ops.fakes import PREPROD_ENV, PREPROD_SECRETS
+
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 PINNED = re.compile(r"@sha256:[0-9a-f]{64}$")
+# Variables d'instance et leur valeur par défaut : la production d'aujourd'hui (data-model.md,
+# « Réglages » ; Instance.FILDEAU_DATA_PROTECTED, Instance.Ports de Caddy).
+DEFAULTS = {
+    "FILDEAU_ROOT": "/srv/fildeau",
+    "FILDEAU_HTTP_PUBLISH": "80",
+    "FILDEAU_HTTPS_PUBLISH": "443",
+    "FILDEAU_APP_MEM_LIMIT": "2g",
+    "FILDEAU_DB_MEM_LIMIT": "1g",
+    "FILDEAU_DATA_PROTECTED": "1",
+    "FILDEAU_DB_RUNTIME_USER": "fildeau_app",
+    "FILDEAU_DB_RUNTIME_PASSWORD": "${FILDEAU_APP_DB_PASSWORD:?}",
+    "FILDEAU_ALLOWED_HOSTS": "${FILDEAU_DOMAIN:?}",
+    "FILDEAU_CSRF_TRUSTED_ORIGINS": "https://${FILDEAU_DOMAIN:?}",
+}
+# Vide reste vide (aucune origine de confiance en préproduction) : sans deux-points.
+EMPTY_KEPT = {"FILDEAU_CSRF_TRUSTED_ORIGINS"}
+# Valeurs de la préproduction, racine du serveur ; FILDEAU_DATA_PROTECTED imposé par fildeau.
+PREPROD = {
+    **PREPROD_ENV,
+    **PREPROD_SECRETS,
+    "FILDEAU_ROOT": "/srv/fildeau-preprod",
+    "FILDEAU_DATA_PROTECTED": "0",
+}
+REFERENCE = re.compile(r"\$\{(" + "|".join(DEFAULTS) + r")(:?-)")
+
+
+def references(text: str) -> list[tuple[str, str, str, int, int]]:
+    """Chaque ${NOM:-défaut} ou ${NOM-défaut} d'une variable d'instance : nom, forme,
+    défaut (lui-même éventuellement ${…}), début et fin dans le texte."""
+    found = []
+    for match in REFERENCE.finditer(text):
+        depth, position = 1, match.end()
+        while depth:
+            if text.startswith("${", position):
+                depth += 1
+                position += 2
+                continue
+            if text[position] == "}":
+                depth -= 1
+            position += 1
+        default = text[match.end() : position - 1]
+        found.append((match.group(1), match.group(2), default, match.start(), position))
+    return found
+
+
+def render(values: dict[str, str]) -> dict:
+    """compose.yaml dont les variables d'instance prennent ces valeurs, ou leur valeur par
+    défaut ; les autres variables (image, domaine, secrets) restent telles quelles."""
+    text = (DEPLOY / "compose.yaml").read_text(encoding="utf-8")
+    for name, form, default, start, end in reversed(references(text)):
+        value = values.get(name)
+        if value is None or (value == "" and form == ":-"):
+            value = default
+        text = text[:start] + value + text[end:]
+    return yaml.safe_load(text)
 
 
 @pytest.fixture(scope="module")
 def compose():
-    return yaml.safe_load((DEPLOY / "compose.yaml").read_text(encoding="utf-8"))
+    return render({})
+
+
+@pytest.fixture(scope="module")
+def preprod():
+    return render(PREPROD)
 
 
 def mounts(service: dict) -> dict:
@@ -250,6 +318,95 @@ def test_no_host_or_address_in_deploy_files():
         content = path.read_text(encoding="utf-8")
         assert set(address.findall(content)) <= {"127.0.0.1"}, path
         assert "ovh" not in content.lower(), path
+
+
+# --- Préproduction (spec 013) : mêmes fichiers, autres valeurs ------------------------------
+
+
+def test_instance_variables_default_to_todays_values():
+    """R2, R9 (a) : chaque valeur propre à une instance a pour défaut celle d'aujourd'hui ;
+    sans config/.env de préproduction, Compose voit le fichier d'avant (empreintes de
+    config --hash de app, caddy et db identiques, relevées sur le poste pour la PR)."""
+    text = (DEPLOY / "compose.yaml").read_text(encoding="utf-8")
+    found = references(text)
+    assert {name for name, *_ in found} == set(DEFAULTS)
+    for name, form, default, *_ in found:
+        assert default == DEFAULTS[name], name
+        assert form == ("-" if name in EMPTY_KEPT else ":-"), name
+    # Aucune variable d'instance sans valeur par défaut.
+    for name in DEFAULTS:
+        assert "${" + name + "}" not in text, name
+        assert "${" + name + ":?" not in text, name
+
+
+def test_preprod_publishes_on_the_local_interface_only(preprod):
+    """D-245, TM-043 : la préproduction n'est joignable que par un tunnel SSH."""
+    ports = preprod["services"]["caddy"]["ports"]
+    assert sorted(ports) == ["127.0.0.1:8798:80", "127.0.0.1:8799:443", "127.0.0.1:8799:443/udp"]
+    for name in ("app", "app-next", "db"):
+        assert "ports" not in preprod["services"][name], name
+
+
+def test_preprod_limits_hosts_and_role(preprod):
+    """Mémoire de la préproduction (R9 du plan), hôte localhost (site :80, R3), aucune
+    origine de confiance, rôle d'exécution de la base (mode protected, D-246), données
+    fictives (garde-fous levés, imposés par fildeau d'après la marque)."""
+    services = preprod["services"]
+    assert (services["app"]["mem_limit"], services["db"]["mem_limit"]) == ("768m", "512m")
+    environment = services["app"]["environment"]
+    assert environment["DJANGO_ALLOWED_HOSTS"] == "localhost"
+    assert not environment["DJANGO_CSRF_TRUSTED_ORIGINS"]
+    assert environment["FILDEAU_DB_USER"] == "fildeau_runtime"
+    assert environment["FILDEAU_DB_PASSWORD"] == PREPROD_SECRETS["FILDEAU_DB_RUNTIME_PASSWORD"]
+    assert environment["FILDEAU_DATA_PROTECTED"] == "0"
+    assert services["app-next"] == {**services["app"], "profiles": ["rollout"]}
+
+
+def strings(value) -> list[str]:
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in strings(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in strings(item)]
+    return [value] if isinstance(value, str) else []
+
+
+def test_preprod_reads_no_file_of_the_production(preprod):
+    """TM-040 : aucun chemin de l'hôte sous /srv/fildeau/ dans la configuration de la
+    préproduction, montages et env_file (push.env) compris ; seuls les fichiers communs de
+    deploy/ (Caddyfile, initialisation de la base) sont partagés, par chemin relatif."""
+    assert not [text for text in strings(preprod) if "/srv/fildeau/" in text]
+    services = preprod["services"]
+    assert services["app"]["env_file"] == [
+        {"path": "/srv/fildeau-preprod/config/push.env", "required": False}
+    ]
+    sources = [
+        mount["source"]
+        for service in services.values()
+        for mount in service.get("volumes", [])
+        if mount["type"] == "bind"
+    ]
+    shared = [source for source in sources if not source.startswith("/srv/fildeau-preprod/")]
+    assert sorted(shared) == ["./caddy", "./db-init"]
+
+
+def test_ci_validates_both_instances():
+    """Docker valide Compose et le Caddyfile avec les valeurs de chaque instance (T005)."""
+    ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
+    step = next(
+        step
+        for step in ci["jobs"]["quality"]["steps"]
+        if "Compose et Caddy" in step.get("name", "")
+    )
+    script = step["run"]
+    for value in (
+        "FILDEAU_DOMAIN=:80",
+        "COMPOSE_PROJECT_NAME=fildeau-preprod",
+        "FILDEAU_HTTP_PUBLISH=127.0.0.1:8798",
+        "FILDEAU_DATA_PROTECTED=0",
+    ):
+        assert value in script, value
+    assert script.count("config --quiet") == 4
+    assert script.count("caddy validate") == 2
 
 
 # --- Bouton de déploiement (.github/workflows/deploy.yml) ------------------------------------

@@ -5,10 +5,16 @@ fildeau lancerait est reconnue, enregistrée et reçoit une réponse plausible. 
 (état, aiguillage, dumps, restauration) sont écrits pour de vrai dans le dossier temporaire du
 test. La version servie par app et par sa copie app-next est suivie, comme les fichiers
 d'aiguillage présents à chaque commande (D-071).
+
+Deux instances (spec 013) : la production (/srv/fildeau, marque PROTECTED_DATA, projet
+fildeau) et la préproduction (/srv/fildeau-preprod, marque FICTITIOUS_DATA, projet
+fildeau-preprod), chacune avec son FakeServer ; les appels gardent leur projet et leur
+environnement, pour vérifier qu'une instance ne vise jamais l'autre.
 """
 
 from __future__ import annotations
 
+import fcntl
 import importlib.util
 import json
 import sys
@@ -44,6 +50,29 @@ PUSH_PUBLIC = "B" + "q" * 86
 PUSH_PRIVATE = "p" * 43
 PUSH_OUTPUT = f"FILDEAU_PUSH_PUBLIC_KEY={PUSH_PUBLIC}\nFILDEAU_PUSH_PRIVATE_KEY={PUSH_PRIVATE}\n"
 TICK_OK = "RESULT notifications alerts=0 pushed=0 failed=0\n"
+# Préproduction (spec 013, data-model.md « Réglages ») : valeurs de son config/.env, hors
+# racine (FILDEAU_ROOT, propre au dossier du test) et secrets ; les mêmes pour le faux
+# serveur et pour le contrat de deploy/compose.yaml.
+PREPROD_PROJECT = "fildeau-preprod"
+PREPROD_ENV = {
+    "FILDEAU_DOMAIN": ":80",
+    "COMPOSE_PROJECT_NAME": PREPROD_PROJECT,
+    "FILDEAU_HTTP_PUBLISH": "127.0.0.1:8798",
+    "FILDEAU_HTTPS_PUBLISH": "127.0.0.1:8799",
+    "FILDEAU_APP_MEM_LIMIT": "768m",
+    "FILDEAU_DB_MEM_LIMIT": "512m",
+    "FILDEAU_ALLOWED_HOSTS": "localhost",
+    "FILDEAU_CSRF_TRUSTED_ORIGINS": "",
+    "FILDEAU_DB_MODE": "protected",
+    "FILDEAU_DB_RUNTIME_USER": "fildeau_runtime",
+}
+# Secrets fictifs de la préproduction (tirés par bootstrap.sh preprod sur le serveur).
+PREPROD_SECRETS = {
+    "DJANGO_SECRET_KEY": "secret-fictif-preprod",
+    "POSTGRES_PASSWORD": "postgres-fictif-preprod",
+    "FILDEAU_APP_DB_PASSWORD": "app-fictif-preprod",
+    "FILDEAU_DB_RUNTIME_PASSWORD": "runtime-fictif-preprod",
+}
 
 
 def load(name: str, filename: str):
@@ -85,6 +114,19 @@ def state(root: Path, name: str) -> str | None:
     return path.read_text(encoding="utf-8").strip() if path.exists() else None
 
 
+def is_locked(path: Path) -> bool:
+    """Vrai si un verrou (flock) est tenu sur ce fichier par un autre descripteur."""
+    if not path.exists():
+        return False
+    with open(path, "a", encoding="utf-8") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(handle, fcntl.LOCK_UN)
+    return False
+
+
 def assert_in_order(operations: list[str], expected: list[str]) -> None:
     """Chaque opération attendue apparaît après la précédente (d'autres peuvent s'intercaler)."""
     position = -1
@@ -122,6 +164,7 @@ class FakeServer:
         self.notified: list[str] = []
         self.notify_error: Exception | None = None
         self.passthrough_calls: list[tuple[list[str], str | None]] = []
+        self.passthrough_envs: list[dict[str, str]] = []
         self.logs: list[str] = []
         self.clock = 0.0
         self.sleeps: list[tuple[int, float]] = []
@@ -169,6 +212,9 @@ class FakeServer:
         self.fingerprint_delay = 0.0
         self.media_added_during_backup = False
         self.restored_extra_file = False
+        # Verrous relevés à chaque commande (spec 013) : fichiers surveillés, état tenu ou non.
+        self.watched_locks: list[Path] = []
+        self.locks_held: list[tuple[bool, ...]] = []
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -224,6 +270,7 @@ class FakeServer:
 
     def passthrough(self, args, *, env) -> int:
         self.passthrough_calls.append((list(args), env.get("FILDEAU_IMAGE")))
+        self.passthrough_envs.append(dict(env))
         return 0
 
     def run(self, args, *, env=None, stdin_path=None, stdout_path=None):
@@ -235,6 +282,7 @@ class FakeServer:
         self.images.append(image)
         self.envs.append(env)
         self.switches.append(self.switch_files())
+        self.locks_held.append(tuple(is_locked(path) for path in self.watched_locks))
         if operation in self.raise_on:
             raise self.raise_on[operation]
         if operation in self.fail:
@@ -557,6 +605,36 @@ class FakeServer:
 
     def calls_for(self, operation: str) -> list[list[str]]:
         return [call for call, op in zip(self.calls, self.ops, strict=True) if op == operation]
+
+    def compose_calls(self) -> list[tuple[list[str], dict]]:
+        """Appels de docker compose (relayés compris) et leur environnement."""
+        calls = [
+            (call, env or {})
+            for call, env in zip(self.calls, self.envs, strict=True)
+            if call[:2] == ["docker", "compose"]
+        ]
+        return calls + [
+            (call, env)
+            for (call, _), env in zip(self.passthrough_calls, self.passthrough_envs, strict=True)
+        ]
+
+    def compose_projects(self) -> set[str]:
+        """Projets visés par docker compose (--project-name)."""
+        return {call[call.index("--project-name") + 1] for call, _ in self.compose_calls()}
+
+    def compose_values(self, name: str) -> set[str | None]:
+        """Valeurs d'une variable dans l'environnement de chaque appel de docker compose."""
+        return {env.get(name) for _, env in self.compose_calls()}
+
+    def docker_projects(self) -> set[str]:
+        """Projets des filtres de docker (étiquette com.docker.compose.project)."""
+        prefix = "label=com.docker.compose.project="
+        return {
+            argument.removeprefix(prefix)
+            for call in self.calls
+            for argument in call
+            if argument.startswith(prefix)
+        }
 
     def switches_at(self, operation: str) -> list[frozenset[str]]:
         """Fichiers d'aiguillage présents à chaque appel de l'opération."""

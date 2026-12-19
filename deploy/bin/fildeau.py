@@ -19,6 +19,22 @@ Surveillance (FR-054, spec 006) : chaque minute, watch signale que l'application
 l'alerte avec ses motifs (disque, certificat, erreurs du serveur, contrôle de sécurité
 quotidien de GitHub, passe de la minute des notifications, contrôle des retards des chantiers) ;
 watch --essai provoque ces motifs sans rien changer au serveur.
+
+Deux instances sur le même serveur (spec 013, contracts/ops-preprod.md) :
+
+    fildeau <commande>            production (dev partagé, données réelles)
+      racine FILDEAU_ROOT (/srv/fildeau), marque PROTECTED_DATA, projet fildeau
+    fildeau --preprod <commande>  préproduction (données fictives seulement)
+      racine FILDEAU_PREPROD_ROOT (/srv/fildeau-preprod), marque FICTITIOUS_DATA,
+      projet fildeau-preprod ; compose.yaml lu dans la production (une seule copie)
+
+Avant toute action : commande admise dans l'instance (liste fermée), intention conforme à la
+marque (une seule marque, la bonne), COMPOSE_PROJECT_NAME absente en production et égale à
+fildeau-preprod en préproduction ; sinon refus, code 2, step=environment. FILDEAU_ROOT et
+FILDEAU_DATA_PROTECTED sont imposés à chaque appel de Compose d'après la marque, jamais lus
+dans config/.env. Verrous : celui de l'instance (state/lock), et, pour les opérations qui
+remplacent ou essaient l'application, celui de l'hôte (state/host-lock de la production),
+commun aux deux instances : jamais deux remplacements à la fois.
 """
 
 from __future__ import annotations
@@ -51,6 +67,29 @@ from pathlib import Path
 REPOSITORY = "jpfroud/fildeau"
 IMAGE_REPOSITORY = f"ghcr.io/{REPOSITORY}"
 PROJECT = "fildeau"
+# Instances (spec 013) : racines par défaut, marques, projet de la préproduction.
+DEFAULT_ROOT = "/srv/fildeau"
+DEFAULT_PREPROD_ROOT = "/srv/fildeau-preprod"
+PRODUCTION_MARKER = "PROTECTED_DATA"
+PREPROD_MARKER = "FICTITIOUS_DATA"
+PREPROD_PROJECT = "fildeau-preprod"
+# Liste fermée (D-242) : chaque commande est admise en préproduction ou propre à la
+# production ; une commande qui n'est pas dans PREPROD_COMMANDS y est refusée, et un test
+# exige que chaque commande de build_parser soit classée.
+PREPROD_COMMANDS = frozenset({"deploy", "rollback", "backup", "compose"})
+PRODUCTION_ONLY = frozenset(
+    {
+        "restore-test", "offsite-setup", "monitor-setup", "watch", "intake-setup",
+        "intake-fetch", "intake-off", "push-setup", "notifications-tick",
+    }
+)  # fmt: skip
+# Seulement en préproduction : refusées en production.
+PREPROD_ONLY: frozenset[str] = frozenset()
+# Verrou de l'hôte (revue R4, FR-007) : commun aux deux instances, dans le dossier d'état de la
+# production, pris en plus du verrou de l'instance par les commandes qui remplacent ou essaient
+# l'application, chacune dans l'instance où elle est admise.
+HOST_LOCK = "host-lock"
+HOST_LOCKED = frozenset({"deploy", "rollback", "reset", "db-mode", "check", "restore-test"})
 # Copie de l'application pendant une bascule (deploy/compose.yaml, D-071).
 NEXT_SERVICE = "app-next"
 # Fichiers d'aiguillage lus par Caddy à chaque requête (state/switch, monté sur /srv/switch).
@@ -180,11 +219,16 @@ INTAKE_FAILED = 11
 NOTIFICATIONS_FAILED = 12
 INTERRUPTED = 143
 
-# Interroge /healthz depuis le conteneur de l'application, avec le domaine autorisé.
+# Interroge /healthz depuis le conteneur de l'application, avec le premier hôte qu'elle admet
+# elle-même (son DJANGO_ALLOWED_HOSTS, lu comme config/settings.py) : le domaine en production,
+# localhost en préproduction, dont le site :80 de Caddy n'est pas un hôte pour Django (revue R2
+# de la spec 013). Un nom de la forme .domaine vaut pour domaine ; * pour localhost.
 HEALTH_SCRIPT = (
-    "import sys, urllib.request\n"
+    "import os, urllib.request\n"
+    "names = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')\n"
+    "host = next((n.strip().lstrip('.') for n in names if n.strip().strip('.*')), 'localhost')\n"
     "request = urllib.request.Request("
-    "'http://127.0.0.1:8000/healthz', headers={'Host': sys.argv[1]})\n"
+    "'http://127.0.0.1:8000/healthz', headers={'Host': host})\n"
     "print(urllib.request.urlopen(request, timeout=5).read().decode())\n"
 )
 
@@ -356,9 +400,10 @@ class System:
                 syslog.syslog(message)
 
 
-def is_temporary_volume(mount: dict) -> bool:
-    """Le volume /tmp de l'application (D-067), seul volume Docker admis."""
-    return all(mount.get(key) == value for key, value in TEMPORARY_VOLUME.items())
+def is_temporary_volume(mount: dict, project: str = PROJECT) -> bool:
+    """Le volume /tmp de l'application de l'instance (D-067), seul volume Docker admis."""
+    expected = {**TEMPORARY_VOLUME, "Name": f"{project}_tmp"}
+    return all(mount.get(key) == value for key, value in expected.items())
 
 
 def image_ref(digest: str) -> str:
@@ -549,16 +594,35 @@ class Ops:
     step_name: str = ""
     memory: WatchMemory = field(default_factory=WatchMemory)
     slowest_fingerprint: float = 0.0
+    # Préproduction (option --preprod) ; racine de la production, où sont les fichiers
+    # d'exploitation communs (compose.yaml) et le verrou de l'hôte : root par défaut.
+    preprod: bool = False
+    files_root: Path | None = None
+
+    # --- Instance -------------------------------------------------------------------------
+
+    @property
+    def project(self) -> str:
+        return PREPROD_PROJECT if self.preprod else PROJECT
+
+    @property
+    def protected(self) -> str:
+        """FILDEAU_DATA_PROTECTED imposé à chaque appel de Compose, d'après la marque."""
+        return "0" if self.preprod else "1"
+
+    @property
+    def operations_root(self) -> Path:
+        return self.files_root or self.root
 
     # --- Chemins ------------------------------------------------------------------------
 
     @property
     def marker(self) -> Path:
-        return self.root / "PROTECTED_DATA"
+        return self.root / (PREPROD_MARKER if self.preprod else PRODUCTION_MARKER)
 
     @property
     def compose_file(self) -> Path:
-        return self.root / "deploy" / "compose.yaml"
+        return self.operations_root / "deploy" / "compose.yaml"
 
     @property
     def env_file(self) -> Path:
@@ -615,7 +679,7 @@ class Ops:
     # --- Outils ---------------------------------------------------------------------------
 
     def log(self, message: str) -> None:
-        self.system.log(message)
+        self.system.log(f"préproduction : {message}" if self.preprod else message)
 
     @contextlib.contextmanager
     def step(self, name: str) -> Iterator[None]:
@@ -656,15 +720,26 @@ class Ops:
             "docker",
             "compose",
             "--project-name",
-            PROJECT,
+            self.project,
             "--file",
             str(self.compose_file),
             "--env-file",
             str(self.env_file),
         ]
 
+    def compose_env(self, digest: str, **extra: str) -> dict[str, str]:
+        """Environnement de docker compose : image, racine et protection de l'instance,
+        imposées ici (elles l'emportent sur config/.env), jamais lues dans ses réglages."""
+        return {
+            **os.environ,
+            "FILDEAU_IMAGE": image_ref(digest),
+            "FILDEAU_ROOT": str(self.root),
+            "FILDEAU_DATA_PROTECTED": self.protected,
+            **extra,
+        }
+
     def compose(self, *args: str, digest: str, code: int, check: bool = True, **kwargs) -> Result:
-        env = {**os.environ, "FILDEAU_IMAGE": image_ref(digest)}
+        env = self.compose_env(digest)
         return self.run(
             [*self.compose_base(), *args],
             what=f"docker compose {args[0]}",
@@ -754,13 +829,42 @@ class Ops:
             path.unlink()
             self.log(f"aiguillage : {name} retiré")
 
+    def check_instance(self) -> None:
+        """Intention conforme à la marque, réglages de l'instance cohérents (D-242, R11).
+
+        Sans --preprod, la marque PROTECTED_DATA seule ; avec, FICTITIOUS_DATA seule. Aucun
+        appel à Docker : le refus vient avant toute action.
+        """
+        present = {
+            name for name in (PRODUCTION_MARKER, PREPROD_MARKER) if (self.root / name).is_file()
+        }
+        if present != {self.marker.name}:
+            found = ", ".join(sorted(present)) or "aucune"
+            raise OpsError(
+                REFUSED,
+                f"environnement non reconnu : marque {self.marker.name} seule attendue dans "
+                f"{self.root} (trouvée : {found})",
+            )
+        settings = self.server_settings()
+        project = settings.get("COMPOSE_PROJECT_NAME")
+        if project != (PREPROD_PROJECT if self.preprod else None):
+            raise OpsError(
+                REFUSED,
+                "config/.env : COMPOSE_PROJECT_NAME doit valoir fildeau-preprod en "
+                "préproduction et rester absente en production",
+            )
+        if not self.preprod and "FILDEAU_DATA_PROTECTED" in settings:
+            raise OpsError(
+                REFUSED,
+                "config/.env : FILDEAU_DATA_PROTECTED est imposé par fildeau, jamais réglé ici",
+            )
+
     def check_environment(self) -> None:
-        if not self.marker.is_file():
-            raise OpsError(REFUSED, "environnement non reconnu : marqueur PROTECTED_DATA absent")
+        self.check_instance()
         self.check_no_docker_volume()
 
     def check_no_docker_volume(self) -> None:
-        label = f"label=com.docker.compose.project={PROJECT}"
+        label = f"label=com.docker.compose.project={self.project}"
         ids = self.docker("ps", "--all", "--quiet", "--filter", label, code=REFUSED).stdout.split()
         if not ids:
             return
@@ -771,7 +875,7 @@ class Ops:
             except ValueError:
                 raise OpsError(REFUSED, "montages des conteneurs illisibles") from None
             for mount in mounts:
-                if mount.get("Type") == "volume" and not is_temporary_volume(mount):
+                if mount.get("Type") == "volume" and not is_temporary_volume(mount, self.project):
                     destination = mount.get("Destination", "?")
                     raise OpsError(
                         REFUSED,
@@ -789,6 +893,25 @@ class Ops:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise OpsError(LOCKED, "une autre opération est en cours (verrou pris)") from None
+            yield
+
+    @contextlib.contextmanager
+    def host_locked(self) -> Iterator[None]:
+        """Verrou de l'hôte (revue R4, FR-007), commun aux deux instances : jamais deux
+        remplacements à la fois, ni des parcours pendant un remplacement, même pour une
+        commande lancée à la main. Non bloquant : pris ailleurs, code 3, rien n'est fait."""
+        import fcntl  # Serveur Linux seulement.
+
+        state = self.operations_root / "state"
+        state.mkdir(parents=True, exist_ok=True)
+        with open(state / HOST_LOCK, "a", encoding="utf-8") as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise OpsError(
+                    LOCKED,
+                    "une autre opération est en cours sur le serveur (verrou de l'hôte pris)",
+                ) from None
             yield
 
     def require_current(self) -> str:
@@ -819,7 +942,7 @@ class Ops:
         """Caddy doit lire l'aiguillage (state/switch) : sinon une bascule couperait le service."""
         ids = self.docker(
             "ps", "--quiet",
-            "--filter", f"label=com.docker.compose.project={PROJECT}",
+            "--filter", f"label=com.docker.compose.project={self.project}",
             "--filter", "label=com.docker.compose.service=caddy",
             code=REFUSED,
         ).stdout.split()  # fmt: skip
@@ -1080,7 +1203,7 @@ class Ops:
         deadline = self.system.now() + HEALTH_TIMEOUT
         while True:
             result = self.docker(
-                "exec", name, "python", "-c", HEALTH_SCRIPT, "localhost", code=code, check=False
+                "exec", name, "python", "-c", HEALTH_SCRIPT, code=code, check=False
             )
             if result.returncode == 0 and is_healthy(result.stdout, version):
                 return
@@ -1090,9 +1213,8 @@ class Ops:
 
     def serves(self, digest: str, version: str, service: str = "app") -> bool:
         """Un appel à /healthz dans le conteneur du service : la version attendue répond-elle ?"""
-        domain = self.server_settings().get("FILDEAU_DOMAIN", "")
         result = self.compose(
-            "exec", "-T", service, "python", "-c", HEALTH_SCRIPT, domain,
+            "exec", "-T", service, "python", "-c", HEALTH_SCRIPT,
             digest=digest, code=UNHEALTHY, check=False,
         )  # fmt: skip
         return result.returncode == 0 and is_healthy(result.stdout, version)
@@ -1344,7 +1466,7 @@ class Ops:
         """Erreurs du serveur des 5 dernières minutes, comptées dans le journal de app et
         app-next : les lignes ne sont jamais affichées ni transmises."""
         listing = self.docker(
-            "ps", "--filter", f"label=com.docker.compose.project={PROJECT}",
+            "ps", "--filter", f"label=com.docker.compose.project={self.project}",
             "--filter", "label=com.docker.compose.oneoff=False",
             "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}',
             code=UNHEALTHY, check=False,
@@ -1625,7 +1747,7 @@ class Ops:
             what="relève des bons",
             code=INTAKE_FAILED,
             check=False,
-            env={**os.environ, "FILDEAU_IMAGE": image_ref(digest), **settings},
+            env=self.compose_env(digest, **settings),
         )  # fmt: skip
         outcome = ""
         for line in reversed(result.stdout.splitlines()):
@@ -1707,7 +1829,7 @@ class Ops:
             what=what,
             code=NOTIFICATIONS_FAILED,
             check=False,
-            env={**os.environ, "FILDEAU_IMAGE": image_ref(digest)},
+            env=self.compose_env(digest),
         )
 
     def push_setup(self) -> str:
@@ -2181,14 +2303,18 @@ class Ops:
         if reason:
             raise OpsError(REFUSED, f"refusé : {reason}")
         digest = self.require_current()
-        env = {**os.environ, "FILDEAU_IMAGE": image_ref(digest)}
-        return self.system.passthrough([*self.compose_base(), *args], env=env)
+        return self.system.passthrough([*self.compose_base(), *args], env=self.compose_env(digest))
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="fildeau",
         description="Exploitation du dev partagé de Fildeau (docs/operations/runbook.md).",
+    )
+    parser.add_argument(
+        "--preprod",
+        action="store_true",
+        help="viser la préproduction (données fictives, /srv/fildeau-preprod), pas la production",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     deploy = commands.add_parser("deploy", help="déployer une image par son digest, sans coupure")
@@ -2314,14 +2440,39 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
     return f"RESULT restore-test ok {snapshot} source={source} tables={tables} files={files}"
 
 
+def instance_refusal(ops: Ops, command: str) -> str | None:
+    """Motif du refus d'une commande dans cette instance (liste fermée), ou None."""
+    if ops.preprod and command not in PREPROD_COMMANDS:
+        return f"{command} : propre à la production, refusé en préproduction"
+    if not ops.preprod and command in PREPROD_ONLY:
+        return f"{command} : seulement en préproduction (fildeau --preprod {command})"
+    return None
+
+
 def main(argv: Sequence[str] | None = None, system: System | None = None) -> int:
     args = build_parser().parse_args(argv)
-    ops = Ops(Path(os.environ.get("FILDEAU_ROOT", "/srv/fildeau")), system or System())
+    files_root = Path(os.environ.get("FILDEAU_ROOT", DEFAULT_ROOT))
+    root = (
+        Path(os.environ.get("FILDEAU_PREPROD_ROOT", DEFAULT_PREPROD_ROOT))
+        if args.preprod
+        else files_root
+    )
+    ops = Ops(root, system or System(), preprod=args.preprod, files_root=files_root)
     if ops.system.is_root():
         # Fichiers de root illisibles par deploy : sauvegardes et surveillance en panne.
         ops.log("refusé en root : sudo -iu deploy /srv/fildeau/bin/fildeau <commande>")
         emit(f"RESULT {args.command} failed step=user durations=", sys.stdout)
         return REFUSED
+    if reason := instance_refusal(ops, args.command):
+        ops.log(f"refusé : {reason}")
+        emit(f"RESULT {args.command} failed step={args.command} durations=", sys.stdout)
+        return REFUSED
+    try:
+        ops.check_instance()
+    except OpsError as error:
+        ops.log(f"refusé : {error}")
+        emit(f"RESULT {args.command} failed step=environment durations=", sys.stdout)
+        return error.code
     if args.command == "compose":
         try:
             return ops.compose_passthrough(args.args)
@@ -2333,7 +2484,8 @@ def main(argv: Sequence[str] | None = None, system: System | None = None) -> int
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     signal.signal(signal.SIGTERM, interrupt)
     try:
-        line = run_command(ops, args)
+        with ops.host_locked() if args.command in HOST_LOCKED else contextlib.nullcontext():
+            line = run_command(ops, args)
     except OpsError as error:
         ops.log(f"échec (code {error.code}) : {error}")
         step = ops.step_name or args.command

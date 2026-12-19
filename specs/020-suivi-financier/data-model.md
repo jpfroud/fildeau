@@ -15,7 +15,7 @@ Une migration, `worksites/0002`, seulement des ajouts (contrôle `apps/core/migr
 | `created_at` | date et heure | par défaut maintenant |
 | `state` | texte court, choix `to_classify`, `billable`, `not_billable` | par défaut `to_classify` (`db_default`) ; contrainte `worksites_extrawork_state_valid` |
 | `classified_at`, `classified_by` | date et heure, lien vers le compte, facultatifs | tous deux vides si `to_classify`, tous deux remplis sinon (contrainte `worksites_extrawork_classification_complete`) |
-| `after_invoice` | booléen | vrai si noté sur un chantier facturé (D-331) ; par défaut faux (`db_default`) ; jamais montré au terrain |
+| `after_invoice` | booléen | vrai si noté sur un chantier facturé (D-331) ; par défaut faux (`db_default`) ; jamais montré au terrain ; reste vrai après le classement, écrit au bureau (liste, récapitulatif) |
 | `removed_at`, `removed_by` | date et heure, lien vers le compte, facultatifs | ensemble ou aucun (`_removal_complete("extrawork")`) |
 
 Libellés des états : « À classer », « À facturer », « Non facturable ».
@@ -23,8 +23,8 @@ Libellés des états : « À classer », « À facturer », « Non facturable »
 Transitions (chantier verrouillé avant la lecture de son état, R8) :
 
 - création : par toute personne qui voit le chantier non annulé ; `after_invoice` = chantier facturé à cet instant ;
-- `to_classify | billable | not_billable` → `billable | not_billable` : Bureau ou Direction, chantier ni annulé ni facturé ; même état : rien n'est écrit ;
-- retrait : l'auteur si `to_classify` (chantier non annulé) ; le Bureau ou la Direction si le chantier n'est ni annulé ni facturé ; ses photos restent photos du chantier (onglet « Photos », vignettes de son étape), chacune retirable seule par son auteur ou le bureau, comme celles d'une observation retirée ; le retrait du travail n'efface aucun fichier (revue technique, R1).
+- `to_classify | billable | not_billable` → `billable | not_billable` : Bureau ou Direction, chantier ni annulé ni facturé ; même état : rien n'est écrit ; travail retiré : refusé avec un message ;
+- retrait : l'auteur si `to_classify` (chantier non annulé ; refusé ensuite avec un message sans état, D-330) ; le Bureau ou la Direction si le chantier n'est ni annulé ni facturé ; ses photos restent photos du chantier (onglet « Photos », vignettes de son étape), chacune retirable seule par son auteur ou le bureau, comme celles d'une observation retirée ; le retrait du travail n'efface aucun fichier (revue technique, R1).
 
 Journal (`object_type="worksite"`, `object_id` = le chantier, `field` = `extra:<id>`, comme les photos et les observations ; revue, constat 1.1) : `worksite.extra_add` (`new_value` : début de la description), `worksite.extra_classify` (`old_value`, `new_value` : libellés des états), `worksite.extra_remove`.
 
@@ -49,7 +49,7 @@ Ajout et retrait : Bureau ou Direction, chantier ni annulé ni facturé. Journal
 | `hourly_rate` | `Decimal(5, 2)` | de 0.01 à 999.99 (formulaire `AmountField`, contrainte `worksites_labourcost_rate_range`) |
 | `updated_at`, `updated_by` | date et heure, lien vers le compte | obligatoires |
 
-Aucune ligne : coût « pas encore réglé » (lecture par `filter(pk=1).first()`). Réglage : Direction seulement ; premier réglage par `get_or_create(pk=1, defaults=…)`, les suivants sous verrou (`select_for_update().get(pk=1)`) avant de lire l'ancien montant ; journal seulement d'un changement (revue, constat 1.3). Journal (`object_type="labour_cost"`, `object_id=1`) : `labour_cost.update` avec l'ancien et le nouveau montant ; lu seulement par l'onglet « Coût horaire ».
+Aucune ligne : coût « pas encore réglé » (lecture par `filter(pk=1).first()`). Réglage : Direction seulement ; premier réglage par `get_or_create(pk=1, defaults=…)`, les suivants sous verrou (`select_for_update().get(pk=1)`) avant de lire l'ancien montant ; journal seulement d'un changement, le premier réglage compris, avec un ancien montant vide (revue, constat 1.3). Journal (`object_type="labour_cost"`, `object_id=1`) : `labour_cost.update` avec l'ancien et le nouveau montant ; lu seulement par l'onglet « Coût horaire ».
 
 ## Worksite — champ ajouté
 
@@ -75,9 +75,10 @@ Une étape qui a un travail supplémentaire non retiré ne se retire pas, comme 
 
 ## Vues calculées (rien de stocké)
 
-- **Carte « Suivi financier »** : devis, acomptes non retirés (liste et total), reste à facturer sur le devis ou ce qui manque, excédent des acomptes, budget et part consommée ou dépassement, nombres de travaux par état et « noté après la facture » ; pour la Direction seulement : main-d'œuvre, rentabilité, part du devis, ou ce qui manque.
-- **Récapitulatif** : chantier terminé ou facturé ; travaux non retirés par état (avec photos), acomptes, total, reste à facturer ; jamais la rentabilité.
-- **Ligne de « À facturer »** : nombres de travaux « À facturer » et « À classer » du chantier terminé ; la ligne mène à la fiche, le lien vers le récapitulatif la suit (revue, constat 2.3).
+- **Carte « Suivi financier »** : devis, acomptes non retirés (liste par date, puis par saisie, et total), reste à facturer sur le devis ou ce qui manque, excédent des acomptes, budget et part consommée ou dépassement, nombres de travaux par état et « noté après la facture » ; pour la Direction seulement : main-d'œuvre, rentabilité, part du devis, ou ce qui manque.
+- **Récapitulatif** : chantier terminé ou facturé ; travaux non retirés groupés par état, du plus ancien au plus récent (avec photos), acomptes par date, total, reste à facturer ; jamais la rentabilité.
+- **Ligne de « À facturer »** : nombres non nuls de travaux « À facturer » et « À classer » du chantier terminé ; la ligne mène à la fiche, le lien vers le récapitulatif la suit (revue, constat 2.3).
+- **Bloc « Notés après la facture »** de « À facturer » : chantiers facturés, non annulés, qui ont un travail noté après la facture encore « À classer », avec leur nombre, chacun menant à sa fiche ; lus dans la même requête groupée, au rendu de la boîte seulement ; le compteur du tableau de bord ne les compte pas (D-331, analyse de cohérence).
 
 ## Conservation
 

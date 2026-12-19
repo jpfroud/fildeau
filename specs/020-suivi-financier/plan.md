@@ -102,7 +102,7 @@ Playwright au téléphone (390 × 844) et au bureau (1280 × 800), avec axe. Auc
 - **Noter** : formulaire d'une observation (`PhotosMixin`, étape facultative, description de 2 000 caractères au plus) ; `extras.add` crée le travail, puis ses photos (`Photo.extra_work`, étape du travail), et l'inscrit au journal (type `worksite` du chantier, champ `extra:<id>`, comme ses photos et observations : revue, constat 1.1) ; `after_invoice` vrai si le chantier est facturé à cet instant.
 - **Liste** : `sheets.sheet` lit les travaux non retirés (une requête) et range leurs photos (déjà lues avec celles du chantier) ; pour le terrain, une vue réduite `ExtraWorkView` sans état ; pour le bureau, `OfficeExtraWorkView` avec état, « Noté après la facture » et gestes permis.
 - **Classer** : POST `state=billable|not_billable` ; `extras.classify` refuse sur un chantier annulé ou facturé (message qui explique comment rouvrir la facturation) ; même état : rien.
-- **Retirer** : son auteur si « À classer », le bureau si le chantier n'est ni annulé ni facturé ; ses photos restent photos du chantier (onglet « Photos », vignettes de son étape), retirables une par une, comme celles d'une observation retirée (`files.remove_observation`) : le retrait du travail n'efface aucun fichier (revue, R1).
+- **Retirer** : son auteur si « À classer » et le chantier non annulé (ensuite, « Ce travail ne peut plus être retiré : demandez au bureau. », sans état : D-330), le bureau si le chantier n'est ni annulé ni facturé ; ses photos restent photos du chantier (onglet « Photos », vignettes de son étape), retirables une par une, comme celles d'une observation retirée (`files.remove_observation`) : le retrait du travail n'efface aucun fichier (revue, R1).
 - **Étape** : `services.remove_step` refuse aussi une étape qui a un travail non retiré (`STEP_USED` élargi). Les photos d'un travail portent son étape : elles comptent comme photos de l'étape (`step_has_photo`) et s'affichent dans ses vignettes.
 - **Aucune notification** (D-330) : la carte du bureau compte les travaux « À classer ».
 
@@ -124,6 +124,7 @@ Playwright au téléphone (390 × 844) et au bureau (1280 × 800), avec axe. Auc
 - Contenu : chantier (numéro, nom, lieu, client, période, devis), travaux « À facturer » (description, date, auteur, étape, photos), « Non facturable », « À classer » signalés (« Noté après la facture » s'il y a lieu), acomptes, total, reste à facturer sur le devis ; jamais la rentabilité.
 - Impression : la feuille `@media print` commune ; bouton « Imprimer » (`data-print`, gestionnaire nouveau de `core/shell.js` ; sans JavaScript, l'impression du navigateur suffit).
 - « À facturer » : `provider.Provider.office` lit les nombres par état pour les chantiers terminés en une requête groupée et les passe aux cartes de `_to_invoice_box.html` (« 1 travail supplémentaire à facturer », « 2 à classer ») ; nombres calculés au rendu de la boîte seulement (le tableau de bord appelle le même fournisseur sans l'afficher, constat 4.1) ; la ligne mène toujours à la fiche et le lien « Récapitulatif » la suit dans le même élément de liste, jamais dedans (constat 2.3).
+- **Notés après la facture** (analyse de cohérence, D-331) : « À facturer » montre à part les chantiers facturés qui ont un travail noté après la facture encore « À classer », lus dans la même requête groupée, au rendu de la boîte ; chacun mène à sa fiche ; le compteur du tableau de bord ne les compte pas.
 
 ### Écrans (research.md R7)
 
@@ -197,7 +198,7 @@ tests/e2e/test_finance.py  parcours au téléphone et au bureau, 320 px, axe
 - **Données** : aucune reprise ; aucun coût horaire réglé au départ (la rentabilité le dit) ; aucun budget ; les chantiers existants n'ont ni travail ni acompte.
 - **Serveur** : aucune étape (aucune tâche, aucun minuteur, aucun réglage).
 - **Préproduction** : `seed_demo_worksites` y ajoute les données fictives du lot à la prochaine remise à neuf.
-- **Retour arrière** : la version précédente ignore les tables et colonnes nouvelles ; les travaux et acomptes saisis restent en base et réapparaissent avec la version suivante.
+- **Retour arrière** : la version précédente ignore les tables et colonnes nouvelles ; les travaux et acomptes saisis restent en base et réapparaissent avec la version suivante ; pendant un retour arrière, l'ancienne version peut retirer une étape qui porte un travail : le travail garde son étape retirée, écrite comme telle (analyse de cohérence).
 - **Livraison** : une PR, revue GStack propre, CodeQL lu, branche à jour avec `main`, fusion automatique en commit de fusion (D-078), mise en ligne automatique après la CI de `main`.
 
 ## Complexity Tracking

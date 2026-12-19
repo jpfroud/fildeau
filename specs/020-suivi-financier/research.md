@@ -51,9 +51,9 @@ Contraintes de la base en plus des formulaires : montants et budget dans leurs b
 
 ## R3 — Heures du chantier en minutes (D-337)
 
-**Décision** : `WorksiteHours` (registre du lot F6, `apps/worksites/hours.py`) reçoit `minutes: int = 0`, le total arrondi que `apps/timesheets/sites.py` calcule déjà avant de le mettre en texte. Le budget et la rentabilité partent de ces minutes ; le texte « 96 h 30 » reste celui du lot F6 ; les écarts (« Dépassé de 16 h 30 ») s'écrivent avec `duration_label` (`apps/interventions/models.py`), la même écriture que les heures du lot F6.
+**Décision** : `WorksiteHours` (registre du lot F6, `apps/worksites/hours.py`) reçoit `minutes: int | None = None`, le total arrondi que `apps/timesheets/sites.py` calcule déjà avant de le mettre en texte ; sans fournisseur, tout le relevé vaut `None` et la carte écrit « Heures pas disponibles », sans budget comparé ni rentabilité (revue technique, constat 1.4). Le budget et la rentabilité partent de ces minutes ; le texte « 96 h 30 » reste celui du lot F6 ; les écarts (« Dépassé de 16 h 30 ») s'écrivent avec `duration_label` (`apps/interventions/models.py`), la même écriture que les heures du lot F6.
 
-**Raison** : une seule source pour les heures d'un chantier ; la valeur par défaut garde intacts les appels et les tests qui ne la donnent pas ; aucune requête de plus, le panneau calcule déjà ces heures.
+**Raison** : une seule source pour les heures d'un chantier ; la valeur par défaut garde intacts les appels et les tests qui ne la donnent pas, et une absence ne se lit jamais comme 0 h (une rentabilité égale au devis serait fausse) ; aucune requête de plus, le panneau calcule déjà ces heures.
 
 **Écarté** : relire le texte « 96 h 30 » (fragile) ; recalculer les heures dans `worksites` (frontière `worksites ← timesheets`, `tests/test_boundaries.py`).
 

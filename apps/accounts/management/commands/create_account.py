@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.accounts.models import Role, User, normalize_username
+from apps.accounts.models import STAFF_ROLES, Role, User, normalize_username
 from apps.core.audit import record
 
 
@@ -17,7 +17,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--username", required=True, help="Identifiant (minuscules).")
-        parser.add_argument("--role", required=True, choices=Role.values)
+        # Rôles des employés seulement (lot F11, FR-005).
+        parser.add_argument("--role", required=True, choices=[role.value for role in STAFF_ROLES])
         parser.add_argument("--first-name", default="", help="Prénom.")
         parser.add_argument("--last-name", default="", help="Nom.")
         parser.add_argument(

@@ -148,7 +148,9 @@ def test_3_manual_gestures_of_the_office_are_unchanged(
 # (4) « Employés », « Congés » et groupe « Employés » de la recherche : mêmes résultats -------
 
 
-def test_4_staff_pages_list_every_employee(login_client, direction, bureau, technicien, technicien_b):
+def test_4_staff_pages_list_every_employee(
+    login_client, direction, bureau, technicien, technicien_b
+):
     office = login_client(bureau)
     employees = office.get(reverse("staff:list")).content.decode()
     leave = office.get(reverse("staff:leave")).content.decode()

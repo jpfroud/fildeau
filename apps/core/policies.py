@@ -7,6 +7,11 @@ connectée, sauf vers les vues publiques. Les rôles sont vérifiés côté serv
 
 « office_or_field » ne sert qu'à ouvrir une pièce jointe : le bureau, ou un intervenant ; la
 requête filtrée par objet décide ensuite (un test le vérifie).
+
+Lot F11 (D-306) : « worksite » ouvre les fichiers des chantiers au bureau, au terrain et au
+sous-traitant dont l'accès court (la vue décide ensuite par l'objet) ; « subcontractor »
+n'ouvre que les pages du sous-traitant. Un sous-traitant n'a que celles-ci et
+« authenticated », et rien du tout une fois son accès terminé (``User.allows``).
 """
 
 from functools import wraps
@@ -16,7 +21,18 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseNotAllowed
 
 PUBLIC = "public"
-POLICIES = frozenset({PUBLIC, "authenticated", "office", "direction", "field", "office_or_field"})
+POLICIES = frozenset(
+    {
+        PUBLIC,
+        "authenticated",
+        "office",
+        "direction",
+        "field",
+        "office_or_field",
+        "worksite",
+        "subcontractor",
+    }
+)
 
 
 def access_policy(policy: str):

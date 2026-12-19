@@ -5,10 +5,13 @@ Noms, adresses et numéros inventés : aucune donnée réelle (AGENTS.md).
 
 import itertools
 import uuid
+from datetime import timedelta
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.utils import timezone
 
+from apps.accounts.models import Company, Role, User
 from apps.chat.models import Group, Kind, Membership, Message, MessageFile
 from apps.directory.models import Building, Location, Person, Requester
 from apps.documents import files as document_files
@@ -253,3 +256,29 @@ def occurrence(rule, due_date, intervention_=None):
         due_date=due_date,
     )
     return Occurrence.objects.create(rule=rule, due_date=due_date, intervention=intervention_)
+
+
+# Sous-traitants (lot F11, spec 018) : entreprises et personnes inventées (« Exemple »).
+_subcontractor_numbers = itertools.count(1)
+
+
+def company(actor, name="Sanitaire Exemple SA", trade="Sanitaire", **extra) -> Company:
+    """Entreprise posée directement en base (la règle de reprise par le nom est testée par
+    ``Company.objects.for_name``)."""
+    return Company.objects.create(name=name, trade=trade, created_by=actor, **extra)
+
+
+def subcontractor(company_, *, username=None, password=None, ends_on=None, **extra) -> User:
+    """Sous-traitant de cette entreprise, accès ouvert 90 jours par défaut ; sans mot de passe
+    utilisable si ``password`` manque."""
+    number = next(_subcontractor_numbers)
+    extra.setdefault("first_name", "Sam")
+    extra.setdefault("last_name", "Exemple")
+    return User.objects.create_user(
+        username=username or f"sous.traitant.{number}.test",
+        password=password,
+        role=Role.SOUS_TRAITANT,
+        company=company_,
+        access_ends_on=ends_on or timezone.localdate() + timedelta(days=90),
+        **extra,
+    )

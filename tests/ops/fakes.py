@@ -243,6 +243,13 @@ class FakeServer:
         # manage.py essential_journeys (préproduction) : code, sortie standard, erreurs.
         self.journeys_answer: tuple[int, str, str] = (0, JOURNEYS_OK, "")
         self.recreate_scripts: list[str] = []
+        # État simulé de la base pour db-mode : journal protégé (déclencheurs, droits
+        # retirés) et rôle de connexion de chaque copie de l'application, lu dans
+        # config/.env à son démarrage, comme docker compose.
+        self.journal_protected = False
+        self.app_users = dict.fromkeys(("app", NEXT), self.env_db_user())
+        self.db_state_answer: str | None = None
+        self.db_state_scripts: list[str] = []
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -353,6 +360,8 @@ class FakeServer:
                 return "config"
             if sub[0] == "exec" and "push_keys" in words:
                 return "push-keys"
+            if sub[0] == "exec" and "psql" in words and "--tuples-only" in words:
+                return "db-state"  # contrôles de db-mode : connexions, déclencheurs, journal
             if sub[0] == "exec" and "psql" in words:
                 # reset recrée la base depuis la base postgres ; roles agit dans fildeau.
                 return "recreate-db" if sub[-1] == "postgres" else "roles"
@@ -501,11 +510,34 @@ class FakeServer:
 
     def do_up_app(self, args, *, image, **_):
         self.running["app"] = image
+        self.app_users["app"] = self.env_db_user()
         return self.ok()
 
     def do_up_next(self, args, *, image, **_):
         self.running[NEXT] = image
+        self.app_users[NEXT] = self.env_db_user()
         return self.ok()
+
+    def env_db_user(self) -> str:
+        """Rôle de connexion de l'application d'après config/.env (compose.yaml)."""
+        values = fildeau.read_env(self.root / "config" / ".env")
+        if values.get("FILDEAU_DB_MODE", "single") == "single":
+            return "fildeau_app"
+        return values.get("FILDEAU_DB_RUNTIME_USER", "fildeau_runtime")
+
+    def do_db_state(self, args, stdin_path=None, **_):
+        self.db_state_scripts.append(Path(stdin_path).read_text(encoding="utf-8"))
+        if self.db_state_answer is not None:
+            return self.ok(self.db_state_answer)
+        users = [self.app_users[name] for name in ("app", NEXT) if self.running.get(name)]
+        lines = [f"connexions {user} {users.count(user)}" for user in sorted(set(users))]
+        if self.journal_protected:
+            lines += [
+                "trigger fildeau_journal_no_truncate O",
+                "trigger fildeau_journal_no_update O",
+            ]
+        lines.append("journal " + ("42501" if self.journal_protected else "00000"))
+        return self.ok("\n".join(lines) + "\n")
 
     def do_stop_app(self, args, **_):
         self.running["app"] = None
@@ -531,7 +563,9 @@ class FakeServer:
         return fildeau.Result(code, stdout, "")
 
     def do_roles(self, args, stdin_path=None, **_):
-        self.roles_scripts.append(Path(stdin_path).read_text(encoding="utf-8"))
+        script = Path(stdin_path).read_text(encoding="utf-8")
+        self.roles_scripts.append(script)
+        self.journal_protected = "REVOKE UPDATE, DELETE, TRUNCATE" in script
         return self.ok()
 
     def do_health(self, args, **_):

@@ -78,7 +78,9 @@ PREPROD_PROJECT = "fildeau-preprod"
 # Liste fermée (D-242) : chaque commande est admise en préproduction ou propre à la
 # production ; une commande qui n'est pas dans PREPROD_COMMANDS y est refusée, et un test
 # exige que chaque commande de build_parser soit classée.
-PREPROD_COMMANDS = frozenset({"deploy", "rollback", "backup", "compose", "check", "reset"})
+PREPROD_COMMANDS = frozenset(
+    {"deploy", "rollback", "backup", "compose", "check", "reset", "db-mode"}
+)
 PRODUCTION_ONLY = frozenset(
     {
         "restore-test", "offsite-setup", "monitor-setup", "watch", "intake-setup",
@@ -226,6 +228,21 @@ SQL_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 PSQL_OPTIONS = ("--no-psqlrc", "--quiet", "--set", "ON_ERROR_STOP=1")
 # Verrous du SQL des rôles : une requête qui écrit au journal n'attend jamais plus de 10 s.
 ROLES_LOCK_TIMEOUT = "10s"
+# Passages de db-mode (D-246, data-model.md Rôles.Passages), un temps à la fois :
+#     single  ⇄  runtime  ⇄  protected
+DB_PASSAGES = frozenset(
+    {
+        ("single", "runtime"),
+        ("runtime", "single"),
+        ("runtime", "protected"),
+        ("protected", "runtime"),
+    }
+)
+# Contrôles de db-mode repris pendant 30 s : le temps que PostgreSQL ferme les connexions
+# d'une copie arrêtée. Essai d'une modification du journal : passée, ou droit refusé.
+DB_STATE_TIMEOUT = 30
+SQLSTATE_OK = "00000"
+SQLSTATE_REFUSED = "42501"  # insufficient_privilege
 # Préproduction (R8, FR-016) : seule sortie admise de manage.py fictitious_check.
 FICTITIOUS_COUNTS = re.compile(r"comptes=([0-9]+) non_fictifs=([0-9]+)")
 # Sortie des parcours essentiels (revue R6) : lue ligne par ligne, motifs stricts sur la
@@ -521,16 +538,37 @@ def write_private_text(path: Path, text: str) -> None:
         handle.write(text)
 
 
+def replace_private_text(path: Path, text: str) -> None:
+    """Remplacement atomique d'un fichier lisible par deploy seulement : écrit à côté, mis sur
+    disque, puis renommé ; une coupure en cours d'écriture laisse l'ancien fichier entier."""
+    temporary = path.with_name(path.name + ".nouveau")
+    with contextlib.suppress(FileNotFoundError):
+        temporary.unlink()
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(text)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+
+
+def parse_env(text: str) -> dict[str, str]:
+    """Contenu KEY=valeur d'un fichier d'environnement du serveur."""
+    values: dict[str, str] = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip()
+    return values
+
+
 def read_env(path: Path) -> dict[str, str]:
     """Fichier KEY=valeur du serveur ; absent : vide."""
-    values: dict[str, str] = {}
-    with contextlib.suppress(FileNotFoundError):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                key, value = line.split("=", 1)
-                values[key.strip()] = value.strip()
-    return values
+    try:
+        return parse_env(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
 
 
 def push_keys_from(output: str) -> dict[str, str] | None:
@@ -762,6 +800,136 @@ def roles_sql(
         *triggers,
         "COMMIT;",
     ]
+    return "".join(line + "\n" for line in lines)
+
+
+def db_state_sql(
+    *,
+    database: str = DATABASE,
+    owner: str = OWNER_ROLE,
+    runtime: str = RUNTIME_ROLE,
+    table: str = JOURNAL,
+) -> str:
+    """Contrôles de db-mode (contracts/ops-preprod.md), dans une transaction annulée : rien
+    n'est changé. Une ligne par fait : connexions de l'application par rôle, déclencheurs du
+    journal et leur état (pg_trigger.tgenabled), puis l'essai d'une modification du journal sous
+    le rôle d'exécution (UPDATE sans ligne visée) : SQLSTATE 00000 si elle passe, 42501 si le
+    droit manque, autre code sinon (rôle absent, verrou). Lancé par psql en postgres.
+    """
+    for name in (database, owner, runtime, table):
+        if not SQL_NAME.fullmatch(name):
+            raise ValueError(f"nom SQL non admis : {name}")
+    names = ", ".join(f"'{name}'" for name in JOURNAL_TRIGGERS)
+    lines = [
+        "BEGIN;",
+        f"SET LOCAL lock_timeout = '{ROLES_LOCK_TIMEOUT}';",
+        "SELECT 'connexions ' || usename::text || ' ' || count(*)::text FROM pg_stat_activity "  # noqa: S608 — noms contrôlés par SQL_NAME
+        f"WHERE datname = '{database}' AND usename IN ('{owner}', '{runtime}') "
+        "AND backend_type = 'client backend' GROUP BY usename ORDER BY usename;",
+        "SELECT 'trigger ' || tgname::text || ' ' || tgenabled::text FROM pg_trigger "  # noqa: S608 — noms contrôlés par SQL_NAME
+        f"WHERE tgrelid = 'public.{table}'::regclass AND tgname IN ({names}) ORDER BY tgname;",
+        "CREATE FUNCTION pg_temp.fildeau_journal_check() RETURNS text LANGUAGE plpgsql AS $fn$",
+        "BEGIN",
+        f'    SET LOCAL ROLE "{runtime}";',
+        f"    UPDATE public.{table} SET at = at WHERE false;",  # noqa: S608 — nom contrôlé par SQL_NAME
+        f"    RETURN '{SQLSTATE_OK}';",
+        "EXCEPTION WHEN OTHERS THEN",
+        "    RETURN SQLSTATE;",
+        "END",
+        "$fn$;",
+        "SELECT 'journal ' || pg_temp.fildeau_journal_check();",
+        "ROLLBACK;",
+    ]
+    return "".join(line + "\n" for line in lines)
+
+
+@dataclass(frozen=True)
+class DbState:
+    """Ce que les contrôles de db-mode lisent dans la base (db_state_sql)."""
+
+    connections: dict[str, int]
+    triggers: dict[str, str]
+    journal: str
+
+
+def parse_db_state(
+    output: str, *, owner: str = OWNER_ROLE, runtime: str = RUNTIME_ROLE
+) -> DbState | None:
+    """Sortie de db_state_sql, lue ligne par ligne avec des motifs stricts sur la ligne
+    entière ; None pour toute autre sortie, qui n'est jamais recopiée."""
+    line_pattern = re.compile(
+        rf"connexions ({re.escape(owner)}|{re.escape(runtime)}) ([0-9]+)"
+        rf"|trigger ({'|'.join(map(re.escape, JOURNAL_TRIGGERS))}) ([A-Z])"
+        r"|journal ([0-9A-Z]{5})"
+    )
+    connections: dict[str, int] = {}
+    triggers: dict[str, str] = {}
+    journal = None
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        match = line_pattern.fullmatch(line.strip())
+        if match is None:
+            return None
+        role, count, trigger, enabled, code = match.groups()
+        if role:
+            connections[role] = int(count)
+        elif trigger:
+            triggers[trigger] = enabled
+        else:
+            journal = code
+    return None if journal is None else DbState(connections, triggers, journal)
+
+
+def db_mode_problems(previous: str, target: str, state: DbState) -> list[str]:
+    """Écarts au mode visé (contracts/ops-preprod.md, db-mode : contrôles) ; vide : conforme.
+
+    Entre single et runtime : l'application se connecte avec le rôle du mode visé, et plus du
+    tout avec l'autre. Entre runtime et protected : en protected, modification du journal
+    refusée au rôle d'exécution et deux déclencheurs actifs ; en runtime, l'inverse.
+    """
+    problems: list[str] = []
+    if "single" in (previous, target):
+        wanted, gone = (
+            (RUNTIME_ROLE, OWNER_ROLE) if target == "runtime" else (OWNER_ROLE, RUNTIME_ROLE)
+        )
+        if not state.connections.get(wanted):
+            problems.append(f"aucune connexion de {wanted}")
+        if lingering := state.connections.get(gone):
+            problems.append(f"{lingering} connexion(s) de {gone} venant de l'application")
+        return problems
+    active = {name for name, enabled in state.triggers.items() if enabled in ("O", "A")}
+    if target == "protected":
+        if state.journal != SQLSTATE_REFUSED:
+            problems.append(
+                f"modification du journal non refusée à {RUNTIME_ROLE} (code {state.journal})"
+            )
+        if missing := sorted(set(JOURNAL_TRIGGERS) - active):
+            problems.append(f"déclencheurs du journal absents ou inactifs : {', '.join(missing)}")
+        return problems
+    if state.journal != SQLSTATE_OK:
+        problems.append(f"modification du journal refusée à {RUNTIME_ROLE} (code {state.journal})")
+    if state.triggers:
+        problems.append(f"déclencheurs du journal encore là : {', '.join(sorted(state.triggers))}")
+    return problems
+
+
+def env_with_mode(text: str, mode: str, password: str | None) -> str:
+    """config/.env pour le mode visé : FILDEAU_DB_MODE et FILDEAU_DB_RUNTIME_* réécrites à la
+    fin (aucune clé du rôle d'exécution en single), toutes les autres lignes gardées telles
+    quelles et dans leur ordre."""
+
+    def mode_line(line: str) -> bool:
+        key = line.split("=", 1)[0].strip()
+        return key == "FILDEAU_DB_MODE" or key.startswith("FILDEAU_DB_RUNTIME_")
+
+    lines = [line for line in text.splitlines() if not mode_line(line)]
+    lines.append(f"FILDEAU_DB_MODE={mode}")
+    if mode != "single":
+        lines += [
+            f"FILDEAU_DB_RUNTIME_USER={RUNTIME_ROLE}",
+            f"FILDEAU_DB_RUNTIME_PASSWORD={password}",
+        ]
     return "".join(line + "\n" for line in lines)
 
 
@@ -2374,21 +2542,143 @@ class Ops:
                 self.wait_healthy(digest, version)
         return accounts
 
-    def ensure_db_roles(self, digest: str, work: Path) -> None:
+    def ensure_db_roles(
+        self, digest: str, work: Path, mode: str | None = None, password: str | None = None
+    ) -> None:
         """Étape roles (D-246) : le SQL du mode (roles_sql), rejoué sans effet, envoyé à psql
         en postgres dans le conteneur db de l'instance, par un fichier privé de l'espace de
         travail ; empreinte SCRAM du mot de passe passée par son nom (-e NOM), jamais en
-        argument. Échec : code 7, la version en service reste."""
+        argument. Mode et mot de passe de config/.env, ou ceux d'un passage de db-mode.
+        Échec : code 7, la version en service reste."""
         settings = self.server_settings()
+        if mode is None:
+            mode = settings.get("FILDEAU_DB_MODE", "single")
+        if password is None:
+            password = settings["FILDEAU_DB_RUNTIME_PASSWORD"]
         script = work / "roles.sql"
-        write_private_text(script, roles_sql(settings.get("FILDEAU_DB_MODE", "single")))
-        verifier = scram_verifier(settings["FILDEAU_DB_RUNTIME_PASSWORD"])
+        write_private_text(script, roles_sql(mode))
+        verifier = scram_verifier(password)
         self.compose(
             "exec", "-T", "-e", RUNTIME_VERIFIER, "db",
             "psql", *PSQL_OPTIONS, "--username", "postgres", "--dbname", DATABASE,
             digest=digest, code=MIGRATION_FAILED, stdin_path=script,
             extra_env={RUNTIME_VERIFIER: verifier},
         )  # fmt: skip
+
+    def db_state(self, digest: str, work: Path) -> DbState:
+        """Contrôles de db-mode lus dans la base (db_state_sql), en postgres dans le conteneur
+        db ; sortie inattendue : échec sans la recopier."""
+        script = work / "db-state.sql"
+        write_private_text(script, db_state_sql())
+        result = self.compose(
+            "exec", "-T", "db", "psql", *PSQL_OPTIONS, "--tuples-only", "--no-align",
+            "--username", "postgres", "--dbname", DATABASE,
+            digest=digest, code=CHECK_FAILED, check=False, stdin_path=script,
+        )  # fmt: skip
+        found = parse_db_state(result.stdout) if result.returncode == 0 else None
+        if found is None:
+            raise OpsError(
+                CHECK_FAILED, f"contrôles de la base impossibles (code {result.returncode})"
+            )
+        return found
+
+    def check_db_state(self, digest: str, previous: str, target: str, work: Path) -> None:
+        """Étape controls de db-mode, reprise jusqu'à DB_STATE_TIMEOUT (connexions d'une copie
+        arrêtée encore ouvertes un instant) ; échec : code 13, écarts nommés."""
+        deadline = self.system.now() + DB_STATE_TIMEOUT
+        while problems := db_mode_problems(previous, target, self.db_state(digest, work)):
+            if self.system.now() >= deadline:
+                raise OpsError(CHECK_FAILED, f"mode {target} non conforme : {' ; '.join(problems)}")
+            self.system.sleep(3)
+        self.log(f"contrôles du mode {target} conformes")
+
+    def undo_db_mode(
+        self, digest: str, previous: str, old_text: str, work: Path, rollout: bool
+    ) -> None:
+        """Retour au mode précédent après un échec de db-mode : l'ancien config/.env remis
+        (remplacement atomique), puis l'application remise avec ses anciens identifiants
+        (remplacement progressif) si elle en avait changé, sinon le SQL du mode précédent
+        rejoué (entre runtime et protected). Le rôle d'exécution posé par single → runtime
+        reste, sans connexion, comme après runtime → single. Un échec ici est signalé sans
+        masquer l'erreur d'origine."""
+        try:
+            replace_private_text(self.env_file, old_text)
+            if rollout:
+                self.rollout(digest, self.pull(digest))
+            else:
+                self.ensure_db_roles(digest, work, mode=previous)
+        except (OpsError, OSError) as error:
+            self.log(f"ÉCHEC de la remise du mode {previous} : {error} ; suivre le runbook")
+            return
+        self.log(f"mode {previous} remis")
+
+    def db_mode_change(self, target: str) -> str:
+        """fildeau db-mode <mode> : la base passe au mode voisin, un temps à la fois (D-246).
+
+            single  ⇄  runtime  ⇄  protected
+
+            single → runtime     roles (rôle d'exécution, nouveau mot de passe), settings,
+                                 switch (remplacement progressif) ; controls : l'application
+                                 se connecte en fildeau_runtime, plus du tout en fildeau_app
+            runtime → protected  roles (droits du journal retirés, déclencheurs), settings ;
+                                 controls : modification du journal refusée, deux déclencheurs
+            protected → runtime  roles (déclencheurs retirés, droits rendus), settings ;
+                                 controls inversés
+            runtime → single     settings (le rôle reste, sans connexion), switch ; controls
+                                 inversés
+
+        Verrous, version en service et réglages visés cohérents d'abord, puis sauvegarde
+        vérifiée. Le SQL d'un temps tient en une transaction ; un échec après la réécriture de
+        config/.env (settings) remet le mode précédent (undo_db_mode). Renvoie l'instantané.
+        """
+        self.check_environment()
+        with self.locked():
+            digest = self.require_current()
+            settings = self.server_settings()
+            previous = settings.get("FILDEAU_DB_MODE", "single")
+            if previous == target:
+                raise OpsError(REFUSED, f"base déjà en mode {target} : rien à faire")
+            if (previous, target) not in DB_PASSAGES:
+                raise OpsError(
+                    REFUSED,
+                    f"passage {previous} → {target} refusé : un temps à la fois "
+                    "(single ↔ runtime ↔ protected)",
+                )
+            password = (
+                secrets.token_urlsafe(48)
+                if previous == "single"
+                else settings["FILDEAU_DB_RUNTIME_PASSWORD"]
+            )
+            old_text = self.env_file.read_text(encoding="utf-8")
+            new_text = env_with_mode(old_text, target, password)
+            check_db_mode(parse_env(new_text))
+            rollout = "single" in (previous, target)
+            with self.workspace("mode-base") as work:
+                with self.step("backup"), contextlib.ExitStack() as stack:
+                    snapshot, _, _ = self.backup(
+                        digest, None, stack=stack, work=work, light=self.light_wanted()
+                    )
+                if target != "single":
+                    with self.step("roles"):
+                        self.ensure_db_roles(digest, work, mode=target, password=password)
+                try:
+                    with self.step("settings"):
+                        try:
+                            replace_private_text(self.env_file, new_text)
+                        except OSError as error:
+                            raise OpsError(
+                                MIGRATION_FAILED, f"config/.env non réécrit : {error.strerror}"
+                            ) from error
+                    if rollout:
+                        with self.step("switch"):
+                            self.rollout(digest, self.pull(digest))
+                    with self.step("controls"):
+                        self.check_db_state(digest, previous, target, work)
+                except OpsError:
+                    self.undo_db_mode(digest, previous, old_text, work, rollout)
+                    raise
+            self.log(f"base en mode {target}")
+            return snapshot
 
     def pending_migrations(
         self, digest: str, database: TemporaryDatabase, work: Path
@@ -2725,6 +3015,12 @@ def build_parser() -> argparse.ArgumentParser:
         "reset",
         help="préproduction : base remise à neuf avec des données fictives (à la main seulement)",
     )
+    db_mode = commands.add_parser(
+        "db-mode",
+        help="rôles de la base : passer au mode voisin, un temps à la fois "
+        "(production : accord de JP, runbook)",
+    )
+    db_mode.add_argument("mode", choices=DB_MODES, help="single, runtime ou protected")
     backup = commands.add_parser("backup", help="sauvegarde vérifiée (restic)")
     backup.add_argument("--tag", help="étiquette restic supplémentaire")
     restore = commands.add_parser(
@@ -2829,6 +3125,9 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         return f"RESULT check ok steps={ops.check()}"
     if command == "reset":
         return f"RESULT reset ok accounts={ops.reset()}"
+    if command == "db-mode":
+        snapshot = ops.db_mode_change(args.mode)
+        return f"RESULT db-mode ok mode={args.mode} backup={snapshot}"
     if command == "watch":
         if args.essai:
             return f"RESULT watch {ops.watch_trial(args.essai)}"

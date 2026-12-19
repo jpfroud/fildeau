@@ -462,6 +462,78 @@ def test_return_from_protected_to_runtime_then_single(base):
         owner.execute(UPDATE_ENTRY, (entry,))
 
 
+# --- Contrôles de db-mode (db_state_sql, contracts/ops-preprod.md, T036) ---------------------
+
+
+def db_state(base: Base) -> fildeau.DbState:
+    """Contrôles de db-mode envoyés à psql en superutilisateur, comme dans le conteneur db."""
+    script = fildeau.db_state_sql(database=base.database, owner=base.owner, runtime=base.runtime)
+    command = [PSQL, *fildeau.PSQL_OPTIONS, "--tuples-only", "--no-align"]
+    command += ["--host", SERVER["host"], "--port", SERVER["port"]]
+    command += ["--username", SERVER["user"], "--dbname", base.database]
+    result = subprocess.run(  # noqa: S603 — psql, arguments fixes
+        command,
+        input=script,
+        env={**os.environ, "PGPASSWORD": SERVER["password"]},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    found = fildeau.parse_db_state(result.stdout, owner=base.owner, runtime=base.runtime)
+    assert found is not None, result.stdout
+    return found
+
+
+def test_db_state_reads_the_journal_protection_of_each_mode(base):
+    applied(base, "runtime")
+    state = db_state(base)
+    assert (state.journal, state.triggers) == (fildeau.SQLSTATE_OK, {})
+    applied(base, "protected")
+    state = db_state(base)
+    assert state.journal == fildeau.SQLSTATE_REFUSED
+    assert state.triggers == dict.fromkeys(TRIGGERS, "O")
+    applied(base, "runtime")
+    state = db_state(base)
+    assert (state.journal, state.triggers) == (fildeau.SQLSTATE_OK, {})
+
+
+def test_db_state_changes_nothing(base):
+    applied(base, "runtime")
+    with connect(base) as runtime:
+        (entry,) = runtime.execute(ENTRY).fetchone()
+    before = (triggers(base), privileges(base))
+    db_state(base)
+    assert (triggers(base), privileges(base)) == before
+    with admin(base.database) as connection:
+        assert connection.execute(
+            "SELECT action FROM core_auditentry WHERE id = %s", (entry,)
+        ).fetchone() == ("essai",)
+        assert connection.execute(
+            "SELECT count(*) FROM pg_proc WHERE proname = 'fildeau_journal_check'"
+        ).fetchone() == (0,)
+
+
+def test_db_state_counts_the_connections_of_each_role(base):
+    applied(base, "runtime")
+    with connect(base) as runtime, connect(base, owner=True) as owner:
+        runtime.execute("SELECT 1")
+        owner.execute("SELECT 1")
+        assert db_state(base).connections == {base.owner: 1, base.runtime: 1}
+    deadline = time.monotonic() + 10
+    while (connections := db_state(base).connections) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    assert connections == {}
+
+
+def test_db_state_without_runtime_role_gives_another_code(base):
+    """Rôle d'exécution jamais créé (single) : ni 00000 ni 42501, contrôle en échec."""
+    state = db_state(base)
+    assert state.journal not in (fildeau.SQLSTATE_OK, fildeau.SQLSTATE_REFUSED)
+    assert state.triggers == {}
+
+
 SEEDS = ("seed_demo", "seed_demo_staff", "seed_demo_planning", "seed_demo_worksites")
 # Contrôle des comptes fictifs (préproduction), lancé par fildeau dans la version en service.
 CHECKS = ("fictitious_check",)

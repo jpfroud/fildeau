@@ -75,7 +75,7 @@ Ces secrets sont tirés par `bootstrap.sh preprod`, jamais régénérés s'ils e
 | `protected` → `runtime` | déclencheurs retirés, droits rendus | aucun redémarrage |
 | `runtime` → `single` | aucun (le rôle reste, sans connexion) | identifiants retirés de `config/.env`, puis remplacement progressif |
 
-Tout autre passage est refusé. Si une étape échoue après la réécriture de `config/.env`, l'ancien fichier est remis en place et le SQL du passage défait : le mode écrit suit toujours l'application en service.
+Tout autre passage est refusé, comme le passage vers le mode actuel. Si une étape échoue après la réécriture de `config/.env`, l'ancien fichier est remis en place, puis l'application remise (entre `single` et `runtime`) ou le SQL du mode précédent rejoué (entre `runtime` et `protected`) : le mode écrit suit toujours l'application en service (contracts/ops-preprod.md, `db-mode` : contrôles).
 
 ## Route d'une mise en ligne (`deploy.yml`)
 

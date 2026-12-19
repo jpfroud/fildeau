@@ -79,7 +79,7 @@ Les fichiers joints fictifs restent : ce sont des données fictives sans ligne e
 - `runtime` : `fildeau_runtime` doit avoir au moins une connexion après le remplacement progressif, et `fildeau_app` aucune connexion venant de l'application.
 - `protected` : `SET ROLE fildeau_runtime; UPDATE core_auditentry SET at = at WHERE false;` doit être refusé (droit). Les deux déclencheurs doivent être présents et actifs (`pg_trigger`).
 - Retour : le même contrôle, inversé.
-- Échec après la réécriture de `config/.env` : l'ancien fichier est remis (remplacement atomique), le SQL du passage est défait, puis `RESULT db-mode failed step=<étape>`.
+- Échec après la réécriture de `config/.env` : l'ancien fichier est remis (remplacement atomique), puis l'application remise par un remplacement progressif si ses identifiants avaient changé (entre `single` et `runtime`), sinon le SQL du mode précédent rejoué (entre `runtime` et `protected`) ; le rôle posé par `single` → `runtime` reste, sans connexion, comme après `runtime` → `single`. Puis `RESULT db-mode failed step=<étape>` : étapes `backup`, `roles`, `settings`, `switch` (entre `single` et `runtime`) et `controls`, contrôles repris pendant 30 s, code 13 s'ils restent en écart, sortie de psql jamais recopiée (T037, proposé (agent), à valider au premier usage).
 
 ## Porte SSH `deploy-entry`
 

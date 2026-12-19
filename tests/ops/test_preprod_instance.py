@@ -119,7 +119,9 @@ def test_production_passthrough_imposes_its_values(in_service, server_root):
 
 # --- Marques et réglages : refus avant toute action (D-242, R11) ------------------------------
 
-COMMANDS = [("deploy", DIGEST_B), ("rollback",), ("backup",), ("compose", "ps")]
+COMMANDS = [
+    ("deploy", DIGEST_B), ("rollback",), ("backup",), ("compose", "ps"), ("db-mode", "runtime"),
+]  # fmt: skip
 PREPROD_ONLY_COMMANDS = [("check",), ("reset",)]
 
 

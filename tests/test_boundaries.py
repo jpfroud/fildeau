@@ -7,6 +7,8 @@ planning, qui le lit par son registre (apps/interventions/sites.py) sans l'impor
 (groupes de discussion, spec 012) s'appuie aussi sur interventions (chaîne des photos), sans
 lien avec staff, exports, intake ni worksites ; notifications (spec 004) est la dernière
 couche : elle lit le planning, les congés, les chantiers, les groupes et les bons reçus, et
+aucune app ne l'importe ; documents (rubrique « Documents », lot F8) s'appuie sur interventions
+et worksites, qu'elle lit et dont elle nomme les routes, et s'inscrit dans leurs registres :
 aucune app ne l'importe ; des groupes, elle ne lit que le point d'appel et
 ``member_group_names`` (CHAT_DOORS) ; des bons reçus, que leur point d'appel (INTAKE_DOORS,
 D-239). Exceptions, par le nom des routes seulement : les boutons d'export de la vue de
@@ -37,6 +39,7 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     "accounts": (
         "apps.directory",
@@ -47,6 +50,7 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     "directory": (
         "apps.interventions",
@@ -56,6 +60,7 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
@@ -67,27 +72,66 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
     # Ses décisions de congé partent par apps/staff/notify.py (D-188), sans nommer qui écoute.
-    "staff": ("apps.exports", "apps.intake", "apps.chat", "apps.notifications", "apps.worksites"),
+    "staff": (
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.documents",
+    ),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
-    "exports": ("apps.intake", "apps.chat", "apps.notifications", "apps.worksites"),
+    "exports": (
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.documents",
+    ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
-    "intake": ("apps.exports", "apps.staff", "apps.chat", "apps.notifications", "apps.worksites"),
+    "intake": (
+        "apps.exports",
+        "apps.staff",
+        "apps.chat",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.documents",
+    ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
     # du planning (sites.py) ; leurs retards partent par les notifications, qui les lisent.
-    "worksites": ("apps.staff", "apps.exports", "apps.intake", "apps.chat", "apps.notifications"),
+    "worksites": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.documents",
+    ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
     # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
-    "chat": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications", "apps.worksites"),
+    "chat": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.notifications",
+        "apps.worksites",
+        "apps.documents",
+    ),
+    # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
+    # les chantiers ; se montre par leurs registres (recherche, fiches, tableau de bord) ;
+    # aucune app ne l'importe.
+    "documents": ("apps.staff", "apps.exports", "apps.intake", "apps.chat", "apps.notifications"),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
     # NOTIFICATION_LINKS nomment ses routes.
-    "notifications": ("apps.exports",),
+    "notifications": ("apps.exports", "apps.documents"),
 }
 
 # Les deux portes des groupes pour les notifications (D-231, revue R7) : l'inscription des
@@ -221,8 +265,9 @@ def test_other_apps_name_only_these_notification_routes():
 
 
 def test_other_apps_name_only_these_worksite_routes():
-    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications)."""
-    others = sorted(set(FORBIDDEN) - {"worksites", "notifications"})
+    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications et
+    documents, au-dessus des chantiers)."""
+    others = sorted(set(FORBIDDEN) - {"worksites", "notifications", "documents"})
     assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
 
 

@@ -77,6 +77,9 @@ INSTALLED_APPS = [
     "apps.worksites",
     # Groupes de discussion (spec 012) : au-dessus d'interventions, sous les notifications.
     "apps.chat",
+    # Rubrique « Documents » (lot F8, spec 016) : au-dessus des interventions et des chantiers,
+    # qu'elle lit ; elle s'inscrit dans leurs registres et aucune app ne l'importe.
+    "apps.documents",
     # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
     "apps.notifications",
     "django.contrib.auth",

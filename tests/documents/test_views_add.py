@@ -1,0 +1,180 @@
+"""Page « Ajouter un document » (lot F8 ; contracts/routes.md `documents:add`, US1).
+
+Bureau seulement (403 au technicien en GET et en POST) ; rattachement prérempli depuis une
+fiche, choisi parmi les choix proposés ; un refus garde le formulaire, rien n'est rangé.
+"""
+
+import pytest
+from django.urls import reverse
+
+from apps.documents import views
+from apps.documents.models import Document
+from tests import factories
+from tests import files as test_files
+from tests.worksites import make
+
+from . import videos
+
+pytestmark = pytest.mark.django_db
+URL = reverse("documents:add")
+
+
+def _post(client, query="", **data):
+    data.setdefault("fichiers", [test_files.pdf("a.pdf"), test_files.pdf("b.pdf")])
+    data.setdefault("visibilite", "bureau")
+    return client.post(f"{URL}{query}", data)
+
+
+def _choices(response) -> list[str]:
+    form = response.context["form"]
+    return [value for value, _ in form.fields["rattachement"].choices]
+
+
+def test_the_technician_is_refused_in_get_and_post(field, media):
+    assert field.get(URL).status_code == 403
+    response = _post(field, rattachement="entreprise")
+    assert response.status_code == 403
+    assert not Document.objects.exists()
+
+
+def test_from_the_rubric_company_or_an_intervention_number(office):
+    response = office.get(URL)
+    assert response.status_code == 200
+    assert _choices(response) == ["entreprise", "intervention"]
+    page = response.content.decode()
+    assert response.context["form"]["rattachement"].value() == "entreprise"
+    assert 'name="numero"' in page
+    assert 'enctype="multipart/form-data"' in page
+    assert "documents/upload.js" in page
+
+
+def test_from_a_building_the_building_is_already_chosen(office):
+    building = factories.building()
+    response = office.get(URL, {"immeuble": building.pk})
+    assert _choices(response) == [f"immeuble-{building.pk}"]
+    assert 'name="numero"' not in response.content.decode()
+
+
+def test_from_a_place_the_place_and_its_building(office):
+    location = factories.location()
+    response = office.get(URL, {"lieu": location.pk})
+    assert _choices(response) == [f"lieu-{location.pk}", f"immeuble-{location.building_id}"]
+
+
+def test_from_an_intervention_itself_its_place_and_its_building(office, bureau):
+    intervention = factories.intervention(bureau)
+    response = office.get(URL, {"intervention": intervention.number})
+    location = intervention.location
+    assert _choices(response) == [
+        f"intervention-{intervention.pk}",
+        f"lieu-{location.pk}",
+        f"immeuble-{location.building_id}",
+    ]
+
+
+def test_from_a_worksite_only_its_building(office, bureau):
+    """D-289 : les plans et documents d'un chantier restent dans le chantier."""
+    site = make.worksite(bureau)
+    response = office.get(URL, {"chantier": site.number})
+    assert _choices(response) == [f"immeuble-{site.building_id}"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        {"immeuble": "999999"},
+        {"immeuble": "abc"},
+        {"immeuble": "9" * 30},
+        {"lieu": "999999"},
+        {"intervention": "2026-9999"},
+        {"chantier": "C-2026-999"},
+    ],
+)
+def test_an_unknown_object_is_404(office, query):
+    assert office.get(URL, query).status_code == 404
+
+
+def test_two_pdfs_from_a_building_go_back_to_it(office, bureau, media):
+    building = factories.building()
+    response = _post(office, f"?immeuble={building.pk}", rattachement=f"immeuble-{building.pk}")
+    assert response.status_code == 302
+    assert response["Location"] == reverse("directory:building", args=[building.pk])
+    documents = Document.objects.all()
+    assert {document.building for document in documents} == {building}
+    assert {document.uploaded_by for document in documents} == {bureau}
+    assert not any(document.team_visible for document in documents)
+    follow = office.get(response["Location"])
+    assert "2 documents ajoutés." in follow.content.decode()
+
+
+def test_an_intervention_by_its_number_from_the_rubric(office, bureau, media):
+    intervention = factories.intervention(bureau)
+    response = _post(
+        office,
+        rattachement="intervention",
+        numero=f" {intervention.number} ",
+        fichiers=[videos.upload(videos.mp4(), "visite.mp4")],
+        libelle="Visite du local",
+    )
+    assert response.status_code == 302
+    assert response["Location"] == reverse("documents:list")
+    (document,) = Document.objects.all()
+    assert document.intervention == intervention
+    assert document.title == "Visite du local"
+    assert document.nature == "video"
+
+
+def test_an_unknown_number_keeps_the_rest_of_the_form(office, media):
+    response = _post(
+        office, rattachement="intervention", numero="2026-9999", libelle="Libellé gardé"
+    )
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert "Aucune intervention ne porte le numéro « 2026-9999 »." in page
+    assert 'value="Libellé gardé"' in page
+    assert "Rien n'est rangé" in page
+    assert not Document.objects.exists()
+
+
+def test_prices_with_the_team_are_refused_and_the_form_kept(office, media):
+    response = _post(
+        office, rattachement="entreprise", visibilite="equipe", prix="on", libelle="Devis"
+    )
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert "reste au bureau" in page
+    assert 'value="Devis"' in page
+    assert not Document.objects.exists()
+
+
+def test_a_choice_that_was_not_offered_is_refused(office, media):
+    building = factories.building()
+    other = factories.building()
+    response = _post(office, f"?immeuble={building.pk}", rattachement=f"immeuble-{other.pk}")
+    assert response.status_code == 200
+    assert not Document.objects.exists()
+    response = _post(office, rattachement=f"immeuble-{other.pk}")
+    assert response.status_code == 200
+    assert not Document.objects.exists()
+
+
+def test_refusals_of_the_service_show_on_their_field(office, media):
+    response = _post(
+        office,
+        rattachement="entreprise",
+        plan="on",
+        fichiers=[videos.upload(videos.mp4(), "visite.mp4")],
+    )
+    assert response.status_code == 200
+    assert "jamais un plan" in response.context["form"].errors["plan"][0]
+    response = _post(office, rattachement="entreprise", fichiers=[])
+    assert "Choisissez au moins un fichier." in response.content.decode()
+    heic = videos.upload(b"\x00\x00\x00\x18ftypheic" + b"\x00" * 40, "photo.heic", "image/heic")
+    response = _post(office, rattachement="entreprise", fichiers=[test_files.pdf(), heic])
+    assert "photo HEIC" in response.context["form"].errors["fichiers"][0]
+    assert not Document.objects.exists()
+
+
+def test_the_add_page_works_outside_the_request_transaction():
+    """Le service ouvre sa propre transaction et efface les fichiers si elle échoue (D-065)."""
+    assert "default" in views.add._non_atomic_requests

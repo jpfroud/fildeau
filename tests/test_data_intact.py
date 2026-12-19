@@ -23,18 +23,24 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé au 19.12.2026 : 762a1c6 (PR 42, lecture tolérante des
-# notifications, D-270), relevée au début du lot F5 depuis le run 50438580383. Ses migrations
-# les plus récentes : accounts 0002_two_factor (PR 29), core 0004, interventions 0008 (PR 32,
-# bon de travail signé), intake 0001 (PR 33), staff 0001 (PR 36) et notifications 0001 (F2).
+# Version en service sur le dev partagé au 19.12.2026 : abe3bb5 (PR 49, documents et recherche
+# globale, lot F8), relevée au lot F6 depuis le run 50480056904. Ses migrations les plus
+# récentes : interventions 0009 et notifications 0005 (PR 48, entretiens, lot F14), worksites
+# 0001 (PR 45, lot F5), chat 0001 (lot F10), maintenance 0001 (F14) et documents 0001 (F8) ;
+# les autres n'ont pas changé depuis la PR 42. Les heures (timesheets 0001, staff 0002,
+# interventions 0010, notifications 0006) partent de là.
 LAST_DEPLOYED = [
     ("accounts", "0002_two_factor"),
     ("core", "0004_auditentry_object_index"),
     ("directory", "0001_initial"),
-    ("interventions", "0008_visits"),
+    ("interventions", "0009_kind_due_date"),
     ("intake", "0001_initial"),
     ("staff", "0001_initial"),
-    ("notifications", "0001_initial"),
+    ("notifications", "0005_maintenance"),
+    ("worksites", "0001_initial"),
+    ("chat", "0001_initial"),
+    ("maintenance", "0001_initial"),
+    ("documents", "0001_initial"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"
@@ -144,9 +150,10 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
     if (settings_model := _model(historical_apps, "core", "SiteSettings")) is not None:
         settings_model.objects.create(pk=1, company_name="Entreprise Fictive")
     if (notification_model := _model(historical_apps, "notifications", "Notification")) is not None:
-        # Une notification d'avant les groupes de discussion (spec 012, T023) et les chantiers
-        # (spec 011) : gardée telle quelle par les migrations qui ajoutent le groupe et le nombre
-        # de messages (notifications 0002), le type « Bon reçu » (0003), puis le chantier (0004).
+        # Une notification de la version en service, gardée telle quelle par les migrations qui
+        # suivent (lot F6 : les types des demandes de correction, notifications 0006) ; partie
+        # d'un état plus ancien, elle traverse aussi le groupe et le nombre de messages (0002),
+        # le type « Bon reçu » (0003), le chantier (0004) et les entretiens (0005).
         notification_model.objects.create(
             recipient=worker, kind="assigned", intervention=intervention, text="Affectation"
         )

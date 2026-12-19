@@ -323,7 +323,7 @@ apps/exports/spreadsheet.py (généralisé)
 apps/accounts/templates/accounts/profile.html
 apps/core/sections.py, urls_soon.py, static/core/site.css
 config/settings.py, config/urls.py
-tests/timesheets/…, tests/interventions/…, tests/staff/…, tests/worksites/…, tests/notifications/…, tests/exports/…, tests/core/…, tests/e2e/test_hours.py, tests/test_boundaries.py, tests/test_access_inventory.py, tests/test_data_intact.py
+tests/timesheets/…, tests/interventions/…, tests/staff/…, tests/worksites/…, tests/notifications/…, tests/exports/…, tests/core/…, tests/e2e/test_timesheets.py, tests/test_boundaries.py, tests/test_access_inventory.py, tests/test_data_intact.py
 docs/project/decisions.md, docs/security/threat-model.md, docs/security/controls.md, docs/design/look-noir-premium.md, docs/operations/runbook.md, docs/architecture/overview.md, docs/plans/backlog.md, docs/plans/current.md
 ```
 

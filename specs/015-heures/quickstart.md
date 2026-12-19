@@ -35,7 +35,7 @@ Vérification locale avec des données fictives seulement, jamais sur le dev par
 9. **Export** (US8). Bureau, fiche des heures, « Excel » du mois : le fichier s'ouvre dans Excel, la première colonne a de vraies dates, les heures s'additionnent, puis vient « Total du mois ». « CSV » : mêmes lignes. Un technicien qui ouvre l'adresse reçoit 403.
 10. **Tests.**
     - `uv run pytest tests/timesheets tests/interventions tests/staff tests/worksites tests/notifications tests/exports tests/core tests/test_boundaries.py tests/test_access_inventory.py tests/test_migration_safety.py tests/test_data_intact.py`, puis la suite complète.
-    - `uv run pytest tests/e2e/test_hours.py`, en polices de la CI (`e2e-run.sh` du kit).
+    - `uv run pytest tests/e2e/test_timesheets.py`, en polices de la CI (`e2e-run.sh` du kit).
     - `uv run ruff check .` et `uv run ruff format --check .`, puis Bandit avec la commande de la CI.
 11. **Look.** Planches côte à côte du kit, regardées avant d'en parler :
     - s1-16 : liste des employés et semaine de tous ;

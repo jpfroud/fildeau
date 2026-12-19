@@ -246,17 +246,18 @@
 ## Phase 11: Polish & Cross-Cutting Concerns
 
 - [x] T041 Données fictives `apps/timesheets/management/commands/seed_demo_hours.py` (research.md R11) : semaine du critère, temps partiel, semaine validée, demande en attente, durée comptée avec dépassement ; tests `tests/timesheets/test_seed.py` (refus sur une base protégée, relance sans doublon)
-- [ ] T042 E2E `tests/e2e/test_hours.py`, en polices de la CI :
-  - semaine fictive au navigateur (semaine de tous, fiche des heures) ;
-  - validation, puis saisie refusée ;
-  - export téléchargé, avec de vraies dates ;
+- [x] T042 E2E `tests/e2e/test_timesheets.py` (nommé pour passer après `test_planning_month.py`, qui saisit les horaires de l'entreprise : les parcours d'avant gardent un serveur sans horaires ; seul, il les saisit lui-même avec les mêmes valeurs), en polices de la CI :
+  - semaine de tous et fiche des heures au navigateur, au bureau et au téléphone ; la semaine passée compte sa journée de base ; les totaux exacts de la semaine fictive (chantier, urgence de jour, urgence de nuit, congé, férié) restent vérifiés par `tests/timesheets/test_rules.py`, le serveur E2E n'ayant ni canton ni date d'entrée ancienne ;
+  - validation par la Direction, puis saisie refusée (message du verrou), puis réouverture au journal de la semaine ; le canton et la date d'entrée de l'intervenant ne valent que le temps du test, puis reviennent comme avant ;
+  - export téléchargé (tableur et CSV), avec de vraies dates ; colonne « Semaine validée » du relevé ;
   - chronomètre commun à deux : « Démarrée par … à … », puis « Terminer » pour les deux ;
   - technicien sans aucun mot réservé ;
   - parcours au clavier de la semaine de tous et de « Mes heures » (FR-037) ;
   - axe au bureau (1280 × 800) et au téléphone (390 × 844) ;
   - aucun défilement horizontal à 320 px avec le pire cas fixe (« W » puis 29 « m ») sur chaque écran.
-- [ ] T043 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring : têtes des migrations de `main` à `74e140b`, mis en ligne par le run « Déployer le dev partagé » 50461040729 (PR 45) ; relu à la livraison (T049) : si un autre lot est mis en ligne entre-temps (F14 et sa `0005`), ses têtes le remplacent (revue technique, constat 1.4)
-- [ ] T044 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/015-heures/tasks.md` si un écart reste
+  - Fait le 19.12.2026 : suite navigateur complète dans le kit aux polices de la CI, 85 parcours verts, dans l'ordre de la CI ; `tests/e2e/test_billing.py` suit le lien renommé « Corriger les heures et la durée comptée ».
+- [x] T043 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring : têtes des migrations de `main` à `74e140b`, mis en ligne par le run « Déployer le dev partagé » 50461040729 (PR 45) ; relu à la livraison (T049) : si un autre lot est mis en ligne entre-temps (F14 et sa `0005`), ses têtes le remplacent (revue technique, constat 1.4). Fait le 19.12.2026 : têtes de `main` à `abe3bb5` (PR 49, lot F8), mis en ligne par le run 50480056904, F14 compris (PR 48, run 50472612949) : interventions 0009, notifications 0005, worksites, chat, maintenance et documents 0001 ; à relire à la livraison
+- [x] T044 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/015-heures/tasks.md` si un écart reste
 - [ ] T045 Documentation dans `docs/` :
   - `docs/project/decisions.md` (D-260 à D-269) ;
   - `docs/security/threat-model.md` (TM-055 à TM-059) et `docs/security/controls.md` ;
@@ -341,3 +342,9 @@ Une seule session écrit (ce lot) ; aucun autre lot ne touche `apps/timesheets`.
 
 - Tâches cochées au fil du lot ; les cases de `checklists/securite-integration.md` appartiennent au relecteur.
 - La revue technique GStack du plan (`/gstack-plan-eng-review`) passe avant T002 ; ses conclusions vont dans `plan.md` (« Revue technique GStack ») et, s'il le faut, en tâches ici.
+
+## Phase 12: Convergence
+
+- [ ] T050 Sur la fiche des heures d'une personne (`apps/timesheets/views.py`, vue `person` ; `apps/timesheets/templates/timesheets/person.html`), lister ses demandes de correction, les plus récentes d'abord comme dans « Mes heures » (`pages.request_row`), avec « Répondre » pour la Direction, sans retrait ; tests dans `tests/timesheets/test_views_office.py` (le Bureau lit sans « Répondre », la Direction répond, le technicien reçoit 403) et nombre de requêtes de la fiche épinglé per FR-011, plan « Écrans » (fiche : « demandes ») (partial)
+- [ ] T051 Étendre `tests/e2e/test_timesheets.py` aux écrans du lot pas encore vus au navigateur, chacun avec axe au téléphone (390 × 844) et au bureau (1280 × 800) et sans défilement horizontal à 320 px avec le pire cas fixe : formulaire du bureau des heures supplémentaires, liste des demandes, réponse de la Direction lue ensuite dans « Mes heures », jours de travail (`/employes/<id>/jours-de-travail/`, ouverte sans rien enregistrer), fiche d'un employé avec sa carte « Heures – <mois> », heures et fiche du bureau d'une intervention du test avec durée comptée, heures facturables et dépassement, « Mes heures » à 1280 × 800 per SC-006, FR-037, T042 (partial)
+- [ ] T052 Ajouter à la relecture des réponses du terrain (`tests/interventions/test_hours_leaks.py`, `_field_pages`) les formulaires `timesheets:my_overtime_add` et `timesheets:my_request_new`, leurs réponses refusées (POST invalide) et « Mes heures » d'une semaine validée, lue dans son relevé (`?semaine=`) ; la fiche d'un chantier l'est déjà (`tests/worksites/test_views_field.py`) per SC-004, contracts/routes.md « Fuites » (partial)

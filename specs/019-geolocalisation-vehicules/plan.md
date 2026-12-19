@@ -152,7 +152,7 @@ specs/019-geolocalisation-vehicules/
 │   ├── routes.md        # routes, politique, données de la carte
 │   └── positions.md     # réception des positions (OsmAnd, deux clés)
 ├── checklists/
-│   └── requirements.md
+│   └── requirements.md, securite-confidentialite-exploitation.md
 └── tasks.md             # /speckit-tasks
 ```
 

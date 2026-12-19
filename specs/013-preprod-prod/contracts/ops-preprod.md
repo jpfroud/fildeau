@@ -134,9 +134,9 @@ python manage.py essential_journeys --base-url <url> [--host <hôte>]
   - `FILDEAU_DATA_PROTECTED` vaut 1 ;
   - un compte ne se termine pas par `.demo` ;
   - une variable manque.
-- **Sortie standard** : une ligne par étape réussie, au format `ok <rôle>:<étape>` ; au premier échec, une dernière ligne `failed <rôle>:<étape> status=<code>`. Jamais de ligne `RESULT` : `fildeau` l'écrit (revue, R6).
+- **Sortie standard** : une ligne par étape réussie, au format `ok <rôle>:<étape>` ; au premier échec, une dernière ligne `failed <rôle>:<étape> status=<code>`, le code de la réponse HTTP ou un motif court : `refuse` (formulaire réaffiché : mot de passe, code ou demande refusés), `absent` (page, formulaire, jeton, lien ou demande attendus absents, aucun code demandé compris), `injoignable` (aucune réponse), `redirections` (trop de redirections, ou hors du site) (T021, proposé (agent), à valider au premier usage). Jamais de ligne `RESULT` : `fildeau` l'écrit (revue, R6).
 - **Connexion** : un seul envoi par mot de passe et par code ; le premier code est saisi au début d'une nouvelle période de 30 s ; arrêt au premier refus, jamais de nouvel essai (revue, R8).
-- **Liens** : les `<a href>` de même origine des trois `<nav>` de l'accueil, sans `tel:`, `mailto:`, ancre ni chemin de déconnexion ; feuilles de style et scripts de chaque page visitée, chacun une seule fois ; déconnexion par le formulaire (POST).
+- **Liens** : les `<a href>` de même origine de tous les `<nav>` de l'accueil (menu, barre du haut, onglets du téléphone et ceux de la page : un menu renommé n'échappe pas au contrôle), chacun une seule fois, sans `tel:`, `mailto:`, ancre ni chemin de déconnexion, au moins un (sinon `absent`) ; feuilles de style et scripts des pages visitées, chacun une seule fois par rôle ; déconnexion par le formulaire (POST).
 - **Code** : 0 si tout passe, 13 au premier échec.
 
 Rien d'autre n'est imprimé : ni contenu de page, ni identifiant, ni adresse, ni chemin ; seulement le rôle, l'étape et le code.

@@ -70,8 +70,8 @@ Choix techniques du lot, faits sans attendre (consigne de JP du 18.12.2026). Cha
 
 - **Decision** : `manage.py essential_journeys --base-url http://caddy --host localhost`, livrée dans l'image et lancée par `fildeau --preprod check` dans un conteneur jetable de la version en service, sur les réseaux de la préproduction.
   - Client : `urllib` avec cookies gérés à la main ; redirections suivies une à une, pour garder les cookies de chaque réponse ; jeton CSRF lu dans le formulaire.
-  - Code à usage unique calculé avec la bibliothèque déjà utilisée par l'application.
-  - Liens : tous les `<a href>` des éléments `<nav>` de l'accueil (`site-nav`, barre du haut, barre du téléphone), même origine, sans `tel:`, `mailto:`, ancre ni chemin de déconnexion. Feuilles de style et scripts de chaque page visitée, chacun une seule fois.
+  - Code à usage unique calculé avec la bibliothèque déjà utilisée par l'application (pyotp, compteur RFC 6238 calculé par le client), sans importer `apps.accounts`.
+  - Liens : tous les `<a href>` des éléments `<nav>` de l'accueil (`site-nav`, barre du haut, barre du téléphone, et ceux de la page), même origine, sans `tel:`, `mailto:`, ancre ni chemin de déconnexion. Feuilles de style et scripts des pages visitées, chacun une seule fois par rôle.
   - Écriture : une demande fictive créée par le Bureau, puis sa page relue.
   - Refus : le suivi des interventions par le Technicien (403).
   - Sortie : une ligne `ok <rôle>:<étape>` par étape réussie, puis `failed <rôle>:<étape> status=<code>` au premier échec ; des noms d'étapes et des codes seulement. La ligne `RESULT check` est écrite par `fildeau` (revue, R6).

@@ -245,7 +245,7 @@
 
 ## Phase 11: Polish & Cross-Cutting Concerns
 
-- [ ] T041 Données fictives `apps/timesheets/management/commands/seed_demo_hours.py` (research.md R11) : semaine du critère, temps partiel, semaine validée, demande en attente, durée comptée avec dépassement ; tests `tests/timesheets/test_seed.py` (refus sur une base protégée, relance sans doublon)
+- [x] T041 Données fictives `apps/timesheets/management/commands/seed_demo_hours.py` (research.md R11) : semaine du critère, temps partiel, semaine validée, demande en attente, durée comptée avec dépassement ; tests `tests/timesheets/test_seed.py` (refus sur une base protégée, relance sans doublon)
 - [ ] T042 E2E `tests/e2e/test_hours.py`, en polices de la CI :
   - semaine fictive au navigateur (semaine de tous, fiche des heures) ;
   - validation, puis saisie refusée ;

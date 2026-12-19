@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Retirer le document{% endblock %}
+{% block content %}<div class="doc-page">
+  <p><a href="{% url 'documents:detail' document.pk %}">← {{ document.title }}</a></p>
+  <h1 class="page-title i-trash">Retirer « {{ document.title }} » ?</h1>
+  {# Retrait (FR-008) : la ligne et le journal restent, le fichier est effacé ; rien ne se supprime sans cette confirmation. #}
+  <p>Le document n'apparaîtra plus nulle part et son fichier sera effacé. Le journal garde la trace du retrait.</p>
+  <form method="post" class="request-form">
+    {% csrf_token %}
+    <div class="actions">
+      <button type="submit" class="danger">Retirer le document</button>
+      <a class="button secondary" href="{% url 'documents:detail' document.pk %}">Annuler</a>
+    </div>
+  </form>
+</div>{% endblock %}

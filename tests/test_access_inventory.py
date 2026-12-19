@@ -77,7 +77,8 @@ def test_anonymous_visitor_is_sent_to_login(name):
 
 def test_mixed_policy_only_opens_files():
     """« office_or_field » sert seulement à ouvrir une pièce jointe ou la vignette d'une photo
-    (D-147), et une photo ou un document d'un chantier (lot F5) ; le filtre par objet décide."""
+    (D-147), une photo ou un document d'un chantier (lot F5) et le fichier d'un document de la
+    rubrique (lot F8) ; le filtre par objet décide."""
     mixed = {name for name, p in ROUTES if p.callback.access_policy == "office_or_field"}
     assert mixed == {
         "attachments:serve",
@@ -85,6 +86,7 @@ def test_mixed_policy_only_opens_files():
         "worksites:photo",
         "worksites:photo_thumb",
         "worksites:document_file",
+        "documents:file",
     }
 
 

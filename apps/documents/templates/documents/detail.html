@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ document.title }}{% endblock %}
+{% block content %}
+  {# Fiche d'un document en cartes C2 comme la fiche de dépannage (s1-08) : la nature en titre de page comme « Dépannage », le nom dans la grande carte avec l'icône et la visibilité, puis le rattachement, l'ajout, le fichier et l'aperçu ; « Télécharger » toujours ; « Modifier » et « Retirer » au bureau. Une vidéo se lit sur place et se télécharge toujours (R5). #}
+  <div class="page-head doc-head">
+    <a class="back" href="{% url 'documents:list' %}"><span class="visually-hidden">Retour aux documents</span></a>
+    <h1>{{ nature_label }}</h1>
+  </div>
+
+  <section class="job-card doc-card" aria-labelledby="doc-title">
+    <div class="job-title">
+      <span class="icon-box doc-box--{{ document.nature }} {{ icon }}" aria-hidden="true"></span>
+      <h2 id="doc-title">{{ document.title }}</h2>
+      {% if office %}<span class="status status--{{ visibility.1 }}">{{ visibility.0 }}</span>{% endif %}
+    </div>
+  </section>
+
+  <section class="info-card i-pin" aria-labelledby="doc-target">
+    <div class="info-body">
+      <h2 id="doc-target" class="info-label">Rattaché à</h2>
+      <p>{% if target_url %}<a href="{{ target_url }}">{{ target_label }}</a>{% else %}{{ target_label }}{% endif %}</p>
+    </div>
+  </section>
+
+  <section class="info-card i-calendar" aria-labelledby="doc-added">
+    <div class="info-body">
+      <h2 id="doc-added" class="info-label">Ajouté</h2>
+      <p>Le {{ document.uploaded_at|date:"d.m.Y" }} à {{ document.uploaded_at|time:"H:i" }}, par {{ author }}</p>
+    </div>
+  </section>
+
+  <section class="info-card i-file" aria-labelledby="doc-file">
+    <div class="info-body">
+      <h2 id="doc-file" class="info-label">Fichier</h2>
+      <p class="doc-file-name">{{ document.original_name }} · {{ document.size|filesizeformat }}</p>
+    </div>
+  </section>
+
+  <section class="media-card doc-preview" aria-labelledby="doc-preview">
+    <h2 id="doc-preview" class="info-label">Aperçu</h2>
+    {% if document.is_video %}
+      <video class="doc-video" controls preload="metadata" playsinline src="{{ file_url }}"></video>
+      <p class="doc-preview-actions"><a class="button secondary" href="{{ download_url }}">Télécharger la vidéo</a></p>
+    {% elif document.is_image %}
+      <a class="doc-image-link" href="{{ file_url }}"><img class="doc-image" src="{{ file_url }}" alt="{{ document.title }}" loading="lazy" decoding="async"></a>
+      <p class="doc-preview-actions"><a class="button secondary" href="{{ download_url }}">Télécharger</a></p>
+    {% else %}
+      <p class="doc-preview-actions">
+        <a class="button" href="{{ file_url }}" target="_blank" rel="noopener">Ouvrir le PDF<span class="visually-hidden"> (nouvel onglet)</span></a>
+        <a class="button secondary" href="{{ download_url }}">Télécharger</a>
+      </p>
+    {% endif %}
+  </section>
+
+  {% if office %}
+    <div class="actions doc-actions">
+      <a class="button secondary i-edit" href="{% url 'documents:edit' document.pk %}">Modifier</a>
+      <a class="button secondary i-trash" href="{% url 'documents:remove' document.pk %}">Retirer</a>
+    </div>
+  {% endif %}
+{% endblock %}

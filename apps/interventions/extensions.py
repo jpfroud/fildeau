@@ -12,6 +12,9 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
   planning, fiches ; FR-023), une lecture par page.
 - ``detail_boxes`` : encadrés inscrits sur la fiche du bureau ou du technicien (urgence et
   bouton « Envoyer en urgence ») : les gabarits du planning ne nomment aucune route du dessus.
+- ``file_tiles`` : fichiers rangés ailleurs (rubrique « Documents », lot F8) que la personne
+  peut ouvrir, montrés avec ceux de l'intervention : au téléphone dans la carte « Documents /
+  Photos » de s1-08, au bureau sous « Pièces jointes » avec le geste d'ajout (revue, R4).
 - ``suggested_workers`` : intervenants proposés quand le bureau planifie une demande qui n'en a
   aucun (intervenants habituels d'un entretien périodique, spécification 014, research.md R6).
 
@@ -130,6 +133,37 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     return boxes
 
 
+@dataclass(frozen=True)
+class Tile:
+    """Fichier rangé par une app du dessus (titre, nature, adresse, icône), ou geste sur ces
+    fichiers (``is_action`` : « Ajouter un document », au bureau seulement)."""
+
+    title: str
+    nature: str
+    url: str
+    icon: str
+    is_action: bool = False
+
+
+TileMaker = Callable[..., list]
+_tile_makers: list[TileMaker] = []
+
+
+def register_file_tiles(maker: TileMaker) -> TileMaker:
+    if maker not in _tile_makers:
+        _tile_makers.append(maker)
+    return maker
+
+
+def file_tiles(request, intervention, *, for_field: bool = False) -> list[Tile]:
+    """Fichiers rangés ailleurs que la personne peut ouvrir, pour la fiche de l'intervention
+    (bureau, ou technicien avec ``for_field``) ; vide sans app inscrite."""
+    tiles: list[Tile] = []
+    for maker in _tile_makers:
+        tiles.extend(maker(request, intervention, for_field=for_field))
+    return tiles
+
+
 # (intervention) -> comptes proposés ; un lecteur rend tout de suite une liste vide pour une
 # demande qui ne le concerne pas (aucune lecture de plus sur la planification de la V1).
 WorkerReader = Callable[..., list]
@@ -157,13 +191,14 @@ def use(
     listeners: Iterable[PlanningListener] = (),
     readers: Iterable[StateReader] = (),
     makers: Iterable[BoxMaker] = (),
+    tiles: Iterable[TileMaker] = (),
     workers: Iterable[WorkerReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
-    registries = (_planning_listeners, _state_readers, _box_makers, _worker_readers)
+    registries = (_planning_listeners, _state_readers, _box_makers, _tile_makers, _worker_readers)
     saved = [list(registry) for registry in registries]
     for registry, replacement in zip(
-        registries, (listeners, readers, makers, workers), strict=True
+        registries, (listeners, readers, makers, tiles, workers), strict=True
     ):
         registry[:] = list(replacement)
     try:

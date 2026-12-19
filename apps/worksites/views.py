@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.policies import access_policy
 from apps.directory import services as directory
 
-from . import files, services, sheets, states
+from . import boxes, files, services, sheets, states
 from .access import can_act_on_step, field_documents, worksites_visible_to
 from .forms import InvoiceForm, StepForm, WorksiteForm, search_filter
 from .models import Step
@@ -123,6 +123,9 @@ def detail(request, number):
     today = timezone.localdate()
     sheet = sheets.sheet(worksite, request.user, today, field_documents(request.user, worksite))
     context = {"sheet": sheet, "tab": tab, "number": worksite.number}
+    if tab in {"plans", "documents"}:
+        # Lot F8 (D-289) : sous ses plans et documents, ceux de son immeuble (rubrique).
+        context["boxes"] = boxes.boxes(request, worksite)
     if sheet.office is not None:
         context["invoice_form"] = InvoiceForm(
             initial={"invoice_reference": sheet.office.invoice_reference}

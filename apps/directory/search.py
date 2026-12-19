@@ -1,9 +1,17 @@
-"""Recherche dans le répertoire : début des mots, sans accents ni casse, dans le désordre."""
+"""Recherche dans le répertoire : début des mots, sans accents ni casse, dans le désordre.
+
+Ses trois groupes de la recherche globale (lot F8, R6) cherchent avec les mêmes fonctions que
+la page du répertoire, vers laquelle mène « Voir tout » : leur nombre est celui de la page.
+"""
 
 import re
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q, Window
+from django.urls import reverse
+
+from apps.core.search import SHOWN, Group, Hit
 
 from . import normalize
 from .models import Building, Location, Occupancy, Person, Requester
@@ -81,3 +89,80 @@ def current_places(people) -> dict[int, Location]:
     for occupancy in current:
         places.setdefault(occupancy.person_id, occupancy.location)
     return places
+
+
+def first(found, size: int) -> tuple[list, int]:
+    """Les ``size`` premiers et leur nombre total, en une lecture (page et recherche globale)."""
+    rows = list(found.annotate(found_total=Window(Count("pk")))[:size])
+    return rows, rows[0].found_total if rows else 0
+
+
+def _more(text: str) -> str:
+    return f"{reverse('directory:index')}?{urlencode({'q': text})}"
+
+
+class BuildingSearch:
+    title = "Immeubles"
+
+    def search(self, user, text: str) -> Group | None:
+        if not user.allows("office"):
+            return None
+        rows, total = first(buildings(text), SHOWN)
+        if not rows:
+            return None
+        hits = [
+            Hit(
+                str(building),
+                f"Régie : {building.managing_agency}" if building.managing_agency else "",
+                reverse("directory:building", args=[building.pk]),
+                "i-building",
+            )
+            for building in rows
+        ]
+        return Group(self.title, total, hits, _more(text))
+
+
+class RequesterSearch:
+    title = "Demandeurs"
+
+    def search(self, user, text: str) -> Group | None:
+        if not user.allows("office"):
+            return None
+        rows, total = first(requesters(text), SHOWN)
+        if not rows:
+            return None
+        hits = [
+            Hit(
+                requester.name,
+                requester.get_kind_display(),
+                reverse("directory:requester", args=[requester.pk]),
+                "i-users",
+            )
+            for requester in rows
+        ]
+        return Group(self.title, total, hits, _more(text))
+
+
+class PersonSearch:
+    """Deux lectures : les personnes avec leur nombre, puis le logement actuel des dix montrées,
+    qui distingue les homonymes comme sur la page du répertoire."""
+
+    title = "Personnes"
+
+    def search(self, user, text: str) -> Group | None:
+        if not user.allows("office"):
+            return None
+        rows, total = first(persons(text), SHOWN)
+        if not rows:
+            return None
+        places = current_places(rows)
+        hits = [
+            Hit(
+                person.name,
+                str(places[person.pk]) if person.pk in places else "",
+                reverse("directory:person", args=[person.pk]),
+                "i-user",
+            )
+            for person in rows
+        ]
+        return Group(self.title, total, hits, _more(text))

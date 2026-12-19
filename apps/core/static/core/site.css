@@ -4538,6 +4538,11 @@ a.suggestion:focus-visible { outline: 3px solid var(--focus); outline-offset: -3
 .preview-steps li, .rule-steps li { margin: 0.2rem 0; font-variant-numeric: tabular-nums; }
 .rule-requests, .rule-journal { margin: 0; padding-left: 1.2rem; }
 .rule-requests li, .rule-journal li { margin: 0.3rem 0; overflow-wrap: anywhere; }
+/* Un mot long (objet, lieu, demandeur, description) passe à la ligne, jamais de défilement de
+   côté à 320 px (E2E du lot, pire cas des mots longs) : titre de la fiche de l'entretien, et
+   définitions de toutes les fiches (celle de la demande les montrait aussi trop larges). */
+h1.rule-heading { overflow-wrap: anywhere; }
+dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .rule-box .card-head { flex-wrap: wrap; }
 @media (max-width: 48rem) {
   .rule-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }

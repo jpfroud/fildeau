@@ -80,8 +80,10 @@ def status(rule, next_: schedule.Next | None, failed: set[date], today: date) ->
     if next_ is None:
         return FINISHED
     # Le passage de 7 h crée la demande le jour même : un jour de retard ne se voit qu'au
-    # lendemain (FR-014), un échec noté se voit tout de suite (FR-018).
-    if next_.created < today or next_.due in failed:
+    # lendemain (FR-014), un échec noté se voit tout de suite (FR-018). Un entretien enregistré,
+    # repris ou changé de rythme aujourd'hui n'a encore pu être servi par aucun passage, même si
+    # le jour de création de son échéance est passé : le prochain passage la crée (E2E du lot).
+    if max(next_.created, rule.counts_from) < today or next_.due in failed:
         return LATE
     return ACTIVE
 

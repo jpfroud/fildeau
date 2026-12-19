@@ -85,6 +85,23 @@ def test_late_finished_and_fresh_rows(login_client, bureau, today):
     assert page.index(_row(page, done)) > page.index(_row(page, fresh))
 
 
+def test_a_rule_saved_today_is_not_late_before_the_next_pass(
+    login_client, bureau, today, monkeypatch
+):
+    """Enregistré aujourd'hui (01.07), échéance le 15.07 : son jour de création (15.06) est déjà
+    passé, mais aucun passage n'a encore pu la servir ; le prochain la crée. Pas « en retard »
+    ce jour-là ; le lendemain sans demande, si (le passage de 7 h aurait dû la créer)."""
+    from django.utils import timezone
+
+    saved = factories.maintenance_rule(
+        bureau, subject="Enregistré", first_due=D(2027, 7, 15), counts_from=D(2027, 7, 1)
+    )
+    office = login_client(bureau)
+    assert "Actif" in _row(_list(office), saved)
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: D(2027, 7, 2))
+    assert "Demande en retard" in _row(_list(office), saved)
+
+
 def test_an_empty_list_says_so(login_client, bureau, today):
     office = login_client(bureau)
     assert "Aucun entretien. Ajoutez-en un" in _list(office)

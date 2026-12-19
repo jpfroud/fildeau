@@ -313,8 +313,9 @@ def step_add(request, number):
     """Étape datée (FR-005) ; l'équipe par défaut du chantier est proposée."""
     worksite = visible_worksite(request, number)
     if request.method != "POST":
-        team = list(worksite.team.all())
-        form = StepForm(initial={"team": [person.pk for person in team]}, keep=team)
+        # Seuls les membres encore actifs sur le terrain : l'envoi n'accepte qu'eux.
+        team = [p for p in worksite.team.all() if p.is_active and p.is_field_worker]
+        form = StepForm(initial={"team": [person.pk for person in team]})
         return _step_page(request, form, worksite)
     form = StepForm(request.POST)
     if not form.is_valid():

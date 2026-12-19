@@ -111,6 +111,30 @@ def test_step_add_proposes_the_default_team(office, bureau, technicien, technici
     assert set(step.team.all()) == {technicien, technicien_b}
 
 
+def test_step_add_leaves_out_a_member_who_left(office, bureau, technicien, technicien_b):
+    """Un membre de l'équipe par défaut désactivé n'est ni proposé ni coché : l'envoi de la
+    page telle quelle crée l'étape avec les autres."""
+    site = make.worksite(bureau, team=[technicien, technicien_b])
+    technicien_b.is_active = False
+    technicien_b.save(update_fields=["is_active"])
+    form = office.get(reverse("worksites:step_add", args=[site.number])).content.decode()
+    checked = [int(pk) for pk in re.findall(r'value="(\d+)"[^>]*checked', form)]
+    assert checked == [technicien.pk]
+    assert f'value="{technicien_b.pk}"' not in form
+    today = make.today()
+    response = office.post(
+        reverse("worksites:step_add", args=[site.number]),
+        {
+            "label": "Colonnes",
+            "start_date": today.isoformat(),
+            "end_date": today.isoformat(),
+            "team": checked,
+        },
+    )
+    assert response.status_code == 302
+    assert set(Step.objects.get(worksite=site).team.all()) == {technicien}
+
+
 def test_step_dates_in_the_wrong_order_are_refused(office, bureau):
     site = make.worksite(bureau)
     today = make.today()

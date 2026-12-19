@@ -6,7 +6,7 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 
 | Champ | Type | Règles |
 |---|---|---|
-| `name` | texte, 60 au plus | non vide, espaces en trop retirés ; unique sans tenir compte des majuscules (`UniqueConstraint(Lower("name"))`) |
+| `name` | texte, 60 au plus | non vide, espaces en trop retirés ; unique sans tenir compte des majuscules (`UniqueConstraint(Lower("name"))`) ; refuse une somme d'argent (D-290) |
 | `created_at`, `created_by` | moment, compte (`PROTECT`) | à la création |
 
 - Se retire seulement si aucun article ne s'y rattache, archivé compris (clé `PROTECT` des articles, contrôle du service avec message clair).
@@ -17,11 +17,11 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 | Champ | Type | Règles |
 |---|---|---|
 | `family` | clé vers `Family` (`PROTECT`) | obligatoire |
-| `name` | texte, 120 au plus | non vide, espaces en trop retirés ; unique dans sa famille sans tenir compte des majuscules (`UniqueConstraint("family", Lower("name"))`) |
-| `unit` | texte, 20 au plus | non vide (« pce », « m », « kg »…) |
+| `name` | texte, 120 au plus | non vide, espaces en trop retirés ; unique dans sa famille sans tenir compte des majuscules (`UniqueConstraint("family", Lower("name"))`) ; refuse une somme d'argent (D-290) |
+| `unit` | texte, 20 au plus | non vide (« pce », « m », « kg »… proposés) ; refuse une somme d'argent (D-290) |
 | `quantity` | décimal signé | stock actuel ; seulement changé avec un mouvement, sous le verrou de la ligne ; contrainte de bornes |
 | `threshold` | décimal ≥ 0, à vide permis | seuil d'alerte ; vide : alerte seulement au passage en négatif |
-| `location` | texte, 100 au plus, vide permis | emplacement dans le dépôt |
+| `location` | texte, 100 au plus, vide permis | emplacement dans le dépôt ; refuse une somme d'argent (D-290) |
 | `version` | entier ≥ 1 | +1 à chaque modification, archivage ou réactivation, jamais à un mouvement (écran de modification périmé, R2, revue R3) ; l'inventaire garde le dernier mouvement vu et l'unité, la prise et l'entrée l'unité vue |
 | `archived_at`, `archived_by` | moment, compte, à vide permis | les deux remplis ou les deux vides (contrainte) |
 | `created_at`, `created_by` | moment, compte (`PROTECT`) | |
@@ -79,4 +79,4 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 ## Transitions
 
 - Article : actif ⇄ archivé (archiver, réactiver) ; jamais supprimé.
-- Prise : enregistrée → annulée (par son auteur le jour même, ou par le retrait de sa ligne par son auteur sur l'écran « Matériel », règles de la V1, sans limite de jour) ; une seule fois.
+- Prise : enregistrée → annulée (par son auteur le jour même, ou par le retrait de sa ligne par son auteur sur l'écran « Matériel », règles de la V1, sans limite de jour) ; une seule fois. Une prise peut aussi rester « Prise » avec sa ligne retirée (ligne corrigée ou retirée par le bureau, retirée par la version d'avant pendant un retour arrière ou la mise en ligne, unité de l'article changée depuis la prise, remise qui ferait sortir le stock des bornes) : elle ne s'annule plus (FR-017).

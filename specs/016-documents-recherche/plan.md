@@ -104,6 +104,8 @@ En-tête : le champ de la maquette (« Rechercher (intervention, chantier, docum
 
 `library.provider().office(user, today)` : avec `documents`, la troisième tuile devient « Documents récents » (nombre de documents rangés des sept derniers jours, vers la vue « Documents » filtrée) et le bloc du bas montre les trois derniers documents rangés (icône PDF, photo, plan ou vidéo ; nom ; « Ajouté aujourd'hui – 10:14 », « Ajouté hier – 16:32 » ou la date ; « Voir tout ») ; sans fournisseur, le tableau de bord garde son état de F5. Menu du bureau : « Documents » (icône dossier) après « Employés » ; pastille neutre « n à planifier » sur « Planning » (`nav_to_plan`, déjà calculé paresseusement pour le bureau) ; nombre sur le bouton « À planifier » des vues du planning. Menu du terrain : « Documents » après « Chantiers ». « Accès rapide » : tuile « Documents » pour tous (D-284).
 
+Relevé de convergence (19.12.2026, T049, SC-005) : sur 1280 × 720, avec les données fictives du kit, la page du tableau de bord mesure 886 px. Le bloc « Documents récents » tient dans les 215 px de la rangée du bas (environ 202 px ; contrôlé par l'E2E) ; le dépassement vient des blocs des chantiers (F5) : « Échéances chantiers » (cinq rangées, 253 px) porte la colonne de droite à 403 px au lieu des 240 px du planning, et « Chantiers en cours » (trois rangées avec photo, liste de 207 px) porte la rangée du bas à 268 px. Hors du périmètre de F8 : signalé comme suite à donner (D-138).
+
 ### Écrans (maquettes s1-13, s1-16, C2)
 
 - Liste : en tête, onglets de vue (« Documents », « Tous les fichiers »), champ de recherche à loupe et « Ajouter un document » (bureau) comme s1-16 ; filtres (nature, rattachement, période) en listes déroulantes compactes ; rangées de s1-16 : tuile d'icône à la place de la photo, titre, ligne secondaire (rattachement · auteur · date), pastille de visibilité (bureau), chevron ; pages « Précédent / Suivant ».
@@ -432,6 +434,33 @@ Dispositions : 1 accepté (R6, D7, A).
 4. [INFORMATIONAL] (confidence: 6/10) `specs/016-documents-recherche/plan.md:77` (74859e6) — liste réunie : une lecture de la page, quatre comptages, une lecture par sorte présente pour les objets liés → nombre fixe par page, test, sans question.
 
 Dispositions : 1, 3, 4 exigences de test ; 2 gardé (V1).
+
+#### Mesures (T042, 19.12.2026, en local)
+
+**SC-001.** Base locale jetable remplie par `seed_volume` (dix ans fictifs, research.md R9 : 25 000 interventions, 75 000 pièces jointes, 3 000 immeubles, 9 000 lieux, 12 000 personnes, 600 demandeurs, 500 chantiers, 2 000 documents et 10 000 photos de chantier, 5 000 documents ; 14 s), puis `measure_search` (50 recherches types après une requête de chauffe ; liste réunie, cinq lectures par cas) ; machine de développement, conteneurs locaux.
+
+| Mesure | Avant le tri rapide | Après (commit ebcb4b5) |
+|---|---|---|
+| Recherche globale, 95e centile | 4 222 ms | 590 ms |
+| Recherche globale, médiane | environ 3 100 ms | 413 ms (au plus 662 ms) |
+| Objet cherché dans son groupe | 50 sur 50 | 50 sur 50 |
+| Liste « Documents », sans texte (pages 1 et 10) | 75 ms | 68 et 60 ms |
+| Liste « Documents », avec texte | 670 ms | 140 et 149 ms |
+| Liste « Tous les fichiers », sans texte | 100 à 130 ms | 131 et 138 ms |
+| Liste « Tous les fichiers », avec texte | 1 900 ms | 366 et 355 ms |
+
+Cause du premier relevé (EXPLAIN ANALYZE) : TRANSLATE, qui retire les accents avec une table d'environ 320 lettres relue pour chaque caractère de chaque ligne (2,4 s sur les 25 000 interventions ; les jointures, 64 ms). Correction dans `apps/core/search.py` (`matching`) : un tri rapide d'abord, sur le texte avec les seuls remplacements de plusieurs lettres (« œ », « ß »…), chaque lettre tapée cherchée avec toutes celles que le pliage ramène à elle ; la règle exacte (début de mot, sans accents) ne s'applique qu'aux lignes qui restent. Mêmes résultats : `tests/core/test_search.py::test_the_quick_sort_keeps_everything_the_exact_rule_finds` compare les deux règles sur toutes les lettres de la table, les accents posés à part et les ligatures. SC-001 tenu.
+
+**SC-003.** Instance fictive du kit : vidéo MP4 de 50 Mo produite en local, jamais dans Git (la vidéo d'essai d'une seconde des tests, en VP9, complétée par 50 Mo de remplissage) ; téléphone émulé (390 px) ; réseau ralenti aux valeurs des préréglages « Slow 4G » (1,44 Mbit/s, 563 ms de latence) et « Fast 4G » (8,1 Mbit/s, 165 ms) des outils de Chromium ; cache coupé ; trois mesures par cas, écart de 0,01 s au plus.
+
+| Cas | Slow 4G | Fast 4G |
+|---|---|---|
+| Lecture touchée dès que la page s'affiche : début de l'ouverture → première image | 2,09 s | 0,57 s |
+| Même cas, description séparée des images par 50 Mo (le lecteur saute par une plage) | 2,82 s | 0,77 s |
+| Lecture touchée une fois la page chargée → première image | 0,01 s | 0,01 s |
+| Octets de la vidéo lus avant la première image | 33 à 64 Ko | 38 à 65 Ko |
+
+Moins de 5 s dans chaque cas, sans téléchargement complet : SC-003 tenu. Limites : le Chromium des tests ne lit ni H.264 ni HEVC (d'où la vidéo d'essai en VP9) ; le décodage d'un vrai téléphone n'est pas mesuré ; un MP4 dont la description est en fin de fichier demande lui aussi un saut par une plage (non mesuré).
 
 ### Outside voice
 

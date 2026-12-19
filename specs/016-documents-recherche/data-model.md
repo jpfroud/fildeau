@@ -43,6 +43,7 @@ Colonnes communes des quatre requêtes réunies, construites par une seule fonct
 | `title` | libellé ou nom | nom (le libellé d'une pièce jointe de la V1 est l'étiquette de la photo, pas un titre) | libellé ou nom | nom |
 | `number` (adresse de la rangée sans lecture de plus) | — | numéro de l'intervention | numéro du chantier | numéro du chantier |
 | `nature` | selon le type et `is_plan` | `bon`, `photo` ou `document` (selon `kind`) | `plan` ou `document` (selon `kind`) | `photo` |
+| `type` (type du fichier, pour l'icône du bloc « Documents récents » : PDF, vidéo ou image) | `content_type` | `content_type` | `content_type` | `image/*` |
 | `at` | `uploaded_at` | `uploaded_at` | `uploaded_at` | `uploaded_at` |
 | `author_id` | `uploaded_by` | `uploaded_by` | `uploaded_by` | `uploaded_by` |
 | `intervention_id` | rattachement | intervention | — | — |

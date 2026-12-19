@@ -361,6 +361,9 @@ def _removal(request, intervention, remove, message):
         return _back(request, intervention, closed=True)
     except fieldwork.CoveredLineError as error:
         messages.error(request, error.message)
+    except ValidationError as error:
+        # Semaine validée (lot F6, FR-014) : le refus et son message, jamais une erreur 500.
+        messages.error(request, " ".join(error.messages))
     else:
         if removed:
             messages.success(request, message)

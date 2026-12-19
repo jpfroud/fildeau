@@ -6,11 +6,13 @@ ni ne s'y retire, au terrain comme au bureau, tant que la Direction ne la rouvre
 jours fériés, horaires et jours de travail ne touchent pas le relevé : l'écart s'affiche.
 """
 
+import html
 import uuid
 from datetime import time, timedelta
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
 
 from apps.core.models import AuditEntry, WorkingDay
 from apps.interventions import corrections, fieldwork
@@ -115,6 +117,22 @@ def test_every_hours_path_is_refused_in_a_validated_week(job, direction, bureau,
     assert not TimeEntry.objects.filter(removed_at__isnull=False).exists()
     # La semaine suivante, ouverte, reste modifiable.
     assert _office_correct(job, bureau, elsewhere, NEXT_MONDAY, **EVENING) is not None
+
+
+def test_retirer_on_the_phone_in_a_validated_week_shows_the_refusal(
+    login_client, job, direction, worker
+):
+    """« Retirer » une heure d'une semaine validée, au téléphone, sur une intervention encore
+    ouverte : le refus et son message, jamais une erreur du serveur (revue GStack du lot F6)."""
+    kept = hours_entry(job, worker, TUESDAY, time(10, 0), time(11, 30))
+    (outcome,) = _validate([worker], direction)
+    assert outcome.validated
+    field = login_client(worker)
+    response = field.post(reverse("field:hours_remove", args=[job.number, kept.pk]))
+    assert response.status_code == 302
+    page = html.unescape(field.get(response.url).content.decode())
+    assert guard.locked_message(worker, WEEK, actor=worker) in page
+    assert TimeEntry.objects.get(pk=kept.pk).removed_at is None
 
 
 def test_the_same_writes_pass_after_reopening(job, direction, bureau, worker):

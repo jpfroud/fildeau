@@ -16,8 +16,11 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts.forms import ProvisionalPasswordForm
 from apps.accounts.models import Company, User
+from apps.core import sections
 from apps.core.policies import access_policy
 from apps.core.search import MAX_LENGTH, full_text, matching, words
+from apps.interventions import planning
+from apps.worksites.access import worksites_visible_to
 
 from . import labels, services
 from .forms import SubcontractorCreateForm, SubcontractorForm
@@ -33,8 +36,23 @@ MAX_ID_DIGITS = 18
 @access_policy("subcontractor")
 @require_http_methods(["GET"])
 def home(request):
-    """Accueil du sous-traitant (s1-07) ; ses chantiers arrivent avec la tranche 7 (T046)."""
-    return render(request, "subcontractors/home.html")
+    """Accueil du sous-traitant (s1-07, R9, FR-016) : ses chiffres, « Aujourd'hui » ou « À
+    venir » avec ses étapes comme l'accueil d'un technicien de la même équipe, ses étapes en
+    retard, puis « Accès rapide » (« Chantiers », « Groupes de discussion »). Aucune lecture
+    des interventions ; la même page à tout écran."""
+    user = request.user
+    day = planning.today()
+    lists = planning.site_lists(user, today=day)
+    empty = not (lists.sites_today or lists.coming or lists.sites_late)
+    context = {
+        "today": day,
+        "lists": lists,
+        "view": "a-venir" if request.GET.get("vue") == "a-venir" else "aujourdhui",
+        # Aucun chantier du tout (pas seulement rien dans les jours qui viennent).
+        "no_site": empty and not worksites_visible_to(user).exists(),
+        "quick_links": sections.quick_links(user),
+    }
+    return render(request, "subcontractors/home.html", context)
 
 
 def _number(value) -> int | None:

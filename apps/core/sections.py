@@ -206,7 +206,7 @@ QUICK = (
     Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),
     # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
-    Quick("documents:list", "Documents", "i-folder", "authenticated"),
+    Quick("documents:list", "Documents", "i-folder", "authenticated", unless="subcontractor"),
     # Lot F9 (spec 017) : la liste du bureau ; « J'ai pris au dépôt » pour le terrain seul.
     Quick("stock:index", "Dépôt", "i-box", "office"),
     Quick("stock:take", "Dépôt", "i-box", "field", unless="office"),

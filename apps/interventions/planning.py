@@ -602,6 +602,16 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
     return lists
 
 
+def site_lists(worker, *, today: date | None = None) -> WorkerLists:
+    """Les seules étapes de chantier de « Mon planning » (accueil du sous-traitant, lot F11,
+    R9) : mêmes jours et même répartition que pour un technicien de la même équipe, sans
+    aucune lecture des interventions."""
+    day = today or _current_day()
+    lists = WorkerLists(today=[], upcoming=[], late=[])
+    _with_sites(lists, sites.provider().field(worker, day), day)
+    return lists
+
+
 def _with_sites(lists: WorkerLists, found: sites.FieldSites, day: date) -> None:
     """Ses étapes : celles qui occupent aujourd'hui, les suivantes par leur prochain jour
     occupé (D-271), et celles en retard (D-272). Horaires et jours fermés ne sont lus que s'il

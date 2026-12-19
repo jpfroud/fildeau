@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.core.models import WorkingDay
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment
-from apps.timesheets import weeks
+from apps.timesheets import corrections, weeks
 from apps.timesheets.models import CorrectionRequest, WeekValidation
 from tests import factories
 
@@ -169,6 +169,56 @@ def test_a_pending_request_shows_next_to_the_button(clock, login_client, directi
         '<a href="/heures/demandes/">1 demande de correction en attente'
         '<span class="visually-hidden"> de Tom Terrain</span></a>'
     ) in week_page
+
+
+def test_the_person_page_lists_her_requests_pending_first(
+    clock, login_client, bureau, direction, worker, worker_b
+):
+    """FR-011 : la fiche des heures montre ses demandes de correction, en attente d'abord ;
+    « Répondre » pour la Direction et pour une demande en attente seulement, jamais « Retirer » ;
+    celles d'une autre personne n'y sont pas."""
+    answered = corrections.create(worker, day=WEEK, message="Heure fictive oubliée lundi.")
+    corrections.answer(answered.pk, actor=direction, text="Corrigée fictivement.")
+    pending = corrections.create(
+        worker, day=WEEK + timedelta(days=1), message="Oubli fictif du mardi."
+    )
+    corrections.create(worker_b, day=WEEK, message="Demande fictive d'un collègue.")
+    answer_url = f"/heures/demandes/{pending.pk}/repondre/"
+
+    office = _page(login_client(bureau).get(_person_url(worker)))
+    assert "Demandes de correction" in office
+    assert office.index("Oubli fictif du mardi.") < office.index("Heure fictive oubliée lundi.")
+    assert "Corrigée fictivement." in office
+    assert "Demande fictive d'un collègue." not in office
+    assert answer_url not in office
+    assert "Confirmer le retrait" not in office
+
+    boss = _page(login_client(direction).get(_person_url(worker)))
+    assert answer_url in boss
+    assert f"/heures/demandes/{answered.pk}/repondre/" not in boss
+    assert "Confirmer le retrait" not in boss
+
+
+def test_a_person_without_requests_says_so(clock, login_client, bureau, worker):
+    page = _page(login_client(bureau).get(_person_url(worker)))
+    assert "Aucune demande de correction." in page
+
+
+def test_the_person_page_reads_a_fixed_number_of_queries(clock, login_client, direction, worker):
+    client = login_client(direction)
+    corrections.create(worker, day=WEEK, message="Première demande fictive.")
+    client.get(_person_url(worker))
+
+    def count() -> int:
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(_person_url(worker)).status_code == 200
+        return len(queries)
+
+    few = count()
+    for offset in range(1, 4):
+        corrections.create(worker, day=WEEK + timedelta(days=offset), message=f"Demande {offset}.")
+    fictitious_week(worker, direction)
+    assert count() == few
 
 
 def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(

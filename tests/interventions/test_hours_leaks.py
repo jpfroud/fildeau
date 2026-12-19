@@ -8,13 +8,16 @@ répondent 403. Les heures saisies de ses collègues sur l'intervention restent 
 
 import html
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.interventions import fieldwork
+from apps.interventions import fieldwork, planning
 from apps.interventions.models import Intervention, TimeEntry
+from apps.timesheets import days, rules
+from apps.timesheets.models import WeekValidation
 from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
@@ -65,6 +68,8 @@ def _field_pages(job):
         reverse("field:visit", args=[number]),
         reverse("notifications:list"),
         reverse("timesheets:mine"),
+        reverse("timesheets:my_overtime_add"),
+        reverse("timesheets:my_request_new"),
     ]
 
 
@@ -74,6 +79,45 @@ def test_no_field_page_shows_what_is_reserved_to_the_office(field, job):
         assert response.status_code == 200, url
         page = html.unescape(response.content.decode())
         pages.assert_absent(page, RESERVED, url, ignore_case=True)
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("timesheets:my_overtime_add", {"duration": "abc"}),
+        ("timesheets:my_request_new", {"message": ""}),
+    ],
+)
+def test_a_refused_field_form_shows_nothing_reserved(field, job, today, name, data):
+    """Un envoi refusé rend le formulaire avec son message (200), sans rien de réservé."""
+    url = reverse(name)
+    response = field.post(url, {"day": today.isoformat(), **data})
+    assert response.status_code == 200
+    page = html.unescape(response.content.decode())
+    assert 'role="alert"' in page
+    pages.assert_absent(page, RESERVED, url, ignore_case=True)
+
+
+def test_a_validated_week_read_from_its_record_shows_nothing_reserved(
+    field, job, technicien, direction, today
+):
+    """« Mes heures » d'une semaine validée se lit dans son relevé : rien de réservé non plus."""
+    monday = planning.monday_of(today)
+    now = timezone.now()
+    live = days.read([technicien], monday, monday + timedelta(days=6), now=now)
+    WeekValidation.objects.create(
+        worker=technicien,
+        monday=monday,
+        validated_by=direction,
+        validated_at=now,
+        snapshot=rules.snapshot(
+            live.week(technicien.pk, monday), hours_set=True, holidays_known=True
+        ),
+    )
+    url = reverse("timesheets:mine") + f"?semaine={monday:%Y-%m-%d}"
+    page = html.unescape(field.get(url).content.decode())
+    assert "Validée le" in page
+    pages.assert_absent(page, RESERVED, url, ignore_case=True)
 
 
 def test_the_colleagues_entered_hours_stay_visible(field, job):

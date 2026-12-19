@@ -91,6 +91,11 @@ def test_the_office_sheet_shows_billable_hours_and_the_overrun(login_client, bur
     assert re.search(r"<dt>Durée comptée</dt><dd>2 h 30</dd>", page)
     assert re.search(r"<dt>Heures facturables</dt><dd>2 h 30</dd>", page)
     assert re.search(r'<dt>Dépassement</dt><dd class="ts-overrun">45 min</dd>', page)
+    # Au téléphone, le tableau des heures défile : sa zone se prend au clavier (axe-core).
+    assert (
+        '<div class="table-wrap" tabindex="0" role="region" '
+        'aria-label="Heures saisies, défilement horizontal">'
+    ) in page
 
 
 def test_to_invoice_shows_billable_hours_overrun_and_a_dash(login_client, bureau, technicien, done):

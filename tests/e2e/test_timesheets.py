@@ -7,6 +7,9 @@
 - Le chronomètre commun à deux : « Démarrée par … », puis « Terminer » pour les deux.
 - La validation : la Direction valide la semaine passée, la saisie y est refusée, puis elle la
   rouvre, au journal de la semaine.
+- Les autres écrans du lot (réponse de la Direction, heures supplémentaires notées par le bureau,
+  carte « Heures – <mois> », jours de travail, durée comptée et dépassement) au téléphone et au
+  bureau.
 - Chaque écran passe axe-core ; au clavier, la semaine de tous mène à une fiche et « Mes heures »
   au formulaire (FR-037) ; aucun défilement horizontal à 320 px avec le pire cas fixe.
 
@@ -460,3 +463,106 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         )
         expect(boss.get_by_role("button", name="Valider la semaine", exact=True)).to_be_visible()
         _checked(boss)
+
+
+def _screen(page: Page) -> None:
+    """L'écran affiché au téléphone (390 × 844), puis au bureau (1280 × 800) : axe-core et aucun
+    défilement horizontal ; à 320 px, aucun défilement horizontal non plus (SC-006, FR-037)."""
+    for size in (PHONE, DESKTOP):
+        page.set_viewport_size(size)
+        page.reload()
+        expect(page.locator("main")).to_be_visible()
+        _checked(page)
+    _narrow(page)
+    page.set_viewport_size(DESKTOP)
+    page.reload()
+
+
+def test_the_other_hours_screens_at_both_sizes(new_context):
+    """SC-006 sur les écrans du lot que les parcours d'avant ne montrent pas : la réponse de la
+    Direction, lue ensuite dans « Mes heures » ; les heures supplémentaires notées par le bureau ;
+    la fiche d'un employé avec sa carte « Heures – <mois> » et ses jours de travail ; la durée
+    comptée, les heures facturables et le dépassement d'une intervention. Le collègue fait la
+    demande : celle de l'intervenant est retirée plus haut, et une seule attend par jour."""
+    today = _today()
+    question = f"{WIDE} {_token()}"
+    colleague = new_context(viewport=DESKTOP).new_page()
+    _login(colleague, "technicien2.demo")
+    colleague.goto(f"{BASE_URL}/profil/heures/correction/")
+    colleague.get_by_label(_label("Jour")).fill(today.isoformat())
+    colleague.get_by_label(_label("Ce qu'il faut corriger")).fill(question)
+    colleague.get_by_role("button", name="Envoyer la demande").click()
+    _message(colleague, f"Demande de correction du {today:%d.%m.%Y} envoyée à la Direction.")
+
+    # La Direction répond depuis la liste des demandes.
+    boss = new_context(viewport=DESKTOP).new_page()
+    _login(boss, "direction.demo")
+    boss.goto(f"{BASE_URL}/heures/demandes/")
+    expect(boss.locator(".ts-request-list")).to_contain_text(question)
+    _screen(boss)
+    asked = boss.locator(".ts-request", has_text=question)
+    asked.get_by_role("link", name=re.compile("^Répondre")).click()
+    expect(boss.get_by_role("heading", name=f"Répondre à {COLLEAGUE}")).to_be_visible()
+    _screen(boss)
+    answer = f"{WIDE} {_token()}"
+    boss.get_by_label(_label("Réponse")).fill(answer)
+    boss.get_by_role("button", name="Envoyer la réponse").click()
+    _message(boss, f"Réponse envoyée à {COLLEAGUE}.")
+
+    # Le collègue lit la réponse dans « Mes heures », au bureau comme au téléphone.
+    colleague.goto(f"{BASE_URL}/profil/heures/")
+    expect(colleague.locator(".ts-requests")).to_contain_text(answer)
+    _screen(colleague)
+    _no_office_word(colleague)
+
+    # Le bureau note des heures supplémentaires pour l'intervenant, puis les retire.
+    pk = _person_pk(boss, TECHNICIAN)
+    boss.goto(f"{BASE_URL}/heures/{pk}/?semaine={_monday(today).isoformat()}")
+    boss.locator(".ts-overtime").get_by_role("link", name=re.compile("^Noter")).click()
+    expect(
+        boss.get_by_role("heading", name=f"Heures supplémentaires de {TECHNICIAN}")
+    ).to_be_visible()
+    _screen(boss)
+    note = f"{WIDE} {_token()}"
+    boss.get_by_label(_label("Jour")).fill(today.isoformat())
+    boss.get_by_label(_label("Durée")).fill("0:15")
+    boss.get_by_label(_label("Remarque")).fill(note)
+    boss.get_by_role("button", name="Noter les heures").click()
+    _message(boss, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
+    expect(boss.locator(".ts-overtime-list > li", has_text=note)).to_be_visible()
+    expect(boss.get_by_role("heading", name="Demandes de correction")).to_be_visible()
+    _screen(boss)
+    entry = boss.locator(".ts-overtime-list > li", has_text=note)
+    entry.locator("summary").click()
+    entry.get_by_role("button", name=re.compile("^Confirmer le retrait")).click()
+    _message(boss, "Heures supplémentaires retirées.")
+
+    # Sa fiche d'employé : la carte « Heures – <mois> » (s1-14), puis ses jours de travail.
+    boss.goto(f"{BASE_URL}/employes/{pk}/")
+    expect(boss.get_by_role("heading", name=re.compile("^Heures – "))).to_be_visible()
+    _screen(boss)
+    boss.get_by_role("link", name="Jours de travail", exact=True).click()
+    expect(boss.get_by_role("heading", name="Jours de travail", exact=True)).to_be_visible()
+    _screen(boss)
+
+    # Une intervention de l'intervenant : durée comptée, heures facturables et dépassement.
+    number = _new_request(boss, _token())
+    _plan(boss, number, slot="Matin", check=[TECHNICIAN], day=today.isoformat())
+    boss.goto(f"{BASE_URL}/interventions/{number}/")
+    boss.get_by_role("link", name="Corriger les heures et la durée comptée", exact=True).click()
+    expect(boss.get_by_role("heading", name="Corriger les heures", exact=True)).to_be_visible()
+    boss.get_by_role("textbox", name=_label("Durée comptée")).fill("0:30")
+    boss.get_by_role("button", name="Enregistrer la durée comptée").click()
+    _message(boss, "Durée comptée enregistrée : 30 min.")
+    boss.get_by_label(TECHNICIAN, exact=True).check()
+    boss.get_by_label(_label("Jour")).fill(today.isoformat())
+    boss.get_by_label(_label("Ou une durée")).fill("0:45")
+    boss.get_by_role("button", name="Ajouter les heures").click()
+    _message(boss, "Heures ajoutées.")
+    _screen(boss)
+    boss.goto(f"{BASE_URL}/interventions/{number}/")
+    billable = boss.locator("dl.ts-billable")
+    expect(billable.locator("div", has_text="Durée comptée")).to_contain_text("30 min")
+    expect(billable.locator("div", has_text="Heures facturables")).to_contain_text("30 min")
+    expect(billable.locator("div", has_text="Dépassement")).to_contain_text("15 min")
+    _screen(boss)

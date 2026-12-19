@@ -168,8 +168,20 @@ def person(request, pk):
                 remove_url=lambda entry: reverse("timesheets:overtime_remove", args=[entry.pk]),
             ),
             "overtime_add": reverse("timesheets:overtime_add", args=[person.pk]),
+            # Ses demandes de correction (US5, FR-011) : en attente d'abord ; « Répondre » pour
+            # la Direction ; le retrait reste à la personne.
+            "requests": _person_requests(person, direction=request.user.allows("direction")),
         },
     )
+
+
+# Demandes montrées sur la fiche des heures : les dernières, la liste complète est à part.
+PERSON_REQUESTS = 10
+
+
+def _person_requests(person, *, direction: bool) -> list:
+    found = _pending_first(CorrectionRequest.objects.filter(worker=person))
+    return _request_rows(found[:PERSON_REQUESTS], direction=direction)
 
 
 def _report(request, outcomes) -> None:
@@ -314,13 +326,10 @@ def _request_week_url(item) -> str:
     return _week_url("timesheets:person", planning.monday_of(item.day), item.worker_id)
 
 
-@access_policy("office")
-@require_GET
-def requests(request):
-    """Les demandes de correction : en attente d'abord, puis traitées et retirées (50 par
-    page). Le Bureau les lit ; seule la Direction y répond."""
-    found = (
-        CorrectionRequest.objects.select_related("worker", "answered_by")
+def _pending_first(found):
+    """En attente d'abord, puis les plus récentes, traitées ou retirées."""
+    return (
+        found.select_related("worker", "answered_by")
         .annotate(
             waiting=Case(
                 When(status=RequestStatus.PENDING, then=Value(0)),
@@ -330,16 +339,28 @@ def requests(request):
         )
         .order_by("waiting", "-created_at", "-pk")
     )
-    page = Paginator(found, REQUESTS_PER_PAGE).get_page(request.GET.get("page"))
-    direction = request.user.allows("direction")
-    rows = [
+
+
+def _request_rows(items, *, direction: bool) -> list:
+    """Rangées du bureau : « Voir la semaine », et « Répondre » pour la Direction."""
+    return [
         pages.request_row(
             item,
             week_url=_request_week_url(item),
             answer_url=reverse("timesheets:request_answer", args=[item.pk]) if direction else "",
         )
-        for item in page
+        for item in items
     ]
+
+
+@access_policy("office")
+@require_GET
+def requests(request):
+    """Les demandes de correction : en attente d'abord, puis traitées et retirées (50 par
+    page). Le Bureau les lit ; seule la Direction y répond."""
+    found = _pending_first(CorrectionRequest.objects.all())
+    page = Paginator(found, REQUESTS_PER_PAGE).get_page(request.GET.get("page"))
+    rows = _request_rows(page, direction=request.user.allows("direction"))
     context = {
         "page": page,
         "rows": rows,

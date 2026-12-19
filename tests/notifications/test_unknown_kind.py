@@ -23,7 +23,7 @@ from tests.notifications import crypto
 
 pytestmark = pytest.mark.django_db
 
-LATER_KIND = "worksite_late"
+LATER_KIND = "later_version_kind"  # aucun type réel ne prendra ce nom
 LATER_TEXT = "Chantier n° C-2026-001 : étape 2 en retard"
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/appareil-fictif"
 

@@ -60,14 +60,6 @@ def _create_fictitious_data(historical_apps, media_root: Path) -> None:
         audit_model.objects.create(at=timezone.now(), actor=user, action="test.fictif")
         users.append(user)
     _create_fictitious_l1_data(historical_apps, media_root, actor=users[1], worker=users[2])
-    # Une notification lue (F2) : la migration du lot F5 (notifications 0002) change sa table.
-    if (notification_model := _model(historical_apps, "notifications", "Notification")) is not None:
-        notification_model.objects.create(
-            recipient=users[2],
-            kind="assigned",
-            text="Notification fictive.",
-            read_at=timezone.now(),
-        )
 
 
 def _appointment(historical_apps) -> dict:
@@ -151,6 +143,13 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
         )
     if (settings_model := _model(historical_apps, "core", "SiteSettings")) is not None:
         settings_model.objects.create(pk=1, company_name="Entreprise Fictive")
+    if (notification_model := _model(historical_apps, "notifications", "Notification")) is not None:
+        # Une notification d'avant les groupes de discussion (spec 012, T023) et les chantiers
+        # (spec 011) : gardée telle quelle par les migrations qui ajoutent le groupe et le nombre
+        # de messages (notifications 0002), puis le chantier (0003).
+        notification_model.objects.create(
+            recipient=worker, kind="assigned", intervention=intervention, text="Affectation"
+        )
 
 
 def _create_fictitious_l3_data(historical_apps, media_root: Path, intervention, *, worker) -> None:
@@ -236,9 +235,16 @@ def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
         before = manifest(media_root=tmp_path)
         assert before["tables"]["accounts_user"] == 3
 
-        MigrationExecutor(connection).migrate(head)
+        executor = MigrationExecutor(connection)
+        executor.migrate(head)
 
         assert compare(before, manifest(media_root=tmp_path)) == []
+        notifications = executor.loader.project_state(head).apps.get_model(
+            "notifications", "Notification"
+        )
+        assert list(
+            notifications.objects.values_list("kind", "count", "chat_group", "worksite")
+        ) == [("assigned", 1, None, None)]
     finally:
         MigrationExecutor(connection).migrate(head)
 

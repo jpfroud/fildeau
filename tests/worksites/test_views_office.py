@@ -261,7 +261,10 @@ def test_technician_posts_to_office_forms_change_nothing(login_client, bureau, t
 def test_office_rows_show_the_client(office, bureau):
     make.worksite(bureau, name="Villa Client")
     page = office.get(reverse("worksites:list")).content.decode()
-    client = '<span class="ws-row-dot" aria-hidden="true">·</span><span class="visually-hidden">Client :</span>'
+    client = (
+        '<span class="ws-row-dot" aria-hidden="true">·</span>'
+        '<span class="visually-hidden">Client :</span>'
+    )
     assert f'<span class="ws-row-client">{client} {make.CLIENT}</span>' in page
 
 

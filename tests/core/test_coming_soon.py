@@ -39,13 +39,13 @@ def test_technician_is_refused_the_office_pages(login_client, technicien, slug):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("slug", sorted(FOR_EVERYONE))
-def test_technician_sees_the_pages_for_everyone_without_billing(login_client, technicien, slug):
-    response = login_client(technicien).get(reverse(f"soon:{slug}"))
-    assert response.status_code == 200
-    page = response.content.decode()
-    for word in ("facturer", "Facturation", "Prix", "CHF"):
-        assert word not in page, word
+def test_technician_screens_lead_to_no_coming_soon_page(login_client, technicien):
+    """Chantiers (lot F5) et groupes de discussion (lot F10) ont leur page : plus aucune rubrique
+    « Bientôt » n'est ouverte au terrain, ni montrée dans son menu ou son accueil."""
+    assert not FOR_EVERYONE
+    page = login_client(technicien).get(reverse("home")).content.decode()
+    for slug in SOON:
+        assert f'href="{reverse(f"soon:{slug}")}"' not in page, slug
 
 
 @pytest.mark.django_db

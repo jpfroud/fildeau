@@ -10,7 +10,6 @@ from . import views
 app_name = "soon"
 
 urlpatterns = [
-    path("discussions/", views.coming_soon, {"slug": "discussions"}, name="discussions"),
     path("heures/", views.coming_soon_office, {"slug": "heures"}, name="heures"),
     path(
         "geolocalisation/",

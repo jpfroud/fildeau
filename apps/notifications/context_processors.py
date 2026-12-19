@@ -1,12 +1,17 @@
-"""Pastille de la cloche (FR-002) : nombre de notifications non lues de la personne connectée.
+"""Pastille de la cloche (FR-002) : nombre de notifications non lues de la personne connectée ;
+avec elle, la pastille rouge du menu « Groupes de discussion » et de sa tuile (spec 012,
+FR-018) : les deux nombres viennent d'une seule lecture de la base (D-042).
 
-Objet paresseux : compté seulement si la page affiche la cloche (une page sans en-tête ne
-lance aucune requête) ; jamais pour un visiteur non connecté.
+Objets paresseux : comptés seulement si la page affiche la cloche ou le menu (une page sans
+en-tête ne lance aucune requête) ; jamais pour un visiteur non connecté.
 """
 
 from dataclasses import dataclass
+from functools import cache
 
 from django.utils.functional import SimpleLazyObject
+
+from apps.chat.access import menu_badge
 
 from . import services
 
@@ -39,4 +44,8 @@ def bell(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return {}
-    return {"nav_bell": SimpleLazyObject(lambda: Bell(services.unread_count(user)))}
+    counts = cache(lambda: services.shell_counts(user))
+    return {
+        "nav_bell": SimpleLazyObject(lambda: Bell(counts()[0])),
+        "nav_chat": SimpleLazyObject(lambda: menu_badge(counts()[1])),
+    }

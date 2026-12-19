@@ -42,6 +42,9 @@ class Kind(models.TextChoices):
     LEAVE_REQUEST = "leave_request", "Demande de congé"
     LEAVE_CANCELLED = "leave_cancelled", "Congé annulé"
     LEAVE_DECISION = "leave_decision", "Congé"
+    # Groupes de discussion (spec 012) : une ligne non lue par personne et par groupe (D-235).
+    CHAT_MESSAGE = "chat_message", "Nouveau message"
+    CHAT_ADDED = "chat_added", "Ajout à un groupe"
     WORKSITE_LATE = "worksite_late", "Chantier en retard"
 
 
@@ -51,6 +54,7 @@ TO_URGENT = "urgent"  # fiche de l'urgence, pour qui l'a reçue
 TO_OFFICE = "office"  # fiche du bureau seulement
 TO_LEAVE_REVIEW = "leave_review"  # congés à décider (Direction)
 TO_MY_LEAVE = "my_leave"
+TO_CHAT = "chat"  # conversation du groupe, pour un membre seulement
 TO_WORKSITE = "worksite"  # fiche du chantier, si la personne le voit encore (lot F5)
 
 
@@ -109,6 +113,10 @@ KINDS = {
     ),
     Kind.LEAVE_CANCELLED: KindInfo("Congé annulé{facts}", "Congé annulé", TO_LEAVE_REVIEW),
     Kind.LEAVE_DECISION: KindInfo("Congé{facts}", "Réponse à votre demande de congé", TO_MY_LEAVE),
+    # Ni nom de groupe ni texte de message vers l'appareil (FR-015, SC-007) ; le nom du groupe se
+    # lit à l'affichage de la cloche, pour un membre seulement.
+    Kind.CHAT_MESSAGE: KindInfo("Nouveau message", "Nouveau message", TO_CHAT),
+    Kind.CHAT_ADDED: KindInfo("Ajout à un groupe", "Ajout à un groupe", TO_CHAT),
     # Lot F5 (D-223, FR-031) : numéros du chantier et des étapes, dates de fin ; jamais un nom,
     # une adresse ou un prix ; pas une urgence.
     Kind.WORKSITE_LATE: KindInfo(
@@ -127,6 +135,11 @@ def kind_info(kind: str) -> KindInfo:
     L'écriture reste stricte : ``services.notify`` n'écrit qu'un type de ``KINDS``.
     """
     return KINDS.get(kind, UNKNOWN_KIND)
+
+
+def chat_text(count: int) -> str:
+    """Ligne d'un groupe dans la cloche : « Nouveau message », « 3 nouveaux messages »."""
+    return "Nouveau message" if count <= 1 else f"{count} nouveaux messages"
 
 
 # Changements du planning pour un même intervenant : le plus fort l'emporte (FR-011).
@@ -171,6 +184,18 @@ class Notification(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    chat_group = models.ForeignKey(
+        "chat.Group",
+        verbose_name="groupe de discussion",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    # Messages regroupés dans la ligne d'un groupe (« 3 nouveaux messages ») ; 1 pour les autres
+    # types. Valeur par défaut aussi dans la base : la version encore en service pendant la mise
+    # en ligne écrit ses lignes sans cette colonne (D-071).
+    count = models.PositiveIntegerField("nombre de messages", default=1, db_default=1)
     worksite = models.ForeignKey(
         "worksites.Worksite",
         verbose_name="chantier",
@@ -201,6 +226,13 @@ class Notification(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=Q(kind__in=Kind.values), name="notifications_notification_kind_valid"
+            ),
+            # Une seule ligne non lue par personne et par groupe (D-235) : filet de sûreté, le
+            # verrou du groupe sérialise déjà les envois d'un groupe (spec 012, research.md R4).
+            models.UniqueConstraint(
+                fields=["recipient", "chat_group"],
+                condition=Q(kind=Kind.CHAT_MESSAGE, read_at__isnull=True),
+                name="notifications_chat_one_unread",
             ),
         ]
 

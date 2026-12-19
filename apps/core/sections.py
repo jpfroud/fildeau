@@ -32,13 +32,6 @@ SOON = {
         "installés.",
         "geolocation",
     ),
-    "discussions": Soon(
-        "Groupes de discussion",
-        "i-chat",
-        "Échanger par groupes, au bureau et sur les chantiers, à la place des groupes de "
-        "messagerie.",
-        "discussions",
-    ),
     "tableaux": Soon(
         "Tableaux",
         "i-chart",
@@ -47,8 +40,9 @@ SOON = {
     ),
 }
 # Pages « bientôt » ouvertes à tous les rôles ; les autres sont réservées au bureau. La cloche
-# a sa page depuis le lot F2 (spec 004), les chantiers depuis le lot F5 (spec 011).
-FOR_EVERYONE = frozenset({"discussions"})
+# a sa page depuis le lot F2 (spec 004), les groupes de discussion depuis le lot F10 (spec 012),
+# les chantiers depuis le lot F5 (spec 011) : aucune pour le moment.
+FOR_EVERYONE: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -135,6 +129,7 @@ PREFIXES = (
     ("accounts:", "employees"),
     ("staff:", "employees"),
     ("field:", "home"),
+    ("chat:", "discussions"),
     # Lot F5 (spec 011) : la liste, la fiche et chaque geste d'un chantier.
     ("worksites:", "chantiers"),
 )
@@ -177,7 +172,7 @@ QUICK = (
     Quick("field:planning", "Mon planning", "i-calendar-check", "field"),
     Quick("staff:list", "Employés", "i-users", "office"),
     Quick("soon:geolocalisation", "Géo\u00adlocalisation", "i-pin", "office"),
-    Quick("soon:discussions", "Groupes de discussion", "i-chat", "authenticated"),
+    Quick("chat:groups", "Groupes de discussion", "i-chat", "authenticated"),
     Quick("soon:tableaux", "Tableaux", "i-chart", "office"),
     Quick("site_settings", "Paramètres", "i-gear", "direction"),
 )

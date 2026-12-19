@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-19 | **Spec**: [spec.md](spec.md) | **Research**: [research.md](research.md)
 
-Nouvelle app `apps/worksites`, migration `worksites/0001_initial` (créations seulement). Une migration `notifications/0002` ajoute le type de notification des retards. Aucune migration dans `interventions`, `directory`, `accounts`, `core` ni `staff`. Identifiants de code en anglais, libellés en français. Rien n'est supprimé par l'application (B-77) : les retraits sont « doux » (`removed_at`).
+Nouvelle app `apps/worksites`, migration `worksites/0001_initial` (créations seulement). Une migration `notifications/0003` (régénérée après `0002_chat` du lot F10, fusionné d'abord) ajoute le type de notification des retards. Aucune migration dans `interventions`, `directory`, `accounts`, `core` ni `staff`. Identifiants de code en anglais, libellés en français. Rien n'est supprimé par l'application (B-77) : les retraits sont « doux » (`removed_at`).
 
 ## WorksiteCounter
 

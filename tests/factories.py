@@ -4,7 +4,12 @@ Noms, adresses et numéros inventés : aucune donnée réelle (AGENTS.md).
 """
 
 import itertools
+import uuid
 
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+
+from apps.chat.models import Group, Kind, Membership, Message, MessageFile
 from apps.directory.models import Building, Location, Person, Requester
 from apps.interventions import services
 from apps.interventions.models import Intervention
@@ -89,6 +94,57 @@ def received_order(*, source="email", status="a_traiter", **extra):
     if status == "sans_suite":
         fields["dismiss_reason"] = "Motif fictif"
     return ReceivedOrder.objects.create(source=source, status=status, **fields | extra)
+
+
+# Groupes de discussion (spec 012) : posés directement en base, sans ligne d'information ni
+# notification ; les tests des règles passent par apps/chat/services.py.
+_group_numbers = itertools.count(1)
+FICTITIOUS_PDF = b"%PDF-1.4\n% document fictif\n%%EOF\n"
+
+
+def chat_group(creator, *members, name=None, **extra) -> Group:
+    """Groupe actif avec ses membres, son créateur compris ; tout est lu (rien de non lu)."""
+    group = Group.objects.create(
+        name=name or f"Groupe fictif {next(_group_numbers)}", created_by=creator, **extra
+    )
+    for user in (creator, *members):
+        chat_member(group, user, added_by=creator)
+    return group
+
+
+def chat_member(group, user, **extra) -> Membership:
+    """Nouveau membre lu jusqu'au dernier message du groupe, comme à un ajout (FR-002b)."""
+    last = group.messages.order_by("-id").values_list("id", flat=True).first() or 0
+    extra.setdefault("last_read_id", last)
+    membership, _ = Membership.objects.get_or_create(group=group, user=user, defaults=extra)
+    return membership
+
+
+def chat_message(group, author, text="Message fictif", **extra) -> Message:
+    """Message (ou ligne d'information avec ``kind="event"``) ; l'heure du groupe suit."""
+    if extra.get("kind", Kind.MESSAGE) == Kind.MESSAGE:
+        extra.setdefault("token", uuid.uuid4())
+    message = Message.objects.create(group=group, author=author, text=text, **extra)
+    Group.objects.filter(pk=group.pk).update(last_message_at=message.created_at)
+    return message
+
+
+def chat_file(message, *, name="document-fictif.pdf", content=FICTITIOUS_PDF, position=0):
+    """Fichier enregistré sous discussions/ ; PDF par défaut, JPEG si ``name`` finit en .jpg."""
+    photo = name.lower().endswith(".jpg")
+    stored = default_storage.save(
+        f"discussions/2026/{uuid.uuid4().hex}{'.jpg' if photo else '.pdf'}",
+        ContentFile(content),
+    )
+    return MessageFile.objects.create(
+        message=message,
+        file=stored,
+        original_name=name,
+        content_type="image/jpeg" if photo else "application/pdf",
+        size=len(content),
+        sha256=uuid.uuid4().hex * 2,
+        position=position,
+    )
 
 
 def planned(

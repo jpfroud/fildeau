@@ -36,7 +36,7 @@ OFFICE_ONLY = (
     "interventions:create",
 )
 QUICK = {
-    "technicien": ["worksites:list", "field:planning", "soon:discussions"],
+    "technicien": ["worksites:list", "field:planning", "chat:groups"],
     "bureau": [
         "intake:inbox",
         "billing:tracking",
@@ -44,7 +44,7 @@ QUICK = {
         "planning:month",
         "staff:list",
         "soon:geolocalisation",
-        "soon:discussions",
+        "chat:groups",
         "soon:tableaux",
     ],
     "direction": [
@@ -54,7 +54,7 @@ QUICK = {
         "planning:month",
         "staff:list",
         "soon:geolocalisation",
-        "soon:discussions",
+        "chat:groups",
         "soon:tableaux",
         "site_settings",
     ],

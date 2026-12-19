@@ -1,0 +1,25 @@
+{# Semaine d'une personne (FR-009, FR-011) : barre de semaine, état, grille des sept jours (au téléphone, libellés courts et nom complet caché), totaux, puis chaque jour en détail. #}
+<section class="card ts-week" aria-labelledby="ts-week-title">
+  <div class="week-head ts-week-head">
+    <nav class="week-nav" aria-label="Semaines">
+      <a class="week-step i-chevron-left" href="{{ week_url }}?semaine={{ week.previous|date:'Y-m-d' }}"><span class="visually-hidden">Semaine précédente</span></a>
+      <h2 id="ts-week-title" class="week-title"><span class="week-title-lead">Semaine du </span>{{ week.dates }}</h2>
+      <a class="week-step i-chevron-right" href="{{ week_url }}?semaine={{ week.next|date:'Y-m-d' }}"><span class="visually-hidden">Semaine suivante</span></a>
+    </nav>
+    <span class="status status--{{ week.state.tone }}">{{ week.state.label }}</span>
+  </div>
+  {% if week.state.detail %}<p class="hint ts-state-detail">{{ week.state.detail }}</p>{% endif %}
+  <ul class="ts-grid" aria-label="Total de chaque jour">
+    {% for day in week.days %}
+      <li><a class="ts-cell{% if day.today %} is-today{% endif %}{% if day.count.total %} has-hours{% endif %}" href="#{{ day.anchor }}"{% if day.today %} aria-current="date"{% endif %}><span class="ts-cell-day" aria-hidden="true">{{ day.short_name }}</span><span class="visually-hidden">{{ day.full_name }} : </span><span class="ts-cell-value">{{ day.count.short }}</span></a></li>
+    {% endfor %}
+  </ul>
+  <dl class="ts-totals">
+    <div><dt>Total de la semaine</dt><dd>{{ week.total }}</dd></div>
+    <div><dt>En plus de la journée de base</dt><dd>{{ week.extra }}</dd></div>
+    {% if week.surplus %}<div><dt>Au-delà de 16 h, non compté</dt><dd>{{ week.surplus }}</dd></div>{% endif %}
+  </dl>
+  <ol class="ts-days">
+    {% for day in week.days %}{% include "timesheets/_day.html" %}{% endfor %}
+  </ol>
+</section>

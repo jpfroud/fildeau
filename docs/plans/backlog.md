@@ -51,20 +51,20 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-23 Notification des changements importants | [F56] | Fait (F2) | F2 |
 | B-30 L'ouvrier retrouve ses interventions (adresse, appel, documents) | [JP] [E] | Fait (L3) | — |
 | B-31 Heures simples, rapport commun, heures de chacun | [JP] [F22] [F84] [E] | Fait (L3) | — |
-| B-32 Chronomètre en plus de la durée prévue, dépassement, chronomètre commun | [F18] [F78]–[F88] [E] | En partie (L3 : Démarrer / Terminer) | F6 |
+| B-32 Chronomètre en plus de la durée prévue, dépassement, chronomètre commun | [F18] [F78]–[F88] [E] | Fait (F6 : durée comptée fixée par le bureau, dépassement, chronomètre commun ; L3 : Démarrer / Terminer) | F6 |
 | B-33 Matériel saisi à la main | [F28] [F30] [E] | Fait (L3) ; lien au stock : fait (F9, « J'ai pris au dépôt » ajoute la ligne de matériel) | F9 |
 | B-34 Photos et compte rendu, dictée du téléphone | [JP] [E] [F144] | Fait (L3) ; phrases types, étiquette avant / pendant / après | F1 |
 | B-35 Signature du client, client absent ou refus | [F32] [E] | À faire (D-022 : en tête après la V1) | F1 |
 | B-36 Un seul rapport PDF avec photos | [F34] [E] | Fait (L5) ; signature et objet à y ajouter | F1 |
 | B-37 Rapport terminé mais modifiable par les patrons | [F26] [E] | Fait (L4) | — |
 | B-38 Très simple, peu de clics | [F164] [F214] [E] | Exigence de chaque lot | tous |
-| B-40 8 h par jour, pause fixe, heures supplémentaires, validation hebdomadaire | [F62]–[F92] [E] | À faire ; horaires de l'entreprise faits (002) | F6 |
-| B-41 Une urgence remplace les heures de chantier | [F58] [F74] | À faire | F6 |
+| B-40 8 h par jour, pause fixe, heures supplémentaires, validation hebdomadaire | [F62]–[F92] [E] | Fait (F6 : journée de base depuis les horaires moins la pause, heures supplémentaires notées, validation et verrou de la semaine ; horaires de l'entreprise : 002) | F6 |
+| B-41 Une urgence remplace les heures de chantier | [F58] [F74] | Fait (F6 : sans double compte pendant les plages, en plus hors des heures jusqu'à 16 h) | F6 |
 | B-42 Circuit d'urgence, « J'ai pris connaissance » | [F52] [F54] [E] | Fait (F2) ; indicateur d'urgence fait (B-80) | F2 |
 | B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des demandes et des décisions : fait (F2) | F4 |
 | B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | En partie (F5 : étapes, photos, plans et documents sans prix, retards, « À facturer ») ; travaux supplémentaires, acomptes et rentabilité avec F7 | F5, F7 |
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
-| B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures avec F6, documents plus tard | F4 |
+| B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures faites (F6), documents plus tard | F4 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
 | B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | Fait (F10) | F10 |
 | B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) | F15 |
@@ -95,7 +95,7 @@ Compléments relevés hors de la liste B-xx :
 | Recherche globale (« intervention, chantier, document ») | Maquette du tableau de bord | F8 |
 | Blocs du tableau de bord : interventions du jour, chantiers en cours, documents récents, à facturer, interventions urgentes, échéances des chantiers | Maquette du tableau de bord | look, F2, F5, F8 |
 | Solde de vacances (droit, pris, restant), demandes en attente | Maquette secondaire de la fiche d'un employé | F4 |
-| Accueil du technicien : chiffres du jour (interventions, chantier, heures du jour, à reprogrammer) | Maquette secondaire de l'accueil | look, F5 (compteur « Chantier » et carte du chantier : fait), F6 |
+| Accueil du technicien : chiffres du jour (interventions, chantier, heures du jour, à reprogrammer) | Maquette secondaire de l'accueil | look, F5 (compteur « Chantier » et carte du chantier : fait), F6 (« Heures du jour » : fait) |
 | Chantier au téléphone : avancement, étapes, photos, plans, documents, observation, travaux supplémentaires | Maquette secondaire du chantier | F5 (fait, sauf travaux supplémentaires), F7 |
 | Véhicules ; Statistiques | Maquette du tableau de bord, [E] | F12 ; F15 |
 | Rubriques ajoutées en fin de conception : employés [F204], bons régie [F217], géolocalisation [F218], groupes [F220], tableaux [F222], dépôt [F240] | Messages du client | F4, F3, F12, F10, F15, F9 |
@@ -112,9 +112,9 @@ Les maquettes restent hors Git (documents du client). Les quatre de référence 
 | Employés, avec le menu final (référence) | Liste (photo, nom, fonction, en poste ou en congé), recherche, ajout, tuiles Planning, Heures, Congés / Vacances, Absences | Fait (F4) ; tuile « Heures » avec F6 | F4, F6 |
 | Fiche de dépannage au téléphone (référence) | Objet, statut, heure, adresse et itinéraire, contact et appel, description, documents et photos, « Démarrer l'intervention » | Fait (L3), restylé par le look ; objet : F1 | look, F1 |
 | Rapport d'intervention au téléphone (référence) | Durée, travaux effectués (dictée), photos, matériel, signature du client, « Terminer et envoyer le rapport » | En partie (L3 : heures, matériel, photos, compte rendu, fin) | F1 |
-| Accueil du technicien (secondaire) | Chiffres du jour, Aujourd'hui / À venir, cartes des interventions et du chantier du jour | En partie (L3 « Mon planning ») ; compteur « Chantier » et carte du chantier faits (F5) ; heures avec F6 | look, F5, F6 |
+| Accueil du technicien (secondaire) | Chiffres du jour, Aujourd'hui / À venir, cartes des interventions et du chantier du jour | En partie (L3 « Mon planning ») ; compteur « Chantier » et carte du chantier faits (F5) ; « Heures du jour » fait (F6) | look, F5, F6 |
 | Chantier au téléphone (secondaire) | Avancement, étapes datées avec photos, onglets Photos, Plans, Documents, actions | Fait (F5, dessiné comme la fiche de référence) ; travaux supplémentaires avec F7 | F5, F7 |
-| Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | Fait en plus simple (F4, D-187 : en-tête, tuiles, solde et demandes en attente) ; heures avec F6, documents plus tard | F4, F6 |
+| Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | Fait en plus simple (F4, D-187 : en-tête, tuiles, solde et demandes en attente) ; carte « Heures – <mois> » faite (F6), documents plus tard | F4, F6 |
 | Propositions de couleurs au téléphone (cinq, aucune choisie) | Accueils du technicien et du bureau : compteurs du jour, « Accès rapide », interventions et chantiers du jour, « Dernières activités », « Nouvelle intervention », « Ajouter des photos » ; tableau de bord du patron au téléphone | Couleurs non retenues (thème possible plus tard, D-118), onglets écartés ; contenu repris sur l'accueil du téléphone (D-119) | T1, puis F2, F3, F5, F6, F10 |
 
 ## Menu final et onglets du téléphone (cible, D-091)
@@ -152,7 +152,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | 6 | F3 Bons régie | Plus de ressaisie des bons | look | F1, F2, F4 | Boîte e-mail dédiée et son mot de passe (activation) |
 | 7 | F4 Employés, congés et jours fériés | Rubrique Employés ; congés demandés au téléphone ; fériés | look | F1, F2, F3 | Rien |
 | 8 | F5 Chantiers | Suivre un chantier étape par étape | F2, F4 | F3 (si encore en cours), T4 | Rien |
-| 9 | F6 Heures | Heures comptées seules, validées chaque semaine | F2, F5 | F8, T4 | Rien |
+| 9 | F6 Heures (livré par sa PR le 19.12.2026, spécification 015) | Heures comptées seules, validées chaque semaine | F2, F5 | F8, T4 | Rien |
 | 10 | F7 Suivi financier des chantiers | Travaux supplémentaires, acomptes, rentabilité | F5 | F8 | Rien |
 | 11 | F8 Documents et recherche | Tout retrouver | F5 | F6, F7 | Rien |
 | 12 | F9 Dépôt / stocks (livré par sa PR le 19.12.2026, spécification 017) | Savoir ce qui sort du dépôt | F5 | F10 | Rien |
@@ -271,6 +271,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `timesheets` (migrations) ; `apps/interventions` (durée comptée, chronomètre commun : migration) ; `apps/worksites` (total des heures) ; `apps/exports`.
 - En parallèle : F8, T4.
 - JP : rien.
+- État (19.12.2026) : livré par la PR du lot (spécification 015, décisions D-260 à D-269, menaces TM-055 à TM-059) ; aucune étape du serveur. Tuile « Heures » de « Employés » (semaine de tous, validation), fiche des heures d'une personne (semaine, mois, export, demandes), carte « Heures – <mois> » de la fiche d'un employé, « Mes heures » dans « Profil », compteur « Heures du jour » de l'accueil du téléphone, durée comptée, heures facturables et dépassement au bureau, heures d'un chantier au panneau du bureau. Reste : au premier usage, la Direction règle les jours de travail des temps partiels et valide les semaines passées (runbook) ; décisions à valider.
 
 ### F7 — Suivi financier des chantiers
 

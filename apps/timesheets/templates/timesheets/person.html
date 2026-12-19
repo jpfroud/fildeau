@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Heures de {{ person.display_name }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Fiche des heures d'une personne (lot F6, US2, FR-010 à FR-016) : sa semaine comme « Mes heures », l'état, l'écart avec le calcul du moment et l'historique de la semaine ; « Valider » ou « Rouvrir » pour la Direction ; le mois choisi, ses jours de travail et ses demandes de correction. #}
+  <div class="page-head">
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">Retour à la semaine de tous</span></a>
+    <h1 class="page-title i-clock">Heures de {{ person.display_name }}</h1>
+  </div>
+  {% if not tracked %}<p class="notice">Le compte de {{ person.display_name }} est désactivé ou n'intervient plus sur le terrain : ses heures restent lisibles, sans journée de base.</p>{% endif %}
+  {% include "timesheets/_notices.html" with notices=week.notices %}
+  {% include "timesheets/_week.html" with week=week week_url=week_url %}
+  {% include "timesheets/_overtime.html" with rows=overtime add_url=overtime_add %}
+  <section class="card ts-validation" aria-labelledby="ts-validation-title">
+    <h2 id="ts-validation-title" class="ts-card-title i-check-circle">Validation de la semaine</h2>
+    {% if differs %}<p class="notice ts-differs">Écart avec le calcul du moment : {{ differs|join:", " }}. Le relevé validé reste ce qui est affiché et exporté.</p>{% endif %}
+    {% if pending %}<p class="hint">{{ pending }} demande{{ pending|pluralize }} de correction en attente pour cette semaine. <a href="#ts-person-requests">Voir les demandes</a></p>{% endif %}
+    {% if refusal %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
+    {% if direction %}
+      {% if week.validation %}
+        <form method="post" action="{% url 'timesheets:reopen' person.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
+          <button type="submit" class="button secondary i-refresh">Rouvrir la semaine</button>
+        </form>
+      {% elif not refusal %}
+        <form method="post" action="{% url 'timesheets:validate' person.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
+          <button type="submit" class="button i-check">Valider la semaine</button>
+        </form>
+      {% endif %}
+    {% elif not week.validation and not refusal %}
+      <p class="hint">La Direction valide les semaines.</p>
+    {% endif %}
+    <h3 class="ts-history-title">Historique de la semaine</h3>
+    {% if history %}
+      <ul class="ts-history">{% for event in history %}<li>{{ event.text }}</li>{% endfor %}</ul>
+    {% else %}
+      <p class="hint">Pas encore validée.</p>
+    {% endif %}
+  </section>
+  {% include "timesheets/_month.html" with month=week.month month_url=week_url monday=week.monday export_pk=person.pk %}
+  {% include "timesheets/_schedule.html" with schedule=week.schedule %}
+  {# Ses demandes de correction (US5, FR-011) : en attente d'abord, les dix dernières ; toutes dans « Demandes de correction ». #}
+  <section class="card ts-requests" id="ts-person-requests" aria-labelledby="ts-person-requests-title">
+    <div class="ts-month-head">
+      <h2 id="ts-person-requests-title" class="ts-card-title i-send">Demandes de correction</h2>
+      <a class="see-all" href="{% url 'timesheets:requests' %}">Toutes<span class="visually-hidden"> les demandes de correction</span></a>
+    </div>
+    {% if requests %}
+      <ul class="ts-request-list">
+        {% for row in requests %}{% include "timesheets/_request.html" with show_person=False %}{% endfor %}
+      </ul>
+    {% else %}
+      <p class="hint">Aucune demande de correction.</p>
+    {% endif %}
+  </section>
+{% endblock %}

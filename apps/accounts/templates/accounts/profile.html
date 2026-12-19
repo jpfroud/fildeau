@@ -14,6 +14,8 @@
     <ul class="rows rows--links">
       {# Lot F4 (D-189) : ses congés, son solde et ses demandes ; pour tout le monde. #}
       <li><a class="row-link i-plane" href="{% url 'staff:my_leave' %}">Mes congés</a></li>
+      {# Lot F6 (FR-009, FR-036) : sa feuille d'heures, pour qui intervient sur le terrain. #}
+      {% if user.is_field_worker %}<li><a class="row-link i-clock" href="{% url 'timesheets:mine' %}">Mes heures</a></li>{% endif %}
       {# Lot F2 (spec 004, FR-004) : activer les notifications de l'appareil, voir et retirer ses appareils. #}
       <li><a class="row-link i-bell" href="{% url 'notifications:devices' %}">Notifications sur mes appareils</a></li>
       <li><a class="row-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></li>

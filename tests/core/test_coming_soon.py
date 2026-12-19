@@ -51,7 +51,7 @@ def test_technician_screens_lead_to_no_coming_soon_page(login_client, technicien
 @pytest.mark.django_db
 def test_coming_soon_page_shows_no_data(login_client, bureau, technicien):
     item = factories.planned(bureau, [technicien], date(2026, 12, 14))
-    page = login_client(bureau).get(reverse("soon:heures")).content.decode()
+    page = login_client(bureau).get(reverse("soon:tableaux")).content.decode()
     content = page[page.index('<main id="contenu"') :]
     assert item.number not in content
     assert item.location.building.street not in content
@@ -62,7 +62,7 @@ def test_a_page_is_only_served_by_its_own_view(bureau):
     request = RequestFactory().get("/")
     request.user = bureau
     with pytest.raises(Http404):
-        views.coming_soon(request, slug="heures")
+        views.coming_soon(request, slug="tableaux")
     with pytest.raises(Http404):
         views.coming_soon_office(request, slug="discussions")
     with pytest.raises(Http404):
@@ -99,7 +99,11 @@ class _Match:
         ("staff:my_leave_new", "profile"),
         ("staff:holidays", "settings"),
         ("staff:closure_add", "settings"),
-        ("soon:heures", "employees"),
+        # Lot F6 (spec 015) : les heures du bureau dans « Employés », « Mes heures » dans
+        # « Profil ».
+        ("timesheets:week", "employees"),
+        ("timesheets:person", "employees"),
+        ("timesheets:mine", "profile"),
         ("worksites:list", "chantiers"),
         ("worksites:detail", "chantiers"),
         ("notifications:list", ""),

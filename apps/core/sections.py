@@ -16,15 +16,9 @@ class Soon:
     section: str
 
 
-# Textes en français simple : ce que la rubrique fera, sans date promise.
+# Textes en français simple : ce que la rubrique fera, sans date promise. Les heures ont leur
+# page depuis le lot F6 (spec 015), à la même adresse.
 SOON = {
-    "heures": Soon(
-        "Heures",
-        "i-clock",
-        "Les heures de chacun : journée de 8 h, pause, heures supplémentaires et validation "
-        "chaque semaine.",
-        "employees",
-    ),
     "geolocalisation": Soon(
         "Géolocalisation",
         "i-pin",
@@ -128,6 +122,13 @@ EXACT = {
     "notifications:settings": "settings",
     "notifications:dispatch": "interventions",
     "notifications:card": "home",
+    # Lot F6 (spec 015) : « Mes heures » et ses gestes sont dans « Profil » ; les pages des
+    # heures du bureau sont dans « Employés » (PREFIXES).
+    "timesheets:mine": "profile",
+    "timesheets:my_overtime_add": "profile",
+    "timesheets:my_overtime_remove": "profile",
+    "timesheets:my_request_new": "profile",
+    "timesheets:my_request_withdraw": "profile",
     # Lot F9 (spec 017) : le réglage du dépôt est dans Paramètres.
     "stock:settings": "settings",
 }
@@ -145,6 +146,8 @@ PREFIXES = (
     ("chat:", "discussions"),
     # Lot F5 (spec 011) : la liste, la fiche et chaque geste d'un chantier.
     ("worksites:", "chantiers"),
+    # Lot F6 (spec 015) : la semaine de tous, la fiche des heures, les demandes.
+    ("timesheets:", "employees"),
     # Lot F8 (spec 016) : la rubrique « Documents », sa fiche et ses gestes.
     ("documents:", "documents"),
     # Lot F9 (spec 017) : la liste du bureau, ses fiches et « J'ai pris au dépôt » (le réglage,

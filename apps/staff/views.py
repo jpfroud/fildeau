@@ -25,7 +25,7 @@ from apps.core.policies import access_policy
 from apps.interventions import colors
 from apps.interventions.models import Absence, PlanningColor, WorkerColor
 
-from . import balance, holidays, leave, photos, presence, purge
+from . import balance, holidays, hours, leave, photos, presence, purge, schedules
 from .employees import FIELDS, employee_of, save_employee
 from .forms import (
     ClosureForm,
@@ -36,6 +36,7 @@ from .forms import (
     PhotoForm,
     RefuseForm,
     RetentionForm,
+    WorkScheduleForm,
     year_from,
 )
 from .models import Closure, LeaveEntitlement, LeaveKind, LeaveRequest, LeaveStatus
@@ -111,7 +112,8 @@ def employee_list(request):
 @require_GET
 def employee_detail(request, pk):
     """Fiche d'un employé (s1-14 en plus simple) : en-tête, une tuile par page, puis les cartes
-    « Congés / Vacances » et « Demandes en attente » de la colonne de droite de la maquette."""
+    « Congés / Vacances », « Demandes en attente » et « Heures – <mois> » (lot F6) de la colonne
+    de droite de la maquette."""
     user = _employee_user(request, pk)
     employee = employee_of(user)
     today = _today()
@@ -128,6 +130,9 @@ def employee_detail(request, pk):
             "balance": balance.balance(user.pk, today.year),
             "pending_rows": _rows(pending.select_related("employee").order_by("start_date", "pk")),
             "today": today,
+            # Lot F6 (s1-14, FR-036) : carte « Heures – <mois> » et adresse de la fiche des
+            # heures, rendues par l'app des heures (aucune sans elle).
+            "hours_card": hours.month_card(user, timezone.now()),
         },
     )
 
@@ -636,3 +641,31 @@ def closure_remove(request, closure_id):
     else:
         messages.info(request, "Cette fermeture était déjà retirée.")
     return redirect("staff:holidays")
+
+
+# Jours de travail (lot F6, spec 015, FR-030, D-268) ---------------------------------------------
+
+
+@direction_only
+@require_http_methods(["GET", "POST"])
+def schedule(request, pk):
+    """Jours de travail d'une personne à partir d'une date ; l'historique reste, au journal."""
+    user = _employee_user(request, pk)
+    today = _today()
+    form = WorkScheduleForm(
+        request.POST or None,
+        initial={"valid_from": today, **schedules.values_of(schedules.in_force(user, today))},
+    )
+    if request.method == "POST" and form.is_valid():
+        valid_from = form.cleaned_data["valid_from"]
+        if schedules.save_schedule(
+            user, valid_from=valid_from, values=form.values(), actor=request.user
+        ):
+            messages.success(
+                request, f"Jours de travail enregistrés à partir du {valid_from:%d.%m.%Y}."
+            )
+        else:
+            messages.info(request, "Rien n'a changé.")
+        return redirect("staff:schedule", pk=user.pk)
+    rows = [(row, schedules.summary(schedules.values_of(row))) for row in schedules.history(user)]
+    return render(request, "staff/schedule.html", {"person": user, "form": form, "rows": rows})

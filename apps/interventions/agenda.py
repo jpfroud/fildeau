@@ -18,7 +18,7 @@ from django.contrib.auth import get_user_model
 
 from apps.core.working_hours import absences_tracked, company_hours
 
-from . import closures, planning, sites
+from . import closures, planning, schedules, sites
 from .absences import in_force
 from .appointments import MONTHS, WEEKDAYS, Appointment, long_date
 from .availability import DayAbsence, DayHours, DaySite, DayWork, Line, lines_for
@@ -359,6 +359,9 @@ def day(day: date, *, today: date | None = None) -> DayView:
         people.setdefault(span.worker_id, span.worker)
         on_site[span.worker_id].append(DaySite(span.label, span.number, span.url))
     marks = markers(people.values())
+    # Jours de travail des temps partiels (lot F6, D-268) : une lecture pour tous ; « Disponible »
+    # seulement dans les plages de leurs demi-journées travaillées (DayHours.limited, R3).
+    worked = schedules.half_days(people, day, day)
 
     grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
     works: dict[int, list[DayWork]] = defaultdict(list)
@@ -386,22 +389,26 @@ def day(day: date, *, today: date | None = None) -> DayView:
         offs[absence.worker_id].append(
             DayAbsence(absence.period, absence.get_reason_display().lower())
         )
-    workers = [
-        WorkerDay(
-            marker,
-            lines_for(
-                absences=offs[marker.worker.pk],
-                works=works[marker.worker.pk],
-                hours=day_hours,
-                # « Disponible » exige aussi des jours fériés connus (D-077, D-185).
-                tracked=tracked and closed.known,
-                note=marker.note,
-                closed_label=closed.name(day),
-                sites=on_site[marker.worker.pk],
-            ),
+    workers = []
+    for marker in _by_name(marks.values()):
+        half = worked.of(marker.worker.pk, day)
+        limited = day_hours.limited(half.morning, half.afternoon) if day_hours else None
+        workers.append(
+            WorkerDay(
+                marker,
+                lines_for(
+                    absences=offs[marker.worker.pk],
+                    works=works[marker.worker.pk],
+                    hours=limited,
+                    # « Disponible » exige aussi des jours fériés connus (D-077, D-185).
+                    tracked=tracked and closed.known,
+                    note=marker.note,
+                    closed_label=closed.name(day),
+                    sites=on_site[marker.worker.pk],
+                    off=limited is not None and limited.closed and not day_hours.closed,
+                ),
+            )
         )
-        for marker in _by_name(marks.values())
-    ]
     return DayView(
         day=day,
         today=today,

@@ -1,6 +1,6 @@
 # Data Model: Dépôt et stocks (spécification 017)
 
-Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Aucune colonne n'est ajoutée à `interventions` ni à `worksites`. Les notifications gagnent deux types et une colonne (`notifications/0006_stock`). Quantités : `DecimalField(max_digits=9, decimal_places=2)`, bornes ±9 999 999,99 (R8).
+Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Aucune colonne n'est ajoutée à `interventions` ni à `worksites`. Les notifications gagnent deux types et une colonne (`notifications/0007_stock`). Quantités : `DecimalField(max_digits=9, decimal_places=2)`, bornes ±9 999 999,99 (R8).
 
 ## Family (famille)
 
@@ -61,7 +61,7 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 | `notify_each_take` | booléen | vrai par défaut (D-293) |
 | `updated_at`, `updated_by` | moment, compte, à vide permis | |
 
-## Notification (app `notifications`, migration `0006_stock`)
+## Notification (app `notifications`, migration `0007_stock`)
 
 - Deux types : `stock_taken` (« Prise au dépôt », cible « Mouvements ») et `stock_low` (« Stock à racheter », cible la fiche de l'article).
 - Colonne `stock_article` : clé vers `stock.Article`, à vide permis, `SET_NULL`, sans nom inverse.

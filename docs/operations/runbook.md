@@ -125,7 +125,7 @@ On n'y voit que des données fictives ; ce qu'on y saisit disparaît à la remis
 
 ### Remettre la préproduction à neuf
 
-`fildeau --preprod reset`, **à la main seulement**, jamais automatique : arrête l'application, recrée la base de la préproduction, la migre, pose les rôles du mode en cours, recharge les données fictives (`seed_demo` avec les secrets de `config/demo.env`, puis `seed_demo_staff`, `seed_demo_planning` et `seed_demo_worksites`) et redémarre l'application. Attendu : `RESULT reset ok accounts=<n> durations=…`, puis `fildeau --preprod check` : `ok`. Refusée sans `--preprod`, sans la marque `FICTITIOUS_DATA` ou avec `PROTECTED_DATA`, hors du projet `fildeau-preprod`, ou sans version en service (premier déploiement d'abord).
+`fildeau --preprod reset`, **à la main seulement**, jamais automatique : arrête l'application, recrée la base de la préproduction, la migre, pose les rôles du mode en cours, recharge les données fictives (`seed_demo` avec les secrets de `config/demo.env`, puis `seed_demo_staff`, `seed_demo_planning`, `seed_demo_worksites` et `seed_demo_hours`) et redémarre l'application. Attendu : `RESULT reset ok accounts=<n> durations=…`, puis `fildeau --preprod check` : `ok`. Refusée sans `--preprod`, sans la marque `FICTITIOUS_DATA` ou avec `PROTECTED_DATA`, hors du projet `fildeau-preprod`, ou sans version en service (premier déploiement d'abord).
 
 Quand : après l'échec provoqué, un compte non fictif signalé (`step=fictitious`, ou `RESULT check failed step=comptes`), ou des données fictives abîmées par un essai. Les fichiers joints fictifs restent, sans ligne en base.
 
@@ -343,6 +343,33 @@ Rien de nouveau ne tourne sur le serveur et Caddy ne change pas : un envoi de la
 - **Ce que les vidéos ajoutent** : MP4 et MOV de 50 Mo au plus chacune (PDF et images : 20 Mo). Une minute filmée au téléphone pèse de 30 à 100 Mo selon l'appareil : quelques vidéos par semaine ajoutent de l'ordre d'un à quelques Go par an au disque, puis autant à chaque copie de sauvegarde qui les garde. Les sauvegardes ne recopient que les fichiers nouveaux ; une vidéo retirée quitte le disque tout de suite et les sauvegardes à la fin de leur rétention.
 - **Comment ils sont servis** : par l'application, après le contrôle des droits à chaque demande, sans compression ni transformation (`Cache-Control: no-store, no-transform`), jamais gardés par le navigateur ni par un intermédiaire. Les vidéos sont servies par morceaux (`Range`, réponse 206) pour démarrer vite au téléphone et avancer dans la vidéo ; une demande sans fin précisée reçoit 4 Mio au plus, et chaque morceau occupe un fil de l'application le temps de l'envoyer (quelques secondes sur un réseau mobile faible). Si les vidéos deviennent nombreuses, la suite possible est que Caddy serve les fichiers après le contrôle des droits (recherche R5 de la spécification 016) : nouvelle décision, pas un réglage.
 - **Si le disque monte** (alerte « Disque » dès 85 %) : suivre la ligne « Disque presque plein » d'« Incidents » ; `du -sh /srv/fildeau/data/media/documents` donne la place prise par la rubrique (une taille, aucun nom). Le bureau peut retirer les vidéos devenues inutiles (le fichier quitte le disque aussitôt) ; ne jamais supprimer un fichier à la main dans `data/` ni `backups/`. Agrandir le disque reste le geste normal, avec l'accord de JP.
+
+## Heures (lot F6, D-260 à D-269)
+
+Rien de nouveau ne tourne sur le serveur : aucune tâche, aucun minuteur, aucune étape de fichiers. Les heures se calculent à la lecture, depuis les horaires de l'entreprise, les jours fériés du canton, les fermetures, les absences, les jours de travail de chacun, les heures saisies et les heures supplémentaires notées. Une semaine validée garde son relevé figé dans la base.
+
+**Premier usage, par la Direction** (gestes dans l'application, aucune commande) :
+
+1. Vérifier les **horaires de l'entreprise** (« Paramètres › Horaires ») et le **canton** des jours fériés (« Paramètres › Jours fériés ») : sans eux, la validation d'une semaine est refusée et le dit, avec le lien.
+2. Pour chaque temps partiel : fiche de l'employé › « Jours de travail », cocher les demi-journées travaillées « à partir du » jour voulu. Le planning du jour n'affiche plus « Disponible » une demi-journée non travaillée, et « Employés » montre « Ne travaille pas ».
+3. Si besoin, la date d'entrée en fonction (fiche › « Modifier la fiche ») : avant elle, rien n'est compté ni demandé.
+4. Valider les semaines passées : « Employés › Heures » (la semaine passée par défaut), « Valider » par personne ou « Valider la semaine pour tous ».
+
+**Valider, rouvrir, corriger** : une semaine se valide une fois terminée, sans chronomètre démarré cette semaine-là qui tourne encore (le refus nomme l'intervention, avec le lien pour l'arrêter). Validée, elle est figée : plus aucune heure de la personne n'y change, même par le bureau, et chaque écriture refusée le dit. Pour corriger : fiche des heures de la personne › « Rouvrir la semaine » (Direction, au journal), corriger les heures de l'intervention ou les heures supplémentaires, puis « Valider la semaine » de nouveau. La personne demande une correction depuis « Mes heures » ; la Direction répond depuis « Employés › Heures › Demandes de correction » (notification dans la cloche, ni nom ni message vers les appareils).
+
+**Lire une semaine** : la fiche des heures montre chaque jour (type, interventions, heures supplémentaires, total, en plus de la journée de base, au-delà de 16 h), l'« Historique de la semaine » (« Validée le … par … », « Rouverte le … par … ») et, pour une semaine validée dont le calcul du moment diffère (horaires ou jours fériés changés après coup), la ligne « Écart avec le calcul du moment » : le relevé validé reste ce qui est affiché et exporté.
+
+**Exporter un mois** : fiche des heures › carte « Heures – <mois> » › « Exporter en tableur (.xlsx) » ou « Exporter en CSV » (fichier `heures-AAAA-MM`, sans le nom de la personne ; vraies dates ; au journal `export.hours`).
+
+**Chronomètre oublié** : fiche de l'intervention au bureau › « Chronomètre démarré par … à … » › « Arrêter le chronomètre sans enregistrer » (au journal), puis « Corriger les heures » pour saisir les vraies heures. Au téléphone, chaque intervenant affecté a « Arrêter sans enregistrer » sur la page « Terminer ».
+
+| Panne | Que faire |
+|---|---|
+| « Les horaires de l'entreprise ne sont pas saisis » ou « Le canton n'est pas choisi » à la validation | Saisir les horaires ou le canton dans « Paramètres », puis valider de nouveau. |
+| Une heure ne s'enregistre pas : « La semaine … est validée : rien n'est enregistré » | Normal : la Direction rouvre la semaine, la correction est faite, puis la semaine est validée de nouveau. |
+| Un total semble faux | Lire le jour sur la fiche des heures (type du jour, plages, marque « en dehors des heures ») ; vérifier les jours de travail, l'entrée en fonction, les absences et les jours fériés. Les règles sont dans la spécification 015 (D-260). |
+
+**Retour arrière vers une version d'avant le lot F6** : `fildeau rollback` seul. L'ancienne version ignore les tables des heures (heures supplémentaires, semaines validées, demandes, jours de travail) et la durée comptée, qui restent dans la base et reviennent avec la version suivante ; ses saisies d'heures reçoivent la marque « en dehors des heures » fausse par défaut (posée par la base). Les notifications des demandes restent dans la cloche avec leur texte, sans lien (lecture tolérante des types, D-270). Pendant la mise en ligne, l'ancienne version peut encore créer un second démarrage sur une intervention : ils se terminent ensuite un par un.
 
 ## Restauration complète sur un nouveau serveur (serveur perdu, SC-006)
 

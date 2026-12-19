@@ -14,8 +14,8 @@ from django.urls import reverse
 
 from apps.core import sections
 from apps.core.audit import record
-from apps.interventions import activities, planning
-from apps.interventions.models import Intervention, Priority, Status
+from apps.interventions import activities, planning, timekeeping
+from apps.interventions.models import Intervention, Priority, Status, TimeEntry
 from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
@@ -285,3 +285,22 @@ def test_other_journal_lines_are_not_activities(bureau):
     )
     record("auth.login", actor=bureau)
     assert [a.text for a in activities.latest(Intervention.objects.all())] == ["Demande reçue"]
+
+
+def test_without_the_hours_app_the_counter_shows_entered_minutes_without_link(
+    login_client, bureau, technicien
+):
+    """Sans fournisseur des heures (lot F6, FR-007) : les minutes saisies du jour, sans lien,
+    comme avant le lot."""
+    job = factories.planned(bureau, [technicien], planning.today())
+    TimeEntry.objects.create(
+        intervention=job,
+        worker=technicien,
+        day=planning.today(),
+        duration_minutes=90,
+        entered_by=technicien,
+    )
+    with timekeeping.use():
+        page = _home(login_client(technicien))
+    assert '<li class="mini-tile i-clock"><span class="count">1 h 30</span>' in page
+    assert 'href="/profil/heures/"' not in page

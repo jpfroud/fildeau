@@ -1,0 +1,11 @@
+{# Jours de travail en vigueur (FR-009, D-268) : les demi-journées de chaque jour de la semaine ; « Modifier » pour la Direction, sur la fiche des heures. #}
+<section class="card ts-schedule" aria-labelledby="ts-schedule-title">
+  <div class="ts-month-head">
+    <h2 id="ts-schedule-title" class="ts-card-title i-calendar">Jours de travail</h2>
+    {% if schedule_url %}<a class="see-all" href="{{ schedule_url }}">Modifier<span class="visually-hidden"> les jours de travail</span></a>{% endif %}
+  </div>
+  <p class="hint">{% if schedule.since %}Depuis le {{ schedule.since|date:"d.m.Y" }}.{% else %}Temps plein : chaque demi-journée où l'entreprise travaille.{% endif %}</p>
+  <ul class="ts-schedule-list">
+    {% for line in schedule.lines %}<li><span class="ts-schedule-day">{{ line.weekday }}</span> <span class="ts-schedule-text">{{ line.text }}</span></li>{% endfor %}
+  </ul>
+</section>

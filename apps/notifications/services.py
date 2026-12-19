@@ -33,9 +33,11 @@ from .models import (
     MAX_TEXT,
     RETENTION_DAYS,
     TO_CHAT,
+    TO_HOURS_REVIEW,
     TO_INTERVENTION,
     TO_LEAVE_REVIEW,
     TO_MAINTENANCE,
+    TO_MY_HOURS,
     TO_MY_LEAVE,
     TO_OFFICE,
     TO_ORDERS,
@@ -342,6 +344,12 @@ def link(
         return reverse("planning:to_plan")
     if target == TO_MAINTENANCE and user.allows("office"):
         return reverse("maintenance:list")
+    # Heures (lot F6, FR-029) : les demandes pour la Direction, « Mes heures » pour qui
+    # intervient encore ; sinon la notification se lit sans lien.
+    if target == TO_HOURS_REVIEW and user.allows("direction"):
+        return reverse("timesheets:requests")
+    if target == TO_MY_HOURS and user.allows("field"):
+        return reverse("timesheets:mine")
     # Dépôt (spec 017) : bureau seulement ; la fiche de l'article tant qu'il existe.
     if target == TO_STOCK_MOVEMENTS and user.allows("office"):
         return reverse("stock:movements")

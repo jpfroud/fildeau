@@ -36,7 +36,7 @@ from .forms_field import (
     TimeEntryForm,
     VisitForm,
 )
-from .models import Assignment, AttachmentKind
+from .models import MAX_DAY_MINUTES, AttachmentKind
 from .views_planning import with_workers
 
 field = access_policy("field")
@@ -167,12 +167,6 @@ def route_url(intervention, user_agent: str) -> str:
     return "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": address})
 
 
-def _my_start(intervention, user):
-    return next(
-        (a.started_at for a in intervention.assignments.all() if a.worker_id == user.pk), None
-    )
-
-
 def _photos(intervention):
     """Photos que le terrain voit : celles que le bureau a masquées n'y sont pas (D-020)."""
     return intervention.attachments.filter(
@@ -213,7 +207,8 @@ def detail(request, number):
         "visits": intervention.visits.only(
             "intervention_id", "recorded_at", "outcome", "proof", "signer_name"
         ),
-        "started_at": _my_start(intervention, request.user),
+        # Chronomètre commun (lot F6, D-263) : qui l'a démarré et quand, s'il tourne.
+        "timer": fieldwork.timer_among(intervention.assignments.all(), request.user),
         "others": [
             a.worker.display_name
             for a in intervention.assignments.all()
@@ -256,6 +251,12 @@ def start(request, number):
         at = f"{timezone.localtime(outcome.started_at):%H:%M}"
         if outcome.changed:
             messages.success(request, f"Intervention {intervention.number} démarrée à {at}.")
+        elif outcome.started_by:
+            messages.info(
+                request,
+                f"L'intervention a déjà été démarrée par {outcome.started_by} à {at} : "
+                "rien n'est noté, « Terminer » vaut pour toute l'équipe.",
+            )
         else:
             messages.info(request, f"Vous l'aviez déjà démarrée à {at}.")
     return _back(request, intervention)
@@ -271,31 +272,49 @@ def _removable_entries(intervention, user):
     return [(entry, user.pk in (entry.entered_by_id, entry.worker_id)) for entry in entries]
 
 
+def _finish_values(timer, now) -> tuple[dict, bool]:
+    """« Terminer » (lot F6, R4) : démarré aujourd'hui, le début et la fin ; un jour précédent,
+    le jour du démarrage, la durée réellement écoulée (24 h au plus) et la marque « en dehors
+    des heures ». Vrai en second : plus de 24 h, aucune heure n'est proposée."""
+    started = timezone.localtime(timer.started_at)
+    values = {"day": started.date(), "from_timer": True, "timer": timer.reference}
+    if started.date() == now.date():
+        return values | {
+            "start_time": started.time().replace(second=0, microsecond=0),
+            "end_time": now.time().replace(second=0, microsecond=0),
+        }, False
+    # Temps écoulé sur des instants, pas sur l'heure affichée : juste au changement d'heure.
+    elapsed = round((timezone.now() - timer.started_at).total_seconds() / 60)
+    if elapsed > MAX_DAY_MINUTES:
+        return values, True
+    return values | {
+        "duration": f"{elapsed // 60}:{elapsed % 60:02d}",
+        "outside_hours": True,
+    }, False
+
+
 @field
 @require_http_methods(["GET", "POST"])
 def hours(request, number):
-    """Heures pour soi ou un collègue affecté ; « Terminer » reprend le démarrage (FR-037)."""
+    """Heures pour soi ou un collègue affecté ; « Terminer » reprend le chronomètre commun et
+    propose toute l'équipe active, cochée (FR-037, lot F6, D-263)."""
     intervention = _intervention(request, number)
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
     now = timezone.localtime()
     initial = {"day": now.date(), "workers": [request.user.pk]}
-    started = (
-        Assignment.objects.filter(intervention=intervention, worker=request.user)
-        .values_list("started_at", flat=True)
-        .first()
-    )
-    if request.GET.get("terminer") and started is not None:
-        started = timezone.localtime(started)
-        initial |= {
-            "day": started.date(),
-            "start_time": started.time().replace(second=0, microsecond=0),
-            "end_time": now.time().replace(second=0, microsecond=0),
-            "from_timer": True,
-        }
+    timer = fieldwork.running_timer(intervention, request.user)
+    finishing = bool(request.GET.get("terminer")) and timer is not None
+    too_long = False
+    if finishing:
+        values, too_long = _finish_values(timer, now)
+        initial |= values
     form = TimeEntryForm(
         request.POST or None, intervention=intervention, user=request.user, initial=initial
     )
+    if finishing and not form.is_bound:
+        # Toute l'équipe active, cochée : les mêmes heures pour chacun, décochables (D-036).
+        form.initial["workers"] = [worker.pk for worker in form.fields["workers"].queryset]
     if request.method == "POST":
         if form.is_valid():
             response = _write(
@@ -319,9 +338,23 @@ def hours(request, number):
         "intervention": intervention,
         "form": form,
         "entries": _removable_entries(intervention, request.user),
-        "timer": bool(request.GET.get("terminer") and started),
+        "timer": timer if finishing else None,
+        "too_long": too_long,
     }
     return _form_page(request, "interventions/field/hours.html", context)
+
+
+@field
+@require_POST
+def stop(request, number):
+    """« Arrêter sans enregistrer » (lot F6, R4) : le chronomètre s'arrête sans heures ; un
+    démarrage qui ne tourne plus ne change rien."""
+    intervention = _intervention(request, number)
+    if fieldwork.stop_timer(intervention, actor=request.user, timer=request.POST.get("timer", "")):
+        messages.success(request, "Chronomètre arrêté : aucune heure n'est enregistrée.")
+    else:
+        messages.info(request, fieldwork.TIMER_NOT_RUNNING)
+    return _back(request, intervention)
 
 
 def _removal(request, intervention, remove, message):
@@ -332,6 +365,9 @@ def _removal(request, intervention, remove, message):
         return _back(request, intervention, closed=True)
     except fieldwork.CoveredLineError as error:
         messages.error(request, error.message)
+    except ValidationError as error:
+        # Semaine validée (lot F6, FR-014) : le refus et son message, jamais une erreur 500.
+        messages.error(request, " ".join(error.messages))
     else:
         if removed:
             messages.success(request, message)

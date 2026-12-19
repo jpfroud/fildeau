@@ -66,6 +66,14 @@ PREPROD_ENV = {
     "FILDEAU_DB_MODE": "protected",
     "FILDEAU_DB_RUNTIME_USER": "fildeau_runtime",
 }
+# Sortie de manage.py essential_journeys quand tout passe (trois étapes, pour les tests).
+JOURNEYS_OK = "ok direction:connexion\nok direction:code\nok bureau:connexion\n"
+# config/demo.env de la préproduction : secrets des comptes fictifs (valeurs factices).
+DEMO_SECRETS = {
+    "FILDEAU_DEMO_PASSWORD": "demo-fictif-preprod",
+    "FILDEAU_DEMO_TOTP_DIRECTION": "AAAAAAAAAAAAAAAA",
+    "FILDEAU_DEMO_TOTP_BUREAU": "BBBBBBBBBBBBBBBB",
+}
 # Secrets fictifs de la préproduction (tirés par bootstrap.sh preprod sur le serveur).
 PREPROD_SECRETS = {
     "DJANGO_SECRET_KEY": "secret-fictif-preprod",
@@ -232,6 +240,9 @@ class FakeServer:
         self.roles_scripts: list[str] = []
         # manage.py fictitious_check (préproduction) : code, sortie standard.
         self.fictitious_answer: tuple[int, str] = (0, "comptes=12 non_fictifs=0\n")
+        # manage.py essential_journeys (préproduction) : code, sortie standard, erreurs.
+        self.journeys_answer: tuple[int, str, str] = (0, JOURNEYS_OK, "")
+        self.recreate_scripts: list[str] = []
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -343,10 +354,15 @@ class FakeServer:
             if sub[0] == "exec" and "push_keys" in words:
                 return "push-keys"
             if sub[0] == "exec" and "psql" in words:
-                return "roles"
+                # reset recrée la base depuis la base postgres ; roles agit dans fildeau.
+                return "recreate-db" if sub[-1] == "postgres" else "roles"
             if sub[0] == "run":
                 if "fictitious_check" in words:
                     return "fictitious"
+                if "essential_journeys" in words:
+                    return "journeys"
+                if any(word.startswith("seed_demo") for word in words):
+                    return "seed"
                 if "intake_fetch" in words:
                     return "intake"
                 if "push_keys" in words:
@@ -501,6 +517,13 @@ class FakeServer:
 
     def do_stop_both(self, args, **_):
         self.running = dict.fromkeys(self.running)
+        return self.ok()
+
+    def do_journeys(self, args, **_):
+        return fildeau.Result(*self.journeys_answer)
+
+    def do_recreate_db(self, args, stdin_path=None, **_):
+        self.recreate_scripts.append(Path(stdin_path).read_text(encoding="utf-8"))
         return self.ok()
 
     def do_fictitious(self, args, **_):

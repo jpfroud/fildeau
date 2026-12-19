@@ -78,7 +78,7 @@ PREPROD_PROJECT = "fildeau-preprod"
 # Liste fermée (D-242) : chaque commande est admise en préproduction ou propre à la
 # production ; une commande qui n'est pas dans PREPROD_COMMANDS y est refusée, et un test
 # exige que chaque commande de build_parser soit classée.
-PREPROD_COMMANDS = frozenset({"deploy", "rollback", "backup", "compose"})
+PREPROD_COMMANDS = frozenset({"deploy", "rollback", "backup", "compose", "check", "reset"})
 PRODUCTION_ONLY = frozenset(
     {
         "restore-test", "offsite-setup", "monitor-setup", "watch", "intake-setup",
@@ -86,7 +86,7 @@ PRODUCTION_ONLY = frozenset(
     }
 )  # fmt: skip
 # Seulement en préproduction : refusées en production.
-PREPROD_ONLY: frozenset[str] = frozenset()
+PREPROD_ONLY = frozenset({"check", "reset"})
 # Verrou de l'hôte (revue R4, FR-007) : commun aux deux instances, dans le dossier d'état de la
 # production, pris en plus du verrou de l'instance par les commandes qui remplacent ou essaient
 # l'application, chacune dans l'instance où elle est admise.
@@ -228,6 +228,25 @@ PSQL_OPTIONS = ("--no-psqlrc", "--quiet", "--set", "ON_ERROR_STOP=1")
 ROLES_LOCK_TIMEOUT = "10s"
 # Préproduction (R8, FR-016) : seule sortie admise de manage.py fictitious_check.
 FICTITIOUS_COUNTS = re.compile(r"comptes=([0-9]+) non_fictifs=([0-9]+)")
+# Sortie des parcours essentiels (revue R6) : lue ligne par ligne, motifs stricts sur la
+# ligne entière, sans liste des étapes ; toute autre sortie donne step=inconnue.
+JOURNEY_OK = re.compile(r"ok [a-z]+:[a-z]+")
+JOURNEY_FAILED = re.compile(r"failed ([a-z]+:[a-z]+) status=([0-9]{3}|[a-z]+)")
+# Parcours par HTTP réel, à travers le Caddy de la préproduction (site :80, hôte admis).
+JOURNEYS_BASE_URL = "http://caddy"
+JOURNEYS_HOST = "localhost"
+# Secrets des comptes fictifs (config/demo.env, préproduction) : passés par leur nom.
+DEMO_KEYS = ("FILDEAU_DEMO_PASSWORD", "FILDEAU_DEMO_TOTP_DIRECTION", "FILDEAU_DEMO_TOTP_BUREAU")
+# Commandes seed_demo* de apps/ lancées par reset, seed_demo d'abord (les autres s'appuient
+# sur ses comptes) ; un test compare cette liste aux commandes trouvées dans apps/.
+DEMO_SEEDS = ("seed_demo", "seed_demo_staff", "seed_demo_planning", "seed_demo_worksites")
+# reset : base recréée vide, comme deploy/db-init/10-app-role.sh (IF EXISTS : un reset
+# interrompu entre les deux instructions se relance).
+RESET_SQL = (
+    "DROP DATABASE IF EXISTS fildeau WITH (FORCE);\n"
+    "CREATE DATABASE fildeau OWNER fildeau_app;\n"
+    "REVOKE ALL ON DATABASE fildeau FROM PUBLIC;\n"
+)
 
 # Codes de sortie (contracts/ops.md).
 OK = 0
@@ -242,6 +261,7 @@ OFFSITE_FAILED = 9
 INCOMPATIBLE = 10
 INTAKE_FAILED = 11
 NOTIFICATIONS_FAILED = 12
+CHECK_FAILED = 13  # parcours essentiels de la préproduction en échec (spec 013)
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le premier hôte qu'elle admet
@@ -830,6 +850,10 @@ class Ops:
     @property
     def password_file(self) -> Path:
         return self.config_dir / "restic-password"
+
+    @property
+    def demo_file(self) -> Path:
+        return self.config_dir / "demo.env"
 
     @property
     def offsite_file(self) -> Path:
@@ -2212,7 +2236,7 @@ class Ops:
             digest=digest, code=MIGRATION_FAILED, extra_env=extra,
         )  # fmt: skip
 
-    def check_fictitious(self, digest: str) -> None:
+    def check_fictitious(self, digest: str) -> int:
         """Préproduction (R8, FR-016) : manage.py fictitious_check dans un conteneur éphémère
         de la version en service, avant toute sauvegarde. Compte non fictif, sortie inattendue
         ou contrôle impossible : refus (code 2), rien n'est changé. Seuls des nombres sont
@@ -2236,6 +2260,119 @@ class Ops:
                 "des comptes en .demo (runbook, « Remettre la préproduction à neuf »)",
             )
         self.log(f"comptes fictifs seulement ({total})")
+        return int(total)
+
+    # --- Préproduction : parcours essentiels et remise à neuf (spec 013) -------------------
+
+    def demo_secrets(self) -> dict[str, str]:
+        """Secrets des comptes fictifs (config/demo.env), lus avant toute action ; passés par
+        leur nom aux conteneurs jetables de check et de reset, jamais en argument ni journalisés."""
+        values = read_env(self.demo_file) if self.demo_file.exists() else {}
+        missing = [key for key in DEMO_KEYS if not values.get(key)]
+        if missing:
+            raise OpsError(
+                REFUSED,
+                f"config/demo.env incomplet ({', '.join(missing)}) : "
+                "bootstrap.sh preprod (runbook)",
+            )
+        return {key: values[key] for key in DEMO_KEYS}
+
+    def check(self) -> int:
+        """Parcours essentiels de chaque rôle (D-244, revue R6), version en service inchangée.
+
+        Comptes fictifs vérifiés d'abord (refus : step=comptes, code 2), puis manage.py
+        essential_journeys dans un conteneur jetable de la version en service, sur le réseau
+        de la préproduction, par HTTP réel à travers son Caddy. Renvoie le nombre d'étapes.
+        """
+        secrets = self.demo_secrets()
+        self.check_environment()
+        with self.locked():
+            digest = self.require_current()
+            self.log("étape : comptes")
+            self.step_name = "comptes"  # non chronométrée : durations=check=<s> (data-model)
+            self.check_fictitious(digest)
+            with self.step("check"):
+                result = self.compose(
+                    "run", "--rm", "--no-deps", "-T",
+                    *(option for key in DEMO_KEYS for option in ("-e", key)), "app",
+                    "python", "manage.py", "essential_journeys",
+                    "--base-url", JOURNEYS_BASE_URL, "--host", JOURNEYS_HOST,
+                    digest=digest, code=CHECK_FAILED, check=False, extra_env=secrets,
+                )  # fmt: skip
+                return self.journeys_outcome(result)
+
+    def journeys_outcome(self, result: Result) -> int:
+        """Lecture stricte (revue R6) : des lignes « ok <rôle>:<étape> », puis, au premier
+        échec, une dernière « failed <rôle>:<étape> status=<code> » avec le code 13. Toute autre
+        sortie, ou un code qui ne lui correspond pas : step=inconnue. Rien de la sortie n'est
+        réimprimé ni journalisé (contenu de page possible)."""
+        lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        passed = sum(1 for line in lines if JOURNEY_OK.fullmatch(line))
+        if result.returncode == OK and lines and passed == len(lines):
+            self.log(f"parcours essentiels : {passed} étape(s) réussie(s)")
+            return passed
+        failed = JOURNEY_FAILED.fullmatch(lines[-1]) if lines else None
+        if result.returncode == CHECK_FAILED and failed and passed == len(lines) - 1:
+            where, status = failed.groups()
+            self.step_name = f"{where} status={status}"  # RESULT check failed step=… status=…
+            raise OpsError(CHECK_FAILED, f"parcours essentiels : échec à {where} ({status})")
+        self.step_name = "inconnue"
+        raise OpsError(
+            CHECK_FAILED, f"parcours essentiels : sortie inattendue (code {result.returncode})"
+        )
+
+    def reset(self) -> int:
+        """Préproduction remise à neuf (D-247, contrat §reset), à la main seulement.
+
+        Base recréée, migrée en propriétaire, rôles posés, données fictives (DEMO_SEEDS),
+        application redémarrée et saine. Échec en cours de route : préproduction arrêtée, rien
+        de perdu (données fictives) ; reset relancé repart du début. Renvoie le nombre de
+        comptes, tous fictifs.
+        """
+        if not self.preprod or self.project != PREPROD_PROJECT:  # double garde (liste fermée)
+            raise OpsError(REFUSED, "reset : préproduction seulement")
+        secrets = self.demo_secrets()
+        self.check_environment()
+        with self.locked():
+            digest = self.require_current()
+            with self.step("pull"):
+                version = self.pull(digest)
+            with self.step("services"):
+                self.start_services(digest, UNHEALTHY)
+            with self.workspace("remise-a-neuf") as work:
+                with self.step("stop"):
+                    self.compose("stop", "app", NEXT_SERVICE, digest=digest, code=UNHEALTHY)
+                    self.set_switch(SWITCH_NEXT, False)
+                with self.step("database"):
+                    script = work / "reset.sql"
+                    write_private_text(script, RESET_SQL)
+                    self.compose(
+                        "exec", "-T", "db",
+                        "psql", *PSQL_OPTIONS, "--username", "postgres", "--dbname", "postgres",
+                        digest=digest, code=MIGRATION_FAILED, stdin_path=script,
+                    )  # fmt: skip
+                with self.step("migrate"):
+                    self.migrate(digest)
+                if self.db_mode() != "single":
+                    with self.step("roles"):
+                        self.ensure_db_roles(digest, work)
+            with self.step("seed"):
+                for command in DEMO_SEEDS:
+                    self.compose(
+                        "run", "--rm", "--no-deps", "-T",
+                        *(option for key in DEMO_KEYS for option in ("-e", key)), "app",
+                        "python", "manage.py", command,
+                        digest=digest, code=MIGRATION_FAILED, extra_env=secrets,
+                    )  # fmt: skip
+                accounts = self.check_fictitious(digest)
+            with self.step("start"):
+                self.set_switch(SWITCH_MAINTENANCE, False)
+                self.compose(
+                    "up", "--detach", "--no-deps", "--force-recreate", "app",
+                    digest=digest, code=UNHEALTHY,
+                )  # fmt: skip
+                self.wait_healthy(digest, version)
+        return accounts
 
     def ensure_db_roles(self, digest: str, work: Path) -> None:
         """Étape roles (D-246) : le SQL du mode (roles_sql), rejoué sans effet, envoyé à psql
@@ -2581,6 +2718,13 @@ def build_parser() -> argparse.ArgumentParser:
         "hors des heures de travail (D-071)",
     )
     commands.add_parser("rollback", help="remettre la version précédente, sans coupure")
+    commands.add_parser(
+        "check", help="préproduction : parcours essentiels de chaque rôle (version en service)"
+    )
+    commands.add_parser(
+        "reset",
+        help="préproduction : base remise à neuf avec des données fictives (à la main seulement)",
+    )
     backup = commands.add_parser("backup", help="sauvegarde vérifiée (restic)")
     backup.add_argument("--tag", help="étiquette restic supplémentaire")
     restore = commands.add_parser(
@@ -2681,6 +2825,10 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         return f"RESULT push-setup {ops.push_setup()}"
     if command == "notifications-tick":
         return f"RESULT notifications-tick {ops.notifications_tick()}"
+    if command == "check":
+        return f"RESULT check ok steps={ops.check()}"
+    if command == "reset":
+        return f"RESULT reset ok accounts={ops.reset()}"
     if command == "watch":
         if args.essai:
             return f"RESULT watch {ops.watch_trial(args.essai)}"

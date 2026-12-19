@@ -7,6 +7,7 @@ pytest.importorskip("fcntl", reason="commande fildeau : serveur Linux seulement"
 
 from tests.ops.fake_site import FakeSite  # noqa: E402
 from tests.ops.fakes import (  # noqa: E402
+    DEMO_SECRETS,
     DIGEST_A,
     PREPROD_ENV,
     PREPROD_SECRETS,
@@ -65,6 +66,9 @@ def preprod_root(tmp_path, monkeypatch, server_root):
     values = {**PREPROD_ENV, "FILDEAU_ROOT": str(root), **PREPROD_SECRETS}
     (root / "config" / ".env").write_text(
         "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
+    )
+    (root / "config" / "demo.env").write_text(
+        "".join(f"{key}={value}\n" for key, value in DEMO_SECRETS.items()), encoding="utf-8"
     )
     (root / "data" / "media" / "photo-fictive.jpg").write_bytes(b"JPEG fictif")
     monkeypatch.setenv("FILDEAU_PREPROD_ROOT", str(root))

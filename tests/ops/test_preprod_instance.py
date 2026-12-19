@@ -120,9 +120,10 @@ def test_production_passthrough_imposes_its_values(in_service, server_root):
 # --- Marques et réglages : refus avant toute action (D-242, R11) ------------------------------
 
 COMMANDS = [("deploy", DIGEST_B), ("rollback",), ("backup",), ("compose", "ps")]
+PREPROD_ONLY_COMMANDS = [("check",), ("reset",)]
 
 
-@pytest.mark.parametrize("argv", COMMANDS)
+@pytest.mark.parametrize("argv", COMMANDS + PREPROD_ONLY_COMMANDS)
 @pytest.mark.parametrize(
     "markers", [set(), {"PROTECTED_DATA"}, {"PROTECTED_DATA", "FICTITIOUS_DATA"}]
 )

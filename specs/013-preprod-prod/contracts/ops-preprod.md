@@ -46,7 +46,7 @@ Seule la commande `fildeau` écrit ces lignes `RESULT`. Elle lit la dernière li
 Les étapes sont `pull`, `services`, `fictitious`, `backup`, `rehearsal`, `migrate`, `roles`, `switch` :
 
 - `fictitious` est sautée au premier déploiement, car aucune version n'est en service ;
-- `roles` n'a lieu qu'en mode `runtime` ou `protected`.
+- `roles` n'a lieu qu'en mode `runtime` ou `protected` ; en échec, code 7 (`RESULT deploy failed step=roles`), la version en service reste (T011, proposé (agent), à valider au premier usage).
 
 En production, les étapes restent celles d'aujourd'hui, avec `roles` après `migrate` seulement en mode `runtime` ou `protected`.
 
@@ -63,7 +63,7 @@ Ce qu'elle fait :
 
 1. Prendre le verrou.
 2. Arrêter `app` et `app-next`.
-3. En `postgres`, dans le conteneur `db` du projet : `DROP DATABASE fildeau WITH (FORCE)`, puis `CREATE DATABASE fildeau OWNER fildeau_app`.
+3. En `postgres`, dans le conteneur `db` du projet : `DROP DATABASE IF EXISTS fildeau WITH (FORCE)`, puis `CREATE DATABASE fildeau OWNER fildeau_app` et `REVOKE ALL ON DATABASE fildeau FROM PUBLIC`, comme `deploy/db-init/10-app-role.sh` (`IF EXISTS` : un `reset` interrompu entre les deux se relance ; T016, proposé (agent), à valider au premier usage).
 4. `migrate` avec les identifiants du propriétaire.
 5. Poser les rôles.
 6. `seed_demo`, avec le mot de passe et les secrets des codes de `config/demo.env`, puis `seed_demo_staff`, `seed_demo_planning` et `seed_demo_worksites` (liste comparée par un test aux commandes `seed_demo*` de `apps/`).

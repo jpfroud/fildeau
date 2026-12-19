@@ -507,7 +507,8 @@ def test_application_runs_under_the_runtime_role_in_each_mode(base):
         "journal delete admis",
     ]
     applied(base, "protected")
-    assert application(base, ("seed_demo", *CHECKS)) == [
+    # Toutes les données fictives, comme fildeau --preprod reset (préproduction en protected).
+    assert application(base, (*SEEDS, *CHECKS)) == [
         "journal update refusé",
         "journal delete refusé",
     ]

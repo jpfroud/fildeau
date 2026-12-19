@@ -47,7 +47,7 @@ def _rows(user) -> tuple[list[Row], list[Row]]:
     )
     ids = [membership.group_id for membership in memberships]
     counts = unread.per_group(user, ids)
-    last = display.last_messages(ids)
+    last = display.last_messages(ids, viewer=user)
     rows = [
         Row(
             group=membership.group,

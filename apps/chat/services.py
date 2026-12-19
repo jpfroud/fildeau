@@ -95,9 +95,21 @@ def _with_days(messages, previous) -> None:
         before = day
 
 
-def latest(group, *, before=None) -> Reading:
-    """Les 50 derniers messages, ou les 50 d'avant ``before`` (« Messages précédents »)."""
-    queryset = Message.objects.filter(group=group)
+def history_start(membership):
+    """Début de ce que voit ce membre (lot F11, revue R5, FR-018) : l'arrivée d'un sous-traitant
+    dans le groupe (un retrait puis un nouvel ajout repartent du nouvel ajout) ; toute la
+    conversation (``None``) pour le personnel. Sans lecture : l'appartenance est déjà lue."""
+    return membership.added_at if membership.user.is_subcontractor else None
+
+
+def _from(queryset, start):
+    return queryset if start is None else queryset.filter(created_at__gte=start)
+
+
+def latest(group, *, before=None, start=None) -> Reading:
+    """Les 50 derniers messages, ou les 50 d'avant ``before`` (« Messages précédents ») ; à
+    partir de ``start`` seulement s'il est donné (``history_start``)."""
+    queryset = _from(Message.objects.filter(group=group), start)
     if before is not None:
         queryset = queryset.filter(id__lt=before)
     # Un de plus : il dit s'il en reste d'autres et porte l'heure du message d'avant.
@@ -109,27 +121,21 @@ def latest(group, *, before=None) -> Reading:
     return Reading(messages, older=older, last=messages[-1].id if messages else 0)
 
 
-def after(group, after_id: int) -> Reading:
+def after(group, after_id: int, *, start=None) -> Reading:
     """Les messages arrivés après ``after_id`` (rafraîchissement), avec leur séparateur de jour
     par rapport au message qui les précède vraiment (revue R9).
 
     Rien de nouveau : le dernier montré est le dernier message du groupe jusqu'à ``after_id``,
     jamais ``after_id`` lui-même (une page peut envoyer un nombre faux, revue R4)."""
-    rows = list(
-        _rows(Message.objects.filter(group=group, id__gt=after_id)).order_by("id")[: POLL_LIMIT + 1]
-    )
+    visible = _from(Message.objects.filter(group=group), start)
+    rows = list(_rows(visible.filter(id__gt=after_id)).order_by("id")[: POLL_LIMIT + 1])
     newer = len(rows) > POLL_LIMIT
     messages = rows[:POLL_LIMIT]
     if not messages:
-        last = (
-            Message.objects.filter(group=group, id__lte=after_id)
-            .order_by("-id")
-            .values_list("id", flat=True)
-            .first()
-        )
+        last = visible.filter(id__lte=after_id).order_by("-id").values_list("id", flat=True).first()
         return Reading([], last=last or 0)
     previous = (
-        Message.objects.filter(group=group, id__lt=messages[0].id)
+        visible.filter(id__lt=messages[0].id)
         .order_by("-id")
         .values_list("created_at", flat=True)
         .first()
@@ -138,11 +144,12 @@ def after(group, after_id: int) -> Reading:
     return Reading(messages, newer=newer, last=messages[-1].id)
 
 
-def retracted_since(group, oldest_id: int) -> list[int]:
+def retracted_since(group, oldest_id: int, *, start=None) -> list[int]:
     """Messages retirés parmi ceux qu'une page affiche (à partir du plus ancien) : sans horloge,
     sans oubli (research.md R2)."""
+    visible = _from(Message.objects.filter(group=group), start)
     return list(
-        Message.objects.filter(group=group, id__gte=oldest_id, retracted_at__isnull=False)
+        visible.filter(id__gte=oldest_id, retracted_at__isnull=False)
         .order_by("id")
         .values_list("id", flat=True)
     )
@@ -157,7 +164,10 @@ def seen(membership, *, after_id=None) -> Reading:
     ligne de la cloche n'est ainsi jamais lue pour un message que la page n'a pas montré."""
     group, user = membership.group, membership.user
     notify.group_read(group, user)
-    reading = latest(group) if after_id is None else after(group, after_id)
+    start = history_start(membership)
+    reading = (
+        latest(group, start=start) if after_id is None else after(group, after_id, start=start)
+    )
     Membership.objects.filter(pk=membership.pk).update(
         last_read_id=Greatest("last_read_id", Value(reading.last)),
         present_until=timezone.now() + PRESENCE,
@@ -250,8 +260,9 @@ def _add(group, user, actor) -> Membership:
     if not user.is_active:
         raise ValidationError(NOT_ACTIVE_ACCOUNT)
     line = _event(group, actor, Event.ADDED, subject=user)
+    # L'arrivée est l'heure de sa ligne : un sous-traitant voit la conversation à partir d'elle.
     membership = Membership.objects.create(
-        group=group, user=user, added_by=actor, last_read_id=line.id
+        group=group, user=user, added_by=actor, added_at=line.created_at, last_read_id=line.id
     )
     _journal("chat.member_add", actor=actor, group=group, field="member", value=user.pk)
     if user.pk != actor.pk:

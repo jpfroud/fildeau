@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.shell import menu, section_tab
 from tests.e2e.test_field import (
     DESKTOP,
     PHONE,
@@ -39,6 +40,10 @@ from tests.e2e.test_planning import (
 
 pytestmark = pytest.mark.e2e
 
+# Lien « Interventions » du menu, avec sa pastille rouge quand des demandes sont à reprogrammer
+# (D-220, lot F5) : « Interventions (2 à reprogrammer) » pour un lecteur d'écran.
+INTERVENTIONS = re.compile(r"^Interventions( \(\d+ à reprogrammer\))?$")
+
 
 def _tomorrow() -> str:
     return (datetime.now(ZoneInfo("Europe/Zurich")).date() + timedelta(days=1)).isoformat()
@@ -61,6 +66,20 @@ def _tile(page: Page, name: str) -> None:
     page.goto(f"{BASE_URL}/")
     page.locator(".summary a.tile:visible, a.mini-tile:visible").filter(has_text=name).click()
     _checked(page, name)
+
+
+def _interventions(page: Page) -> None:
+    """Rubrique « Interventions » du menu, qui ouvre la vue de suivi."""
+    menu(page).get_by_role("link", name=INTERVENTIONS).click()
+    _checked(page, "Suivi")
+
+
+def _to_reschedule(page: Page) -> None:
+    """« À reprogrammer » : onglet de la rubrique « Interventions », plus un compteur de l'accueil
+    depuis le lot F5 (D-220) ; son nombre est la pastille rouge du lien et de l'onglet."""
+    page.goto(f"{BASE_URL}/")
+    section_tab(page, "Interventions", "À reprogrammer")
+    _checked(page, "À reprogrammer")
 
 
 def _row(page: Page, number: str):
@@ -128,8 +147,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     _accessible(office)
 
     # Visible dans la vue de suivi, filtrée par état et par référence.
-    office.locator(".site-nav").get_by_role("link", name="Interventions", exact=True).click()
-    _checked(office, "Suivi")
+    _interventions(office)
     office.get_by_label(_label("État")).select_option("facturee")
     office.get_by_label(_label("Rechercher")).fill(reference)
     office.get_by_role("button", name="Filtrer").click()
@@ -158,7 +176,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     _logout(phone)
 
     # « À poursuivre » ⇒ « À reprogrammer » ⇒ nouveau rendez-vous ⇒ « Planifiée ».
-    _tile(office, "À reprogrammer")
+    _to_reschedule(office)
     expect(_row(office, second)).to_contain_text(f"Pièce manquante : Vanne {token}")
     office.get_by_role("link", name=f"Reprogrammer la demande {second}").click()
     _checked(office, f"Reprogrammer la demande {second}")
@@ -174,7 +192,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     expect(office.locator("main")).to_contain_text("Planifiée")
     tomorrow = date.fromisoformat(_tomorrow())
     expect(office.locator("main")).to_contain_text(f"{tomorrow:%d.%m.%Y}, le matin")
-    _tile(office, "À reprogrammer")
+    _to_reschedule(office)
     expect(_row(office, second)).to_have_count(0)
     _logout(office)
 
@@ -187,8 +205,8 @@ def test_every_new_office_screen(page: Page, screen: str):
     number = _new_request(page, token)
     _plan(page, number, slot="Matin", check=[TECHNICIAN], day=_today())
 
-    for name in ("À facturer", "À reprogrammer"):
-        _tile(page, name)
+    _tile(page, "À facturer")
+    _to_reschedule(page)
     page.goto(f"{BASE_URL}/suivi/")
     _checked(page, "Suivi")
     page.goto(f"{BASE_URL}/suivi/?du=31.02.2026")

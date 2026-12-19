@@ -114,6 +114,17 @@ def test_office_account_sets_up_and_uses_two_factor(page: Page, screen: str):
     expect(page.get_by_role("link", name=re.compile("^Double authentification"))).to_contain_text(
         "À activer avant le"
     )
+    if screen == "telephone":
+        # Le plus petit téléphone, 320 px (D-206) : l'état passe sous le libellé, aucune ligne
+        # ne dépasse de la carte ni de l'écran.
+        page.set_viewport_size({"width": 320, "height": 700})
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate(
+            "() => [...document.querySelectorAll('.profile-card .rows > li')].every(li =>"
+            " li.getBoundingClientRect().right"
+            " <= li.closest('.profile-card').getBoundingClientRect().right)"
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
     page.get_by_role("link", name=re.compile("^Double authentification")).click()
     expect(page.get_by_role("heading", name="Double authentification")).to_be_visible()
     expect(page.get_by_role("img", name=re.compile("Code QR"))).to_be_visible()

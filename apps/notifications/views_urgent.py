@@ -16,6 +16,7 @@ from apps.core.policies import access_policy
 from apps.interventions.access import interventions_assigned_to
 from apps.interventions.models import Intervention, duration_label
 from apps.interventions.services import URGENT_STATUS, NotPlannableError, StaleVersionError
+from apps.interventions.views_field import route_url
 
 from . import urgent
 from .forms import AlertDelayForm, AnswerForm, DispatchForm
@@ -94,6 +95,7 @@ def dispatch(request, number):
     context = {
         "intervention": intervention,
         "form": form,
+        "worker_rows": form.worker_rows(),
         "replaces": current_dispatch,
     }
     return render(request, "notifications/dispatch.html", context)
@@ -151,7 +153,12 @@ def _received(request, pk) -> UrgentDispatch:
     """Seulement pour qui a reçu cette urgence (FR-026) ; 404 pour les autres."""
     found = (
         UrgentDispatch.objects.filter(pk=pk, recipients=request.user)
-        .select_related("intervention__location__building", "worker", "sent_by")
+        .select_related(
+            "intervention__location__building",
+            "intervention__onsite_contact",
+            "worker",
+            "sent_by",
+        )
         .first()
     )
     if found is None:
@@ -159,13 +166,32 @@ def _received(request, pk) -> UrgentDispatch:
     return found
 
 
+def _slot(found: UrgentDispatch) -> tuple[str, str]:
+    """Créneau de la pastille, comme la fiche (s1-08, D-203) : « 14:00–16:00 », le jour devant
+    s'il n'est pas aujourd'hui ; et la phrase lue par les lecteurs d'écran. C'est le créneau
+    planifié, calculé comme à l'envoi (fin au plus tard à 23:55, D-217). Vide tant qu'une
+    proposition n'est pas prise (elle commence quand quelqu'un la prend)."""
+    if found.starts_at is None:
+        return "", ""
+    start = timezone.localtime(found.starts_at)
+    planned = urgent.urgent_appointment(start.date(), start.time(), found.duration_minutes)
+    begin, end = planned.start_time, planned.end_time
+    hours = f"{begin:%H:%M}–{end:%H:%M}"
+    spoken = f"de {begin:%H:%M} à {end:%H:%M}"
+    if start.date() == timezone.localdate():
+        return hours, f"aujourd'hui, {spoken}"
+    return f"{start:%d.%m} · {hours}", f"le {start:%d.%m.%Y}, {spoken}"
+
+
 @authenticated
 @require_http_methods(["GET"])
 def card(request, pk):
-    """Fiche réduite de l'urgence (FR-026) : numéro, objet, adresse, description, début, durée,
-    message ; ni prix, ni facturation, ni contacts, ni pièces jointes, ni journal. Aussi pour
-    un compte du bureau qui intervient sur le terrain : il reçoit les propositions et les prend
-    ici comme les autres.
+    """Fiche réduite de l'urgence (FR-026), bâtie comme la fiche du technicien (s1-08, D-203) :
+    numéro, objet, adresse, description, début, durée, message ; ni prix, ni facturation, ni
+    pièces jointes, ni journal. Le contact sur place seulement pour qui voit déjà la fiche
+    (l'urgence lui est envoyée ou il l'a prise), jamais pour une proposition encore ouverte.
+    Aussi pour un compte du bureau qui intervient sur le terrain : il reçoit les propositions et
+    les prend ici comme les autres.
 
     Le détail ne se lit que pour une proposition encore ouverte, ou pour l'urgence encore
     ouverte de la personne qui l'a reçue ou prise, tant que l'intervention est à elle au
@@ -187,12 +213,17 @@ def card(request, pk):
             closed_text = urgent.NO_LONGER_OFFERED
         else:
             closed_text = NO_LONGER_CURRENT
+    slot_label, slot_spoken = _slot(found)
     context = {
         "dispatch": found,
         "intervention": found.intervention,
         "closed_text": closed_text,
         "mine": mine,
         "duration": duration_label(found.duration_minutes),
+        "slot_label": slot_label,
+        "slot_spoken": slot_spoken,
+        "route": route_url(found.intervention, request.headers.get("User-Agent", "")),
+        "show_contact": current and found.intervention.onsite_contact_id is not None,
         "answer_form": AnswerForm(),
     }
     return render(request, "notifications/card.html", context)

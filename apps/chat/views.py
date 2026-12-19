@@ -158,7 +158,10 @@ def members(request, pk):
             )
             messages.success(request, "Membres ajoutés." if len(added) > 1 else "Membre ajouté.")
         elif action == "remove":
-            person = get_object_or_404(get_user_model(), pk=request.POST.get("user") or 0)
+            user_id = request.POST.get("user", "")
+            if not user_id.isdecimal():
+                return HttpResponseBadRequest()  # formulaire trafiqué : ni nombre, ni erreur 500
+            person = get_object_or_404(get_user_model(), pk=user_id)
             services.remove_member(group, actor=request.user, user=person)
             if person.pk == request.user.pk and not request.user.allows("direction"):
                 messages.success(request, "Vous avez quitté le groupe.")

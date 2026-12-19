@@ -191,7 +191,7 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     card = page.locator(".urg-card")
     expect(card).to_contain_text(f"Clé chez le concierge {token}")
     expect(card).to_contain_text(f"Fuite d'essai {token}.")
-    expect(card).not_to_contain_text("Régie Urgence")  # ni régie, ni contacts, ni prix
+    expect(card).not_to_contain_text("Régie Urgence")  # ni régie ni prix (contact : D-203)
     _checked(page)
     page.get_by_role("button", name="J'ai pris connaissance").click()
     _message(page, "Merci : le bureau voit que vous avez pris connaissance de l'urgence.")

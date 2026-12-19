@@ -17,6 +17,7 @@ from django.utils import timezone
 from apps.chat import services, unread
 from apps.chat.models import Message
 from tests import factories
+from tests.files import image_bytes
 
 pytestmark = pytest.mark.django_db
 COOKIE = settings.SESSION_COOKIE_NAME
@@ -130,3 +131,24 @@ def test_polling_never_extends_the_session(login_client, technicien, bureau, gro
     assert COOKIE not in response.cookies
     assert Session.objects.get(session_key=key).expire_date == before
     assert group.memberships.get(user=technicien).present_until is None
+
+
+def test_a_photo_brought_by_the_refresh_never_extends_the_session(
+    login_client, technicien, bureau, group
+):
+    """Le navigateur charge seul la vignette d'une photo apportée par le rafraîchissement : une
+    conversation laissée ouverte ne garde pas la session en vie (TM-039, revue de sécurité)."""
+    photo = factories.chat_file(
+        factories.chat_message(group, bureau, text=""),
+        name="photo-fictive.jpg",
+        content=image_bytes("JPEG", (900, 600)),
+    )
+    client = login_client(technicien)
+    key = client.session.session_key
+    Session.objects.filter(session_key=key).update(expire_date=timezone.now() + timedelta(days=2))
+    before = Session.objects.get(session_key=key).expire_date
+    response = client.get(reverse("chat:thumb", args=[photo.pk]))
+    assert response.status_code == 200
+    assert response["Content-Type"] == "image/jpeg"
+    assert COOKIE not in response.cookies
+    assert Session.objects.get(session_key=key).expire_date == before

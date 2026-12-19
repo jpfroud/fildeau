@@ -122,13 +122,18 @@ KINDS = {
     # apps/notifications/intake.py) ; vers l'appareil, ni expéditeur, ni objet, ni fichier.
     Kind.ORDER_RECEIVED: KindInfo("{facts}", "Bon reçu", TO_ORDERS),
 }
-# Type inconnu de cette version (ligne écrite par une version plus récente, puis retour arrière) :
-# la liste l'affiche sans lien plutôt que d'échouer (research.md R8 de la spec 012).
-FALLBACK = KindInfo("Notification", "Notification", "")
+# Type que cette version ne connaît pas : une notification écrite par une version suivante,
+# lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais
+# urgente, rien vers les appareils.
+UNKNOWN_KIND = KindInfo("", "", "")
 
 
 def kind_info(kind: str) -> KindInfo:
-    return KINDS.get(kind, FALLBACK)
+    """Lecture tolérante du type (D-270) : liste, page d'une notification et appareils.
+
+    L'écriture reste stricte : ``services.notify`` n'écrit qu'un type de ``KINDS``.
+    """
+    return KINDS.get(kind, UNKNOWN_KIND)
 
 
 def chat_text(count: int) -> str:

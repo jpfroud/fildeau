@@ -12,7 +12,9 @@
      les 2 dernières minutes) : le serveur marque alors lu et note la présence (research.md R3).
    - L'envoi part sur l'évènement « submit » du formulaire (jamais le clic), et seulement s'il
      n'a pas été arrêté avant : la garde de core/field.js retient l'envoi pendant la
-     préparation des photos ; le FormData est construit au moment de l'envoi. */
+     préparation des photos ; le FormData est construit au moment de l'envoi.
+   - Un envoi abouti ne vide que ce qui est parti : le texte écrit ou les fichiers choisis
+     pendant l'envoi restent (revue GStack). */
 (function () {
   "use strict";
 
@@ -23,6 +25,7 @@
   var FAILED = "L'envoi n'a pas abouti. Votre message est gardé : réessayez.";
   var ARCHIVED = "Ce groupe est archivé : on ne peut plus y écrire.";
   var EMPTY = "Écrivez un message ou joignez un fichier.";
+  var KEPT = "Votre message n'est pas parti : le voici, pour le copier.";
 
   var root = document.querySelector("[data-chat]");
   if (!root || !window.fetch || !("content" in document.createElement("template"))) {
@@ -211,9 +214,34 @@
     }
   }
 
+  /* Texte en cours d'écriture quand le groupe est archivé : gardé à l'écran, à copier (cas
+     limite de la spec ; même bloc que la page rendue sans script). */
+  function kept(value) {
+    var box = document.createElement("div");
+    box.className = "chat-kept";
+    var label = document.createElement("label");
+    label.setAttribute("for", "chat-kept-text");
+    label.textContent = KEPT;
+    var field = document.createElement("textarea");
+    field.id = "chat-kept-text";
+    field.className = "chat-kept-text";
+    field.readOnly = true;
+    field.rows = 3;
+    field.value = value;
+    box.appendChild(label);
+    box.appendChild(field);
+    return box;
+  }
+
   function readOnly(text) {
     if (compose) {
-      compose.replaceWith(notice(text || ARCHIVED));
+      var typed = compose.querySelector("textarea");
+      var draft = typed && typed.value.trim() ? typed.value : "";
+      var replacement = notice(text || ARCHIVED);
+      compose.replaceWith(replacement);
+      if (draft) {
+        replacement.insertAdjacentElement("afterend", kept(draft));
+      }
       compose = null;
     }
     list.querySelectorAll(".chat-actions").forEach(function (node) { node.remove(); });
@@ -348,6 +376,7 @@
     var chosen = compose.querySelector("[data-chosen]");
     var errors = compose.querySelector("[data-errors]");
     var send = compose.querySelector(".chat-send");
+    var tokenField = compose.querySelector("input[name=token]");
 
     var showErrors = function (messages) {
       if (!errors) {
@@ -421,6 +450,8 @@
       }
       var data = new FormData(compose);
       data.set("apres", String(last));
+      var sentText = text.value;
+      var sentFiles = files ? files.files : null;
       request(compose.action, {method: "POST", body: data}).then(function (result) {
         if (!result) {
           return;
@@ -432,15 +463,16 @@
           }
           return;
         }
-        text.value = "";
-        if (files) {
+        if (text.value === sentText) {
+          text.value = "";
+        }
+        if (files && files.files === sentFiles) {
           files.value = "";
           showChosen();
         }
         showErrors([]);
-        var field = compose.querySelector("input[name=token]");
-        if (field && result.body.token) {
-          field.value = result.body.token;
+        if (tokenField && result.body.token) {
+          tokenField.value = result.body.token;
         }
         add(result.body.html, result.body.last);
         toEnd();

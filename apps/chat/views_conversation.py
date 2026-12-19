@@ -1,8 +1,9 @@
 """Conversation d'un groupe (contracts/routes.md, §Conversation et §Fichiers ; FR-007 à FR-019).
 
 Chaque adresse d'un groupe répond 403 à qui n'en est pas membre, Direction comprise, et 404
-pour un groupe inconnu (``access.membership_or_403``). Le rafraîchissement et la présence sont
-des requêtes passives : elles ne prolongent jamais la session (R17 de F2).
+pour un groupe inconnu (``access.membership_or_403``). Le rafraîchissement, la présence et les
+vignettes des photos sont des requêtes passives : elles ne prolongent jamais la session (R17 de
+F2).
 """
 
 import uuid
@@ -58,7 +59,8 @@ def _json(payload, *, status=200) -> JsonResponse:
 
 def _page(request, membership, reading, *, paged=False, text="", errors=(), status=200):
     """La conversation ; un envoi refusé (sans script) garde le texte saisi, avec un jeton neuf :
-    rien n'a été écrit avec l'ancien."""
+    rien n'a été écrit avec l'ancien. Groupe archivé pendant l'écriture : plus de zone
+    d'écriture, le texte refusé reste à l'écran, à copier (cas limite de la spec, revue GStack)."""
     group = membership.group
     people = _people(group)
     form = None
@@ -73,6 +75,7 @@ def _page(request, membership, reading, *, paged=False, text="", errors=(), stat
         "oldest": reading.messages[0].id if reading.messages else 0,
         "last": reading.last,
         "form": form,
+        "kept": text if form is None and text.strip() else "",
         "errors": list(errors),
         "paged": paged,
         "live": group.is_active and not paged,
@@ -256,11 +259,13 @@ def file(request, pk):
     return response
 
 
+@sessions.passive_view
 @authenticated
 @require_GET
 def thumb(request, pk):
     """Vignette d'une photo (480 px), gardée en mémoire sous une clé propre aux groupes ; lue
-    seulement après le contrôle d'appartenance et de retrait."""
+    seulement après le contrôle d'appartenance et de retrait. Requête passive : le navigateur la
+    charge seul quand le rafraîchissement apporte une photo (TM-039, revue de sécurité)."""
     item = _file_of(request, pk)
     if not item.is_photo:
         raise Http404

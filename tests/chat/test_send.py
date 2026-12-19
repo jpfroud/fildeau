@@ -274,3 +274,27 @@ def test_sending_to_an_archived_group_is_409(login_client, direction, technicien
     response = _send(client, group, text="Trop tard")
     assert response.status_code == 409
     assert not Message.objects.filter(kind="message").exists()
+
+
+def test_a_group_archived_while_writing_keeps_the_typed_text(
+    login_client, direction, technicien, group
+):
+    """Cas limite de la spec : archivé pendant qu'un membre écrit, l'envoi est refusé et le texte
+    saisi reste à l'écran, à copier (revue GStack) ; plus de zone d'écriture."""
+    services.archive(group, actor=direction)
+    response = _send(login_client(technicien), group, text="Brouillon <à garder>\npour demain")
+    assert response.status_code == 409
+    page = response.content.decode()
+    assert 'class="chat-kept-text" readonly' in page
+    assert "Brouillon &lt;à garder&gt;\npour demain</textarea>" in page
+    assert "chat-compose" not in page
+    assert not Message.objects.filter(kind="message").exists()
+
+
+def test_a_refused_files_only_send_to_an_archived_group_keeps_nothing_to_copy(
+    login_client, direction, technicien, group
+):
+    services.archive(group, actor=direction)
+    response = _send(login_client(technicien), group, text="   ")
+    assert response.status_code in (400, 409)
+    assert "chat-kept-text" not in response.content.decode()

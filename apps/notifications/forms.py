@@ -1,5 +1,6 @@
 """Formulaires des notifications et des urgences (spec 004) : envoi, réponse, délai, appareil."""
 
+from dataclasses import dataclass
 from datetime import datetime
 
 from django import forms
@@ -7,6 +8,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from apps.interventions.models import duration_label
+from apps.staff import photos, presence
+from apps.staff.employees import employee_of
 
 from .models import (
     DEFAULT_DURATION,
@@ -19,14 +22,28 @@ from .models import (
 from .urgent import available_workers, round_down
 
 WORKER_NEEDED = "Choisissez l'intervenant qui reçoit l'urgence."
+# Les deux moitiés du contrôle segmenté (D-204) ; la page dit ce que fait chacune.
 MODE_LABELS = {
     Mode.DESIGNATED: "Un intervenant choisi",
-    Mode.TEAM: "Proposer à l'équipe : le premier qui répond la prend",
+    Mode.TEAM: "Proposer à l'équipe",
 }
 
 
+@dataclass(frozen=True)
+class WorkerRow:
+    """Une rangée du choix de l'intervenant, comme une rangée de « Employés » (s1-16, D-204)."""
+
+    user: object
+    state: presence.Presence
+    photo_url: str
+    subtitle: str
+    away: bool
+    checked: bool
+    input_id: str
+
+
 class WorkerField(forms.ModelChoiceField):
-    """Choix en rangées (maquette du bureau) ; « absent maintenant » s'il l'est."""
+    """Choix de l'intervenant ; « absent maintenant » s'il l'est."""
 
     def __init__(self, *args, away=frozenset(), **kwargs):
         self.away = away
@@ -43,14 +60,14 @@ class DispatchForm(forms.Form):
     mode = forms.ChoiceField(
         label="Envoyer à",
         choices=list(MODE_LABELS.items()),
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "urg-mode-input"}),
         initial=Mode.DESIGNATED,
     )
     worker = WorkerField(
         label="Intervenant",
         required=False,
         queryset=get_user_model().objects.none(),
-        widget=forms.RadioSelect(attrs={"class": "radios urg-workers"}),
+        widget=forms.RadioSelect,
         empty_label=None,
         error_messages={"invalid_choice": WORKER_NEEDED},
     )
@@ -58,7 +75,7 @@ class DispatchForm(forms.Form):
         label="Heure de début, aujourd'hui",
         required=False,
         widget=forms.TimeInput(attrs={"type": "time", "step": 300}, format="%H:%M"),
-        help_text="Arrondie aux 5 minutes inférieures ; pour un envoi à un intervenant.",
+        help_text="Arrondie aux 5 minutes inférieures\u00a0; pour un envoi à un intervenant.",
     )
     duration = forms.TypedChoiceField(
         label="Durée estimée",
@@ -71,7 +88,9 @@ class DispatchForm(forms.Form):
         required=False,
         max_length=MAX_MESSAGE,
         widget=forms.Textarea(attrs={"rows": 3, "maxlength": MAX_MESSAGE}),
-        help_text="Court : il s'affiche sur la fiche de l'urgence, jamais sur l'écran verrouillé.",
+        help_text=(
+            "Court\u00a0: il s'affiche sur la fiche de l'urgence, jamais sur l'écran verrouillé."
+        ),
     )
     version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
@@ -87,11 +106,39 @@ class DispatchForm(forms.Form):
             },
         )
         super().__init__(*args, **kwargs)
+        self.today = now.date()
         available = {person.pk for person in available_workers(now)}
         people = get_user_model().objects.filter(is_active=True, is_field_worker=True)
         field = self.fields["worker"]
-        field.queryset = people.order_by("last_name", "first_name", "username")
+        field.queryset = people.select_related("employee").order_by(
+            "last_name", "first_name", "username"
+        )
         field.away = frozenset(person.pk for person in field.queryset if person.pk not in available)
+
+    def worker_rows(self) -> list[WorkerRow]:
+        """Rangées du choix (D-204) : photo ou initiales, nom, fonction, pastille du jour de la
+        liste « Employés » (même source, ``presence``), « absent maintenant » s'il l'est ; un
+        nombre de lectures fixe, quel que soit le nombre d'intervenants."""
+        field = self.fields["worker"]
+        bound = self["worker"]
+        people = list(field.queryset)
+        states = presence.presences(people, self.today)
+        chosen = str(bound.value() or "")
+        rows = []
+        for index, person in enumerate(people):
+            employee = employee_of(person)
+            rows.append(
+                WorkerRow(
+                    user=person,
+                    state=states[person.pk],
+                    photo_url=photos.url(employee),
+                    subtitle=employee.job_title or person.get_role_display(),
+                    away=person.pk in field.away,
+                    checked=str(person.pk) == chosen,
+                    input_id=f"{bound.auto_id}_{index}",
+                )
+            )
+        return rows
 
     def clean(self):
         cleaned = super().clean()
@@ -126,7 +173,7 @@ class AlertDelayForm(forms.Form):
         max_value=MAX_ALERT_DELAY,
         help_text=(
             f"Entre {MIN_ALERT_DELAY} et {MAX_ALERT_DELAY} minutes. Il vaut pour les urgences "
-            "envoyées ensuite ; celles déjà envoyées gardent leur délai."
+            "envoyées ensuite\u00a0; celles déjà envoyées gardent leur délai."
         ),
         error_messages={
             "min_value": f"Choisissez au moins {MIN_ALERT_DELAY} minutes.",

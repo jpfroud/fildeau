@@ -102,7 +102,7 @@ Cet ordre garantit qu'une ligne de la cloche n'est jamais marquée lue pour un m
 - `services.notify_chat_message(group, recipients, actor)` (seul créateur, D-216) : pour chaque destinataire, la ligne non lue de ce groupe est reprise par une mise à jour conditionnelle (`read_at IS NULL` ; `count` + 1, texte « n nouveaux messages », heure remise à maintenant : elle remonte en haut), puis créée si aucune ligne n'a changé ; le verrou du groupe sérialise les envois et la contrainte unique partielle (un seul `chat_message` non lu par personne et par groupe) reste le filet (revue, R4). Une lecture concurrente (`group_read`) ne perd rien : si elle passe d'abord, la reprise ne trouve plus de ligne non lue et en crée une nouvelle. Puis `push.start` après la validation, pour chaque ligne reprise ou créée.
 - Appareil : `payload_for` envoie « Nouveau message », l'adresse `/notifications/<id>/` et une étiquette propre à chaque message (`fildeau-<id>-<count>`) : chaque message alerte, sur tous les navigateurs (une étiquette répétée remplacerait la notification sans alerte, et `renotify`, expérimental, n'est pas pris en charge partout : research.md R4). L'étiquette est lue à la remise : deux messages remis au même instant peuvent partager une alerte. Le service worker ne change pas.
 - `group_read` marque lue, par une mise à jour conditionnelle (`read_at IS NULL`), la ligne `chat_message` non lue de ce groupe pour cette personne (revue, R4).
-- Robustesse : `KINDS.get` avec un type de repli (« Notification », sans lien) partout où un type est lu, pour qu'une version future ne casse plus la liste après un retour arrière (research.md R8).
+- Robustesse : `KINDS.get` avec un type de repli (« Notification », sans lien) partout où un type est lu, pour qu'une version future ne casse plus la liste après un retour arrière (research.md R8). Remplacé à la fusion de `main` par la lecture tolérante D-270 (PR 42) : texte enregistré, aucun lien, rien vers les appareils.
 
 ### Droits (FR-020, SC-002)
 
@@ -189,7 +189,7 @@ tests/notifications/test_chat.py, tests/e2e/test_chat.py, tests/test_boundaries.
 - Migration `chat.0001` (tables nouvelles) et `notifications.0002` (lien facultatif, nombre avec `db_default` = 1, choix élargis, contrainte des types refaite et contrainte unique partielle sur des lignes que seule la nouvelle version écrit) : compatibles avec la version en service (D-071), vérifiées par `tests/test_migration_safety.py` et par la répétition du déploiement.
 - Fusion et mise en ligne automatiques (D-078) ; rien à faire sur le serveur ; les groupes marchent dès la mise en ligne.
 - PR à part, facultative, de la notification d'un bon reçu (D-239) : sa migration des notifications dépend de `notifications.0002_chat` et passe après la fusion de F10 (revue, constat d'architecture n°7).
-- Retour arrière vers une version d'avant F10 : les tables restent (aucune donnée perdue) ; la liste des notifications de la version F2 ne connaît pas les deux types nouveaux et échoue pour qui en a reçu, jusqu'à la remise en ligne d'une version F10 ou plus récente (research.md R8, runbook).
+- Retour arrière vers une version d'avant F10 : les tables restent (aucune donnée perdue) ; la liste des notifications de la version F2 ne connaît pas les deux types nouveaux et échoue pour qui en a reçu, jusqu'à la remise en ligne d'une version F10 ou plus récente (research.md R8, runbook). Depuis la PR 42 (D-270), la version d'avant F10 lit ces types sans erreur : seul un retour avant la PR 42 garde ce défaut.
 
 ## Complexity Tracking
 
@@ -679,7 +679,7 @@ Diagrammes en commentaire dans le code : `apps/chat/services.py` (verrou et jeto
 | Appareil | service lent ou en panne | `tests/notifications/test_push.py` | `push.start` hors de la requête | page des appareils |
 | Nom | deux créations du même nom | `tests/chat/test_views_groups.py` | point de sauvegarde (R8) | erreur du formulaire |
 | Retrait | transaction annulée | `tests/chat/test_retract.py` | fichiers effacés après la validation seulement | message gardé |
-| Retour arrière | types de notification inconnus de la version F2 | aucun (cas rare) | note au runbook (research.md R8) | liste des notifications en erreur pour qui en a reçu |
+| Retour arrière | types de notification inconnus de la version F2 | `tests/notifications/test_unknown_kind.py` (D-270, PR 42) | note au runbook (research.md R8) ; lecture tolérante depuis la PR 42 | liste en erreur seulement pour un retour avant la PR 42 |
 
 Critical gaps: 0.
 

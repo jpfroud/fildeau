@@ -18,8 +18,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.chat import services as chat
-from apps.notifications import push, services
-from apps.notifications.models import FALLBACK, Kind, Notification, kind_info
+from apps.notifications import services
+from apps.notifications.models import Kind, Notification
 from tests import factories
 from tests.notifications.test_push import Phone
 
@@ -130,17 +130,6 @@ def test_reading_the_group_reads_its_lines_only(bureau, technicien, outsider, gr
     assert services.mark_chat_read(group, technicien) == 1
     assert services.mark_chat_read(group, outsider) == 2  # l'ajout et le message
     assert _line(technicien, other).read_at is None
-
-
-def test_an_unknown_kind_shows_without_link(technicien):
-    """Retour arrière vers une version qui ne connaît pas un type plus récent (R8)."""
-    note = Notification(recipient=technicien, kind="type_futur", text="Texte futur")
-    assert kind_info("type_futur") == FALLBACK
-    assert note.info.bell == "Notification"
-    assert services.link(technicien, note, visible=set(), received=set()) == ""
-    assert push.push_text("type_futur", "") == "Notification"
-    (row,) = services.rows(technicien, [note])
-    assert (row.url, row.title) == ("", "")
 
 
 def test_old_chat_lines_are_purged_like_the_others(bureau, technicien, group):

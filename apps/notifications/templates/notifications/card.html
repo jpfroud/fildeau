@@ -2,54 +2,82 @@
 {% block title %}Urgence {{ intervention.number }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  {# Fiche réduite de l'urgence (spec 004, FR-026) : numéro, objet, adresse, description, début, durée, message ; jamais de prix, de facturation, de contacts, de pièces jointes ni d'historique. Style des écrans du téléphone (C2). #}
+  {# Fiche réduite de l'urgence (spec 004, FR-026), bâtie comme la fiche du technicien (s1-08, C2, D-203) : carte d'en-tête (tuile d'icône, objet, pastilles « Urgent » et heure, adresse avec chevron), « Contact » seulement pour qui voit déjà la fiche, « Description » avec la consigne du bureau, puis la grande action. Jamais de prix, de facturation, de pièces jointes ni d'historique. #}
   <div class="page-head field-head">
     <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
     <h1 class="urg-title">Urgence</h1>
     <span class="head-number">{{ intervention.number }}</span>
   </div>
   {% if closed_text %}
-    <section class="card urg-card urg-card--closed" aria-label="Urgence {{ intervention.number }}">
+    <section class="card urg-closed-card" aria-label="Urgence {{ intervention.number }}">
       <p class="urg-closed" role="status">{{ closed_text }}</p>
       <p class="hint">Rien d'autre n'est à faire pour cette urgence.</p>
     </section>
   {% else %}
-    <section class="card urg-card" aria-labelledby="urg-objet">
-      <p class="urg-kind"><span class="badge urgent">Urgent</span>{% if dispatch.mode == "team" %} Proposée à l'équipe{% endif %}</p>
-      <h2 id="urg-objet" class="urg-subject">{{ intervention.title|default:intervention.location.place }}</h2>
-      <p class="urg-place">{{ intervention.location.building.street_line }}<br><span class="hint">{{ intervention.location.place }}</span></p>
-      <dl class="urg-facts">
-        <div><dt>Début</dt><dd>{% if dispatch.starts_at %}aujourd'hui à {{ dispatch.starts_at|time:"H:i" }}{% else %}dès que vous la prenez{% endif %}</dd></div>
-        <div><dt>Durée estimée</dt><dd>{{ duration }}</dd></div>
-        <div><dt>Envoyée par</dt><dd>{{ dispatch.sent_by.display_name }} à {{ dispatch.sent_at|time:"H:i" }}</dd></div>
-      </dl>
-      {% if dispatch.message %}<p class="urg-message"><span class="visually-hidden">Message du bureau : </span>{{ dispatch.message }}</p>{% endif %}
-      {% if intervention.description %}<p class="urg-description">{{ intervention.description|linebreaksbr }}</p>{% endif %}
-    </section>
+    <div class="urg-card">
+      <section class="job-card" aria-labelledby="urg-objet">
+        <div class="job-title">
+          <span class="icon-box i-wrench" aria-hidden="true"></span>
+          <h2 id="urg-objet">{{ intervention.title|default:intervention.location.place }}</h2>
+        </div>
+        <div class="job-meta">
+          <span class="badge urgent i-alert-circle">Urgent</span>
+          {% if slot_label %}
+            <span class="slot i-calendar"><span class="visually-hidden">Rendez-vous : {{ slot_spoken }}</span><span aria-hidden="true">{{ slot_label }}</span></span>
+          {% else %}
+            <span class="slot i-calendar">Dès que vous la prenez</span>
+          {% endif %}
+        </div>
+        <p class="job-note">{% if dispatch.mode == "team" %}Proposée à l'équipe{% else %}Envoyée{% endif %} par {{ dispatch.sent_by.display_name }} à {{ dispatch.sent_at|time:"H:i" }}{% if not slot_label %} · durée estimée {{ duration }}{% endif %}</p>
+        <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span><span class="visually-hidden"> : itinéraire (ouvre le service de cartes)</span></a>
+      </section>
 
+      {# Le contact, seulement pour qui voit déjà la fiche (l'urgence lui est envoyée ou il l'a prise) ; jamais pour une proposition encore ouverte (FR-026). #}
+      {% if show_contact %}
+        <section class="info-card i-user" aria-labelledby="urg-contact">
+          <div class="info-body">
+            <h2 id="urg-contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
+            <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone }}{% endif %}</p>
+          </div>
+          {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="tel:{{ intervention.onsite_contact.phone|cut:' ' }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
+        </section>
+      {% endif %}
+
+      <section class="info-card i-file" aria-labelledby="urg-description">
+        <div class="info-body">
+          <h2 id="urg-description" class="info-label">Description</h2>
+          {% if dispatch.message %}<p class="urg-message"><span class="visually-hidden">Message du bureau : </span>{{ dispatch.message }}</p>{% endif %}
+          {% if intervention.description %}<p class="urg-description">{{ intervention.description|linebreaksbr }}</p>{% endif %}
+        </div>
+      </section>
+    </div>
+
+    {# La grande action comme « Démarrer l'intervention » (s1-08), puis « Je ne peux pas » en second, puis la fiche en lien. #}
     {% if dispatch.mode == "team" and dispatch.state == "proposed" %}
       <form method="post" action="{% url 'notifications:take' dispatch.pk %}" class="urg-actions">
         {% csrf_token %}
-        <button type="submit" class="button urg-take">Je la prends</button>
+        <button type="submit" class="cta i-check-circle urg-take">Je la prends</button>
       </form>
-      <p class="hint">La première personne qui la prend l'a : elle est planifiée pour elle aujourd'hui, dès maintenant.</p>
+      <p class="hint urg-hint">La première personne qui la prend l'a&nbsp;: elle est planifiée pour elle aujourd'hui, dès maintenant.</p>
     {% elif mine and dispatch.state == "sent" %}
       <form method="post" action="{% url 'notifications:answer' dispatch.pk %}" class="urg-actions">
         {% csrf_token %}
-        <button type="submit" name="answer" value="ok" class="button urg-ok">J'ai pris connaissance</button>
+        <button type="submit" name="answer" value="ok" class="cta i-check-circle urg-ok">J'ai pris connaissance</button>
       </form>
-      <form method="post" action="{% url 'notifications:answer' dispatch.pk %}" class="urg-actions urg-decline">
+      <form method="post" action="{% url 'notifications:answer' dispatch.pk %}" class="urg-decline">
         {% csrf_token %}
         <input type="hidden" name="answer" value="non">
-        <label for="urg-raison">Je ne peux pas : pourquoi (facultatif)</label>
-        <input type="text" id="urg-raison" name="reason" maxlength="200">
-        <button type="submit" class="button secondary urg-no">Je ne peux pas</button>
+        <label for="urg-raison">Je ne peux pas&nbsp;: pourquoi (facultatif)</label>
+        <div class="urg-decline-row">
+          <input type="text" id="urg-raison" name="reason" maxlength="200">
+          <button type="submit" class="button secondary urg-no">Je ne peux pas</button>
+        </div>
       </form>
     {% elif mine %}
       <p class="urg-answered" role="status">{% if dispatch.state == "acknowledged" %}Vous avez pris connaissance de l'urgence{% elif dispatch.state == "declined" %}Vous avez répondu que vous ne pouvez pas{% else %}Elle est à vous{% endif %}{% if dispatch.answered_at %} à {{ dispatch.answered_at|time:"H:i" }}{% endif %}.</p>
     {% endif %}
     {% if mine %}
-      <p><a class="button secondary" href="{% url 'field:detail' intervention.number %}">Ouvrir la fiche de l'intervention</a></p>
+      <p class="urg-open"><a href="{% url 'field:detail' intervention.number %}">Ouvrir la fiche de l'intervention</a></p>
     {% endif %}
   {% endif %}
 {% endblock %}

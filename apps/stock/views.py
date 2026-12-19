@@ -1,0 +1,415 @@
+"""Écrans du dépôt au bureau (spec 017, US2 et US4 ; contracts/routes.md).
+
+Réservés au bureau, Direction et Bureau (FR-026) : un technicien reçoit 403, un visiteur est
+renvoyé à la connexion. Chaque geste passe par ``services``, sous ses verrous ; un POST répond
+par une redirection (PRG), une erreur de saisie réaffiche le formulaire avec ses messages.
+Aucun prix nulle part (FR-027).
+"""
+
+from itertools import groupby
+from operator import attrgetter
+from urllib.parse import urlencode
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from apps.core.policies import access_policy
+from apps.worksites.models import Worksite
+
+from . import display, forms, queries, services
+from .models import UNITS, Article, Family, StockSettings
+
+office = access_policy("office")
+direction = access_policy("direction")
+
+SEARCH_LENGTH = 100
+
+
+def _number(value) -> int:
+    try:
+        return max(1, int(value))
+    except TypeError, ValueError:
+        return 1
+
+
+def _url(name: str, **params) -> str:
+    kept = {key: value for key, value in params.items() if value not in (None, "")}
+    return reverse(name) + (f"?{urlencode(kept)}" if kept else "")
+
+
+def _page_urls(name: str, page, **params) -> dict:
+    """Adresses des pages voisines, les autres paramètres gardés."""
+    return {
+        "previous_url": _url(name, **params, page=page.number - 1) if page.has_previous else "",
+        "next_url": _url(name, **params, page=page.number + 1) if page.has_next else "",
+    }
+
+
+def _form(request, form, *, title: str, back_url: str, submit: str, article=None, show_stock=False):
+    context = {
+        "form": form,
+        "title": title,
+        "back_url": back_url,
+        "submit": submit,
+        "article": article,
+        "show_stock": show_stock,
+        "units": forms.UNITS_LIST,
+        "unit_choices": UNITS,
+    }
+    return render(request, "stock/form.html", context)
+
+
+# Liste --------------------------------------------------------------------------------------
+
+
+@office
+@require_GET
+def index(request):
+    """Articles par famille (s1-16) : recherche en tête, filtres avec leur nombre, 50 par page."""
+    search = (request.GET.get("q") or "").strip()[:SEARCH_LENGTH]
+    key = request.GET.get("filtre", queries.DEFAULT_FILTER)
+    if key not in dict(queries.FILTERS):
+        key = queries.DEFAULT_FILTER
+    page = queries.office_list(search, key, _number(request.GET.get("page")))
+    chosen = None if key == queries.DEFAULT_FILTER else key
+    filters = [
+        (
+            label,
+            page.counts[name],
+            name == key,
+            _url("stock:index", q=search, filtre=None if name == queries.DEFAULT_FILTER else name),
+        )
+        for name, label in queries.FILTERS
+    ]
+    groups = [(family, list(items)) for family, items in groupby(page.rows, attrgetter("family"))]
+    context = {
+        "page": page,
+        "groups": groups,
+        "filters": filters,
+        "filter": key,
+        "search": search,
+        "field": request.user.allows("field"),
+        **_page_urls("stock:index", page, q=search, filtre=chosen),
+    }
+    return render(request, "stock/index.html", context)
+
+
+# Articles -----------------------------------------------------------------------------------
+
+
+def _initial(article: Article) -> dict:
+    threshold = article.threshold
+    return {
+        "family": article.family_id,
+        "name": article.name,
+        "unit": article.unit,
+        "threshold": "" if threshold is None else display.quantity_text(threshold),
+        "location": article.location,
+        "version": article.version,
+    }
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def article_new(request):
+    page = {
+        "title": "Nouvel article",
+        "back_url": reverse("stock:index"),
+        "submit": "Enregistrer l'article",
+    }
+    if request.method != "POST":
+        initial = {}
+        chosen = request.GET.get("famille")
+        if chosen and Family.objects.filter(pk=_number(chosen)).exists():
+            initial["family"] = _number(chosen)
+        return _form(request, forms.ArticleForm(initial=initial), **page)
+    form = forms.ArticleForm(request.POST)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            article = services.create_article(
+                actor=request.user,
+                family=data["family"],
+                name=data["name"],
+                unit=data["unit"],
+                quantity=data["quantity"],
+                threshold=data["threshold"],
+                location=data["location"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "Article enregistré.")
+            return redirect("stock:article", pk=article.pk)
+    return _form(request, form, **page)
+
+
+@office
+@require_GET
+def article(request, pk):
+    """Fiche : carte de l'article, gestes, mouvements par pages de 50 (FR-020)."""
+    item = get_object_or_404(Article.objects.select_related("family", "archived_by"), pk=pk)
+    page = queries.article_movements(item, _number(request.GET.get("page")))
+    base = reverse("stock:article", args=[item.pk])
+    context = {
+        "article": item,
+        "page": page,
+        "previous_url": f"{base}?page={page.number - 1}" if page.has_previous else "",
+        "next_url": f"{base}?page={page.number + 1}" if page.has_next else "",
+    }
+    return render(request, "stock/article.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def article_edit(request, pk):
+    item = get_object_or_404(Article.objects.select_related("family"), pk=pk)
+    page = {
+        "title": "Modifier l'article",
+        "back_url": reverse("stock:article", args=[item.pk]),
+        "submit": "Enregistrer les changements",
+        "article": item,
+    }
+    if request.method != "POST":
+        return _form(request, forms.ArticleEditForm(initial=_initial(item)), **page)
+    form = forms.ArticleEditForm(request.POST)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            changed = services.update_article(
+                item,
+                actor=request.user,
+                version=data["version"],
+                family=data["family"],
+                name=data["name"],
+                unit=data["unit"],
+                threshold=data["threshold"],
+                location=data["location"],
+            )
+        except services.StaleArticleError as error:
+            item.refresh_from_db()
+            messages.error(request, error.message)
+            return _form(request, forms.ArticleEditForm(initial=_initial(item)), **page)
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(
+                request, "Article modifié." if changed else "Aucun changement à enregistrer."
+            )
+            return redirect("stock:article", pk=item.pk)
+    return _form(request, form, **page)
+
+
+@office
+@require_POST
+def archive(request, pk):
+    item = get_object_or_404(Article, pk=pk)
+    if services.archive(item, actor=request.user):
+        messages.success(request, "Article archivé : il n'est plus proposé aux prises.")
+    return redirect("stock:article", pk=item.pk)
+
+
+@office
+@require_POST
+def reactivate(request, pk):
+    item = get_object_or_404(Article, pk=pk)
+    if services.reactivate(item, actor=request.user):
+        messages.success(request, "Article réactivé : il est de nouveau proposé aux prises.")
+    return redirect("stock:article", pk=item.pk)
+
+
+# Familles -----------------------------------------------------------------------------------
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def families(request):
+    """Familles et leur nombre d'articles ; ajout d'une famille sur la même page."""
+    if request.method == "POST":
+        form = forms.FamilyForm(request.POST)
+        if form.is_valid():
+            try:
+                family = services.create_family(actor=request.user, name=form.cleaned_data["name"])
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                messages.success(request, f"Famille « {family.name} » ajoutée.")
+                return redirect("stock:families")
+    else:
+        form = forms.FamilyForm()
+    context = {"families": queries.families_with_counts(), "form": form}
+    return render(request, "stock/families.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def family_rename(request, pk):
+    family = get_object_or_404(Family, pk=pk)
+    page = {
+        "title": f"Renommer la famille « {family.name} »",
+        "back_url": reverse("stock:families"),
+        "submit": "Renommer",
+    }
+    if request.method != "POST":
+        return _form(request, forms.FamilyForm(initial={"name": family.name}), **page)
+    form = forms.FamilyForm(request.POST)
+    if form.is_valid():
+        try:
+            changed = services.rename_family(
+                family, actor=request.user, name=form.cleaned_data["name"]
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(
+                request, "Famille renommée." if changed else "Aucun changement à enregistrer."
+            )
+            return redirect("stock:families")
+    return _form(request, form, **page)
+
+
+@office
+@require_POST
+def family_remove(request, pk):
+    family = get_object_or_404(Family, pk=pk)
+    try:
+        name = services.remove_family(family, actor=request.user)
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    else:
+        messages.success(request, f"Famille « {name} » retirée.")
+    return redirect("stock:families")
+
+
+# Entrées, inventaires et mouvements (US4) ---------------------------------------------------
+
+
+def _renewed(form_class, request, item: Article, error: ValidationError, **fresh):
+    """Formulaire réaffiché après un refus, l'unité (et le dernier mouvement) remis à jour :
+    la personne vérifie sa quantité puis renvoie (revue R3)."""
+    data = request.POST.copy()
+    data["unit"] = item.unit
+    for key, value in fresh.items():
+        data[key] = value
+    form = form_class(data, unit=item.unit)
+    form.is_valid()
+    form.add_error(None, error)
+    return form
+
+
+def _movement_page(item: Article, title: str, submit: str) -> dict:
+    return {
+        "title": f"{title} : {item.name}",
+        "back_url": reverse("stock:article", args=[item.pk]),
+        "submit": submit,
+        "article": item,
+        "show_stock": True,
+    }
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def entry(request, pk):
+    item = get_object_or_404(Article.objects.select_related("family"), pk=pk)
+    page = _movement_page(item, "Entrée", "Enregistrer l'entrée")
+    if request.method != "POST":
+        return _form(request, forms.EntryForm(initial={"unit": item.unit}, unit=item.unit), **page)
+    form = forms.EntryForm(request.POST, unit=item.unit)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            services.entry(
+                item,
+                actor=request.user,
+                quantity=data["quantity"],
+                unit=data["unit"],
+                note=data["note"],
+            )
+        except ValidationError as error:
+            item.refresh_from_db()
+            form = _renewed(forms.EntryForm, request, item, error)
+        else:
+            messages.success(request, "Entrée enregistrée.")
+            return redirect("stock:article", pk=item.pk)
+    return _form(request, form, **page)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def count(request, pk):
+    item = get_object_or_404(Article.objects.select_related("family"), pk=pk)
+    page = _movement_page(item, "Inventaire", "Enregistrer l'inventaire")
+    if request.method != "POST":
+        initial = {"unit": item.unit, "last_movement": services.last_movement(item)}
+        return _form(request, forms.CountForm(initial=initial, unit=item.unit), **page)
+    form = forms.CountForm(request.POST, unit=item.unit)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            services.count(
+                item,
+                actor=request.user,
+                counted=data["quantity"],
+                unit=data["unit"],
+                seen=data["last_movement"],
+                note=data["note"],
+            )
+        except ValidationError as error:
+            item.refresh_from_db()
+            seen = services.last_movement(item)
+            form = _renewed(forms.CountForm, request, item, error, last_movement=seen)
+        else:
+            messages.success(request, "Inventaire enregistré.")
+            return redirect("stock:article", pk=item.pk)
+    return _form(request, form, **page)
+
+
+@office
+@require_GET
+def movements(request):
+    """Tous les mouvements (FR-020) : filtres par type et par chantier, 50 par page."""
+    types = {key: (kind, label) for key, kind, label in queries.MOVEMENT_TYPES}
+    key = request.GET.get("type", "")
+    if key not in types:
+        key = ""
+    number = (request.GET.get("chantier") or "").strip()[:20]
+    worksite = Worksite.objects.filter(number=number).first() if number else None
+    chosen = worksite.number if worksite is not None else None
+    kind = types[key][0] if key else ""
+    page = queries.movements(kind, worksite, _number(request.GET.get("page")))
+    filters = [("Tous", key == "", _url("stock:movements", chantier=chosen))] + [
+        (label, name == key, _url("stock:movements", type=name, chantier=chosen))
+        for name, (_, label) in types.items()
+    ]
+    context = {
+        "page": page,
+        "filters": filters,
+        "worksite": worksite,
+        "all_url": _url("stock:movements", type=key or None),
+        **_page_urls("stock:movements", page, type=key or None, chantier=chosen),
+    }
+    return render(request, "stock/movements.html", context)
+
+
+# Réglage de la Direction (US3) ----------------------------------------------------------------
+
+
+@direction
+@require_http_methods(["GET", "POST"])
+def stock_settings(request):
+    """Paramètres › Dépôt (FR-023, D-293) : « Prévenir la Direction à chaque prise »."""
+    current = StockSettings.load()
+    data = request.POST if request.method == "POST" else None
+    form = forms.SettingsForm(data, initial={"notify_each_take": current.notify_each_take})
+    if form.is_bound and form.is_valid():
+        changed = services.update_settings(
+            actor=request.user, notify_each_take=form.cleaned_data["notify_each_take"]
+        )
+        messages.success(
+            request, "Réglage enregistré." if changed else "Aucun changement à enregistrer."
+        )
+        return redirect("stock:settings")
+    return render(request, "stock/settings.html", {"form": form, "setting": current})

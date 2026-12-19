@@ -59,7 +59,7 @@ def test_each_role_has_its_phone_home_and_the_office_keeps_its_dashboard(new_con
     expect(phone.get_by_role("heading", name="Mes interventions du jour")).to_be_visible()
     quick = phone.get_by_role("region", name="Accès rapide")
     expect(quick.get_by_role("link")).to_have_text(
-        ["Chantiers", "Mon planning", "Documents", "Groupes de discussion"]
+        ["Chantiers", "Mon planning", "Documents", "Dépôt", "Groupes de discussion"]
     )
     expect(phone.get_by_role("link", name="Nouvelle intervention")).to_have_count(0)
     expect(phone.get_by_role("region", name="Dernières activités")).to_have_count(0)

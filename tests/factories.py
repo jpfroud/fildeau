@@ -253,3 +253,49 @@ def occurrence(rule, due_date, intervention_=None):
         due_date=due_date,
     )
     return Occurrence.objects.create(rule=rule, due_date=due_date, intervention=intervention_)
+
+
+# Dépôt et stocks (lot F9, spec 017) : familles et articles fictifs, jamais de prix.
+_family_numbers = itertools.count(1)
+
+
+def family(actor, name=None, **extra):
+    """Famille d'articles ; un nom distinct par défaut (le nom est unique)."""
+    from apps.stock.models import Family
+
+    name = name or f"Raccords d'essai {next(_family_numbers)}"
+    return Family.objects.create(name=name, created_by=actor, **extra)
+
+
+def article(
+    actor,
+    family_=None,
+    *,
+    name="Joint d'essai 40 mm",
+    unit="pce",
+    quantity="10",
+    threshold=None,
+    location="",
+    **extra,
+):
+    """Article avec son mouvement « Stock de départ » : le stock reste la somme de ses
+    mouvements (FR-014), comme à la création par le bureau."""
+    from decimal import Decimal
+
+    from apps.stock.models import Article, Kind, Movement
+
+    quantity = Decimal(quantity)
+    found = Article.objects.create(
+        family=family_ or family(actor),
+        name=name,
+        unit=unit,
+        quantity=quantity,
+        threshold=None if threshold is None else Decimal(threshold),
+        location=location,
+        created_by=actor,
+        **extra,
+    )
+    Movement.objects.create(
+        article=found, kind=Kind.START, quantity=quantity, unit=unit, balance=quantity, actor=actor
+    )
+    return found

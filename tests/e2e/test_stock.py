@@ -1,0 +1,382 @@
+"""Dépôt de bout en bout (spécification 017, T040 ; SC-002, SC-006, FR-008, FR-015, FR-028, FR-032).
+
+Bureau, à 1280 et 1024 px : une famille, un article, une entrée, la liste et son filtre « À
+racheter » ; un inventaire saisi pendant qu'une prise arrive est refusé sans rien écraser, puis
+recommencé ; la prise est dans les mouvements. La Direction coupe puis rétablit les
+notifications de prise. Téléphone, à 390 px : depuis la fiche d'une intervention, la prise en
+quatre gestes (ouvrir, choisir l'article, écrire la quantité, enregistrer) ; un double appui ne
+fait qu'une prise ; une prise au clavier seul ; « Annuler » dans « Mes prises du jour ». À 320 px,
+avec le pire cas des mots longs (polices de la CI) : aucun écran du dépôt ne défile de côté, de
+la liste du bureau à l'encadré de la fiche d'un chantier. Aucun prix au terrain, axe sans
+violation grave, aucune erreur CSP.
+"""
+
+import os
+import re
+import secrets
+import string
+
+import pytest
+from axe_playwright_python.sync_playwright import Axe
+from playwright.sync_api import Page, expect
+
+from tests.e2e.shell import logout, menu, section_tab
+from tests.e2e.test_planning import _new_request, _plan, _today
+from tests.e2e.test_worksites import SIDEWAYS
+from tests.e2e.test_worksites import _create as _create_worksite
+
+BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
+DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
+REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
+ARTICLE = re.compile(r"/depot/articles/\d+/$")
+TECHNICIAN = "Démo Technicien"
+DESKTOP = {"width": 1280, "height": 800}
+PHONE = {"width": 390, "height": 844}
+NARROW = {"width": 320, "height": 700}
+# Pire cas des mots longs (comme tests/e2e/test_worksites.py) : un mot de 30 lettres larges.
+WIDE = "W" + "m" * 29
+# Mots du prix et de la facturation, avec une majuscule ou un accent : un jeton de minuscules ne
+# les forme jamais (le test reste stable).
+PRICE = re.compile(r"CHF|Prix|À facturer|Facturation")
+OFFICE = [
+    pytest.param("bureau", marks=pytest.mark.browser_context_args(viewport=DESKTOP)),
+    pytest.param(
+        "bureau-1024",
+        marks=pytest.mark.browser_context_args(viewport={"width": 1024, "height": 768}),
+    ),
+]
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(autouse=True)
+def _server_configured():
+    if BASE_URL and DEMO_PASSWORD:
+        return
+    message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+    if REQUIRED:
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+def _label(text: str) -> re.Pattern:
+    """Libellé exact ; Django ajoute « : » en français."""
+    return re.compile(rf"^{re.escape(text)}\s*:?$")
+
+
+def _login(page: Page, username: str) -> None:
+    page.goto(f"{BASE_URL}/connexion/")
+    page.get_by_label(_label("Identifiant")).fill(username)
+    page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
+    page.get_by_role("button", name="Se connecter").click()
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
+
+
+def _other(new_context, viewport: dict) -> Page:
+    """Une autre personne dans un second navigateur. Sa taille d'écran se règle sur sa page :
+    le marqueur du test donne déjà la sienne à chaque contexte."""
+    page = new_context().new_page()
+    page.set_viewport_size(viewport)
+    return page
+
+
+def _token() -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+
+
+def _no_horizontal_scroll(page: Page) -> bool:
+    return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def _sideways(page: Page) -> list[str]:
+    """Éléments et textes qui dépassent à droite, pour le message d'échec (comme les chantiers)."""
+    return page.evaluate(SIDEWAYS)
+
+
+def _accessible(page: Page) -> None:
+    """Aucune violation grave ou critique d'axe-core sur l'écran affiché (FR-032)."""
+    results = Axe().run(page)
+    serious = [v for v in results.response["violations"] if v["impact"] in {"serious", "critical"}]
+    assert not serious, results.generate_report()
+
+
+def _fits_narrow(page: Page, back: dict) -> None:
+    """Aucun défilement de côté sur le plus petit téléphone (320 px), puis retour."""
+    page.set_viewport_size(NARROW)
+    assert _no_horizontal_scroll(page), _sideways(page)
+    page.set_viewport_size(back)
+
+
+def _csp_errors(page: Page) -> list[str]:
+    """Messages de la console qui signalent un blocage par la politique de sécurité (CSP)."""
+    found: list[str] = []
+
+    def note(message) -> None:
+        if message.type == "error" and "Content Security Policy" in message.text:
+            found.append(message.text)
+
+    page.on("console", note)
+    return found
+
+
+def _family(page: Page, name: str) -> None:
+    """Onglet « Familles » de la rubrique « Dépôt » : la famille est ajoutée sur la même page."""
+    page.goto(f"{BASE_URL}/depot/familles/")
+    expect(page.get_by_role("heading", name="Familles", exact=True)).to_be_visible()
+    page.get_by_label(_label("Nom de la famille")).fill(name)
+    page.get_by_role("button", name="Ajouter la famille").click()
+    expect(page.get_by_text(f"Famille « {name} » ajoutée.")).to_be_visible()
+
+
+def _article(page: Page, family: str, name: str, *, start: str, threshold: str, place="") -> str:
+    """« Nouvel article » en tête de la liste ; renvoie l'adresse de sa fiche."""
+    page.goto(f"{BASE_URL}/depot/")
+    page.locator("main").get_by_role("link", name="Nouvel article").click()
+    expect(page.get_by_role("heading", name="Nouvel article")).to_be_visible()
+    page.get_by_label(_label("Famille")).select_option(label=family)
+    page.get_by_label(_label("Nom")).fill(name)
+    page.get_by_label(_label("Unité")).fill("pce")
+    page.get_by_label(_label("Stock de départ")).fill(start)
+    page.get_by_label(_label("Seuil d'alerte")).fill(threshold)
+    page.get_by_label(_label("Emplacement")).fill(place)
+    page.get_by_role("button", name="Enregistrer l'article").click()
+    expect(page).to_have_url(ARTICLE)
+    expect(page.get_by_text("Article enregistré.")).to_be_visible()
+    return ARTICLE.search(page.url).group(0)
+
+
+def _stock(page: Page, article: str) -> str:
+    page.goto(f"{BASE_URL}{article}")
+    return page.locator(".stock-card-number").inner_text()
+
+
+def _choose(page: Page, token: str, name: str) -> None:
+    """Chercher pendant la frappe, puis toucher l'article : le formulaire de la prise s'ouvre."""
+    page.get_by_label("Chercher un article").fill(token)
+    found = page.locator("#take-results").get_by_role("link", name=re.compile(re.escape(name)))
+    found.click()
+    expect(page.get_by_role("heading", name=name)).to_be_visible()
+
+
+@pytest.mark.parametrize("screen", OFFICE)
+def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
+    """Bureau : famille, article, entrée, liste filtrée, inventaire refusé pendant une prise
+    puis recommencé, mouvements (US2, US4, US6)."""
+    csp = _csp_errors(page)
+    token = _token()
+    family, name = f"Raccords {token}", f"Coude {token}"
+    _login(page, "bureau.demo")
+    menu(page).get_by_role("link", name="Dépôt", exact=True).click()
+    expect(page.get_by_role("heading", name="Dépôt", exact=True)).to_be_visible()
+    tabs = page.locator("nav.section-tabs")
+    expect(tabs.get_by_role("link", name="Articles")).to_have_attribute("aria-current", "page")
+    _accessible(page)
+
+    _family(page, family)
+    _accessible(page)
+    article = _article(page, family, name, start="10", threshold="8", place="Étagère A2")
+    expect(page.locator(".stock-card-number")).to_have_text("10")
+    _accessible(page)
+
+    page.get_by_role("link", name="Entrée", exact=True).click()
+    page.get_by_label(_label("Quantité livrée (pce)")).fill("5")
+    _accessible(page)
+    page.get_by_role("button", name="Enregistrer l'entrée").click()
+    expect(page.get_by_text("Entrée enregistrée.")).to_be_visible()
+    expect(page.locator(".stock-card-number")).to_have_text("15")
+
+    # L'inventaire est ouvert ; pendant la saisie, le technicien prend 9 pièces (15 → 6).
+    page.goto(f"{BASE_URL}{article}inventaire/")
+    expect(page.get_by_role("heading", name=f"Inventaire : {name}")).to_be_visible()
+    phone = _other(new_context, PHONE)
+    _login(phone, "technicien.demo")
+    phone.goto(f"{BASE_URL}/depot/pris/")
+    _choose(phone, token, name)
+    phone.get_by_label("Quantité (pce)").fill("9")
+    phone.get_by_label("Rien de précis").check()
+    phone.get_by_role("button", name="Enregistrer la prise").click()
+    expect(phone.get_by_text(f"C'est noté : 9 pce {name}.")).to_be_visible()
+    phone.context.close()
+
+    page.get_by_label(_label("Quantité comptée (pce)")).fill("15")
+    page.get_by_role("button", name="Enregistrer l'inventaire").click()
+    changed = "Le stock a changé pendant votre saisie : il est maintenant de 6 pce."
+    expect(page.get_by_text(re.compile(rf"^{re.escape(changed)}"))).to_be_visible()
+    page.get_by_label(_label("Quantité comptée (pce)")).fill("7")
+    page.get_by_role("button", name="Enregistrer l'inventaire").click()
+    expect(page.get_by_text("Inventaire enregistré.")).to_be_visible()
+    expect(page.locator(".stock-card-number")).to_have_text("7")
+
+    # Sous son seuil : dans le filtre « À racheter », état écrit en toutes lettres.
+    page.goto(f"{BASE_URL}/depot/?q={token}&filtre=a-racheter")
+    row = page.locator("main .stock-row", has_text=name)
+    expect(row).to_contain_text("À racheter")
+    expect(row).to_contain_text("7 pce")
+    _accessible(page)
+
+    # Mouvements : la prise du technicien, du plus récent au plus ancien.
+    tabs.get_by_role("link", name="Mouvements").click()
+    page.locator("nav.stock-filters").get_by_role("link", name="Prises", exact=True).click()
+    move = page.locator("main .stock-move", has_text=name).first
+    expect(move).to_contain_text("Prise")
+    expect(move).to_contain_text("9 pce")
+    _accessible(page)
+    assert _no_horizontal_scroll(page)
+    assert not csp, csp
+
+
+@pytest.mark.browser_context_args(viewport=DESKTOP)
+def test_the_direction_turns_take_notifications_off_and_on(page: Page):
+    """Paramètres › Dépôt : la Direction coupe puis rétablit « Prévenir la Direction à chaque
+    prise » (US3, FR-023) ; la page reste accessible au clavier et sans erreur CSP."""
+    csp = _csp_errors(page)
+    _login(page, "direction.demo")
+    section_tab(page, "Paramètres", "Dépôt", heading="Paramètres")
+    each = page.get_by_label("Prévenir la Direction à chaque prise")
+    for wanted in (False, True):
+        each.set_checked(wanted)
+        page.get_by_role("button", name="Enregistrer", exact=True).click()
+        expect(
+            page.get_by_text(re.compile("^(Réglage enregistré|Aucun changement)"))
+        ).to_be_visible()
+        if wanted:
+            expect(each).to_be_checked()
+        else:
+            expect(each).not_to_be_checked()
+        _accessible(page)
+    assert not csp, csp
+
+
+@pytest.mark.browser_context_args(viewport=PHONE)
+def test_a_take_from_the_intervention_sheet(page: Page, new_context):
+    """Téléphone : la prise en quatre gestes depuis la fiche d'une intervention (SC-002), un
+    double appui qui ne fait qu'une prise, une prise au clavier seul, « Annuler » (US1, US5)."""
+    csp = _csp_errors(page)
+    token = _token()
+    family, name = f"Joints {token}", f"Joint {token}"
+    office = _other(new_context, DESKTOP)
+    _login(office, "bureau.demo")
+    _family(office, family)
+    article = _article(office, family, name, start="20", threshold="2")
+    number = _new_request(office, token)
+    _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today())
+
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/mes-interventions/{number}/")
+    # 1. Ouvrir « J'ai pris au dépôt » ; 2. choisir l'article ; 3. écrire la quantité (« Pour »
+    # est déjà l'intervention) ; 4. enregistrer.
+    page.get_by_role("link", name="J'ai pris au dépôt").click()
+    expect(page.get_by_role("heading", name="J'ai pris au dépôt")).to_be_visible()
+    _accessible(page)
+    _choose(page, token, name)
+    expect(page.locator(f"input[name='pour'][value='intervention-{number}']")).to_be_checked()
+    expect(page.locator("main")).not_to_contain_text(PRICE)
+    _accessible(page)
+    page.get_by_label("Quantité (pce)").fill("2")
+    page.get_by_role("button", name="Enregistrer la prise").click()
+    expect(
+        page.get_by_text(f"C'est noté : 2 pce {name}, pour l'intervention {number}.")
+    ).to_be_visible()
+    today = page.locator(".take-today")
+    expect(today.locator(".take-done", has_text=f"2 pce {name}")).to_have_count(1)
+    _accessible(page)
+    _fits_narrow(page, PHONE)
+
+    # Double appui : une seule prise.
+    _choose(page, token, name)
+    page.get_by_label("Quantité (pce)").fill("1")
+    page.get_by_role("button", name="Enregistrer la prise").dblclick()
+    expect(
+        page.get_by_text(f"C'est noté : 1 pce {name}, pour l'intervention {number}.")
+    ).to_be_visible()
+    expect(today.locator(".take-done", has_text=f"1 pce {name}")).to_have_count(1)
+
+    # Au clavier seul : la recherche, le lien de l'article, la quantité validée par Entrée.
+    page.get_by_label("Chercher un article").fill(token)
+    found = page.locator("#take-results").get_by_role("link", name=re.compile(re.escape(name)))
+    found.focus()
+    page.keyboard.press("Enter")
+    quantity = page.get_by_label("Quantité (pce)")
+    quantity.fill("3")
+    quantity.press("Enter")
+    expect(
+        page.get_by_text(f"C'est noté : 3 pce {name}, pour l'intervention {number}.")
+    ).to_be_visible()
+
+    # « Annuler » : la prise revient au dépôt et sa ligne quitte l'intervention.
+    page.get_by_role("button", name=f"Annuler la prise de 3 pce {name}").click()
+    expect(page.get_by_text(f"Prise annulée : 3 pce {name} revient au dépôt.")).to_be_visible()
+    expect(today.locator(".take-done", has_text=f"3 pce {name}")).to_have_count(0)
+    page.goto(f"{BASE_URL}/mes-interventions/{number}/")
+    main = page.locator("main")
+    expect(main).to_contain_text(f"2 pce · {name}")
+    expect(main).to_contain_text(f"1 pce · {name}")
+    expect(main).not_to_contain_text(f"3 pce · {name}")
+    expect(main).not_to_contain_text(PRICE)
+    assert _stock(office, article) == "17"
+    assert not csp, csp
+
+
+def _narrow(page: Page, path: str, wide: list) -> None:
+    """Un écran à 320 px ; s'il défile de côté, il est noté avec ce qui dépasse (tous les écrans
+    sont vus avant l'échec)."""
+    if path:
+        page.goto(f"{BASE_URL}{path}")
+    expect(page.locator("main")).to_be_visible()
+    if not _no_horizontal_scroll(page):
+        wide.append((path or page.url, _sideways(page)))
+
+
+@pytest.mark.browser_context_args(viewport=NARROW)
+def test_long_words_never_scroll_sideways(page: Page, new_context):
+    """Pire cas, toujours le même : un mot de 30 lettres larges dans la famille, l'article,
+    l'emplacement et le chantier. Aucun écran du dépôt ne défile de côté à 320 px, au bureau
+    comme au terrain, jusqu'à l'encadré de la fiche du chantier (FR-032, R9)."""
+    wide = []
+    token = _token()
+    family, name = f"Famille {token} {WIDE}", f"Article {token} {WIDE}"
+    office = _other(new_context, DESKTOP)
+    _login(office, "bureau.demo")
+    _family(office, family)
+    article = _article(office, family, name, start="5", threshold="8", place=f"Étagère {WIDE}")
+    site = _create_worksite(office, token, f"Chantier {WIDE}")
+    office.context.close()
+
+    _login(page, "bureau.demo")
+    for path in (
+        "/depot/",
+        f"/depot/?q={token}",
+        "/depot/?filtre=a-racheter",
+        "/depot/familles/",
+        "/depot/articles/nouveau/",
+        article,
+        f"{article}modifier/",
+        f"{article}entree/",
+        f"{article}inventaire/",
+        "/depot/mouvements/",
+    ):
+        _narrow(page, path, wide)
+    logout(page)
+
+    _login(page, "technicien.demo")
+    _narrow(page, "/depot/pris/", wide)
+    _narrow(page, f"/depot/pris/?q={token}", wide)
+    page.goto(f"{BASE_URL}/chantiers/{site}/")
+    page.locator(".stock-box").get_by_role("link", name="J'ai pris au dépôt").click()
+    _choose(page, token, name)
+    _narrow(page, "", wide)
+    page.get_by_label("Quantité (pce)").fill("1")
+    page.get_by_role("button", name="Enregistrer la prise").click()
+    expect(
+        page.get_by_text(f"C'est noté : 1 pce {name}, pour le chantier Chantier {WIDE}.")
+    ).to_be_visible()
+    _narrow(page, "", wide)
+    _narrow(page, f"/chantiers/{site}/", wide)
+    expect(page.locator(".stock-box")).to_contain_text(name)
+    logout(page)
+
+    _login(page, "bureau.demo")
+    _narrow(page, f"/chantiers/{site}/", wide)
+    _narrow(page, f"/depot/mouvements/?type=prises&chantier={site}", wide)
+    assert not wide, wide

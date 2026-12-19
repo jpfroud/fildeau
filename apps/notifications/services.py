@@ -15,7 +15,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import IntegerField, Subquery
 from django.urls import reverse
 from django.utils import timezone
@@ -23,7 +23,7 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.chat.access import member_group_names, menu_unread
 from apps.interventions.access import interventions_visible_to
-from apps.interventions.colors import short_name
+from apps.interventions.colors import LOCK_NAMESPACE, short_name
 from apps.worksites.access import worksites_visible_to
 
 from . import push, webpush
@@ -41,6 +41,8 @@ from .models import (
     TO_MY_LEAVE,
     TO_OFFICE,
     TO_ORDERS,
+    TO_STOCK_ARTICLE,
+    TO_STOCK_MOVEMENTS,
     TO_TO_PLAN,
     TO_URGENT,
     TO_WORKSITE,
@@ -54,6 +56,10 @@ from .models import (
 )
 
 PAGE_SIZE = 50
+
+# Verrou consultatif des prises au dépôt (spec 017, revue « Architecture » n°6) : même espace
+# que les couleurs et les phrases, clé mnémonique « STOC ».
+LOCK_STOCK_TAKEN = 0x53544F43
 
 
 def office_accounts():
@@ -80,6 +86,7 @@ def notify(
     leave=None,
     chat_group=None,
     worksite=None,
+    stock_article_id=None,
     facts: str = "",
 ) -> list[Notification]:
     """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009)."""
@@ -103,6 +110,7 @@ def notify(
                 leave=leave,
                 chat_group=chat_group,
                 worksite=worksite,
+                stock_article_id=stock_article_id,
                 text=text,
             )
             for user in users
@@ -116,51 +124,53 @@ def notify(
 # Groupes de discussion (spec 012) ---------------------------------------------------------------
 
 
+def _regroup(ids, kind, text_for, **target) -> list[Notification]:
+    """Une seule ligne non lue par personne (et par groupe : ``target``) : reprise (nombre + 1,
+    texte ``text_for(nombre)``, heure remise à maintenant), sinon créée (nombre 1). À appeler
+    dans une transaction, sous le verrou qui sérialise ces regroupements (le groupe pour les
+    messages, « STOC » pour les prises au dépôt).
+
+        destinataires ──┬── ligne non lue trouvée ──► nombre + 1, texte, heure (bulk_update)
+                        └── aucune ─────────────────► nouvelle ligne, nombre 1 (bulk_create)
+
+    Les lignes reprises sont verrouillées d'abord : une lecture simultanée (``mark_chat_read``,
+    « Tout marquer comme lu ») passe avant (la ligne lue n'est pas reprise, une autre est
+    créée) ou après (elle marque lue la ligne reprise) ; rien n'est perdu."""
+    now = timezone.now()
+    found = list(
+        Notification.objects.select_for_update()
+        .filter(kind=kind, read_at__isnull=True, recipient_id__in=ids, **target)
+        .order_by("pk")
+    )
+    for note in found:
+        note.count += 1
+        note.text = text_for(note.count)
+        note.created_at = now
+    if found:
+        Notification.objects.bulk_update(found, ["count", "text", "created_at"])
+    missing = sorted(set(ids) - {note.recipient_id for note in found})
+    created = Notification.objects.bulk_create(
+        Notification(
+            recipient_id=pk, kind=kind, count=1, text=text_for(1), created_at=now, **target
+        )
+        for pk in missing
+    )
+    return found + created
+
+
 def notify_chat_message(message, recipients, actor) -> list[Notification]:
     """Chaque destinataire garde une seule ligne non lue par groupe (D-235) : reprise (nombre + 1,
     « 3 nouveaux messages », heure remise à maintenant), sinon créée ; puis un envoi à l'appareil
     par message, après la validation (research.md R4).
 
     Appelé dans la transaction de l'envoi, sous le verrou du groupe : deux envois d'un groupe ne
-    se croisent pas. Les lignes reprises sont verrouillées d'abord : une lecture simultanée
-    (``mark_chat_read``) passe avant (la ligne lue n'est pas reprise, une autre est créée) ou
-    après (elle marque lue la ligne reprise, et la conversation montre ce message) ; rien
-    n'est perdu."""
+    se croisent pas (``_regroup``)."""
     ids = {person.pk for person in recipients if person.is_active}
     ids.discard(getattr(actor, "pk", None))
     if not ids:
         return []
-    now = timezone.now()
     with transaction.atomic():
-        found = list(
-            Notification.objects.select_for_update()
-            .filter(
-                kind=Kind.CHAT_MESSAGE,
-                chat_group_id=message.group_id,
-                read_at__isnull=True,
-                recipient_id__in=ids,
-            )
-            .order_by("pk")
-        )
-        for note in found:
-            note.count += 1
-            note.text = chat_text(note.count)
-            note.created_at = now
-        if found:
-            Notification.objects.bulk_update(found, ["count", "text", "created_at"])
-        missing = sorted(ids - {note.recipient_id for note in found})
-        created = Notification.objects.bulk_create(
-            Notification(
-                recipient_id=pk,
-                kind=Kind.CHAT_MESSAGE,
-                chat_group_id=message.group_id,
-                count=1,
-                text=chat_text(1),
-                created_at=now,
-            )
-            for pk in missing
-        )
-    touched = found + created
+        touched = _regroup(ids, Kind.CHAT_MESSAGE, chat_text, chat_group_id=message.group_id)
     pks = [note.pk for note in touched]
     transaction.on_commit(lambda: push.start(pks))
     return touched
@@ -169,6 +179,41 @@ def notify_chat_message(message, recipients, actor) -> list[Notification]:
 def notify_chat_added(group, user, actor) -> list[Notification]:
     """« Ajout à un groupe » pour la personne ajoutée (FR-017) ; jamais pour qui s'ajoute."""
     return notify([user], Kind.CHAT_ADDED, actor=actor, chat_group=group)
+
+
+# Dépôt (spec 017) ---------------------------------------------------------------------------
+
+
+def stock_taken_text(count: int, first: str) -> str:
+    """Ligne des prises dans la cloche : « Prise au dépôt : 2 pce Joint 40 mm (Lou F.) » pour la
+    première, « 3 prises au dépôt » ensuite (data-model.md §Notification) ; 200 caractères au
+    plus."""
+    if count <= 1:
+        return f"Prise au dépôt : {first}"[:MAX_TEXT]
+    return f"{count} prises au dépôt"
+
+
+def notify_stock_taken(event) -> list[Notification]:
+    """Une prise au dépôt (D-293) : pour chaque compte Direction actif sauf l'auteur, une seule
+    ligne non lue (reprise : « 3 prises au dépôt », heure remise), puis un envoi à l'appareil
+    par prise (``GROUPED``).
+
+    Appelée après la validation de la prise, hors de toute transaction : elle ouvre la sienne et
+    y prend le verrou consultatif « STOC », qui sérialise les regroupements (deux prises
+    simultanées : une ligne, nombre 2) ; l'index unique partiel reste un filet de sûreté. Les
+    envois partent à la validation de cette transaction."""
+    ids = set(direction_accounts().exclude(pk=event.actor_id).values_list("pk", flat=True))
+    if not ids:
+        return []
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, LOCK_STOCK_TAKEN]
+            )
+        touched = _regroup(ids, Kind.STOCK_TAKEN, lambda count: stock_taken_text(count, event.text))
+    pks = [note.pk for note in touched]
+    transaction.on_commit(lambda: push.start(pks))
+    return touched
 
 
 def mark_chat_read(group, user) -> int:
@@ -305,6 +350,11 @@ def link(
         return reverse("timesheets:requests")
     if target == TO_MY_HOURS and user.allows("field"):
         return reverse("timesheets:mine")
+    # Dépôt (spec 017) : bureau seulement ; la fiche de l'article tant qu'il existe.
+    if target == TO_STOCK_MOVEMENTS and user.allows("office"):
+        return reverse("stock:movements")
+    if target == TO_STOCK_ARTICLE and user.allows("office") and note.stock_article_id:
+        return reverse("stock:article", args=[note.stock_article_id])
     return ""
 
 

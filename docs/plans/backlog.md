@@ -52,7 +52,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-30 L'ouvrier retrouve ses interventions (adresse, appel, documents) | [JP] [E] | Fait (L3) | — |
 | B-31 Heures simples, rapport commun, heures de chacun | [JP] [F22] [F84] [E] | Fait (L3) | — |
 | B-32 Chronomètre en plus de la durée prévue, dépassement, chronomètre commun | [F18] [F78]–[F88] [E] | Fait (F6 : durée comptée fixée par le bureau, dépassement, chronomètre commun ; L3 : Démarrer / Terminer) | F6 |
-| B-33 Matériel saisi à la main | [F28] [F30] [E] | Fait (L3) ; lien au stock : B-56 | F9 |
+| B-33 Matériel saisi à la main | [F28] [F30] [E] | Fait (L3) ; lien au stock : fait (F9, « J'ai pris au dépôt » ajoute la ligne de matériel) | F9 |
 | B-34 Photos et compte rendu, dictée du téléphone | [JP] [E] [F144] | Fait (L3) ; phrases types, étiquette avant / pendant / après | F1 |
 | B-35 Signature du client, client absent ou refus | [F32] [E] | À faire (D-022 : en tête après la V1) | F1 |
 | B-36 Un seul rapport PDF avec photos | [F34] [E] | Fait (L5) ; signature et objet à y ajouter | F1 |
@@ -68,7 +68,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
 | B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | Fait (F10) | F10 |
 | B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) | F15 |
-| B-56 Dépôt, gestion des stocks | [F240] [E] | À faire | F9 |
+| B-56 Dépôt, gestion des stocks | [F240] [E] | Fait (F9, spécification 017) ; sans prix ni commande (D-106) | F9 |
 | B-57 Import des e-mails et PDF des régies | [JP] [E] | Fait (F3) ; relève des e-mails à activer par JP | F3 |
 | B-58 Intégration de bexio | [JP] [E] | En partie (L4 : référence saisie à la main) ; à activer par JP | F13 |
 | B-59 Accès limités des sous-traitants | [JP] [E] | À faire | F11 |
@@ -155,7 +155,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | 9 | F6 Heures (livré par sa PR le 19.12.2026, spécification 015) | Heures comptées seules, validées chaque semaine | F2, F5 | F8, T4 | Rien |
 | 10 | F7 Suivi financier des chantiers | Travaux supplémentaires, acomptes, rentabilité | F5 | F8 | Rien |
 | 11 | F8 Documents et recherche | Tout retrouver | F5 | F6, F7 | Rien |
-| 12 | F9 Dépôt / stocks | Savoir ce qui sort du dépôt | F5 | F10 | Rien |
+| 12 | F9 Dépôt / stocks (livré par sa PR le 19.12.2026, spécification 017) | Savoir ce qui sort du dépôt | F5 | F10 | Rien |
 | 13 | F10 Groupes de discussion | Remplacer les groupes de messagerie | F2 | F9 | Rien |
 | 14 | F11 Sous-traitants | Accès limité aux seuls chantiers | T2, F5, F8, F10 | F12 | Rien (confidentialité : le client) |
 | 15 | F12 Géolocalisation et véhicules | Carte du jour, véhicules | F5 | F11 | Traceurs : coût, juridique, secret (activation) |
@@ -294,6 +294,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 
 ### F9 — Dépôt / stocks
 
+- État : livré par sa PR le 19.12.2026 (spécification 017, décisions D-290 à D-299, menaces TM-065 à TM-069) ; aucune étape du serveur.
 - But : savoir ce qui sort du dépôt, sans commandes ni prix (D-106).
 - Contenu : familles et articles (unité, quantité, seuil, emplacement) ; « J'ai pris » sur le téléphone, avec la ligne de matériel ajoutée à l'intervention ou au chantier ; notification à la Direction à chaque prise (désactivable) et sous le seuil ; entrées et inventaires avec journal ; stock négatif signalé.
 - Critères d'acceptation : une prise depuis une intervention baisse le stock et ajoute la ligne de matériel ; la Direction est notifiée ; deux prises simultanées comptent toutes les deux (tests de concurrence).

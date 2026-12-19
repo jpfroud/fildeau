@@ -251,15 +251,15 @@
   - axe au téléphone (390 × 844) et au bureau (1280 × 800) ;
   - aucun défilement horizontal à 320 px avec le pire cas fixe (« W » puis 29 « m ») dans une description, une référence d'acompte et un nom, sur chaque écran, avec trois et quatre tuiles (tâche T9 de la revue).
 - [ ] T031 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring (têtes des migrations de `main` mise en ligne par la PR 55) ; relu à la livraison (T037).
-- [ ] T032 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/020-suivi-financier/tasks.md` si un écart reste.
-- [ ] T033 Documentation dans `docs/` :
+- [X] T032 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/020-suivi-financier/tasks.md` si un écart reste.
+- [X] T033 Documentation dans `docs/` :
   - `docs/project/decisions.md` (D-330 à D-339) ;
   - `docs/security/threat-model.md` (TM-080 à TM-084) et `docs/security/controls.md` ;
   - `docs/design/look-noir-premium.md` (classes `fin-`, icône `i-plus-square`) ;
   - `docs/operations/runbook.md` : classer, rouvrir la facturation, acomptes, coût horaire ; aucune étape du serveur ;
   - `docs/architecture/overview.md` (`extras.py`, `finance.py`, `views_finance.py`, `urls_cost.py`, `WorksiteHours.minutes`) ;
   - `docs/plans/backlog.md` (F7) et `docs/plans/current.md` (section du lot, état des tests et de la CI).
-- [ ] T034 Look, avec le kit `.local/recette-look/outils-f7/` (port 8805) :
+- [X] T034 Look, avec le kit `.local/recette-look/outils-f7/` (port 8805) :
   - données de la recette et captures reprises pour les écrans du lot ;
   - planches côte à côte : s1-10 (rangée d'actions de la fiche au téléphone, technicien et bureau) ; formulaire, carte « Suivi financier », récapitulatif, onglet « Coût horaire » et ligne de « À facturer », au style des écrans déjà faits ;
   - planches dans `.local/recette-look/planches-f7/`, regardées une à une avant d'en parler, chemins envoyés à la session principale ;

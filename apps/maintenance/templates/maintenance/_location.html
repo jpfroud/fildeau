@@ -1,0 +1,14 @@
+{# Bloc « Entretiens » de la fiche d'un lieu (spec 014, FR-014), inscrit par l'app des entretiens dans l'historique du répertoire : ses entretiens actifs et suspendus, « Ajouter un entretien ». #}
+<section class="rule-block" aria-labelledby="entretiens-lieu">
+  <div class="card-head">
+    <h2 id="entretiens-lieu">Entretiens</h2>
+    <a class="button secondary i-plus" href="{% url 'maintenance:create' %}?lieu={{ location.pk }}">Ajouter un entretien</a>
+  </div>
+  {% if rows %}
+    <ul class="staff-list rule-list">
+      {% for row in rows %}<li>{% include "maintenance/_row.html" with hide_place=True %}</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">Aucun entretien périodique pour ce lieu.</p>
+  {% endif %}
+</section>

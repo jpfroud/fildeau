@@ -35,9 +35,11 @@ from .models import (
     TO_CHAT,
     TO_INTERVENTION,
     TO_LEAVE_REVIEW,
+    TO_MAINTENANCE,
     TO_MY_LEAVE,
     TO_OFFICE,
     TO_ORDERS,
+    TO_TO_PLAN,
     TO_URGENT,
     TO_WORKSITE,
     Device,
@@ -288,6 +290,13 @@ def link(
         return reverse("staff:my_leave")
     if target == TO_ORDERS and user.allows("office"):
         return reverse("intake:inbox")
+    # Entretiens périodiques (spec 014, revue technique R3) : bureau seulement.
+    if target == TO_TO_PLAN and user.allows("office"):
+        if note.intervention_id in visible:
+            return reverse("interventions:detail", args=[number])
+        return reverse("planning:to_plan")
+    if target == TO_MAINTENANCE and user.allows("office"):
+        return reverse("maintenance:list")
     return ""
 
 

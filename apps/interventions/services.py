@@ -23,6 +23,7 @@ from .models import (
     ContactRole,
     Intervention,
     InterventionCounter,
+    Kind,
     Priority,
     Status,
 )
@@ -103,7 +104,11 @@ def create_intervention(
     invoice_recipient=None,
     work_order_ref="",
     subject="",
+    kind=Kind.DEPANNAGE,
+    due_date=None,
 ) -> Intervention:
+    """Seule façon de créer une demande : formulaire du bureau, bon reçu, entretien périodique
+    (``kind`` et ``due_date``, F14 ; le formulaire de la V1 ne les montre pas)."""
     intervention = Intervention.objects.create(
         number=allocate_number(),
         requester=requester,
@@ -115,6 +120,8 @@ def create_intervention(
         subject=squeeze(subject),
         description=description.strip(),
         priority=priority,
+        kind=kind,
+        due_date=due_date,
         created_by=actor,
     )
     record(

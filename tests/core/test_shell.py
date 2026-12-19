@@ -44,6 +44,7 @@ OFFICE_MENU = (
 # Écrans du bureau rangés en onglets dans leur rubrique : plus dans le menu.
 TABBED_LINKS = (
     "planning:to_plan",
+    "maintenance:list",
     "billing:to_reschedule",
     "billing:to_invoice",
     "directory:index",

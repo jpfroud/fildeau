@@ -243,7 +243,9 @@ class Bar:
 
     @property
     def kind(self) -> str:
-        return SITE_LABEL if self.site else KIND_LABEL
+        """Nature de la barre : « Chantier » pour une étape (F5), sinon celle de sa demande,
+        « Dépannage » ou « Entretien » (F14, revue technique R2)."""
+        return SITE_LABEL if self.site else self.entry.intervention.kind_label
 
     @property
     def label(self) -> str:
@@ -251,7 +253,7 @@ class Bar:
         « Chantier Villa Les Pins – Gros œuvre » (FR-020)."""
         if self.site:
             return self.site.title
-        return f"{KIND_LABEL} – {self.place}"
+        return f"{self.kind} – {self.place}"
 
     @property
     def order(self) -> tuple:
@@ -261,8 +263,7 @@ class Bar:
         return self.entry.order
 
 
-# Toute intervention de la V1 est un dépannage ; une étape de chantier est un « Chantier » (F5).
-KIND_LABEL = Intervention.kind_label
+# Une étape de chantier est un « Chantier » (F5) ; une intervention porte sa propre nature (F14).
 SITE_LABEL = "Chantier"
 # Largeur d'un libellé de barre au corps de la maquette (12,5 px, demi-gras) : marges, bord,
 # icône et espace (48 px), puis environ 6,6 px par caractère.
@@ -309,7 +310,9 @@ def _bars(
         start = 2 * first + (1 if begin >= NOON and not before else 0)
         end = 2 * last + (0 if finish <= NOON and not after else 1)
         place = entry.intervention.location.building.street_line
-        placed.append((entry, None, start, end, before, after, f"{KIND_LABEL} – {place}"))
+        placed.append(
+            (entry, None, start, end, before, after, f"{entry.intervention.kind_label} – {place}")
+        )
     for span in spans:
         days = [day for day in site_days(span.start, span.end, occupied) if day in columns]
         if not days:

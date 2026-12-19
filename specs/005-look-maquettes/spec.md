@@ -264,8 +264,8 @@ Signalé par la session F6 sur ses planches (f6-1 à f6-4) et repris par la sess
 
 | Écart | État | Pourquoi |
 |---|---|---|
-| Loupe sur la goutte du logo ; à 320 px, loupe sur le nom de l'entreprise et cloche sur un logo large | Corrigé (D-209) : la colonne de droite de l'en-tête prend la loupe et la cloche ; un logo trop large rétrécit dans sa colonne au lieu d'en sortir | — |
-| Logo du bureau un peu à gauche du milieu (centré entre le menu et les deux boutons) | Gardé (D-209) | La loupe (FR-016 de la spécification 016) n'est pas sur les maquettes : le logo garde leur taille plutôt que de rétrécir pour rester au milieu ; le technicien garde l'en-tête des maquettes, logo au milieu |
+| Loupe sur la goutte du logo ; à 320 px, loupe sur le nom de l'entreprise et cloche sur un logo large | Corrigé (D-209) : les deux colonnes de côté de l'en-tête prennent la largeur de la loupe et de la cloche ; le logo reste au milieu, comme sur s1-07, et rétrécit dans sa colonne au lieu d'en sortir | — |
+| Logo du bureau plus petit que sur s1-07 (150 px de large à 390 px contre environ 170 ; 80 px à 320 px) | Gardé (D-209) | Loupe et cloche en carrés de 44 px (FR-025), plus larges que les deux icônes de la maquette : le logo rétrécit pour rester au milieu, comme elle, plutôt que d'être décalé vers la gauche ; le technicien, une seule cloche, garde son logo jusqu'à 200 px |
 
 ## Suites
 

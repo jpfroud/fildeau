@@ -332,9 +332,8 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   text-transform: uppercase;
   text-decoration: none;
 }
-/* Logo des « Réglages » sur le fond sombre, sans cadre (D-084) ; plus étroit que sa colonne,
-   il rétrécit dans le logo au lieu d'en sortir (min-width: 0), jamais sous la loupe ni la
-   cloche (D-209). */
+/* Logo des « Réglages » sur le fond sombre, sans cadre (D-084) ; plus large que sa colonne, il
+   rétrécit au lieu d'en sortir (min-width: 0), jamais sous la loupe ni la cloche (D-209). */
 .brand-logo {
   display: block;
   min-width: 0;
@@ -4803,12 +4802,15 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Recherche globale (lot F8, spec 016) : classes propres « search- », loupe du téléphone.  */
 /* ---------------------------------------------------------------------------------------- */
 
-/* Loupe à côté de la cloche, au téléphone seulement (FR-016) : même carré que la cloche. La
-   colonne de droite de l'en-tête prend les deux carrés et leur écart : le logo se centre entre
-   le menu et eux, rétrécit s'il le faut et ne les touche jamais (D-209). */
+/* Loupe à côté de la cloche, au téléphone seulement (FR-016) : même carré que la cloche. Les
+   deux colonnes de côté de l'en-tête prennent la largeur des deux carrés et de leur écart : le
+   logo reste au milieu de l'écran, comme sur s1-07 (deux icônes à droite, logo au milieu), un
+   peu plus petit, et ne les touche jamais (D-209). */
 .search-link { display: none; }
 @media (max-width: 63.99rem) {
-  .has-search-link .site-header { grid-template-columns: 44px minmax(0, 1fr) calc(88px + 0.75rem); }
+  .has-search-link .site-header {
+    grid-template-columns: calc(88px + 0.75rem) minmax(0, 1fr) calc(88px + 0.75rem);
+  }
   .search-link {
     display: inline-flex;
     align-items: center;

@@ -2,7 +2,8 @@
 
 Bureau : la traînée lumineuse du bas du menu reste sous la dernière rubrique à toutes les
 hauteurs d'écran, comme sur les maquettes s1-13 et s1-16 ; le menu défile s'il le faut.
-Téléphone : la loupe de la recherche et la cloche ne touchent jamais le logo, sa goutte comprise.
+Téléphone : la loupe de la recherche et la cloche ne touchent jamais le logo, sa goutte comprise,
+et le logo reste au milieu de l'écran, comme sur s1-07 et s1-08.
 
 Boîtes englobantes lues dans le navigateur, avec les polices de la CI (plus larges que celles
 du poste). Même serveur et mêmes comptes fictifs que tests/e2e/test_access.py.
@@ -30,10 +31,16 @@ DESKTOPS = [
     (1920, 1080),
     (1024, 480),
 ]
+# À la hauteur des maquettes, la traînée se voit en entier sans faire défiler le menu.
+MOCKUP_SIZES = {(1280, 720), (1024, 576)}
 # Téléphones (s1-07, s1-08 : 390 × 844), du plus étroit à la tablette.
 PHONES = [(320, 640), (360, 740), (375, 812), (390, 844), (414, 896), (768, 1024), (1023, 768)]
 # Écart minimal entre deux boîtes, en pixels CSS : elles ne se touchent pas.
 CLEARANCE = 4
+# Écart toléré entre le milieu du logo et celui de l'écran, en pixels CSS.
+CENTERED = 1.5
+# Dernière rubrique du menu de chaque compte du bureau.
+LAST_LINKS = [("direction.demo", "Paramètres"), ("bureau.demo", "Tableaux")]
 
 # Logo des « Réglages » (base.html, branche logo_on_disk) : même balisage, image inventée de
 # chaque forme (celui du kit fait 2,5 fois sa hauteur ; très large ; carré).
@@ -56,6 +63,9 @@ BRAND = """(variant) => {
   }
 }"""
 
+LOADED = """() => [...document.querySelectorAll('.site-header .brand-logo')]
+  .every((image) => image.complete)"""
+
 BOXES = """() => {
   const box = (element) => {
     const r = element.getBoundingClientRect();
@@ -69,11 +79,15 @@ BOXES = """() => {
     left: Math.min(a.left, b.left), top: Math.min(a.top, b.top),
     right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom),
   }));
-  const buttons = [...document.querySelectorAll('.menu-button, .topbar .search-link, .topbar .bell')]
+  const selector = '.menu-button, .topbar .search-link, .topbar .bell';
+  const buttons = [...document.querySelectorAll(selector)]
     .filter((element) => element.getClientRects().length)
     .map((element) => ({name: element.className, ...box(element)}));
   return {brand: union, buttons, width: innerWidth};
 }"""
+
+SCROLL_TO_END = "(header) => header.scrollTo(0, header.scrollHeight)"
+SCROLL_TO_TOP = "(header) => header.scrollTo(0, 0)"
 
 
 @pytest.fixture(autouse=True)
@@ -96,27 +110,33 @@ def _apart(a: dict, b: dict) -> bool:
     )
 
 
-@pytest.mark.parametrize(("username", "last"), [("direction.demo", "Paramètres"), ("bureau.demo", "Tableaux")])
+@pytest.mark.parametrize(("username", "last"), LAST_LINKS)
 def test_the_wave_of_the_menu_stays_under_its_last_link(page: Page, username: str, last: str):
     _login(page, username)
     for width, height in DESKTOPS:
         page.set_viewport_size({"width": width, "height": height})
         page.goto(f"{BASE_URL}/")
+        header = page.locator(".site-header")
         links = page.locator("#site-nav .nav-link")
         expect(links.last).to_have_text(last)
-        wave = page.locator(".site-header .side-streak")
+        wave = header.locator(".side-streak")
         expect(wave).to_be_visible()
         for scrolled in (False, True):
             if scrolled:  # menu défilé jusqu'en bas : la traînée suit
-                page.locator(".site-header").evaluate("(header) => header.scrollTo(0, header.scrollHeight)")
-            link, streak = links.last.bounding_box(), wave.bounding_box()
-            sidebar = page.locator(".site-header").bounding_box()
+                header.evaluate(SCROLL_TO_END)
+            link, streak, sidebar = (
+                links.last.bounding_box(),
+                wave.bounding_box(),
+                header.bounding_box(),
+            )
             where = f"{width} × {height}{' (menu défilé)' if scrolled else ''}"
-            assert link["y"] + link["height"] + CLEARANCE <= streak["y"], f"{where} : {last} recouvert"
-            assert sidebar["x"] <= streak["x"] and streak["x"] + streak["width"] <= sidebar["x"] + sidebar["width"], where
-        # À la hauteur des maquettes, la traînée se voit en entier sans faire défiler le menu.
-        if (width, height) in {(1280, 720), (1024, 576)}:
-            page.locator(".site-header").evaluate("(header) => header.scrollTo(0, 0)")
+            assert link["y"] + link["height"] + CLEARANCE <= streak["y"], (
+                f"{where} : {last} recouvert"
+            )
+            assert sidebar["x"] <= streak["x"], f"{where} : traînée hors du menu"
+            assert streak["x"] + streak["width"] <= sidebar["x"] + sidebar["width"], where
+        if (width, height) in MOCKUP_SIZES:
+            header.evaluate(SCROLL_TO_TOP)
             streak = wave.bounding_box()
             assert streak["y"] + streak["height"] <= height, f"{width} × {height} : traînée coupée"
 
@@ -125,7 +145,9 @@ def test_the_wave_of_the_menu_stays_under_its_last_link(page: Page, username: st
 def test_header_buttons_never_touch_the_logo(page: Page, username: str):
     _login(page, username)
     variants = [("tel-quel", {"kind": "served"}), ("nom-long", {"kind": "name", "text": LONG_NAME})]
-    variants += [(name, {"kind": "logo", "width": w, "height": h}) for name, (w, h) in LOGOS.items()]
+    variants += [
+        (name, {"kind": "logo", "width": w, "height": h}) for name, (w, h) in LOGOS.items()
+    ]
     for width, height in PHONES:
         page.set_viewport_size({"width": width, "height": height})
         page.goto(f"{BASE_URL}/")
@@ -134,12 +156,13 @@ def test_header_buttons_never_touch_the_logo(page: Page, username: str):
             expect(page.locator(".topbar .search-link")).to_be_visible()
         for name, variant in variants:
             page.evaluate(BRAND, variant)
-            page.wait_for_function(
-                "() => [...document.querySelectorAll('.site-header .brand-logo')].every((i) => i.complete)"
-            )
+            page.wait_for_function(LOADED)
             found = page.evaluate(BOXES)
-            brand = found["brand"]
+            brand, screen = found["brand"], found["width"]
             where = f"{width} × {height}, {name}"
-            assert 0 <= brand["left"] and brand["right"] <= found["width"], f"{where} : logo hors de l'écran"
+            assert brand["left"] >= 0, f"{where} : logo hors de l'écran"
+            assert brand["right"] <= screen, f"{where} : logo hors de l'écran"
+            middle = (brand["left"] + brand["right"]) / 2
+            assert abs(middle - screen / 2) <= CENTERED, f"{where} : logo pas au milieu ({middle})"
             for button in found["buttons"]:
                 assert _apart(brand, button), f"{where} : {button['name']} touche le logo"

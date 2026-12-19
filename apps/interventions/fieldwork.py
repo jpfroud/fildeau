@@ -32,7 +32,7 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.core.audit import record
 
-from . import attachments, visits
+from . import attachments, extensions, visits
 from .access import interventions_assigned_to
 from .appointments import long_date
 from .models import (
@@ -455,6 +455,8 @@ def remove_material(intervention, line_id, *, actor) -> bool:
     line.removed_by = actor
     line.save(update_fields=["removed_at", "removed_by"])
     _journal("material.remove", current, actor, line.label, old=str(line))
+    # Lot F9 : le dépôt annule la prise de cette ligne, dans cette transaction (research.md R4).
+    extensions.material_removed(line, actor)
     return True
 
 

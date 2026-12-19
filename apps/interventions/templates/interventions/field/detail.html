@@ -81,6 +81,7 @@
     <nav class="field-menu" aria-label="Saisies de l'intervention">
       <a class="button secondary" href="{% url 'field:hours' intervention.number %}">Saisir des heures</a>
       <a class="button secondary" href="{% url 'field:material' intervention.number %}">Matériel</a>
+      {% for action in field_actions %}<a class="button secondary{% if action.icon %} {{ action.icon }}{% endif %}" href="{{ action.url }}">{{ action.label }}</a>{% endfor %}
       <a class="button secondary" href="{% url 'field:photos' intervention.number %}">Photos</a>
       <a class="button secondary" href="{% url 'field:report' intervention.number %}">Compte rendu</a>
       <a class="button secondary" href="{% url 'field:visit' intervention.number %}">Rapport d'intervention</a>

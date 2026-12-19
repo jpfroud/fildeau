@@ -225,6 +225,10 @@ def detail(request, number):
         "locked_message": fieldwork.locked_message(intervention),
         # Spec 004 : l'urgence qui lui est envoyée et ses réponses (FR-019).
         "detail_boxes": extensions.detail_boxes(request, intervention, for_field=True),
+        # Lot F9 : liens des apps du dessus dans le menu des saisies (« J'ai pris au dépôt »).
+        "field_actions": (
+            extensions.field_actions(request, intervention) if intervention.is_field_open else []
+        ),
     }
     return render(request, "interventions/field/detail.html", context)
 

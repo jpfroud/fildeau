@@ -42,6 +42,9 @@
     </ul>
   {% elif query %}
     <p>Aucun chantier ne correspond à « {{ query }} ».</p>
+  {% elif user.is_subcontractor %}
+    {# Sous-traitant (lot F11) : seule l'équipe d'une étape lui donne un chantier (FR-013). #}
+    <p>Aucun chantier pour l'instant : le bureau vous ajoutera à une étape.</p>
   {% elif is_office %}
     <p>Aucun chantier dans ce filtre.{% if chosen == "actifs" %} Créez le premier avec « Nouveau chantier ».{% endif %}</p>
   {% else %}

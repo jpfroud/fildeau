@@ -10,7 +10,7 @@
     {% if office %}
       <p class="hint">Équipe : {{ step.team|default:"personne" }}{% if step.done_by %} · terminée {{ step.done_by }}{% endif %}</p>
     {% endif %}
-    {% if not sheet.frozen and office or not sheet.frozen and step.working %}
+    {% if step.gestures %}
       <div class="ws-step-actions">
         {% if step.can_act %}
           {% if step.is_done %}

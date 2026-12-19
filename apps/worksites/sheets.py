@@ -19,7 +19,7 @@ from apps.core.models import AuditEntry
 
 from . import hours as site_hours
 from . import states
-from .access import can_act_on_step, can_remove
+from .access import author_name, can_act_on_step, can_remove
 from .forms import team_names
 from .models import Document, DocumentKind, Observation, Photo, Step, Worksite
 
@@ -156,7 +156,7 @@ def photo_view(worksite: Worksite, photo: Photo, user, steps: dict) -> PhotoView
         url=reverse("worksites:photo", args=[number, photo.pk]),
         thumb_url=reverse("worksites:photo_thumb", args=[number, photo.pk]),
         step_label=step.label if step else "",
-        author=photo.uploaded_by.display_name,
+        author=author_name(photo.uploaded_by),
         at=timezone.localtime(photo.uploaded_at),
         can_remove=can_remove(user, photo),
         remove_url=reverse("worksites:photo_remove", args=[number, photo.pk]),
@@ -190,6 +190,9 @@ class StepView:
     can_act: bool
     team: str = ""  # bureau seulement
     done_by: str = ""  # bureau seulement
+    # Rangée de gestes (photo, observation…) : le bureau partout, le terrain sur l'étape en
+    # cours, le sous-traitant sur chacune de ses étapes non terminées (lot F11, FR-023).
+    gestures: bool = False
 
     @property
     def is_done(self) -> bool:
@@ -411,12 +414,12 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
     active = states.ordered(all_steps)
     photos = list(
         Photo.objects.filter(worksite=worksite, removed_at__isnull=True)
-        .select_related("uploaded_by")
+        .select_related("uploaded_by__company")
         .order_by("-uploaded_at", "-pk")
     )
     observations = list(
         Observation.objects.filter(worksite=worksite, removed_at__isnull=True)
-        .select_related("author")
+        .select_related("author__company")
         .order_by("created_at", "pk")
     )
     photo_views = [photo_view(worksite, photo, user, by_pk) for photo in photos]
@@ -434,7 +437,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             ObservationView(
                 pk=observation.pk,
                 text=observation.text,
-                author=observation.author.display_name,
+                author=author_name(observation.author),
                 at=timezone.localtime(observation.created_at),
                 step_label=step.label if step else "",
                 photos=tuple(by_observation.get(observation.pk, ())),
@@ -444,6 +447,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 ),
             )
         )
+    frozen = worksite.is_cancelled or worksite.is_invoiced
     step_views = []
     for position, step in enumerate(active, start=1):
         state = states.step_state(
@@ -452,6 +456,13 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             end_date=step.end_date,
             today=today,
         )
+        if office:
+            gestures = not frozen
+        elif user.is_subcontractor:
+            in_team = any(member.pk == user.pk for member in step.team.all())
+            gestures = not frozen and in_team and state != states.DONE
+        else:
+            gestures = not frozen and state in (states.CURRENT, states.LATE)
         shown = by_step.get(step.pk, [])
         step_views.append(
             StepView(
@@ -468,6 +479,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 can_act=can_act_on_step(user, step, worksite=worksite),
                 team=team_names(step.team.all()) if office else "",
                 done_by=_when(step.done_at, step.done_by) if office else "",
+                gestures=gestures,
             )
         )
     documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
@@ -481,7 +493,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
         documents=[item for item in shown_documents if item.kind == DocumentKind.DOCUMENT],
         photo_count=len(photos),
         closed=worksite.is_cancelled,
-        frozen=worksite.is_cancelled or worksite.is_invoiced,
+        frozen=frozen,
         office=office_panel(
             worksite,
             by_pk,

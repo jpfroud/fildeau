@@ -4,6 +4,9 @@
 - Compte qui intervient sur le terrain : les chantiers non annulés dont il est responsable,
   ou membre de l'équipe par défaut, ou de l'équipe d'une étape active (FR-010) ; tout autre
   chantier lui répond 404, fichiers compris.
+- Sous-traitant (lot F11, FR-013) : tant que son accès court, les chantiers non annulés dont
+  une étape non retirée l'a dans son équipe, rien d'autre (jamais responsable ni équipe par
+  défaut) ; il ne termine ni ne rouvre une étape (FR-024).
 - Tout autre compte : aucun chantier.
 
 Terminer ou rouvrir une étape : l'équipe de l'étape, le responsable du chantier ou le bureau
@@ -12,7 +15,7 @@ FR-015). Les plans et documents du terrain sont choisis par une seule fonction,
 ``field_documents`` (revue du plan, R4) : visibles par l'équipe, sans prix, non retirés.
 """
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q
 
 from .models import Document, Step, Worksite
 
@@ -23,12 +26,16 @@ def worksites_visible_to(user):
         return Worksite.objects.none()
     if user.allows("office"):
         return Worksite.objects.all()
+    in_a_step = Step.objects.filter(worksite=OuterRef("pk"), removed_at__isnull=True, team=user)
+    if user.is_subcontractor:
+        if not user.access_open():
+            return Worksite.objects.none()
+        return Worksite.objects.filter(cancelled_at__isnull=True).filter(Exists(in_a_step))
     if not user.allows("field"):
         return Worksite.objects.none()
     in_default_team = Worksite.team.through.objects.filter(
         worksite_id=OuterRef("pk"), user_id=user.pk
     )
-    in_a_step = Step.objects.filter(worksite=OuterRef("pk"), removed_at__isnull=True, team=user)
     return Worksite.objects.filter(cancelled_at__isnull=True).filter(
         Q(manager=user) | Exists(in_default_team) | Exists(in_a_step)
     )
@@ -41,11 +48,27 @@ def can_act_on_step(user, step: Step, *, worksite: Worksite | None = None) -> bo
     lue par ``step.team.all()`` : préchargée par la fiche, une requête sinon."""
     if user.allows("office"):
         return True
-    if not user.allows("field"):
+    if user.is_subcontractor or not user.allows("field"):
         return False
     if (worksite or step.worksite).manager_id == user.pk:
         return True
     return any(member.pk == user.pk for member in step.team.all())
+
+
+def closed_to_subcontractors(worksite: Worksite) -> bool:
+    """Chantier terminé ou facturé (toutes ses étapes, au moins une, terminées) : le
+    sous-traitant n'y ajoute plus rien (lot F11, FR-023) ; une lecture."""
+    counts = Step.objects.filter(worksite=worksite, removed_at__isnull=True).aggregate(
+        total=Count("pk"), done=Count("pk", filter=Q(done_at__isnull=False))
+    )
+    return counts["total"] > 0 and counts["done"] == counts["total"]
+
+
+def author_name(user) -> str:
+    """Nom montré d'un auteur ; un sous-traitant avec son entreprise d'aujourd'hui (FR-023)."""
+    if user.is_subcontractor and user.company_id:
+        return f"{user.display_name} ({user.company.name})"
+    return user.display_name
 
 
 def can_remove(user, item) -> bool:

@@ -77,17 +77,18 @@ def test_anonymous_visitor_is_sent_to_login(name):
 
 def test_mixed_policy_only_opens_files():
     """« office_or_field » sert seulement à ouvrir une pièce jointe ou la vignette d'une photo
-    (D-147), une photo ou un document d'un chantier (lot F5) et le fichier d'un document de la
-    rubrique (lot F8) ; le filtre par objet décide."""
+    (D-147) et le fichier d'un document de la rubrique (lot F8) ; le filtre par objet décide.
+    Les photos et documents d'un chantier sont passés à « worksite » (lot F11, T030) : la
+    seule réécriture de ce contrat (R8)."""
     mixed = {name for name, p in ROUTES if p.callback.access_policy == "office_or_field"}
-    assert mixed == {
-        "attachments:serve",
-        "attachments:thumb",
-        "worksites:photo",
-        "worksites:photo_thumb",
-        "worksites:document_file",
-        "documents:file",
-    }
+    assert mixed == {"attachments:serve", "attachments:thumb", "documents:file"}
+
+
+def test_worksite_policy_opens_only_the_worksite_files():
+    """« worksite » (lot F11, D-306) : les fichiers d'un chantier, pour le bureau, le terrain
+    et le sous-traitant ; la vue décide par l'objet (chantier visible, document montré)."""
+    files = {name for name, p in ROUTES if p.callback.access_policy == "worksite"}
+    assert files == {"worksites:photo", "worksites:photo_thumb", "worksites:document_file"}
 
 
 def test_subcontractor_policy_opens_only_his_pages():

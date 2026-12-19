@@ -17,7 +17,9 @@ from apps.core.uploads import generated_name, save_upload
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
 
+from .access import closed_to_subcontractors
 from .models import Document, Observation, Photo, Step, Worksite
+from .services import FROZEN_FOR_FIELD
 
 PHOTOS = "chantiers/photos"
 DOCUMENTS = "chantiers/documents"
@@ -31,6 +33,13 @@ def _locked(worksite: Worksite) -> Worksite:
     if current.is_cancelled:
         raise ValidationError(CANCELLED)
     return current
+
+
+def _check_open_to(actor, worksite: Worksite) -> None:
+    """Sous-traitant (lot F11, FR-023) : sur un chantier terminé ou facturé, rien ne s'ajoute
+    (relu sous le verrou du chantier : la vue l'a déjà dit, une fin entre-temps est refusée)."""
+    if actor.is_subcontractor and closed_to_subcontractors(worksite):
+        raise ValidationError(FROZEN_FOR_FIELD)
 
 
 def _check_step(worksite: Worksite, step: Step | None) -> None:
@@ -66,6 +75,7 @@ def add_photos(
     try:
         with transaction.atomic():
             current = _locked(worksite)
+            _check_open_to(actor, current)
             _check_step(current, step)
             added = []
             for photo in reduced:
@@ -126,6 +136,7 @@ def add_observation(
     """Observation (et ses photos) ; aucune notification ([F146])."""
     with transaction.atomic():
         current = _locked(worksite)
+        _check_open_to(actor, current)
         _check_step(current, step)
         observation = Observation.objects.create(
             worksite=current, step=step, text=text, author=actor

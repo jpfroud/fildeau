@@ -9,8 +9,10 @@ déjà choisie : l'enregistrer ne la retire jamais sans le dire.
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import Case, Q, When
+from django.utils import timezone
 
+from apps.accounts.models import Role
 from apps.core.search import containing
 from apps.directory.models import Building
 from apps.interventions import photos as photo_chain
@@ -48,8 +50,27 @@ def field_workers(keep=()):
     return _people(active, keep)
 
 
+def step_people(keep=()):
+    """Équipe d'une étape (lot F11, FR-026) : les techniciens actifs, puis les sous-traitants
+    dont l'accès court ; un membre déjà choisi reste proposé, même après la fin de son accès."""
+    users = get_user_model().objects
+    offered = users.filter(is_active=True, is_field_worker=True) | users.filter(
+        is_active=True, role=Role.SOUS_TRAITANT
+    ).with_open_access(timezone.localdate())
+    keep_ids = [person.pk for person in keep if person is not None]
+    found = (offered | users.filter(pk__in=keep_ids)).distinct()
+    subcontractor_last = Case(When(role=Role.SOUS_TRAITANT, then=1), default=0)
+    return (
+        found.select_related("company")
+        .annotate(subcontractor_last=subcontractor_last)
+        .order_by("subcontractor_last", "last_name", "first_name", "username")
+    )
+
+
 class PeopleField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj) -> str:
+        if obj.is_subcontractor and obj.company_id:
+            return f"{obj.display_name} — {obj.company.name}"
         return obj.display_name
 
 
@@ -115,7 +136,8 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         super().__init__(*args, **kwargs)
         current_team = list(worksite.team.all()) if worksite else []
         manager = worksite.manager if worksite else None
-        active = get_user_model().objects.filter(is_active=True)
+        # Responsable : un compte du personnel, jamais un sous-traitant (FR-026).
+        active = get_user_model().objects.staff().filter(is_active=True)
         self.fields["manager"].queryset = _people(active, [manager])
         self.fields["team"].queryset = field_workers(current_team)
         if worksite is not None:
@@ -206,7 +228,7 @@ class StepForm(forms.Form):
 
     def __init__(self, *args, keep=(), **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["team"].queryset = field_workers(keep)
+        self.fields["team"].queryset = step_people(keep)
 
     def clean_label(self) -> str:
         label = " ".join(self.cleaned_data["label"].split())
@@ -277,6 +299,15 @@ def _gallery(label):
     )
 
 
+def steps_for(worksite, user=None):
+    """Étapes proposées pour une photo ou une observation : toutes, ou pour un sous-traitant
+    celles dont il est dans l'équipe (lot F11, FR-023) ; une autre est refusée à l'envoi."""
+    steps = worksite.steps.active().in_order()
+    if user is not None and user.is_subcontractor:
+        steps = steps.filter(team=user)
+    return steps
+
+
 def _step_field():
     return StepChoiceField(
         label="Étape", required=False, queryset=None, empty_label="Le chantier (sans étape)"
@@ -292,9 +323,9 @@ class PhotoForm(PhotosMixin, forms.Form):
     camera = _camera("Prendre une photo")
     gallery = _gallery("Choisir des photos")
 
-    def __init__(self, *args, worksite, **kwargs):
+    def __init__(self, *args, worksite, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["step"].queryset = worksite.steps.active().in_order()
+        self.fields["step"].queryset = steps_for(worksite, user)
 
     def clean(self):
         cleaned = super().clean()
@@ -316,9 +347,9 @@ class ObservationForm(PhotosMixin, forms.Form):
     camera = _camera("Prendre une photo (facultatif)")
     gallery = _gallery("Choisir des photos (facultatif)")
 
-    def __init__(self, *args, worksite, **kwargs):
+    def __init__(self, *args, worksite, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["step"].queryset = worksite.steps.active().in_order()
+        self.fields["step"].queryset = steps_for(worksite, user)
 
     def clean_text(self) -> str:
         text = self.cleaned_data["text"].strip()

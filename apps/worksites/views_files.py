@@ -17,14 +17,17 @@ from apps.core.uploads import private_file
 from apps.interventions.photos import thumbnail_response
 
 from . import files
-from .access import can_remove, field_documents
+from .access import can_remove, closed_to_subcontractors, field_documents
 from .forms import DocumentAddForm, DocumentForm, ObservationForm, PhotoForm
 from .models import Observation, Photo
+from .services import FROZEN_FOR_FIELD
 from .views import refused, to_detail, visible_worksite
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
-files_policy = access_policy("office_or_field")
+# Fichiers d'un chantier (lot F11, D-306) : bureau, terrain ou sous-traitant ; la vue décide
+# ensuite par l'objet (chantier visible, document montré à l'équipe et sans prix).
+files_policy = access_policy("worksite")
 
 
 def _photo(worksite, photo_id) -> Photo:
@@ -46,6 +49,15 @@ def _cancelled(request, worksite) -> bool:
     return False
 
 
+def _closed(request, worksite) -> bool:
+    """Sous-traitant (lot F11, FR-023) : rien ne s'ajoute sur un chantier terminé ou facturé ;
+    le message du technicien, sans un mot de la facturation."""
+    if request.user.is_subcontractor and closed_to_subcontractors(worksite):
+        messages.error(request, FROZEN_FOR_FIELD)
+        return True
+    return False
+
+
 # Photos -------------------------------------------------------------------------------------
 
 
@@ -55,13 +67,15 @@ def photo_add(request, number):
     """Plusieurs photos à la fois, d'une étape au choix (FR-014) ; décodées seulement après
     le contrôle des droits et de l'état du chantier (D-065)."""
     worksite = visible_worksite(request, number)
-    if _cancelled(request, worksite):
+    if _cancelled(request, worksite) or _closed(request, worksite):
         return to_detail(worksite)
     if request.method != "POST":
         step = _chosen_step(worksite, request.GET.get("etape"))
-        form = PhotoForm(worksite=worksite, initial={"step": step.pk if step else None})
+        form = PhotoForm(
+            worksite=worksite, user=request.user, initial={"step": step.pk if step else None}
+        )
         return _page(request, "worksites/photo_form.html", worksite, form)
-    form = PhotoForm(request.POST, request.FILES, worksite=worksite)
+    form = PhotoForm(request.POST, request.FILES, worksite=worksite, user=request.user)
     if not form.is_valid():
         return _page(request, "worksites/photo_form.html", worksite, form)
     step = form.cleaned_data["step"]
@@ -142,13 +156,15 @@ def photo_thumb(request, number, photo_id):
 def observation_add(request, number):
     """Observation écrite ou dictée, photos facultatives (FR-015) ; aucune notification."""
     worksite = visible_worksite(request, number)
-    if _cancelled(request, worksite):
+    if _cancelled(request, worksite) or _closed(request, worksite):
         return to_detail(worksite)
     if request.method != "POST":
         step = _chosen_step(worksite, request.GET.get("etape"))
-        form = ObservationForm(worksite=worksite, initial={"step": step.pk if step else None})
+        form = ObservationForm(
+            worksite=worksite, user=request.user, initial={"step": step.pk if step else None}
+        )
         return _page(request, "worksites/observation_form.html", worksite, form)
-    form = ObservationForm(request.POST, request.FILES, worksite=worksite)
+    form = ObservationForm(request.POST, request.FILES, worksite=worksite, user=request.user)
     if not form.is_valid():
         return _page(request, "worksites/observation_form.html", worksite, form)
     data = form.cleaned_data

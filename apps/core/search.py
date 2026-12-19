@@ -124,14 +124,20 @@ def fold(text: str) -> str:
     return (text or "").translate(_PYTHON_TABLE)
 
 
-def folded(expression) -> Func:
-    """``fold`` en SQL, sur une colonne (son nom) ou une expression."""
+def _replaced(expression):
+    """Première moitié de ``folded`` : les lettres qui deviennent plusieurs lettres (« œ »,
+    « ß », « ½ »…) remplacées ; peu coûteux (une recherche rapide par lettre de la table)."""
     if isinstance(expression, str):
         expression = F(expression)
     for char, plain in _MULTIPLE.items():
-        expression = Replace(expression, Value(char), Value(plain))
+        expression = Replace(expression, Value(char), Value(plain), output_field=TextField())
+    return expression
+
+
+def _translated(expression) -> Func:
     # TRANSLATE retire les caractères de la source qui n'ont pas de correspondant : les accents
-    # posés à part, en fin de source.
+    # posés à part, en fin de source. Il relit toute la table pour chaque caractère du texte :
+    # c'est la partie chère, que ``matching`` ne fait qu'après son tri rapide.
     return Func(
         expression,
         Value(_SQL_FROM),
@@ -139,6 +145,30 @@ def folded(expression) -> Func:
         function="TRANSLATE",
         output_field=TextField(),
     )
+
+
+def folded(expression) -> Func:
+    """``fold`` en SQL, sur une colonne (son nom) ou une expression."""
+    return _translated(_replaced(expression))
+
+
+# Tri rapide de ``matching`` (mesure de T042, SC-001) : chaque lettre tapée avec toutes celles
+# que ``fold`` ramène à elle (« e » : « e », « E », « é », « È »…), suivie d'accents posés à part.
+_SOURCES = {
+    plain: plain + "".join(raw for raw, folded_char in _SINGLE.items() if folded_char == plain)
+    for plain in "abcdefghijklmnopqrstuvwxyz0123456789"
+}
+_MARKS = f"[{_COMBINING[0]}-{_COMBINING[-1]}]*"
+
+
+def _loose(word: str) -> str | None:
+    """Motif du tri rapide d'un mot tapé, lu sur le texte après ``_replaced`` seulement (sans
+    TRANSLATE) : il trouve tout ce que trouve la règle exacte, et un peu plus (le mot peut être
+    au milieu d'un mot) ; aucun motif pour un mot qui n'est pas fait de lettres et de chiffres
+    ``a-z0-9`` (la règle exacte décide seule)."""
+    if not re.fullmatch(r"[a-z0-9]+", word):
+        return None
+    return "".join(f"[{_SOURCES[char]}]{_MARKS}" for char in word)
 
 
 def words(text: str) -> list[str]:
@@ -166,11 +196,13 @@ def matching(expression, typed_words: list[str]) -> Q:
     et des chiffres, et chacun est échappé."""
     if not typed_words:
         return Q(pk__in=[])
-    text = folded(expression)
-    return functools.reduce(
-        operator.and_,
-        (Q(Regex(text, rf"(^|[^a-z0-9]){re.escape(word)}")) for word in typed_words),
-    )
+    replaced = _replaced(expression)
+    text = _translated(replaced)
+    # Le tri rapide d'abord : PostgreSQL lit les conditions d'un ET dans l'ordre et s'arrête à
+    # la première fausse ; TRANSLATE ne se fait que sur les lignes qui restent (T042).
+    quick = [Q(Regex(replaced, loose)) for word in typed_words if (loose := _loose(word))]
+    exact = [Q(Regex(text, rf"(^|[^a-z0-9]){re.escape(word)}")) for word in typed_words]
+    return functools.reduce(operator.and_, [*quick, *exact])
 
 
 def containing(expression, typed: str) -> Q:

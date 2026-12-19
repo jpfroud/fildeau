@@ -110,6 +110,29 @@ def test_matching_needs_every_typed_word(people):
     assert not found.exists()
 
 
+def test_the_quick_sort_keeps_everything_the_exact_rule_finds(make_user):
+    """Le tri rapide de ``matching`` (mesure T042) ne perd rien : pour chaque début de mot de
+    chaque exemple (lettres accentuées, ligatures, majuscules, accents posés à part, toutes les
+    lettres de la table), la base trouve exactement ce que ``fold`` trouve en Python."""
+    texts = [*SAMPLES, *(f"a{char}b {char}x" for char in search.FOLDED_CHARACTERS)]
+    users = {
+        make_user(f"pli{index}.test", first_name=text).username: text
+        for index, text in enumerate(texts)
+    }
+    typed = {
+        word[:size]
+        for text in texts
+        for word in search.words(text)
+        for size in range(1, len(word) + 1)
+    }
+    rows = get_user_model().objects.filter(username__in=users)
+    for word in sorted(typed):
+        rule = rf"(^|[^a-z0-9]){re.escape(word)}"
+        expected = {name for name, text in users.items() if re.search(rule, search.fold(text))}
+        found = rows.filter(search.matching("first_name", [word]))
+        assert set(found.values_list("username", flat=True)) == expected, word
+
+
 @pytest.mark.parametrize("typed", ["%", "_", "\\", "(", "*", '"', "<b>", "'", "%%", ".*"])
 def test_special_characters_are_text(people, typed):
     """Tout caractère est cherché comme du texte (FR-019) : ni joker, ni motif, ni erreur."""

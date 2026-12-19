@@ -37,7 +37,7 @@ Contrainte d'unicité `(vehicle, deadline, due, stage)` : une alerte par seuil e
 
 | Champ | Type | Règles |
 |---|---|---|
-| `key` | texte, unique | clé normalisée de l'immeuble (`Building.normalized_key` : rue, numéro, NPA, localité) ; aucun nom, aucun identifiant de Fildeau |
+| `key` | texte, unique (contrainte simple, sans condition : l'écriture groupée du cache s'y appuie, revue D3) | clé normalisée de l'immeuble (`Building.normalized_key` : rue, numéro, NPA, localité) ; aucun nom, aucun identifiant de Fildeau |
 | `country` | texte, 2 | `CH` (NPA à 4 chiffres) ou `FR` (5 chiffres) |
 | `outcome` | choix | `placed`, `not_found` (introuvable, ambiguë ou hors du pays), `failed` (fournisseur injoignable, lent ou en erreur) |
 | `latitude`, `longitude` | nombre décimal, facultatif | remplis seulement si `placed` ; dans la boîte du pays |

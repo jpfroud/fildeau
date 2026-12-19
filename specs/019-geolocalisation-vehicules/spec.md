@@ -111,7 +111,7 @@ Un technicien ne voit ni la rubrique « Géolocalisation » dans son menu, ni l'
 
 **Acceptance Scenarios**:
 
-1. **Given** un technicien connecté, **When** il ouvre une adresse du lot, directement, **Then** il reçoit 403 et aucune donnée du lot.
+1. **Given** un technicien connecté, **When** il ouvre une page du lot, directement, **Then** il reçoit 403 et aucune donnée du lot.
 2. **Given** un technicien connecté, **When** il ouvre le menu, **Then** la rubrique « Géolocalisation » n'y figure pas.
 3. **Given** n'importe quel compte, **When** il utilise Fildeau, **Then** aucune page ne demande l'accès à la position de l'appareil, et le navigateur la refuse à toute page de Fildeau (réglage de sécurité actuel, gardé).
 
@@ -203,7 +203,7 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 
 **Droits**
 
-- **FR-029**: Chaque adresse du lot DOIT être refusée (403) à un technicien, contrôlée par le serveur ; le menu d'un technicien NE DOIT PAS montrer la rubrique.
+- **FR-029**: Chaque page du lot DOIT être refusée (403) à un technicien (la réception des traceurs, qui n'est pas une page, répond 404 à tout envoi sans le bon secret, FR-024), contrôlée par le serveur ; le menu d'un technicien NE DOIT PAS montrer la rubrique.
 - **FR-030**: Les tests DOIVENT couvrir, pour chaque adresse du lot, chaque rôle (Direction, Bureau, technicien, personne non connectée), y compris les refus.
 
 **Look, accessibilité et téléphone**
@@ -236,7 +236,7 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 - **SC-003**: Aucune demande envoyée à un fournisseur de la conversion ne contient autre chose qu'une adresse (contrôlé par les tests sur chaque demande).
 - **SC-004**: Réception coupée (secret absent, ou réception non activée par la Direction, ou coupée) : 0 position gardée et 0 position montrée, quel que soit l'envoi reçu.
 - **SC-005**: Réception activée en test : 100 % des positions valides reçues pendant les heures de travail sont montrées à la Direction, 0 au Bureau et aux techniciens, et 100 % sont effacées après 30 jours.
-- **SC-006**: Un technicien reçoit 403 sur 100 % des adresses du lot.
+- **SC-006**: Un technicien reçoit 403 sur 100 % des pages du lot.
 - **SC-007**: Chaque échéance donne au plus une alerte « proche » et une alerte « dépassée » par date, et seulement à la Direction.
 - **SC-008**: Le bureau ajoute un véhicule avec ses échéances en moins d'une minute.
 - **SC-009**: À 320 px de large, aucune page du lot ne défile horizontalement, avec des noms de 30 caractères sans espace ; aucun défaut grave d'accessibilité aux contrôles automatiques.

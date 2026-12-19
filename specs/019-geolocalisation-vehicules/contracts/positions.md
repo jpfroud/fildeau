@@ -6,7 +6,7 @@ Construite, **coupée** tant que les deux clés ne sont pas réunies (D-311) : l
 
 - Méthode `POST` ; aucun paramètre dans l'adresse (la moindre chaîne de requête est refusée : 400).
 - En-tête `Authorization: Bearer <secret du fournisseur>`.
-- Corps `application/x-www-form-urlencoded`, 2 Kio au plus, paramètres du protocole OsmAnd (documentation de Traccar) :
+- Corps `application/x-www-form-urlencoded`, 2 Kio au plus (lu depuis le flux, 2 049 octets au plus, même envoyé par morceaux et sans `Content-Length` ; analysé tel quel, jamais par le formulaire de Django ; texte non UTF-8 : 400), paramètres du protocole OsmAnd (documentation de Traccar) :
 
 | Paramètre | Obligatoire | Format | Gardé |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Construite, **coupée** tant que les deux clés ne sont pas réunies (D-311) : l
 | 404 | — | secret absent ou trop court sur le serveur ; en-tête absent ou faux ; réception coupée par la Direction ; traceur inconnu ou d'un véhicule retiré | oui |
 | 405 | — | autre méthode que POST | oui |
 | 400 | `bad request` | chaîne de requête présente ; champ manquant ou invalide | oui |
-| 413 | — | corps de plus de 2 Kio | oui |
+| 413 | — | corps de plus de 2 Kio, quel que soit l'en-tête `Content-Length` (lecture arrêtée au 2 049e octet) | oui |
 | 429 | — (`Retry-After: 10`) | même véhicule reçu il y a moins de 10 secondes | oui |
 | 200 | `ignored` | mesure hors des heures de travail (D-317), datée du futur (plus de 2 minutes) ou de plus de 30 jours, ou plus ancienne que la position gardée du même jour | oui |
 | 200 | `ok` | position gardée (ou remplace celle du même jour) | — |

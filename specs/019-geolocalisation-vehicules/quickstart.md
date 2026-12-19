@@ -16,7 +16,7 @@ pytest -m "not e2e"
 pytest -m e2e tests/e2e/test_fleet.py
 ```
 
-Attendu : tout passe. En particulier : chaque route du lot × Direction, Bureau, technicien, personne non connectée (technicien : 403 partout) ; chaque demande aux fournisseurs de conversion ne contient que l'adresse (SC-003) ; une adresse inchangée n'est convertie qu'une fois (SC-002) ; réception coupée (secret absent, réception non activée, coupée) : 0 position gardée (SC-004) ; positions d'essai gardées pendant les heures de travail, montrées à la Direction seulement, effacées à 30 jours (SC-005) ; une alerte « proche » et une « dépassée » au plus par date (SC-007) ; empreintes des fichiers de Leaflet ; politique de contenu propre à la seule page de la carte.
+Attendu : tout passe. En particulier : chaque route du lot × Direction, Bureau, technicien, personne non connectée (technicien : 403 sur chaque page ; réception des traceurs : 404 sans le bon secret) ; chaque demande aux fournisseurs de conversion ne contient que l'adresse (SC-003) ; une adresse inchangée n'est convertie qu'une fois (SC-002) ; réception coupée (secret absent, réception non activée, coupée) : 0 position gardée (SC-004) ; positions d'essai gardées pendant les heures de travail, montrées à la Direction seulement, effacées à 30 jours (SC-005) ; une alerte « proche » et une « dépassée » au plus par date (SC-007) ; empreintes des fichiers de Leaflet ; politique de contenu propre à la seule page de la carte.
 
 ## Parcours à la main (kit du look, port 8804)
 

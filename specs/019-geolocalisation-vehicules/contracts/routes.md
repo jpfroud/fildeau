@@ -17,7 +17,7 @@ Espace de noms `fleet`, sous `/geolocalisation/` (adresse de l'ancienne page « 
 | `fleet:reception_off` | POST | `/geolocalisation/positions/couper/` | `direction` | coupure |
 | `fleet:tracker` | POST | `/geolocalisation/traceurs/` | publique (secret du fournisseur) | réception des positions (`positions.md`) |
 
-Refus : personne non connectée → redirection vers la connexion (sauf `fleet:tracker`) ; technicien → 403 partout (FR-029) ; Bureau → 403 sur les trois routes de la réception. Un véhicule inconnu → 404.
+Refus : personne non connectée → redirection vers la connexion (sauf `fleet:tracker`) ; technicien → 403 sur chaque page (FR-029 ; `fleet:tracker` : 404 sans le bon secret, pour tous) ; Bureau → 403 sur les trois routes de la réception. Un véhicule inconnu → 404.
 
 ## Données de la carte (`fleet:map_data`)
 

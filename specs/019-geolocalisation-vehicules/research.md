@@ -20,6 +20,8 @@ Un test épingle l'empreinte de chaque fichier copié (`tests/fleet/test_leaflet
 
 **Sous la CSP stricte** : Leaflet place ses éléments par les propriétés de style du DOM (permises par `style-src 'self'`), pas par des attributs `style` ; le drapeau de sa mention de source est un SVG à attributs `fill`. Les fenêtres et étiquettes des repères reçoivent des éléments construits avec `textContent`, jamais une chaîne HTML (aucune donnée de Fildeau interprétée comme HTML).
 
+**Revue technique (19.12.2026, D8)** : le `package.json` de l'archive npm est copié avec la bibliothèque (épinglé par le même test) ; il nomme la bibliothèque et sa version pour l'inventaire (ligne SEC-01) et pour l'analyse de l'image par Trivy, à constater au premier passage de la CI (sinon veille manuelle au runbook).
+
 ## R2 — Fond de carte : carte nationale grise de swisstopo (D-314)
 
 **Décision** : tuiles XYZ en EPSG:3857 de la couche `ch.swisstopo.pixelkarte-grau` (carte nationale suisse en gris), `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg`, mention « © swisstopo ».
@@ -64,6 +66,8 @@ Un test épingle l'empreinte de chaque fichier copié (`tests/fleet/test_leaflet
 - **Dernier usage** : noté au plus une fois par jour et par adresse (une mise à jour groupée) ; adresse effacée après 13 mois sans servir (FR-034).
 - **Appels** : `http.client.HTTPSConnection` vers deux hôtes fixes, sans dépendance nouvelle ; réponse lue sur 256 Kio au plus ; aucune redirection suivie.
 
+- **Écritures** (revue technique, 19.12.2026, D3) : appels hors de toute transaction (la vue des données de la carte travaille hors de la transaction de la requête) ; puis une transaction courte écrit tous les résultats d'une ouverture en une instruction, sur la contrainte d'unicité simple de la clé (`bulk_create` avec `update_conflicts`) ; deux ouvertures simultanées ne s'attendent pas et ne se gênent pas.
+
 ## R6 — Lieux du jour : exactement le planning (FR-002, D-313)
 
 `apps/interventions/planning.py` reçoit une fonction publique `team_day(day)` qui applique les règles d'`office_week` à un seul jour : affectations des interventions dans un état du planning (`IN_PLANNING`, jamais annulée) dont le rendez-vous couvre le jour ; étapes de chantier du fournisseur inscrit (`sites.provider()`) qui occupent ce jour ouvré (`working_days`, jours fériés et fermetures exclus) sur la ligne d'un intervenant montré (intervenants actifs du terrain, plus ceux affectés dans la semaine). Les lieux sont regroupés par adresse convertie : un repère par adresse (FR-004). Les adresses des étapes viennent de l'immeuble de leur chantier (lecture des étapes par leur clé).
@@ -88,6 +92,8 @@ Dans la passe des notifications (minuteur de la minute, commande `notifications_
 
 **Échec** : un échec de ce contrôle n'arrête ni les urgences ni les retards des chantiers, ne change pas le code de sortie de la commande (aucune modification de la commande `fildeau` du serveur, aucun nouveau motif de surveillance) ; il est écrit sur la sortie d'erreur (type seulement) et dans la ligne `RESULT fleet …`. Pour ne pas le cacher : l'heure du dernier contrôle réussi est gardée et la page « Véhicules » de la Direction avertit quand elle a plus de 26 heures.
 
+**Écritures** (revue technique, 19.12.2026, D4) : `fleet.deadlines.claim_due` réserve les alertes (une par seuil et par date, contrainte d'unicité, un point de sauvegarde par alerte) et note l'heure du contrôle ; la passe des notifications notifie seulement les alertes réservées par elle.
+
 ## R9 — Droits et menu (FR-026, FR-029)
 
 Politique `office` (Direction et Bureau) pour la carte, ses données et les véhicules ; `direction` pour la réception des positions et pour l'identifiant du traceur (champ absent du formulaire du Bureau, ignoré s'il est envoyé) ; publique pour la réception des traceurs (secret). Un technicien reçoit 403 partout (politique déclarée sur chaque vue, inventaire des routes), la rubrique n'est pas dans son menu ni dans son « Accès rapide ». La politique d'autorisations du navigateur garde `geolocation=()` sur chaque page, celle de la carte comprise (FR-012).
@@ -95,6 +101,8 @@ Politique `office` (Direction et Bureau) pour la carte, ses données et les véh
 ## R10 — Politique de sécurité du contenu (FR-008, D-319)
 
 La politique de chaque page reste celle du socle. Seule la page de la carte reçoit sa propre politique, identique sauf `img-src 'self' data: https://wmts.geo.admin.ch` (en-tête posé par la vue ; le middleware ne remplace pas un en-tête déjà posé). Les liens du menu ne passent pas par `hx-boost` (vérifié : seuls six formulaires du téléphone l'utilisent), donc la page de la carte est toujours chargée entière avec sa politique. Aucun `script-src`, `style-src` ni `connect-src` n'est élargi : les données de la carte viennent de Fildeau.
+
+**Une seule écriture** (revue technique, 19.12.2026, D6) : l'hôte des tuiles vient de la constante `TILES` de la vue, qui sert à la fois la page (attributs `data-`) et la politique ; un test compare les deux.
 
 ## R11 — Recherche de l'en-tête (FR-019)
 

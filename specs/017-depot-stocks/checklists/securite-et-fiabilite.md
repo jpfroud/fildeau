@@ -12,10 +12,10 @@
 ## Requirement Completeness
 
 - [ ] CHK001 Chaque adresse et chaque action du dépôt est-elle nommée avec sa méthode et sa règle d'accès (Direction, Bureau, personne qui va sur le terrain, autre compte, visiteur non connecté) ? [Completeness, Spec §FR-008, §FR-026, contracts/routes.md]
-- [ ] CHK002 Les écrans existants touchés par le lot (menu du bureau, menu et accès rapide du téléphone, fiche du terrain, fiche d'un chantier, Paramètres) sont-ils tous listés, avec ce que chaque rôle y voit ou non ? [Completeness, Spec §FR-028, contracts/routes.md §Écrans existants]
-- [ ] CHK003 Le contenu d'un mouvement est-il complet pour chaque type (stock de départ, prise, prise annulée, entrée, inventaire), y compris ce qui n'est rempli que pour une prise ou une annulation ? [Completeness, Spec §Key Entities, data-model.md §Movement]
+- [x] CHK002 Les écrans existants touchés par le lot (menu du bureau, menu et accès rapide du téléphone, fiche du terrain, fiche d'un chantier, Paramètres) sont-ils tous listés, avec ce que chaque rôle y voit ou non ? [Completeness, Spec §FR-028, contracts/routes.md §Rubriques, menu et tuile, §Points d'extension]
+- [x] CHK003 Le contenu d'un mouvement est-il complet pour chaque type (stock de départ, prise, prise annulée, entrée, inventaire), y compris ce qui n'est rempli que pour une prise ou une annulation ? [Completeness, Spec §Key Entities, data-model.md §Movement]
 - [ ] CHK004 Le message de chaque refus d'une prise est-il défini (renvoi pour un autre article, unité changée, article archivé, intervention signée, annulée ou retirée, chantier fermé ou quitté, quantité refusée) ? [Completeness, Spec §FR-013, §Edge Cases]
-- [ ] CHK005 Le texte exact de chaque notification (cloche et appareil ; une prise, plusieurs prises regroupées, « À racheter », « Stock négatif ») et la cible de son lien sont-ils définis ? [Completeness, Spec §FR-022, §FR-024, contracts/routes.md §Notifications]
+- [x] CHK005 Le texte exact de chaque notification (cloche et appareil ; une prise, plusieurs prises regroupées, « À racheter », « Stock négatif ») et la cible de son lien sont-ils définis ? [Completeness, Spec §FR-022, §FR-024, contracts/routes.md §Notifications]
 - [ ] CHK006 Le contenu du journal est-il complet pour chaque geste du bureau (création, chaque champ modifié avec l'ancienne et la nouvelle valeur, archivage, réactivation, réglage), pour les articles comme pour les familles ? [Completeness, Spec §FR-021]
 - [ ] CHK007 Ce que montre l'encadré « Matériel pris au dépôt » d'un chantier est-il défini pour chaque rôle (nombre de prises montrées, lien vers la suite, « J'ai pris au dépôt » pour l'équipe seulement) ? [Completeness, Spec §FR-028, plan §Écrans]
 - [ ] CHK008 Les exigences d'accessibilité des écrans du dépôt (étiquettes, erreurs liées aux champs, résultats de recherche annoncés, filtres et pastilles écrits, clavier) sont-elles écrites ? [Gap, Spec §FR-029]
@@ -23,36 +23,36 @@
 
 ## Requirement Clarity
 
-- [ ] CHK010 « En une seule opération » est-il assez précis pour dire ce qui reste quand une partie échoue (rien) et ce qui part après la validation (les notifications), y compris sans compte Direction actif ou avec un appareil injoignable ? [Clarity, Spec §FR-011, §FR-025, §Edge Cases]
+- [x] CHK010 « En une seule opération » est-il assez précis pour dire ce qui reste quand une partie échoue (rien) et ce qui part après la validation (les notifications), y compris sans compte Direction actif ou avec un appareil injoignable ? [Clarity, Spec §FR-011, §FR-025, §Edge Cases]
 - [ ] CHK011 La réponse à un formulaire renvoyé est-elle définie sans ambiguïté selon le cas (même article et même cible : réponse normale ; autre article ou autre cible : refus) ? [Clarity, Spec §FR-013, research.md §R2]
-- [ ] CHK012 « Le jour même (jour suisse) » est-il défini pour « Annuler » (minuit en heure suisse), et distingué du retrait sur l'écran « Matériel », sans limite de jour ? [Clarity, Spec §FR-016, §FR-017, research.md §R4]
-- [ ] CHK013 « Quelques lettres » de la recherche est-il quantifié (nombre minimal de lettres, au plus 20 résultats, invitation à préciser) ? [Clarity, Spec §FR-009, research.md §R7]
+- [x] CHK012 « Le jour même (jour suisse) » est-il défini pour « Annuler » (minuit en heure suisse), et distingué du retrait sur l'écran « Matériel », sans limite de jour ? [Clarity, Spec §FR-016, §FR-017, research.md §R4]
+- [x] CHK013 « Quelques lettres » de la recherche est-il quantifié (nombre minimal de lettres, au plus 20 résultats, invitation à préciser) ? [Clarity, Spec §FR-009, research.md §R7]
 - [ ] CHK014 Le passage « à son seuil ou en dessous alors qu'il était au-dessus » est-il défini pour chaque mouvement, y compris un article avec seuil qui passe directement sous zéro et un seuil à 0 ? [Clarity, Spec §FR-024]
-- [ ] CHK015 Ce qui rend un écran périmé est-il défini pour chaque écran (modification : autre modification, archivage ou réactivation ; inventaire : mouvement ou unité ; prise et entrée : unité) ? [Clarity, Spec §FR-006, §FR-019, §Edge Cases]
+- [x] CHK015 Ce qui rend un écran périmé est-il défini pour chaque écran (modification : autre modification, archivage ou réactivation ; inventaire : mouvement ou unité ; prise et entrée : unité) ? [Clarity, Spec §FR-006, §FR-019, §Edge Cases]
 - [ ] CHK016 Les longueurs maximales (nom d'article, emplacement, note, nom de famille) et leurs messages sont-ils précisés ? [Gap, research.md §R8]
 
 ## Requirement Consistency
 
 - [ ] CHK017 L'invariant du stock est-il écrit de la même façon partout (« stock de départ plus la somme de ses mouvements » en FR-014 ; stock de départ comme type de mouvement dans les entités ; « somme de ses mouvements » en SC-005) ? [Consistency, Spec §FR-014, §SC-005, §Key Entities]
-- [ ] CHK018 Les états d'une intervention qui permettent une prise (« Planifiée », « En cours ») sont-ils ceux où la V1 permet d'ajouter du matériel ? [Consistency, Spec §FR-010, §FR-011]
-- [ ] CHK019 Les destinataires sont-ils cohérents entre la notification de prise (Direction sauf l'auteur, coupable) et les alertes de seuil (Direction, auteur compris, jamais coupées) ? [Consistency, Spec §FR-022, §FR-023, §FR-024]
-- [ ] CHK020 Ce que le terrain voit est-il cohérent entre D-290, FR-009 (stock et emplacement des articles), FR-027 et FR-028 (prises d'un chantier qu'il peut ouvrir) ? [Consistency, Spec §FR-009, §FR-027, §FR-028]
-- [ ] CHK021 Le menu, l'accès rapide et la page vers laquelle mène « Dépôt » sont-ils cohérents pour une personne du bureau qui va aussi sur le terrain ? [Consistency, Spec §FR-028, contracts/routes.md §Écrans existants]
+- [x] CHK018 Les états d'une intervention qui permettent une prise (« Planifiée », « En cours ») sont-ils ceux où la V1 permet d'ajouter du matériel ? [Consistency, Spec §FR-010, §FR-011]
+- [x] CHK019 Les destinataires sont-ils cohérents entre la notification de prise (Direction sauf l'auteur, coupable) et les alertes de seuil (Direction, auteur compris, jamais coupées) ? [Consistency, Spec §FR-022, §FR-023, §FR-024]
+- [x] CHK020 Ce que le terrain voit est-il cohérent entre D-290, FR-009 (stock et emplacement des articles), FR-027 et FR-028 (prises d'un chantier qu'il peut ouvrir) ? [Consistency, Spec §FR-009, §FR-027, §FR-028]
+- [x] CHK021 Le menu, l'accès rapide et la page vers laquelle mène « Dépôt » sont-ils cohérents pour une personne du bureau qui va aussi sur le terrain ? [Consistency, Spec §FR-028, contracts/routes.md §Rubriques, menu et tuile]
 - [ ] CHK022 Les décisions D-290 à D-299 et les menaces TM-065 à TM-069 disent-elles la même chose que la spec après la revue technique (renvoi, gardes des écrans, annulation, article archivé) ? [Consistency, docs/project/decisions.md, docs/security/threat-model.md]
 
 ## Acceptance Criteria Quality
 
 - [ ] CHK023 SC-001 (dix prises simultanées) précise-t-il le résultat attendu pour une intervention, un chantier et une prise sans cible ? [Measurability, Spec §SC-001]
-- [ ] CHK024 « Aussi rapides avec 1 000 articles et 10 000 mouvements qu'avec 10 » est-il mesurable (nombre de lectures fixe, moins d'une seconde) pour chaque page, la recherche du téléphone et l'encadré du chantier ? [Measurability, Spec §FR-030, §SC-007]
+- [x] CHK024 « Aussi rapides avec 1 000 articles et 10 000 mouvements qu'avec 10 » est-il mesurable (nombre de lectures fixe, moins d'une seconde) pour chaque page, la recherche du téléphone et l'encadré du chantier ? [Measurability, Spec §FR-030, §SC-007]
 - [ ] CHK025 SC-004 (« exactement une fois par passage sous le seuil ») peut-il être vérifié objectivement, y compris après une remontée puis une nouvelle baisse ? [Measurability, Spec §SC-004, §FR-024]
 - [ ] CHK026 SC-006 (aucun prix) nomme-t-il les mots et les rôles contrôlés, pour les pages du terrain comme pour celles du bureau ? [Measurability, Spec §SC-006, §FR-027]
 
 ## Scenario Coverage
 
-- [ ] CHK027 Les gestes simultanés sont-ils tous couverts par une exigence (prise et prise, prise et inventaire, prise et annulation, deux annulations, entrée et inventaire, modification et prise) ? [Coverage, Spec §FR-014, §Edge Cases]
+- [x] CHK027 Les gestes simultanés sont-ils tous couverts par une exigence (prise et prise, prise et inventaire, prise et annulation, deux annulations, entrée et inventaire, modification et prise) ? [Coverage, Spec §FR-014, §Edge Cases]
 - [ ] CHK028 L'annulation d'une prise de chantier est-elle définie quand le chantier a été terminé ou annulé depuis, ou quand la personne a quitté l'équipe ? [Gap, Spec §FR-016]
 - [ ] CHK029 La réponse est-elle définie quand une prise nomme une intervention ou un chantier que la personne ne peut pas ouvrir (refus ou page introuvable), de la même façon que la V1 ? [Coverage, Spec §FR-010, contracts/routes.md]
-- [ ] CHK030 Les chemins de reprise d'un stock faux sont-ils dits (inventaire qui corrige, aucune modification directe du stock, aucun mouvement supprimé) ? [Coverage, Recovery, Spec §FR-006, §FR-019]
+- [x] CHK030 Les chemins de reprise d'un stock faux sont-ils dits (inventaire qui corrige, aucune modification directe du stock, aucun mouvement supprimé) ? [Coverage, Recovery, Spec §FR-006, §FR-019]
 - [ ] CHK031 Le sort d'une prise d'intervention quand le bureau corrige ou retire la ligne d'un passage signé est-il défini (stock inchangé) et cohérent avec FR-017 ? [Coverage, Spec §FR-017, §Edge Cases]
 
 ## Edge Case Coverage
@@ -63,20 +63,24 @@
 
 ## Non-Functional Requirements
 
-- [ ] CHK035 Le contrôle des droits côté serveur est-il exigé pour chaque adresse et chaque méthode, y compris le fragment de recherche du téléphone et les actions réservées au POST ? [Security, Spec §FR-026, contracts/routes.md]
-- [ ] CHK036 Ce que contiennent les journaux du serveur quand une notification échoue est-il précisé (type d'erreur seulement, ni article ni personne) ? [Gap, Spec §FR-025, plan §Couches et points d'appel]
-- [ ] CHK037 L'appareil ne reçoit-il que des textes sans contenu (« Prise au dépôt », « Stock à racheter »), et est-il dit que chaque prise alerte l'appareil même quand la ligne de la cloche est regroupée ? [Privacy, Spec §FR-022, §FR-024, plan §Notifications]
+- [x] CHK035 Le contrôle des droits côté serveur est-il exigé pour chaque adresse et chaque méthode, y compris le fragment de recherche du téléphone et les actions réservées au POST ? [Security, Spec §FR-026, contracts/routes.md]
+- [x] CHK036 Ce que contiennent les journaux du serveur quand une notification échoue est-il précisé (type d'erreur seulement, ni article ni personne) ? [Gap, Spec §FR-025, plan §Couches et points d'appel]
+- [x] CHK037 L'appareil ne reçoit-il que des textes sans contenu (« Prise au dépôt », « Stock à racheter »), et est-il dit que chaque prise alerte l'appareil même quand la ligne de la cloche est regroupée ? [Privacy, Spec §FR-022, §FR-024, plan §Notifications]
 - [ ] CHK038 La compatibilité pendant la migration et après un retour arrière est-elle écrite (version d'avant en service pendant la migration, nouveaux types de notification lus par elle, aucune donnée détruite) ? [Gap, plan §Migrations et retour arrière]
 - [ ] CHK039 L'ordre des verrous est-il écrit pour chaque geste qui touche un article (prise, annulation par le retrait de la V1, entrée, inventaire, modification, archivage) ? [Reliability, research.md §R2, plan §Prise]
 
 ## Dependencies & Assumptions
 
-- [ ] CHK040 La dépendance au service du terrain de la V1 (ajout et retrait d'une ligne, refus, jeton) est-elle dite, avec ce que le lot y change (auditeur du retrait, action de la fiche) et rien d'autre ? [Dependency, Spec §Assumptions, plan §Couches et points d'appel]
-- [ ] CHK041 L'absence d'étape serveur et de données préremplies sur le serveur, et la séquence avec les lots parallèles qui touchent les mêmes fichiers (types de notification, en-tête, fiche du terrain), sont-elles écrites ? [Assumption, Spec §Assumptions, plan §Rollout]
+- [x] CHK040 La dépendance au service du terrain de la V1 (ajout et retrait d'une ligne, refus, jeton) est-elle dite, avec ce que le lot y change (auditeur du retrait, action de la fiche) et rien d'autre ? [Dependency, Spec §Assumptions, plan §Couches et points d'appel]
+- [x] CHK041 L'absence d'étape serveur et de données préremplies sur le serveur, et la séquence avec les lots parallèles qui touchent les mêmes fichiers (types de notification, en-tête, fiche du terrain), sont-elles écrites ? [Assumption, Spec §Assumptions, plan §Rollout]
 
 ## Ambiguities & Conflicts
 
-- [ ] CHK042 Les questions pour le client (plusieurs dépôts, seuil atteint ou dépassé, prises sans cible, prix d'achat) sont-elles posées sans contredire les décisions proposées D-290 à D-299 ? [Ambiguity, Spec §Questions pour le client]
+- [x] CHK042 Les questions pour le client (plusieurs dépôts, seuil atteint ou dépassé, prises sans cible, prix d'achat) sont-elles posées sans contredire les décisions proposées D-290 à D-299 ? [Ambiguity, Spec §Questions pour le client]
+
+## Relecture
+
+- 19.12.2026 : relue par un relecteur indépendant en lecture seule (sous-agent), sur demande de la session du lot. 20 points satisfaits d'emblée, cochés : CHK002, CHK003, CHK005, CHK010, CHK012, CHK013, CHK015, CHK018 à CHK021, CHK024, CHK027, CHK030, CHK035 à CHK037, CHK040 à CHK042. Les 22 autres ont été corrigés par la session du lot d'après les propositions du relecteur (spec, plan, recherche, modèle, contrats, D-290, D-292, D-297, TM-065, politique de sécurité ; plan.md, « Amendements après la relecture de la liste de contrôle ») et attendent une seconde relecture avant d'être cochés. Aucun relecteur humain : à valider au premier usage.
 
 ## Notes
 

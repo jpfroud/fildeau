@@ -219,10 +219,10 @@
 **Goal**: le total des heures d'un chantier, et la part de chacun, au bureau.
 **Independent Test**: spec §US7 (22 h 30 pour la semaine fictive).
 
-- [ ] T037 [US7] Tests d'abord (`tests/timesheets/test_sites.py`) :
+- [x] T037 [US7] Tests d'abord (`tests/timesheets/test_sites.py`) :
   - `tests/timesheets/test_sites.py` (D-264) : part du jour = base écoulée moins pendant les plages, divisée par le nombre de chantiers du jour ; jours D-271 ; étapes retirées exclues ; chantier annulé compté jusqu'à son annulation ; relevé d'une semaine validée ; heures supplémentaires notées pour ce chantier ; total non plafonné ; nombre fixe de requêtes ;
   - `tests/worksites/test_views_field.py` : le terrain ne voit jamais « Heures jusqu'à maintenant ».
-- [ ] T038 [US7] Heures d'un chantier (`apps/timesheets/sites.py`) :
+- [x] T038 [US7] Heures d'un chantier (`apps/timesheets/sites.py`) :
   - `apps/timesheets/sites.py`, inscrit dans `apps.worksites.hours` ;
   - `apps/worksites/sheets.py` : `OfficePanel` reçoit les heures ;
   - carte « Heures jusqu'à maintenant » dans `apps/worksites/templates/worksites/_office_panel.html`.

@@ -11,6 +11,22 @@
     <div><dt>Équipe par défaut</dt><dd>{{ office.team|default:"—" }}</dd></div>
   </dl>
 
+  {% if office.hours %}
+    {# Total des heures jusqu'à maintenant (lot F6, FR-032, D-264) : parts des journées de l'équipe et heures supplémentaires notées pour ce chantier. Bureau seulement. #}
+    <div class="ts-site-hours">
+      <h3 class="ws-sub i-clock">Heures jusqu'à maintenant</h3>
+      <p class="ts-site-total">{{ office.hours.total }}</p>
+      {% if office.hours.people %}
+        <ul class="ts-site-people">
+          {% for name, text in office.hours.people %}<li><span class="ts-site-name">{{ name }}</span> <span class="ts-site-value">{{ text }}</span></li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="hint">Aucune heure pour l'instant.</p>
+      {% endif %}
+      <p class="hint">Chaque journée de l'équipe se partage entre ses chantiers du jour ; les heures supplémentaires notées pour ce chantier s'y ajoutent.</p>
+    </div>
+  {% endif %}
+
   {% if office.finished or office.is_invoiced %}
     <form method="post" action="{% url 'worksites:invoice' number %}" class="ws-invoice">
       {% csrf_token %}

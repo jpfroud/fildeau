@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 
+from . import hours as site_hours
 from . import states
 from .access import can_act_on_step, can_remove
 from .forms import team_names
@@ -245,6 +246,8 @@ class OfficePanel:
     finished: bool = False
     is_cancelled: bool = False
     is_invoiced: bool = False
+    # Total des heures jusqu'à maintenant (lot F6, D-264), par l'app des heures ; None sans elle.
+    hours: site_hours.WorksiteHours | None = None
 
 
 @dataclass
@@ -374,6 +377,7 @@ def office_panel(worksite: Worksite, steps: dict, *, finished: bool) -> OfficePa
         finished=finished,
         is_cancelled=worksite.is_cancelled,
         is_invoiced=worksite.is_invoiced,
+        hours=site_hours.of(worksite, timezone.now()),
     )
 
 

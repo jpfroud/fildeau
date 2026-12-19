@@ -8,8 +8,8 @@ texte. Les retours à la ligne sont gardés par la feuille de style (``white-spa
 
 import re
 
-from django.utils.html import escape
-from django.utils.safestring import SafeString, mark_safe
+from django.utils.html import escape, format_html, format_html_join
+from django.utils.safestring import SafeString
 
 # Pas au milieu d'un mot ni d'une adresse e-mail ; jusqu'à un espace, « < », « > » ou « " ».
 ADDRESS = re.compile(r"(?<![\w@./-])(?:https?://|www\.)[^\s<>\"]+", re.IGNORECASE)
@@ -33,10 +33,10 @@ def _split_trailing(address: str, start: int) -> tuple[str, str]:
     return address[:end], address[end:]
 
 
-def _link(address: str) -> str:
+def _link(address: str) -> SafeString:
     href = address if address.lower().startswith("http") else f"https://{address}"
-    return (
-        f'<a href="{escape(href)}" rel="noopener noreferrer" target="_blank">{escape(address)}</a>'
+    return format_html(
+        '<a href="{}" rel="noopener noreferrer" target="_blank">{}</a>', href, address
     )
 
 
@@ -56,4 +56,6 @@ def linkify(text: str) -> SafeString:
             parts.append(escape(rest))
             position += len(rest)
     parts.append(escape(text[position:]))
-    return mark_safe("".join(parts))  # noqa: S308  (chaque morceau est échappé ci-dessus)
+    # Morceaux déjà sûrs (texte échappé, liens de format_html) : rien n'est échappé deux fois,
+    # et un morceau qui ne le serait pas le serait ici (Bandit B308, B703 : pas de mark_safe).
+    return format_html_join("", "{}", ((part,) for part in parts))

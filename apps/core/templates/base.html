@@ -50,7 +50,7 @@
           {% if user.is_field_worker %}<a class="nav-link i-calendar-check" href="{% url 'field:planning' %}"{% if current == "field:planning" or current == "field:week" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
           <a class="nav-link i-users" href="{% url 'staff:list' %}"{% if section == "employees" %} aria-current="page"{% endif %}>Employés</a>
           <a class="nav-link i-folder" href="{% url 'documents:list' %}"{% if section == "documents" %} aria-current="page"{% endif %}>Documents</a>
-          <a class="nav-link i-pin" href="{% url 'soon:geolocalisation' %}"{% if section == "geolocation" %} aria-current="page"{% endif %}>Géolocalisation</a>
+          <a class="nav-link i-pin" href="{% url 'fleet:map' %}"{% if section == "geolocation" %} aria-current="page"{% endif %}>Géolocalisation</a>
           <a class="nav-link i-chat" href="{% url 'chat:groups' %}"{% if section == "discussions" %} aria-current="page"{% endif %}><span class="nav-text">Groupes de discussion</span>{% if nav_chat %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_chat.shown }}<span class="visually-hidden"> {{ nav_chat.unit }})</span></span>{% endif %}</a>
           <a class="nav-link i-chart" href="{% url 'soon:tableaux' %}"{% if section == "tables" %} aria-current="page"{% endif %}>Tableaux</a>
           {% if user.role == "direction" %}<a class="nav-link i-gear" href="{% url 'site_settings' %}"{% if section == "settings" %} aria-current="page"{% endif %}>Paramètres</a>{% endif %}

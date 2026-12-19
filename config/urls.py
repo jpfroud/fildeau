@@ -42,6 +42,9 @@ urlpatterns = [
     path("entretiens/", include("apps.maintenance.urls")),
     # Heures (lot F6, spec 015) : /heures/… et /profil/heures/…, avant les pages « Bientôt ».
     path("", include("apps.timesheets.urls")),
+    # Géolocalisation (lot F12, spec 019) : carte du jour, véhicules et réception des positions,
+    # à l'adresse de l'ancienne page « Bientôt » de la rubrique.
+    path("geolocalisation/", include("apps.fleet.urls")),
     # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
     path("", include("apps.core.urls_soon")),
 ]

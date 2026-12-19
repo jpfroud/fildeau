@@ -51,6 +51,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     "accounts": (
         "apps.directory",
@@ -64,6 +65,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     "directory": (
         "apps.interventions",
@@ -76,6 +78,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
@@ -92,6 +95,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
@@ -106,6 +110,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe, sauf les heures
     # (lot F6), qui ne lisent que ses fonctions pures du tableur (EXPORT_DOORS) ; seuls deux
@@ -118,6 +123,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
@@ -130,6 +136,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
     # du planning (sites.py) ; leurs retards partent par les notifications, qui les lisent.
@@ -143,6 +150,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
     # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
@@ -155,6 +163,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
     ),
     # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
     # les chantiers ; se montre par leurs registres (recherche, fiches, tableau de bord) ;
@@ -167,6 +176,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.maintenance",
         "apps.timesheets",
+        "apps.fleet",
     ),
     # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
     # demandes de correction partent par apps/timesheets/notify.py, sans nommer qui écoute.
@@ -177,6 +187,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.documents",
+        "apps.fleet",
     ),
     # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
     # le service de la V1) ; ses événements partent par apps/maintenance/notify.py, sans nommer
@@ -188,6 +199,20 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
+        "apps.documents",
+        "apps.fleet",
+    ),
+    # Géolocalisation (lot F12, spec 019, D-319) : lit le socle, les comptes, le répertoire, le
+    # planning et les chantiers ; aucune app du dessous ne l'importe ; les notifications ne
+    # lisent que sa porte des échéances (FLEET_DOORS).
+    "fleet": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.maintenance",
+        "apps.notifications",
         "apps.timesheets",
         "apps.documents",
     ),
@@ -212,6 +237,10 @@ EXPORT_DOORS = ("apps.exports.spreadsheet",)
 # La porte des entretiens pour les notifications (spec 014, research.md R8) : l'inscription des
 # auditeurs. Ni les modèles, ni le passage, ni les vues des entretiens.
 MAINTENANCE_DOORS = ("apps.maintenance.notify",)
+
+# La porte de la géolocalisation pour les notifications (lot F12, revue D4) : les échéances
+# réservées par ``fleet`` ; ni ses modèles, ni ses vues, ni ses services.
+FLEET_DOORS = ("apps.fleet.deadlines",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -306,6 +335,14 @@ CHAT_LINKS = {
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
 
+# Liens des autres apps vers la géolocalisation (lot F12, D-319) : le menu, la rubrique ouverte,
+# ses deux onglets et la tuile de l'« Accès rapide ». La cloche nomme la fiche d'un véhicule
+# depuis les notifications, dernière couche (test ci-dessous).
+FLEET_LINKS = {
+    "core/sections.py": ["fleet:map", "fleet:vehicles"],
+    "core/templates/base.html": ["fleet:map"],
+}
+
 
 def _imports(path: Path):
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -392,6 +429,13 @@ def test_other_apps_name_only_these_maintenance_routes():
     assert _named(others, r"maintenance:\w+") == MAINTENANCE_LINKS
 
 
+def test_other_apps_name_only_these_fleet_routes():
+    """Aucune app du dessous n'importe ``fleet`` ; seuls le menu et les rubriques nomment ses
+    routes (lot F12)."""
+    others = sorted(set(FORBIDDEN) - {"fleet", "notifications"})
+    assert _named(others, r"fleet:\w+") == FLEET_LINKS
+
+
 def _modules(path: Path, package: str):
     """Modules de ``package`` importés par ce fichier, ``from apps.chat import notify`` compris."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -436,6 +480,13 @@ def test_notifications_read_the_maintenance_only_through_its_door():
     assert {name for _, name in found} <= set(MAINTENANCE_DOORS), found
     # Le test ne passe pas à vide : les auditeurs des entretiens sont bien inscrits par cette porte.
     assert ("notifications/maintenance.py", "apps.maintenance.notify") in found
+
+
+def test_notifications_read_the_fleet_only_through_its_door():
+    """Les notifications ne lisent de la géolocalisation que les échéances réservées (lot F12,
+    revue D4) : ni les modèles, ni les services, ni les vues de ``fleet``."""
+    found = _read_by_notifications("apps.fleet")
+    assert {name for _, name in found} <= set(FLEET_DOORS), found
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

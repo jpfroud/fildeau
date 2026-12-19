@@ -86,6 +86,10 @@ INSTALLED_APPS = [
     # Rubrique « Documents » (lot F8, spec 016) : au-dessus des interventions et des chantiers,
     # qu'elle lit ; elle s'inscrit dans leurs registres et aucune app ne l'importe.
     "apps.documents",
+    # Rubrique « Géolocalisation » (lot F12, spec 019) : au-dessus des interventions, des
+    # immeubles et des chantiers, qu'elle lit ; les notifications ne lisent que sa porte
+    # apps.fleet.deadlines (tests/test_boundaries.py, D-319).
+    "apps.fleet",
     # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
     "apps.notifications",
     "django.contrib.auth",

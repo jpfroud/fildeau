@@ -19,6 +19,25 @@ def _plain_static_storage(settings):
     }
 
 
+@pytest.fixture(autouse=True)
+def _no_geocoder_network(monkeypatch):
+    """Garde automatique (lot F12, revue R9) : aucun test ne joint un vrai service de conversion
+    des adresses, même avec une adresse fictive ; la connexion du vrai transport lève une erreur."""
+    from tests import network
+
+    monkeypatch.setattr("apps.fleet.geocoding.HTTPSConnection", network.blocked_connection)
+
+
+@pytest.fixture
+def geocoder(monkeypatch):
+    """Faux transport de la conversion : chaque demande est enregistrée (SC-003)."""
+    from tests import network
+
+    fake = network.FakeGeocoder()
+    monkeypatch.setattr("apps.fleet.geocoding.transport", fake)
+    return fake
+
+
 @pytest.fixture
 def make_user(db, django_user_model):
     def make(username, role="bureau", password=PASSWORD, **extra):

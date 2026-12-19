@@ -123,6 +123,15 @@ def open_days(first: date, last: date) -> frozenset[date]:
     return working_days(first, last, open_weekdays(), closures.closed_days(first, last).days)
 
 
+def working_day(day: date) -> bool:
+    """Jour d'ouverture de l'entreprise, hors jour férié observé et fermeture (D-223). Déplacée
+    des notifications par le lot F12 (revue D5), même corps : retards des chantiers, alertes des
+    véhicules et positions des traceurs suivent la même règle."""
+    if day.weekday() not in open_weekdays():
+        return False
+    return day not in closures.closed_days(day, day).days
+
+
 def site_days(start: date, end: date, days: frozenset[date]) -> list[date]:
     """Jours qu'une étape occupe (D-271) : ses jours ouvrés, parmi ceux lus pour la page. Un
     jour fermé n'est jamais occupé ; une étape posée sur des jours fermés n'en occupe aucun."""

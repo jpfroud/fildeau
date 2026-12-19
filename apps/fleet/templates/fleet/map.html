@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load shell %}
+{% block title %}Carte du jour{% endblock %}
+{% block content %}
+  <h1 class="page-title i-pin">Carte du jour</h1>
+  {# Rubrique « Géolocalisation » (lot F12, s1-16) : onglets « Carte du jour » et « Véhicules ». #}
+  <div class="list-bar">
+    {% section_tabs %}
+  </div>
+{% endblock %}

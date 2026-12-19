@@ -9,6 +9,15 @@ from apps.core.middleware import CONTENT_SECURITY_POLICY, SecurityHeadersMiddlew
 
 pytestmark = pytest.mark.django_db
 
+# Contrat de non-régression du lot F12 (revue R8, D10) : politique de contenu et permissions de
+# toute page autre que la carte, octet pour octet ; la géolocalisation du navigateur reste refusée.
+LITERAL_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
+LITERAL_PERMISSIONS = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+
 
 def test_signed_in_pages_are_never_stored(technicien, login_client):
     client = login_client(technicien)
@@ -57,6 +66,17 @@ def test_security_headers_on_https_pages():
     assert response["Referrer-Policy"] == "same-origin"
     assert response["Cross-Origin-Opener-Policy"] == "same-origin"
     assert "camera=()" in response["Permissions-Policy"]
+
+
+def test_the_policy_of_other_pages_is_unchanged_byte_for_byte(technicien, bureau, login_client):
+    assert CONTENT_SECURITY_POLICY == LITERAL_POLICY
+    for response in (
+        Client().get("/connexion/"),
+        login_client(technicien).get("/"),
+        login_client(bureau).get("/planning/mois/"),
+    ):
+        assert response["Content-Security-Policy"] == LITERAL_POLICY
+        assert response["Permissions-Policy"] == LITERAL_PERMISSIONS
 
 
 def test_csp_forbids_inline_scripts_and_framing():

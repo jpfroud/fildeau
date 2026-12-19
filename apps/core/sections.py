@@ -17,15 +17,9 @@ class Soon:
 
 
 # Textes en français simple : ce que la rubrique fera, sans date promise. Les heures ont leur
-# page depuis le lot F6 (spec 015), à la même adresse.
+# page depuis le lot F6 (spec 015), la géolocalisation depuis le lot F12 (spec 019), à la même
+# adresse.
 SOON = {
-    "geolocalisation": Soon(
-        "Géolocalisation",
-        "i-pin",
-        "La carte et les véhicules de l'entreprise, avec leur position une fois les traceurs "
-        "installés.",
-        "geolocation",
-    ),
     "tableaux": Soon(
         "Tableaux",
         "i-chart",
@@ -61,6 +55,12 @@ TABS = {
         Tab("billing:to_reschedule", "À reprogrammer"),
         Tab("billing:to_invoice", "À facturer"),
     ),
+    # Lot F12 (spec 019, s1-16) : la carte du jour et les véhicules ; la réception des positions
+    # (Direction seule) se règle depuis la page des véhicules.
+    "geolocation": (
+        Tab("fleet:map", "Carte du jour"),
+        Tab("fleet:vehicles", "Véhicules"),
+    ),
     "settings": (
         Tab("site_settings", "Entreprise"),
         Tab("working_hours", "Horaires"),
@@ -82,6 +82,7 @@ TAB_ALERTS = frozenset({"billing:to_reschedule"})
 SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
     "interventions": "Interventions",
+    "geolocation": "Géolocalisation",
     "settings": "Paramètres",
 }
 
@@ -140,6 +141,8 @@ PREFIXES = (
     ("timesheets:", "employees"),
     # Lot F8 (spec 016) : la rubrique « Documents », sa fiche et ses gestes.
     ("documents:", "documents"),
+    # Lot F12 (spec 019) : la carte du jour, les véhicules et la réception des positions.
+    ("fleet:", "geolocation"),
 )
 
 
@@ -181,7 +184,8 @@ QUICK = (
     Quick("staff:list", "Employés", "i-users", "office"),
     # Lot F8 (FR-001, D-284) : le technicien la lit, ses documents seulement.
     Quick("documents:list", "Documents", "i-folder", "authenticated"),
-    Quick("soon:geolocalisation", "Géo\u00adlocalisation", "i-pin", "office"),
+    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien.
+    Quick("fleet:map", "Géo\u00adlocalisation", "i-pin", "office"),
     Quick("chat:groups", "Groupes de discussion", "i-chat", "authenticated"),
     Quick("soon:tableaux", "Tableaux", "i-chart", "office"),
     Quick("site_settings", "Paramètres", "i-gear", "direction"),

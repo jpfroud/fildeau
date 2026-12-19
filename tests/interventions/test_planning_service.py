@@ -388,3 +388,100 @@ def test_slot_label_keeps_the_days_of_a_longer_appointment(bureau, technicien):
 
 def test_slot_label_of_an_intervention_without_appointment(bureau):
     assert planning.slot_label(factories.intervention(bureau), today=MONDAY) == ""
+
+
+# Contrat de non-régression du lot F12 (revue R8) : le jour ouvré et la semaine du bureau, tels
+# qu'avant le lot ; la carte du jour s'appuie sur eux sans les changer.
+
+
+# Semaine du bureau relevée avant toute modification du lot F12 : lundi 14.12.2026, jeudi fermé.
+OFFICE_WEEK = {
+    "shown": ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"],
+    "holidays": {"2026-12-17": "Fermeture"},
+    "today_column": 1,
+    "rows": [
+        (
+            "technicien.b.test",
+            [[("A", "matin"), ("C", "journée")], [("C", "journée")], [], [], [], [], []],
+            [
+                (1, 4, False, False, "Dépannage – Rue des Essais 11"),
+                (1, 4, False, False, "Dépannage – Rue des Essais 13"),
+            ],
+        ),
+        (
+            "technicien.test",
+            [[("A", "matin")], [("B", "après-midi")], [], [], [], [], []],
+            [
+                (1, 6, False, False, "Chantier Villa des Essais – Dépose"),
+                (1, 3, False, False, "Dépannage – Rue des Essais 11"),
+                (4, 4, False, False, "Dépannage – Rue des Essais 12"),
+            ],
+        ),
+    ],
+}
+
+
+def test_working_day_is_unchanged():
+    from datetime import timedelta
+
+    from apps.core.models import WorkingDay
+    from apps.interventions import closures
+    from apps.notifications.worksites import working_day  # même nom avant et après le lot F12
+
+    week = [MONDAY + timedelta(days=n) for n in range(7)]
+    assert [working_day(day) for day in week] == [True] * 5 + [False] * 2
+    WorkingDay.objects.bulk_create(
+        WorkingDay(weekday=weekday)
+        if weekday in (0, 6)  # fermé le lundi et le dimanche, ouvert le samedi matin
+        else WorkingDay(weekday=weekday, morning_start=time(8), morning_end=time(12))
+        for weekday in range(7)
+    )
+    assert [working_day(day) for day in week] == [False] + [True] * 5 + [False]
+    closed = closures.ClosedDays({week[2]: "Fermeture"})
+    with closures.use(lambda start, end: closed):
+        assert [working_day(day) for day in week] == [False, True, False, True, True, True, False]
+
+
+def test_working_day_lives_in_the_planning():
+    from apps.notifications import worksites
+
+    assert worksites.working_day is planning.working_day
+
+
+def test_office_week_is_unchanged(bureau, technicien, technicien_b):
+    from datetime import timedelta
+
+    from apps.interventions import closures
+    from tests.worksites import make
+
+    wednesday, thursday = MONDAY + timedelta(days=2), MONDAY + timedelta(days=3)
+
+    def at(number):  # adresse fixe : le compteur des fabriques dépend de l'ordre des tests
+        return {"location_": factories.location(factories.building(number=number))}
+
+    shared = factories.planned(bureau, [technicien, technicien_b], MONDAY, "matin", **at("11"))
+    later = factories.planned(bureau, [technicien], TUESDAY, "apres_midi", **at("12"))
+    long_one = factories.planned(bureau, [technicien_b], MONDAY, "journee", end=TUESDAY, **at("13"))
+    site = make.worksite(bureau, name="Villa des Essais", team=[technicien])
+    make.step(site, bureau, label="Dépose", start=MONDAY, end=wednesday, team=[technicien])
+    names = {shared.pk: "A", later.pk: "B", long_one.pk: "C"}
+    closed = closures.ClosedDays({thursday: "Fermeture"})
+    with closures.use(lambda start, end: closed):
+        week = planning.office_week(MONDAY, today=MONDAY)
+    found = {
+        "shown": [day.isoformat() for day in week.shown],
+        "holidays": {day.isoformat(): name for day, name in week.holidays.items()},
+        "today_column": week.today_column,
+        "rows": [
+            (
+                row.worker.username,
+                [
+                    [(names[entry.intervention.pk], entry.when) for entry in cell]
+                    for cell in row.cells
+                ],
+                [(bar.start, bar.span, bar.before, bar.after, bar.label) for bar in row.bars],
+            )
+            for row in week.rows
+        ],
+    }
+    assert found == OFFICE_WEEK

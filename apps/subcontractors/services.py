@@ -132,6 +132,16 @@ def end_access(person, *, actor) -> bool:
     return True
 
 
+def remove_ended_devices(today: date | None = None) -> int:
+    """Tâche de nuit (R10, FR-012) : appareils des comptes dont l'accès a pris fin, au jour de
+    Genève. Seul un sous-traitant a une fin d'accès (contrainte
+    ``accounts_user_subcontractor_fields``) ; « Mettre fin à l'accès » les retire déjà, une fin
+    atteinte d'elle-même les laisse jusqu'à la nuit, sans envoi (aucune notification créée)."""
+    today = today or timezone.localdate()
+    removed, _ = Device.objects.filter(user__access_ends_on__lt=today).delete()
+    return removed
+
+
 @transaction.atomic
 def reset_password(person, password: str, *, actor) -> None:
     """Nouveau mot de passe provisoire : à changer, sessions fermées (journal sans valeur)."""

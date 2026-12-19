@@ -29,3 +29,11 @@ class SubcontractorsConfig(AppConfig):
         worksite_signals.end_announced.connect(
             groups.on_end_announced, dispatch_uid="subcontractors.groups.end_announced"
         )
+
+    def purge_expired(self) -> str:
+        """Crochet de la purge de nuit (apps/core/management/commands/purge_expired.py) :
+        appareils des accès terminés (R10). Rend la ligne du compte rendu (vide : rien)."""
+        from .services import remove_ended_devices
+
+        removed = remove_ended_devices()
+        return f"Appareils des accès terminés retirés : {removed}." if removed else ""

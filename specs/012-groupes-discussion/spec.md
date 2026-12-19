@@ -1,0 +1,209 @@
+# Feature Specification: Groupes de discussion
+
+**Feature Branch**: `f10-groupes-discussion` (lot F10 du programme complet ; dossier `specs/012-groupes-discussion/`)
+
+**Created**: 2026-12-19
+
+**Status**: Clarifiée le 19.12.2026 (cinq questions, D-230 à D-238) ; plan, tâches et analyse faits. Rédigée en autonomie sur consigne de la session principale du 19.12.2026 (choix recommandés, consignés comme décisions « proposé (agent), à valider au premier usage »).
+
+**Input**: Lot F10 du programme (`docs/plans/backlog.md`, section « F10 — Groupes de discussion ») : remplacer les groupes de messagerie, dans l'application (D-107). Groupes et membres choisis par le Bureau ou la Direction ; messages texte, photos et documents ; notification à chaque message, coupée par groupe au choix de chacun ; nombre de non-lus au menu et sur la tuile de l'« Accès rapide » du téléphone (D-119) ; message retiré par son auteur ; groupe archivé par la Direction ; conversation ouverte rafraîchie toutes les 15 s environ. Besoin B-54 de la discovery : « Rajoute Groupe Discutions » [F220] ; « pour tout ce qui est discussion dans les groupes, j'aimerais qu'on reçoive des notifications à chaque fois » [F227] ; dans l'entretien [E], le groupe « secrétariat » sert aussi de classeur (plans, photos) et de pense-bête.
+
+Contexte : aujourd'hui, l'entreprise échange dans des groupes WhatsApp personnels (secrétariat, bons de travaux, chantiers, sous-traitants). Le menu final de la maquette approuvée (s1-16) contient « Groupes de discussion » ; depuis C1, cette rubrique ouvre une page « Bientôt » (D-144), au menu du bureau comme à celui du téléphone, et dans l'« Accès rapide » du téléphone. Les notifications existent depuis F2 (spécification 004) : cloche, notifications des appareils, une seule façon de créer une notification. Décisions de ce lot : D-230 à D-239 (`docs/project/decisions.md`) ; menaces : TM-035 à TM-039.
+
+Vocabulaire : « groupe » = un groupe de discussion ; « membre » = une personne qui en fait partie ; « bureau » = les comptes Direction et Bureau ; « message » = ce qu'un membre écrit ou envoie (texte, photos, documents) ; « ligne d'information » = ce que Fildeau écrit lui-même dans la conversation (par exemple « Camille R. a ajouté Lou F. »).
+
+## Clarifications
+
+### Session 2026-12-19
+
+Consigne de la session principale du 19.12.2026 : l'agent applique l'option recommandée sans attendre de réponse. Chaque choix ci-dessous est consigné comme décision « proposé (agent), à valider au premier usage ».
+
+- Q: La Direction voit-elle les groupes dont elle n'est pas membre ? → A: Elle voit la liste de tous les groupes (nom, membres, date du dernier message, jamais les messages) et peut s'y ajouter ou en gérer les membres ; son ajout s'écrit dans la conversation, comme tout changement de membres. Pour lire et écrire, il faut être membre, Direction comprise (D-230).
+- Q: Un nouveau membre voit-il les messages écrits avant son arrivée ? → A: Oui, toute la conversation (le groupe sert aussi de classeur : plans, photos [E]) ; les messages d'avant son arrivée ne comptent pas comme non lus (D-230).
+- Q: Jusqu'à quand l'auteur peut-il retirer un message ? → A: À tout moment, tant que le groupe est actif (D-107) ; texte et fichiers sont effacés pour de bon ; personne d'autre, Direction comprise, ne retire le message d'un autre (D-232).
+- Q: Combien de lignes un groupe met-il dans la cloche ? → A: Une seule par groupe tant qu'elle n'est pas lue (« n nouveaux messages »), remise en haut à chaque message ; l'appareil, lui, est prévenu à chaque message (D-235).
+- Q: Que montre la notification sur l'écran du téléphone ? → A: « Nouveau message » seulement : ni nom du groupe (il peut contenir une adresse), ni auteur, ni texte, comme la règle de F2 (le type seulement) ; le toucher ouvre la conversation. À revoir avec le client (« Questions pour le client ») (D-235).
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Créer un groupe et choisir ses membres (Priority: P1)
+
+Le bureau crée un groupe (par exemple « Secrétariat », « Bons de travaux », un chantier), lui donne un nom et choisit ses membres parmi les comptes actifs. Il peut ensuite le renommer, ajouter ou retirer des membres. Chaque changement de membres s'écrit dans la conversation, pour que tout le monde le voie.
+
+**Why this priority**: sans groupe, rien d'autre n'existe ; c'est le bureau qui organise les échanges aujourd'hui dans WhatsApp [E].
+
+**Independent Test**: un compte du bureau fictif crée « Secrétariat » avec deux techniciens ; ils le voient dans leur liste ; un troisième technicien ne le voit pas et reçoit 403 en ouvrant son adresse.
+
+**Acceptance Scenarios**:
+
+1. **Given** un compte du bureau, **When** il crée le groupe « Secrétariat » avec Lou et Noé, **Then** le groupe apparaît dans la liste des trois personnes, et la conversation commence par « Camille R. a créé le groupe ».
+2. **Given** un groupe actif, **When** un membre du bureau ajoute Sami, **Then** Sami voit le groupe et ses messages passés, reçoit une notification « Ajout à un groupe », et la conversation montre « Camille R. a ajouté Sami E. ».
+3. **Given** un groupe actif, **When** un membre du bureau retire Lou, **Then** Lou ne voit plus le groupe et reçoit 403 sur toutes ses adresses ; la conversation montre « Camille R. a retiré Lou F. ».
+4. **Given** un technicien, **When** il ouvre la page de création d'un groupe ou celle de ses membres, **Then** il reçoit 403.
+5. **Given** un nom déjà pris par un autre groupe actif, **When** le bureau l'utilise, **Then** Fildeau le refuse avec un message clair.
+6. **Given** la Direction, qui n'est pas membre du groupe « Bons de travaux », **When** elle ouvre « Tous les groupes », **Then** elle voit son nom et ses membres, sans aucun message ; la conversation lui répond 403 ; quand elle s'ajoute, la conversation montre « Camille R. a rejoint le groupe » et elle peut lire et écrire.
+
+---
+
+### User Story 2 - Écrire et lire dans un groupe (Priority: P1)
+
+Chaque membre lit la conversation et y écrit : du texte, des photos prises avec le téléphone, des documents (PDF). La conversation ouverte se met à jour toute seule, sans recharger la page.
+
+**Why this priority**: c'est l'usage quotidien qui remplace WhatsApp ; le classeur de plans et de photos du secrétariat en dépend [E].
+
+**Independent Test**: deux navigateurs fictifs ouvrent le même groupe ; l'un envoie un texte puis une photo ; l'autre les voit apparaître en moins de 20 s sans rien toucher.
+
+**Acceptance Scenarios**:
+
+1. **Given** un membre dans la conversation, **When** il écrit un texte et touche « Envoyer », **Then** son message apparaît aussitôt en bas, avec l'heure.
+2. **Given** un membre au téléphone, **When** il ajoute trois photos et un PDF avec ou sans texte, **Then** le message montre les photos en vignettes (ouvertes en grand au toucher) et le PDF avec son nom et sa taille.
+3. **Given** un fichier refusé (type inconnu, trop gros, photo HEIC), **When** il l'envoie, **Then** rien n'est envoyé, un message en français explique quoi faire et le texte saisi reste dans le champ.
+4. **Given** deux membres sur la conversation ouverte, **When** l'un envoie un message, **Then** l'autre le voit apparaître en 20 s au plus, sans rechargement et sans perdre ce qu'il est en train d'écrire.
+5. **Given** un groupe de 1 000 messages, **When** un membre l'ouvre, **Then** les derniers messages s'affichent rapidement et « Messages précédents » charge les plus anciens par paquets.
+6. **Given** un texte qui contient une adresse web, **When** il s'affiche, **Then** l'adresse est un lien ; tout autre code (balises, script) s'affiche comme du texte.
+
+---
+
+### User Story 3 - Être prévenu de chaque message (Priority: P1)
+
+Chaque membre est prévenu de chaque nouveau message (cloche et notification de l'appareil), sauf pour les groupes dont il a coupé les notifications. Le nombre de messages non lus se voit au menu, sur la tuile « Groupes de discussion » de l'accueil du téléphone et sur chaque groupe de la liste.
+
+**Why this priority**: demandé explicitement par le client [F227] ; c'est ce qui permet d'abandonner WhatsApp.
+
+**Independent Test**: un message envoyé dans un groupe de trois membres crée une notification pour chacun des deux autres et met « 1 » sur leur menu ; un membre qui a coupé les notifications du groupe n'en reçoit pas, mais voit « 1 » au menu.
+
+**Acceptance Scenarios**:
+
+1. **Given** un groupe de trois membres, **When** Lou envoie un message, **Then** les deux autres reçoivent une notification (cloche et appareil), Lou non.
+2. **Given** plusieurs messages non lus dans un même groupe, **When** la cloche s'ouvre, **Then** elle montre une seule ligne pour ce groupe (« 3 nouveaux messages »), qui ouvre la conversation.
+3. **Given** un membre qui a coupé les notifications du groupe, **When** un message arrive, **Then** il ne reçoit aucune notification, mais le nombre de non-lus augmente au menu et sur le groupe.
+4. **Given** un membre qui a la conversation ouverte à l'écran, **When** un message arrive, **Then** il le voit apparaître, sans notification, et rien ne reste « non lu ».
+5. **Given** des messages non lus, **When** le membre ouvre la conversation, **Then** la pastille du menu, celle de la tuile et celle du groupe baissent d'autant, et sa ligne de cloche pour ce groupe passe en « lue ».
+
+---
+
+### User Story 4 - Retirer son message (Priority: P2)
+
+L'auteur d'un message peut le retirer s'il s'est trompé (mauvais groupe, mauvaise photo) ; les autres voient « Message retiré ».
+
+**Why this priority**: une photo envoyée par erreur doit pouvoir disparaître ; utile mais moins fréquent.
+
+**Independent Test**: un membre retire son message avec une photo ; tous voient « Message retiré » à sa place ; la photo n'est plus servie (404) et son fichier n'existe plus.
+
+**Acceptance Scenarios**:
+
+1. **Given** son propre message dans un groupe actif, **When** l'auteur touche « Retirer » et confirme, **Then** le message devient « Message retiré » pour tous (au plus tard au rafraîchissement suivant), son texte et ses fichiers sont effacés.
+2. **Given** le message d'un autre, **When** un membre tente de le retirer, **Then** il reçoit 403.
+
+---
+
+### User Story 5 - Archiver un groupe (Priority: P2)
+
+La Direction archive un groupe qui ne sert plus (un chantier terminé) : il reste lisible par ses membres, mais plus personne n'y écrit. Elle peut le réactiver.
+
+**Why this priority**: évite l'accumulation de groupes actifs sans rien effacer.
+
+**Independent Test**: la Direction archive un groupe ; ses membres le voient sous « Groupes archivés », sans zone d'écriture ; un envoi forcé est refusé.
+
+**Acceptance Scenarios**:
+
+1. **Given** un groupe actif, **When** la Direction l'archive, **Then** il passe sous « Groupes archivés » pour ses membres, en lecture seule, et ses messages non lus ne comptent plus au menu.
+2. **Given** un groupe archivé, **When** un membre tente d'écrire, de retirer un message ou de changer les membres, **Then** Fildeau le refuse.
+3. **Given** un compte Bureau, **When** il tente d'archiver, **Then** il reçoit 403.
+4. **Given** un groupe archivé, **When** la Direction le réactive, **Then** on peut de nouveau y écrire.
+
+### Edge Cases
+
+- Deux membres envoient un message au même instant : les deux s'affichent chez tous, dans le même ordre, sans doublon ni oubli au rafraîchissement.
+- Le groupe est archivé pendant qu'un membre écrit : l'envoi est refusé avec un message ; le texte saisi n'est pas perdu.
+- Un membre est retiré pendant qu'il a la conversation ouverte : le rafraîchissement suivant et tout envoi reçoivent 403 ; la page le dit.
+- Un compte désactivé : il ne reçoit plus rien ; ses messages restent, à son nom ; il reste dans la liste des membres, marqué « compte désactivé ».
+- Une notification de la cloche d'un groupe dont la personne n'est plus membre : la ligne reste, sans nom de groupe ni lien.
+- La session est terminée pendant que la conversation est ouverte : le rafraîchissement s'arrête sans afficher de page de connexion dans la conversation ; la page le dit et propose de se reconnecter.
+- Un message contenant seulement des espaces, ou ni texte ni fichier : refusé.
+- Une photo HEIC de l'iPhone : expliquée comme pour les pièces jointes de la V1 (D-038).
+- Un groupe d'un seul membre (pense-bête) : permis ; personne n'est notifié.
+- Le dernier membre du bureau se retire d'un groupe : permis ; la Direction peut toujours gérer les membres de tout groupe.
+- La conversation ouverte est cachée (autre onglet, téléphone en veille) : le rafraîchissement s'arrête et reprend aussitôt au retour.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Groupes et membres (US1, US5)**
+
+- **FR-001**: Un compte du bureau DOIT pouvoir créer un groupe : un nom (1 à 60 caractères, unique parmi les groupes actifs sans tenir compte des majuscules) et des membres choisis parmi les comptes actifs ; son auteur en DOIT être membre.
+- **FR-002**: Un compte du bureau membre du groupe, et la Direction pour tout groupe, DOIVENT pouvoir renommer un groupe actif, y ajouter ou en retirer des membres ; chaque ajout, retrait, renommage et la création DOIVENT s'écrire dans la conversation comme ligne d'information et au journal.
+- **FR-002a**: La Direction DOIT voir la liste de tous les groupes (« Tous les groupes » : nom, membres, date du dernier message, jamais le contenu d'un message) et pouvoir s'ajouter à un groupe ; cette liste et la page des membres (FR-020) sont ses seuls accès à un groupe dont elle n'est pas membre, jamais à ses messages.
+- **FR-002b**: Un nouveau membre DOIT voir toute la conversation, messages d'avant son arrivée compris ; ceux-ci NE DOIVENT PAS compter comme non lus pour lui.
+- **FR-003**: Un technicien NE DOIT NI créer, NI renommer un groupe, NI en changer les membres (403).
+- **FR-004**: La Direction DOIT pouvoir archiver un groupe et le réactiver ; un groupe archivé DOIT rester lisible par ses membres et refuser tout envoi, tout retrait et tout changement de membres ou de nom ; archivage et réactivation DOIVENT s'écrire dans la conversation et au journal.
+- **FR-005**: Aucun groupe ni message NE DOIT être supprimé dans ce lot, sauf le retrait d'un message par son auteur (FR-012).
+
+**Lire et écrire (US2)**
+
+- **FR-006**: La liste « Groupes de discussion » DOIT montrer les groupes dont la personne est membre, du plus récemment actif au plus ancien : nom, début du dernier message ou de la dernière ligne d'information (ou « Photo », « Document », « Message retiré »), son heure et le nombre de non-lus ; les groupes archivés DOIVENT être à part, sous « Groupes archivés ».
+- **FR-007**: La conversation DOIT afficher les 50 derniers messages, puis les précédents par paquets de 50 avec « Messages précédents » ; chaque message DOIT montrer son auteur (prénom et initiale, avec ses initiales en pastille), son heure, et un séparateur par jour ; ses propres messages à droite, ceux des autres à gauche.
+- **FR-008**: Un membre DOIT pouvoir envoyer un texte (2 000 caractères au plus, retours à la ligne gardés) et jusqu'à 10 fichiers par message : photos (JPEG, PNG, WEBP) et documents PDF, avec exactement les contrôles des pièces jointes de la V1 (type reconnu sur le contenu, extension cohérente, taille, nom enregistré tiré au hasard, explication des photos HEIC) ; un message sans texte ni fichier DOIT être refusé.
+- **FR-009**: Au téléphone, les photos DOIVENT être préparées avant l'envoi comme celles des interventions (réduites, sans attente inutile) ; le serveur DOIT les réenregistrer comme les photos du terrain : tournées, 2048 px au plus, en JPEG, sans position GPS ni autre métadonnée (D-038).
+- **FR-010**: Les adresses web d'un texte DOIVENT devenir des liens ; tout le reste DOIT s'afficher comme du texte (aucun code interprété).
+- **FR-011**: La conversation ouverte et visible DOIT se rafraîchir toute seule toutes les 15 s environ, et aussitôt quand la page redevient visible ; elle NE DOIT PAS se rafraîchir quand la page est cachée ; le rafraîchissement DOIT ajouter les nouveaux messages et montrer les retraits, sans doublon, sans oubli (même pour deux envois simultanés), sans toucher à la zone d'écriture, et NE DOIT jamais prolonger la session (R17 de F2).
+
+**Retirer un message (US4)**
+
+- **FR-012**: L'auteur d'un message DOIT pouvoir le retirer, après confirmation, à tout moment tant que le groupe est actif ; le message DOIT alors s'afficher « Message retiré » pour tous ; son texte et ses fichiers DOIVENT être effacés (fichiers supprimés du stockage) ; le journal note le retrait, sans le contenu. Personne d'autre, Direction comprise, NE DOIT pouvoir retirer un message ; aucun message NE DOIT pouvoir être modifié.
+
+**Notifications et non-lus (US3)**
+
+- **FR-013**: Chaque nouveau message DOIT notifier chaque autre membre au compte actif, sauf qui a coupé les notifications de ce groupe et qui a la conversation ouverte à l'écran à ce moment (page visible, utilisée dans les 2 dernières minutes) ; la notification DOIT passer par le point d'appel des notifications de F2 (cloche et appareils), sans que l'application des groupes connaisse les notifications.
+- **FR-014**: La cloche DOIT garder une seule ligne par groupe tant qu'elle n'est pas lue (« Nouveau message », puis « n nouveaux messages »), remise en haut à chaque message, qui ouvre la conversation ; le nom du groupe NE DOIT s'y lire que si la personne en est encore membre ; l'appareil DOIT être prévenu à chaque message.
+- **FR-015**: Le texte envoyé aux appareils DOIT être « Nouveau message » : ni nom de groupe, ni auteur, ni texte, ni fichier (comme F2 : le type seulement) ; le toucher DOIT ouvrir la conversation si la personne en est encore membre.
+- **FR-016**: Chaque membre DOIT pouvoir couper ou rétablir les notifications d'un groupe, pour lui seul ; les non-lus DOIVENT continuer de compter.
+- **FR-017**: Une personne ajoutée à un groupe DOIT recevoir une notification « Ajout à un groupe ».
+- **FR-018**: Le nombre de messages non lus des groupes actifs (les siens, les lignes d'information et les messages retirés exceptés) DOIT s'afficher en pastille rouge au menu « Groupes de discussion » (bureau et téléphone), sur la tuile « Groupes de discussion » de l'« Accès rapide » du téléphone et sur chaque groupe de la liste ; « 99+ » au-delà de 99.
+- **FR-019**: Ouvrir la conversation DOIT marquer lus tous ses messages, et la ligne de cloche du groupe ; un message reçu pendant que la conversation est ouverte et visible DOIT être marqué lu.
+
+**Droits et qualité**
+
+- **FR-020**: Toute adresse d'un groupe (conversation, rafraîchissement, envoi, fichiers, retrait, notifications coupées) DOIT répondre 403 à qui n'en est pas membre, Direction comprise ; la page des membres DOIT répondre 403 à qui n'est ni membre du groupe ni de la Direction, et ses changements à qui n'est ni membre du bureau du groupe ni de la Direction ; un groupe inconnu : 404.
+- **FR-021**: Toutes les nouvelles adresses DOIVENT déclarer leur politique d'accès ; les contrôles DOIVENT être faits par le serveur.
+- **FR-022**: Aucun prix, aucune donnée de facturation, aucun texte de message NE DOIT apparaître dans un journal, une notification ou un texte envoyé à un appareil.
+- **FR-023**: CSP stricte : aucun script ni style en ligne ; le rafraîchissement passe par un fichier de script.
+- **FR-024**: Les migrations DOIVENT être additives et compatibles avec la version en service (D-071) ; nouvelle application `chat` ; seules les notifications reçoivent en plus leurs nouveaux types et le lien vers un groupe.
+- **FR-025**: La rubrique « Groupes de discussion » du menu (bureau et téléphone) et la tuile de l'« Accès rapide » DOIVENT ouvrir la liste des groupes au lieu de la page « Bientôt ».
+- **FR-026**: Les écrans DOIVENT suivre le style des maquettes (listes de s1-16 au bureau, écrans C2 au téléphone), en français simple, accessibles (axe sans violation, clavier), sans défilement de côté de 320 à 1440 px.
+
+### Key Entities *(include if feature involves data)*
+
+- **Groupe** : nom, auteur et date de création, archivage (date et auteur).
+- **Membre** : un groupe et un compte ; qui l'a ajouté et quand ; notifications coupées ou non ; dernier message lu ; dernière présence sur la conversation ouverte.
+- **Message** : groupe, auteur, date, texte ; retiré (date) ; ou ligne d'information (création, ajout, retrait, renommage, archivage, réactivation, avec la personne concernée).
+- **Fichier du message** : message, nom enregistré, nom d'origine, type, taille, empreinte.
+- **Notification** (F2) : ses nouveaux types (« Nouveau message », « Ajout à un groupe ») et le lien vers le groupe.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Un message envoyé arrive chez chaque autre membre : notification créée pour chacun (sauf notifications coupées), et visible dans leur conversation ouverte en 20 s au plus (parcours E2E à deux navigateurs).
+- **SC-002**: Un non-membre reçoit 403 sur chaque adresse du groupe, la Direction non membre comprise ; un technicien reçoit 403 sur la création et la gestion des membres (tests négatifs).
+- **SC-003**: Avec 1 000 messages, la conversation s'ouvre en moins d'une seconde sur le serveur local, avec un nombre de lectures de la base fixe quel que soit le nombre de messages et de fichiers ; « Messages précédents » charge 50 messages en moins d'une seconde (tests).
+- **SC-004**: Depuis la conversation ouverte, envoyer un texte demande deux gestes (écrire, « Envoyer ») ; envoyer une photo du téléphone, trois au plus (parcours E2E).
+- **SC-005**: Les pastilles du menu, de la tuile et des groupes donnent le bon nombre après envoi, lecture, notifications coupées, retrait de membre et archivage (tests).
+- **SC-006**: Un message retiré n'a plus ni texte ni fichier, ni dans la base, ni dans le stockage ; son fichier répond 404 (tests).
+- **SC-007**: Rien d'un message (texte, nom de fichier, nom du groupe) n'apparaît dans le texte envoyé aux appareils ni au journal (tests).
+- **SC-008**: Les écrans suivent le style des maquettes (planches côte à côte : liste au style de s1-16, téléphone au style C2, pastille rouge du menu comme s1-13 et s1-16).
+
+## Assumptions
+
+- Les groupes remplacent les groupes WhatsApp de l'entreprise (D-107) ; si le client préfère garder WhatsApp, le lot se réduira à un lien vers ses groupes.
+- Les sous-traitants n'ont pas de compte avant F11 : ce lot ne les concerne pas ; un groupe par sous-traitant viendra avec F11.
+- Ni appel, ni message vocal, ni vidéo, ni accusé de lecture par personne, ni réponse citée, ni réaction, ni modification d'un message (D-107) ; la recherche dans les messages viendra avec la recherche globale (F8).
+- Les messages sont gardés tant que le groupe existe ; la durée de conservation et la suppression d'un groupe sont à fixer avec le client.
+- Une dizaine de comptes ; quelques dizaines de messages par jour ; des photos de téléphone préparées avant l'envoi.
+
+## Questions pour le client
+
+- Combien de temps garder les messages et les fichiers d'un groupe (archivé ou non) ? Faut-il pouvoir supprimer un groupe ?
+- Le nom du groupe doit-il s'afficher sur l'écran verrouillé du téléphone (aujourd'hui : « Nouveau message » seulement) ?
+- Faut-il pouvoir envoyer des vidéos ?

@@ -463,6 +463,8 @@ def test_return_from_protected_to_runtime_then_single(base):
 
 
 SEEDS = ("seed_demo", "seed_demo_staff", "seed_demo_planning", "seed_demo_worksites")
+# Contrôle des comptes fictifs (préproduction), lancé par fildeau dans la version en service.
+CHECKS = ("fictitious_check",)
 # Code de l'application lancé dans un seul processus par temps : commandes, puis journal.
 APPLICATION = """
 from django.core.management import call_command
@@ -500,9 +502,12 @@ def application(base: Base, commands: tuple[str, ...], *, owner: bool = False) -
 def test_application_runs_under_the_runtime_role_in_each_mode(base):
     """FR-018, US4 scénario 1 : le code de l'application, avec les identifiants de chaque temps."""
     applied(base, "runtime")
-    assert application(base, SEEDS) == ["journal update admis", "journal delete admis"]
+    assert application(base, (*SEEDS, *CHECKS)) == [
+        "journal update admis",
+        "journal delete admis",
+    ]
     applied(base, "protected")
-    assert application(base, ("seed_demo",)) == [
+    assert application(base, ("seed_demo", *CHECKS)) == [
         "journal update refusé",
         "journal delete refusé",
     ]

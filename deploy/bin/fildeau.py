@@ -226,6 +226,8 @@ SQL_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 PSQL_OPTIONS = ("--no-psqlrc", "--quiet", "--set", "ON_ERROR_STOP=1")
 # Verrous du SQL des rôles : une requête qui écrit au journal n'attend jamais plus de 10 s.
 ROLES_LOCK_TIMEOUT = "10s"
+# Préproduction (R8, FR-016) : seule sortie admise de manage.py fictitious_check.
+FICTITIOUS_COUNTS = re.compile(r"comptes=([0-9]+) non_fictifs=([0-9]+)")
 
 # Codes de sortie (contracts/ops.md).
 OK = 0
@@ -2210,6 +2212,31 @@ class Ops:
             digest=digest, code=MIGRATION_FAILED, extra_env=extra,
         )  # fmt: skip
 
+    def check_fictitious(self, digest: str) -> None:
+        """Préproduction (R8, FR-016) : manage.py fictitious_check dans un conteneur éphémère
+        de la version en service, avant toute sauvegarde. Compte non fictif, sortie inattendue
+        ou contrôle impossible : refus (code 2), rien n'est changé. Seuls des nombres sont
+        journalisés, jamais un nom ni la sortie brute."""
+        result = self.compose(
+            "run", "--rm", "--no-deps", "-T", "app",
+            "python", "manage.py", "fictitious_check",
+            digest=digest, code=REFUSED, check=False,
+        )  # fmt: skip
+        lines = result.stdout.strip().splitlines()
+        counts = FICTITIOUS_COUNTS.fullmatch(lines[-1].strip()) if lines else None
+        if counts is None or (result.returncode == 0) != (counts.group(2) == "0"):
+            raise OpsError(
+                REFUSED, f"comptes fictifs : contrôle impossible (code {result.returncode})"
+            )
+        total, others = counts.groups()
+        if result.returncode != 0:
+            raise OpsError(
+                REFUSED,
+                f"{others} compte(s) non fictif(s) sur {total} : la préproduction n'accepte que "
+                "des comptes en .demo (runbook, « Remettre la préproduction à neuf »)",
+            )
+        self.log(f"comptes fictifs seulement ({total})")
+
     def ensure_db_roles(self, digest: str, work: Path) -> None:
         """Étape roles (D-246) : le SQL du mode (roles_sql), rejoué sans effet, envoyé à psql
         en postgres dans le conteneur db de l'instance, par un fichier privé de l'espace de
@@ -2328,6 +2355,9 @@ class Ops:
                 version = self.pull(digest)
             with self.step("services"):
                 in_maintenance = self.prepare_services(current, running, maintenance=maintenance)
+            if self.preprod and current is not None:
+                with self.step("fictitious"):
+                    self.check_fictitious(current)
             with self.workspace("deploiement") as work, contextlib.ExitStack() as stack:
                 with self.step("backup"):
                     snapshot, _, database = self.backup(

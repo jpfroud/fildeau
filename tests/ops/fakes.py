@@ -230,6 +230,8 @@ class FakeServer:
         self.locks_held: list[tuple[bool, ...]] = []
         # SQL des rôles reçu par psql sur l'entrée standard (étape roles, spec 013).
         self.roles_scripts: list[str] = []
+        # manage.py fictitious_check (préproduction) : code, sortie standard.
+        self.fictitious_answer: tuple[int, str] = (0, "comptes=12 non_fictifs=0\n")
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -343,6 +345,8 @@ class FakeServer:
             if sub[0] == "exec" and "psql" in words:
                 return "roles"
             if sub[0] == "run":
+                if "fictitious_check" in words:
+                    return "fictitious"
                 if "intake_fetch" in words:
                     return "intake"
                 if "push_keys" in words:
@@ -498,6 +502,10 @@ class FakeServer:
     def do_stop_both(self, args, **_):
         self.running = dict.fromkeys(self.running)
         return self.ok()
+
+    def do_fictitious(self, args, **_):
+        code, stdout = self.fictitious_answer
+        return fildeau.Result(code, stdout, "")
 
     def do_roles(self, args, stdin_path=None, **_):
         self.roles_scripts.append(Path(stdin_path).read_text(encoding="utf-8"))

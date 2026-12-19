@@ -34,7 +34,7 @@ OFFICE_MENU = (
     ("home", "Tableau de bord"),
     ("intake:inbox", "Bons régie / Demandes"),
     ("billing:tracking", "Interventions"),
-    ("soon:chantiers", "Chantiers"),
+    ("worksites:list", "Chantiers"),
     ("planning:month", "Planning"),
     ("staff:list", "Employés"),
     ("soon:geolocalisation", "Géolocalisation"),
@@ -75,15 +75,15 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
     assert _hrefs(nav) == {
         reverse("home"),
         reverse("field:planning"),
-        reverse("soon:chantiers"),
+        reverse("worksites:list"),
         reverse("chat:groups"),
     }
-    # Quatre onglets comme la fiche de la maquette (s1-08, D-145) : « Chantiers » mène à sa page
-    # « bientôt » jusqu'au lot des chantiers.
+    # Quatre onglets comme la fiche de la maquette (s1-08, D-145) : « Chantiers » mène à la
+    # liste de ses chantiers (lot F5).
     assert _hrefs(tabs) == {
         reverse("home"),
         reverse("field:planning"),
-        reverse("soon:chantiers"),
+        reverse("worksites:list"),
         reverse("accounts:profile"),
     }
     office_only = (

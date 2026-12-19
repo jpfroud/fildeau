@@ -2,8 +2,9 @@
 
 Lectures en nombre fixe, comme la semaine : intervenants actifs du terrain, affectations des
 interventions au planning qui touchent la période, absences en vigueur, couleurs, horaires,
-confirmation des absences et jours fermés (``closures``, lot F4) ; les jours sont parcourus en
-mémoire. Les jours sont ceux de Zurich.
+confirmation des absences, jours fermés (``closures``, lot F4) et étapes de chantier
+(``sites``, lot F5 : sur leurs jours occupés, D-271) ; les jours sont parcourus en mémoire.
+Les jours sont ceux de Zurich.
 Les règles de disponibilité sont dans ``availability`` (fonctions pures).
 """
 
@@ -17,10 +18,10 @@ from django.contrib.auth import get_user_model
 
 from apps.core.working_hours import absences_tracked, company_hours
 
-from . import closures, planning
+from . import closures, planning, sites
 from .absences import in_force
 from .appointments import MONTHS, WEEKDAYS, Appointment, long_date
-from .availability import DayAbsence, DayHours, DayWork, Line, lines_for
+from .availability import DayAbsence, DayHours, DaySite, DayWork, Line, lines_for
 from .colors import Marker, markers
 from .models import IN_PLANNING, Assignment, Intervention
 
@@ -102,15 +103,26 @@ def _by_name(found) -> list[Marker]:
     return sorted(found, key=lambda marker: planning.name_order(marker.worker))
 
 
+def _occupied(start: date, end: date, hours: dict, closed: closures.ClosedDays) -> frozenset:
+    """Jours qu'une étape peut occuper (D-271), des horaires et jours fermés déjà lus."""
+    if hours:
+        opened = frozenset(weekday for weekday, day in hours.items() if not day.closed)
+    else:
+        opened = planning.WORKWEEK
+    return planning.working_days(start, end, opened, closed.days)
+
+
 # Mois ---------------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class Chip:
-    """Repère d'une case du mois : plein (en intervention) ou en pointillé (absent)."""
+    """Repère d'une case du mois : plein (en intervention), vert (sur chantier, lot F5) ou en
+    pointillé (absent)."""
 
     marker: Marker
     absent: bool = False
+    site: bool = False
 
     @property
     def color(self) -> str:
@@ -135,16 +147,19 @@ class MonthDay:
     absent: list[Marker] = field(default_factory=list)
     # Jour férié observé ou fermeture de l'entreprise (lot F4) : son nom, sinon vide.
     holiday: str = ""
+    # Sur chantier ce jour (lot F5, FR-022), sans intervention ce jour-là.
+    on_site: list[Marker] = field(default_factory=list)
 
     @property
     def chips(self) -> list[Chip]:
         found = [Chip(marker) for marker in self.busy]
+        found += [Chip(marker, site=True) for marker in self.on_site]
         found += [Chip(marker, absent=True) for marker in self.absent]
         return found[:MAX_CHIPS]
 
     @property
     def more(self) -> int:
-        return max(0, len(self.busy) + len(self.absent) - MAX_CHIPS)
+        return max(0, len(self.busy) + len(self.on_site) + len(self.absent) - MAX_CHIPS)
 
     @property
     def sentence(self) -> str:
@@ -157,11 +172,13 @@ class MonthDay:
         details = []
         if self.busy:
             details.append("en intervention : " + ", ".join(m.name for m in self.busy))
+        if self.on_site:
+            details.append("sur chantier : " + ", ".join(m.name for m in self.on_site))
         if self.absent:
             label = "absences : " if len(self.absent) > 1 else "absence : "
             details.append(label + ", ".join(m.name for m in self.absent))
         if not details:
-            return f"{head} : aucune intervention ni absence."
+            return f"{head} : aucune intervention ni absence."  # ni chantier (lot F5)
         return f"{head} : {' ; '.join(details)}."
 
 
@@ -218,9 +235,17 @@ def month(first: date, *, today: date | None = None) -> Month:
         people[absence.worker_id] = absence.worker
         for day in _covered(absence.span(), start, end):
             absent[day].add(absence.worker_id)
-    marks = markers(people.values())
     hours = _hours()
     closed = closures.closed_days(start, end)
+    on_site = {day: set() for day in days}
+    found = sites.provider().spans(start, end, today=today)
+    if found:
+        occupied = _occupied(start, end, hours, closed)
+        for span in found:
+            people.setdefault(span.worker_id, span.worker)
+            for day in planning.site_days(span.start, span.end, occupied):
+                on_site[day].add(span.worker_id)
+    marks = markers(people.values())
     weeks = [
         [
             MonthDay(
@@ -229,8 +254,10 @@ def month(first: date, *, today: date | None = None) -> Month:
                 today=day == today,
                 closed=bool(hours) and hours[day.weekday()].closed,
                 busy=_by_name(marks[pk] for pk in busy[day]),
-                # Occupé et absent le même jour (une demi-journée) : un seul repère, plein.
-                absent=_by_name(marks[pk] for pk in absent[day] - busy[day]),
+                # Un seul repère par personne : en intervention, sinon sur chantier, sinon
+                # absent (absent une demi-journée et occupé le même jour : le repère plein).
+                on_site=_by_name(marks[pk] for pk in on_site[day] - busy[day]),
+                absent=_by_name(marks[pk] for pk in absent[day] - busy[day] - on_site[day]),
                 holiday=closed.name(day),
             )
             for day in days[index : index + 7]
@@ -313,17 +340,25 @@ def day(day: date, *, today: date | None = None) -> DayView:
         _in_planning(day, day).select_related("worker", "intervention__location__building")
     )
     absences = list(in_force(day, day))
+    hours = _hours()
+    day_hours = hours.get(day.weekday()) if hours else None
+    tracked = absences_tracked()
+    closed = closures.closed_days(day, day)
+    # Étapes de chantier : seulement un jour qu'elles peuvent occuper (D-271).
+    spans = (
+        sites.provider().spans(day, day, today=today) if _occupied(day, day, hours, closed) else []
+    )
     people = {
         worker.pk: worker
         for worker in get_user_model().objects.filter(is_active=True, is_field_worker=True)
     }
     for item in (*assignments, *absences):
         people.setdefault(item.worker_id, item.worker)
+    on_site: dict[int, list[DaySite]] = defaultdict(list)
+    for span in spans:
+        people.setdefault(span.worker_id, span.worker)
+        on_site[span.worker_id].append(DaySite(span.label, span.number, span.url))
     marks = markers(people.values())
-    hours = _hours()
-    day_hours = hours.get(day.weekday()) if hours else None
-    tracked = absences_tracked()
-    closed = closures.closed_days(day, day)
 
     grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
     works: dict[int, list[DayWork]] = defaultdict(list)
@@ -362,6 +397,7 @@ def day(day: date, *, today: date | None = None) -> DayView:
                 tracked=tracked and closed.known,
                 note=marker.note,
                 closed_label=closed.name(day),
+                sites=on_site[marker.worker.pk],
             ),
         )
         for marker in _by_name(marks.values())

@@ -322,7 +322,9 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(materials.get_by_text(f"1 pce · Vanne {token}")).to_be_visible()
     _accessible(office)
     office.goto(f"{BASE_URL}/")
-    for counter in ("À reprogrammer", "À facturer"):
-        tile = office.locator(".summary .tile").filter(has_text=counter)
-        expect(tile.locator(".count")).not_to_have_text("0")
+    tile = office.locator(".summary .tile").filter(has_text="À facturer")
+    expect(tile.locator(".count")).not_to_have_text("0")
+    # « À reprogrammer » : pastille rouge du lien « Interventions » du menu (D-220, lot F5).
+    to_reschedule = re.compile(r"^Interventions \(\d+ à reprogrammer\)$")
+    expect(office.locator(".site-nav").get_by_role("link", name=to_reschedule)).to_be_visible()
     _logout(office)

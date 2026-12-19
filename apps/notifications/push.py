@@ -90,7 +90,10 @@ def _payload(body: str, url: str, tag: str) -> bytes:
 def payload_for(notification: Notification) -> bytes:
     """Étiquette ``fildeau-<id>`` ; pour la ligne d'un groupe, ``fildeau-<id>-<nombre>`` : chaque
     message alerte, même quand la ligne de la cloche est reprise (spec 012, research.md R4)."""
-    number = notification.intervention.number if notification.intervention_id else ""
+    if notification.intervention_id:
+        number = notification.intervention.number
+    else:
+        number = notification.worksite.number if notification.worksite_id else ""
     tag = f"fildeau-{notification.pk}"
     if notification.kind == Kind.CHAT_MESSAGE:
         tag = f"{tag}-{notification.count}"
@@ -206,7 +209,7 @@ def deliver(notification_ids) -> Report:
         note
         for note in Notification.objects.filter(
             pk__in=ids, recipient__is_active=True
-        ).select_related("intervention")
+        ).select_related("intervention", "worksite")
         # Type écrit par une version suivante, lu après un retour arrière : rien vers les
         # appareils (D-270).
         if note.kind in KINDS

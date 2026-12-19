@@ -14,7 +14,7 @@
   </div>
   {% if not month.holidays_known %}{% include "interventions/planning/_holidays_notice.html" %}{% endif %}
   <table class="month">
-    <caption class="visually-hidden">{{ month.label|capfirst }} : qui intervient et qui est absent, jour par jour. Touchez un jour pour ses rendez-vous.</caption>
+    <caption class="visually-hidden">{{ month.label|capfirst }} : qui intervient, qui est sur chantier et qui est absent, jour par jour. Touchez un jour pour ses rendez-vous.</caption>
     <thead>
       <tr>{% for short, long in month.weekdays %}<th scope="col"><abbr title="{{ long }}">{{ short }}</abbr></th>{% endfor %}</tr>
     </thead>
@@ -30,7 +30,7 @@
                 {% if cell.holiday %}<span class="closed-label emp-holiday" aria-hidden="true">Fermé · {{ cell.holiday }}</span>{% elif cell.closed and not cell.chips %}<span class="closed-label" aria-hidden="true">fermé</span>{% endif %}
                 {% if cell.chips %}
                   <span class="chips" aria-hidden="true">
-                    {% for chip in cell.chips %}<span class="chip chip--{{ chip.color }}{% if chip.absent %} chip--absent{% endif %}"><span class="chip-initials">{{ chip.initials }}</span><span class="chip-name">{{ chip.short_name }}</span></span>{% endfor %}
+                    {% for chip in cell.chips %}<span class="chip chip--{{ chip.color }}{% if chip.absent %} chip--absent{% endif %}{% if chip.site %} ws-chip{% endif %}"><span class="chip-initials">{{ chip.initials }}</span><span class="chip-name">{{ chip.short_name }}</span></span>{% endfor %}
                     {% if cell.more %}<span class="more">+{{ cell.more }}</span>{% endif %}
                   </span>
                 {% endif %}
@@ -47,7 +47,7 @@
       <ul>
         {% for marker in month.legend %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
       </ul>
-      <p class="hint">Repère plein : en intervention. Repère en pointillé : absent.</p>
+      <p class="hint">Repère plein : en intervention. Repère vert : sur chantier. Repère en pointillé : absent.</p>
     </section>
   {% else %}
     <p class="hint">Aucune intervention planifiée ni absence ce mois-ci.</p>

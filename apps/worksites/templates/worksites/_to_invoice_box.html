@@ -1,0 +1,13 @@
+{# « Chantiers terminés (n) » en tête de « À facturer » (FR-060) : chacun mène à sa fiche, où le bureau saisit la référence de facture. #}
+<section class="card ws-to-invoice" aria-labelledby="chantiers-a-facturer">
+  <h2 id="chantiers-a-facturer" class="card-title i-helmet">Chantiers terminés ({{ box.context.cards|length }})</h2>
+  {% if box.context.cards %}
+    <ul class="dash-rows">
+      {% for card in box.context.cards %}
+        <li><a class="dash-row" href="{{ card.url }}"><span class="dash-row-text"><span class="dash-row-title">{{ card.name }}</span> <span class="dash-row-sub">{{ card.number }} · {{ card.place }} · {{ card.dates }}</span></span><span class="status status--live">À facturer</span></a></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">Aucun chantier terminé à facturer.</p>
+  {% endif %}
+</section>

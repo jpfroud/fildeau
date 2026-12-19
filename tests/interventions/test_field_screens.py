@@ -14,12 +14,13 @@ from datetime import timedelta
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 from PIL import Image, ImageFile
 
-from apps.interventions import attachments, fieldwork, photos, planning
+from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
     Assignment,
     Attachment,
@@ -29,6 +30,7 @@ from apps.interventions.models import (
     TimeEntry,
 )
 from tests import factories, field_ends, pages
+from tests.worksites import make as worksites
 
 pytestmark = pytest.mark.django_db
 
@@ -37,6 +39,11 @@ ANDROID = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobil
 HEIC = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64
 # Requêtes à la base par écran : bornées, pour les 2 s sur 4G (SC-008, D-042).
 MAX_QUERIES = 16
+# Lot F5 (plan 011, T028) : deux de plus pour les étapes de chantier (étapes de la période avec
+# leurs équipes ; étapes actives de leurs chantiers, pour « Étape n sur N »), quel que soit leur
+# nombre ; à la semaine et à l'accueil du technicien, trois de plus (horaires, jours fériés et
+# fermetures) seulement s'il a une étape ces jours-là.
+MAX_QUERIES_WITH_SITES = MAX_QUERIES + 2 + 3
 
 
 @pytest.fixture(autouse=True)
@@ -165,9 +172,10 @@ def test_home_of_a_field_worker_is_my_planning(field, planned):
     assert page.count("Changer mon mot de passe") == 1
 
 
-def test_home_shows_my_numbers_of_the_day(field, bureau, technicien, planned, today, monkeypatch):
-    """Quatre chiffres en tête de l'accueil (maquette de l'accueil du technicien, D-087)."""
-    monkeypatch.setattr(planning, "UPCOMING", 2)
+def test_home_shows_my_numbers_of_the_day(field, bureau, technicien, planned, today):
+    """Quatre chiffres en tête de l'accueil (maquette de l'accueil du technicien, D-087) ;
+    « Chantier » à la place de « À venir » (s1-07, lot F5, D-119) : les interventions à venir
+    ne sont comptées nulle part."""
     for days in (1, 2, 3):
         factories.planned(bureau, [technicien], today + timedelta(days=days))
     factories.planned(bureau, [technicien], today - timedelta(days=1))
@@ -182,10 +190,9 @@ def test_home_shows_my_numbers_of_the_day(field, bureau, technicien, planned, to
     page = _page(field.get("/"))
     pattern = r'<span class="count">([^<]+)</span> <span class="label">([^<]+)</span>'
     tiles = {label: count for count, label in re.findall(pattern, page)}
-    # « À venir » compte aussi celles que la liste, limitée, ne montre pas.
     assert tiles == {
         "Interventions": "1",
-        "À venir": "3",
+        "Chantier": "0",
         "Heures du jour": "1 h 30",
         "Pas terminées": "1",
     }
@@ -891,3 +898,36 @@ def test_planning_reads_few_queries(
         factories.planned(bureau, [technicien], today + timedelta(days=offset))
     with django_assert_max_num_queries(MAX_QUERIES):
         assert field.get(reverse("field:planning")).status_code == 200
+
+
+def _queries(client, url) -> int:
+    with CaptureQueriesContext(connection) as queries:
+        assert client.get(url).status_code == 200
+    return len(queries)
+
+
+@pytest.mark.parametrize("name", ["home", "field:planning", "field:week"])
+def test_screens_with_worksites_read_a_fixed_number_of_queries(
+    field, bureau, technicien, today, name
+):
+    """Avec des étapes de chantier (lot F5, T028) : un nombre fixe, quel que soit leur nombre,
+    jours fériés et fermetures de l'app des employés compris."""
+    from apps.staff.holidays import closed_days
+
+    def busy(n):
+        site = worksites.worksite(bureau, name=f"Immeuble {n}", team=[technicien])
+        worksites.step(site, bureau, start=today, end=today + timedelta(days=n), team=[technicien])
+        worksites.step(
+            site, bureau, label="Retard", start=today - timedelta(days=8), team=[technicien]
+        )
+        factories.planned(bureau, [technicien], today + timedelta(days=n))
+
+    url = reverse(name)
+    with closures.use(closed_days):
+        busy(0)
+        _queries(field, url)  # couleurs et fiches créées une fois
+        one = _queries(field, url)
+        for n in range(1, 5):
+            busy(n)
+        assert _queries(field, url) == one
+    assert one <= MAX_QUERIES_WITH_SITES

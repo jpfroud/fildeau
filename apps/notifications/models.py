@@ -47,6 +47,8 @@ class Kind(models.TextChoices):
     CHAT_ADDED = "chat_added", "Ajout à un groupe"
     # Bons reçus (spec 009, D-239) : une ligne par réception, pour le bureau.
     ORDER_RECEIVED = "order_received", "Bon reçu"
+    # Chantiers (lot F5, D-223) : une ligne par étape en retard, pour la Direction.
+    WORKSITE_LATE = "worksite_late", "Chantier en retard"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -57,6 +59,7 @@ TO_LEAVE_REVIEW = "leave_review"  # congés à décider (Direction)
 TO_MY_LEAVE = "my_leave"
 TO_CHAT = "chat"  # conversation du groupe, pour un membre seulement
 TO_ORDERS = "orders"  # « Bons reçus », pour le bureau
+TO_WORKSITE = "worksite"  # fiche du chantier, si la personne le voit encore (lot F5)
 
 
 @dataclass(frozen=True)
@@ -121,6 +124,11 @@ KINDS = {
     # Texte de la cloche calculé à la réception (nombre, e-mail ou dépôt et qui a déposé :
     # apps/notifications/intake.py) ; vers l'appareil, ni expéditeur, ni objet, ni fichier.
     Kind.ORDER_RECEIVED: KindInfo("{facts}", "Bon reçu", TO_ORDERS),
+    # Lot F5 (D-223, FR-031) : numéros du chantier et des étapes, dates de fin ; jamais un nom,
+    # une adresse ou un prix ; pas une urgence.
+    Kind.WORKSITE_LATE: KindInfo(
+        "Chantier n° {number} : {facts}", "Chantier en retard n° {number}", TO_WORKSITE
+    ),
 }
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais
@@ -195,6 +203,14 @@ class Notification(models.Model):
     # types. Valeur par défaut aussi dans la base : la version encore en service pendant la mise
     # en ligne écrit ses lignes sans cette colonne (D-071).
     count = models.PositiveIntegerField("nombre de messages", default=1, db_default=1)
+    worksite = models.ForeignKey(
+        "worksites.Worksite",
+        verbose_name="chantier",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     text = models.CharField("texte", max_length=MAX_TEXT)
     created_at = models.DateTimeField("créée le", default=timezone.now)
     read_at = models.DateTimeField("lue le", null=True, blank=True)

@@ -36,11 +36,11 @@ OFFICE_ONLY = (
     "interventions:create",
 )
 QUICK = {
-    "technicien": ["soon:chantiers", "field:planning", "chat:groups"],
+    "technicien": ["worksites:list", "field:planning", "chat:groups"],
     "bureau": [
         "intake:inbox",
         "billing:tracking",
-        "soon:chantiers",
+        "worksites:list",
         "planning:month",
         "staff:list",
         "soon:geolocalisation",
@@ -50,7 +50,7 @@ QUICK = {
     "direction": [
         "intake:inbox",
         "billing:tracking",
-        "soon:chantiers",
+        "worksites:list",
         "planning:month",
         "staff:list",
         "soon:geolocalisation",
@@ -115,12 +115,14 @@ def test_office_tiles_count_the_day_and_its_urgent_ones(login_client, bureau, te
     factories.intervention(bureau)  # à planifier
     phone = _phone(_home(login_client(bureau)))
     tiles = _block(phone, r'<ul class="mini-tiles" aria-label="Chiffres du bureau">.*?</ul>')
-    assert re.findall(r'<span class="count">(\d+)</span>', tiles) == ["2", "1", "0", "0"]
+    # Les compteurs du tableau de bord (lot F5, D-220) : « Chantiers en cours » en deuxième,
+    # « À planifier » en troisième ; « À reprogrammer » passe en nombre rouge du menu.
+    assert re.findall(r'<span class="count">(\d+)</span>', tiles) == ["2", "0", "1", "0"]
     assert '<span class="visually-hidden">dont </span>1 urgente</span>' in tiles
     assert _hrefs(tiles) == [
         reverse("planning:day"),
+        reverse("worksites:list") + "?etat=en-cours",
         reverse("planning:to_plan"),
-        reverse("billing:to_reschedule"),
         reverse("billing:to_invoice"),
     ]
 

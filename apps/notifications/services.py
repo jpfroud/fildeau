@@ -24,6 +24,7 @@ from apps.accounts.models import Role
 from apps.chat.access import member_group_names, menu_unread
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.colors import short_name
+from apps.worksites.access import worksites_visible_to
 
 from . import push, webpush
 from .models import (
@@ -38,6 +39,7 @@ from .models import (
     TO_OFFICE,
     TO_ORDERS,
     TO_URGENT,
+    TO_WORKSITE,
     Device,
     Kind,
     Notification,
@@ -73,6 +75,7 @@ def notify(
     dispatch=None,
     leave=None,
     chat_group=None,
+    worksite=None,
     facts: str = "",
 ) -> list[Notification]:
     """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009)."""
@@ -80,7 +83,10 @@ def notify(
     ids.discard(getattr(actor, "pk", None))
     if not ids:
         return []
-    number = intervention.number if intervention is not None else ""
+    if intervention is not None:
+        number = intervention.number
+    else:
+        number = worksite.number if worksite is not None else ""
     text = KINDS[kind].bell.format(number=number, facts=facts)[:MAX_TEXT]
     users = get_user_model().objects.filter(pk__in=ids, is_active=True).order_by("pk")
     with transaction.atomic():
@@ -92,6 +98,7 @@ def notify(
                 dispatch=dispatch,
                 leave=leave,
                 chat_group=chat_group,
+                worksite=worksite,
                 text=text,
             )
             for user in users
@@ -208,7 +215,8 @@ def mark_all_read(user) -> int:
 
 @dataclass(frozen=True)
 class Row:
-    """Ligne de la liste (FR-003) : détails lus seulement si la personne voit l'intervention."""
+    """Ligne de la liste (FR-003) : détails lus seulement si la personne voit l'intervention
+    (ou le chantier, lot F5)."""
 
     notification: Notification
     url: str
@@ -231,6 +239,14 @@ def _visible(user, notes) -> tuple[set[int], set[int]]:
     return visible, offers
 
 
+def _worksites(user, notes) -> set[int]:
+    """Chantiers que la personne voit encore (lot F5) ; aucune lecture sans eux."""
+    ids = {note.worksite_id for note in notes if note.worksite_id}
+    if not ids:
+        return set()
+    return set(worksites_visible_to(user).filter(pk__in=ids).values_list("pk", flat=True))
+
+
 def _recipient_of(user, dispatch_ids) -> set[int]:
     return set(
         UrgentDispatch.objects.filter(pk__in=dispatch_ids, recipients=user).values_list(
@@ -239,14 +255,25 @@ def _recipient_of(user, dispatch_ids) -> set[int]:
     )
 
 
-def link(user, note: Notification, *, visible: set[int], received: set[int], groups=None) -> str:
+def link(
+    user,
+    note: Notification,
+    *,
+    visible: set[int],
+    received: set[int],
+    groups=None,
+    sites=frozenset(),
+) -> str:
     """Page à ouvrir si la personne y a encore accès (FR-003, FR-013) ; vide sinon. ``groups`` :
-    groupes de discussion dont elle est encore membre (``chat.access.member_group_names``)."""
+    groupes de discussion dont elle est encore membre (``chat.access.member_group_names``) ;
+    ``sites`` : chantiers qu'elle voit encore (lot F5)."""
     target = kind_info(note.kind).target
     if target == TO_CHAT:
         if note.chat_group_id and note.chat_group_id in (groups or {}):
             return reverse("chat:conversation", args=[note.chat_group_id])
         return ""
+    if target == TO_WORKSITE and note.worksite_id in sites:
+        return reverse("worksites:detail", args=[note.worksite.number])
     number = note.intervention.number if note.intervention_id else ""
     if target == TO_URGENT and note.dispatch_id in received:
         return reverse("notifications:card", args=[note.dispatch_id])
@@ -277,42 +304,45 @@ def rows(user, notes) -> list[Row]:
     visible, offers = _visible(user, notes)
     received = _recipient_of(user, {note.dispatch_id for note in notes if note.dispatch_id})
     groups = _groups(user, notes)
+    sites = _worksites(user, notes)
     found = []
     for note in notes:
-        url = link(user, note, visible=visible, received=received, groups=groups)
+        url = link(user, note, visible=visible, received=received, groups=groups, sites=sites)
         if note.chat_group_id:
             found.append(Row(note, url, title=groups.get(note.chat_group_id, "")))
             continue
         shown = note.intervention_id in visible or note.dispatch_id in offers
         intervention = note.intervention if shown else None
-        found.append(
-            Row(
-                note,
-                url,
-                title=intervention.title if intervention else "",
-                place=intervention.location.building.street_line if intervention else "",
-            )
-        )
+        if intervention is not None:
+            title, place = intervention.title, intervention.location.building.street_line
+        elif note.worksite_id in sites:
+            title, place = note.worksite.name, note.worksite.building.street_line
+        else:
+            title, place = "", ""
+        found.append(Row(note, url, title=title, place=place))
     return found
 
 
 def page_of(user, number):
     notes = Notification.objects.filter(recipient=user).select_related(
-        "intervention__location__building"
+        "intervention__location__building", "worksite__building"
     )
     return Paginator(notes, PAGE_SIZE).get_page(number)
 
 
 def open_notification(user, pk: int) -> tuple[Notification, str]:
     """Marque lue et rend l'adresse de la page liée, vide si l'accès n'existe plus."""
-    note = Notification.objects.select_related("intervention").get(pk=pk, recipient=user)
+    note = Notification.objects.select_related("intervention", "worksite").get(
+        pk=pk, recipient=user
+    )
     if note.read_at is None:
         note.read_at = timezone.now()
         note.save(update_fields=["read_at"])
     visible, _ = _visible(user, [note])
     received = _recipient_of(user, [note.dispatch_id] if note.dispatch_id else [])
     groups = _groups(user, [note])
-    return note, link(user, note, visible=visible, received=received, groups=groups)
+    sites = _worksites(user, [note])
+    return note, link(user, note, visible=visible, received=received, groups=groups, sites=sites)
 
 
 def purge(now=None) -> str:

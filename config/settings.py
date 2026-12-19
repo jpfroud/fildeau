@@ -72,6 +72,9 @@ INSTALLED_APPS = [
     "apps.staff",
     "apps.exports",
     "apps.intake",
+    # Chantiers (lot F5, spec 011) : au-dessus du planning, qui le lit par son registre
+    # apps/interventions/sites.py sans l'importer (tests/test_boundaries.py).
+    "apps.worksites",
     # Groupes de discussion (spec 012) : au-dessus d'interventions, sous les notifications.
     "apps.chat",
     # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).

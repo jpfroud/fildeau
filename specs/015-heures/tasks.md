@@ -199,17 +199,17 @@
 **Goal**: la Direction règle les demi-journées de travail ; la journée de base, le planning du jour et « Employés » les suivent.
 **Independent Test**: spec §US6.
 
-- [ ] T034 [US6] Tests d'abord (`tests/staff/test_schedule_views.py`, `tests/interventions/test_availability.py`, `tests/staff/test_presence.py`) :
+- [x] T034 [US6] Tests d'abord (`tests/staff/test_schedule_views.py`, `tests/interventions/test_availability.py`, `tests/staff/test_presence.py`) :
   - `tests/staff/test_schedule_views.py` : Direction seulement ; Bureau 403 en GET et en POST ; une même date mise à jour, au journal ; historique gardé ;
   - `tests/interventions/test_availability.py` et `tests/interventions/test_agenda.py` : le planning du jour lit `DayHours.limited` (T010, R3) ; « Disponible » seulement dans les demi-journées travaillées ; « Ne travaille pas » sauf jour férié, fermeture, absence, intervention ou étape ; vues semaine et mois inchangées ;
   - `tests/staff/test_presence.py` : « Ne travaille pas » après « Fermé » et avant « En poste » ; appelée en urgence ce jour-là : « En intervention ».
-- [ ] T035 [US6] Page `staff:schedule` dans `apps/staff/forms.py`, `apps/staff/views.py`, `apps/staff/urls.py` et `apps/staff/templates/staff/schedule.html` :
+- [x] T035 [US6] Page `staff:schedule` dans `apps/staff/forms.py`, `apps/staff/views.py`, `apps/staff/urls.py` et `apps/staff/templates/staff/schedule.html` :
   - data-model.md `WorkSchedule.valid_from` et `WorkSchedule.monday_morning` … `WorkSchedule.sunday_afternoon` ;
   - data-model.md `WorkSchedule.updated_by` et `WorkSchedule.updated_at` pour une date qui existe déjà ;
   - journal `work_schedule.set` ;
   - jours de travail en lecture sur `person.html` (Bureau et Direction) et dans « Mes heures » ; liens « Jours de travail » depuis `person.html` et `employee_detail.html`, pour la Direction ;
   - inventaire `tests/test_access_inventory.py`.
-- [ ] T036 [US6] Planning et état du jour (D-268, FR-031) dans `apps/interventions/agenda.py` :
+- [x] T036 [US6] Planning et état du jour (D-268, FR-031) dans `apps/interventions/agenda.py` :
   - `apps/interventions/agenda.py` : `day` lit `schedules.half_days` en une requête, avec la `DayHours` limitée par `DayHours.limited` (T010, revue technique R3) et un drapeau « ne travaille pas » ;
   - `apps/interventions/availability.py` : `lines_for` reçoit la ligne « Ne travaille pas » ;
   - `apps/staff/presence.py` : état « Ne travaille pas », ton « off ».

@@ -154,6 +154,12 @@ def person(request, pk):
             "pending": weeks.pending_requests([person.pk], monday).get(person.pk, 0),
             "direction": request.user.allows("direction"),
             "tracked": days.tracked(person),
+            # Jours de travail (US6) : la Direction les règle depuis la fiche des heures.
+            "schedule_url": (
+                reverse("staff:schedule", args=[person.pk])
+                if request.user.allows("direction")
+                else ""
+            ),
             # Heures supplémentaires notées (US4) : le bureau les retire toutes.
             "overtime": pages.overtime_rows(
                 person,

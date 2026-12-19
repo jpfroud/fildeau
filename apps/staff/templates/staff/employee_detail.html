@@ -32,6 +32,7 @@
     <div class="actions">
       <a class="button i-pen" href="{% url 'staff:edit' person.pk %}">Modifier la fiche</a>
       <a class="button secondary i-lock" href="{% url 'accounts:detail' person.pk %}">Compte et accès</a>
+      <a class="button secondary i-calendar" href="{% url 'staff:schedule' person.pk %}">Jours de travail</a>
     </div>
   {% endif %}
   <nav class="staff-tiles" aria-label="Pages de {{ person.display_name }}">

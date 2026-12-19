@@ -14,6 +14,8 @@ from apps.interventions.availability import (
     CLOSED,
     FULL,
     INTERVENTION,
+    NOT_WORKING,
+    NOT_WORKING_KIND,
     NOTHING,
     DayAbsence,
     DayHours,
@@ -242,3 +244,31 @@ def test_limited_keeps_only_the_worked_half_days(hours, morning, afternoon, expe
 def test_limited_with_every_half_day_changes_nothing():
     for hours in (TWO_RANGES, MORNING_ONLY, AFTERNOON_ONLY, CLOSED_DAY):
         assert hours.limited(True, True) == hours
+
+
+# Jours de travail des temps partiels (lot F6, US6, D-268) ------------------------------------
+
+
+def _off(**extra):
+    defaults = {"absences": [], "works": [], "hours": CLOSED_DAY, "tracked": True, "off": True}
+    return texts(lines_for(**{**defaults, **extra}))
+
+
+def test_a_day_off_says_not_working_never_available():
+    assert _off() == [(NOT_WORKING_KIND, NOT_WORKING)]
+    assert NOT_WORKING == "Ne travaille pas"
+
+
+def test_an_intervention_or_an_absence_replaces_not_working():
+    assert _off(works=[work("20:00", "22:00")]) == [(INTERVENTION, "En intervention 20:00–22:00")]
+    assert _off(absences=[DayAbsence("journee", "congé")]) == [(ABSENT, "Absent (congé)")]
+
+
+def test_a_holiday_or_a_closure_is_shown_before_not_working():
+    assert _off(closed_label="Noël") == [(CLOSED, "Fermé · Noël")]
+
+
+def test_available_only_in_the_worked_half_days():
+    morning = MONDAY.limited(True, False)
+    assert state(hours=morning) == [(AVAILABLE, "Disponible 07:30–12:00")]
+    assert state(hours=MONDAY.limited(False, True)) == [(AVAILABLE, "Disponible 13:00–17:00")]

@@ -12,7 +12,10 @@ jamais par simple absence de rendez-vous (consigne de JP). Étapes, dans l'ordre
 2. jour férié observé ou fermeture de l'entreprise (lot F4, ``closures``) : « Fermé · nom »
    s'il n'a aucune ligne (une urgence ce jour-là reste montrée), jamais « Disponible » ;
    horaires non saisis : « Rien de planifié » s'il n'a aucune ligne ;
-3. jour fermé : « Hors horaires » s'il n'a aucune ligne ;
+3. jour fermé : « Hors horaires » s'il n'a aucune ligne ; l'entreprise travaille mais pas lui
+   (lot F6, jours de travail des temps partiels, D-268) : « Ne travaille pas » s'il n'a aucune
+   ligne ; ``hours`` ne garde que les plages de ses demi-journées travaillées
+   (``DayHours.limited``) ;
 4. absences non confirmées, jours fériés pas encore connus (canton non choisi, lot F4), ou
    intervention sans heure précise : « Rien de planifié » s'il n'a aucune ligne ;
 5. plages libres = plages du jour − interventions − absences, avec la règle prudente (R1) :
@@ -33,12 +36,14 @@ AVAILABLE = "available"
 FULL = "full"
 NOTHING = "nothing"
 CLOSED = "closed"
+NOT_WORKING_KIND = "ts-off"  # classe de la ligne (classes du lot F6 préfixées ts-)
 
 UNSPECIFIED = "heure non précisée"
 NOTHING_PLANNED = "Rien de planifié"
 OUT_OF_HOURS = "Hors horaires"
 CLOSED_DAY = "Fermé"
 ON_SITE = "Sur chantier"
+NOT_WORKING = "Ne travaille pas"
 NO_FREE_RANGE = "Aucune plage libre"
 ABSENT_WHEN = {
     AppointmentSlot.JOURNEE: "Absent",
@@ -159,12 +164,14 @@ def lines_for(
     note: str = "",
     closed_label: str = "",
     sites: tuple[DaySite, ...] | list[DaySite] = (),
+    off: bool = False,
 ) -> list[Line]:
     """État d'un intervenant pour un jour ; ``hours`` vaut None tant qu'ils ne sont pas saisis.
 
     ``tracked`` : absences confirmées et jours fériés connus ; ``closed_label`` : nom du jour
     férié observé ou de la fermeture de ce jour (vide : jour ordinaire) ; ``sites`` : étapes de
-    ses équipes qui occupent ce jour (jamais un jour fermé, D-271).
+    ses équipes qui occupent ce jour (jamais un jour fermé, D-271) ; ``off`` : l'entreprise
+    travaille ce jour mais lui ne travaille aucune de ses demi-journées (lot F6, D-268).
     """
     absences = sorted(absences, key=lambda absence: PERIOD_ORDER.index(absence.period))
     works = sorted(works, key=lambda work: (work.start, work.end, work.number))
@@ -179,6 +186,8 @@ def lines_for(
         return lines or [Line(CLOSED, f"{CLOSED_DAY} · {closed_label}")]
     if hours is None:
         return lines or [Line(NOTHING, NOTHING_PLANNED)]
+    if off:
+        return lines or [Line(NOT_WORKING_KIND, NOT_WORKING)]
     if hours.closed:
         return lines or [Line(CLOSED, OUT_OF_HOURS)]
     if not tracked or not all(work.precise for work in works):

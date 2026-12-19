@@ -14,6 +14,7 @@ from apps.core.models import SiteSettings, WorkingDay
 from apps.interventions import agenda, planning
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment, Intervention, Status
+from apps.staff.models import HALF_DAY_FIELDS, WorkSchedule
 from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
@@ -257,6 +258,52 @@ def test_day_states_with_hours_and_confirmed_absences(bureau, technicien, techni
         ],
     }
     assert view.workers[1].lines[0].number  # lien vers la demande
+
+
+def _works_only(person, author, valid_from, *worked):
+    """Jours de travail : seulement ces demi-journées (« monday_morning »…)."""
+    return WorkSchedule.objects.create(
+        employee=person,
+        valid_from=valid_from,
+        created_by=author,
+        **{name: name in worked for name in HALF_DAY_FIELDS},
+    )
+
+
+def test_day_follows_the_work_days_of_part_timers(bureau, direction, technicien, technicien_b):
+    """Lot F6 (US6, D-268) : « Disponible » seulement dans les demi-journées travaillées ;
+    « Ne travaille pas » un jour sans demi-journée, sauf s'il a une intervention ce jour-là."""
+    set_hours()
+    _works_only(technicien, direction, DAY - timedelta(days=7), "tuesday_morning")
+    _works_only(technicien_b, direction, DAY, "monday_morning")
+    lines = {
+        worker.marker.name: [line.text for line in worker.lines]
+        for worker in agenda.day(DAY).workers
+    }
+    assert lines == {
+        "Lou Lavabo": ["Disponible 07:30–12:00"],
+        "Tom Terrain": ["Ne travaille pas"],
+    }
+    factories.planned(bureau, [technicien], DAY, "heure", start_time=time(18), end_time=time(19))
+    lines = {
+        worker.marker.name: [line.text for line in worker.lines]
+        for worker in agenda.day(DAY).workers
+    }
+    assert lines["Tom Terrain"] == ["En intervention 18:00–19:00"]
+    # Avant le réglage de Lou : toutes ses demi-journées.
+    before = DAY - timedelta(days=7)
+    lines = {
+        worker.marker.name: [line.text for line in worker.lines]
+        for worker in agenda.day(before).workers
+    }
+    assert lines["Lou Lavabo"] == ["Disponible 07:30–12:00, 13:00–17:00"]
+    assert lines["Tom Terrain"] == ["Ne travaille pas"]
+
+
+def test_a_closed_day_stays_out_of_hours_for_a_part_timer(bureau, direction, technicien):
+    set_hours()
+    _works_only(technicien, direction, DAY - timedelta(days=30), "monday_morning")
+    assert [line.text for line in agenda.day(TODAY).workers[0].lines] == ["Hors horaires"]
 
 
 def test_day_closed(bureau, technicien):

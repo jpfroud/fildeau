@@ -286,7 +286,9 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
         expect(page).to_have_url(re.compile(rf"/chantiers/{number}/$"))
         expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
         for hidden in (f"Famille {token}", f"DEV-{token}", "45 000", "45000", "CHF"):
-            expect(page.get_by_text(hidden)).to_have_count(0)
+            # Expression régulière : casse exacte (un jeton tiré au sort comme « chfbuvwx »
+            # faisait trouver « CHF » dans le nom du chantier).
+            expect(page.get_by_text(re.compile(re.escape(hidden)))).to_have_count(0)
         assert _no_horizontal_scroll(page)
         _accessible(page)
         # Sa semaine : les cartes vertes « Étape n sur 3 » (s1-07) ; son accueil.
@@ -317,7 +319,9 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     _login(page, "bureau.demo")
     _invoice_box(page)
     box = page.locator(".ws-to-invoice")
-    box.get_by_role("link", name=re.compile(re.escape(name))).click()
+    # La ligne du chantier, dont le nom commence par le sien (lot F7 : le lien « Récapitulatif »
+    # qui la suit le nomme aussi, « Récapitulatif du chantier … »).
+    box.get_by_role("link", name=re.compile("^" + re.escape(name))).click()
     expect(page).to_have_url(re.compile(rf"/chantiers/{number}/$"))
     page.get_by_label(_label("Référence de la facture (bexio)")).fill(f"FA-{token}")
     page.get_by_role("button", name="Enregistrer la référence").click()

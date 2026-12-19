@@ -43,7 +43,9 @@ def test_the_fictitious_week_gives_22_h_30(clock, site, bureau, worker):
     """US7, scénario 1 : 8 h + 6 h 30 + 8 h ; l'urgence de jour du mardi est retirée, celle du
     mercredi soir n'en fait pas partie."""
     fictitious_week(worker, bureau)
-    assert _hours(site) == registry.WorksiteHours("22 h 30", (("Tom Terrain", "22 h 30"),))
+    assert _hours(site) == registry.WorksiteHours(
+        "22 h 30", (("Tom Terrain", "22 h 30"),), minutes=22 * 60 + 30
+    )
 
 
 def test_the_provider_is_registered_and_the_office_panel_reads_it(clock, site, bureau, worker):
@@ -68,7 +70,7 @@ def test_a_day_is_shared_between_the_sites_of_that_day(clock, site, bureau, work
     make.step(other, bureau, label="Finitions", start=MONDAY, end=MONDAY, team=[worker])
     assert _hours(site).total == "20 h"  # 4 h + 8 h + 8 h
     assert _hours(other) == registry.WorksiteHours(
-        "12 h", (("Lou Lavabo", "8 h"), ("Tom Terrain", "4 h"))
+        "12 h", (("Lou Lavabo", "8 h"), ("Tom Terrain", "4 h")), minutes=12 * 60
     )
 
 
@@ -77,7 +79,7 @@ def test_removed_steps_do_not_count(clock, site, bureau, worker):
     removed = make.step(other, bureau, start=MONDAY, end=MONDAY, team=[worker])
     worksites.remove_step(removed, actor=bureau)
     assert _hours(site).total == "24 h"
-    assert _hours(other) == registry.WorksiteHours("0 h")
+    assert _hours(other) == registry.WorksiteHours("0 h", minutes=0)
     mine = make.step(site, bureau, label="Doublon", start=MONDAY, end=MONDAY, team=[worker])
     assert _hours(site).total == "24 h"  # deux étapes du même chantier : une seule part
     worksites.remove_step(mine, actor=bureau)
@@ -101,13 +103,24 @@ def test_today_counts_the_elapsed_base_only(clock, site, worker):
     assert _hours(site, at(TUESDAY, 12, 30)).total == "12 h 30"
 
 
+def test_minutes_are_the_total_shown_d337(clock, site, worker):
+    """Lot F7 (D-337) : les minutes du registre sont le total écrit, arrondi de la même façon."""
+    for moment, text, minutes in [
+        (at(MONDAY, 7), "0 h", 0),
+        (at(MONDAY, 10), "2 h 30", 150),
+        (at(TUESDAY, 12, 30), "12 h 30", 750),
+    ]:
+        found = _hours(site, moment)
+        assert (found.total, found.minutes) == (text, minutes)
+
+
 def test_future_steps_and_sites_without_team_give_nothing(clock, bureau, worker):
     later = make.worksite(bureau, name="Plus tard")
     make.step(later, bureau, start=AFTER_WEEK.date() + timedelta(days=7), team=[worker])
-    assert _hours(later) == registry.WorksiteHours("0 h")
+    assert _hours(later) == registry.WorksiteHours("0 h", minutes=0)
     alone = make.worksite(bureau, name="Sans équipe")
     make.step(alone, bureau, start=MONDAY, end=WEDNESDAY)
-    assert _hours(alone) == registry.WorksiteHours("0 h")
+    assert _hours(alone) == registry.WorksiteHours("0 h", minutes=0)
 
 
 def test_noted_overtime_for_this_site_is_added_uncapped(clock, site, bureau, worker):

@@ -25,3 +25,8 @@ def test_one_provider_at_a_time():
 
 def test_worksite_hours_default_to_no_people():
     assert hours.WorksiteHours("22 h 30").people == ()
+
+
+def test_minutes_default_to_none_never_zero():
+    """Lot F7 (D-337, revue technique 1.4) : un relevé sans minutes ne vaut jamais 0 h."""
+    assert hours.WorksiteHours("22 h 30").minutes is None

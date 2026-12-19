@@ -1,9 +1,12 @@
 """Chantiers fictifs pour le poste local et la recette visuelle (lot F5, T040 ; research.md R9).
 
-Cinq chantiers inventés, par les services du bureau et du terrain, comme à l'écran : un en
-préparation, trois en cours (dont un avec une étape en retard) et un terminé, à facturer.
-Étapes datées autour d'aujourd'hui (jours de semaine), équipes prises dans les comptes de
-``seed_demo``, photos et plans dessinés ici (dégradés), devis et montants inventés.
+Six chantiers inventés, par les services du bureau et du terrain, comme à l'écran : un en
+préparation, trois en cours (dont un avec une étape en retard), un terminé, à facturer, et un
+facturé. Étapes datées autour d'aujourd'hui (jours de semaine), équipes prises dans les comptes
+de ``seed_demo``, photos et plans dessinés ici (dégradés), devis et montants inventés.
+Suivi financier (lot F7, T029) : travaux supplémentaires dans les trois états, dont un noté
+après la facture, deux acomptes, un budget d'heures et le coût horaire moyen (réglé par
+``direction.demo``) ; ajoutés aussi aux chantiers chargés avant ce lot.
 Refusé sur un environnement qui contient des données réelles, comme ``seed_demo``, qu'il suit.
 Relancé, il ne duplique rien.
 """
@@ -23,11 +26,12 @@ from apps.accounts.models import User
 from apps.core.guards import refuse_if_protected
 from apps.directory.models import Building, Requester
 
-from ... import files, services
-from ...models import Worksite
+from ... import extras, files, finance, services
+from ...models import ExtraWorkState, Worksite
 
 CITY = ("1000", "Exempleville")
 OBSERVATION = "Vanne d'arrêt à remplacer au 2e étage (observation fictive)."
+RATE = Decimal("68.00")
 
 
 @dataclass(frozen=True)
@@ -37,6 +41,23 @@ class DemoStep:
     end: int
     done: bool = False
     photos: int = 0
+
+
+@dataclass(frozen=True)
+class DemoExtra:
+    text: str
+    state: str = ExtraWorkState.TO_CLASSIFY
+    step: int | None = None  # rang de l'étape (1 : la première) ; aucune étape sinon
+    author: str = "technicien.demo"
+    photo: bool = False
+    after_invoice: bool = False  # noté une fois la référence de facture saisie
+
+
+@dataclass(frozen=True)
+class DemoDeposit:
+    amount: str
+    reference: str
+    day: int  # jours de semaine depuis aujourd'hui (négatif : passé)
 
 
 @dataclass(frozen=True)
@@ -52,6 +73,9 @@ class DemoSite:
     team: tuple[str, ...]
     steps: tuple[DemoStep, ...] = field(default_factory=tuple)
     invoice: str = ""
+    hours_budget: int | None = None
+    extras: tuple[DemoExtra, ...] = ()
+    deposit: DemoDeposit | None = None
 
 
 SITES = (
@@ -70,6 +94,24 @@ SITES = (
             DemoStep("Colonnes et attentes", -1, 2, photos=1),
             DemoStep("Pose des appareils et finitions", 5, 7),
         ),
+        hours_budget=120,
+        extras=(
+            DemoExtra(
+                "Vanne d'arrêt grippée remplacée dans la cave (travail fictif).",
+                ExtraWorkState.BILLABLE,
+                step=1,
+                photo=True,
+            ),
+            DemoExtra(
+                "Raccord de la machine à laver resserré, sans frais (travail fictif).",
+                ExtraWorkState.NOT_BILLABLE,
+                step=2,
+            ),
+            DemoExtra(
+                "Siphon de la cuisine changé à la demande du client (travail fictif).", step=2
+            ),
+        ),
+        deposit=DemoDeposit("10000.00", "AC-DEMO-1", -7),
     ),
     DemoSite(
         "Immeuble Les Glycines",
@@ -133,6 +175,38 @@ SITES = (
             DemoStep("Chauffe-eau : dépose", -15, -15, done=True),
             DemoStep("Chauffe-eau : pose et essais", -14, -13, done=True, photos=1),
         ),
+        extras=(
+            DemoExtra(
+                "Groupe de sécurité du chauffe-eau ajouté (travail fictif).",
+                ExtraWorkState.BILLABLE,
+                step=2,
+            ),
+        ),
+        deposit=DemoDeposit("8000.00", "AC-DEMO-2", -16),
+    ),
+    DemoSite(
+        "Appartement des Cèdres",
+        "Régie Démo SA",
+        "regie",
+        "Place des Exemples",
+        "6",
+        "DEV-DEMO-106",
+        "9600.00",
+        ("#8c6b5f", "#2e211d"),
+        ("technicien2.demo",),
+        (
+            DemoStep("Cuisine : dépose", -20, -20, done=True),
+            DemoStep("Cuisine : raccordements et essais", -19, -18, done=True, photos=1),
+        ),
+        invoice="FA-DEMO-106",
+        extras=(
+            DemoExtra(
+                "Robinet du lave-mains remplacé après la facture (travail fictif).",
+                step=2,
+                author="technicien2.demo",
+                after_invoice=True,
+            ),
+        ),
     ),
 )
 
@@ -184,8 +258,9 @@ def plan(name: str) -> SimpleUploadedFile:
 
 class Command(BaseCommand):
     help = (
-        "Cinq chantiers fictifs (en préparation, en cours, en retard, terminé à facturer), avec "
-        "étapes, photos et plans dessinés. Refusé sur un environnement qui contient des données "
+        "Six chantiers fictifs (en préparation, en cours, en retard, terminé à facturer, "
+        "facturé), avec étapes, photos et plans dessinés, travaux supplémentaires, acomptes, "
+        "budget d'heures et coût horaire. Refusé sur un environnement qui contient des données "
         "réelles."
     )
 
@@ -204,10 +279,15 @@ class Command(BaseCommand):
         today = timezone.localdate()
         made = []
         for demo in SITES:
-            if Worksite.objects.filter(name=demo.name, quote_reference=demo.quote).exists():
-                continue
+            site = Worksite.objects.filter(name=demo.name, quote_reference=demo.quote).first()
             with transaction.atomic():
-                made.append(self._site(demo, people, office, today).number)
+                if site is None:
+                    site = self._site(demo, people, office, today)
+                    made.append(site.number)
+                self._finance(site, demo, people, office, today)
+        direction = User.objects.filter(username="direction.demo", is_active=True).first()
+        if direction is not None and finance.current_rate() is None:
+            finance.set_rate(RATE, actor=direction)
         self.stdout.write(
             "Chantiers fictifs prêts : " + (", ".join(made) if made else "déjà chargés")
         )
@@ -278,3 +358,41 @@ class Command(BaseCommand):
             team_visible=False,
         )
         return site
+
+    def _finance(self, site: Worksite, demo: DemoSite, people, office, today: date) -> None:
+        """Suivi financier du lot F7, une seule fois par chantier, aussi sur un chantier chargé
+        avant ce lot : travaux supplémentaires, acompte, budget d'heures, puis la facture et le
+        travail noté après elle."""
+        if not (demo.extras or demo.deposit or demo.hours_budget or demo.invoice):
+            return
+        if site.extra_works.exists() or site.deposits.exists() or site.is_invoiced:
+            return
+        steps = list(site.steps.filter(removed_at=None))
+        for rank, extra in enumerate(demo.extras, start=1):
+            if not extra.after_invoice:
+                self._extra(site, extra, steps, people, office, demo.colors, rank)
+        if demo.deposit:
+            finance.add_deposit(
+                site,
+                actor=office,
+                amount=Decimal(demo.deposit.amount),
+                day=workday(today, demo.deposit.day),
+                reference=demo.deposit.reference,
+            )
+        if demo.hours_budget and site.hours_budget is None:
+            services.update_worksite(site, actor=office, hours_budget=demo.hours_budget)
+        if demo.invoice:
+            services.set_invoice(site, demo.invoice, actor=office, today=today)
+        for rank, extra in enumerate(demo.extras, start=1):
+            if extra.after_invoice:
+                self._extra(site, extra, steps, people, office, demo.colors, rank)
+
+    def _extra(self, site, extra: DemoExtra, steps, people, office, colors, rank: int) -> None:
+        author = people.get(extra.author, office)
+        step = steps[extra.step - 1] if extra.step and extra.step <= len(steps) else None
+        reduced = (
+            files.reduce_all([picture(f"travail-{rank}.jpg", colors, 36)]) if extra.photo else ()
+        )
+        work = extras.add(site, actor=author, text=extra.text, step=step, reduced=reduced)
+        if extra.state != ExtraWorkState.TO_CLASSIFY:
+            extras.classify(work, extra.state, actor=office)

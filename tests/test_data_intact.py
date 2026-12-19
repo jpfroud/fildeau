@@ -23,24 +23,24 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé au 19.12.2026 : abe3bb5 (PR 49, documents et recherche
-# globale, lot F8), relevée au lot F6 depuis le run 50480056904. Ses migrations les plus
-# récentes : interventions 0009 et notifications 0005 (PR 48, entretiens, lot F14), worksites
-# 0001 (PR 45, lot F5), chat 0001 (lot F10), maintenance 0001 (F14) et documents 0001 (F8) ;
-# les autres n'ont pas changé depuis la PR 42. Les heures (timesheets 0001, staff 0002,
-# interventions 0010, notifications 0006) partent de là.
+# Version en service sur le dev partagé au 19.12.2026 : 8473e5f (PR 55, correctif CodeQL, avec
+# les heures du lot F6, PR 53, et les retouches du look, PR 54), relevée au lot F7 depuis le run
+# 50507453832. Ses migrations les plus récentes : timesheets 0001, staff 0002, interventions 0010
+# et notifications 0006 (lot F6) ; les autres n'ont pas changé depuis la PR 49. Le dépôt (stock
+# 0001, notifications 0007, lot F9) et le suivi financier (worksites 0002, lot F7) partent de là.
 LAST_DEPLOYED = [
     ("accounts", "0002_two_factor"),
     ("core", "0004_auditentry_object_index"),
     ("directory", "0001_initial"),
-    ("interventions", "0009_kind_due_date"),
+    ("interventions", "0010_counted_and_outside"),
     ("intake", "0001_initial"),
-    ("staff", "0001_initial"),
-    ("notifications", "0005_maintenance"),
+    ("staff", "0002_workschedule"),
+    ("notifications", "0006_hours_kinds"),
     ("worksites", "0001_initial"),
     ("chat", "0001_initial"),
     ("maintenance", "0001_initial"),
     ("documents", "0001_initial"),
+    ("timesheets", "0001_initial"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"

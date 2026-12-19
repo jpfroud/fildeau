@@ -29,7 +29,9 @@ l'importe, les notifications ne lisent que son point d'appel (MAINTENANCE_DOORS)
 l'onglet de la rubrique « Demandes » nomme ses routes (MAINTENANCE_LINKS). Dépôt et stocks
 (lot F9, spec 017) : ``stock`` s'appuie sur interventions et worksites, sous notifications,
 sans lien avec staff, exports, intake, chat, maintenance, timesheets ni documents ; aucune app
-ne l'importe, et seuls le menu et les rubriques nomment ses routes (STOCK_LINKS). Rien d'autre.
+ne l'importe, et seuls le menu et les rubriques nomment ses routes (STOCK_LINKS). Suivi
+financier (lot F7, spec 020) : seul l'onglet « Coût horaire » de Paramètres nomme la page du
+coût horaire, qui vit dans worksites (COST_LINKS). Rien d'autre.
 """
 
 import ast
@@ -334,6 +336,11 @@ CHAT_LINKS = {
     "interventions/templates/interventions/_home_quick.html": ["chat:groups"],
 }
 
+# Liens des autres apps vers le coût horaire (lot F7, spec 020) : l'onglet « Coût horaire » de
+# la rubrique « Paramètres ». La carte « Suivi financier » de la Direction y mène depuis
+# l'app des chantiers elle-même (revue technique, constat 1.6).
+COST_LINKS = {"core/sections.py": ["hourly_cost:settings"]}
+
 # Liens des autres apps vers les entretiens (spec 014) : l'onglet « Entretiens » de la rubrique
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
@@ -427,6 +434,12 @@ def test_lower_apps_name_only_these_chat_routes():
     """Aucune app du dessous n'importe ``chat`` ; seuls ces liens nomment ses routes."""
     lower = sorted(set(FORBIDDEN) - {"chat", "notifications"})
     assert _named(lower, r"chat:\w+") == CHAT_LINKS
+
+
+def test_other_apps_name_only_these_cost_routes():
+    """Seul l'onglet de Paramètres nomme la page du coût horaire, en dehors des chantiers."""
+    others = sorted(set(FORBIDDEN) - {"worksites"})
+    assert _named(others, r"hourly_cost:\w+") == COST_LINKS
 
 
 def test_other_apps_name_only_these_maintenance_routes():

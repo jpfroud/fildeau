@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import pytest
 
-from apps.worksites import services
+from apps.worksites import extras, services
 from apps.worksites.provider import PROVIDER, deadlines
 from tests.worksites import make
 
@@ -109,6 +109,22 @@ def test_office_without_boxes_reads_one_query(bureau, django_assert_num_queries)
     make.step(make.worksite(bureau), bureau)
     with django_assert_num_queries(1):
         PROVIDER.office(make.today(), boxes=False)
+
+
+def test_extra_work_counts_are_read_only_when_the_billing_box_is_shown(
+    bureau, django_assert_num_queries
+):
+    """Lot F7 (constat 4.1) : le tableau de bord reçoit la boîte sans l'afficher, aucune
+    requête de plus ; « À facturer » la rend et lit les nombres en une requête groupée."""
+    site = make.worksite(bureau)
+    make.finish(make.step(site, bureau), bureau)
+    extras.add(site, actor=bureau, text="Vanne fictive")
+    with django_assert_num_queries(2):
+        found = PROVIDER.office(make.today())
+    lines = found.invoice_box.context["lines"]
+    with django_assert_num_queries(1):
+        rows, late = lines.rows, lines.after_invoice
+    assert (rows[0].billable, rows[0].to_classify, late) == (0, 1, [])
 
 
 def test_deadlines_ignore_done_steps_and_cancelled_worksites(bureau):

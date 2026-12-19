@@ -9,8 +9,10 @@ from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 
 from apps.core.models import AuditEntry
-from apps.worksites import services
+from apps.worksites import extras, files, services, sheets
+from apps.worksites.access import field_documents
 from apps.worksites.models import Observation, Step
+from tests import files as test_files
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -59,11 +61,11 @@ def test_removal_is_soft_and_refused_when_done_or_used(site, bureau, technicien)
         services.remove_step(done, actor=bureau)
     with_photo = make.step(site, bureau, label="Photographiée")
     make.photo(site, technicien, step_=with_photo)
-    with pytest.raises(ValidationError, match="photos ou des observations"):
+    with pytest.raises(ValidationError, match="des photos, des observations"):
         services.remove_step(with_photo, actor=bureau)
     with_note = make.step(site, bureau, label="Commentée")
     Observation.objects.create(worksite=site, step=with_note, text="Mur humide", author=bureau)
-    with pytest.raises(ValidationError, match="photos ou des observations"):
+    with pytest.raises(ValidationError, match="des photos, des observations"):
         services.remove_step(with_note, actor=bureau)
 
 
@@ -143,3 +145,31 @@ def test_two_finishes_at_once_record_one(bureau, technicien):
     assert errors == []
     assert sorted((r.done, r.already) for r in results) == [(False, True), (True, False)]
     assert _journal("worksite.step_done", step).count() == 1
+
+
+# Travaux supplémentaires (lot F7, T011) -------------------------------------------------------
+
+
+def test_a_step_with_a_current_extra_work_is_not_removed(site, bureau, technicien):
+    step = make.step(site, bureau, label="Colonnes", team=[technicien])
+    work = extras.add(site, actor=technicien, text="Raccord fictif", step=step)
+    with pytest.raises(ValidationError) as refused:
+        services.remove_step(step, actor=bureau)
+    assert refused.value.messages == [services.STEP_USED]
+    assert "travaux supplémentaires" in services.STEP_USED
+    extras.remove(work, actor=technicien)
+    assert services.remove_step(step, actor=bureau)
+
+
+def test_photos_of_a_work_count_for_its_step_and_show_with_it(site, bureau, technicien):
+    step = make.step(site, bureau, label="Colonnes", team=[technicien])
+    assert not services.step_has_photo(step)
+    reduced = files.reduce_all([test_files.image(name="vanne.png")])
+    extras.add(site, actor=technicien, text="Raccord fictif", step=step, reduced=reduced)
+    assert services.step_has_photo(step)
+    shown = sheets.sheet(site, bureau, make.today(), field_documents(bureau, site))
+    [view] = shown.steps
+    assert [photo.name for photo in view.photos] == ["vanne.jpg"]
+    assert view.has_extras
+    [work] = shown.extras
+    assert [photo.name for photo in work.photos] == ["vanne.jpg"]

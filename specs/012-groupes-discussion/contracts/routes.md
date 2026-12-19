@@ -13,7 +13,7 @@ Pages rendues par le serveur sous la CSP stricte ; `chat.js` ajoute l'envoi sans
 | POST | `/discussions/<id>/membres/` | `chat:members` | gestion, groupe actif | `action=add` (comptes actifs non membres), `action=remove` (un membre), `action=rename` (nouveau nom) ; ligne d'information et journal pour chacun ; notification `chat_added` à chaque ajouté |
 | POST | `/discussions/<id>/rejoindre/` | `chat:join` | direction, groupe actif | la Direction s'ajoute (ligne « a rejoint le groupe », journal), puis la conversation |
 | POST | `/discussions/<id>/archiver/` | `chat:archive` | direction | groupe actif → archivé (ligne d'information, journal) ; 400 s'il l'est déjà |
-| POST | `/discussions/<id>/reactiver/` | `chat:reactivate` | direction | groupe archivé → actif ; refusé (message) si un groupe actif porte déjà ce nom |
+| POST | `/discussions/<id>/reactiver/` | `chat:reactivate` | direction | groupe archivé → actif (ligne d'information, journal) ; refusé (message) si un groupe actif porte déjà ce nom ; 400 s'il est déjà actif |
 
 ## Conversation
 
@@ -31,7 +31,7 @@ Pages rendues par le serveur sous la CSP stricte ; `chat.js` ajoute l'envoi sans
 
 | Méthode | Adresse | Nom | Droit | Rôle |
 |---|---|---|---|---|
-| GET | `/discussions/fichiers/<id>/` | `chat:file` | connecté, membre du groupe du message | `FileResponse` : type reconnu à l'envoi, nom d'origine assaini, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` ; 404 si le message est retiré ou le fichier absent |
+| GET | `/discussions/fichiers/<id>/` | `chat:file` | connecté, membre du groupe du message | `FileResponse` affiché dans le navigateur (`inline`, comme les pièces jointes de la V1) : type reconnu à l'envoi, nom d'origine assaini, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` ; 404 si le message est retiré ou le fichier absent |
 | GET | `/discussions/fichiers/<id>/vignette/` | `chat:thumb` | connecté, membre du groupe du message | vignette JPEG de 480 px d'une photo (`photos.thumbnail`, cache `vignettes`) ; 404 pour un PDF |
 
 ## Ailleurs

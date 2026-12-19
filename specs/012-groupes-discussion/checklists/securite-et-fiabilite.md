@@ -11,70 +11,70 @@
 
 ## Requirement Completeness
 
-- [ ] CHK001 Chaque adresse d'un groupe est-elle nommée avec la règle d'accès qui s'y applique (membre, gestion, Direction, auteur) ? [Completeness, Spec §FR-020, contracts/routes.md]
-- [ ] CHK002 Les exigences disent-elles ce qu'une personne retirée d'un groupe garde et perd (liste, conversation ouverte, fichiers, ligne de cloche, notifications déjà reçues sur l'appareil) ? [Completeness, Spec §US1-3, §Edge Cases]
-- [ ] CHK003 Ce qui passe au journal pour chaque geste (création, renommage, membres, archivage, réactivation, retrait) et ce qui n'y passe jamais (texte, nom de fichier) est-il écrit ? [Completeness, Spec §FR-002, §FR-004, §FR-012, §FR-022]
-- [ ] CHK004 Les contrôles des fichiers sont-ils entièrement listés (types, taille, nombre, nom enregistré, nom affiché, métadonnées, HEIC) ? [Completeness, Spec §FR-008, §FR-009]
-- [ ] CHK005 Les exigences disent-elles comment un fichier est servi (à qui, type annoncé, cache, affichage ou téléchargement) ? [Gap, Spec §FR-020, contracts/routes.md §Fichiers]
-- [ ] CHK006 Le texte exact de chaque notification (cloche et appareil, pour chaque type) est-il défini ? [Completeness, Spec §FR-014, §FR-015, §FR-017, data-model.md §Notification]
-- [ ] CHK007 Les états d'un groupe et les gestes permis dans chacun (actif, archivé) sont-ils complets ? [Completeness, Spec §FR-004, data-model.md §Group]
-- [ ] CHK008 La conservation des messages, des fichiers et des lignes de cloche est-elle tranchée ou portée au client ? [Completeness, Spec §FR-005, §Questions, D-238]
-- [ ] CHK009 Le sort d'un compte désactivé est-il entièrement décrit (notifications, liste des membres, messages, réactivation) ? [Completeness, Spec §Edge Cases]
+- [x] CHK001 Chaque adresse d'un groupe est-elle nommée avec la règle d'accès qui s'y applique (membre, gestion, Direction, auteur) ? [Completeness, Spec §FR-020, contracts/routes.md]
+- [x] CHK002 Les exigences disent-elles ce qu'une personne retirée d'un groupe garde et perd (liste, conversation ouverte, fichiers, ligne de cloche, notifications déjà reçues sur l'appareil) ? [Completeness, Spec §US1-3, §Edge Cases]
+- [x] CHK003 Ce qui passe au journal pour chaque geste (création, renommage, membres, archivage, réactivation, retrait) et ce qui n'y passe jamais (texte, nom de fichier) est-il écrit ? [Completeness, Spec §FR-002, §FR-004, §FR-012, §FR-022]
+- [x] CHK004 Les contrôles des fichiers sont-ils entièrement listés (types, taille, nombre, nom enregistré, nom affiché, métadonnées, HEIC) ? [Completeness, Spec §FR-008, §FR-009]
+- [x] CHK005 Les exigences disent-elles comment un fichier est servi (à qui, type annoncé, cache, affichage ou téléchargement) ? [Gap, Spec §FR-020, contracts/routes.md §Fichiers]
+- [x] CHK006 Le texte exact de chaque notification (cloche et appareil, pour chaque type) est-il défini ? [Completeness, Spec §FR-014, §FR-015, §FR-017, data-model.md §Notification]
+- [x] CHK007 Les états d'un groupe et les gestes permis dans chacun (actif, archivé) sont-ils complets ? [Completeness, Spec §FR-004, data-model.md §Group]
+- [x] CHK008 La conservation des messages, des fichiers et des lignes de cloche est-elle tranchée ou portée au client ? [Completeness, Spec §FR-005, §Questions, D-238]
+- [x] CHK009 Le sort d'un compte désactivé est-il entièrement décrit (notifications, liste des membres, messages, réactivation) ? [Completeness, Spec §Edge Cases]
 
 ## Requirement Clarity
 
-- [ ] CHK010 « Conversation ouverte à l'écran » est-elle définie de façon mesurable (visible, utilisée depuis combien de temps, durée de la présence) ? [Clarity, Spec §FR-013, research.md R3]
-- [ ] CHK011 « Toutes les 15 s environ » et « en 20 s au plus » sont-ils compatibles et vérifiables ? [Clarity, Spec §FR-011, §SC-001]
-- [ ] CHK012 « Sans doublon, sans oubli » est-il défini pour deux envois simultanés et pour les retraits ? [Clarity, Spec §FR-011, §Edge Cases, research.md R2]
-- [ ] CHK013 « Adresse web » est-elle définie (schémas acceptés, adresses en www, ponctuation finale) ? [Clarity, Spec §FR-010, research.md R6]
-- [ ] CHK014 « Membre du bureau du groupe » (droit de gérer) est-il défini sans ambiguïté face à « membre » et à « Direction » ? [Clarity, Spec §FR-002, §FR-020]
-- [ ] CHK015 Le comptage des non-lus est-il défini sans ambiguïté (ses messages, lignes d'information, messages retirés, groupes archivés, historique d'avant l'arrivée) ? [Clarity, Spec §FR-002b, §FR-018, D-237]
-- [ ] CHK016 Le message montré à la personne est-il défini pour chaque refus (fichier, texte trop long, groupe archivé, plus membre, session terminée, réseau) ? [Clarity, Spec §US2-3, §Edge Cases, contracts/routes.md]
+- [x] CHK010 « Conversation ouverte à l'écran » est-elle définie de façon mesurable (visible, utilisée depuis combien de temps, durée de la présence) ? [Clarity, Spec §FR-013, research.md R3]
+- [x] CHK011 « Toutes les 15 s environ » et « en 20 s au plus » sont-ils compatibles et vérifiables ? [Clarity, Spec §FR-011, §SC-001]
+- [x] CHK012 « Sans doublon, sans oubli » est-il défini pour deux envois simultanés et pour les retraits ? [Clarity, Spec §FR-011, §Edge Cases, research.md R2]
+- [x] CHK013 « Adresse web » est-elle définie (schémas acceptés, adresses en www, ponctuation finale) ? [Clarity, Spec §FR-010, research.md R6]
+- [x] CHK014 « Membre du bureau du groupe » (droit de gérer) est-il défini sans ambiguïté face à « membre » et à « Direction » ? [Clarity, Spec §FR-002, §FR-020]
+- [x] CHK015 Le comptage des non-lus est-il défini sans ambiguïté (ses messages, lignes d'information, messages retirés, groupes archivés, historique d'avant l'arrivée) ? [Clarity, Spec §FR-002b, §FR-018, D-237]
+- [x] CHK016 Le message montré à la personne est-il défini pour chaque refus (fichier, texte trop long, groupe archivé, plus membre, session terminée, réseau) ? [Clarity, Spec §US2-3, §Edge Cases, contracts/routes.md]
 
 ## Requirement Consistency
 
-- [ ] CHK017 Les droits de la Direction non membre sont-ils cohérents entre la clarification, FR-002, FR-002a et FR-020 (liste, membres, s'ajouter, jamais lire) ? [Consistency, Spec §Clarifications, §FR-002a, §FR-020]
-- [ ] CHK018 Le texte des notifications est-il le même dans la spec, le modèle de données, les décisions et le modèle de menaces ? [Consistency, Spec §FR-015, §FR-017, data-model.md, D-235, TM-038]
-- [ ] CHK019 La règle « aucune suppression » est-elle cohérente avec le retrait d'un message et l'effacement de ses fichiers ? [Consistency, Spec §FR-005, §FR-012, §SC-006]
-- [ ] CHK020 Les contrôles de fichiers sont-ils ceux de la V1, sans écart non justifié (limites, types, nom) ? [Consistency, Spec §FR-008, research.md R5]
-- [ ] CHK021 Les textes des lignes d'information et des notifications sont-ils neutres (aucun accord selon la personne) et identiques d'un document à l'autre ? [Consistency, Spec §US1, data-model.md §Message]
+- [x] CHK017 Les droits de la Direction non membre sont-ils cohérents entre la clarification, FR-002, FR-002a et FR-020 (liste, membres, s'ajouter, jamais lire) ? [Consistency, Spec §Clarifications, §FR-002a, §FR-020]
+- [x] CHK018 Le texte des notifications est-il le même dans la spec, le modèle de données, les décisions et le modèle de menaces ? [Consistency, Spec §FR-015, §FR-017, data-model.md, D-235, TM-038]
+- [x] CHK019 La règle « aucune suppression » est-elle cohérente avec le retrait d'un message et l'effacement de ses fichiers ? [Consistency, Spec §FR-005, §FR-012, §SC-006]
+- [x] CHK020 Les contrôles de fichiers sont-ils ceux de la V1, sans écart non justifié (limites, types, nom) ? [Consistency, Spec §FR-008, research.md R5]
+- [x] CHK021 Les textes des lignes d'information et des notifications sont-ils neutres (aucun accord selon la personne) et identiques d'un document à l'autre ? [Consistency, Spec §US1, data-model.md §Message]
 
 ## Acceptance Criteria Quality
 
-- [ ] CHK022 SC-002 couvre-t-il chaque adresse et chaque rôle (non-membre, Direction non membre, technicien, membre retiré) de façon vérifiable ? [Measurability, Spec §SC-002, §FR-020]
-- [ ] CHK023 SC-003 fixe-t-il les conditions de mesure (lieu, données, fichiers) de « moins d'une seconde » ? [Measurability, Spec §SC-003]
-- [ ] CHK024 SC-007 dit-il comment prouver l'absence de contenu dans les textes envoyés aux appareils et au journal ? [Measurability, Spec §SC-007]
+- [x] CHK022 SC-002 couvre-t-il chaque adresse et chaque rôle (non-membre, Direction non membre, technicien, membre retiré) de façon vérifiable ? [Measurability, Spec §SC-002, §FR-020]
+- [x] CHK023 SC-003 fixe-t-il les conditions de mesure (lieu, données, fichiers) de « moins d'une seconde » ? [Measurability, Spec §SC-003]
+- [x] CHK024 SC-007 dit-il comment prouver l'absence de contenu dans les textes envoyés aux appareils et au journal ? [Measurability, Spec §SC-007]
 
 ## Scenario Coverage
 
-- [ ] CHK025 Les parcours d'erreur et de reprise de l'envoi (réseau coupé, nouvel essai, double toucher) sont-ils couverts, sans doublon ? [Coverage, Exception Flow, research.md R7]
-- [ ] CHK026 Le parcours d'une personne qui touche la notification d'un groupe dont elle n'est plus membre est-il décrit ? [Coverage, Spec §FR-015, §Edge Cases]
-- [ ] CHK027 Le parcours sans script (envoi, messages précédents, retrait) est-il décrit ? [Coverage, Gap, contracts/routes.md]
-- [ ] CHK028 Le retour arrière vers une version d'avant F10 et son effet sur les notifications sont-ils décrits ? [Coverage, Recovery, research.md R8, plan.md §Rollout]
+- [x] CHK025 Les parcours d'erreur et de reprise de l'envoi (réseau coupé, nouvel essai, double toucher) sont-ils couverts, sans doublon ? [Coverage, Exception Flow, research.md R7]
+- [x] CHK026 Le parcours d'une personne qui touche la notification d'un groupe dont elle n'est plus membre est-il décrit ? [Coverage, Spec §FR-015, §Edge Cases]
+- [x] CHK027 Le parcours sans script (envoi, messages précédents, retrait) est-il décrit ? [Coverage, Gap, contracts/routes.md]
+- [x] CHK028 Le retour arrière vers une version d'avant F10 et son effet sur les notifications sont-ils décrits ? [Coverage, Recovery, research.md R8, plan.md §Rollout]
 
 ## Edge Case Coverage
 
-- [ ] CHK029 Les cas limites du nom de groupe (espaces, majuscules, réactivation d'un groupe dont le nom a été repris) sont-ils traités ? [Edge Case, Spec §FR-001, contracts/routes.md §Groupes]
-- [ ] CHK030 Le groupe d'un seul membre, le dernier membre du bureau qui se retire et la Direction qui s'ajoute elle-même sont-ils couverts ? [Edge Case, Spec §Edge Cases, §US1-6]
-- [ ] CHK031 Le retrait d'un message pendant que d'autres ont la conversation ouverte ou sa vignette en mémoire est-il couvert ? [Edge Case, Spec §US4, §SC-006]
-- [ ] CHK032 Une page cachée longtemps (téléphone en veille) puis rouverte est-elle couverte (rattrapage, notifications déjà reçues) ? [Edge Case, Spec §Edge Cases, §FR-011]
+- [x] CHK029 Les cas limites du nom de groupe (espaces, majuscules, réactivation d'un groupe dont le nom a été repris) sont-ils traités ? [Edge Case, Spec §FR-001, contracts/routes.md §Groupes]
+- [x] CHK030 Le groupe d'un seul membre, le dernier membre du bureau qui se retire et la Direction qui s'ajoute elle-même sont-ils couverts ? [Edge Case, Spec §Edge Cases, §US1-6]
+- [x] CHK031 Le retrait d'un message pendant que d'autres ont la conversation ouverte ou sa vignette en mémoire est-il couvert ? [Edge Case, Spec §US4, §SC-006]
+- [x] CHK032 Une page cachée longtemps (téléphone en veille) puis rouverte est-elle couverte (rattrapage, notifications déjà reçues) ? [Edge Case, Spec §Edge Cases, §FR-011]
 
 ## Non-Functional Requirements
 
-- [ ] CHK033 Les exigences contre l'injection de code par le texte, le nom du groupe et le nom de fichier sont-elles écrites pour chaque endroit où ils s'affichent (conversation, liste, cloche, rafraîchissement) ? [Security, Spec §FR-010, TM-037]
-- [ ] CHK034 Le rafraîchissement et la présence sont-ils exigés sans prolonger la session ni permettre d'agir pour un autre ? [Security, Spec §FR-011, TM-039]
-- [ ] CHK035 L'accessibilité couvre-t-elle les messages qui apparaissent seuls, les pastilles et le menu du message ? [Accessibility, Gap, Spec §FR-026]
-- [ ] CHK036 La charge du rafraîchissement sur le serveur (requêtes par page, pages ouvertes) est-elle bornée par une exigence ? [Performance, plan.md §Technical Context]
+- [x] CHK033 Les exigences contre l'injection de code par le texte, le nom du groupe et le nom de fichier sont-elles écrites pour chaque endroit où ils s'affichent (conversation, liste, cloche, rafraîchissement) ? [Security, Spec §FR-010, TM-037]
+- [x] CHK034 Le rafraîchissement et la présence sont-ils exigés sans prolonger la session ni permettre d'agir pour un autre ? [Security, Spec §FR-011, TM-039]
+- [x] CHK035 L'accessibilité couvre-t-elle les messages qui apparaissent seuls, les pastilles et le menu du message ? [Accessibility, Gap, Spec §FR-026]
+- [x] CHK036 La charge du rafraîchissement sur le serveur (requêtes par page, pages ouvertes) est-elle bornée par une exigence ? [Performance, plan.md §Technical Context]
 
 ## Dependencies & Assumptions
 
-- [ ] CHK037 Les dépendances à F2 (point d'appel, cloche, appareils) et à T1 (préparation des photos) sont-elles écrites avec ce qui change chez elles ? [Dependency, Spec §FR-013, §FR-009, plan.md §Notifications]
-- [ ] CHK038 L'hypothèse d'une petite équipe de confiance (aucune limite de fréquence d'envoi) est-elle écrite ? [Assumption, Gap, Spec §Assumptions]
+- [x] CHK037 Les dépendances à F2 (point d'appel, cloche, appareils) et à T1 (préparation des photos) sont-elles écrites avec ce qui change chez elles ? [Dependency, Spec §FR-013, §FR-009, plan.md §Notifications]
+- [x] CHK038 L'hypothèse d'une petite équipe de confiance (aucune limite de fréquence d'envoi) est-elle écrite ? [Assumption, Gap, Spec §Assumptions]
 
 ## Ambiguities & Conflicts
 
-- [ ] CHK039 Le nom du groupe sur l'écran verrouillé et la conservation sont-ils portés au client comme questions ouvertes, sans contradiction avec les décisions proposées ? [Ambiguity, Spec §Questions, D-235, D-238]
-- [ ] CHK040 FR-002a (« ce lien est son seul accès ») est-il compatible avec l'accès de la Direction à la page des membres de tout groupe (FR-020) ? [Conflict, Spec §FR-002a, §FR-020]
+- [x] CHK039 Le nom du groupe sur l'écran verrouillé et la conservation sont-ils portés au client comme questions ouvertes, sans contradiction avec les décisions proposées ? [Ambiguity, Spec §Questions, D-235, D-238]
+- [x] CHK040 FR-002a (« ce lien est son seul accès ») est-il compatible avec l'accès de la Direction à la page des membres de tout groupe (FR-020) ? [Conflict, Spec §FR-002a, §FR-020]
 
 ## Notes
 
@@ -82,4 +82,4 @@
 - Leave items unchecked when they still require clarification, correction, or reviewer evaluation
 - `/speckit-implement` reads checklist checkbox state as a gate and must not modify markers
 - `checklists/requirements.md` has a separate built-in lifecycle maintained by `/speckit-specify` and `/speckit-clarify`
-- Relecture prévue après la revue technique du plan (comme la checklist « signature » de F1).
+- Relue le 19.12.2026 après la revue technique du plan (R1 à R10), comme la checklist « signature » de F1, par l'agent du lot en relecteur autonome (consigne de la session principale du 19.12.2026) : les 40 points sont satisfaits. Précisés pendant la relecture : CHK005 (fichier affiché dans le navigateur, routes), CHK007 (réactiver un groupe actif : 400), CHK009 (compte réactivé), CHK022 (membre retiré dans SC-002), CHK032 (page cachée puis rouverte), CHK033 (nom du groupe et nom de fichier affichés comme du texte partout, FR-010), CHK035 (accessibilité, FR-026, plan et tâches), CHK038 (aucune limite de fréquence d'envoi, hypothèses). Aucune lacune ouverte ; ces cases portent sur la qualité des exigences, pas sur l'implémentation.

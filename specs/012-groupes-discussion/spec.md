@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-19
 
-**Status**: Clarifiée le 19.12.2026 (cinq questions, D-230 à D-238) ; plan, tâches et analyse faits. Rédigée en autonomie sur consigne de la session principale du 19.12.2026 (choix recommandés, consignés comme décisions « proposé (agent), à valider au premier usage »).
+**Status**: Clarifiée le 19.12.2026 (cinq questions, D-230 à D-238) ; plan, tâches et analyse faits ; revue technique du plan faite (R1 à R10) et liste de contrôle « sécurité et fiabilité » relue. Rédigée en autonomie sur consigne de la session principale du 19.12.2026 (choix recommandés, consignés comme décisions « proposé (agent), à valider au premier usage »).
 
 **Input**: Lot F10 du programme (`docs/plans/backlog.md`, section « F10 — Groupes de discussion ») : remplacer les groupes de messagerie, dans l'application (D-107). Groupes et membres choisis par le Bureau ou la Direction ; messages texte, photos et documents ; notification à chaque message, coupée par groupe au choix de chacun ; nombre de non-lus au menu et sur la tuile de l'« Accès rapide » du téléphone (D-119) ; message retiré par son auteur ; groupe archivé par la Direction ; conversation ouverte rafraîchie toutes les 15 s environ. Besoin B-54 de la discovery : « Rajoute Groupe Discutions » [F220] ; « pour tout ce qui est discussion dans les groupes, j'aimerais qu'on reçoive des notifications à chaque fois » [F227] ; dans l'entretien [E], le groupe « secrétariat » sert aussi de classeur (plans, photos) et de pense-bête.
 
@@ -115,16 +115,20 @@ La Direction archive un groupe qui ne sert plus (un chantier terminé) : il rest
 ### Edge Cases
 
 - Deux membres envoient un message au même instant : les deux s'affichent chez tous, dans le même ordre, sans doublon ni oubli au rafraîchissement.
+- Le même message part deux fois (réseau faible, nouvel essai, même au même instant) : un seul message est créé, sans erreur.
+- Deux personnes créent un groupe du même nom au même instant : un seul est créé ; l'autre voit « Ce nom est déjà pris par un groupe actif ».
+- La Direction réactive un groupe dont le nom a été repris entre-temps par un groupe actif : la réactivation est refusée avec le même message ; il faut d'abord renommer le groupe actif.
+- La conversation reste ouverte et visible sur un poste sans personne devant (aucune interaction depuis 2 minutes) : les messages qui arrivent ne sont pas marqués lus, et ses membres sont notifiés.
 - Le groupe est archivé pendant qu'un membre écrit : l'envoi est refusé avec un message ; le texte saisi n'est pas perdu.
 - Un membre est retiré pendant qu'il a la conversation ouverte : le rafraîchissement suivant et tout envoi reçoivent 403 ; la page le dit.
-- Un compte désactivé : il ne reçoit plus rien ; ses messages restent, à son nom ; il reste dans la liste des membres, marqué « compte désactivé ».
+- Un compte désactivé : il ne reçoit plus rien ; ses messages restent, à son nom ; il reste dans la liste des membres, marqué « compte désactivé ». S'il est réactivé, il retrouve ses groupes ; les messages arrivés entre-temps comptent comme non lus, sans notification après coup.
 - Une notification de la cloche d'un groupe dont la personne n'est plus membre : la ligne reste, sans nom de groupe ni lien.
 - La session est terminée pendant que la conversation est ouverte : le rafraîchissement s'arrête sans afficher de page de connexion dans la conversation ; la page le dit et propose de se reconnecter.
 - Un message contenant seulement des espaces, ou ni texte ni fichier : refusé.
 - Une photo HEIC de l'iPhone : expliquée comme pour les pièces jointes de la V1 (D-038).
 - Un groupe d'un seul membre (pense-bête) : permis ; personne n'est notifié.
 - Le dernier membre du bureau se retire d'un groupe : permis ; la Direction peut toujours gérer les membres de tout groupe.
-- La conversation ouverte est cachée (autre onglet, téléphone en veille) : le rafraîchissement s'arrête et reprend aussitôt au retour.
+- La conversation ouverte est cachée (autre onglet, téléphone en veille) : le rafraîchissement s'arrête et reprend aussitôt au retour, avec tous les messages arrivés entre-temps ; tant qu'elle est cachée, la personne est notifiée comme si la conversation était fermée.
 
 ## Requirements *(mandatory)*
 
@@ -146,12 +150,12 @@ La Direction archive un groupe qui ne sert plus (un chantier terminé) : il rest
 - **FR-007**: La conversation DOIT afficher les 50 derniers messages, puis les précédents par paquets de 50 avec « Messages précédents » ; chaque message DOIT montrer son auteur (prénom et initiale, avec ses initiales en pastille), son heure, et un séparateur par jour ; ses propres messages à droite, ceux des autres à gauche.
 - **FR-008**: Un membre DOIT pouvoir envoyer un texte (2 000 caractères au plus, retours à la ligne gardés) et jusqu'à 10 fichiers par message : photos (JPEG, PNG, WEBP) et documents PDF, avec exactement les contrôles des pièces jointes de la V1 (type reconnu sur le contenu, extension cohérente, taille, nom enregistré tiré au hasard, explication des photos HEIC) ; un message sans texte ni fichier DOIT être refusé.
 - **FR-009**: Au téléphone, les photos DOIVENT être préparées avant l'envoi comme celles des interventions (réduites, sans attente inutile) ; le serveur DOIT les réenregistrer comme les photos du terrain : tournées, 2048 px au plus, en JPEG, sans position GPS ni autre métadonnée (D-038).
-- **FR-010**: Les adresses web d'un texte DOIVENT devenir des liens ; tout le reste DOIT s'afficher comme du texte (aucun code interprété).
+- **FR-010**: Les adresses web d'un texte DOIVENT devenir des liens ; tout le reste, nom du groupe et nom de fichier compris, DOIT s'afficher comme du texte (aucun code interprété), partout où il paraît : conversation, rafraîchissement, liste des groupes, « Tous les groupes », cloche.
 - **FR-011**: La conversation ouverte et visible DOIT se rafraîchir toute seule toutes les 15 s environ, et aussitôt quand la page redevient visible ; elle NE DOIT PAS se rafraîchir quand la page est cachée ; le rafraîchissement DOIT ajouter les nouveaux messages et montrer les retraits, sans doublon, sans oubli (même pour deux envois simultanés), sans toucher à la zone d'écriture, et NE DOIT jamais prolonger la session (R17 de F2).
 
 **Retirer un message (US4)**
 
-- **FR-012**: L'auteur d'un message DOIT pouvoir le retirer, après confirmation, à tout moment tant que le groupe est actif ; le message DOIT alors s'afficher « Message retiré » pour tous ; son texte et ses fichiers DOIVENT être effacés (fichiers supprimés du stockage) ; le journal note le retrait, sans le contenu. Personne d'autre, Direction comprise, NE DOIT pouvoir retirer un message ; aucun message NE DOIT pouvoir être modifié.
+- **FR-012**: L'auteur d'un message DOIT pouvoir le retirer, après confirmation, à tout moment tant que le groupe est actif ; le message DOIT alors s'afficher « Message retiré » pour tous ; son texte et ses fichiers DOIVENT être effacés (fichiers supprimés du stockage) ; ils restent seulement dans les sauvegardes du serveur, hors de l'application, jusqu'à leur rotation (12 mois au plus) ; le journal note le retrait, sans le contenu. Personne d'autre, Direction comprise, NE DOIT pouvoir retirer un message ; aucun message NE DOIT pouvoir être modifié.
 
 **Notifications et non-lus (US3)**
 
@@ -161,7 +165,7 @@ La Direction archive un groupe qui ne sert plus (un chantier terminé) : il rest
 - **FR-016**: Chaque membre DOIT pouvoir couper ou rétablir les notifications d'un groupe, pour lui seul ; les non-lus DOIVENT continuer de compter.
 - **FR-017**: Une personne ajoutée à un groupe DOIT recevoir une notification « Ajout à un groupe ».
 - **FR-018**: Le nombre de messages non lus des groupes actifs (les siens, les lignes d'information et les messages retirés exceptés) DOIT s'afficher en pastille rouge au menu « Groupes de discussion » (bureau et téléphone), sur la tuile « Groupes de discussion » de l'« Accès rapide » du téléphone et sur chaque groupe de la liste ; « 99+ » au-delà de 99.
-- **FR-019**: Ouvrir la conversation DOIT marquer lus tous ses messages, et la ligne de cloche du groupe ; un message reçu pendant que la conversation est ouverte et visible DOIT être marqué lu.
+- **FR-019**: Ouvrir la conversation DOIT marquer lus tous ses messages, et la ligne de cloche du groupe ; un message reçu pendant que la conversation est ouverte, visible et utilisée (une interaction dans les 2 dernières minutes, comme FR-013) DOIT être marqué lu ; une conversation laissée ouverte sans interaction NE DOIT rien marquer comme lu ; la ligne de cloche NE DOIT jamais être marquée lue pour un message que la page n'a pas montré.
 
 **Droits et qualité**
 
@@ -171,7 +175,7 @@ La Direction archive un groupe qui ne sert plus (un chantier terminé) : il rest
 - **FR-023**: CSP stricte : aucun script ni style en ligne ; le rafraîchissement passe par un fichier de script.
 - **FR-024**: Les migrations DOIVENT être additives et compatibles avec la version en service (D-071) ; nouvelle application `chat` ; seules les notifications reçoivent en plus leurs nouveaux types et le lien vers un groupe.
 - **FR-025**: La rubrique « Groupes de discussion » du menu (bureau et téléphone) et la tuile de l'« Accès rapide » DOIVENT ouvrir la liste des groupes au lieu de la page « Bientôt ».
-- **FR-026**: Les écrans DOIVENT suivre le style des maquettes (listes de s1-16 au bureau, écrans C2 au téléphone), en français simple, accessibles (axe sans violation, clavier), sans défilement de côté de 320 à 1440 px.
+- **FR-026**: Les écrans DOIVENT suivre le style des maquettes (listes de s1-16 au bureau, écrans C2 au téléphone), en français simple, accessibles (axe sans violation, clavier ; nouveaux messages annoncés aux lecteurs d'écran sans déplacer le focus ; pastilles lues avec leur sens, par exemple « 3 non lus » ; menu d'un message nommé et utilisable au clavier), sans défilement de côté de 320 à 1440 px.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -186,7 +190,7 @@ La Direction archive un groupe qui ne sert plus (un chantier terminé) : il rest
 ### Measurable Outcomes
 
 - **SC-001**: Un message envoyé arrive chez chaque autre membre : notification créée pour chacun (sauf notifications coupées), et visible dans leur conversation ouverte en 20 s au plus (parcours E2E à deux navigateurs).
-- **SC-002**: Un non-membre reçoit 403 sur chaque adresse du groupe, la Direction non membre comprise ; un technicien reçoit 403 sur la création et la gestion des membres (tests négatifs).
+- **SC-002**: Un non-membre reçoit 403 sur chaque adresse du groupe, la Direction non membre et un membre retiré compris ; un technicien reçoit 403 sur la création et la gestion des membres (tests négatifs).
 - **SC-003**: Avec 1 000 messages, la conversation s'ouvre en moins d'une seconde sur le serveur local, avec un nombre de lectures de la base fixe quel que soit le nombre de messages et de fichiers ; « Messages précédents » charge 50 messages en moins d'une seconde (tests).
 - **SC-004**: Depuis la conversation ouverte, envoyer un texte demande deux gestes (écrire, « Envoyer ») ; envoyer une photo du téléphone, trois au plus (parcours E2E).
 - **SC-005**: Les pastilles du menu, de la tuile et des groupes donnent le bon nombre après envoi, lecture, notifications coupées, retrait de membre et archivage (tests).
@@ -200,10 +204,11 @@ La Direction archive un groupe qui ne sert plus (un chantier terminé) : il rest
 - Les sous-traitants n'ont pas de compte avant F11 : ce lot ne les concerne pas ; un groupe par sous-traitant viendra avec F11.
 - Ni appel, ni message vocal, ni vidéo, ni accusé de lecture par personne, ni réponse citée, ni réaction, ni modification d'un message (D-107) ; la recherche dans les messages viendra avec la recherche globale (F8).
 - Les messages sont gardés tant que le groupe existe ; la durée de conservation et la suppression d'un groupe sont à fixer avec le client.
-- Une dizaine de comptes ; quelques dizaines de messages par jour ; des photos de téléphone préparées avant l'envoi.
+- Une dizaine de comptes ; quelques dizaines de messages par jour ; des photos de téléphone préparées avant l'envoi. Petite équipe de comptes connus : aucune limite de fréquence d'envoi ; seuls la taille et le nombre des fichiers sont bornés (FR-008).
 
 ## Questions pour le client
 
 - Combien de temps garder les messages et les fichiers d'un groupe (archivé ou non) ? Faut-il pouvoir supprimer un groupe ?
+- Un message retiré disparaît de l'application, mais reste dans les sauvegardes du serveur jusqu'à 12 mois : est-ce acceptable ?
 - Le nom du groupe doit-il s'afficher sur l'écran verrouillé du téléphone (aujourd'hui : « Nouveau message » seulement) ?
 - Faut-il pouvoir envoyer des vidéos ?

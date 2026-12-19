@@ -32,7 +32,11 @@
       </section>
       <div class="dash-side">
         <section class="card dash-urgent" aria-labelledby="urgentes">
-          <h2 id="urgentes" class="card-title i-alert">Interventions urgentes ({{ summary.urgentes }})</h2>
+          {# Deux lignes au plus, comme s1-13 (D-207) ; « Voir tout » réduit à son chevron dans l'en-tête quand il y en a plus : la carte garde la hauteur de deux lignes, à côté du planning (D-138). #}
+          <div class="card-head">
+            <h2 id="urgentes" class="card-title i-alert dash-title"><span class="dash-title-words">Interventions urgentes</span>&nbsp;({{ summary.urgentes }})</h2>
+            {% if summary.urgentes > urgent|length %}<a class="see-all dash-see-all" href="{% url 'interventions:list' %}"><span class="visually-hidden">Voir tout : les demandes, urgentes d'abord</span></a>{% endif %}
+          </div>
           {# Rang de chaque ligne : la description en bref et la rue, le rendez-vous ; le numéro pour les lecteurs d'écran. La pastille dit « Urgent », ou l'état de l'urgence envoyée en bref (en entier pour les lecteurs d'écran et dans l'infobulle). #}
           {% if urgent %}
             <ul class="dash-rows">
@@ -45,7 +49,6 @@
                 </li>
               {% endfor %}
             </ul>
-            {% if summary.urgentes > urgent|length %}<p class="dash-more"><a class="see-all" href="{% url 'interventions:list' %}">Voir tout<span class="visually-hidden"> : les demandes, urgentes d'abord</span></a></p>{% endif %}
           {% else %}
             <p class="hint">Aucune intervention urgente à traiter.</p>
           {% endif %}
@@ -53,7 +56,7 @@
         {% if sites.deadlines_box %}{% include sites.deadlines_box.template with box=sites.deadlines_box %}{% else %}
         <section class="card dash-soon" aria-labelledby="echeances">
           <div class="card-head">
-            <h2 id="echeances" class="card-title i-calendar">Échéances chantiers</h2>
+            <h2 id="echeances" class="card-title i-calendar dash-title"><span class="dash-title-words">Échéances chantiers</span></h2>
             <span class="soon-tag">Bientôt</span>
           </div>
           <p class="dash-empty">Les échéances des chantiers s'afficheront ici avec la gestion des chantiers.</p>
@@ -63,7 +66,7 @@
       <div class="dash-bottom">
         <section class="card dash-today" aria-labelledby="du-jour">
           <div class="card-head">
-            <h2 id="du-jour" class="card-title i-wrench">Interventions du jour</h2>
+            <h2 id="du-jour" class="card-title i-wrench dash-title"><span class="dash-title-words">Interventions du jour</span></h2>
             <a class="see-all" href="{% url 'planning:day' %}">Voir tout<span class="visually-hidden"> : le planning du jour</span></a>
           </div>
           {% if today_lines %}
@@ -87,7 +90,7 @@
         {% if sites.running_box %}{% include sites.running_box.template with box=sites.running_box %}{% else %}
         <section class="card dash-soon" aria-labelledby="chantiers-en-cours">
           <div class="card-head">
-            <h2 id="chantiers-en-cours" class="card-title i-helmet">Chantiers en cours</h2>
+            <h2 id="chantiers-en-cours" class="card-title i-helmet dash-title"><span class="dash-title-words">Chantiers en cours</span></h2>
             <span class="soon-tag">Bientôt</span>
           </div>
           <p class="dash-empty">Les chantiers en cours et leur avancement s'afficheront ici avec la gestion des chantiers.</p>
@@ -96,7 +99,7 @@
         {% if library.recent_box %}{% include library.recent_box.template with box=library.recent_box %}{% else %}
         <section class="card dash-soon" aria-labelledby="documents-recents">
           <div class="card-head">
-            <h2 id="documents-recents" class="card-title i-file">Documents récents</h2>
+            <h2 id="documents-recents" class="card-title i-file dash-title"><span class="dash-title-words">Documents récents</span></h2>
             <span class="soon-tag">Bientôt</span>
           </div>
           <p class="dash-empty">Les derniers documents ajoutés s'afficheront ici avec la rubrique Documents.</p>

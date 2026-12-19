@@ -639,8 +639,9 @@ def summary(*, today: date | None = None, interventions=None) -> dict[str, int]:
 
 # Tableau de bord du bureau (M4, D-131) ------------------------------------------------------
 
-# Lignes des cartes du tableau de bord ; « Voir tout » mène à la liste complète.
-URGENT_ROWS = 4
+# Lignes des cartes du tableau de bord ; « Voir tout » mène à la liste complète. Deux urgentes,
+# comme s1-13 : à côté du planning, la colonne de droite tient sur 1280 × 720 (D-207, D-138).
+URGENT_ROWS = 2
 URGENT_SCAN = 200
 TODAY_ROWS = 5
 

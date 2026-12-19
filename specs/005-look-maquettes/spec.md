@@ -226,6 +226,28 @@ Relecture des planches de F2 par la session principale : le tableau de bord, la 
 | Notifications au téléphone et au bureau | Rien de net | — |
 | Profil à 320 px : lignes hors de la carte | Corrigé (D-206) | Signalé par T2 |
 
+## Partie E : tableau de bord sur un écran et cases à cocher (après F5 et F8, 19.12.2026)
+
+Signalé à la convergence de F8 et repris par la session principale : avec les blocs des chantiers (F5) et des documents (F8), le tableau de bord du bureau défilait sur 1280 × 720 ; au téléphone, le formulaire de document d'un chantier gardait des cases à cocher de 24 px. Même méthode et mêmes formats que les parties C, C2 et D. Planches hors Git : `.local/recette-look/planches-e/`.
+
+**Tableau de bord du bureau** (s1-13, 1280 × 720)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| La page défilait (886 px de haut pour 720) | Corrigé (D-207) : tout tient sur 720 px, chaque bloc rempli à son nombre de lignes le plus grand ; le planning défile dans sa carte | D-138 |
+| Quatre urgentes au plus, « Voir tout » sous la liste | Deux, comme la maquette, « Voir tout » en chevron dans l'en-tête (D-207) | — |
+| Cinq échéances en rangées de 36 px | Trois en rangées de 27 px, comme la maquette (D-207) | — |
+| Chantiers en cours en rangées de 64 px | Rangées de 46 px, photo de 64 px de large, comme la maquette (D-207) | — |
+| Chevrons « Voir tout » de la colonne de droite | 24 px de haut au lieu de 44 | Cible minimale des écrans d'ordinateur (WCAG 2.5.8) ; cette colonne n'existe qu'au-dessus de 1024 px, jamais au téléphone |
+| Titres des cartes (« Interventions urgentes (N) », « Chantiers en cours (N) », etc.) | Sur une ligne ; avec une police plus large que celle de la maquette, leurs mots se coupent (…), jamais le nombre | Le nombre reste lisible, même à trois chiffres, à côté du chevron ; la carte garde sa hauteur |
+| En-tête du planning sur deux lignes avec la police de la CI (DejaVu Sans, plus large), page de 758 px | La carte du planning garde sa hauteur, tirée de celle de l'écran : l'en-tête se prend sur le tableau, qui défile (D-207) | D-138 ; avec les polices du kit, rien ne change (mesures identiques au pixel près) |
+
+**Formulaire de document d'un chantier au téléphone** (FR-025)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Cases « Contient des prix » et « Visible par l'équipe » de 24 px | Corrigé (D-208) : rangées de 44 px que tout le libellé coche, comme le formulaire de la rubrique « Documents » | — |
+
 ## Suites
 
 - Lots des fonctionnalités (programme, D-090 et suivantes) : chantiers (barres vertes, carte « Chantiers en cours », onglet et tuile du téléphone), documents récents, échéances, cloche des notifications, signature du client au rapport (F1), objet court dans les barres du planning du bureau (au téléphone : fait, D-146), vignettes des images jointes par le bureau (les photos du terrain en ont, D-147).

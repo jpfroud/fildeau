@@ -870,6 +870,27 @@ Suppressed findings: none.
 - Plan : journal `account.2fa_reset` (événement de `two_factor.reset`, comme le contrat et le code) ; accueil lu par `planning.site_lists` ; bloc « Sous-traitants » de la fiche d'une entreprise par un registre du Répertoire (frontières des couches) ; lignes du sous-traitant du tableau des politiques dans `tests/subcontractors/test_policies.py` ; fichiers de tests nouveaux pour T2, T8 et T12 (contrat de non-régression, T4) ; liste des tests.
 - Tâches : POST forgé (rôle, « intervient sur le terrain », droits d'administration) sans effet à l'ajout et à la modification (TM-074, T018) ; « Mettre fin à l'accès » rend caducs les appareils reconnus (FR-010, T022, T023) ; envoi arrivé après 0 h refusé sans rien enregistrer (TM-072, T013) ; membres employés gérés à la main laissés par la réconciliation (FR-027, T039) ; liens et formulaires de toutes ses pages vers des routes ouvertes (T050) ; accueil complet et grand écran (T046) ; entreprise du moment sur ses photos (T033) ; bloc de la fiche d'une entreprise (T024, T025).
 
+## Mesures, convergence et planches (T059, T062, 19.12.2026)
+
+- **SC-004** (le bureau crée un sous-traitant et le met sur une étape en moins de deux minutes) :
+  16 gestes (7 champs saisis et une entreprise choisie, puis une étape avec 3 champs et la case
+  de son nom, 4 boutons) ; parcours joué par le navigateur sur l'instance fictive du kit (port
+  8803) en 0,6 s, donc le temps est celui de la saisie : une minute environ à la main, sous les
+  deux minutes.
+- **SC-005** (au téléphone, ouvrir un de ses chantiers et y ajouter une photo en moins d'une
+  minute) : 9 gestes depuis la page de connexion (identifiant, mot de passe, code, carte du
+  chantier, « Ajouter des photos », étape, photo, envoi) ; parcours joué en 1,3 s ; à la main,
+  la connexion et le choix de la photo dominent, environ 40 s.
+- **Convergence** (`/speckit-converge`) : les 30 exigences et les 8 critères ont leurs tests ou
+  leurs relevés ; deux écarts trouvés et corrigés avec leur test (T065, T066 de `tasks.md`) :
+  ligne vide d'un sous-traitant à la semaine quand son étape n'occupe que des jours cachés ; nom
+  ou entreprise sans coupure possible qui débordait à 320 px dans l'équipe d'une étape, aux
+  plannings de la semaine et du jour et dans la légende du mois (trouvé par l'E2E du pire cas des
+  chantiers, lancé après celui du lot dans la même base, comme en CI).
+- **Planches** (T059, SC-007) : six planches côte à côte, vues par l'agent puis envoyées à JP ;
+  écarts justifiés dans `tasks.md` (T059) ; fiche d'une entreprise en cartes et rangées de s1-16,
+  barre de la liste sur une ligne comme s1-16.
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

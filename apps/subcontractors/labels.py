@@ -6,7 +6,10 @@ de chantiers. Les états « délai dépassé » ou « pas encore demandée » de
 n'ont pas de sens pour lui : il l'active dès sa première connexion (D-301).
 """
 
+from dataclasses import dataclass
 from datetime import date
+
+from apps.accounts.models import User
 
 
 def access(person, today: date) -> tuple[str, str]:
@@ -35,3 +38,28 @@ def company(person) -> str:
     """« Sanitaire Exemple SA · Sanitaire » ; le nom seul sans métier."""
     firm = person.company
     return f"{firm.name} · {firm.trade}" if firm.trade else firm.name
+
+
+@dataclass(frozen=True)
+class Row:
+    """Rangée de la liste et du bloc de la fiche d'une entreprise : les textes de ce module
+    (jamais la couleur seule)."""
+
+    person: User
+    access: str
+    tone: str
+    company: str
+    two_factor: str
+    worksites: str
+
+
+def row(person, counts: dict, today) -> Row:
+    access_text, tone = access(person, today)
+    return Row(
+        person,
+        access_text,
+        tone,
+        company(person),
+        two_factor(person),
+        worksites(counts.get(person.pk, 0)),
+    )

@@ -79,6 +79,21 @@ def test_a_week_without_his_step_has_no_line_for_him(bureau, subcontractor, site
         assert not any(row.worker.is_subcontractor for row in planning.office_week(other).rows)
 
 
+def test_a_step_on_hidden_days_only_gives_him_no_line(bureau, subcontractor, site, monday):
+    """Étape du samedi au dimanche : aucun jour montré de la semaine (D-271), donc pas de ligne
+    vide à son nom (convergence du lot F11)."""
+    saturday = monday + timedelta(days=5)
+    make.step(
+        site,
+        bureau,
+        label="Week-end",
+        start=saturday,
+        end=saturday + timedelta(1),
+        team=[subcontractor],
+    )
+    assert not any(row.worker.is_subcontractor for row in planning.office_week(monday).rows)
+
+
 def test_employee_lines_are_unchanged_and_reads_grow_by_one_at_most(
     bureau, subcontractor, noa, site, monday
 ):

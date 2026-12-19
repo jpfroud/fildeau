@@ -1,0 +1,9 @@
+{# Rangée d'un sous-traitant (lot F11, FR-007), au style des rangées de s1-16 : sur la liste et dans le bloc de la fiche d'une entreprise. #}
+<li>
+  <a class="person person--sub{% if row.tone == 'off' %} person--off{% endif %}" href="{% url 'subcontractors:detail' row.person.pk %}">
+    {% include "staff/_avatar.html" with person=row.person url="" %}
+    <span class="person-name"><span class="person-title">{{ row.person.display_name }}</span><span class="person-role">{{ row.company }}</span></span>
+    <span class="sub-meta"><span>{{ row.worksites }}</span><span>{{ row.two_factor }}</span></span>
+    <span class="status status--{{ row.tone }}">{{ row.access }}</span>
+  </a>
+</li>

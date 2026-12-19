@@ -5,7 +5,6 @@ Les pages du bureau ne trouvent que des comptes sous-traitants : l'identifiant d
 répond 404, comme un compte absent (FR-003, D-300).
 """
 
-from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -67,30 +66,6 @@ def _subcontractor(pk) -> User:
     return get_object_or_404(people, pk=pk)
 
 
-@dataclass(frozen=True)
-class Row:
-    """Rangée de la liste : les textes de ``labels`` (jamais la couleur seule)."""
-
-    person: User
-    access: str
-    tone: str
-    company: str
-    two_factor: str
-    worksites: str
-
-
-def _row(person, counts: dict, today) -> Row:
-    access, tone = labels.access(person, today)
-    return Row(
-        person,
-        access,
-        tone,
-        labels.company(person),
-        labels.two_factor(person),
-        labels.worksites(counts.get(person.pk, 0)),
-    )
-
-
 @access_policy("office")
 @require_http_methods(["GET"])
 def subcontractor_list(request):
@@ -122,7 +97,7 @@ def subcontractor_list(request):
         request,
         "subcontractors/list.html",
         {
-            "rows": [_row(person, counts, today) for person in page.object_list],
+            "rows": [labels.row(person, counts, today) for person in page.object_list],
             "page": page,
             "page_query": urlencode(keep),
             "filters": FILTERS,

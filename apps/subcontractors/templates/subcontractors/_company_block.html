@@ -1,14 +1,12 @@
-{# Bloc « Sous-traitants » de la fiche d'une entreprise (lot F11, FR-006) : nom vers sa fiche, fin d'accès en mots et en couleur ; ajout avec l'entreprise préchoisie. #}
+{# Bloc « Sous-traitants » de la fiche d'une entreprise (lot F11, FR-006) : les rangées de la liste (s1-16), chacune vers sa fiche ; ajout avec l'entreprise préchoisie. #}
 <section class="sub-company" aria-labelledby="company-subcontractors">
   <h2 id="company-subcontractors">Sous-traitants</h2>
   {% if rows %}
-    <ul class="plain-list">
-      {% for person, access, tone in rows %}
-        <li><a href="{% url 'subcontractors:detail' person.pk %}">{{ person.display_name }}</a> <span class="status status--{{ tone }}">{{ access }}</span></li>
-      {% endfor %}
+    <ul class="staff-list">
+      {% for row in rows %}{% include "subcontractors/_row.html" %}{% endfor %}
     </ul>
   {% else %}
     <p class="hint">Aucun sous-traitant pour l'instant.</p>
   {% endif %}
-  <p><a class="button secondary i-plus" href="{% url 'subcontractors:create' %}?entreprise={{ company.pk }}">Ajouter un sous-traitant</a></p>
+  <div class="actions"><a class="button secondary i-plus" href="{% url 'subcontractors:create' %}?entreprise={{ company.pk }}">Ajouter un sous-traitant</a></div>
 </section>

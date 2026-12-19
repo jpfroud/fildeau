@@ -163,15 +163,16 @@ def _code(page: Page, totp: pyotp.TOTP) -> None:
     page.get_by_role("button", name="Valider").click()
 
 
-def _week_with(page: Page, name: str) -> None:
+def _week_with(page: Page, name: str) -> int:
     """La première semaine du bureau où sa ligne porte la barre de son étape : une étape qui
-    commence un samedi n'occupe aucun jour montré de cette semaine-là (D-271)."""
+    commence un samedi n'occupe aucun jour montré de cette semaine-là (D-271). Rend son rang
+    (0 : la semaine en cours)."""
     monday = _today() - timedelta(days=_today().weekday())
     for week in range(WEEKS_SEARCHED):
         page.goto(f"{BASE_URL}/planning/?semaine={(monday + timedelta(weeks=week)).isoformat()}")
         row = page.locator("table.planning tr").filter(has_text=name)
         if row.count() and row.locator(".ws-bar").count():
-            return
+            return week
     pytest.fail("Aucune ligne du sous-traitant à la semaine du planning.")
 
 
@@ -210,7 +211,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     _accessible(office)
 
     # T057 : sa ligne à la semaine, après les employés, avec son entreprise ; tableau de bord.
-    _week_with(office, f"{first} {last}")
+    this_week = _week_with(office, f"{first} {last}") == 0
     names = office.locator("table.planning th[scope=row]").all_inner_texts()
     mine_row = next(i for i, text in enumerate(names) if f"{first} {last}" in text)
     assert any(TECHNICIAN in text for text in names[:mine_row]), names
@@ -219,7 +220,10 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     expect(row.locator(".ws-bar").first).to_be_visible()
     _accessible(office)
     office.goto(f"{BASE_URL}/")
-    expect(office.locator(".home-desk").get_by_text(f"{first} {last}").first).to_be_attached()
+    if this_week:
+        # Tableau de bord : la semaine en cours ; une étape qui n'y occupe aucun jour montré
+        # (commencée un samedi) n'y donne aucune ligne (T065).
+        expect(office.locator(".home-desk").get_by_text(f"{first} {last}").first).to_be_attached()
     size = office.evaluate(
         "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
     )

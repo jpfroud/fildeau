@@ -467,6 +467,9 @@ def office_week(
     for row in week.rows:
         mine = spans.get(row.worker.pk, ())
         row.bars = _bars(row.cells, week.shown, lane_px, mine, occupied)
+    # Sous-traitant (lot F11, R8) : une ligne seulement si une de ses étapes occupe un jour
+    # montré ; une étape sur des jours cachés seulement (samedi, jour férié) n'en donne aucune.
+    week.rows = [row for row in week.rows if row.bars or row.worker.pk in workers]
     return week
 
 

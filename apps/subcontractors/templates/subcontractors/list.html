@@ -6,7 +6,7 @@
   <h1 class="page-title i-helmet">Sous-traitants</h1>
   {# Onglet « Sous-traitants » de la rubrique « Chantiers » (FR-007, D-304), au style des listes de s1-16 comme la liste des chantiers : onglets de la rubrique, puis filtres en pastilles, recherche et « Ajouter un sous-traitant » ; une rangée par personne (initiales, nom, entreprise et métier, chantiers et double authentification, fin d'accès en mots, chevron). #}
   <div class="list-bar">{% section_tabs %}</div>
-  <div class="list-bar ws-list-bar">
+  <div class="list-bar ws-list-bar sub-list-bar">
     <nav class="tabs ws-filters" aria-label="Filtrer les sous-traitants">
       {% for name, label in filters %}
         <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }}</a>
@@ -22,16 +22,7 @@
   </div>
   {% if rows %}
     <ul class="staff-list">
-      {% for row in rows %}
-        <li>
-          <a class="person person--sub{% if row.tone == 'off' %} person--off{% endif %}" href="{% url 'subcontractors:detail' row.person.pk %}">
-            {% include "staff/_avatar.html" with person=row.person url="" %}
-            <span class="person-name"><span class="person-title">{{ row.person.display_name }}</span><span class="person-role">{{ row.company }}</span></span>
-            <span class="sub-meta"><span>{{ row.worksites }}</span><span>{{ row.two_factor }}</span></span>
-            <span class="status status--{{ row.tone }}">{{ row.access }}</span>
-          </a>
-        </li>
-      {% endfor %}
+      {% for row in rows %}{% include "subcontractors/_row.html" %}{% endfor %}
     </ul>
     {% include "interventions/billing/_pages.html" with query=page_query %}
   {% elif query %}

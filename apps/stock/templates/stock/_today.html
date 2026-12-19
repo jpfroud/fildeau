@@ -8,7 +8,12 @@
         <li class="take-done">
           <span class="take-what">{{ item.quantity|qty }} {{ movement.unit }} {{ movement.article.name }}</span>
           <span class="take-for">{% if movement.intervention_id %}Intervention {{ movement.intervention.number }}{% elif movement.worksite_id %}Chantier {{ movement.worksite.name }}{% else %}Rien de précis{% endif %} · {{ movement.created_at|time:"H:i" }}</span>
-          {% if not item.can_cancel %}<span class="take-note">{{ item.refusal }}</span>{% endif %}
+          {% if item.can_cancel %}
+            <form method="post" action="{% url 'stock:take_cancel' movement.pk %}" class="take-cancel" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">
+              {% csrf_token %}
+              <button type="submit" class="secondary" aria-label="Annuler la prise de {{ item.quantity|qty }} {{ movement.unit }} {{ movement.article.name }}">Annuler</button>
+            </form>
+          {% else %}<span class="take-note">{{ item.refusal }}</span>{% endif %}
         </li>
       {% endwith %}{% endfor %}
     </ul>

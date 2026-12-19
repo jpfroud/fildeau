@@ -1,10 +1,10 @@
 """Droits du dépôt (spec 017 ; FR-008, FR-026, FR-027, SC-006, TM-065), contrôlés par le serveur.
 
-Terrain (US1) : « J'ai pris au dépôt » pour qui va sur le terrain (technicien, personne du bureau
-qui va sur le terrain) ; 403 pour un compte du bureau seul et pour la Direction ; la connexion
-pour un visiteur, à chaque adresse et chaque méthode, fragment compris ; rien de changé. Aucune
-page du terrain ne montre de prix, de montant ni de facturation (sans tenir compte des
-majuscules).
+Terrain (US1, US5) : « J'ai pris au dépôt » et « Annuler » pour qui va sur le terrain
+(technicien, personne du bureau qui va sur le terrain) ; 403 pour un compte du bureau seul et
+pour la Direction ; la connexion pour un visiteur, à chaque adresse et chaque méthode, fragment
+compris ; rien de changé. Aucune page du terrain ne montre de prix, de montant ni de
+facturation (sans tenir compte des majuscules).
 """
 
 import uuid
@@ -88,6 +88,43 @@ def test_no_field_page_shows_a_price(request, login_client, item, job, site, who
         pages.assert_absent(html, PRICE_WORDS, (data, headers), ignore_case=True)
     refused = client.post(TAKE, _data(item) | {"quantity": "0"}).content.decode()
     pages.assert_absent(refused, PRICE_WORDS, "refus", ignore_case=True)
+
+
+# Annulation (US5) ---------------------------------------------------------------------------
+
+
+def _cancel_url(actor, item):
+    movement = services.take(
+        actor=actor, article=item, quantity="1", unit="pce", token=uuid.uuid4()
+    ).movement
+    return reverse("stock:take_cancel", args=[movement.pk]), movement
+
+
+@pytest.mark.parametrize("who", ["bureau", "direction"])
+def test_an_office_only_account_cannot_cancel(request, login_client, technicien, item, who):
+    url, movement = _cancel_url(technicien, item)
+    assert login_client(request.getfixturevalue(who)).post(url).status_code == 403
+    assert not Movement.objects.filter(cancels=movement).exists()
+
+
+def test_a_visitor_cannot_cancel(client, technicien, item):
+    url, movement = _cancel_url(technicien, item)
+    response = client.post(url)
+    assert response.status_code == 302
+    assert response["Location"].startswith(reverse(settings.LOGIN_URL))
+    assert not Movement.objects.filter(cancels=movement).exists()
+
+
+def test_cancel_answers_post_only(field, technicien, item):
+    url, movement = _cancel_url(technicien, item)
+    assert field.get(url).status_code == 405
+    assert not Movement.objects.filter(cancels=movement).exists()
+
+
+def test_the_take_of_someone_else_is_not_found(login_client, technicien, office_field, item):
+    url, movement = _cancel_url(technicien, item)
+    assert login_client(office_field).post(url).status_code == 404
+    assert not Movement.objects.filter(cancels=movement).exists()
 
 
 # Bureau (US2) -------------------------------------------------------------------------------

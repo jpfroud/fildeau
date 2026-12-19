@@ -20,9 +20,10 @@ from apps.core.policies import access_policy
 from apps.worksites.models import Worksite
 
 from . import display, forms, queries, services
-from .models import UNITS, Article, Family
+from .models import UNITS, Article, Family, StockSettings
 
 office = access_policy("office")
+direction = access_policy("direction")
 
 SEARCH_LENGTH = 100
 
@@ -391,3 +392,24 @@ def movements(request):
         **_page_urls("stock:movements", page, type=key or None, chantier=chosen),
     }
     return render(request, "stock/movements.html", context)
+
+
+# Réglage de la Direction (US3) ----------------------------------------------------------------
+
+
+@direction
+@require_http_methods(["GET", "POST"])
+def stock_settings(request):
+    """Paramètres › Dépôt (FR-023, D-293) : « Prévenir la Direction à chaque prise »."""
+    current = StockSettings.load()
+    data = request.POST if request.method == "POST" else None
+    form = forms.SettingsForm(data, initial={"notify_each_take": current.notify_each_take})
+    if form.is_bound and form.is_valid():
+        changed = services.update_settings(
+            actor=request.user, notify_each_take=form.cleaned_data["notify_each_take"]
+        )
+        messages.success(
+            request, "Réglage enregistré." if changed else "Aucun changement à enregistrer."
+        )
+        return redirect("stock:settings")
+    return render(request, "stock/settings.html", {"form": form, "setting": current})

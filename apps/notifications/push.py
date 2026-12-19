@@ -31,7 +31,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import webpush
-from .models import KINDS, Device, Kind, Notification, kind_info
+from .models import GROUPED, KINDS, Device, Notification, kind_info
 
 logger = logging.getLogger(__name__)
 
@@ -88,14 +88,15 @@ def _payload(body: str, url: str, tag: str) -> bytes:
 
 
 def payload_for(notification: Notification) -> bytes:
-    """Étiquette ``fildeau-<id>`` ; pour la ligne d'un groupe, ``fildeau-<id>-<nombre>`` : chaque
-    message alerte, même quand la ligne de la cloche est reprise (spec 012, research.md R4)."""
+    """Étiquette ``fildeau-<id>`` ; pour une ligne regroupée (messages d'un groupe, prises au
+    dépôt : ``GROUPED``), ``fildeau-<id>-<nombre>`` : chaque élément alerte, même quand la ligne
+    de la cloche est reprise (spec 012, research.md R4 ; spec 017, revue R5)."""
     if notification.intervention_id:
         number = notification.intervention.number
     else:
         number = notification.worksite.number if notification.worksite_id else ""
     tag = f"fildeau-{notification.pk}"
-    if notification.kind == Kind.CHAT_MESSAGE:
+    if notification.kind in GROUPED:
         tag = f"{tag}-{notification.count}"
     return _payload(
         push_text(notification.kind, number),

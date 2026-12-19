@@ -216,3 +216,20 @@ class CountForm(_MovementForm):
 
     def clean_quantity(self) -> Decimal:
         return parse_quantity(self.cleaned_data["quantity"], allow_zero=True)
+
+
+# Réglage de la Direction (US3) ----------------------------------------------------------------
+
+
+class SettingsForm(forms.Form):
+    """Paramètres › Dépôt (FR-023, D-293)."""
+
+    notify_each_take = forms.BooleanField(
+        label="Prévenir la Direction à chaque prise",
+        required=False,
+        help_text=(
+            "Chaque prise envoie une notification à la Direction ; tant qu'elle n'est pas lue, "
+            "les prises suivantes s'ajoutent à la même ligne. Les alertes « À racheter » et "
+            "« Stock négatif » partent toujours."
+        ),
+    )

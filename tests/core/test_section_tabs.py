@@ -49,6 +49,15 @@ def test_settings_have_their_two_tabs(login_client, direction):
     assert f'href="{reverse("site_settings")}">Entreprise</a>' in tabs
 
 
+def test_the_depot_settings_tab_comes_after_notifications(login_client, direction):
+    """Lot F9 (spec 017, D-293) : « Dépôt » après « Notifications », ouvert sur sa page."""
+    tabs = _tabs(login_client(direction).get(reverse("stock:settings")).content.decode())
+    assert f'href="{reverse("stock:settings")}" aria-current="page">Dépôt</a>' in tabs
+    assert tabs.index(f'href="{reverse("notifications:settings")}"') < tabs.index(
+        f'href="{reverse("stock:settings")}"'
+    )
+
+
 def test_a_technician_never_gets_office_tabs(rf, technicien):
     request = rf.get(reverse("billing:to_invoice"))
     request.user = technicien

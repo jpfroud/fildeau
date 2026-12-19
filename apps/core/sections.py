@@ -74,6 +74,7 @@ TABS = {
         Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
         Tab("intake:mailbox", "Bons régie"),
         Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
+        Tab("stock:settings", "Dépôt"),  # F9 (D-293) : notifications de prise
     ),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
@@ -120,6 +121,8 @@ EXACT = {
     "notifications:settings": "settings",
     "notifications:dispatch": "interventions",
     "notifications:card": "home",
+    # Lot F9 (spec 017) : le réglage du dépôt est dans Paramètres.
+    "stock:settings": "settings",
 }
 PREFIXES = (
     ("phrases:", "settings"),

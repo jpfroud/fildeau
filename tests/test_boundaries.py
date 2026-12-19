@@ -281,7 +281,7 @@ CHAT_LINKS = {
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
 # Lot F9 (spec 017) : le menu, les rubriques et l'accès rapide du téléphone (US6).
-STOCK_LINKS: dict = {}
+STOCK_LINKS: dict = {"core/sections.py": ["stock:settings"]}
 
 
 def _imports(path: Path):
@@ -423,12 +423,11 @@ def test_notifications_read_the_maintenance_only_through_its_door():
 
 
 def test_notifications_read_the_stock_only_through_its_door():
-    """Les notifications ne lisent du dépôt que leur point d'appel (spec 017, research.md R6).
-
-    Le lot F9 ajoute ``notifications/stock.py`` en US3 (T025) ; ce test exigera alors qu'il soit
-    bien inscrit par cette porte (pas de passage à vide)."""
+    """Les notifications ne lisent du dépôt que leur point d'appel (spec 017, research.md R6)."""
     found = _read_by_notifications("apps.stock")
     assert {name for _, name in found} <= set(STOCK_DOORS), found
+    # Le test ne passe pas à vide : les auditeurs du dépôt sont bien inscrits par cette porte.
+    assert ("notifications/stock.py", "apps.stock.notify") in found
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

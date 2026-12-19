@@ -52,6 +52,10 @@ class Kind(models.TextChoices):
     # Entretiens périodiques (spec 014, D-254) : une ligne par passage de la tâche, pour le bureau.
     MAINTENANCE_DUE = "maintenance_due", "Entretien à planifier"
     MAINTENANCE_FAILED = "maintenance_failed", "Entretien non créé"
+    # Dépôt (spec 017, D-293) : prises regroupées en une ligne non lue par personne, alertes de
+    # seuil par article, pour la Direction.
+    STOCK_TAKEN = "stock_taken", "Prise au dépôt"
+    STOCK_LOW = "stock_low", "Stock à racheter"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -65,6 +69,8 @@ TO_ORDERS = "orders"  # « Bons reçus », pour le bureau
 TO_WORKSITE = "worksite"  # fiche du chantier, si la personne le voit encore (lot F5)
 TO_TO_PLAN = "to_plan"  # la demande d'entretien, sinon « À planifier », pour le bureau
 TO_MAINTENANCE = "maintenance"  # liste des entretiens, pour le bureau
+TO_STOCK_MOVEMENTS = "stock_movements"  # mouvements du dépôt, pour le bureau (spec 017)
+TO_STOCK_ARTICLE = "stock_article"  # fiche de l'article, pour le bureau, s'il existe encore
 
 
 @dataclass(frozen=True)
@@ -138,7 +144,15 @@ KINDS = {
     # vers l'appareil, le libellé seulement : ni objet, ni lieu (FR-007, FR-018).
     Kind.MAINTENANCE_DUE: KindInfo("{facts}", "Entretien à planifier", TO_TO_PLAN),
     Kind.MAINTENANCE_FAILED: KindInfo("{facts}", "Entretien non créé", TO_MAINTENANCE),
+    # Dépôt (spec 017, D-293) : texte de la cloche composé par le dépôt (quantité, unité, article
+    # et personne, ou article et stock ; jamais un prix ni une adresse) ; vers l'appareil, le
+    # libellé seulement.
+    Kind.STOCK_TAKEN: KindInfo("{facts}", "Prise au dépôt", TO_STOCK_MOVEMENTS),
+    Kind.STOCK_LOW: KindInfo("{facts}", "Stock à racheter", TO_STOCK_ARTICLE),
 }
+# Types regroupés en une ligne non lue par personne (nombre + 1) : chaque élément alerte
+# l'appareil, étiquette ``fildeau-<id>-<nombre>`` (spec 012, research.md R4 ; spec 017, revue R5).
+GROUPED = frozenset({Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN})
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais
 # urgente, rien vers les appareils.
@@ -220,6 +234,16 @@ class Notification(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # Dépôt (spec 017) : l'article d'une alerte « Stock à racheter », ouvert depuis la cloche ;
+    # nommé par sa chaîne, sans import (tests/test_boundaries.py).
+    stock_article = models.ForeignKey(
+        "stock.Article",
+        verbose_name="article du dépôt",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     text = models.CharField("texte", max_length=MAX_TEXT)
     created_at = models.DateTimeField("créée le", default=timezone.now)
     read_at = models.DateTimeField("lue le", null=True, blank=True)
@@ -249,6 +273,13 @@ class Notification(models.Model):
                 fields=["recipient", "chat_group"],
                 condition=Q(kind=Kind.CHAT_MESSAGE, read_at__isnull=True),
                 name="notifications_chat_one_unread",
+            ),
+            # Une seule ligne de prises non lue par personne (spec 017, D-293) : filet de sûreté,
+            # le verrou consultatif « STOC » sérialise déjà les regroupements.
+            models.UniqueConstraint(
+                fields=["recipient"],
+                condition=Q(kind=Kind.STOCK_TAKEN, read_at__isnull=True),
+                name="notifications_stock_one_unread",
             ),
         ]
 

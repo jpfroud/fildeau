@@ -559,3 +559,158 @@ def count(article: Article, *, actor, counted, unit, seen: int, note="") -> Move
     )
     _emit_after_commit(low_events(locked, before, counted))
     return movement
+
+
+# Réglage de la Direction (US3 ; FR-023, D-293) ------------------------------------------------
+
+
+def _yes_no(value: bool) -> str:
+    return "oui" if value else "non"
+
+
+def update_settings(*, actor, notify_each_take: bool) -> bool:
+    """« Prévenir la Direction à chaque prise » : vaut pour les prises suivantes ; les alertes de
+    seuil ne se coupent pas. Journal ``stock.settings.update`` (ancien, nouveau) ; rend vrai si
+    le réglage a changé."""
+    StockSettings.load()
+    found = StockSettings.objects.select_for_update().get(pk=1)
+    before = found.notify_each_take
+    if before == notify_each_take:
+        return False
+    found.notify_each_take = notify_each_take
+    found.updated_at = timezone.now()
+    found.updated_by = actor
+    found.save()
+    record(
+        "stock.settings.update",
+        actor=actor,
+        object_type="stock_settings",
+        object_id=found.pk,
+        field="notify_each_take",
+        old_value=_yes_no(before),
+        new_value=_yes_no(notify_each_take),
+    )
+    return True
+
+
+# Annulation d'une prise (US5 ; plan « Annulation », R4) --------------------------------------
+#
+#   « Annuler » (le jour même) ─┬─ intervention ─► fieldwork.remove_material (verrou de
+#                               │                  l'intervention, règles de la V1) ─► auditeur
+#                               │                  on_material_removed (verrou de l'article,
+#                               │                  « Prise annulée ») ; rien de noté : tout défait
+#                               └─ chantier ou rien ─► verrou de l'article seul, « Prise annulée »
+#   Retrait sur l'écran « Matériel » ─► le même auditeur, sans limite de jour ; il ne lève jamais :
+#   la V1 n'est jamais bloquée par le dépôt (FR-017). Corrections du bureau : aucun auditeur, le
+#   stock ne change pas et la prise ne s'annule plus (D-292).
+
+LINE_GONE = "Cette ligne a déjà été retirée ou corrigée : le stock ne change pas."
+UNIT_CHANGED_SINCE = "L'unité de l'article a changé depuis la prise : le stock ne change pas."
+GONE_TO_CANCEL = "Cette intervention n'est pas ou plus parmi les vôtres : rien ne change."
+NOT_TODAY = "Seules les prises du jour s'annulent : rien ne change."
+ALREADY_CANCELLED = "Cette prise est déjà annulée."
+CANCELS_UNIQUE = "stock_movement_cancels_unique"
+
+
+def _cancel_refusal(locked: Article, take: Movement) -> str:
+    """Raison de garder la prise, lue sous le verrou de l'article (FR-017) ; vide sinon."""
+    if locked.unit != take.unit:
+        return UNIT_CHANGED_SINCE
+    if locked.quantity - take.quantity > LIMIT:
+        return TOO_LARGE
+    return ""
+
+
+def _note_cancel(locked: Article, take: Movement, actor) -> Movement:
+    """« Prise annulée » : la quantité revient au stock (FR-016) ; sous le verrou de l'article."""
+    balance = locked.quantity - take.quantity
+    locked.quantity = balance
+    locked.save(update_fields=["quantity"])
+    return Movement.objects.create(
+        article=locked,
+        kind=Kind.CANCEL,
+        quantity=-take.quantity,
+        unit=take.unit,
+        balance=balance,
+        actor=actor,
+        cancels=take,
+    )
+
+
+def cancel_for_line(line, actor) -> Movement | None:
+    """Auditeur du retrait d'une ligne par son auteur (``fieldwork.remove_material``), dans sa
+    transaction, sous le verrou de l'intervention puis celui de l'article (R2) : annule la prise
+    de cette ligne si elle vient du dépôt et n'est pas encore annulée. Ne note rien, et ne lève
+    jamais, si l'unité a changé ou si la remise sortirait le stock des bornes : la ligne est
+    retirée, la prise reste « Prise » (FR-017)."""
+    take = Movement.objects.filter(material_line_id=line.pk, kind=Kind.TAKE).first()
+    if take is None:
+        return None
+    locked = Article.objects.select_for_update().get(pk=take.article_id)
+    if Movement.objects.filter(cancels=take).exists() or _cancel_refusal(locked, take):
+        return None
+    return _note_cancel(locked, take, actor)
+
+
+def cancel_take(take_id: int, *, actor) -> Movement:
+    """« Annuler » de « Mes prises du jour » (FR-016) : une prise de la personne, du jour suisse.
+    Http404 pour la prise d'une autre personne ; chaque refus est une ``ValidationError`` avec
+    son message, et rien ne change."""
+    take = (
+        Movement.objects.select_related("article", "material_line", "intervention")
+        .filter(pk=take_id, actor=actor, kind=Kind.TAKE)
+        .first()
+    )
+    if take is None:
+        raise Http404("Prise introuvable.")
+    start, end = day_bounds()
+    if not start <= take.created_at < end:
+        raise ValidationError(NOT_TODAY)
+    if Movement.objects.filter(cancels=take).exists():
+        raise ValidationError(ALREADY_CANCELLED)
+    if take.intervention_id is not None:
+        return _cancel_with_line(take, actor)
+    return _cancel_alone(take, actor)
+
+
+def _cancel_with_line(take: Movement, actor) -> Movement:
+    """Prise d'une intervention : la ligne est retirée par la V1 (ses refus), l'auditeur note
+    « Prise annulée » ; s'il n'a rien noté, la raison est donnée et tout est défait."""
+    if take.material_line.removed_at is not None:
+        raise ValidationError(LINE_GONE)
+    if take.article.unit != take.unit:
+        raise ValidationError(UNIT_CHANGED_SINCE)
+    try:
+        with transaction.atomic():
+            removed = fieldwork.remove_material(
+                take.intervention, take.material_line_id, actor=actor
+            )
+            cancel = Movement.objects.filter(cancels=take).first()
+            if not removed:
+                raise ValidationError(ALREADY_CANCELLED if cancel else LINE_GONE)
+            if cancel is None:
+                current = Article.objects.get(pk=take.article_id)
+                raise ValidationError(_cancel_refusal(current, take) or LINE_GONE)
+            return cancel
+    except Http404:
+        # Intervention retirée à la personne : sans dire si elle existe (contracts/routes.md).
+        raise ValidationError(GONE_TO_CANCEL) from None
+
+
+def _cancel_alone(take: Movement, actor) -> Movement:
+    """Prise d'un chantier ou sans rien : sous le seul verrou de l'article, même si le chantier
+    a été fermé ou quitté depuis (D-292) ; la contrainte unique en dernier rempart."""
+    with transaction.atomic():
+        locked = Article.objects.select_for_update().get(pk=take.article_id)
+        if Movement.objects.filter(cancels=take).exists():
+            raise ValidationError(ALREADY_CANCELLED)
+        reason = _cancel_refusal(locked, take)
+        if reason:
+            raise ValidationError(reason)
+        try:
+            with transaction.atomic():
+                return _note_cancel(locked, take, actor)
+        except IntegrityError as error:
+            if CANCELS_UNIQUE in str(error):
+                raise ValidationError(ALREADY_CANCELLED) from None
+            raise

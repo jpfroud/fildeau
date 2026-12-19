@@ -21,13 +21,10 @@ from apps.worksites.access import worksites_visible_to
 from apps.worksites.models import Worksite
 
 from .models import Article, Family, Kind, Movement
-from .services import day_bounds
+from .services import LINE_GONE, UNIT_CHANGED_SINCE, day_bounds  # noqa: F401 (lus par les tests)
 
 # Résultats de la recherche du téléphone (R7).
 FIELD_RESULTS = 20
-
-LINE_GONE = "Cette ligne a déjà été retirée ou corrigée : le stock ne change pas."
-UNIT_CHANGED_SINCE = "L'unité de l'article a changé depuis la prise : le stock ne change pas."
 
 
 def searched(articles, text: str):

@@ -20,6 +20,9 @@ urlpatterns = [
     path("familles/<int:pk>/renommer/", views.family_rename, name="family_rename"),
     path("familles/<int:pk>/retirer/", views.family_remove, name="family_remove"),
     path("mouvements/", views.movements, name="movements"),
-    # Terrain (US1).
+    # Paramètres › Dépôt, pour la Direction (US3).
+    path("reglages/", views.stock_settings, name="settings"),
+    # Terrain (US1, US5).
     path("pris/", views_field.take, name="take"),
+    path("pris/<int:pk>/annuler/", views_field.take_cancel, name="take_cancel"),
 ]

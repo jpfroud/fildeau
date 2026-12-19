@@ -12,7 +12,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
@@ -214,3 +214,25 @@ def take(request):
     if request.htmx and request.method == "POST":
         push_url(response, False)
     return response
+
+
+@field
+@require_POST
+def take_cancel(request, pk):
+    """« Annuler » de « Mes prises du jour » (FR-016) : 404 seulement pour la prise d'une autre
+    personne ; chaque refus (de la V1 ou du dépôt) devient un message, rien ne change."""
+    try:
+        cancel = services.cancel_take(pk, actor=request.user)
+    except ValidationError as error:
+        message = error.messages[0]
+        if message == services.ALREADY_CANCELLED:
+            messages.info(request, message)
+        else:
+            messages.error(request, message)
+    else:
+        what = f"{display.quantity_text(cancel.quantity)} {cancel.unit} {cancel.article.name}"
+        messages.success(request, f"Prise annulée : {what} revient au dépôt.")
+    url = reverse("stock:take")
+    if request.htmx:
+        return HttpResponseClientRedirect(url)
+    return redirect(url)

@@ -19,6 +19,7 @@ from apps.interventions.extensions import FieldAction
 from apps.worksites import states
 from apps.worksites.models import Worksite
 
+from . import services
 from .models import Kind, Movement
 
 TAKE_LABEL = "J'ai pris au dépôt"
@@ -71,6 +72,12 @@ def worksite_box(request, worksite) -> SafeString:
     return render_to_string("stock/_sheet_box.html", context, request=request)
 
 
+def on_material_removed(line, actor) -> None:
+    """Retrait d'une ligne par son auteur, depuis l'écran « Matériel » ou par « Annuler » : la
+    prise de cette ligne est annulée, sans limite de jour (FR-017) ; jamais un refus."""
+    services.cancel_for_line(line, actor)
+
+
 def register() -> None:
     from apps.core import search
     from apps.interventions import extensions
@@ -82,3 +89,5 @@ def register() -> None:
     boxes.register(worksite_box, tabs=("etapes",))
     # Groupe « Dépôt » de la recherche globale, après « Employés » (FR-031).
     search.register("depot", ArticleSearch())
+    # Ligne venue du dépôt retirée par son auteur : la prise est annulée (research.md R4).
+    extensions.register_material_listener(on_material_removed)

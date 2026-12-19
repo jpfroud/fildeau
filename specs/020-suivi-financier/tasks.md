@@ -30,7 +30,7 @@
   - ailleurs : `apps/timesheets/sites.py`, `apps/core/sections.py` (`TABS`, `EXACT`), `apps/core/static/core/shell.js` et `site.css` (icônes, `@media print`), `apps/notifications/urgent.py` (`set_alert_delay`) ;
   - tests : `tests/worksites/make.py` (`QUOTE_AMOUNT_TEXTS`), `tests/worksites/test_views_field.py`, `tests/test_boundaries.py`, `tests/test_access_inventory.py`, `tests/test_data_intact.py`.
 - [X] T002 Kit local `.local/recette-look/outils-f7/` dans la copie `fildeau`, hors Git : copie de `outils-f6`, port 8805, conteneurs `fildeau-f7-*`, réseau `fildeau-f7`, `FILDEAU_REPO` vers `fildeau-f7`, sa propre copie du mot de passe de test.
-- [ ] T003 [P] Relevé des mises en ligne D-078 dans `docs/plans/current.md`, avant T037 :
+- [X] T003 [P] Relevé des mises en ligne D-078 dans `docs/plans/current.md`, avant T037 :
   - fusion de `main` après la PR 55, avec sa note « PR 53 fusionnée, déploiement sauté, mise en ligne avec le correctif de la PR 55 » ;
   - la mise en ligne de la PR 55, qui met aussi en ligne le lot F6, avec les preuves envoyées par la session principale (run, sonde, version, pages protégées).
 
@@ -250,7 +250,7 @@
   - le technicien ne reçoit aucun élément interdit ;
   - axe au téléphone (390 × 844) et au bureau (1280 × 800) ;
   - aucun défilement horizontal à 320 px avec le pire cas fixe (« W » puis 29 « m ») dans une description, une référence d'acompte et un nom, sur chaque écran, avec trois et quatre tuiles (tâche T9 de la revue).
-- [ ] T031 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring (têtes des migrations de `main` mise en ligne par la PR 55) ; relu à la livraison (T037).
+- [X] T031 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring (têtes des migrations de `main` mise en ligne par la PR 55) ; relu à la livraison (T037).
 - [X] T032 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/020-suivi-financier/tasks.md` si un écart reste.
 - [X] T033 Documentation dans `docs/` :
   - `docs/project/decisions.md` (D-330 à D-339) ;
@@ -264,13 +264,13 @@
   - planches côte à côte : s1-10 (rangée d'actions de la fiche au téléphone, technicien et bureau) ; formulaire, carte « Suivi financier », récapitulatif, onglet « Coût horaire » et ligne de « À facturer », au style des écrans déjà faits ;
   - planches dans `.local/recette-look/planches-f7/`, regardées une à une avant d'en parler, chemins envoyés à la session principale ;
   - conteneurs du kit arrêtés.
-- [ ] T035 Contrôles complets, résultats dans `docs/plans/current.md` :
+- [X] T035 Contrôles complets, résultats dans `docs/plans/current.md` :
   - `ruff check`, `ruff format --check` ; suite complète et couverture ; E2E dans les polices de la CI ;
   - Bandit (commande de la CI) ; `makemigrations --check` ; contrôle des migrations ; contrôles du socle (`PYTHONUTF8=1`) ;
   - SC-008 mesuré au kit : 50 travaux, 20 acomptes, 20 chantiers terminés, données fictives ;
   - recherche des noms réels (comptes seulement) ;
   - Gitleaks sur un clone nu avant le premier envoi.
-- [ ] T036 Revue GStack (`/gstack-review`, en ligne) jusqu'à une revue propre ; QA au navigateur sur le kit `.local/recette-look/outils-f7/`, avec SC-004 chronométré (une description et deux photos en moins d'une minute) ; résultats dans `docs/plans/current.md`.
+- [X] T036 Revue GStack (`/gstack-review`, en ligne) jusqu'à une revue propre ; QA au navigateur sur le kit `.local/recette-look/outils-f7/`, avec SC-004 chronométré (une description et deux photos en moins d'une minute) ; résultats dans `docs/plans/current.md`.
 - [ ] T037 Livraison (D-078) de la branche `f7-suivi-financier`, PR et run notés dans `docs/plans/current.md` :
   - envoi de la branche, puis PR ;
   - CodeQL en analyse complète : la CI lancée à la main sur la branche, puisque l'analyse incrémentale d'une PR peut manquer une alerte ;

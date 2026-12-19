@@ -50,3 +50,58 @@ def test_other_commands_use_the_version_in_service(in_service, server_root, args
 def test_compose_needs_a_version_in_service(server):
     assert run("compose", "ps", server=server) == 2
     assert server.passthrough_calls == []
+
+
+# --- Options avant la sous-commande (revue de sécurité du lot T4) ---------------------------
+# -p, -f, --env-file ou --project-directory changeraient de projet ou de réglages : un second
+# PostgreSQL sur les données réelles, ou la production recréée avec ceux de la préproduction.
+
+OPTIONS_FIRST = [
+    ["-p", "fildeau-preprod", "up", "-d", "db"],
+    ["--project-name=fildeau-preprod", "up", "-d"],
+    ["-pfildeau-preprod", "ps"],
+    ["-f", "/tmp/x.yaml", "up", "-d"],  # noqa: S108 - chemin d'exemple, jamais lu
+    ["--file=/tmp/x.yaml", "ps"],  # noqa: S108
+    ["--env-file", "/srv/fildeau/config/.env", "up"],
+    ["--project-directory", "/srv/fildeau", "up"],
+    ["--profile", "rollout", "up"],
+    ["--", "-p", "fildeau-preprod", "up"],
+]
+
+
+@pytest.mark.parametrize("args", OPTIONS_FIRST)
+def test_options_before_the_subcommand_are_refused(args):
+    assert fildeau.refused_compose(args)
+
+
+def exit_code(*argv, server) -> int:
+    """Code de sortie ; argparse refuse déjà certaines options en tête (code 2, sans appel)."""
+    try:
+        return run(*argv, server=server)
+    except SystemExit as error:
+        return error.code
+
+
+@pytest.mark.parametrize("args", OPTIONS_FIRST)
+@pytest.mark.parametrize("instance", [(), ("--preprod",)])
+def test_no_option_reaches_docker_compose_before_the_subcommand(
+    in_service, preprod_in_service, instance, args
+):
+    server = preprod_in_service if instance else in_service
+    assert exit_code(*instance, "compose", *args, server=server) == 2
+    assert server.passthrough_calls == []
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        # Après la sous-commande, -p reste --publish de run, et -f un fichier de logs ou d'up.
+        ["run", "--rm", "-p", "127.0.0.1:9000:80", "app", "python", "manage.py", "check"],
+        ["logs", "-f", "app"],
+        ["config", "--hash", "*"],
+    ],
+)
+def test_options_after_the_subcommand_stay_allowed(in_service, args):
+    assert run("compose", *args, server=in_service) == 0
+    ((command, _),) = in_service.passthrough_calls
+    assert command[-len(args) :] == args

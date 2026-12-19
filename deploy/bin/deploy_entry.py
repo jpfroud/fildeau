@@ -41,6 +41,11 @@ TOKEN = re.compile(r"[\x21-\x7e]{20,2048}")
 MAX_INPUT = 4096
 REFUSED = 2
 IMAGE_MISSING = 4
+# Environnement transmis à docker et à fildeau : une liste fermée, jamais celui de la session
+# SSH tel quel (DOCKER_HOST, FILDEAU_ROOT, PYTHONPATH... posés par un client si sshd les
+# acceptait). Chemin fixe ; compte et dossier personnel de deploy ; UTF-8 (messages en français).
+SAFE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+KEPT_ENVIRONMENT = ("HOME", "USER", "LOGNAME")
 
 
 class Refused(Exception):
@@ -116,8 +121,8 @@ def main(
         log_refusal(f"refusé : {error}")
         return REFUSED
     docker_config = tempfile.mkdtemp(prefix="fildeau-registre-")
-    env = {key: value for key, value in environ.items() if key != "SSH_ORIGINAL_COMMAND"}
-    env["DOCKER_CONFIG"] = docker_config
+    env = {key: environ[key] for key in KEPT_ENVIRONMENT if key in environ}
+    env.update(PATH=SAFE_PATH, LANG="C.UTF-8", DOCKER_CONFIG=docker_config)
     try:
         if credentials is not None:
             user, token = credentials

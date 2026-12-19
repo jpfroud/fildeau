@@ -106,9 +106,18 @@ jobs:
               exit 1
               ;;
           esac
-          # Seule la valeur true active la préproduction (contracts/ops-preprod.md).
-          enabled=false
-          if [ "$PREPROD_ENABLED" = true ]; then enabled=true; fi
+          # true : préproduction activée ; absente, vide ou false : non activée ; toute autre
+          # valeur : refus, rien n'est fait (contracts/ops-preprod.md) : une faute de frappe ne
+          # fait pas passer une version en production sans ses essais.
+          case "$PREPROD_ENABLED" in
+            true) enabled=true ;;
+            "" | false) enabled=false ;;
+            *)
+              note "- **Valeur de PREPROD_ENABLED non reconnue (true ou false) : rien n'est fait.**"
+              echo "::error::Valeur de PREPROD_ENABLED non reconnue (true ou false attendu) : rien n'est fait."
+              exit 1
+              ;;
+          esac
           case "$target" in
             preprod)
               if [ "$enabled" != true ]; then

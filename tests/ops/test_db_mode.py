@@ -172,6 +172,19 @@ def test_rehearsal_is_unchanged(in_service, server_root, mode):
         assert call[-len(MIGRATE) :] == MIGRATE
 
 
+def test_failed_roles_never_copy_the_psql_output(in_service, server_root, capsys):
+    """Une erreur de psql peut recopier la requête (LINE n: ... PASSWORD 'SCRAM-SHA-256$...') :
+    message fixe, rien de sa sortie au journal (revue de sécurité du lot T4)."""
+    with_mode(server_root, "protected")
+    leak = "LINE 1: ALTER ROLE fildeau_runtime PASSWORD 'SCRAM-SHA-256$4096:c2VsZg==$abc'"
+    in_service.do_roles = lambda args, **_: fildeau.Result(3, leak, leak)
+    assert run("deploy", DIGEST_B, server=in_service) == fildeau.MIGRATION_FAILED
+    out = capsys.readouterr()
+    assert not any("SCRAM-SHA-256$" in text for text in [out.out, out.err, *in_service.logs])
+    assert any("échec de psql (3), sortie non recopiée" in log for log in in_service.logs)
+    assert state(server_root, "current") == DIGEST_A
+
+
 def test_failed_roles_keep_the_running_version(in_service, server_root, capsys):
     with_mode(server_root, "protected")
     in_service.fail["roles"] = 3

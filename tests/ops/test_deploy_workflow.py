@@ -514,11 +514,25 @@ def test_route_without_the_variable_is_today_path(step):
     assert "- Préproduction : non activée." in result.summary
 
 
-@pytest.mark.parametrize("value", ["", "false", "True", "TRUE", "1", "oui", " true", "true "])
-def test_only_true_turns_preprod_on(step, value):
+@pytest.mark.parametrize("value", ["", "false"])
+def test_empty_or_false_keeps_preprod_off(step, value):
     result = step("route", route(enabled=value), job="route")
     assert result.code == 0, result.log
     assert result.outputs == {"preprod": "false", "production": "true"}
+
+
+@pytest.mark.parametrize("value", ["True", "TRUE", "1", "oui", " true", "true ", "ture"])
+@pytest.mark.parametrize("event", ["workflow_run", "workflow_dispatch"])
+def test_any_other_value_is_refused(step, value, event):
+    """Une faute de frappe ne fait pas passer une version en production sans ses essais
+    (revue de sécurité du lot T4) : rien n'est fait, même pour la mise en ligne automatique."""
+    result = step("route", route(event, "deploy", "production", value), job="route")
+    assert result.code == 1
+    assert (
+        "::error::Valeur de PREPROD_ENABLED non reconnue (true ou false attendu) : rien n'est fait."
+    ) in result.log
+    assert "- **Valeur de PREPROD_ENABLED non reconnue" in result.summary
+    assert result.outputs == {}
 
 
 @pytest.mark.parametrize(

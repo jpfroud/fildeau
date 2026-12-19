@@ -384,6 +384,8 @@ def test_protected_journal_refuses_changes_to_every_role(base):
         refused(runtime, TRUNCATE_JOURNAL)
         refused(runtime, "DROP TRIGGER fildeau_journal_no_update ON core_auditentry")
         refused(runtime, "ALTER TABLE core_auditentry DISABLE TRIGGER fildeau_journal_no_update")
+        # Mode réplique (déclencheurs ordinaires muets) : réservé au superutilisateur.
+        refused(runtime, "SET session_replication_role = replica")
         # Un GRANT sans droit n'accorde rien (simple avertissement de PostgreSQL).
         runtime.execute(
             sql.SQL("GRANT UPDATE ON core_auditentry TO {}").format(sql.Identifier(base.runtime))
@@ -398,6 +400,7 @@ def test_protected_journal_refuses_changes_to_every_role(base):
             (TRUNCATE_JOURNAL, ()),
         ):
             assert "journal protégé (D-070)" in refused(owner, statement, params)
+        refused(owner, "SET session_replication_role = replica")
     with admin(base.database) as connection:
         assert connection.execute(
             "SELECT action FROM core_auditentry WHERE id = %s", (entry,)

@@ -184,6 +184,11 @@ def test_unrecognised_environment_is_refused(in_service, server_root, argv):
 TMP_VOLUME = {"Type": "volume", "Name": "fildeau_tmp", "Destination": "/tmp"}  # noqa: S108
 
 
+def bind(root, name: str, destination: str) -> dict:
+    """Montage de l'hôte comme docker inspect le donne : source absolue sous la racine."""
+    return {"Type": "bind", "Source": f"{root}/{name}", "Destination": destination}
+
+
 @pytest.mark.parametrize(
     "volume",
     [
@@ -198,7 +203,7 @@ def test_docker_volume_is_refused(in_service, server_root, volume):
     """Lacune 8 : les données doivent être des montages de l'hôte."""
     in_service.containers = ["db1", "app1"]
     in_service.mounts = [
-        [{"Type": "bind", "Destination": "/var/lib/postgresql"}],
+        [bind(server_root, "data/postgres", "/var/lib/postgresql")],
         [volume],
     ]
     assert run("deploy", DIGEST_B, server=in_service) == 2
@@ -211,8 +216,8 @@ def test_only_the_tmp_volume_of_the_application_is_accepted(in_service, server_r
     D-067)."""
     in_service.containers = ["db1", "app1"]
     in_service.mounts = [
-        [{"Type": "bind", "Destination": "/var/lib/postgresql"}],
-        [{"Type": "bind", "Destination": "/data/media"}, TMP_VOLUME],
+        [bind(server_root, "data/postgres", "/var/lib/postgresql")],
+        [bind(server_root, "data/media", "/data/media"), TMP_VOLUME],
     ]
     assert run("deploy", DIGEST_B, server=in_service) == 0
     assert state(server_root, "current") == DIGEST_B

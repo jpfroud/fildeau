@@ -66,6 +66,7 @@ from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
+from typing import TextIO
 
 REPOSITORY = "jpfroud/fildeau"
 IMAGE_REPOSITORY = f"ghcr.io/{REPOSITORY}"
@@ -95,6 +96,15 @@ PREPROD_ONLY = frozenset({"check", "reset"})
 # l'application, chacune dans l'instance où elle est admise.
 HOST_LOCK = "host-lock"
 HOST_LOCKED = frozenset({"deploy", "rollback", "reset", "db-mode", "check", "restore-test"})
+# Restauration d'essai de la nuit (minuterie, personne pour relancer) : attend la fin d'une
+# opération de l'autre instance, au plus 30 minutes, puis alerte (revue de sécurité du lot T4).
+# Les autres commandes ne l'attendent pas : code 3, rien n'est fait.
+HOST_LOCK_WAITS = {"restore-test": (1800, 30)}  # (attente maximale, intervalle), en secondes
+# Préproduction (D-241, TM-043) : Caddy publié sur l'interface locale seulement.
+LOCAL_PUBLISH = re.compile(r"127\.0\.0\.1:[0-9]{1,5}")
+PREPROD_PUBLISH_KEYS = ("FILDEAU_HTTP_PUBLISH", "FILDEAU_HTTPS_PUBLISH")
+# Détenteur du verrou de l'hôte, écrit dans son fichier ; relu seulement s'il a cette forme.
+HOLDER = re.compile(r"(production|préproduction) [a-z-]{1,32} depuis \d{2}\.\d{2} \d{2}:\d{2}")
 # Copie de l'application pendant une bascule (deploy/compose.yaml, D-071).
 NEXT_SERVICE = "app-next"
 # Fichiers d'aiguillage lus par Caddy à chaque requête (state/switch, monté sur /srv/switch).
@@ -519,8 +529,13 @@ def parse_manifest(text: str, code: int) -> dict:
 
 
 def refused_compose(args: Sequence[str]) -> str | None:
-    """Raison du refus d'une commande docker compose qui pourrait effacer des données."""
+    """Raison du refus d'une commande docker compose qui pourrait effacer des données, ou
+    viser une autre instance."""
     words = list(args)
+    if words and words[0].startswith("-"):
+        # Options de docker compose avant la sous-commande (-p, -f, --env-file,
+        # --project-directory, --, ...) : elles changeraient de projet, de fichier ou de réglages.
+        return "options avant la sous-commande interdites : le projet et ses fichiers sont fixés"
     tokens = set(words)
     volume_flag = any(
         word in ("-v", "--volumes")
@@ -974,6 +989,8 @@ class Ops:
     # d'exploitation communs (compose.yaml) et le verrou de l'hôte : root par défaut.
     preprod: bool = False
     files_root: Path | None = None
+    # Attente d'un verrou pris ailleurs (HOST_LOCK_WAITS) : aucune par défaut, code 3.
+    lock_wait: tuple[int, int] = (0, 0)
 
     # --- Instance -------------------------------------------------------------------------
 
@@ -1246,6 +1263,16 @@ class Ops:
                 REFUSED,
                 "config/.env : FILDEAU_DATA_PROTECTED est imposé par fildeau, jamais réglé ici",
             )
+        if self.preprod:
+            # Sans ces lignes, Caddy publierait les ports 80 et 443 sur toutes les interfaces
+            # (valeurs par défaut de compose.yaml) ; refus avant toute action (D-241, TM-043).
+            for key in PREPROD_PUBLISH_KEYS:
+                if not LOCAL_PUBLISH.fullmatch(settings.get(key, "")):
+                    raise OpsError(
+                        REFUSED,
+                        f"config/.env : {key}=127.0.0.1:<port> attendu en préproduction "
+                        "(interface locale seulement)",
+                    )
         check_db_mode(settings)
 
     def db_mode(self) -> str:
@@ -1268,44 +1295,85 @@ class Ops:
             except ValueError:
                 raise OpsError(REFUSED, "montages des conteneurs illisibles") from None
             for mount in mounts:
+                destination = mount.get("Destination", "?")
                 if mount.get("Type") == "volume" and not is_temporary_volume(mount, self.project):
-                    destination = mount.get("Destination", "?")
                     raise OpsError(
                         REFUSED,
                         f"volume Docker sur {destination} : les données doivent être des "
                         "montages de l'hôte",
                     )
+                if mount.get("Type") == "bind" and not self.own_mount(mount.get("Source")):
+                    # Conteneur de ce projet monté sur les dossiers de l'autre instance (Compose
+                    # lancé à la main avec d'autres réglages) : jamais démarré, ni sa base vidée.
+                    raise OpsError(
+                        REFUSED,
+                        f"montage de l'hôte sur {destination} hors de {self.root} et des "
+                        "fichiers d'exploitation : conteneur d'une autre instance ?",
+                    )
+
+    def own_mount(self, source: object) -> bool:
+        """Source d'un montage de l'hôte dans la racine de l'instance ou dans les fichiers
+        d'exploitation (deploy/ : caddy, db-init), comparée dossier par dossier."""
+        if not isinstance(source, str) or not source.startswith("/"):
+            return False
+        path = Path(os.path.normpath(source))
+        return any(path.is_relative_to(base) for base in (self.root, self.compose_file.parent))
+
+    def acquire(self, handle: TextIO, taken: Callable[[], str]) -> None:
+        """Verrou exclusif (flock) ; pris ailleurs : attente bornée selon lock_wait, puis code 3,
+        avec le motif donné par taken."""
+        import fcntl  # Serveur Linux seulement.
+
+        limit, interval = self.lock_wait
+        waited = 0
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except BlockingIOError:
+                if waited >= limit:
+                    raise OpsError(LOCKED, taken()) from None
+                if waited == 0:
+                    self.log(f"{taken()} : attente, au plus {limit // 60} min")
+                self.system.sleep(interval)
+                waited += interval
 
     @contextlib.contextmanager
     def locked(self) -> Iterator[None]:
-        import fcntl  # Serveur Linux seulement.
-
         self.state_dir.mkdir(parents=True, exist_ok=True)
         with open(self.state_dir / "lock", "a", encoding="utf-8") as handle:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise OpsError(LOCKED, "une autre opération est en cours (verrou pris)") from None
+            self.acquire(handle, lambda: "une autre opération est en cours (verrou pris)")
             yield
 
     @contextlib.contextmanager
-    def host_locked(self) -> Iterator[None]:
+    def host_locked(self, command: str) -> Iterator[None]:
         """Verrou de l'hôte (revue R4, FR-007), commun aux deux instances : jamais deux
         remplacements à la fois, ni des parcours pendant un remplacement, même pour une
-        commande lancée à la main. Non bloquant : pris ailleurs, code 3, rien n'est fait."""
-        import fcntl  # Serveur Linux seulement.
-
+        commande lancée à la main. Non bloquant (sauf HOST_LOCK_WAITS) : pris ailleurs, code 3,
+        rien n'est fait. Le détenteur (instance, commande, heure) est noté dans le fichier du
+        verrou et repris dans le motif du refus."""
         state = self.operations_root / "state"
         state.mkdir(parents=True, exist_ok=True)
-        with open(state / HOST_LOCK, "a", encoding="utf-8") as handle:
+        path = state / HOST_LOCK
+
+        def taken() -> str:
+            with contextlib.suppress(OSError):
+                holder = path.read_text(encoding="utf-8").strip()
+                if HOLDER.fullmatch(holder):
+                    return f"une autre opération est en cours sur le serveur ({holder})"
+            return "une autre opération est en cours sur le serveur (verrou de l'hôte pris)"
+
+        with open(path, "a", encoding="utf-8") as handle:
+            self.acquire(handle, taken)
+            instance = "préproduction" if self.preprod else "production"
+            stamp = datetime.now().astimezone()
+            handle.truncate(0)
+            handle.write(f"{instance} {command} depuis {stamp:%d.%m %H:%M}\n")
+            handle.flush()
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise OpsError(
-                    LOCKED,
-                    "une autre opération est en cours sur le serveur (verrou de l'hôte pris)",
-                ) from None
-            yield
+                yield
+            finally:
+                handle.truncate(0)  # rendu : fichier vide, comme avant
 
     def require_current(self) -> str:
         current = self.read_state("current")
@@ -2670,7 +2738,8 @@ class Ops:
         en postgres dans le conteneur db de l'instance, par un fichier privé de l'espace de
         travail ; empreinte SCRAM du mot de passe passée par son nom (-e NOM), jamais en
         argument. Mode et mot de passe de config/.env, ou ceux d'un passage de db-mode.
-        Échec : code 7, la version en service reste."""
+        Échec : code 7, la version en service reste ; message fixe, sans la sortie de psql
+        (une erreur pourrait recopier une partie de l'empreinte)."""
         settings = self.server_settings()
         if mode is None:
             mode = settings.get("FILDEAU_DB_MODE", "single")
@@ -2679,12 +2748,18 @@ class Ops:
         script = work / "roles.sql"
         write_private_text(script, roles_sql(mode))
         verifier = scram_verifier(password)
-        self.compose(
+        result = self.compose(
             "exec", "-T", "-e", RUNTIME_VERIFIER, "db",
             "psql", *PSQL_OPTIONS, "--username", "postgres", "--dbname", DATABASE,
-            digest=digest, code=MIGRATION_FAILED, stdin_path=script,
+            digest=digest, code=MIGRATION_FAILED, check=False, stdin_path=script,
             extra_env={RUNTIME_VERIFIER: verifier},
         )  # fmt: skip
+        if result.returncode != 0:
+            raise OpsError(
+                MIGRATION_FAILED,
+                f"rôles de la base (mode {mode}) : échec de psql ({result.returncode}), "
+                "sortie non recopiée",
+            )
 
     def db_state(self, digest: str, work: Path) -> DbState:
         """Contrôles de db-mode lus dans la base (db_state_sql), en postgres dans le conteneur
@@ -3264,7 +3339,9 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         with ops.step("restore-test"):
             snapshot, source, tables, files = ops.restore_test(args.source)
     except OpsError as error:
-        if error.code not in (REFUSED, LOCKED):
+        # Un essai qui n'a pas pu tourner (verrou pris après l'attente) alerte aussi : sinon
+        # rien ne le dirait avant la semaine suivante (revue de sécurité du lot T4).
+        if error.code != REFUSED:
             ops.signal_monitor(ok=False)
         raise
     return f"RESULT restore-test ok {snapshot} source={source} tables={tables} files={files}"
@@ -3313,10 +3390,16 @@ def main(argv: Sequence[str] | None = None, system: System | None = None) -> int
     previous = {sig: signal.getsignal(sig) for sig in (signal.SIGHUP, signal.SIGTERM)}
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     signal.signal(signal.SIGTERM, interrupt)
+    ops.lock_wait = HOST_LOCK_WAITS.get(args.command, (0, 0))
+    host_lock = args.command in HOST_LOCKED
     try:
-        with ops.host_locked() if args.command in HOST_LOCKED else contextlib.nullcontext():
+        with ops.host_locked(args.command) if host_lock else contextlib.nullcontext():
             line = run_command(ops, args)
     except OpsError as error:
+        if args.command == "restore-test" and error.code == LOCKED and not ops.step_name:
+            # Verrou de l'hôte encore pris après l'attente : l'essai de la semaine n'a pas eu
+            # lieu, alerte (les autres échecs de restore-test alertent dans run_command).
+            ops.signal_monitor(ok=False)
         ops.log(f"échec (code {error.code}) : {error}")
         step = ops.step_name or args.command
         durations = ops.durations_text()

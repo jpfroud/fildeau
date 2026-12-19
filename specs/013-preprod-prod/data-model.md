@@ -88,6 +88,7 @@ Tout autre passage est refusé, comme le passage vers le mode actuel. Si une ét
 | bouton | `rollback` | `production` | indifférent | production |
 | bouton | `deploy`, `deploy-maintenance`, `rollback` | `preprod` | `true` | préproduction seule |
 | bouton | toute action | `preprod` | absent ou faux | refus, rien n'est envoyé |
+| tout déclenchement | toute action | toute cible | autre valeur que `true`, `false` ou vide | refus, rien n'est envoyé |
 
 **Sorties du job de préproduction** :
 

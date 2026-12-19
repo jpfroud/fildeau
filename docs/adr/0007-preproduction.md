@@ -21,7 +21,7 @@ Depuis D-078 (ADR-0005), chaque fusion sur `main` part seule sur le dev partagé
 
 - Préproduction : `/srv/fildeau-preprod`, projet `fildeau-preprod`, marque `FICTITIOUS_DATA`, données fictives seulement (`seed_demo*`), Caddy en HTTP sur `127.0.0.1:8798`, sauvegardes locales seulement, ni minuterie ni copie hors du serveur ni surveillance ; installée par `bootstrap.sh preprod` (D-240, D-241, D-242, D-248).
 - Mise en ligne en deux étapes, active par la variable du dépôt `PREPROD_ENABLED` : job `route` sans secret, job `preprod` (déploiement complet, puis parcours essentiels de chaque rôle par `fildeau --preprod check`), puis job de la production avec le même digest ; une préproduction en échec arrête tout, la production n'est pas touchée (D-243, D-244).
-- Garde-fous : marque et projet vérifiés par chaque commande ; comptes fictifs vérifiés avant chaque sauvegarde et chaque parcours de la préproduction ; liste fermée des commandes admises en préproduction ; verrou de l'hôte commun ; remise à neuf à la main seulement (D-242, D-247).
+- Garde-fous : marque et projet vérifiés par chaque commande ; comptes fictifs vérifiés avant chaque déploiement de la préproduction (avant sa sauvegarde), avant ses parcours et à chaque remise à neuf ; liste fermée des commandes admises en préproduction ; verrou de l'hôte commun ; remise à neuf à la main seulement (D-242, D-247).
 - Rôles de la base en deux temps préparés (`fildeau db-mode`) : la préproduction s'installe en `protected` ; la production attend l'accord de JP (D-246, EXC-01).
 - Bascule (installation, seconde clé, activation, retour arrière exercé) : étape à part, faite par la session principale hors des heures de travail (runbook, « Préproduction : installation et bascule »).
 

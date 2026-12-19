@@ -731,7 +731,7 @@ Mise en ligne (.github/workflows/deploy.yml)
                commit sur main ? CI Success ? main avancé ? ─► sinon « Rien à faire » ou refus
                version de la production (sonde publique) = commit ? ─► « Rien à faire » (R3)
              ssh ─► deploy-entry --preprod ─► fildeau --preprod deploy sha256:…
-               verrou de l'instance, puis verrou de l'hôte (R4)
+               verrou de l'hôte, puis verrou de l'instance (R4)
                fictitious_check ─► sauvegarde vérifiée ─► répétition ─► migrate (propriétaire)
                ─► ensure_db_roles ─► remplacement progressif (santé : 1er hôte admis, localhost ; R2)
              ssh ─► deploy-entry --preprod ─► fildeau --preprod check

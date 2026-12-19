@@ -37,7 +37,9 @@ La restauration depuis la copie hors du serveur n'est pas une commande de `filde
 
 Seule la commande `fildeau` écrit ces lignes `RESULT`. Elle lit la dernière ligne des parcours (`failed <rôle>:<étape> status=<code>`) avec un motif strict sur la ligne entière (`failed [a-z]+:[a-z]+ status=([0-9]{3}|[a-z]+)`) ; toute autre sortie donne `step=inconnue`.
 
-**Verrous** : en plus du verrou de l'instance, `deploy`, `rollback`, `reset`, `db-mode`, `check` et `restore-test`, chacune dans l'instance où elle est admise, prennent le verrou de l'hôte (`/srv/fildeau/state/host-lock`). S'il est pris, la commande échoue avec le code 3, comme pour le verrou de l'instance.
+**Verrous** : en plus du verrou de l'instance, `deploy`, `rollback`, `reset`, `db-mode`, `check` et `restore-test`, chacune dans l'instance où elle est admise, prennent le verrou de l'hôte (`/srv/fildeau/state/host-lock`), d'abord. S'il est pris, la commande échoue avec le code 3, comme pour le verrou de l'instance ; le détenteur (`<instance> <commande> depuis <jj.mm hh:mm>`) est écrit dans le fichier pendant l'opération et repris au journal dans le motif du refus, jamais dans la ligne `RESULT`. Seule exception, `restore-test` (minuterie de la nuit, revue de sécurité du lot T4) : elle attend chaque verrou au plus 30 minutes (essai toutes les 30 secondes), puis échoue avec le code 3 et alerte (`/fail`), comme ses autres échecs.
+
+**Réglages et conteneurs contrôlés avant toute action** (revue de sécurité du lot T4, `step=environment`, code 2) : en préproduction, `FILDEAU_HTTP_PUBLISH` et `FILDEAU_HTTPS_PUBLISH` valent `127.0.0.1:<port>` ; dans les deux instances, chaque montage de l'hôte des conteneurs du projet a sa source dans la racine de l'instance ou dans les fichiers d'exploitation (`deploy/`), sinon refus (conteneur d'une autre instance). `fildeau compose` refuse toute option placée avant la sous-commande (`-p`, `-f`, `--env-file`, `--project-directory`, `--`...).
 
 **Contrôle de santé** : `/healthz` est appelé depuis le conteneur avec le premier nom de son propre `DJANGO_ALLOWED_HOSTS` (préproduction : `localhost`).
 
@@ -99,7 +101,7 @@ Tout le reste est refusé (code 2), avec le motif `refusé : …` dans le journa
 - `action` (`deploy`, `deploy-maintenance`, `rollback`) et `commit` : comme aujourd'hui ;
 - `target` (`production`, `preprod`, défaut `production`) : nouveau.
 
-**Variable du dépôt** : `PREPROD_ENABLED`. Seule la valeur `true` active la préproduction.
+**Variable du dépôt** : `PREPROD_ENABLED`. La valeur `true` active la préproduction ; absente, vide ou `false` : non activée ; toute autre valeur (`TRUE`, `1`, espace en trop...) : refus, rien n'est fait, même pour une mise en ligne automatique (revue de sécurité du lot T4 : une faute de frappe ne fait pas passer une version en production sans ses essais).
 
 | Job | Environnement | Secrets | Concurrence | Part si |
 |---|---|---|---|---|

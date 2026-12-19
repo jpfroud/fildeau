@@ -407,22 +407,36 @@ valid_deploy_key() {
 }
 
 # authorized_keys_content <fichier actuel> <option : vide ou --preprod> <clé> : nouveau contenu,
-# la ligne de l'autre instance gardée, celle de cette instance remplacée, toute autre ligne
-# écartée ; production d'abord. Refus si les deux instances recevraient la même clé : sshd
-# prend la première ligne qui correspond, la préproduction viserait la production.
+# la ligne de l'autre instance gardée, celle de cette instance remplacée ; production d'abord.
+# Refus, rien n'est écrit : toute autre ligne (non vide), ou une ligne d'instance en double
+# (sinon une ligne de la production abîmée, fin de ligne Windows ou commentaire de deux mots,
+# disparaîtrait sans bruit et la mise en ligne échouerait jusqu'à une nouvelle paire de clés) ;
+# les deux instances avec la même clé (sshd prend la première ligne qui correspond, la
+# préproduction viserait la production).
 authorized_keys_content() {
-    local current="$1" option="$2" key="$3" line other
+    local current="$1" option="$2" key="$3" line other unknown=0
     local production="restrict,command=\"$ROOT_DIR/bin/deploy-entry\" "
     local preprod="restrict,command=\"$ROOT_DIR/bin/deploy-entry --preprod\" "
     local production_line="" preprod_line=""
     if [ -f "$current" ]; then
         while IFS= read -r line || [ -n "$line" ]; do
-            if [[ $line == "$production"* ]] && valid_deploy_key "${line#"$production"}"; then
+            if [ -z "$line" ]; then
+                continue
+            elif [ -z "$production_line" ] && [[ $line == "$production"* ]] \
+                && valid_deploy_key "${line#"$production"}"; then
                 production_line="$line"
-            elif [[ $line == "$preprod"* ]] && valid_deploy_key "${line#"$preprod"}"; then
+            elif [ -z "$preprod_line" ] && [[ $line == "$preprod"* ]] \
+                && valid_deploy_key "${line#"$preprod"}"; then
                 preprod_line="$line"
+            else
+                unknown=$((unknown + 1))
             fi
         done <"$current"
+    fi
+    if [ "$unknown" -gt 0 ]; then
+        printf 'ERREUR : %s ligne(s) non reconnue(s) ou en double dans %s : %s\n' \
+            "$unknown" "$current" "rien n'est écrit, les vérifier à la main" >&2
+        return 1
     fi
     if [ "$option" = "--preprod" ]; then
         other="${production_line#"$production"}"

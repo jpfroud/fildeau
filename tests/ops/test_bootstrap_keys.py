@@ -78,23 +78,37 @@ def test_replaying_the_same_key_changes_nothing(tmp_path):
     assert result.stdout == current.read_text(encoding="utf-8")
 
 
-def test_any_other_line_is_dropped(tmp_path):
+@pytest.mark.parametrize(
+    "other",
+    [
+        KEY_C,  # clé sans restriction
+        'restrict,command="/bin/sh" ' + KEY_C,
+        'command="/srv/fildeau/bin/deploy-entry" ' + KEY_C,  # sans restrict
+        'restrict,command="/srv/fildeau/bin/deploy-entry --preprod x" ' + KEY_C,
+        PRODUCTION + "ssh-rsa AAAAB3NzaC1yc2E intrus",
+        # Ligne de la production abîmée : elle disparaîtrait, et la mise en ligne avec elle.
+        PRODUCTION + KEY_A + "\r",
+        PRODUCTION + "ssh-ed25519 " + "A" * 68 + " jp poste",
+        PRODUCTION + KEY_C,  # deuxième ligne de la production
+        "# commentaire",
+    ],
+)
+def test_any_other_line_is_refused_and_nothing_is_written(tmp_path, other):
+    """Revue de sécurité du lot T4 : jamais une ligne écartée sans bruit ; à vérifier à la main."""
     current = tmp_path / "authorized_keys"
-    current.write_text(
-        "\n".join(
-            [
-                KEY_C,  # clé sans restriction
-                'restrict,command="/bin/sh" ' + KEY_C,
-                'command="/srv/fildeau/bin/deploy-entry" ' + KEY_C,  # sans restrict
-                'restrict,command="/srv/fildeau/bin/deploy-entry --preprod x" ' + KEY_C,
-                PRODUCTION + "ssh-rsa AAAAB3NzaC1yc2E intrus",
-                PRODUCTION + KEY_A,
-            ]
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    current.write_text(PRODUCTION + KEY_A + "\n" + other + "\n", encoding="utf-8")
     result = content(current, "--preprod", KEY_B)
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "1 ligne(s) non reconnue(s) ou en double" in result.stderr
+    assert "rien n'est écrit" in result.stderr
+
+
+def test_blank_lines_are_ignored(tmp_path):
+    current = tmp_path / "authorized_keys"
+    current.write_text("\n" + PRODUCTION + KEY_A + "\n\n", encoding="utf-8")
+    result = content(current, "--preprod", KEY_B)
+    assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [PRODUCTION + KEY_A, PREPROD + KEY_B]
 
 
@@ -198,3 +212,17 @@ def test_install_writes_nothing_when_the_other_instance_has_the_key(tmp_path):
     assert result.returncode == 1
     assert "clé non installée" in result.stderr
     assert keys.read_text(encoding="utf-8") == before
+
+
+def test_install_writes_nothing_when_a_line_is_not_recognized(tmp_path):
+    """Ligne de la production en fin de ligne Windows : refus, fichier inchangé (code 1)."""
+    keys = tmp_path / "home" / ".ssh" / "authorized_keys"
+    keys.parent.mkdir(parents=True)
+    root = tmp_path / "srv"
+    keys.write_text(f'restrict,command="{root}/bin/deploy-entry" {KEY_A}\r\n', encoding="utf-8")
+    before = keys.read_bytes()
+    result = install(tmp_path, "--preprod", KEY_B)
+    assert result.returncode == 1
+    assert "non reconnue(s) ou en double" in result.stderr
+    assert "clé non installée" in result.stderr
+    assert keys.read_bytes() == before

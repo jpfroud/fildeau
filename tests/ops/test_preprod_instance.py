@@ -264,12 +264,14 @@ def test_preprod_waits_for_nothing_when_the_host_lock_is_taken(
     assert preprod_in_service.ops == []
 
 
-@pytest.mark.parametrize("argv", [("deploy", DIGEST_B), ("rollback",), ("restore-test",)])
+@pytest.mark.parametrize("argv", [("deploy", DIGEST_B), ("rollback",)])
 def test_production_waits_for_nothing_when_the_host_lock_is_taken(in_service, server_root, argv):
-    """Une restauration d'essai de la nuit échoue de même, sans alerte (code 3)."""
+    """Code 3 tout de suite, rien n'est fait (la restauration d'essai de la nuit, elle, attend :
+    test_restore_test_waits_for_the_host_lock_then_alerts)."""
     with hold(server_root / "state" / "host-lock"):
         assert run(*argv, server=in_service) == 3
     assert in_service.ops == []
+    assert in_service.sleeps == []
     assert in_service.notified == []
     assert state(server_root, "current") == DIGEST_A
 
@@ -549,3 +551,160 @@ def test_preprod_rollback_does_not_check_accounts(preprod_in_service, preprod_ro
     preprod_in_service.local_images.add(DIGEST_C)
     assert preprod_run("rollback", server=preprod_in_service) == 0
     assert "fictitious" not in preprod_in_service.ops
+
+
+# --- Revue de sécurité du lot T4 : montages, ports, verrou de l'hôte --------------------------
+
+
+def binds(root, *names):
+    """Montages de l'hôte d'un conteneur, comme docker inspect les donne (Source absolue)."""
+    return [
+        {"Type": "bind", "Source": str(root / name), "Destination": f"/{name.replace('/', '-')}"}
+        for name in names
+    ]
+
+
+INSTANCE_COMMANDS = [
+    ("deploy", DIGEST_B),
+    ("check",),
+    ("reset",),
+    ("backup",),
+    ("db-mode", "single"),
+]
+
+
+@pytest.mark.parametrize("argv", INSTANCE_COMMANDS)
+def test_preprod_container_on_production_data_is_refused(
+    preprod_in_service, preprod_root, server_root, argv, capsys
+):
+    """Un db du projet fildeau-preprod monté sur /srv/fildeau/data/postgres (Compose lancé à
+    la main avec les réglages de la production) : ni démarré, ni sa base vidée par reset."""
+    server = preprod_in_service
+    server.containers = ["db1"]
+    server.mounts = [binds(server_root, "data/postgres", "deploy/db-init")]
+    assert preprod_run(*argv, server=server) == fildeau.REFUSED
+    assert server.ops == ["ps", "inspect"]
+    assert any("hors de" in log for log in server.logs)
+    assert state(preprod_root, "current") == DIGEST_A
+
+
+def test_production_container_on_preprod_data_is_refused(in_service, server_root, preprod_root):
+    """Même contrôle dans l'autre sens ; /srv/fildeau-preprod n'est pas sous /srv/fildeau
+    (comparaison dossier par dossier, pas par préfixe de texte)."""
+    in_service.containers = ["db1"]
+    in_service.mounts = [binds(preprod_root, "data/postgres")]
+    assert str(preprod_root).startswith(str(server_root))
+    assert run("deploy", DIGEST_B, server=in_service) == fildeau.REFUSED
+    assert in_service.ops == ["ps", "inspect"]
+    assert state(server_root, "current") == DIGEST_A
+
+
+@pytest.mark.parametrize(
+    "mount",
+    [
+        {"Type": "bind", "Destination": "/var/lib/postgresql"},  # source absente
+        {"Type": "bind", "Source": "data/postgres", "Destination": "/var/lib/postgresql"},
+        {"Type": "bind", "Source": "/srv/fildeau/../etc", "Destination": "/data"},
+    ],
+)
+def test_unreadable_or_outside_host_mounts_are_refused(in_service, server_root, mount):
+    in_service.containers = ["db1"]
+    in_service.mounts = [[mount]]
+    assert run("deploy", DIGEST_B, server=in_service) == fildeau.REFUSED
+    assert state(server_root, "current") == DIGEST_A
+
+
+def test_own_mounts_and_operation_files_are_accepted(preprod_in_service, preprod_root, server_root):
+    """Préproduction : ses données, et caddy/ et db-init/ des fichiers d'exploitation, lus dans
+    la production (une seule copie de deploy/)."""
+    preprod_in_service.containers = ["db1", "caddy1"]
+    preprod_in_service.mounts = [
+        binds(preprod_root, "data/postgres") + binds(server_root, "deploy/db-init"),
+        binds(preprod_root, "state/switch", "data/caddy/data") + binds(server_root, "deploy/caddy"),
+    ]
+    assert preprod_run("deploy", DIGEST_B, server=preprod_in_service) == 0
+    assert state(preprod_root, "current") == DIGEST_B
+
+
+@pytest.mark.parametrize("value", [None, "8798", "0.0.0.0:8798", "127.0.0.1", "localhost:8798"])
+@pytest.mark.parametrize("key", fildeau.PREPROD_PUBLISH_KEYS)
+def test_preprod_ports_stay_on_the_local_interface(
+    preprod_in_service, preprod_root, key, value, capsys
+):
+    """D-241, TM-043 : sans 127.0.0.1:<port>, Caddy publierait sur toutes les interfaces."""
+    write_env(preprod_root, **{key: value})
+    assert preprod_run("backup", server=preprod_in_service) == fildeau.REFUSED
+    assert result_line(capsys) == "RESULT backup failed step=environment durations="
+    assert preprod_in_service.ops == []
+
+
+def test_production_ports_are_not_required(in_service, server_root):
+    """Production : ports 80 et 443 par défaut, comme aujourd'hui (aucune ligne à ajouter)."""
+    assert "FILDEAU_HTTP_PUBLISH" not in fildeau.read_env(server_root / "config" / ".env")
+    assert run("backup", server=in_service) == 0
+
+
+MONITOR = "https://surveillance.exemple.test/ping/fildeau"
+
+
+def test_restore_test_waits_for_the_host_lock_then_alerts(in_service, server_root, capsys):
+    """Minuterie du dimanche : attend la fin d'une opération de la préproduction, au plus
+    30 minutes ; encore pris, code 3 et alerte (sinon rien avant la semaine suivante)."""
+    write_env(server_root, MONITOR_BACKUP_URL=MONITOR)
+    with hold(server_root / "state" / "host-lock"):
+        assert run("restore-test", server=in_service) == fildeau.LOCKED
+    assert result_line(capsys) == "RESULT restore-test failed step=restore-test durations=-"
+    assert sum(seconds for _, seconds in in_service.sleeps) == 1800
+    assert in_service.ops == []
+    assert in_service.notified == [MONITOR + "/fail"]
+
+
+def test_restore_test_goes_on_once_the_host_lock_is_free(in_service, server_root):
+    assert run("backup", server=in_service) == 0
+    holder = hold(server_root / "state" / "host-lock")
+    sleep = in_service.sleep
+
+    def sleep_then_release(seconds):
+        sleep(seconds)
+        holder.close()
+
+    in_service.sleep = sleep_then_release
+    before = len(in_service.ops)
+    assert run("restore-test", server=in_service) == 0
+    assert in_service.sleeps.count((before, 30)) == 1  # une attente, puis le verrou est pris
+    assert "restic-restore" in in_service.ops[before:]
+
+
+def test_host_lock_names_its_holder(in_service, server_root, preprod_in_service, capsys):
+    """Le détenteur (instance, commande, heure) est noté dans le fichier du verrou, puis
+    repris dans le motif du refus : au journal seulement, jamais dans la ligne RESULT."""
+    lock = server_root / "state" / "host-lock"
+    seen = []
+    original = preprod_in_service.run
+
+    def run_and_read(args, **kwargs):
+        seen.append(lock.read_text(encoding="utf-8"))
+        return original(args, **kwargs)
+
+    preprod_in_service.run = run_and_read
+    assert preprod_run("check", server=preprod_in_service) == 0
+    assert seen and all(fildeau.HOLDER.fullmatch(text.strip()) for text in seen)
+    assert seen[0].startswith("préproduction check depuis ")
+    assert lock.read_text(encoding="utf-8") == ""  # rendu : fichier vide
+    capsys.readouterr()
+    with hold(lock) as handle:
+        handle.truncate(0)
+        handle.write("préproduction check depuis 19.12 03:29\n")
+        handle.flush()
+        assert run("rollback", server=in_service) == fildeau.LOCKED
+    assert any("(préproduction check depuis 19.12 03:29)" in log for log in in_service.logs)
+    assert "préproduction" not in result_line(capsys)
+
+
+def test_unexpected_holder_text_is_not_repeated(in_service, server_root):
+    with hold(server_root / "state" / "host-lock") as handle:
+        handle.write("$(id) texte libre\n")
+        handle.flush()
+        assert run("deploy", DIGEST_B, server=in_service) == fildeau.LOCKED
+    assert not any("texte libre" in log for log in in_service.logs)
+    assert any("verrou de l'hôte pris" in log for log in in_service.logs)

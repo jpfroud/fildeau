@@ -52,7 +52,7 @@ Chaque étape s'arrête au premier écart.
    - depuis le poste, sans tunnel, le port 8798 du serveur ne répond pas ;
    - `fildeau --preprod intake-fetch` et `fildeau --preprod offsite-setup …` donnent le code 2.
 6. **Tunnel** : `ssh -L 8798:127.0.0.1:8798 <administrateur>@<serveur>`, puis http://localhost:8798. La connexion avec `bureau.demo` passe (mot de passe et code de `config/demo.env`). Cookies acceptés.
-7. **Seconde clé et environnement `preprod`** (runbook, « Préproduction : installation et bascule », étape 7). Attendu : `RESULT deploy-key ok preprod`, environnement réservé à `main`, secrets posés.
+7. **Seconde clé et environnement `preprod`** (runbook, « Préproduction : installation et bascule », étape 7). Attendu : `RESULT deploy-key ok preprod`, environnement réservé à `main`, secrets posés. Une ligne non reconnue ou en double dans `authorized_keys` : refus sans rien écrire, la regarder d'abord (runbook).
 8. **Activation, puis essais** : `gh variable set PREPROD_ENABLED --body true` (le job `route` refuse `target=preprod` sans elle), puis aussitôt le bouton `target=preprod`, avec `deploy`, puis `rollback`, puis `deploy`. Attendu : trois runs verts ; le résumé montre les lignes `RESULT` de la préproduction, et la production n'est pas touchée (version inchangée). Un essai en échec : `gh variable delete PREPROD_ENABLED` (chemin d'avant), corriger, recommencer. Ensuite, le bouton `deploy` (`target=production`, commit en service), ou la fusion suivante, passe par la préproduction puis la production. Le résumé montre :
    - les deux lignes `RESULT` de la préproduction ;
    - le même digest pour la production ;

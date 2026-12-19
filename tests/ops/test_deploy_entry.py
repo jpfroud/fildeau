@@ -260,3 +260,29 @@ def test_any_other_option_of_the_forced_command_is_refused(argv, capsys):
     err = capsys.readouterr().err
     assert "refusé : option de la commande forcée non admise" in err
     assert all(option not in err for option in argv)
+
+
+def test_only_a_fixed_environment_reaches_docker_and_fildeau():
+    """Revue de sécurité du lot T4 : rien de la session SSH au-delà du compte (si sshd
+    acceptait d'autres variables du client, DOCKER_HOST ou FILDEAU_ROOT changeraient la cible)."""
+    recorder = Recorder()
+    environ = {
+        "PATH": "/tmp/piege:/usr/bin",  # noqa: S108 - valeur d'essai, jamais utilisée
+        "HOME": "/home/deploy",
+        "USER": "deploy",
+        "LOGNAME": "deploy",
+        "LANG": "xx_XX.ISO-8859-1",
+        "SSH_ORIGINAL_COMMAND": "rollback",
+        "DOCKER_HOST": "tcp://ailleurs.exemple.test:2375",
+        "FILDEAU_ROOT": "/tmp/autre",  # noqa: S108
+        "FILDEAU_PREPROD_ROOT": "/srv/fildeau",
+        "PYTHONPATH": "/tmp",  # noqa: S108
+        "LD_PRELOAD": "/tmp/x.so",  # noqa: S108
+    }
+    stdin = io.BytesIO(f"jpfroud\n{TOKEN}\n".encode())
+    assert deploy_entry.main(environ=environ, stdin=stdin, run=recorder, argv=[]) == 0
+    for _, kwargs in recorder.calls:
+        env = kwargs["env"]
+        assert set(env) == {"PATH", "HOME", "USER", "LOGNAME", "LANG", "DOCKER_CONFIG"}
+        assert env["PATH"] == deploy_entry.SAFE_PATH
+        assert (env["HOME"], env["LANG"]) == ("/home/deploy", "C.UTF-8")

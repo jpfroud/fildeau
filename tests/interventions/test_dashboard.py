@@ -216,15 +216,44 @@ def test_urgent_card_lists_open_urgent_ones_without_date_first(bureau, technicie
     done = factories.planned(bureau, [technicien], MONDAY, priority=Priority.URGENT)
     factories.force_status(done, Status.TERMINEE)
     lines = planning.urgent_open(Intervention.objects.all(), today=MONDAY)
-    assert [line.intervention for line in lines] == [waiting, sooner, later]
+    # Deux lignes (D-207) : la demande sans date d'abord, puis le rendez-vous le plus proche.
+    assert [line.intervention for line in lines] == [waiting, sooner]
     assert lines[0].label == "Fuite d'essai sous…"
+    # La plus lointaine vient ensuite, quand une place se libère.
+    factories.force_status(waiting, Status.ANNULEE)
+    lines = planning.urgent_open(Intervention.objects.all(), today=MONDAY)
+    assert [line.intervention for line in lines] == [sooner, later]
 
 
-def test_urgent_card_shows_at_most_four_lines(bureau):
+def test_urgent_card_shows_at_most_two_lines(bureau):
+    # Deux, comme s1-13 : la colonne de droite tient à côté du planning sur 1280 × 720 (D-207).
+    assert planning.URGENT_ROWS == 2
     for _ in range(planning.URGENT_ROWS + 1):
         factories.intervention(bureau, priority=Priority.URGENT)
     lines = planning.urgent_open(Intervention.objects.all(), today=MONDAY)
     assert len(lines) == planning.URGENT_ROWS
+
+
+def test_urgent_card_links_to_all_of_them_from_its_head_only_when_some_are_hidden(office, bureau):
+    """« Voir tout » des urgentes (D-207) : le chevron dans l'en-tête de la carte, à côté du
+    titre et de son nombre, seulement s'il y a plus d'urgentes que de lignes."""
+    see_all = (
+        f'<a class="see-all dash-see-all" href="{reverse("interventions:list")}">'
+        '<span class="visually-hidden">Voir tout : les demandes, urgentes d\'abord</span></a>'
+    )
+    for _ in range(planning.URGENT_ROWS):
+        factories.intervention(bureau, priority=Priority.URGENT)
+    page = office.get("/").content.decode()
+    assert "Interventions urgentes</span>&nbsp;(2)</h2>" in page
+    assert see_all not in page
+    factories.intervention(bureau, priority=Priority.URGENT)
+    page = office.get("/").content.decode()
+    card = page[page.index('<section class="card dash-urgent"') :]
+    card = card[: card.index("</section>")]
+    head = card[card.index('<div class="card-head">') : card.index("</div>")]
+    assert "Interventions urgentes</span>&nbsp;(3)</h2>" in head
+    assert see_all in head
+    assert card.count('class="dash-row dash-row--urgent') == planning.URGENT_ROWS
 
 
 def test_today_card_lists_the_day_in_time_order_with_a_state(bureau, technicien):
@@ -273,7 +302,7 @@ def test_dashboard_blocks_are_where_the_mockup_puts_them(office, bureau, technic
     ]
     positions = [page.index(marker) for marker in markers]
     assert positions == sorted(positions)
-    assert "Interventions urgentes (1)" in page
+    assert "Interventions urgentes</span>&nbsp;(1)</h2>" in page
     assert "Fuite d&#x27;eau – " in page
     assert today.number in page
     assert "planning planning--compact" in page

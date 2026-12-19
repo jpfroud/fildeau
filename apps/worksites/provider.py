@@ -21,8 +21,9 @@ from apps.interventions.sites import AHEAD, FieldSites, OfficeSites, SiteSpan
 from . import sheets, states
 from .models import Step, Worksite
 
-# Lignes des blocs du tableau de bord (FR-051, FR-052).
-DEADLINE_ROWS = 5
+# Lignes des blocs du tableau de bord (FR-051, FR-052) ; trois échéances, comme s1-13, pour que
+# la colonne de droite tienne à côté du planning sur 1280 × 720 (D-207, D-138).
+DEADLINE_ROWS = 3
 RUNNING_ROWS = 3
 # Gabarits des blocs, inclus par les pages du planning (``Box``).
 DEADLINES_BOX = "worksites/_deadlines_box.html"
@@ -190,7 +191,7 @@ class Deadline:
 
 def deadlines(today: date) -> list[Deadline]:
     """Étapes à finir des chantiers ni annulés ni facturés : en retard d'abord (leur fin est
-    passée), puis par date de fin ; cinq au plus (FR-051)."""
+    passée), puis par date de fin ; trois au plus (FR-051, D-207)."""
     steps = (
         Step.objects.filter(
             removed_at__isnull=True,

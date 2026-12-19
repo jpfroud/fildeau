@@ -7,6 +7,8 @@ planning, qui le lit par son registre (apps/interventions/sites.py) sans l'impor
 (groupes de discussion, spec 012) s'appuie aussi sur interventions (chaîne des photos), sans
 lien avec staff, exports, intake ni worksites ; notifications (spec 004) est la dernière
 couche : elle lit le planning, les congés, les chantiers, les groupes et les bons reçus, et
+aucune app ne l'importe ; documents (rubrique « Documents », lot F8) s'appuie sur interventions
+et worksites, qu'elle lit et dont elle nomme les routes, et s'inscrit dans leurs registres :
 aucune app ne l'importe ; des groupes, elle ne lit que le point d'appel et
 ``member_group_names`` (CHAT_DOORS) ; des bons reçus, que leur point d'appel (INTAKE_DOORS,
 D-239). Exceptions, par le nom des routes seulement : les boutons d'export de la vue de
@@ -15,7 +17,8 @@ les rubriques, les pages d'un compte, le profil et l'avis du planning mènent au
 employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les rubriques mènent aux
 notifications (NOTIFICATION_LINKS) ; le menu et les rubriques mènent à la liste des chantiers
 (WORKSITE_LINKS) ; le menu, les rubriques et la tuile de l'accueil du téléphone mènent aux
-groupes (CHAT_LINKS). Entretiens périodiques (spec 014) : ``maintenance`` s'appuie sur
+groupes (CHAT_LINKS) ; le menu et les rubriques mènent à la rubrique « Documents »
+(DOCUMENT_LINKS). Entretiens périodiques (spec 014) : ``maintenance`` s'appuie sur
 interventions et directory, sous notifications, sans lien avec staff, exports, intake, chat ni
 worksites ; aucune app du dessous ne l'importe, les notifications ne lisent que son point
 d'appel (MAINTENANCE_DOORS) et seul l'onglet de la rubrique « Demandes » nomme ses routes
@@ -42,6 +45,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     "accounts": (
         "apps.directory",
@@ -53,6 +57,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     "directory": (
         "apps.interventions",
@@ -63,6 +68,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
@@ -75,6 +81,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
@@ -86,6 +93,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
@@ -95,6 +103,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
@@ -105,6 +114,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
     # du planning (sites.py) ; leurs retards partent par les notifications, qui les lisent.
@@ -115,6 +125,7 @@ FORBIDDEN = {
         "apps.chat",
         "apps.maintenance",
         "apps.notifications",
+        "apps.documents",
     ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
     # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
@@ -125,6 +136,18 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
+    ),
+    # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
+    # les chantiers ; se montre par leurs registres (recherche, fiches, tableau de bord) ;
+    # aucune app ne l'importe.
+    "documents": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.maintenance",
     ),
     # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
     # le service de la V1) ; ses événements partent par apps/maintenance/notify.py, sans nommer
@@ -136,11 +159,12 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.documents",
     ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
     # NOTIFICATION_LINKS nomment ses routes.
-    "notifications": ("apps.exports",),
+    "notifications": ("apps.exports", "apps.documents"),
 }
 
 # Les deux portes des groupes pour les notifications (D-231, revue R7) : l'inscription des
@@ -205,6 +229,14 @@ NOTIFICATION_LINKS = {
 WORKSITE_LINKS = {
     "core/sections.py": ["worksites:list"],
     "core/templates/base.html": ["worksites:list"],
+}
+
+# Liens des autres apps vers la rubrique « Documents » (spec 016, FR-001) : le menu et les
+# rubriques (tuile de l'« Accès rapide », rubrique ouverte). Les fiches, la recherche et le
+# tableau de bord reçoivent leurs adresses de la rubrique, par les registres du dessous.
+DOCUMENT_LINKS = {
+    "core/sections.py": ["documents:list"],
+    "core/templates/base.html": ["documents:list"],
 }
 
 # Liens des couches inférieures vers les groupes (spec 012) : le menu, la rubrique et la tuile
@@ -281,9 +313,16 @@ def test_other_apps_name_only_these_notification_routes():
 
 
 def test_other_apps_name_only_these_worksite_routes():
-    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications)."""
-    others = sorted(set(FORBIDDEN) - {"worksites", "notifications"})
+    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications et
+    documents, au-dessus des chantiers)."""
+    others = sorted(set(FORBIDDEN) - {"worksites", "notifications", "documents"})
     assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
+
+
+def test_other_apps_name_only_these_document_routes():
+    """Aucune app n'importe ``documents`` ; seuls le menu et les rubriques nomment ses routes."""
+    others = sorted(set(FORBIDDEN) - {"documents"})
+    assert _named(others, r"documents:\w+") == DOCUMENT_LINKS
 
 
 def test_lower_apps_name_only_these_chat_routes():

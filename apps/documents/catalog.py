@@ -1,0 +1,569 @@
+"""Liste réunie de la rubrique « Documents » (lot F8 ; research.md R2, D-281, data-model.md).
+
+Quatre sortes de fichiers, lues là où elles sont, jamais copiées : documents de la rubrique,
+pièces jointes des interventions (V1), plans et documents des chantiers, photos des chantiers
+(F5). Chaque sorte est filtrée par ses propres droits (R3) et par les filtres de la page, puis
+les requêtes sont réunies (UNION ALL), triées par date, sorte et identifiant décroissants, et
+coupées par page de 25. Une seule fonction construit les branches depuis une seule liste de
+colonnes, toutes en annotations nommées, du même type et dans le même ordre : PostgreSQL
+refuserait une réunion mal alignée et intervertirait sans bruit deux colonnes du même type.
+Le nombre total est la somme des comptages des branches, avec les mêmes filtres.
+"""
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from urllib.parse import urlencode
+
+from django.contrib.auth import get_user_model
+from django.db.models import (
+    BigIntegerField,
+    BooleanField,
+    Case,
+    CharField,
+    Count,
+    F,
+    Q,
+    Value,
+    When,
+)
+from django.db.models.functions import Cast, Coalesce, NullIf
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.core import search
+from apps.core.uploads import PDF
+from apps.directory.models import Building, Location
+from apps.interventions.attachments import attachments_visible_to
+from apps.interventions.models import AttachmentKind, Intervention
+from apps.worksites.access import worksites_visible_to
+from apps.worksites.models import Document as WorksiteDocument
+from apps.worksites.models import DocumentKind as WorksiteKind
+from apps.worksites.models import Photo as WorksitePhoto
+from apps.worksites.models import Worksite
+
+from . import targets
+from .access import documents_visible_to
+from .files import IMAGES, VIDEOS
+from .models import Nature
+
+DOC, ATT, WSDOC, WSPHOTO = "doc", "att", "wsdoc", "wsphoto"
+VIEW_DOCUMENTS, VIEW_ALL = "documents", "tous"
+VIEWS = {VIEW_DOCUMENTS: "Documents", VIEW_ALL: "Tous les fichiers"}
+NATURES = {
+    Nature.DOCUMENT: "Documents",
+    Nature.PLAN: "Plans",
+    Nature.PHOTO: "Photos",
+    Nature.VIDEO: "Vidéos",
+    Nature.BON: "Bons de travail",
+}
+TARGETS = {
+    "entreprise": "Entreprise",
+    "immeubles": "Immeubles et lieux",
+    "chantiers": "Chantiers",
+    "interventions": "Interventions",
+}
+PERIODS = {"7j": ("7 derniers jours", 7), "30j": ("30 derniers jours", 30)}
+PAGE_SIZE = 25
+COLUMNS = (
+    "row_source",
+    "row_id",
+    "row_title",
+    "row_name",
+    "row_type",
+    "row_nature",
+    "row_at",
+    "row_author",
+    "row_intervention",
+    "row_worksite",
+    "row_building",
+    "row_location",
+    "row_number",
+    "row_team",
+    "row_prices",
+    "row_filed",
+)
+# Nature d'une rangée : son icône (R11 : une icône par nature, pas de vignette) et son nom.
+ICONS = {
+    Nature.DOCUMENT: "i-file",
+    Nature.PLAN: "i-plan",
+    Nature.PHOTO: "i-image",
+    Nature.VIDEO: "i-video",
+    Nature.BON: "i-receipt",
+}
+LABELS = {
+    Nature.DOCUMENT: "Document",
+    Nature.PLAN: "Plan",
+    Nature.PHOTO: "Photo",
+    Nature.VIDEO: "Vidéo",
+    Nature.BON: "Bon de travail",
+}
+
+
+@dataclass(frozen=True)
+class Filters:
+    """Vue et filtres de la page, tirés de l'adresse ; une valeur inconnue est ignorée."""
+
+    view: str = VIEW_DOCUMENTS
+    nature: str = ""
+    target: str = ""
+    period: str = ""
+    text: str = ""
+
+    @classmethod
+    def from_query(cls, params) -> Filters:
+        view = params.get("vue", "")
+        view = view if view in VIEWS else VIEW_DOCUMENTS
+        nature = params.get("nature", "")
+        # Les bons de travail ne sont pas des documents rangés (D-281) : « Tous les fichiers ».
+        if nature not in NATURES or (nature == Nature.BON and view != VIEW_ALL):
+            nature = ""
+        target = params.get("rattachement", "")
+        period = params.get("periode", "")
+        text = " ".join((params.get("q") or "").split())[: search.MAX_LENGTH]
+        return cls(
+            view=view,
+            nature=nature,
+            target=target if target in TARGETS else "",
+            period=period if period in PERIODS else "",
+            text=text,
+        )
+
+    def query(self, **changes) -> str:
+        """Adresse de la liste avec ces filtres (et ces changements), sans la page."""
+        values = {
+            "vue": self.view if self.view != VIEW_DOCUMENTS else "",
+            "nature": self.nature,
+            "rattachement": self.target,
+            "periode": self.period,
+            "q": self.text,
+        } | changes
+        kept = {name: value for name, value in values.items() if value}
+        return f"?{urlencode(kept)}" if kept else "?"
+
+    @property
+    def any(self) -> bool:
+        return bool(self.nature or self.target or self.period or self.text)
+
+
+def _null() -> Cast:
+    """Clé absente, typée : PostgreSQL réunit les branches deux à deux, et deux ``NULL`` sans
+    type deviendraient du texte, que la branche suivante (un entier) ne rejoindrait plus."""
+    return Cast(Value(None), output_field=BigIntegerField())
+
+
+def _title(*, with_label: bool):
+    if with_label:
+        return Coalesce(NullIf(F("label"), Value("")), F("original_name"), output_field=CharField())
+    return Coalesce(F("original_name"), Value(""), output_field=CharField())
+
+
+def _aligned(queryset, **columns):
+    """La branche telle que la réunion la lit : les colonnes de ``COLUMNS``, dans cet ordre,
+    sans le tri propre au modèle (la réunion trie une fois, à la fin)."""
+    if set(columns) != set(COLUMNS):
+        raise ValueError(f"colonnes de la réunion : {sorted(set(columns) ^ set(COLUMNS))}")
+    aligned = queryset.order_by().annotate(**{name: columns[name] for name in COLUMNS})
+    return aligned.values(*COLUMNS)
+
+
+def _text(queryset, filters: Filters, *, with_label: bool):
+    if not filters.text:
+        return queryset
+    expression = search.full_text("label", "original_name") if with_label else F("original_name")
+    return queryset.filter(search.matching(expression, search.words(filters.text)))
+
+
+def _since(queryset, filters: Filters):
+    if not filters.period:
+        return queryset
+    days = PERIODS[filters.period][1]
+    return queryset.filter(uploaded_at__gte=timezone.now() - timedelta(days=days))
+
+
+# Une fonction par sorte : la requête filtrée (ou None si la sorte n'a rien à montrer ici), puis
+# son alignement sur les colonnes de la réunion.
+
+
+def _documents(user, filters: Filters):
+    found = documents_visible_to(user)
+    if filters.target == "chantiers":
+        return None
+    if filters.target == "entreprise":
+        found = found.filter(building=None, location=None, intervention=None)
+    elif filters.target == "immeubles":
+        found = found.filter(Q(building__isnull=False) | Q(location__isnull=False))
+    elif filters.target == "interventions":
+        found = found.filter(intervention__isnull=False)
+    nature = filters.nature
+    if nature == Nature.VIDEO:
+        found = found.filter(content_type__in=sorted(VIDEOS))
+    elif nature == Nature.PLAN:
+        found = found.filter(is_plan=True)
+    elif nature == Nature.PHOTO:
+        found = found.filter(content_type__in=sorted(IMAGES), is_plan=False)
+    elif nature == Nature.DOCUMENT:
+        found = found.filter(content_type=PDF, is_plan=False)
+    elif nature == Nature.BON:
+        return None
+    return _text(_since(found, filters), filters, with_label=True)
+
+
+def _documents_aligned(found):
+    return _aligned(
+        found,
+        row_source=Value(DOC, output_field=CharField()),
+        row_id=F("pk"),
+        row_title=_title(with_label=True),
+        row_name=F("original_name"),
+        row_type=F("content_type"),
+        row_nature=Case(
+            When(content_type__in=sorted(VIDEOS), then=Value(Nature.VIDEO.value)),
+            When(is_plan=True, then=Value(Nature.PLAN.value)),
+            When(content_type__in=sorted(IMAGES), then=Value(Nature.PHOTO.value)),
+            default=Value(Nature.DOCUMENT.value),
+            output_field=CharField(),
+        ),
+        row_at=F("uploaded_at"),
+        row_author=F("uploaded_by_id"),
+        row_intervention=F("intervention_id"),
+        row_worksite=_null(),
+        row_building=F("building_id"),
+        row_location=F("location_id"),
+        row_number=Value("", output_field=CharField()),
+        row_team=F("team_visible"),
+        row_prices=F("has_prices"),
+        row_filed=Value(True, output_field=BooleanField()),
+    )
+
+
+ATTACHMENT_NATURES = {
+    Nature.BON: AttachmentKind.BON,
+    Nature.PHOTO: AttachmentKind.PHOTO,
+    Nature.DOCUMENT: AttachmentKind.DOCUMENT,
+}
+
+
+def _attachments(user, filters: Filters):
+    if filters.target not in ("", "interventions"):
+        return None
+    found = attachments_visible_to(user).filter(removed_at__isnull=True)
+    if filters.view == VIEW_DOCUMENTS:
+        found = found.filter(kind=AttachmentKind.DOCUMENT)
+    if filters.nature:
+        if filters.nature not in ATTACHMENT_NATURES:
+            return None
+        found = found.filter(kind=ATTACHMENT_NATURES[filters.nature])
+    return _text(_since(found, filters), filters, with_label=False)
+
+
+def _attachments_aligned(found):
+    return _aligned(
+        found,
+        row_source=Value(ATT, output_field=CharField()),
+        row_id=F("pk"),
+        row_title=_title(with_label=False),
+        row_name=F("original_name"),
+        row_type=F("content_type"),
+        row_nature=Case(
+            When(kind=AttachmentKind.BON, then=Value(Nature.BON.value)),
+            When(kind=AttachmentKind.PHOTO, then=Value(Nature.PHOTO.value)),
+            default=Value(Nature.DOCUMENT.value),
+            output_field=CharField(),
+        ),
+        row_at=F("uploaded_at"),
+        row_author=F("uploaded_by_id"),
+        row_intervention=F("intervention_id"),
+        row_worksite=_null(),
+        row_building=_null(),
+        row_location=_null(),
+        row_number=F("intervention__number"),
+        row_team=F("visible_to_field"),
+        row_prices=Value(False, output_field=BooleanField()),
+        row_filed=Case(
+            When(kind=AttachmentKind.DOCUMENT, then=Value(True)),
+            default=Value(False),
+            output_field=BooleanField(),
+        ),
+    )
+
+
+def _worksite_documents(user, filters: Filters):
+    """Plans et documents des chantiers que la personne voit, avec la règle de
+    ``worksites.access.field_documents`` : au terrain, montrés à l'équipe et sans prix."""
+    if filters.target not in ("", "chantiers"):
+        return None
+    found = WorksiteDocument.objects.filter(
+        worksite__in=worksites_visible_to(user), removed_at__isnull=True
+    )
+    if not user.allows("office"):
+        found = found.filter(team_visible=True, has_prices=False)
+    if filters.nature == Nature.PLAN:
+        found = found.filter(kind=WorksiteKind.PLAN)
+    elif filters.nature == Nature.DOCUMENT:
+        found = found.filter(kind=WorksiteKind.DOCUMENT)
+    elif filters.nature:
+        return None
+    return _text(_since(found, filters), filters, with_label=True)
+
+
+def _worksite_documents_aligned(found):
+    return _aligned(
+        found,
+        row_source=Value(WSDOC, output_field=CharField()),
+        row_id=F("pk"),
+        row_title=_title(with_label=True),
+        row_name=F("original_name"),
+        row_type=F("content_type"),
+        row_nature=Case(
+            When(kind=WorksiteKind.PLAN, then=Value(Nature.PLAN.value)),
+            default=Value(Nature.DOCUMENT.value),
+            output_field=CharField(),
+        ),
+        row_at=F("uploaded_at"),
+        row_author=F("uploaded_by_id"),
+        row_intervention=_null(),
+        row_worksite=F("worksite_id"),
+        row_building=_null(),
+        row_location=_null(),
+        row_number=F("worksite__number"),
+        row_team=F("team_visible"),
+        row_prices=F("has_prices"),
+        row_filed=Value(True, output_field=BooleanField()),
+    )
+
+
+def _worksite_photos(user, filters: Filters):
+    """Photos des chantiers que la personne voit : seulement dans « Tous les fichiers »."""
+    if filters.view != VIEW_ALL or filters.target not in ("", "chantiers"):
+        return None
+    if filters.nature not in ("", Nature.PHOTO):
+        return None
+    found = WorksitePhoto.objects.filter(
+        worksite__in=worksites_visible_to(user), removed_at__isnull=True
+    )
+    return _text(_since(found, filters), filters, with_label=False)
+
+
+def _worksite_photos_aligned(found):
+    return _aligned(
+        found,
+        row_source=Value(WSPHOTO, output_field=CharField()),
+        row_id=F("pk"),
+        row_title=_title(with_label=False),
+        row_name=F("original_name"),
+        # Une photo de chantier est une image ; son type n'est pas enregistré.
+        row_type=Value("image/*", output_field=CharField()),
+        row_nature=Value(Nature.PHOTO.value, output_field=CharField()),
+        row_at=F("uploaded_at"),
+        row_author=F("uploaded_by_id"),
+        row_intervention=_null(),
+        row_worksite=F("worksite_id"),
+        row_building=_null(),
+        row_location=_null(),
+        row_number=F("worksite__number"),
+        row_team=Value(True, output_field=BooleanField()),
+        row_prices=Value(False, output_field=BooleanField()),
+        row_filed=Value(False, output_field=BooleanField()),
+    )
+
+
+BRANCHES = (
+    (_documents, _documents_aligned),
+    (_attachments, _attachments_aligned),
+    (_worksite_documents, _worksite_documents_aligned),
+    (_worksite_photos, _worksite_photos_aligned),
+)
+
+
+def visibility(*, team_visible: bool, has_prices: bool) -> tuple[str, str]:
+    """Pastille du bureau (FR-002) : libellé et ton."""
+    if has_prices:
+        return "Contient des prix", "warn"
+    if team_visible:
+        return "Montré à l'équipe", "ok"
+    return "Bureau seulement", "off"
+
+
+@dataclass
+class Row:
+    source: str
+    id: int
+    title: str
+    nature: str
+    at: datetime
+    url: str
+    target_label: str
+    author: str = ""
+    team_visible: bool = False
+    has_prices: bool = False
+    content_type: str = ""
+
+    @property
+    def icon(self) -> str:
+        return ICONS.get(self.nature, "i-file")
+
+    @property
+    def file_kind(self) -> str:
+        """Sorte du fichier, pour l'icône du bloc « Documents récents » (s1-13 : PDF rouge, image
+        bleue) : ``pdf``, ``video`` ou ``image`` (un plan en PDF a l'icône d'un PDF)."""
+        if self.content_type == "application/pdf":
+            return "pdf"
+        if self.content_type.startswith("video/"):
+            return "video"
+        return "image"
+
+    @property
+    def nature_label(self) -> str:
+        return LABELS.get(self.nature, "Document")
+
+    @property
+    def visibility(self) -> tuple[str, str]:
+        return visibility(team_visible=self.team_visible, has_prices=self.has_prices)
+
+
+@dataclass
+class Page:
+    rows: list[Row] = field(default_factory=list)
+    total: int = 0
+    number: int = 1
+    pages: int = 1
+
+    @property
+    def has_previous(self) -> bool:
+        return self.number > 1
+
+    @property
+    def has_next(self) -> bool:
+        return self.number < self.pages
+
+
+def _branches(user, filters: Filters):
+    for select, align in BRANCHES:
+        found = select(user, filters)
+        if found is not None:
+            yield found, align
+
+
+def _total(branches) -> int:
+    """Somme des comptages des branches, mêmes filtres (revue, constat 7 : jamais le comptage
+    d'une réunion), en une lecture : un comptage par branche, réunis, additionnés ici."""
+    counted = [
+        found.order_by()
+        .annotate(row_all=Value(1))
+        .values("row_all")
+        .annotate(row_count=Count("pk"))
+        .values_list("row_count", flat=True)
+        for found, _ in branches
+    ]
+    if not counted:
+        return 0
+    combined = counted[0].union(*counted[1:], all=True) if len(counted) > 1 else counted[0]
+    return sum(combined)
+
+
+def count(user, filters: Filters) -> int:
+    """Nombre de fichiers de la liste : la somme des comptages des branches."""
+    return _total(list(_branches(user, filters)))
+
+
+def page(user, filters: Filters, number: int = 1, *, size: int = PAGE_SIZE) -> Page:
+    branches = list(_branches(user, filters))
+    total = _total(branches)
+    pages = max(1, -(-total // size))
+    number = min(max(1, number), pages)
+    if not total:
+        return Page(total=0, number=1, pages=1)
+    aligned = [align(found) for found, align in branches]
+    combined = aligned[0].union(*aligned[1:], all=True) if len(aligned) > 1 else aligned[0]
+    start = (number - 1) * size
+    found = list(combined.order_by("-row_at", "-row_source", "-row_id")[start : start + size])
+    return Page(rows=rows(user, found), total=total, number=number, pages=pages)
+
+
+def rows(user, found: list[dict]) -> list[Row]:
+    """Rangées affichables ; les objets liés sont lus par sorte, une requête chacune."""
+    interventions = _by_id(
+        Intervention.objects.select_related("location__building"),
+        {item["row_intervention"] for item in found},
+    )
+    worksites = _by_id(Worksite.objects.all(), {item["row_worksite"] for item in found})
+    buildings = _by_id(Building.objects.all(), {item["row_building"] for item in found})
+    locations = _by_id(
+        Location.objects.select_related("building"), {item["row_location"] for item in found}
+    )
+    authors = _by_id(get_user_model().objects.all(), {item["row_author"] for item in found})
+    office = user.allows("office")
+    result = []
+    for item in found:
+        intervention = interventions.get(item["row_intervention"])
+        worksite = worksites.get(item["row_worksite"])
+        target = intervention or locations.get(item["row_location"])
+        target = target or buildings.get(item["row_building"])
+        author = authors.get(item["row_author"])
+        row = Row(
+            source=item["row_source"],
+            id=item["row_id"],
+            title=item["row_title"],
+            nature=item["row_nature"],
+            at=item["row_at"],
+            url="",
+            target_label=targets.label(target),
+            author=author.display_name if author else "",
+            team_visible=item["row_team"],
+            has_prices=item["row_prices"],
+            content_type=item["row_type"],
+        )
+        if worksite is not None:
+            row.target_label = f"Chantier {worksite.number} · {worksite.name}"
+        row.url = _url(row.source, row.id, row.nature, item["row_number"], office=office)
+        result.append(row)
+    return result
+
+
+def latest(user, filters: Filters, size: int) -> list[Row]:
+    """Les derniers fichiers de la liste, en une lecture : titre, nature, date et adresse,
+    sans rattachement ni auteur (tableau de bord, « Documents récents »)."""
+    branches = list(_branches(user, filters))
+    if not branches:
+        return []
+    aligned = [align(found) for found, align in branches]
+    combined = aligned[0].union(*aligned[1:], all=True) if len(aligned) > 1 else aligned[0]
+    office = user.allows("office")
+    return [
+        Row(
+            source=item["row_source"],
+            id=item["row_id"],
+            title=item["row_title"],
+            nature=item["row_nature"],
+            at=item["row_at"],
+            url=_url(
+                item["row_source"],
+                item["row_id"],
+                item["row_nature"],
+                item["row_number"],
+                office=office,
+            ),
+            target_label="",
+            content_type=item["row_type"],
+        )
+        for item in combined.order_by("-row_at", "-row_source", "-row_id")[:size]
+    ]
+
+
+def _by_id(queryset, ids) -> dict:
+    ids = {pk for pk in ids if pk is not None}
+    return {item.pk: item for item in queryset.filter(pk__in=ids)} if ids else {}
+
+
+def _url(source: str, pk: int, nature: str, number: str, *, office: bool) -> str:
+    """Chaque rangée mène à sa place (D-281) : la fiche du document, les pièces jointes de
+    l'intervention, ou l'onglet du chantier ; ``number`` (colonne ``row_number``) : le numéro
+    de l'intervention ou du chantier, lu avec la rangée."""
+    if source == DOC:
+        return reverse("documents:detail", args=[pk])
+    if source == ATT:
+        if office:
+            return reverse("interventions:detail", args=[number]) + "#pieces-jointes"
+        return reverse("field:detail", args=[number]) + "#documents"
+    tab = "photos" if source == WSPHOTO else nature + "s"
+    return reverse("worksites:detail", args=[number]) + f"?onglet={tab}"

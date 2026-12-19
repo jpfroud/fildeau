@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if document %}Modifier le document{% else %}Ajouter un document{% endif %}{% endblock %}
+{% block content %}<div class="doc-page">
+  <p><a href="{{ origin.back_url }}">← {{ origin.back_label }}</a></p>
+  <h1 class="page-title i-folder">{% if document %}Modifier « {{ document.title }} »{% else %}Ajouter un document{% endif %}</h1>
+  {# Ajout (FR-004 à FR-007, D-285) : tout ou rien ; un refus garde le formulaire rempli, sauf les fichiers. upload.js additionne les tailles et prévient au-delà de 200 Mo ; le serveur refait chaque contrôle. #}
+  <form method="post" class="request-form doc-form"{% if not document %} enctype="multipart/form-data" data-max-total="{{ max_total }}"{% endif %} novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>{% if document %}Le document n'est pas modifié{% else %}Rien n'est rangé{% endif %} : corrigez les éléments signalés.</p></div>{% endif %}
+    {% if form.fichiers %}
+      <div class="field{% if form.fichiers.errors %} has-error{% endif %}">{{ form.fichiers.as_field_group }}</div>
+      <p class="upload-total" id="upload-total" role="status" aria-live="polite" hidden></p>
+    {% endif %}
+    <div class="field{% if form.rattachement.errors %} has-error{% endif %}">{{ form.rattachement.as_field_group }}</div>
+    {% if form.numero %}<div class="field{% if form.numero.errors %} has-error{% endif %}">{{ form.numero.as_field_group }}</div>{% endif %}
+    <div class="field{% if form.libelle.errors %} has-error{% endif %}">{{ form.libelle.as_field_group }}</div>
+    {% if form.plan %}<div class="field check{% if form.plan.errors %} has-error{% endif %}">{{ form.plan.as_field_group }}</div>{% endif %}
+    <div class="field{% if form.visibilite.errors %} has-error{% endif %}">{{ form.visibilite.as_field_group }}</div>
+    <div class="field check{% if form.prix.errors %} has-error{% endif %}">{{ form.prix.as_field_group }}</div>
+    <div class="actions">
+      <button type="submit">{% if document %}Enregistrer{% else %}Ajouter{% endif %}</button>
+      <a class="button secondary" href="{{ origin.back_url }}">Annuler</a>
+    </div>
+  </form>
+  {% if not document %}<script src="{% static 'documents/upload.js' %}" defer></script>{% endif %}
+</div>{% endblock %}

@@ -45,9 +45,11 @@
           <a class="nav-link nav-link--two i-clipboard" href="{% url 'intake:inbox' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie / Demandes</span>{% if nav_orders %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_orders }}<span class="visually-hidden"> à traiter)</span></span>{% endif %}</a>
           <a class="nav-link i-wrench" href="{% url 'billing:tracking' %}"{% if section == "interventions" %} aria-current="page"{% endif %}><span class="nav-text">Interventions</span>{% if nav_to_reschedule %}<span class="visually-hidden"> ({{ nav_to_reschedule }} à reprogrammer)</span><span class="nav-badge" aria-hidden="true">{{ nav_to_reschedule }}</span>{% endif %}</a>
           <a class="nav-link i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
-          <a class="nav-link i-calendar" href="{% url 'planning:month' %}"{% if section == "planning" and current != "field:planning" and current != "field:week" %} aria-current="page"{% endif %}>Planning</a>
+          {# Pastille neutre « n à planifier » (D-282, FR-024), absente à 0 : le nombre est lu en description, le lien garde son nom « Planning ». #}
+          <a class="nav-link i-calendar" href="{% url 'planning:month' %}"{% if section == "planning" and current != "field:planning" and current != "field:week" %} aria-current="page"{% endif %}{% if nav_to_plan %} aria-describedby="nav-a-planifier"{% endif %}><span class="nav-text">Planning</span>{% if nav_to_plan %}<span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>{% if nav_to_plan %}<span id="nav-a-planifier" class="visually-hidden">{{ nav_to_plan }} à planifier</span>{% endif %}
           {% if user.is_field_worker %}<a class="nav-link i-calendar-check" href="{% url 'field:planning' %}"{% if current == "field:planning" or current == "field:week" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
           <a class="nav-link i-users" href="{% url 'staff:list' %}"{% if section == "employees" %} aria-current="page"{% endif %}>Employés</a>
+          <a class="nav-link i-folder" href="{% url 'documents:list' %}"{% if section == "documents" %} aria-current="page"{% endif %}>Documents</a>
           <a class="nav-link i-pin" href="{% url 'soon:geolocalisation' %}"{% if section == "geolocation" %} aria-current="page"{% endif %}>Géolocalisation</a>
           <a class="nav-link i-chat" href="{% url 'chat:groups' %}"{% if section == "discussions" %} aria-current="page"{% endif %}><span class="nav-text">Groupes de discussion</span>{% if nav_chat %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_chat.shown }}<span class="visually-hidden"> {{ nav_chat.unit }})</span></span>{% endif %}</a>
           <a class="nav-link i-chart" href="{% url 'soon:tableaux' %}"{% if section == "tables" %} aria-current="page"{% endif %}>Tableaux</a>
@@ -56,6 +58,7 @@
           <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Accueil</a>
           {% if user.is_field_worker %}<a class="nav-link i-calendar" href="{% url 'field:planning' %}"{% if section == "planning" %} aria-current="page"{% endif %}>Planning</a>{% endif %}
           <a class="nav-link i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
+          <a class="nav-link i-folder" href="{% url 'documents:list' %}"{% if section == "documents" %} aria-current="page"{% endif %}>Documents</a>
           <a class="nav-link i-chat" href="{% url 'chat:groups' %}"{% if section == "discussions" %} aria-current="page"{% endif %}><span class="nav-text">Groupes de discussion</span>{% if nav_chat %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_chat.shown }}<span class="visually-hidden"> {{ nav_chat.unit }})</span></span>{% endif %}</a>
         {% endif %}
       </nav>
@@ -71,14 +74,14 @@
       <nav class="topbar" aria-label="Recherche, notifications et compte">
         {# Une page qui a sa propre recherche en tête de liste la retire d'ici, comme la maquette « Employés » (D-140). #}
         {% block top_search %}{% if user.is_office %}
-          {# Recherche du « Suivi » (numéro, adresse, demandeur, contact, références), comme la barre de recherche des maquettes. #}
-          <form class="top-search i-search" role="search" aria-label="Recherche des interventions" method="get" action="{% url 'billing:tracking' %}">
-            <label class="visually-hidden" for="recherche-globale">Rechercher une intervention</label>
-            {# Recherche dans tous les états, facturées comprises (le « Suivi » seul montre ce qui reste à traiter). #}
-            <input type="hidden" name="etat" value="toutes">
-            <input type="search" id="recherche-globale" name="q" maxlength="100" placeholder="Rechercher (n°, adresse…)">
+          {# Recherche globale (lot F8, FR-016, D-283) : interventions, chantiers, documents, répertoire, employés, bons reçus et groupes, groupés par type ; le champ de la maquette s1-13. #}
+          <form class="top-search i-search" role="search" aria-label="Recherche dans Fildeau" method="get" action="{% url 'search' %}">
+            <label class="visually-hidden" for="recherche-globale">Rechercher dans Fildeau</label>
+            <input type="search" id="recherche-globale" name="q" maxlength="100" placeholder="Rechercher (intervention, chantier, document…)">
           </form>
         {% endif %}{% endblock %}
+        {# Téléphone : une loupe à côté de la cloche ouvre la page de recherche (FR-016) ; jamais chez le terrain (FR-017). #}
+        {% if user.is_office %}<a class="search-link i-search" href="{% url 'search' %}"{% if current == "search" %} aria-current="page"{% endif %}><span class="visually-hidden">Rechercher</span></a>{% endif %}
         {# Cloche des maquettes (s1-13, s1-07 ; spec 004, FR-002) : point rouge avec le nombre de non lues (« 9+ »), lu par les lecteurs d'écran ; bell.js le relit toutes les 60 s quand la page est visible. #}
         <a class="bell i-bell" href="{% url 'notifications:list' %}" data-bell="{% url 'notifications:bell' %}"><span class="visually-hidden">Notifications : </span><span class="visually-hidden bell-spoken">{{ nav_bell.spoken }}</span><span class="bell-dot"{% if not nav_bell.count %} hidden{% endif %} aria-hidden="true">{{ nav_bell.badge }}</span></a>
         {# Le compte : profil, mot de passe et déconnexion (D-083). #}

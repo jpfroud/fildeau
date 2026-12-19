@@ -11,6 +11,8 @@ from django.core.files.storage import default_storage
 
 from apps.chat.models import Group, Kind, Membership, Message, MessageFile
 from apps.directory.models import Building, Location, Person, Requester
+from apps.documents import files as document_files
+from apps.documents.models import Document
 from apps.interventions import services
 from apps.interventions.models import Intervention
 from apps.interventions.planning import Appointment
@@ -171,6 +173,34 @@ def planned(
     )
     intervention_.refresh_from_db()
     return intervention_
+
+
+def document(
+    actor,
+    *,
+    name="note-fictive.pdf",
+    content=FICTITIOUS_PDF,
+    content_type="application/pdf",
+    size=None,
+    **extra,
+) -> Document:
+    """Document de la rubrique (lot F8) enregistré sous documents/ ; rattaché à l'entreprise et
+    « Bureau seulement » par défaut, comme un ajout sans choix (D-280). ``size`` force la taille
+    annoncée (contraintes de la base) ; les tests des règles passent par le service."""
+    if content_type in document_files.CONTENT_TYPES:
+        disk_name = document_files.generated_name(content_type)
+    else:  # type que la base refuse (tests des contraintes)
+        disk_name = f"documents/2026/{uuid.uuid4().hex}.bin"
+    stored = default_storage.save(disk_name, ContentFile(content))
+    return Document.objects.create(
+        file=stored,
+        original_name=name,
+        content_type=content_type,
+        size=len(content) if size is None else size,
+        sha256=uuid.uuid4().hex * 2,
+        uploaded_by=actor,
+        **extra,
+    )
 
 
 # Entretiens périodiques (spec 014) : posés directement en base ; les tests des règles passent

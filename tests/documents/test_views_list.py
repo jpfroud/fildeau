@@ -1,0 +1,111 @@
+"""Page de la rubrique « Documents » (lot F8 ; contracts/routes.md `documents:list`, US2).
+
+Bureau : tout, « Ajouter un document » et la pastille de visibilité ; technicien : ses
+documents, sans ajout ni pastille. Filtres et pages dans l'adresse ; valeur inconnue ignorée ;
+chaque rangée mène à sa place ; un titre piégé reste du texte.
+"""
+
+import pytest
+from django.urls import reverse
+
+from apps.interventions.attachments import add_attachment
+from apps.interventions.models import AttachmentKind
+from tests import factories
+from tests import files as test_files
+from tests.worksites import make
+
+pytestmark = pytest.mark.django_db
+URL = reverse("documents:list")
+
+
+@pytest.fixture
+def mine(bureau, technicien):
+    return factories.planned(bureau, [technicien], make.today())
+
+
+def test_the_office_sees_every_document_with_its_pill_and_the_add_button(office, bureau, mine):
+    shown = factories.document(bureau, label="Plan de la chaufferie", team_visible=True)
+    prices = factories.document(bureau, label="Devis signé", has_prices=True)
+    response = office.get(URL)
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert reverse("documents:add") in page
+    assert "Plan de la chaufferie" in page and "Devis signé" in page
+    assert "Montré à l&#x27;équipe" in page and "Contient des prix" in page
+    assert reverse("documents:detail", args=[shown.pk]) in page
+    assert reverse("documents:detail", args=[prices.pk]) in page
+    assert "2 documents" in page
+
+
+def test_the_worker_sees_his_documents_without_add_button_or_pill(field, bureau, mine):
+    factories.document(bureau, label="Notice de la pompe", intervention=mine, team_visible=True)
+    factories.document(bureau, label="Devis caché", has_prices=True)
+    factories.document(bureau, label="Note du bureau", intervention=mine)
+    page = field.get(URL).content.decode()
+    assert "Notice de la pompe" in page
+    assert "Devis caché" not in page and "Note du bureau" not in page
+    assert reverse("documents:add") not in page
+    assert "Bureau seulement" not in page and "Montré à l&#x27;équipe" not in page
+    assert "Contient des prix" not in page
+    assert "1 document" in page
+
+
+def test_both_views_and_the_bons_only_in_all_files(office, bureau, mine):
+    add_attachment(mine, test_files.pdf("bon-du-jour.pdf"), kind=AttachmentKind.BON, actor=bureau)
+    factories.document(bureau, label="Schéma rangé")
+    filed = office.get(URL).content.decode()
+    everything = office.get(URL, {"vue": "tous"}).content.decode()
+    assert "Schéma rangé" in filed and "bon-du-jour.pdf" not in filed
+    assert "Schéma rangé" in everything and "bon-du-jour.pdf" in everything
+    assert "Bons de travail" not in filed and "Bons de travail" in everything
+    assert "2 fichiers" in everything
+
+
+def test_unknown_values_are_ignored(office, bureau):
+    factories.document(bureau, label="Toujours là")
+    response = office.get(
+        URL, {"vue": "x", "nature": "gif", "rattachement": "?", "periode": "1an", "page": "abc"}
+    )
+    assert response.status_code == 200
+    assert "Toujours là" in response.content.decode()
+    assert office.get(URL, {"page": "9" * 40}).status_code == 200
+    # « ² » passe str.isdigit() mais pas int() : jamais une erreur 500 (revue GStack).
+    assert office.get(URL, {"page": "²"}).status_code == 200
+
+
+def test_filters_stay_in_the_tabs_the_search_and_the_pages(office, bureau):
+    for index in range(26):
+        factories.document(bureau, name=f"plan-{index:02d}.pdf", is_plan=True)
+    response = office.get(URL, {"nature": "plan", "q": "plan", "periode": "7j"})
+    page = response.content.decode()
+    assert "Page 1 sur 2" in page
+    assert 'href="?nature=plan&amp;periode=7j&amp;q=plan&amp;page=2"' in page
+    assert 'href="?vue=tous&amp;nature=plan&amp;periode=7j&amp;q=plan"' in page
+    assert 'name="periode" value="7j"' in page  # gardé par la recherche
+    second = office.get(URL, {"nature": "plan", "q": "plan", "periode": "7j", "page": "2"})
+    text = second.content.decode()
+    assert "Page 2 sur 2" in text
+    assert 'href="?nature=plan&amp;periode=7j&amp;q=plan"' in text  # première page, sans numéro
+
+
+def test_each_row_leads_to_its_place(office, bureau, mine):
+    attachment = add_attachment(
+        mine, test_files.pdf("schema.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau
+    )
+    page = office.get(URL).content.decode()
+    assert attachment.original_name in page
+    assert reverse("interventions:detail", args=[mine.number]) + "#pieces-jointes" in page
+
+
+def test_a_trapped_title_stays_text(office, bureau):
+    factories.document(bureau, label='<script>alert("x")</script>', name="<b>gras</b>.pdf")
+    page = office.get(URL).content.decode()
+    assert "<script>alert" not in page
+    assert "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;" in page
+
+
+def test_empty_states(office, field):
+    assert "ajoutez le premier" in office.get(URL).content.decode()
+    assert "Aucun document ne vous est montré" in field.get(URL).content.decode()
+    filtered = office.get(URL, {"nature": "video"}).content.decode()
+    assert "Aucun fichier ne correspond à ces filtres." in filtered

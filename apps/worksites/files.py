@@ -34,10 +34,13 @@ def _locked(worksite: Worksite) -> Worksite:
 
 
 def _check_step(worksite: Worksite, step: Step | None) -> None:
+    """Étape relue sous le verrou du chantier, que son retrait prend aussi
+    (``services._locked_step``) : retirée pendant que la photo se préparait, elle est refusée."""
     if step is None:
         return
     if step.worksite_id != worksite.pk:
         raise ValidationError(STEP_ELSEWHERE)
+    step.refresh_from_db(fields=["removed_at"])
     if step.removed_at is not None:
         raise ValidationError(STEP_GONE)
 

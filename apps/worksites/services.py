@@ -32,6 +32,7 @@ NOT_FINISHED = (
     "Le chantier n'est pas terminé : la référence de facture attend la fin de ses étapes."
 )
 NO_CANCEL_INVOICED = "Un chantier facturé ne s'annule pas."
+COVER_GONE = "Cette photo n'est plus sur le chantier : choisissez-en une autre."
 STEP_GONE = "Cette étape a été retirée."
 NOT_DONE = "Cette étape n'est pas terminée."
 
@@ -155,6 +156,11 @@ def update_worksite(worksite: Worksite, *, actor, team=None, **values) -> list[s
     unknown = set(values) - set(WORKSITE_FIELDS)
     if unknown:
         raise ValueError(sorted(unknown))
+    cover = values.get("cover")
+    # Relue sous le verrou, que le retrait d'une photo prend aussi : retirée pendant que la fiche
+    # était ouverte, elle n'est pas choisie.
+    if cover is not None and not current.photos.filter(pk=cover.pk, removed_at=None).exists():
+        raise ValidationError(COVER_GONE)
     before = {name: getattr(current, name) for name in values}
     for name, value in values.items():
         setattr(current, name, value)

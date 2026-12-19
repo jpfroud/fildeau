@@ -135,7 +135,9 @@ def test_plan_urgent_says_the_cause(bureau, technicien):
 # États des urgences sur les pages du planning (FR-023, FR-024) ------------------------------------
 
 
-def test_the_dashboard_puts_unanswered_first_and_taken_last(bureau, technicien):
+def test_the_dashboard_puts_unanswered_first_and_taken_last(bureau, technicien, monkeypatch):
+    # L'ordre entier ; la carte n'en montre que les deux premières (D-207).
+    monkeypatch.setattr(planning, "URGENT_ROWS", 4)
     waiting = factories.intervention(bureau, priority=Priority.URGENT)
     plain = factories.intervention(bureau, priority=Priority.URGENT)
     taken = factories.intervention(bureau, priority=Priority.URGENT)

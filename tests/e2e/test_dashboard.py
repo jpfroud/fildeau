@@ -1,0 +1,150 @@
+"""Tableau de bord du bureau sur un écran de 1280 × 720 (D-138, D-207 ; spec 005, partie E) et
+cases à cocher du formulaire de document d'un chantier au téléphone (D-208).
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py. Le passage invente trois
+demandes urgentes, dont une planifiée aujourd'hui, un chantier commencé avec une étape à finir et
+un plan rangé sur ce chantier ; puis il remplit chaque bloc jusqu'à son nombre de lignes le plus
+grand en copiant ses lignes dans la page (comme tests/e2e/test_exports.py). La page ne défile
+pas ; la colonne de droite garde la hauteur du planning et montre ses lignes en entier ; le titre
+des urgentes tient sur une ligne avec son nombre, à côté du chevron « Voir tout ».
+"""
+
+import re
+import secrets
+import string
+from datetime import timedelta
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.shell import new_request
+from tests.e2e.test_planning import (
+    BASE_URL,
+    NUMBER,
+    _label,
+    _login,
+    _no_horizontal_scroll,
+    _plan,
+    _today,
+)
+from tests.e2e.test_worksites import _accessible, _add_step, _create, _document, _sideways
+from tests.e2e.test_worksites import _today as _day
+
+pytestmark = pytest.mark.e2e
+
+DESK_720 = {"width": 1280, "height": 720}
+PHONE = {"width": 390, "height": 844}
+NARROW = {"width": 320, "height": 700}
+TECHNICIAN = "Démo Technicien"
+# Lignes de chaque bloc au plus (URGENT_ROWS et TODAY_ROWS de interventions/planning.py,
+# DEADLINE_ROWS et RUNNING_ROWS de worksites/provider.py, RECENT_SHOWN de documents/boxes.py) :
+# la page doit tenir quand toutes sont là.
+FULL = {
+    ".dash-urgent ul.dash-rows": 2,
+    "ul.ws-deadline-rows": 3,
+    ".dash-today ul.dash-rows": 5,
+    "ul.ws-running-rows": 3,
+    ".doc-recent ul": 3,
+}
+# Copie les lignes d'une liste jusqu'à ``count`` ; rend le nombre de lignes obtenu.
+FILL = """(list, count) => {
+  const rows = [...list.children];
+  while (rows.length && list.children.length < count) {
+    list.append(rows[list.children.length % rows.length].cloneNode(true));
+  }
+  return list.children.length;
+}"""
+MEASURE = """() => {
+  const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+  const title = document.querySelector('#urgentes');
+  const count = document.createRange();
+  count.selectNodeContents(title.lastChild);
+  const deadlines = document.querySelector('.home-desk ul.ws-deadline-rows');
+  return {
+    page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+    planning: [box('.dash-planning').top, box('.dash-planning').bottom],
+    side: [box('.dash-side').top, box('.dash-side').bottom],
+    deadlines: [deadlines.scrollHeight, deadlines.clientHeight],
+    title: title.getBoundingClientRect().height,
+    count: count.getBoundingClientRect().right,
+    chevron: box('.dash-urgent .dash-see-all').left,
+    targets: [...document.querySelectorAll('.dash-side .see-all')].map((link) => {
+      const r = link.getBoundingClientRect();
+      return [r.width, r.height];
+    }),
+  };
+}"""
+
+
+def _token() -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+
+
+def _urgent_request(page: Page, token: str) -> str:
+    """Une demande urgente, remplie comme ``_new_request`` de tests/e2e/test_planning.py."""
+    new_request(page)
+    page.get_by_label(_label("Nom ou raison sociale")).fill(f"Régie Tableau {token}")
+    page.locator("#id_requester_kind").select_option("regie")
+    page.get_by_label(_label("Rue")).fill(f"Rue {token}")
+    page.get_by_label(_label("N°")).fill("7")
+    page.get_by_label(_label("NPA")).fill("1000")
+    page.get_by_label(_label("Localité")).fill("Exempleville")
+    page.get_by_label(_label("Étage")).fill("1er")
+    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 12")
+    page.get_by_label(_label("Description de la demande")).fill(f"Fuite {token} au plafond.")
+    page.get_by_label("Urgente").check()
+    page.get_by_role("button", name="Enregistrer la demande").click()
+    expect(page).to_have_url(NUMBER)
+    return NUMBER.search(page.url).group(1)
+
+
+@pytest.mark.browser_context_args(viewport=DESK_720)
+def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: Page):
+    token = _token()
+    _login(page, "bureau.demo")
+    first = _urgent_request(page, token)
+    _plan(page, first, slot="Matin", check=[TECHNICIAN], day=_today())
+    for suffix in "bc":  # plus d'urgentes que de lignes : le chevron « Voir tout » paraît
+        _urgent_request(page, token + suffix)
+    number = _create(page, token, f"Villa {token}")
+    _add_step(page, f"Pose {token}", _day(), _day() + timedelta(days=7))
+    _document(page, f"/chantiers/{number}/", token)
+
+    page.goto(f"{BASE_URL}/")
+    desk = page.locator(".home-desk")
+    expect(desk.locator(".dash-urgent .dash-see-all")).to_be_attached()
+    heading = re.compile(r"^Interventions urgentes \(\d+\)$")
+    expect(desk.get_by_role("heading", name=heading)).to_be_visible()
+    _accessible(page)
+    for selector, count in FULL.items():
+        assert desk.locator(selector).evaluate(FILL, count) == count, selector
+    sizes = page.evaluate(MEASURE)
+    # Rien ne défile sur 1280 × 720 (D-138) ; le planning défile dans sa carte s'il le faut.
+    assert sizes["page"][0] <= DESK_720["width"], sizes
+    assert sizes["page"][1] <= DESK_720["height"], sizes
+    # La colonne de droite a la hauteur du planning et montre ses trois échéances en entier.
+    assert sizes["side"] == pytest.approx(sizes["planning"], abs=1), sizes
+    assert sizes["deadlines"][0] <= sizes["deadlines"][1] + 1, sizes
+    # Le titre des urgentes tient sur une ligne, son nombre entier avant le chevron (D-207).
+    assert sizes["title"] <= 28, sizes
+    assert sizes["count"] <= sizes["chevron"] + 0.5, sizes
+    # Chevrons « Voir tout » de la colonne : au moins 24 × 24 px (WCAG 2.5.8).
+    assert sizes["targets"], sizes
+    for width, height in sizes["targets"]:
+        assert width >= 24 and height >= 24, sizes
+
+    # Formulaire de document d'un chantier au téléphone (D-208) : chaque case à cocher sur une
+    # rangée de 44 px, comme les autres commandes tactiles (FR-025), que tout le libellé coche.
+    page.set_viewport_size(PHONE)
+    page.goto(f"{BASE_URL}/chantiers/{number}/documents/ajouter/")
+    labels = page.locator(".field.check label")
+    expect(labels).to_have_count(2)
+    for height in labels.evaluate_all("(all) => all.map((l) => l.getBoundingClientRect().height)"):
+        assert height >= 44, height
+    team = page.get_by_label("Visible par l'équipe")
+    before = team.is_checked()
+    labels.filter(has_text="Visible par l'équipe").click()
+    assert team.is_checked() != before
+    _accessible(page)
+    page.set_viewport_size(NARROW)
+    assert _no_horizontal_scroll(page), _sideways(page)

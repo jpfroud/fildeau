@@ -379,6 +379,7 @@ Lot demandé par JP le 18.12.2026 (par la session principale) : une interface qu
     - « Pas terminées » gardé sur l'accueil du technicien : ce n'est pas le chiffre de « À reprogrammer » (D-205) ;
     - encadré « Urgence » de la fiche (« Urgent » une fois), texte et champ du délai de l'alerte, profil à 320 px (D-206) ;
     - planches hors Git : `.local/recette-look/planches-d/` ;
+    - contrôles : suite complète 3302 verts (couverture 95,80 %) et 56 parcours E2E verts, dont le profil à 320 px ; axe sans violation sur 44 contrôles (4 tailles, dont 320 px, états cochés compris) ; `makemigrations --check` sans changement ; Gitleaks propre ; revue GStack en ligne : 1 point d'information corrigé (créneau de la fiche de l'urgence au-delà de 23:55, test de régression ; ensuite notifications et frontières : 229 verts) ;
 - **Tests** : section « État des tests et CI ».
 
 ## Surveillance et maintenance (18.12.2026, lot T3, spécification 006, D-120 à D-126)

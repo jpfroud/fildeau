@@ -5,8 +5,6 @@ Les règles sont dans ``urgent`` ; ici, les droits de la page et les messages. U
 la personne n'a pas reçue donne 404, comme une notification d'un autre.
 """
 
-from datetime import timedelta
-
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
@@ -170,14 +168,16 @@ def _received(request, pk) -> UrgentDispatch:
 
 def _slot(found: UrgentDispatch) -> tuple[str, str]:
     """Créneau de la pastille, comme la fiche (s1-08, D-203) : « 14:00–16:00 », le jour devant
-    s'il n'est pas aujourd'hui ; et la phrase lue par les lecteurs d'écran. Vide tant qu'une
+    s'il n'est pas aujourd'hui ; et la phrase lue par les lecteurs d'écran. C'est le créneau
+    planifié, calculé comme à l'envoi (fin au plus tard à 23:55, D-217). Vide tant qu'une
     proposition n'est pas prise (elle commence quand quelqu'un la prend)."""
     if found.starts_at is None:
         return "", ""
     start = timezone.localtime(found.starts_at)
-    end = start + timedelta(minutes=found.duration_minutes)
-    hours = f"{start:%H:%M}–{end:%H:%M}"
-    spoken = f"de {start:%H:%M} à {end:%H:%M}"
+    planned = urgent.urgent_appointment(start.date(), start.time(), found.duration_minutes)
+    begin, end = planned.start_time, planned.end_time
+    hours = f"{begin:%H:%M}–{end:%H:%M}"
+    spoken = f"de {begin:%H:%M} à {end:%H:%M}"
     if start.date() == timezone.localdate():
         return hours, f"aujourd'hui, {spoken}"
     return f"{start:%d.%m} · {hours}", f"le {start:%d.%m.%Y}, {spoken}"

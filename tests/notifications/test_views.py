@@ -452,6 +452,27 @@ def test_the_card_shows_the_contact_only_to_who_sees_the_sheet(
     assert "Camille Contact" not in page
 
 
+def test_the_card_slot_is_the_planned_one(login_client, bureau, technicien, request_for):
+    """Le créneau de la fiche de l'urgence est celui du planning : il finit au plus tard à 23:55
+    (D-217), même quand la durée estimée irait plus loin."""
+    late = request_for(subject="Fuite de nuit")
+    late.refresh_from_db()
+    sent = urgent.send_designated(
+        late,
+        worker=technicien,
+        start=time(23, 20),
+        duration=60,
+        message="",
+        version=late.version,
+        actor=bureau,
+    ).dispatch
+    page = (
+        login_client(technicien).get(reverse("notifications:card", args=[sent.pk])).content.decode()
+    )
+    assert ">23:20–23:55<" in page
+    assert "Rendez-vous : aujourd&#x27;hui, de 23:20 à 23:55" in page
+
+
 def test_the_field_sheet_says_urgent_once(login_client, bureau, technicien):
     """Encadré « Urgence » de la fiche du technicien (D-206) : « Urgent » n'est dit qu'une fois,
     au titre ; ses boutons sont ceux de la fiche de l'urgence."""

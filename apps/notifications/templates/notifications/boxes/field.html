@@ -1,16 +1,15 @@
-{# Encadré « Urgence » de la fiche du technicien désigné (spec 004, FR-019) : le message du bureau et ses deux réponses, une fois. #}
+{# Encadré « Urgence » de la fiche du technicien désigné (spec 004, FR-019) : le message du bureau et ses deux réponses, une fois. Mêmes boutons que la fiche de l'urgence (D-203) ; « Urgent » n'est dit qu'une fois, au titre de la carte du lieu (D-206). #}
 {% with dispatch=box.context.dispatch %}
   <section class="card urg-box urg-box--field" aria-labelledby="urgence-terrain">
     <div class="card-head">
-      <h2 id="urgence-terrain" class="card-title">Urgence</h2>
-      <span class="badge urgent">Urgent</span>
+      <h2 id="urgence-terrain" class="card-title i-alert">Urgence</h2>
     </div>
     <p>Envoyée par {{ dispatch.sent_by.display_name }} à {{ dispatch.sent_at|time:"H:i" }}{% if dispatch.starts_at %}, pour aujourd'hui à {{ dispatch.starts_at|time:"H:i" }}{% endif %}.</p>
     {% if dispatch.message %}<p class="urg-message"><span class="visually-hidden">Message du bureau : </span>{{ dispatch.message }}</p>{% endif %}
     {% if dispatch.state == "sent" %}
       <form method="post" action="{% url 'notifications:answer' dispatch.pk %}" class="urg-actions">
         {% csrf_token %}
-        <button type="submit" name="answer" value="ok" class="button urg-ok">J'ai pris connaissance</button>
+        <button type="submit" name="answer" value="ok" class="cta i-check-circle urg-ok">J'ai pris connaissance</button>
       </form>
       <p><a class="button secondary urg-no" href="{% url 'notifications:card' dispatch.pk %}">Je ne peux pas…</a></p>
     {% else %}

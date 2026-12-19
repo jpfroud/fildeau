@@ -373,6 +373,13 @@ Lot demandé par JP le 18.12.2026 (par la session principale) : une interface qu
     - liste « Employés » de nouveau comme s1-16 : photo ou initiales, nom, fonction, pastille d'état (dont « En intervention », D-181), chevron ; la colonne « Identifiant / Connexion le… » (C1) et « · double authentification… » (T2) quittent la liste ; « Compte et accès » montre l'identifiant, la double authentification et désormais la dernière connexion (D-201) ;
     - congés en français simple : seules les vacances acceptées sont déduites du solde ; le type « Congé » se lit « Congé spécial » dans le formulaire et les listes de demandes, sans changer les choix enregistrés (aucune migration, D-202) ;
     - planches hors Git : `.local/recette-look/planches-f4/f4-1-employes.jpg` et `f4-4-mes-conges.jpg`, `.local/recette-look/planches-c/2-employes.jpg` ;
+  - relecture des planches de F2 (19.12.2026, D-203 à D-206 ; partie D de la spécification 005) :
+    - fiche de l'urgence au téléphone bâtie comme la fiche s1-08 : carte d'en-tête, pastilles « Urgent » et créneau, adresse à chevron, « Contact » seulement pour qui voit déjà la fiche, « Description », grand bouton bleu, « Je ne peux pas » en second (D-203 ; FR-026 de la spécification 004 précisé) ;
+    - « Envoyer en urgence » : mode en contrôle segmenté, intervenants en rangées de la liste « Employés », rangée choisie allumée et cochée (D-204) ;
+    - « Pas terminées » gardé sur l'accueil du technicien : ce n'est pas le chiffre de « À reprogrammer » (D-205) ;
+    - encadré « Urgence » de la fiche (« Urgent » une fois), texte et champ du délai de l'alerte, profil à 320 px (D-206) ;
+    - planches hors Git : `.local/recette-look/planches-d/` ;
+    - contrôles : suite complète 3302 verts (couverture 95,80 %) et 56 parcours E2E verts, dont le profil à 320 px ; axe sans violation sur 44 contrôles (4 tailles, dont 320 px, états cochés compris) ; `makemigrations --check` sans changement ; Gitleaks propre ; revue GStack en ligne : 1 point d'information corrigé (créneau de la fiche de l'urgence au-delà de 23:55, test de régression ; ensuite notifications et frontières : 229 verts) ;
 - **Tests** : section « État des tests et CI ».
 
 ## Surveillance et maintenance (18.12.2026, lot T3, spécification 006, D-120 à D-126)

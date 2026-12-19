@@ -136,7 +136,7 @@ Le bureau ouvre « Entretiens » dans la rubrique « Demandes » : une rangée p
 - Technicien ou compte non connecté : aucune page, aucune action des entretiens.
 - Deux personnes du bureau modifient ou suspendent le même entretien en même temps : la seconde est prévenue que l'entretien vient de changer et rien n'est écrasé.
 - Page de maintenance du serveur à l'heure de la tâche (intervention prévue hors des heures de travail) : le passage est sauté ; les demandes dues sont créées au passage du lendemain.
-- Retour arrière vers une version d'avant ce lot : rien n'est perdu ; le temps du retour, les demandes d'entretien s'affichent « Dépannage », les notifications des nouveaux types « Notification » sans lien, et le minuteur de la tâche est arrêté (runbook).
+- Retour arrière vers une version d'avant ce lot : rien n'est perdu ; le temps du retour, les demandes d'entretien s'affichent « Dépannage », les notifications des nouveaux types « Notification » sans lien, et la tâche du serveur répond « absent » sans rien créer (aucun geste de plus) ; les demandes dues sont créées au premier passage après la remise en ligne.
 
 ## Requirements *(mandatory)*
 
@@ -188,7 +188,7 @@ Le bureau ouvre « Entretiens » dans la rubrique « Demandes » : une rangée p
 - Les entretiens, leurs échéances servies et leur journal sont gardés comme les demandes, sans effacement automatique.
 - Tant que le minuteur n'est pas posé sur le serveur, aucune demande n'est créée ; la liste le montre par « Demande en retard » dès le lendemain du jour de création prévu.
 - Pas de rattrapage : aucune demande pour une échéance d'avant l'enregistrement de l'entretien, d'avant une reprise ou d'avant un changement de rythme. Une prochaine échéance passée n'est pas acceptée.
-- La tâche tourne une fois par jour, tôt le matin, heure suisse ; elle peut tourner plus souvent sans effet de plus. Son minuteur sur le serveur est posé par la personne qui gère Fildeau (étape serveur).
+- La tâche tourne une fois par jour, à 7 h, heure suisse ; elle peut tourner plus souvent sans effet de plus. Son minuteur sur le serveur est posé par la personne qui gère Fildeau (étape serveur).
 - Aucun contrat d'entretien, aucun prix, aucune facturation automatique dans ce lot.
 - Les notifications sont celles de F2 (cloche, appareils, réglages de chacun).
 - Le look suit les maquettes : aucune maquette ne montre les entretiens ; les rangées suivent la liste « Employés » (s1-16), les cartes le style des cartes du téléphone, la pastille la famille « Dépannage » et « Chantier ».

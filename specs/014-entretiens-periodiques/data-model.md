@@ -13,7 +13,7 @@ Toutes les migrations sont additives et compatibles avec la version en service (
 | `every` | entier positif | 1 à 999 (contrainte en base) |
 | `unit` | choix `day`, `week`, `month`, `year` | contrainte en base |
 | `first_due` | date | première échéance de la série (R1) ; aujourd'hui ou plus tard à l'enregistrement et à chaque changement du rythme (contrôle du formulaire, D-250) |
-| `ends_on` | date, vide permis | jamais avant `first_due` (contrainte en base) |
+| `ends_on` | date, vide permis | jamais avant `first_due` (contrainte en base) ; le formulaire la compare à la prochaine échéance effective, nouvelle comprise (revue technique, R13) : jamais une erreur de la base |
 | `lead_days` | entier positif, 30 par défaut | 0 à 365 (contrainte en base) |
 | `usual_workers` | plusieurs comptes (`accounts.User`), facultatif | comptes actifs du terrain au choix (D-258) |
 | `state` | choix `active`, `suspended`, `stopped`, `active` par défaut | contrainte en base ; transitions ci-dessous |
@@ -32,7 +32,7 @@ active ──arrêter──▶ stopped (définitif)
 suspended ──arrêter──▶ stopped (définitif)
 ```
 
-- Modifier : possible en `active` et `suspended`. Le formulaire montre la « prochaine échéance » (la prochaine non servie, calculée), jamais `first_due` tel quel. Si le bureau change le rythme (`every`, `unit`) ou cette prochaine échéance, la nouvelle valeur (aujourd'hui ou plus tard) devient `first_due` et `counts_from = aujourd'hui`. Sinon `first_due` et `counts_from` ne changent pas : réenregistrer une échéance déjà ramenée au dernier jour du mois ferait glisser la série (R1).
+- Modifier : possible en `active` et `suspended`. Le formulaire montre la « prochaine échéance » (champ `next_due` : la prochaine non servie, calculée), jamais `first_due` tel quel. Si le bureau change le rythme (`every`, `unit`) ou cette prochaine échéance, la nouvelle valeur (aujourd'hui ou plus tard) devient `first_due` et `counts_from = aujourd'hui` ; une fin antérieure à cette nouvelle valeur est refusée par le formulaire (R13). Sinon `first_due` et `counts_from` ne changent pas : réenregistrer une échéance déjà ramenée au dernier jour du mois ferait glisser la série (R1).
 - `stopped` : plus aucune modification ni action ; lisible avec son historique.
 - État affiché « Terminé » (sans colonne) : `active` dont la prochaine échéance non servie dépasse `ends_on`.
 
@@ -67,10 +67,10 @@ Le journal de la demande créée reçoit `intervention.create` (auteur : celui d
 | `kind` | choix `depannage` (« Dépannage »), `entretien` (« Entretien »), 12 caractères | `default` et `db_default` « depannage » ; contrainte en base sur les valeurs |
 | `due_date` | date, vide permis | échéance d'une demande d'entretien ; vide pour un dépannage |
 
-- `kind_label` devient une propriété : le libellé de `kind`.
+- `kind_label` devient une propriété : le libellé de `kind`. Dans la même tâche, `apps/interventions/planning.py` cesse de lire `Intervention.kind_label` sur la classe (`KIND_LABEL`, qui deviendrait un objet `property`) et lit la nature de chaque demande (revue technique, R2).
 - `create_intervention` reçoit `kind` et `due_date` (facultatifs, « depannage » et vide par défaut) ; le formulaire de la V1 ne les montre pas.
 
-## notifications.Notification (table existante, migration `notifications.0005`)
+## notifications.Notification (table existante, migration `notifications.000N_maintenance`)
 
-- Deux types de plus, après `worksite_late` (F5) : `maintenance_due` (« Entretien à planifier ») et `maintenance_failed` (« Entretien non créé ») ; contrainte des types refaite comme `0004` (retrait, nouveaux choix, ajout).
-- Aucun lien nouveau : `maintenance_due` pointe vers la demande (une seule) ou vers « À planifier » (plusieurs) ; `maintenance_failed` vers la liste des entretiens, où l'entretien concerné est signalé.
+- Deux types de plus, après le dernier type de `main` (`worksite_late` si F5 est fusionné) : `maintenance_due` (« Entretien à planifier ») et `maintenance_failed` (« Entretien non créé ») ; contrainte des types refaite avec tous les types de `main` (retrait, nouveaux choix, ajout) ; numéro de la migration : le numéro libre suivant de `main` au moment de la PR (plan, « Rollout »).
+- Deux cibles de lien nouvelles, réservées au bureau (revue technique, R3) : `TO_TO_PLAN` pour `maintenance_due` (la fiche de la demande si la notification en porte une et qu'elle est visible, sinon « À planifier ») et `TO_MAINTENANCE` pour `maintenance_failed` (la liste des entretiens, où l'entretien concerné est signalé) ; un compte du terrain n'a aucun lien.

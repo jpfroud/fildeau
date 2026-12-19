@@ -11,74 +11,75 @@
 
 ## Requirement Completeness
 
-- [ ] CHK001 Chaque adresse et chaque action des entretiens est-elle nommée avec sa méthode et sa règle d'accès (bureau, Direction, technicien, visiteur non connecté) ? [Completeness, Spec §FR-015, contracts/routes.md]
-- [ ] CHK002 Les écrans existants touchés par le lot (fiche du lieu, fiche de la demande, « Planifier », onglet, pastilles) sont-ils tous listés, avec ce que le technicien y voit ou non ? [Completeness, Spec §FR-012, §FR-013, §FR-016, contracts/routes.md §Écrans existants]
-- [ ] CHK003 Les champs de la demande créée qui restent vides (contact sur place, destinataire de la facture, numéro de bon, date, intervenants) sont-ils dits, avec qui les complète ? [Gap, Spec §FR-006, §Assumptions]
-- [ ] CHK004 Le contenu du journal de l'entretien est-il complet pour chaque geste (création, chaque champ modifié, suspension, reprise, arrêt, demande non créée), avec ce qui n'y passe jamais (texte de la description) ? [Completeness, Spec §FR-011, data-model.md §Journal]
-- [ ] CHK005 Le texte exact de chaque notification (cloche et appareil ; une demande, plusieurs demandes, demande non créée) et son lien sont-ils définis ? [Completeness, Spec §FR-007, §FR-018, data-model.md §Notification]
-- [ ] CHK006 Les états d'un entretien et les gestes permis ou refusés dans chacun (actif, suspendu, arrêté, « Terminé » affiché) sont-ils complets ? [Completeness, Spec §FR-008, §FR-009, §FR-010, data-model.md §Transitions]
-- [ ] CHK007 Le résumé de la tâche est-il entièrement défini (compteurs, sens de « échéances sautées », code de sortie) ? [Completeness, Spec §FR-017, contracts/routes.md §Commande]
-- [ ] CHK008 Les exigences d'accessibilité des écrans des entretiens (étiquettes, erreurs liées aux champs, aperçu qui change, pastille écrite, confirmation de l'arrêt, clavier) sont-elles écrites ? [Gap]
-- [ ] CHK009 La conservation des entretiens arrêtés, de leurs échéances servies et de leur journal est-elle tranchée, et cohérente avec la politique de données du programme ? [Gap, Spec §FR-010]
+- [x] CHK001 Chaque adresse et chaque action des entretiens est-elle nommée avec sa méthode et sa règle d'accès (bureau, Direction, technicien, visiteur non connecté) ? [Completeness, Spec §FR-015, contracts/routes.md]
+- [x] CHK002 Les écrans existants touchés par le lot (fiche du lieu, fiche de la demande, « Planifier », onglet, pastilles) sont-ils tous listés, avec ce que le technicien y voit ou non ? [Completeness, Spec §FR-012, §FR-013, §FR-016, contracts/routes.md §Écrans existants]
+- [x] CHK003 Les champs de la demande créée qui restent vides (contact sur place, destinataire de la facture, numéro de bon, date, intervenants) sont-ils dits, avec qui les complète ? [Gap, Spec §FR-006, §Assumptions]
+- [x] CHK004 Le contenu du journal de l'entretien est-il complet pour chaque geste (création, chaque champ modifié, suspension, reprise, arrêt, demande non créée), avec ce qui n'y passe jamais (texte de la description) ? [Completeness, Spec §FR-011, data-model.md §Journal]
+- [x] CHK005 Le texte exact de chaque notification (cloche et appareil ; une demande, plusieurs demandes, demande non créée) et son lien sont-ils définis ? [Completeness, Spec §FR-007, §FR-018, data-model.md §Notification]
+- [x] CHK006 Les états d'un entretien et les gestes permis ou refusés dans chacun (actif, suspendu, arrêté, « Terminé » affiché) sont-ils complets ? [Completeness, Spec §FR-008, §FR-009, §FR-010, data-model.md §Transitions]
+- [x] CHK007 Le résumé de la tâche est-il entièrement défini (compteurs, sens de « échéances sautées », code de sortie) ? [Completeness, Spec §FR-017, contracts/routes.md §Commande]
+- [x] CHK008 Les exigences d'accessibilité des écrans des entretiens (étiquettes, erreurs liées aux champs, aperçu qui change, pastille écrite, confirmation de l'arrêt, clavier) sont-elles écrites ? [Gap]
+- [x] CHK009 La conservation des entretiens arrêtés, de leurs échéances servies et de leur journal est-elle tranchée, et cohérente avec la politique de données du programme ? [Gap, Spec §FR-010]
 
 ## Requirement Clarity
 
-- [ ] CHK010 La règle de calcul des échéances est-elle assez précise pour être refaite à la main sur un exemple (rang, première échéance, fin de mois, 29 février) ? [Clarity, Spec §FR-003, research.md §R1]
-- [ ] CHK011 « Jour de création » est-il défini sans ambiguïté, y compris pour la toute première échéance et quand le délai dépasse le rythme ? [Clarity, Spec §FR-004, research.md §R2]
-- [ ] CHK012 « Le jour où l'entretien a commencé ou repris son décompte » est-il défini pour chaque cas (enregistrement, reprise, changement du rythme, changement de la prochaine échéance, autre modification) ? [Clarity, Spec §FR-005, §FR-008, §FR-009, data-model.md §MaintenanceRule]
-- [ ] CHK013 « Jour calendaire suisse » est-il précisé pour la tâche (heure de passage, fuseau du minuteur, changement d'heure) ? [Clarity, Spec §Edge Cases, research.md §R7]
-- [ ] CHK014 L'auteur de la demande créée et la mention au journal sont-ils définis, y compris quand l'auteur de l'entretien est désactivé ? [Clarity, Spec §FR-006, §Edge Cases]
-- [ ] CHK015 « Proposés, déjà cochés » est-il précis : quand la proposition s'applique (aucun intervenant encore) et quels comptes en sont exclus (désactivés, plus du terrain) ? [Clarity, Spec §FR-016, research.md §R6]
-- [ ] CHK016 L'affichage de l'échéance dans « À planifier » et sur la fiche de la demande est-il précisé (texte, place, format de date) ? [Clarity, Spec §US2, §FR-012]
-- [ ] CHK017 « Mêmes limites que la demande de la V1 » est-il traduit en limites vérifiables (longueur de l'objet, description obligatoire) ? [Clarity, Spec §FR-001, data-model.md §MaintenanceRule]
+- [x] CHK010 La règle de calcul des échéances est-elle assez précise pour être refaite à la main sur un exemple (rang, première échéance, fin de mois, 29 février) ? [Clarity, Spec §FR-003, research.md §R1]
+- [x] CHK011 « Jour de création » est-il défini sans ambiguïté, y compris pour la toute première échéance et quand le délai dépasse le rythme ? [Clarity, Spec §FR-004, research.md §R2]
+- [x] CHK012 « Le jour où l'entretien a commencé ou repris son décompte » est-il défini pour chaque cas (enregistrement, reprise, changement du rythme, changement de la prochaine échéance, autre modification) ? [Clarity, Spec §FR-005, §FR-008, §FR-009, data-model.md §MaintenanceRule]
+- [x] CHK013 « Jour calendaire suisse » est-il précisé pour la tâche (heure de passage, fuseau du minuteur, changement d'heure) ? [Clarity, Spec §Edge Cases, research.md §R7]
+- [x] CHK014 L'auteur de la demande créée et la mention au journal sont-ils définis, y compris quand l'auteur de l'entretien est désactivé ? [Clarity, Spec §FR-006, §Edge Cases]
+- [x] CHK015 « Proposés, déjà cochés » est-il précis : quand la proposition s'applique (aucun intervenant encore) et quels comptes en sont exclus (désactivés, plus du terrain) ? [Clarity, Spec §FR-016, research.md §R6]
+- [x] CHK016 L'affichage de l'échéance dans « À planifier » et sur la fiche de la demande est-il précisé (texte, place, format de date) ? [Clarity, Spec §US2, §FR-012]
+- [x] CHK017 « Mêmes limites que la demande de la V1 » est-il traduit en limites vérifiables (longueur de l'objet, description obligatoire) ? [Clarity, Spec §FR-001, data-model.md §MaintenanceRule]
 
 ## Requirement Consistency
 
-- [ ] CHK018 Les règles de droits sont-elles les mêmes dans la spec, les contrats et la décision D-257 (bureau et Direction gèrent, technicien 403, visiteur renvoyé à la connexion) ? [Consistency, Spec §FR-015, contracts/routes.md, D-257]
-- [ ] CHK019 « Une notification par passage » (FR-007) est-il cohérent avec « une fois par échéance » pour les demandes non créées (FR-018) quand plusieurs entretiens échouent au même passage ? [Consistency, Spec §FR-007, §FR-018]
-- [ ] CHK020 Le garde-fou de 50 demandes par entretien et par passage est-il cohérent avec « une échéance en retard reçoit sa demande au passage suivant » ? [Consistency, Spec §FR-005, research.md §R2]
-- [ ] CHK021 La pastille « Entretien » est-elle exigée sur la même liste d'écrans dans la spec (FR-013, SC-004, US5), la décision D-256 et les contrats ? [Consistency, Spec §FR-013, §SC-004, contracts/routes.md]
-- [ ] CHK022 Le vocabulaire (entretien, échéance, demande d'entretien, délai d'avance, arrêté, terminé) est-il employé de la même façon dans la spec, le plan, le modèle de données et les décisions ? [Consistency]
+- [x] CHK018 Les règles de droits sont-elles les mêmes dans la spec, les contrats et la décision D-257 (bureau et Direction gèrent, technicien 403, visiteur renvoyé à la connexion) ? [Consistency, Spec §FR-015, contracts/routes.md, D-257]
+- [x] CHK019 « Une notification par passage » (FR-007) est-il cohérent avec « une fois par échéance » pour les demandes non créées (FR-018) quand plusieurs entretiens échouent au même passage ? [Consistency, Spec §FR-007, §FR-018]
+- [x] CHK020 Le garde-fou de 50 demandes par entretien et par passage est-il cohérent avec « une échéance en retard reçoit sa demande au passage suivant » ? [Consistency, Spec §FR-005, research.md §R2]
+- [x] CHK021 La pastille « Entretien » est-elle exigée sur la même liste d'écrans dans la spec (FR-013, SC-004, US5), la décision D-256 et les contrats ? [Consistency, Spec §FR-013, §SC-004, contracts/routes.md]
+- [x] CHK022 Le vocabulaire (entretien, échéance, demande d'entretien, délai d'avance, arrêté, terminé) est-il employé de la même façon dans la spec, le plan, le modèle de données et les décisions ? [Consistency]
 
 ## Acceptance Criteria Quality
 
-- [ ] CHK023 Le critère « une seule demande, au bon jour, même si la tâche tourne deux fois » est-il mesurable par un calendrier simulé dont toutes les dates attendues sont écrites ? [Measurability, Spec §SC-001, §US2]
-- [ ] CHK024 Les scénarios de fin de mois et du 29 février donnent-ils les dates attendues exactes, pour les mois comme pour les années ? [Measurability, Spec §US2]
-- [ ] CHK025 SC-002 (« 100 % des adresses ») renvoie-t-il à une liste fermée d'adresses et de méthodes ? [Measurability, Spec §SC-002, contracts/routes.md]
-- [ ] CHK026 SC-005 (500 entretiens en moins d'une minute) dit-il dans quelles conditions il se mesure (nombre d'échéances dues, base de test) ? [Measurability, Spec §SC-005]
-- [ ] CHK027 SC-007 (mise en ligne et retour arrière sans interruption) est-il relié à des contrôles vérifiables (migrations additives, version précédente avec les nouvelles données) ? [Measurability, Spec §SC-007, research.md §R9]
+- [x] CHK023 Le critère « une seule demande, au bon jour, même si la tâche tourne deux fois » est-il mesurable par un calendrier simulé dont toutes les dates attendues sont écrites ? [Measurability, Spec §SC-001, §US2]
+- [x] CHK024 Les scénarios de fin de mois et du 29 février donnent-ils les dates attendues exactes, pour les mois comme pour les années ? [Measurability, Spec §US2]
+- [x] CHK025 SC-002 (« 100 % des adresses ») renvoie-t-il à une liste fermée d'adresses et de méthodes ? [Measurability, Spec §SC-002, contracts/routes.md]
+- [x] CHK026 SC-005 (500 entretiens en moins d'une minute) dit-il dans quelles conditions il se mesure (nombre d'échéances dues, base de test) ? [Measurability, Spec §SC-005]
+- [x] CHK027 SC-007 (mise en ligne et retour arrière sans interruption) est-il relié à des contrôles vérifiables (migrations additives, version précédente avec les nouvelles données) ? [Measurability, Spec §SC-007, research.md §R9]
 
 ## Scenario Coverage
 
-- [ ] CHK028 Deux passages simultanés de la tâche, et un passage pendant une modification, une suspension ou un arrêt depuis l'écran, ont-ils un résultat attendu écrit ? [Coverage, Spec §US2, §Edge Cases, research.md §R3]
-- [ ] CHK029 Deux personnes du bureau qui modifient ou suspendent le même entretien en même temps : le résultat attendu est-il écrit ? [Gap, data-model.md §MaintenanceRule]
-- [ ] CHK030 Une demande d'entretien annulée, terminée ou remise à planifier : est-il dit que l'échéance reste servie et qu'aucune nouvelle demande n'est créée pour elle ? [Coverage, Spec §Edge Cases]
-- [ ] CHK031 La reprise après une panne du serveur (plusieurs jours sans passage) est-elle couverte, y compris le jour du retour ? [Coverage, Recovery, Spec §US2]
-- [ ] CHK032 Le comportement des écrans pendant un retour arrière vers la version d'avant (pastille, notifications des nouveaux types, minuteur) est-il décrit ? [Coverage, Recovery, research.md §R8, §R9]
+- [x] CHK028 Deux passages simultanés de la tâche, et un passage pendant une modification, une suspension ou un arrêt depuis l'écran, ont-ils un résultat attendu écrit ? [Coverage, Spec §US2, §Edge Cases, research.md §R3]
+- [x] CHK029 Deux personnes du bureau qui modifient ou suspendent le même entretien en même temps : le résultat attendu est-il écrit ? [Gap, data-model.md §MaintenanceRule]
+- [x] CHK030 Une demande d'entretien annulée, terminée ou remise à planifier : est-il dit que l'échéance reste servie et qu'aucune nouvelle demande n'est créée pour elle ? [Coverage, Spec §Edge Cases]
+- [x] CHK031 La reprise après une panne du serveur (plusieurs jours sans passage) est-elle couverte, y compris le jour du retour ? [Coverage, Recovery, Spec §US2]
+- [x] CHK032 Le comportement des écrans pendant un retour arrière vers la version d'avant (pastille, notifications des nouveaux types, minuteur) est-il décrit ? [Coverage, Recovery, research.md §R8, §R9]
 
 ## Edge Case Coverage
 
-- [ ] CHK033 Les cas limites du rythme sont-ils tous traités : 1 jour, 999 ans, délai de 0, délai de 365, délai plus long que le rythme, fin égale à la première échéance, échéance d'aujourd'hui ? [Edge Case, Spec §FR-001, §FR-004, §Edge Cases]
-- [ ] CHK034 Un intervenant habituel désactivé, passé au bureau ou retiré entre l'enregistrement et la planification : le comportement est-il écrit ? [Edge Case, Spec §FR-016]
-- [ ] CHK035 Un lieu ou un demandeur que le répertoire voudrait retirer ou fusionner alors qu'un entretien le vise : le comportement est-il écrit ? [Edge Case, Spec §Edge Cases, data-model.md §MaintenanceRule]
+- [x] CHK033 Les cas limites du rythme sont-ils tous traités : 1 jour, 999 ans, délai de 0, délai de 365, délai plus long que le rythme, fin égale à la première échéance, échéance d'aujourd'hui ? [Edge Case, Spec §FR-001, §FR-004, §Edge Cases]
+- [x] CHK034 Un intervenant habituel désactivé, passé au bureau ou retiré entre l'enregistrement et la planification : le comportement est-il écrit ? [Edge Case, Spec §FR-016]
+- [x] CHK035 Un lieu ou un demandeur que le répertoire voudrait retirer ou fusionner alors qu'un entretien le vise : le comportement est-il écrit ? [Edge Case, Spec §Edge Cases, data-model.md §MaintenanceRule]
 
 ## Non-Functional Requirements
 
-- [ ] CHK036 Est-il exigé que la sortie de la tâche et ses journaux ne contiennent aucune donnée de client (objet, lieu, demandeur, description) ? [Gap, Spec §FR-017, research.md §R7]
-- [ ] CHK037 Les menaces du lot (TM-050 à TM-054) sont-elles chacune reliées à une exigence ou à un contrôle de la spec ou du plan ? [Traceability, plan.md §Constitution Check]
-- [ ] CHK038 La façon dont un échec de la tâche devient visible (code de sortie, surveillance, journal du serveur) est-elle décrite de bout en bout ? [Completeness, Spec §FR-017, research.md §R7]
+- [x] CHK036 Est-il exigé que la sortie de la tâche et ses journaux ne contiennent aucune donnée de client (objet, lieu, demandeur, description) ? [Gap, Spec §FR-017, research.md §R7]
+- [x] CHK037 Les menaces du lot (TM-050 à TM-054) sont-elles chacune reliées à une exigence ou à un contrôle de la spec ou du plan ? [Traceability, plan.md §Constitution Check]
+- [x] CHK038 La façon dont un échec de la tâche devient visible (code de sortie, surveillance, journal du serveur) est-elle décrite de bout en bout ? [Completeness, Spec §FR-017, research.md §R7]
 
 ## Dependencies & Assumptions
 
-- [ ] CHK039 La dépendance à F5 (pastille « Chantier », type `worksite_late`, migration `notifications.0004`) et l'ordre de fusion sont-ils écrits, avec la conduite à tenir si F5 n'est pas fusionné avant ? [Dependency, plan.md §Technical Context]
-- [ ] CHK040 L'étape serveur (minuteur posé par la personne qui gère Fildeau) est-elle écrite comme dépendance, avec ce qui se passe tant qu'elle n'est pas faite ? [Dependency, Assumption, Spec §Assumptions]
+- [x] CHK039 La dépendance à F5 (pastille « Chantier », type `worksite_late`, migration `notifications.0004`) et l'ordre de fusion sont-ils écrits, avec la conduite à tenir si F5 n'est pas fusionné avant ? [Dependency, plan.md §Technical Context]
+- [x] CHK040 L'étape serveur (minuteur posé par la personne qui gère Fildeau) est-elle écrite comme dépendance, avec ce qui se passe tant qu'elle n'est pas faite ? [Dependency, Assumption, Spec §Assumptions]
 
 ## Ambiguities & Conflicts
 
-- [ ] CHK041 Les questions pour le client (délai par défaut, saisons, nombre de fois, prix fixe) sont-elles posées sans contredire les décisions proposées D-250 à D-259 ? [Ambiguity, Spec §Questions pour le client]
+- [x] CHK041 Les questions pour le client (délai par défaut, saisons, nombre de fois, prix fixe) sont-elles posées sans contredire les décisions proposées D-250 à D-259 ? [Ambiguity, Spec §Questions pour le client]
 
 ## Notes
 
+- Relue le 19.12.2026 pendant la revue technique du plan (plan-eng-review), après ses amendements : 41 points satisfaits. Précisions apportées pour y arriver : heure du passage à 7 h et changements d'heure (CHK013) ; liste des demandes dans D-256 (CHK021) ; retour arrière sans geste, la passe répond « absent » (CHK032) ; échéance au-delà du 31.12.9999 qui termine l'entretien (CHK033) ; journal du serveur sans message d'erreur (CHK036) ; état noté puis code 13 côté serveur (CHK038) ; F5 fusionné avant ou après (CHK039).
 - Mark items `[x]` only after review confirms the requirement-quality criterion is satisfied
 - Leave items unchecked when they still require clarification, correction, or reviewer evaluation
 - `/speckit-implement` reads checklist checkbox state as a gate and must not modify markers

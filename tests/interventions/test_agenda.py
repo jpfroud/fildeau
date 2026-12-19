@@ -370,7 +370,10 @@ def test_month_page(office, bureau, technicien, technicien_b):
 def test_menu_planning_opens_the_month_and_stays_current(office):
     page = office.get(reverse("planning:day"), {"jour": "2026-12-16"}).content.decode()
     month = reverse("planning:month")
-    assert f'<a class="nav-link i-calendar" href="{month}" aria-current="page">Planning</a>' in page
+    # Lot F8 (D-282) : le libellé dans son propre élément, la pastille « à planifier » à côté.
+    link = f'<a class="nav-link i-calendar" href="{month}" aria-current="page"'
+    assert link in page
+    assert '<span class="nav-text">Planning</span>' in page
     for name, label in (("month", "Mois"), ("week", "Semaine"), ("absences", "Absences")):
         assert f">{label}</a>" in page, name
     assert '?jour=2026-12-16" aria-current="page">Jour</a>' in page

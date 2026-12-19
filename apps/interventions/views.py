@@ -90,6 +90,16 @@ def create(request):
     return request_form_page(request, form, attachment_form=files, title="Nouvelle demande")
 
 
+def _filed(request, intervention) -> dict:
+    """Fichiers rangés par les apps du dessus et leurs gestes (``extensions.file_tiles``)."""
+    tiles = extensions.file_tiles(request, intervention)
+    return {
+        "filed_shown": bool(tiles),
+        "filed_tiles": [tile for tile in tiles if not tile.is_action],
+        "filed_actions": [tile for tile in tiles if tile.is_action],
+    }
+
+
 def with_attachments(count: int) -> str:
     if count == 0:
         return ""
@@ -122,6 +132,8 @@ def detail_page(request, intervention, *, add_form=None):
         "plannable": intervention.status in PLANNABLE,
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
         "detail_boxes": extensions.detail_boxes(request, intervention),
+        # Documents rangés (lot F8) sous « Pièces jointes », avec « Ajouter un document ».
+        **_filed(request, intervention),
         "label_choices": list(attachments.LABELS.items()),
         **fieldwork_summary(intervention),
         **visits_section(intervention),

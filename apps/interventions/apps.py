@@ -10,8 +10,12 @@ class InterventionsConfig(AppConfig):
     def ready(self):
         # Le répertoire affiche l'historique des demandes sans dépendre de cette app. L'état du
         # jour de la page « Employés » est calculé par l'app des employés (lot F4, revue R1).
+        from apps.core import search
         from apps.directory import history
 
         from .history import place_history
+        from .search import InterventionSearch
 
         history.register(place_history)
+        # Groupe « Interventions » de la recherche globale (lot F8, R6).
+        search.register("interventions", InterventionSearch())

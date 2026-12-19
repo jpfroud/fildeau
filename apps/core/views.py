@@ -1,9 +1,12 @@
+from dataclasses import replace
+
 from django.conf import settings
 from django.db import DatabaseError, connections, transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
+from apps.core import search
 from apps.core.policies import access_policy, public_view
 from apps.core.sections import FOR_EVERYONE, SOON
 
@@ -45,3 +48,21 @@ def coming_soon_office(request, slug):
     if slug in FOR_EVERYONE or slug not in SOON:
         raise Http404
     return _soon_page(request, slug)
+
+
+@access_policy("office")
+@require_GET
+def search_page(request):
+    """Recherche globale du bureau (lot F8, FR-016 à FR-021, D-283) : un groupe par type,
+    dans l'ordre du socle ; chaque fournisseur applique les droits et le prédicat de sa liste
+    « Voir tout ». Moins de deux lettres ou chiffres : aucune recherche."""
+    text = " ".join((request.GET.get("q") or "").split())[: search.MAX_LENGTH].strip()
+    short = bool(text) and not search.enough(text)
+    groups = []
+    if text and not short:
+        for key, provider in search.providers():
+            group = provider.search(request.user, text)
+            if group is not None and group.total:
+                groups.append(replace(group, key=key))
+    context = {"text": text, "short": short, "searched": bool(text) and not short}
+    return render(request, "core/search.html", context | {"groups": groups})

@@ -40,6 +40,7 @@ from .forms import (
     year_from,
 )
 from .models import Closure, LeaveEntitlement, LeaveKind, LeaveRequest, LeaveStatus
+from .search import employees_for, searched
 
 office = access_policy("office")
 direction_only = access_policy("direction")
@@ -92,23 +93,10 @@ def _today() -> date:
 def employee_list(request):
     """« Employés » (maquette s1-16) : recherche, ajout, une ligne par employé, tuiles."""
     direction = _is_direction(request)
-    users = User.objects.select_related("employee").order_by(
-        "-is_active", "last_name", "first_name", "username"
-    )
     # Le Bureau ne voit que les employés actifs (revue R2) ; la Direction voit tout le monde.
-    if not direction:
-        users = users.filter(is_active=True)
+    # Même règle que le groupe « Employés » de la recherche globale (lot F8, R5).
     search = (request.GET.get("q") or "").strip()[:100]
-    for word in search.split():
-        found = (
-            Q(first_name__icontains=word)
-            | Q(last_name__icontains=word)
-            | Q(employee__job_title__icontains=word)
-        )
-        if direction:
-            found |= Q(username__icontains=word)
-        users = users.filter(found)
-    users = list(users)
+    users = list(searched(employees_for(request.user), search, direction=direction))
     states = presence.presences(users, _today())
     # Rangées de la maquette (D-201) : identifiant, connexion et double authentification sont
     # dans « Compte et accès ».

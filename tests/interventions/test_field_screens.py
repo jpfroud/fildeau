@@ -47,6 +47,10 @@ MAX_QUERIES_WITH_SITES = MAX_QUERIES + 2 + 3
 # Lot F6 (spec 015, FR-007, revue technique 4.1) : à l'accueil du technicien, huit de plus pour
 # le compteur « Heures du jour » : la journée comptée, lue en neuf requêtes au lieu d'une.
 HOME_HOURS_QUERIES = 8
+# Lot F8 (spec 016, T031) : une de plus à la fiche, les documents rangés de l'intervention, de
+# son lieu et de son immeuble, en une lecture quel que soit leur nombre
+# (tests/documents/test_boxes.py::test_the_worker_tiles_are_read_in_one_query).
+DOCUMENTS_ON_DETAIL = 1
 
 
 @pytest.fixture(autouse=True)
@@ -890,7 +894,8 @@ def test_each_screen_reads_few_queries(
     fieldwork.add_material(
         planned, actor=technicien, token=uuid.uuid4(), quantity=1, unit="pce", label="Joint"
     )
-    with django_assert_max_num_queries(MAX_QUERIES):
+    budget = MAX_QUERIES + (DOCUMENTS_ON_DETAIL if name == "detail" else 0)
+    with django_assert_max_num_queries(budget):
         assert field.get(_url(name, planned)).status_code == 200
 
 

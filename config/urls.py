@@ -9,6 +9,8 @@ from apps.interventions import views_planning
 urlpatterns = [
     path("", views_planning.home, name="home"),
     path("healthz", core_views.healthz, name="healthz"),
+    # Recherche globale du bureau (lot F8, spec 016) : chaque app y inscrit son groupe.
+    path("recherche/", core_views.search_page, name="search"),
     path("reglages/", views_settings.site_settings, name="site_settings"),
     path("reglages/logo/", views_settings.site_logo, name="site_logo"),
     path("reglages/horaires/", views_settings.working_hours, name="working_hours"),
@@ -34,6 +36,8 @@ urlpatterns = [
     path("", include("apps.notifications.urls")),
     # Chantiers (lot F5, spec 011) : /chantiers/…, adresse de leur ancienne page « Bientôt ».
     path("chantiers/", include("apps.worksites.urls")),
+    # Rubrique « Documents » (lot F8, spec 016) : /documents/…
+    path("documents/", include("apps.documents.urls")),
     # Entretiens périodiques (lot F14, spec 014) : /entretiens/…, onglet de « Demandes ».
     path("entretiens/", include("apps.maintenance.urls")),
     # Heures (lot F6, spec 015) : /heures/… et /profil/heures/…, avant les pages « Bientôt ».

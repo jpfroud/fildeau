@@ -1,0 +1,143 @@
+"""Formulaires de la rubrique « Documents » (lot F8 ; FR-004 à FR-008, D-285, D-289).
+
+Le rattachement se choisit parmi des choix proposés par la page (jamais un identifiant libre) :
+depuis la rubrique, « Entreprise » ou « Intervention (n°) » avec son numéro ; depuis une
+fiche, l'objet et ses parents. Le service refait chaque contrôle.
+"""
+
+from django import forms
+
+from apps.interventions.forms import MultipleFileField, MultipleFileInput
+from apps.interventions.models import Intervention
+
+from . import targets
+from .files import ACCEPT
+from .models import MAX_LABEL
+from .services import PRICES_STAY_IN_OFFICE
+
+OFFICE_ONLY = "bureau"
+TEAM = "equipe"
+VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
+FILES_HINT = (
+    "De 1 à 10 fichiers, 200 Mo au plus en tout : PDF ou image JPEG, PNG ou WebP de 20 Mo au "
+    "plus, vidéo MP4 ou MOV de 50 Mo au plus."
+)
+
+
+def rubric_choices() -> list:
+    """Depuis la rubrique : l'entreprise, ou une intervention par son numéro."""
+    return [(targets.COMPANY, "Entreprise"), (targets.NUMBER, "Intervention (n°)")]
+
+
+class DocumentForm(forms.Form):
+    rattachement = forms.ChoiceField(
+        label="Rattaché à",
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        error_messages={"required": "Choisissez où ranger le document."},
+    )
+    numero = forms.CharField(
+        label="Numéro de l'intervention",
+        required=False,
+        max_length=20,
+        help_text="Par exemple 2026-0012.",
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
+    )
+    libelle = forms.CharField(
+        label="Libellé (facultatif)",
+        required=False,
+        max_length=MAX_LABEL,
+        help_text="Sinon, le nom du fichier sert de titre.",
+    )
+    plan = forms.BooleanField(
+        label="C'est un plan", required=False, help_text="Pour un PDF ou une image."
+    )
+    visibilite = forms.ChoiceField(
+        label="Visibilité",
+        choices=VISIBILITY,
+        initial=OFFICE_ONLY,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+    )
+    prix = forms.BooleanField(
+        label="Contient des prix",
+        required=False,
+        help_text="Un document qui contient des prix reste au bureau.",
+    )
+
+    def __init__(self, *args, places=None, rubric=None, **kwargs):
+        """``places`` : l'objet d'une fiche et ses parents (``targets.with_parents``) ;
+        ``rubric`` : ajoute « Entreprise » et « Intervention (n°) » (par défaut, seulement
+        sans ``places``). Le premier choix est coché d'emblée, sauf valeur initiale donnée."""
+        super().__init__(*args, **kwargs)
+        self.places = {targets.key(place): place for place in places or []}
+        rubric = not self.places if rubric is None else rubric
+        choices = [(key, targets.label(place)) for key, place in self.places.items()]
+        if rubric:
+            choices += [choice for choice in rubric_choices() if choice[0] not in self.places]
+        self.fields["rattachement"].choices = choices
+        self.fields["rattachement"].initial = self.initial.get("rattachement", choices[0][0])
+        if not rubric:
+            del self.fields["numero"]
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("visibilite") == TEAM and cleaned.get("prix"):
+            self.add_error("prix", PRICES_STAY_IN_OFFICE)
+        choice = cleaned.get("rattachement")
+        if choice in self.places:
+            cleaned["target"] = self.places[choice]
+        elif choice == targets.COMPANY:
+            cleaned["target"] = None
+        elif choice == targets.NUMBER:
+            cleaned["target"] = self._intervention(cleaned.get("numero", ""))
+        return cleaned
+
+    def _intervention(self, number: str):
+        number = "".join(number.split())
+        if not number:
+            self.add_error("numero", "Tapez le numéro de l'intervention.")
+            return None
+        found = Intervention.objects.filter(number=number).first()
+        if found is None:
+            self.add_error("numero", f"Aucune intervention ne porte le numéro « {number} ».")
+        return found
+
+    @property
+    def team_visible(self) -> bool:
+        return self.cleaned_data.get("visibilite") == TEAM
+
+
+class AddForm(DocumentForm):
+    fichiers = MultipleFileField(
+        label="Fichiers",
+        help_text=FILES_HINT,
+        error_messages={"required": "Choisissez au moins un fichier."},
+        widget=MultipleFileInput(attrs={"accept": ACCEPT, "class": "upload-files"}),
+    )
+
+    field_order = ["fichiers", "rattachement", "numero", "libelle", "plan", "visibilite", "prix"]
+
+    def clean_fichiers(self):
+        files = self.cleaned_data.get("fichiers") or []
+        if not files:
+            raise forms.ValidationError("Choisissez au moins un fichier.")
+        return files
+
+
+class EditForm(DocumentForm):
+    """Modifier un document (FR-008) : son rattachement, ses parents, l'entreprise ou une
+    autre intervention par son numéro ; « C'est un plan » seulement pour un PDF ou une image."""
+
+    def __init__(self, *args, document, **kwargs):
+        current = document.target
+        initial = {
+            "rattachement": targets.key(current),
+            "libelle": document.label,
+            "plan": document.is_plan,
+            "visibilite": TEAM if document.team_visible else OFFICE_ONLY,
+            "prix": document.has_prices,
+        }
+        super().__init__(
+            *args, places=targets.with_parents(current), rubric=True, initial=initial, **kwargs
+        )
+        if document.is_video:
+            del self.fields["plan"]

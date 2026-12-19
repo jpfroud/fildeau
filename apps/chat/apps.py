@@ -12,3 +12,11 @@ class ChatConfig(AppConfig):
     name = "apps.chat"
     label = "chat"
     verbose_name = "Groupes de discussion"
+
+    def ready(self):
+        # Groupe « Groupes de discussion » de la recherche globale (lot F8, R6) : le nom seulement.
+        from apps.core import search
+
+        from .search import ChatGroupSearch
+
+        search.register("groupes", ChatGroupSearch())

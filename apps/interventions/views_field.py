@@ -182,11 +182,23 @@ def _photos(intervention):
 def detail(request, number):
     """Fiche de L2, plus l'itinéraire, l'appel, les saisies et les actions (US4-2, FR-036)."""
     intervention = _intervention(request, number, full=True)
+    files = list(
+        intervention.attachments.filter(
+            visible_to_field=True, removed_at__isnull=True
+        ).select_related("uploaded_by")
+    )
+    # Documents rangés (lot F8) de l'intervention, de son lieu et de son immeuble que le
+    # technicien peut ouvrir : dans la même carte, comptés avec les pièces jointes (revue, R4).
+    tiles = [
+        tile
+        for tile in extensions.file_tiles(request, intervention, for_field=True)
+        if not tile.is_action
+    ]
     context = {
         "intervention": intervention,
-        "files": intervention.attachments.filter(
-            visible_to_field=True, removed_at__isnull=True
-        ).select_related("uploaded_by"),
+        "files": files,
+        "tiles": tiles,
+        "file_count": len(files) + len(tiles),
         "entries": intervention.time_entries.filter(removed_at__isnull=True).select_related(
             "worker", "entered_by"
         ),

@@ -38,8 +38,11 @@
     {% include "worksites/_photos_tab.html" %}
   {% elif tab == "plans" %}
     {% include "worksites/_documents_tab.html" with items=sheet.plans kind="plan" empty="Aucun plan." %}
+    {% for box in boxes %}{{ box }}{% endfor %}
   {% elif tab == "documents" %}
     {% include "worksites/_documents_tab.html" with items=sheet.documents kind="document" empty="Aucun document." %}
+    {# Lot F8 (D-289) : les documents de l'immeuble du chantier, rangés dans la rubrique. #}
+    {% for box in boxes %}{{ box }}{% endfor %}
   {% else %}
     <section class="ws-steps-block" aria-labelledby="ws-steps-title">
       <h2 id="ws-steps-title" class="visually-hidden">Étapes</h2>

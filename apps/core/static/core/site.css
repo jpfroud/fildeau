@@ -121,6 +121,8 @@
   --i-plane: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15.5 13.5 11V5a1.5 1.5 0 0 0-3 0v6L3 15.5v2l7.5-2.3v3.6L8.5 20.5V22l3.5-1 3.5 1v-1.5l-2-1.7v-3.6l7.5 2.3z'/%3E%3C/svg%3E");
   --i-aid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='7' width='18' height='13' rx='2'/%3E%3Cpath d='M8.5 7V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v2'/%3E%3Cpath d='M12 10.5v6M9 13.5h6'/%3E%3C/svg%3E");
   --i-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+  --i-plan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z'/%3E%3Cpath d='M9 4v13.5M15 6.5V20'/%3E%3C/svg%3E");
+  --i-video: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='13.5' height='12' rx='2'/%3E%3Cpath d='m16 10.5 5.5-3.5v10L16 13.5z'/%3E%3C/svg%3E");
   --i-calendar-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2.5'/%3E%3Cpath d='M8 3v4M16 3v4M3 10h18'/%3E%3Cpath d='M8 16.5c1.5 0 2-2 3.5-2s2 2 4.5 1.5'/%3E%3C/svg%3E");
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8f1f8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 5.5 6.5 6.5-6.5 6.5'/%3E%3C/svg%3E");
   /* Dessin estompé des cartes du terrain (s1-07, D-146) : un robinet au trait, fait maison. */
@@ -265,6 +267,8 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .i-plane { --icon: var(--i-plane); }
 .i-aid { --icon: var(--i-aid); }
 .i-folder { --icon: var(--i-folder); }
+.i-plan { --icon: var(--i-plan); }
+.i-video { --icon: var(--i-video); }
 .i-calendar-edit { --icon: var(--i-calendar-edit); }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -4734,3 +4738,193 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 @media (forced-colors: active) {
   .job-kind--maintenance span, .bar--maintenance { border: 1px solid CanvasText; }
 }
+
+/* Recherche globale (lot F8, spec 016) : classes propres « search- », loupe du téléphone.  */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Loupe à côté de la cloche, au téléphone seulement (FR-016) : même carré que la cloche. */
+.search-link { display: none; }
+@media (max-width: 63.99rem) {
+  .search-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    color: #f2f7fb;
+    text-decoration: none;
+    background: rgba(1, 12, 21, 0.8);
+    border: 1px solid rgba(150, 190, 215, 0.4);
+    border-radius: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .search-link::before { width: 1.35rem; height: 1.35rem; }
+  .search-link[aria-current="page"] { border-color: rgba(34, 211, 245, 0.7); }
+}
+/* Page de recherche : un groupe par carte, rangées de s1-16 (row-card), « Voir tout ». */
+.search-field .hint { margin: 0.4rem 0 0; }
+.search-group { margin: 0 0 1rem; }
+.search-group .card-head { flex-wrap: wrap; }
+.search-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; min-width: 0; margin: 0; font-size: 1.15rem; }
+.search-group-name { overflow-wrap: anywhere; }
+.search-count { color: var(--muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.search-group .row-list { margin-bottom: 0; }
+.search-group .row-card-title, .search-group .row-name .hint { overflow-wrap: anywhere; }
+/* Rangées de la hauteur de s1-16 (53 px, comme la rubrique « Documents ») : le détail colle au
+   titre ; une rangée s'allonge seulement si le titre ou le détail passe sur deux lignes. */
+.search-group .row-list { gap: 0.35rem; }
+.search-group a.row-card { min-height: 3.3rem; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+.search-group .row-name .hint { margin: 0; }
+.search-empty { color: var(--muted); }
+/* Pastille neutre « n à planifier » (lot F8, D-282) : un nombre à traiter, pas une alerte. */
+.nav-badge--neutral {
+  background: linear-gradient(180deg, #2b4d68, #173049);
+  border: 1px solid rgba(150, 190, 215, 0.5);
+  box-shadow: none;
+}
+.button .nav-badge { margin-left: 0.45rem; }
+/* Rubrique « Documents » (lot F8, spec 016) : liste de s1-16 (rangée-lien de 53 px, icône de
+   la nature dans le rond de la photo, pastille de visibilité, chevron) et fiche en cartes C2
+   (s1-08). Le rouge du PDF et le bleu de la photo viennent du bloc « Documents récents » de
+   s1-13 (R11). */
+/* Rubrique « Documents » au téléphone : cibles de 44 px (FR-025) pour les onglets, la recherche
+   et « Effacer » (40 px dans la barre de la liste de référence, réglée pour le bureau). */
+@media (max-width: 63.99rem) {
+  .doc-list-bar .tabs a,
+  .doc-list-bar .list-search--bar input[type="search"],
+  .doc-list-bar .list-search-clear { min-height: 44px; }
+}
+/* Cases à cocher du formulaire : la case devant son libellé, sur une rangée de 44 px que tout le
+   libellé coche (FR-025) ; l'aide dessous. Ordre du code inchangé (libellé, aide, case). */
+.doc-form .field.check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.65rem; }
+.doc-form .field.check input[type="checkbox"] { grid-row: 1; grid-column: 1; margin: 0; }
+.doc-form .field.check label { grid-row: 1; grid-column: 2; display: flex; align-items: center; min-height: 44px; margin-bottom: 0; }
+.doc-form .field.check .helptext, .doc-form .field.check div[id$="_helptext"], .doc-form .field.check .errorlist { grid-column: 2; margin-top: 0; }
+/* Ajout, modification, retrait : un nom ou une adresse d'un seul long mot passe à la ligne
+   (titre, retour, choix du rattachement) au lieu de faire défiler la page de côté à 320 px. */
+.doc-page { overflow-wrap: anywhere; }
+.doc-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 0.9rem; margin: 0 0 0.9rem; }
+.doc-filter { display: flex; flex-direction: column; gap: 0.25rem; }
+.doc-filter label { color: var(--label); font-size: 0.8125rem; font-weight: 600; }
+.doc-filter select { min-height: 44px; width: auto; max-width: 100%; }
+.doc-filters button { min-height: 44px; }
+.doc-filters-clear { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
+.doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
+.doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
+.doc-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.05rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 1.3rem;
+  min-height: 3.3rem;
+  padding: 0.1rem 3rem 0.1rem 1.3rem;
+  color: var(--text);
+  text-decoration: none;
+  background: linear-gradient(180deg, rgba(23, 41, 56, 0.96), rgba(11, 25, 36, 0.96));
+  border: 1px solid rgba(150, 190, 215, 0.32);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(200, 235, 255, 0.07), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+.doc-row::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.55rem;
+  width: 2rem;
+  height: 2rem;
+  margin-top: -1rem;
+  background: var(--chevron) center / contain no-repeat;
+}
+.doc-row:hover { border-color: rgba(34, 211, 245, 0.5); }
+.doc-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.05rem;
+  height: 3.05rem;
+  background: radial-gradient(circle at 50% 30%, #1d4a6c, #0a2437);
+  border: 1px solid rgba(92, 200, 255, 0.45);
+  border-radius: 999px;
+}
+.doc-tile::before { width: 1.45rem; height: 1.45rem; background-color: var(--cyan); }
+.doc-tile--document { background: radial-gradient(circle at 50% 30%, #5a1218, #2a070a); border-color: rgba(255, 90, 100, 0.7); }
+.doc-tile--document::before { background-color: #ff6b74; }
+.doc-tile--photo::before { background-color: #5cc8ff; }
+.doc-tile--bon::before { background-color: var(--amber); }
+.doc-row-main { display: flex; flex-direction: column; min-width: 0; }
+.doc-row-title { overflow: hidden; font-size: 1.15rem; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.doc-row-sub { overflow: hidden; color: #d4e0e9; font-size: 0.875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.doc-row .status { justify-self: end; min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
+@media (max-width: 48rem) {
+  .doc-row { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
+  .doc-row .status { grid-column: 2; justify-self: start; }
+  .doc-row-title, .doc-row-sub { white-space: normal; overflow-wrap: anywhere; }
+}
+/* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
+.doc-head h1 { overflow-wrap: anywhere; }
+.doc-card .job-title { flex-wrap: wrap; }
+.doc-card .job-title h2 { min-width: 0; overflow-wrap: anywhere; }
+.doc-card .job-title .status { margin-left: auto; }
+/* Bloc « Documents » des fiches : écarté comme l'historique des demandes, sans en prendre le nom. */
+.doc-box { margin-top: 2rem; }
+.icon-box.doc-box--document { color: #ffc7cb; background: linear-gradient(180deg, #5a1218, #2a070a); border-color: #ff5a64; box-shadow: 0 0 12px rgba(255, 60, 70, 0.4); }
+.doc-file-name { overflow-wrap: anywhere; }
+.content section.doc-preview { display: grid; gap: 0.7rem; }
+.doc-preview .info-label { margin: 0; }
+.doc-video, .doc-image { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #02070c; border: 1px solid var(--edge); border-radius: 10px; }
+.doc-image-link { display: block; }
+.doc-preview-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
+.doc-preview-actions .button { min-height: 44px; }
+.doc-actions .button::before { width: 1.15rem; height: 1.15rem; }
+/* Tableau de bord (s1-13, lot F8) : tuile « Documents récents » (icône de document sur le carré
+   bleu) ; bloc « Documents récents » : icône de la nature sur un carré arrondi (PDF rouge,
+   photo bleue), nom, « Ajouté aujourd'hui – 10:14 » ; chaque rangée encadrée, comme la maquette,
+   à sa taille (44 px) : le bloc garde la hauteur des « Interventions du jour » (un écran, D-138). */
+.summary a.docs-tile { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3Cpath d='M9 9h2M9 13h6M9 17h6'/%3E%3C/svg%3E"); }
+.doc-recent-rows { list-style: none; display: grid; gap: 0.3rem; margin: 0; padding: 0; }
+.doc-recent-row {
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.2rem 0.75rem 0.2rem 0.5rem;
+  color: var(--text);
+  text-decoration: none;
+  background: linear-gradient(180deg, rgba(10, 26, 42, 0.9), rgba(4, 14, 26, 0.9));
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+}
+.doc-recent-row:hover { border-color: rgba(34, 211, 245, 0.55); }
+/* Icône par sorte de fichier, comme la maquette : PDF en document rouge à coin plié marqué
+   « PDF », image et vidéo en dessin bleu lumineux, sans fond. */
+.doc-recent-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; }
+.doc-recent-icon::before { width: 1.85rem; height: 1.85rem; background-color: #38d6ff; filter: drop-shadow(0 0 4px rgba(34, 211, 245, 0.6)); }
+.doc-recent-icon--pdf {
+  position: relative;
+  width: 1.6rem;
+  height: 1.95rem;
+  margin-left: 0.25rem;
+  padding-top: 0.35rem;
+  color: #fff;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  background: linear-gradient(180deg, #e8222c, #b80f18);
+  border-radius: 3px;
+  clip-path: polygon(0 0, 66% 0, 100% 27%, 100% 100%, 0 100%);
+}
+.doc-recent-icon--pdf::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 34%;
+  height: 27%;
+  content: "";
+  background: linear-gradient(225deg, transparent 50%, #ff8f95 50%);
+}
+.doc-recent-text { display: flex; flex-direction: column; min-width: 0; }
+.doc-recent-title { overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.doc-recent-when { color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; }

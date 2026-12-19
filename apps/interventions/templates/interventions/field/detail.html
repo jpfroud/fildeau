@@ -55,8 +55,8 @@
   </section>
 
   <section class="media-card" aria-labelledby="documents">
-    <h2 id="documents">Documents / Photos ({{ files|length }})</h2>
-    {% if files or intervention.is_field_open %}
+    <h2 id="documents">Documents / Photos ({{ file_count }})</h2>
+    {% if files or tiles or intervention.is_field_open %}
       <ul class="media-tiles">
         {% for attachment in files %}
           {% if attachment.has_thumbnail %}
@@ -64,6 +64,10 @@
           {% else %}
             <li><a class="media-tile {% if attachment.kind == 'photo' %}i-image{% else %}i-file{% endif %}" href="{% url 'attachments:serve' attachment.pk %}"><span class="media-name">{{ attachment.original_name }}</span></a></li>
           {% endif %}
+        {% endfor %}
+        {# Documents rangés de l'intervention, de son lieu et de son immeuble (lot F8, R11 : une icône, pas de vignette). #}
+        {% for tile in tiles %}
+          <li><a class="media-tile {{ tile.icon }}" href="{{ tile.url }}"><span class="media-name">{{ tile.title }}</span></a></li>
         {% endfor %}
         {% if intervention.is_field_open %}
           <li><a class="media-tile media-tile--add i-plus-circle" href="{% url 'field:photos' intervention.number %}">Ajouter une photo</a></li>

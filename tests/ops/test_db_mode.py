@@ -238,18 +238,16 @@ def test_first_protected_deploy_on_a_new_database(preprod, preprod_root, capsys)
     assert state(preprod_root, "current") == DIGEST_B
 
 
-def test_the_fake_refuses_a_missing_role_like_postgresql(preprod, preprod_root, capsys):
-    """Garde du test précédent : sans le correctif (empreinte sous le rôle d'exécution), le
-    serveur simulé refuse comme PostgreSQL et le déploiement s'arrête à step=backup."""
+def test_without_the_fix_the_deploy_fails_like_the_server(preprod, monkeypatch, capsys):
+    """Garde du test précédent : empreintes remises sous le rôle d'exécution (le code d'avant
+    D-320), le serveur simulé refuse comme PostgreSQL et le déploiement s'arrête comme sur le
+    serveur, avant toute migration."""
     preprod.missing_roles = {fildeau.RUNTIME_ROLE}
-    ops = fildeau.Ops(preprod_root, preprod, preprod=True)
-    with pytest.raises(fildeau.OpsError) as error:
-        ops.compose(
-            "run", "--rm", "--no-deps", "-T", "app", "python", "manage.py", "data_fingerprint",
-            digest=DIGEST_B, code=fildeau.BACKUP_FAILED,
-        )  # fmt: skip
-    assert error.value.code == fildeau.BACKUP_FAILED
-    assert "password authentication failed" in str(error.value)
+    monkeypatch.setattr(fildeau.Ops, "owner_credentials", lambda self: ([], {}))
+    assert run("--preprod", "deploy", DIGEST_B, server=preprod) == fildeau.BACKUP_FAILED
+    assert result_line(capsys).startswith("RESULT deploy failed step=backup durations=")
+    assert any("password authentication failed" in line for line in preprod.logs)
+    assert "migrate" not in preprod.ops
 
 
 def test_single_fingerprints_are_unchanged(in_service):

@@ -1,14 +1,23 @@
-# Dev partagé de Fildeau (contracts/ops.md). Lancé seulement par la commande fildeau, qui
-# fournit l'image de l'application (FILDEAU_IMAGE, digest de /srv/fildeau/state/current) et
-# le fichier /srv/fildeau/config/.env (domaine et secrets, générés sur le serveur).
+# Dev partagé (la production) et préproduction de Fildeau (contracts/ops.md ;
+# specs/013-preprod-prod/contracts/ops-preprod.md). Lancé seulement par la commande fildeau,
+# qui fournit l'image de l'application (FILDEAU_IMAGE, digest de state/current), le projet
+# (fildeau, ou fildeau-preprod avec --preprod), la racine de l'instance (FILDEAU_ROOT) et son
+# fichier config/.env (domaine et secrets, générés sur le serveur).
 #
-# Données réelles : uniquement des montages de l'hôte sous /srv/fildeau/data, jamais de
-# volume Docker (le seul volume, /tmp de l'application, ne garde aucune donnée : D-067).
-# Seul Caddy publie des ports (Docker contourne ufw pour les ports publiés).
+# Un seul fichier pour les deux instances (D-241) : chaque valeur propre à une instance est
+# une variable, et sa valeur par défaut est celle de la production d'aujourd'hui. Compose ne
+# voit donc aucun changement pour la production (empreintes de config --hash identiques,
+# aucune recréation). La préproduction fixe ses valeurs dans son config/.env ; fildeau impose
+# FILDEAU_ROOT et FILDEAU_DATA_PROTECTED d'après la marque de l'instance.
+#
+# Données : uniquement des montages de l'hôte sous la racine de l'instance (/srv/fildeau/data
+# pour la production), jamais de volume Docker (le seul volume, /tmp de l'application, ne
+# garde aucune donnée : D-067). Seul Caddy publie des ports (Docker contourne ufw pour les
+# ports publiés) ; la préproduction, sur 127.0.0.1 seulement.
 #
 # Déploiement sans interruption (D-071, ADR-0004) : la nouvelle version démarre d'abord dans la
 # copie app-next, reçoit les requêtes une fois saine, puis remplace app ; Caddy aiguille selon
-# les fichiers de /srv/fildeau/state/switch.
+# les fichiers de state/switch.
 
 name: fildeau
 
@@ -26,28 +35,36 @@ x-app: &app
     db:
       condition: service_healthy
   environment:
-    # Garde-fous contre toute remise à zéro (FR-018) : fixé ici, jamais dans le .env.
-    FILDEAU_DATA_PROTECTED: "1"
+    # Garde-fous contre toute remise à zéro (FR-018) : imposé par la commande fildeau
+    # d'après la marque de l'instance (1 en production, 0 en préproduction), jamais lu dans
+    # le config/.env, que la production refuse s'il le définit (D-242).
+    FILDEAU_DATA_PROTECTED: "${FILDEAU_DATA_PROTECTED:-1}"
     FILDEAU_DB_HOST: db
     FILDEAU_DB_NAME: fildeau
-    FILDEAU_DB_USER: fildeau_app
-    FILDEAU_DB_PASSWORD: ${FILDEAU_APP_DB_PASSWORD:?}
+    # Rôle de l'application : le propriétaire des tables (mode single, la production
+    # d'aujourd'hui), ou fildeau_runtime en mode runtime ou protected (D-246) ; les
+    # migrations reçoivent alors les identifiants du propriétaire par la commande fildeau.
+    FILDEAU_DB_USER: ${FILDEAU_DB_RUNTIME_USER:-fildeau_app}
+    FILDEAU_DB_PASSWORD: ${FILDEAU_DB_RUNTIME_PASSWORD:-${FILDEAU_APP_DB_PASSWORD:?}}
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
     # Anciennes clés, vide d'habitude : seulement le temps d'un changement de clé (runbook,
     # « Secrets » ; D-161).
     DJANGO_SECRET_KEY_FALLBACKS: ${DJANGO_SECRET_KEY_FALLBACKS:-}
-    DJANGO_ALLOWED_HOSTS: ${FILDEAU_DOMAIN:?}
-    DJANGO_CSRF_TRUSTED_ORIGINS: https://${FILDEAU_DOMAIN:?}
+    # Hôtes et origines admis : le domaine par défaut ; la préproduction (site :80) admet
+    # localhost, sans origine de confiance (vide reste vide : pas de deux-points).
+    DJANGO_ALLOWED_HOSTS: ${FILDEAU_ALLOWED_HOSTS:-${FILDEAU_DOMAIN:?}}
+    DJANGO_CSRF_TRUSTED_ORIGINS: ${FILDEAU_CSRF_TRUSTED_ORIGINS-https://${FILDEAU_DOMAIN:?}}
   # Clés des notifications web (spec 004, D-211) : créées sur le serveur par « fildeau
   # push-setup » et lues ici par chaque conteneur de l'application, quelle que soit la commande
   # qui le crée ; la commande fildeau ne les transmet jamais. Facultatives : sans elles, seuls
-  # les appareils restent muets. Docker Compose 2.24 ou plus récent (required: false).
+  # les appareils restent muets. Docker Compose 2.24 ou plus récent (required: false). Le
+  # fichier de l'instance : la préproduction ne lit jamais celui de la production.
   env_file:
-    - path: /srv/fildeau/config/push.env
+    - path: ${FILDEAU_ROOT:-/srv/fildeau}/config/push.env
       required: false
   volumes:
     - type: bind
-      source: /srv/fildeau/data/media
+      source: ${FILDEAU_ROOT:-/srv/fildeau}/data/media
       target: /data/media
     # Fichiers temporaires (envois de plus de 2,5 Mo, verrou du décodage des photos) : sur le
     # disque, hors de la limite de mémoire et hors sauvegarde (revue de la PR 14, D-067).
@@ -57,7 +74,8 @@ x-app: &app
   # Limites et droits réduits (revue de sécurité de L6, B4, D-067) : une surcharge de
   # l'application ne prive ni PostgreSQL ni Caddy de mémoire, et restart la relance si elle
   # atteint sa limite. Code en lecture seule : seuls /tmp et les pièces jointes s'écrivent.
-  mem_limit: 2g
+  # Préproduction : 768m (R9 du plan de la spec 013).
+  mem_limit: ${FILDEAU_APP_MEM_LIMIT:-2g}
   pids_limit: 256
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -72,10 +90,12 @@ services:
   caddy:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
+    # Production : 80 et 443 de toutes les interfaces ; préproduction : 127.0.0.1:8798 et
+    # 127.0.0.1:8799, joignables seulement par un tunnel SSH (D-245).
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${FILDEAU_HTTP_PUBLISH:-80}:80"
+      - "${FILDEAU_HTTPS_PUBLISH:-443}:443"
+      - "${FILDEAU_HTTPS_PUBLISH:-443}:443/udp"
     environment:
       FILDEAU_DOMAIN: ${FILDEAU_DOMAIN:?domaine absent de config/.env}
       # Let's Encrypt par défaut. Environnement de test (certificat non reconnu) :
@@ -90,14 +110,14 @@ services:
         read_only: true
       # Aiguillage écrit par la commande fildeau (D-071) : next, maintenance.
       - type: bind
-        source: /srv/fildeau/state/switch
+        source: ${FILDEAU_ROOT:-/srv/fildeau}/state/switch
         target: /srv/switch
         read_only: true
       - type: bind
-        source: /srv/fildeau/data/caddy/data
+        source: ${FILDEAU_ROOT:-/srv/fildeau}/data/caddy/data
         target: /data
       - type: bind
-        source: /srv/fildeau/data/caddy/config
+        source: ${FILDEAU_ROOT:-/srv/fildeau}/data/caddy/config
         target: /config
     networks: [frontend]
     logging: *logging
@@ -117,8 +137,8 @@ services:
     # Mémoire bornée (revue de sécurité de L6, B4 ; T1, D-158) : la base ne prive jamais
     # l'application ni Caddy. Réglages par défaut de PostgreSQL (128 Mo de cache partagé) :
     # quelques centaines de Mo en service. Prise en compte à la recréation du service, hors
-    # des heures de travail (D-071, runbook).
-    mem_limit: 1g
+    # des heures de travail (D-071, runbook). Préproduction : 512m.
+    mem_limit: ${FILDEAU_DB_MEM_LIMIT:-1g}
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       # Rôle applicatif non superutilisateur, créé à l'initialisation (deploy/db-init).
@@ -126,7 +146,7 @@ services:
       FILDEAU_DB_NAME: fildeau
     volumes:
       - type: bind
-        source: /srv/fildeau/data/postgres
+        source: ${FILDEAU_ROOT:-/srv/fildeau}/data/postgres
         target: /var/lib/postgresql
       - type: bind
         source: ./db-init

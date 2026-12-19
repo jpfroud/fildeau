@@ -731,6 +731,49 @@ def _new_codes(user) -> list[str]:
     return [format_recovery_code(code) for code in codes]
 
 
+# --- Comptes fictifs de la préproduction (spec 013, T019) ----------------------------------
+
+# Secret donné par config/demo.env : 16 octets au moins (128 bits, RFC 4226), soit 26 caractères.
+DEMO_SECRET_BYTES = 16
+
+
+def demo_secret(value) -> str | None:
+    """Secret en base 32 (espaces et signes « = » retirés, en majuscules) d'au moins
+    ``DEMO_SECRET_BYTES`` octets, sinon ``None``."""
+    cleaned = "".join(str(value or "").split()).upper().rstrip("=")
+    try:
+        raw = base64.b32decode(cleaned + "=" * (-len(cleaned) % 8))
+    except ValueError:  # binascii.Error : signe hors base 32 ou longueur impossible
+        return None
+    return cleaned if len(raw) >= DEMO_SECRET_BYTES else None
+
+
+@sensitive_variables()
+def enroll_demo(user, secret: str) -> None:
+    """Application active avec un secret donné : comptes fictifs de ``seed_demo`` (spec 013).
+
+    Les parcours essentiels de la préproduction calculent eux-mêmes les codes. Seule cette
+    commande l'appelle, refusée sur un environnement aux données réelles. Secret chiffré comme
+    les autres ; la dernière période acceptée reste (un code déjà accepté reste refusé), codes
+    faux, attente et date limite effacés. Rien de secret au journal.
+    """
+    with transaction.atomic():
+        record_, _created = TwoFactor.objects.select_for_update().get_or_create(user=user)
+        record_.secret = _encrypt(secret)
+        record_.pending_secret = ""  # plus rien en attente  # nosec B105
+        record_.confirmed_at = record_.confirmed_at or timezone.now()
+        record_.failures = 0
+        record_.last_failure_at = None
+        record_.deadline = None
+        record_.save()
+        record(
+            "account.2fa_enabled",
+            object_type="account",
+            object_id=user.pk,
+            new_value="données de démonstration",
+        )
+
+
 # --- Réinitialisation et rechiffrement -----------------------------------------------------
 
 

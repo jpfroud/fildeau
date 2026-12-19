@@ -8,7 +8,7 @@ ni nom du serveur ne sort dans un signal.
 
 import pytest
 
-from tests.ops.fakes import DAY, NOW, SCAN_RUN, fildeau, result_line, run
+from tests.ops.fakes import DAY, NOW, SCAN_RUN, fildeau, result_line, run, write_env
 from tests.ops.test_watch import APP_URL, set_monitor
 
 FAIL_URL = APP_URL + "/fail"
@@ -398,3 +398,72 @@ def test_unreadable_application_log_creates_no_motif(watched):
     assert run("watch", "--once", server=watched) == 0
     assert watched.notified == [APP_URL]
     assert any("mesure impossible pour la surveillance : erreurs" in m for m in watched.logs)
+
+
+# --- Domaine à plusieurs noms (revue R10, T038) ----------------------------------------------
+
+# Nouveau nom d'abord, ancien gardé ensuite (runbook, « Domaine du client ») ; noms fictifs.
+NEW_NAME, OLD_NAME = "nouveau.exemple.test", "fildeau.exemple.test"
+
+
+@pytest.fixture
+def two_names(watched, server_root):
+    write_env(server_root, FILDEAU_DOMAIN=f"{NEW_NAME}, {OLD_NAME}")
+    return watched
+
+
+@pytest.mark.parametrize("value", [f"{NEW_NAME}, {OLD_NAME}", f"{NEW_NAME},{OLD_NAME}",
+                                   f"{NEW_NAME} {OLD_NAME}"])  # fmt: skip
+def test_two_names_probe_the_first_and_check_each_certificate(watched, server_root, value, capsys):
+    """Noms séparés par des virgules ou des espaces, comme les adresses d'un site Caddy."""
+    write_env(server_root, FILDEAU_DOMAIN=value)
+    assert run("watch", "--once", server=watched) == 0
+    assert watched.probes == [f"https://{NEW_NAME}/healthz"]
+    assert watched.certificate_hosts == [NEW_NAME, OLD_NAME]
+    assert watched.notified == [APP_URL]
+    assert result_line(capsys) == "RESULT watch ok"
+
+
+@pytest.mark.parametrize(("failing", "rank"), [(NEW_NAME, 1), (OLD_NAME, 2)])
+def test_alert_names_the_failing_name_by_its_rank(two_names, failing, rank, capsys):
+    """Le signal part chez le service d'alerte : le rang dans FILDEAU_DOMAIN, jamais le nom."""
+    two_names.certificate_ends[failing] = NOW + 3 * DAY
+    assert run("watch", "--once", server=two_names) == 0
+    assert two_names.notified == [FAIL_URL]
+    body = last_body(two_names)
+    assert (
+        f"Certificat du nom {rank} du site (FILDEAU_DOMAIN) valable encore 3 jours "
+        "(alerte sous 14 jours) : le renouvellement automatique ne se fait plus."
+    ) in body
+    assert f"nom {3 - rank} " not in body
+    assert NEW_NAME not in body
+    assert OLD_NAME not in body
+
+
+def test_unreadable_certificate_of_one_name_is_an_alert(two_names):
+    """La sonde ne vise que le premier nom : un autre nom sans HTTPS ne se verrait pas."""
+    two_names.certificate_ends[OLD_NAME] = None
+    assert run("watch", "--once", server=two_names) == 0
+    assert two_names.notified == [FAIL_URL]
+    assert (
+        "Certificat du nom 2 du site (FILDEAU_DOMAIN) illisible : ce nom ne répond pas en HTTPS."
+    ) in last_body(two_names)
+
+
+def test_no_readable_certificate_is_an_unreadable_measure(two_names):
+    two_names.certificate_end = None
+    assert run("watch", "--once", server=two_names) == 0
+    assert two_names.notified == [APP_URL]
+    assert any(
+        "mesure impossible" in message and "certificat" in message for message in two_names.logs
+    )
+
+
+def test_trial_with_two_names_measures_each(two_names):
+    assert run("watch", "--essai", "certificat", server=two_names) == 0
+    body = last_body(two_names)
+    assert (
+        "Certificats du site (FILDEAU_DOMAIN) : nom 1 valable encore 60 jours, nom 2 valable "
+        "encore 60 jours (seuil d'essai : toujours)."
+    ) in body
+    assert NEW_NAME not in body

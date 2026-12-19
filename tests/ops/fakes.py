@@ -5,10 +5,16 @@ fildeau lancerait est reconnue, enregistrée et reçoit une réponse plausible. 
 (état, aiguillage, dumps, restauration) sont écrits pour de vrai dans le dossier temporaire du
 test. La version servie par app et par sa copie app-next est suivie, comme les fichiers
 d'aiguillage présents à chaque commande (D-071).
+
+Deux instances (spec 013) : la production (/srv/fildeau, marque PROTECTED_DATA, projet
+fildeau) et la préproduction (/srv/fildeau-preprod, marque FICTITIOUS_DATA, projet
+fildeau-preprod), chacune avec son FakeServer ; les appels gardent leur projet et leur
+environnement, pour vérifier qu'une instance ne vise jamais l'autre.
 """
 
 from __future__ import annotations
 
+import fcntl
 import importlib.util
 import json
 import sys
@@ -45,6 +51,37 @@ PUSH_PRIVATE = "p" * 43
 PUSH_OUTPUT = f"FILDEAU_PUSH_PUBLIC_KEY={PUSH_PUBLIC}\nFILDEAU_PUSH_PRIVATE_KEY={PUSH_PRIVATE}\n"
 TICK_OK = "RESULT notifications alerts=0 pushed=0 failed=0\n"
 RECURRING_OK = "RESULT maintenance created=0 deferred=0 errors=0\n"
+# Préproduction (spec 013, data-model.md « Réglages ») : valeurs de son config/.env, hors
+# racine (FILDEAU_ROOT, propre au dossier du test) et secrets ; les mêmes pour le faux
+# serveur et pour le contrat de deploy/compose.yaml.
+PREPROD_PROJECT = "fildeau-preprod"
+PREPROD_ENV = {
+    "FILDEAU_DOMAIN": ":80",
+    "COMPOSE_PROJECT_NAME": PREPROD_PROJECT,
+    "FILDEAU_HTTP_PUBLISH": "127.0.0.1:8798",
+    "FILDEAU_HTTPS_PUBLISH": "127.0.0.1:8799",
+    "FILDEAU_APP_MEM_LIMIT": "768m",
+    "FILDEAU_DB_MEM_LIMIT": "512m",
+    "FILDEAU_ALLOWED_HOSTS": "localhost",
+    "FILDEAU_CSRF_TRUSTED_ORIGINS": "",
+    "FILDEAU_DB_MODE": "protected",
+    "FILDEAU_DB_RUNTIME_USER": "fildeau_runtime",
+}
+# Sortie de manage.py essential_journeys quand tout passe (trois étapes, pour les tests).
+JOURNEYS_OK = "ok direction:connexion\nok direction:code\nok bureau:connexion\n"
+# config/demo.env de la préproduction : secrets des comptes fictifs (valeurs factices).
+DEMO_SECRETS = {
+    "FILDEAU_DEMO_PASSWORD": "demo-fictif-preprod",
+    "FILDEAU_DEMO_TOTP_DIRECTION": "AAAAAAAAAAAAAAAA",
+    "FILDEAU_DEMO_TOTP_BUREAU": "BBBBBBBBBBBBBBBB",
+}
+# Secrets fictifs de la préproduction (tirés par bootstrap.sh preprod sur le serveur).
+PREPROD_SECRETS = {
+    "DJANGO_SECRET_KEY": "secret-fictif-preprod",
+    "POSTGRES_PASSWORD": "postgres-fictif-preprod",
+    "FILDEAU_APP_DB_PASSWORD": "app-fictif-preprod",
+    "FILDEAU_DB_RUNTIME_PASSWORD": "runtime-fictif-preprod",
+}
 
 
 def load(name: str, filename: str):
@@ -86,6 +123,32 @@ def state(root: Path, name: str) -> str | None:
     return path.read_text(encoding="utf-8").strip() if path.exists() else None
 
 
+def write_env(root: Path, **changes: str | None) -> None:
+    """Modifie le config/.env d'une instance (None : clé retirée)."""
+    values = fildeau.read_env(root / "config" / ".env")
+    for key, value in changes.items():
+        if value is None:
+            values.pop(key, None)
+        else:
+            values[key] = value
+    (root / "config" / ".env").write_text(
+        "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
+    )
+
+
+def is_locked(path: Path) -> bool:
+    """Vrai si un verrou (flock) est tenu sur ce fichier par un autre descripteur."""
+    if not path.exists():
+        return False
+    with open(path, "a", encoding="utf-8") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(handle, fcntl.LOCK_UN)
+    return False
+
+
 def assert_in_order(operations: list[str], expected: list[str]) -> None:
     """Chaque opération attendue apparaît après la précédente (d'autres peuvent s'intercaler)."""
     position = -1
@@ -123,6 +186,7 @@ class FakeServer:
         self.notified: list[str] = []
         self.notify_error: Exception | None = None
         self.passthrough_calls: list[tuple[list[str], str | None]] = []
+        self.passthrough_envs: list[dict[str, str]] = []
         self.logs: list[str] = []
         self.clock = 0.0
         self.sleeps: list[tuple[int, float]] = []
@@ -151,6 +215,8 @@ class FakeServer:
         self.accepts = True
         self.wall = NOW
         self.certificate_end: float | None = NOW + 60 * DAY
+        # Fin du certificat d'un nom en particulier (domaine à plusieurs noms) ; sinon la même.
+        self.certificate_ends: dict[str, float | None] = {}
         self.certificate_hosts: list[str] = []
         self.disks: dict[str, tuple[int, float] | None] = {
             str(root): (1, 40.0), "/var/lib/docker": (1, 40.0), "/": (1, 40.0),
@@ -172,6 +238,23 @@ class FakeServer:
         self.fingerprint_delay = 0.0
         self.media_added_during_backup = False
         self.restored_extra_file = False
+        # Verrous relevés à chaque commande (spec 013) : fichiers surveillés, état tenu ou non.
+        self.watched_locks: list[Path] = []
+        self.locks_held: list[tuple[bool, ...]] = []
+        # SQL des rôles reçu par psql sur l'entrée standard (étape roles, spec 013).
+        self.roles_scripts: list[str] = []
+        # manage.py fictitious_check (préproduction) : code, sortie standard.
+        self.fictitious_answer: tuple[int, str] = (0, "comptes=12 non_fictifs=0\n")
+        # manage.py essential_journeys (préproduction) : code, sortie standard, erreurs.
+        self.journeys_answer: tuple[int, str, str] = (0, JOURNEYS_OK, "")
+        self.recreate_scripts: list[str] = []
+        # État simulé de la base pour db-mode : journal protégé (déclencheurs, droits
+        # retirés) et rôle de connexion de chaque copie de l'application, lu dans
+        # config/.env à son démarrage, comme docker compose.
+        self.journal_protected = False
+        self.app_users = dict.fromkeys(("app", NEXT), self.env_db_user())
+        self.db_state_answer: str | None = None
+        self.db_state_scripts: list[str] = []
 
     # --- Interface de fildeau.System ---------------------------------------------------
 
@@ -202,7 +285,7 @@ class FakeServer:
 
     def certificate_expiry(self, host: str, port: int = 443, cafile=None) -> float | None:
         self.certificate_hosts.append(host)
-        return self.certificate_end
+        return self.certificate_ends.get(host, self.certificate_end)
 
     def disk_usage(self, path: str) -> tuple[int, float] | None:
         return self.disks.get(path)
@@ -227,6 +310,7 @@ class FakeServer:
 
     def passthrough(self, args, *, env) -> int:
         self.passthrough_calls.append((list(args), env.get("FILDEAU_IMAGE")))
+        self.passthrough_envs.append(dict(env))
         return 0
 
     def run(self, args, *, env=None, stdin_path=None, stdout_path=None):
@@ -238,6 +322,7 @@ class FakeServer:
         self.images.append(image)
         self.envs.append(env)
         self.switches.append(self.switch_files())
+        self.locks_held.append(tuple(is_locked(path) for path in self.watched_locks))
         if operation in self.raise_on:
             raise self.raise_on[operation]
         if operation in self.fail:
@@ -280,7 +365,18 @@ class FakeServer:
                 return "config"
             if sub[0] == "exec" and "push_keys" in words:
                 return "push-keys"
+            if sub[0] == "exec" and "psql" in words and "--tuples-only" in words:
+                return "db-state"  # contrôles de db-mode : connexions, déclencheurs, journal
+            if sub[0] == "exec" and "psql" in words:
+                # reset recrée la base depuis la base postgres ; roles agit dans fildeau.
+                return "recreate-db" if sub[-1] == "postgres" else "roles"
             if sub[0] == "run":
+                if "fictitious_check" in words:
+                    return "fictitious"
+                if "essential_journeys" in words:
+                    return "journeys"
+                if any(word.startswith("seed_demo") for word in words):
+                    return "seed"
                 if "intake_fetch" in words:
                     return "intake"
                 if "push_keys" in words:
@@ -426,11 +522,34 @@ class FakeServer:
 
     def do_up_app(self, args, *, image, **_):
         self.running["app"] = image
+        self.app_users["app"] = self.env_db_user()
         return self.ok()
 
     def do_up_next(self, args, *, image, **_):
         self.running[NEXT] = image
+        self.app_users[NEXT] = self.env_db_user()
         return self.ok()
+
+    def env_db_user(self) -> str:
+        """Rôle de connexion de l'application d'après config/.env (compose.yaml)."""
+        values = fildeau.read_env(self.root / "config" / ".env")
+        if values.get("FILDEAU_DB_MODE", "single") == "single":
+            return "fildeau_app"
+        return values.get("FILDEAU_DB_RUNTIME_USER", "fildeau_runtime")
+
+    def do_db_state(self, args, stdin_path=None, **_):
+        self.db_state_scripts.append(Path(stdin_path).read_text(encoding="utf-8"))
+        if self.db_state_answer is not None:
+            return self.ok(self.db_state_answer)
+        users = [self.app_users[name] for name in ("app", NEXT) if self.running.get(name)]
+        lines = [f"connexions {user} {users.count(user)}" for user in sorted(set(users))]
+        if self.journal_protected:
+            lines += [
+                "trigger fildeau_journal_no_truncate O",
+                "trigger fildeau_journal_no_update O",
+            ]
+        lines.append("journal " + ("42501" if self.journal_protected else "00000"))
+        return self.ok("\n".join(lines) + "\n")
 
     def do_stop_app(self, args, **_):
         self.running["app"] = None
@@ -442,6 +561,23 @@ class FakeServer:
 
     def do_stop_both(self, args, **_):
         self.running = dict.fromkeys(self.running)
+        return self.ok()
+
+    def do_journeys(self, args, **_):
+        return fildeau.Result(*self.journeys_answer)
+
+    def do_recreate_db(self, args, stdin_path=None, **_):
+        self.recreate_scripts.append(Path(stdin_path).read_text(encoding="utf-8"))
+        return self.ok()
+
+    def do_fictitious(self, args, **_):
+        code, stdout = self.fictitious_answer
+        return fildeau.Result(code, stdout, "")
+
+    def do_roles(self, args, stdin_path=None, **_):
+        script = Path(stdin_path).read_text(encoding="utf-8")
+        self.roles_scripts.append(script)
+        self.journal_protected = "REVOKE UPDATE, DELETE, TRUNCATE" in script
         return self.ok()
 
     def do_health(self, args, **_):
@@ -567,6 +703,36 @@ class FakeServer:
 
     def calls_for(self, operation: str) -> list[list[str]]:
         return [call for call, op in zip(self.calls, self.ops, strict=True) if op == operation]
+
+    def compose_calls(self) -> list[tuple[list[str], dict]]:
+        """Appels de docker compose (relayés compris) et leur environnement."""
+        calls = [
+            (call, env or {})
+            for call, env in zip(self.calls, self.envs, strict=True)
+            if call[:2] == ["docker", "compose"]
+        ]
+        return calls + [
+            (call, env)
+            for (call, _), env in zip(self.passthrough_calls, self.passthrough_envs, strict=True)
+        ]
+
+    def compose_projects(self) -> set[str]:
+        """Projets visés par docker compose (--project-name)."""
+        return {call[call.index("--project-name") + 1] for call, _ in self.compose_calls()}
+
+    def compose_values(self, name: str) -> set[str | None]:
+        """Valeurs d'une variable dans l'environnement de chaque appel de docker compose."""
+        return {env.get(name) for _, env in self.compose_calls()}
+
+    def docker_projects(self) -> set[str]:
+        """Projets des filtres de docker (étiquette com.docker.compose.project)."""
+        prefix = "label=com.docker.compose.project="
+        return {
+            argument.removeprefix(prefix)
+            for call in self.calls
+            for argument in call
+            if argument.startswith(prefix)
+        }
 
     def switches_at(self, operation: str) -> list[frozenset[str]]:
         """Fichiers d'aiguillage présents à chaque appel de l'opération."""

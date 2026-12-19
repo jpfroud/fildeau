@@ -58,7 +58,7 @@ Le bureau ouvre la rubrique « Chantiers », onglet « Sous-traitants » : la li
 2. **Given** sa double authentification active, **When** il se connecte, **Then** il donne son mot de passe puis un code de son application (ou un code de secours), comme le bureau.
 3. **Given** deux chantiers où il est sur une étape et un troisième où il n'est pas, **When** il ouvre « Chantiers », **Then** il voit les deux premiers seulement, sans filtre « Annulés », sans client ni montant.
 4. **Given** la fiche d'un de ses chantiers, **When** il l'ouvre, **Then** il voit le nom, le numéro, l'adresse, la période, l'avancement, toutes les étapes du chantier (rang, libellé, dates, état), les photos, les observations, les plans et documents montrés à l'équipe et sans prix ; il ne voit ni le panneau du bureau (client, devis, facture, historique), ni les documents de l'immeuble, ni aucun occupant.
-5. **Given** son accueil au téléphone, **When** il l'ouvre, **Then** il voit « Aujourd'hui » et « À venir » avec ses étapes (chantier, étape, dates, état, lien vers la fiche) et un « Accès rapide » limité à « Chantiers » et « Groupes de discussion ».
+5. **Given** son accueil au téléphone, **When** il l'ouvre, **Then** il voit « Aujourd'hui » et « À venir » avec ses étapes (chantier, étape, dates, état, lien vers la fiche), ses étapes en retard sous « Pas encore terminées », et un « Accès rapide » limité à « Chantiers » et « Groupes de discussion ».
 
 ---
 
@@ -72,7 +72,7 @@ Toute autre adresse lui répond 403 : les chantiers qui ne sont pas les siens, c
 
 **Acceptance Scenarios**:
 
-1. **Given** une adresse hors de la liste ouverte au sous-traitant, **When** il la demande (GET, HEAD ou POST), **Then** 403, sans rien révéler de l'objet demandé.
+1. **Given** une adresse hors de la liste fermée de ses pages, **When** il la demande (GET, HEAD ou POST), **Then** 403, sans rien révéler de l'objet demandé.
 2. **Given** un chantier qui n'est pas le sien (ou qui n'existe pas, ou annulé, ou dont son étape a été retirée), **When** il ouvre sa fiche, une photo, un fichier ou un geste de ce chantier, **Then** 403.
 3. **Given** une intervention (dépannage ou entretien), **When** il ouvre sa fiche, ses pièces jointes ou un de ses gestes, **Then** 403.
 4. **Given** un document « bureau seulement » ou « contient des prix » d'un de ses chantiers, **When** il demande le fichier, **Then** 403, et ce document n'est compté nulle part chez lui.
@@ -211,7 +211,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 - **FR-009**: À sa première connexion, le sous-traitant DOIT changer son mot de passe provisoire puis activer la double authentification, avec la méthode du bureau (application d'authentification et codes de secours, lot T2) ; tant que ce n'est pas fait, seules l'étape à faire (changement du mot de passe, activation) et la déconnexion lui sont ouvertes, et toute autre page le renvoie à l'étape à faire. Il n'a aucun délai de grâce.
 - **FR-010**: Ensuite, chaque connexion DOIT demander le mot de passe puis un code ou un code de secours, comme pour le bureau ; après une réinitialisation par le bureau, il réactive la double authentification avant toute autre page ; une réinitialisation, comme « Mettre fin à l'accès », ferme ses sessions et rend caducs ses appareils reconnus (règle de T2, D-164).
-- **FR-011**: Dès 0 h (heure suisse) le lendemain de sa date de fin d'accès, le sous-traitant NE DOIT plus pouvoir se connecter : message clair après un mot de passe juste (texte de US3, scénario 1), message habituel après un mot de passe faux ; toute session ouverte se ferme à sa requête suivante, avec le même message ; une connexion en attente de son code est refusée.
+- **FR-011**: Dès 0 h (heure suisse) le lendemain de sa date de fin d'accès, le sous-traitant NE DOIT plus pouvoir se connecter : message clair après un mot de passe juste (texte de US4, scénario 1), message habituel après un mot de passe faux ; toute session ouverte se ferme à sa requête suivante, avec le même message ; une connexion en attente de son code est refusée.
 - **FR-012**: « Mettre fin à l'accès » DOIT fermer ses sessions tout de suite et retirer ses appareils inscrits aux notifications ; aucune notification n'est envoyée à un sous-traitant dont l'accès a pris fin.
 
 **Ce que voit le sous-traitant**
@@ -219,7 +219,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 - **FR-013**: Le sous-traitant DOIT voir seulement ses chantiers (les chantiers non annulés dont une étape non retirée l'a dans son équipe) ; un chantier cesse d'être le sien dès que cette condition tombe. Seule l'équipe d'une étape lui donne un chantier : il n'est jamais responsable d'un chantier ni membre de son équipe par défaut (FR-026).
 - **FR-014**: Sa liste « Chantiers » DOIT être celle du technicien (recherche, filtres d'état sans « Annulés », cartes sans client ni montant), limitée à ses chantiers.
 - **FR-015**: La fiche d'un de ses chantiers DOIT être celle du technicien : nom, numéro, adresse, période, avancement, toutes les étapes (rang, libellé, dates, état, fin annoncée), photos, observations, plans et documents montrés à l'équipe et sans prix ; jamais le panneau du bureau, un encadré ajouté à la fiche par un autre lot (documents de l'immeuble du lot F8, stock, encadrés à venir) sauf s'il lui est expressément ouvert, un client ni un occupant.
-- **FR-016**: Son accueil DOIT reprendre l'accueil du technicien au téléphone (s1-07) : salutation, onglets « Aujourd'hui » et « À venir » avec ses étapes non terminées (chantier, libellé, dates, état, lien vers la fiche), « Accès rapide » limité à « Chantiers » et « Groupes de discussion » ; la même page sert au grand écran.
+- **FR-016**: Son accueil DOIT reprendre l'accueil du technicien au téléphone (s1-07) : salutation, chiffres « Chantier » et « Pas terminées » (jamais d'intervention ni d'heures), onglets « Aujourd'hui » et « À venir » avec ses étapes (chantier, libellé, dates, état, lien vers la fiche) et, sous « Pas encore terminées », ses étapes en retard (D-272), « Accès rapide » limité à « Chantiers » et « Groupes de discussion » ; la même page sert au grand écran.
 - **FR-017**: Son menu ☰ DOIT contenir seulement « Accueil », « Chantiers » et « Groupes de discussion » ; ses onglets du bas « Accueil », « Chantiers », « Groupes » et « Profil » ; aucun champ de recherche ; son profil montre son nom, son entreprise, sa fin d'accès, le changement de mot de passe, la double authentification et ses appareils, sans congés ni fiche d'employé.
 - **FR-018**: Dans le groupe de chacun de ses chantiers, le sous-traitant DOIT lire et écrire messages et fichiers comme tout membre, à partir de son arrivée dans le groupe : les messages, fichiers et lignes d'information d'avant ne lui sont jamais montrés, ni dans l'aperçu de la liste des groupes ni dans le nombre de messages non lus (un rajout repart de sa nouvelle arrivée), alors que les employés gardent toute la conversation ; il ne voit aucun autre groupe, ne crée aucun groupe et ne gère aucun membre.
 
@@ -258,7 +258,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 
 ### Measurable Outcomes
 
-- **SC-001**: 100 % des adresses de Fildeau hors de la liste ouverte répondent 403 à un sous-traitant, en GET, HEAD et POST (un test parcourt toutes les routes, celles d'un lot futur comprises) ; 100 % des objets des chantiers qui ne sont pas les siens répondent 403 (chantier, photo, vignette, plan, document, observation, annonce, groupe), comme 100 % des objets absents et des adresses inconnues ou mal formées essayés ; les autres rôles gardent leurs réponses.
+- **SC-001**: 100 % des adresses de Fildeau hors de la liste fermée de ses pages répondent 403 à un sous-traitant, en GET, HEAD et POST (un test parcourt toutes les routes, celles d'un lot futur comprises) ; 100 % des objets des chantiers qui ne sont pas les siens répondent 403 (chantier, photo, vignette, plan, document, observation, annonce, groupe), comme 100 % des objets absents et des adresses inconnues ou mal formées essayés ; les autres rôles gardent leurs réponses.
 - **SC-002**: Sur des données piégées (prix, montants, client, occupant, mots de la facturation) posées sur le chantier, ses étapes, ses documents à prix et réservés au bureau, son immeuble, les interventions du même immeuble et les messages du groupe d'avant son arrivée, aucune page ni aucun fichier ouvert au sous-traitant n'en montre un seul.
 - **SC-003**: Le lendemain de la fin d'accès à 0 h 00 (heure suisse), 100 % des tentatives sont refusées (connexion, session ouverte, connexion en attente du code) ; la veille à 23 h 59, il entre.
 - **SC-004**: Le bureau crée un sous-traitant et le met sur une étape en moins de deux minutes.

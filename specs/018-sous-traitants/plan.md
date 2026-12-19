@@ -16,7 +16,7 @@ Un rôle « Sous-traitant » s'ajoute aux comptes : chaque sous-traitant a une e
 
 **Storage**: PostgreSQL 18. Migrations additives, compatibles avec la version en service (D-071, `apps/core/migration_safety.py`) : `accounts.0003` (table des entreprises, trois colonnes facultatives sur les comptes, contrainte des rôles élargie, contrainte des champs du sous-traitant), `worksites.0002` (quatre colonnes facultatives de la fin annoncée sur les étapes), `subcontractors.0001` (lien entre un chantier et son groupe). Voir [data-model.md](data-model.md).
 
-**Testing**: pytest + pytest-django sur PostgreSQL éphémère : unitaires (contraintes en base, règles de date, normalisation), intégration (vues du bureau, connexion et fin d'accès avec horloge fixée, double authentification, chantiers, groupe du chantier, planning, notifications), droits (balayage de toutes les routes avec un sous-traitant prêt : 403 hors de la liste ouverte, en GET, HEAD et POST ; objets des autres chantiers ; données piégées), frontières des couches et inventaire des routes ; E2E Playwright avec axe au bureau et au téléphone, à 320 px avec le pire cas fixe de texte, dans les polices de la CI (image `fildeau-dev-cifonts`).
+**Testing**: pytest + pytest-django sur PostgreSQL éphémère : unitaires (contraintes en base, règles de date, normalisation), intégration (vues du bureau, connexion et fin d'accès avec horloge fixée, double authentification, chantiers, groupe du chantier, planning, notifications), droits (balayage de toutes les routes avec un sous-traitant prêt : 403 hors de la liste fermée de ses pages, en GET, HEAD et POST ; objets des autres chantiers ; données piégées), frontières des couches et inventaire des routes ; E2E Playwright avec axe au bureau et au téléphone, à 320 px avec le pire cas fixe de texte, dans les polices de la CI (image `fildeau-dev-cifonts`).
 
 **Target Platform**: serveur Linux (image distroless, conteneur en lecture seule) ; navigateurs récents au bureau et au téléphone.
 
@@ -58,8 +58,8 @@ Un rôle « Sous-traitant » s'ajoute aux comptes : chaque sous-traitant a une e
 - Entreprise : nom (120), clé du nom unique (minuscules, sans accents, espaces réduits : `core.normalize.name_key`, la règle du Répertoire déplacée dans le socle), métier, téléphone, e-mail, adresse, remarques (1 000 au plus), créée le et par. Jamais supprimée (`PROTECT`).
 - Services des comptes réutilisés : mot de passe provisoire (`ProvisionalPasswordForm` et l'enregistrement de `account_password_reset`, devenu la méthode `User.set_provisional_password`), fermeture des sessions (`sessions_revoked_at`), `two_factor.reset`.
 - Comptes du personnel : `User.objects.staff()` sert toutes les pages du personnel et des comptes — « Employés » (qui remplace « Comptes » depuis D-180) et son groupe de la recherche globale, « Congés », fiche d'employé et fiche de compte (404 pour un sous-traitant), choix du responsable d'un chantier ; les formulaires des comptes ne proposent pas le rôle (FR-005) ; le signal des employés ne crée pas de fiche d'employé pour un sous-traitant.
-- Pages du bureau (`subcontractors`, politique `office`, Bureau et Direction : D-300) : liste (filtre « Actifs » par défaut, « Accès terminé », « Tous » ; recherche par nom ou entreprise ; pages de 50), ajout (entreprise choisie, ou nouvelle par son nom et son métier : `Company.objects.for_name` reprend une entreprise de même clé, y compris créée au même moment par un autre), fiche (coordonnées, entreprise, fin d'accès, double authentification, étapes et fins annoncées, avertissement si une étape finit après la fin d'accès), modification, « Mettre fin à l'accès », nouveau mot de passe provisoire, réinitialisation de la double authentification. Chaque geste au journal (`subcontractor.create`, `.update`, `.end_access`, `.password_reset`, `.2fa_reset`), sans secret.
-- Entreprises dans le Répertoire (`directory`, politique `office`) : fiche et modification (`company.update_from` : clé recalculée, clé prise → erreur du formulaire) ; groupe « Entreprises » de la recherche du Répertoire (début de mot du nom ou du métier, sans accents).
+- Pages du bureau (`subcontractors`, politique `office`, Bureau et Direction : D-300) : liste (filtre « Actifs » par défaut, « Accès terminé », « Tous » ; recherche par nom ou entreprise ; pages de 50), ajout (entreprise choisie, ou nouvelle par son nom et son métier : `Company.objects.for_name` reprend une entreprise de même clé, y compris créée au même moment par un autre), fiche (coordonnées, entreprise, fin d'accès, double authentification, étapes et fins annoncées, avertissement si une étape finit après la fin d'accès), modification, « Mettre fin à l'accès », nouveau mot de passe provisoire, réinitialisation de la double authentification. Chaque geste au journal (`subcontractor.create`, `.update`, `.end_access`, `.password_reset` ; `account.2fa_reset`, l'événement de `two_factor.reset`), sans secret.
+- Entreprises dans le Répertoire (`directory`, politique `office`) : fiche et modification (`company.update_from` : clé recalculée, clé prise → erreur du formulaire) ; groupe « Entreprises » de la recherche du Répertoire (début de mot du nom ou du métier, sans accents). Le bloc « Sous-traitants » de la fiche (nom vers sa fiche, fin d'accès, état ; « Ajouter un sous-traitant » vers l'ajout avec `?entreprise=<pk>`) vient de `subcontractors` par un registre du Répertoire (`history.register_company`, `history.company_blocks`), comme les blocs des fiches d'un immeuble et d'un lieu : le Répertoire ne nomme aucune route de `subcontractors` (`tests/test_boundaries.py`).
 
 ### Fin d'accès (R4, D-303, FR-011, FR-012)
 
@@ -110,7 +110,7 @@ Un rôle « Sous-traitant » s'ajoute aux comptes : chaque sous-traitant a une e
 
 ### Accueil, menus et profil du sous-traitant (R9, FR-016, FR-017, FR-030)
 
-- `subcontractors:home` : salutation, onglets « Aujourd'hui » (étapes non terminées dont les dates contiennent aujourd'hui) et « À venir » (étapes non terminées qui commencent après aujourd'hui), cartes au style de l'accueil du technicien (s1-07) : chantier, étape, dates, adresse, état, lien vers la fiche (ancre de l'étape) ; « Accès rapide » : « Chantiers » et « Groupes de discussion » (pastille des non-lus) ; message d'absence s'il n'a aucune étape.
+- `subcontractors:home` : l'accueil du technicien (s1-07) pour ses seules étapes. Salutation ; chiffres « Chantier » et « Pas terminées » (« Interventions » et « Heures du jour » ôtés : forme des données, ni intervention ni heures pour un sous-traitant) ; onglets « Aujourd'hui » et « À venir » et, sous « Aujourd'hui », « Pas encore terminées » pour ses étapes en retard (D-272), avec « Étape en retard : annoncez sa fin sur la fiche du chantier, ou prévenez le bureau. » (il ne termine aucune étape) ; mêmes cartes (`interventions/field/_site_card.html` : chantier, étape, dates, adresse, état, lien vers la fiche avec l'ancre de l'étape) et même répartition (jours ouverts, D-271) que chez le technicien, lues par `planning.site_lists(user, today)`, fonction nouvelle qui ne garde de `worker_lists` que les étapes (`_with_sites` ; aucune lecture des interventions) ; « Accès rapide » : « Chantiers » et « Groupes de discussion » (pastille des non-lus) ; message d'absence s'il n'a aucune étape ; la même page au grand écran.
 - `base.html` : menu ☰ « Accueil », « Chantiers », « Groupes de discussion » ; onglets du bas « Accueil », « Chantiers », « Groupes », « Profil » ; aucune recherche. Profil : entreprise et fin d'accès, sans « Mes congés ».
 - Bureau : rubrique « Chantiers » à deux onglets (`TABS["chantiers"]` : « Chantiers », « Sous-traitants »), affichés sur la liste des chantiers et les pages des sous-traitants.
 
@@ -122,7 +122,7 @@ Un rôle « Sous-traitant » s'ajoute aux comptes : chaque sous-traitant a une e
 
 ### Journal
 
-`subcontractor.create`, `subcontractor.update` (champs changés, sans valeur sensible), `subcontractor.end_access`, `subcontractor.password_reset`, `subcontractor.2fa_reset` (par `two_factor.reset`), `company.create`, `company.update`, `worksite.step_announce` ; lignes d'information des groupes (F10) pour la création et les membres.
+`subcontractor.create`, `subcontractor.update` (champs changés, sans valeur sensible), `subcontractor.end_access`, `subcontractor.password_reset`, `account.2fa_reset` (événement existant de `two_factor.reset`, lot T2), `company.create`, `company.update`, `worksite.step_announce` ; lignes d'information des groupes (F10) pour la création et les membres.
 
 ## Tranches d'implémentation
 
@@ -174,6 +174,7 @@ apps/core/
 └── templates/base.html  # menu et onglets du sous-traitant
 apps/directory/
 ├── normalize.py         # importe text et name_key du socle
+├── history.py           # registre des blocs de la fiche d'une entreprise (register_company, company_blocks)
 ├── views.py, urls.py    # fiche et modification d'une entreprise, groupe « Entreprises »
 └── templates/directory/ # company.html, company_form.html, index.html
 apps/worksites/
@@ -192,7 +193,7 @@ apps/chat/
 ├── views_conversation.py, display.py   # plus anciens, fichiers, aperçu : depuis l'arrivée
 └── templates/chat/      # membres : marque « Sous-traitant »
 apps/interventions/
-├── planning.py          # office_week : lignes des sous-traitants
+├── planning.py          # office_week : lignes des sous-traitants ; site_lists (étapes de l'accueil du sous-traitant)
 ├── agenda.py            # mois et jour : ordre et entreprise
 └── templates/interventions/planning/   # nom de l'entreprise
 apps/notifications/
@@ -203,17 +204,19 @@ apps/staff/
 ├── search.py, views.py  # comptes du personnel (staff())
 └── signals.py           # pas de fiche d'employé
 apps/subcontractors/     # NOUVELLE
-├── apps.py              # récepteurs des signaux ; purge_expired
+├── apps.py              # récepteurs des signaux ; purge_expired ; inscription du bloc de la fiche d'une entreprise
+├── boxes.py             # bloc « Sous-traitants » de la fiche d'une entreprise (registre du Répertoire)
 ├── models.py            # WorksiteGroup
 ├── migrations/0001_initial.py
 ├── scope.py             # OPEN_TO_SUBCONTRACTORS, SubcontractorScopeMiddleware (liste fermée, 404 → 403)
 ├── services.py          # créer, modifier, mettre fin, réinitialiser
 ├── groups.py            # réconciliation du groupe du chantier ; message de la fin annoncée
 ├── forms.py, views.py, urls.py
-└── templates/subcontractors/   # list, form, detail, home, password
+└── templates/subcontractors/   # list, form, detail, home, password, _company_block
 config/settings.py       # INSTALLED_APPS, MIDDLEWARE
 config/urls.py           # chantiers/sous-traitants/, sous-traitant/
-tests/subcontractors/    # NOUVEAU : scope, pickers, office, companies, staff_pages, access_end, two_factor, groups, signals, history, boxes, home, trapped
+tests/subcontractors/    # NOUVEAU : regression_contract, models, companies, policies, staff_pages, access_end, two_factor, scope, office, office_gestures, directory_companies, worksites, worksite_objects, boxes, pickers, gestures, announce, signals, chat_linked, groups, history, chat_scope, planning, home, notifications, depth, trapped
+tests/core/test_normalize.py   # NOUVEAU : règle des noms dans le socle (tests/directory/test_normalize.py inchangé)
 tests/e2e/test_subcontractors.py
 ```
 
@@ -464,7 +467,7 @@ Manques : 56 `[GAP]` et 7 `[REGRESSION]` (63). E2E (`[→E2E]`) : gestion par le
 
 Exigences de test ajoutées par la revue : balayage complet avec adresses inconnues et objets absents ou étrangers de chaque sorte, redirection de la barre oblique gardée, 404 du bureau et du terrain inchangés (R4) ; choix du responsable et de l'équipe par défaut sans sous-traitant, POST forgé refusé, branche de visibilité par les seules équipes d'étapes (R2) ; faux encadré absent chez le sous-traitant (R3) ; historique depuis l'ajout, rajout compris (R5) ; nom piégé d'un sous-traitant absent de « Employés », « Congés » et de la recherche, 404 sur ses fiches d'employé et de compte (R6) ; deux créations simultanées d'une entreprise (R7) ; connexion en 403 (qualité n° 1) ; tableau et garde de `team_changed` (qualité n° 2) ; nom de groupe de 120 caractères et nom pris (qualité n° 3) ; liens des pages du sous-traitant (leçon `quick-links-no-dedupe`).
 
-Tests à réécrire : `tests/test_access_inventory.py:82` (`test_mixed_policy_only_opens_files` : les trois routes des fichiers des chantiers passent à `worksite` ; un test nouveau fixe les listes `worksite` et `subcontractor`). Tests étendus sans retrait : `tests/accounts/test_models.py:58` (lignes du sous-traitant dans le tableau des politiques). Plan de tests : écrit hors du dépôt (espace de travail GStack local), repris ici et dans `tasks.md`.
+Tests à réécrire : `tests/test_access_inventory.py:82` (`test_mixed_policy_only_opens_files` : les trois routes des fichiers des chantiers passent à `worksite` ; un test nouveau fixe les listes `worksite` et `subcontractor`). Tests étendus sans retrait : `tests/accounts/test_models.py:58` (lignes des politiques `worksite` et `subcontractor` pour les rôles existants ; les lignes du sous-traitant vont dans `tests/subcontractors/test_policies.py`, car ce tableau crée des comptes sans entreprise ni fin d'accès, que la contrainte refuse au sous-traitant : analyse du 19.12.2026). Plan de tests : écrit hors du dépôt (espace de travail GStack local), repris ici et dans `tasks.md`.
 
 Dispositions : 1 accepté (R8, D9, A).
 
@@ -787,7 +790,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Verify: `pytest tests/subcontractors/test_scope.py` (chaque route en GET, HEAD et POST ; adresses inconnues et mal formées ; objets absents et étrangers de chaque sorte → 403 ; 404 du bureau et du terrain inchangés ; 301 de la barre oblique gardé)
 - [ ] **T2 (P1, human: ~3h / CC: ~15min)** — worksites.forms — Proposer les sous-traitants dans l'équipe d'une étape seulement et limiter leur visibilité aux équipes d'étapes
   - Surfaced by: Architecture — constat n° 2 [CRITICAL] (R2, D3 B)
-  - Files: `apps/worksites/forms.py`, `apps/worksites/access.py`, `tests/subcontractors/test_pickers.py`, `tests/worksites/test_access.py`
+  - Files: `apps/worksites/forms.py`, `apps/worksites/access.py`, `tests/subcontractors/test_pickers.py`, `tests/subcontractors/test_worksites.py`
   - Verify: `pytest tests/subcontractors/test_pickers.py` (responsable et équipe par défaut sans sous-traitant ; POST forgé refusé ; sous-traitant responsable en base : aucun chantier)
 - [ ] **T3 (P1, human: ~3h / CC: ~15min)** — accounts.models — Ajouter `User.objects.staff()` et en servir « Employés », « Congés », la recherche, les fiches et le signal des employés
   - Surfaced by: Architecture — constat n° 3 [CRITICAL] (R6, D7 B)
@@ -811,7 +814,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Verify: `pytest tests/subcontractors/test_signals.py` (un appel par service, avec le chantier et la personne ; fonction publique nouvelle non classée → échec)
 - [ ] **T8 (P1, human: ~2h / CC: ~10min)** — core.normalize — Déplacer `text` et `name_key` dans le socle et faire du mot de passe provisoire une méthode du compte
   - Surfaced by: Step 0 — constat n° 1 (R1, D2 B)
-  - Files: `apps/core/normalize.py`, `apps/directory/normalize.py`, `apps/accounts/models.py`, `apps/accounts/views_manage.py`, `tests/directory/test_normalize.py`
+  - Files: `apps/core/normalize.py`, `apps/directory/normalize.py`, `apps/accounts/models.py`, `apps/accounts/views_manage.py`, `tests/core/test_normalize.py` (`tests/directory/test_normalize.py` inchangé)
   - Verify: `pytest tests/directory tests/accounts tests/core` (mêmes clés qu'avant ; `account_password_reset` inchangé pour la Direction)
 - [ ] **T9 (P2, human: ~2h / CC: ~10min)** — accounts.Company — Écrire les entreprises par `for_name` et `update_from` seulement, deux créations simultanées donnant une ligne
   - Surfaced by: Architecture — constat n° 6 (R7, D8 B)
@@ -827,7 +830,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Verify: `pytest tests/subcontractors/test_groups.py` (nom de chantier de 120 caractères ; nom pris avec une autre casse ; compte désactivé absent)
 - [ ] **T12 (P2, human: ~2h / CC: ~10min)** — nombre de lectures — Borner les lectures des pages du sous-traitant, de l'accueil, du planning et de la conversation
   - Surfaced by: Performance — constats n° 1, n° 2 et n° 4
-  - Files: `tests/subcontractors/test_home.py`, `tests/interventions/test_planning_views.py`, `tests/chat/test_performance.py`
+  - Files: `tests/subcontractors/test_home.py`, `test_worksites.py`, `test_office.py`, `test_planning.py`, `test_history.py`, `test_groups.py` (fichiers nouveaux : les tests existants ne changent pas, T4)
   - Verify: `django_assert_max_num_queries` sur chaque page (même nombre que chez le technicien ; planning : une lecture de plus)
 - [ ] **T13 (P2, human: ~30min / CC: ~5min)** — runbook — Écrire la désactivation des sous-traitants depuis « Employés » juste après un retour arrière
   - Surfaced by: Qualité — constat n° 7
@@ -858,6 +861,14 @@ Aucune : R1 à R8 sont approuvées (décisions automatiques autorisées du 19.12
 - Lake Score: 0/0 = answers picking a 10/10 option / answers scored for Completeness (les options du registre diffèrent par leur nature, aucune n'est notée sur la complétude)
 
 Suppressed findings: none.
+
+## Analyse de cohérence Spec Kit (19.12.2026)
+
+`/speckit-analyze` après `tasks.md` : aucune contradiction avec la constitution ; 38 exigences sur 38 couvertes ; les 20 champs contraints de `data-model.md` cités ; 60 des 61 éléments du schéma des tests couverts (le balayage des liens de ses pages ne l'était que sur l'accueil). 16 constats (1 élevé, 10 moyens, 5 faibles), corrigés ici, dans la spécification et dans `tasks.md`, sauf A1 (textes des refus de l'annonce et des gestes à la main : erreurs des formulaires en français simple, écrites à l'implémentation ; les tests vérifient l'erreur du champ).
+
+- Spécification : FR-011 renvoie au texte de US4, scénario 1 ; FR-016 et US2 reprennent tout l'accueil du technicien (chiffres « Chantier » et « Pas terminées », étapes en retard sous « Pas encore terminées », D-272) ; « liste fermée » partout.
+- Plan : journal `account.2fa_reset` (événement de `two_factor.reset`, comme le contrat et le code) ; accueil lu par `planning.site_lists` ; bloc « Sous-traitants » de la fiche d'une entreprise par un registre du Répertoire (frontières des couches) ; lignes du sous-traitant du tableau des politiques dans `tests/subcontractors/test_policies.py` ; fichiers de tests nouveaux pour T2, T8 et T12 (contrat de non-régression, T4) ; liste des tests.
+- Tâches : POST forgé (rôle, « intervient sur le terrain », droits d'administration) sans effet à l'ajout et à la modification (TM-074, T018) ; « Mettre fin à l'accès » rend caducs les appareils reconnus (FR-010, T022, T023) ; envoi arrivé après 0 h refusé sans rien enregistrer (TM-072, T013) ; membres employés gérés à la main laissés par la réconciliation (FR-027, T039) ; liens et formulaires de toutes ses pages vers des routes ouvertes (T050) ; accueil complet et grand écran (T046) ; entreprise du moment sur ses photos (T033) ; bloc de la fiche d'une entreprise (T024, T025).
 
 ## GSTACK REVIEW REPORT
 

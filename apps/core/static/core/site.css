@@ -3869,6 +3869,16 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-action--note { background: linear-gradient(180deg, #133a12, #0a230a); border-color: var(--ws-edge); box-shadow: 0 0 10px rgba(120, 230, 50, 0.3); }
 .ws-action--note::before { background-color: var(--lime); }
 .ws-action:hover { border-color: #8cc8ff; }
+/* Bureau (lot F7) : quatre tuiles sur une seule rangée dès 360 px, comme s1-10 (texte et icône
+   plus petits, césure française) ; deux par rangée en dessous. Le terrain garde ses trois tuiles. */
+.ws-actions:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 22.5rem) {
+  .ws-actions:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+}
+@media (min-width: 22.5rem) and (max-width: 40rem) {
+  .ws-actions:has(> :nth-child(4)) .ws-action { padding-inline: 0.15rem; font-size: 0.75rem; hyphens: auto; }
+  .ws-actions:has(> :nth-child(4)) .ws-action::before { width: 1.5rem; height: 1.5rem; }
+}
 
 /* Travaux supplémentaires de l'onglet « Étapes » (lot F7, research.md R7) : comme les
    observations, filet bleu ; au bureau seulement, pastilles d'état et boutons de classement

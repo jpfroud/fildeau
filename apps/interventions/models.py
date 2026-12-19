@@ -640,18 +640,18 @@ class TimeEntry(models.Model):
 
     @property
     def hours_label(self) -> str:
-        """« 08:00–10:30 (2 h 30) » ou « 1 h 30 » pour une durée seule."""
+        """« 08:00–10:30 (2 h 30) » ou « 1 h 30 » pour une durée seule ; « 3 h (en dehors des
+        heures) » pour une durée marquée (lot F6, FR-004)."""
         if self.duration_minutes is not None:
-            return duration_label(self.duration_minutes)
+            outside = OUTSIDE_SUFFIX if self.outside_hours else ""
+            return f"{duration_label(self.duration_minutes)}{outside}"
         span = f"{self.start_time:%H:%M}–{self.end_time:%H:%M}"
         return f"{span} ({duration_label(self.minutes)})"
 
     @property
     def label(self) -> str:
-        """Jour et heures, tels qu'ils sont montrés et journalisés ; « (en dehors des heures) »
-        pour une durée marquée (lot F6)."""
-        outside = OUTSIDE_SUFFIX if self.outside_hours else ""
-        return f"{long_date(self.day)}, {self.hours_label}{outside}"
+        """Jour et heures, tels qu'ils sont montrés et journalisés."""
+        return f"{long_date(self.day)}, {self.hours_label}"
 
 
 def duration_label(minutes: int) -> str:

@@ -1,9 +1,10 @@
-"""Ce que l'app des heures rend au planning (lot F6, D-265, D-266) : la garde des semaines
-validées et le compteur « Heures du jour », inscrits dans ``apps.interventions.timekeeping``."""
+"""Ce que l'app des heures rend aux apps du dessous (lot F6, D-265, D-266) : au planning, la
+garde des semaines validées et le compteur « Heures du jour » (``apps.interventions
+.timekeeping``) ; aux employés, la carte du mois (``apps.staff.hours``)."""
 
 from apps.interventions import timekeeping
 
-from . import guard
+from . import guard, home
 
 
 class Keeper:
@@ -11,7 +12,15 @@ class Keeper:
         guard.check_open(worker_ids, days, actor=actor)
 
     def home(self, user, now) -> timekeeping.HomeHours:
-        return timekeeping.EMPTY.home(user, now)
+        return home.home_hours(user, now)
 
 
 KEEPER = Keeper()
+
+
+class Cards:
+    def month_card(self, person, now):
+        return home.month_card(person, now)
+
+
+CARDS = Cards()

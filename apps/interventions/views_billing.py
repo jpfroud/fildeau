@@ -293,6 +293,7 @@ def hours_correct(request, number, entry_id):
         "start_time": entry.start_time,
         "end_time": entry.end_time,
         "duration": _duration_text(entry.duration_minutes),
+        "outside_hours": entry.outside_hours,
     }
     form = OfficeHoursCorrectionForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():

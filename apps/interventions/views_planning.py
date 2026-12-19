@@ -12,6 +12,7 @@ from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core import sections
@@ -22,16 +23,16 @@ from . import (
     activities,
     agenda,
     extensions,
-    fieldwork,
     planning,
     services,
     sites,
+    timekeeping,
     tracking,
 )
 from .access import interventions_assigned_to, interventions_visible_to
 from .forms_field import StartForm
 from .forms_planning import AbsenceForm, PlanForm
-from .models import Absence, Assignment, Status, duration_label
+from .models import Absence, Assignment, Status
 from .views import PAGE_SIZE, URGENT_FIRST, visible_intervention
 
 office = access_policy("office")
@@ -83,8 +84,13 @@ def _field_home(request, user, today, context) -> None:
     # Son planning, comme sur /mes-interventions/ (D-035), et ses chiffres du jour.
     lists = planning.worker_lists(user, today=today)
     context["field_lists"] = lists
-    minutes = fieldwork.minutes_of(user, today)
-    context["hours_today"] = duration_label(minutes) if minutes else "0 h"
+    if not user.is_office:
+        # « Heures du jour » (lot F6, FR-007) : les heures comptées jusqu'à l'instant et le lien
+        # vers « Mes heures », par le fournisseur inscrit ; sans lui, les minutes saisies du
+        # jour, sans lien. Le tableau de bord du bureau n'a pas cette tuile.
+        found = timekeeping.home(user, timezone.now())
+        context["hours_today"] = found.label
+        context["hours_url"] = found.url
     # « Aujourd'hui » ou « À venir », comme la maquette (s1-07, D-146) ; le bouton vert sur la
     # prochaine à démarrer du jour, sauf si une autre est déjà en cours.
     context["view"] = "a-venir" if request.GET.get("vue") == "a-venir" else "aujourdhui"

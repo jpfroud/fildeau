@@ -4496,3 +4496,122 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .chat-compose, .chat-head .chat-tool, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }
   .chat-bubble, .chat-msg--mine .chat-bubble { color: #000000; background: #ffffff; border: 1px solid #9aa3ad; box-shadow: none; }
 }
+
+/* ---------------------------------------------------------------------------------------- */
+/* Heures (lot F6, spec 015, research.md R10) : pas de maquette pour « Mes heures », la      */
+/* semaine de tous ni la fiche des heures ; style s1-16 (pastilles d'état) et C2 (cartes à   */
+/* titre et icône). Chaque enfant de flex ou de grille garde min-width: 0 ; noms, libellés   */
+/* et remarques passent à la ligne (pire cas fixe de 320 px, FR-037).                        */
+/* ---------------------------------------------------------------------------------------- */
+
+.ts-week-head { justify-content: space-between; margin-bottom: 0.5rem; }
+.ts-week-head .week-nav { min-width: 0; }
+.ts-week-head .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ts-state-detail { margin: 0 0 0.75rem; overflow-wrap: anywhere; }
+.ts-card-title { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.75rem; font-size: 1.1rem; overflow-wrap: anywhere; }
+.ts-card-title::before { width: 1.35rem; height: 1.35rem; background-color: var(--cyan); }
+
+/* Grille des sept jours : sept cases égales, libellé court (« Lu », « 8 h », « Férié »). */
+.ts-grid { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; margin: 0 0 0.9rem; padding: 0; }
+.ts-grid > li { display: flex; min-width: 0; }
+.ts-cell {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 3.4rem;
+  padding: 0.35rem 0.1rem;
+  color: var(--muted);
+  text-align: center;
+  text-decoration: none;
+  background: rgba(1, 12, 21, 0.55);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.ts-cell:hover { border-color: rgba(34, 211, 245, 0.6); }
+.ts-cell.has-hours { color: var(--text); }
+.ts-cell.is-today { border-color: var(--active-edge); box-shadow: 0 0 8px rgba(0, 150, 255, 0.35); }
+.ts-cell-day { font-size: 0.72rem; font-weight: 600; color: var(--label); }
+.ts-cell-value { max-width: 100%; font-size: 0.78rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Totaux de la semaine et chiffres du mois. */
+.ts-totals, .ts-month-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0 0 1rem; }
+.ts-totals > div, .ts-month-figures > div { min-width: 0; padding: 0.55rem 0.75rem; background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 10px; }
+.ts-totals dt, .ts-month-figures dt { color: var(--label); font-size: 0.85rem; font-weight: 600; overflow-wrap: anywhere; }
+.ts-totals dd, .ts-month-figures dd { margin: 0.2rem 0 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ts-month-figures dd.ts-plus { color: var(--green-text); }
+.ts-month-figures { margin-bottom: 0; }
+
+/* Jours en détail. */
+.ts-days { list-style: none; display: grid; gap: 0.5rem; margin: 0; padding: 0; }
+.ts-day { min-width: 0; padding: 0.65rem 0.8rem; background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 12px; scroll-margin-top: 5rem; }
+.ts-day.is-today { border-color: var(--active-edge); }
+.ts-day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.ts-day-name { min-width: 0; margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.ts-day-total { flex: none; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ts-day-kind { margin: 0.15rem 0 0; color: #d4e0e9; overflow-wrap: anywhere; }
+.ts-day-line { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+.ts-items { list-style: none; display: grid; gap: 0.2rem; margin: 0.4rem 0 0; padding: 0; }
+.ts-items > li { min-width: 0; overflow-wrap: anywhere; }
+.ts-item-number { color: var(--cyan); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ts-surplus { margin: 0.3rem 0 0; color: var(--amber-text); font-weight: 600; overflow-wrap: anywhere; }
+
+/* Jours de travail. */
+.ts-schedule-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; }
+.ts-schedule-list > li { display: flex; flex-wrap: wrap; gap: 0 0.5rem; min-width: 0; }
+.ts-schedule-day { min-width: 6.5rem; color: var(--label); font-weight: 600; }
+.ts-schedule-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* Semaine de tous (s1-16) : la rangée-lien des employés, puis les sept jours et les gestes. */
+.ts-validate-all { flex: none; }
+.ts-refusal { margin: 0 0 0.6rem; color: var(--amber-text); overflow-wrap: anywhere; }
+.ts-differs { overflow-wrap: anywhere; }
+.ts-people { display: grid; gap: 0.75rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.ts-row { display: grid; gap: 0.4rem; min-width: 0; }
+.ts-row .person { padding-right: 2.6rem; grid-template-columns: 3.05rem minmax(0, 1fr) auto; }
+.ts-row .person-role { white-space: normal; overflow-wrap: anywhere; }
+.ts-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; margin: 0; padding: 0 0 0 0.25rem; list-style: none; }
+.ts-strip-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.25rem 0.1rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+  background: rgba(1, 12, 21, 0.45);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.ts-strip-day.has-hours { color: var(--text); }
+.ts-strip-name { color: var(--label); font-weight: 600; }
+.ts-strip-value { max-width: 100%; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ts-row-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; padding-left: 0.25rem; }
+.ts-row-foot > * { min-width: 0; margin: 0; }
+
+/* Fiche des heures : validation, historique, mois choisi. */
+.ts-validation form { margin: 0.25rem 0 0.75rem; }
+.ts-history-title { margin: 0.75rem 0 0.35rem; font-size: 1rem; }
+.ts-history { display: grid; gap: 0.2rem; margin: 0; padding-left: 1.1rem; }
+.ts-history > li { overflow-wrap: anywhere; }
+.ts-month-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.75rem; }
+.ts-month-head .ts-card-title { min-width: 0; margin: 0; }
+
+@media (max-width: 48rem) {
+  .ts-row .person { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
+  .ts-row .person .status { grid-column: 2; }
+}
+@media (min-width: 64rem) {
+  .ts-cell { min-height: 3.8rem; }
+  .ts-cell-day { font-size: 0.8rem; }
+  .ts-cell-value { font-size: 0.95rem; }
+  .ts-strip-day { font-size: 0.85rem; }
+}
+@media (forced-colors: active) {
+  .ts-cell, .ts-day, .ts-totals > div, .ts-month-figures > div, .ts-strip-day { border: 1px solid CanvasText; }
+}

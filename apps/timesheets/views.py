@@ -1,0 +1,217 @@
+"""Pages du bureau : semaine de tous, fiche des heures d'une personne, validation et
+réouverture d'une semaine (lot F6, spec 015, US2, FR-010 à FR-017, contracts/routes.md).
+
+Le Bureau lit tout ; seule la Direction valide et rouvre (contrôlé ici et dans le service).
+La semaine passée s'affiche par défaut : c'est celle qui se valide.
+"""
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from apps.core.policies import access_policy
+from apps.interventions import agenda, planning
+from apps.staff import photos
+from apps.staff.models import Employee
+
+from . import days, pages, weeks
+
+# Liens qui règlent un refus (US2, scénario 8) : horaires et canton dans « Réglages ».
+REFUSAL_LINKS = {
+    weeks.HOURS: ("working_hours", "Saisir les horaires de l'entreprise"),
+    weeks.CANTON: ("staff:holidays", "Choisir le canton"),
+}
+
+
+def _now():
+    return timezone.localtime()
+
+
+def _shown_week(request, now) -> date:
+    """La semaine demandée (``?semaine=``), sinon la semaine passée (FR-010)."""
+    return planning.week_from(request.GET.get("semaine"), today=now.date() - timedelta(days=7))
+
+
+def _posted_week(request) -> date | None:
+    """Le lundi de la semaine envoyée (champ ``semaine``) ; None s'il est faux."""
+    value = request.POST.get("semaine", "")
+    try:
+        day = date.fromisoformat(value)
+    except TypeError, ValueError:
+        return None
+    if day.year not in planning.YEARS:
+        return None
+    return planning.monday_of(day)
+
+
+def _person(pk: int):
+    """Une personne suivie ou qui l'a été, sinon 404 (contracts/routes.md)."""
+    person = get_object_or_404(get_user_model(), pk=pk)
+    if not days.ever_tracked(person):
+        raise Http404("Cette personne n'a pas d'heures.")
+    return person
+
+
+def _week_url(name: str, monday: date, *args) -> str:
+    return f"{reverse(name, args=args)}?semaine={monday:%Y-%m-%d}"
+
+
+@dataclass(frozen=True)
+class RefusalView:
+    """Un refus et le lien qui le règle."""
+
+    text: str
+    url: str = ""
+    link: str = ""
+
+
+def refusal_view(refusal: weeks.Refusal | None) -> RefusalView | None:
+    if refusal is None:
+        return None
+    if refusal.code == weeks.TIMER:
+        return RefusalView(
+            refusal.text,
+            reverse("interventions:detail", args=[refusal.number]),
+            f"Ouvrir l'intervention n° {refusal.number}",
+        )
+    if refusal.code == weeks.ACCOUNT:
+        return RefusalView(refusal.text)
+    name, link = REFUSAL_LINKS.get(refusal.code, ("", ""))
+    return RefusalView(refusal.text, reverse(name) if name else "", link)
+
+
+def _photos(people) -> dict[int, str]:
+    employees = Employee.objects.filter(user_id__in=[person.pk for person in people])
+    return {employee.user_id: photos.url(employee) for employee in employees}
+
+
+@access_policy("office")
+@require_GET
+def week(request):
+    """Semaine de tous (s1-16) : les jours, les totaux et l'état de chaque personne suivie."""
+    now = _now()
+    monday = _shown_week(request, now)
+    found = weeks.week_rows(monday, now=now)
+    photo_urls = _photos([row.person for row in found.rows])
+    return render(
+        request,
+        "timesheets/week.html",
+        {
+            "week": found,
+            "dates": planning.week_title(monday).removeprefix(planning.TITLE_LEAD),
+            "previous": monday - timedelta(days=7),
+            "next": monday + timedelta(days=7),
+            "rows": [
+                (row, photo_urls.get(row.person.pk, ""), refusal_view(row.refusal))
+                for row in found.rows
+            ],
+            "common": [refusal_view(refusal) for refusal in found.common],
+            "can_validate": request.user.allows("direction") and not found.common,
+        },
+    )
+
+
+@access_policy("office")
+@require_GET
+def person(request, pk):
+    """Fiche des heures d'une personne : sa semaine (passée par défaut), le mois choisi, l'état,
+    l'historique de la semaine et, pour la Direction, « Valider » ou « Rouvrir »."""
+    person = _person(pk)
+    now = _now()
+    monday = _shown_week(request, now)
+    month = agenda.month_from(request.GET.get("mois"), today=now.date())
+    found = pages.person_week(person, monday, now=now, month=month)
+    refusal = None
+    if found.validation is None:
+        common = weeks.common_refusals(
+            monday, found.today, hours_set=found.hours_set, holidays_known=found.holidays_known
+        )
+        refusal = common[0] if common else weeks.person_refusals([person], monday).get(person.pk)
+    return render(
+        request,
+        "timesheets/person.html",
+        {
+            "person": person,
+            "week": found,
+            "week_url": reverse("timesheets:person", args=[person.pk]),
+            "back_url": _week_url("timesheets:week", monday),
+            "history": weeks.history(person, monday),
+            "differs": weeks.differing_days([day.count for day in found.days]),
+            "refusal": refusal_view(refusal),
+            "pending": weeks.pending_requests([person.pk], monday).get(person.pk, 0),
+            "direction": request.user.allows("direction"),
+            "tracked": days.tracked(person),
+        },
+    )
+
+
+def _report(request, outcomes) -> None:
+    """Message récapitulatif : validées, puis chaque refus avec sa raison."""
+    validated = [outcome.person.display_name for outcome in outcomes if outcome.validated]
+    if validated:
+        count = len(validated)
+        label = "semaine validée" if count == 1 else "semaines validées"
+        messages.success(request, f"{count} {label} : {', '.join(validated)}.")
+    for outcome in outcomes:
+        if outcome.refusal is None:
+            continue
+        if outcome.refusal.code == weeks.ALREADY:
+            messages.info(request, outcome.refusal.text)
+        else:
+            messages.error(request, f"{outcome.person.display_name} : {outcome.refusal.text}")
+    if not outcomes:
+        messages.info(request, "Personne n'a d'heures à valider cette semaine.")
+
+
+@access_policy("direction")
+@require_POST
+def validate_all(request):
+    """« Valider la semaine pour tous » : chaque personne suivie pas encore validée."""
+    monday = _posted_week(request)
+    if monday is None:
+        messages.error(request, "Semaine introuvable : rien n'est validé.")
+        return redirect("timesheets:week")
+    people = [person.pk for person in weeks.tracked_people()]
+    outcomes = weeks.validate(people, monday, actor=request.user)
+    _report(request, outcomes)
+    return redirect(_week_url("timesheets:week", monday))
+
+
+@access_policy("direction")
+@require_POST
+def validate(request, pk):
+    """Valide la semaine d'une personne ; refus avec la raison."""
+    person = _person(pk)
+    monday = _posted_week(request)
+    if monday is None:
+        messages.error(request, "Semaine introuvable : rien n'est validé.")
+        return redirect("timesheets:person", person.pk)
+    _report(request, weeks.validate([person.pk], monday, actor=request.user))
+    return redirect(_week_url("timesheets:person", monday, person.pk))
+
+
+@access_policy("direction")
+@require_POST
+def reopen(request, pk):
+    """Rouvre la semaine validée d'une personne (au journal)."""
+    person = _person(pk)
+    monday = _posted_week(request)
+    if monday is None:
+        messages.error(request, "Semaine introuvable : rien n'est rouvert.")
+        return redirect("timesheets:person", person.pk)
+    refusal = weeks.reopen(person.pk, monday, actor=request.user)
+    if refusal is None:
+        messages.success(
+            request,
+            f"Semaine de {person.display_name} rouverte : ses heures se corrigent de nouveau.",
+        )
+    else:
+        messages.error(request, refusal.text)
+    return redirect(_week_url("timesheets:person", monday, person.pk))

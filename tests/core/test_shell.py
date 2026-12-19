@@ -92,7 +92,7 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         "accounts:list",
         "soon:geolocalisation",
         "soon:tableaux",
-        "soon:heures",
+        "timesheets:week",
     )
     for name in OFFICE_LINKS + DIRECTION_LINKS + office_only:
         assert f'href="{reverse(name)}"' not in page, name

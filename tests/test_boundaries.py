@@ -212,7 +212,20 @@ WORKSITE_LINKS = {
 # fiche des employés, « Mes heures » du profil et les rubriques. Le compteur de l'accueil du
 # téléphone reçoit l'adresse de « Mes heures » de son fournisseur, sans nommer la route ; les
 # notifications, dernière couche, mènent aux demandes et à « Mes heures ».
-TIMESHEET_LINKS: dict = {}
+TIMESHEET_LINKS = {
+    "accounts/templates/accounts/profile.html": ["timesheets:mine"],
+    "core/sections.py": [
+        "timesheets:mine",
+        "timesheets:my_overtime_add",
+        "timesheets:my_overtime_remove",
+        "timesheets:my_request_new",
+        "timesheets:my_request_withdraw",
+    ],
+    # Tuiles « Heures » de s1-16 et s1-14 (FR-036) ; la fiche des heures d'une personne vient
+    # de la carte du mois, que l'app des heures rend (apps.staff.hours).
+    "staff/templates/staff/employee_detail.html": ["timesheets:week"],
+    "staff/templates/staff/employee_list.html": ["timesheets:week"],
+}
 
 # Liens des couches inférieures vers les groupes (spec 012) : le menu, la rubrique et la tuile
 # « Groupes de discussion » de l'accueil du téléphone, avec sa pastille (D-119, FR-025).

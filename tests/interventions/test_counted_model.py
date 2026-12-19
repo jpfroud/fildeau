@@ -57,4 +57,5 @@ def test_the_label_says_a_marked_duration_is_outside_the_hours(bureau, technicie
     plain = _entry(job, technicien, duration_minutes=90)
     marked = _entry(job, technicien, duration_minutes=90, outside_hours=True)
     assert plain.label.endswith("1 h 30")
+    assert marked.hours_label == "1 h 30 (en dehors des heures)"
     assert marked.label == f"{plain.label} (en dehors des heures)"

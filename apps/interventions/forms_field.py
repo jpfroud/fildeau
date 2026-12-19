@@ -18,6 +18,7 @@ from .fieldwork import (
     MAX_REASON,
     MAX_REPORT,
     OUTCOME_REQUIRED,
+    OUTSIDE_NEEDS_DURATION,
     PROOF_REQUIRED,
     clean_report,
     continue_problems,
@@ -92,6 +93,14 @@ class HoursForm(forms.Form):
         help_text="En heures : par exemple 1:30 ou 1,5. Sans début ni fin.",
         widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
+    # Lot F6 (FR-004, D-260) : une durée seule ne compte en plus de la journée de base que si
+    # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
+    # de son début. Avec un début et une fin, la journée se compte seule : pas de marque.
+    outside_hours = forms.BooleanField(
+        label="En dehors des heures de travail",
+        required=False,
+        help_text="Avec une durée seule, par exemple une urgence de nuit, au jour de son début.",
+    )
 
     def clean_duration(self) -> int | None:
         text = self.cleaned_data["duration"].strip().replace(",", ".")
@@ -130,6 +139,8 @@ class HoursForm(forms.Form):
                     "end_time",
                     "La fin doit suivre le début. Pour un travail de nuit, saisissez une durée.",
                 )
+            if cleaned.get("outside_hours"):
+                self.add_error("outside_hours", OUTSIDE_NEEDS_DURATION)
         elif duration is None:
             raise ValidationError("Indiquez le début et la fin, ou une durée.")
         return cleaned
@@ -142,6 +153,7 @@ class HoursForm(forms.Form):
             "start_time": data["start_time"],
             "end_time": data["end_time"],
             "duration_minutes": data["duration"],
+            "outside_hours": data["outside_hours"],
         }
 
 

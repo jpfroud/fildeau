@@ -58,21 +58,21 @@
 **Goal**: la journée comptée sans saisie, « Mes heures », le compteur « Heures du jour », la marque d'une durée.
 **Independent Test**: spec §US1 (semaine fictive : 8 h, 8 h, 11 h, 0 h, 0 h ; 2 h 30 à 10:00 sur l'accueil).
 
-- [ ] T013 [US1] Tests d'abord `tests/timesheets/test_views_mine.py` :
+- [x] T013 [US1] Tests d'abord `tests/timesheets/test_views_mine.py` :
   - « Mes heures » d'une personne suivie : semaine et navigation, types des jours, interventions, totaux de la semaine et du mois, état, jours de travail, avis ;
   - 403 pour un compte qui n'intervient pas ; 302 pour un anonyme ;
   - aucun mot réservé au bureau (FR-021) dans la réponse.
-- [ ] T014 [US1] Marque « En dehors des heures de travail » (FR-004, FR-038) dans `apps/interventions/forms_field.py`, `forms_billing.py`, `fieldwork.py` et `corrections.py` :
+- [x] T014 [US1] Marque « En dehors des heures de travail » (FR-004, FR-038) dans `apps/interventions/forms_field.py`, `forms_billing.py`, `fieldwork.py` et `corrections.py` :
   - data-model.md `TimeEntry.outside_hours` dans `apps/interventions/forms_field.py` (`HoursForm`) et `apps/interventions/forms_billing.py` (ajout, correction) ;
   - `apps/interventions/fieldwork.py` (`record_hours`) ; `apps/interventions/corrections.py` (`add_hours` ; `correct_hours` compare aussi la marque) ;
   - gabarits `field/hours.html`, `billing/hours.html`, `billing/hours_correct.html` ;
   - tests `tests/interventions/test_outside_mark.py` : marque refusée avec des heures ; chevauchement, 24 h, nombre de saisies, collègues cochés (D-036) et heures couvertes par un passage non retirables, inchangés (FR-038).
-- [ ] T015 [US1] Compteur de l'accueil (FR-007), `apps/timesheets/home.py` :
+- [x] T015 [US1] Compteur de l'accueil (FR-007), `apps/timesheets/home.py` :
   - `apps/timesheets/home.py` : `HomeHours`, les heures comptées jusqu'à l'instant et l'adresse de `timesheets:mine` ; inscrit dans `apps.interventions.timekeeping` ;
   - `apps/interventions/views_planning.py` : `_field_home` lit `timekeeping.home` ;
   - `_home_phone.html` : la mini-tuile devient un lien quand une adresse est donnée ;
   - tests `tests/interventions/test_home_phone.py` (sans fournisseur : comme avant) et `tests/timesheets/test_home.py` (2 h 30 à 10:00 ; horaires non saisis : heures saisies et notées ; nombre de requêtes de l'accueil épinglé par `django_assert_num_queries`, sans étape à venir et avec une étape à venir : environ sept de plus, revue technique constat 4.1).
-- [ ] T016 [US1] Page « Mes heures » (`apps/timesheets/views_mine.py`) :
+- [x] T016 [US1] Page « Mes heures » (`apps/timesheets/views_mine.py`) :
   - `apps/timesheets/views_mine.py` (`mine`, `?semaine=`) et `apps/timesheets/urls.py` (`profil/heures/`) ;
   - gabarits `apps/timesheets/templates/timesheets/mine.html`, `_week.html`, `_day.html`, avec une grille de sept cases au téléphone ;
   - classes `ts-` dans `apps/core/static/core/site.css` ;
@@ -85,7 +85,7 @@
 **Goal**: la semaine de tous, la fiche des heures d'une personne, la validation, la réouverture et le verrou sur chaque écriture.
 **Independent Test**: spec §US2 (validation, refus partout, réouverture au journal).
 
-- [ ] T017 [US2] Tests d'abord `tests/timesheets/test_lock.py` (SC-002) :
+- [x] T017 [US2] Tests d'abord `tests/timesheets/test_lock.py` (SC-002) :
   - chaque chemin de FR-014 refusé dans une semaine validée : saisie au terrain, saisie à plusieurs refusée entière, retrait au terrain, ajout au bureau, correction (ancien et nouveau jour), retrait au bureau ;
   - les mêmes gestes permis après réouverture ;
   - un changement d'absence, de jour férié, d'horaires ou de jours de travail ne touche pas le relevé, et l'écart s'affiche ;
@@ -94,11 +94,11 @@
   - réouverture refusée pour un compte désactivé ou qui n'intervient plus ;
   - un membre de la Direction qui intervient valide sa propre semaine ;
   - ni la validation ni la réouverture ne notifient personne (FR-009).
-- [ ] T018 [US2] Appels de la garde (`apps.interventions.timekeeping.check_open`) dans `apps/interventions/fieldwork.py` et `apps/interventions/corrections.py`, dans la transaction :
+- [x] T018 [US2] Appels de la garde (`apps.interventions.timekeeping.check_open`) dans `apps/interventions/fieldwork.py` et `apps/interventions/corrections.py`, dans la transaction :
   - `apps/interventions/fieldwork.py` : `record_hours` (pour chaque personne cochée) et `remove_time_entry` ;
   - `apps/interventions/corrections.py` : `add_hours`, `correct_hours` (les deux jours) et `remove_hours` ;
   - tests `tests/interventions/test_timekeeping_calls.py` : sans fournisseur, rien ne change ; avec un faux refus, rien n'est écrit.
-- [ ] T019 [US2] Service `apps/timesheets/weeks.py` (D-261, D-266) :
+- [x] T019 [US2] Service `apps/timesheets/weeks.py` (D-261, D-266) :
   - lignes de la semaine de tous : état, en plus, demandes en attente ;
   - validation d'une personne et de toutes (résultat par personne), réouverture, écart ;
   - relevé selon data-model.md `WeekValidation.snapshot` : version 1, seulement ce que la personne voit, seulement le type d'une absence ;
@@ -107,17 +107,17 @@
   - verrous : tous les comptes concernés d'un coup, par clé croissante (`of=("self",)`), avant toute lecture, pour une personne comme pour tous ; aucune `IntegrityError` attrapée (constat 1.3) ;
   - journal `timesheet.validate` et `timesheet.reopen`, avec les totaux ;
   - historique de la semaine : les validations gardées de la personne pour ce lundi, qui et quand, réouvertures comprises.
-- [ ] T020 [US2] Vues et adresses dans `apps/timesheets/views.py` et `apps/timesheets/urls.py` : `timesheets:week`, `validate_all`, `person`, `validate`, `reopen` (contracts/routes.md) :
+- [x] T020 [US2] Vues et adresses dans `apps/timesheets/views.py` et `apps/timesheets/urls.py` : `timesheets:week`, `validate_all`, `person`, `validate`, `reopen` (contracts/routes.md) :
   - gabarits `week.html`, `_row.html` (style s1-16), `person.html` (avec l'historique de la semaine), `_state.html` ;
   - `apps/core/sections.py` : préfixe `timesheets:` vers « employees », comme l'ancienne page « Bientôt » ;
   - tests `tests/timesheets/test_views_office.py` : Bureau sans bouton, Direction avec ; 403 du technicien ; 404 d'une personne jamais suivie ; semaine passée par défaut ; `?semaine=` invalide ou hors bornes (`9999-12-31`, `abc`), lu par `planning.week_from` (revue technique, constat 2.1) ; écart ; historique ; « Valider la semaine pour tous (n) » ; refus de valider une semaine en cours, sans horaires, sans canton, d'un compte désactivé ou avec un chronomètre de la semaine qui tourne (R1), avec la raison et le lien (US2, scénarios 7 et 8) ; demande en attente affichée à côté du bouton (FR-013) ;
   - inventaire `tests/test_access_inventory.py`.
-- [ ] T021 [US2] Tuiles « Heures » (FR-036) dans `apps/staff/templates/staff/` :
+- [x] T021 [US2] Tuiles « Heures » (FR-036) dans `apps/staff/templates/staff/` :
   - `apps/staff/templates/staff/employee_list.html` vers `timesheets:week`, `apps/staff/templates/staff/employee_detail.html` vers `timesheets:person` ;
   - route `heures` retirée de `apps/core/urls_soon.py`, entrée retirée de `SOON` dans `apps/core/sections.py` ;
   - `TIMESHEET_LINKS` complétée ;
   - tests mis à jour : `tests/core/test_coming_soon.py`, `tests/core/test_shell.py`, `tests/core/test_section_tabs.py`, `tests/staff/test_views.py`.
-- [ ] T022 [US2] Carte « Heures – <mois> » de la fiche d'un employé (s1-14, FR-036), `apps/staff/templates/staff/employee_detail.html` :
+- [x] T022 [US2] Carte « Heures – <mois> » de la fiche d'un employé (s1-14, FR-036), `apps/staff/templates/staff/employee_detail.html` :
   - `MonthHours` dans `apps/timesheets/home.py`, inscrit dans `apps.staff.hours` ;
   - carte dans `.emp-panels` de `apps/staff/templates/staff/employee_detail.html` : heures effectuées, heures supplémentaires (les heures en plus du mois), en vert ;
   - tests dans `tests/staff/test_views.py` (sans fournisseur : pas de carte) et `tests/timesheets/test_home.py`.

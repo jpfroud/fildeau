@@ -47,6 +47,16 @@ def tracked(user) -> bool:
     return user.allows("field")
 
 
+def ever_tracked(user) -> bool:
+    """Suivie, ou l'a été : ses heures restent lisibles depuis sa fiche (spec, cas limites)."""
+    return (
+        tracked(user)
+        or TimeEntry.objects.filter(worker=user).exists()
+        or Overtime.objects.filter(worker=user).exists()
+        or WeekValidation.objects.filter(worker=user).exists()
+    )
+
+
 @dataclass
 class Sheet:
     """Les journées comptées de personnes sur une période."""
@@ -86,7 +96,8 @@ class Sheet:
         return found
 
 
-def _hours() -> dict[int, DayHours]:
+def company_hours_by_weekday() -> dict[int, DayHours]:
+    """Plages de l'entreprise par jour de la semaine (0 pour lundi) ; vide sans horaires."""
     days = company_hours()
     if len(days) != 7:
         return {}
@@ -155,14 +166,32 @@ def _overtime(ids, start: date, end: date):
             worker_id__in=ids, day__gte=start, day__lte=end, removed_at__isnull=True
         )
         .order_by("day", "created_at", "pk")
-        .values_list("worker_id", "day", "minutes", "worksite__number")
+        .values_list(
+            "worker_id",
+            "day",
+            "minutes",
+            "worksite__number",
+            "note",
+            "entered_by__first_name",
+            "entered_by__last_name",
+            "entered_by__username",
+        )
     )
-    for worker_id, day, amount, worksite in rows:
+    for worker_id, day, amount, worksite, note, first, last, username in rows:
         totals[worker_id, day] += amount
         items[worker_id, day].append(
-            rules.Item(worksite or "", f"{OVERTIME_TEXT} {duration_label(amount)}")
+            rules.Item(worksite or "", overtime_text(amount, note, (first, last, username)))
         )
     return totals, items
+
+
+def overtime_text(minutes: int, note: str, author: tuple[str, str, str]) -> str:
+    """« Heures supplémentaires 1 h 30, notées par Bea Bureau : remarque » : l'auteur se lit
+    toujours (FR-009)."""
+    first, last, username = author
+    name = f"{first} {last}".strip() or username
+    text = f"{OVERTIME_TEXT} {duration_label(minutes)}, notées par {name}"
+    return f"{text} : {note}" if note else text
 
 
 def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet:
@@ -171,7 +200,7 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
     today = now.date()
     users = list(users)
     ids = [user.pk for user in users]
-    hours = _hours()
+    hours = company_hours_by_weekday()
     staff_settings = holidays.current_settings()
     observed = holidays.observed_holidays(staff_settings, start, end)
     closures = holidays.closure_days(start, end)

@@ -15,7 +15,7 @@ from django.urls import reverse
 
 from apps.core.models import AuditEntry
 from apps.interventions.models import WorkerColor
-from apps.staff import holidays, leave
+from apps.staff import holidays, hours, leave
 from apps.staff.models import Closure, Employee, LeaveRequest
 from tests.staff.conftest import leave_data
 
@@ -128,6 +128,26 @@ def test_the_direction_decides_from_the_card(login_client, direction, technicien
     assert response.status_code == 302 and response.url == reverse("staff:leave")
 
 
+def test_the_hours_tile_and_card_come_from_the_hours_app(login_client, bureau, technicien):
+    """Lot F6 (s1-14, FR-036) : une personne suivie a sa carte « Heures – <mois> » et sa tuile
+    mène à sa fiche des heures ; sans heures, ni carte, et la tuile mène à la semaine de tous."""
+    client = login_client(bureau)
+    page = client.get(reverse("staff:detail", args=[technicien.pk])).content.decode()
+    assert "Heures effectuées" in page and "Heures supplémentaires" in page
+    assert f'<a class="staff-tile i-clock" href="/heures/{technicien.pk}/">Heures</a>' in page
+    page = client.get(reverse("staff:detail", args=[bureau.pk])).content.decode()
+    assert "Heures effectuées" not in page
+    assert '<a class="staff-tile i-clock" href="/heures/">Heures</a>' in page
+
+
+def test_without_the_hours_app_there_is_no_card(login_client, bureau, technicien):
+    with hours.use():
+        page = login_client(bureau).get(reverse("staff:detail", args=[technicien.pk]))
+    page = page.content.decode()
+    assert "Heures effectuées" not in page
+    assert '<a class="staff-tile i-clock" href="/heures/">Heures</a>' in page
+
+
 def test_the_office_never_sees_a_deactivated_employee(login_client, bureau, direction, technicien):
     technicien.is_active = False
     technicien.save()
@@ -159,7 +179,7 @@ def test_the_list_follows_the_mockup_with_fixed_reads(login_client, direction, m
         assert detail not in page, detail
     assert 'placeholder="Rechercher un employé…"' in page
     assert ">Ajouter un employé</a>" in page
-    for name in ("planning:month", "soon:heures", "staff:leave", "planning:absences"):
+    for name in ("planning:month", "timesheets:week", "staff:leave", "planning:absences"):
         assert f'href="{reverse(name)}"' in page, name
 
 

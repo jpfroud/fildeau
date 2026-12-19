@@ -1,0 +1,16 @@
+{# Carte « Heures – <mois> » (s1-14, FR-036) : heures effectuées et heures en plus du mois (FR-006) ; sur la fiche du bureau, les flèches changent de mois (?mois=). #}
+<section class="card ts-month" aria-labelledby="ts-month-title">
+  {% if month_url %}
+    <div class="ts-month-head">
+      <a class="week-step i-chevron-left" href="{{ month_url }}?semaine={{ monday|date:'Y-m-d' }}&amp;mois={{ month.previous|date:'Y-m' }}"><span class="visually-hidden">Mois précédent</span></a>
+      <h2 id="ts-month-title" class="ts-card-title i-clock">Heures – {{ month.title }}</h2>
+      <a class="week-step i-chevron-right" href="{{ month_url }}?semaine={{ monday|date:'Y-m-d' }}&amp;mois={{ month.next|date:'Y-m' }}"><span class="visually-hidden">Mois suivant</span></a>
+    </div>
+  {% else %}
+    <h2 id="ts-month-title" class="ts-card-title i-clock">Heures – {{ month.title }}</h2>
+  {% endif %}
+  <dl class="ts-month-figures">
+    <div><dt>Heures effectuées</dt><dd>{{ month.worked }}</dd></div>
+    <div><dt>Heures supplémentaires</dt><dd class="ts-plus">{{ month.extra }}</dd></div>
+  </dl>
+</section>

@@ -4,7 +4,7 @@ Semaine du lundi 21.12.2026 : chantier lundi, urgence de jour mardi, urgence de 
 mercredi, congé jeudi, Noël vendredi (jour férié observé à Genève).
 """
 
-from datetime import date, time, timedelta
+from datetime import date, timedelta
 
 import pytest
 from django.utils import timezone
@@ -15,26 +15,11 @@ from apps.staff.models import WorkSchedule
 from apps.timesheets import days, rules
 from apps.timesheets.models import Overtime, WeekValidation
 from tests import factories
-from tests.timesheets.conftest import AFTER_WEEK, WEEK, at, entered, hours_entry
+from tests.timesheets.conftest import AFTER_WEEK, WEEK, at, entered, fictitious_week
 
 pytestmark = pytest.mark.django_db
 
 SUNDAY = WEEK + timedelta(days=6)
-
-
-def fictitious_week(person, author):
-    job = factories.intervention(author)
-    hours_entry(job, person, WEEK + timedelta(days=1), time(10, 0), time(11, 30))
-    hours_entry(job, person, WEEK + timedelta(days=2), time(20, 0), time(23, 0))
-    add_absence(
-        worker=person,
-        start_date=WEEK + timedelta(days=3),
-        end_date=WEEK + timedelta(days=3),
-        period="journee",
-        reason="conge",
-        actor=author,
-    )
-    return job
 
 
 def test_the_fictitious_week_gives_exactly_the_expected_totals(worker, bureau):
@@ -135,7 +120,7 @@ def test_part_time_and_overtime(worker, direction, bureau):
     week = days.read([worker], WEEK, SUNDAY, now=AFTER_WEEK).week(worker.pk, WEEK)
     assert (week[0].base, week[0].overtime, week[0].total, week[0].extra) == (270, 90, 360, 90)
     assert week[2].kind == rules.OFF and week[2].total == 0
-    assert week[0].items[-1].text == "Heures supplémentaires 1 h 30"
+    assert week[0].items[-1].text == "Heures supplémentaires 1 h 30, notées par Basile Bureau"
 
 
 def test_today_counts_until_the_instant(worker):

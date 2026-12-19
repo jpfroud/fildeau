@@ -124,7 +124,7 @@ def test_employees_page_shows_who_is_away_today(login_client, direction, technic
     assert "<h1" in page and ">Employés</h1>" in page
     assert 'status status--warn">En congé<' in _row(page, technicien.display_name)
     assert 'status status--ok">En poste<' in _row(page, technicien_b.display_name)
-    for name in ("planning:month", "soon:heures", "staff:leave", "planning:absences"):
+    for name in ("planning:month", "timesheets:week", "staff:leave", "planning:absences"):
         assert f'href="{reverse(name)}"' in page, name
 
 

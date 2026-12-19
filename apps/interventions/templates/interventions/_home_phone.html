@@ -20,7 +20,8 @@
   <ul class="mini-tiles" aria-label="Mes chiffres du jour">
     <li class="mini-tile is-on i-calendar"><span class="count">{{ field_lists.today|length }}</span> <span class="label">Interventions</span></li>
     <li class="mini-tile i-helmet"><span class="count">{{ field_lists.site_count }}</span> <span class="label">Chantier{% if field_lists.site_count > 1 %}s{% endif %}</span></li>
-    <li class="mini-tile i-clock"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></li>
+    {# « Heures du jour » (lot F6, FR-007) : heures comptées jusqu'à l'instant ; un lien vers « Mes heures » quand le fournisseur des heures en donne l'adresse. #}
+    {% if hours_url %}<li><a class="mini-tile i-clock" href="{{ hours_url }}"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></a></li>{% else %}<li class="mini-tile i-clock"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></li>{% endif %}
     <li class="mini-tile i-check-circle"><span class="count">{{ field_lists.late_count }}</span> <span class="label">Pas terminées</span></li>
   </ul>
 {% endif %}

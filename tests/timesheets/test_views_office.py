@@ -1,0 +1,255 @@
+"""Pages du bureau : semaine de tous, fiche des heures, validation et réouverture (lot F6,
+US2, T020, FR-010 à FR-017, contracts/routes.md)."""
+
+import html
+from datetime import time, timedelta
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+from apps.core.models import WorkingDay
+from apps.interventions.absences import add_absence
+from apps.interventions.models import Assignment
+from apps.timesheets import weeks
+from apps.timesheets.models import CorrectionRequest, WeekValidation
+from tests import factories
+
+from .conftest import AFTER_WEEK, WEEK, at, entered, fictitious_week, hours_entry
+
+WEEK_URL = "/heures/"
+ALL_URL = "/heures/valider/"
+
+
+def _person_url(person) -> str:
+    return f"/heures/{person.pk}/"
+
+
+def _page(response) -> str:
+    return html.unescape(response.content.decode())
+
+
+def _post(client, url, monday=WEEK):
+    return client.post(url, {"semaine": f"{monday:%Y-%m-%d}"}, follow=True)
+
+
+def test_the_week_shows_each_tracked_person_with_the_past_week_by_default(
+    clock, login_client, bureau, direction, worker, worker_b
+):
+    fictitious_week(worker, direction)
+    page = _page(login_client(bureau).get(WEEK_URL))
+    assert "Semaine du </span>21 au 27 décembre 2026" in page
+    assert page.count('<li class="ts-row">') == 2
+    # Ordre des noms : Lavabo, puis Terrain.
+    assert page.index("Lou Lavabo") < page.index("Tom Terrain")
+    assert "27 h, dont 3 h en plus" in page
+    assert f'href="/heures/{worker.pk}/?semaine=2026-12-21"' in page
+    assert page.count(">À valider<") == 2
+    # Le Bureau lit sans valider.
+    assert "Valider" not in page and ALL_URL not in page
+    assert 'href="/heures/?semaine=2026-12-14"' in page
+    assert 'href="/heures/?semaine=2026-12-28"' in page
+
+
+def test_the_direction_validates_one_person_or_everyone(
+    clock, login_client, direction, worker, worker_b
+):
+    client = login_client(direction)
+    page = _page(client.get(WEEK_URL))
+    assert "Valider la semaine pour tous (2)" in page
+    assert page.count(f'action="/heures/{worker.pk}/valider/"') == 1
+    page = _page(_post(client, f"/heures/{worker.pk}/valider/"))
+    assert "1 semaine validée : Tom Terrain." in page
+    assert "Validée le 29.12.2026 à 08:00 par Dana Direction" in page
+    page = _page(client.get(WEEK_URL))
+    assert "Valider la semaine pour tous (1)" in page
+    page = _page(_post(client, ALL_URL))
+    assert "1 semaine validée : Lou Lavabo." in page
+    assert "La semaine de Tom Terrain est déjà validée." in page
+    assert WeekValidation.objects.filter(monday=WEEK, reopened_at__isnull=True).count() == 2
+    assert "Valider la semaine pour tous" not in _page(client.get(WEEK_URL))
+
+
+def test_a_validated_week_is_reopened_with_its_history(clock, login_client, direction, worker):
+    client = login_client(direction)
+    _post(client, f"/heures/{worker.pk}/valider/")
+    clock(at(WEEK + timedelta(days=8), 9, 30))
+    page = _page(_post(client, f"/heures/{worker.pk}/rouvrir/"))
+    assert "Semaine de Tom Terrain rouverte : ses heures se corrigent de nouveau." in page
+    clock(at(WEEK + timedelta(days=8), 10))
+    page = _page(_post(client, f"/heures/{worker.pk}/valider/"))
+    history = page[page.index("Historique de la semaine") :]
+    assert history.index("Validée le 29.12.2026 à 08:00 par Dana Direction") < history.index(
+        "Rouverte le 29.12.2026 à 09:30 par Dana Direction"
+    )
+    assert "Validée le 29.12.2026 à 10:00 par Dana Direction" in history
+    assert f'action="/heures/{worker.pk}/rouvrir/"' in page
+
+
+def test_the_person_page_shows_the_gap_after_a_later_change(clock, login_client, direction, worker):
+    client = login_client(direction)
+    _post(client, f"/heures/{worker.pk}/valider/")
+    add_absence(
+        worker=worker,
+        start_date=WEEK + timedelta(days=1),
+        end_date=WEEK + timedelta(days=1),
+        period="journee",
+        reason="formation",
+        actor=direction,
+    )
+    page = _page(client.get(_person_url(worker), {"semaine": "2026-12-21"}))
+    assert "Écart avec le calcul du moment : mardi." in page
+    # Le relevé reste affiché : le mardi garde sa journée de base.
+    assert page.count("<dd>32 h</dd>") == 1
+    week_page = _page(client.get(WEEK_URL))
+    assert "Écart avec le calcul du moment : mardi." in week_page
+
+
+def test_refusals_give_the_reason_and_the_link(clock, login_client, direction, technicien):
+    person = entered(technicien)
+    client = login_client(direction)
+    WorkingDay.objects.all().delete()
+    page = _page(client.get(_person_url(person)))
+    assert "Les horaires de l'entreprise ne sont pas saisis : saisissez-les d'abord." in page
+    assert 'href="/reglages/horaires/">Saisir les horaires de l\'entreprise</a>' in page
+    assert f'action="/heures/{person.pk}/valider/"' not in page
+    page = _page(_post(client, f"/heures/{person.pk}/valider/"))
+    assert "Tom Terrain : Les horaires de l'entreprise ne sont pas saisis" in page
+    assert not WeekValidation.objects.exists()
+    week_page = _page(client.get(WEEK_URL))
+    assert "Valider la semaine pour tous" not in week_page
+    assert 'href="/reglages/horaires/"' in week_page
+
+
+def test_the_canton_refusal_links_to_the_holidays(
+    clock, login_client, direction, technicien, company_hours
+):
+    person = entered(technicien)
+    page = _page(login_client(direction).get(_person_url(person)))
+    assert "Le canton n'est pas choisi" in page
+    assert 'href="/reglages/jours-feries/">Choisir le canton</a>' in page
+
+
+def test_the_current_week_is_not_validated(clock, login_client, direction, worker):
+    clock(at(WEEK + timedelta(days=2)))
+    client = login_client(direction)
+    page = _page(client.get(_person_url(worker), {"semaine": "2026-12-21"}))
+    assert "Seule une semaine terminée se valide : celle-ci finit le dimanche 27.12.2026." in page
+    assert ">En cours<" in page
+    page = _page(_post(client, f"/heures/{worker.pk}/valider/"))
+    assert "Seule une semaine terminée se valide" in page
+    assert not WeekValidation.objects.exists()
+
+
+def test_a_running_timer_is_named_with_a_link_to_stop_it(
+    clock, login_client, bureau, direction, worker
+):
+    clock(at(WEEK - timedelta(days=7)))
+    job = factories.planned(bureau, [worker], WEEK)
+    clock(AFTER_WEEK)
+    Assignment.objects.filter(intervention=job).update(started_at=at(WEEK, 7, 45))
+    page = _page(login_client(direction).get(_person_url(worker)))
+    assert (
+        f"Un chronomètre démarré le 21.12.2026 à 07:45 tourne encore sur l'intervention "
+        f"n° {job.number} : terminez-le ou arrêtez-le d'abord."
+    ) in page
+    assert f'href="/interventions/{job.number}/">Ouvrir l\'intervention n° {job.number}</a>' in page
+
+
+def test_a_pending_request_shows_next_to_the_button(clock, login_client, direction, worker):
+    CorrectionRequest.objects.create(
+        worker=worker, day=WEEK + timedelta(days=1), message="Oubli d'une heure fictive."
+    )
+    page = _page(login_client(direction).get(_person_url(worker)))
+    assert "1 demande de correction en attente pour cette semaine." in page
+    assert f'action="/heures/{worker.pk}/valider/"' in page
+    week_page = _page(login_client(direction).get(WEEK_URL))
+    assert "1 demande de correction en attente." in week_page
+
+
+def test_a_disabled_person_leaves_the_week_but_keeps_a_readable_page(
+    clock, login_client, direction, bureau, worker, worker_b
+):
+    hours_entry(factories.intervention(bureau), worker, WEEK, time(18), time(19))
+    worker.is_active = False
+    worker.save(update_fields=["is_active"])
+    client = login_client(bureau)
+    page = _page(client.get(WEEK_URL))
+    assert "Tom Terrain" not in page and "Lou Lavabo" in page
+    page = _page(client.get(_person_url(worker)))
+    assert "est désactivé ou n'intervient plus sur le terrain" in page
+    assert "18:00–19:00" in page
+
+
+def test_a_person_never_tracked_is_not_found(clock, login_client, bureau, direction):
+    client = login_client(direction)
+    assert client.get(_person_url(bureau)).status_code == 404
+    assert (
+        client.post(f"/heures/{bureau.pk}/valider/", {"semaine": "2026-12-21"}).status_code == 404
+    )
+    assert (
+        client.post(f"/heures/{bureau.pk}/rouvrir/", {"semaine": "2026-12-21"}).status_code == 404
+    )
+    assert client.get("/heures/999999/").status_code == 404
+
+
+@pytest.mark.parametrize("value", ["abc", "9999-12-31", "2026-13-01", ""])
+def test_a_wrong_week_shows_the_past_week(clock, login_client, bureau, worker, value):
+    client = login_client(bureau)
+    for url in (WEEK_URL, _person_url(worker)):
+        page = _page(client.get(url, {"semaine": value}))
+        assert "Semaine du </span>21 au 27 décembre 2026" in page
+
+
+def test_a_wrong_posted_week_validates_nothing(clock, login_client, direction, worker):
+    client = login_client(direction)
+    for url in (ALL_URL, f"/heures/{worker.pk}/valider/", f"/heures/{worker.pk}/rouvrir/"):
+        response = client.post(url, {"semaine": "abc"}, follow=True)
+        assert "Semaine introuvable" in _page(response)
+    assert not WeekValidation.objects.exists()
+
+
+def test_the_month_card_moves_by_month(clock, login_client, bureau, worker):
+    client = login_client(bureau)
+    page = _page(client.get(_person_url(worker), {"semaine": "2026-12-21", "mois": "2026-11"}))
+    assert "Heures – Novembre 2026" in page
+    assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-10"' in page
+    assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-12"' in page
+    page = _page(client.get(_person_url(worker), {"mois": "abc"}))
+    assert "Heures – Décembre 2026" in page
+
+
+def test_roles_and_anonymous(clock, client, login_client, bureau, technicien, worker):
+    office_pages = [WEEK_URL, _person_url(worker)]
+    direction_posts = [ALL_URL, f"/heures/{worker.pk}/valider/", f"/heures/{worker.pk}/rouvrir/"]
+    for url in office_pages:
+        response = client.get(url)
+        assert response.status_code == 302 and response["Location"].startswith("/connexion/")
+    field = login_client(technicien)
+    for url in office_pages:
+        assert field.get(url).status_code == 403
+    office = login_client(bureau)
+    for url in direction_posts:
+        assert field.post(url, {"semaine": "2026-12-21"}).status_code == 403
+        assert office.post(url, {"semaine": "2026-12-21"}).status_code == 403
+        assert office.get(url).status_code in (403, 405)
+    assert not WeekValidation.objects.exists()
+
+
+def test_the_week_reads_a_fixed_number_of_queries(
+    clock, login_client, make_user, direction, worker
+):
+    client = login_client(direction)
+    client.get(WEEK_URL)
+
+    def count() -> int:
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(WEEK_URL).status_code == 200
+        return len(queries)
+
+    few = count()
+    for index in range(3):
+        entered(make_user(f"monteur.{index}", role="technicien", last_name=f"Monteur{index}"))
+    fictitious_week(worker, direction)
+    assert count() == few
+    assert weeks.tracked_people()

@@ -36,7 +36,7 @@
   {% endif %}
   <nav class="staff-tiles" aria-label="Pages de {{ person.display_name }}">
     <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}">Planning</a>
-    <a class="staff-tile i-clock" href="{% url 'soon:heures' %}">Heures</a>
+    <a class="staff-tile i-clock" href="{% if hours_card %}{{ hours_card.url }}{% else %}{% url 'timesheets:week' %}{% endif %}">Heures</a>
     <a class="staff-tile i-plane" href="{% url 'staff:employee_leave' person.pk %}">Congés / Vacances</a>
     <a class="staff-tile i-aid" href="{% url 'staff:employee_absences' person.pk %}">Absences</a>
   </nav>
@@ -59,5 +59,18 @@
         <p class="hint">Aucune demande en attente.</p>
       {% endif %}
     </section>
+    {% if hours_card %}
+      {# Carte « Heures – <mois> » de s1-14 (lot F6, FR-036) : heures effectuées, heures en plus en vert. #}
+      <section class="card" aria-labelledby="heures-mois">
+        <div class="card-head">
+          <h2 id="heures-mois" class="card-title i-clock">{{ hours_card.title }}</h2>
+          <a class="see-all" href="{{ hours_card.url }}">Voir tout<span class="visually-hidden"> : heures de {{ person.display_name }}</span></a>
+        </div>
+        <dl class="ts-month-figures">
+          <div><dt>Heures effectuées</dt><dd>{{ hours_card.worked }}</dd></div>
+          <div><dt>Heures supplémentaires</dt><dd class="ts-plus">{{ hours_card.extra }}</dd></div>
+        </dl>
+      </section>
+    {% endif %}
   </div>
 {% endblock %}

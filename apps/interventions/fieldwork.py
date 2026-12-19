@@ -18,7 +18,7 @@ Les retraits n'ont pas de jeton : retirer deux fois ne fait rien de plus.
 
 import hashlib
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -32,7 +32,7 @@ from django.utils import timezone
 from apps.accounts.models import Role
 from apps.core.audit import record
 
-from . import attachments, visits
+from . import attachments, timekeeping, visits
 from .access import interventions_assigned_to
 from .appointments import long_date
 from .models import (
@@ -84,6 +84,11 @@ NAME_REQUIRED = "Écrivez le nom de la personne qui signe."
 NAME_TOO_LONG = f"Le nom fait {MAX_SIGNER_NAME} caractères au plus."
 REMARK_TOO_LONG = f"La remarque fait {MAX_REMARK} caractères au plus."
 COVERED_HOURS = "Ces heures font partie d'un passage signé : seul le bureau peut les corriger."
+# Lot F6 (FR-004) : la marque d'une durée, jamais d'heures avec un début et une fin.
+OUTSIDE_NEEDS_DURATION = (
+    "« En dehors des heures de travail » va avec une durée seule : effacez le début et la fin, "
+    "ou décochez la case."
+)
 COVERED_MATERIAL = "Ce matériel fait partie d'un passage signé : seul le bureau peut le corriger."
 
 
@@ -233,12 +238,41 @@ def start(intervention, *, actor, token) -> Outcome:
     return Outcome(changed=changed, started_at=assignment.started_at)
 
 
+def running_starts(worker_ids, start: date, end: date) -> dict[int, tuple[datetime, str]]:
+    """Chronomètres démarrés un jour du ``start`` au ``end`` (heure de Zurich) qui tournent
+    encore sur une intervention où chacune de ces personnes est affectée : le plus ancien par
+    personne, avec le numéro de l'intervention, en une requête (lot F6, revue technique R1).
+    Un démarrage d'avant le lot (un par intervenant) compte aussi."""
+    ids = sorted(set(worker_ids))
+    if not ids:
+        return {}
+    zone = timezone.get_current_timezone()
+    low = datetime.combine(start, time.min, tzinfo=zone)
+    high = datetime.combine(end + timedelta(days=1), time.min, tzinfo=zone)
+    rows = (
+        Assignment.objects.filter(
+            worker_id__in=ids,
+            intervention__assignments__started_at__gte=low,
+            intervention__assignments__started_at__lt=high,
+        )
+        .order_by("intervention__assignments__started_at", "pk")
+        .values_list("worker_id", "intervention__assignments__started_at", "intervention__number")
+    )
+    found: dict[int, tuple[datetime, str]] = {}
+    for worker_id, started_at, number in rows:
+        found.setdefault(worker_id, (started_at, number))
+    return found
+
+
 # Heures -------------------------------------------------------------------------------------
 
 
-def _minutes(start_time, end_time, duration) -> int:
-    """Durée de la saisie, ou ValidationError si elle est incohérente (D-036)."""
+def _minutes(start_time, end_time, duration, outside_hours=False) -> int:
+    """Durée de la saisie, ou ValidationError si elle est incohérente (D-036) ; la marque
+    « en dehors des heures » ne va qu'avec une durée seule (lot F6, FR-004)."""
     if start_time is not None or end_time is not None:
+        if outside_hours:
+            raise ValidationError(OUTSIDE_NEEDS_DURATION)
         if start_time is None or end_time is None:
             raise ValidationError("Indiquez le début et la fin, ou une durée.")
         if duration is not None:
@@ -334,15 +368,19 @@ def record_hours(
     start_time=None,
     end_time=None,
     duration_minutes=None,
+    outside_hours=False,
     from_timer=False,
 ) -> Outcome:
-    """Heures pour soi et, avec les mêmes heures, pour des collègues affectés (FR-037, D-036)."""
+    """Heures pour soi et, avec les mêmes heures, pour des collègues affectés (FR-037, D-036) ;
+    une durée seule peut être marquée « en dehors des heures de travail » (lot F6, FR-004)."""
     current, replayed = _prepare(intervention, actor, token)
     if replayed:
         return REPLAYED
-    minutes = _minutes(start_time, end_time, duration_minutes)
+    minutes = _minutes(start_time, end_time, duration_minutes, outside_hours)
     _check_day(current, day)
     chosen = _locked_workers(current, workers)
+    # Semaine validée d'une des personnes cochées : refus entier (lot F6, FR-014, D-266).
+    timekeeping.check_open([worker.pk for worker in chosen], [day], actor=actor)
     for worker in chosen:
         _check_worker_day(worker, day, start_time, end_time, minutes)
     entries = []
@@ -354,6 +392,7 @@ def record_hours(
             start_time=start_time,
             end_time=end_time,
             duration_minutes=None if start_time is not None else duration_minutes,
+            outside_hours=bool(outside_hours),
             entered_by=actor,
         )
         _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
@@ -364,15 +403,6 @@ def record_hours(
         Assignment.objects.filter(intervention=current, worker=actor).update(started_at=None)
     _store_token(current, actor, token)
     return Outcome(added=tuple(entries))
-
-
-def minutes_of(worker, day) -> int:
-    """Minutes saisies pour cet intervenant ce jour-là, toutes interventions confondues.
-
-    Tuile « Heures du jour » de son accueil : ses propres heures, jamais un prix (FR-004).
-    """
-    entries = TimeEntry.objects.filter(worker=worker, day=day, removed_at__isnull=True)
-    return sum(entry.minutes for entry in entries)
 
 
 @transaction.atomic
@@ -391,6 +421,7 @@ def remove_time_entry(intervention, entry_id, *, actor) -> bool:
         return False
     if entry.visit_id is not None:
         raise CoveredLineError(COVERED_HOURS)
+    timekeeping.check_open([entry.worker_id], [entry.day], actor=actor)
     entry.removed_at = timezone.now()
     entry.removed_by = actor
     entry.save(update_fields=["removed_at", "removed_by"])

@@ -13,9 +13,11 @@ from django.utils import timezone
 
 from apps.core.models import WorkingDay
 from apps.core.working_hours import PARTS
+from apps.interventions.absences import add_absence
 from apps.interventions.models import TimeEntry
 from apps.staff import holidays
 from apps.staff.models import Employee
+from tests import factories
 
 WEEK = date(2026, 12, 21)  # lundi ; Noël le vendredi
 HOURS = (time(7, 30), time(12, 0), time(13, 0), time(16, 30))
@@ -28,6 +30,29 @@ def at(day: date, hour: int = 8, minute: int = 0) -> datetime:
 
 
 AFTER_WEEK = at(WEEK + timedelta(days=8))
+# Ce qu'un technicien ne voit jamais (FR-021), cherché dans chaque réponse du terrain.
+OFFICE_ONLY = (
+    "Durée comptée",
+    "durée comptée",
+    "Heures facturables",
+    "facturables",
+    "Dépassement",
+    "dépassement",
+    "À facturer",
+    "CHF",
+)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Instant des vues et des services (« now ») : le 29.12.2026 à 08:00 par défaut, après la
+    semaine du critère ; ``clock(at(...))`` le change. À demander avant de se connecter."""
+
+    def set_now(moment):
+        monkeypatch.setattr(timezone, "now", lambda: moment)
+
+    set_now(AFTER_WEEK)
+    return set_now
 
 
 def set_company_hours(parts=HOURS, *, weekdays=range(5)) -> None:
@@ -77,3 +102,20 @@ def hours_entry(job, person, day, start=None, end=None, *, minutes=None, outside
         outside_hours=outside,
         entered_by=person,
     )
+
+
+def fictitious_week(person, author):
+    """La semaine du critère SC-001 : chantier lundi, urgence de jour mardi (10:00–11:30),
+    urgence de nuit mercredi (20:00–23:00), congé jeudi, Noël vendredi."""
+    job = factories.intervention(author)
+    hours_entry(job, person, WEEK + timedelta(days=1), time(10, 0), time(11, 30))
+    hours_entry(job, person, WEEK + timedelta(days=2), time(20, 0), time(23, 0))
+    add_absence(
+        worker=person,
+        start_date=WEEK + timedelta(days=3),
+        end_date=WEEK + timedelta(days=3),
+        period="journee",
+        reason="conge",
+        actor=author,
+    )
+    return job

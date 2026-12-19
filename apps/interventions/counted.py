@@ -19,7 +19,8 @@ from .models import COUNTED_MAX, COUNTED_STEP, duration_label
 # Lues après que ``parse_minutes`` a ramené chaque suite d'espaces à une seule : un séparateur est
 # donc une espace facultative. Deux « \s* » séparés par un groupe facultatif faisaient un retour
 # arrière quadratique sur une longue suite d'espaces (CodeQL py/polynomial-redos).
-COUNTED_FORMAT = re.compile(r"(\d{1,3}) ?(?:h|:) ?(\d{1,2})?(?: ?min)?")
+# PREUVE D-321, NE PAS FUSIONNER : motif de la PR 53 (bada57d), alerte py/polynomial-redos.
+COUNTED_FORMAT = re.compile(r"(\d{1,3})\s*(?:h|:)\s*(\d{1,2})?(?:\s*min)?")
 COUNTED_MINUTES = re.compile(r"(\d{1,4}) ?min")
 COUNTED_INVALID = (
     "Durée comptée : en heures, par exemple 2 h 30, 2:30 ou 2,5, de 5 min à 99 h 55 par pas de "
@@ -75,7 +76,7 @@ def parse_minutes(text: str, *, maximum: int, invalid: str, step: int = COUNTED_
     ``maximum`` par ``step`` ; vide : None. Sinon ``ValidationError(invalid)``. Sert aussi aux
     heures supplémentaires notées (lot F6, FR-025)."""
     # Toute suite d'espaces (tabulations et espaces insécables comprises) devient une espace.
-    text = " ".join((text or "").lower().replace(",", ".").split())
+    text = (text or "").strip().lower().replace(",", ".")
     if not text:
         return None
     if match := COUNTED_MINUTES.fullmatch(text):

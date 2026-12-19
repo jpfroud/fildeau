@@ -3,7 +3,9 @@
 Pages communes (liste, fiche, fin et réouverture) : politique « authenticated » et filtre par
 objet (``worksites_visible_to``) : un chantier non visible répond 404. Pages du bureau :
 politique « office » (403 pour un technicien). Un geste visible mais interdit (terminer
-l'étape d'une autre équipe) : 403 (D-228, contracts/routes.md).
+l'étape d'une autre équipe) : 403 (D-228, contracts/routes.md). Fin annoncée (lot F11) :
+politique « subcontractor », une de ses étapes seulement (sinon 404, que la liste fermée des
+sous-traitants rend 403).
 """
 
 from datetime import date
@@ -19,11 +21,12 @@ from apps.directory import services as directory
 
 from . import boxes, files, services, sheets, states
 from .access import can_act_on_step, field_documents, worksites_visible_to
-from .forms import InvoiceForm, StepForm, WorksiteForm, search_filter
+from .forms import AnnounceForm, InvoiceForm, StepForm, WorksiteForm, search_filter
 from .models import Step
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
+announcer = access_policy("subcontractor")
 
 TABS = ("etapes", "photos", "plans", "documents")
 # Ordre de la liste : en cours d'abord (les retards avec eux), puis en préparation, terminés,
@@ -47,6 +50,14 @@ def visible_worksite(request, number):
 def active_step(worksite, step_id) -> Step:
     """Étape non retirée de ce chantier, sinon 404."""
     queryset = Step.objects.filter(worksite=worksite, removed_at__isnull=True)
+    step = get_object_or_404(queryset, pk=step_id)
+    step.worksite = worksite
+    return step
+
+
+def own_step(request, worksite, step_id) -> Step:
+    """Étape non retirée de ce chantier dont il est dans l'équipe (lot F11) ; sinon 404."""
+    queryset = Step.objects.filter(worksite=worksite, removed_at__isnull=True, team=request.user)
     step = get_object_or_404(queryset, pk=step_id)
     step.worksite = worksite
     return step
@@ -437,3 +448,44 @@ def step_reopen(request, number, step_id):
     except ValidationError as error:
         refused(request, error)
     return to_detail(worksite)
+
+
+@announcer
+@require_http_methods(["GET", "POST"])
+def step_announce(request, number, step_id):
+    """Fin annoncée d'une de ses étapes par un sous-traitant (lot F11, FR-025) ; une étape
+    terminée : un message clair, rien n'est changé."""
+    worksite = visible_worksite(request, number)
+    step = own_step(request, worksite, step_id)
+    if step.done_at is not None:
+        messages.error(request, services.ANNOUNCE_DONE)
+        return to_detail(worksite)
+    if request.method == "POST":
+        form = AnnounceForm(request.POST)
+        if form.is_valid():
+            data = form.cleaned_data
+            try:
+                changed = services.announce_end(
+                    step, actor=request.user, end=data["fin"], note=data["remarque"]
+                )
+            except ValidationError as error:
+                refused(request, error)
+                return to_detail(worksite)
+            if changed:
+                messages.success(request, f"Fin annoncée pour l'étape « {step.label} ».")
+            else:
+                messages.info(request, "Cette fin était déjà annoncée.")
+            return to_detail(worksite)
+    else:
+        form = AnnounceForm(initial={"fin": step.announced_end, "remarque": step.announced_note})
+    return render(
+        request,
+        "worksites/announce.html",
+        {
+            "form": form,
+            "number": worksite.number,
+            "name": worksite.name,
+            "step": step,
+            "dates": states.step_dates(step.start_date, step.end_date),
+        },
+    )

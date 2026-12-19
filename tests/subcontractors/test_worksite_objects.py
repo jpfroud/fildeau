@@ -46,10 +46,11 @@ class Place:
         )
         self.plan = add_plan(self.site, bureau)
 
-    def reads(self, *, photo=None, document=None) -> dict:
+    def reads(self, *, photo=None, document=None, step=None) -> dict:
         number = self.site.number
         photo = self.photo.pk if photo is None else photo
         document = self.plan.pk if document is None else document
+        step = self.step.pk if step is None else step
         return {
             "detail": reverse("worksites:detail", args=[number]),
             "photo_add": reverse("worksites:photo_add", args=[number]),
@@ -57,6 +58,9 @@ class Place:
             "photo": reverse("worksites:photo", args=[number, photo]),
             "photo_thumb": reverse("worksites:photo_thumb", args=[number, photo]),
             "document_file": reverse("worksites:document_file", args=[number, document]),
+            # Annonce de la fin d'une de ses étapes : sa page à lui seul (politique
+            # « subcontractor » : 403 au technicien et au bureau, T035).
+            "step_announce": reverse("worksites:step_announce", args=[number, step]),
         }
 
     def removals(self, *, photo=None, observation=None) -> dict:
@@ -98,10 +102,10 @@ def test_another_worksite_answers_403_everywhere(subcontractor_client, mine, oth
 
 def test_absent_objects_answer_403(subcontractor_client, mine):
     absent = {
-        **mine.reads(photo=ABSENT, document=ABSENT),
+        **mine.reads(photo=ABSENT, document=ABSENT, step=ABSENT),
         **mine.removals(photo=ABSENT, observation=ABSENT),
     }
-    for name in ("photo", "photo_thumb", "document_file"):
+    for name in ("photo", "photo_thumb", "document_file", "step_announce"):
         assert subcontractor_client.get(absent[name]).status_code == 403, name
     for name in ("photo_remove", "observation_remove"):
         assert subcontractor_client.post(absent[name]).status_code == 403, name
@@ -137,6 +141,10 @@ def test_hidden_or_priced_documents_are_refused_and_never_counted(
 
 def test_others_keep_their_answers(login_client, bureau, technicien_b, mine):
     outsider, office = login_client(technicien_b), login_client(bureau)
-    for name, url in mine.reads().items():
+    reads = mine.reads()
+    announce = reads.pop("step_announce")
+    for name, url in reads.items():
         assert outsider.get(url).status_code == 404, name
         assert office.get(url).status_code == 200, name
+    assert outsider.get(announce).status_code == 403
+    assert office.get(announce).status_code == 403

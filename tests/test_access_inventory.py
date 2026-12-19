@@ -92,10 +92,10 @@ def test_worksite_policy_opens_only_the_worksite_files():
 
 
 def test_subcontractor_policy_opens_only_his_pages():
-    """« subcontractor » (lot F11, D-306) : l'accueil du sous-traitant ; l'annonce de la fin
-    d'une de ses étapes s'y ajoutera avec sa route (T035)."""
+    """« subcontractor » (lot F11, D-306) : l'accueil du sous-traitant et l'annonce de la fin
+    d'une de ses étapes (T035)."""
     own = {name for name, p in ROUTES if p.callback.access_policy == "subcontractor"}
-    assert own == {"subcontractors:home"}
+    assert own == {"subcontractors:home", "worksites:step_announce"}
 
 
 def test_unknown_policy_is_rejected():

@@ -38,6 +38,7 @@ OPEN_TO_SUBCONTRACTORS = frozenset(
         "worksites:photo_remove",
         "worksites:observation_remove",
         "worksites:document_file",
+        "worksites:step_announce",
         # Ses groupes (membre du groupe ; messages depuis son arrivée).
         "chat:groups",
         "chat:conversation",

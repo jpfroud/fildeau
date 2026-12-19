@@ -7,7 +7,7 @@ pour la fiche, « worksite_step » pour une étape. À appeler dans une requête
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -35,6 +35,11 @@ NO_CANCEL_INVOICED = "Un chantier facturé ne s'annule pas."
 COVER_GONE = "Cette photo n'est plus sur le chantier : choisissez-en une autre."
 STEP_GONE = "Cette étape a été retirée."
 NOT_DONE = "Cette étape n'est pas terminée."
+# Fin annoncée par un sous-traitant (lot F11, FR-025, D-309).
+ANNOUNCE_DAYS = 366
+ANNOUNCE_PAST = "La fin annoncée ne peut pas être passée : choisissez aujourd'hui ou plus tard."
+ANNOUNCE_FAR = "La fin annoncée tient dans l'année : 366 jours au plus à partir d'aujourd'hui."
+ANNOUNCE_DONE = "Cette étape est terminée : sa fin ne s'annonce plus."
 
 # Éléments de la fiche suivis au journal, avec leur nom lisible (historique du bureau).
 WORKSITE_FIELDS = {
@@ -396,5 +401,49 @@ def reopen_step(step: Step, *, actor) -> bool:
         object_type="worksite_step",
         object_id=current.pk,
         new_value=current.label,
+    )
+    return True
+
+
+def check_announced_end(end: date, today: date) -> None:
+    """Fin annoncée de aujourd'hui à 366 jours (la règle du formulaire, relue par le service)."""
+    if end < today:
+        raise ValidationError(ANNOUNCE_PAST)
+    if end > today + timedelta(days=ANNOUNCE_DAYS):
+        raise ValidationError(ANNOUNCE_FAR)
+
+
+def announce_end(step: Step, *, actor, end: date, note: str = "") -> bool:
+    """Fin annoncée par un sous-traitant de l'équipe (lot F11, FR-025, D-309) : une étape non
+    retirée et non terminée d'un chantier ni annulé ni facturé ; une nouvelle annonce remplace
+    la précédente. Au journal : l'ancienne date, la nouvelle suivie de la remarque (200
+    caractères, trop pour « field »). Le droit (sous-traitant de l'équipe) est vérifié par la
+    vue. Rend False si la même personne annonce la même date avec la même remarque."""
+    worksite, current = _locked_step(step)
+    _check_steps_open(worksite)
+    if current.removed_at is not None:
+        raise ValidationError(STEP_GONE)
+    if current.done_at is not None:
+        raise ValidationError(ANNOUNCE_DONE)
+    check_announced_end(end, timezone.localdate())
+    if (current.announced_end, current.announced_note, current.announced_by_id) == (
+        end,
+        note,
+        actor.pk,
+    ):
+        return False
+    old = current.announced_end
+    current.announced_end, current.announced_note = end, note
+    current.announced_by, current.announced_at = actor, timezone.now()
+    current.full_clean(exclude=["team"])
+    current.save(update_fields=["announced_end", "announced_note", "announced_by", "announced_at"])
+    record(
+        "worksite.step_announce",
+        actor=actor,
+        object_type="worksite_step",
+        object_id=current.pk,
+        field="announced_end",
+        old_value=old.isoformat() if old else "",
+        new_value=f"{end.isoformat()} {note}".strip(),
     )
     return True

@@ -193,6 +193,11 @@ class StepView:
     # Rangée de gestes (photo, observation…) : le bureau partout, le terrain sur l'étape en
     # cours, le sous-traitant sur chacune de ses étapes non terminées (lot F11, FR-023).
     gestures: bool = False
+    # Fin annoncée par un sous-traitant (lot F11, FR-025), montrée à tous ceux qui voient la
+    # fiche ; « Annoncer la fin » pour le sous-traitant de l'équipe, dans la rangée de gestes.
+    announced: str = ""
+    announced_note: str = ""
+    can_announce: bool = False
 
     @property
     def is_done(self) -> bool:
@@ -294,6 +299,23 @@ FIELD_NAMES = {
 }
 
 
+def announced_text(step: Step) -> str:
+    """« Fin annoncée le JJ.MM.AAAA par Prénom Nom (Entreprise) » (lot F11, FR-025)."""
+    if step.announced_end is None:
+        return ""
+    return f"Fin annoncée le {step.announced_end:%d.%m.%Y} par {author_name(step.announced_by)}"
+
+
+def _announce_history(entry: AuditEntry, label: str) -> str:
+    """Ligne de l'historique d'une annonce : nouvelle date, ancienne, remarque (journal :
+    ``new_value`` = date ISO puis la remarque, ``old_value`` = ancienne date ISO)."""
+    new, _, note = entry.new_value.partition(" ")
+    text = f"Fin annoncée : {label}, le {date.fromisoformat(new):%d.%m.%Y}"
+    if entry.old_value:
+        text += f" (avant : {date.fromisoformat(entry.old_value):%d.%m.%Y})"
+    return f"{text} — {note}" if note else text
+
+
 def _change(entry: AuditEntry) -> str:
     name = FIELD_NAMES.get(entry.field, entry.field)
     old = entry.old_value or "—"
@@ -304,6 +326,9 @@ def _change(entry: AuditEntry) -> str:
 def history_text(entry: AuditEntry, steps: dict) -> str:
     """Phrase lisible d'une entrée du journal d'un chantier (historique du bureau, FR-013)."""
     action = entry.action
+    if action == "worksite.step_announce":
+        step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
+        return _announce_history(entry, step.label if step else "étape")
     if action in STEP_ACTIONS:
         step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
         label = step.label if step else (entry.new_value or entry.old_value)
@@ -406,7 +431,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
     summary = states.summary(row, today)
     all_steps = list(
         Step.objects.filter(worksite=worksite)
-        .select_related("done_by")
+        .select_related("done_by", "announced_by__company")
         .prefetch_related("team")
         .order_by("start_date", "end_date", "pk")
     )
@@ -480,6 +505,9 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 team=team_names(step.team.all()) if office else "",
                 done_by=_when(step.done_at, step.done_by) if office else "",
                 gestures=gestures,
+                announced=announced_text(step),
+                announced_note=step.announced_note if step.announced_end else "",
+                can_announce=gestures and user.is_subcontractor,
             )
         )
     documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))

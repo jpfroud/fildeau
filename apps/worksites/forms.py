@@ -26,7 +26,15 @@ from apps.interventions.forms import (
 from apps.interventions.forms_field import PHOTO_TYPES
 from apps.interventions.planning import name_order
 
-from .models import MAX_LABEL, MAX_NAME, MAX_OBSERVATION, MAX_REFERENCE, DocumentKind
+from . import services
+from .models import (
+    MAX_ANNOUNCE_NOTE,
+    MAX_LABEL,
+    MAX_NAME,
+    MAX_OBSERVATION,
+    MAX_REFERENCE,
+    DocumentKind,
+)
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 ORDER_FIRST = "La fin de l'étape ne peut pas précéder son début."
@@ -250,6 +258,24 @@ class InvoiceForm(forms.Form):
     invoice_reference = forms.CharField(
         label="Référence de la facture (bexio)", required=False, max_length=MAX_REFERENCE
     )
+
+
+class AnnounceForm(forms.Form):
+    """Fin annoncée d'une de ses étapes par un sous-traitant (lot F11, FR-025) : de aujourd'hui
+    à 366 jours, remarque facultative de 200 caractères au plus."""
+
+    fin = forms.DateField(label="Fin prévue de vos travaux", widget=DATE_INPUT)
+    remarque = forms.CharField(
+        label="Remarque (facultative)",
+        required=False,
+        max_length=MAX_ANNOUNCE_NOTE,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    def clean_fin(self):
+        end = self.cleaned_data["fin"]
+        services.check_announced_end(end, timezone.localdate())
+        return end
 
 
 class StepChoiceField(forms.ModelChoiceField):

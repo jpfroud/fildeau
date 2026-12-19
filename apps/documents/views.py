@@ -46,9 +46,14 @@ class _Origin:
         self.back_label = back_label or "Documents"
 
 
+def _digits(value) -> bool:
+    """Des chiffres de 0 à 9 seulement : ``str.isdigit`` admet aussi « ² », qu'``int`` refuse."""
+    return bool(value) and value.isascii() and value.isdigit()
+
+
 def _id(value: str) -> int:
     """Identifiant tapé dans l'adresse ; 0 (introuvable) s'il n'en a pas la forme."""
-    return int(value) if value.isdigit() and len(value) <= 18 else 0
+    return int(value) if _digits(value) and len(value) <= 18 else 0
 
 
 def _origin(request) -> _Origin:
@@ -128,7 +133,7 @@ def add(request):
 
 
 def _page_number(value) -> int:
-    return int(value) if value and value.isdigit() and len(value) <= 6 else 1
+    return int(value) if _digits(value) and len(value) <= 6 else 1
 
 
 @everyone

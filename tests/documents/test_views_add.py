@@ -85,6 +85,8 @@ def test_from_a_worksite_only_its_building(office, bureau):
         {"immeuble": "999999"},
         {"immeuble": "abc"},
         {"immeuble": "9" * 30},
+        {"immeuble": "²"},
+        {"lieu": "³"},
         {"lieu": "999999"},
         {"intervention": "2026-9999"},
         {"chantier": "C-2026-999"},

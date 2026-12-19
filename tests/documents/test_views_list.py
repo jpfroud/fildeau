@@ -69,6 +69,8 @@ def test_unknown_values_are_ignored(office, bureau):
     assert response.status_code == 200
     assert "Toujours là" in response.content.decode()
     assert office.get(URL, {"page": "9" * 40}).status_code == 200
+    # « ² » passe str.isdigit() mais pas int() : jamais une erreur 500 (revue GStack).
+    assert office.get(URL, {"page": "²"}).status_code == 200
 
 
 def test_filters_stay_in_the_tabs_the_search_and_the_pages(office, bureau):

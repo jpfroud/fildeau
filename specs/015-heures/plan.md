@@ -903,10 +903,11 @@ Suppressed findings: none.
 | CEO Review | `/plan-ceo-review` | Scope & strategy | 0 | — | — |
 | Outside Review | codex (not installed) → native Claude subagent fallback, `/plan-eng-review` | Independent 2nd opinion | 1 | unavailable (native fallback: no complete report within five minutes) | — |
 | Eng Review | `/plan-eng-review` | Architecture & tests (required) | 1 | ISSUES OPEN | 17 issues, 0 critical gaps |
+| Code Review | `/gstack-review` (inline) | Pre-landing diff against `main` `52d7761` | 3 | CLEAR | run 1 (`5fd7a89`): 0 issues; run 2 (`e884dc3`): 1 critical (field « Retirer » in a validated week gave a server error), fixed in `a54eeb1` with a regression test; run 3 (`a54eeb1`): 0 issues (0 critical, 0 informational); inline edge-case audits clean; codex not installed |
 | Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | — |
 | DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
 
 - **OUTSIDE COVERAGE:** codex, plan-review phase — not installed (unavailable); native Claude subagent fallback started, then stopped by the five-minute timer without a complete report; no outside findings, no outside coverage claimed.
-- **VERDICT:** no review CLEAR — Eng Review ISSUES OPEN (17 findings mapped to tasks T1–T8, every decision approved by authorized auto-decision) — eng review required
+- **VERDICT:** Code Review CLEAR (run 3, `a54eeb1`) — Eng Review ISSUES OPEN as recorded at plan time (17 findings mapped to tasks T1–T8, every decision approved by authorized auto-decision)
 
 NO UNRESOLVED DECISIONS

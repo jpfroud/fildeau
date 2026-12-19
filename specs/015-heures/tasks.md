@@ -271,12 +271,14 @@
   - planches côte à côte s1-16 (liste des employés, semaine de tous), s1-14 (fiche d'un employé et carte du mois), s1-07 (accueil du technicien) ;
   - planches regardées avant d'en parler ; chemins envoyés ; conteneurs du kit arrêtés.
   - Fait le 19.12.2026 : kit `look_seed_f6.py` (heures en plus, dépannages fictifs finis) après `seed_demo_hours`, `capture_f6.py` ; six planches regardées une à une (`.local/recette-look/planches-f6/`, hors dépôt) : employés et semaine de tous (s1-16), fiche d'un employé et fiche des heures (s1-14), accueil et « Mes heures » (s1-07). Un écart corrigé : la carte « Heures – <mois> » de la fiche d'un employé passe en lignes libellé / valeur comme s1-14 (`.ts-month-rows`), avec son test (`tests/staff/test_views.py`). Relevés hors du lot, sans y toucher (en-tête de `base.html`) : à 1024 × 576, la vague du menu couvre « Paramètres » ; au téléphone du bureau, la loupe de la recherche (F8) chevauche la goutte du logo.
-- [ ] T047 Contrôles complets, résultats dans `docs/plans/current.md` :
+- [x] T047 Contrôles complets, résultats dans `docs/plans/current.md` :
   - `ruff check`, `ruff format --check` ; suite complète et couverture ; E2E ;
   - Bandit (commande de la CI) ; `makemigrations --check` ; contrôle des migrations ; contrôles du socle (`PYTHONUTF8=1`) ;
   - SC-008 mesuré au kit, sur vingt personnes et un chantier d'un an créés par `look_seed.py` (données fictives) ;
   - Gitleaks sur un clone nu avant le premier envoi.
-- [ ] T048 Revue GStack (`/gstack-review`, en ligne) jusqu'à une revue propre ; QA au navigateur sur le kit `.local/recette-look/outils-f6/`
+  - Fait le 19.12.2026 (détail dans `docs/plans/current.md`, « État des tests et CI ») : suite complète à 5589 verts, couverture 95,85 % ; 87 parcours E2E verts dans les polices de la CI, sur `a54eeb1` ; ruff, Bandit, `manage.py check`, `makemigrations --check`, contrôle des migrations (`tests/test_migration_safety.py` et `tests/test_data_intact.py`, dans la suite) et contrôles du socle propres ; SC-008 tenu (au plus 168 ms) ; Gitleaks : aucune fuite sur 320 commits.
+- [x] T048 Revue GStack (`/gstack-review`, en ligne) jusqu'à une revue propre ; QA au navigateur sur le kit `.local/recette-look/outils-f6/`
+  - Fait le 19.12.2026 : trois revues en ligne ; la première propre (`5fd7a89`) ; la deuxième (`e884dc3`) a trouvé un défaut critique, corrigé dans `a54eeb1` avec son test de régression (`tests/timesheets/test_lock.py` : « Retirer » une heure d'une semaine validée, au téléphone, donnait une erreur du serveur au lieu du refus) ; la troisième propre (`a54eeb1`). QA au navigateur sur le kit : un défaut corrigé dans `e884dc3` (« Terminer » refusé garde la page de fin du chronomètre), vérifié dans le navigateur.
 - [ ] T049 Livraison (D-078) de la branche `f6-heures`, PR et run notés dans `docs/plans/current.md` :
   - envoi de la branche, puis PR ; CodeQL et commentaires lus une fois et corrigés ;
   - branche à jour avec `main` (si `0005` est prise, notre migration régénérée en `0006` par `makemigrations` et `LAST_DEPLOYED` relu, revue technique constat 1.4), puis `gh pr merge --auto --merge` ;

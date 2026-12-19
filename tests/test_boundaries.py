@@ -26,7 +26,9 @@ et les rubriques nomment ses routes (TIMESHEET_LINKS). Entretiens périodiques (
 ``maintenance`` s'appuie sur interventions et directory, sous notifications, sans lien avec
 staff, exports, intake, chat, worksites, timesheets ni documents ; aucune app du dessous ne
 l'importe, les notifications ne lisent que son point d'appel (MAINTENANCE_DOORS) et seul
-l'onglet de la rubrique « Demandes » nomme ses routes (MAINTENANCE_LINKS). Rien d'autre.
+l'onglet de la rubrique « Demandes » nomme ses routes (MAINTENANCE_LINKS). Sous-traitants
+(lot F11, spec 018) : ``subcontractors`` est la couche du haut ; elle lit toutes les apps,
+aucune ne l'importe et seuls les liens de SUBCONTRACTOR_LINKS nomment ses routes. Rien d'autre.
 """
 
 import ast
@@ -51,6 +53,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     "accounts": (
         "apps.directory",
@@ -64,6 +67,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     "directory": (
         "apps.interventions",
@@ -76,6 +80,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
@@ -92,6 +97,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
@@ -106,6 +112,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe, sauf les heures
     # (lot F6), qui ne lisent que ses fonctions pures du tableur (EXPORT_DOORS) ; seuls deux
@@ -118,6 +125,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
@@ -130,6 +138,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
     # du planning (sites.py) ; leurs retards partent par les notifications, qui les lisent.
@@ -143,6 +152,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
     # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
@@ -155,6 +165,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
     # les chantiers ; se montre par leurs registres (recherche, fiches, tableau de bord) ;
@@ -167,6 +178,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.maintenance",
         "apps.timesheets",
+        "apps.subcontractors",
     ),
     # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
     # demandes de correction partent par apps/timesheets/notify.py, sans nommer qui écoute.
@@ -177,6 +189,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
     # le service de la V1) ; ses événements partent par apps/maintenance/notify.py, sans nommer
@@ -190,11 +203,15 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.subcontractors",
     ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
     # NOTIFICATION_LINKS nomment ses routes.
-    "notifications": ("apps.exports", "apps.documents"),
+    "notifications": ("apps.exports", "apps.documents", "apps.subcontractors"),
+    # Sous-traitants (lot F11, spec 018) : la couche du haut ; elle lit toutes les apps et
+    # aucune ne l'importe ; seuls les liens de SUBCONTRACTOR_LINKS nomment ses routes.
+    "subcontractors": (),
 }
 
 # Les deux portes des groupes pour les notifications (D-231, revue R7) : l'inscription des
@@ -307,6 +324,15 @@ CHAT_LINKS = {
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
 
 
+# La couche du haut (lot F11) : elle lit toutes les apps et nomme leurs routes (liste fermée du
+# sous-traitant) ; les tests des liens ne portent que sur les apps du dessous.
+TOP = {"subcontractors"}
+
+# Liens des autres apps vers les pages des sous-traitants (lot F11) : aucun pour l'instant ; la
+# route ``home`` mène à son accueil par l'intergiciel de la liste fermée (apps/subcontractors).
+SUBCONTRACTOR_LINKS: dict = {}
+
+
 def _imports(path: Path):
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     for node in ast.walk(tree):
@@ -341,7 +367,7 @@ def test_directory_does_not_even_name_intervention_routes():
 
 def test_only_the_export_buttons_name_the_export_routes():
     """Aucune app n'importe ``exports`` ; seuls deux gabarits d'interventions nomment ses routes."""
-    assert _named(sorted(set(FORBIDDEN) - {"exports"}), r"exports:\w+") == EXPORT_BUTTONS
+    assert _named(sorted(set(FORBIDDEN) - TOP - {"exports"}), r"exports:\w+") == EXPORT_BUTTONS
 
 
 def _named(apps, pattern) -> dict:
@@ -363,33 +389,39 @@ def test_lower_apps_name_only_these_staff_routes():
 
 def test_other_apps_name_only_these_notification_routes():
     """Aucune app n'importe ``notifications`` ; seuls ces liens nomment ses routes."""
-    others = sorted(set(FORBIDDEN) - {"notifications"})
+    others = sorted(set(FORBIDDEN) - TOP - {"notifications"})
     assert _named(others, r"notifications:\w+") == NOTIFICATION_LINKS
 
 
 def test_other_apps_name_only_these_worksite_routes():
     """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications et
     documents, au-dessus des chantiers)."""
-    others = sorted(set(FORBIDDEN) - {"worksites", "notifications", "documents"})
+    others = sorted(set(FORBIDDEN) - TOP - {"worksites", "notifications", "documents"})
     assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
 
 
 def test_other_apps_name_only_these_document_routes():
     """Aucune app n'importe ``documents`` ; seuls le menu et les rubriques nomment ses routes."""
-    others = sorted(set(FORBIDDEN) - {"documents"})
+    others = sorted(set(FORBIDDEN) - TOP - {"documents"})
     assert _named(others, r"documents:\w+") == DOCUMENT_LINKS
 
 
 def test_lower_apps_name_only_these_chat_routes():
     """Aucune app du dessous n'importe ``chat`` ; seuls ces liens nomment ses routes."""
-    lower = sorted(set(FORBIDDEN) - {"chat", "notifications"})
+    lower = sorted(set(FORBIDDEN) - TOP - {"chat", "notifications"})
     assert _named(lower, r"chat:\w+") == CHAT_LINKS
 
 
 def test_other_apps_name_only_these_maintenance_routes():
     """Aucune app du dessous n'importe ``maintenance`` ; seul l'onglet nomme ses routes."""
-    others = sorted(set(FORBIDDEN) - {"maintenance", "notifications"})
+    others = sorted(set(FORBIDDEN) - TOP - {"maintenance", "notifications"})
     assert _named(others, r"maintenance:\w+") == MAINTENANCE_LINKS
+
+
+def test_other_apps_name_only_these_subcontractor_routes():
+    """Aucune app n'importe ``subcontractors`` ; seuls ces liens nomment ses routes."""
+    others = sorted(set(FORBIDDEN) - TOP)
+    assert _named(others, r"subcontractors:\w+") == SUBCONTRACTOR_LINKS
 
 
 def _modules(path: Path, package: str):
@@ -451,7 +483,7 @@ def test_only_the_urgent_dispatches_plan_without_the_office_checks():
 
 def test_other_apps_name_only_these_timesheet_routes():
     """Seuls ces liens nomment les routes des heures (hors notifications, dernière couche)."""
-    others = sorted(set(FORBIDDEN) - {"timesheets", "notifications"})
+    others = sorted(set(FORBIDDEN) - TOP - {"timesheets", "notifications"})
     assert _named(others, r"timesheets:\w+") == TIMESHEET_LINKS
 
 
@@ -472,5 +504,5 @@ def test_timesheets_read_the_exports_only_through_the_spreadsheet():
         for name in _modules(path, "apps.exports")
     }
     assert {name for _, name in found} <= set(EXPORT_DOORS), found
-    others = sorted(set(FORBIDDEN) - {"exports", "timesheets"})
+    others = sorted(set(FORBIDDEN) - TOP - {"exports", "timesheets"})
     assert all("apps.exports" in FORBIDDEN[app] for app in others)

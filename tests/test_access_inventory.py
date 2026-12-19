@@ -90,6 +90,13 @@ def test_mixed_policy_only_opens_files():
     }
 
 
+def test_subcontractor_policy_opens_only_his_pages():
+    """« subcontractor » (lot F11, D-306) : l'accueil du sous-traitant ; l'annonce de la fin
+    d'une de ses étapes s'y ajoutera avec sa route (T035)."""
+    own = {name for name, p in ROUTES if p.callback.access_policy == "subcontractor"}
+    assert own == {"subcontractors:home"}
+
+
 def test_unknown_policy_is_rejected():
     with pytest.raises(ValueError, match="inconnue"):
         access_policy("tout-le-monde")

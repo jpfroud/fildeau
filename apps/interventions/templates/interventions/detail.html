@@ -14,6 +14,8 @@
     <a class="button secondary" href="{% url 'interventions:journal' intervention.number %}">Journal</a>
     <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
   </div>
+  {# Encadrés inscrits par les apps du dessus (spec 004 : urgence), sans nommer leurs routes ici. #}
+  {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
 
   {% if other_occupant %}
     <div class="notice" role="note">

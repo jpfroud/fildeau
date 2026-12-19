@@ -1,0 +1,392 @@
+"""Notifications, appareils, envois d'urgence et délai d'alerte (spec 004, data-model.md).
+
+La table ``KINDS`` donne, pour chaque type, le texte de la cloche, le texte envoyé à l'appareil
+(le type et le numéro seulement, FR-006) et la page à ouvrir : une seule table pour les deux
+textes (revue technique). Le texte de l'appareil n'est jamais gardé : il se recalcule.
+"""
+
+from dataclasses import dataclass
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+from django.utils import timezone
+
+MAX_TEXT = 200
+MAX_MESSAGE = 200
+# Effacement des notifications (FR-008) ; les envois d'urgence restent avec l'intervention.
+RETENTION_DAYS = 90
+# Appareils d'un compte : au-delà, le plus ancien est retiré (D-218).
+MAX_DEVICES = 10
+# Délai d'alerte au bureau, en minutes (FR-021, D-219).
+DEFAULT_ALERT_DELAY = 10
+MIN_ALERT_DELAY = 5
+MAX_ALERT_DELAY = 60
+# Durée estimée d'une urgence, en minutes (FR-015, D-217).
+DURATIONS = (30, 60, 90, 120, 180, 240, 360, 480)
+DEFAULT_DURATION = 60
+
+
+class Kind(models.TextChoices):
+    ASSIGNED = "assigned", "Affectation"
+    REMOVED = "removed", "Retrait"
+    MOVED = "moved", "Intervention déplacée"
+    CANCELLED = "cancelled", "Intervention annulée"
+    REOPENED = "reopened", "Intervention rouverte"
+    URGENT = "urgent", "Urgence"
+    URGENT_OFFER = "urgent_offer", "Urgence à prendre"
+    URGENT_ACK = "urgent_ack", "Urgence prise en compte"
+    URGENT_TAKEN = "urgent_taken", "Urgence prise"
+    URGENT_DECLINED = "urgent_declined", "Urgence refusée"
+    URGENT_UNANSWERED = "urgent_unanswered", "Urgence sans réponse"
+    LEAVE_REQUEST = "leave_request", "Demande de congé"
+    LEAVE_CANCELLED = "leave_cancelled", "Congé annulé"
+    LEAVE_DECISION = "leave_decision", "Congé"
+
+
+# Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
+TO_INTERVENTION = "intervention"  # fiche du bureau, sinon celle du technicien
+TO_URGENT = "urgent"  # fiche de l'urgence, pour qui l'a reçue
+TO_OFFICE = "office"  # fiche du bureau seulement
+TO_LEAVE_REVIEW = "leave_review"  # congés à décider (Direction)
+TO_MY_LEAVE = "my_leave"
+
+
+@dataclass(frozen=True)
+class KindInfo:
+    """``bell`` : texte de la cloche (``{number}``, ``{facts}``) ; ``device`` : texte de
+    l'appareil, le type et le numéro seulement ; ``urgent`` : envoi prioritaire et court."""
+
+    bell: str
+    device: str
+    target: str
+    urgent: bool = False
+
+
+KINDS = {
+    Kind.ASSIGNED: KindInfo(
+        "Affectation n° {number}{facts}", "Affectation n° {number}", TO_INTERVENTION
+    ),
+    Kind.REMOVED: KindInfo(
+        "Retiré de l'intervention n° {number}", "Retrait n° {number}", TO_INTERVENTION
+    ),
+    Kind.MOVED: KindInfo(
+        "Intervention n° {number} déplacée{facts}",
+        "Intervention déplacée n° {number}",
+        TO_INTERVENTION,
+    ),
+    Kind.CANCELLED: KindInfo(
+        "Intervention n° {number} annulée", "Intervention annulée n° {number}", TO_INTERVENTION
+    ),
+    Kind.REOPENED: KindInfo(
+        "Intervention n° {number} rouverte{facts}",
+        "Intervention rouverte n° {number}",
+        TO_INTERVENTION,
+    ),
+    Kind.URGENT: KindInfo("Urgence n° {number}{facts}", "Urgence n° {number}", TO_URGENT, True),
+    Kind.URGENT_OFFER: KindInfo(
+        "Urgence à prendre n° {number}{facts}", "Urgence à prendre n° {number}", TO_URGENT, True
+    ),
+    Kind.URGENT_ACK: KindInfo(
+        "Urgence n° {number} prise en compte{facts}",
+        "Urgence prise en compte n° {number}",
+        TO_OFFICE,
+        True,
+    ),
+    Kind.URGENT_TAKEN: KindInfo(
+        "Urgence n° {number} prise{facts}", "Urgence prise n° {number}", TO_OFFICE, True
+    ),
+    Kind.URGENT_DECLINED: KindInfo(
+        "Urgence n° {number} refusée{facts}", "Urgence refusée n° {number}", TO_OFFICE, True
+    ),
+    Kind.URGENT_UNANSWERED: KindInfo(
+        "Urgence n° {number} sans réponse", "Urgence sans réponse n° {number}", TO_OFFICE, True
+    ),
+    Kind.LEAVE_REQUEST: KindInfo(
+        "Nouvelle demande de congé{facts}", "Nouvelle demande de congé", TO_LEAVE_REVIEW
+    ),
+    Kind.LEAVE_CANCELLED: KindInfo("Congé annulé{facts}", "Congé annulé", TO_LEAVE_REVIEW),
+    Kind.LEAVE_DECISION: KindInfo("Congé{facts}", "Réponse à votre demande de congé", TO_MY_LEAVE),
+}
+# Changements du planning pour un même intervenant : le plus fort l'emporte (FR-011).
+PLANNING_ORDER = (Kind.REMOVED, Kind.CANCELLED, Kind.ASSIGNED, Kind.REOPENED, Kind.MOVED)
+
+
+class Notification(models.Model):
+    """Un message de Fildeau à une personne (FR-001) ; effacé 90 jours après (FR-008).
+
+    Le texte ne contient ni prix, ni facturation, ni motif d'annulation ou d'« À poursuivre »
+    (FR-027), ni adresse ou objet : ceux-ci se lisent à l'affichage, selon les droits du moment.
+    """
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="destinataire",
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    kind = models.CharField("type", max_length=24, choices=Kind.choices)
+    intervention = models.ForeignKey(
+        "interventions.Intervention",
+        verbose_name="intervention",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    dispatch = models.ForeignKey(
+        "UrgentDispatch",
+        verbose_name="envoi d'urgence",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    leave = models.ForeignKey(
+        "staff.LeaveRequest",
+        verbose_name="congé",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    text = models.CharField("texte", max_length=MAX_TEXT)
+    created_at = models.DateTimeField("créée le", default=timezone.now)
+    read_at = models.DateTimeField("lue le", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "notification"
+        verbose_name_plural = "notifications"
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(
+                fields=["recipient", "-created_at"], name="notifications_recipient_recent"
+            ),
+            models.Index(
+                fields=["recipient"],
+                condition=Q(read_at__isnull=True),
+                name="notifications_unread",
+            ),
+            models.Index(fields=["created_at"], name="notifications_created"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=Kind.values), name="notifications_notification_kind_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"notification {self.pk}"
+
+    @property
+    def info(self) -> KindInfo:
+        return KINDS[self.kind]
+
+    @property
+    def is_read(self) -> bool:
+        return self.read_at is not None
+
+
+class Device(models.Model):
+    """Un appareil (navigateur) qui reçoit les notifications d'un compte (FR-004, D-218).
+
+    Un abonnement appartient à un seul compte : activé par un autre compte sur le même
+    navigateur, il passe à ce compte. Retiré sur une réponse 404 ou 410 du service et quand le
+    compte est désactivé (FR-007).
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="compte",
+        on_delete=models.CASCADE,
+        related_name="push_devices",
+    )
+    endpoint = models.CharField("adresse du service", max_length=1000, unique=True)
+    p256dh = models.CharField("clé de l'abonnement", max_length=100)
+    auth = models.CharField("valeur d'authentification", max_length=40)
+    name = models.CharField("nom", max_length=60)
+    activated_at = models.DateTimeField("activé le", default=timezone.now)
+    last_success_at = models.DateTimeField("dernier envoi réussi", null=True, blank=True)
+    last_failure_at = models.DateTimeField("dernier envoi en échec", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "appareil"
+        verbose_name_plural = "appareils"
+        ordering = ["-activated_at", "-pk"]
+
+    def __str__(self) -> str:
+        return f"appareil {self.pk}"
+
+    @property
+    def failing(self) -> bool:
+        """Le dernier envoi n'est pas arrivé (montré dans « Mes appareils »)."""
+        if self.last_failure_at is None:
+            return False
+        return self.last_success_at is None or self.last_failure_at > self.last_success_at
+
+
+class Mode(models.TextChoices):
+    DESIGNATED = "designated", "Intervenant désigné"
+    TEAM = "team", "Proposée à l'équipe"
+
+
+class State(models.TextChoices):
+    SENT = "sent", "Envoyée"
+    PROPOSED = "proposed", "Proposée à l'équipe"
+    ACKNOWLEDGED = "acknowledged", "Prise en compte"
+    DECLINED = "declined", "Refusée"
+    TAKEN = "taken", "Prise"
+    WITHDRAWN = "withdrawn", "Retirée"
+    REPLACED = "replaced", "Remplacée"
+    CLOSED = "closed", "Fermée"
+
+
+# Ouverts : au tableau de bord, au planning, sur la fiche ; en attente : alerte et renvoi.
+OPEN_STATES = (State.SENT, State.PROPOSED, State.ACKNOWLEDGED, State.DECLINED, State.TAKEN)
+WAITING_STATES = (State.SENT, State.PROPOSED)
+
+
+class UrgentDispatch(models.Model):
+    """Un envoi d'urgence (FR-014 à FR-022) : gardé avec l'intervention, jamais effacé (B-77).
+
+    Seul ``urgent`` écrit ces lignes (revue technique, R1). « Sans réponse » n'est pas un état
+    enregistré : un envoi en attente dont ``alert_due_at`` est passé.
+    """
+
+    intervention = models.ForeignKey(
+        "interventions.Intervention",
+        verbose_name="intervention",
+        on_delete=models.PROTECT,
+        related_name="urgent_dispatches",
+    )
+    mode = models.CharField("mode", max_length=10, choices=Mode.choices)
+    state = models.CharField("état", max_length=12, choices=State.choices)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="envoyée par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    sent_at = models.DateTimeField("envoyée le", default=timezone.now)
+    worker = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="intervenant",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        help_text="Désigné ; pour une proposition, celui qui l'a prise.",
+    )
+    starts_at = models.DateTimeField("début", null=True, blank=True)
+    duration_minutes = models.PositiveSmallIntegerField("durée estimée", default=DEFAULT_DURATION)
+    message = models.CharField("message", max_length=MAX_MESSAGE, blank=True, default="")
+    recipients = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, verbose_name="destinataires", related_name="+"
+    )
+    alert_delay = models.PositiveSmallIntegerField("délai d'alerte (minutes)")
+    alert_due_at = models.DateTimeField("alerte prévue à")
+    alerted_at = models.DateTimeField("alerte envoyée le", null=True, blank=True)
+    resent_at = models.DateTimeField("renvoyée le", null=True, blank=True)
+    answered_at = models.DateTimeField("réponse le", null=True, blank=True)
+    answer_reason = models.CharField(
+        "raison", max_length=MAX_MESSAGE, blank=True, default="", help_text="« Je ne peux pas »."
+    )
+    closed_at = models.DateTimeField("fermée le", null=True, blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="fermée par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "envoi d'urgence"
+        verbose_name_plural = "envois d'urgence"
+        ordering = ["-sent_at", "-pk"]
+        indexes = [
+            models.Index(
+                fields=["state", "alert_due_at"],
+                condition=Q(alerted_at__isnull=True),
+                name="notifications_dispatch_due",
+            ),
+        ]
+        constraints = [
+            # Une seule urgence ouverte par intervention : deux envois en même temps, un passe.
+            models.UniqueConstraint(
+                fields=["intervention"],
+                condition=Q(state__in=OPEN_STATES),
+                name="notifications_dispatch_one_open",
+            ),
+            models.CheckConstraint(
+                condition=Q(mode__in=Mode.values), name="notifications_dispatch_mode_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(state__in=State.values), name="notifications_dispatch_state_valid"
+            ),
+            models.CheckConstraint(
+                condition=~Q(mode=Mode.DESIGNATED) | Q(worker__isnull=False),
+                name="notifications_dispatch_designated_worker",
+            ),
+            models.CheckConstraint(
+                condition=Q(alert_delay__gte=MIN_ALERT_DELAY, alert_delay__lte=MAX_ALERT_DELAY),
+                name="notifications_dispatch_alert_delay_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(duration_minutes__gte=30, duration_minutes__lte=480),
+                name="notifications_dispatch_duration_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"envoi d'urgence {self.pk}"
+
+    @property
+    def is_open(self) -> bool:
+        return self.state in OPEN_STATES
+
+    @property
+    def is_waiting(self) -> bool:
+        return self.state in WAITING_STATES
+
+    def is_late(self, now=None) -> bool:
+        """En attente au-delà du délai : « Sans réponse », calculé à l'affichage (FR-021)."""
+        return self.is_waiting and (now or timezone.now()) >= self.alert_due_at
+
+
+class NotificationSettings(models.Model):
+    """Réglage du délai d'alerte (FR-021, D-219) : une seule ligne, créée à la première lecture."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    alert_delay = models.PositiveSmallIntegerField(
+        "délai d'alerte (minutes)", default=DEFAULT_ALERT_DELAY
+    )
+    updated_at = models.DateTimeField("modifié le", null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="modifié par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "réglage des notifications"
+        verbose_name_plural = "réglages des notifications"
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1), name="notifications_settings_single_row"),
+            models.CheckConstraint(
+                condition=Q(alert_delay__gte=MIN_ALERT_DELAY, alert_delay__lte=MAX_ALERT_DELAY),
+                name="notifications_settings_alert_delay_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "réglage des notifications"
+
+    @classmethod
+    def load(cls) -> NotificationSettings:
+        found, _ = cls.objects.get_or_create(pk=1)
+        return found

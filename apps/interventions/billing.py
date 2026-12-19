@@ -21,8 +21,9 @@ from django.db import transaction
 
 from apps.core.audit import record
 
-from . import fieldwork
+from . import extensions, fieldwork
 from .access import check_office
+from .appointments import Appointment
 from .models import Intervention, Status
 from .services import StaleVersionError
 
@@ -252,5 +253,15 @@ def apply(intervention, action, *, actor, version, reference="", reason="") -> O
         _journal(current, actor, "intervention.update", "closing_reason", before[2], new_reason)
     if transition.action in (COMPLETE, CANCEL):
         fieldwork._clear_starts(current)
+    if before[0] != current.status:
+        # Notifications et urgences (spec 004, D-214) : annulée, rouverte, terminée.
+        workers = frozenset(current.assignments.values_list("worker_id", flat=True))
+        appointment = Appointment.of(current)
+        extensions.planning_changed(
+            current,
+            extensions.PlanningSnapshot(before[0], appointment, workers),
+            extensions.PlanningSnapshot(current.status, appointment, workers),
+            actor,
+        )
     duplicates = duplicates_of(new_reference, current) if new_reference else ()
     return Outcome(duplicates=duplicates)

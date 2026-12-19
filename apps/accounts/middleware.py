@@ -2,12 +2,14 @@ from datetime import UTC, datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.sessions.middleware import SessionMiddleware as DjangoSessionMiddleware
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
 from django_htmx.http import HttpResponseClientRedirect
 
-from . import two_factor
+from . import sessions, two_factor
 
 LOGIN_AT_KEY = "fildeau_login_at"
 MAX_SESSION_AGE = timedelta(days=30)
@@ -25,6 +27,28 @@ def _login_time(request) -> datetime | None:
         return datetime.fromtimestamp(float(value), tz=UTC)
     except TypeError, ValueError, OverflowError:
         return None
+
+
+class SessionMiddleware(DjangoSessionMiddleware):
+    """Intergiciel de session de Django, sauf pour une requête passive (``sessions``, R17).
+
+    Une requête passive dont la session n'a pas changé n'est ni enregistrée ni renvoyée dans
+    le cookie : l'expiration reste celle de la dernière vraie page. Une session vidée (limite
+    de 30 jours, révocation, déconnexion) ou modifiée suit la règle de Django.
+    """
+
+    def process_response(self, request, response):
+        session = getattr(request, "session", None)
+        if session is not None and sessions.is_passive(request):
+            try:
+                unchanged = not session.modified and not session.is_empty()
+            except AttributeError:
+                unchanged = False
+            if unchanged:
+                if session.accessed:
+                    patch_vary_headers(response, ("Cookie",))
+                return response
+        return super().process_response(request, response)
 
 
 class SessionPolicyMiddleware:
@@ -92,8 +116,11 @@ class TwoFactorPolicyMiddleware:
         if user is None or not user.is_authenticated:
             return None
         htmx = bool(getattr(request, "htmx", False))
+        # Ni dans une réponse partielle, ni pour une vue passive (pastille, R17) : le rappel
+        # écrirait dans la session, qui serait prolongée ; la page suivante le fait.
+        quiet = htmx or sessions.is_passive_view(view_func)
         decision, deadline = two_factor.session_policy(
-            request, can_remind=request.method == "GET" and not htmx
+            request, can_remind=request.method == "GET" and not quiet
         )
         if decision == "remind":
             messages.warning(request, two_factor.reminder_text(deadline))

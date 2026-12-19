@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Urgence {{ intervention.number }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Fiche réduite de l'urgence (spec 004, FR-026) : numéro, objet, adresse, description, début, durée, message ; jamais de prix, de facturation, de contacts, de pièces jointes ni d'historique. Style des écrans du téléphone (C2). #}
+  <div class="page-head field-head">
+    <a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>
+    <h1 class="urg-title">Urgence</h1>
+    <span class="head-number">{{ intervention.number }}</span>
+  </div>
+  {% if closed_text %}
+    <section class="card urg-card urg-card--closed" aria-label="Urgence {{ intervention.number }}">
+      <p class="urg-closed" role="status">{{ closed_text }}</p>
+      <p class="hint">Rien d'autre n'est à faire pour cette urgence.</p>
+    </section>
+  {% else %}
+    <section class="card urg-card" aria-labelledby="urg-objet">
+      <p class="urg-kind"><span class="badge urgent">Urgent</span>{% if dispatch.mode == "team" %} Proposée à l'équipe{% endif %}</p>
+      <h2 id="urg-objet" class="urg-subject">{{ intervention.title|default:intervention.location.place }}</h2>
+      <p class="urg-place">{{ intervention.location.building.street_line }}<br><span class="hint">{{ intervention.location.place }}</span></p>
+      <dl class="urg-facts">
+        <div><dt>Début</dt><dd>{% if dispatch.starts_at %}aujourd'hui à {{ dispatch.starts_at|time:"H:i" }}{% else %}dès que vous la prenez{% endif %}</dd></div>
+        <div><dt>Durée estimée</dt><dd>{{ duration }}</dd></div>
+        <div><dt>Envoyée par</dt><dd>{{ dispatch.sent_by.display_name }} à {{ dispatch.sent_at|time:"H:i" }}</dd></div>
+      </dl>
+      {% if dispatch.message %}<p class="urg-message"><span class="visually-hidden">Message du bureau : </span>{{ dispatch.message }}</p>{% endif %}
+      {% if intervention.description %}<p class="urg-description">{{ intervention.description|linebreaksbr }}</p>{% endif %}
+    </section>
+
+    {% if dispatch.mode == "team" and dispatch.state == "proposed" %}
+      <form method="post" action="{% url 'notifications:take' dispatch.pk %}" class="urg-actions">
+        {% csrf_token %}
+        <button type="submit" class="button urg-take">Je la prends</button>
+      </form>
+      <p class="hint">La première personne qui la prend l'a : elle est planifiée pour elle aujourd'hui, dès maintenant.</p>
+    {% elif mine and dispatch.state == "sent" %}
+      <form method="post" action="{% url 'notifications:answer' dispatch.pk %}" class="urg-actions">
+        {% csrf_token %}
+        <button type="submit" name="answer" value="ok" class="button urg-ok">J'ai pris connaissance</button>
+      </form>
+      <form method="post" action="{% url 'notifications:answer' dispatch.pk %}" class="urg-actions urg-decline">
+        {% csrf_token %}
+        <input type="hidden" name="answer" value="non">
+        <label for="urg-raison">Je ne peux pas : pourquoi (facultatif)</label>
+        <input type="text" id="urg-raison" name="reason" maxlength="200">
+        <button type="submit" class="button secondary urg-no">Je ne peux pas</button>
+      </form>
+    {% elif mine %}
+      <p class="urg-answered" role="status">{% if dispatch.state == "acknowledged" %}Vous avez pris connaissance de l'urgence{% elif dispatch.state == "declined" %}Vous avez répondu que vous ne pouvez pas{% else %}Elle est à vous{% endif %}{% if dispatch.answered_at %} à {{ dispatch.answered_at|time:"H:i" }}{% endif %}.</p>
+    {% endif %}
+    {% if mine %}
+      <p><a class="button secondary" href="{% url 'field:detail' intervention.number %}">Ouvrir la fiche de l'intervention</a></p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

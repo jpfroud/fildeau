@@ -96,6 +96,18 @@ def test_old_secret_keys_reach_the_app_and_are_optional(compose):
     )
 
 
+def test_push_keys_reach_every_app_container_only_through_their_file(compose):
+    """D-211, R16 : chaque conteneur de l'application (mise en ligne, passe de la minute,
+    relève des bons, fildeau compose) lit les clés des notifications dans config/push.env,
+    facultatif ; elles ne sont jamais dans environment (qui l'emporterait) ni ailleurs."""
+    for name in ("app", "app-next"):
+        service = compose["services"][name]
+        assert service["env_file"] == [{"path": "/srv/fildeau/config/push.env", "required": False}]
+        assert not any(key.startswith("FILDEAU_PUSH") for key in service["environment"])
+    for name in ("caddy", "db"):
+        assert "env_file" not in compose["services"][name]
+
+
 def test_app_is_limited_and_has_no_extra_privilege(compose):
     """Revue de sécurité de L6, B4 (D-067) : mémoire et processus bornés, aucun droit ajouté,
     code en lecture seule ; seuls /tmp et les pièces jointes s'écrivent. /tmp est sur le disque,

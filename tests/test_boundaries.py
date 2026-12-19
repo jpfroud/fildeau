@@ -2,10 +2,12 @@
 
 core ← accounts ← directory ← interventions ← staff ← exports : une app n'importe jamais une
 app qui dépend d'elle ; intake (bons reçus) s'appuie sur interventions, à côté de staff et
-d'exports, sans lien avec eux. Exceptions, par le nom des routes seulement : les boutons
-d'export de la vue de suivi et de la fiche d'une intervention nomment les trois routes
-d'``exports`` (L5) ; le menu, les rubriques, les pages d'un compte, le profil et l'avis du
-planning mènent aux pages des employés (lot F4, STAFF_LINKS). Rien d'autre.
+d'exports, sans lien avec eux ; notifications (spec 004) est la dernière couche : elle lit le
+planning et les congés, et aucune app ne l'importe. Exceptions, par le nom des routes
+seulement : les boutons d'export de la vue de suivi et de la fiche d'une intervention nomment
+les trois routes d'``exports`` (L5) ; le menu, les rubriques, les pages d'un compte, le profil
+et l'avis du planning mènent aux pages des employés (lot F4, STAFF_LINKS) ; la cloche du menu,
+le profil et les rubriques mènent aux notifications (NOTIFICATION_LINKS). Rien d'autre.
 """
 
 import ast
@@ -24,6 +26,7 @@ FORBIDDEN = {
         "apps.staff",
         "apps.exports",
         "apps.intake",
+        "apps.notifications",
     ),
     "accounts": (
         "apps.directory",
@@ -31,18 +34,31 @@ FORBIDDEN = {
         "apps.staff",
         "apps.exports",
         "apps.intake",
+        "apps.notifications",
     ),
-    "directory": ("apps.interventions", "apps.staff", "apps.exports", "apps.intake"),
-    "interventions": ("apps.staff", "apps.exports", "apps.intake"),
+    "directory": (
+        "apps.interventions",
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.notifications",
+    ),
+    # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
+    # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
+    "interventions": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications"),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
-    "staff": ("apps.exports", "apps.intake"),
+    # Ses décisions de congé partent par apps/staff/notify.py (D-188), sans nommer qui écoute.
+    "staff": ("apps.exports", "apps.intake", "apps.notifications"),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
-    "exports": ("apps.intake",),
+    "exports": ("apps.intake", "apps.notifications"),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
-    "intake": ("apps.exports", "apps.staff"),
+    "intake": ("apps.exports", "apps.staff", "apps.notifications"),
+    # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
+    # planning et des congés ; seuls les liens de NOTIFICATION_LINKS nomment ses routes.
+    "notifications": ("apps.exports", "apps.intake"),
 }
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
@@ -74,6 +90,20 @@ STAFF_LINKS = {
     ],
     "core/templates/base.html": ["staff:list"],
     "interventions/templates/interventions/planning/_holidays_notice.html": ["staff:holidays"],
+}
+
+# Liens des autres apps vers les notifications (spec 004) : la cloche du menu, le lien du
+# profil, l'onglet des Paramètres et la rubrique de chaque page. Les pages du planning reçoivent
+# leurs encadrés d'urgence par apps/interventions/extensions.py, sans nommer ces routes.
+NOTIFICATION_LINKS = {
+    "accounts/templates/accounts/profile.html": ["notifications:devices"],
+    "core/sections.py": [
+        "notifications:card",
+        "notifications:devices",
+        "notifications:dispatch",
+        "notifications:settings",
+    ],
+    "core/templates/base.html": ["notifications:bell", "notifications:list"],
 }
 
 
@@ -129,3 +159,20 @@ def _named(apps, pattern) -> dict:
 def test_lower_apps_name_only_these_staff_routes():
     """Le planning, les comptes et le socle ne connaissent les employés que par ces liens."""
     assert _named(LOWER_APPS, r"staff:\w+") == STAFF_LINKS
+
+
+def test_other_apps_name_only_these_notification_routes():
+    """Aucune app n'importe ``notifications`` ; seuls ces liens nomment ses routes."""
+    others = sorted(set(FORBIDDEN) - {"notifications"})
+    assert _named(others, r"notifications:\w+") == NOTIFICATION_LINKS
+
+
+def test_only_the_urgent_dispatches_plan_without_the_office_checks():
+    """``plan_urgent`` saute le contrôle du bureau et de la version (revue technique, R2) :
+    seuls son module et les envois d'urgence le nomment."""
+    callers = sorted(
+        path.relative_to(APPS).as_posix()
+        for path in APPS.rglob("*.py")
+        if "plan_urgent(" in path.read_text(encoding="utf-8")
+    )
+    assert callers == ["interventions/services.py", "notifications/urgent.py"]

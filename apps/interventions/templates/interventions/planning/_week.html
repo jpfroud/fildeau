@@ -1,3 +1,4 @@
+{% load intervention_ui %}
 {# Planning du bureau (FR-032, D-034) au style de la maquette M4 (D-130, D-137) : une ligne par intervenant, une barre par intervention, en demi-journées : elle commence à son créneau, couvre tout son rendez-vous et s'allonge pour écrire « Dépannage – rue » en entier. Jours en colonnes : ceux où l'entreprise est ouverte, et tout jour avec un rendez-vous. Toute la barre est le lien ; le numéro, les jours et le créneau sont dans son infobulle et lus par les lecteurs d'écran. #}
 <div class="week-head">
   <nav class="week-nav" aria-label="Semaines">
@@ -33,9 +34,9 @@
               {% if row.bars %}
                 <ul class="bars">
                   {% for bar in row.bars %}
-                    {% with intervention=bar.entry.intervention %}
+                    {% with intervention=bar.entry.intervention state=urgent_states|urgent_of:bar.entry.intervention %}
                       <li class="bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}{% if intervention.is_urgent %} bar--urgent{% endif %}">
-                        <a class="bar-link {% if intervention.is_urgent %}i-alert{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="{{ bar.label }} · {{ intervention.number }} · {{ intervention.title }} · {{ bar.entry.days }}, {{ bar.entry.when }}"><span class="bar-place"><span class="bar-kind">{{ bar.kind }} – </span>{{ bar.place }}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{% if intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong> · {% endif %}<span class="bar-num">{{ intervention.number }}</span> · {{ bar.entry.days }}, {{ bar.entry.when }}</span></a>
+                        <a class="bar-link {% if intervention.is_urgent %}i-alert{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="{{ bar.label }} · {{ intervention.number }} · {{ intervention.title }} · {{ bar.entry.days }}, {{ bar.entry.when }}{% if state %} · {{ state.text }}{% endif %}"><span class="bar-place"><span class="bar-kind">{{ bar.kind }} – </span>{{ bar.place }}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{% if state %}<strong class="bar-urgent">{{ state.short }}</strong><span class="visually-hidden"> ({{ state.text }})</span> · {% elif intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong> · {% endif %}<span class="bar-num">{{ intervention.number }}</span> · {{ bar.entry.days }}, {{ bar.entry.when }}</span></a>
                       </li>
                     {% endwith %}
                   {% endfor %}

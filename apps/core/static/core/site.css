@@ -2511,7 +2511,10 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 .visit-num { flex: none; margin-left: auto; color: #d7e9ff; font-weight: 400; }
 .appointments .people { margin: 0; }
 @media (min-width: 64rem) {
-  .appointments > li { grid-template-columns: 7.5rem minmax(0, 27rem) auto minmax(0, 1fr); padding: 0.55rem 1rem; }
+  /* Les intervenants gardent au moins 8rem : la barre se resserre avant eux (état d'une
+     urgence en plus, spec 004). */
+  .appointments > li { grid-template-columns: 7.5rem minmax(0, 27rem) auto minmax(8rem, 1fr); padding: 0.55rem 1rem; }
+  .appointments .people li { max-width: 100%; }
   .appointments .visit-bar { height: 1.5625rem; }
   .appointments .visit-bar a.bar-link { min-height: 0; }
 }
@@ -3251,6 +3254,230 @@ button.signature-clear {
   padding-left: 1.75rem;
 }
 .recovery-codes code { font-size: 1.1rem; }
+
+/* ---------------------------------------------------------------------------------------- */
+/* Notifications et urgences (lot F2, spec 004) : cloche, notifications, appareils, urgences. */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Cloche : point rouge en haut à droite, comme les maquettes (s1-13, s1-07), avec le nombre
+   de notifications non lues (« 9+ » au-delà de 9) ; le lien le dit en texte caché. */
+.bell { position: relative; }
+.bell-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.2rem;
+  color: #ffffff;
+  font-size: 0.625rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ff3b45, #d0141f);
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgba(1, 12, 21, 0.95), 0 0 8px rgba(255, 40, 50, 0.7);
+  pointer-events: none;
+}
+.bell-dot[hidden] { display: none; }
+
+/* Liste des notifications : une carte par notification, la plus récente d'abord ; non lue :
+   trait cyan à gauche, point et texte gras (et « Non lue » lu, jamais la couleur seule) ;
+   urgente : trait rouge. */
+/* « Tout marquer comme lu » : au-dessus de la liste, aligné sur son bord droit. */
+.ntf-read-all { display: flex; justify-content: flex-end; max-width: 48rem; margin: 0 0 0.5rem; }
+.ntf-list { display: grid; gap: 0.5rem; max-width: 48rem; margin: 0.5rem 0 1rem; padding: 0; list-style: none; }
+.ntf-link {
+  display: grid;
+  gap: 0.15rem;
+  min-height: 3rem;
+  padding: 0.6rem 2.4rem 0.6rem 0.9rem;
+  color: var(--text);
+  font-weight: 400;
+  text-decoration: none;
+  background: var(--chevron) no-repeat right 0.75rem center / 1.1rem, var(--card);
+  border: 1px solid var(--edge);
+  border-left: 4px solid rgba(126, 170, 196, 0.35);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--card-shadow);
+}
+.ntf-link:hover { border-color: rgba(34, 211, 245, 0.55); }
+.ntf-item--unread .ntf-link { border-left-color: var(--cyan); }
+.ntf-item--urgent .ntf-link, .ntf-item--urgent .ntf-link:hover { border-left-color: #ff4b55; }
+.ntf-text { overflow-wrap: anywhere; font-weight: 500; }
+.ntf-item--unread .ntf-text { font-weight: 700; }
+.ntf-item--unread .ntf-text::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.45rem;
+  vertical-align: 0.08em;
+  background: var(--cyan);
+  border-radius: 999px;
+  box-shadow: 0 0 6px var(--cyan);
+}
+.ntf-about { color: #dbe6ee; font-size: 0.875rem; overflow-wrap: anywhere; }
+.ntf-time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.ntf-alone { max-width: 48rem; }
+.ntf-alone p { margin: 0.3rem 0; }
+.ntf-devices-hint { margin-top: 1rem; }
+
+/* Appareils : l'activation de l'appareil qu'on tient (un seul état visible à la fois), puis
+   la liste des appareils avec « Essayer » et « Retirer ». */
+.ntf-activate { max-width: 44rem; }
+.ntf-activate [hidden] { display: none; }
+.ntf-steps { margin: 0.4rem 0 0.2rem; padding-left: 1.4rem; }
+.ntf-steps li + li { margin-top: 0.35rem; }
+.ntf-devices { display: grid; gap: 0.6rem; max-width: 44rem; margin: 0.5rem 0; padding: 0; list-style: none; }
+.ntf-device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
+.ntf-device-text { min-width: 0; }
+.ntf-device-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ntf-device-text .hint { margin: 0.15rem 0 0; }
+.ntf-device-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ntf-device-actions form { margin: 0; }
+
+/* État d'une urgence ouverte (FR-023) : le texte dit l'état ; la teinte le double (rouge : sans
+   réponse ou refusée ; ambre : en attente ; vert : prise). */
+.urg-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-height: 1.45rem;
+  padding: 0.05rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  vertical-align: middle;
+  border: 1px solid;
+  border-radius: 999px;
+}
+.urg-state::before { content: ""; flex: none; width: 0.45rem; height: 0.45rem; background: currentColor; border-radius: 999px; }
+.urg-state--late, .urg-state--refused { color: var(--danger-text); background: #2a0709; border-color: rgba(255, 90, 90, 0.8); box-shadow: 0 0 8px rgba(255, 60, 60, 0.3); }
+.urg-state--wait { color: var(--amber-text); background: var(--amber-fill); border-color: rgba(245, 196, 0, 0.8); }
+.urg-state--ok { color: var(--green-text); background: var(--green-fill); border-color: rgba(52, 226, 74, 0.8); }
+/* Tableau de bord (maquette s1-13) : la pastille « Urgent » de la ligne dit l'état de l'urgence
+   envoyée, en bref : rouge sans réponse ou refusée, ambre en attente, verte prise. */
+.urg-badge--late, .urg-badge--refused { color: #ffffff; background: linear-gradient(180deg, #e3303a, #b9141f); box-shadow: 0 0 8px rgba(255, 40, 50, 0.45); }
+.urg-badge--wait { color: #1d1400; background: linear-gradient(180deg, #f5c400, #d9a300); box-shadow: 0 0 8px rgba(245, 196, 0, 0.35); }
+.urg-badge--ok { color: #ffffff; background: linear-gradient(180deg, #187d21, #10601a); box-shadow: 0 0 8px rgba(52, 226, 74, 0.35); }
+/* Plus serrée que « Urgent » : « Aujourd'hui – 14:00 » tient à côté de « Sans réponse » sur une
+   ligne dès 1280 px de large (sur deux, plus étroit). */
+.dash-row--urgent .urg-badge { padding: 0 0.3rem; font-size: 0.66rem; letter-spacing: 0; }
+.dash-row--urgent:has(.urg-badge) { column-gap: 0.4rem; }
+.job-tags .urg-state { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; }
+.visit-state .urg-state { margin-right: 0.25rem; }
+/* Planning du mois : l'urgence du jour, en bref, sous le numéro du jour. */
+table.month .month-urgent {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.2rem;
+  max-width: 100%;
+  padding: 0 0.35rem;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: linear-gradient(180deg, #e3303a, #b9141f);
+  border-radius: 999px;
+}
+table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; background-color: #ffffff; }
+
+/* Encadré « Urgence » des fiches (bureau et terrain) : trait rouge, comme les cartes urgentes. */
+.urg-box { max-width: 48rem; margin: 1rem 0; border-left: 4px solid #ff4b55; }
+.urg-box .card-head { flex-wrap: wrap; gap: 0.5rem; }
+.urg-box p { margin: 0.4rem 0; }
+.urg-box .actions { margin: 0.75rem 0 0.25rem; }
+.urg-message {
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid var(--cyan);
+  border-radius: 6px;
+}
+.button.urg-send, button.urg-send {
+  color: #ffffff;
+  background: linear-gradient(180deg, #e3303a, #b9141f);
+  border: 1px solid #ff6b72;
+  box-shadow: 0 0 14px rgba(255, 40, 50, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.button.urg-send:hover, button.urg-send:hover { background: linear-gradient(180deg, #ef3a44, #c51822); box-shadow: 0 0 18px rgba(255, 40, 50, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+
+/* Urgences à traiter, en tête de « Mon planning » et de l'accueil du téléphone (FR-026) : un
+   titre comme « Mes interventions du jour », puis une carte courte par urgence (trait rouge,
+   « Urgent », ce qu'il faut faire et le numéro, l'objet). */
+.content section.urg-waiting { margin: 0.9rem 0 1rem; padding: 0; background: none; border: 0; box-shadow: none; }
+.urg-waiting-title { margin: 0 0 0.5rem; font-size: 1.1rem; }
+.urg-waiting-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.urg-waiting-link {
+  display: grid;
+  gap: 0.15rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 2.4rem 0.5rem 0.9rem;
+  color: var(--text);
+  font-weight: 400;
+  text-decoration: none;
+  background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--card);
+  border: 1px solid var(--edge);
+  border-left: 4px solid #ff4b55;
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow), -3px 0 12px rgba(255, 60, 70, 0.3);
+}
+.urg-waiting-link:hover { border-color: rgba(34, 211, 245, 0.5); border-left-color: #ff4b55; }
+.urg-waiting-what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.45rem; font-weight: 700; }
+.urg-waiting-what .badge { padding: 0 0.5rem; font-size: 0.75rem; }
+.urg-waiting-number { white-space: nowrap; }
+.urg-waiting-about { overflow: hidden; color: #dfe8ef; font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Fiche réduite de l'urgence (FR-026), au style des écrans du téléphone (C2) : grands boutons,
+   vert pour la prendre ou en prendre connaissance. */
+.urg-title { margin: 0; }
+.urg-card { max-width: 40rem; border-left: 4px solid #ff4b55; }
+.urg-card--closed { border-left-color: rgba(126, 170, 196, 0.45); }
+.urg-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.35rem; font-weight: 600; }
+.urg-subject { margin: 0.2rem 0; font-size: 1.2rem; overflow-wrap: anywhere; }
+.urg-place { margin: 0.25rem 0 0.6rem; }
+.urg-facts { display: grid; gap: 0.35rem; margin: 0.6rem 0; }
+.urg-facts div { display: flex; flex-wrap: wrap; gap: 0.15rem 0.75rem; }
+.urg-facts dt { min-width: 8.5rem; color: var(--label); font-weight: 600; }
+.urg-facts dd { margin: 0; }
+.urg-description { color: #dbe6ee; overflow-wrap: anywhere; }
+.urg-closed { margin: 0.2rem 0; font-size: 1.05rem; font-weight: 700; }
+.urg-actions { display: grid; gap: 0.5rem; max-width: 40rem; margin: 1rem 0 0.5rem; }
+.urg-actions .button, .urg-actions button { width: 100%; min-height: 48px; font-size: 1.05rem; }
+.urg-decline label { font-weight: 600; }
+.button.urg-take, .button.urg-ok {
+  color: #ffffff;
+  font-weight: 700;
+  background: linear-gradient(180deg, #3f9a17, #2a740c);
+  border: 1px solid #7ee23f;
+  border-radius: 12px;
+  box-shadow: 0 0 14px rgba(120, 230, 50, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.button.urg-take:hover, .button.urg-ok:hover { background: linear-gradient(180deg, #46a81a, #2f7f0e); }
+.urg-answered {
+  padding: 0.6rem 0.8rem;
+  color: var(--green-text);
+  font-weight: 600;
+  background: var(--green-fill);
+  border: 1px solid rgba(52, 226, 74, 0.6);
+  border-radius: var(--radius-sm);
+}
+.urg-delay { max-width: 44rem; }
+
+@media (forced-colors: active) {
+  .bell-dot { border: 1px solid CanvasText; }
+  .urg-state, table.month .month-urgent { border: 1px solid CanvasText; }
+}
 
 /* ---------------------------------------------------------------------------------------- */
 /* Accessibilité : mouvement réduit, couleurs forcées ; impression.                          */

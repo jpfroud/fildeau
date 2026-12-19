@@ -1,0 +1,10 @@
+{# Une notification de la liste (FR-003) : texte (type, numéro, précisions), objet et adresse courte si la personne voit encore l'intervention, heure ; non lue marquée par un texte et un point, jamais par la couleur seule. #}
+{% with note=row.notification %}
+  <li class="ntf-item{% if not note.is_read %} ntf-item--unread{% endif %}{% if note.info.urgent %} ntf-item--urgent{% endif %}">
+    <a class="ntf-link" href="{% url 'notifications:open' note.pk %}">
+      <span class="ntf-text">{% if not note.is_read %}<span class="visually-hidden">Non lue : </span>{% endif %}{{ note.text }}</span>
+      {% if row.title or row.place %}<span class="ntf-about">{{ row.title }}{% if row.title and row.place %} · {% endif %}{{ row.place }}</span>{% endif %}
+      <time class="ntf-time" datetime="{{ note.created_at|date:'c' }}">{{ note.created_at|date:"d.m.Y à H:i" }}</time>
+    </a>
+  </li>
+{% endwith %}

@@ -1,0 +1,158 @@
+/* Activation des notifications de l'appareil (spec 004, US6, FR-004, FR-005). Chargé par
+   base.html (un script du gabarit ne s'exécuterait pas après un échange de HTMX) et démarré pour
+   la zone #ntf-activate sur htmx:load. Montre l'explication qui convient (navigateur incapable,
+   iPhone sans ajout à l'écran d'accueil, autorisation refusée), sinon le bouton : autorisation
+   du navigateur, service worker, abonnement avec la clé publique du serveur, puis envoi de
+   l'abonnement (adresse et clés de chiffrement du navigateur) au serveur, qui envoie une
+   notification d'essai. Aucun HTML injecté, aucun style en ligne. */
+(function () {
+  "use strict";
+
+  function decode(text) {
+    var padded = (text + "===".slice((text.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = window.atob(padded);
+    var bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i += 1) {
+      bytes[i] = raw.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  function encode(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var text = "";
+    for (var i = 0; i < bytes.length; i += 1) {
+      text += String.fromCharCode(bytes[i]);
+    }
+    return window.btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function isIphone() {
+    var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var installed = navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    return apple && !installed;
+  }
+
+  function supported() {
+    return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  }
+
+  function showState(zone, name, message) {
+    zone.querySelectorAll("[data-state]").forEach(function (element) {
+      element.hidden = element.getAttribute("data-state") !== name;
+    });
+    if (name === "error") {
+      var box = zone.querySelector('[data-state="error"]');
+      box.textContent = message || "L'activation n'a pas abouti. Réessayez dans un moment.";
+    }
+  }
+
+  // Seuls les messages écrits pour la personne (ceux de Fildeau) s'affichent tels quels ; une
+  // erreur du navigateur ou une page d'erreur reçue à la place du JSON est un texte technique,
+  // souvent en anglais : le message général la remplace.
+  function failure(message) {
+    var error = new Error(message);
+    error.forPerson = true;
+    return error;
+  }
+
+  function send(zone, subscription) {
+    var data = subscription.toJSON ? subscription.toJSON() : {};
+    var keys = data.keys || {};
+    var form = new FormData();
+    form.append("endpoint", subscription.endpoint);
+    form.append("p256dh", keys.p256dh || encode(subscription.getKey("p256dh")));
+    form.append("auth", keys.auth || encode(subscription.getKey("auth")));
+    form.append("csrfmiddlewaretoken", zone.querySelector("input[name=csrfmiddlewaretoken]").value);
+    return window.fetch(zone.getAttribute("data-subscribe"), {
+      method: "POST",
+      body: form,
+      credentials: "same-origin",
+      redirect: "manual"
+    }).then(function (response) {
+      if (response.type === "opaqueredirect") {
+        throw failure("Votre session a expiré : rechargez la page et reconnectez-vous.");
+      }
+      return response.json().then(function (answer) {
+        if (!response.ok || !answer.ok) {
+          throw failure(answer.message || "");
+        }
+      });
+    });
+  }
+
+  function activate(zone) {
+    showState(zone, "busy");
+    window.Notification.requestPermission().then(function (permission) {
+      if (permission !== "granted") {
+        showState(zone, permission === "denied" ? "denied" : "ready");
+        return null;
+      }
+      return navigator.serviceWorker.register(zone.getAttribute("data-worker"), {scope: "/"})
+        .then(function () {
+          return navigator.serviceWorker.ready;
+        })
+        .then(function (registration) {
+          return registration.pushManager.getSubscription().then(function (existing) {
+            return existing || registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: decode(zone.getAttribute("data-key"))
+            });
+          });
+        })
+        .then(function (subscription) {
+          return send(zone, subscription);
+        })
+        .then(function () {
+          window.location.reload();
+        });
+    }).catch(function (error) {
+      showState(zone, "error", error && error.forPerson ? error.message : "");
+    });
+  }
+
+  function setup(zone) {
+    if (zone.getAttribute("data-ready") === "1" || !zone.getAttribute("data-key")) {
+      return;
+    }
+    zone.setAttribute("data-ready", "1");
+    if (isIphone() && !("PushManager" in window)) {
+      showState(zone, "ios");
+      return;
+    }
+    if (!supported()) {
+      showState(zone, "unsupported");
+      return;
+    }
+    if (window.Notification.permission === "denied") {
+      showState(zone, "denied");
+      return;
+    }
+    showState(zone, "ready");
+    var button = zone.querySelector("[data-activate]");
+    button.addEventListener("click", function () {
+      activate(zone);
+    });
+  }
+
+  function start(root) {
+    if (!root || !root.querySelectorAll) {
+      return;
+    }
+    if (root.matches && root.matches("#ntf-activate")) {
+      setup(root);
+    }
+    root.querySelectorAll("#ntf-activate").forEach(setup);
+  }
+
+  document.addEventListener("htmx:load", function (event) {
+    start(event.detail && event.detail.elt ? event.detail.elt : document);
+  });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { start(document); });
+  } else {
+    start(document);
+  }
+})();

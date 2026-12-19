@@ -25,7 +25,7 @@ from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
 
-from . import attachments, fieldwork, phrases, planning, visits
+from . import attachments, extensions, fieldwork, phrases, planning, visits
 from .access import interventions_assigned_to
 from .forms_field import (
     UNITS,
@@ -54,7 +54,13 @@ APPLE_DEVICES = ("iPhone", "iPad", "iPod")
 def my_planning(request):
     """« Aujourd'hui », « À venir » et « Pas encore terminées » (US4-1, FR-035)."""
     lists = planning.worker_lists(request.user)
-    return render(request, "interventions/field/planning.html", {"field_lists": lists})
+    context = {
+        "field_lists": lists,
+        # Spec 004 : urgences qui attendent sa réponse en tête (FR-026), état sur chaque carte.
+        "top_boxes": extensions.detail_boxes(request, None, for_field=True),
+        "urgent_states": extensions.urgent_states(planning.shown_interventions(lists=lists)),
+    }
+    return render(request, "interventions/field/planning.html", context)
 
 
 @field
@@ -62,7 +68,11 @@ def my_planning(request):
 def week(request):
     """Ses interventions d'une semaine, passées comprises (FR-035, vue de L2)."""
     monday = planning.week_from(request.GET.get("semaine"))
-    context = {"field_week": planning.worker_week(request.user, monday)}
+    shown = planning.worker_week(request.user, monday)
+    context = {
+        "field_week": shown,
+        "urgent_states": extensions.urgent_states(planning.shown_interventions(worker_week=shown)),
+    }
     return render(request, "interventions/field/week.html", context)
 
 
@@ -201,6 +211,8 @@ def detail(request, number):
         "route": route_url(intervention, request.headers.get("User-Agent", "")),
         "start_form": StartForm(),
         "locked_message": fieldwork.locked_message(intervention),
+        # Spec 004 : l'urgence qui lui est envoyée et ses réponses (FR-019).
+        "detail_boxes": extensions.detail_boxes(request, intervention, for_field=True),
     }
     return render(request, "interventions/field/detail.html", context)
 

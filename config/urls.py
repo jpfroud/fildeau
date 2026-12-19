@@ -26,6 +26,9 @@ urlpatterns = [
     path("", include("apps.exports.urls")),
     # Bons reçus (spec 009) : /bons/… et l'état de la relève, /reglages/bons/
     path("", include("apps.intake.urls")),
+    # Cloche, appareils et urgences (spec 004) : /notifications/…, /profil/notifications/…,
+    # /urgences/…, /reglages/notifications/ et le service worker /sw.js
+    path("", include("apps.notifications.urls")),
     # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
     path("", include("apps.core.urls_soon")),
 ]

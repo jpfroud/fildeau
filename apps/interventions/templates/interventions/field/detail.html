@@ -12,6 +12,8 @@
   {% if not intervention.is_field_open %}
     <p class="notice">{{ locked_message }}</p>
   {% endif %}
+  {# Encadrés inscrits par les apps du dessus (spec 004 : l'urgence envoyée et ses réponses). #}
+  {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
 
   <section class="job-card" aria-labelledby="objet">
     <div class="job-title">

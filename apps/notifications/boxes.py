@@ -1,0 +1,69 @@
+"""Encadrés des urgences sur les pages du planning (D-214), inscrits dans ``extensions``.
+
+- Fiche du bureau : état de l'urgence ouverte, renvoi ou retrait, « Envoyer en urgence ».
+- Fiche du technicien : l'urgence qui lui est envoyée, ses réponses.
+- En tête de « Mon planning » et de l'accueil du téléphone (``intervention`` vide) : les
+  urgences qui attendent sa réponse, propositions comprises (FR-026).
+
+Les gabarits du planning ne nomment aucune route de cette app (tests/test_boundaries.py).
+"""
+
+from django.utils import timezone
+
+from apps.interventions.extensions import Box
+
+from . import urgent
+from .models import Mode, State, UrgentDispatch
+
+OFFICE_BOX = "notifications/boxes/office.html"
+FIELD_BOX = "notifications/boxes/field.html"
+WAITING_BOX = "notifications/boxes/waiting.html"
+
+
+def _office(intervention) -> list[Box]:
+    dispatch = urgent.open_dispatch(intervention)
+    can_send = intervention.status in urgent.DESIGNATED_STATUSES
+    if dispatch is None and not can_send:
+        return []
+    state = urgent.state_of(dispatch, intervention.status, timezone.now()) if dispatch else None
+    return [
+        Box(
+            OFFICE_BOX,
+            {
+                "intervention": intervention,
+                "dispatch": dispatch,
+                "state": state,
+                "can_send": can_send,
+                "recipients": dispatch.recipients.count() if dispatch else 0,
+            },
+        )
+    ]
+
+
+def _field(user, intervention) -> list[Box]:
+    dispatch = urgent.open_dispatch(intervention)
+    if dispatch is None or dispatch.mode != Mode.DESIGNATED or dispatch.worker_id != user.pk:
+        return []
+    return [Box(FIELD_BOX, {"dispatch": dispatch})]
+
+
+def waiting_for(user) -> list[UrgentDispatch]:
+    """Urgences qui attendent la réponse de cette personne : envoyée à elle, ou proposée."""
+    designated = UrgentDispatch.objects.filter(mode=Mode.DESIGNATED, state=State.SENT, worker=user)
+    offered = UrgentDispatch.objects.filter(mode=Mode.TEAM, state=State.PROPOSED, recipients=user)
+    found = (designated | offered).distinct().select_related("intervention")
+    return list(found.order_by("-sent_at", "-pk"))
+
+
+def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]:
+    user = request.user
+    if intervention is None:
+        if not (for_field and user.allows("field")):
+            return []
+        waiting = waiting_for(user)
+        return [Box(WAITING_BOX, {"dispatches": waiting})] if waiting else []
+    if for_field:
+        return _field(user, intervention)
+    if user.allows("office"):
+        return _office(intervention)
+    return []

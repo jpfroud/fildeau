@@ -17,7 +17,7 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES
 from apps.directory.services import current_occupancy
 
-from . import attachments, services, tracking, visits
+from . import attachments, extensions, services, tracking, visits
 from .access import interventions_visible_to, worker_note
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
 from .models import ContactRole, Priority, duration_label
@@ -119,6 +119,8 @@ def detail_page(request, intervention, *, add_form=None):
             )
         ],
         "plannable": intervention.status in PLANNABLE,
+        # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
+        "detail_boxes": extensions.detail_boxes(request, intervention),
         "label_choices": list(attachments.LABELS.items()),
         **fieldwork_summary(intervention),
         **visits_section(intervention),

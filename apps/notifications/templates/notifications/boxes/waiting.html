@@ -1,0 +1,14 @@
+{# En tête de « Mon planning » et de l'accueil du téléphone (spec 004, FR-018, FR-026) : les urgences qui attendent la réponse de la personne, propositions comprises ; une carte courte par urgence, au style des cartes du jour (s1-07). #}
+<section class="urg-waiting" aria-labelledby="urgences-a-traiter">
+  <h2 id="urgences-a-traiter" class="urg-waiting-title">Urgences à traiter</h2>
+  <ul class="urg-waiting-list">
+    {% for dispatch in box.context.dispatches %}
+      <li>
+        <a class="urg-waiting-link" href="{% url 'notifications:card' dispatch.pk %}">
+          <span class="urg-waiting-what"><span class="badge urgent">Urgent</span> <span>{% if dispatch.mode == "team" %}À prendre{% else %}À confirmer{% endif %} · <span class="urg-waiting-number">n° {{ dispatch.intervention.number }}</span></span></span>
+          {% if dispatch.intervention.title %}<span class="urg-waiting-about">{{ dispatch.intervention.title }}</span>{% endif %}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+</section>

@@ -1,0 +1,38 @@
+"""Filtres des gabarits du dépôt : nombres écrits comme la ligne de matériel, jamais un prix."""
+
+from django import template
+
+from apps.interventions.colors import short_name as _short_name
+
+from .. import display
+
+register = template.Library()
+
+
+@register.filter
+def qty(value) -> str:
+    """« 2 », « 1,5 », « −2 » (vrai signe moins)."""
+    if value is None or value == "":
+        return ""
+    return display.quantity_text(value)
+
+
+@register.filter
+def signed(value) -> str:
+    """« +20 », « −2 », « 0 » : quantité d'un mouvement avec son signe."""
+    if value is None or value == "":
+        return ""
+    text = display.quantity_text(value)
+    return f"+{text}" if value > 0 else text
+
+
+@register.filter
+def negated(value):
+    """Quantité d'une prise, positive (le mouvement la porte en négatif)."""
+    return -value if value is not None and value != "" else value
+
+
+@register.filter
+def short_name(person) -> str:
+    """« Lou F. » : nom court de la personne, même compte désactivé."""
+    return _short_name(person) if person is not None else ""

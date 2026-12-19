@@ -86,6 +86,9 @@ INSTALLED_APPS = [
     # Rubrique « Documents » (lot F8, spec 016) : au-dessus des interventions et des chantiers,
     # qu'elle lit ; elle s'inscrit dans leurs registres et aucune app ne l'importe.
     "apps.documents",
+    # Dépôt et stocks (lot F9, spec 017) : au-dessus des interventions et des chantiers, sous
+    # les notifications ; il s'inscrit dans leurs registres et aucune app ne l'importe.
+    "apps.stock",
     # Notifications (spec 004) : seuls les sous-traitants, au-dessus, peuvent l'importer
     # (tests/test_boundaries.py).
     "apps.notifications",

@@ -193,6 +193,40 @@ class TimeEntryForm(FieldForm, HoursForm):
         }
 
 
+NOT_A_NUMBER = "Quantité : un nombre, par exemple 2 ou 1,5."
+NOT_POSITIVE = "La quantité doit être plus grande que 0."
+NEGATIVE = "La quantité doit être 0 ou plus."
+TOO_LARGE = "Cette quantité est trop grande."
+TOO_PRECISE = "Quantité : deux décimales au plus."
+
+
+def parse_quantity(text, *, allow_zero: bool = False) -> Decimal:
+    """Lecture d'une quantité saisie, celle de la ligne de matériel (D-037, revue R6 du lot F9).
+
+    « 1,5 » et « 1.5 », espaces et apostrophes de milliers retirés (« 1'000 », « 1 000 ») ;
+    un nombre fini, deux décimales au plus, sous la borne de la ligne de matériel. Plus grande
+    que 0, ou ``allow_zero`` : 0 permis, jamais négative (inventaire, stock de départ, seuil du
+    dépôt). Chaque appelant garde sa règle de signe ; « -0 » se lit 0.
+    """
+    cleaned = str(text).strip().replace(",", ".").replace("'", "")
+    try:
+        value = Decimal(cleaned.replace(" ", ""))
+    except InvalidOperation:
+        value = None
+    if value is None or not value.is_finite():
+        raise ValidationError(NOT_A_NUMBER)
+    if allow_zero:
+        if value < 0:
+            raise ValidationError(NEGATIVE)
+    elif value <= 0:
+        raise ValidationError(NOT_POSITIVE)
+    if value > MAX_QUANTITY:
+        raise ValidationError(TOO_LARGE)
+    if value != value.quantize(CENTS):
+        raise ValidationError(TOO_PRECISE)
+    return value.copy_abs() if value.is_zero() else value
+
+
 class MaterialFields(forms.Form):
     """Une ligne de matériel, jamais de prix (FR-038, D-037) ; commune au terrain et au bureau."""
 
@@ -214,20 +248,7 @@ class MaterialFields(forms.Form):
     )
 
     def clean_quantity(self) -> Decimal:
-        text = self.cleaned_data["quantity"].strip().replace(",", ".").replace("'", "")
-        try:
-            value = Decimal(text.replace(" ", ""))
-        except InvalidOperation:
-            value = None
-        if value is None or not value.is_finite():
-            raise ValidationError("Quantité : un nombre, par exemple 2 ou 1,5.")
-        if value <= 0:
-            raise ValidationError("La quantité doit être plus grande que 0.")
-        if value > MAX_QUANTITY:
-            raise ValidationError("Cette quantité est trop grande.")
-        if value != value.quantize(CENTS):
-            raise ValidationError("Quantité : deux décimales au plus.")
-        return value
+        return parse_quantity(self.cleaned_data["quantity"])
 
 
 class MaterialForm(FieldForm, MaterialFields):

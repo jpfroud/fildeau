@@ -36,6 +36,7 @@
 
   {% if tab == "photos" %}
     {% include "worksites/_photos_tab.html" %}
+    {% for box in boxes %}{{ box }}{% endfor %}
   {% elif tab == "plans" %}
     {% include "worksites/_documents_tab.html" with items=sheet.plans kind="plan" empty="Aucun plan." %}
     {% for box in boxes %}{{ box }}{% endfor %}
@@ -59,6 +60,8 @@
         <ul class="ws-notes">{% for note in sheet.observations %}{% include "worksites/_observation.html" %}{% endfor %}</ul>
       {% endif %}
     </section>
+    {# Lot F9 : le matériel pris au dépôt pour ce chantier (encadré inscrit pour « Étapes »). #}
+    {% for box in boxes %}{{ box }}{% endfor %}
   {% endif %}
 
   {% if not sheet.closed %}

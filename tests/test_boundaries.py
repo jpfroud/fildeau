@@ -28,7 +28,11 @@ staff, exports, intake, chat, worksites, timesheets ni documents ; aucune app du
 l'importe, les notifications ne lisent que son point d'appel (MAINTENANCE_DOORS) et seul
 l'onglet de la rubrique « Demandes » nomme ses routes (MAINTENANCE_LINKS). Sous-traitants
 (lot F11, spec 018) : ``subcontractors`` est la couche du haut ; elle lit toutes les apps,
-aucune ne l'importe et seuls les liens de SUBCONTRACTOR_LINKS nomment ses routes. Rien d'autre.
+aucune ne l'importe et seuls les liens de SUBCONTRACTOR_LINKS nomment ses routes. Dépôt et
+stocks (lot F9, spec 017) : ``stock`` s'appuie sur interventions et worksites, sous
+notifications, sans lien avec staff, exports, intake, chat, maintenance, timesheets ni
+documents ; aucune app ne l'importe, et seuls le menu et les rubriques nomment ses routes
+(STOCK_LINKS). Rien d'autre.
 """
 
 import ast
@@ -53,6 +57,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     "accounts": (
@@ -67,6 +72,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     "directory": (
@@ -80,6 +86,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
@@ -97,6 +104,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
@@ -112,6 +120,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe, sauf les heures
@@ -125,6 +134,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
@@ -138,6 +148,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
@@ -152,6 +163,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
@@ -165,6 +177,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
@@ -178,6 +191,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.maintenance",
         "apps.timesheets",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
@@ -189,6 +203,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.documents",
+        "apps.stock",
         "apps.subcontractors",
     ),
     # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
@@ -203,6 +218,22 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.stock",
+        "apps.subcontractors",
+    ),
+    # Dépôt et stocks (lot F9, spec 017) : lit le socle, les comptes, le planning (ligne de
+    # matériel par le service de la V1) et les chantiers ; ses événements partent par
+    # apps/stock/notify.py ; il s'inscrit dans les registres de la fiche du terrain, de la fiche
+    # d'un chantier et de la recherche globale ; aucune app ne l'importe.
+    "stock": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.maintenance",
+        "apps.timesheets",
+        "apps.documents",
+        "apps.notifications",
         "apps.subcontractors",
     ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
@@ -229,6 +260,9 @@ EXPORT_DOORS = ("apps.exports.spreadsheet",)
 # La porte des entretiens pour les notifications (spec 014, research.md R8) : l'inscription des
 # auditeurs. Ni les modèles, ni le passage, ni les vues des entretiens.
 MAINTENANCE_DOORS = ("apps.maintenance.notify",)
+# La porte du dépôt pour les notifications (spec 017, research.md R6) : l'inscription des
+# auditeurs. Ni les modèles, ni les services, ni les vues du dépôt.
+STOCK_DOORS = ("apps.stock.notify",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -322,6 +356,17 @@ CHAT_LINKS = {
 # Liens des autres apps vers les entretiens (spec 014) : l'onglet « Entretiens » de la rubrique
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
+# Lot F9 (spec 017) : le menu, les rubriques et l'accès rapide du téléphone (US6).
+STOCK_LINKS = {
+    "core/sections.py": [
+        "stock:families",
+        "stock:index",
+        "stock:movements",
+        "stock:settings",
+        "stock:take",
+    ],
+    "core/templates/base.html": ["stock:index", "stock:take"],
+}
 
 
 # La couche du haut (lot F11) : elle lit toutes les apps et nomme leurs routes (liste fermée du
@@ -396,9 +441,9 @@ def test_other_apps_name_only_these_notification_routes():
 
 
 def test_other_apps_name_only_these_worksite_routes():
-    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications et
-    documents, au-dessus des chantiers)."""
-    others = sorted(set(FORBIDDEN) - TOP - {"worksites", "notifications", "documents"})
+    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications,
+    documents et dépôt, au-dessus des chantiers)."""
+    others = sorted(set(FORBIDDEN) - TOP - {"worksites", "notifications", "documents", "stock"})
     assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
 
 
@@ -424,6 +469,13 @@ def test_other_apps_name_only_these_subcontractor_routes():
     """Aucune app n'importe ``subcontractors`` ; seuls ces liens nomment ses routes."""
     others = sorted(set(FORBIDDEN) - TOP)
     assert _named(others, r"subcontractors:\w+") == SUBCONTRACTOR_LINKS
+
+
+def test_other_apps_name_only_these_stock_routes():
+    """Aucune app du dessous n'importe ``stock`` ; seuls le menu et les rubriques nomment ses
+    routes (contracts/routes.md, « Rubriques, menu et tuile »)."""
+    others = sorted(set(FORBIDDEN) - TOP - {"stock", "notifications"})
+    assert _named(others, r"stock:\w+") == STOCK_LINKS
 
 
 def _modules(path: Path, package: str):
@@ -470,6 +522,14 @@ def test_notifications_read_the_maintenance_only_through_its_door():
     assert {name for _, name in found} <= set(MAINTENANCE_DOORS), found
     # Le test ne passe pas à vide : les auditeurs des entretiens sont bien inscrits par cette porte.
     assert ("notifications/maintenance.py", "apps.maintenance.notify") in found
+
+
+def test_notifications_read_the_stock_only_through_its_door():
+    """Les notifications ne lisent du dépôt que leur point d'appel (spec 017, research.md R6)."""
+    found = _read_by_notifications("apps.stock")
+    assert {name for _, name in found} <= set(STOCK_DOORS), found
+    # Le test ne passe pas à vide : les auditeurs du dépôt sont bien inscrits par cette porte.
+    assert ("notifications/stock.py", "apps.stock.notify") in found
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

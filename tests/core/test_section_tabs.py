@@ -34,6 +34,10 @@ def _tabs(page: str) -> str:
         ("billing:tracking", "Suivi", ("billing:to_reschedule", "billing:to_invoice")),
         ("billing:to_reschedule", "À reprogrammer", ("billing:tracking", "billing:to_invoice")),
         ("billing:to_invoice", "À facturer", ("billing:tracking", "billing:to_reschedule")),
+        # Lot F9 (spec 017) : articles, familles et mouvements du dépôt.
+        ("stock:index", "Articles", ("stock:families", "stock:movements")),
+        ("stock:families", "Familles", ("stock:index", "stock:movements")),
+        ("stock:movements", "Mouvements", ("stock:index", "stock:families")),
     ],
 )
 def test_each_office_list_shows_the_tabs_of_its_section(login_client, bureau, name, label, others):
@@ -47,6 +51,15 @@ def test_settings_have_their_two_tabs(login_client, direction):
     tabs = _tabs(login_client(direction).get(reverse("working_hours")).content.decode())
     assert f'href="{reverse("working_hours")}" aria-current="page">Horaires</a>' in tabs
     assert f'href="{reverse("site_settings")}">Entreprise</a>' in tabs
+
+
+def test_the_depot_settings_tab_comes_after_notifications(login_client, direction):
+    """Lot F9 (spec 017, D-293) : « Dépôt » après « Notifications », ouvert sur sa page."""
+    tabs = _tabs(login_client(direction).get(reverse("stock:settings")).content.decode())
+    assert f'href="{reverse("stock:settings")}" aria-current="page">Dépôt</a>' in tabs
+    assert tabs.index(f'href="{reverse("notifications:settings")}"') < tabs.index(
+        f'href="{reverse("stock:settings")}"'
+    )
 
 
 def test_a_technician_never_gets_office_tabs(rf, technicien):

@@ -1,0 +1,34 @@
+# Contrat des adresses : Suivi financier des chantiers (lot F7)
+
+Gestes d'un chantier : application `worksites` (`app_name = "worksites"`), sous `/chantiers/` (`apps/worksites/urls.py`). Onglet de Paramètres : `apps/worksites/urls_cost.py` (`app_name = "hourly_cost"`), inclus dans `config/urls.py` à la racine, comme les autres réglages sous `/reglages/`.
+
+Règles communes, celles du lot F5 (`specs/011-chantiers/contracts/routes.md`) :
+
+- chaque vue déclare sa politique (`apps.core.policies`) ; l'inventaire (`tests/test_access_inventory.py`) le vérifie ;
+- anonyme : 302 vers `/connexion/?next=…` ;
+- « + objet » : le chantier est lu par `worksites_visible_to(user)` ; s'il n'est pas visible : 404, et un travail supplémentaire, une photo ou un acompte d'un autre chantier : 404 ;
+- politique refusée (technicien sur une adresse du bureau, Bureau sur une adresse de la Direction) : 403 ;
+- geste refusé par l'état (chantier annulé ou facturé, travail déjà classé pour son auteur) : retour à la fiche avec un message, rien n'est changé.
+
+| Méthode | Adresse | Nom | Politique | Rôle |
+|---|---|---|---|---|
+| GET, POST | `/chantiers/<number>/travaux-supplementaires/nouveau/` | `worksites:extra_add` | authenticated + objet | description (dictée ou écrite), étape facultative (`?etape=<id>` la préchoisit), photos facultatives ; chantier annulé : refusé ; retour à l'onglet « Étapes » ; aucune notification |
+| POST | `/chantiers/<number>/travaux-supplementaires/<id>/classer/` | `worksites:extra_classify` | office + objet | `state=billable` ou `state=not_billable` ; refusé (message) si le chantier est annulé ou facturé ; même état : rien n'est écrit |
+| POST | `/chantiers/<number>/travaux-supplementaires/<id>/retirer/` | `worksites:extra_remove` | authenticated + objet | son auteur tant qu'il est « À classer » ; le bureau tant que le chantier n'est ni annulé ni facturé ; autrement 403 (personne qui n'en a pas le droit) ou message (état) ; déjà retiré : rien ne change |
+| GET, POST | `/chantiers/<number>/acomptes/nouveau/` | `worksites:deposit_add` | office + objet | montant, date (aujourd'hui proposée), référence bexio facultative ; refusé (message) si le chantier est annulé ou facturé |
+| POST | `/chantiers/<number>/acomptes/<id>/retirer/` | `worksites:deposit_remove` | office + objet | refusé (message) si le chantier est annulé ou facturé ; déjà retiré : rien ne change |
+| GET | `/chantiers/<number>/recapitulatif/` | `worksites:recap` | office + objet | chantier « Terminé » ou « Facturé » ; sinon retour à la fiche avec un message ; jamais la rentabilité ; imprimable |
+| GET, POST | `/reglages/cout-horaire/` | `hourly_cost:settings` | direction | coût horaire moyen actuel, dernier réglage, changements passés ; onglet « Coût horaire » de Paramètres |
+
+## Adresses existantes touchées
+
+| Adresse | Nom | Changement |
+|---|---|---|
+| `/chantiers/<number>/` | `worksites:detail` | tuile « Travaux supplémentaires » (sauf chantier annulé) ; bloc « Travaux supplémentaires (n) » de l'onglet « Étapes » ; au bureau : états, classement, carte « Suivi financier » ; à la Direction : rentabilité |
+| `/chantiers/<number>/modifier/` | `worksites:edit` | champ « Budget d'heures (facultatif) » ; montant du devis en saisie suisse |
+| `/chantiers/<number>/etapes/<id>/retirer/` | `worksites:step_remove` | refusé aussi pour une étape qui a un travail supplémentaire non retiré |
+| `/chantiers/<number>/photos/<id>/`, `…/vignette/` | `worksites:photo`, `worksites:photo_thumb` | servent aussi les photos des travaux supplémentaires, avec les mêmes droits |
+| « À facturer » | `billing:to_invoice` | la ligne d'un chantier terminé montre ses travaux « À facturer » et « À classer » et mène à son récapitulatif |
+| Paramètres | onglets (`apps/core/sections.py`) | onglet « Coût horaire » (`hourly_cost:settings`), rubrique « Paramètres » |
+
+Adresses lues dans `config/urls.py`, `apps/worksites/urls.py` et `apps/core/sections.py`.

@@ -133,7 +133,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - Chantier facturé (référence de facture saisie) : classements et acomptes ne changent plus ; effacer la référence (lot F5) rouvre la facturation et remet le chantier dans « À facturer » avec son récapitulatif à jour.
 - Travail supplémentaire noté par le terrain après la facture : le terrain le note comme avant, sans rien voir de la facturation ; il arrive « À classer », signalé « Noté après la facture » dans la carte « Suivi financier » et le récapitulatif ; le bureau efface la référence de facture pour le classer, puis la saisit de nouveau (D-331).
 - Étape rouverte sur un chantier terminé et pas encore facturé : le chantier repasse « En cours », sort de « À facturer », et l'adresse de son récapitulatif ramène à la fiche jusqu'à sa nouvelle fin (D-331).
-- Étape retirée après qu'un travail y a été attaché : le travail reste, sans étape.
+- Étape à laquelle un travail supplémentaire non retiré est attaché : elle ne se retire pas, comme une étape qui a des photos ou des observations (lot F5).
 - Auteur qui quitte l'équipe ou dont le compte est désactivé : ses travaux restent, à son nom.
 - Retrait d'un travail supplémentaire : par son auteur tant que le bureau ne l'a pas classé, par le bureau tant que le chantier n'est pas facturé ; le travail retiré sort des listes et du récapitulatif, et reste au journal. Une faute dans la description se corrige en retirant le travail et en le notant de nouveau (D-330).
 - Auteur qui tente de retirer son travail après son classement, ou demande envoyée deux fois : refusée sans rien changer, avec un message.

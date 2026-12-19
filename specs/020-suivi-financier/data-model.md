@@ -24,9 +24,9 @@ Transitions (chantier verrouillé avant la lecture de son état, R8) :
 
 - création : par toute personne qui voit le chantier non annulé ; `after_invoice` = chantier facturé à cet instant ;
 - `to_classify | billable | not_billable` → `billable | not_billable` : Bureau ou Direction, chantier ni annulé ni facturé ; même état : rien n'est écrit ;
-- retrait : l'auteur si `to_classify` (chantier non annulé) ; le Bureau ou la Direction si le chantier n'est ni annulé ni facturé ; ses photos sont retirées avec lui (fichiers effacés après la validation, comme le lot F5).
+- retrait : l'auteur si `to_classify` (chantier non annulé) ; le Bureau ou la Direction si le chantier n'est ni annulé ni facturé ; ses photos restent photos du chantier (onglet « Photos », vignettes de son étape), chacune retirable seule par son auteur ou le bureau, comme celles d'une observation retirée ; le retrait du travail n'efface aucun fichier (revue technique, R1).
 
-Journal (`object_type="worksite_extra"`, `object_id` = le travail) : `worksite.extra_add` (`new_value` : début de la description), `worksite.extra_classify` (`old_value`, `new_value` : libellés des états), `worksite.extra_remove`.
+Journal (`object_type="worksite"`, `object_id` = le chantier, `field` = `extra:<id>`, comme les photos et les observations ; revue, constat 1.1) : `worksite.extra_add` (`new_value` : début de la description), `worksite.extra_classify` (`old_value`, `new_value` : libellés des états), `worksite.extra_remove`.
 
 ## Deposit — acompte
 
@@ -39,7 +39,7 @@ Journal (`object_type="worksite_extra"`, `object_id` = le travail) : `worksite.e
 | `created_at`, `created_by` | date et heure, lien vers le compte | obligatoires |
 | `removed_at`, `removed_by` | facultatifs | ensemble ou aucun (`_removal_complete("deposit")`) |
 
-Ajout et retrait : Bureau ou Direction, chantier ni annulé ni facturé. Journal (`object_type="worksite_deposit"`) : `worksite.deposit_add`, `worksite.deposit_remove` (`new_value` ou `old_value` : « CHF 3 000.00 du 05.12.2026, réf. … »).
+Ajout et retrait : Bureau ou Direction, chantier ni annulé ni facturé. Journal (`object_type="worksite"`, `object_id` = le chantier, `field` = `deposit:<id>` ; revue, constat 1.1) : `worksite.deposit_add`, `worksite.deposit_remove` (`new_value` ou `old_value` : « CHF 3 000,00 du 05.12.2026, réf. … », montant écrit par `floatformat` comme à l'écran, R3).
 
 ## LabourCost — coût horaire moyen
 
@@ -49,7 +49,7 @@ Ajout et retrait : Bureau ou Direction, chantier ni annulé ni facturé. Journal
 | `hourly_rate` | `Decimal(5, 2)` | de 0.01 à 999.99 (formulaire `AmountField`, contrainte `worksites_labourcost_rate_range`) |
 | `updated_at`, `updated_by` | date et heure, lien vers le compte | obligatoires |
 
-Aucune ligne : coût « pas encore réglé ». Réglage : Direction seulement. Journal (`object_type="labour_cost"`, `object_id=1`) : `labour_cost.update` avec l'ancien et le nouveau montant ; lu seulement par l'onglet « Coût horaire ».
+Aucune ligne : coût « pas encore réglé » (lecture par `filter(pk=1).first()`). Réglage : Direction seulement ; premier réglage par `get_or_create(pk=1, defaults=…)`, les suivants sous verrou (`select_for_update().get(pk=1)`) avant de lire l'ancien montant ; journal seulement d'un changement (revue, constat 1.3). Journal (`object_type="labour_cost"`, `object_id=1`) : `labour_cost.update` avec l'ancien et le nouveau montant ; lu seulement par l'onglet « Coût horaire ».
 
 ## Worksite — champ ajouté
 
@@ -71,13 +71,13 @@ Une étape qui a un travail supplémentaire non retiré ne se retire pas, comme 
 
 | Champ | Type | Règles |
 |---|---|---|
-| `minutes` | entier | total arrondi des heures du chantier jusqu'à maintenant ; par défaut 0 (fournisseur absent ou ancien) |
+| `minutes` | entier ou `None` | total arrondi des heures du chantier jusqu'à maintenant, le même que celui qu'écrit `total` ; `None` par défaut ; sans fournisseur, tout le relevé vaut `None` : la carte dit « Heures pas disponibles », sans comparaison au budget ni rentabilité (revue, constat 1.4) |
 
 ## Vues calculées (rien de stocké)
 
 - **Carte « Suivi financier »** : devis, acomptes non retirés (liste et total), reste à facturer sur le devis ou ce qui manque, excédent des acomptes, budget et part consommée ou dépassement, nombres de travaux par état et « noté après la facture » ; pour la Direction seulement : main-d'œuvre, rentabilité, part du devis, ou ce qui manque.
 - **Récapitulatif** : chantier terminé ou facturé ; travaux non retirés par état (avec photos), acomptes, total, reste à facturer ; jamais la rentabilité.
-- **Ligne de « À facturer »** : nombres de travaux « À facturer » et « À classer » du chantier terminé, lien vers le récapitulatif.
+- **Ligne de « À facturer »** : nombres de travaux « À facturer » et « À classer » du chantier terminé ; la ligne mène à la fiche, le lien vers le récapitulatif la suit (revue, constat 2.3).
 
 ## Conservation
 

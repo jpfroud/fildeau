@@ -1,6 +1,6 @@
 # Contrat des adresses : Suivi financier des chantiers (lot F7)
 
-Gestes d'un chantier : application `worksites` (`app_name = "worksites"`), sous `/chantiers/` (`apps/worksites/urls.py`). Onglet de Paramètres : `apps/worksites/urls_cost.py` (`app_name = "hourly_cost"`), inclus dans `config/urls.py` à la racine, comme les autres réglages sous `/reglages/`.
+Gestes d'un chantier : application `worksites` (`app_name = "worksites"`), sous `/chantiers/` (`apps/worksites/urls.py`). Onglet de Paramètres : `apps/worksites/urls_cost.py` (`app_name = "hourly_cost"`), inclus dans `config/urls.py` à la racine, comme les autres réglages sous `/reglages/` ; son nom `hourly_cost:settings`, cité par `apps/core/sections.py`, est vérifié par `COST_LINKS` dans `tests/test_boundaries.py` (revue technique, constat 1.6).
 
 Règles communes, celles du lot F5 (`specs/011-chantiers/contracts/routes.md`) :
 
@@ -28,7 +28,7 @@ Règles communes, celles du lot F5 (`specs/011-chantiers/contracts/routes.md`) :
 | `/chantiers/<number>/modifier/` | `worksites:edit` | champ « Budget d'heures (facultatif) » ; montant du devis en saisie suisse |
 | `/chantiers/<number>/etapes/<id>/retirer/` | `worksites:step_remove` | refusé aussi pour une étape qui a un travail supplémentaire non retiré |
 | `/chantiers/<number>/photos/<id>/`, `…/vignette/` | `worksites:photo`, `worksites:photo_thumb` | servent aussi les photos des travaux supplémentaires, avec les mêmes droits |
-| « À facturer » | `billing:to_invoice` | la ligne d'un chantier terminé montre ses travaux « À facturer » et « À classer » et mène à son récapitulatif |
+| « À facturer » | `billing:to_invoice` | la ligne d'un chantier terminé montre ses travaux « À facturer » et « À classer » et mène toujours à la fiche ; le lien « Récapitulatif » la suit, jamais dedans ; nombres calculés au rendu de la boîte seulement (revue technique, constats 2.3 et 4.1) |
 | Paramètres | onglets (`apps/core/sections.py`) | onglet « Coût horaire » (`hourly_cost:settings`), rubrique « Paramètres » |
 
 Adresses lues dans `config/urls.py`, `apps/worksites/urls.py` et `apps/core/sections.py`.

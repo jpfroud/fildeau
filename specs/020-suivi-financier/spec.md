@@ -16,9 +16,9 @@ Questions tranchées par l'agent avec l'option recommandée (session autonome, J
 
 - Q: Qui peut corriger ou retirer un travail supplémentaire, et le bureau est-il prévenu quand le terrain en note un ? → A: Personne ne le modifie : on le retire et on le note de nouveau. Son auteur le retire tant qu'il est « À classer », le Bureau ou la Direction tant que le chantier n'est pas facturé. Aucune notification (comme les observations, [F146]) : la carte « Suivi financier » compte les travaux « À classer » et le récapitulatif de fin de chantier les signale (D-330).
 - Q: Que se passe-t-il pour un chantier facturé ou pas encore terminé ? → A: Le récapitulatif existe seulement pour un chantier terminé ou facturé ; avant, son adresse ramène à la fiche avec un message. Une fois la référence de facture saisie, classements et acomptes sont figés. Le terrain peut toujours noter un travail supplémentaire, pour que rien ne lui montre l'état de la facturation : ce travail arrive « À classer », signalé « Noté après la facture » au bureau, qui efface la référence de facture pour le classer (le chantier revient dans « À facturer », lot F5), puis la saisit de nouveau. Une étape rouverte fait sortir le chantier de « Terminé » : il n'a plus de récapitulatif jusqu'à sa nouvelle fin (D-331).
-- Q: Quelles règles pour un acompte et pour des acomptes au-delà du devis ? → A: Montant positif, deux décimales au plus, au plus CHF 9 999 999 999.99 (le plafond du montant du devis), saisie suisse comprise (« 12'500.50 », « 12 500,50 ») ; date obligatoire, aujourd'hui par défaut, jamais dans le futur ni avant le 01.01.2000 ; référence bexio facultative, 50 caractères au plus. Des acomptes au-delà du devis ne sont pas bloqués : le reste à facturer vaut alors CHF 0.00 et la carte écrit « Acomptes au-delà du devis de CHF … », en mots et en couleur (D-332).
+- Q: Quelles règles pour un acompte et pour des acomptes au-delà du devis ? → A: Montant positif, deux décimales au plus, au plus CHF 9 999 999 999,99 (le plafond du montant du devis), saisie suisse comprise (« 12'500.50 », « 12 500,50 ») ; date obligatoire, aujourd'hui par défaut, jamais dans le futur ni avant le 01.01.2000 ; référence bexio facultative, 50 caractères au plus. Des acomptes au-delà du devis ne sont pas bloqués : le reste à facturer vaut alors CHF 0,00 et la carte écrit « Acomptes au-delà du devis de CHF … », en mots et en couleur (D-332).
 - Q: En quelle unité se saisit le budget d'heures, où s'affiche-t-il et prévient-il d'un dépassement ? → A: En heures entières, de 1 à 99 999 ; il s'affiche seulement dans la carte « Suivi financier » du bureau, avec les heures du chantier, la part consommée et le dépassement en mots, avec une icône et une couleur ; aucune notification et aucune marque dans la liste des chantiers (D-333).
-- Q: Le coût horaire est-il un seul montant ou daté, et où la Direction lit-elle la rentabilité ? → A: Un seul montant actuel, de CHF 0.01 à CHF 999.99 de l'heure, chaque changement au journal avec l'ancien et le nouveau montant ; la rentabilité se calcule à la lecture avec ce coût et les heures du chantier jusqu'à maintenant (lot F6, semaines pas encore validées comprises, ce qu'une mention rappelle), le coût de la main-d'œuvre arrondi au centime, la part du devis au dixième de pour cent ; elle s'affiche seulement dans le panneau du bureau du chantier, pour la Direction ; une perte s'écrit « Perte de CHF … », en mots et en couleur ; ni dans la liste, ni dans le récapitulatif, ni dans un export (D-334).
+- Q: Le coût horaire est-il un seul montant ou daté, et où la Direction lit-elle la rentabilité ? → A: Un seul montant actuel, de CHF 0,01 à CHF 999,99 de l'heure, chaque changement au journal avec l'ancien et le nouveau montant ; la rentabilité se calcule à la lecture avec ce coût et les heures du chantier jusqu'à maintenant (lot F6, semaines pas encore validées comprises, ce qu'une mention rappelle), le coût de la main-d'œuvre arrondi au centime, la part du devis au dixième de pour cent ; elle s'affiche seulement dans le panneau du bureau du chantier, pour la Direction ; une perte s'écrit « Perte de CHF … », en mots et en couleur ; ni dans la liste, ni dans le récapitulatif, ni dans un export (D-334).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -82,7 +82,7 @@ Le Bureau ou la Direction note les acomptes facturés d'un chantier : montant, d
 
 **Why this priority**: le client suit ses acomptes sans factures dans Fildeau ([F128], [F200]) ; utile seul, sans les travaux supplémentaires.
 
-**Independent Test**: sur un devis de CHF 12 000.00, deux acomptes de CHF 3 000.00 et CHF 2 500.00 donnent un total de CHF 5 500.00 et un reste à facturer de CHF 6 500.00 ; un acompte retiré disparaît des totaux et reste au journal.
+**Independent Test**: sur un devis de CHF 12 000,00, deux acomptes de CHF 3 000,00 et CHF 2 500,00 donnent un total de CHF 5 500,00 et un reste à facturer de CHF 6 500,00 ; un acompte retiré disparaît des totaux et reste au journal.
 
 **Acceptance Scenarios**:
 
@@ -116,7 +116,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 
 **Why this priority**: « ce que rapporte un chantier » ([F124], [F126]) ; réservé à la Direction.
 
-**Independent Test**: devis de CHF 12 000.00, 96 h 30 au chantier, coût horaire de CHF 65.00 : main-d'œuvre CHF 6 272.50, rentabilité CHF 5 727.50, soit 47,7 % du devis ; le Bureau et le technicien n'en voient rien.
+**Independent Test**: devis de CHF 12 000,00, 96 h 30 au chantier, coût horaire de CHF 65,00 : main-d'œuvre CHF 6 272,50, rentabilité CHF 5 727,50, soit 47,7 % du devis ; le Bureau et le technicien n'en voient rien.
 
 **Acceptance Scenarios**:
 
@@ -138,9 +138,9 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - Retrait d'un travail supplémentaire : par son auteur tant que le bureau ne l'a pas classé, par le bureau tant que le chantier n'est pas facturé ; le travail retiré sort des listes et du récapitulatif, et reste au journal. Une faute dans la description se corrige en retirant le travail et en le notant de nouveau (D-330).
 - Auteur qui tente de retirer son travail après son classement, ou demande envoyée deux fois : refusée sans rien changer, avec un message.
 - Deux personnes du bureau qui classent le même travail en même temps : le dernier geste compte, les deux se lisent dans l'historique.
-- Acomptes au-delà du montant du devis : jamais bloqués ; le reste à facturer vaut CHF 0.00 et la carte écrit « Acomptes au-delà du devis de CHF … », en mots et en couleur (D-332).
+- Acomptes au-delà du montant du devis : jamais bloqués ; le reste à facturer vaut CHF 0,00 et la carte écrit « Acomptes au-delà du devis de CHF … », en mots et en couleur (D-332).
 - Montant du devis effacé ou changé après des acomptes : reste à facturer et rentabilité se recalculent.
-- Montant du devis à CHF 0.00 : la rentabilité s'affiche en francs, sans part du devis.
+- Montant du devis à CHF 0,00 : la rentabilité s'affiche en francs, sans part du devis.
 - Aucune heure au chantier : rentabilité égale au montant du devis ; budget à 0 h consommée.
 - Heures d'une semaine pas encore validée : les heures du chantier sont celles du moment (lot F6) ; la rentabilité peut encore changer jusqu'à la validation, ce qu'une mention rappelle (D-334).
 - Rentabilité négative : « Perte de CHF … », en mots et en couleur, jamais un signe moins seul (D-334).
@@ -173,9 +173,9 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 
 **Acomptes (US4)**
 
-- **FR-012**: Le Bureau et la Direction DOIVENT pouvoir ajouter à un chantier non annulé et non facturé un acompte : montant en CHF (de CHF 0.01 à CHF 9 999 999 999.99, deux décimales au plus, saisie suisse comprise), date (obligatoire, aujourd'hui par défaut, ni dans le futur ni avant le 01.01.2000) et référence bexio facultative (simple texte, 50 caractères au plus) ; aucun échange avec bexio (lot F13, D-332).
+- **FR-012**: Le Bureau et la Direction DOIVENT pouvoir ajouter à un chantier non annulé et non facturé un acompte : montant en CHF (de CHF 0,01 à CHF 9 999 999 999,99, deux décimales au plus, saisie suisse comprise), date (obligatoire, aujourd'hui par défaut, ni dans le futur ni avant le 01.01.2000) et référence bexio facultative (simple texte, 50 caractères au plus) ; aucun échange avec bexio (lot F13, D-332).
 - **FR-013**: Le Bureau et la Direction DOIVENT pouvoir retirer un acompte d'un chantier non facturé ; il sort des totaux et reste au journal (B-77).
-- **FR-014**: La carte « Suivi financier » du panneau du bureau DOIT montrer le montant du devis, la liste des acomptes, leur total, le reste à facturer sur le devis (devis moins acomptes, ou ce qui manque pour le calculer ; CHF 0.00 et « Acomptes au-delà du devis de CHF … » quand les acomptes le dépassent, D-332) et le nombre de travaux supplémentaires « À classer », « À facturer » et « Non facturable » ; les travaux à facturer s'ajoutent au reste, sans prix.
+- **FR-014**: La carte « Suivi financier » du panneau du bureau DOIT montrer le montant du devis, la liste des acomptes, leur total, le reste à facturer sur le devis (devis moins acomptes, ou ce qui manque pour le calculer ; CHF 0,00 et « Acomptes au-delà du devis de CHF … » quand les acomptes le dépassent, D-332) et le nombre de travaux supplémentaires « À classer », « À facturer » et « Non facturable » ; les travaux à facturer s'ajoutent au reste, sans prix.
 
 **Budget d'heures (US5)**
 
@@ -184,7 +184,7 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 
 **Rentabilité et coût horaire (US6)**
 
-- **FR-017**: Paramètres DOIT offrir à la Direction un onglet où régler le coût horaire moyen, un seul montant actuel de CHF 0.01 à CHF 999.99 de l'heure (saisie suisse comprise), le même pour tous les intervenants ; chaque changement passe au journal avec l'ancien et le nouveau montant (D-334).
+- **FR-017**: Paramètres DOIT offrir à la Direction un onglet où régler le coût horaire moyen, un seul montant actuel de CHF 0,01 à CHF 999,99 de l'heure (saisie suisse comprise), le même pour tous les intervenants ; chaque changement passe au journal avec l'ancien et le nouveau montant (D-334).
 - **FR-018**: La rentabilité d'un chantier DOIT valoir le montant du devis moins les heures du chantier jusqu'à maintenant multipliées par le coût horaire moyen du moment, calculée à la lecture, le coût de la main-d'œuvre arrondi au centime ; elle DOIT s'afficher en francs et en part du devis (au dixième de pour cent), avec le détail (devis, heures, coût de la main-d'œuvre) et une mention rappelant que les semaines pas encore validées y sont comprises ; une perte DOIT s'écrire « Perte de CHF … », en mots et en couleur ; elle DOIT dire ce qui manque quand le devis ou le coût horaire manque. Le matériel et les travaux supplémentaires n'y entrent pas (aucun prix dans Fildeau, D-334).
 - **FR-019**: La rentabilité et le coût horaire DOIVENT être réservés à la Direction, dans le seul panneau du bureau de la fiche du chantier et l'onglet de Paramètres : ni le Bureau ni le terrain ne les reçoivent, dans aucune page, aucun fragment, aucune adresse ni aucun export, et ni la liste des chantiers ni le récapitulatif ne les montrent (D-334).
 
@@ -201,14 +201,14 @@ La Direction règle dans Paramètres un coût horaire moyen, le même pour tous 
 - **Photo d'un travail supplémentaire** : une photo du chantier rattachée à un travail supplémentaire, avec les règles des photos du chantier.
 - **Acompte** : un chantier, un montant en CHF, une date, une référence bexio facultative, l'auteur et le moment de la saisie ; un retrait éventuel (qui, quand).
 - **Budget d'heures** : un nombre d'heures entières facultatif (1 à 99 999) sur la fiche du chantier.
-- **Coût horaire moyen** : un montant en CHF par heure (CHF 0.01 à CHF 999.99), un seul pour toute l'entreprise, réglé par la Direction ; ses changements au journal, avec l'ancien et le nouveau montant.
+- **Coût horaire moyen** : un montant en CHF par heure (CHF 0,01 à CHF 999,99), un seul pour toute l'entreprise, réglé par la Direction ; ses changements au journal, avec l'ancien et le nouveau montant.
 - **Récapitulatif de fin de chantier** : vue calculée d'un chantier terminé ou facturé (travaux supplémentaires par état, acomptes, reste à facturer sur le devis) ; rien n'est stocké en double.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: Le cas fictif de l'histoire 6 (devis CHF 12 000.00, 96 h 30 au chantier, coût horaire CHF 65.00) donne exactement une main-d'œuvre de CHF 6 272.50, une rentabilité de CHF 5 727.50 et 47,7 % du devis ; le cas de l'histoire 4 donne exactement CHF 5 500.00 d'acomptes et CHF 6 500.00 de reste à facturer (tests).
+- **SC-001**: Le cas fictif de l'histoire 6 (devis CHF 12 000,00, 96 h 30 au chantier, coût horaire CHF 65,00) donne exactement une main-d'œuvre de CHF 6 272,50, une rentabilité de CHF 5 727,50 et 47,7 % du devis ; le cas de l'histoire 4 donne exactement CHF 5 500,00 d'acomptes et CHF 6 500,00 de reste à facturer (tests).
 - **SC-002**: Un travail supplémentaire classé « À facturer » apparaît dans le récapitulatif de son chantier terminé et dans « À facturer » ; un travail « Non facturable » ou retiré n'est jamais parmi ceux à facturer (tests et parcours de bout en bout).
 - **SC-003**: 100 % des tests négatifs passent : un technicien n'obtient jamais montant, prix, acompte, budget, classement, rentabilité, coût horaire ni « À facturer » (chaque page servie au terrain relue pour ces mots ; chaque adresse du bureau refusée) ; le Bureau n'obtient jamais la rentabilité ni le coût horaire.
 - **SC-004**: Au téléphone, un intervenant note un travail supplémentaire avec une description et deux photos en moins d'une minute, sans quitter la fiche du chantier plus d'un écran.

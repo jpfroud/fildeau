@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from django.urls import reverse
+from django.utils.text import capfirst
 
 from apps.directory.models import Building
 from apps.interventions import planning
@@ -32,7 +33,7 @@ class Place:
 
     id: str  # « lieu-i-<numéro> » (intervention) ou « lieu-s-<étape> » (étape de chantier)
     building: Building  # adresse écrite et convertie en coordonnées (clé normalisée)
-    when: str  # « matin », « 07:30–12:00 »… ou « Journée »
+    when: str  # « Matin », « 07:30–12:00 »… ou « Journée » (majuscule en tête)
     title: str  # titre de l'intervention, ou « Chantier <nom> – <étape> »
     workers: tuple[str, ...]  # intervenants prévus, « Tom T. », dans l'ordre alphabétique
     state: str  # état en mots
@@ -67,7 +68,7 @@ def _intervention(intervention, workers) -> Place:
     return Place(
         id=f"lieu-i-{intervention.number}",
         building=intervention.location.building,
-        when=appointment.when(),
+        when=capfirst(appointment.when()),
         title=intervention.title,
         workers=_names(workers),
         state=intervention.get_status_display(),

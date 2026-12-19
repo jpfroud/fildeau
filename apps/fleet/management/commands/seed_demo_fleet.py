@@ -32,7 +32,7 @@ from ...models import Vehicle
 
 REQUESTER = ("Régie Démo Carte", "regie")
 DESCRIPTION = "Rendez-vous fictif de la carte du jour (données de démonstration)."
-WORKSITE = "Chantier de démonstration de la carte"
+WORKSITE = "Démonstration de la carte"  # titre du lieu : « Chantier Démonstration de la carte – … »
 STEP = "Remplacement des colonnes (démo)"
 
 

@@ -40,7 +40,7 @@ def test_one_place_per_intervention_with_its_workers(bureau, technicien, technic
     assert place.building == planned.location.building
     assert place.address == str(planned.location.building)
     assert place.key == planned.location.building.normalized_key
-    assert (place.when, place.title, place.state) == ("matin", "Fuite fictive", "Planifiée")
+    assert (place.when, place.title, place.state) == ("Matin", "Fuite fictive", "Planifiée")
     assert place.tone == ""  # bleu ciel, comme la pastille « Planifiée » des listes
     assert place.workers == ("Lou L.", "Tom T.")
     assert place.url == reverse("interventions:detail", args=[planned.number])
@@ -84,10 +84,10 @@ def test_places_follow_the_hours_with_the_steps_first(bureau, technicien, techni
     ]
     assert [place.when for place in found] == [
         "Journée",
-        "matin",
-        "journée",
+        "Matin",
+        "Journée",
         "07:30–09:00",
-        "après-midi",
+        "Après-midi",
     ]
 
 

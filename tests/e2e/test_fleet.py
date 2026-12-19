@@ -16,6 +16,11 @@ Véhicules (T027 ; US2, FR-013 à FR-018, SC-008) : le bureau ajoute un véhicul
 minute (nom au pire cas des mots longs, plaque tapée en minuscules), lit son état, reporte
 l'échéance, le retire du parc puis l'y remet, chaque fois après une confirmation.
 
+Cibles et largeur (T045 ; FR-033, SC-009) : au téléphone, aucune cible de moins de 44 px sur
+chaque écran du lot (mesurées comme dans tests/e2e/test_documents.py), et aucun défilement de côté
+à 320 px, avec le pire cas des mots longs dans les noms, les adresses et l'identifiant du traceur
+(la plaque la plus longue : deux lettres et six chiffres).
+
 Positions des véhicules (T042 ; US4, FR-023 à FR-026, SC-005) : le serveur des E2E porte un
 secret d'essai fictif (ci.yml, ``FLEET_TRACKER_SECRET``). La Direction active la réception
 (date de l'information écrite, règlement) ; une position d'essai, envoyée comme un traceur (sans
@@ -56,6 +61,15 @@ NARROW = {"width": 320, "height": 700}
 # Pire cas des mots longs (comme tests/e2e/test_worksites.py) : un mot de 30 lettres larges.
 WIDE = "W" + "m" * 29
 TILES = re.compile(r"^https://wmts\.geo\.admin\.ch/")
+# Cibles mesurées comme dans tests/e2e/test_documents.py (FR-033) : boutons, liens-boutons, onglets,
+# rangées des listes (toute la rangée d'un lieu ou d'un véhicule ouvre sa fiche), liens de retour et
+# sous la liste, champs, commandes de la carte. Les repères ont leur équivalent dans la liste.
+TARGETS = (
+    "a.button, button, .tabs a, .vehicle-back a, .vehicle-retired-link a, a.vehicle-row, "
+    "li.day-place, li.day-vehicle, summary, select, textarea, .field.check label, "
+    ".leaflet-control-zoom a, a.leaflet-popup-close-button, "
+    "input:not([type=hidden]):not([type=radio]):not([type=checkbox])"
+)
 FAILED = "La carte ne s'affiche pas ; la liste reste complète."
 UNPLACED = "Pas placé sur la carte"
 WATCH_CSP = """
@@ -191,11 +205,11 @@ def _token() -> str:
 
 def _day(token: str) -> list[dict]:
     """Cinq interventions d'aujourd'hui à cinq adresses fictives : quatre converties (dont une
-    en France voisine), une non ; un objet au pire cas des mots longs."""
+    en France voisine), une non ; un objet, une rue et une localité au pire cas des mots longs."""
     places = [
-        [f"Rue de la Carte {token}", "3", "1204", "Exempleville", "matin",
+        [f"Rue {WIDE} {token}", "3", "1204", "Exempleville", "matin",
          f"Contrôle {WIDE}", ["46.2044", "6.1432"]],
-        [f"Avenue des Repères {token}", "8", "1205", "Exempleville", "apres_midi",
+        [f"Avenue des Repères {token}", "8", "1205", WIDE, "apres_midi",
          f"Fuite {token}", ["46.1983", "6.1422"]],
         [f"Chemin du Plan {token}", "21", "1207", "Exempleville", "journee",
          f"Chauffe-eau {token}", ["46.2100", "6.1580"]],
@@ -253,6 +267,21 @@ def _marker(page: Page, address: str):
 
 def _no_horizontal_scroll(page: Page) -> bool:
     return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def _small_targets(page: Page) -> list[str]:
+    """Cibles visibles de moins de 44 × 44 px dans la page, avec leur taille."""
+    return page.locator("main").first.evaluate(
+        """(scope, selector) => [...scope.querySelectorAll(selector)]
+          .filter((element) => element.getClientRects().length)
+          .map((element) => [element, element.getBoundingClientRect()])
+          .filter(([, box]) => box.width < 44 || box.height < 44)
+          .map(([element, box]) => {
+            const name = (element.innerText || element.title || element.tagName).trim();
+            return `${name.slice(0, 40)} ${Math.round(box.width)}×${Math.round(box.height)}`;
+          })""",
+        TARGETS,
+    )
 
 
 def _accessible(page: Page) -> None:
@@ -418,6 +447,65 @@ def test_a_vehicle_is_added_postponed_retired_and_restored(page: Page, screen: s
     assert _no_horizontal_scroll(page)
 
 
+@pytest.mark.browser_context_args(viewport=PHONE)
+def test_each_screen_has_44_px_targets_and_holds_at_320_px(page: Page):
+    """T045 : la Direction (qui voit aussi la réception et l'identifiant du traceur) passe par
+    chaque écran du lot au téléphone ; tous sont vus avant l'échec. Une fenêtre de la carte est
+    ouverte pour mesurer sa fermeture."""
+    _serve_tiles(page)
+    day = _day(_token())
+    digits = str(100000 + secrets.randbelow(900000))
+    name = f"Utilitaire {digits} {WIDE}"
+    small: list = []
+    wide: list = []
+
+    def screen(label: str) -> None:
+        expect(page.locator("main")).to_be_visible()
+        if found := _small_targets(page):
+            small.append((label, found))
+        _accessible(page)
+        page.set_viewport_size(NARROW)
+        if not _no_horizontal_scroll(page):
+            wide.append(label)
+        page.set_viewport_size(PHONE)
+
+    _login(page, "direction.demo")
+    _open_vehicles(page)
+    page.get_by_role("link", name="Ajouter un véhicule").click()
+    page.get_by_label(_label("Nom")).fill(name)
+    page.get_by_label(_label("Plaque")).fill(f"GE {digits}")
+    page.get_by_label(_label("Identifiant du traceur")).fill(f"{WIDE}{digits}")
+    screen("ajout d'un véhicule")
+    page.get_by_role("button", name="Ajouter le véhicule").click()
+    expect(page.get_by_text("Véhicule ajouté.")).to_be_visible()
+    expect(page.locator(".vehicle-details")).to_contain_text(f"{WIDE}{digits}")
+    screen("fiche du véhicule")
+    page.get_by_role("link", name="Modifier").click()
+    screen("modification du véhicule")
+    page.get_by_role("link", name="Annuler").click()
+    page.get_by_text("Retirer du parc", exact=True).click()
+    screen("retrait du parc ouvert")
+    page.get_by_role("button", name="Confirmer le retrait du parc").click()
+    expect(page.get_by_text("Véhicule retiré du parc.")).to_be_visible()
+    page.get_by_text("Remettre au parc", exact=True).click()
+    screen("fiche d'un véhicule retiré")
+    _open_vehicles(page)
+    screen("liste des véhicules")
+    page.get_by_role("link", name=re.compile(r"^Véhicules retirés \(\d+\)$")).click()
+    expect(page.get_by_role("link", name=re.compile(re.escape(name)))).to_be_visible()
+    screen("véhicules retirés")
+    _open_vehicles(page)
+    page.get_by_role("link", name="Positions des véhicules").click()
+    screen("positions des véhicules")
+    _open_map(page)
+    page.locator(f"#{day[0]['id']}").get_by_role("button", name="Sur la carte").click()
+    expect(page.locator(".leaflet-popup-content")).to_contain_text(day[0]["subject"])
+    expect(page.locator(".leaflet-zoom-anim")).to_have_count(0)  # tailles mesurées hors du zoom
+    screen("carte du jour")
+    assert not small, small
+    assert not wide, wide
+
+
 def _tracking(action: str, **env: str) -> dict:
     done = subprocess.run(  # noqa: S603  # nosec B603 : interpréteur et arguments fixes
         [sys.executable, str(ROOT / "manage.py"), "shell", "-c", TRACKING],
@@ -493,6 +581,9 @@ def test_a_test_position_is_received_shown_then_refused_after_the_cut(
         marker.click()
         expect(page.locator(".leaflet-popup")).to_contain_text(name)
         _accessible(page)
+        page.set_viewport_size(PHONE)
+        expect(page.locator(".leaflet-zoom-anim")).to_have_count(0)
+        assert not _small_targets(page)  # T045 : la rangée du véhicule, au téléphone
         page.set_viewport_size(NARROW)
         assert _no_horizontal_scroll(page)
         page.set_viewport_size(OFFICE)

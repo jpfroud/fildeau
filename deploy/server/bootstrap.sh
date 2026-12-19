@@ -5,6 +5,7 @@
 #   sudo bash bootstrap.sh install --domain <nom>  # Docker, restic, utilisateur deploy, /srv/fildeau
 #   sudo bash bootstrap.sh files <dossier deploy> [commit]  # fildeau, Compose, Caddy, timers
 #   sudo bash bootstrap.sh deploy-key '<clé publique>'      # clé de la CI, limitée à deploy-entry
+#   sudo bash bootstrap.sh deploy-key --preprod '<autre clé>'  # seconde clé : deploy-entry --preprod
 #
 # Fichiers d'exploitation depuis main (docs/operations/runbook.md) :
 #   git archive origin/main deploy | ssh <admin> 'd=$(mktemp -d) && tar -xf - -C "$d" &&
@@ -384,19 +385,64 @@ install_files() {
     log "RESULT files ok ${revision:-sans-commit}"
 }
 
-# deploy-key '<clé publique ed25519>' : seule clé de deploy, limitée à deploy-entry (D-019).
-# La clé privée reste dans les secrets de l'environnement GitHub dev-partage.
+# deploy-key [--preprod] '<clé publique ed25519>' : une clé par instance, seules clés de deploy,
+# limitées à deploy-entry (D-019) ; la seconde, à deploy-entry --preprod (spec 013). Les clés
+# privées restent dans les secrets des environnements GitHub dev-partage et preprod.
+valid_deploy_key() {
+    [[ ${1:-} =~ ^ssh-ed25519\ [A-Za-z0-9+/]{68}(\ [A-Za-z0-9._@-]{1,64})?$ ]]
+}
+
+# authorized_keys_content <fichier actuel> <option : vide ou --preprod> <clé> : nouveau contenu,
+# la ligne de l'autre instance gardée, celle de cette instance remplacée, toute autre ligne
+# écartée ; production d'abord. Refus si les deux instances recevraient la même clé : sshd
+# prend la première ligne qui correspond, la préproduction viserait la production.
+authorized_keys_content() {
+    local current="$1" option="$2" key="$3" line other
+    local production="restrict,command=\"$ROOT_DIR/bin/deploy-entry\" "
+    local preprod="restrict,command=\"$ROOT_DIR/bin/deploy-entry --preprod\" "
+    local production_line="" preprod_line=""
+    if [ -f "$current" ]; then
+        while IFS= read -r line || [ -n "$line" ]; do
+            if [[ $line == "$production"* ]] && valid_deploy_key "${line#"$production"}"; then
+                production_line="$line"
+            elif [[ $line == "$preprod"* ]] && valid_deploy_key "${line#"$preprod"}"; then
+                preprod_line="$line"
+            fi
+        done <"$current"
+    fi
+    if [ "$option" = "--preprod" ]; then
+        other="${production_line#"$production"}"
+        preprod_line="$preprod$key"
+    else
+        other="${preprod_line#"$preprod"}"
+        production_line="$production$key"
+    fi
+    if [ -n "$other" ] && [ "$(cut -d' ' -f2 <<<"$other")" = "$(cut -d' ' -f2 <<<"$key")" ]; then
+        printf 'ERREUR : %s\n' "clé déjà donnée à l'autre instance : une clé par instance" >&2
+        return 1
+    fi
+    [ -z "$production_line" ] || printf '%s\n' "$production_line"
+    [ -z "$preprod_line" ] || printf '%s\n' "$preprod_line"
+}
+
 install_deploy_key() {
-    local key="${1:-}" home
-    [[ $key =~ ^ssh-ed25519\ [A-Za-z0-9+/]{68}(\ [A-Za-z0-9._@-]{1,64})?$ ]] \
-        || die "usage : bootstrap.sh deploy-key 'ssh-ed25519 AAAA… commentaire'"
+    local option="" key content home
+    if [ "${1:-}" = "--preprod" ]; then
+        option="--preprod"
+        shift
+    fi
+    key="${1:-}"
+    { [ $# -eq 1 ] && valid_deploy_key "$key"; } \
+        || die "usage : bootstrap.sh deploy-key [--preprod] 'ssh-ed25519 AAAA… commentaire'"
     [ -x "$ROOT_DIR/bin/deploy-entry" ] \
         || die "lancer d'abord : bootstrap.sh files <dossier deploy> [commit]"
     home="$(getent passwd "$DEPLOY_USER" | cut -d: -f6)"
+    # Contenu calculé d'abord : rien n'est écrit si l'autre instance a déjà cette clé.
+    content="$(authorized_keys_content "$home/.ssh/authorized_keys" "$option" "$key")" \
+        || die "clé non installée"
     # Fichier modifiable par root seulement ; restrict : ni terminal, ni redirection.
-    printf 'restrict,command="%s/bin/deploy-entry" %s\n' "$ROOT_DIR" "$key" \
-        | write_file 0644 "$home/.ssh/authorized_keys" || true
-    log "RESULT deploy-key ok"
+    printf '%s\n' "$content" | write_file 0644 "$home/.ssh/authorized_keys" || true
+    log "RESULT deploy-key ok${option:+ preprod}"
 }
 
 main() {
@@ -416,9 +462,12 @@ main() {
             install_deploy_key "$@"
             ;;
         *)
-            die "usage : bootstrap.sh harden | install --domain <nom> | files <dossier deploy> [commit] | deploy-key '<clé publique>'"
+            die "usage : bootstrap.sh harden | install --domain <nom> | files <dossier deploy> [commit] | deploy-key [--preprod] '<clé publique>'"
             ;;
     esac
 }
 
-main "$@"
+# Chargé par les tests (source) : fonctions seulement, main n'est pas lancé.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    main "$@"
+fi

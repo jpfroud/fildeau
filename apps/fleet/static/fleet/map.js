@@ -125,10 +125,12 @@
       if (!row || !row.classList.contains("day-vehicle") || !isFinite(point[0]) || !isFinite(point[1])) {
         return;
       }
+      // Au-dessus des gouttes des lieux : un véhicule garé à l'adresse d'un lieu reste visible.
       var marker = L.marker(point, {
         icon: vehicleIcon(),
         title: text(row, ".day-vehicle-name"),
-        keyboard: true
+        keyboard: true,
+        zIndexOffset: 1000
       });
       marker.bindPopup(function () { return vehiclePopup(row); });
       group.addLayer(marker);

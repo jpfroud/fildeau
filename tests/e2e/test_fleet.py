@@ -438,7 +438,8 @@ def _send_position(playwright: Playwright, tracker: str, measured: datetime) -> 
     context = playwright.request.new_context(base_url=BASE_URL)
     try:
         stamp = int(measured.timestamp())
-        body = urlencode({"id": tracker, "lat": "46.2044", "lon": "6.1432", "timestamp": stamp})
+        # Loin des lieux du jour des autres parcours : son repère ne cache aucune goutte.
+        body = urlencode({"id": tracker, "lat": "46.2300", "lon": "6.1000", "timestamp": stamp})
         response = context.post(
             "/geolocalisation/traceurs/",
             data=body,

@@ -203,6 +203,9 @@ INTAKE_DOORS = ("apps.intake.notify",)
 # La porte des entretiens pour les notifications (spec 014, research.md R8) : l'inscription des
 # auditeurs. Ni les modèles, ni le passage, ni les vues des entretiens.
 MAINTENANCE_DOORS = ("apps.maintenance.notify",)
+# La porte du dépôt pour les notifications (spec 017, research.md R6) : l'inscription des
+# auditeurs. Ni les modèles, ni les services, ni les vues du dépôt.
+STOCK_DOORS = ("apps.stock.notify",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -342,9 +345,9 @@ def test_other_apps_name_only_these_notification_routes():
 
 
 def test_other_apps_name_only_these_worksite_routes():
-    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications et
-    documents, au-dessus des chantiers)."""
-    others = sorted(set(FORBIDDEN) - {"worksites", "notifications", "documents"})
+    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications,
+    documents et dépôt, au-dessus des chantiers)."""
+    others = sorted(set(FORBIDDEN) - {"worksites", "notifications", "documents", "stock"})
     assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
 
 
@@ -417,6 +420,15 @@ def test_notifications_read_the_maintenance_only_through_its_door():
     assert {name for _, name in found} <= set(MAINTENANCE_DOORS), found
     # Le test ne passe pas à vide : les auditeurs des entretiens sont bien inscrits par cette porte.
     assert ("notifications/maintenance.py", "apps.maintenance.notify") in found
+
+
+def test_notifications_read_the_stock_only_through_its_door():
+    """Les notifications ne lisent du dépôt que leur point d'appel (spec 017, research.md R6).
+
+    Le lot F9 ajoute ``notifications/stock.py`` en US3 (T025) ; ce test exigera alors qu'il soit
+    bien inscrit par cette porte (pas de passage à vide)."""
+    found = _read_by_notifications("apps.stock")
+    assert {name for _, name in found} <= set(STOCK_DOORS), found
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

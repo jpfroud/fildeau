@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Familles du dépôt{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  {# Familles du dépôt (FR-001) : nombre d'articles, renommer, retirer une famille vide ; ajout sur la même page. #}
+  <p><a href="{% url 'stock:index' %}">← Dépôt</a></p>
+  <h1 class="page-title i-box">Familles</h1>
+  <form method="post" class="stock-family-add" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    <div class="field{% if form.name.errors %} has-error{% endif %}">{{ form.name.as_field_group }}</div>
+    <div class="actions"><button type="submit" class="i-plus">Ajouter la famille</button></div>
+  </form>
+  {% if families %}
+    <ul class="staff-list stock-family-list">
+      {% for family in families %}
+        <li class="person stock-family-row">
+          <span class="person-avatar stock-icon i-box" aria-hidden="true"></span>
+          <span class="person-name">
+            <span class="person-title"><a href="{% url 'stock:index' %}?q={{ family.name|urlencode }}">{{ family.name }}</a></span>
+            <span class="person-role">{{ family.active_total }} article{{ family.active_total|pluralize }}{% if family.articles_total != family.active_total %}, et {{ family.articles_total }} au total avec les archivés{% endif %}</span>
+          </span>
+          <span class="stock-family-actions">
+            <a class="button secondary" href="{% url 'stock:family_rename' family.pk %}">Renommer<span class="visually-hidden"> {{ family.name }}</span></a>
+            {% if not family.articles_total %}<form method="post" action="{% url 'stock:family_remove' family.pk %}">{% csrf_token %}<button type="submit" class="secondary">Retirer<span class="visually-hidden"> {{ family.name }}</span></button></form>{% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Aucune famille pour l'instant : ajoutez la première ci-dessus.</p>
+  {% endif %}
+{% endblock %}

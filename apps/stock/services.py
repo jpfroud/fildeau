@@ -1,0 +1,561 @@
+"""Services du dépôt (spec 017) : chaque écriture du stock passe ici, sous verrou, dans la
+transaction de son mouvement ; aucun prix nulle part (D-106).
+
+Ordre des verrous, partout (plan.md, « Prise » ; R2) :
+
+    intervention (fieldwork.add_material / remove_material)
+        → chantier (ligne du chantier, select_for_update(of=("self",)))
+            → famille (création, modification qui change la famille)
+                → article (select_for_update)
+
+Jamais un verrou d'intervention ou de chantier après celui d'un article : le retrait d'une ligne
+verrouille l'intervention avant que l'auditeur du dépôt verrouille l'article, comme la prise.
+
+Les notifications partent après la validation (``transaction.on_commit``), par le point d'appel
+``notify`` : le mouvement est enregistré même si elles échouent (FR-025).
+"""
+
+import re
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Max
+from django.http import Http404
+from django.utils import timezone
+
+from apps.core.audit import record
+from apps.interventions import fieldwork
+from apps.interventions.forms_field import NEGATIVE, TOO_LARGE, parse_quantity
+from apps.worksites import states
+from apps.worksites.access import worksites_visible_to
+from apps.worksites.models import Worksite
+
+from . import display, notify
+from .models import LIMIT, Article, Family, Kind, Movement, StockSettings
+
+# Contrainte qui tranche deux envois simultanés du même formulaire (revue R2).
+ONE_TAKE_PER_FORM = "stock_movement_token_unique"
+
+GONE_INTERVENTION = "Cette intervention n'est pas ou plus parmi les vôtres : rien n'est enregistré."
+GONE_WORKSITE = "Ce chantier n'est pas ou plus parmi les vôtres : rien n'est enregistré."
+CLOSED_WORKSITE = "Ce chantier n'est plus en cours : rien n'est enregistré."
+ARCHIVED = "Cet article est archivé : il ne peut plus être pris."
+UNIT_CHANGED = "L'unité de l'article a changé : vérifiez la quantité."
+FORM_USED = fieldwork.FORM_USED_ELSEWHERE
+
+
+@dataclass(frozen=True)
+class TakeResult:
+    """Une prise enregistrée, ou déjà reçue (renvoi du même formulaire : rien de plus)."""
+
+    movement: Movement
+    replayed: bool = False
+
+
+def squeeze(text) -> str:
+    return " ".join(str(text or "").split())
+
+
+def day_bounds(day=None) -> tuple[datetime, datetime]:
+    """Début et fin du jour suisse (``TIME_ZONE``) : les prises « du jour » (FR-015, FR-016)."""
+    day = day or timezone.localdate()
+    zone = timezone.get_current_timezone()
+    start = datetime.combine(day, time.min, tzinfo=zone)
+    return start, datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone)
+
+
+# Prise ------------------------------------------------------------------------------------
+
+
+def take(*, actor, article, quantity, unit, token, intervention=None, worksite=None) -> TakeResult:
+    """« J'ai pris » (plan.md, « Prise », étapes 1 à 5) : le stock baisse, un mouvement « Prise »
+    est noté et, pour une intervention, la ligne de matériel de la V1 est ajoutée, le tout dans
+    une transaction. Le stock ne bloque jamais une prise : il peut devenir négatif (FR-012).
+
+    ``unit`` est l'unité vue à l'ouverture du formulaire (revue R3) ; ``token`` le jeton de ce
+    formulaire. Un renvoi pour le même article, la même cible et la même quantité reçoit la
+    réponse normale ; sinon ``ValidationError(FORM_USED)`` et rien n'est enregistré (FR-013).
+    """
+    if intervention is not None and worksite is not None:
+        raise ValueError("Une prise vise une intervention, un chantier, ou rien.")
+    if not actor.allows("field"):
+        raise PermissionDenied
+    quantity = parse_quantity(quantity)
+    unit = squeeze(unit)
+    target = (getattr(intervention, "pk", None), getattr(worksite, "pk", None))
+    try:
+        with transaction.atomic():
+            return _take(actor, article, quantity, unit, token, intervention, worksite, target)
+    except IntegrityError as error:
+        if ONE_TAKE_PER_FORM not in str(error):
+            raise
+    # Deux envois simultanés du même jeton sans verrou commun (deux articles différents après
+    # un retour arrière) : le premier a gagné, ce second reçoit la réponse de renvoi (R2).
+    return _replay(Movement.objects.get(token=token), actor, article, quantity, target)
+
+
+def _take(actor, article, quantity, unit, token, intervention, worksite, target) -> TakeResult:
+    line = None
+    if intervention is not None:
+        try:
+            outcome = fieldwork.add_material(
+                intervention,
+                actor=actor,
+                token=token,
+                quantity=quantity,
+                unit=unit,
+                label=article.name,
+            )
+        except Http404:
+            # Retirée à la personne, annulée, ou numéro forgé : sans dire si elle existe.
+            raise ValidationError(GONE_INTERVENTION) from None
+        if outcome.replayed:
+            found = Movement.objects.filter(token=token).first()
+            if found is None:
+                raise ValidationError(FORM_USED)
+            return _replay(found, actor, article, quantity, target)
+        line = outcome.added[0]
+    elif worksite is not None:
+        _lock_worksite(worksite, actor)
+    locked = Article.objects.select_for_update().get(pk=article.pk)
+    found = Movement.objects.filter(token=token).first()
+    if found is not None:
+        return _replay(found, actor, article, quantity, target)
+    if locked.is_archived:
+        raise ValidationError(ARCHIVED)
+    if locked.unit != unit:
+        raise ValidationError(UNIT_CHANGED)
+    before = locked.quantity
+    balance = before - quantity
+    if balance < -LIMIT:
+        raise ValidationError(TOO_LARGE)
+    locked.quantity = balance
+    locked.save(update_fields=["quantity"])
+    movement = Movement.objects.create(
+        article=locked,
+        kind=Kind.TAKE,
+        quantity=-quantity,
+        unit=locked.unit,
+        balance=balance,
+        actor=actor,
+        intervention_id=line.intervention_id if line else None,
+        material_line=line,
+        worksite_id=target[1],
+        token=token,
+    )
+    events = []
+    if StockSettings.load().notify_each_take:
+        text = display.taken_text(quantity, locked.unit, locked.name, actor)
+        events.append((notify.taken, notify.Taken(actor_id=actor.pk, text=text)))
+    events += low_events(locked, before, balance)
+    _emit_after_commit(events)
+    return TakeResult(movement=movement)
+
+
+def _lock_worksite(worksite, actor) -> Worksite:
+    """Ligne du chantier verrouillée parmi ceux que la personne voit, puis son état relu par une
+    lecture d'agrégats à part : PostgreSQL refuse ``FOR UPDATE`` avec ``GROUP BY`` (revue T6)."""
+    current = (
+        worksites_visible_to(actor).select_for_update(of=("self",)).filter(pk=worksite.pk).first()
+    )
+    if current is None:
+        raise ValidationError(GONE_WORKSITE)
+    today = timezone.localdate()
+    row = Worksite.objects.with_progress(today).get(pk=current.pk)
+    if not states.summary(row, today).is_active:
+        raise ValidationError(CLOSED_WORKSITE)
+    return current
+
+
+def _replay(found: Movement, actor, article, quantity: Decimal, target) -> TakeResult:
+    """Réponse à un formulaire déjà reçu (FR-013) : la même prise, rien de plus ; un autre
+    envoi du même formulaire est refusé et le bloc atomique défait (ligne comprise)."""
+    same = (
+        found.kind == Kind.TAKE
+        and found.actor_id == actor.pk
+        and found.article_id == article.pk
+        and (found.intervention_id, found.worksite_id) == target
+        and -found.quantity == quantity
+    )
+    if not same:
+        raise ValidationError(FORM_USED)
+    return TakeResult(movement=found, replayed=True)
+
+
+# Alertes ----------------------------------------------------------------------------------
+
+
+def crossed(before: Decimal, after: Decimal, threshold: Decimal | None) -> bool:
+    """FR-024 : avec un seuil (0 compris), du dessus du seuil au seuil ou en dessous, même
+    directement sous zéro ; déjà au seuil ou en dessous, rien. Sans seuil : de 0 ou plus à
+    moins de 0."""
+    if threshold is None:
+        return before >= 0 > after
+    return before > threshold >= after
+
+
+def low_events(article: Article, before: Decimal, after: Decimal) -> list:
+    """Alerte « À racheter » ou « Stock négatif », calculée sous le verrou de l'article ; jamais
+    pour un article archivé (revue R7). Seules une prise et un inventaire l'appellent."""
+    if article.is_archived or not crossed(before, after, article.threshold):
+        return []
+    text = display.alert_text(
+        article.name, after, article.unit, has_threshold=article.threshold is not None
+    )
+    return [(notify.low, notify.Low(article_id=article.pk, text=text))]
+
+
+def _emit_after_commit(events: list) -> None:
+    if not events:
+        return
+
+    def emit():
+        for send, event in events:
+            send(event)
+
+    transaction.on_commit(emit)
+
+
+# Familles et articles (US2 ; plan « Entrées, inventaires, articles ») ----------------------
+#
+# Verrous, toujours dans cet ordre : famille, puis article. La création d'un article et le
+# retrait d'une famille verrouillent la famille (ils ne se croisent pas) ; une modification qui
+# change la famille verrouille d'abord la famille d'arrivée. Un doublon levé par une contrainte
+# d'unicité (deux enregistrements simultanés) donne le message du doublon, jamais une erreur.
+
+# Textes lus par le terrain (nom, famille, unité, emplacement) : aucune somme d'argent (D-290,
+# R8). « montant » reste permis, mot du métier (montant de bâti-support, seconde relecture).
+_MONEY = re.compile(
+    r"\b(?:chf|sfr|eur)(?=\d|\b)|\bfrancs\b|\bprix\b|\bfr\.|€|\d\s*\.\s*[–-]", re.IGNORECASE
+)
+MONEY = "Les techniciens lisent ce texte : n'y écrivez aucune somme d'argent."
+FAMILY_TAKEN = "Une famille porte déjà ce nom."
+FAMILY_GONE = "Cette famille a été retirée entre-temps : choisissez-en une autre."
+FAMILY_NOT_EMPTY = (
+    "Cette famille contient encore des articles, archivés compris : déplacez-les d'abord dans "
+    "une autre famille."
+)
+ARTICLE_TAKEN = "Un article de cette famille porte déjà ce nom."
+ARTICLE_TAKEN_ARCHIVED = "Un article archivé de cette famille porte déjà ce nom : réactivez-le."
+STALE = (
+    "Cet article a été modifié par quelqu'un d'autre pendant que vous le corrigiez. Rien n'est "
+    "enregistré : voici la version à jour."
+)
+FAMILY_UNIQUE = "stock_family_name_unique"
+ARTICLE_UNIQUE = "stock_article_name_unique"
+FAMILY_TYPE = "stock_family"
+ARTICLE_TYPE = "stock_article"
+
+# Éléments d'un article journalisés un par un (data-model.md §Journal, FR-021).
+FIELD_LABELS = {
+    "family": "Famille",
+    "name": "Nom",
+    "unit": "Unité",
+    "threshold": "Seuil",
+    "location": "Emplacement",
+}
+
+
+class StaleArticleError(ValidationError):
+    """Écran de modification périmé : une autre modification, un archivage ou une réactivation
+    est passé depuis son ouverture (FR-006)."""
+
+
+def has_money(text) -> bool:
+    return bool(_MONEY.search(str(text or "")))
+
+
+def _check_texts(**texts) -> None:
+    errors = {name: MONEY for name, text in texts.items() if has_money(text)}
+    if errors:
+        raise ValidationError(errors)
+
+
+def _check_start(quantity: Decimal) -> None:
+    if quantity < 0:
+        raise ValidationError({"quantity": NEGATIVE})
+    if quantity > LIMIT:
+        raise ValidationError({"quantity": TOO_LARGE})
+
+
+@contextmanager
+def _unique_as(constraint: str, errors: dict):
+    """Le doublon levé par cette contrainte (enregistrements simultanés) devient un message ;
+    le point de sauvegarde garde la transaction de la requête utilisable."""
+    try:
+        with transaction.atomic():
+            yield
+    except IntegrityError as error:
+        if constraint not in str(error):
+            raise
+        raise ValidationError(errors) from None
+
+
+def _locked_family(pk, *, field: str = "family") -> Family:
+    found = Family.objects.select_for_update().filter(pk=pk).first()
+    if found is None:
+        raise ValidationError({field: FAMILY_GONE})
+    return found
+
+
+def _check_duplicate(family: Family, name: str, *, exclude=None) -> None:
+    clash = Article.objects.filter(family=family, name__iexact=name)
+    if exclude is not None:
+        clash = clash.exclude(pk=exclude)
+    found = clash.only("archived_at").first()
+    if found is not None:
+        raise ValidationError(
+            {"name": ARTICLE_TAKEN_ARCHIVED if found.archived_at else ARTICLE_TAKEN}
+        )
+
+
+def _shown(key: str, value) -> str:
+    if value is None or value == "":
+        return ""
+    if key == "family":
+        return value.name
+    if key == "threshold":
+        return display.quantity_text(value)
+    return str(value)
+
+
+def create_family(*, actor, name) -> Family:
+    """Nouvelle famille, unique sans tenir compte des majuscules ni des espaces en trop."""
+    name = squeeze(name)
+    _check_texts(name=name)
+    if Family.objects.filter(name__iexact=name).exists():
+        raise ValidationError({"name": FAMILY_TAKEN})
+    with _unique_as(FAMILY_UNIQUE, {"name": FAMILY_TAKEN}):
+        family = Family.objects.create(name=name, created_by=actor)
+    record(
+        "stock.family.create",
+        actor=actor,
+        object_type=FAMILY_TYPE,
+        object_id=family.pk,
+        new_value=name,
+    )
+    return family
+
+
+def rename_family(family: Family, *, actor, name) -> bool:
+    """Nouveau nom ; ``False`` s'il ne change rien."""
+    name = squeeze(name)
+    _check_texts(name=name)
+    locked = _locked_family(family.pk, field="name")
+    if locked.name == name:
+        return False
+    if Family.objects.filter(name__iexact=name).exclude(pk=locked.pk).exists():
+        raise ValidationError({"name": FAMILY_TAKEN})
+    old = locked.name
+    locked.name = name
+    with _unique_as(FAMILY_UNIQUE, {"name": FAMILY_TAKEN}):
+        locked.save(update_fields=["name"])
+    record(
+        "stock.family.rename",
+        actor=actor,
+        object_type=FAMILY_TYPE,
+        object_id=locked.pk,
+        old_value=old,
+        new_value=name,
+    )
+    return True
+
+
+def remove_family(family: Family, *, actor) -> str:
+    """Retire une famille vide (aucun article, archivés compris) ; rend son nom."""
+    locked = Family.objects.select_for_update().filter(pk=family.pk).first()
+    if locked is None:
+        raise ValidationError(FAMILY_GONE)
+    if Article.objects.filter(family=locked).exists():
+        raise ValidationError(FAMILY_NOT_EMPTY)
+    name, pk = locked.name, locked.pk
+    locked.delete()
+    record(
+        "stock.family.remove", actor=actor, object_type=FAMILY_TYPE, object_id=pk, old_value=name
+    )
+    return name
+
+
+def create_article(*, actor, family, name, unit, quantity, threshold=None, location="") -> Article:
+    """Nouvel article et son mouvement « Stock de départ » (FR-003, FR-014)."""
+    name, unit, location = squeeze(name), squeeze(unit), squeeze(location)
+    _check_texts(name=name, unit=unit, location=location)
+    quantity = Decimal(quantity)
+    _check_start(quantity)
+    locked = _locked_family(family.pk)
+    _check_duplicate(locked, name)
+    with _unique_as(ARTICLE_UNIQUE, {"name": ARTICLE_TAKEN}):
+        article = Article.objects.create(
+            family=locked,
+            name=name,
+            unit=unit,
+            quantity=quantity,
+            threshold=threshold,
+            location=location,
+            created_by=actor,
+        )
+    Movement.objects.create(
+        article=article,
+        kind=Kind.START,
+        quantity=quantity,
+        unit=unit,
+        balance=quantity,
+        actor=actor,
+    )
+    record(
+        "stock.article.create",
+        actor=actor,
+        object_type=ARTICLE_TYPE,
+        object_id=article.pk,
+        new_value=f"{display.quantity_text(quantity)} {unit}",
+    )
+    return article
+
+
+def update_article(
+    article: Article, *, actor, version: int, family, name, unit, threshold, location
+) -> list[str]:
+    """Famille, nom, unité, seuil et emplacement ; jamais le stock (FR-006). Refusée si l'écran
+    est périmé ; rend les éléments changés (rien n'est écrit s'il n'y en a aucun)."""
+    name, unit, location = squeeze(name), squeeze(unit), squeeze(location)
+    _check_texts(name=name, unit=unit, location=location)
+    current = Article.objects.filter(pk=article.pk).values_list("family_id", flat=True).first()
+    arrival = _locked_family(family.pk) if family.pk != current else None
+    locked = Article.objects.select_for_update().select_related("family").get(pk=article.pk)
+    if locked.version != version:
+        raise StaleArticleError(STALE)
+    target = arrival or locked.family
+    values = {
+        "family": target,
+        "name": name,
+        "unit": unit,
+        "threshold": threshold,
+        "location": location,
+    }
+    changed = [
+        key
+        for key, value in values.items()
+        if (locked.family_id != target.pk if key == "family" else getattr(locked, key) != value)
+    ]
+    if not changed:
+        return []
+    if "family" in changed or "name" in changed:
+        _check_duplicate(target, name, exclude=locked.pk)
+    before = {key: _shown(key, getattr(locked, key)) for key in changed}
+    for key in changed:
+        setattr(locked, key, values[key])
+    locked.version += 1
+    with _unique_as(ARTICLE_UNIQUE, {"name": ARTICLE_TAKEN}):
+        locked.save()
+    for key in changed:
+        record(
+            "stock.article.update",
+            actor=actor,
+            object_type=ARTICLE_TYPE,
+            object_id=locked.pk,
+            field=FIELD_LABELS[key],
+            old_value=before[key],
+            new_value=_shown(key, values[key]),
+        )
+    return [FIELD_LABELS[key] for key in changed]
+
+
+def archive(article: Article, *, actor) -> bool:
+    """Archive l'article (plus proposé aux prises) ; sans effet s'il l'est déjà."""
+    locked = Article.objects.select_for_update().get(pk=article.pk)
+    if locked.archived_at is not None:
+        return False
+    locked.archived_at, locked.archived_by = timezone.now(), actor
+    locked.version += 1
+    locked.save(update_fields=["archived_at", "archived_by", "version"])
+    record("stock.article.archive", actor=actor, object_type=ARTICLE_TYPE, object_id=locked.pk)
+    return True
+
+
+def reactivate(article: Article, *, actor) -> bool:
+    """Réactive l'article, sans alerte ; sans effet s'il est actif."""
+    locked = Article.objects.select_for_update().get(pk=article.pk)
+    if locked.archived_at is None:
+        return False
+    locked.archived_at, locked.archived_by = None, None
+    locked.version += 1
+    locked.save(update_fields=["archived_at", "archived_by", "version"])
+    record("stock.article.reactivate", actor=actor, object_type=ARTICLE_TYPE, object_id=locked.pk)
+    return True
+
+
+# Entrées et inventaires (US4 ; plan « Entrées, inventaires, articles ») --------------------
+
+
+class StockChangedError(ValidationError):
+    """Inventaire refusé : un mouvement est passé depuis l'ouverture de l'écran (FR-023)."""
+
+
+def stock_changed(article: Article) -> str:
+    return (
+        "Le stock a changé pendant votre saisie : il est maintenant de "
+        f"{display.quantity_text(article.quantity)} {article.unit}. Vérifiez votre comptage, "
+        "puis recommencez."
+    )
+
+
+def last_movement(article: Article) -> int:
+    """Dernier mouvement de l'article (le plus grand numéro) : l'inventaire le garde à
+    l'ouverture de l'écran et le compare sous le verrou."""
+    return Movement.objects.filter(article=article).aggregate(last=Max("pk"))["last"] or 0
+
+
+def entry(article: Article, *, actor, quantity, unit, note="") -> Movement:
+    """Entrée (FR-022) : le stock monte de la quantité livrée ; refusée si l'unité a changé
+    depuis l'ouverture (revue R3) ; jamais d'alerte (le stock monte)."""
+    quantity = Decimal(quantity)
+    locked = Article.objects.select_for_update().get(pk=article.pk)
+    if locked.unit != unit:
+        raise ValidationError({"quantity": UNIT_CHANGED})
+    balance = locked.quantity + quantity
+    if balance > LIMIT:
+        raise ValidationError({"quantity": TOO_LARGE})
+    locked.quantity = balance
+    locked.save(update_fields=["quantity"])
+    return Movement.objects.create(
+        article=locked,
+        kind=Kind.ENTRY,
+        quantity=quantity,
+        unit=unit,
+        balance=balance,
+        note=squeeze(note),
+        actor=actor,
+    )
+
+
+def count(article: Article, *, actor, counted, unit, seen: int, note="") -> Movement:
+    """Inventaire (FR-023) : le stock devient la quantité comptée, l'écart est noté. Refusé si
+    un mouvement est passé depuis l'ouverture (``seen``) ou si l'unité a changé ; alerte
+    possible (R6), jamais pour un article archivé (revue R7)."""
+    counted = Decimal(counted)
+    locked = Article.objects.select_for_update().get(pk=article.pk)
+    if last_movement(locked) != seen:
+        raise StockChangedError(stock_changed(locked))
+    if locked.unit != unit:
+        raise ValidationError({"quantity": UNIT_CHANGED})
+    before = locked.quantity
+    gap = counted - before
+    if abs(gap) > LIMIT:
+        raise ValidationError({"quantity": TOO_LARGE})
+    locked.quantity = counted
+    locked.save(update_fields=["quantity"])
+    movement = Movement.objects.create(
+        article=locked,
+        kind=Kind.COUNT,
+        quantity=gap,
+        unit=unit,
+        balance=counted,
+        note=squeeze(note),
+        actor=actor,
+    )
+    _emit_after_commit(low_events(locked, before, counted))
+    return movement

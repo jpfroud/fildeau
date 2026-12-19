@@ -194,6 +194,7 @@ def test_the_order_of_the_groups_is_fixed():
         "demandeurs",
         "personnes",
         "employes",
+        "depot",
         "bons",
         "groupes",
     )
@@ -304,6 +305,7 @@ def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
     bureau.save(update_fields=["last_name"])
     factories.received_order(subject="Bon Témoin")
     factories.chat_group(bureau, name="Groupe Témoin")
+    factories.article(bureau, name="Joint Témoin 40 mm")
     client = login_client(bureau)
     with CaptureQueriesContext(connection) as empty:
         client.get(URL)
@@ -316,6 +318,7 @@ def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
         "Demandeurs",
         "Personnes",
         "Employés",
+        "Dépôt",
         "Bons reçus",
         "Groupes de discussion",
     ):

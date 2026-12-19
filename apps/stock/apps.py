@@ -16,3 +16,8 @@ class StockConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.stock"
     verbose_name = "Dépôt"
+
+    def ready(self):
+        from . import hooks
+
+        hooks.register()

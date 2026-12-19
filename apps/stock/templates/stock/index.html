@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Dépôt{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <h1 class="page-title i-box">Dépôt</h1>
+  {# Liste du dépôt au style « Employés » (s1-16, FR-004) : recherche en tête (la recherche du haut s'efface, D-140), « Nouvel article », « J'ai pris » pour qui va aussi sur le terrain ; filtres avec leur nombre ; rangées par famille. Aucun prix (FR-027). #}
+  <div class="list-bar">
+    {% include "core/_list_search.html" with label="Rechercher un article" placeholder="Rechercher un article…" %}
+    <a class="button i-plus" href="{% url 'stock:article_new' %}">Nouvel article</a>
+    {% if field %}<a class="button secondary i-box" href="{% url 'stock:take' %}">J'ai pris</a>{% endif %}
+  </div>
+  <nav class="stock-links" aria-label="Pages du dépôt">
+    <a href="{% url 'stock:families' %}">Familles</a>
+    <a href="{% url 'stock:movements' %}">Mouvements</a>
+  </nav>
+  <nav class="segmented stock-filters" aria-label="Filtrer les articles">
+    {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+  </nav>
+  {% if groups %}
+    {% for family, items in groups %}
+      <section class="stock-family" aria-labelledby="stock-family-{{ family.pk }}">
+        <h2 id="stock-family-{{ family.pk }}" class="stock-family-title">{{ family.name }}</h2>
+        <ul class="staff-list stock-list">
+          {% for item in items %}<li>{% include "stock/_row.html" %}</li>{% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+    {% include "stock/_pages.html" %}
+  {% elif search %}
+    <p>Aucun article ne correspond à « {{ search }} ».</p>
+  {% elif filter == "tous" %}
+    <p>Aucun article pour l'instant : ajoutez le premier avec « Nouvel article ».</p>
+  {% else %}
+    <p>Aucun article dans ce filtre.</p>
+  {% endif %}
+{% endblock %}

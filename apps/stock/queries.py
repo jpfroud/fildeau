@@ -1,0 +1,270 @@
+"""Lectures du dépôt (spec 017) : chaque page lit un nombre fixe de requêtes, quel que soit le
+nombre d'articles ou de mouvements (SC-007). Aucun prix (D-106).
+
+Règle de recherche commune au téléphone, à la liste du bureau et à la recherche globale : chaque
+mot tapé est un morceau du nom, de la famille ou de l'emplacement, accents et majuscules
+ignorés (``apps.core.search.containing``) ; jamais un article archivé hors du filtre
+« Archivés » (FR-004, FR-019).
+"""
+
+from dataclasses import dataclass
+
+from django.db.models import Count, Exists, F, OuterRef, Q
+from django.utils import timezone
+
+from apps.core.search import containing, enough
+from apps.interventions.access import interventions_assigned_to
+from apps.interventions.models import FIELD_OPEN
+from apps.interventions.planning import START_MINUTE
+from apps.worksites import states
+from apps.worksites.access import worksites_visible_to
+from apps.worksites.models import Worksite
+
+from .models import Article, Family, Kind, Movement
+from .services import day_bounds
+
+# Résultats de la recherche du téléphone (R7).
+FIELD_RESULTS = 20
+
+LINE_GONE = "Cette ligne a déjà été retirée ou corrigée : le stock ne change pas."
+UNIT_CHANGED_SINCE = "L'unité de l'article a changé depuis la prise : le stock ne change pas."
+
+
+def searched(articles, text: str):
+    """Chaque mot est un morceau du nom, de la famille ou de l'emplacement."""
+    for word in text.split():
+        articles = articles.filter(
+            containing("name", word)
+            | containing("family__name", word)
+            | containing("location", word)
+        )
+    return articles
+
+
+@dataclass(frozen=True)
+class Results:
+    """Résultats de la recherche du téléphone : ``more`` quand un 21e article existe (« Précisez
+    votre recherche », R7) ; ``asked`` quand une recherche ou une famille a été demandée."""
+
+    articles: list
+    more: bool = False
+    asked: bool = False
+
+
+def field_articles(text: str = "", family_id: int | None = None) -> Results:
+    """Articles proposés au terrain : actifs seulement, cherchés (deux lettres au moins) ou d'une
+    famille ; au plus ``FIELD_RESULTS``, par famille puis par nom (R7). Rien sans critère."""
+    articles = Article.objects.filter(archived_at__isnull=True).select_related("family")
+    if family_id is not None:
+        articles = articles.filter(family_id=family_id)
+    if enough(text):
+        articles = searched(articles, text)
+    elif family_id is None:
+        return Results([])
+    found = list(articles.order_by("family__name", "name", "pk")[: FIELD_RESULTS + 1])
+    return Results(found[:FIELD_RESULTS], more=len(found) > FIELD_RESULTS, asked=True)
+
+
+def field_families() -> list[Family]:
+    """Familles qui ont au moins un article actif, par nom (filtre du téléphone)."""
+    active = Article.objects.filter(family=OuterRef("pk"), archived_at__isnull=True)
+    return list(Family.objects.filter(Exists(active)).order_by("name"))
+
+
+def open_interventions(actor):
+    """Interventions proposées : affectées à la personne, « Planifiées » ou « En cours », dans
+    l'ordre de son planning (numéro, objet, rue, rendez-vous)."""
+    return (
+        interventions_assigned_to(actor)
+        .filter(status__in=FIELD_OPEN)
+        .select_related("location__building")
+        .annotate(start_minute=START_MINUTE)
+        .order_by("appointment_start_date", "start_minute", "number")
+    )
+
+
+def open_worksites(actor) -> list[Worksite]:
+    """Chantiers proposés : ceux que la personne peut ouvrir, « En préparation » ou « En cours »
+    (nom, rue), par nom ; l'état se lit en une requête (``with_progress``)."""
+    today = timezone.localdate()
+    rows = (
+        worksites_visible_to(actor)
+        .with_progress(today)
+        .select_related("building")
+        .order_by("name", "number")
+    )
+    return [row for row in rows if states.summary(row, today).is_active]
+
+
+@dataclass(frozen=True)
+class TodayTake:
+    """Une prise du jour de la personne, non annulée, et ce que « Annuler » en dirait (FR-015)."""
+
+    movement: Movement
+    refusal: str = ""
+
+    @property
+    def can_cancel(self) -> bool:
+        return not self.refusal
+
+    @property
+    def quantity(self):
+        """Quantité prise, positive (le mouvement la porte en négatif)."""
+        return -self.movement.quantity
+
+
+def todays_takes(actor) -> list[TodayTake]:
+    """« Mes prises du jour » : prises du jour suisse de la personne, non annulées, de la plus
+    récente à la plus ancienne. Une prise dont la ligne a été retirée ou corrigée sans
+    annulation, ou dont l'unité de l'article a changé, reste affichée sans « Annuler », avec sa
+    raison (FR-015, FR-017)."""
+    start, end = day_bounds()
+    cancelled = Movement.objects.filter(cancels=OuterRef("pk"))
+    rows = (
+        Movement.objects.filter(
+            actor=actor, kind=Kind.TAKE, created_at__gte=start, created_at__lt=end
+        )
+        .filter(~Exists(cancelled))
+        .select_related("article", "intervention", "material_line", "worksite")
+        .order_by("-created_at", "-pk")
+    )
+    takes = []
+    for movement in rows:
+        refusal = ""
+        line = movement.material_line
+        if line is not None and line.removed_at is not None:
+            refusal = LINE_GONE
+        elif movement.article.unit != movement.unit:
+            refusal = UNIT_CHANGED_SINCE
+        takes.append(TodayTake(movement, refusal))
+    return takes
+
+
+# Bureau (US2 ; FR-004, FR-019) ------------------------------------------------------------
+
+# Rangées par page : la liste, la fiche d'un article et les mouvements.
+LIST_SIZE = 50
+# Filtres de la liste : clé de l'adresse et libellé (« Tous » par défaut).
+FILTERS = (
+    ("tous", "Tous"),
+    ("a-racheter", "À racheter"),
+    ("negatif", "Stock négatif"),
+    ("archives", "Archivés"),
+)
+DEFAULT_FILTER = "tous"
+# Noms des comptages du filtre (des noms de colonnes SQL, sans trait d'union).
+_COUNTED = {"tous": "all", "a-racheter": "low", "negatif": "negative", "archives": "archived"}
+
+
+def list_filter(key: str) -> Q:
+    """« À racheter » : actif, avec un seuil, au seuil ou en dessous, négatifs compris ; un
+    article archivé n'apparaît et ne compte que dans « Archivés » (data-model.md)."""
+    active = Q(archived_at__isnull=True)
+    if key == "a-racheter":
+        return active & Q(threshold__isnull=False, quantity__lte=F("threshold"))
+    if key == "negatif":
+        return active & Q(quantity__lt=0)
+    if key == "archives":
+        return Q(archived_at__isnull=False)
+    return active
+
+
+@dataclass(frozen=True)
+class Page:
+    """Une page de rangées et ses voisines ; ``counts`` : nombre de chaque filtre (liste)."""
+
+    rows: list
+    total: int = 0
+    number: int = 1
+    pages: int = 1
+    counts: dict | None = None
+
+    @property
+    def has_previous(self) -> bool:
+        return self.number > 1
+
+    @property
+    def has_next(self) -> bool:
+        return self.number < self.pages
+
+
+def _bounds(total: int, number: int) -> tuple[int, int]:
+    pages = max(1, -(-total // LIST_SIZE))
+    return min(max(1, number), pages), pages
+
+
+def _slice(number: int) -> slice:
+    return slice((number - 1) * LIST_SIZE, number * LIST_SIZE)
+
+
+def office_list(text: str = "", key: str = DEFAULT_FILTER, number: int = 1) -> Page:
+    """Liste du bureau, par famille puis par nom : les nombres des quatre filtres en une
+    lecture (la recherche comprise), puis la page demandée (SC-007)."""
+    articles = searched(Article.objects.all(), text)
+    counted = articles.aggregate(
+        **{_COUNTED[name]: Count("pk", filter=list_filter(name)) for name, _ in FILTERS}
+    )
+    counts = {name: counted[_COUNTED[name]] for name, _ in FILTERS}
+    total = counts[key]
+    number, pages = _bounds(total, number)
+    rows = []
+    if total:
+        rows = list(
+            articles.filter(list_filter(key))
+            .select_related("family")
+            .order_by("family__name", "family_id", "name", "pk")[_slice(number)]
+        )
+    return Page(rows, total, number, pages, counts)
+
+
+def article_movements(article: Article, number: int = 1) -> Page:
+    """Mouvements d'un article, du plus récent au plus ancien, par pages (fiche, FR-020)."""
+    found = Movement.objects.filter(article=article)
+    total = found.count()
+    number, pages = _bounds(total, number)
+    rows = list(
+        found.select_related("actor", "intervention", "worksite").order_by("-created_at", "-pk")[
+            _slice(number)
+        ]
+    )
+    return Page(rows, total, number, pages)
+
+
+def families_with_counts() -> list[Family]:
+    """Familles par nom avec leur nombre d'articles (actifs, et archivés compris)."""
+    return list(
+        Family.objects.annotate(
+            articles_total=Count("articles"),
+            active_total=Count("articles", filter=Q(articles__archived_at__isnull=True)),
+        ).order_by("name")
+    )
+
+
+# Mouvements (US4 ; FR-020) ------------------------------------------------------------------
+
+# Filtre « type » de la page des mouvements : clé de l'adresse, type, libellé.
+MOVEMENT_TYPES = (
+    ("prises", Kind.TAKE, "Prises"),
+    ("annulations", Kind.CANCEL, "Annulations"),
+    ("entrees", Kind.ENTRY, "Entrées"),
+    ("inventaires", Kind.COUNT, "Inventaires"),
+    ("depart", Kind.START, "Stock de départ"),
+)
+
+
+def movements(kind: str = "", worksite=None, number: int = 1) -> Page:
+    """Tous les mouvements, du plus récent au plus ancien, par pages de 50 ; filtrés par type
+    et par chantier (encadré de la fiche d'un chantier). Lectures fixes (SC-007)."""
+    found = Movement.objects.all()
+    if kind:
+        found = found.filter(kind=kind)
+    if worksite is not None:
+        found = found.filter(worksite=worksite)
+    total = found.count()
+    number, pages = _bounds(total, number)
+    rows = list(
+        found.select_related("article", "actor", "intervention", "worksite").order_by(
+            "-created_at", "-pk"
+        )[_slice(number)]
+    )
+    return Page(rows, total, number, pages)

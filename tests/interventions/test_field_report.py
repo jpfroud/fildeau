@@ -18,7 +18,7 @@ from django.utils.html import escape
 
 from apps.interventions import attachments, fieldwork, photos
 from apps.interventions.models import Intervention
-from tests import factories, files
+from tests import factories, files, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -233,9 +233,7 @@ def test_no_phone_screen_shows_billing(field, mine, status):
     if status in ("planifiee", "en_cours"):
         urls += [_url(name, mine) for name in ("visit", "report", "photos", "material", "hours")]
     for url in urls:
-        page = _page(field, url)
-        for text in BILLING:
-            assert text not in page, (url, text)
+        pages.assert_absent(_page(field, url), BILLING, url)
     if status in ("terminee", "facturee", "non_facturable"):
         detail = _page(field, _url("detail", mine))
         assert '<span class="status status--ok">Terminée</span>' in detail

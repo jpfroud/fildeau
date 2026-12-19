@@ -13,9 +13,10 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.interventions import photos as field_photos
+from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
 from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
 
-from . import holidays, leave
+from . import holidays, leave, schedules
 from .models import ACTIVITY_RATES, KIND_LABELS, RETENTION_YEARS, YEARS, LeaveKind
 
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
@@ -257,3 +258,44 @@ def year_from(value, *, today: date | None = None) -> int:
         if YEARS[0] <= year <= YEARS[1]:
             return year
     return today.year
+
+
+class WorkScheduleForm(forms.Form):
+    """Jours de travail d'une personne à partir d'une date (Direction, FR-030, D-268) :
+    « à partir du » et quatorze cases, cochées comme le réglage en vigueur."""
+
+    valid_from = forms.DateField(
+        label="À partir du",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text=(
+            "Les jours d'avant gardent le réglage précédent ; une semaine validée ne change pas."
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in schedules.FIELDS:
+            weekday, half = name.rsplit("_", 1)
+            label = DAY_NAMES[schedules.WEEKDAYS.index(weekday)]
+            moment = "matin" if half == "morning" else "après-midi"
+            self.fields[name] = forms.BooleanField(label=f"{label} {moment}", required=False)
+
+    def clean_valid_from(self):
+        day = self.cleaned_data["valid_from"]
+        if not YEARS[0] <= day.year <= YEARS[1]:
+            raise ValidationError(f"Choisissez une date entre {YEARS[0]} et {YEARS[1]}.")
+        return day
+
+    def rows(self):
+        """Une ligne par jour : son nom, la case du matin et celle de l'après-midi."""
+        return [
+            (
+                DAY_NAMES[index].capitalize(),
+                self[f"{weekday}_morning"],
+                self[f"{weekday}_afternoon"],
+            )
+            for index, weekday in enumerate(schedules.WEEKDAYS)
+        ]
+
+    def values(self) -> dict[str, bool]:
+        return {name: self.cleaned_data[name] for name in schedules.FIELDS}

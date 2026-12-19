@@ -17,7 +17,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
-from apps.interventions import corrections, fieldwork, photos, services
+from apps.interventions import corrections, fieldwork, photos, services, timekeeping
 from apps.interventions.models import (
     Assignment,
     ContinueAccess,
@@ -110,22 +110,22 @@ def test_starting_again_keeps_the_first_time(planned, technicien, technicien_b):
     first = Assignment.objects.get(intervention=planned, worker=technicien).started_at
     assert not fieldwork.start(planned, actor=technicien, token=_token()).changed
     assert Assignment.objects.get(intervention=planned, worker=technicien).started_at == first
-    # Le collègue démarre aussi : l'intervention reste « En cours », un seul changement.
-    fieldwork.start(planned, actor=technicien_b, token=_token())
-    assert Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
+    # Le collègue démarre aussi : chronomètre commun (lot F6, FR-023), rien n'est noté pour lui.
+    outcome = fieldwork.start(planned, actor=technicien_b, token=_token())
+    assert not outcome.changed
+    assert (outcome.started_by, outcome.started_at) == ("Tom Terrain", first)
+    assert Assignment.objects.get(intervention=planned, worker=technicien_b).started_at is None
     assert len(_journal(planned, "intervention.status")) == 2  # À planifier → Planifiée → En cours
 
 
 def test_the_time_noted_by_start_is_journalised(planned, technicien, technicien_b):
-    """Revue de sécurité de L6, R3 (D-069) : qui a démarré, à quelle heure ; une seule fois."""
+    """Revue de sécurité de L6, R3 (D-069) : qui a démarré, à quelle heure ; une seule fois.
+    Le chronomètre est commun (lot F6, FR-023) : le second « Démarrer » ne note rien."""
     fieldwork.start(planned, actor=technicien, token=_token())
     fieldwork.start(planned, actor=technicien, token=_token())
     fieldwork.start(planned, actor=technicien_b, token=_token())
     entries = _journal(planned, "assignment.start")
-    assert [(entry.actor, entry.field) for entry in entries] == [
-        (technicien, "Tom Terrain"),
-        (technicien_b, "Lou Lavabo"),
-    ]
+    assert [(entry.actor, entry.field) for entry in entries] == [(technicien, "Tom Terrain")]
     started = Assignment.objects.get(intervention=planned, worker=technicien).started_at
     assert entries[0].new_value == f"{timezone.localtime(started):%H:%M}"
 
@@ -154,16 +154,17 @@ def test_a_duration_alone(planned, technicien):
 
 
 def test_minutes_of_a_day_count_only_my_kept_hours(planned, other, technicien, technicien_b):
-    """Tuile « Heures du jour » de l'accueil du terrain : ses heures du jour, sans les retirées."""
+    """Minutes saisies du jour, sans les retirées : le compteur « Heures du jour » de l'accueil
+    sans l'app des heures (lot F6, ``timekeeping.entered_minutes``)."""
     _hours(planned, technicien, "08:00", "10:00")
     _hours(other, technicien, "13:00", "13:30")
     _hours(other, technicien, "14:00", "15:00")
     _hours(planned, technicien_b, "10:00", "11:00")
     removed = TimeEntry.objects.get(intervention=other, start_time=time(14, 0))
     fieldwork.remove_time_entry(other, removed.pk, actor=technicien)
-    assert fieldwork.minutes_of(technicien, MONDAY) == 150
-    assert fieldwork.minutes_of(technicien_b, MONDAY) == 60
-    assert fieldwork.minutes_of(technicien, date(2026, 12, 15)) == 0
+    assert timekeeping.entered_minutes(technicien, MONDAY) == 150
+    assert timekeeping.entered_minutes(technicien_b, MONDAY) == 60
+    assert timekeeping.entered_minutes(technicien, date(2026, 12, 15)) == 0
 
 
 def test_overlap_on_another_intervention_is_refused_without_naming_it(planned, other, technicien):

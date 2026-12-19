@@ -473,6 +473,16 @@ def test_many_time_ranges_on_one_day_still_give_the_report(office, bureau, techn
         assert expected in content, expected
 
 
+def test_the_report_keeps_the_entered_hours_whatever_the_counted_duration(office, done, company):
+    """Lot F6 (FR-019) : le rapport garde les heures saisies ; la durée comptée, les heures
+    facturables et le dépassement restent au bureau."""
+    Intervention.objects.filter(pk=done.pk).update(counted_minutes=150)
+    content = _text(_pdf(office.get(_url(done))))
+    assert "Total : 6 h" in content
+    for hidden in ("Durée comptée", "2 h 30", "facturable", "Dépassement"):
+        assert hidden not in content, hidden
+
+
 def test_the_report_never_shows_billing_contacts_or_the_journal(office, done, company):
     content = _text(_pdf(office.get(_url(done))))
     for hidden in NEVER:

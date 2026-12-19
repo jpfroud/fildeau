@@ -17,6 +17,9 @@ urlpatterns = [
     # Contrôle et facturation (L4, contracts/routes.md) : bureau seulement.
     path(f"{ONE}/statut/", views_billing.status, name="status"),
     path(f"{ONE}/heures/", views_billing.hours, name="hours"),
+    # Lot F6 : durée comptée (FR-018) et arrêt du chronomètre sans heures (FR-024).
+    path(f"{ONE}/heures/duree-comptee/", views_billing.set_counted, name="counted"),
+    path(f"{ONE}/chronometre/arreter/", views_billing.timer_stop, name="timer_stop"),
     path(
         f"{ONE}/heures/<int:entry_id>/corriger/",
         views_billing.hours_correct,

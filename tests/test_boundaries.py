@@ -12,7 +12,11 @@ suivi et de la fiche d'une intervention nomment les trois routes d'``exports`` (
 les rubriques, les pages d'un compte, le profil et l'avis du planning mènent aux pages des
 employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les rubriques mènent aux
 notifications (NOTIFICATION_LINKS) ; le menu, les rubriques et la tuile de l'accueil du
-téléphone mènent aux groupes (CHAT_LINKS). Rien d'autre.
+téléphone mènent aux groupes (CHAT_LINKS). Entretiens périodiques (spec 014) : ``maintenance``
+s'appuie sur interventions et directory, sous notifications, sans lien avec staff, exports,
+intake ni chat ; aucune app du dessous ne l'importe, les notifications ne lisent que son point
+d'appel (MAINTENANCE_DOORS) et seul l'onglet de la rubrique « Demandes » nomme ses routes
+(MAINTENANCE_LINKS). Rien d'autre.
 """
 
 import ast
@@ -32,6 +36,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
     ),
     "accounts": (
@@ -41,6 +46,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
     ),
     "directory": (
@@ -49,6 +55,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
@@ -58,21 +65,44 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.chat",
+        "apps.maintenance",
         "apps.notifications",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
     # Ses décisions de congé partent par apps/staff/notify.py (D-188), sans nommer qui écoute.
-    "staff": ("apps.exports", "apps.intake", "apps.chat", "apps.notifications"),
+    "staff": ("apps.exports", "apps.intake", "apps.chat", "apps.maintenance", "apps.notifications"),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
-    "exports": ("apps.intake", "apps.chat", "apps.notifications"),
+    "exports": ("apps.intake", "apps.chat", "apps.maintenance", "apps.notifications"),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
-    "intake": ("apps.exports", "apps.staff", "apps.chat", "apps.notifications"),
+    "intake": (
+        "apps.exports",
+        "apps.staff",
+        "apps.chat",
+        "apps.maintenance",
+        "apps.notifications",
+    ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
     # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
-    "chat": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications"),
+    "chat": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.maintenance",
+        "apps.notifications",
+    ),
+    # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
+    # le service de la V1) ; ses événements partent par apps/maintenance/notify.py, sans nommer
+    # qui écoute ; il s'inscrit dans les registres du planning et de la fiche d'un lieu.
+    "maintenance": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+    ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
     # NOTIFICATION_LINKS nomment ses routes.
@@ -85,6 +115,9 @@ CHAT_DOORS = ("apps.chat.notify", "apps.chat.access")
 # La porte des bons reçus pour les notifications (D-239) : l'inscription des auditeurs. Ni les
 # modèles, ni les services, ni les vues des bons.
 INTAKE_DOORS = ("apps.intake.notify",)
+# La porte des entretiens pour les notifications (spec 014, research.md R8) : l'inscription des
+# auditeurs. Ni les modèles, ni le passage, ni les vues des entretiens.
+MAINTENANCE_DOORS = ("apps.maintenance.notify",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -138,6 +171,10 @@ CHAT_LINKS = {
     "core/templates/base.html": ["chat:groups"],
     "interventions/templates/interventions/_home_quick.html": ["chat:groups"],
 }
+
+# Liens des autres apps vers les entretiens (spec 014) : l'onglet « Entretiens » de la rubrique
+# « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
+MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
 
 
 def _imports(path: Path):
@@ -206,6 +243,12 @@ def test_lower_apps_name_only_these_chat_routes():
     assert _named(lower, r"chat:\w+") == CHAT_LINKS
 
 
+def test_other_apps_name_only_these_maintenance_routes():
+    """Aucune app du dessous n'importe ``maintenance`` ; seul l'onglet nomme ses routes."""
+    others = sorted(set(FORBIDDEN) - {"maintenance", "notifications"})
+    assert _named(others, r"maintenance:\w+") == MAINTENANCE_LINKS
+
+
 def _modules(path: Path, package: str):
     """Modules de ``package`` importés par ce fichier, ``from apps.chat import notify`` compris."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -242,6 +285,14 @@ def test_notifications_read_the_received_orders_only_through_their_door():
     assert {name for _, name in found} <= set(INTAKE_DOORS), found
     # Le test ne passe pas à vide : l'auditeur des bons est bien inscrit par cette porte.
     assert ("notifications/apps.py", "apps.intake.notify") in found
+
+
+def test_notifications_read_the_maintenance_only_through_its_door():
+    """Les notifications ne lisent des entretiens que leur point d'appel (research.md R8)."""
+    found = _read_by_notifications("apps.maintenance")
+    assert {name for _, name in found} <= set(MAINTENANCE_DOORS), found
+    # Le test ne passe pas à vide : les auditeurs des entretiens sont bien inscrits par cette porte.
+    assert ("notifications/maintenance.py", "apps.maintenance.notify") in found
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

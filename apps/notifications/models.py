@@ -47,6 +47,9 @@ class Kind(models.TextChoices):
     CHAT_ADDED = "chat_added", "Ajout à un groupe"
     # Bons reçus (spec 009, D-239) : une ligne par réception, pour le bureau.
     ORDER_RECEIVED = "order_received", "Bon reçu"
+    # Entretiens périodiques (spec 014, D-254) : une ligne par passage de la tâche, pour le bureau.
+    MAINTENANCE_DUE = "maintenance_due", "Entretien à planifier"
+    MAINTENANCE_FAILED = "maintenance_failed", "Entretien non créé"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -57,6 +60,8 @@ TO_LEAVE_REVIEW = "leave_review"  # congés à décider (Direction)
 TO_MY_LEAVE = "my_leave"
 TO_CHAT = "chat"  # conversation du groupe, pour un membre seulement
 TO_ORDERS = "orders"  # « Bons reçus », pour le bureau
+TO_TO_PLAN = "to_plan"  # la demande d'entretien, sinon « À planifier », pour le bureau
+TO_MAINTENANCE = "maintenance"  # liste des entretiens, pour le bureau
 
 
 @dataclass(frozen=True)
@@ -121,6 +126,10 @@ KINDS = {
     # Texte de la cloche calculé à la réception (nombre, e-mail ou dépôt et qui a déposé :
     # apps/notifications/intake.py) ; vers l'appareil, ni expéditeur, ni objet, ni fichier.
     Kind.ORDER_RECEIVED: KindInfo("{facts}", "Bon reçu", TO_ORDERS),
+    # Texte de la cloche calculé au passage (objet, ou nombre : apps/notifications/maintenance.py) ;
+    # vers l'appareil, le libellé seulement : ni objet, ni lieu (FR-007, FR-018).
+    Kind.MAINTENANCE_DUE: KindInfo("{facts}", "Entretien à planifier", TO_TO_PLAN),
+    Kind.MAINTENANCE_FAILED: KindInfo("{facts}", "Entretien non créé", TO_MAINTENANCE),
 }
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais

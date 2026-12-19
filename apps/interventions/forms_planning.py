@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from . import extensions
 from .absences import NOT_A_WORKER
 from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
@@ -61,6 +62,18 @@ class PlanForm(forms.Form):
     def __init__(self, *args, intervention, **kwargs):
         appointment = Appointment.of(intervention)
         assigned = list(intervention.assignments.values_list("worker", flat=True))
+        # Aucun intervenant affecté : ceux que proposent les apps inscrites (intervenants
+        # habituels d'un entretien périodique, research.md R6 de la spec 014), cochés d'avance ;
+        # comptes actifs du terrain seulement.
+        proposed = (
+            []
+            if assigned
+            else [
+                worker.pk
+                for worker in extensions.suggested_workers(intervention)
+                if worker.is_active and worker.is_field_worker
+            ]
+        )
         # Rendez-vous d'un jour : « Dernier jour » laissé vide, pour qu'un nouveau premier jour
         # suffise à le déplacer, plus tôt comme plus tard (QA de L6, ISSUE-001, D-058).
         single_day = appointment.end_date == appointment.start_date
@@ -72,7 +85,7 @@ class PlanForm(forms.Form):
                 "slot": appointment.slot,
                 "start_time": appointment.start_time,
                 "end_time": appointment.end_time,
-                "workers": assigned,
+                "workers": assigned or proposed,
                 "version": intervention.version,
             },
         )

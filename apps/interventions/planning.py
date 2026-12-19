@@ -214,16 +214,15 @@ class Bar:
 
     @property
     def kind(self) -> str:
-        return KIND_LABEL
+        """Nature de la demande de cette barre : « Dépannage » ou « Entretien » (F14)."""
+        return self.entry.intervention.kind_label
 
     @property
     def label(self) -> str:
         """« Dépannage – Rue de Lausanne 42 » : la nature, puis la rue (M4)."""
-        return f"{KIND_LABEL} – {self.place}"
+        return f"{self.kind} – {self.place}"
 
 
-# Toute intervention de la V1 est un dépannage ; les chantiers arrivent avec leur lot (F5).
-KIND_LABEL = Intervention.kind_label
 # Largeur d'un libellé de barre au corps de la maquette (12,5 px, demi-gras) : marges, bord,
 # icône et espace (48 px), puis environ 6,6 px par caractère.
 BAR_CHROME_PX = 48
@@ -268,7 +267,7 @@ def _bars(cells: list[Cell], shown: list[date], lane_px: int) -> list[Bar]:
     for entry, start, end, before, after in placed:
         place = entry.intervention.location.building.street_line
         room = min((other for other in starts if other > end), default=halves) - start
-        wanted = label_halves(f"{KIND_LABEL} – {place}", len(shown), lane_px)
+        wanted = label_halves(f"{entry.intervention.kind_label} – {place}", len(shown), lane_px)
         span = max(end - start + 1, min(wanted, room))
         bars.append(Bar(entry, start + 1, span, before, after, place))
     return sorted(bars, key=lambda bar: (bar.start, bar.entry.order))

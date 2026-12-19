@@ -5,7 +5,7 @@ et pastille « À réaliser » ; jamais un statut de facturation."""
 import pytest
 
 from apps.interventions import planning
-from apps.interventions.models import Intervention, Status
+from apps.interventions.models import Intervention, Kind, Status
 from apps.interventions.text import headline
 
 # Longueur des cas écrits pour C2 ; la même règle vaut à toute longueur (titre : 80 signes).
@@ -62,6 +62,17 @@ def test_field_label(status, label):
     assert Intervention(status=status).field_label == label
 
 
-def test_every_intervention_is_a_repair_until_the_building_sites():
+def test_a_request_without_a_kind_is_a_repair():
     assert Intervention().kind_label == "Dépannage"
-    assert planning.KIND_LABEL == "Dépannage"
+
+
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [(Kind.DEPANNAGE, "Dépannage – Rue Courte 1"), (Kind.ENTRETIEN, "Entretien – Rue Courte 1")],
+)
+def test_a_planning_bar_reads_the_kind_of_its_own_request(kind, label):
+    """Le libellé de chaque barre suit la nature de sa demande (F14, revue technique R2)."""
+    entry = planning.Entry(Intervention(kind=kind), "Matin", (0, 0, ""))
+    bar = planning.Bar(entry, 1, 1, False, False, "Rue Courte 1")
+    assert bar.label == label
+    assert bar.kind == label.split(" – ")[0]

@@ -12,6 +12,8 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
   planning, fiches ; FR-023), une lecture par page.
 - ``detail_boxes`` : encadrés inscrits sur la fiche du bureau ou du technicien (urgence et
   bouton « Envoyer en urgence ») : les gabarits du planning ne nomment aucune route du dessus.
+- ``suggested_workers`` : intervenants proposés quand le bureau planifie une demande qui n'en a
+  aucun (intervenants habituels d'un entretien périodique, spécification 014, research.md R6).
 
 Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'avant (R11).
 """
@@ -128,21 +130,44 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
     return boxes
 
 
+# (intervention) -> comptes proposés ; un lecteur rend tout de suite une liste vide pour une
+# demande qui ne le concerne pas (aucune lecture de plus sur la planification de la V1).
+WorkerReader = Callable[..., list]
+_worker_readers: list[WorkerReader] = []
+
+
+def register_suggested_workers(reader: WorkerReader) -> WorkerReader:
+    if reader not in _worker_readers:
+        _worker_readers.append(reader)
+    return reader
+
+
+def suggested_workers(intervention) -> list:
+    """Comptes proposés par les apps inscrites, sans doublon ; vide sans lecteur."""
+    found: dict[int, object] = {}
+    for reader in _worker_readers:
+        for worker in reader(intervention):
+            found.setdefault(worker.pk, worker)
+    return list(found.values())
+
+
 @contextmanager
 def use(
     *,
     listeners: Iterable[PlanningListener] = (),
     readers: Iterable[StateReader] = (),
     makers: Iterable[BoxMaker] = (),
+    workers: Iterable[WorkerReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
-    saved = (list(_planning_listeners), list(_state_readers), list(_box_makers))
-    _planning_listeners[:], _state_readers[:], _box_makers[:] = (
-        list(listeners),
-        list(readers),
-        list(makers),
-    )
+    registries = (_planning_listeners, _state_readers, _box_makers, _worker_readers)
+    saved = [list(registry) for registry in registries]
+    for registry, replacement in zip(
+        registries, (listeners, readers, makers, workers), strict=True
+    ):
+        registry[:] = list(replacement)
     try:
         yield
     finally:
-        _planning_listeners[:], _state_readers[:], _box_makers[:] = saved
+        for registry, previous in zip(registries, saved, strict=True):
+            registry[:] = previous

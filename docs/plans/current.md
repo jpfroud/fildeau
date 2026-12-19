@@ -588,6 +588,10 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
 - **Reste** : décisions D-250 à D-259 à valider au premier usage.
 - **Tests** : section « État des tests et CI ».
 
+## Porte CodeQL des PR (19.12.2026, D-321)
+
+- **PR 58** (petite PR séparée du lot F12) : le job `codeql` analyse chaque PR comme `main` (`CODEQL_OVERLAY_DATABASE_MODE=none`, `CODEQL_ACTION_DIFF_INFORMED_QUERIES=false`) ; la PR 53 était verte avec 0 alerte alors que `main` est devenue rouge sur le même arbre (`py/polynomial-redos`). Preuve : PR 59, essai fermé sans fusion, motif de la PR 53 remis : 1 alerte, `codeql (python)` en échec (run 50517537963). Une PR déjà ouverte reçoit le réglage à sa prochaine CI après cette fusion (elle doit de toute façon être à jour avec `main` pour fusionner).
+
 ## Préproduction et mise en production (19.12.2026, lot T4, spécification 013, D-240 à D-249, D-320)
 
 Lot du programme complet, mené dans sa propre session et sa copie de travail (branche `t4-preprod-prod`). Spécification : `specs/013-preprod-prod/spec.md` ; plan revu par `/gstack-plan-eng-review` (R1 à R11) ; liste de contrôle « exploitation et sécurité » (40 points) ; 67 tâches (`specs/013-preprod-prod/tasks.md`), après une analyse de cohérence (13 constats corrigés) ; écarts de l'implémentation, revue de sécurité et convergence consignés dans `tasks.md` ; ADR-0007.

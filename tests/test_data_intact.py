@@ -23,17 +23,18 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé au 18.12.2026 : 2651bc1 (PR 36, employés et congés),
-# relevée au début du lot F2 depuis le run 50387575381. Ses migrations les plus récentes :
-# accounts 0002_two_factor (PR 29), core 0004 et interventions 0007, intake 0001 (PR 33) et
-# staff 0001 (PR 36).
+# Version en service sur le dev partagé au 19.12.2026 : 762a1c6 (PR 42, lecture tolérante des
+# notifications, D-270), relevée au début du lot F5 depuis le run 50438580383. Ses migrations
+# les plus récentes : accounts 0002_two_factor (PR 29), core 0004, interventions 0008 (PR 32,
+# bon de travail signé), intake 0001 (PR 33), staff 0001 (PR 36) et notifications 0001 (F2).
 LAST_DEPLOYED = [
     ("accounts", "0002_two_factor"),
     ("core", "0004_auditentry_object_index"),
     ("directory", "0001_initial"),
-    ("interventions", "0007_continue_access_photo"),
+    ("interventions", "0008_visits"),
     ("intake", "0001_initial"),
     ("staff", "0001_initial"),
+    ("notifications", "0001_initial"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"
@@ -59,6 +60,14 @@ def _create_fictitious_data(historical_apps, media_root: Path) -> None:
         audit_model.objects.create(at=timezone.now(), actor=user, action="test.fictif")
         users.append(user)
     _create_fictitious_l1_data(historical_apps, media_root, actor=users[1], worker=users[2])
+    # Une notification lue (F2) : la migration du lot F5 (notifications 0002) change sa table.
+    if (notification_model := _model(historical_apps, "notifications", "Notification")) is not None:
+        notification_model.objects.create(
+            recipient=users[2],
+            kind="assigned",
+            text="Notification fictive.",
+            read_at=timezone.now(),
+        )
 
 
 def _appointment(historical_apps) -> dict:

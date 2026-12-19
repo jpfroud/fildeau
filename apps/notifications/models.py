@@ -42,6 +42,7 @@ class Kind(models.TextChoices):
     LEAVE_REQUEST = "leave_request", "Demande de congé"
     LEAVE_CANCELLED = "leave_cancelled", "Congé annulé"
     LEAVE_DECISION = "leave_decision", "Congé"
+    WORKSITE_LATE = "worksite_late", "Chantier en retard"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -50,6 +51,7 @@ TO_URGENT = "urgent"  # fiche de l'urgence, pour qui l'a reçue
 TO_OFFICE = "office"  # fiche du bureau seulement
 TO_LEAVE_REVIEW = "leave_review"  # congés à décider (Direction)
 TO_MY_LEAVE = "my_leave"
+TO_WORKSITE = "worksite"  # fiche du chantier, si la personne le voit encore (lot F5)
 
 
 @dataclass(frozen=True)
@@ -107,6 +109,11 @@ KINDS = {
     ),
     Kind.LEAVE_CANCELLED: KindInfo("Congé annulé{facts}", "Congé annulé", TO_LEAVE_REVIEW),
     Kind.LEAVE_DECISION: KindInfo("Congé{facts}", "Réponse à votre demande de congé", TO_MY_LEAVE),
+    # Lot F5 (D-223, FR-031) : numéros du chantier et des étapes, dates de fin ; jamais un nom,
+    # une adresse ou un prix ; pas une urgence.
+    Kind.WORKSITE_LATE: KindInfo(
+        "Chantier n° {number} : {facts}", "Chantier en retard n° {number}", TO_WORKSITE
+    ),
 }
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais
@@ -159,6 +166,14 @@ class Notification(models.Model):
     leave = models.ForeignKey(
         "staff.LeaveRequest",
         verbose_name="congé",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    worksite = models.ForeignKey(
+        "worksites.Worksite",
+        verbose_name="chantier",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,

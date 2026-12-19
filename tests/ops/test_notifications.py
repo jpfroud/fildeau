@@ -284,6 +284,133 @@ def test_trial_before_any_pass_is_impossible(watched, capsys):
     assert watched.notified == []
 
 
+# --- Contrôle des retards des chantiers dans la passe (lot F5, D-273) ------------------------
+
+URGENTS = "RESULT notifications alerts=1 pushed=1 failed=0\n"
+LATE_ERROR = "CommandError: contrôle des retards des chantiers en échec"
+
+
+def note_check(server_root: Path, minutes_ago: float) -> None:
+    (server_root / "state").mkdir(exist_ok=True)
+    (server_root / "state" / fildeau.WORKSITES_STATE).write_text(
+        f"{NOW - minutes_ago * 60:.0f}\n", encoding="utf-8"
+    )
+
+
+@pytest.mark.parametrize(
+    "out",
+    [URGENTS, URGENTS + "RESULT worksites late=2 pushed=2 failed=0\n"],
+    ids=["version-sans-chantiers", "avec-chantiers"],
+)
+def test_each_pass_in_code_0_notes_the_late_check(in_service, server_root, capsys, out):
+    in_service.tick_answers = [(0, out, "")]
+    assert run("notifications-tick", server=in_service) == 0
+    assert result_line(capsys) == "RESULT notifications-tick ok alerts=1 pushed=1 failed=0"
+    assert state(server_root, fildeau.TICK_STATE) == f"{NOW:.0f}"
+    assert state(server_root, fildeau.WORKSITES_STATE) == f"{NOW:.0f}"
+
+
+def test_a_failed_late_check_keeps_the_urgent_pass(in_service, server_root, capsys):
+    """Code 3 avec la ligne des urgences : passe des urgences notée, contrôle des retards non."""
+    note_check(server_root, 3)
+    in_service.tick_answers = [(3, URGENTS, LATE_ERROR)]
+    assert run("notifications-tick", server=in_service) == 0
+    assert result_line(capsys) == (
+        "RESULT notifications-tick ok alerts=1 pushed=1 failed=0 late=failed"
+    )
+    assert state(server_root, fildeau.TICK_STATE) == f"{NOW:.0f}"
+    assert state(server_root, fildeau.WORKSITES_STATE) == f"{NOW - 180:.0f}"
+    assert "contrôle des retards en échec : code=3" in in_service.logs
+    assert not any("CommandError" in log for log in in_service.logs)
+
+
+def test_a_late_check_failing_from_the_start_is_still_watched(in_service, server_root, capsys):
+    """Sans heure notée (premier passage en code 3) : créée, pour que l'alerte parte."""
+    in_service.tick_answers = [(3, URGENTS, LATE_ERROR)]
+    assert run("notifications-tick", server=in_service) == 0
+    assert state(server_root, fildeau.WORKSITES_STATE) == f"{NOW:.0f}"
+
+
+@pytest.mark.parametrize(
+    "answer", [(3, "rien de lisible\n", LATE_ERROR), (4, URGENTS, "")], ids=["3-sans-ligne", "4"]
+)
+def test_any_other_failure_is_a_failed_pass(in_service, server_root, capsys, answer):
+    in_service.tick_answers = [answer]
+    assert run("notifications-tick", server=in_service) == fildeau.NOTIFICATIONS_FAILED
+    assert state(server_root, fildeau.TICK_STATE) is None
+    assert state(server_root, fildeau.WORKSITES_STATE) is None
+
+
+def test_skipped_or_absent_passes_note_both_times(in_service, server_root, capsys):
+    (server_root / "state" / "switch" / fildeau.SWITCH_MAINTENANCE).write_text("", "utf-8")
+    assert run("notifications-tick", server=in_service) == 0
+    assert state(server_root, fildeau.WORKSITES_STATE) == f"{NOW:.0f}"
+
+
+def test_late_check_older_than_ten_minutes_sends_the_alert(watched, server_root, capsys):
+    note_pass(server_root, 1)
+    note_check(server_root, 11)
+    assert run("watch", "--once", server=watched) == 0
+    assert watched.notified == [FAIL_URL]
+    body = watched.bodies[-1] or ""
+    assert (
+        "Dernier contrôle des retards des chantiers il y a 11 minutes (alerte après 10 minutes) "
+        ": le contrôle des retards des chantiers ne tourne plus ; les alertes d'urgence partent."
+    ) in body
+    assert "Dernière passe des notifications" not in body
+    assert any("alerte envoyée : chantiers" in log for log in watched.logs)
+
+
+def test_recent_late_check_is_no_alert(watched, server_root, capsys):
+    note_pass(server_root, 1)
+    note_check(server_root, 9)
+    assert run("watch", "--once", server=watched) == 0
+    assert watched.notified == [APP_URL]
+
+
+def test_late_check_that_never_ran_is_no_alert_and_no_noise(watched, server_root, capsys):
+    note_pass(server_root, 1)
+    assert run("watch", "--once", server=watched) == 0
+    assert watched.notified == [APP_URL]
+    assert not any("mesure impossible" in log for log in watched.logs)
+
+
+def test_a_stopped_timer_is_the_notifications_motif_only(watched, server_root, capsys):
+    """Minuteur arrêté : rien ne tourne ; le motif « notifications » le dit, sans une phrase
+    « les alertes d'urgence partent » qui serait fausse."""
+    note_pass(server_root, 11)
+    note_check(server_root, 11)
+    assert run("watch", "--once", server=watched) == 0
+    body = watched.bodies[-1] or ""
+    assert "Dernière passe des notifications il y a 11 minutes" in body
+    assert "contrôle des retards" not in body
+
+
+def test_unreadable_late_check_time_is_no_alert_and_is_logged(watched, server_root):
+    note_pass(server_root, 1)
+    (server_root / "state" / fildeau.WORKSITES_STATE).write_text("illisible\n", encoding="utf-8")
+    assert run("watch", "--once", server=watched) == 0
+    assert watched.notified == [APP_URL]
+    assert "mesure impossible pour la surveillance : chantiers" in watched.logs
+
+
+def test_trial_of_the_worksites_motif(watched, server_root, capsys):
+    note_pass(server_root, 1)
+    note_check(server_root, 1)
+    assert run("watch", "--essai", "chantiers", server=watched) == 0
+    body = watched.bodies[-1] or ""
+    assert body.startswith("ESSAI (aucune panne)")
+    assert (
+        "Dernier contrôle des retards des chantiers il y a 1 minute (seuil d'essai : toujours)."
+    ) in body
+    assert result_line(capsys) == "RESULT watch essai chantiers accepted"
+
+
+def test_trial_before_any_late_check_is_impossible(watched, capsys):
+    assert run("watch", "--essai", "chantiers", server=watched) == fildeau.UNHEALTHY
+    assert watched.notified == []
+
+
 # --- Minuteur et étape files ----------------------------------------------------------------
 
 

@@ -10,6 +10,7 @@
   {% if not tracked %}<p class="notice">Le compte de {{ person.display_name }} est désactivé ou n'intervient plus sur le terrain : ses heures restent lisibles, sans journée de base.</p>{% endif %}
   {% include "timesheets/_notices.html" with notices=week.notices %}
   {% include "timesheets/_week.html" with week=week week_url=week_url %}
+  {% include "timesheets/_overtime.html" with rows=overtime add_url=overtime_add %}
   <section class="card ts-validation" aria-labelledby="ts-validation-title">
     <h2 id="ts-validation-title" class="ts-card-title i-check-circle">Validation de la semaine</h2>
     {% if differs %}<p class="notice ts-differs">Écart avec le calcul du moment : {{ differs|join:", " }}. Le relevé validé reste ce qui est affiché et exporté.</p>{% endif %}

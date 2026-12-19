@@ -10,18 +10,21 @@ from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
 from apps.interventions import agenda, planning
 from apps.staff import photos
 from apps.staff.models import Employee
 
-from . import days, pages, weeks
+from . import days, overtime, pages, weeks
+from .forms import OvertimeForm
+from .models import Overtime
 
 # Liens qui règlent un refus (US2, scénario 8) : horaires et canton dans « Réglages ».
 REFUSAL_LINKS = {
@@ -148,6 +151,14 @@ def person(request, pk):
             "pending": weeks.pending_requests([person.pk], monday).get(person.pk, 0),
             "direction": request.user.allows("direction"),
             "tracked": days.tracked(person),
+            # Heures supplémentaires notées (US4) : le bureau les retire toutes.
+            "overtime": pages.overtime_rows(
+                person,
+                monday,
+                validated=found.validation is not None,
+                remove_url=lambda entry: reverse("timesheets:overtime_remove", args=[entry.pk]),
+            ),
+            "overtime_add": reverse("timesheets:overtime_add", args=[person.pk]),
         },
     )
 
@@ -215,3 +226,71 @@ def reopen(request, pk):
     else:
         messages.error(request, refusal.text)
     return redirect(_week_url("timesheets:person", monday, person.pk))
+
+
+# Heures supplémentaires notées (US4, FR-025, FR-026) ----------------------------------------
+
+
+def overtime_page(request, person, *, action: str, back_url: str, title: str, done):
+    """Formulaire des heures supplémentaires, commun au bureau et à « Mes heures » ; ``done``
+    donne l'adresse du retour d'après le lundi de la semaine notée."""
+    today = timezone.localdate()
+    form = OvertimeForm(
+        request.POST or None,
+        sites=overtime.site_choices(person, today),
+        initial={"day": today},
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            entry = overtime.add(person, actor=request.user, **form.values())
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, f"Heures supplémentaires notées : {overtime.label(entry)}.")
+            return redirect(done(planning.monday_of(entry.day)))
+    context = {
+        "form": form,
+        "person": person,
+        "action": action,
+        "back_url": back_url,
+        "title": title,
+        "own": person.pk == request.user.pk,
+    }
+    return render(request, "timesheets/overtime_form.html", context)
+
+
+def removed_message(request, remove) -> None:
+    """Message d'un retrait : fait, déjà fait, ou refusé (semaine validée)."""
+    try:
+        done = remove()
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        if done:
+            messages.success(request, "Heures supplémentaires retirées.")
+        else:
+            messages.info(request, overtime.GONE)
+
+
+@access_policy("office")
+@require_http_methods(["GET", "POST"])
+def overtime_add(request, pk):
+    """Le bureau note des heures supplémentaires pour une personne suivie (FR-026)."""
+    person = _person(pk)
+    return overtime_page(
+        request,
+        person,
+        action=reverse("timesheets:overtime_add", args=[person.pk]),
+        back_url=reverse("timesheets:person", args=[person.pk]),
+        title=f"Heures supplémentaires de {person.display_name}",
+        done=lambda monday: _week_url("timesheets:person", monday, person.pk),
+    )
+
+
+@access_policy("office")
+@require_POST
+def overtime_remove(request, pk):
+    """Le bureau retire des heures supplémentaires notées ; refusé dans une semaine validée."""
+    entry = get_object_or_404(Overtime, pk=pk)
+    removed_message(request, lambda: overtime.remove(entry.pk, actor=request.user))
+    return redirect(_week_url("timesheets:person", planning.monday_of(entry.day), entry.worker_id))

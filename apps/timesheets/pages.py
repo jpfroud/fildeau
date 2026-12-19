@@ -11,12 +11,13 @@ from datetime import date, datetime, timedelta
 
 from django.utils import timezone
 
-from apps.interventions.appointments import MONTHS, WEEKDAYS
+from apps.interventions.appointments import MONTHS, WEEKDAYS, long_date
 from apps.interventions.availability import DayHours
+from apps.interventions.models import duration_label
 from apps.interventions.planning import TITLE_LEAD, week_title
 from apps.staff import schedules as staff_schedules
 
-from . import days, rules
+from . import days, overtime, rules
 
 # État d'une semaine (FR-009) : libellé, ton de la pastille (research.md R10).
 FUTURE = ("À venir", "off")
@@ -231,3 +232,27 @@ def person_week(person, monday: date, *, now: datetime, month: date | None = Non
         hours_set=sheet.hours_set,
         holidays_known=sheet.holidays_known,
     )
+
+
+@dataclass(frozen=True)
+class OvertimeRow:
+    """Des heures supplémentaires notées de la semaine : texte, auteur, retrait permis."""
+
+    text: str
+    author: str
+    remove_url: str = ""
+
+
+def overtime_rows(person, monday: date, *, validated: bool, remove_url) -> list[OvertimeRow]:
+    """Les heures supplémentaires gardées de la semaine ; ``remove_url(entry)`` donne l'adresse
+    du retrait, ou "" s'il n'est pas permis. Semaine validée : aucun retrait (FR-014)."""
+    rows = []
+    for entry in overtime.week_entries(person, monday):
+        text = f"{long_date(entry.day)}, {duration_label(entry.minutes)}"
+        if entry.worksite_id:
+            text += f", chantier {entry.worksite.number}"
+        if entry.note:
+            text += f" : {entry.note}"
+        url = "" if validated else remove_url(entry)
+        rows.append(OvertimeRow(text, entry.entered_by.display_name, url))
+    return rows

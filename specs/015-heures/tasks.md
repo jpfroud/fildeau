@@ -155,19 +155,19 @@
 **Goal**: noter et retirer des heures supplémentaires, pour soi ou par le bureau, rattachées ou non à un chantier.
 **Independent Test**: spec §US4.
 
-- [ ] T027 [US4] Tests d'abord `tests/timesheets/test_overtime.py` :
+- [x] T027 [US4] Tests d'abord `tests/timesheets/test_overtime.py` :
   - pour soi seul : une personne envoyée dans le formulaire est ignorée ;
   - aujourd'hui ou passé, pas avant l'entrée, jamais dans une semaine validée ;
   - chantier permis seulement si une étape gardée d'un chantier non annulé occupe ce jour (D-271) avec la personne dans son équipe ;
   - retrait par l'auteur ou le bureau ; 404 au technicien pour l'heure supplémentaire d'un autre ; journal ;
   - compte dans la journée et dans « en plus » ;
   - noter des heures au bureau pour une personne ne la notifie pas (FR-009).
-- [ ] T028 [US4] Service `apps/timesheets/overtime.py`, sous la garde de T012 :
+- [x] T028 [US4] Service `apps/timesheets/overtime.py`, sous la garde de T012 :
   - data-model.md `Overtime.worker`, `Overtime.day`, `Overtime.minutes`, `Overtime.worksite`, `Overtime.note`, `Overtime.entered_by`, `Overtime.removed_at`, `Overtime.removed_by` ;
   - choix des chantiers des 31 derniers jours, revérifié à l'envoi ;
   - journal `overtime.add` et `overtime.remove` ;
   - formulaire `apps/timesheets/forms.py` (`OvertimeForm`).
-- [ ] T029 [US4] Vues des heures supplémentaires (`apps/timesheets/views.py`, `views_mine.py`) :
+- [x] T029 [US4] Vues des heures supplémentaires (`apps/timesheets/views.py`, `views_mine.py`) :
   - `timesheets:overtime_add` et `overtime_remove` dans `apps/timesheets/views.py` ; `my_overtime_add` et `my_overtime_remove` dans `apps/timesheets/views_mine.py` ;
   - gabarit `overtime_form.html` ; liens depuis `person.html` et `mine.html`, avec l'auteur affiché ;
   - inventaire `tests/test_access_inventory.py`.

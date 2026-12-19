@@ -4601,6 +4601,11 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-history > li { overflow-wrap: anywhere; }
 .ts-month-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.75rem; }
 .ts-month-head .ts-card-title { min-width: 0; margin: 0; }
+/* Heures supplémentaires notées de la semaine (US4). */
+.ts-overtime-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.ts-overtime-list > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.35rem 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--edge); }
+.ts-overtime-list > li:first-child { border-top: 0; }
+.ts-overtime-text { min-width: 0; overflow-wrap: anywhere; }
 /* Durée comptée, heures facturables et dépassement : au bureau seulement (FR-019, FR-020). */
 .ts-billable { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0 0 1rem; }
 .ts-billable > div { min-width: 0; }

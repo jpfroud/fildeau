@@ -67,9 +67,10 @@ def billable(entries, counted: int | None) -> Billable:
     )
 
 
-def parse_counted(text: str) -> int | None:
-    """« 2 h 30 », « 2:30 », « 2 h », « 45 min », « 2,5 » ou « 2.5 » en minutes ; vide : None
-    (effacer)."""
+def parse_minutes(text: str, *, maximum: int, invalid: str, step: int = COUNTED_STEP) -> int | None:
+    """« 2 h 30 », « 2:30 », « 2 h », « 45 min », « 2,5 » ou « 2.5 » en minutes, de ``step`` à
+    ``maximum`` par ``step`` ; vide : None. Sinon ``ValidationError(invalid)``. Sert aussi aux
+    heures supplémentaires notées (lot F6, FR-025)."""
     text = (text or "").strip().lower().replace(",", ".")
     if not text:
         return None
@@ -78,20 +79,25 @@ def parse_counted(text: str) -> int | None:
     elif match := COUNTED_FORMAT.fullmatch(text):
         hours, minutes = int(match.group(1)), int(match.group(2) or 0)
         if minutes >= 60:
-            raise ValidationError(COUNTED_INVALID)
+            raise ValidationError(invalid)
         total = hours * 60 + minutes
     else:
         try:
             hours = Decimal(text)
         except InvalidOperation:
-            raise ValidationError(COUNTED_INVALID) from None
+            raise ValidationError(invalid) from None
         # Bornée avant tout calcul : « 1e999999 » ferait déborder le décimal.
-        if not hours.is_finite() or not 0 < hours <= Decimal(COUNTED_MAX) / 60:
-            raise ValidationError(COUNTED_INVALID)
+        if not hours.is_finite() or not 0 < hours <= Decimal(maximum) / 60:
+            raise ValidationError(invalid)
         total = hours * 60
         if total != total.to_integral_value():
-            raise ValidationError(COUNTED_INVALID)
+            raise ValidationError(invalid)
         total = int(total)
-    if not COUNTED_STEP <= total <= COUNTED_MAX or total % COUNTED_STEP:
-        raise ValidationError(COUNTED_INVALID)
+    if not step <= total <= maximum or total % step:
+        raise ValidationError(invalid)
     return total
+
+
+def parse_counted(text: str) -> int | None:
+    """La durée comptée saisie, en minutes ; vide : None (effacer)."""
+    return parse_minutes(text, maximum=COUNTED_MAX, invalid=COUNTED_INVALID)

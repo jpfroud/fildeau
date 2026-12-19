@@ -12,5 +12,17 @@ urlpatterns = [
     path("heures/<int:pk>/", views.person, name="person"),
     path("heures/<int:pk>/valider/", views.validate, name="validate"),
     path("heures/<int:pk>/rouvrir/", views.reopen, name="reopen"),
+    path("heures/<int:pk>/supplementaires/", views.overtime_add, name="overtime_add"),
+    path(
+        "heures/supplementaires/<int:pk>/retirer/",
+        views.overtime_remove,
+        name="overtime_remove",
+    ),
     path("profil/heures/", views_mine.mine, name="mine"),
+    path("profil/heures/supplementaires/", views_mine.my_overtime_add, name="my_overtime_add"),
+    path(
+        "profil/heures/supplementaires/<int:pk>/retirer/",
+        views_mine.my_overtime_remove,
+        name="my_overtime_remove",
+    ),
 ]

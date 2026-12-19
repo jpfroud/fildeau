@@ -47,6 +47,12 @@ def tracked(user) -> bool:
     return user.allows("field")
 
 
+def first_day(user) -> date:
+    """Premier jour compté : l'entrée en fonction, sinon la création du compte."""
+    started = Employee.objects.filter(user=user).values_list("start_date", flat=True).first()
+    return started or timezone.localdate(user.date_joined)
+
+
 def ever_tracked(user) -> bool:
     """Suivie, ou l'a été : ses heures restent lisibles depuis sa fiche (spec, cas limites)."""
     return (

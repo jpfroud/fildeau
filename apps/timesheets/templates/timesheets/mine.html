@@ -10,6 +10,7 @@
   {% include "timesheets/_notices.html" with notices=week.notices %}
   {% url 'timesheets:mine' as week_url %}
   {% include "timesheets/_week.html" with week=week week_url=week_url %}
+  {% include "timesheets/_overtime.html" with rows=overtime add_url=overtime_add %}
   {% include "timesheets/_month.html" with month=week.month %}
   {% include "timesheets/_schedule.html" with schedule=week.schedule %}
 {% endblock %}

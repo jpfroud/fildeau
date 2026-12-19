@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" role="img" aria-label="Illustration d'un chantier">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b3f78"/>
+      <stop offset="1" stop-color="#041019"/>
+    </linearGradient>
+  </defs>
+  <rect width="160" height="120" fill="url(#sky)"/>
+  <path d="M14 104h132" stroke="#2fd24a" stroke-width="3" stroke-linecap="round"/>
+  <rect x="30" y="38" width="52" height="66" rx="2" fill="#12324d" stroke="#5cc8ff" stroke-width="2"/>
+  <g fill="#5cc8ff" opacity="0.75">
+    <rect x="38" y="46" width="10" height="9" rx="1"/><rect x="58" y="46" width="10" height="9" rx="1"/>
+    <rect x="38" y="62" width="10" height="9" rx="1"/><rect x="58" y="62" width="10" height="9" rx="1"/>
+    <rect x="38" y="78" width="10" height="9" rx="1"/><rect x="58" y="78" width="10" height="9" rx="1"/>
+  </g>
+  <path d="M96 104V28h4v76M96 30h44M136 30v18" stroke="#f5c400" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="129" y="48" width="14" height="10" rx="1" fill="#f5c400"/>
+  <path d="M100 40l12-10M100 52l24-22" stroke="#f5c400" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,281 @@
+"""Photos, observations, plans et documents d'un chantier (FR-014, FR-015, FR-040 à FR-042).
+
+Ajouter une photo ou une observation : toute personne qui voit le chantier ; retirer : son
+auteur ou le bureau (403 sinon). Plans et documents : le bureau ; le terrain ouvre seulement
+ceux que ``access.field_documents`` lui donne (404 sinon). Fichiers servis par les deux aides
+communes aux pièces jointes (revue du plan, R5), jamais sous /media/.
+"""
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.shortcuts import get_object_or_404, render
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django_htmx.http import HttpResponseClientRedirect, push_url
+
+from apps.core.policies import access_policy
+from apps.core.uploads import private_file
+from apps.interventions.photos import thumbnail_response
+
+from . import files
+from .access import can_remove, field_documents
+from .forms import DocumentAddForm, DocumentForm, ObservationForm, PhotoForm
+from .models import Observation, Photo
+from .views import refused, to_detail, visible_worksite
+
+office = access_policy("office")
+everyone = access_policy("authenticated")
+files_policy = access_policy("office_or_field")
+
+
+def _photo(worksite, photo_id) -> Photo:
+    queryset = Photo.objects.filter(worksite=worksite, removed_at__isnull=True)
+    return get_object_or_404(queryset.select_related("worksite"), pk=photo_id)
+
+
+def _chosen_step(worksite, value):
+    """Étape demandée dans l'adresse (``?etape=``), si elle est active sur ce chantier."""
+    if not str(value or "").isdigit():
+        return None
+    return worksite.steps.active().filter(pk=int(value)).first()
+
+
+def _cancelled(request, worksite) -> bool:
+    if worksite.is_cancelled:
+        messages.error(request, files.CANCELLED)
+        return True
+    return False
+
+
+# Photos -------------------------------------------------------------------------------------
+
+
+@everyone
+@require_http_methods(["GET", "POST"])
+def photo_add(request, number):
+    """Plusieurs photos à la fois, d'une étape au choix (FR-014) ; décodées seulement après
+    le contrôle des droits et de l'état du chantier (D-065)."""
+    worksite = visible_worksite(request, number)
+    if _cancelled(request, worksite):
+        return to_detail(worksite)
+    if request.method != "POST":
+        step = _chosen_step(worksite, request.GET.get("etape"))
+        form = PhotoForm(worksite=worksite, initial={"step": step.pk if step else None})
+        return _page(request, "worksites/photo_form.html", worksite, form)
+    form = PhotoForm(request.POST, request.FILES, worksite=worksite)
+    if not form.is_valid():
+        return _page(request, "worksites/photo_form.html", worksite, form)
+    step = form.cleaned_data["step"]
+    try:
+        added = files.add_photos(
+            worksite,
+            files.reduce_all(form.cleaned_data["uploads"]),
+            actor=request.user,
+            step=step,
+        )
+    except ValidationError as error:
+        form.add_error(None, error)
+        return _page(request, "worksites/photo_form.html", worksite, form)
+    plural = "s" if len(added) > 1 else ""
+    where = f" à l'étape « {step.label} »" if step else ""
+    messages.success(request, f"{len(added)} photo{plural} ajoutée{plural}{where}.")
+    return _sent(request, worksite, "photos" if step is None else "etapes")
+
+
+def _page(request, template, worksite, form, **extra):
+    """Page d'un formulaire ; revenue par HTMX (envoi refusé), l'adresse reste la même."""
+    response = render(
+        request,
+        template,
+        {"form": form, "number": worksite.number, "name": worksite.name, **extra},
+    )
+    if request.htmx:
+        push_url(response, False)
+    return response
+
+
+def _sent(request, worksite, tab: str = "etapes"):
+    """Retour à la fiche après un envoi : par l'en-tête HX-Redirect pour HTMX (D-040)."""
+    response = to_detail(worksite, tab)
+    if request.htmx:
+        return HttpResponseClientRedirect(response["Location"])
+    return response
+
+
+@everyone
+@require_POST
+def photo_remove(request, number, photo_id):
+    """Retrait d'une photo par son auteur ou le bureau ; le fichier est effacé, la trace reste."""
+    worksite = visible_worksite(request, number)
+    photo = _photo(worksite, photo_id)
+    if not can_remove(request.user, photo):
+        raise PermissionDenied
+    try:
+        if files.remove_photo(photo, actor=request.user):
+            messages.success(request, f"Photo « {photo.original_name} » retirée.")
+    except ValidationError as error:
+        refused(request, error)
+    return to_detail(worksite, "photos")
+
+
+@files_policy
+@require_GET
+def photo(request, number, photo_id):
+    worksite = visible_worksite(request, number)
+    item = _photo(worksite, photo_id)
+    return private_file(item.file, content_type="image/jpeg", filename=item.original_name)
+
+
+@files_policy
+@require_GET
+def photo_thumb(request, number, photo_id):
+    """Vignette (480 px) : mêmes droits que la photo ; faite une fois, gardée en mémoire."""
+    worksite = visible_worksite(request, number)
+    item = _photo(worksite, photo_id)
+    return thumbnail_response(item.file, key=f"vignette-chantier:{item.pk}")
+
+
+# Observations -------------------------------------------------------------------------------
+
+
+@everyone
+@require_http_methods(["GET", "POST"])
+def observation_add(request, number):
+    """Observation écrite ou dictée, photos facultatives (FR-015) ; aucune notification."""
+    worksite = visible_worksite(request, number)
+    if _cancelled(request, worksite):
+        return to_detail(worksite)
+    if request.method != "POST":
+        step = _chosen_step(worksite, request.GET.get("etape"))
+        form = ObservationForm(worksite=worksite, initial={"step": step.pk if step else None})
+        return _page(request, "worksites/observation_form.html", worksite, form)
+    form = ObservationForm(request.POST, request.FILES, worksite=worksite)
+    if not form.is_valid():
+        return _page(request, "worksites/observation_form.html", worksite, form)
+    data = form.cleaned_data
+    try:
+        files.add_observation(
+            worksite,
+            actor=request.user,
+            text=data["text"],
+            step=data["step"],
+            reduced=files.reduce_all(data["uploads"]),
+        )
+    except ValidationError as error:
+        form.add_error(None, error)
+        return _page(request, "worksites/observation_form.html", worksite, form)
+    messages.success(request, "Observation enregistrée.")
+    return _sent(request, worksite)
+
+
+@everyone
+@require_POST
+def observation_remove(request, number, observation_id):
+    worksite = visible_worksite(request, number)
+    queryset = Observation.objects.filter(worksite=worksite, removed_at__isnull=True)
+    observation = get_object_or_404(queryset.select_related("worksite"), pk=observation_id)
+    if not can_remove(request.user, observation):
+        raise PermissionDenied
+    try:
+        if files.remove_observation(observation, actor=request.user):
+            messages.success(request, "Observation retirée.")
+    except ValidationError as error:
+        refused(request, error)
+    return to_detail(worksite)
+
+
+# Plans et documents -------------------------------------------------------------------------
+
+
+def _tab_of(kind: str) -> str:
+    return "plans" if kind == "plan" else "documents"
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def document_add(request, number):
+    worksite = visible_worksite(request, number)
+    if _cancelled(request, worksite):
+        return to_detail(worksite)
+    if request.method != "POST":
+        kind = "plan" if request.GET.get("nature") == "plan" else "document"
+        form = DocumentAddForm(initial={"kind": kind})
+        return _page(request, "worksites/document_form.html", worksite, form)
+    form = DocumentAddForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return _page(request, "worksites/document_form.html", worksite, form)
+    data = form.cleaned_data
+    try:
+        document = files.add_document(
+            worksite,
+            data["file"],
+            actor=request.user,
+            kind=data["kind"],
+            label=data["label"],
+            has_prices=data["has_prices"],
+            team_visible=data["team_visible"],
+        )
+    except ValidationError as error:
+        form.add_error("file", error)
+        return _page(request, "worksites/document_form.html", worksite, form)
+    messages.success(request, f"« {document.title} » ajouté.")
+    return to_detail(worksite, _tab_of(document.kind))
+
+
+def _document(worksite, document_id, user):
+    return get_object_or_404(field_documents(user, worksite), pk=document_id)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def document_edit(request, number, document_id):
+    """Libellé, classement et cases « Contient des prix », « Visible par l'équipe » (FR-042)."""
+    worksite = visible_worksite(request, number)
+    document = _document(worksite, document_id, request.user)
+    if request.method != "POST":
+        form = DocumentForm(
+            initial={
+                "kind": document.kind,
+                "label": document.label,
+                "has_prices": document.has_prices,
+                "team_visible": document.team_visible,
+            }
+        )
+        return _page(request, "worksites/document_form.html", worksite, form, document=document)
+    form = DocumentForm(request.POST)
+    if not form.is_valid():
+        return _page(request, "worksites/document_form.html", worksite, form, document=document)
+    try:
+        changed = files.update_document(document, actor=request.user, **form.cleaned_data)
+    except ValidationError as error:
+        form.add_error(None, error)
+        return _page(request, "worksites/document_form.html", worksite, form, document=document)
+    if changed:
+        messages.success(request, f"« {document.title} » enregistré.")
+    else:
+        messages.info(request, "Aucun changement.")
+    return to_detail(worksite, _tab_of(form.cleaned_data["kind"]))
+
+
+@office
+@require_POST
+def document_remove(request, number, document_id):
+    worksite = visible_worksite(request, number)
+    document = _document(worksite, document_id, request.user)
+    try:
+        if files.remove_document(document, actor=request.user):
+            messages.success(request, f"« {document.title} » retiré.")
+    except ValidationError as error:
+        refused(request, error)
+    return to_detail(worksite, _tab_of(document.kind))
+
+
+@files_policy
+@require_GET
+def document_file(request, number, document_id):
+    """Bureau : tous les documents non retirés ; terrain : visibles par l'équipe et sans prix,
+    sinon 404, même par l'adresse directe (FR-041)."""
+    worksite = visible_worksite(request, number)
+    document = _document(worksite, document_id, request.user)
+    return private_file(
+        document.file, content_type=document.content_type, filename=document.original_name
+    )

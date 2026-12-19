@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from apps.core.working_hours import company_hours
 
-from . import closures, extensions
+from . import closures, extensions, sites
 from .access import interventions_assigned_to, worker_note
 from .appointments import (
     MONTHS,
@@ -100,6 +100,33 @@ def open_weekdays() -> frozenset[int]:
     if len(days) != 7:
         return WORKWEEK
     return frozenset(day.weekday for day in days if not DayHours.of(day).closed)
+
+
+# Jours occupés par une étape de chantier (lot F5, D-271) ----------------------------------
+
+
+def working_days(first: date, last: date, opened, closed) -> frozenset[date]:
+    """Jours ouvrés entre ``first`` et ``last`` : jours de la semaine ouverts (``opened``) moins
+    les jours fériés observés et les fermetures (``closed``)."""
+    found = []
+    day = first
+    while day <= last:
+        if day.weekday() in opened and day not in closed:
+            found.append(day)
+        day += timedelta(days=1)
+    return frozenset(found)
+
+
+def open_days(first: date, last: date) -> frozenset[date]:
+    """Jours ouvrés d'une période, lus une fois par page : horaires de l'entreprise, puis jours
+    fériés et fermetures (``closures``, lot F4)."""
+    return working_days(first, last, open_weekdays(), closures.closed_days(first, last).days)
+
+
+def site_days(start: date, end: date, days: frozenset[date]) -> list[date]:
+    """Jours qu'une étape occupe (D-271) : ses jours ouvrés, parmi ceux lus pour la page. Un
+    jour fermé n'est jamais occupé ; une étape posée sur des jours fermés n'en occupe aucun."""
+    return sorted(day for day in days if start <= day <= end)
 
 
 # Chevauchements -----------------------------------------------------------------------------
@@ -205,24 +232,39 @@ class Bar:
     s'allonge pour montrer son libellé entier, comme sur la maquette, sans dépasser la semaine.
     Le créneau exact reste écrit dans la barre pour les lecteurs d'écran et dans son infobulle."""
 
-    entry: Entry
+    entry: Entry | None
     start: int
     span: int
     before: bool  # le rendez-vous commence avant le premier jour montré
     after: bool  # il continue après le dernier jour montré
     place: str = ""  # la rue et le numéro
+    # Étape de chantier (lot F5, D-225) : barre verte, sans intervention.
+    site: sites.SiteSpan | None = None
 
     @property
     def kind(self) -> str:
-        """Nature de la demande de cette barre : « Dépannage » ou « Entretien » (F14)."""
-        return self.entry.intervention.kind_label
+        """Nature de la barre : « Chantier » pour une étape (F5), sinon celle de sa demande,
+        « Dépannage » ou « Entretien » (F14, revue technique R2)."""
+        return SITE_LABEL if self.site else self.entry.intervention.kind_label
 
     @property
     def label(self) -> str:
-        """« Dépannage – Rue de Lausanne 42 » : la nature, puis la rue (M4)."""
+        """« Dépannage – Rue de Lausanne 42 » : la nature, puis la rue (M4) ; pour une étape,
+        « Chantier Villa Les Pins – Gros œuvre » (FR-020)."""
+        if self.site:
+            return self.site.title
         return f"{self.kind} – {self.place}"
 
+    @property
+    def order(self) -> tuple:
+        """Ordre des barres qui commencent ensemble : les étapes (sans heure) d'abord."""
+        if self.site:
+            return (-1, -1, f"{self.site.number}-{self.site.key:012d}")
+        return self.entry.order
 
+
+# Une étape de chantier est un « Chantier » (F5) ; une intervention porte sa propre nature (F14).
+SITE_LABEL = "Chantier"
 # Largeur d'un libellé de barre au corps de la maquette (12,5 px, demi-gras) : marges, bord,
 # icône et espace (48 px), puis environ 6,6 px par caractère.
 BAR_CHROME_PX = 48
@@ -239,11 +281,17 @@ def label_halves(label: str, days: int, lane_px: int) -> int:
     return math.ceil((BAR_CHROME_PX + BAR_CHAR_PX * len(label)) / half)
 
 
-def _bars(cells: list[Cell], shown: list[date], lane_px: int) -> list[Bar]:
+def _bars(
+    cells: list[Cell], shown: list[date], lane_px: int, spans=(), occupied=frozenset()
+) -> list[Bar]:
     """Barres d'une ligne. Une barre s'allonge seulement dans la place libre, jusqu'à la barre
     suivante ou au bout de la semaine : seules des interventions qui se croisent vraiment
     passent l'une sous l'autre, et la ligne reste serrée (M4). Faute de place, le libellé
-    s'abrège (la rue seule, puis « … ») ; il reste entier dans l'infobulle."""
+    s'abrège (la rue seule, puis « … ») ; il reste entier dans l'infobulle.
+
+    ``spans`` : étapes de chantier de la ligne (lot F5) ; chacune va, continue, de son premier
+    à son dernier jour occupé montré (``occupied`` : jours ouvrés de la semaine, D-271), placée
+    avec les interventions pour que les libellés tiennent compte de toutes."""
     columns = {day: index for index, day in enumerate(shown)}
     found: dict[int, list] = {}
     for cell in cells:
@@ -261,16 +309,27 @@ def _bars(cells: list[Cell], shown: list[date], lane_px: int) -> list[Bar]:
         begin, finish = appointment.minutes()
         start = 2 * first + (1 if begin >= NOON and not before else 0)
         end = 2 * last + (0 if finish <= NOON and not after else 1)
-        placed.append((entry, start, end, before, after))
-    starts = [start for _, start, _, _, _ in placed]
-    bars = []
-    for entry, start, end, before, after in placed:
         place = entry.intervention.location.building.street_line
+        placed.append(
+            (entry, None, start, end, before, after, f"{entry.intervention.kind_label} – {place}")
+        )
+    for span in spans:
+        days = [day for day in site_days(span.start, span.end, occupied) if day in columns]
+        if not days:
+            continue
+        # Flèches : l'étape a commencé avant la semaine montrée, ou continue après.
+        before, after = span.start < shown[0], span.end > shown[-1]
+        start, end = 2 * columns[days[0]], 2 * columns[days[-1]] + 1
+        placed.append((None, span, start, end, before, after, span.title))
+    starts = [start for _, _, start, _, _, _, _ in placed]
+    bars = []
+    for entry, span, start, end, before, after, label in placed:
         room = min((other for other in starts if other > end), default=halves) - start
-        wanted = label_halves(f"{entry.intervention.kind_label} – {place}", len(shown), lane_px)
-        span = max(end - start + 1, min(wanted, room))
-        bars.append(Bar(entry, start + 1, span, before, after, place))
-    return sorted(bars, key=lambda bar: (bar.start, bar.entry.order))
+        wanted = label_halves(label, len(shown), lane_px)
+        width = max(end - start + 1, min(wanted, room))
+        place = entry.intervention.location.building.street_line if entry else span.place
+        bars.append(Bar(entry, start + 1, width, before, after, place, site=span))
+    return sorted(bars, key=lambda bar: (bar.start, bar.order))
 
 
 @dataclass
@@ -386,15 +445,33 @@ def office_week(
     week.shown = [day for day in week.days if day.weekday() in opened or day in busy]
     closed = closures.closed_days(week.days[0], week.days[-1])
     week.holidays, week.holidays_known = closed.days, closed.known
+    # Étapes de chantier (lot F5, D-225) : sur la ligne de chaque intervenant de leur équipe,
+    # aux jours qu'elles occupent (D-271) ; jamais une colonne de plus pour elles.
+    spans: dict[int, list] = {}
+    for span in sites.provider().spans(week.days[0], week.days[-1], today=week.today):
+        spans.setdefault(span.worker_id, []).append(span)
+    occupied = working_days(week.days[0], week.days[-1], opened, closed.days)
     for row in week.rows:
-        row.bars = _bars(row.cells, week.shown, lane_px)
+        mine = spans.get(row.worker.pk, ())
+        row.bars = _bars(row.cells, week.shown, lane_px, mine, occupied)
     return week
+
+
+@dataclass(frozen=True)
+class SiteCard:
+    """Carte verte d'une étape de chantier au terrain (s1-07, FR-023) : « Étape n sur N » et
+    ses segments ; ``day`` : son prochain jour occupé, dans « À venir »."""
+
+    span: sites.SiteSpan
+    day: date | None = None
 
 
 @dataclass
 class Day:
     day: date
     entries: list[Entry]
+    # Étapes de chantier qui occupent ce jour (lot F5, D-271), avant les interventions.
+    sites: list[SiteCard] = field(default_factory=list)
 
 
 @dataclass
@@ -420,7 +497,7 @@ def shown_interventions(*, week=None, lists=None, worker_week=None, visits=()) -
     de leurs urgences ouvertes (spec 004, FR-023 ; ``extensions.urgent_states``)."""
     found = list(visits)
     if week is not None:
-        found += [bar.entry.intervention for row in week.rows for bar in row.bars]
+        found += [bar.entry.intervention for row in week.rows for bar in row.bars if bar.entry]
     if lists is not None:
         found += [entry.intervention for entry in (*lists.today, *lists.upcoming, *lists.late)]
     if worker_week is not None:
@@ -428,17 +505,25 @@ def shown_interventions(*, week=None, lists=None, worker_week=None, visits=()) -
     return list({item.pk: item for item in found}.values())
 
 
-def worker_week(worker, monday: date) -> WorkerWeek:
-    """Les jours de la semaine où cet intervenant a une intervention, dans l'ordre."""
+def worker_week(worker, monday: date, *, today: date | None = None) -> WorkerWeek:
+    """Les jours de la semaine où cet intervenant a une intervention ou une étape de chantier
+    (aux jours qu'elle occupe, D-271), dans l'ordre. Horaires et jours fermés ne sont lus que
+    s'il a une étape cette semaine."""
     interventions = [
         assignment.intervention for assignment in _week_assignments(monday).filter(worker=worker)
     ]
+    sunday = monday + timedelta(days=6)
+    spans = sites.provider().spans(monday, sunday, worker=worker, today=today or _current_day())
+    occupied = open_days(monday, sunday) if spans else frozenset()
     days = []
     for offset in range(7):
         day = monday + timedelta(days=offset)
         entries = [_entry(i) for i in interventions if Appointment.of(i).covers(day)]
-        if entries:
-            days.append(Day(day=day, entries=sorted(entries, key=_order)))
+        cards = [
+            SiteCard(span) for span in spans if day in occupied and span.start <= day <= span.end
+        ]
+        if entries or cards:
+            days.append(Day(day=day, entries=sorted(entries, key=_order), sites=cards))
     return WorkerWeek(monday=monday, days=days)
 
 
@@ -456,12 +541,27 @@ START_MINUTE = Case(
 
 @dataclass
 class WorkerLists:
-    """« Mon planning » de l'intervenant (US4-1, FR-035, D-035)."""
+    """« Mon planning » de l'intervenant (US4-1, FR-035, D-035), avec ses étapes de chantier
+    (lot F5, FR-023, D-271, D-272)."""
 
     today: list[Entry]
     upcoming: list[Entry]
     late: list[Entry]
-    upcoming_total: int = 0  # « À venir » en entier ; la liste s'arrête à UPCOMING
+    sites_today: list[SiteCard] = field(default_factory=list)  # avant ses interventions
+    sites_late: list[SiteCard] = field(default_factory=list)  # en tête de « Pas encore … »
+    # « À venir » : étapes (par leur prochain jour occupé) et interventions, dans l'ordre des
+    # dates, une étape avant une intervention du même jour ; UPCOMING au plus.
+    coming: list = field(default_factory=list)
+
+    @property
+    def site_count(self) -> int:
+        """Compteur « Chantier » : chantiers distincts dont une de ses étapes occupe aujourd'hui."""
+        return len({card.span.number for card in self.sites_today})
+
+    @property
+    def late_count(self) -> int:
+        """Compteur « Pas terminées » : interventions passées et étapes en retard (D-272)."""
+        return len(self.late) + len(self.sites_late)
 
 
 def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
@@ -479,12 +579,37 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
         .order_by("appointment_start_date", "start_minute", "number")
     )
     upcoming = [_entry(i) for i in upcoming]
-    return WorkerLists(
+    lists = WorkerLists(
         today=sorted((_entry(i) for i in current), key=_order),
         upcoming=upcoming,
         late=[_entry(i) for i in late],
-        upcoming_total=len(upcoming) if len(upcoming) < UPCOMING else later.count(),
+        coming=list(upcoming),
     )
+    _with_sites(lists, sites.provider().field(worker, day), day)
+    return lists
+
+
+def _with_sites(lists: WorkerLists, found: sites.FieldSites, day: date) -> None:
+    """Ses étapes : celles qui occupent aujourd'hui, les suivantes par leur prochain jour
+    occupé (D-271), et celles en retard (D-272). Horaires et jours fermés ne sont lus que s'il
+    a une étape à venir."""
+    lists.sites_late = [SiteCard(span) for span in found.late]
+    if not found.ahead:
+        return
+    occupied = open_days(day, day + sites.AHEAD)
+    coming = []
+    for span in found.ahead:
+        days = site_days(span.start, span.end, occupied)
+        if not days:
+            continue  # posée sur des jours fermés : fiche, liste et échéances seulement
+        if days[0] == day:
+            lists.sites_today.append(SiteCard(span))
+        else:
+            coming.append(SiteCard(span, days[0]))
+    dated = [((card.day, 0), card) for card in coming]
+    dated += [((entry.intervention.appointment_start_date, 1), entry) for entry in lists.upcoming]
+    dated.sort(key=lambda pair: pair[0])
+    lists.coming = [item for _, item in dated][:UPCOMING]
 
 
 # Résumé de l'accueil du bureau ------------------------------------------------------------

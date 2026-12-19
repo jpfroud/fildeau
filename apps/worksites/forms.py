@@ -1,0 +1,397 @@
+"""Formulaires des chantiers : fiche, étape, facture, photos, observation, document.
+
+Client et lieu viennent du répertoire, choisis ou saisis comme pour une demande
+(``DirectoryChoices``, D-023 à D-025) ; le responsable est un compte actif, l'équipe des
+intervenants actifs du terrain. Une personne qui ne l'est plus reste proposée tant qu'elle est
+déjà choisie : l'enregistrer ne la retire jamais sans le dire.
+"""
+
+from django import forms
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db.models import Q
+
+from apps.directory.models import Building
+from apps.interventions import photos as photo_chain
+from apps.interventions.attachments import MAX_FILES
+from apps.interventions.forms import (
+    KIND_CHOICES,
+    DirectoryChoices,
+    MultipleFileField,
+    MultipleFileInput,
+)
+from apps.interventions.forms_field import PHOTO_TYPES
+from apps.interventions.planning import name_order
+
+from .models import MAX_LABEL, MAX_NAME, MAX_OBSERVATION, MAX_REFERENCE, DocumentKind
+
+DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+ORDER_FIRST = "La fin de l'étape ne peut pas précéder son début."
+TOO_MANY = f"Envoyez {MAX_FILES} photos au plus à la fois."
+PRICES_HIDDEN = (
+    "Un document qui contient des prix n'est jamais visible par l'équipe : décochez l'une des "
+    "deux cases."
+)
+
+
+def _people(queryset, keep=()):
+    """Comptes proposés, plus ceux déjà choisis ; dans l'ordre alphabétique."""
+    keep_ids = [person.pk for person in keep if person is not None]
+    found = queryset | get_user_model().objects.filter(pk__in=keep_ids)
+    return found.distinct().order_by("last_name", "first_name", "username")
+
+
+def field_workers(keep=()):
+    """Intervenants actifs du terrain (équipes), plus les membres déjà choisis."""
+    active = get_user_model().objects.filter(is_active=True, is_field_worker=True)
+    return _people(active, keep)
+
+
+class PeopleField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj) -> str:
+        return obj.display_name
+
+
+class PersonField(forms.ModelChoiceField):
+    def label_from_instance(self, obj) -> str:
+        return obj.display_name
+
+
+class WorksiteForm(DirectoryChoices, forms.Form):
+    """Fiche d'un chantier (FR-002) : création et modification par le bureau."""
+
+    REQUESTER_MISSING = "Indiquez le client."
+    REQUESTER_KIND_MISSING = "Choisissez le type de client."
+
+    name = forms.CharField(
+        label="Nom du chantier",
+        max_length=MAX_NAME,
+        error_messages={"required": "Indiquez le nom du chantier."},
+        help_text="Par exemple « Immeuble Les Tilleuls – colonnes ».",
+    )
+    requester_id = forms.IntegerField(required=False, min_value=1)
+    requester_name = forms.CharField(required=False, max_length=200)
+    requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
+    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_email = forms.EmailField(required=False)
+    building_id = forms.IntegerField(required=False, min_value=1)
+    street = forms.CharField(required=False, max_length=200)
+    number = forms.CharField(required=False, max_length=20)
+    postal_code = forms.CharField(required=False, max_length=10)
+    city = forms.CharField(required=False, max_length=100)
+    quote_reference = forms.CharField(
+        label="Référence du devis (bexio)", required=False, max_length=MAX_REFERENCE
+    )
+    quote_amount = forms.DecimalField(
+        label="Montant du devis (CHF)",
+        required=False,
+        min_value=0,
+        max_digits=12,
+        decimal_places=2,
+        error_messages={"min_value": "Le montant du devis ne peut pas être négatif."},
+    )
+    manager = PersonField(
+        label="Responsable (facultatif)",
+        required=False,
+        queryset=get_user_model().objects.none(),
+        empty_label="Aucun",
+    )
+    team = PeopleField(
+        label="Équipe par défaut",
+        required=False,
+        queryset=get_user_model().objects.none(),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
+        help_text="Elle est proposée pour chaque nouvelle étape, qui peut en changer.",
+    )
+    cover_upload = forms.FileField(
+        label="Photo du chantier (facultative)",
+        required=False,
+        widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+    )
+
+    def __init__(self, *args, worksite=None, **kwargs):
+        self.worksite = worksite
+        super().__init__(*args, **kwargs)
+        current_team = list(worksite.team.all()) if worksite else []
+        manager = worksite.manager if worksite else None
+        active = get_user_model().objects.filter(is_active=True)
+        self.fields["manager"].queryset = _people(active, [manager])
+        self.fields["team"].queryset = field_workers(current_team)
+        if worksite is not None:
+            photos = worksite.photos.filter(removed_at__isnull=True).order_by("-uploaded_at")
+            self.fields["cover"] = forms.ModelChoiceField(
+                label="Photo du chantier",
+                required=False,
+                queryset=photos,
+                empty_label="La plus récente de ses photos",
+            )
+            self.order_fields([*self.fields])
+
+    @staticmethod
+    def initial_for(worksite) -> dict:
+        return {
+            "name": worksite.name,
+            "requester_id": worksite.requester_id,
+            "building_id": worksite.building_id,
+            "quote_reference": worksite.quote_reference,
+            "quote_amount": worksite.quote_amount,
+            "manager": worksite.manager_id,
+            "team": [person.pk for person in worksite.team.all()],
+            "cover": worksite.cover_id,
+        }
+
+    def clean_name(self) -> str:
+        name = " ".join(self.cleaned_data["name"].split())
+        if not name:
+            raise ValidationError("Indiquez le nom du chantier.")
+        return name
+
+    def clean_quote_reference(self) -> str:
+        return " ".join(self.cleaned_data.get("quote_reference", "").split())
+
+    def clean_cover_upload(self):
+        uploaded = self.cleaned_data.get("cover_upload")
+        if uploaded:
+            # Contrôle d'après le contenu et l'en-tête seuls : la photo n'est décodée qu'à
+            # l'enregistrement (``files.add_photos``), une fois les droits vérifiés.
+            photo_chain.check(uploaded)
+        return uploaded
+
+    def clean(self):
+        cleaned = super().clean()
+        self._clean_requester("requester", required=True)
+        building = self._existing(Building.objects, "building_id", "Cet immeuble")
+        cleaned["building"] = building
+        if not building and not self._typed("building_id"):
+            self._clean_new_building()
+        return cleaned
+
+    def pickers(self) -> dict:
+        building = self._chosen(Building.objects.select_related("managing_agency"), "building_id")
+        return {
+            "requester": self._requester_picker("requester"),
+            "building": self._building_picker(building),
+        }
+
+
+class StepForm(forms.Form):
+    """Étape datée avec son équipe (FR-005) ; l'équipe par défaut est proposée à l'ajout."""
+
+    label = forms.CharField(
+        label="Libellé de l'étape",
+        max_length=MAX_LABEL,
+        error_messages={"required": "Indiquez le libellé de l'étape."},
+        help_text="Par exemple « Dépose des appareils sanitaires ».",
+    )
+    start_date = forms.DateField(
+        label="Début",
+        widget=DATE_INPUT,
+        error_messages={
+            "required": "Indiquez la date de début.",
+            "invalid": "Date de début invalide.",
+        },
+    )
+    end_date = forms.DateField(
+        label="Fin",
+        widget=DATE_INPUT,
+        error_messages={"required": "Indiquez la date de fin.", "invalid": "Date de fin invalide."},
+    )
+    team = PeopleField(
+        label="Équipe de l'étape",
+        required=False,
+        queryset=get_user_model().objects.none(),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
+    )
+
+    def __init__(self, *args, keep=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["team"].queryset = field_workers(keep)
+
+    def clean_label(self) -> str:
+        label = " ".join(self.cleaned_data["label"].split())
+        if not label:
+            raise ValidationError("Indiquez le libellé de l'étape.")
+        return label
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("start_date"), cleaned.get("end_date")
+        if start and end and end < start:
+            self.add_error("end_date", ORDER_FIRST)
+        return cleaned
+
+
+class InvoiceForm(forms.Form):
+    """Référence de facture bexio d'un chantier terminé (FR-061) ; vide : effacée."""
+
+    invoice_reference = forms.CharField(
+        label="Référence de la facture (bexio)", required=False, max_length=MAX_REFERENCE
+    )
+
+
+class StepChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj) -> str:
+        return obj.label
+
+
+class PhotosMixin:
+    """Photos de l'appareil photo (une à la fois) ou de la galerie (plusieurs), comme celles
+    d'une intervention (D-038) : contrôlées ici d'après leur contenu et leur en-tête, jamais
+    décodées avant l'enregistrement (``files.add_photos``, D-065)."""
+
+    PHOTOS_REQUIRED = False
+
+    def _clean_photos(self, cleaned) -> None:
+        uploads = [("camera", cleaned["camera"])] if cleaned.get("camera") else []
+        uploads += [("gallery", uploaded) for uploaded in cleaned.get("gallery") or []]
+        cleaned["uploads"] = [uploaded for _, uploaded in uploads]
+        if not uploads:
+            if self.PHOTOS_REQUIRED and not self.errors:
+                raise ValidationError("Choisissez au moins une photo.")
+            return
+        if len(uploads) > MAX_FILES:
+            raise ValidationError(TOO_MANY)
+        for name, uploaded in uploads:
+            try:
+                photo_chain.check(uploaded)
+            except ValidationError as error:
+                self.add_error(name, error)
+
+
+def _camera(label):
+    return forms.FileField(
+        label=label,
+        required=False,
+        widget=forms.FileInput(
+            attrs={"accept": PHOTO_TYPES, "capture": "environment", "data-reduce": ""}
+        ),
+    )
+
+
+def _gallery(label):
+    return MultipleFileField(
+        label=label,
+        required=False,
+        widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
+    )
+
+
+def _step_field():
+    return StepChoiceField(
+        label="Étape", required=False, queryset=None, empty_label="Le chantier (sans étape)"
+    )
+
+
+class PhotoForm(PhotosMixin, forms.Form):
+    """Photos d'un chantier ou d'une étape au choix (FR-014) : plusieurs à la fois."""
+
+    PHOTOS_REQUIRED = True
+
+    step = _step_field()
+    camera = _camera("Prendre une photo")
+    gallery = _gallery("Choisir des photos")
+
+    def __init__(self, *args, worksite, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["step"].queryset = worksite.steps.active().in_order()
+
+    def clean(self):
+        cleaned = super().clean()
+        self._clean_photos(cleaned)
+        return cleaned
+
+
+class ObservationForm(PhotosMixin, forms.Form):
+    """Observation écrite ou dictée, avec des photos facultatives (FR-015) ; jamais notifiée."""
+
+    step = _step_field()
+    text = forms.CharField(
+        label="Observation / Remarque",
+        max_length=MAX_OBSERVATION,
+        widget=forms.Textarea(attrs={"rows": 5}),
+        error_messages={"required": "Écrivez l'observation."},
+        help_text="Le micro du clavier du téléphone permet de la dicter.",
+    )
+    camera = _camera("Prendre une photo (facultatif)")
+    gallery = _gallery("Choisir des photos (facultatif)")
+
+    def __init__(self, *args, worksite, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["step"].queryset = worksite.steps.active().in_order()
+
+    def clean_text(self) -> str:
+        text = self.cleaned_data["text"].strip()
+        if not text:
+            raise ValidationError("Écrivez l'observation.")
+        return text
+
+    def clean(self):
+        cleaned = super().clean()
+        self._clean_photos(cleaned)
+        return cleaned
+
+
+class DocumentForm(forms.Form):
+    """Plan ou document ajouté par le bureau (FR-040) : jamais « avec prix » et visible."""
+
+    kind = forms.ChoiceField(
+        label="Classer dans",
+        choices=DocumentKind.choices,
+        initial=DocumentKind.DOCUMENT,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+    )
+    label = forms.CharField(
+        label="Libellé (facultatif)",
+        required=False,
+        max_length=MAX_LABEL,
+        help_text="À défaut, le nom du fichier.",
+    )
+    has_prices = forms.BooleanField(label="Contient des prix", required=False)
+    team_visible = forms.BooleanField(
+        label="Visible par l'équipe",
+        required=False,
+        help_text="Les intervenants du chantier le voient au téléphone.",
+    )
+
+    def clean_label(self) -> str:
+        return " ".join(self.cleaned_data.get("label", "").split())
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("has_prices") and cleaned.get("team_visible"):
+            self.add_error("team_visible", PRICES_HIDDEN)
+        return cleaned
+
+
+class DocumentAddForm(DocumentForm):
+    file = forms.FileField(
+        label="Fichier (PDF ou image)",
+        error_messages={"required": "Choisissez le fichier."},
+        widget=forms.ClearableFileInput(
+            attrs={"accept": "application/pdf,image/jpeg,image/png,image/webp"}
+        ),
+    )
+
+    field_order = ["file", "kind", "label", "has_prices", "team_visible"]
+
+
+def team_names(users) -> str:
+    """« Lou Lavabo, Tom Terrain » : une équipe dans l'ordre alphabétique."""
+    return ", ".join(person.display_name for person in sorted(users, key=name_order))
+
+
+def search_filter(text: str, *, with_client: bool) -> Q:
+    """Recherche de la liste (FR-001), mot à mot : nom, numéro, rue, localité, et le client
+    pour le bureau ; le terrain ne lit pas le client, il ne cherche pas par lui (D-221)."""
+    query = Q()
+    for word in text.split():
+        found = (
+            Q(name__icontains=word)
+            | Q(number__icontains=word)
+            | Q(building__street__icontains=word)
+            | Q(building__city__icontains=word)
+        )
+        if with_client:
+            found |= Q(requester__name__icontains=word)
+        query &= found
+    return query

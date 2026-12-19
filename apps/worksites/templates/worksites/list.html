@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Chantiers{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <h1 class="page-title i-helmet">Chantiers</h1>
+  {# Liste au style de la liste de référence (s1-16, D-229) : filtres d'état en pastilles, recherche et « Nouveau chantier » en tête ; une rangée par chantier (photo ou illustration, nom et numéro, lieu, dates, avancement écrit et en barre, état en mot). Le terrain voit ses seuls chantiers, sans client ni « Annulés » (FR-010, D-221). #}
+  <div class="list-bar ws-list-bar">
+    <nav class="tabs ws-filters" aria-label="Filtrer les chantiers par état">
+      {% for name, label in filters %}
+        <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form method="get" role="search" class="list-search list-search--bar i-search">
+      <input type="hidden" name="etat" value="{{ chosen }}">
+      <label class="visually-hidden" for="id_q">Rechercher un chantier</label>
+      <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Rechercher un chantier…">
+      {% if query %}<a class="list-search-clear" href="?etat={{ chosen }}">Effacer<span class="visually-hidden"> la recherche</span></a>{% endif %}
+    </form>
+    {% if is_office %}<a class="button i-plus" href="{% url 'worksites:create' %}">Nouveau chantier</a>{% endif %}
+  </div>
+  {% if cards %}
+    <ul class="ws-list">
+      {% for card in cards %}
+        <li>
+          <a class="ws-row" href="{{ card.url }}">
+            {% include "worksites/_photo.html" with card=card %}
+            <span class="ws-row-main">
+              <span class="ws-row-name">{{ card.name }}</span>
+              <span class="ws-row-sub"><span class="ws-row-number">{{ card.number }}</span> · {{ card.place }}</span>
+              <span class="ws-row-dates i-calendar"><span class="ws-row-period">{{ card.dates }}</span>{% if card.client %} <span class="ws-row-client"><span class="ws-row-dot" aria-hidden="true">·</span><span class="visually-hidden">Client :</span> {{ card.client }}</span>{% endif %}</span>
+            </span>
+            <span class="ws-row-progress">
+              {% include "worksites/_progress.html" with card=card %}
+            </span>
+            <span class="status status--{{ card.tone }} ws-state">{{ card.state_label }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif query %}
+    <p>Aucun chantier ne correspond à « {{ query }} ».</p>
+  {% elif is_office %}
+    <p>Aucun chantier dans ce filtre.{% if chosen == "actifs" %} Créez le premier avec « Nouveau chantier ».{% endif %}</p>
+  {% else %}
+    <p>Aucun chantier pour vous dans ce filtre : le bureau vous ajoute à l'équipe d'un chantier.</p>
+  {% endif %}
+{% endblock %}

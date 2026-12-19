@@ -47,6 +47,8 @@ class Kind(models.TextChoices):
     CHAT_ADDED = "chat_added", "Ajout à un groupe"
     # Bons reçus (spec 009, D-239) : une ligne par réception, pour le bureau.
     ORDER_RECEIVED = "order_received", "Bon reçu"
+    # Chantiers (lot F5, D-223) : une ligne par étape en retard, pour la Direction.
+    WORKSITE_LATE = "worksite_late", "Chantier en retard"
     # Entretiens périodiques (spec 014, D-254) : une ligne par passage de la tâche, pour le bureau.
     MAINTENANCE_DUE = "maintenance_due", "Entretien à planifier"
     MAINTENANCE_FAILED = "maintenance_failed", "Entretien non créé"
@@ -60,6 +62,7 @@ TO_LEAVE_REVIEW = "leave_review"  # congés à décider (Direction)
 TO_MY_LEAVE = "my_leave"
 TO_CHAT = "chat"  # conversation du groupe, pour un membre seulement
 TO_ORDERS = "orders"  # « Bons reçus », pour le bureau
+TO_WORKSITE = "worksite"  # fiche du chantier, si la personne le voit encore (lot F5)
 TO_TO_PLAN = "to_plan"  # la demande d'entretien, sinon « À planifier », pour le bureau
 TO_MAINTENANCE = "maintenance"  # liste des entretiens, pour le bureau
 
@@ -126,6 +129,11 @@ KINDS = {
     # Texte de la cloche calculé à la réception (nombre, e-mail ou dépôt et qui a déposé :
     # apps/notifications/intake.py) ; vers l'appareil, ni expéditeur, ni objet, ni fichier.
     Kind.ORDER_RECEIVED: KindInfo("{facts}", "Bon reçu", TO_ORDERS),
+    # Lot F5 (D-223, FR-031) : numéros du chantier et des étapes, dates de fin ; jamais un nom,
+    # une adresse ou un prix ; pas une urgence.
+    Kind.WORKSITE_LATE: KindInfo(
+        "Chantier n° {number} : {facts}", "Chantier en retard n° {number}", TO_WORKSITE
+    ),
     # Texte de la cloche calculé au passage (objet, ou nombre : apps/notifications/maintenance.py) ;
     # vers l'appareil, le libellé seulement : ni objet, ni lieu (FR-007, FR-018).
     Kind.MAINTENANCE_DUE: KindInfo("{facts}", "Entretien à planifier", TO_TO_PLAN),
@@ -204,6 +212,14 @@ class Notification(models.Model):
     # types. Valeur par défaut aussi dans la base : la version encore en service pendant la mise
     # en ligne écrit ses lignes sans cette colonne (D-071).
     count = models.PositiveIntegerField("nombre de messages", default=1, db_default=1)
+    worksite = models.ForeignKey(
+        "worksites.Worksite",
+        verbose_name="chantier",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     text = models.CharField("texte", max_length=MAX_TEXT)
     created_at = models.DateTimeField("créée le", default=timezone.now)
     read_at = models.DateTimeField("lue le", null=True, blank=True)

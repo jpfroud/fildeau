@@ -3,14 +3,15 @@
 # la même transaction, aucune colonne : la version encore en service pendant la mise en ligne
 # écrit ses lignes comme avant et affiche une ligne d'un type qu'elle ne connaît pas avec son
 # texte, sans lien (lecture tolérante D-270). Numéro : le suivant libre de ``main`` au moment de
-# la PR (plan de la spécification 014, « Rollout »).
+# la PR (plan de la spécification 014, « Rollout ») : après 0004 des chantiers (lot F5), dont le
+# type reste admis.
 
 from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("notifications", "0003_order_received"),
+        ("notifications", "0004_worksite_late"),
     ]
 
     operations = [
@@ -40,6 +41,7 @@ class Migration(migrations.Migration):
                     ("chat_message", "Nouveau message"),
                     ("chat_added", "Ajout à un groupe"),
                     ("order_received", "Bon reçu"),
+                    ("worksite_late", "Chantier en retard"),
                     ("maintenance_due", "Entretien à planifier"),
                     ("maintenance_failed", "Entretien non créé"),
                 ],
@@ -71,6 +73,7 @@ class Migration(migrations.Migration):
                             "chat_message",
                             "chat_added",
                             "order_received",
+                            "worksite_late",
                             "maintenance_due",
                             "maintenance_failed",
                         ],

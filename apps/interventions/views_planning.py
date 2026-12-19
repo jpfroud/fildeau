@@ -17,7 +17,17 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core import sections
 from apps.core.policies import access_policy
 
-from . import absences, activities, agenda, extensions, fieldwork, planning, services, tracking
+from . import (
+    absences,
+    activities,
+    agenda,
+    extensions,
+    fieldwork,
+    planning,
+    services,
+    sites,
+    tracking,
+)
 from .access import interventions_assigned_to, interventions_visible_to
 from .forms_field import StartForm
 from .forms_planning import AbsenceForm, PlanForm
@@ -46,6 +56,9 @@ def home(request):
         # Tableau de bord (M4, D-131) : chiffres réels, planning des équipes, urgentes, du jour.
         visible = interventions_visible_to(user)
         context["summary"] = planning.summary(interventions=visible)
+        # Chantiers (lot F5, D-220) : compteurs et blocs du fournisseur inscrit.
+        context["sites"] = sites.provider().office(today)
+        context["to_invoice"] = context["summary"]["a_facturer"] + context["sites"].to_invoice
         context["week"] = planning.office_week(monday)
         context["urgent"] = planning.urgent_open(visible, today=today)
         context["today_lines"] = planning.today_interventions(visible, today=today)

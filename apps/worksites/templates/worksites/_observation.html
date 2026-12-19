@@ -1,0 +1,13 @@
+{# Une observation (FR-015) : texte, auteur, moment, ses photos ; « Retirer » pour son auteur et le bureau. #}
+<li class="ws-note">
+  <p class="ws-note-text">{{ note.text|linebreaksbr }}</p>
+  <p class="hint">{{ note.author }} · {{ note.at|date:"d.m.Y à H:i" }}</p>
+  {% if note.photos %}
+    <ul class="ws-note-photos">
+      {% for photo in note.photos %}<li><a class="ws-thumb ws-thumb--small" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async"></a></li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% if note.can_remove and not sheet.closed %}
+    <form method="post" action="{{ note.remove_url }}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="link-button">Retirer<span class="visually-hidden"> l'observation du {{ note.at|date:"d.m.Y à H:i" }}</span></button></form>
+  {% endif %}
+</li>

@@ -1,0 +1,204 @@
+"""Fournisseur des chantiers pour le planning, l'accueil et le tableau de bord (D-225).
+
+Inscrit au démarrage dans ``apps.interventions.sites`` (``WorksitesConfig.ready``). Rien ici
+ne porte un prix, une facture ou un client : ce qui va au terrain (``SiteSpan``,
+``FieldSites``) ne nomme que le chantier, l'étape et la rue (D-221).
+
+Nombre de requêtes, quel que soit le nombre d'étapes : ``spans`` deux (étapes de la période
+avec leurs intervenants, par la table des équipes ; étapes actives de ces chantiers, pour le
+rang et les segments) ; ``field`` deux de même (étapes à venir et en retard ensemble) ;
+``office`` une, plus une pour les échéances quand les blocs sont demandés.
+"""
+
+from datetime import date
+
+from django.db.models import Q
+from django.urls import reverse
+
+from apps.interventions.extensions import Box
+from apps.interventions.sites import AHEAD, FieldSites, OfficeSites, SiteSpan
+
+from . import sheets, states
+from .models import Step, Worksite
+
+# Lignes des blocs du tableau de bord (FR-051, FR-052).
+DEADLINE_ROWS = 5
+RUNNING_ROWS = 3
+# Gabarits des blocs, inclus par les pages du planning (``Box``).
+DEADLINES_BOX = "worksites/_deadlines_box.html"
+RUNNING_BOX = "worksites/_running_box.html"
+INVOICE_BOX = "worksites/_to_invoice_box.html"
+
+Team = Step.team.through
+
+
+def _active_steps(worksite_ids) -> dict[int, list]:
+    """Étapes actives de ces chantiers, en une requête : rang et segments de chacune."""
+    found: dict[int, list] = {}
+    if not worksite_ids:
+        return found
+    steps = Step.objects.filter(worksite_id__in=worksite_ids, removed_at__isnull=True).only(
+        "pk", "worksite_id", "start_date", "end_date", "done_at", "removed_at"
+    )
+    for step in steps:
+        found.setdefault(step.worksite_id, []).append(step)
+    return found
+
+
+def _spans(links, today: date) -> list[SiteSpan]:
+    """Une ``SiteSpan`` par lien étape–intervenant (``links`` : lignes de la table des équipes
+    avec l'étape, son chantier et sa rue)."""
+    links = list(links)
+    siblings = _active_steps({link.step.worksite_id for link in links})
+    ranks = {}
+    marks = {}
+    for worksite_id, steps in siblings.items():
+        ranks.update(states.positions(steps))
+        marks[worksite_id] = states.segments(steps, today)
+    spans = []
+    for link in links:
+        step = link.step
+        worksite = step.worksite
+        position, total = ranks.get(step.pk, (1, 1))
+        state = states.step_state(
+            done=step.done_at is not None,
+            start_date=step.start_date,
+            end_date=step.end_date,
+            today=today,
+        )
+        spans.append(
+            SiteSpan(
+                key=step.pk,
+                worker_id=link.user_id,
+                start=step.start_date,
+                end=step.end_date,
+                worksite=worksite.name,
+                step=step.label,
+                number=worksite.number,
+                place=f"{worksite.building.street_line}, {worksite.building.city}",
+                url=reverse("worksites:detail", args=[worksite.number]),
+                position=position,
+                total=total,
+                segments=marks.get(worksite.pk, ()),
+                late=state == states.LATE,
+                worker=link.user,
+            )
+        )
+    return spans
+
+
+def _links():
+    """Étapes actives des chantiers non annulés, avec leurs intervenants (table des équipes)."""
+    return (
+        Team.objects.filter(
+            step__removed_at__isnull=True, step__worksite__cancelled_at__isnull=True
+        )
+        .select_related("step__worksite__building", "user")
+        .order_by("step__start_date", "step__end_date", "step_id", "user_id")
+    )
+
+
+class Provider:
+    """Le fournisseur inscrit : mêmes méthodes que ``sites.EmptyProvider``."""
+
+    def spans(self, start: date, end: date, *, worker=None, today: date) -> list[SiteSpan]:
+        """Étapes qui touchent la période, sur la ligne de chaque intervenant de leur équipe
+        (de ``worker`` seulement s'il est donné) ; les jours qu'elles occupent vraiment se
+        calculent au planning (D-271)."""
+        links = _links().filter(step__start_date__lte=end, step__end_date__gte=start)
+        if worker is not None:
+            links = links.filter(user=worker)
+        return _spans(links, today)
+
+    def office(self, today: date, *, boxes: bool = True) -> OfficeSites:
+        """Compteurs « Chantiers en cours » et « À facturer » ; blocs « Échéances chantiers »,
+        « Chantiers en cours (n) » et « Chantiers terminés (n) » si ``boxes``."""
+        pending = Worksite.objects.filter(cancelled_at__isnull=True, invoice_reference="")
+        rows = list(sheets.rows(pending, today) if boxes else pending.with_progress(today))
+        running, finished = [], []
+        for row in rows:
+            summary = states.summary(row, today)
+            if summary.state == states.RUNNING:
+                running.append(row)
+            elif summary.state == states.FINISHED:
+                finished.append(row)
+        list_url = reverse("worksites:list")
+        found = OfficeSites(
+            running=len(running),
+            running_url=f"{list_url}?etat=en-cours",
+            to_invoice=len(finished),
+        )
+        if not boxes:
+            return found
+        return OfficeSites(
+            running=found.running,
+            running_url=found.running_url,
+            to_invoice=found.to_invoice,
+            deadlines_box=Box(DEADLINES_BOX, {"lines": deadlines(today), "list_url": list_url}),
+            running_box=Box(
+                RUNNING_BOX,
+                {
+                    "cards": _running_cards(running, today),
+                    "count": len(running),
+                    "list_url": found.running_url,
+                },
+            ),
+            invoice_box=Box(
+                INVOICE_BOX,
+                {"cards": [sheets.card(row, today, office=True) for row in finished]},
+            ),
+        )
+
+    def field(self, user, today: date) -> FieldSites:
+        """Ses étapes d'aujourd'hui à ``AHEAD`` et ses étapes en retard (équipes dont il fait
+        partie, D-272), lues ensemble : deux requêtes, quel que soit leur nombre."""
+        ahead = Q(step__start_date__lte=today + AHEAD, step__end_date__gte=today)
+        late = Q(step__done_at__isnull=True, step__end_date__lt=today)
+        found = _spans(_links().filter(ahead | late, user=user), today)
+        overdue = sorted(
+            (span for span in found if span.end < today),
+            key=lambda span: (span.end, span.start, span.key),
+        )
+        return FieldSites(
+            list_url=reverse("worksites:list"),
+            ahead=tuple(span for span in found if span.end >= today),
+            late=tuple(overdue),
+        )
+
+
+PROVIDER = Provider()
+
+
+def _running_cards(running, today: date) -> list[sheets.Card]:
+    """Trois chantiers en cours au plus, ceux dont la fin prévue est la plus proche (FR-052)."""
+    cards = [sheets.card(row, today, office=True) for row in running]
+    cards.sort(key=lambda card: (card.last_day or today, card.number))
+    return cards[:RUNNING_ROWS]
+
+
+class Deadline:
+    """Une ligne de « Échéances chantiers » : chantier, étape, date de fin, retard."""
+
+    def __init__(self, step: Step, today: date):
+        self.number = step.worksite.number
+        self.worksite = step.worksite.name
+        self.step = step.label
+        self.end = step.end_date
+        self.late = step.end_date < today
+        self.url = reverse("worksites:detail", args=[self.number])
+
+
+def deadlines(today: date) -> list[Deadline]:
+    """Étapes à finir des chantiers ni annulés ni facturés : en retard d'abord (leur fin est
+    passée), puis par date de fin ; cinq au plus (FR-051)."""
+    steps = (
+        Step.objects.filter(
+            removed_at__isnull=True,
+            done_at__isnull=True,
+            worksite__cancelled_at__isnull=True,
+            worksite__invoice_reference="",
+        )
+        .select_related("worksite")
+        .order_by("end_date", "start_date", "pk")[:DEADLINE_ROWS]
+    )
+    return [Deadline(step, today) for step in steps]

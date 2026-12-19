@@ -11,7 +11,7 @@ import pytest
 from django.urls import reverse
 
 from apps.core.models import WorkingDay
-from apps.interventions import planning
+from apps.interventions import planning, sites
 from apps.interventions.models import Intervention, Priority, Status
 from apps.interventions.text import headline
 from tests import factories, pages
@@ -280,16 +280,31 @@ def test_dashboard_blocks_are_where_the_mockup_puts_them(office, bureau, technic
     # Les tuiles du tableau de bord ; l'accueil du téléphone, qui le suit, a les siennes (D-119).
     desk = page[page.index('<div class="home-desk">') : page.index('<div class="home-phone">')]
     labels = re.findall(r'<span class="label">([^<]+)</span>', desk)
+    # Lot F5 (s1-13, D-220) : « Chantiers en cours » en deuxième, « À planifier » à la place
+    # de « Documents récents » jusqu'au lot F8.
+    assert labels == ["Interventions du jour", "Chantiers en cours", "À planifier", "À facturer"]
+
+
+def test_without_worksites_the_dashboard_keeps_its_counters(office, bureau, technicien):
+    """Sans app des chantiers inscrite, le tableau de bord d'avant le lot F5 (FR-025)."""
+    factories.planned(bureau, [technicien], planning.today())
+    with sites.use():
+        page = office.get("/").content.decode()
+    desk = page[page.index('<div class="home-desk">') : page.index('<div class="home-phone">')]
+    labels = re.findall(r'<span class="label">([^<]+)</span>', desk)
     assert labels == ["Interventions du jour", "À planifier", "À reprogrammer", "À facturer"]
+    soon = re.findall(r'<section class="card dash-soon".*?</section>', page, re.S)
+    assert len(soon) == 3
 
 
 def test_blocks_of_future_functions_say_so_and_invent_nothing(office, bureau, technicien):
-    # D-138 : échéances et chantiers en cours (F5), documents récents (F8) ont leur cadre de la
-    # maquette, « Bientôt » et une phrase vraie ; aucune ligne, aucun chiffre.
+    # D-138 : « Documents récents » (F8) a son cadre de la maquette, « Bientôt » et une phrase
+    # vraie ; aucune ligne, aucun chiffre. Échéances et chantiers en cours : lot F5.
     factories.planned(bureau, [technicien], planning.today())
     page = office.get("/").content.decode()
     soon = re.findall(r'<section class="card dash-soon".*?</section>', page, re.S)
-    assert len(soon) == 3
+    assert len(soon) == 1
+    assert 'id="documents-recents"' in soon[0]
     for block in soon:
         assert '<span class="soon-tag">Bientôt</span>' in block
         assert '<p class="dash-empty">' in block

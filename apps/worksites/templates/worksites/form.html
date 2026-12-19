@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+  {% if number %}<p><a href="{% url 'worksites:detail' number %}">← Chantier {{ number }}</a></p>{% endif %}
+  <h1>{{ title }}</h1>
+  {# Fiche d'un chantier (FR-002) : client et lieu choisis dans le répertoire ou saisis, comme pour une demande (D-023) ; devis, responsable, équipe par défaut et photo. #}
+  <form method="post" class="request-form ws-form" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    {% elif form.errors %}
+      <div class="errors" role="alert"><p>Le chantier n'est pas enregistré : corrigez les éléments signalés.</p></div>
+    {% endif %}
+    {% if form.errors and form.cover_upload.value %}<p class="notice">Choisissez à nouveau la photo : le navigateur ne la garde pas quand la page revient avec une erreur.</p>{% endif %}
+
+    <fieldset class="section">
+      <legend>Chantier</legend>
+      <div class="field{% if form.name.errors %} has-error{% endif %}">{{ form.name.as_field_group }}</div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Client</legend>
+      {% include pickers.requester.template with picker=pickers.requester %}
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Lieu</legend>
+      {% include pickers.building.template with picker=pickers.building %}
+      {# Le choix d'un immeuble renvoie aussi le choix du lieu exact d'une demande : un chantier n'en a pas, il reste caché. #}
+      <div hidden><div id="picker-location"></div></div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Devis</legend>
+      <p class="hint">Réservé au bureau : jamais montré aux intervenants.</p>
+      <div class="field-row">
+        <div class="field grow{% if form.quote_reference.errors %} has-error{% endif %}">{{ form.quote_reference.as_field_group }}</div>
+        <div class="field{% if form.quote_amount.errors %} has-error{% endif %}">{{ form.quote_amount.as_field_group }}</div>
+      </div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Équipe</legend>
+      <div class="field{% if form.manager.errors %} has-error{% endif %}">{{ form.manager.as_field_group }}</div>
+      <div class="field{% if form.team.errors %} has-error{% endif %}">{{ form.team.as_field_group }}</div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Photo</legend>
+      {% if form.cover %}<div class="field{% if form.cover.errors %} has-error{% endif %}">{{ form.cover.as_field_group }}</div>{% endif %}
+      <div class="field{% if form.cover_upload.errors %} has-error{% endif %}">{{ form.cover_upload.as_field_group }}</div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit">{% if number %}Enregistrer le chantier{% else %}Créer le chantier{% endif %}</button>
+      <a class="button secondary" href="{% if number %}{% url 'worksites:detail' number %}{% else %}{% url 'worksites:list' %}{% endif %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

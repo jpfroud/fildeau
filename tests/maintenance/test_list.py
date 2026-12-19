@@ -1,0 +1,127 @@
+"""Liste « Entretiens » et bloc de la fiche d'un lieu (US6, FR-014, D-256, revue technique R14)."""
+
+import datetime
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+
+from apps.core.audit import record
+from apps.maintenance import services
+from apps.maintenance.models import State
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+D = datetime.date
+
+
+def _row(page: str, rule) -> str:
+    start = page.index(f'href="{reverse("maintenance:detail", args=[rule.pk])}"')
+    return page[start : page.index("</a>", start)]
+
+
+def _list(client, **params) -> str:
+    return client.get(reverse("maintenance:list"), params).content.decode()
+
+
+def test_actives_by_default_sorted_by_next_due(login_client, bureau, today):
+    later = factories.maintenance_rule(
+        bureau, subject="Ramonage", every=1, unit="year", first_due=D(2027, 12, 1)
+    )
+    sooner = factories.maintenance_rule(bureau, subject="Détartrage", first_due=D(2027, 8, 31))
+    paused = factories.maintenance_rule(bureau, subject="Vidange", state=State.SUSPENDED)
+    office = login_client(bureau)
+    page = _list(office)
+    assert page.index(_row(page, sooner)) < page.index(_row(page, later))
+    assert "Vidange" not in page
+    assert "Actifs (2)" in page and "Suspendus (1)" in page and "Arrêtés (0)" in page
+    assert "Tous les 6 mois · prochaine échéance le 31.08.2027" in _row(page, sooner)
+    assert "Actif" in _row(page, sooner)
+    suspended = _list(office, etat="suspendus")
+    assert "Suspendu" in _row(suspended, paused) and "Ramonage" not in suspended
+    # Filtre inconnu : les actifs.
+    unknown = _list(office, etat="tous")
+    assert 'aria-current="page">Actifs (2)</a>' in unknown and "Vidange" not in unknown
+
+
+def test_late_finished_and_fresh_rows(login_client, bureau, today):
+    # Jour de création (15.06) passé d'au moins un jour sans demande : en retard.
+    late = factories.maintenance_rule(
+        bureau, subject="En retard", first_due=D(2027, 7, 15), counts_from=D(2027, 6, 1)
+    )
+    # Dernière échéance servie : terminé.
+    done = factories.maintenance_rule(
+        bureau,
+        subject="Fini",
+        first_due=D(2027, 3, 31),
+        ends_on=D(2027, 3, 31),
+        counts_from=D(2027, 3, 1),
+    )
+    factories.occurrence(done, D(2027, 3, 31))
+    # Jour de création aujourd'hui : le passage de 7 h n'a peut-être pas encore tourné.
+    fresh = factories.maintenance_rule(
+        bureau, subject="Du jour", first_due=D(2027, 7, 31), counts_from=D(2027, 7, 1)
+    )
+    # Même jour, mais le passage a noté un échec : en retard tout de suite (FR-018).
+    failed = factories.maintenance_rule(
+        bureau, subject="Échec", first_due=D(2027, 7, 31), counts_from=D(2027, 7, 1)
+    )
+    record(
+        "maintenance.failed",
+        object_type=services.OBJECT_TYPE,
+        object_id=failed.pk,
+        field="due_date",
+        new_value="2027-07-31",
+    )
+    page = _list(login_client(bureau))
+    assert "Demande en retard" in _row(page, late)
+    assert "status--late" in _row(page, late)
+    assert "Terminé" in _row(page, done) and "prochaine échéance" not in _row(page, done)
+    assert "Actif" in _row(page, fresh)
+    assert "Demande en retard" in _row(page, failed)
+    # Sans échéance : à la fin de la liste.
+    assert page.index(_row(page, done)) > page.index(_row(page, fresh))
+
+
+def test_an_empty_list_says_so(login_client, bureau, today):
+    office = login_client(bureau)
+    assert "Aucun entretien. Ajoutez-en un" in _list(office)
+    assert "Aucun entretien arrêté." in _list(office, etat="arretes")
+
+
+def test_the_list_reads_a_fixed_number_of_times(login_client, bureau, today):
+    office = login_client(bureau)
+    factories.maintenance_rule(bureau)
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            _list(office)
+        return len(queries)
+
+    few = count()
+    for number in range(12):
+        rule = factories.maintenance_rule(bureau, subject=f"Entretien {number}")
+        factories.occurrence(rule, D(2027, 8, 31))
+    assert count() == few
+
+
+def test_the_location_page_lists_its_rules(login_client, bureau, rule, today):
+    stopped = factories.maintenance_rule(
+        bureau, rule.location, subject="Ancien contrôle", state=State.STOPPED
+    )
+    office = login_client(bureau)
+    page = office.get(reverse("directory:location", args=[rule.location.pk])).content.decode()
+    assert 'id="entretiens-lieu"' in page and rule.subject in page
+    assert f"{reverse('maintenance:create')}?lieu={rule.location.pk}" in page
+    assert stopped.subject not in page
+    building = office.get(
+        reverse("directory:building", args=[rule.location.building.pk])
+    ).content.decode()
+    assert 'id="entretiens-lieu"' not in building
+
+
+def test_the_requests_section_has_the_maintenance_tab(login_client, bureau, today):
+    page = _list(login_client(bureau))
+    assert f'href="{reverse("maintenance:list")}" aria-current="page">Entretiens</a>' in page

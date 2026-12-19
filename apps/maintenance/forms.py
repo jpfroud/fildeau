@@ -198,17 +198,13 @@ class RuleForm(forms.Form):
             return cleaned
         ends_on = cleaned.get("ends_on")
         # Fin comparée à la prochaine échéance effective, nouvelle comprise (revue technique
-        # R13) : jamais l'erreur de la contrainte en base.
+        # R13) : jamais l'erreur de la contrainte en base. Rythme inchangé : cette échéance est
+        # celle de la série, au plus tôt son départ, donc la contrainte tient aussi.
         if ends_on is not None and ends_on < next_due:
             self.add_error(
                 "ends_on",
                 f"La fin est le {next_due:%d.%m.%Y} ou plus tard (prochaine échéance).",
             )
-        if self.rule is not None and ends_on is not None and not changed:
-            if ends_on < self.rule.first_due:
-                self.add_error(
-                    "ends_on", f"La fin est le {self.rule.first_due:%d.%m.%Y} ou plus tard."
-                )
         return cleaned
 
     def _typed(self, name: str) -> bool:

@@ -13,13 +13,19 @@ demandes de la V1.
 """
 
 from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
+from django.utils import timezone
+from django.utils.safestring import SafeString
 
+from apps.directory import history
 from apps.interventions import extensions
 from apps.interventions.extensions import Box
 
-from .models import Occurrence
+from . import display
+from .models import MaintenanceRule, Occurrence, State
 
 BOX = "maintenance/_box.html"
+LOCATION_BLOCK = "maintenance/_location.html"
 
 
 def _occurrence(intervention) -> Occurrence | None:
@@ -48,6 +54,21 @@ def usual_workers(intervention) -> list:
     return list(users.order_by("last_name", "first_name", "username"))
 
 
+def location_block(request, *, building=None, location=None) -> SafeString:
+    """Bloc « Entretiens » de la fiche d'un lieu (FR-014) : ses entretiens actifs et suspendus,
+    « Ajouter un entretien » ; rien sur la fiche d'un immeuble ni pour qui n'est pas du bureau."""
+    if location is None or not getattr(request.user, "is_office", False):
+        return SafeString("")
+    rules = (
+        MaintenanceRule.objects.filter(location=location)
+        .exclude(state=State.STOPPED)
+        .select_related("location__building", "requester")
+    )
+    context = {"location": location, "rows": display.rows(rules, today=timezone.localdate())}
+    return render_to_string(LOCATION_BLOCK, context, request=request)
+
+
 def register() -> None:
     extensions.register_detail_box(detail_boxes)
     extensions.register_suggested_workers(usual_workers)
+    history.register(location_block)

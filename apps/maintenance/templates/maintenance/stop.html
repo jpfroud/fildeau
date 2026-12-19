@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Arrêter l'entretien{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'maintenance:detail' rule.pk %}">← {{ rule.subject }}</a></p>
+  <h1 class="page-title i-refresh">Arrêter l'entretien</h1>
+  {# Arrêt définitif après confirmation (FR-010, D-252) : la page dit ce qui reste et propose la suspension pour une pause. #}
+  <section class="card">
+    <p>« {{ rule.subject }} » ({{ rule.location.building.street_line }}, {{ rule.location.place }}) ne créera plus aucune demande.</p>
+    <p>L'arrêt est définitif : l'entretien ne se modifie plus et ne se reprend plus. Il reste lisible, avec ses demandes et son journal ; les demandes déjà créées ne changent pas.</p>
+    <p>Pour une pause, choisissez plutôt « Suspendre » sur la fiche de l'entretien.</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="version" value="{{ rule.version }}">
+      <div class="actions">
+        <button type="submit" class="danger">Arrêter définitivement</button>
+        <a class="button secondary" href="{% url 'maintenance:detail' rule.pk %}">Annuler</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

@@ -27,7 +27,9 @@ def _tabs(page: str) -> str:
     ("name", "label", "others"),
     [
         ("interventions:list", "Demandes", ("planning:to_plan", "directory:index")),
-        ("planning:to_plan", "À planifier", ("interventions:list", "directory:index")),
+        ("planning:to_plan", "À planifier", ("interventions:list", "maintenance:list")),
+        # Lot F14 (D-256) : « Entretiens » après « À planifier ».
+        ("maintenance:list", "Entretiens", ("planning:to_plan", "directory:index")),
         ("directory:index", "Répertoire", ("interventions:list", "planning:to_plan")),
         ("billing:tracking", "Suivi", ("billing:to_reschedule", "billing:to_invoice")),
         ("billing:to_reschedule", "À reprogrammer", ("billing:tracking", "billing:to_invoice")),

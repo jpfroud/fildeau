@@ -71,11 +71,13 @@ def _create(rule, due: date):
         kind=Kind.ENTRETIEN,
         due_date=due,
     )
+    # Journal de la demande : « Créée par l'entretien périodique », avec son échéance (D-253).
     record(
         "intervention.maintenance",
         object_type="intervention",
         object_id=intervention.pk,
-        new_value=rule.pk,
+        field="due_date",
+        new_value=f"{due:%d.%m.%Y} (entretien n° {rule.pk})",
     )
     Occurrence.objects.create(rule=rule, due_date=due, intervention=intervention)
     return intervention

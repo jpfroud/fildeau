@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from apps.core.audit import record
 
-from . import states
+from . import signals, states
 from .models import Step, Worksite, WorksiteCounter
 
 INVOICED = (
@@ -207,6 +207,7 @@ def cancel(worksite: Worksite, *, actor) -> bool:
     current.cancelled_at, current.cancelled_by = timezone.now(), actor
     current.save(update_fields=["cancelled_at", "cancelled_by", "updated_at"])
     record("worksite.cancel", actor=actor, object_type="worksite", object_id=current.pk)
+    _team_changed(current, actor)
     return True
 
 
@@ -218,6 +219,7 @@ def restore(worksite: Worksite, *, actor) -> bool:
     current.cancelled_at = current.cancelled_by = None
     current.save(update_fields=["cancelled_at", "cancelled_by", "updated_at"])
     record("worksite.restore", actor=actor, object_type="worksite", object_id=current.pk)
+    _team_changed(current, actor)
     return True
 
 
@@ -255,6 +257,12 @@ def set_invoice(worksite: Worksite, reference: str, *, actor, today: date | None
 # Étapes ------------------------------------------------------------------------------------
 
 
+def _team_changed(worksite: Worksite, actor) -> None:
+    """Les personnes du chantier ont pu changer (lot F11, R6) : les apps du dessus le savent
+    dans la transaction du geste, le verrou du chantier pris."""
+    signals.team_changed.send(sender=Worksite, worksite=worksite, actor=actor)
+
+
 def _check_steps_open(worksite: Worksite) -> None:
     """Gestes sur les étapes : refusés sur un chantier annulé ou facturé (D-224)."""
     if worksite.is_cancelled:
@@ -285,6 +293,7 @@ def add_step(worksite: Worksite, *, actor, label, start_date, end_date, team) ->
         object_id=step.pk,
         new_value=f"{label} ({states.step_dates(start_date, end_date)})",
     )
+    _team_changed(current, actor)
     return step
 
 
@@ -314,6 +323,7 @@ def update_step(step: Step, *, actor, team=None, **values) -> list[str]:
         current, team, actor=actor, action="worksite.step_update", object_type="worksite_step"
     ):
         changed.append(TEAM_LABEL)
+        _team_changed(worksite, actor)
     return changed
 
 
@@ -339,6 +349,7 @@ def remove_step(step: Step, *, actor) -> bool:
         object_id=current.pk,
         old_value=current.label,
     )
+    _team_changed(worksite, actor)
     return True
 
 
@@ -446,4 +457,5 @@ def announce_end(step: Step, *, actor, end: date, note: str = "") -> bool:
         old_value=old.isoformat() if old else "",
         new_value=f"{end.isoformat()} {note}".strip(),
     )
+    signals.end_announced.send(sender=Step, step=current, actor=actor)
     return True

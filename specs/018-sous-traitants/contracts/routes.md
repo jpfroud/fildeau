@@ -1,0 +1,72 @@
+# Contrat des routes : sous-traitants (lot F11)
+
+## Routes nouvelles
+
+| Route | Adresse | Méthodes | Politique | Rôle |
+|---|---|---|---|---|
+| `subcontractors:home` | `/sous-traitant/` | GET, HEAD | `subcontractor` | accueil du sous-traitant (s1-07) |
+| `subcontractors:list` | `/chantiers/sous-traitants/` | GET, HEAD | `office` | liste ; `etat=actifs` (défaut), `termines`, `tous` ; `q` (nom, prénom, entreprise ; début de mot, sans accents) ; `page` (50 par page) |
+| `subcontractors:create` | `/chantiers/sous-traitants/nouveau/` | GET, HEAD, POST | `office` | ajout ; `?entreprise=<pk>` préchoisit l'entreprise |
+| `subcontractors:detail` | `/chantiers/sous-traitants/<pk>/` | GET, HEAD | `office` | fiche ; 404 si le compte n'est pas un sous-traitant |
+| `subcontractors:edit` | `/chantiers/sous-traitants/<pk>/modifier/` | GET, HEAD, POST | `office` | noms, coordonnées, entreprise, fin d'accès (une nouvelle date rétablit l'accès) |
+| `subcontractors:end_access` | `/chantiers/sous-traitants/<pk>/fin-acces/` | POST | `office` | « Mettre fin à l'accès » |
+| `subcontractors:password` | `/chantiers/sous-traitants/<pk>/mot-de-passe/` | GET, HEAD, POST | `office` | nouveau mot de passe provisoire ; sessions fermées |
+| `subcontractors:two_factor_reset` | `/chantiers/sous-traitants/<pk>/double-authentification/` | POST | `office` | réinitialisation (`two_factor.reset`) |
+| `directory:company` | `/repertoire/entreprises/<pk>/` | GET, HEAD | `office` | fiche d'une entreprise et ses sous-traitants |
+| `directory:company_update` | `/repertoire/entreprises/<pk>/modifier/` | GET, HEAD, POST | `office` | modification |
+| `worksites:step_announce` | `/chantiers/<numéro>/etapes/<step_id>/fin-annoncee/` | GET, HEAD, POST | `subcontractor` | annonce de fin d'une de ses étapes |
+
+Les routes du bureau répondent 404 pour un compte qui n'est pas un sous-traitant (`pk` d'un employé), sans révéler qu'il existe.
+
+## Politiques changées
+
+- Politique nouvelle `worksite` : bureau, terrain, ou sous-traitant dont l'accès court. Elle remplace `office_or_field` sur `worksites:photo`, `worksites:photo_thumb` et `worksites:document_file` ; chaque vue garde son contrôle de l'objet (`worksites_visible_to`, `field_documents`).
+- Politique nouvelle `subcontractor` : `subcontractors:home`, `worksites:step_announce`.
+- `tests/test_access_inventory.py` : `office_or_field` ne garde que `attachments:serve`, `attachments:thumb`, `documents:file` ; un test nouveau fixe la liste exacte des routes `worksite` et `subcontractor`.
+
+## Pages ouvertes au sous-traitant (`subcontractors/scope.py`)
+
+Toute route absente de ce tableau répond **403** au sous-traitant connecté, en GET, HEAD et POST (y compris les routes des lots futurs). Une route avec un objet répond 403 si l'objet n'est pas l'un des siens **ou n'existe pas**, avant la vue (FR-020).
+
+| Route | Contrôle de l'objet |
+|---|---|
+| `accounts:login`, `login_code`, `login_recovery`, `healthz`, `notifications:service_worker` | publiques (non concernées par la liste) |
+| `accounts:logout`, `password_change`, `profile`, `two_factor`, `two_factor_replace`, `two_factor_recovery_codes` | aucun objet |
+| `home` | redirection vers `subcontractors:home` |
+| `subcontractors:home`, `site_logo` | aucun objet |
+| `worksites:list` | aucun objet (liste limitée à ses chantiers) |
+| `worksites:detail`, `photo_add`, `observation_add` | chantier `number` parmi les siens |
+| `worksites:photo`, `photo_thumb`, `photo_remove` | photo `photo_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur pour le retrait) |
+| `worksites:observation_remove` | observation `observation_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur) |
+| `worksites:document_file` | document `document_id` du chantier `number`, parmi les siens, non retiré, montré à l'équipe et sans prix |
+| `worksites:step_announce` | étape `step_id` du chantier `number`, non retirée, dont il est dans l'équipe |
+| `chat:groups` | aucun objet (ses groupes) |
+| `chat:conversation`, `poll`, `older`, `send`, `away`, `mute`, `retract`, `members` | groupe `pk` dont il est membre (`members` en lecture seule : la vue refuse ses POST) |
+| `chat:file`, `chat:thumb` | fichier `pk` d'un message d'un groupe dont il est membre |
+| `notifications:list`, `bell`, `read_all`, `devices`, `subscribe` | aucun objet |
+| `notifications:open` | notification `pk` qui lui est adressée |
+| `notifications:test`, `notifications:remove` | appareil `pk` à lui |
+
+Refusées en particulier (403) : `search`, toutes les routes `interventions`, `attachments`, planning, facturation, `documents`, `directory`, `staff`, `exports`, `intake`, `maintenance`, réglages et pages « bientôt » ; `chat:all`, `create`, `join`, `archive`, `reactivate` ; `worksites:create`, `edit`, `cancel`, `restore`, `invoice`, `step_add`, `step_edit`, `step_remove`, `step_done`, `step_reopen`, `document_add`, `document_edit`, `document_remove` ; les routes `accounts` de la Direction ; `notifications:dispatch`, `card`, `resend`, `withdraw`, `answer`, `take`, `settings` ; les routes du bureau de `subcontractors`.
+
+Ordre des contrôles pour un sous-traitant : session (fin d'accès : session fermée) → connexion requise → mot de passe provisoire → double authentification → liste fermée → vue.
+
+## Formulaires
+
+- **Sous-traitant** (`subcontractors:create`, `edit`) : `prenom`, `nom` (obligatoires), `identifiant` (création seulement), `telephone`, `email` (facultatifs), `entreprise` (liste des entreprises) ou `nouvelle_entreprise` et `metier` (une clé de nom existante reprend l'entreprise existante), `fin_acces` (de aujourd'hui à 366 jours), `mot_de_passe1` et `mot_de_passe2` (création seulement ; règles des mots de passe provisoires des comptes).
+- **Entreprise** (`directory:company_update`) : `nom`, `metier`, `telephone`, `email`, `adresse`, `remarques` (1 000 caractères).
+- **Fin annoncée** (`worksites:step_announce`) : `fin` (de aujourd'hui à 366 jours), `remarque` (200 caractères, facultative).
+- Toute valeur d'identifiant tapée dans une adresse (`page`, `entreprise`) n'est lue que si elle est faite de chiffres ASCII (règle de `directory/pickers.py`) ; sinon elle est ignorée (jamais d'erreur 500).
+
+## Journal
+
+| Événement | Quand | Valeurs |
+|---|---|---|
+| `subcontractor.create` | ajout | compte, entreprise, fin d'accès |
+| `subcontractor.update` | modification | noms des champs changés, ancienne et nouvelle fin d'accès |
+| `subcontractor.end_access` | « Mettre fin à l'accès » | ancienne fin d'accès |
+| `subcontractor.password_reset` | nouveau mot de passe provisoire | aucune valeur (jamais le mot de passe) |
+| `account.2fa_reset` | réinitialisation (service de T2) | — |
+| `company.create`, `company.update` | entreprise | champs changés |
+| `worksite.step_announce` | annonce | étape, ancienne et nouvelle date, remarque |
+| lignes d'information des groupes (F10) | création du groupe, ajout et retrait d'un sous-traitant | — |

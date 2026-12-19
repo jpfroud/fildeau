@@ -1,23 +1,32 @@
 {# « Mon planning » de l'intervenant (D-035) : jamais de demandeur ni de facturation. #}
 <{{ heading }} id="aujourdhui">Aujourd'hui</{{ heading }}>
-{% if field_lists.today %}
+{% if field_lists.today or field_lists.sites_today %}
   <ul class="field-list">
+    {% for card in field_lists.sites_today %}{% include "interventions/field/_site_card.html" %}{% endfor %}
     {% for entry in field_lists.today %}{% include "interventions/field/_entry.html" %}{% endfor %}
   </ul>
 {% else %}
   <p>Rien de prévu aujourd'hui.</p>
 {% endif %}
-{% if field_lists.late %}
+{% if field_lists.late or field_lists.sites_late %}
   <{{ heading }} id="pas-terminees">Pas encore terminées</{{ heading }}>
-  <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
-  <ul class="field-list">
-    {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
-  </ul>
+  {% if field_lists.sites_late %}
+    <p class="hint">Étape en retard&nbsp;: terminez-la sur la fiche du chantier, ou prévenez le bureau.</p>
+    <ul class="field-list">
+      {% for card in field_lists.sites_late %}{% include "interventions/field/_site_card.html" %}{% endfor %}
+    </ul>
+  {% endif %}
+  {% if field_lists.late %}
+    <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
+    <ul class="field-list">
+      {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+    </ul>
+  {% endif %}
 {% endif %}
 <{{ heading }} id="a-venir">À venir</{{ heading }}>
-{% if field_lists.upcoming %}
+{% if field_lists.coming %}
   <ul class="field-list">
-    {% for entry in field_lists.upcoming %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+    {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
   </ul>
 {% else %}
   <p>Rien de prévu pour l'instant.</p>

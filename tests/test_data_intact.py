@@ -23,10 +23,10 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé au 18.12.2026 : 2651bc1 (PR 36, employés et congés),
-# relevée au début du lot F2 depuis le run 50387575381. Ses migrations les plus récentes :
-# accounts 0002_two_factor (PR 29), core 0004 et interventions 0007, intake 0001 (PR 33) et
-# staff 0001 (PR 36).
+# Version en service sur le dev partagé au 19.12.2026 : 762a1c6 (PR 42, lecture tolérante des
+# notifications, D-270), relevée au début du lot F5 depuis le run 50438580383. Ses migrations
+# les plus récentes : accounts 0002_two_factor (PR 29), core 0004, interventions 0008 (PR 32,
+# bon de travail signé), intake 0001 (PR 33), staff 0001 (PR 36) et notifications 0001 (F2).
 LAST_DEPLOYED = [
     ("accounts", "0002_two_factor"),
     ("core", "0004_auditentry_object_index"),
@@ -144,8 +144,9 @@ def _create_fictitious_l1_data(historical_apps, media_root: Path, *, actor, work
     if (settings_model := _model(historical_apps, "core", "SiteSettings")) is not None:
         settings_model.objects.create(pk=1, company_name="Entreprise Fictive")
     if (notification_model := _model(historical_apps, "notifications", "Notification")) is not None:
-        # Une notification d'avant les groupes de discussion (spec 012, T023) : gardée telle
-        # quelle par la migration qui ajoute le groupe et le nombre de messages.
+        # Une notification d'avant les groupes de discussion (spec 012, T023) et les chantiers
+        # (spec 011) : gardée telle quelle par les migrations qui ajoutent le groupe et le nombre
+        # de messages (notifications 0002), le type « Bon reçu » (0003), puis le chantier (0004).
         notification_model.objects.create(
             recipient=worker, kind="assigned", intervention=intervention, text="Affectation"
         )
@@ -241,9 +242,9 @@ def test_fictitious_data_is_intact_after_migrating_to_head(tmp_path):
         notifications = executor.loader.project_state(head).apps.get_model(
             "notifications", "Notification"
         )
-        assert list(notifications.objects.values_list("kind", "count", "chat_group")) == [
-            ("assigned", 1, None)
-        ]
+        assert list(
+            notifications.objects.values_list("kind", "count", "chat_group", "worksite")
+        ) == [("assigned", 1, None, None)]
     finally:
         MigrationExecutor(connection).migrate(head)
 

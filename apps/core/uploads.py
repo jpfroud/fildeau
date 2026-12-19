@@ -14,6 +14,7 @@ from pathlib import PurePosixPath
 
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
+from django.http import FileResponse, Http404
 from django.utils import timezone
 from PIL import Image
 
@@ -185,3 +186,17 @@ def save_upload(name: str, uploaded) -> str:
     except Exception:
         default_storage.delete(name)
         raise
+
+
+def private_file(stored, *, content_type: str, filename: str) -> FileResponse:
+    """Fichier servi après le contrôle des droits (pièces jointes, photos et documents des
+    chantiers ; revue du plan F5, R5) : type reconnu à l'envoi, jamais deviné par le
+    navigateur (``nosniff``), jamais gardé en cache (``no-store``) ; 404 s'il manque."""
+    try:
+        handle = stored.open("rb")
+    except FileNotFoundError:
+        raise Http404 from None
+    response = FileResponse(handle, content_type=content_type, filename=filename)
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response

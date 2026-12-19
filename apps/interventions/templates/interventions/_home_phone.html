@@ -2,18 +2,26 @@
 <h1 class="hello">Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
 <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
 {% if summary %}
+  {# Mêmes quatre compteurs que le tableau de bord (FR-053, D-220). #}
   <ul class="mini-tiles" aria-label="Chiffres du bureau">
     <li><a class="mini-tile is-on i-calendar" href="{% url 'planning:day' %}"><span class="count">{{ summary.aujourdhui }}</span> <span class="label">Interventions du jour</span>{% if summary.urgentes_du_jour %} <span class="tile-flag"><span class="visually-hidden">dont </span>{{ summary.urgentes_du_jour }} urgente{{ summary.urgentes_du_jour|pluralize }}</span>{% endif %}</a></li>
-    <li><a class="mini-tile i-calendar-plus" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
-    <li><a class="mini-tile i-refresh" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
-    <li><a class="mini-tile i-receipt" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+    {% if sites.active %}
+      <li><a class="mini-tile i-helmet" href="{{ sites.running_url }}"><span class="count">{{ sites.running }}</span> <span class="label">Chantiers en cours</span></a></li>
+      <li><a class="mini-tile i-calendar-plus" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
+      <li><a class="mini-tile i-receipt" href="{% url 'billing:to_invoice' %}"><span class="count">{{ to_invoice }}</span> <span class="label">À facturer</span></a></li>
+    {% else %}
+      <li><a class="mini-tile i-calendar-plus" href="{% url 'planning:to_plan' %}"><span class="count">{{ summary.a_planifier }}</span> <span class="label">À planifier</span></a></li>
+      <li><a class="mini-tile i-refresh" href="{% url 'billing:to_reschedule' %}"><span class="count">{{ summary.a_reprogrammer }}</span> <span class="label">À reprogrammer</span></a></li>
+      <li><a class="mini-tile i-receipt" href="{% url 'billing:to_invoice' %}"><span class="count">{{ summary.a_facturer }}</span> <span class="label">À facturer</span></a></li>
+    {% endif %}
   </ul>
 {% else %}
+  {# « Chantier » à la place de « À venir » (s1-07, D-119, FR-023) : chantiers distincts dont une de ses étapes occupe aujourd'hui ; « Pas terminées » compte aussi ses étapes en retard (D-272). #}
   <ul class="mini-tiles" aria-label="Mes chiffres du jour">
     <li class="mini-tile is-on i-calendar"><span class="count">{{ field_lists.today|length }}</span> <span class="label">Interventions</span></li>
-    <li class="mini-tile i-calendar-plus"><span class="count">{{ field_lists.upcoming_total }}</span> <span class="label">À venir</span></li>
+    <li class="mini-tile i-helmet"><span class="count">{{ field_lists.site_count }}</span> <span class="label">Chantier{% if field_lists.site_count > 1 %}s{% endif %}</span></li>
     <li class="mini-tile i-clock"><span class="count">{{ hours_today }}</span> <span class="label">Heures du jour</span></li>
-    <li class="mini-tile i-check-circle"><span class="count">{{ field_lists.late|length }}</span> <span class="label">Pas terminées</span></li>
+    <li class="mini-tile i-check-circle"><span class="count">{{ field_lists.late_count }}</span> <span class="label">Pas terminées</span></li>
   </ul>
 {% endif %}
 {% if summary or photo_jobs %}
@@ -33,28 +41,37 @@
   <div class="field-lists">
     {% if view == "a-venir" %}
       <h2 id="a-venir">Mes prochaines interventions</h2>
-      {% if field_lists.upcoming %}
+      {% if field_lists.coming %}
         <ul class="field-list">
-          {% for entry in field_lists.upcoming %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+          {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
         </ul>
       {% else %}
         <p>Rien de prévu pour l'instant.</p>
       {% endif %}
     {% else %}
       <h2 id="mes-interventions">Mes interventions du jour</h2>
-      {% if field_lists.today %}
+      {% if field_lists.today or field_lists.sites_today %}
         <ul class="field-list">
+          {% for card in field_lists.sites_today %}{% include "interventions/field/_site_card.html" %}{% endfor %}
           {% for entry in field_lists.today %}{% include "interventions/field/_entry.html" %}{% endfor %}
         </ul>
       {% else %}
         <p>Rien de prévu aujourd'hui.</p>
       {% endif %}
-      {% if field_lists.late %}
+      {% if field_lists.late or field_lists.sites_late %}
         <h2 id="pas-terminees">Pas encore terminées</h2>
-        <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
-        <ul class="field-list">
-          {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
-        </ul>
+        {% if field_lists.sites_late %}
+          <p class="hint">Étape en retard&nbsp;: terminez-la sur la fiche du chantier, ou prévenez le bureau.</p>
+          <ul class="field-list">
+            {% for card in field_lists.sites_late %}{% include "interventions/field/_site_card.html" %}{% endfor %}
+          </ul>
+        {% endif %}
+        {% if field_lists.late %}
+          <p class="hint">Rendez-vous passé&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
+          <ul class="field-list">
+            {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+          </ul>
+        {% endif %}
       {% endif %}
     {% endif %}
   </div>

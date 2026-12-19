@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Étape sans photo{% endblock %}
+{% block content %}
+  <p><a href="{% url 'worksites:detail' number %}">← Chantier {{ number }} · {{ name }}</a></p>
+  <h1>Étape sans photo</h1>
+  {# Rappel sans blocage (FR-012) : rien n'est changé tant que la personne n'a pas choisi. #}
+  <p>L'étape « {{ step.label }} » n'a encore aucune photo. Une photo de l'étape finie aide le bureau et le client.</p>
+  <div class="actions ws-reminder">
+    <a class="button i-camera" href="{% url 'worksites:photo_add' number %}?etape={{ step.pk }}">Ajouter une photo</a>
+    <form method="post" action="{% url 'worksites:step_done' number step.pk %}">{% csrf_token %}<input type="hidden" name="sans_photo" value="1"><button type="submit" class="secondary">Terminer quand même</button></form>
+  </div>
+{% endblock %}

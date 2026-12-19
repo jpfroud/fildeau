@@ -17,8 +17,8 @@ la copie app-next ; Caddy aiguille les requêtes selon les fichiers de state/swi
 
 Surveillance (FR-054, spec 006) : chaque minute, watch signale que l'application répond, ou
 l'alerte avec ses motifs (disque, certificat, erreurs du serveur, contrôle de sécurité
-quotidien de GitHub, passe de la minute des notifications) ; watch --essai provoque ces
-motifs sans rien changer au serveur.
+quotidien de GitHub, passe de la minute des notifications, contrôle des retards des chantiers) ;
+watch --essai provoque ces motifs sans rien changer au serveur.
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ SCAN_RUNS = (
 SCAN_JOB = "build"
 SCAN_REFRESH = 3600
 SCAN_RETRY = 600
-TRIALS = ("disque", "certificat", "erreurs", "scan", "notifications")
+TRIALS = ("disque", "certificat", "erreurs", "scan", "notifications", "chantiers")
 TRIAL_HEADER = (
     "ESSAI (aucune panne) : alerte provoquée pour vérifier l'envoi ; "
     "elle se termine d'elle-même à la minute suivante.\n"
@@ -158,6 +158,11 @@ TICK_UNKNOWN = "Unknown command: 'notifications_tick'"
 # quand elle a plus de 10 minutes (R14).
 TICK_STATE = "notifications-tick"
 TICK_ALERT = 600
+# Contrôle des retards des chantiers, dans la même passe (lot F5, D-273) : code 3 quand lui seul
+# échoue, après les urgences livrées et leur ligne écrite. Heure du dernier contrôle réussi
+# (notée à chaque code 0) : motif « chantiers » de la surveillance après 10 minutes.
+LATE_CHECK_FAILED = 3
+WORKSITES_STATE = "worksites-check"
 RESTIC_NO_REPOSITORY = 10  # code de sortie de restic : dépôt inexistant
 
 # Codes de sortie (contracts/ops.md).
@@ -1458,6 +1463,33 @@ class Ops:
             "urgences sans réponse ne part plus."
         )
 
+    def check_worksites(self, trial: bool) -> tuple[bool, str] | None:
+        """Contrôle des retards des chantiers (D-273) : alerte quand le dernier contrôle réussi a
+        plus de 10 minutes alors que la passe des urgences tourne ; passe arrêtée : le motif
+        « notifications » le dit seul. Rien tant qu'aucune passe ne l'a noté."""
+        try:
+            text = (self.state_dir / WORKSITES_STATE).read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return None if trial else (False, "")
+        except OSError:
+            return None
+        try:
+            last = float(text)
+        except ValueError:
+            return None
+        age = self.system.epoch() - last
+        minutes = plural(max(0, int(age // 60)), "minute")
+        measure = f"Dernier contrôle des retards des chantiers il y a {minutes}"
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        urgents = self.check_notifications(False)
+        if urgents is None or urgents[0]:
+            return False, ""
+        return age > TICK_ALERT, (
+            f"{measure} (alerte après {TICK_ALERT // 60} minutes) : le contrôle des retards des "
+            "chantiers ne tourne plus ; les alertes d'urgence partent."
+        )
+
     def alert_lines(self, domain: str, trials: Collection[str] = ()) -> list[str]:
         """Motifs constatés (phrases) ; les mesures impossibles sont journalisées une fois."""
         checks: dict[str, Callable[[bool], tuple[bool, str] | None]] = {
@@ -1466,6 +1498,7 @@ class Ops:
             "erreurs": self.check_errors,
             "scan": self.check_scan,
             "notifications": self.check_notifications,
+            "chantiers": self.check_worksites,
         }
         lines: list[str] = []
         alerts: list[str] = []
@@ -1724,8 +1757,13 @@ class Ops:
         self.log("clés des notifications créées : servies à la prochaine mise en ligne")
         return "created"
 
-    def stamp_tick(self) -> None:
-        self.write_state_value(TICK_STATE, f"{self.system.epoch():.0f}")
+    def stamp_tick(self, *, worksites: bool = True) -> None:
+        """Heure de la passe des urgences ; avec ``worksites``, aussi celle du contrôle des
+        retards des chantiers (D-273)."""
+        now = f"{self.system.epoch():.0f}"
+        self.write_state_value(TICK_STATE, now)
+        if worksites:
+            self.write_state_value(WORKSITES_STATE, now)
 
     def notifications_tick(self) -> str:
         """Une passe de la minute (minuteur fildeau-notifications.timer, D-212).
@@ -1734,7 +1772,9 @@ class Ops:
         écritures en cours (R13) : l'alerte au bureau n'attend pas. Remise seulement pendant la
         page de maintenance, dont la comparaison des empreintes ne supporte aucune écriture.
         Une version en service sans la commande (retour arrière avant le lot F2) : « absent ».
-        L'heure de la passe est notée, sauf échec, pour le motif « notifications » de watch.
+        L'heure de la passe est notée, sauf échec, pour le motif « notifications » de watch ;
+        celle du contrôle des retards des chantiers (lot F5, D-273) à chaque code 0, pour le
+        motif « chantiers ». Code 3 avec la ligne des urgences : seules les urgences ont réussi.
         """
         if self.switch_on(SWITCH_MAINTENANCE):
             self.stamp_tick()
@@ -1749,6 +1789,12 @@ class Ops:
             if match := TICK_LINE.fullmatch(line.strip()):
                 outcome = match.group(1)
                 break
+        if result.returncode == LATE_CHECK_FAILED and outcome:
+            # Urgences livrées ; l'heure du dernier contrôle réussi reste (créée si elle manque,
+            # pour que le motif « chantiers » parte aussi d'une panne dès le premier contrôle).
+            self.stamp_tick(worksites=not (self.state_dir / WORKSITES_STATE).exists())
+            self.log(f"contrôle des retards en échec : code={result.returncode}")
+            return f"ok {outcome} late=failed"
         if result.returncode != OK or not outcome:
             # Ni la sortie ni les erreurs du conteneur au journal : le code seulement.
             raise OpsError(
@@ -2214,7 +2260,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=TRIALS,
         metavar="MOTIF",
         help="provoque une alerte d'essai avec ces motifs (disque, certificat, erreurs, scan, "
-        "notifications), sans rien changer au serveur",
+        "notifications, chantiers), sans rien changer au serveur",
     )
     return parser
 

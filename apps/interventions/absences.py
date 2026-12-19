@@ -22,11 +22,10 @@ from django.utils import timezone
 
 from apps.core.audit import record
 
-from . import closures
+from . import closures, planning, sites
 from .access import check_office
 from .appointments import SHORT, Appointment, long_date, overlapping_days
 from .models import Absence, AbsenceReason, Assignment
-from .planning import BUSY
 
 # Liste : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015).
 RECENT_DAYS = 30
@@ -150,7 +149,7 @@ def _work_alerts(absence: Absence) -> list[str]:
     assignments = (
         Assignment.objects.filter(
             worker=absence.worker,
-            intervention__status__in=BUSY,
+            intervention__status__in=planning.BUSY,
             intervention__appointment_start_date__lte=absence.end_date,
             intervention__appointment_end_date__gte=absence.start_date,
         )
@@ -204,9 +203,8 @@ def purge_ended_before(cutoff: date) -> int:
     return deleted.get(Absence._meta.label, 0)
 
 
-def _closed_alerts(appointment) -> list[str]:
+def _closed_alerts(appointment, closed: closures.ClosedDays) -> list[str]:
     """Une alerte par jour fermé du rendez-vous (jour férié observé ou fermeture, lot F4)."""
-    closed = closures.closed_days(appointment.start_date, appointment.end_date)
     return [
         f"Attention : le {long_date(day)} est fermé ({name})."
         for day, name in sorted(closed.days.items())
@@ -214,16 +212,44 @@ def _closed_alerts(appointment) -> list[str]:
     ]
 
 
+def _site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) -> list[str]:
+    """Une alerte par intervenant affecté et par étape de chantier de son équipe qui occupe un
+    jour du rendez-vous (lot F5, D-275) : ses jours ouvrés seulement (D-271)."""
+    start, end = appointment.start_date, appointment.end_date
+    found = [
+        span
+        for span in sites.provider().spans(start, end, today=timezone.localdate())
+        if span.worker_id in workers
+    ]
+    if not found:
+        return []
+    occupied = planning.working_days(start, end, planning.open_weekdays(), closed.days)
+    alerts = []
+    for span in sorted(found, key=lambda span: (planning.name_order(span.worker), span.start)):
+        days = planning.site_days(span.start, span.end, occupied)
+        if days:
+            alerts.append(
+                f"Attention : {span.worker.display_name} est sur le chantier {span.number} "
+                f"{span.worksite} (étape « {span.step} ») {_days(days)}."
+            )
+    return alerts
+
+
 def planning_alerts(intervention) -> list[str]:
     """Après « Planifier » : une alerte par jour fermé du rendez-vous (lot F4), puis par
-    intervenant affecté absent au rendez-vous (R3). Aucune ne bloque."""
+    intervenant affecté absent au rendez-vous (R3), puis par intervenant affecté sur un chantier
+    ces jours-là (lot F5, D-275). Aucune ne bloque."""
     appointment = Appointment.of(intervention)
     if not appointment:
         return []
-    alerts = _closed_alerts(appointment)
+    closed = closures.closed_days(appointment.start_date, appointment.end_date)
+    alerts = _closed_alerts(appointment, closed)
+    workers = set(
+        Assignment.objects.filter(intervention=intervention).values_list("worker_id", flat=True)
+    )
     absences = (
         in_force(appointment.start_date, appointment.end_date)
-        .filter(worker__in=Assignment.objects.filter(intervention=intervention).values("worker"))
+        .filter(worker__in=workers)
         .order_by("worker__last_name", "worker__first_name", "start_date", "pk")
     )
     for absence in absences:
@@ -235,4 +261,4 @@ def planning_alerts(intervention) -> list[str]:
                 f"({absence.get_reason_display().lower()}) {_days(days)} "
                 f"({SHORT[absence.period]})."
             )
-    return alerts
+    return alerts + _site_alerts(appointment, workers, closed)

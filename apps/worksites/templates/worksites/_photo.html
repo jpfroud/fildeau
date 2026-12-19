@@ -1,0 +1,1 @@
+{% load static %}{# Photo du chantier (choisie, sinon la plus récente), sinon l'illustration commune : jamais de cadre vide (FR-002). #}{% if card.photo_url %}<img class="ws-photo" src="{{ card.photo_url }}" alt="" loading="lazy" decoding="async">{% else %}<img class="ws-photo ws-photo--drawn" src="{% static 'worksites/chantier.svg' %}" alt="">{% endif %}

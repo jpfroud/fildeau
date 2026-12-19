@@ -1,0 +1,432 @@
+"""Écrans des chantiers : liste, fiche, fiche du bureau, étapes, fin et réouverture.
+
+Pages communes (liste, fiche, fin et réouverture) : politique « authenticated » et filtre par
+objet (``worksites_visible_to``) : un chantier non visible répond 404. Pages du bureau :
+politique « office » (403 pour un technicien). Un geste visible mais interdit (terminer
+l'étape d'une autre équipe) : 403 (D-228, contracts/routes.md).
+"""
+
+from datetime import date
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from apps.core.policies import access_policy
+from apps.directory import services as directory
+
+from . import files, services, sheets, states
+from .access import can_act_on_step, field_documents, worksites_visible_to
+from .forms import InvoiceForm, StepForm, WorksiteForm, search_filter
+from .models import Step
+
+office = access_policy("office")
+everyone = access_policy("authenticated")
+
+TABS = ("etapes", "photos", "plans", "documents")
+# Ordre de la liste : en cours d'abord (les retards avec eux), puis en préparation, terminés,
+# facturés, annulés ; à état égal, la fin la plus proche.
+STATE_ORDER = {
+    states.RUNNING: 0,
+    states.PREPARATION: 1,
+    states.FINISHED: 2,
+    states.INVOICED: 3,
+    states.CANCELLED: 4,
+}
+
+
+def visible_worksite(request, number):
+    queryset = worksites_visible_to(request.user).select_related(
+        "requester", "building", "manager", "invoiced_by", "cancelled_by"
+    )
+    return get_object_or_404(queryset, number=number)
+
+
+def active_step(worksite, step_id) -> Step:
+    """Étape non retirée de ce chantier, sinon 404."""
+    queryset = Step.objects.filter(worksite=worksite, removed_at__isnull=True)
+    step = get_object_or_404(queryset, pk=step_id)
+    step.worksite = worksite
+    return step
+
+
+def to_detail(worksite, tab: str = "etapes"):
+    response = redirect("worksites:detail", number=worksite.number)
+    if tab in TABS and tab != "etapes":
+        response["Location"] += f"?onglet={tab}"
+    return response
+
+
+def refused(request, error: ValidationError) -> None:
+    """Message du refus ; au terrain, jamais un mot de la facturation (D-221)."""
+    codes = {getattr(item, "code", None) for item in error.error_list}
+    if services.INVOICED_CODE in codes and not request.user.allows("office"):
+        messages.error(request, services.FROZEN_FOR_FIELD)
+        return
+    messages.error(request, " ".join(error.messages))
+
+
+# Liste --------------------------------------------------------------------------------------
+
+
+def _list_order(item: sheets.Card, today: date) -> tuple:
+    return (STATE_ORDER[item.state], item.next_end or item.last_day or today, item.number)
+
+
+@everyone
+@require_GET
+def worksite_list(request):
+    """Liste au style s1-16 (FR-001) : recherche et filtre d'état ; le terrain voit ses
+    chantiers seulement (FR-010), sans « Annulés » ni client (D-221)."""
+    is_office = request.user.allows("office")
+    today = timezone.localdate()
+    names = states.OFFICE_FILTERS if is_office else states.FIELD_FILTERS
+    chosen = request.GET.get("etat", states.DEFAULT_FILTER)
+    if chosen not in names:
+        chosen = states.DEFAULT_FILTER
+    query = " ".join(request.GET.get("q", "").split())[:100]
+    queryset = worksites_visible_to(request.user)
+    if query:
+        queryset = queryset.filter(search_filter(query, with_client=is_office))
+    wanted = states.FILTERS[chosen][1]
+    cards = [sheets.card(row, today, office=is_office) for row in sheets.rows(queryset, today)]
+    shown = sorted(
+        (item for item in cards if item.state in wanted),
+        key=lambda item: _list_order(item, today),
+    )
+    return render(
+        request,
+        "worksites/list.html",
+        {
+            "cards": shown,
+            "filters": [(name, states.FILTERS[name][0]) for name in names],
+            "chosen": chosen,
+            "query": query,
+            "is_office": is_office,
+        },
+    )
+
+
+# Fiche --------------------------------------------------------------------------------------
+
+
+@everyone
+@require_GET
+def detail(request, number):
+    """Même fiche au bureau et au téléphone (FR-011, D-229) ; le bureau a son panneau."""
+    worksite = visible_worksite(request, number)
+    tab = request.GET.get("onglet", "etapes")
+    if tab not in TABS:
+        tab = "etapes"
+    today = timezone.localdate()
+    sheet = sheets.sheet(worksite, request.user, today, field_documents(request.user, worksite))
+    context = {"sheet": sheet, "tab": tab, "number": worksite.number}
+    if sheet.office is not None:
+        context["invoice_form"] = InvoiceForm(
+            initial={"invoice_reference": sheet.office.invoice_reference}
+        )
+    return render(request, "worksites/detail.html", context)
+
+
+def _form_page(request, form, *, worksite=None, title):
+    return render(
+        request,
+        "worksites/form.html",
+        {
+            "form": form,
+            "pickers": form.pickers(),
+            "number": worksite and worksite.number,
+            "title": title,
+        },
+    )
+
+
+def _directory_choices(form, actor) -> tuple:
+    """Client et lieu : choisis, ou repris s'ils sont déjà connus, sinon créés (D-023)."""
+    data = form.cleaned_data
+    requester = data["requester"]
+    if requester is None:
+        requester, _ = directory.find_or_create_requester(
+            kind=data["requester_kind"],
+            name=data["requester_name"],
+            actor=actor,
+            phone=data.get("requester_phone", ""),
+            email=data.get("requester_email", ""),
+        )
+    building = data["building"]
+    if building is None:
+        building, _ = directory.find_or_create_building(
+            street=data["street"],
+            number=data["number"],
+            postal_code=data["postal_code"],
+            city=data["city"],
+            actor=actor,
+        )
+    return requester, building
+
+
+def _save_cover(request, worksite, uploaded) -> bool:
+    """Image envoyée avec la fiche : une photo du chantier, choisie comme sa photo."""
+    if not uploaded:
+        return True
+    try:
+        added = files.add_photos(worksite, files.reduce_all([uploaded]), actor=request.user)
+        services.set_cover(worksite, added[0], actor=request.user)
+    except ValidationError as error:
+        refused(request, error)
+        return False
+    return True
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def create(request):
+    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation »."""
+    if request.method != "POST":
+        return _form_page(request, WorksiteForm(), title="Nouveau chantier")
+    form = WorksiteForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return _form_page(request, form, title="Nouveau chantier")
+    data = form.cleaned_data
+    try:
+        requester, building = _directory_choices(form, request.user)
+    except ValidationError as error:
+        form.add_error(None, error)
+        return _form_page(request, form, title="Nouveau chantier")
+    worksite = services.create_worksite(
+        actor=request.user,
+        name=data["name"],
+        requester=requester,
+        building=building,
+        team=data["team"],
+        quote_reference=data["quote_reference"],
+        quote_amount=data["quote_amount"],
+        manager=data["manager"],
+    )
+    _save_cover(request, worksite, data.get("cover_upload"))
+    messages.success(request, f"Chantier {worksite.number} créé.")
+    return to_detail(worksite)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def edit(request, number):
+    """Fiche du chantier (FR-002) ; refusée sur un chantier annulé (D-224)."""
+    worksite = visible_worksite(request, number)
+    title = f"Modifier le chantier {worksite.number}"
+    if worksite.is_cancelled:
+        messages.error(request, services.CANCELLED)
+        return to_detail(worksite)
+    if request.method != "POST":
+        form = WorksiteForm(worksite=worksite, initial=WorksiteForm.initial_for(worksite))
+        return _form_page(request, form, worksite=worksite, title=title)
+    form = WorksiteForm(request.POST, request.FILES, worksite=worksite)
+    if not form.is_valid():
+        return _form_page(request, form, worksite=worksite, title=title)
+    data = form.cleaned_data
+    try:
+        requester, building = _directory_choices(form, request.user)
+        changed = services.update_worksite(
+            worksite,
+            actor=request.user,
+            team=data["team"],
+            name=data["name"],
+            requester=requester,
+            building=building,
+            quote_reference=data["quote_reference"],
+            quote_amount=data["quote_amount"],
+            manager=data["manager"],
+            cover=data.get("cover"),
+        )
+    except ValidationError as error:
+        form.add_error(None, error)
+        return _form_page(request, form, worksite=worksite, title=title)
+    if data.get("cover_upload") and _save_cover(request, worksite, data["cover_upload"]):
+        changed.append("photo du chantier")
+    if changed:
+        messages.success(request, f"Chantier {worksite.number} enregistré.")
+    else:
+        messages.info(request, "Aucun changement.")
+    return to_detail(worksite)
+
+
+@office
+@require_POST
+def cancel(request, number):
+    """Annulation (FR-062) ; refusée, avec un message, si le chantier est facturé."""
+    worksite = visible_worksite(request, number)
+    try:
+        if services.cancel(worksite, actor=request.user):
+            messages.success(request, f"Chantier {worksite.number} annulé.")
+    except ValidationError as error:
+        refused(request, error)
+    return to_detail(worksite)
+
+
+@office
+@require_POST
+def restore(request, number):
+    worksite = visible_worksite(request, number)
+    if services.restore(worksite, actor=request.user):
+        messages.success(request, f"Chantier {worksite.number} réactivé.")
+    return to_detail(worksite)
+
+
+@office
+@require_POST
+def invoice(request, number):
+    """Référence de facture d'un chantier terminé : saisie, corrigée ou effacée (FR-061)."""
+    worksite = visible_worksite(request, number)
+    form = InvoiceForm(request.POST)
+    if not form.is_valid():
+        refused(request, ValidationError(form.errors["invoice_reference"]))
+        return to_detail(worksite)
+    reference = form.cleaned_data["invoice_reference"]
+    try:
+        changed = services.set_invoice(worksite, reference, actor=request.user)
+    except ValidationError as error:
+        refused(request, error)
+        return to_detail(worksite)
+    if changed and reference:
+        messages.success(request, f"Chantier {worksite.number} facturé ({reference}).")
+    elif changed:
+        messages.success(request, f"Référence de facture effacée : {worksite.number} à facturer.")
+    return to_detail(worksite)
+
+
+# Étapes du bureau ---------------------------------------------------------------------------
+
+
+def _step_page(request, form, worksite, *, step=None):
+    return render(
+        request,
+        "worksites/step_form.html",
+        {"form": form, "number": worksite.number, "name": worksite.name, "step": step},
+    )
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def step_add(request, number):
+    """Étape datée (FR-005) ; l'équipe par défaut du chantier est proposée."""
+    worksite = visible_worksite(request, number)
+    if request.method != "POST":
+        # Seuls les membres encore actifs sur le terrain : l'envoi n'accepte qu'eux.
+        team = [p for p in worksite.team.all() if p.is_active and p.is_field_worker]
+        form = StepForm(initial={"team": [person.pk for person in team]})
+        return _step_page(request, form, worksite)
+    form = StepForm(request.POST)
+    if not form.is_valid():
+        return _step_page(request, form, worksite)
+    try:
+        step = services.add_step(worksite, actor=request.user, **form.cleaned_data)
+    except ValidationError as error:
+        refused(request, error)
+        return to_detail(worksite)
+    messages.success(request, f"Étape « {step.label} » ajoutée.")
+    return to_detail(worksite)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def step_edit(request, number, step_id):
+    worksite = visible_worksite(request, number)
+    step = active_step(worksite, step_id)
+    team = list(step.team.all())
+    if request.method != "POST":
+        initial = {
+            "label": step.label,
+            "start_date": step.start_date,
+            "end_date": step.end_date,
+            "team": [person.pk for person in team],
+        }
+        return _step_page(request, StepForm(initial=initial, keep=team), worksite, step=step)
+    form = StepForm(request.POST, keep=team)
+    if not form.is_valid():
+        return _step_page(request, form, worksite, step=step)
+    data = form.cleaned_data
+    try:
+        changed = services.update_step(
+            step,
+            actor=request.user,
+            team=data["team"],
+            label=data["label"],
+            start_date=data["start_date"],
+            end_date=data["end_date"],
+        )
+    except ValidationError as error:
+        refused(request, error)
+        return to_detail(worksite)
+    if changed:
+        messages.success(request, f"Étape « {data['label']} » enregistrée.")
+    else:
+        messages.info(request, "Aucun changement.")
+    return to_detail(worksite)
+
+
+@office
+@require_POST
+def step_remove(request, number, step_id):
+    """Retrait doux d'une étape non terminée, sans photo ni observation (FR-005)."""
+    worksite = visible_worksite(request, number)
+    step = active_step(worksite, step_id)
+    try:
+        if services.remove_step(step, actor=request.user):
+            messages.success(request, f"Étape « {step.label} » retirée.")
+    except ValidationError as error:
+        refused(request, error)
+    return to_detail(worksite)
+
+
+# Fin et réouverture : équipe de l'étape, responsable ou bureau (FR-012, FR-013) -----------
+
+
+def _acting_step(request, number, step_id):
+    worksite = visible_worksite(request, number)
+    step = active_step(worksite, step_id)
+    if not can_act_on_step(request.user, step, worksite=worksite):
+        raise PermissionDenied
+    return worksite, step
+
+
+@everyone
+@require_POST
+def step_done(request, number, step_id):
+    """Fin d'une étape ; sans photo et sans « Terminer quand même » : page de rappel, rien
+    n'est changé (FR-012) ; une fin déjà faite : un message, sans erreur."""
+    worksite, step = _acting_step(request, number, step_id)
+    try:
+        outcome = services.finish_step(
+            step, actor=request.user, without_photo=request.POST.get("sans_photo") == "1"
+        )
+    except ValidationError as error:
+        refused(request, error)
+        return to_detail(worksite)
+    if outcome.needs_photo:
+        return render(
+            request,
+            "worksites/step_reminder.html",
+            {"number": worksite.number, "name": worksite.name, "step": step},
+        )
+    if outcome.already:
+        messages.info(request, f"L'étape « {step.label} » était déjà terminée.")
+    else:
+        messages.success(request, f"Étape « {step.label} » terminée.")
+    return to_detail(worksite)
+
+
+@everyone
+@require_POST
+def step_reopen(request, number, step_id):
+    """Réouverture (FR-013) ; refusée sur un chantier facturé."""
+    worksite, step = _acting_step(request, number, step_id)
+    try:
+        if services.reopen_step(step, actor=request.user):
+            messages.success(request, f"Étape « {step.label} » rouverte.")
+        else:
+            messages.info(request, f"L'étape « {step.label} » n'était pas terminée.")
+    except ValidationError as error:
+        refused(request, error)
+    return to_detail(worksite)

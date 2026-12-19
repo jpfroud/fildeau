@@ -168,12 +168,15 @@ def test_home_counters_link_to_the_lists(office, bureau, technicien):
         rf'<a class="tile" href="{reverse("billing:to_invoice")}"><span class="count">(\d+)</span>',
         page,
     )
-    to_reschedule = re.search(
-        rf'<a class="tile" href="{reverse("billing:to_reschedule")}"><span class="count">(\d+)',
-        page,
-    )
     assert to_invoice and to_invoice.group(1) == "2"
-    assert to_reschedule and to_reschedule.group(1) == "1"
+    # « À reprogrammer » : nombre rouge sur l'entrée « Interventions » du menu (lot F5, D-220).
+    nav = page[page.index('<nav id="site-nav"') : page.index("</nav>")]
+    # Lu « Interventions (1 à reprogrammer) » : une seule phrase, la pastille cachée des lecteurs.
+    badge = (
+        '<span class="nav-text">Interventions</span><span class="visually-hidden"> (1 à '
+        'reprogrammer)</span><span class="nav-badge" aria-hidden="true">1</span>'
+    )
+    assert badge in nav
 
 
 def test_office_navigation_has_the_new_screens(office):
@@ -181,7 +184,10 @@ def test_office_navigation_has_the_new_screens(office):
     page = office.get(reverse("home")).content.decode()
     nav = page[page.index('<nav id="site-nav"') : page.index("</nav>")]
     tracking_url = re.escape(reverse("billing:tracking"))
-    link = rf'<a class="nav-link [^"]+" href="{tracking_url}"[^>]*>Interventions</a>'
+    link = (
+        rf'<a class="nav-link [^"]+" href="{tracking_url}"[^>]*>'
+        r'<span class="nav-text">Interventions</span></a>'
+    )
     assert re.search(link, nav)
     tracking = office.get(reverse("billing:tracking")).content.decode()
     tabs = tracking[tracking.index('<nav class="tabs section-tabs"') :]

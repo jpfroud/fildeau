@@ -1,0 +1,488 @@
+"""Ce que les pages des chantiers montrent, construit côté serveur (D-221, D-228).
+
+Les gabarits ne reçoivent jamais le chantier lui-même : une ``Card`` (liste, fiche) et des
+``StepView`` ne portent que ce que tout le monde peut lire ; le bureau reçoit en plus son
+``OfficePanel`` (client, devis, responsable, équipe, facture, historique). Une page du terrain
+ne peut donc pas montrer un prix ou la facturation par erreur : ils ne sont pas dans son
+contexte (research.md R3).
+"""
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
+
+from django.db.models import OuterRef, Q, Subquery
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.core.models import AuditEntry
+
+from . import states
+from .access import can_act_on_step, can_remove
+from .forms import team_names
+from .models import Document, DocumentKind, Observation, Photo, Step, Worksite
+
+ILLUSTRATION = "worksites/chantier.svg"
+THUMBS_SHOWN = 2
+# Pastilles d'état (classes ``status--*`` du look) : toujours avec leur mot (FR-030).
+STATE_TONES = {
+    states.PREPARATION: "warn",
+    states.RUNNING: "ok",
+    states.FINISHED: "live",
+    states.INVOICED: "off",
+    states.CANCELLED: "off",
+}
+STEP_TONES = {states.DONE: "ok", states.CURRENT: "live", states.TODO: "off", states.LATE: "late"}
+STEP_ICONS = {
+    states.DONE: "i-check",
+    states.CURRENT: "i-play",
+    states.TODO: "i-clock",
+    states.LATE: "i-alert",
+}
+
+
+def latest_photo():
+    """Plus récente photo non retirée d'un chantier (photo de la liste à défaut d'un choix)."""
+    return Subquery(
+        Photo.objects.filter(worksite=OuterRef("pk"), removed_at__isnull=True)
+        .order_by("-uploaded_at", "-pk")
+        .values("pk")[:1]
+    )
+
+
+def rows(queryset, today: date):
+    """Chantiers avec avancement, dates et photo, en une requête (D-226)."""
+    return (
+        queryset.with_progress(today)
+        .annotate(latest_photo_id=latest_photo())
+        .select_related("building", "requester")
+    )
+
+
+def thumb_url(number: str, photo_id: int | None) -> str:
+    if not photo_id:
+        return ""
+    return reverse("worksites:photo_thumb", args=[number, photo_id])
+
+
+def place_of(building) -> str:
+    """« Rue de l'Exemple 18, Genève »."""
+    return f"{building.street_line}, {building.city}"
+
+
+@dataclass(frozen=True)
+class Card:
+    """Un chantier tel que tout le monde le lit : jamais de prix ni de facturation."""
+
+    number: str
+    name: str
+    place: str
+    dates: str
+    progress: int
+    state: str
+    state_label: str
+    late: bool
+    photo_url: str
+    steps_total: int = 0
+    steps_done: int = 0
+    next_end: date | None = None
+    last_day: date | None = None
+    first_day: date | None = None
+    client: str = ""  # bureau seulement (D-221)
+
+    @property
+    def period(self) -> str:
+        """« Du 10.11.2026 au 28.11.2026 » sur la fiche (s1-10)."""
+        if self.first_day is None or self.last_day is None:
+            return states.NO_DATES
+        if self.first_day == self.last_day:
+            return f"Le {self.first_day:%d.%m.%Y}"
+        return f"Du {self.first_day:%d.%m.%Y} au {self.last_day:%d.%m.%Y}"
+
+    @property
+    def url(self) -> str:
+        return reverse("worksites:detail", args=[self.number])
+
+    @property
+    def tone(self) -> str:
+        """Couleur de la pastille, toujours avec son mot (FR-030, jamais la couleur seule)."""
+        return "late" if self.late else STATE_TONES[self.state]
+
+
+def card(row: Worksite, today: date, *, office: bool) -> Card:
+    """Carte d'une ligne de ``rows`` ; « Terminé » au terrain pour un chantier facturé."""
+    summary = states.summary(row, today)
+    photo_id = row.cover_id or getattr(row, "latest_photo_id", None)
+    label = summary.office_label if office else summary.field_label
+    return Card(
+        number=row.number,
+        name=row.name,
+        place=place_of(row.building),
+        dates=summary.dates,
+        progress=summary.progress,
+        state=summary.state if office or summary.state != states.INVOICED else states.FINISHED,
+        state_label=states.LATE_LABEL if summary.late else label,
+        late=summary.late,
+        photo_url=thumb_url(row.number, photo_id),
+        steps_total=summary.steps_total,
+        steps_done=summary.steps_done,
+        next_end=summary.next_end,
+        last_day=summary.last_day,
+        first_day=summary.first_day,
+        client=row.requester.name if office else "",
+    )
+
+
+@dataclass(frozen=True)
+class PhotoView:
+    pk: int
+    name: str
+    url: str
+    thumb_url: str
+    step_label: str
+    author: str
+    at: datetime
+    can_remove: bool
+    remove_url: str
+
+
+def photo_view(worksite: Worksite, photo: Photo, user, steps: dict) -> PhotoView:
+    number = worksite.number
+    step = steps.get(photo.step_id)
+    return PhotoView(
+        pk=photo.pk,
+        name=photo.original_name,
+        url=reverse("worksites:photo", args=[number, photo.pk]),
+        thumb_url=reverse("worksites:photo_thumb", args=[number, photo.pk]),
+        step_label=step.label if step else "",
+        author=photo.uploaded_by.display_name,
+        at=timezone.localtime(photo.uploaded_at),
+        can_remove=can_remove(user, photo),
+        remove_url=reverse("worksites:photo_remove", args=[number, photo.pk]),
+    )
+
+
+@dataclass(frozen=True)
+class ObservationView:
+    pk: int
+    text: str
+    author: str
+    at: datetime
+    step_label: str
+    photos: tuple
+    can_remove: bool
+    remove_url: str
+
+
+@dataclass(frozen=True)
+class StepView:
+    pk: int
+    position: int
+    total: int
+    label: str
+    dates: str
+    state: str
+    state_label: str
+    photos: tuple
+    more: int
+    observations: tuple
+    can_act: bool
+    team: str = ""  # bureau seulement
+    done_by: str = ""  # bureau seulement
+
+    @property
+    def is_done(self) -> bool:
+        return self.state == states.DONE
+
+    @property
+    def working(self) -> bool:
+        """Étape en cours ou en retard : celle où l'on travaille, avec tous ses gestes."""
+        return self.state in (states.CURRENT, states.LATE)
+
+    @property
+    def tone(self) -> str:
+        return STEP_TONES[self.state]
+
+    @property
+    def icon(self) -> str:
+        return STEP_ICONS[self.state]
+
+
+@dataclass(frozen=True)
+class DocumentView:
+    pk: int
+    title: str
+    original_name: str
+    kind: str
+    url: str
+    is_pdf: bool
+    at: datetime
+    has_prices: bool = False  # bureau seulement
+    team_visible: bool = False  # bureau seulement
+
+
+@dataclass(frozen=True)
+class HistoryLine:
+    at: datetime
+    who: str
+    text: str
+
+
+@dataclass(frozen=True)
+class OfficePanel:
+    """Réservé au bureau : jamais mis dans le contexte d'une page du terrain."""
+
+    client: str
+    client_phone: str
+    quote_reference: str
+    quote_amount: Decimal | None
+    manager: str
+    team: str
+    invoice_reference: str
+    invoiced: str
+    cancelled: str
+    history: tuple = field(default_factory=tuple)
+    finished: bool = False
+    is_cancelled: bool = False
+    is_invoiced: bool = False
+
+
+@dataclass
+class Sheet:
+    """Fiche complète d'un chantier pour une personne donnée (même fiche, D-229)."""
+
+    card: Card
+    steps: list
+    photos: list
+    observations: list  # celles du chantier, sans étape
+    plans: list
+    documents: list
+    photo_count: int
+    office: OfficePanel | None = None
+    closed: bool = False  # annulé : plus aucun ajout (le bureau le réactive d'abord)
+    frozen: bool = False  # annulé ou facturé : ses étapes ne changent plus (FR-061)
+
+
+STEP_ACTIONS = {
+    "worksite.step_add": "Étape ajoutée",
+    "worksite.step_update": "Étape modifiée",
+    "worksite.step_remove": "Étape retirée",
+    "worksite.step_done": "Étape terminée",
+    "worksite.step_reopen": "Étape rouverte",
+}
+FIELD_NAMES = {
+    "name": "nom",
+    "requester": "client",
+    "building": "lieu",
+    "quote_reference": "référence du devis",
+    "quote_amount": "montant du devis",
+    "manager": "responsable",
+    "cover": "photo du chantier",
+    "team": "équipe",
+    "label": "libellé",
+    "start_date": "début",
+    "end_date": "fin",
+    "kind": "classement",
+    "has_prices": "contient des prix",
+    "team_visible": "visible par l'équipe",
+}
+
+
+def _change(entry: AuditEntry) -> str:
+    name = FIELD_NAMES.get(entry.field, entry.field)
+    old = entry.old_value or "—"
+    new = entry.new_value or "—"
+    return f"{name} : {old} → {new}"
+
+
+def history_text(entry: AuditEntry, steps: dict) -> str:
+    """Phrase lisible d'une entrée du journal d'un chantier (historique du bureau, FR-013)."""
+    action = entry.action
+    if action in STEP_ACTIONS:
+        step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
+        label = step.label if step else (entry.new_value or entry.old_value)
+        text = f"{STEP_ACTIONS[action]} : {label}"
+        if action == "worksite.step_update":
+            text = f"Étape « {label} », {_change(entry)}"
+        if action == "worksite.step_done" and entry.field == "sans_photo":
+            text += " (sans photo)"
+        return text
+    texts = {
+        "worksite.create": f"Chantier créé : {entry.new_value}",
+        "worksite.update": f"Fiche modifiée, {_change(entry)}",
+        "worksite.cancel": "Chantier annulé",
+        "worksite.restore": "Chantier réactivé",
+        "worksite.invoice": (
+            f"Référence de facture : {entry.new_value}"
+            if entry.new_value
+            else f"Référence de facture effacée ({entry.old_value})"
+        ),
+        "worksite.photo_add": f"Photo ajoutée : {entry.new_value}",
+        "worksite.photo_remove": f"Photo retirée : {entry.old_value}",
+        "worksite.observation_add": "Observation ajoutée",
+        "worksite.observation_remove": "Observation retirée",
+        "worksite.document_add": f"Document ajouté : {entry.new_value}",
+        "worksite.document_update": (
+            f"Document modifié, {FIELD_NAMES.get(entry.field, entry.field)} : "
+            f"{entry.old_value} → {entry.new_value}"
+        ),
+        "worksite.document_remove": f"Document retiré : {entry.old_value}",
+    }
+    return texts.get(action, action)
+
+
+def history(worksite: Worksite, steps: dict) -> tuple[HistoryLine, ...]:
+    """Journal du chantier et de ses étapes, le plus récent d'abord (bureau seulement)."""
+    step_ids = [str(pk) for pk in steps]
+    entries = (
+        AuditEntry.objects.filter(
+            Q(object_type="worksite", object_id=str(worksite.pk))
+            | Q(object_type="worksite_step", object_id__in=step_ids)
+        )
+        .select_related("actor")
+        .order_by("-at", "-id")
+    )
+    return tuple(
+        HistoryLine(
+            timezone.localtime(entry.at),
+            entry.actor.display_name if entry.actor else "Système",
+            history_text(entry, steps),
+        )
+        for entry in entries
+    )
+
+
+def _when(at, who) -> str:
+    if at is None:
+        return ""
+    name = who.display_name if who else "?"
+    return f"le {timezone.localtime(at):%d.%m.%Y à %H:%M} par {name}"
+
+
+def office_panel(worksite: Worksite, steps: dict, *, finished: bool) -> OfficePanel:
+    return OfficePanel(
+        client=worksite.requester.name,
+        client_phone=worksite.requester.phone,
+        quote_reference=worksite.quote_reference,
+        quote_amount=worksite.quote_amount,
+        manager=worksite.manager.display_name if worksite.manager else "",
+        team=team_names(worksite.team.all()),
+        invoice_reference=worksite.invoice_reference,
+        invoiced=_when(worksite.invoiced_at, worksite.invoiced_by),
+        cancelled=_when(worksite.cancelled_at, worksite.cancelled_by),
+        history=history(worksite, steps),
+        finished=finished,
+        is_cancelled=worksite.is_cancelled,
+        is_invoiced=worksite.is_invoiced,
+    )
+
+
+def _document_view(worksite: Worksite, document: Document, *, office: bool) -> DocumentView:
+    return DocumentView(
+        pk=document.pk,
+        title=document.title,
+        original_name=document.original_name,
+        kind=document.kind,
+        url=reverse("worksites:document_file", args=[worksite.number, document.pk]),
+        is_pdf=document.content_type == "application/pdf",
+        at=timezone.localtime(document.uploaded_at),
+        has_prices=document.has_prices if office else False,
+        team_visible=document.team_visible if office else False,
+    )
+
+
+def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
+    """Fiche d'un chantier pour ``user`` ; ``documents`` : ceux qu'il peut ouvrir
+    (``access.field_documents``, le seul choix des documents, revue du plan R4)."""
+    office = user.allows("office")
+    row = rows(Worksite.objects.filter(pk=worksite.pk), today).get()
+    summary = states.summary(row, today)
+    all_steps = list(
+        Step.objects.filter(worksite=worksite)
+        .select_related("done_by")
+        .prefetch_related("team")
+        .order_by("start_date", "end_date", "pk")
+    )
+    by_pk = {step.pk: step for step in all_steps}
+    active = states.ordered(all_steps)
+    photos = list(
+        Photo.objects.filter(worksite=worksite, removed_at__isnull=True)
+        .select_related("uploaded_by")
+        .order_by("-uploaded_at", "-pk")
+    )
+    observations = list(
+        Observation.objects.filter(worksite=worksite, removed_at__isnull=True)
+        .select_related("author")
+        .order_by("created_at", "pk")
+    )
+    photo_views = [photo_view(worksite, photo, user, by_pk) for photo in photos]
+    by_observation: dict[int, list] = {}
+    by_step: dict[int, list] = {}
+    for photo, shown in zip(photos, photo_views, strict=True):
+        if photo.observation_id:
+            by_observation.setdefault(photo.observation_id, []).append(shown)
+        if photo.step_id:
+            by_step.setdefault(photo.step_id, []).append(shown)
+    notes: dict[int | None, list] = {}
+    for observation in observations:
+        step = by_pk.get(observation.step_id)
+        notes.setdefault(observation.step_id, []).append(
+            ObservationView(
+                pk=observation.pk,
+                text=observation.text,
+                author=observation.author.display_name,
+                at=timezone.localtime(observation.created_at),
+                step_label=step.label if step else "",
+                photos=tuple(by_observation.get(observation.pk, ())),
+                can_remove=can_remove(user, observation),
+                remove_url=reverse(
+                    "worksites:observation_remove", args=[worksite.number, observation.pk]
+                ),
+            )
+        )
+    step_views = []
+    for position, step in enumerate(active, start=1):
+        state = states.step_state(
+            done=step.done_at is not None,
+            start_date=step.start_date,
+            end_date=step.end_date,
+            today=today,
+        )
+        shown = by_step.get(step.pk, [])
+        step_views.append(
+            StepView(
+                pk=step.pk,
+                position=position,
+                total=len(active),
+                label=step.label,
+                dates=states.step_dates(step.start_date, step.end_date),
+                state=state,
+                state_label=states.STEP_LABELS[state],
+                photos=tuple(shown[:THUMBS_SHOWN]),
+                more=max(0, len(shown) - THUMBS_SHOWN),
+                observations=tuple(notes.get(step.pk, ())),
+                can_act=can_act_on_step(user, step, worksite=worksite),
+                team=team_names(step.team.all()) if office else "",
+                done_by=_when(step.done_at, step.done_by) if office else "",
+            )
+        )
+    documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
+    shown_documents = [_document_view(worksite, item, office=office) for item in documents]
+    return Sheet(
+        card=card(row, today, office=office),
+        steps=step_views,
+        photos=photo_views,
+        observations=list(notes.get(None, ())),
+        plans=[item for item in shown_documents if item.kind == DocumentKind.PLAN],
+        documents=[item for item in shown_documents if item.kind == DocumentKind.DOCUMENT],
+        photo_count=len(photos),
+        closed=worksite.is_cancelled,
+        frozen=worksite.is_cancelled or worksite.is_invoiced,
+        office=office_panel(
+            worksite,
+            by_pk,
+            finished=summary.state in (states.FINISHED, states.INVOICED),
+        )
+        if office
+        else None,
+    )

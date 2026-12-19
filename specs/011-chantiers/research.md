@@ -99,7 +99,7 @@ Choix techniques du lot, pris sans attendre (JP injoignable, consigne du 19.12.2
 
 ## R9. Données fictives et conservation
 
-**Decision**: commande `seed_demo_worksites` (refusée là où les données sont protégées, `apps/core/guards.py`, `refuse_if_protected`), qui suit `seed_demo` et `seed_demo_staff` : trois chantiers fictifs (en préparation, en cours avec une étape en retard, terminé à facturer), étapes et équipes prises dans les comptes fictifs, illustrations générées (dégradés), noms et rues inventés. Conservation : comme les interventions (D-199, B-77) ; le dossier d'un chantier reste, sans tâche d'effacement ; seuls les fichiers retirés sont effacés ; les notifications de retard suivent la purge des notifications (D-177).
+**Decision**: commande `seed_demo_worksites` (refusée là où les données sont protégées, `apps/core/guards.py`, `refuse_if_protected`), qui suit `seed_demo` et `seed_demo_staff` : cinq chantiers fictifs (un en préparation, trois en cours dont un avec une étape en retard, un terminé à facturer : de quoi remplir le bloc « Chantiers en cours » et les barres du planning comme la maquette), étapes et équipes prises dans les comptes fictifs, illustrations générées (dégradés), noms et rues inventés. Conservation : comme les interventions (D-199, B-77) ; le dossier d'un chantier reste, sans tâche d'effacement ; seuls les fichiers retirés sont effacés ; les notifications de retard suivent la purge des notifications (D-177).
 
 **Rationale**: règle commune du backlog (données fictives par lot, durée écrite pour chaque donnée nouvelle).
 

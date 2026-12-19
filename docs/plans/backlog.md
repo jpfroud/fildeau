@@ -62,7 +62,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-41 Une urgence remplace les heures de chantier | [F58] [F74] | À faire | F6 |
 | B-42 Circuit d'urgence, « J'ai pris connaissance » | [F52] [F54] [E] | Fait (F2) ; indicateur d'urgence fait (B-80) | F2 |
 | B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des demandes et des décisions : fait (F2) | F4 |
-| B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | À faire | F5, F7 |
+| B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | En partie (F5 : étapes, photos, plans et documents sans prix, retards, « À facturer ») ; travaux supplémentaires, acomptes et rentabilité avec F7 | F5, F7 |
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
 | B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures avec F6, documents plus tard | F4 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
@@ -82,7 +82,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-76 Le bureau choisit ce que l'ouvrier reçoit | [E] | Fait (L1 : pièces montrées ou masquées) | — |
 | B-77 Rien n'est supprimé | [E] | Fait (V1) ; règle de chaque lot | tous |
 | B-78 Intervention sans bon, bon rattaché plus tard | [E] | Fait (L1) ; rattachement depuis la boîte des bons ; tableau de suivi | F3, F15 |
-| B-79 Vue de suivi globale du bureau | [E] | Fait (L5) ; suivi des chantiers | F5, F15 |
+| B-79 Vue de suivi globale du bureau | [E] | Fait (L5) ; suivi des chantiers fait (F5 : liste, avancement, échéances) | F5, F15 |
 | B-80 Priorité normale ou urgente | [E] | Fait (L1) ; circuit d'urgence : B-42, fait (F2) | F2 |
 | B-81 Documents rangés par lieu ou chantier, recherche | [E] | En partie (pièces jointes d'une intervention) | F8 |
 
@@ -95,8 +95,8 @@ Compléments relevés hors de la liste B-xx :
 | Recherche globale (« intervention, chantier, document ») | Maquette du tableau de bord | F8 |
 | Blocs du tableau de bord : interventions du jour, chantiers en cours, documents récents, à facturer, interventions urgentes, échéances des chantiers | Maquette du tableau de bord | look, F2, F5, F8 |
 | Solde de vacances (droit, pris, restant), demandes en attente | Maquette secondaire de la fiche d'un employé | F4 |
-| Accueil du technicien : chiffres du jour (interventions, chantier, heures du jour, à reprogrammer) | Maquette secondaire de l'accueil | look, F5, F6 |
-| Chantier au téléphone : avancement, étapes, photos, plans, documents, observation, travaux supplémentaires | Maquette secondaire du chantier | F5, F7 |
+| Accueil du technicien : chiffres du jour (interventions, chantier, heures du jour, à reprogrammer) | Maquette secondaire de l'accueil | look, F5 (compteur « Chantier » et carte du chantier : fait), F6 |
+| Chantier au téléphone : avancement, étapes, photos, plans, documents, observation, travaux supplémentaires | Maquette secondaire du chantier | F5 (fait, sauf travaux supplémentaires), F7 |
 | Véhicules ; Statistiques | Maquette du tableau de bord, [E] | F12 ; F15 |
 | Rubriques ajoutées en fin de conception : employés [F204], bons régie [F217], géolocalisation [F218], groupes [F220], tableaux [F222], dépôt [F240] | Messages du client | F4, F3, F12, F10, F15, F9 |
 | Pas de devis, de facturation ni de dossier client dans l'application (bexio les garde) | [F200] | règle (F13 ne crée que des brouillons dans bexio) |
@@ -108,12 +108,12 @@ Les maquettes restent hors Git (documents du client). Les quatre de référence 
 
 | Écran | Ce qu'il montre | État au 18.12.2026 | Lot |
 |---|---|---|---|
-| Tableau de bord du bureau (référence) | Résumé du jour, planning des équipes (semaine, mois, aujourd'hui), interventions urgentes, échéances des chantiers, interventions du jour, chantiers en cours avec avancement, documents récents ; recherche, cloche, profil | En cours (look, avec les données qui existent) | look, F2, F5, F8 |
+| Tableau de bord du bureau (référence) | Résumé du jour, planning des équipes (semaine, mois, aujourd'hui), interventions urgentes, échéances des chantiers, interventions du jour, chantiers en cours avec avancement, documents récents ; recherche, cloche, profil | En cours (look, avec les données qui existent) ; chantiers en cours, échéances et barres des chantiers faits (F5) ; documents récents avec F8 | look, F2, F5, F8 |
 | Employés, avec le menu final (référence) | Liste (photo, nom, fonction, en poste ou en congé), recherche, ajout, tuiles Planning, Heures, Congés / Vacances, Absences | Fait (F4) ; tuile « Heures » avec F6 | F4, F6 |
 | Fiche de dépannage au téléphone (référence) | Objet, statut, heure, adresse et itinéraire, contact et appel, description, documents et photos, « Démarrer l'intervention » | Fait (L3), restylé par le look ; objet : F1 | look, F1 |
 | Rapport d'intervention au téléphone (référence) | Durée, travaux effectués (dictée), photos, matériel, signature du client, « Terminer et envoyer le rapport » | En partie (L3 : heures, matériel, photos, compte rendu, fin) | F1 |
-| Accueil du technicien (secondaire) | Chiffres du jour, Aujourd'hui / À venir, cartes des interventions et du chantier du jour | En partie (L3 « Mon planning ») | look, F5, F6 |
-| Chantier au téléphone (secondaire) | Avancement, étapes datées avec photos, onglets Photos, Plans, Documents, actions | À faire | F5, F7 |
+| Accueil du technicien (secondaire) | Chiffres du jour, Aujourd'hui / À venir, cartes des interventions et du chantier du jour | En partie (L3 « Mon planning ») ; compteur « Chantier » et carte du chantier faits (F5) ; heures avec F6 | look, F5, F6 |
+| Chantier au téléphone (secondaire) | Avancement, étapes datées avec photos, onglets Photos, Plans, Documents, actions | Fait (F5, dessiné comme la fiche de référence) ; travaux supplémentaires avec F7 | F5, F7 |
 | Fiche détaillée d'un employé (secondaire, jugée trop chargée par le client) | Planning, heures du mois, congés et solde, demandes en attente, absences, documents | Fait en plus simple (F4, D-187 : en-tête, tuiles, solde et demandes en attente) ; heures avec F6, documents plus tard | F4, F6 |
 | Propositions de couleurs au téléphone (cinq, aucune choisie) | Accueils du technicien et du bureau : compteurs du jour, « Accès rapide », interventions et chantiers du jour, « Dernières activités », « Nouvelle intervention », « Ajouter des photos » ; tableau de bord du patron au téléphone | Couleurs non retenues (thème possible plus tard, D-118), onglets écartés ; contenu repris sur l'accueil du téléphone (D-119) | T1, puis F2, F3, F5, F6, F10 |
 
@@ -259,6 +259,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `worksites` (migrations), planning et tableau de bord (`apps/interventions`, `apps/core`, sans migration), tâche quotidienne du serveur.
 - En parallèle : F3 s'il est encore en cours, T4 ; pas avec F4 (planning).
 - JP : rien.
+- État (19.12.2026) : livré par la PR du lot (spécification 011, D-220 à D-229 et D-270 à D-276, menaces TM-025 à TM-034). Tableau de bord : « Chantiers en cours » en 2e compteur, blocs « Chantiers en cours (n) » et « Échéances chantiers », « À planifier » à la place de « Documents récents » jusqu'à F8, « À reprogrammer » en pastille rouge (D-220). Reste : étape serveur (« Fichiers du serveur » de la fusion : motif « chantiers » de la surveillance, runbook), validation des décisions D-22x et D-27x au premier usage ; total des heures avec F6 ; travaux supplémentaires, acomptes et rentabilité avec F7 ; documents récents et recherche avec F8.
 
 ### F6 — Heures
 

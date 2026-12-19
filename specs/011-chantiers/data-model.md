@@ -96,7 +96,7 @@ Segments d'une carte « Étape n sur N » : un par étape active, dans l'ordre, 
 | `step` | → `Step` (PROTECT), facultatif | photo de l'étape ; vide = photo du chantier |
 | `observation` | → `Observation` (PROTECT), facultatif | photo jointe à une observation |
 | `file` | fichier (`chantiers/photos/…`) | image réduite (JPEG, 2048 px au plus, `apps/interventions/photos.py`) |
-| `original_name` | texte (100) | nom nettoyé (`apps/core/uploads.py`, `safe_name`) |
+| `original_name` | texte (120, comme les pièces jointes) | nom nettoyé de 100 caractères au plus (`apps/core/uploads.py`, `safe_name`) |
 | `size` | entier positif | octets du fichier gardé |
 | `uploaded_at`, `uploaded_by` | date et heure, → compte (PROTECT) | |
 | `removed_at`, `removed_by` | vides permis | retrait doux par l'auteur ou le bureau ; fichier effacé après la validation |

@@ -8,6 +8,7 @@ from apps.core.models import AuditEntry
 from apps.worksites import files
 from apps.worksites.models import Document, DocumentKind
 from tests import files as test_files
+from tests import pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -74,8 +75,9 @@ def test_team_never_reaches_a_priced_or_office_document(field, office, site, bur
     detail = reverse("worksites:detail", args=[site.number])
     page = field.get(detail, {"onglet": "documents"}).content.decode()
     assert "schema.pdf" in page
-    assert "devis-signe.pdf" not in page and "notes-bureau.pdf" not in page
-    assert "Contient des prix" not in page and "Bureau seulement" not in page
+    pages.assert_absent(
+        page, ("devis-signe.pdf", "notes-bureau.pdf", "Contient des prix", "Bureau seulement")
+    )
     assert "Documents (1)" in field.get(detail).content.decode()
     for hidden in (priced, office_only):
         assert field.get(_file_url(site, hidden)).status_code == 404

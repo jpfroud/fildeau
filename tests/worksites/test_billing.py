@@ -8,6 +8,7 @@ from apps.core.models import AuditEntry
 from apps.worksites import services
 from apps.worksites.models import Worksite
 from apps.worksites.provider import PROVIDER
+from tests import pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -105,5 +106,4 @@ def test_field_sees_finished_never_invoiced(login_client, technicien, finished, 
     ):
         page = client.get(url).content.decode()
         assert "Terminé" in page
-        for word in ("Facturé", "facturé", "FA-55", "À facturer", "facture"):
-            assert word not in page, (url, word)
+        pages.assert_absent(page, ("Facturé", "facturé", "FA-55", "À facturer", "facture"), url)

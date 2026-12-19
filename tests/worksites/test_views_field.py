@@ -12,6 +12,7 @@ from apps.notifications.models import Notification
 from apps.worksites import files, services
 from apps.worksites.models import Document, DocumentKind, Observation, Photo, Step
 from tests import files as test_files
+from tests import pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -123,7 +124,7 @@ def test_invoiced_refusal_never_names_the_invoice(field, site, step, bureau, tec
     )
     page = response.content.decode()
     assert "Ce chantier est terminé : ses étapes ne changent plus." in page
-    assert "factur" not in page.lower()
+    pages.assert_absent(page, "factur", ignore_case=True)
 
 
 def test_photos_are_added_to_a_step(field, site, step):
@@ -389,12 +390,10 @@ def test_no_field_page_shows_the_quote_the_client_or_billing(field, site, step, 
         response = field.get(url)
         assert response.status_code == 200, url
         page = response.content.decode()
-        for text in (*make.QUOTE_AMOUNT_TEXTS, make.QUOTE_REFERENCE, make.CLIENT):
-            assert text not in page, (url, text)
-        for word in ("À facturer", "Facturé", "Historique", "Devis"):
-            assert word not in page, (url, word)
-    reminder = field.post(reverse("worksites:step_done", args=[site.number, step.pk])).content
-    assert make.QUOTE_REFERENCE.encode() not in reminder
+        hidden = (*make.QUOTE_AMOUNT_TEXTS, make.QUOTE_REFERENCE, make.CLIENT)
+        pages.assert_absent(page, (*hidden, "À facturer", "Facturé", "Historique", "Devis"), url)
+    reminder = field.post(reverse("worksites:step_done", args=[site.number, step.pk]))
+    pages.assert_absent(reminder.content.decode(), make.QUOTE_REFERENCE, "rappel")
 
 
 def test_field_week_shows_his_steps_as_green_cards(field, site, bureau, technicien):

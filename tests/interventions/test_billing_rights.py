@@ -17,7 +17,7 @@ from django.urls import reverse
 from apps.core.models import AuditEntry
 from apps.interventions import billing, fieldwork
 from apps.interventions.models import Intervention, MaterialLine, TimeEntry
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -133,8 +133,7 @@ def test_field_pages_show_completed_without_billing(login_client, technicien, mi
     )
     page = html.unescape(response.content.decode())
     assert response.status_code == 200
-    for text in HIDDEN:
-        assert text not in page, (name, status, text)
+    pages.assert_absent(page, HIDDEN, (name, status))
     if name == "detail":
         assert "Terminée" in page
 
@@ -144,8 +143,7 @@ def test_planning_and_home_show_no_billing(login_client, technicien, mine):
     client = login_client(technicien)
     for url in (reverse("field:planning"), reverse("field:week"), reverse("home")):
         page = html.unescape(client.get(url).content.decode())
-        for text in HIDDEN:
-            assert text not in page, (url, text)
+        pages.assert_absent(page, HIDDEN, url)
 
 
 def test_cancelled_intervention_disappears_for_the_technician(

@@ -184,7 +184,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Suite venue de F4 (R21) : signaler l'échec de la purge de la nuit (`purge_expired`, lancée avant la sauvegarde avec `ExecStartPre=-` : un échec ne se voit aujourd'hui que dans le journal du service).
 - Suite venue de F2 (R21 de la spécification 004) : signaler une relève des bons qui échoue à chaque passage (`fildeau intake-fetch`), comme le motif « notifications » de F2 (heure du dernier passage réussi notée, alerte après 10 minutes).
 - JP : accord pour créer la tâche planifiée mensuelle, dans le cloud de Claude (D-126 ; même consigne sur son poste en secours).
-- État (18.12.2026) : livré par la PR du lot (spécification 006, D-120 à D-126) ; motifs essayés sur le serveur et acceptés ; bilan d'essai écrit sur le Drive. Reste : étape `files` après la fusion, CodeQL dans le gate après une PR de Dependabot, tâche mensuelle avec l'accord de JP (« Suites » de la spécification).
+- État (18.12.2026) : livré par la PR du lot (spécification 006, D-120 à D-126) ; motifs essayés sur le serveur et acceptés ; bilan d'essai écrit sur le Drive. Reste : étape `files` après la fusion, tâche mensuelle avec l'accord de JP (« Suites » de la spécification). CodeQL dans `CI Success` : fait le 19.12.2026 (lot T4, après la PR 27 de Dependabot).
 
 ### T1 — Stabilisation de la V1
 

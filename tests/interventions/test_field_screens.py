@@ -29,7 +29,7 @@ from apps.interventions.models import (
     Status,
     TimeEntry,
 )
-from tests import factories, field_ends
+from tests import factories, field_ends, pages
 from tests.worksites import make as worksites
 
 pytestmark = pytest.mark.django_db
@@ -157,10 +157,9 @@ def test_status_is_shown_without_billing(field, planned):
     factories.force_status(planned, Status.FACTUREE)
     page = _page(field.get(reverse("field:planning")))
     assert "Terminée" in page
-    assert "Factur" not in page
     # La pastille garde aussi la teinte de « Terminée » (D-087).
     assert '<span class="status status--ok">Terminée</span>' in page
-    assert "status--off" not in page
+    pages.assert_absent(page, ("Factur", "status--off"))
 
 
 def test_home_of_a_field_worker_is_my_planning(field, planned):

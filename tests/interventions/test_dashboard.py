@@ -14,7 +14,7 @@ from apps.core.models import WorkingDay
 from apps.interventions import planning, sites
 from apps.interventions.models import Intervention, Priority, Status
 from apps.interventions.text import headline
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -334,12 +334,12 @@ def test_field_worker_home_shows_no_dashboard_and_no_billing(login_client, burea
     factories.force_status(invoiced, Status.FACTUREE)
     page = login_client(technicien).get("/").content.decode()
     assert "Mes interventions du jour" in page
-    for absent in (
+    absent = (
         "Tableau de bord</h1>",
         'id="urgentes"',
         "planning-equipes",
         "À facturer",
         "Facturée",
         "status--off",
-    ):
-        assert absent not in page, absent
+    )
+    pages.assert_absent(page, absent)

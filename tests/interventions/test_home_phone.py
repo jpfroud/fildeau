@@ -16,7 +16,7 @@ from apps.core import sections
 from apps.core.audit import record
 from apps.interventions import activities, planning
 from apps.interventions.models import Intervention, Priority, Status
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -156,7 +156,7 @@ def test_technician_home_has_no_office_block(login_client, bureau, technicien):
     assert "Accès rapide" in page and job.number in page
     for name in OFFICE_ONLY:
         assert f'href="{reverse(name)}"' not in page, name
-    for absent in (
+    absent = (
         "Nouvelle intervention",
         "Dernières activités",
         "activity",
@@ -169,8 +169,8 @@ def test_technician_home_has_no_office_block(login_client, bureau, technicien):
         "home-desk",
         "home-phone",
         "tile-flag",
-    ):
-        assert absent not in page, absent
+    )
+    pages.assert_absent(page, absent)
     # Les blocs du bureau ne sont pas calculés pour lui (FR-042).
     assert "activities" not in response.context and "summary" not in response.context
 

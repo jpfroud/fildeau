@@ -14,7 +14,7 @@ from apps.interventions import planning, services
 from apps.interventions.forms_planning import PlanForm
 from apps.interventions.models import Intervention, Status
 from apps.interventions.planning import Appointment
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -411,7 +411,7 @@ def test_field_worker_home_is_their_planning(login_client, bureau, technicien):
     assert "Bonjour Tom" in page
     assert "Mes interventions du jour" in page
     assert planned.number in page
-    assert "À facturer" not in page
+    pages.assert_absent(page, "À facturer")
     assert 'class="summary"' not in page
 
 

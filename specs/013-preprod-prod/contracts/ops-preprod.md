@@ -28,7 +28,7 @@ fildeau [--preprod] <commande> [options]
 
 La restauration depuis la copie hors du serveur n'est pas une commande de `fildeau` (procédure du runbook) : en préproduction, elle n'a rien à lire, puisque `offsite-setup` y est refusé et qu'aucun `config/offsite.env` n'existe.
 
-**Codes de sortie** : ceux de `ops.md`, plus `CHECK_FAILED = 13`, pour un parcours en échec ou une commande des parcours absente de l'image.
+**Codes de sortie** : ceux de `ops.md`, plus `CHECK_FAILED = 14` (13 est le passage des entretiens du lot F14), pour un parcours en échec ou une commande des parcours absente de l'image.
 
 **Échecs** :
 
@@ -79,7 +79,7 @@ Les fichiers joints fictifs restent : ce sont des données fictives sans ligne e
 - `runtime` : `fildeau_runtime` doit avoir au moins une connexion après le remplacement progressif, et `fildeau_app` aucune connexion venant de l'application.
 - `protected` : `SET ROLE fildeau_runtime; UPDATE core_auditentry SET at = at WHERE false;` doit être refusé (droit). Les deux déclencheurs doivent être présents et actifs (`pg_trigger`).
 - Retour : le même contrôle, inversé.
-- Échec après la réécriture de `config/.env` : l'ancien fichier est remis (remplacement atomique), puis l'application remise par un remplacement progressif si ses identifiants avaient changé (entre `single` et `runtime`), sinon le SQL du mode précédent rejoué (entre `runtime` et `protected`) ; le rôle posé par `single` → `runtime` reste, sans connexion, comme après `runtime` → `single`. Puis `RESULT db-mode failed step=<étape>` : étapes `backup`, `roles`, `settings`, `switch` (entre `single` et `runtime`) et `controls`, contrôles repris pendant 30 s, code 13 s'ils restent en écart, sortie de psql jamais recopiée (T037, proposé (agent), à valider au premier usage).
+- Échec après la réécriture de `config/.env` : l'ancien fichier est remis (remplacement atomique), puis l'application remise par un remplacement progressif si ses identifiants avaient changé (entre `single` et `runtime`), sinon le SQL du mode précédent rejoué (entre `runtime` et `protected`) ; le rôle posé par `single` → `runtime` reste, sans connexion, comme après `runtime` → `single`. Puis `RESULT db-mode failed step=<étape>` : étapes `backup`, `roles`, `settings`, `switch` (entre `single` et `runtime`) et `controls`, contrôles repris pendant 30 s, code 14 s'ils restent en écart, sortie de psql jamais recopiée (T037, proposé (agent), à valider au premier usage).
 
 ## Porte SSH `deploy-entry`
 
@@ -137,7 +137,7 @@ python manage.py essential_journeys --base-url <url> [--host <hôte>]
 - **Sortie standard** : une ligne par étape réussie, au format `ok <rôle>:<étape>` ; au premier échec, une dernière ligne `failed <rôle>:<étape> status=<code>`, le code de la réponse HTTP ou un motif court : `refuse` (formulaire réaffiché : mot de passe, code ou demande refusés), `absent` (page, formulaire, jeton, lien ou demande attendus absents, aucun code demandé compris), `injoignable` (aucune réponse), `redirections` (trop de redirections, ou hors du site) (T021, proposé (agent), à valider au premier usage). Jamais de ligne `RESULT` : `fildeau` l'écrit (revue, R6).
 - **Connexion** : un seul envoi par mot de passe et par code ; le premier code est saisi au début d'une nouvelle période de 30 s ; arrêt au premier refus, jamais de nouvel essai (revue, R8).
 - **Liens** : les `<a href>` de même origine de tous les `<nav>` de l'accueil (menu, barre du haut, onglets du téléphone et ceux de la page : un menu renommé n'échappe pas au contrôle), chacun une seule fois, sans `tel:`, `mailto:`, ancre ni chemin de déconnexion, au moins un (sinon `absent`) ; feuilles de style et scripts des pages visitées, chacun une seule fois par rôle ; déconnexion par le formulaire (POST).
-- **Code** : 0 si tout passe, 13 au premier échec.
+- **Code** : 0 si tout passe, 14 au premier échec (comme `fildeau check`).
 
 Rien d'autre n'est imprimé : ni contenu de page, ni identifiant, ni adresse, ni chemin ; seulement le rôle, l'étape et le code.
 

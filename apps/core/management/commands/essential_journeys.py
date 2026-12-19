@@ -4,14 +4,14 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.core import journeys
 
-CHECK_FAILED = 13  # code de fildeau check (contracts/ops-preprod.md)
+CHECK_FAILED = 14  # code de fildeau check (contracts/ops-preprod.md)
 
 
 class Command(BaseCommand):
     help = (
         "Préproduction (spec 013) : parcours essentiels de chaque rôle par HTTP réel, avec les "
         "comptes fictifs. Une ligne « ok <rôle>:<étape> » par étape réussie, puis « failed "
-        "<rôle>:<étape> status=<code> » au premier échec (code 13). Refusé (code 2), sans "
+        "<rôle>:<étape> status=<code> » au premier échec (code 14). Refusé (code 2), sans "
         "aucune requête, sur un environnement aux données réelles, avec un compte non fictif ou "
         "sans les variables FILDEAU_DEMO_*."
     )

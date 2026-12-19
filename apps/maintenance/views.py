@@ -1,0 +1,311 @@
+"""Écrans des entretiens périodiques (spécification 014, contracts/routes.md).
+
+Réservés au bureau, Direction et Bureau (D-257) : un technicien reçoit 403, un visiteur est
+renvoyé à la connexion. Chaque geste passe par ``services``, sous le verrou de l'entretien et
+avec sa version : une page périmée est refusée sans rien écraser.
+"""
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db.models import Count
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from apps.core.policies import access_policy
+from apps.directory import pickers, search
+from apps.directory.models import Location
+
+from . import display, forms, schedule, services
+from .models import MaintenanceRule, Occurrence, State
+
+office = access_policy("office")
+
+# Filtre de la liste (FR-014) : actifs par défaut ; un filtre inconnu montre les actifs.
+FILTERS = {
+    "actifs": (State.ACTIVE, "Actifs"),
+    "suspendus": (State.SUSPENDED, "Suspendus"),
+    "arretes": (State.STOPPED, "Arrêtés"),
+}
+DEFAULT_FILTER = "actifs"
+# Recherche du lieu sur la page de saisie : quelques immeubles, leurs lieux connus (T014).
+PLACES_SHOWN = 8
+# Fiche : les demandes créées les plus récentes (un entretien hebdomadaire en crée 52 par an).
+REQUESTS_SHOWN = 50
+
+
+def _rules():
+    return MaintenanceRule.objects.select_related("location__building", "requester")
+
+
+@office
+@require_GET
+def rule_list(request):
+    key = request.GET.get("etat", DEFAULT_FILTER)
+    if key not in FILTERS:
+        key = DEFAULT_FILTER
+    state = FILTERS[key][0]
+    counts = dict(
+        MaintenanceRule.objects.values("state").annotate(n=Count("pk")).values_list("state", "n")
+    )
+    filters = [
+        (name, label, counts.get(value, 0), name == key) for name, (value, label) in FILTERS.items()
+    ]
+    rows = display.rows(_rules().filter(state=state), today=timezone.localdate())
+    return render(
+        request,
+        "maintenance/list.html",
+        {"rows": rows, "filters": filters, "state": key},
+    )
+
+
+def _place(request):
+    """Lieu choisi par ``?lieu=`` (fiche du lieu, recherche de la page) ; inconnu : aucun."""
+    pk = pickers.parse_id(request.GET.get("lieu"))
+    if pk is None:
+        return None
+    return Location.objects.select_related("building__managing_agency").filter(pk=pk).first()
+
+
+def _places(request) -> tuple[str, list]:
+    """Immeubles qui répondent à l'adresse tapée, avec leurs lieux connus (jamais créés ici)."""
+    typed = request.GET.get("adresse", "").strip()[:100]
+    found = []
+    for building in search.buildings(typed)[:PLACES_SHOWN]:
+        locations = list(search.locations(building)[: pickers.OPTIONS_SHOWN])
+        found.append((building, locations))
+    return typed, found
+
+
+def _page(request, form, *, rule=None, location=None):
+    """Formulaire de saisie ou de modification. Sans lieu choisi : d'abord le choix du lieu,
+    seul (recherche de l'adresse, lieux connus de l'immeuble) ; jamais un lieu créé ici."""
+    context = {"form": form, "rule": rule, "location": location}
+    if location is None:
+        typed, places = _places(request)
+        context |= {"typed": typed, "places": places}
+    else:
+        values = forms.preview_values(form.data if form.is_bound else _initial(form))
+        context |= {
+            "requester": form.requester_picker(),
+            "preview": _preview_context(values, rule),
+            "preview_fields": forms.PREVIEW_FIELDS,
+        }
+    return render(request, "maintenance/form.html", context)
+
+
+def _initial(form) -> dict:
+    return {
+        name: form.initial.get(name, form.fields[name].initial) for name in forms.PREVIEW_FIELDS
+    }
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def create(request):
+    today = timezone.localdate()
+    if request.method == "POST":
+        form = forms.RuleForm(request.POST, today=today)
+        if form.is_valid():
+            data = form.cleaned_data
+            rule = services.create_rule(
+                actor=request.user,
+                location=data["location"],
+                requester=form.requester(actor=request.user),
+                subject=data["subject"],
+                description=data["description"],
+                every=data["every"],
+                unit=data["unit"],
+                next_due=data["next_due"],
+                ends_on=data["ends_on"],
+                lead_days=data["lead_days"],
+                usual_workers=form.chosen_workers(),
+                today=today,
+            )
+            messages.success(request, "Entretien enregistré.")
+            return redirect("maintenance:detail", pk=rule.pk)
+        location = form.cleaned_data.get("location")
+        return _page(request, form, location=location)
+    location = _place(request)
+    initial = {}
+    if location is not None:
+        initial["location"] = location.pk
+        # La régie de l'immeuble est proposée comme demandeur (T014) ; le bureau la change.
+        initial["requester_id"] = location.building.managing_agency_id
+    form = forms.RuleForm(initial=initial, today=today)
+    return _page(request, form, location=location)
+
+
+def _preview_context(values, rule=None) -> dict | None:
+    """Rythme en toutes lettres et trois prochaines échéances avec leur jour de création.
+
+    Sur la page de modification, rythme et prochaine échéance inchangés : la série reste
+    celle de l'entretien (départ d'origine, échéances servies), comme à l'enregistrement
+    (services.update_rule) ; sinon elle part de la prochaine échéance saisie."""
+    if values is None:
+        return None
+    rhythm = schedule.Rhythm(
+        values["every"], values["unit"], values["next_due"], values["lead_days"], values["ends_on"]
+    )
+    since, served = values["next_due"], set()
+    if rule is not None:
+        served = services.served_dates(rule)
+        current = schedule.next_due(schedule.Rhythm.of(rule), rule.counts_from, served)
+        same = (values["every"], values["unit"], values["next_due"]) == (
+            rule.every,
+            rule.unit,
+            current,
+        )
+        if same:
+            rhythm = schedule.Rhythm(
+                rule.every, rule.unit, rule.first_due, values["lead_days"], values["ends_on"]
+            )
+            since = rule.counts_from
+        else:
+            served = set()
+    return {
+        "rhythm": schedule.describe(values["every"], values["unit"]),
+        "steps": schedule.upcoming(rhythm, since, served),
+        # Jour de création déjà arrivé : la demande vient au passage suivant (spec, cas limites).
+        "today": timezone.localdate(),
+    }
+
+
+@office
+@require_GET
+def preview(request):
+    """Fragment de l'aperçu : lit les cinq champs du rythme, et le numéro de l'entretien sur la
+    page de modification ; rien d'autre (revue technique R15)."""
+    rule = None
+    pk = pickers.parse_id(request.GET.get("entretien"))
+    if pk is not None:
+        rule = MaintenanceRule.objects.filter(pk=pk).first()
+    context = {"preview": _preview_context(forms.preview_values(request.GET), rule)}
+    return render(request, "maintenance/_preview.html", context)
+
+
+@office
+@require_GET
+def detail(request, pk):
+    rule = get_object_or_404(_rules(), pk=pk)
+    today = timezone.localdate()
+    served = services.served_dates(rule)
+    row = display.rows([rule], today=today)[0]
+    steps = services.upcoming(rule, served) if rule.state == State.ACTIVE else []
+    occurrences = list(
+        Occurrence.objects.filter(rule=rule)
+        .select_related("intervention")
+        .order_by("-due_date", "-pk")[: REQUESTS_SHOWN + 1]
+    )
+    context = {
+        "rule": rule,
+        "row": row,
+        "steps": steps,
+        "today": today,
+        "occurrences": occurrences[:REQUESTS_SHOWN],
+        "more_occurrences": len(occurrences) > REQUESTS_SHOWN,
+        "workers": rule.usual_workers.order_by("last_name", "first_name", "username"),
+        "journal": display.journal(rule),
+    }
+    return render(request, "maintenance/detail.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def edit(request, pk):
+    rule = get_object_or_404(_rules(), pk=pk)
+    if rule.state == State.STOPPED:
+        messages.error(request, services.STOPPED)
+        return redirect("maintenance:detail", pk=rule.pk)
+    today = timezone.localdate()
+    initial = forms.RuleForm.initial_for(rule, next_due=services.next_due(rule))
+    if request.method == "POST":
+        form = forms.RuleForm(request.POST, rule=rule, initial=initial, today=today)
+        if form.is_valid():
+            data = form.cleaned_data
+            try:
+                changed = services.update_rule(
+                    rule.pk,
+                    actor=request.user,
+                    version=data["version"] or 0,
+                    location=data["location"],
+                    requester=form.requester(actor=request.user),
+                    subject=data["subject"],
+                    description=data["description"],
+                    every=data["every"],
+                    unit=data["unit"],
+                    next_due=data["next_due"],
+                    ends_on=data["ends_on"],
+                    lead_days=data["lead_days"],
+                    usual_workers=form.chosen_workers(),
+                    today=today,
+                )
+            except services.StoppedRuleError as error:
+                messages.error(request, error.message)
+                return redirect("maintenance:detail", pk=rule.pk)
+            except services.StaleRuleError as error:
+                rule = get_object_or_404(_rules(), pk=pk)
+                fresh = forms.RuleForm(
+                    initial=forms.RuleForm.initial_for(rule, next_due=services.next_due(rule)),
+                    rule=rule,
+                    today=today,
+                )
+                messages.error(request, error.message)
+                return _page(request, fresh, rule=rule, location=rule.location)
+            messages.success(
+                request, "Entretien modifié." if changed else "Aucun changement à enregistrer."
+            )
+            return redirect("maintenance:detail", pk=rule.pk)
+        location = form.cleaned_data.get("location")
+        return _page(request, form, rule=rule, location=location)
+    # « Changer de lieu » : la recherche du lieu ; un lieu choisi (``?lieu=``) remplace l'ancien.
+    if "lieu" in request.GET:
+        location = _place(request)
+    elif "changer" in request.GET or "adresse" in request.GET:
+        location = None
+    else:
+        location = rule.location
+    if location is not None:
+        initial["location"] = location.pk
+    form = forms.RuleForm(initial=initial, rule=rule, today=today)
+    return _page(request, form, rule=rule, location=location)
+
+
+def _state_change(request, pk, change, done: str):
+    rule = get_object_or_404(MaintenanceRule, pk=pk)
+    version = pickers.parse_id(request.POST.get("version")) or 0
+    try:
+        change(rule.pk, actor=request.user, version=version)
+    except ValidationError as error:
+        messages.error(request, error.message)
+    else:
+        messages.success(request, done)
+    return redirect("maintenance:detail", pk=rule.pk)
+
+
+@office
+@require_POST
+def suspend(request, pk):
+    return _state_change(request, pk, services.suspend, "Entretien suspendu : aucune demande.")
+
+
+@office
+@require_POST
+def resume(request, pk):
+    return _state_change(
+        request,
+        pk,
+        services.resume,
+        "Entretien repris : les échéances passées pendant la suspension ne sont pas rattrapées.",
+    )
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def stop(request, pk):
+    rule = get_object_or_404(_rules(), pk=pk)
+    if request.method == "POST":
+        return _state_change(request, pk, services.stop, "Entretien arrêté.")
+    if rule.state == State.STOPPED:
+        return redirect("maintenance:detail", pk=rule.pk)
+    return render(request, "maintenance/stop.html", {"rule": rule})

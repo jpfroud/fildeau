@@ -2,8 +2,8 @@
 """Commande d'exploitation du dev partagé de Fildeau.
 
 Sous-commandes : deploy, rollback, backup, restore-test, compose, offsite-setup,
-monitor-setup, watch, intake-setup, intake-fetch, intake-off, push-setup et
-notifications-tick (contrat :
+monitor-setup, watch, intake-setup, intake-fetch, intake-off, push-setup,
+notifications-tick et recurring-requests (contrat :
 specs/001-v1-intervention-complete/contracts/ops.md ; mode d'emploi :
 docs/operations/runbook.md). Tourne sous l'utilisateur deploy, bibliothèque standard
 seulement (Python 3.12+). Chaque sous-commande journalise (journalctl -t fildeau), sort avec
@@ -17,8 +17,9 @@ la copie app-next ; Caddy aiguille les requêtes selon les fichiers de state/swi
 
 Surveillance (FR-054, spec 006) : chaque minute, watch signale que l'application répond, ou
 l'alerte avec ses motifs (disque, certificat, erreurs du serveur, contrôle de sécurité
-quotidien de GitHub, passe de la minute des notifications, contrôle des retards des chantiers) ;
-watch --essai provoque ces motifs sans rien changer au serveur.
+quotidien de GitHub, passe de la minute des notifications, contrôle des retards des chantiers,
+passage quotidien des entretiens périodiques) ; watch --essai provoque ces motifs sans rien
+changer au serveur.
 
 Deux instances sur le même serveur (spec 013, contracts/ops-preprod.md) :
 
@@ -84,7 +85,7 @@ PREPROD_COMMANDS = frozenset(
 PRODUCTION_ONLY = frozenset(
     {
         "restore-test", "offsite-setup", "monitor-setup", "watch", "intake-setup",
-        "intake-fetch", "intake-off", "push-setup", "notifications-tick",
+        "intake-fetch", "intake-off", "push-setup", "notifications-tick", "recurring-requests",
     }
 )  # fmt: skip
 # Seulement en préproduction : refusées en production.
@@ -145,7 +146,7 @@ SCAN_RUNS = (
 SCAN_JOB = "build"
 SCAN_REFRESH = 3600
 SCAN_RETRY = 600
-TRIALS = ("disque", "certificat", "erreurs", "scan", "notifications", "chantiers")
+TRIALS = ("disque", "certificat", "erreurs", "scan", "notifications", "chantiers", "entretiens")
 TRIAL_HEADER = (
     "ESSAI (aucune panne) : alerte provoquée pour vérifier l'envoi ; "
     "elle se termine d'elle-même à la minute suivante.\n"
@@ -206,6 +207,15 @@ TICK_ALERT = 600
 # (notée à chaque code 0) : motif « chantiers » de la surveillance après 10 minutes.
 LATE_CHECK_FAILED = 3
 WORKSITES_STATE = "worksites-check"
+# Passage quotidien des entretiens périodiques (lot F14, D-255), à 7 h : seule sa ligne RESULT
+# est lue, des nombres seulement. « maintenance » y désigne déjà la page de maintenance : la
+# sous-commande s'appelle recurring-requests. Heure (secondes UTC) et nombre d'entretiens en
+# erreur de la dernière passe dans state/recurring-requests ; motif « entretiens » de la
+# surveillance quand elle compte une erreur ou a plus de 26 heures (research.md R7).
+RECURRING_LINE = re.compile(r"RESULT maintenance (created=\d+ deferred=\d+ errors=(\d+))")
+RECURRING_UNKNOWN = "Unknown command: 'create_maintenance_requests'"
+RECURRING_STATE = "recurring-requests"
+RECURRING_ALERT = 26 * 3600
 RESTIC_NO_REPOSITORY = 10  # code de sortie de restic : dépôt inexistant
 # Rôles de la base (D-246, R6 de la spec 013) : propriétaire des tables (migrations, comme
 # aujourd'hui), rôle d'exécution de l'application (modes runtime et protected) et journal
@@ -278,7 +288,8 @@ OFFSITE_FAILED = 9
 INCOMPATIBLE = 10
 INTAKE_FAILED = 11
 NOTIFICATIONS_FAILED = 12
-CHECK_FAILED = 13  # parcours essentiels de la préproduction en échec (spec 013)
+RECURRING_FAILED = 13
+CHECK_FAILED = 14  # contrôle en échec : parcours essentiels, mode de la base (spec 013)
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le premier hôte qu'elle admet
@@ -2027,6 +2038,37 @@ class Ops:
             "chantiers ne tourne plus ; les alertes d'urgence partent."
         )
 
+    def check_recurring(self, trial: bool) -> tuple[bool, str] | None:
+        """Passage quotidien des entretiens (lot F14, D-255) : alerte quand la dernière passe
+        notée compte un entretien en erreur, ou a plus de 26 heures (minuteur arrêté, passage
+        en panne sans ligne RESULT). Rien tant que le minuteur n'a jamais tourné."""
+        try:
+            text = (self.state_dir / RECURRING_STATE).read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return None if trial else (False, "")
+        except OSError:
+            return None
+        try:
+            stamp, counted = text.split()
+            last, errors = float(stamp), int(counted)
+        except ValueError:
+            return None
+        age = self.system.epoch() - last
+        measure = (
+            f"Dernière passe des entretiens il y a {plural(max(0, int(age // 3600)), 'heure')}"
+        )
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        if errors > 0:
+            return True, (
+                f"{measure}, avec {plural(errors, 'entretien')} en erreur : leurs demandes ne "
+                "sont pas créées (journal du serveur : journalctl -t fildeau)."
+            )
+        return age > RECURRING_ALERT, (
+            f"{measure} (alerte après {RECURRING_ALERT // 3600} heures) : les demandes des "
+            "entretiens périodiques ne sont plus créées."
+        )
+
     def alert_lines(self, domain: str, trials: Collection[str] = ()) -> list[str]:
         """Motifs constatés (phrases) ; les mesures impossibles sont journalisées une fois."""
         checks: dict[str, Callable[[bool], tuple[bool, str] | None]] = {
@@ -2036,6 +2078,7 @@ class Ops:
             "scan": self.check_scan,
             "notifications": self.check_notifications,
             "chantiers": self.check_worksites,
+            "entretiens": self.check_recurring,
         }
         lines: list[str] = []
         alerts: list[str] = []
@@ -2341,6 +2384,47 @@ class Ops:
         self.stamp_tick()
         return f"ok {outcome}"
 
+    # --- Entretiens périodiques (lot F14) -------------------------------------------------
+
+    def stamp_recurring(self, errors: int) -> None:
+        self.write_state_value(RECURRING_STATE, f"{self.system.epoch():.0f} {errors}")
+
+    def recurring_requests(self) -> str:
+        """Passage quotidien des entretiens (minuteur fildeau-recurring.timer, 7 h, D-255).
+
+        Comme la passe de la minute : remis pendant la page de maintenance, dont la comparaison
+        des empreintes ne supporte aucune écriture (le passage du lendemain crée les demandes
+        en attente) ; « absent » si la version en service n'a pas la commande (retour arrière
+        avant le lot F14). Les deux notent l'heure, sans erreur. La ligne RESULT est lue même
+        avec le code 1 (un entretien en erreur, les autres traités) : heure et nombre
+        d'entretiens en erreur sont notés pour le motif « entretiens », puis code 13. Sans
+        ligne RESULT (plantage) : rien de noté, code 13 ; le motif alerte au bout de 26 heures.
+        """
+        if self.switch_on(SWITCH_MAINTENANCE):
+            self.stamp_recurring(0)
+            return "skipped"
+        digest = self.require_current()
+        result = self.app_command(
+            digest, "create_maintenance_requests", what="passage des entretiens"
+        )
+        if result.returncode != OK and RECURRING_UNKNOWN in result.stderr:
+            self.stamp_recurring(0)
+            return "absent"
+        outcome, errors = "", 0
+        for line in reversed(result.stdout.splitlines()):
+            if match := RECURRING_LINE.fullmatch(line.strip()):
+                outcome, errors = match.group(1), int(match.group(2))
+                break
+        if not outcome or result.returncode not in (OK, 1):
+            # Ni la sortie ni les erreurs du conteneur au journal : le code seulement.
+            raise OpsError(
+                RECURRING_FAILED, f"passage des entretiens en échec : code={result.returncode}"
+            )
+        self.stamp_recurring(errors)
+        if errors or result.returncode != OK:
+            raise OpsError(RECURRING_FAILED, f"passage des entretiens avec erreurs : {outcome}")
+        return f"ok {outcome}"
+
     # --- Déploiement ---------------------------------------------------------------------
 
     def start_services(self, digest: str, code: int) -> None:
@@ -2508,7 +2592,7 @@ class Ops:
 
     def journeys_outcome(self, result: Result) -> int:
         """Lecture stricte (revue R6) : des lignes « ok <rôle>:<étape> », puis, au premier
-        échec, une dernière « failed <rôle>:<étape> status=<code> » avec le code 13. Toute autre
+        échec, une dernière « failed <rôle>:<étape> status=<code> » avec le code 14. Toute autre
         sortie, ou un code qui ne lui correspond pas : step=inconnue. Rien de la sortie n'est
         réimprimé ni journalisé (contenu de page possible)."""
         lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
@@ -2621,7 +2705,7 @@ class Ops:
 
     def check_db_state(self, digest: str, previous: str, target: str, work: Path) -> None:
         """Étape controls de db-mode, reprise jusqu'à DB_STATE_TIMEOUT (connexions d'une copie
-        arrêtée encore ouvertes un instant) ; échec : code 13, écarts nommés."""
+        arrêtée encore ouvertes un instant) ; échec : code 14, écarts nommés."""
         deadline = self.system.now() + DB_STATE_TIMEOUT
         while problems := db_mode_problems(previous, target, self.db_state(digest, work)):
             if self.system.now() >= deadline:
@@ -3105,6 +3189,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="une passe des notifications : alerte au bureau des urgences sans réponse "
         "(minuteur, chaque minute)",
     )
+    commands.add_parser(
+        "recurring-requests",
+        help="passage quotidien des entretiens périodiques : crée les demandes dues (minuteur, "
+        "chaque jour à 7 h, lot F14)",
+    )
     watch = commands.add_parser(
         "watch",
         help="signale chaque minute que l'application répond, ou l'alerte avec ses motifs "
@@ -3118,7 +3207,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=TRIALS,
         metavar="MOTIF",
         help="provoque une alerte d'essai avec ces motifs (disque, certificat, erreurs, scan, "
-        "notifications, chantiers), sans rien changer au serveur",
+        "notifications, chantiers, entretiens), sans rien changer au serveur",
     )
     return parser
 
@@ -3158,6 +3247,8 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         return f"RESULT push-setup {ops.push_setup()}"
     if command == "notifications-tick":
         return f"RESULT notifications-tick {ops.notifications_tick()}"
+    if command == "recurring-requests":
+        return f"RESULT recurring-requests {ops.recurring_requests()}"
     if command == "check":
         return f"RESULT check ok steps={ops.check()}"
     if command == "reset":

@@ -49,6 +49,9 @@ class Kind(models.TextChoices):
     ORDER_RECEIVED = "order_received", "Bon reçu"
     # Chantiers (lot F5, D-223) : une ligne par étape en retard, pour la Direction.
     WORKSITE_LATE = "worksite_late", "Chantier en retard"
+    # Entretiens périodiques (spec 014, D-254) : une ligne par passage de la tâche, pour le bureau.
+    MAINTENANCE_DUE = "maintenance_due", "Entretien à planifier"
+    MAINTENANCE_FAILED = "maintenance_failed", "Entretien non créé"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -60,6 +63,8 @@ TO_MY_LEAVE = "my_leave"
 TO_CHAT = "chat"  # conversation du groupe, pour un membre seulement
 TO_ORDERS = "orders"  # « Bons reçus », pour le bureau
 TO_WORKSITE = "worksite"  # fiche du chantier, si la personne le voit encore (lot F5)
+TO_TO_PLAN = "to_plan"  # la demande d'entretien, sinon « À planifier », pour le bureau
+TO_MAINTENANCE = "maintenance"  # liste des entretiens, pour le bureau
 
 
 @dataclass(frozen=True)
@@ -129,6 +134,10 @@ KINDS = {
     Kind.WORKSITE_LATE: KindInfo(
         "Chantier n° {number} : {facts}", "Chantier en retard n° {number}", TO_WORKSITE
     ),
+    # Texte de la cloche calculé au passage (objet, ou nombre : apps/notifications/maintenance.py) ;
+    # vers l'appareil, le libellé seulement : ni objet, ni lieu (FR-007, FR-018).
+    Kind.MAINTENANCE_DUE: KindInfo("{facts}", "Entretien à planifier", TO_TO_PLAN),
+    Kind.MAINTENANCE_FAILED: KindInfo("{facts}", "Entretien non créé", TO_MAINTENANCE),
 }
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais

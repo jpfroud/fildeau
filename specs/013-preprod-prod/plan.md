@@ -355,7 +355,7 @@ CODE PATHS
   │   └── [★★★ TESTED]  étapes d'aujourd'hui (production) — tests/ops/test_deploy.py
   ├── check : ligne RESULT d'après la dernière ligne des parcours (R6)
   │   ├── [GAP]         ok → RESULT check ok steps=<n>
-  │   ├── [GAP]         failed <rôle>:<étape> status=<code> → RESULT check failed …, code 13
+  │   ├── [GAP]         failed <rôle>:<étape> status=<code> → RESULT check failed …, code 14
   │   └── [GAP]         sortie inattendue ou contenu de page → step=inconnue, rien d'autre imprimé
   ├── reset
   │   ├── [GAP]         garde-fous (option, marque, projet, version en service)

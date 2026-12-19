@@ -50,6 +50,7 @@ PUSH_PUBLIC = "B" + "q" * 86
 PUSH_PRIVATE = "p" * 43
 PUSH_OUTPUT = f"FILDEAU_PUSH_PUBLIC_KEY={PUSH_PUBLIC}\nFILDEAU_PUSH_PRIVATE_KEY={PUSH_PRIVATE}\n"
 TICK_OK = "RESULT notifications alerts=0 pushed=0 failed=0\n"
+RECURRING_OK = "RESULT maintenance created=0 deferred=0 errors=0\n"
 # Préproduction (spec 013, data-model.md « Réglages ») : valeurs de son config/.env, hors
 # racine (FILDEAU_ROOT, propre au dossier du test) et secrets ; les mêmes pour le faux
 # serveur et pour le contrat de deploy/compose.yaml.
@@ -231,6 +232,8 @@ class FakeServer:
         self.push_answers: list[tuple[int, str, str]] = []
         self.check_answers: list[tuple[int, str, str]] = []
         self.tick_answers: list[tuple[int, str, str]] = []
+        # Entretiens périodiques (lot F14) : réponses successives de create_maintenance_requests.
+        self.recurring_answers: list[tuple[int, str, str]] = []
         # Empreinte complète des fichiers (D19) : durée simulée de chaque calcul, en secondes.
         self.fingerprint_delay = 0.0
         self.media_added_during_backup = False
@@ -380,6 +383,8 @@ class FakeServer:
                     return "push-check"
                 if "notifications_tick" in words:
                     return "notifications"
+                if "create_maintenance_requests" in words:
+                    return "recurring"
                 return "fingerprint" if "data_fingerprint" in words else "migrate"
             if "pg_dump" in words:
                 return "dump"
@@ -480,6 +485,11 @@ class FakeServer:
         if self.tick_answers:
             return fildeau.Result(*self.tick_answers.pop(0))
         return self.ok(TICK_OK)
+
+    def do_recurring(self, args, **_):
+        if self.recurring_answers:
+            return fildeau.Result(*self.recurring_answers.pop(0))
+        return self.ok(RECURRING_OK)
 
     def do_fingerprint(self, args, **_):
         self.clock += self.fingerprint_delay

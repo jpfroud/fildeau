@@ -177,13 +177,13 @@ def test_first_code_is_typed_at_the_start_of_a_new_period(live_server, seeded, c
     assert codes[0] == pyotp.HOTP(TOTP_DIRECTION).at(step)
 
 
-# --- Échecs : arrêt à la première étape en échec, code 13 ------------------------------------
+# --- Échecs : arrêt à la première étape en échec, code 14 ------------------------------------
 
 
 def test_refused_code_stops_without_a_second_try(live_server, seeded, clock, sent, monkeypatch):
     monkeypatch.setenv("FILDEAU_DEMO_TOTP_DIRECTION", "WRONGDEMO" + "C" * 23)
     lines, code, _message = essential_journeys(live_server.url)
-    assert (lines, code) == (["ok direction:connexion", "failed direction:code status=refuse"], 13)
+    assert (lines, code) == (["ok direction:connexion", "failed direction:code status=refuse"], 14)
     assert posts(sent) == [reverse("accounts:login"), reverse("accounts:login_code")]
     assert sent[-1][:2] == ("POST", reverse("accounts:login_code"))
 
@@ -191,7 +191,7 @@ def test_refused_code_stops_without_a_second_try(live_server, seeded, clock, sen
 def test_wrong_password_is_sent_once(live_server, seeded, clock, sent, monkeypatch):
     monkeypatch.setenv("FILDEAU_DEMO_PASSWORD", "Autre-Fictif-2026!")
     lines, code, _message = essential_journeys(live_server.url)
-    assert (lines, code) == (["failed direction:connexion status=refuse"], 13)
+    assert (lines, code) == (["failed direction:connexion status=refuse"], 14)
     assert posts(sent) == [reverse("accounts:login")]
 
 
@@ -203,7 +203,7 @@ def test_menu_link_in_error_gives_its_status(live_server, seeded, clock, monkeyp
 
     monkeypatch.setattr(views, "_soon_page", broken)
     lines, code, _message = essential_journeys(live_server.url)
-    assert code == 13
+    assert code == 14
     assert lines == [*ALL_STEPS[:3], "failed direction:menu status=500"]
 
 
@@ -214,12 +214,12 @@ def test_office_account_without_second_factor_fails_at_code(live_server, demo_en
     call_command("seed_demo", stdout=io.StringIO())
     TwoFactor.objects.all().delete()
     lines, code, _message = essential_journeys(live_server.url)
-    assert (lines, code) == (["ok direction:connexion", "failed direction:code status=absent"], 13)
+    assert (lines, code) == (["ok direction:connexion", "failed direction:code status=absent"], 14)
 
 
 def test_unreachable_site_is_reported_without_its_address(seeded, clock):
     lines, code, message = essential_journeys(NOWHERE)
-    assert (lines, code) == (["failed direction:connexion status=injoignable"], 13)
+    assert (lines, code) == (["failed direction:connexion status=injoignable"], 14)
     assert "127.0.0.1" not in message
 
 

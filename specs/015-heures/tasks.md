@@ -232,11 +232,11 @@
 **Goal**: le mois d'une personne en Excel et en CSV.
 **Independent Test**: spec §US8 (vraies dates, heures additionnables, total du mois).
 
-- [ ] T039 [US8] Tests d'abord (`tests/timesheets/test_export.py`) :
+- [x] T039 [US8] Tests d'abord (`tests/timesheets/test_export.py`) :
   - `tests/timesheets/test_export.py`, relu avec openpyxl : vraies dates `DD.MM.YYYY` ; heures en valeurs exactes au format `0.00` ; une ligne par jour ; total calculé sur les minutes ; jours validés tirés du relevé ; colonne « Personne » ; formules neutralisées dans les noms et les libellés ; colonnes « Heures supplémentaires notées » et « En plus » ; semaine à cheval sur deux mois (seuls les jours du mois) ; CSV en point-virgule et point décimal ; noms `heures-AAAA-MM.xlsx` et `.csv` ; aucun cache ; journal `export.hours` ; 403 au technicien ;
   - `tests/timesheets/test_export.py` : `?mois=` invalide ou hors bornes (`9999-12`, `2026-13`) donne le mois en cours, sans erreur (`agenda.month_from`, revue technique constat 2.1) ;
   - `tests/exports/test_spreadsheet.py` : les exports existants restent identiques.
-- [ ] T040 [US8] Export (`apps/timesheets/export.py`) :
+- [x] T040 [US8] Export (`apps/timesheets/export.py`) :
   - `apps/exports/spreadsheet.py` généralisé : titres de la feuille et du document, largeurs, cellules `Decimal` au format `0.00` ; lu par `timesheets` par sa seule porte (`EXPORT_DOORS`, revue technique R2) ;
   - lignes dans `apps/timesheets/export.py`, colonnes de FR-033 (dont « Heures supplémentaires notées » et « En plus ») ;
   - vues `apps/timesheets/views_export.py` : `timesheets:month_xlsx` et `month_csv`, avec `?mois=` lu par `agenda.month_from` (constat 2.1) ;

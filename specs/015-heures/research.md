@@ -301,7 +301,7 @@ Dernière ligne : « Total du mois », calculé sur les minutes, puis converti. 
 
 **Tableur.** `apps/exports/spreadsheet.py` est généralisé ; `timesheets` le lit par sa seule porte (R1) :
 
-- `xlsx_bytes(columns, rows, *, sheet, title, widths)` ;
+- `xlsx_bytes(columns, rows, *, sheet_title, title, widths)` ;
 - les cellules acceptent `Decimal` (format `0.00`) en plus de `str` et `date` ;
 - les valeurs par défaut gardent les exports existants à l'identique.
 

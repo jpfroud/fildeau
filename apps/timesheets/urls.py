@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import views, views_mine
+from . import views, views_export, views_mine
 
 app_name = "timesheets"
 
@@ -12,6 +12,8 @@ urlpatterns = [
     path("heures/<int:pk>/", views.person, name="person"),
     path("heures/<int:pk>/valider/", views.validate, name="validate"),
     path("heures/<int:pk>/rouvrir/", views.reopen, name="reopen"),
+    path("heures/<int:pk>/mois.xlsx", views_export.month_xlsx, name="month_xlsx"),
+    path("heures/<int:pk>/mois.csv", views_export.month_csv, name="month_csv"),
     path("heures/<int:pk>/supplementaires/", views.overtime_add, name="overtime_add"),
     path(
         "heures/supplementaires/<int:pk>/retirer/",

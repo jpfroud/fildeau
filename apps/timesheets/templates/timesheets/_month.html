@@ -1,4 +1,4 @@
-{# Carte « Heures – <mois> » (s1-14, FR-036) : heures effectuées et heures en plus du mois (FR-006) ; sur la fiche du bureau, les flèches changent de mois (?mois=). #}
+{# Carte « Heures – <mois> » (s1-14, FR-036) : heures effectuées et heures en plus du mois (FR-006) ; sur la fiche du bureau, les flèches changent de mois (?mois=) et le mois s'exporte (US8). #}
 <section class="card ts-month" aria-labelledby="ts-month-title">
   {% if month_url %}
     <div class="ts-month-head">
@@ -13,4 +13,11 @@
     <div><dt>Heures effectuées</dt><dd>{{ month.worked }}</dd></div>
     <div><dt>Heures supplémentaires</dt><dd class="ts-plus">{{ month.extra }}</dd></div>
   </dl>
+  {% if export_pk %}
+    {# Export du mois (US8, FR-033) : une ligne par jour, vraies dates, heures décimales ; le serveur demande le téléchargement. #}
+    <div class="actions ts-month-export">
+      <a class="button secondary" href="{% url 'timesheets:month_xlsx' export_pk %}?mois={{ month.first|date:'Y-m' }}">Exporter en tableur (.xlsx)</a>
+      <a class="button secondary" href="{% url 'timesheets:month_csv' export_pk %}?mois={{ month.first|date:'Y-m' }}">Exporter en CSV</a>
+    </div>
+  {% endif %}
 </section>

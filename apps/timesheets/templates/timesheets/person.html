@@ -40,6 +40,6 @@
       <p class="hint">Pas encore validée.</p>
     {% endif %}
   </section>
-  {% include "timesheets/_month.html" with month=week.month month_url=week_url monday=week.monday %}
+  {% include "timesheets/_month.html" with month=week.month month_url=week_url monday=week.monday export_pk=person.pk %}
   {% include "timesheets/_schedule.html" with schedule=week.schedule %}
 {% endblock %}

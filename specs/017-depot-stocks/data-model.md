@@ -22,11 +22,11 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 | `quantity` | décimal signé | stock actuel ; seulement changé avec un mouvement, sous le verrou de la ligne ; contrainte de bornes |
 | `threshold` | décimal ≥ 0, à vide permis | seuil d'alerte ; vide : alerte seulement au passage en négatif |
 | `location` | texte, 100 au plus, vide permis | emplacement dans le dépôt |
-| `version` | entier ≥ 1 | +1 à chaque mouvement et chaque modification (écrans périmés, R2) |
+| `version` | entier ≥ 1 | +1 à chaque modification, archivage ou réactivation, jamais à un mouvement (écran de modification périmé, R2, revue R3) ; l'inventaire garde le dernier mouvement vu et l'unité, la prise et l'entrée l'unité vue |
 | `archived_at`, `archived_by` | moment, compte, à vide permis | les deux remplis ou les deux vides (contrainte) |
 | `created_at`, `created_by` | moment, compte (`PROTECT`) | |
 
-- États montrés : « Stock négatif » si `quantity < 0` ; sinon « À racheter » si `threshold` est rempli et `quantity <= threshold` ; rien sinon. Un article archivé n'est plus proposé aux prises (recherche du terrain) et ne peut pas être pris (contrôle du service sous le verrou) ; il reste ouvert au bureau (fiche, entrée, inventaire, réactivation).
+- États montrés : « Stock négatif » si `quantity < 0` ; sinon « À racheter » si `threshold` est rempli et `quantity <= threshold` ; rien sinon. Un article archivé n'est plus proposé aux prises (recherche du terrain) et ne peut pas être pris (contrôle du service sous le verrou) ; il reste ouvert au bureau (fiche, entrée, inventaire, réactivation), sans alerte « À racheter » (revue R7).
 - Index : (`archived_at`, `family`, `name`) pour la liste ; aucun autre.
 - Jamais de suppression (clé `PROTECT` des mouvements).
 
@@ -57,7 +57,7 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 
 | Champ | Type | Règles |
 |---|---|---|
-| `id` | entier, toujours 1 | une seule ligne (contrainte), créée à la première lecture |
+| `id` | entier, toujours 1 | une seule ligne (contrainte), créée à la première lecture par `StockSettings.load()` (`get_or_create(pk=1)`, patron de `NotificationSettings.load`) |
 | `notify_each_take` | booléen | vrai par défaut (D-293) |
 | `updated_at`, `updated_by` | moment, compte, à vide permis | |
 
@@ -66,6 +66,7 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 - Deux types : `stock_taken` (« Prise au dépôt », cible « Mouvements ») et `stock_low` (« Stock à racheter », cible la fiche de l'article).
 - Colonne `stock_article` : clé vers `stock.Article`, à vide permis, `SET_NULL`, sans nom inverse.
 - Index unique partiel : (`recipient`) quand `kind = stock_taken` et `read_at` vide (une ligne de prises non lue par personne, D-293).
+- Étiquette de l'appareil : `fildeau-<id>-<nombre>` pour `stock_taken`, comme pour les messages d'un groupe (types regroupés `GROUPED`) : chaque prise alerte (revue R5).
 - Textes de la cloche (enregistrés à la création, ni prix ni adresse) : « Prise au dépôt : 2 pce Joint 40 mm (Lou F.) », « 3 prises au dépôt » ; « À racheter : Joint 40 mm, 4 pce », « Stock négatif : Joint 40 mm, −2 pce ». Appareil : « Prise au dépôt », « Stock à racheter ».
 
 ## Journal (`core.AuditEntry`, aucune table de plus)
@@ -78,4 +79,4 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 ## Transitions
 
 - Article : actif ⇄ archivé (archiver, réactiver) ; jamais supprimé.
-- Prise : enregistrée → annulée (par son auteur le jour même, ou par le retrait de sa ligne par son auteur) ; une seule fois.
+- Prise : enregistrée → annulée (par son auteur le jour même, ou par le retrait de sa ligne par son auteur sur l'écran « Matériel », règles de la V1, sans limite de jour) ; une seule fois.

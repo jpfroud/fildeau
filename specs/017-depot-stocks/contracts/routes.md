@@ -10,8 +10,8 @@ Toutes les routes sont sous `/depot/` (`apps/stock/urls.py`, espace de noms `sto
 | `stock:article_new` | `/depot/articles/nouveau/` | GET, POST | office | Nouvel article : famille, nom, unité, stock de départ, seuil, emplacement ; `famille` préchoisie par GET |
 | `stock:article` | `/depot/articles/<int:pk>/` | GET | office | Fiche et mouvements de l'article ; `page` |
 | `stock:article_edit` | `/depot/articles/<int:pk>/modifier/` | GET, POST | office | Famille, nom, unité, seuil, emplacement, `version` cachée (refus si périmée) |
-| `stock:entry` | `/depot/articles/<int:pk>/entree/` | GET, POST | office | Quantité (> 0), note |
-| `stock:count` | `/depot/articles/<int:pk>/inventaire/` | GET, POST | office | Quantité comptée (≥ 0), note, `version` cachée (refus si le stock a changé) |
+| `stock:entry` | `/depot/articles/<int:pk>/entree/` | GET, POST | office | Quantité (> 0), note, `unit` cachée (refus si l'unité a changé) |
+| `stock:count` | `/depot/articles/<int:pk>/inventaire/` | GET, POST | office | Quantité comptée (≥ 0), note, `last_movement` et `unit` cachés (refus si un mouvement est passé ou si l'unité a changé) |
 | `stock:archive` | `/depot/articles/<int:pk>/archiver/` | POST | office | Archive (sans effet s'il l'est déjà) |
 | `stock:reactivate` | `/depot/articles/<int:pk>/reactiver/` | POST | office | Réactive (sans effet s'il est actif) |
 | `stock:families` | `/depot/familles/` | GET, POST | office | Liste des familles avec leur nombre d'articles ; POST : nouvelle famille |
@@ -19,8 +19,8 @@ Toutes les routes sont sous `/depot/` (`apps/stock/urls.py`, espace de noms `sto
 | `stock:family_remove` | `/depot/familles/<int:pk>/retirer/` | POST | office | Retrait d'une famille vide ; sinon message et rien ne change |
 | `stock:movements` | `/depot/mouvements/` | GET | office | Tous les mouvements ; `type` (`prises`, `annulations`, `entrees`, `inventaires`, `depart`), `chantier` (numéro), `page` |
 | `stock:settings` | `/depot/reglages/` | GET, POST | direction | Paramètres › Dépôt : « Prévenir la Direction à chaque prise » |
-| `stock:take` | `/depot/pris/` | GET, POST | field | « J'ai pris au dépôt » ; GET : `q`, `famille`, `intervention` (numéro), `chantier` (numéro) ; requête HTMX (`HX-Request`) avec `q` ou `famille` : fragment des résultats seulement ; POST : `token`, `article`, `quantity`, `pour` (`intervention`, `chantier`, `rien`), `intervention`, `chantier` |
-| `stock:take_cancel` | `/depot/pris/<int:pk>/annuler/` | POST | field | Annule une prise de la personne, du jour ; refus (message) sinon ; 404 pour une prise d'une autre personne |
+| `stock:take` | `/depot/pris/` | GET, POST | field | « J'ai pris au dépôt » ; GET : `q`, `famille`, `intervention` (numéro), `chantier` (numéro) ; requête HTMX (`HX-Request`) avec `q` ou `famille` : fragment des résultats seulement ; POST : `token`, `article`, `unit` (unité vue), `quantity`, `pour` (`intervention`, `chantier`, `rien`), `intervention`, `chantier` ; un renvoi, même simultané, donne la réponse normale ou « Ce formulaire a déjà servi », jamais une erreur |
+| `stock:take_cancel` | `/depot/pris/<int:pk>/annuler/` | POST | field | Annule une prise de la personne, du jour ; refus par un message sinon (déjà annulée, plus du jour, intervention plus affectée ou fermée, ligne d'un passage signé : messages de la V1) ; 404 seulement pour une prise d'une autre personne |
 
 Règles communes :
 
@@ -31,7 +31,7 @@ Règles communes :
 
 ## Rubriques, menu et tuile
 
-- `core/sections.py` : `PREFIXES` gagne `("stock:", "depot")` ; `EXACT` : `stock:settings` → `settings` ; `TABS["settings"]` gagne `Tab("stock:settings", "Dépôt")` après « Notifications » ; `QUICK` gagne, après « Employés », `Quick("stock:index", "Dépôt", "i-box", "office")` et `Quick("stock:take", "Dépôt", "i-box", "field")` ; `quick_links` garde une seule tuile par nom (la première).
+- `core/sections.py` : `PREFIXES` gagne `("stock:", "depot")` ; `EXACT` : `stock:settings` → `settings` ; `TABS["settings"]` gagne `Tab("stock:settings", "Dépôt")` après « Notifications » ; `QUICK` gagne, après « Employés », `Quick("stock:index", "Dépôt", "i-box", "office")` et `Quick("stock:take", "Dépôt", "i-box", "field", unless="office")` ; `Quick` gagne le champ facultatif `unless` (politique qui cache la tuile), lu par `quick_links` : une personne du bureau qui va sur le terrain n'a que la tuile du bureau (revue R4).
 - `core/templates/base.html` : au bureau, `stock:index` après « Employés » ; au terrain, `stock:take` après « Chantiers » pour qui va sur le terrain ; `aria-current` quand la rubrique est `depot`.
 - `tests/test_boundaries.py` : `STOCK_LINKS = {"core/sections.py": ["stock:index", "stock:settings", "stock:take"], "core/templates/base.html": ["stock:index", "stock:take"]}`.
 
@@ -49,13 +49,14 @@ Règles communes :
 
 ### `apps/stock/notify.py`
 
-- `Taken(actor_id: int, text: str)` : texte composé « 2 pce Joint 40 mm (Lou F.) » ; `Low(article_id: int, text: str)` : « À racheter : Joint 40 mm, 4 pce » ou « Stock négatif : Joint 40 mm, −2 pce ».
+- `Taken(actor_id: int, text: str)` : texte composé « 2 pce Joint 40 mm (Lou F.) » ; `Low(article_id: int, text: str)` : « À racheter : Joint 40 mm, 4 pce » ou « Stock négatif : Joint 40 mm, −2 pce » ; jamais émis pour un article archivé (revue R7).
 - `register(event, listener)` (`event` : `taken`, `low`) ; `taken(event)`, `low(event)` : appelés après la validation (`transaction.on_commit`) ; une erreur d'un auditeur est journalisée (son type seulement) et n'est jamais propagée.
 
 ## Notifications (`apps/notifications`)
 
 - `Kind.STOCK_TAKEN = "stock_taken"` : `KindInfo("{facts}", "Prise au dépôt", TO_STOCK_MOVEMENTS)` ; `Kind.STOCK_LOW = "stock_low"` : `KindInfo("{facts}", "Stock à racheter", TO_STOCK_ARTICLE)`.
-- `services.notify(…, stock_article=None)` ; `services.notify_stock_taken(event)` : comptes Direction actifs sauf l'auteur, une ligne non lue par personne (reprise : nombre + 1, « 3 prises au dépôt », heure remise), verrou consultatif de transaction `(LOCK_NAMESPACE, 2)`, envoi à l'appareil après la validation.
+- `GROUPED = {Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN}` (models) : `push.payload_for` ajoute le nombre à l'étiquette de ces types (`fildeau-<id>-<nombre>`), chaque élément alerte (revue R5).
+- `services.notify(…, stock_article=None)` ; `services.notify_stock_taken(event)` : comptes Direction actifs sauf l'auteur, une ligne non lue par personne (reprise : nombre + 1, « 3 prises au dépôt », heure remise), transaction propre (appelée après la validation), verrou consultatif `(LOCK_NAMESPACE, LOCK_STOCK_TAKEN)` (« STOC »), assistant `_regroup` commun avec `notify_chat_message`, texte tronqué à `MAX_TEXT`, envoi à l'appareil à la validation de cette transaction.
 - `apps/notifications/stock.py` : `on_taken(event)` → `notify_stock_taken` ; `on_low(event)` → `notify(direction_accounts(), Kind.STOCK_LOW, actor=None, stock_article_id=…, facts=event.text)` ; `register()` appelé par `NotificationsConfig.ready()`.
 - `link()` : `TO_STOCK_MOVEMENTS` → `stock:movements` pour un compte du bureau ; `TO_STOCK_ARTICLE` → `stock:article` pour un compte du bureau quand l'article existe ; sinon pas de lien.
 - `tests/test_boundaries.py` : `STOCK_DOORS = ("apps.stock.notify",)` ; les notifications ne lisent rien d'autre de `stock`.

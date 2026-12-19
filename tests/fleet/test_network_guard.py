@@ -46,9 +46,13 @@ class _Response:
         self.status, self._body, self._headers = status, body, headers
         self.asked = None
 
-    def read(self, amount):
-        self.asked = amount
-        return self._body[:amount]
+    def read1(self, amount):
+        """Un morceau, comme ``http.client`` : ce qui reste, ``amount`` octets au plus ; le
+        premier nombre demandé est gardé (la borne du corps)."""
+        if self.asked is None:
+            self.asked = amount
+        part, self._body = self._body[:amount], self._body[amount:]
+        return part
 
     def getheader(self, name):
         return self._headers.get(name)

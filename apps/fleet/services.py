@@ -48,6 +48,12 @@ TRACKER_REUSED = (
     "Un véhicule du parc porte déjà ce traceur : modifiez l'identifiant du traceur de ce "
     "véhicule avant de le remettre au parc."
 )
+# Même refus pour le Bureau, qui ne voit pas le traceur (FR-013, revue de sécurité du lot F12) :
+# ni le mot ni une consigne qu'il ne peut pas suivre.
+TRACKER_CODE = "tracker_reused"
+TRACKER_REUSED_OFFICE = (
+    "Ce véhicule ne peut pas être remis au parc pour l'instant : demandez à la Direction."
+)
 
 
 def _text(value) -> str:
@@ -152,14 +158,14 @@ def restore(pk, *, actor) -> Vehicle:
     if fleet.filter(plate=vehicle.plate).exists():
         raise ValidationError(PLATE_REUSED.format(plate=vehicle.plate))
     if vehicle.tracker_id and fleet.filter(tracker_id=vehicle.tracker_id).exists():
-        raise ValidationError(TRACKER_REUSED)
+        raise ValidationError(TRACKER_REUSED, code=TRACKER_CODE)
     vehicle.retired_at = None
     try:
         _save(vehicle, update_fields=["retired_at", "updated_at"])
     except ValidationError as error:
-        reused = PLATE_REUSED.format(plate=vehicle.plate)
-        message = TRACKER_REUSED if "tracker_id" in error.message_dict else reused
-        raise ValidationError(message) from error
+        if "tracker_id" in error.message_dict:
+            raise ValidationError(TRACKER_REUSED, code=TRACKER_CODE) from error
+        raise ValidationError(PLATE_REUSED.format(plate=vehicle.plate)) from error
     record(
         "fleet.vehicle.restore",
         actor=actor,

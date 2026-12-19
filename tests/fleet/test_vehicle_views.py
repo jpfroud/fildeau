@@ -210,6 +210,21 @@ def test_restore_refused_when_the_plate_was_taken(login_client, bureau):
     assert "Un véhicule du parc porte déjà la plaque GE 1" in response.content.decode()
 
 
+def test_the_bureau_is_not_told_about_a_tracker_taken_again(login_client, bureau, direction):
+    """Revue de sécurité du lot F12 : le Bureau ne voit pas le traceur (FR-013) ; le refus de la
+    remise au parc lui demande de voir avec la Direction, sans parler du traceur."""
+    gone = _vehicle(tracker_id="traceur-1", retired_at=timezone.now())
+    _vehicle("Fourgon 2", "GE 2", tracker_id="traceur-1")
+    url = reverse("fleet:vehicle_restore", args=[gone.pk])
+    page = login_client(bureau).post(url, follow=True).content.decode()
+    gone.refresh_from_db()
+    assert gone.retired_at is not None
+    assert "demandez à la Direction" in page
+    assert "traceur" not in page.lower()
+    page = login_client(direction).post(url, follow=True).content.decode()
+    assert "porte déjà ce traceur" in page
+
+
 def test_an_unknown_vehicle_is_not_found(login_client, bureau):
     client = login_client(bureau)
     for name in ("fleet:vehicle", "fleet:vehicle_edit"):

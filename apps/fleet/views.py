@@ -268,7 +268,10 @@ def vehicle_restore(request, pk):
     try:
         services.restore(found.pk, actor=request.user)
     except ValidationError as error:
-        messages.error(request, error.messages[0])
+        text = error.messages[0]
+        if getattr(error, "code", None) == services.TRACKER_CODE and not _direction(request):
+            text = services.TRACKER_REUSED_OFFICE  # le Bureau ne voit pas le traceur (FR-013)
+        messages.error(request, text)
     else:
         messages.success(request, "Véhicule remis au parc.")
     return redirect("fleet:vehicle", pk=found.pk)

@@ -413,3 +413,55 @@ def test_two_openings_at_once_neither_wait_nor_clash(geocoder):
     assert [len(item.points) for item in found] == [1, 1]
     assert len(geocoder.requests) == 2
     assert GeocodedAddress.objects.filter(key=building.normalized_key).count() == 1
+
+
+class _Clock:
+    """Horloge d'essai : avance seulement quand une lecture la fait avancer."""
+
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+class _Answer:
+    """Réponse d'essai lue par ``read1`` : des morceaux donnés, chacun en ``seconds`` secondes."""
+
+    def __init__(self, clock, parts=None, *, seconds=0, endless=b""):
+        self.clock = clock
+        self.parts = list(parts or [])
+        self.seconds = seconds
+        self.endless = endless
+        self.reads = 0
+
+    def read1(self, size):
+        self.reads += 1
+        self.clock.now += self.seconds
+        part = self.parts.pop(0) if self.parts else self.endless
+        return part[:size]
+
+
+def test_a_trickling_answer_is_cut_at_the_deadline():
+    """Revue GStack du lot F12 : une réponse envoyée au compte-gouttes (un octet par seconde) ne
+    retient pas l'ouverture de la carte au-delà du délai de l'appel ; ``_ask`` la tient pour un
+    fournisseur injoignable (``TimeoutError`` est une ``OSError``), redemandée après 15 minutes."""
+    clock = _Clock()
+    answer = _Answer(clock, seconds=1, endless=b"x")
+    with pytest.raises(TimeoutError):
+        geocoding._read_body(answer, clock.now + geocoding.TIMEOUT, clock=clock)
+    assert answer.reads == geocoding.TIMEOUT + 1
+
+
+def test_an_answer_in_parts_is_read_whole_within_the_deadline():
+    clock = _Clock()
+    answer = _Answer(clock, [b'{"results": ', b"[]}"])
+    body = geocoding._read_body(answer, clock.now + geocoding.TIMEOUT, clock=clock)
+    assert body == b'{"results": []}'
+
+
+def test_a_huge_answer_is_read_on_256_kio_and_one_byte_at_most():
+    clock = _Clock()
+    answer = _Answer(clock, endless=b"x" * 100_000)
+    body = geocoding._read_body(answer, clock.now + geocoding.TIMEOUT, clock=clock)
+    assert len(body) == geocoding.MAX_BODY + 1

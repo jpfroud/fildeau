@@ -43,7 +43,9 @@ from .models import Country, GeocodedAddress, Outcome
 
 logger = logging.getLogger(__name__)
 
-# Un appel : 3 secondes au plus ; réponse lue sur 256 Kio au plus (R5).
+# Un appel : 3 secondes au plus pour sa réponse, plus une dernière lecture du réseau au pire
+# (réponse envoyée au compte-gouttes coupée, ``_read_body``) ; réponse lue sur 256 Kio au
+# plus (R5).
 TIMEOUT = 3
 MAX_BODY = 256 * 1024
 # Bornes d'une ouverture de la carte (R5, SC-001) : au-delà, les adresses attendent la suivante.
@@ -75,16 +77,35 @@ class Reply:
     retry_after: str = ""
 
 
+def _read_body(response, deadline: float, clock=time.monotonic) -> bytes:
+    """Corps lu sur ``MAX_BODY`` + 1 octets au plus, avant ``deadline`` (horloge ``clock``) :
+    une lecture du réseau n'attend que le délai de la connexion, et une réponse envoyée au
+    compte-gouttes est coupée au délai de l'appel (``TimeoutError``, revue GStack du lot
+    F12), au lieu de retenir l'ouverture de la carte."""
+    chunks, size = [], 0
+    while size <= MAX_BODY:
+        if clock() > deadline:
+            raise TimeoutError("réponse trop lente")
+        chunk = response.read1(MAX_BODY + 1 - size)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        size += len(chunk)
+    return b"".join(chunks)
+
+
 def transport(
     host: str, path: str, params: dict[str, str], headers: dict[str, str], timeout=TIMEOUT
 ) -> Reply:
     """``GET`` vers un hôte fixe, en HTTPS ; aucune redirection suivie (une réponse 3xx est rendue
-    telle quelle et ne vaut rien) ; corps lu sur ``MAX_BODY`` + 1 octets au plus."""
+    telle quelle et ne vaut rien) ; corps lu sur ``MAX_BODY`` + 1 octets au plus, dans le délai
+    de l'appel (``_read_body``)."""
+    deadline = time.monotonic() + timeout
     connection = HTTPSConnection(host, timeout=timeout)
     try:
         connection.request("GET", f"{path}?{urlencode(params)}", headers=headers)
         response = connection.getresponse()
-        body = response.read(MAX_BODY + 1)
+        body = _read_body(response, deadline)
         return Reply(response.status, body, response.getheader("Retry-After") or "")
     finally:
         connection.close()

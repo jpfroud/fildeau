@@ -3,6 +3,7 @@ D-311, D-316 à D-318), dans l'ordre des contrôles du contrat. Un lundi à 10 h
 Genève) ; secret d'essai fictif, sans valeur ; données fictives seulement."""
 
 import io
+import logging
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from urllib.parse import urlencode
@@ -318,3 +319,31 @@ def test_a_simultaneous_creation_of_the_day_is_settled_by_uniqueness(
 def test_the_reception_needs_no_csrf_token(armed, van):
     response = _send(Client(enforce_csrf_checks=True), _body())
     assert _answer(response) == (200, "ok")
+
+
+def test_no_answer_writes_the_secret_the_tracker_or_a_position_to_the_logs(
+    client, armed, van, caplog
+):
+    """Revue de sécurité du lot F12 (D-318) : quelle que soit la réponse (404, 400, 413, ok, 429,
+    ignored), aucun journal ne porte le secret, l'identifiant du traceur ni une coordonnée."""
+    caplog.set_level(logging.DEBUG)
+    wrong = "c" * 40
+    answers = [
+        _send(client, _body(), header=f"Bearer {wrong}"),
+        _send(client, _body(lat="x")),
+        _send(client, _padded(4096)),
+        _send(client, _body()),
+        _send(client, _body()),
+        _send(client, _body(timestamp=_stamp(NOW - timedelta(days=40)))),
+    ]
+    assert [_answer(response) for response in answers] == [
+        (404, ""),
+        (400, "bad request"),
+        (413, ""),
+        (200, "ok"),
+        (429, ""),
+        (200, "ignored"),
+    ]
+    assert caplog.records  # les 4xx passent bien par le journal de Django : le chemin seul
+    for kept_out in (BEARER, wrong, "traceur-1", "46.2044", "6.1432"):
+        assert kept_out not in caplog.text

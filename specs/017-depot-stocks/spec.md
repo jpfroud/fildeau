@@ -1,0 +1,247 @@
+# Feature Specification: Dépôt et stocks
+
+**Feature Branch**: `f9-depot-stocks` (lot F9 du programme complet ; dossier `specs/017-depot-stocks/`)
+
+**Created**: 2026-12-19
+
+**Status**: Clarifiée le 19.12.2026 (cinq questions, D-290 à D-294). Rédigée en autonomie sur consigne de la session principale du 19.12.2026 (choix recommandés, consignés comme décisions « proposé (agent), à valider au premier usage »).
+
+**Input**: Lot F9 du programme (`docs/plans/backlog.md`, section « F9 — Dépôt / stocks ») : savoir ce qui sort du dépôt, sans commandes ni prix (D-106). Familles et articles (unité, quantité, seuil, emplacement) ; « J'ai pris » sur le téléphone, avec la ligne de matériel ajoutée à l'intervention ou au chantier ; notification à la Direction à chaque prise (désactivable) et sous le seuil ; entrées et inventaires avec journal ; stock négatif signalé. Besoin B-56 de la discovery : le client a demandé « Dépôt / gestion des stocks » en dernier [F240], et pas de gestion des commandes dans l'application [F118].
+
+Contexte : aujourd'hui, rien dans Fildeau ne dit ce qu'il reste au dépôt ni qui a pris quoi. Le technicien écrit à la main le matériel utilisé sur l'intervention (écran « Matériel » de la V1 : quantité, unité, libellé, jamais de prix). Les chantiers (F5) n'ont pas de lignes de matériel. Les notifications existent depuis F2 (spécification 004). Décisions de ce lot : D-290 à D-299 (`docs/project/decisions.md`) ; menaces : TM-065 à TM-069.
+
+Vocabulaire : « dépôt » = l'endroit où l'entreprise garde son matériel ; « article » = une sorte de matériel suivie au dépôt (par exemple « Joint 40 mm ») ; « famille » = un groupe d'articles (par exemple « Raccords ») ; « stock » = la quantité d'un article au dépôt ; « seuil d'alerte » = la quantité à partir de laquelle il faut racheter ; « prise » = ce qu'une personne signale avoir pris au dépôt (« J'ai pris ») ; « entrée » = du matériel qui arrive au dépôt (livraison, retour) ; « inventaire » = le compte réel d'un article, qui remplace le stock affiché ; « mouvement » = toute prise, annulation, entrée ou inventaire ; « bureau » = les comptes Direction et Bureau ; « terrain » = les comptes qui vont sur le terrain (techniciens, et personnes du bureau qui interviennent).
+
+## Clarifications
+
+### Session 2026-12-19
+
+Consigne de la session principale du 19.12.2026 : l'agent applique l'option recommandée sans attendre de réponse. Chaque choix ci-dessous est consigné comme décision « proposé (agent), à valider au premier usage ».
+
+- Q: Que voit une personne du terrain quand elle choisit l'article qu'elle a pris ? → A: La famille, le nom, le stock, l'unité et l'emplacement ; jamais de prix, ni la liste du bureau, ni les mouvements des autres : seulement ses prises du jour (D-290).
+- Q: Quand la Direction reçoit-elle l'alerte d'un article à racheter ? → A: Quand un mouvement amène le stock à son seuil ou en dessous alors qu'il était au-dessus, une seule fois jusqu'à une remontée au-dessus du seuil ; sans seuil, quand le stock devient négatif ; chaque compte Direction actif, auteur compris (D-291).
+- Q: Comment corrige-t-on une prise faite par erreur ? → A: Son auteur l'annule le jour même dans « Mes prises du jour » ; le retrait par son auteur d'une ligne venue du dépôt, sur l'écran « Matériel » de l'intervention, l'annule aussi ; ensuite, le bureau fait une entrée ou un inventaire (D-292).
+- Q: Combien de notifications la Direction reçoit-elle pour les prises, et qui les reçoit ? → A: Une ligne non lue par compte Direction, qui compte les prises (« 3 prises au dépôt »), jamais pour l'auteur, « Prise au dépôt » seulement vers l'appareil ; coupable dans Paramètres › Dépôt, activée par défaut ; ni technicien ni Bureau (D-293).
+- Q: Qui peut signaler une prise, et à quoi la rattacher ? → A: Toute personne active qui va sur le terrain, pour une intervention qui lui est affectée et encore « Planifiée » ou « En cours », un chantier en préparation ou en cours qu'elle peut ouvrir, ou rien ; ouverte depuis une fiche, la page l'a déjà choisi (D-294).
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Signaler ce qu'on prend au dépôt depuis le téléphone (Priority: P1)
+
+Lou F., technicien, passe au dépôt avant son intervention. Sur son téléphone, il ouvre « J'ai pris au dépôt » depuis la fiche de l'intervention (ou la tuile « Dépôt » de l'accueil, ou la fiche d'un chantier). Il tape quelques lettres (« joint »), choisit « Joint 40 mm », écrit 2 et enregistre. L'intervention est déjà choisie : le stock baisse de 2 et la ligne « 2 pce Joint 40 mm » apparaît dans le matériel de l'intervention, à son nom, comme s'il l'avait écrite lui-même. Pour un chantier, la prise apparaît dans « Matériel pris au dépôt » sur la fiche du chantier. Il peut aussi prendre sans intervention ni chantier (par exemple pour son camion).
+
+**Why this priority**: c'est le cœur du lot (« savoir ce qui sort du dépôt ») et le critère d'acceptation principal : une prise depuis une intervention baisse le stock et ajoute la ligne de matériel. Sans elle, le dépôt n'est qu'une liste.
+
+**Independent Test**: avec un article et une intervention affectée au technicien, faire « J'ai pris » au téléphone et vérifier le stock, la ligne de matériel de l'intervention et le mouvement.
+
+**Acceptance Scenarios**:
+
+1. **Given** l'article « Joint 40 mm » à 10 pce et une intervention « Planifiée » affectée à Lou F., **When** il signale avoir pris 2 pce pour cette intervention, **Then** le stock passe à 8, l'intervention a une nouvelle ligne de matériel « 2 pce Joint 40 mm » ajoutée par lui, et un mouvement « Prise » dit qui, quand, combien et pour quoi.
+2. **Given** un chantier « En cours » dont Lou F. fait partie, **When** il signale 3 m de tube pour ce chantier, **Then** le stock baisse de 3 et la fiche du chantier montre la prise dans « Matériel pris au dépôt ».
+3. **Given** aucune intervention ni chantier choisi, **When** il enregistre la prise, **Then** le stock baisse et le mouvement dit « Sans intervention ni chantier ».
+4. **Given** le même formulaire envoyé deux fois (double appui, page rechargée), **When** le second envoi arrive, **Then** une seule prise et une seule ligne de matériel existent.
+5. **Given** deux techniciens qui prennent le même article au même moment, **When** leurs deux prises arrivent, **Then** toutes les deux comptent : le stock baisse de la somme.
+6. **Given** un stock de 1 pce, **When** Lou F. signale en avoir pris 3, **Then** la prise est enregistrée (le dépôt ne bloque jamais), le stock passe à −2 et il est signalé comme négatif.
+7. **Given** une intervention qui n'est pas affectée à Lou F., ou qui n'est plus « Planifiée » ni « En cours », **When** il tente d'y rattacher une prise (même par un envoi forgé), **Then** elle ne lui est pas proposée, rien n'est enregistré et le stock ne change pas.
+
+---
+
+### User Story 2 - Tenir la liste des articles du dépôt (Priority: P1)
+
+Camille R., au bureau, ouvre « Dépôt » dans le menu. Elle crée les familles (« Raccords », « Tubes ») puis les articles : nom, unité (pce, m, kg…), quantité de départ, seuil d'alerte facultatif et emplacement facultatif (« Étagère 3 »). La liste montre les articles par famille, avec leur quantité et leur unité ; ceux qui ont atteint leur seuil et ceux en négatif ressortent. Elle cherche un article, le modifie, ou l'archive quand l'entreprise ne le suit plus.
+
+**Why this priority**: sans articles, rien ne peut être pris ; c'est la base que le client remplit en premier (D-106).
+
+**Independent Test**: créer une famille et un article, le retrouver dans la liste par la recherche et les filtres, le modifier puis l'archiver.
+
+**Acceptance Scenarios**:
+
+1. **Given** la famille « Raccords », **When** Camille R. crée « Joint 40 mm » (pce, 10, seuil 5, « Étagère 3 »), **Then** l'article apparaît dans sa famille avec 10 pce, et le journal dit qui l'a créé avec quel stock de départ.
+2. **Given** un article à 4 pce avec un seuil de 5, **When** la liste s'ouvre, **Then** il porte « À racheter » et le filtre « À racheter » le montre ; un article à −2 porte « Stock négatif ».
+3. **Given** un article archivé, **When** un technicien cherche un article à prendre, **Then** il ne le trouve pas ; au bureau, le filtre « Archivés » le montre avec son historique, et il peut être réactivé.
+4. **Given** une famille qui contient des articles, **When** Camille R. veut la retirer, **Then** c'est refusé avec la raison ; une famille vide se retire.
+5. **Given** un technicien, **When** il ouvre une page de gestion du dépôt (liste du bureau, fiche, formulaires, entrées, inventaires, familles, mouvements), **Then** il reçoit un refus (403), quelle que soit l'adresse ou la méthode.
+
+---
+
+### User Story 3 - Être prévenu de ce qui sort et de ce qui manque (Priority: P1)
+
+Dana Direction veut savoir ce qui sort du dépôt sans y être. À chaque prise, elle reçoit une notification (« Prise au dépôt : 2 pce Joint 40 mm (Lou F.) »), regroupée tant qu'elle ne l'a pas lue (« 3 prises au dépôt »). Quand un article atteint son seuil, elle reçoit une alerte une seule fois (« À racheter : Joint 40 mm, 4 pce »). Si les notifications à chaque prise sont trop nombreuses, elle les coupe dans Paramètres › Dépôt ; les alertes de seuil restent.
+
+**Why this priority**: c'est la deuxième moitié du critère d'acceptation (« la Direction est notifiée ») et l'attente exprimée du client (« le patron reçoit une alerte », D-106).
+
+**Independent Test**: faire une prise et vérifier la notification de chaque compte Direction actif ; faire passer un article sous son seuil et vérifier une seule alerte ; couper le réglage et vérifier qu'aucune notification de prise ne part.
+
+**Acceptance Scenarios**:
+
+1. **Given** deux comptes Direction actifs, **When** Lou F. fait une prise, **Then** chacun a une notification de prise dans la cloche, et l'appareil ne reçoit que « Prise au dépôt » (ni article ni nom).
+2. **Given** une notification de prise non lue, **When** une deuxième prise arrive, **Then** la cloche montre une seule ligne « 2 prises au dépôt », qui ouvre les mouvements.
+3. **Given** un article à 6 pce avec un seuil de 5, **When** deux prises de 1 pce arrivent, **Then** une seule alerte « À racheter » part (à la première), et une nouvelle alerte ne partira qu'après une remontée au-dessus du seuil.
+4. **Given** le réglage « Prévenir la Direction à chaque prise » coupé, **When** une prise arrive, **Then** aucune notification de prise ne part, mais l'alerte de seuil part quand elle est due.
+5. **Given** Dana Direction qui fait elle-même une prise, **When** elle enregistre, **Then** elle ne reçoit pas la notification de sa propre prise.
+6. **Given** un technicien ou une personne du Bureau, **When** une prise ou une alerte part, **Then** ils ne reçoivent rien (la Direction seulement).
+
+---
+
+### User Story 4 - Enregistrer les entrées et les inventaires, et suivre le journal (Priority: P2)
+
+Une livraison arrive : Camille R. ouvre l'article et fait « Entrée » (20 pce, « Livraison »). Une fois par trimestre, elle compte les étagères et fait « Inventaire » pour chaque article : le stock affiché est remplacé par le compte réel et l'écart est noté. Dana Direction ouvre « Mouvements » pour voir tout ce qui est entré et sorti, du plus récent au plus ancien, filtré par type.
+
+**Why this priority**: sans entrées ni inventaires, le stock dérive et les alertes perdent leur sens ; mais les prises et la liste suffisent à un premier usage.
+
+**Independent Test**: faire une entrée puis un inventaire sur un article et vérifier le stock, les mouvements (qui, quand, quantité, stock après, note) et la liste « Mouvements ».
+
+**Acceptance Scenarios**:
+
+1. **Given** un article à 3 pce, **When** Camille R. enregistre une entrée de 20 pce « Livraison », **Then** le stock passe à 23 et le mouvement « Entrée » dit qui, quand, +20, 23 après, « Livraison ».
+2. **Given** un article affiché à 23 pce, **When** l'inventaire compte 21, **Then** le stock passe à 21 et le mouvement « Inventaire » note 21 comptés et l'écart de −2.
+3. **Given** un inventaire ouvert à 23 pce, **When** une prise de 2 arrive avant l'enregistrement, **Then** l'inventaire est refusé sans rien écraser, avec le nouveau stock affiché (21) et l'invitation à vérifier le compte.
+4. **Given** des mouvements de plusieurs types, **When** Dana Direction filtre « Prises », **Then** seules les prises s'affichent, avec l'article, la quantité, la personne et l'intervention ou le chantier.
+
+---
+
+### User Story 5 - Corriger une prise faite par erreur (Priority: P2)
+
+Lou F. s'est trompé : il a signalé 3 pce au lieu de 2. Dans « Mes prises du jour », il annule la prise : le matériel revient au dépôt et la ligne disparaît de l'intervention. Il refait la bonne prise. S'il retire lui-même la ligne de l'écran « Matériel » de l'intervention, le matériel revient aussi au dépôt.
+
+**Why this priority**: les erreurs de saisie au téléphone sont fréquentes ; sans correction simple, le stock devient faux et seul un inventaire le rattrape.
+
+**Independent Test**: faire une prise, l'annuler, puis vérifier le stock, la ligne de l'intervention et le mouvement « Prise annulée ».
+
+**Acceptance Scenarios**:
+
+1. **Given** une prise du jour de Lou F. pour une intervention encore ouverte, **When** il l'annule, **Then** le stock remonte de la quantité, la ligne de matériel est retirée de l'intervention et un mouvement « Prise annulée » est noté.
+2. **Given** une ligne venue du dépôt, **When** Lou F. la retire depuis l'écran « Matériel » de l'intervention, **Then** la prise est annulée de la même façon (stock remonté, mouvement noté).
+3. **Given** une prise dont la ligne fait partie d'un passage signé, **When** Lou F. veut l'annuler, **Then** c'est refusé avec la raison de la V1 (« seul le bureau peut la corriger ») et rien ne change.
+4. **Given** une prise d'un autre jour, ou d'une autre personne, **When** Lou F. ouvre « Mes prises du jour », **Then** elle n'y est pas et ne peut pas être annulée par lui (un envoi forgé est refusé).
+
+---
+
+### User Story 6 - Reconnaître le dépôt sur tous les écrans (Priority: P3)
+
+Le menu du bureau montre « Dépôt » à côté des autres rubriques ; au téléphone, le menu et l'accès rapide de l'accueil montrent « Dépôt » à ceux qui vont sur le terrain. La fiche d'une intervention au téléphone a « J'ai pris au dépôt » à côté du matériel ; la fiche d'un chantier a son encadré « Matériel pris au dépôt ». Les écrans ressemblent aux maquettes « Noir Premium », au bureau comme au téléphone, jusqu'à 320 px de large.
+
+**Why this priority**: les écrans existent déjà par les histoires précédentes ; cette histoire assure les accès et le look.
+
+**Independent Test**: ouvrir chaque écran au bureau et au téléphone (320 px compris) et comparer aux maquettes ; vérifier les accès par rôle.
+
+**Acceptance Scenarios**:
+
+1. **Given** un compte du bureau, **When** il ouvre le menu, **Then** « Dépôt » y est, après « Employés », et mène à la liste des articles.
+2. **Given** un technicien, **When** il ouvre l'accueil du téléphone, **Then** l'accès rapide montre « Dépôt », qui ouvre « J'ai pris au dépôt ».
+3. **Given** un écran de 320 px et un article au nom très long, **When** la page s'affiche, **Then** rien ne défile de côté.
+
+---
+
+### Edge Cases
+
+- Quantité nulle, négative, avec plus de deux décimales ou trop grande : refusée avec un message clair ; « 1,5 » et « 1.5 » sont acceptés.
+- Article renommé ou changé d'unité après des prises : les lignes de matériel et les mouvements passés gardent le nom et l'unité du moment.
+- Article archivé alors qu'il reste du stock : permis ; il n'est plus proposé aux prises, son stock et son historique restent visibles au bureau.
+- Intervention signée, annulée ou retirée au technicien entre l'ouverture du formulaire et l'enregistrement : la prise est refusée avec la raison, rien n'est enregistré.
+- Chantier annulé ou terminé entre-temps, ou dont le technicien ne fait plus partie : la prise est refusée, rien n'est enregistré.
+- Article archivé entre l'ouverture du formulaire et l'enregistrement : la prise est refusée.
+- Inventaire ou modification d'article ouverts pendant qu'une prise arrive : l'enregistrement est refusé sans rien écraser, avec l'état à jour.
+- Seuil modifié alors que l'article est déjà en dessous : pas d'alerte à ce moment ; la liste le montre « À racheter ».
+- Article sans seuil : aucune alerte de seuil ; s'il devient négatif, une alerte « Stock négatif » part une fois.
+- Aucun compte Direction actif : rien n'est envoyé, la prise est enregistrée quand même.
+- Une notification qui ne part pas (appareil injoignable) n'empêche jamais la prise.
+- Nom d'article très long ou sans espace au téléphone de 320 px : il passe à la ligne, sans défilement de côté.
+- 1 000 articles et 10 000 mouvements : la liste et les mouvements s'ouvrent aussi vite qu'avec 10 ; la recherche du téléphone montre au plus 20 résultats et invite à préciser.
+- Une ligne de matériel venue du dépôt corrigée par le bureau sur un passage signé : le stock ne change pas (le bureau fait une entrée ou un inventaire au besoin).
+- Une personne du bureau qui ne va pas sur le terrain : elle gère le dépôt mais ne fait pas « J'ai pris ».
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Familles et articles (bureau)**
+
+- **FR-001**: Le bureau DOIT pouvoir créer, renommer et retirer des familles ; un nom de famille est unique (sans tenir compte des majuscules ni des espaces en trop) ; une famille qui contient au moins un article, archivé compris, ne se retire pas.
+- **FR-002**: Le bureau DOIT pouvoir créer un article avec sa famille, son nom, son unité, son stock de départ, un seuil d'alerte facultatif et un emplacement facultatif ; deux articles de la même famille ne portent pas le même nom. Aucun champ de prix, de fournisseur ni de commande n'existe.
+- **FR-003**: Les quantités DOIVENT accepter au plus deux décimales ; une prise et une entrée sont plus grandes que 0 ; un inventaire et un seuil sont à 0 ou plus ; le stock peut devenir négatif ; les bornes sont les mêmes que pour une ligne de matériel de la V1.
+- **FR-004**: La liste du bureau DOIT montrer les articles par famille, avec le nom, l'emplacement, le stock et l'unité, et signaler « À racheter » (stock au seuil ou en dessous) et « Stock négatif » ; elle DOIT offrir une recherche (nom, famille, emplacement) et les filtres « Tous », « À racheter », « Stock négatif » et « Archivés », chacun avec son nombre.
+- **FR-005**: La fiche d'un article DOIT montrer ses informations, son stock et ses mouvements du plus récent au plus ancien, par pages.
+- **FR-006**: Le bureau DOIT pouvoir modifier le nom, la famille, l'unité, le seuil et l'emplacement d'un article ; le stock ne change que par une prise, une annulation, une entrée ou un inventaire. Une modification faite sur un écran périmé est refusée sans rien écraser.
+- **FR-007**: Le bureau DOIT pouvoir archiver et réactiver un article ; un article ne se supprime jamais. Un article archivé n'est plus proposé aux prises.
+
+**« J'ai pris » (terrain)**
+
+- **FR-008**: Toute personne active qui va sur le terrain DOIT pouvoir signaler une prise ; les autres comptes reçoivent un refus (403) (D-294).
+- **FR-009**: Le choix de l'article DOIT se faire en tapant quelques lettres ou par famille ; chaque résultat montre la famille, le nom, le stock, l'unité et l'emplacement (D-290) ; jamais d'article archivé ; au plus 20 résultats à la fois.
+- **FR-010**: La prise DOIT pouvoir être rattachée, au choix, à une intervention affectée à la personne et encore « Planifiée » ou « En cours », à un chantier en préparation ou en cours qu'elle peut ouvrir, ou à rien. Ouverte depuis une intervention ou un chantier, la page l'a déjà choisi (D-294).
+- **FR-011**: Enregistrer une prise DOIT, en une seule opération : baisser le stock de la quantité ; noter un mouvement « Prise » (personne, moment, article, quantité, unité, stock après, intervention ou chantier) ; pour une intervention, y ajouter la ligne de matériel par les règles de la V1 (quantité, unité, nom de l'article, à son nom) ; pour un chantier, la montrer sur la fiche du chantier. Si une partie échoue, rien n'est enregistré.
+- **FR-012**: Le stock NE DOIT JAMAIS bloquer une prise : une prise plus grande que le stock est enregistrée et le stock devient négatif.
+- **FR-013**: Un même formulaire envoyé plusieurs fois DOIT n'enregistrer qu'une prise.
+- **FR-014**: Des prises, annulations, entrées et inventaires simultanés DOIVENT tous compter : le stock d'un article est toujours égal à son stock de départ plus la somme de ses mouvements.
+- **FR-015**: La personne DOIT voir ses prises du jour (« Mes prises du jour »), avec l'article, la quantité et l'intervention ou le chantier, et un moyen d'annuler chacune.
+
+**Correction d'une prise**
+
+- **FR-016**: L'auteur d'une prise DOIT pouvoir l'annuler le jour même (jour suisse) : le stock remonte de la quantité, un mouvement « Prise annulée » est noté ; pour une intervention, la ligne de matériel est retirée par les règles de la V1 (refus avec la raison de la V1 si elle ne peut plus l'être, et rien ne change) ; pour un chantier, la prise disparaît de la fiche (D-292).
+- **FR-017**: Le retrait par son auteur, depuis l'écran « Matériel » de l'intervention, d'une ligne venue du dépôt DOIT annuler la prise de la même façon. Les corrections du bureau sur une fiche signée ne changent pas le stock (D-292).
+
+**Entrées, inventaires et mouvements (bureau)**
+
+- **FR-018**: Le bureau DOIT pouvoir enregistrer une entrée : quantité et note facultative (« Livraison », « Retour de chantier ») ; le stock augmente d'autant.
+- **FR-019**: Le bureau DOIT pouvoir enregistrer un inventaire : quantité comptée et note facultative ; le stock devient la quantité comptée et le mouvement note l'écart. Un inventaire est refusé si le stock a changé depuis l'ouverture de l'écran : rien n'est écrasé et le nouveau stock est affiché.
+- **FR-020**: Le bureau DOIT voir « Mouvements » : tous les mouvements du plus récent au plus ancien, par pages, filtrés par type (prises, annulations, entrées, inventaires), avec l'article, la quantité, le stock après, la personne, la note et l'intervention ou le chantier.
+- **FR-021**: La création, chaque modification (ancienne et nouvelle valeur), l'archivage et la réactivation d'un article ou d'une famille, ainsi que le réglage des notifications, DOIVENT être notés au journal avec la personne et le moment.
+
+**Notifications (Direction)**
+
+- **FR-022**: À chaque prise, chaque compte Direction actif sauf l'auteur DOIT recevoir une notification « Prise au dépôt : <quantité> <unité> <article> (<personne>) » ; tant qu'elle n'est pas lue, les prises suivantes s'ajoutent à la même ligne (« 3 prises au dépôt ») ; l'appareil reçoit « Prise au dépôt » seulement ; la notification ouvre « Mouvements » ; ni technicien ni Bureau ne la reçoivent (D-293).
+- **FR-023**: La Direction DOIT pouvoir couper et rétablir les notifications de prise dans Paramètres › Dépôt (« Prévenir la Direction à chaque prise », activé par défaut) ; les alertes de seuil ne se coupent pas (D-293).
+- **FR-024**: Quand un mouvement amène un article à son seuil ou en dessous alors qu'il était au-dessus, chaque compte Direction actif, auteur du mouvement compris, DOIT recevoir une alerte « À racheter : <article>, <stock> <unité> » ; sans seuil, quand le stock devient négatif, « Stock négatif : <article>, <stock> <unité> ». Une alerte ne repart qu'après une remontée au-dessus du seuil (ou de zéro). L'appareil reçoit « Stock à racheter » seulement ; l'alerte ouvre la fiche de l'article (D-291).
+- **FR-025**: Une notification qui ne peut pas être envoyée NE DOIT JAMAIS empêcher ni défaire un mouvement.
+
+**Droits, prix et accès**
+
+- **FR-026**: La liste du bureau, la fiche, les formulaires d'article et de famille, les entrées, les inventaires et les mouvements DOIVENT être réservés au bureau ; Paramètres › Dépôt à la Direction ; tout autre compte reçoit un refus (403), pour chaque adresse et chaque méthode.
+- **FR-027**: Aucune page du dépôt NE DOIT montrer de prix, de montant, de statut de facturation ni « à facturer », à aucun rôle ; les listes d'interventions et de chantiers proposées au terrain montrent seulement ce que le technicien voit déjà sur ses écrans ; le terrain ne voit ni la liste du bureau ni les mouvements des autres (D-290).
+- **FR-028**: Le menu du bureau DOIT montrer « Dépôt » après « Employés » ; le menu et l'accès rapide du téléphone DOIVENT montrer « Dépôt » à ceux qui vont sur le terrain ; la fiche d'une intervention au téléphone DOIT offrir « J'ai pris au dépôt » à côté du matériel ; la fiche d'un chantier DOIT montrer « Matériel pris au dépôt » (prises, quantité, personne, jour) et offrir « J'ai pris au dépôt » à son équipe.
+
+**Look et volume**
+
+- **FR-029**: Les écrans DOIVENT suivre les maquettes « Noir Premium » : les listes comme la liste « Employés » (s1-16), les écrans du téléphone comme l'accueil et la fiche (s1-07, s1-08) ; jusqu'à 320 px de large, sans défilement de côté.
+- **FR-030**: La liste, la fiche, les mouvements et la recherche du téléphone DOIVENT rester aussi rapides avec 1 000 articles et 10 000 mouvements qu'avec 10.
+
+### Key Entities *(include if feature involves data)*
+
+- **Famille** : nom ; contient des articles.
+- **Article** : famille, nom, unité, stock, seuil d'alerte (facultatif), emplacement (facultatif), archivé ou non ; jamais de prix.
+- **Mouvement** : article, type (stock de départ, prise, prise annulée, entrée, inventaire), quantité (positive ou négative), unité du moment, stock après, personne, moment, note ; pour une prise : l'intervention et sa ligne de matériel, ou le chantier, ou rien ; pour une annulation : la prise annulée.
+- **Réglage du dépôt** : « Prévenir la Direction à chaque prise » (oui par défaut), qui l'a changé et quand.
+
+L'alerte « À racheter » ne garde aucun état : elle se déduit du stock avant et après chaque mouvement.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Dix prises simultanées de 1 pce sur un article à 10 pce laissent exactement 0 pce, dix mouvements et, pour une intervention, dix lignes de matériel.
+- **SC-002**: Depuis la fiche d'une intervention au téléphone, une prise s'enregistre en quatre gestes au plus (ouvrir, choisir l'article, écrire la quantité, enregistrer), en moins de 30 secondes.
+- **SC-003**: Un formulaire envoyé deux fois n'enregistre jamais deux prises ni deux lignes (0 doublon dans tous les tests de renvoi).
+- **SC-004**: Après une prise, chaque compte Direction concerné voit la notification à l'ouverture suivante de la cloche ; une alerte de seuil part exactement une fois par passage sous le seuil.
+- **SC-005**: Après toute suite de prises, annulations, entrées et inventaires (500 au hasard dans un test), le stock de chaque article est égal à la somme de ses mouvements.
+- **SC-006**: Aucune page du dépôt ne contient de prix, de montant ni « à facturer », pour chaque rôle (tests négatifs).
+- **SC-007**: Avec 1 000 articles et 10 000 mouvements, chaque page du dépôt s'ouvre en moins d'une seconde, comme avec 10 articles.
+
+## Assumptions
+
+- Un seul dépôt : l'emplacement est un texte libre à l'intérieur (étagère, camion). Plusieurs dépôts ou des camions suivis comme des dépôts sont hors du lot.
+- Aucun prix, aucun fournisseur, aucune commande, aucun code-barres, aucune photo d'article dans ce lot (D-106, [F118]).
+- Les articles sont saisis par le client (ou importés plus tard avec F15) ; aucune donnée n'est préremplie sur le serveur.
+- Le stock dit ce qui est sorti du dépôt ; les lignes de matériel de l'intervention restent la base de la facturation, comme dans la V1.
+- Une prise rattachée à une intervention n'ajoute qu'une ligne de matériel ; ce lot ne change ni l'écran « Matériel » ni les corrections du bureau de la V1, sauf le lien « J'ai pris au dépôt » et l'annulation de la prise quand son auteur retire la ligne.
+- Les notifications sont celles de F2 (cloche, appareils, réglages de chacun).
+- Le look suit les maquettes : aucune maquette ne montre le dépôt (le client l'a demandé en dernier, sans image) ; les listes suivent « Employés » (s1-16), les écrans du téléphone l'accueil et la fiche (s1-07, s1-08).
+- Aucune étape serveur n'est attendue (pas de tâche planifiée) ; si le plan en trouve une, elle est décrite dans la note `fildeau-F9-stocks.md`.
+- Les décisions D-290 à D-299 sont proposées par l'agent et à valider par le client au premier usage.
+
+## Questions pour le client
+
+- Faut-il suivre plusieurs dépôts, ou le contenu des camions ?
+- L'alerte doit-elle partir quand le stock atteint le seuil (choix de ce lot) ou seulement quand il passe en dessous ?
+- Les prises sans intervention ni chantier (pour le camion) sont-elles utiles, ou faut-il toujours dire pour quoi ?
+- Faudra-t-il des prix d'achat plus tard (hors de ce lot, jamais visibles des techniciens) ?

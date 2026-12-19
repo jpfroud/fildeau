@@ -1,0 +1,61 @@
+# Contrats : routes, points d'extension et notifications (spécification 017)
+
+Toutes les routes sont sous `/depot/` (`apps/stock/urls.py`, espace de noms `stock`). Chaque vue déclare sa politique (`apps/core/policies.access_policy`) ; un compte qui n'a pas la politique reçoit 403, pour chaque méthode ; une méthode non prévue reçoit 405. Les formulaires portent le jeton CSRF ; les POST du bureau répondent par une redirection (PRG) ; les erreurs de saisie réaffichent le formulaire (200) avec les messages.
+
+## Routes
+
+| Nom | Adresse | Méthodes | Politique | Contenu |
+|---|---|---|---|---|
+| `stock:index` | `/depot/` | GET | office | Liste des articles par famille ; `q` (recherche), `filtre` (`tous`, `a-racheter`, `negatif`, `archives`), `page` |
+| `stock:article_new` | `/depot/articles/nouveau/` | GET, POST | office | Nouvel article : famille, nom, unité, stock de départ, seuil, emplacement ; `famille` préchoisie par GET |
+| `stock:article` | `/depot/articles/<int:pk>/` | GET | office | Fiche et mouvements de l'article ; `page` |
+| `stock:article_edit` | `/depot/articles/<int:pk>/modifier/` | GET, POST | office | Famille, nom, unité, seuil, emplacement, `version` cachée (refus si périmée) |
+| `stock:entry` | `/depot/articles/<int:pk>/entree/` | GET, POST | office | Quantité (> 0), note |
+| `stock:count` | `/depot/articles/<int:pk>/inventaire/` | GET, POST | office | Quantité comptée (≥ 0), note, `version` cachée (refus si le stock a changé) |
+| `stock:archive` | `/depot/articles/<int:pk>/archiver/` | POST | office | Archive (sans effet s'il l'est déjà) |
+| `stock:reactivate` | `/depot/articles/<int:pk>/reactiver/` | POST | office | Réactive (sans effet s'il est actif) |
+| `stock:families` | `/depot/familles/` | GET, POST | office | Liste des familles avec leur nombre d'articles ; POST : nouvelle famille |
+| `stock:family_rename` | `/depot/familles/<int:pk>/renommer/` | GET, POST | office | Nouveau nom |
+| `stock:family_remove` | `/depot/familles/<int:pk>/retirer/` | POST | office | Retrait d'une famille vide ; sinon message et rien ne change |
+| `stock:movements` | `/depot/mouvements/` | GET | office | Tous les mouvements ; `type` (`prises`, `annulations`, `entrees`, `inventaires`, `depart`), `chantier` (numéro), `page` |
+| `stock:settings` | `/depot/reglages/` | GET, POST | direction | Paramètres › Dépôt : « Prévenir la Direction à chaque prise » |
+| `stock:take` | `/depot/pris/` | GET, POST | field | « J'ai pris au dépôt » ; GET : `q`, `famille`, `intervention` (numéro), `chantier` (numéro) ; requête HTMX (`HX-Request`) avec `q` ou `famille` : fragment des résultats seulement ; POST : `token`, `article`, `quantity`, `pour` (`intervention`, `chantier`, `rien`), `intervention`, `chantier` |
+| `stock:take_cancel` | `/depot/pris/<int:pk>/annuler/` | POST | field | Annule une prise de la personne, du jour ; refus (message) sinon ; 404 pour une prise d'une autre personne |
+
+Règles communes :
+
+- Aucune page ne montre de prix, de montant, de statut de facturation ni « à facturer » (contrôlé par `tests.pages.assert_absent` pour chaque rôle).
+- Le terrain ne voit que `stock:take` et `stock:take_cancel` ; la liste des interventions proposées est celle des interventions qui lui sont affectées et « Planifiées » ou « En cours » (numéro, objet, rue, rendez-vous, comme son planning) ; celle des chantiers, les chantiers « En préparation » ou « En cours » qu'il peut ouvrir (nom, rue).
+- Un numéro d'intervention ou de chantier passé par GET qui n'est pas dans ces listes est ignoré (rien de préchoisi, aucune erreur, aucune information sur son existence) ; envoyé par POST, il est refusé sans rien enregistrer.
+- Les pages du bureau cachent la recherche du haut (bloc `top_search`, comme « Employés », D-140) quand elles ont la leur (`stock:index`, `stock:movements`).
+
+## Rubriques, menu et tuile
+
+- `core/sections.py` : `PREFIXES` gagne `("stock:", "depot")` ; `EXACT` : `stock:settings` → `settings` ; `TABS["settings"]` gagne `Tab("stock:settings", "Dépôt")` après « Notifications » ; `QUICK` gagne, après « Employés », `Quick("stock:index", "Dépôt", "i-box", "office")` et `Quick("stock:take", "Dépôt", "i-box", "field")` ; `quick_links` garde une seule tuile par nom (la première).
+- `core/templates/base.html` : au bureau, `stock:index` après « Employés » ; au terrain, `stock:take` après « Chantiers » pour qui va sur le terrain ; `aria-current` quand la rubrique est `depot`.
+- `tests/test_boundaries.py` : `STOCK_LINKS = {"core/sections.py": ["stock:index", "stock:settings", "stock:take"], "core/templates/base.html": ["stock:index", "stock:take"]}`.
+
+## Points d'extension (code seulement)
+
+### `apps/interventions/extensions.py`
+
+- `FieldAction(label: str, url: str, icon: str)` ; `register_field_action(maker)` ; `field_actions(request, intervention) -> list[FieldAction]` : appelé par la fiche du terrain (`field:detail`) seulement quand l'intervention est ouverte ; chaque lien s'affiche dans le menu « Saisies de l'intervention », juste après « Matériel ».
+- `register_material_listener(listener)` ; `material_removed(line, actor)` : appelé par `fieldwork.remove_material` dans sa transaction, après que la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (rien n'est retiré).
+- `use(…, actions=(), material_listeners=())` remplace aussi ces registres le temps d'un bloc (tests).
+
+### `apps/worksites/extensions.py` (nouveau)
+
+- `register_sheet_box(maker)` ; `sheet_boxes(request, worksite, *, office: bool) -> list[Box]` (`Box` d'`interventions.extensions`) : rendus par `worksites/detail.html` à la fin de l'onglet « Étapes », au bureau et au terrain ; `use(makers=())` pour les tests.
+
+### `apps/stock/notify.py`
+
+- `Taken(actor_id: int, text: str)` : texte composé « 2 pce Joint 40 mm (Lou F.) » ; `Low(article_id: int, text: str)` : « À racheter : Joint 40 mm, 4 pce » ou « Stock négatif : Joint 40 mm, −2 pce ».
+- `register(event, listener)` (`event` : `taken`, `low`) ; `taken(event)`, `low(event)` : appelés après la validation (`transaction.on_commit`) ; une erreur d'un auditeur est journalisée (son type seulement) et n'est jamais propagée.
+
+## Notifications (`apps/notifications`)
+
+- `Kind.STOCK_TAKEN = "stock_taken"` : `KindInfo("{facts}", "Prise au dépôt", TO_STOCK_MOVEMENTS)` ; `Kind.STOCK_LOW = "stock_low"` : `KindInfo("{facts}", "Stock à racheter", TO_STOCK_ARTICLE)`.
+- `services.notify(…, stock_article=None)` ; `services.notify_stock_taken(event)` : comptes Direction actifs sauf l'auteur, une ligne non lue par personne (reprise : nombre + 1, « 3 prises au dépôt », heure remise), verrou consultatif de transaction `(LOCK_NAMESPACE, 2)`, envoi à l'appareil après la validation.
+- `apps/notifications/stock.py` : `on_taken(event)` → `notify_stock_taken` ; `on_low(event)` → `notify(direction_accounts(), Kind.STOCK_LOW, actor=None, stock_article_id=…, facts=event.text)` ; `register()` appelé par `NotificationsConfig.ready()`.
+- `link()` : `TO_STOCK_MOVEMENTS` → `stock:movements` pour un compte du bureau ; `TO_STOCK_ARTICLE` → `stock:article` pour un compte du bureau quand l'article existe ; sinon pas de lien.
+- `tests/test_boundaries.py` : `STOCK_DOORS = ("apps.stock.notify",)` ; les notifications ne lisent rien d'autre de `stock`.

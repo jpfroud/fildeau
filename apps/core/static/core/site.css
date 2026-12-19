@@ -1622,6 +1622,9 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
 /* Saisie d'une demande, fiches                                                               */
 /* ---------------------------------------------------------------------------------------- */
 
+/* Un fieldset prend par défaut la largeur de son contenu (min-width: min-content) : un mot
+   long (nom, client) le ferait déborder à 320 px. */
+fieldset.section { min-width: 0; }
 fieldset.section > legend {
   float: left;
   width: 100%;
@@ -1676,7 +1679,7 @@ form.card > h2.card-title { margin-top: 0; }
   gap: 0.5rem 1rem;
   margin-bottom: 1rem;
 }
-.chosen-item { margin: 0; flex: 1 1 16rem; }
+.chosen-item { min-width: 0; margin: 0; flex: 1 1 16rem; overflow-wrap: anywhere; }
 
 .suggestions:empty { display: none; }
 .suggestions { margin: 0 0 1rem; }
@@ -2492,8 +2495,9 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 .legend ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 0.4rem; }
 
-/* Jour (FR-007, FR-017) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant. */
-.appointments, .availability { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+/* Jour (FR-007, FR-017) : les rendez-vous dans l'ordre, puis l'état de chaque intervenant. Une
+   seule colonne bornée : un mot long (chantier, étape) se coupe au lieu d'élargir la liste. */
+.appointments, .availability { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
 .appointments > li, .availability > li {
   padding: 0.75rem 0.9rem;
   background: rgba(1, 12, 21, 0.55);
@@ -3588,7 +3592,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-card-text { min-width: 0; }
 .ws-card-text h2 { margin: 0; font-size: 1.3rem; line-height: 1.2; overflow-wrap: anywhere; }
 .ws-number { margin: 0.1rem 0 0.35rem; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-.ws-line { display: flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.3; }
+/* Le texte d'une ligne est un élément flex : sans « anywhere », un mot long (rue, lieu) ne se
+   coupe pas et déborde à 320 px. */
+.ws-line { display: flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.3; overflow-wrap: anywhere; }
 .ws-line::before { width: 1.15rem; height: 1.15rem; background-color: #c9d6e0; }
 .ws-overall { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.75rem; margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
 .ws-overall-label { font-weight: 600; white-space: nowrap; }
@@ -3856,11 +3862,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 .ws-row:hover { border-color: rgba(34, 211, 245, 0.55); }
 .ws-row .ws-photo { aspect-ratio: 16 / 10; border-radius: 8px; }
-.ws-row-main { display: grid; gap: 0.1rem; min-width: 0; }
+/* Une seule colonne bornée : sans elle, la ligne des dates (client compris, sans retour à la
+   ligne) élargit la colonne à son contenu et la rangée déborde à 320 px. */
+.ws-row-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; min-width: 0; }
 .ws-row-name { overflow: hidden; font-size: 1.02rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .ws-row-sub { overflow: hidden; color: #dbe6ee; font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
 .ws-row-number { color: var(--muted); font-variant-numeric: tabular-nums; }
-.ws-row-dates { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.ws-row-dates { display: flex; align-items: center; gap: 0.35rem; min-width: 0; color: var(--muted); font-size: 0.85rem; }
 .ws-row-dates::before { width: 0.95rem; height: 0.95rem; }
 /* Client (bureau seulement, FR-001) à la suite des dates : coupé avant elles ; au téléphone, sur
    sa propre ligne, sous les dates (à 320 px, dates et client ne tiennent pas sur une ligne). */

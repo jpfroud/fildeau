@@ -195,3 +195,9 @@ Une seule session écrit (ce lot) ; aucun autre lot ne touche `apps/worksites` ;
 - [x] T065 Chantier facturé : photos et observations s'ajoutent encore (test) per FR-061 (partial)
 - [x] T066 `notifications_tick` : l'envoi des notifications de retard passe par le code 3 en cas d'échec (la passe des urgences reste faite) ; test dans `tests/notifications/test_commands.py` per FR-033, D-273 (partial)
 - [x] T067 Tests du journal : annulation, réactivation, retrait d'étape, ajout et retrait de photo, ajout d'observation ; historique des fins et réouvertures lu par le bureau sur la fiche per FR-008, FR-013, FR-062 (partial)
+
+## Phase 12: Correctif après la CI
+
+Échec du job e2e de la PR 45 (run 50450382478, 19.12.2026) : défilement horizontal à 320 px sur la fiche d'un chantier, vue par le bureau, avec un nom tiré au hasard.
+
+- [x] T068 Mots longs à 320 px, corrigés à la racine dans `apps/core/static/core/site.css` : colonne bornée de la rangée de la liste (la ligne des dates et du client ne l'élargit plus), lignes de la fiche (lieu, dates) coupées n'importe où, `fieldset.section` et client choisi bornés (formulaire du chantier), jour du planning sur une colonne bornée ; E2E déterministe du pire cas `tests/e2e/test_worksites.py::test_long_words_never_scroll_sideways` (un mot de 30 lettres larges dans chaque texte saisi, plus de 30 écrans au bureau et au terrain à 320 px, en échec sur l'ancien CSS ; l'échec nomme ce qui dépasse) per SC-006 (partial)

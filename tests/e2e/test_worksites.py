@@ -8,7 +8,8 @@ T029, T033) ; ici, l'intervenant ne voit en plus ni le client, ni le devis. Chaq
 passe axe-core, et sans défilement horizontal à 320 px au téléphone (SC-006).
 
 Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py : chaque passage invente
-son propre chantier, les deux formats d'écran partageant la même base.
+son propre chantier, les deux formats d'écran partageant la même base. Les mots du parcours sont
+tirés au hasard ; le pire cas (un mot de 30 lettres larges) a son propre parcours, à 320 px.
 """
 
 import os
@@ -23,6 +24,7 @@ from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect
 
 from tests.e2e.shell import logout, menu, section_tab
+from tests.files import PDF, image_bytes
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -32,6 +34,43 @@ TEAM = ("Démo Technicien", "Démo Technicien 2")
 PHONE = {"width": 390, "height": 844}
 NARROW = {"width": 320, "height": 700}
 WEEKS_SEARCHED = 4
+# Pire cas des mots longs : le 19.12.2026, un tirage de lettres larges débordait à 320 px en CI
+# (polices du serveur de CI, plus larges qu'en local). Un seul mot de 30 lettres, sans coupure
+# possible : la plus large des majuscules, puis la plus large des minuscules.
+WIDE = "W" + "m" * 29
+# Les éléments les plus profonds qui dépassent à droite (le texte masqué, comme celui des
+# lecteurs d'écran, ne compte pas) : le message d'un échec.
+SIDEWAYS = """() => {
+  const width = document.documentElement.clientWidth;
+  const beyond = (box) => box.width > 0 && box.right > width + 1;
+  const clipped = (element) => {
+    for (let node = element; node && node !== document.body; node = node.parentElement) {
+      if (getComputedStyle(node).overflowX !== "visible") return true;
+    }
+    return false;
+  };
+  const wide = new Map();
+  for (const element of document.querySelectorAll("body *")) {
+    const box = element.getBoundingClientRect();
+    if (beyond(box)) wide.set(element, box.right);
+  }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    const parent = node.parentElement;
+    if (node.textContent.trim() && beyond(box) && !wide.has(parent) && !clipped(parent)) {
+      wide.set(parent, box.right);
+    }
+  }
+  const found = [...wide.keys()];
+  return found
+    .filter((element) => !found.some((other) => other !== element && element.contains(other)))
+    .slice(0, 8)
+    .map((element) => `${element.tagName.toLowerCase()}.${[...element.classList].join(".")} `
+      + `(${Math.round(wide.get(element))} px)`);
+}"""
 
 VIEWPORTS = [
     pytest.param("telephone", marks=pytest.mark.browser_context_args(viewport=PHONE)),
@@ -72,6 +111,10 @@ def _no_horizontal_scroll(page: Page) -> bool:
     return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
+def _sideways(page: Page) -> list[str]:
+    return page.evaluate(SIDEWAYS)
+
+
 def _accessible(page: Page) -> None:
     """Aucune violation grave ou critique d'axe-core sur l'écran affiché (research.md R11)."""
     results = Axe().run(page)
@@ -82,13 +125,17 @@ def _accessible(page: Page) -> None:
 def _fits_narrow(page: Page) -> None:
     """Aucun défilement horizontal sur le plus petit téléphone (320 px), puis retour à 390."""
     page.set_viewport_size(NARROW)
-    assert _no_horizontal_scroll(page)
+    assert _no_horizontal_scroll(page), _sideways(page)
     page.set_viewport_size(PHONE)
+
+
+def _today() -> date:
+    return datetime.now(ZoneInfo("Europe/Zurich")).date()
 
 
 def _next_monday() -> date:
     """Lundi prochain (heure suisse) : l'étape commence après aujourd'hui, quel que soit le jour."""
-    today = datetime.now(ZoneInfo("Europe/Zurich")).date()
+    today = _today()
     return today + timedelta(days=7 - today.weekday())
 
 
@@ -152,7 +199,7 @@ def _screen_ok(page: Page, path: str, screen: str) -> None:
     compris au téléphone)."""
     page.goto(f"{BASE_URL}{path}")
     expect(page.locator("main")).to_be_visible()
-    assert _no_horizontal_scroll(page), path
+    assert _no_horizontal_scroll(page), (path, _sideways(page))
     _accessible(page)
     if screen == "telephone":
         _fits_narrow(page)
@@ -279,3 +326,135 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     assert _no_horizontal_scroll(page)
     _accessible(page)
     logout(page)
+
+
+def _narrow(page: Page, path: str, wide: list) -> None:
+    """Un écran à 320 px ; s'il défile de côté, il est noté avec ce qui dépasse (tous les écrans
+    sont vus avant l'échec)."""
+    if path:
+        page.goto(f"{BASE_URL}{path}")
+    expect(page.locator("main")).to_be_visible()
+    if not _no_horizontal_scroll(page):
+        wide.append((path or page.url, _sideways(page)))
+
+
+def _links(page: Page, path: str, selector: str) -> list[str]:
+    page.goto(f"{BASE_URL}{path}")
+    found = page.locator(selector)
+    return [found.nth(rank).get_attribute("href") for rank in range(found.count())]
+
+
+def _observe(page: Page, sheet: str, text: str) -> None:
+    page.goto(f"{BASE_URL}{sheet}observations/nouvelle/")
+    page.get_by_label(_label("Observation / Remarque")).fill(text)
+    page.get_by_role("button", name="Enregistrer l'observation").click()
+    expect(page.get_by_text("Observation enregistrée.")).to_be_visible()
+
+
+def _photo(page: Page, sheet: str, step: str) -> None:
+    page.goto(f"{BASE_URL}{sheet}photos/ajouter/")
+    page.get_by_label(_label("Étape")).select_option(label=step)
+    page.get_by_label(_label("Choisir des photos")).set_input_files(
+        files=[{"name": f"{WIDE}.png", "mimeType": "image/png", "buffer": image_bytes()}]
+    )
+    page.get_by_role("button", name="Envoyer les photos").click()
+    expect(page.get_by_text(f"1 photo ajoutée à l'étape « {step} ».")).to_be_visible()
+
+
+def _document(page: Page, sheet: str, word: str) -> None:
+    page.goto(f"{BASE_URL}{sheet}documents/ajouter/?nature=plan")
+    page.get_by_label(_label("Fichier (PDF ou image)")).set_input_files(
+        files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
+    )
+    page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {word}")
+    page.get_by_label("Visible par l'équipe").check()
+    page.get_by_role("button", name="Ajouter", exact=True).click()
+    expect(page.get_by_text(f"« Plan {word} » ajouté.")).to_be_visible()
+
+
+@pytest.mark.browser_context_args(viewport=NARROW)
+def test_long_words_never_scroll_sideways(page: Page):
+    """Pire cas, toujours le même : un mot de 30 lettres larges dans le nom, le client, la rue, la
+    référence du devis, deux étapes (l'une en retard, l'autre en cours), une photo, une
+    observation, un plan et la référence de la facture. Aucun écran des chantiers ne défile de
+    côté à 320 px, au bureau comme au terrain, du chantier en cours à « À facturer » (SC-006)."""
+    today = _today()
+    wide = []
+    name = f"Villa {WIDE}"
+    current = f"Pose {WIDE}"
+    _login(page, "bureau.demo")
+    number = _create(page, WIDE, name)
+    sheet = f"/chantiers/{number}/"
+    _add_step(page, WIDE, today - timedelta(days=9), today - timedelta(days=2))
+    _add_step(page, current, today, today + timedelta(weeks=WEEKS_SEARCHED))
+    _photo(page, sheet, current)
+    _observe(page, sheet, f"Fuite {WIDE}")
+    _document(page, sheet, WIDE)
+    steps = _links(page, sheet, "main a[href*='/etapes/'][href$='/modifier/']")
+    documents = _links(
+        page, f"{sheet}?onglet=plans", "main a[href*='/documents/'][href$='/modifier/']"
+    )
+    assert len(steps) == 2 and len(documents) == 1
+    for path in (
+        "/chantiers/",
+        "/chantiers/?etat=tous",
+        f"/chantiers/?q={WIDE}",
+        sheet,
+        f"{sheet}?onglet=photos",
+        f"{sheet}?onglet=plans",
+        f"{sheet}?onglet=documents",
+        f"{sheet}modifier/",
+        f"{sheet}etapes/nouvelle/",
+        f"{sheet}photos/ajouter/",
+        f"{sheet}observations/nouvelle/",
+        f"{sheet}documents/ajouter/",
+        *steps,
+        *documents,
+        "/",
+        f"/planning/?semaine={today.isoformat()}",
+        f"/planning/mois/?mois={today:%Y-%m}",
+    ):
+        _narrow(page, path, wide)
+    day = _on_site_day(page, today, f"Sur chantier : {name} – {current}")
+    _narrow(page, f"/planning/jour/?jour={day.isoformat()}", wide)
+    logout(page)
+
+    # Au terrain : accueil, liste, fiche et formulaires, puis il termine les deux étapes.
+    _login(page, "technicien.demo")
+    for path in (
+        "/",
+        "/chantiers/",
+        sheet,
+        f"{sheet}?onglet=photos",
+        f"{sheet}?onglet=plans",
+        f"{sheet}?onglet=documents",
+        f"{sheet}photos/ajouter/",
+        f"{sheet}observations/nouvelle/",
+        f"/mes-interventions/semaine/?semaine={day.isoformat()}",
+    ):
+        _narrow(page, path, wide)
+    # La première étape, sans photo, passe par le rappel ; la seconde a la sienne.
+    page.goto(f"{BASE_URL}{sheet}")
+    page.get_by_role("button", name="Terminer l'étape 1").click()
+    expect(page.get_by_role("heading", name="Étape sans photo")).to_be_visible()
+    _narrow(page, "", wide)
+    page.get_by_role("button", name="Terminer quand même").click()
+    expect(page.get_by_text(f"Étape « {WIDE} » terminée.")).to_be_visible()
+    _narrow(page, "", wide)
+    page.get_by_role("button", name="Terminer l'étape 2").click()
+    expect(page.get_by_text(f"Étape « {current} » terminée.")).to_be_visible()
+    expect(page.locator(".ws-head")).to_contain_text("Terminé")
+    _narrow(page, "", wide)
+    logout(page)
+
+    # Au bureau : « À facturer », puis la référence de la facture sur la fiche.
+    _login(page, "bureau.demo")
+    _invoice_box(page)
+    _narrow(page, "", wide)
+    page.goto(f"{BASE_URL}{sheet}")
+    page.get_by_label(_label("Référence de la facture (bexio)")).fill(f"FA-{WIDE}")
+    page.get_by_role("button", name="Enregistrer la référence").click()
+    expect(page.get_by_text(f"Chantier {number} facturé (FA-{WIDE}).")).to_be_visible()
+    _narrow(page, "", wide)
+    logout(page)
+    assert not wide, wide

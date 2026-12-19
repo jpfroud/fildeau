@@ -1,0 +1,7 @@
+{% if page.pages > 1 %}
+  <nav class="pagination" aria-label="Pages">
+    {% if previous_url %}<a href="{{ previous_url }}" rel="prev">← Précédente</a>{% endif %}
+    <span>Page {{ page.number }} sur {{ page.pages }}</span>
+    {% if next_url %}<a href="{{ next_url }}" rel="next">Suivante →</a>{% endif %}
+  </nav>
+{% endif %}

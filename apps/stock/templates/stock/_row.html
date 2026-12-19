@@ -1,0 +1,11 @@
+{% load stock_ui %}
+{# Rangée d'un article au style « Employés » (s1-16) : pastille d'icône, nom, famille et emplacement, stock et unité, état en toutes lettres, chevron. Aucun prix (FR-027). #}
+<a class="person stock-row{% if item.is_archived %} person--off{% endif %}" href="{% url 'stock:article' item.pk %}">
+  <span class="person-avatar stock-icon i-box" aria-hidden="true"></span>
+  <span class="person-name">
+    <span class="person-title">{{ item.name }}</span>
+    <span class="person-role">{{ item.family.name }}{% if item.location %} · {{ item.location }}{% endif %}</span>
+  </span>
+  <span class="stock-qty{% if item.is_negative %} is-negative{% endif %}">{{ item.quantity|qty }} {{ item.unit }}</span>
+  {% if item.is_archived %}<span class="status status--off">Archivé</span>{% elif item.is_negative %}<span class="status status--late">Stock négatif</span>{% elif item.is_low %}<span class="status status--warn">À racheter</span>{% endif %}
+</a>

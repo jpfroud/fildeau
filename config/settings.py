@@ -90,6 +90,9 @@ INSTALLED_APPS = [
     # immeubles et des chantiers, qu'elle lit ; les notifications ne lisent que sa porte
     # apps.fleet.deadlines (tests/test_boundaries.py, D-319).
     "apps.fleet",
+    # Dépôt et stocks (lot F9, spec 017) : au-dessus des interventions et des chantiers, sous
+    # les notifications ; il s'inscrit dans leurs registres et aucune app ne l'importe.
+    "apps.stock",
     # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
     "apps.notifications",
     "django.contrib.auth",

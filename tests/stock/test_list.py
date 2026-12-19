@@ -1,0 +1,136 @@
+"""Liste du dépôt au bureau (spec 017, US2, T019) : familles, recherche, filtres et leurs
+nombres en une lecture, pages de 50, recherche du haut cachée (D-140). Données fictives."""
+
+from decimal import Decimal
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils.html import escape
+
+from apps.stock import queries, services
+from apps.stock.models import Article
+from tests import factories
+
+pytestmark = pytest.mark.django_db
+
+URL = reverse("stock:index")
+
+
+def page(client, **params) -> str:
+    response = client.get(URL, params)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+@pytest.fixture
+def shelf(bureau):
+    """Raccords : Coude (3, seuil 5 : à racheter) ; Joints : Bouchon (−2, sans seuil : négatif),
+    Joint (10), Manchon (−1, seuil 2 : négatif et à racheter) ; Joints : Vieux joint, archivé."""
+    raccords = factories.family(bureau, name="Raccords d'essai")
+    joints = factories.family(bureau, name="Joints d'essai")
+    found = {
+        "coude": factories.article(
+            bureau, raccords, name="Coude 90°", quantity="3", threshold="5", location="Étagère B"
+        ),
+        "bouchon": factories.article(bureau, joints, name="Bouchon", quantity="0"),
+        "joint": factories.article(bureau, joints, name="Joint 40 mm", quantity="10"),
+        "manchon": factories.article(bureau, joints, name="Manchon", quantity="0", threshold="2"),
+        "vieux": factories.article(bureau, joints, name="Vieux joint", quantity="1"),
+    }
+    Article.objects.filter(pk=found["bouchon"].pk).update(quantity=Decimal("-2"))
+    Article.objects.filter(pk=found["manchon"].pk).update(quantity=Decimal("-1"))
+    services.archive(found["vieux"], actor=bureau)
+    return found
+
+
+def test_the_list_groups_articles_by_family_then_name(office, shelf):
+    html = page(office)
+    order = [html.index(text) for text in ("Joints d", "Bouchon", "Joint 40 mm", "Manchon")]
+    assert order == sorted(order) and html.index("Raccords d") > order[-1]
+    assert "Vieux joint" not in html
+    assert "Tous (4)" in html and "À racheter (2)" in html
+    assert "Stock négatif (2)" in html and "Archivés (1)" in html
+
+
+def test_each_row_shows_stock_place_and_state(office, shelf):
+    html = page(office)
+    assert "3 pce" in html and "Étagère B" in html and "\u22122 pce" in html
+    assert 'status--warn">À racheter<' in html and 'status--late">Stock négatif<' in html
+
+
+@pytest.mark.parametrize(
+    ("key", "shown", "hidden"),
+    [
+        ("a-racheter", ["Coude 90°", "Manchon"], ["Bouchon", "Joint 40 mm", "Vieux joint"]),
+        ("negatif", ["Bouchon", "Manchon"], ["Coude 90°", "Joint 40 mm", "Vieux joint"]),
+        ("archives", ["Vieux joint"], ["Coude 90°", "Bouchon", "Manchon"]),
+    ],
+)
+def test_each_filter_shows_only_its_articles(office, shelf, key, shown, hidden):
+    html = page(office, filtre=key)
+    assert all(escape(name) in html for name in shown), shown
+    assert not any(escape(name) in html for name in hidden), hidden
+
+
+def test_an_unknown_filter_shows_all(office, shelf):
+    assert "Joint 40 mm" in page(office, filtre="inconnu")
+
+
+def test_the_search_finds_pieces_of_words_and_counts_follow_it(office, shelf):
+    html = page(office, q="ETAGERE")
+    assert "Coude 90°" in html and "Joint 40 mm" not in html
+    assert "Tous (1)" in html and "À racheter (1)" in html and "Archivés (0)" in html
+    html = page(office, q="joint")
+    assert "Joint 40 mm" in html and "Tous (3)" in html and "Archivés (1)" in html
+
+
+def test_a_search_with_no_result_says_so(office, shelf):
+    assert escape("Aucun article ne correspond à « robinet ».") in page(office, q="robinet")
+
+
+def test_the_filter_links_keep_the_search(office, shelf):
+    html = page(office, q="joint")
+    assert 'href="/depot/?q=joint&amp;filtre=archives"' in html
+
+
+def test_fifty_rows_a_page_with_neighbours(office, bureau):
+    family = factories.family(bureau, name="Pièces d'essai")
+    for number in range(queries.LIST_SIZE + 1):
+        factories.article(bureau, family, name=f"Pièce d'essai {number:03d}")
+    first = page(office, q="piece")
+    assert first.count('class="person stock-row') == queries.LIST_SIZE
+    assert "Page 1 sur 2" in first and 'href="/depot/?q=piece&amp;page=2"' in first
+    second = page(office, q="piece", page="2")
+    assert second.count('class="person stock-row') == 1 and "Pièce d&#x27;essai 050" in second
+    assert "Page 2 sur 2" in page(office, q="piece", page="99")
+
+
+def test_the_top_search_gives_way_to_the_list_search(office, shelf):
+    html = page(office)
+    assert 'id="recherche-globale"' not in html and 'id="id_q"' in html
+
+
+def test_the_list_reads_the_same_with_few_or_many_articles(office, bureau, shelf):
+    page(office)  # session et réglages déjà lus
+    with CaptureQueriesContext(connection) as few:
+        page(office)
+    family = factories.family(bureau, name="Autres d'essai")
+    for number in range(60):
+        factories.article(bureau, family, name=f"Article d'essai {number:02d}")
+    with CaptureQueriesContext(connection) as many:
+        page(office)
+    assert len(many) == len(few)
+
+
+def test_an_empty_shelf_invites_to_add_the_first_article(office):
+    assert "ajoutez le premier avec « Nouvel article »" in page(office).replace("&#x27;", "'")
+
+
+def test_the_take_button_is_for_an_office_person_who_goes_to_the_field(
+    login_client, office, office_field, shelf
+):
+    take = f'href="{reverse("stock:take")}"'
+    assert take not in page(office)
+    assert take in page(login_client(office_field))

@@ -17,6 +17,12 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
   Photos » de s1-08, au bureau sous « Pièces jointes » avec le geste d'ajout (revue, R4).
 - ``suggested_workers`` : intervenants proposés quand le bureau planifie une demande qui n'en a
   aucun (intervenants habituels d'un entretien périodique, spécification 014, research.md R6).
+- ``field_actions`` : liens ajoutés au menu « Saisies de l'intervention » de la fiche du
+  terrain, juste après « Matériel », quand l'intervention est ouverte (« J'ai pris au dépôt »,
+  lot F9, contracts/routes.md).
+- ``material_removed`` : appelé par ``fieldwork.remove_material`` dans sa transaction, après que
+  la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (le dépôt annule
+  ainsi la prise de cette ligne, lot F9, research.md R4).
 
 Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'avant (R11).
 """
@@ -185,6 +191,52 @@ def suggested_workers(intervention) -> list:
     return list(found.values())
 
 
+@dataclass(frozen=True)
+class FieldAction:
+    """Lien d'une app du dessus dans le menu « Saisies de l'intervention » du terrain : texte,
+    adresse (déjà calculée, sans lecture de plus) et classe de l'icône."""
+
+    label: str
+    url: str
+    icon: str = ""
+
+
+ActionMaker = Callable[..., list]
+_action_makers: list[ActionMaker] = []
+
+
+def register_field_action(maker: ActionMaker) -> ActionMaker:
+    if maker not in _action_makers:
+        _action_makers.append(maker)
+    return maker
+
+
+def field_actions(request, intervention) -> list[FieldAction]:
+    """Liens des apps inscrites pour la fiche du terrain d'une intervention ouverte ; vide sans
+    app inscrite. L'appelant ne le demande que pour une intervention ouverte."""
+    actions: list[FieldAction] = []
+    for maker in _action_makers:
+        actions.extend(maker(request, intervention))
+    return actions
+
+
+# (ligne, auteur) ; lève pour refuser le retrait (rien n'est retiré).
+MaterialListener = Callable[..., None]
+_material_listeners: list[MaterialListener] = []
+
+
+def register_material_listener(listener: MaterialListener) -> MaterialListener:
+    if listener not in _material_listeners:
+        _material_listeners.append(listener)
+    return listener
+
+
+def material_removed(line, actor) -> None:
+    """Prévient chaque auditeur, dans la transaction du retrait de la ligne par son auteur."""
+    for listener in _material_listeners:
+        listener(line, actor)
+
+
 @contextmanager
 def use(
     *,
@@ -193,13 +245,22 @@ def use(
     makers: Iterable[BoxMaker] = (),
     tiles: Iterable[TileMaker] = (),
     workers: Iterable[WorkerReader] = (),
+    actions: Iterable[ActionMaker] = (),
+    material_listeners: Iterable[MaterialListener] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
-    registries = (_planning_listeners, _state_readers, _box_makers, _tile_makers, _worker_readers)
+    registries = (
+        _planning_listeners,
+        _state_readers,
+        _box_makers,
+        _tile_makers,
+        _worker_readers,
+        _action_makers,
+        _material_listeners,
+    )
     saved = [list(registry) for registry in registries]
-    for registry, replacement in zip(
-        registries, (listeners, readers, makers, tiles, workers), strict=True
-    ):
+    replacements = (listeners, readers, makers, tiles, workers, actions, material_listeners)
+    for registry, replacement in zip(registries, replacements, strict=True):
         registry[:] = list(replacement)
     try:
         yield

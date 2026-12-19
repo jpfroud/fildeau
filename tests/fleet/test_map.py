@@ -77,7 +77,7 @@ def test_the_list_of_the_day_is_in_the_page_and_nothing_goes_out(
     row = _place(page, f"lieu-i-{planned.number}")
     assert f'href="{reverse("interventions:detail", args=[planned.number])}"' in row
     assert "Fuite fictive" in row and str(planned.location.building) in row
-    assert '<span class="day-place-when">matin</span> · Lou L., Tom T.' in row
+    assert '<span class="day-place-when">Matin</span> · Lou L., Tom T.' in row
     assert '<span class="status">Planifiée</span>' in row
     assert '<span class="day-place-unplaced" hidden>Pas placé sur la carte</span>' in row
     assert "Lieux du jour (1)" in page

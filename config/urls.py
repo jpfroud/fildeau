@@ -29,6 +29,8 @@ urlpatterns = [
     # Cloche, appareils et urgences (spec 004) : /notifications/…, /profil/notifications/…,
     # /urgences/…, /reglages/notifications/ et le service worker /sw.js
     path("", include("apps.notifications.urls")),
+    # Chantiers (lot F5, spec 011) : /chantiers/…, adresse de leur ancienne page « Bientôt ».
+    path("chantiers/", include("apps.worksites.urls")),
     # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
     path("", include("apps.core.urls_soon")),
 ]

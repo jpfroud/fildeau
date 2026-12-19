@@ -2,12 +2,15 @@
 
 core ← accounts ← directory ← interventions ← staff ← exports : une app n'importe jamais une
 app qui dépend d'elle ; intake (bons reçus) s'appuie sur interventions, à côté de staff et
-d'exports, sans lien avec eux ; notifications (spec 004) est la dernière couche : elle lit le
-planning et les congés, et aucune app ne l'importe. Exceptions, par le nom des routes
+d'exports, sans lien avec eux ; worksites (chantiers, lot F5) s'appuie sur le répertoire et le
+planning, qui le lit par son registre (apps/interventions/sites.py) sans l'importer ;
+notifications (spec 004) est la dernière couche : elle lit le planning, les congés et les
+chantiers, et aucune app ne l'importe. Exceptions, par le nom des routes
 seulement : les boutons d'export de la vue de suivi et de la fiche d'une intervention nomment
 les trois routes d'``exports`` (L5) ; le menu, les rubriques, les pages d'un compte, le profil
 et l'avis du planning mènent aux pages des employés (lot F4, STAFF_LINKS) ; la cloche du menu,
-le profil et les rubriques mènent aux notifications (NOTIFICATION_LINKS). Rien d'autre.
+le profil et les rubriques mènent aux notifications (NOTIFICATION_LINKS) ; le menu et les
+rubriques mènent à la liste des chantiers (WORKSITE_LINKS). Rien d'autre.
 """
 
 import ast
@@ -27,6 +30,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.notifications",
+        "apps.worksites",
     ),
     "accounts": (
         "apps.directory",
@@ -35,6 +39,7 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.notifications",
+        "apps.worksites",
     ),
     "directory": (
         "apps.interventions",
@@ -42,20 +47,31 @@ FORBIDDEN = {
         "apps.exports",
         "apps.intake",
         "apps.notifications",
+        "apps.worksites",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
-    "interventions": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications"),
+    # Il lit les chantiers par apps/interventions/sites.py, où l'app des chantiers s'inscrit (F5).
+    "interventions": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.notifications",
+        "apps.worksites",
+    ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
     # Ses décisions de congé partent par apps/staff/notify.py (D-188), sans nommer qui écoute.
-    "staff": ("apps.exports", "apps.intake", "apps.notifications"),
+    "staff": ("apps.exports", "apps.intake", "apps.notifications", "apps.worksites"),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe ; seuls deux
     # gabarits d'interventions nomment ses routes (EXPORT_BUTTONS, test ci-dessous).
-    "exports": ("apps.intake", "apps.notifications"),
+    "exports": ("apps.intake", "apps.notifications", "apps.worksites"),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
-    "intake": ("apps.exports", "apps.staff", "apps.notifications"),
+    "intake": ("apps.exports", "apps.staff", "apps.notifications", "apps.worksites"),
+    # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
+    # du planning (sites.py) ; leurs retards partent par les notifications, qui les lisent.
+    "worksites": ("apps.staff", "apps.exports", "apps.intake", "apps.notifications"),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning et des congés ; seuls les liens de NOTIFICATION_LINKS nomment ses routes.
     "notifications": ("apps.exports", "apps.intake"),
@@ -104,6 +120,15 @@ NOTIFICATION_LINKS = {
         "notifications:settings",
     ],
     "core/templates/base.html": ["notifications:bell", "notifications:list"],
+}
+
+# Liens des autres apps vers les chantiers (lot F5) : le menu, l'onglet du téléphone et la tuile
+# de l'« Accès rapide ». Le planning, l'accueil et le tableau de bord reçoivent les adresses des
+# chantiers de leur fournisseur (apps/interventions/sites.py), sans nommer ces routes ; les
+# notifications, dernière couche, mènent à la fiche d'un chantier.
+WORKSITE_LINKS = {
+    "core/sections.py": ["worksites:list"],
+    "core/templates/base.html": ["worksites:list"],
 }
 
 
@@ -165,6 +190,12 @@ def test_other_apps_name_only_these_notification_routes():
     """Aucune app n'importe ``notifications`` ; seuls ces liens nomment ses routes."""
     others = sorted(set(FORBIDDEN) - {"notifications"})
     assert _named(others, r"notifications:\w+") == NOTIFICATION_LINKS
+
+
+def test_other_apps_name_only_these_worksite_routes():
+    """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications)."""
+    others = sorted(set(FORBIDDEN) - {"worksites", "notifications"})
+    assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
 
 
 def test_only_the_urgent_dispatches_plan_without_the_office_checks():

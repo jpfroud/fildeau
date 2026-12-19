@@ -1,0 +1,325 @@
+"""Le bureau tient ses chantiers (US1) : création, fiche, étapes, liste, recherche, filtres ;
+chaque adresse du bureau refuse le technicien (403)."""
+
+import re
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+
+from apps.core.models import AuditEntry
+from apps.worksites import files, services
+from apps.worksites.models import Document, DocumentKind, Step, Worksite
+from tests import factories
+from tests import files as test_files
+from tests.worksites import make
+
+pytestmark = pytest.mark.django_db
+
+
+def _detail(site, tab=""):
+    url = reverse("worksites:detail", args=[site.number])
+    return f"{url}?onglet={tab}" if tab else url
+
+
+def test_office_creates_a_worksite(office, technicien):
+    requester = factories.requester(name="Régie Création SA")
+    building = factories.building(street="Rue de la Création", city="Testville")
+    response = office.post(
+        reverse("worksites:create"),
+        {
+            "name": "  Immeuble   des Tilleuls ",
+            "requester_id": requester.pk,
+            "building_id": building.pk,
+            "quote_reference": "DEV-77",
+            "quote_amount": "1200.50",
+            "team": [technicien.pk],
+        },
+    )
+    site = Worksite.objects.get()
+    assert response.status_code == 302
+    assert response["Location"] == _detail(site)
+    assert re.fullmatch(r"CH-\d{4}-001", site.number)
+    assert site.name == "Immeuble des Tilleuls"
+    assert list(site.team.all()) == [technicien]
+    page = office.get(_detail(site)).content.decode()
+    assert "En préparation" in page and "Dates à fixer" in page and "0 %" in page
+    assert "DEV-77" in page and "Régie Création SA" in page  # panneau du bureau
+    assert AuditEntry.objects.filter(action="worksite.create", object_id=site.pk).exists()
+
+
+def test_create_refuses_a_missing_client_and_a_negative_amount(office):
+    response = office.post(
+        reverse("worksites:create"),
+        {
+            "name": "Sans client",
+            "quote_amount": "-5",
+            "street": "Rue X",
+            "number": "1",
+            "postal_code": "1000",
+            "city": "Testville",
+        },
+    )
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert "Indiquez le client." in page
+    assert "Le montant du devis ne peut pas être négatif." in page
+    assert not Worksite.objects.exists()
+
+
+def test_edit_is_journaled_field_by_field(office, bureau):
+    site = make.worksite(bureau)
+    response = office.post(
+        reverse("worksites:edit", args=[site.number]),
+        {
+            "name": "Villa Renommée",
+            "requester_id": site.requester_id,
+            "building_id": site.building_id,
+            "quote_reference": make.QUOTE_REFERENCE,
+            "quote_amount": str(make.QUOTE_AMOUNT),
+        },
+        follow=True,
+    )
+    assert "enregistré" in response.content.decode()
+    entry = AuditEntry.objects.get(action="worksite.update", object_id=site.pk)
+    assert (entry.field, entry.old_value, entry.new_value) == (
+        "name",
+        "Villa des Essais",
+        "Villa Renommée",
+    )
+    history = office.get(_detail(site)).content.decode()
+    assert "Villa Renommée" in history and "Historique" in history
+
+
+def test_step_add_proposes_the_default_team(office, bureau, technicien, technicien_b):
+    site = make.worksite(bureau, team=[technicien])
+    form = office.get(reverse("worksites:step_add", args=[site.number])).content.decode()
+    assert re.search(rf'value="{technicien.pk}"[^>]*checked', form)
+    assert not re.search(rf'value="{technicien_b.pk}"[^>]*checked', form)
+    today = make.today()
+    response = office.post(
+        reverse("worksites:step_add", args=[site.number]),
+        {
+            "label": "Colonnes",
+            "start_date": today.isoformat(),
+            "end_date": (today + timedelta(days=3)).isoformat(),
+            "team": [technicien.pk, technicien_b.pk],
+        },
+    )
+    assert response.status_code == 302
+    step = Step.objects.get(worksite=site)
+    assert set(step.team.all()) == {technicien, technicien_b}
+
+
+def test_step_dates_in_the_wrong_order_are_refused(office, bureau):
+    site = make.worksite(bureau)
+    today = make.today()
+    response = office.post(
+        reverse("worksites:step_add", args=[site.number]),
+        {
+            "label": "Colonnes",
+            "start_date": today.isoformat(),
+            "end_date": (today - timedelta(days=1)).isoformat(),
+        },
+    )
+    assert "La fin de l&#x27;étape ne peut pas précéder son début." in response.content.decode()
+    assert not Step.objects.exists()
+
+
+def test_steps_are_numbered_by_their_dates(office, bureau):
+    site = make.worksite(bureau)
+    today = make.today()
+    make.step(site, bureau, label="Finitions", start=today + timedelta(days=10))
+    make.step(site, bureau, label="Dépose", start=today)
+    page = office.get(_detail(site)).content.decode()
+    first = page.index("Dépose")
+    assert first < page.index("Finitions")
+    assert re.search(
+        r"Étape 1<span class=\"visually-hidden\"> sur 2</span></span> "
+        r"<span class=\"ws-step-label\">Dépose",
+        page,
+    )
+
+
+def test_step_remove_view(office, bureau):
+    site = make.worksite(bureau)
+    step = make.step(site, bureau)
+    response = office.post(
+        reverse("worksites:step_remove", args=[site.number, step.pk]), follow=True
+    )
+    assert "retirée" in response.content.decode()
+    step.refresh_from_db()
+    assert step.removed_at is not None
+
+
+def test_list_search_and_filters(office, bureau):
+    today = make.today()
+    running = make.worksite(bureau, name="Villa Courante")
+    make.step(running, bureau, start=today - timedelta(days=1), end=today + timedelta(days=2))
+    make.worksite(bureau, name="Maison Future")
+    url = reverse("worksites:list")
+    page = office.get(url).content.decode()
+    assert "Villa Courante" in page and "Maison Future" in page
+    assert page.index("Villa Courante") < page.index("Maison Future")  # en cours d'abord
+    page = office.get(url, {"etat": "en-cours"}).content.decode()
+    assert "Villa Courante" in page and "Maison Future" not in page
+    page = office.get(url, {"etat": "preparation"}).content.decode()
+    assert "Villa Courante" not in page and "Maison Future" in page
+    for query in ("courante", running.number, "Chantier Essai", make.STREET, make.CITY):
+        page = office.get(url, {"etat": "tous", "q": query}).content.decode()
+        assert "Villa Courante" in page, query
+    page = office.get(url, {"q": "introuvable"}).content.decode()
+    assert "Aucun chantier ne correspond" in page
+    page = office.get(url, {"etat": "nimporte"}).content.decode()
+    assert 'href="?etat=actifs" aria-current="page"' in page
+
+
+OFFICE_ONLY = [
+    ("worksites:create", "get", False),
+    ("worksites:edit", "get", True),
+    ("worksites:cancel", "post", True),
+    ("worksites:restore", "post", True),
+    ("worksites:invoice", "post", True),
+    ("worksites:step_add", "get", True),
+    ("worksites:document_add", "get", True),
+]
+
+
+@pytest.mark.parametrize(("name", "method", "with_number"), OFFICE_ONLY)
+def test_technician_is_refused_every_office_address(
+    login_client, bureau, technicien, name, method, with_number
+):
+    site = make.worksite(bureau, team=[technicien])
+    url = reverse(name, args=[site.number]) if with_number else reverse(name)
+    response = getattr(login_client(technicien), method)(url)
+    assert response.status_code == 403
+
+
+def test_technician_posts_to_office_forms_change_nothing(login_client, bureau, technicien, media):
+    site = make.worksite(bureau, team=[technicien])
+    step = make.step(site, bureau, team=[technicien])
+    document = files.add_document(
+        site,
+        test_files.pdf("plan.pdf"),
+        actor=bureau,
+        kind=DocumentKind.PLAN,
+        label="",
+        has_prices=False,
+        team_visible=True,
+    )
+    requester = factories.requester(name="Régie Intruse SA")
+    building = factories.building(street="Rue Intruse", city="Testville")
+    number, today = site.number, make.today().isoformat()
+    posts = [
+        (
+            reverse("worksites:create"),
+            {"name": "Intrus", "requester_id": requester.pk, "building_id": building.pk},
+        ),
+        (
+            reverse("worksites:edit", args=[number]),
+            {"name": "Renommé", "requester_id": requester.pk, "building_id": building.pk},
+        ),
+        (reverse("worksites:cancel", args=[number]), {}),
+        (reverse("worksites:restore", args=[number]), {}),
+        (reverse("worksites:invoice", args=[number]), {"invoice_reference": "FA-1"}),
+        (
+            reverse("worksites:step_add", args=[number]),
+            {"label": "Intruse", "start_date": today, "end_date": today, "team": [technicien.pk]},
+        ),
+        (
+            reverse("worksites:step_edit", args=[number, step.pk]),
+            {"label": "Renommée", "start_date": today, "end_date": today},
+        ),
+        (reverse("worksites:step_remove", args=[number, step.pk]), {}),
+        (
+            reverse("worksites:document_add", args=[number]),
+            {"file": test_files.pdf("intrus.pdf"), "kind": "plan", "team_visible": "on"},
+        ),
+        (
+            reverse("worksites:document_edit", args=[number, document.pk]),
+            {"kind": "document", "label": "Intrus", "has_prices": "on"},
+        ),
+        (reverse("worksites:document_remove", args=[number, document.pk]), {}),
+    ]
+    client = login_client(technicien)  # sa connexion est au journal, avant le compte
+    stored = sorted(test_files.stored_files(media))
+    journal = AuditEntry.objects.count()
+    for url, data in posts:
+        assert client.post(url, data).status_code == 403, url
+    assert AuditEntry.objects.count() == journal
+    assert sorted(test_files.stored_files(media)) == stored
+    assert Worksite.objects.count() == 1 and Step.objects.count() == 1
+    site.refresh_from_db()
+    assert (site.name, site.cancelled_at, site.invoice_reference) == ("Villa des Essais", None, "")
+    step.refresh_from_db()
+    assert (step.label, step.removed_at) == ("Gros œuvre", None)
+    assert Document.objects.count() == 1
+    document.refresh_from_db()
+    assert (document.removed_at, document.has_prices, document.label) == (None, False, "")
+
+
+def test_office_rows_show_the_client(office, bureau):
+    make.worksite(bureau, name="Villa Client")
+    page = office.get(reverse("worksites:list")).content.decode()
+    client = '<span class="ws-row-dot" aria-hidden="true">·</span><span class="visually-hidden">Client :</span>'
+    assert f'<span class="ws-row-client">{client} {make.CLIENT}</span>' in page
+
+
+def test_a_late_worksite_says_so_on_the_list_and_the_sheet(office, bureau):
+    today = make.today()
+    site = make.worksite(bureau, name="Villa Retard")
+    make.step(site, bureau, start=today - timedelta(days=5), end=today - timedelta(days=2))
+    page = office.get(reverse("worksites:list")).content.decode()
+    assert '<span class="status status--late ws-state">En retard</span>' in page
+    sheet = office.get(_detail(site)).content.decode()
+    assert '<span class="status status--late ws-state">En retard</span>' in sheet
+    assert '<p class="ws-late-note i-alert">En retard : ' in sheet
+
+
+def test_the_office_reads_each_finish_and_reopening(office, bureau, technicien):
+    site = make.worksite(bureau, team=[technicien])
+    step = make.step(site, bureau, label="Colonnes", team=[technicien])
+    make.finish(step, technicien)
+    services.reopen_step(step, actor=bureau)
+    page = office.get(_detail(site)).content.decode()
+    history = page[page.index("Historique") :]
+    assert "Étape terminée" in history and "Étape rouverte" in history
+    assert "Tom Terrain" in history
+
+
+def test_cancel_restore_and_step_removal_are_journaled(office, bureau):
+    site = make.worksite(bureau)
+    step = make.step(site, bureau)
+    office.post(reverse("worksites:step_remove", args=[site.number, step.pk]))
+    office.post(reverse("worksites:cancel", args=[site.number]))
+    office.post(reverse("worksites:restore", args=[site.number]))
+    entries = AuditEntry.objects.filter(
+        action__in=["worksite.step_remove", "worksite.cancel", "worksite.restore"]
+    ).order_by("pk")
+    assert [(entry.action, entry.object_id) for entry in entries] == [
+        ("worksite.step_remove", str(step.pk)),
+        ("worksite.cancel", str(site.pk)),
+        ("worksite.restore", str(site.pk)),
+    ]
+
+
+def test_technician_is_refused_step_management(login_client, bureau, technicien):
+    site = make.worksite(bureau, team=[technicien])
+    step = make.step(site, bureau, team=[technicien])
+    client = login_client(technicien)
+    for name in ("worksites:step_edit", "worksites:step_remove"):
+        assert client.post(reverse(name, args=[site.number, step.pk])).status_code == 403
+    step.refresh_from_db()
+    assert step.removed_at is None
+
+
+def test_cancelled_worksite_is_read_only_until_restored(office, bureau):
+    site = make.worksite(bureau)
+    office.post(reverse("worksites:cancel", args=[site.number]))
+    page = office.get(_detail(site)).content.decode()
+    assert "Chantier annulé" in page and "Réactiver le chantier" in page
+    assert "Ajouter des photos" not in page and "Modifier la fiche" not in page
+    response = office.get(reverse("worksites:photo_add", args=[site.number]), follow=True)
+    assert "annulé" in response.content.decode()
+    office.post(reverse("worksites:restore", args=[site.number]))
+    assert "Ajouter des photos" in office.get(_detail(site)).content.decode()

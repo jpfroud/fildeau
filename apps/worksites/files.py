@@ -1,0 +1,266 @@
+"""Photos, observations, plans et documents d'un chantier (FR-014, FR-015, FR-040 à FR-042).
+
+Même chaîne que les pièces jointes des interventions (D-227) : contenu reconnu, 20 Mo au plus,
+photos réduites à 2048 px en JPEG sans métadonnées, nom généré sous ``chantiers/…``. Le
+fichier est écrit avant la ligne ; si l'enregistrement échoue, il est effacé aussitôt. Un
+retrait est doux (la ligne reste, B-77) et le fichier n'est effacé qu'après la validation.
+Les droits (voir le chantier, auteur ou bureau) sont vérifiés par la vue.
+"""
+
+from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
+from django.db import transaction
+from django.utils import timezone
+
+from apps.core.audit import record
+from apps.core.uploads import generated_name, save_upload
+from apps.interventions import attachments as attachment_chain
+from apps.interventions import photos as photo_chain
+
+from .models import Document, Observation, Photo, Step, Worksite
+
+PHOTOS = "chantiers/photos"
+DOCUMENTS = "chantiers/documents"
+CANCELLED = "Ce chantier est annulé : réactivez-le d'abord."
+STEP_ELSEWHERE = "Cette étape n'appartient pas à ce chantier."
+STEP_GONE = "Cette étape a été retirée."
+
+
+def _locked(worksite: Worksite) -> Worksite:
+    current = Worksite.objects.select_for_update().get(pk=worksite.pk)
+    if current.is_cancelled:
+        raise ValidationError(CANCELLED)
+    return current
+
+
+def _check_step(worksite: Worksite, step: Step | None) -> None:
+    if step is None:
+        return
+    if step.worksite_id != worksite.pk:
+        raise ValidationError(STEP_ELSEWHERE)
+    if step.removed_at is not None:
+        raise ValidationError(STEP_GONE)
+
+
+def _delete_later(name: str) -> None:
+    """Fichier effacé seulement si la transaction est validée (sinon il reste, avec sa ligne)."""
+    transaction.on_commit(lambda: default_storage.delete(name))
+
+
+def reduce_all(uploads) -> list:
+    """Photos réduites, une à une (tour de décodage commun, D-065) ; ValidationError sinon."""
+    return [photo_chain.reduce(uploaded) for uploaded in uploads]
+
+
+def add_photos(
+    worksite: Worksite, reduced, *, actor, step: Step | None = None, observation=None
+) -> list[Photo]:
+    """Photos déjà réduites (``reduce_all``) ; chaque fichier écrit est effacé si la ligne ne
+    l'est pas. Une photo jointe à l'observation d'une étape porte cette étape (data-model)."""
+    if observation is not None:
+        step = observation.step
+    saved: list[str] = []
+    try:
+        with transaction.atomic():
+            current = _locked(worksite)
+            _check_step(current, step)
+            added = []
+            for photo in reduced:
+                name = save_upload(generated_name(PHOTOS, photo.checked), photo.as_file())
+                saved.append(name)
+                added.append(
+                    Photo.objects.create(
+                        worksite=current,
+                        step=step,
+                        observation=observation,
+                        file=name,
+                        original_name=photo.checked.original_name,
+                        size=photo.checked.size,
+                        uploaded_by=actor,
+                    )
+                )
+                record(
+                    "worksite.photo_add",
+                    actor=actor,
+                    object_type="worksite",
+                    object_id=current.pk,
+                    field=f"step:{step.pk}" if step else "",
+                    new_value=photo.checked.original_name,
+                )
+    except Exception:
+        for name in saved:
+            default_storage.delete(name)
+        raise
+    return added
+
+
+@transaction.atomic
+def remove_photo(photo: Photo, *, actor) -> bool:
+    """Retrait doux d'une photo ; la photo du chantier choisie est vidée si c'était elle."""
+    current = _locked(photo.worksite)
+    locked = Photo.objects.select_for_update().get(pk=photo.pk)
+    if locked.removed_at is not None:
+        return False
+    locked.removed_at, locked.removed_by = timezone.now(), actor
+    locked.save(update_fields=["removed_at", "removed_by"])
+    if current.cover_id == locked.pk:
+        current.cover = None
+        current.save(update_fields=["cover", "updated_at"])
+    record(
+        "worksite.photo_remove",
+        actor=actor,
+        object_type="worksite",
+        object_id=current.pk,
+        old_value=locked.original_name,
+    )
+    _delete_later(locked.file.name)
+    return True
+
+
+def add_observation(
+    worksite: Worksite, *, actor, text: str, step: Step | None = None, reduced=()
+) -> Observation:
+    """Observation (et ses photos) ; aucune notification ([F146])."""
+    with transaction.atomic():
+        current = _locked(worksite)
+        _check_step(current, step)
+        observation = Observation.objects.create(
+            worksite=current, step=step, text=text, author=actor
+        )
+        record(
+            "worksite.observation_add",
+            actor=actor,
+            object_type="worksite",
+            object_id=current.pk,
+            field=f"step:{step.pk}" if step else "",
+        )
+        if reduced:
+            add_photos(current, reduced, actor=actor, observation=observation)
+    return observation
+
+
+@transaction.atomic
+def remove_observation(observation: Observation, *, actor) -> bool:
+    """Retrait doux d'une observation ; ses photos restent sur le chantier."""
+    current = _locked(observation.worksite)
+    locked = Observation.objects.select_for_update().get(pk=observation.pk)
+    if locked.removed_at is not None:
+        return False
+    locked.removed_at, locked.removed_by = timezone.now(), actor
+    locked.save(update_fields=["removed_at", "removed_by"])
+    record(
+        "worksite.observation_remove",
+        actor=actor,
+        object_type="worksite",
+        object_id=current.pk,
+    )
+    return True
+
+
+def add_document(worksite: Worksite, uploaded, *, actor, kind, label, has_prices, team_visible):
+    """Plan ou document (FR-040) : jamais « avec prix » et « visible par l'équipe » ensemble
+    (formulaire, ici et contrainte de la base)."""
+    if has_prices and team_visible:
+        raise ValidationError(
+            "Un document qui contient des prix n'est jamais visible par l'équipe."
+        )
+    checked = attachment_chain.check(uploaded)
+    name = save_upload(generated_name(DOCUMENTS, checked), uploaded)
+    try:
+        with transaction.atomic():
+            current = _locked(worksite)
+            document = Document(
+                worksite=current,
+                kind=kind,
+                label=label,
+                file=name,
+                original_name=checked.original_name,
+                content_type=checked.content_type,
+                size=checked.size,
+                has_prices=has_prices,
+                team_visible=team_visible,
+                uploaded_by=actor,
+            )
+            document.full_clean()
+            document.save()
+            record(
+                "worksite.document_add",
+                actor=actor,
+                object_type="worksite",
+                object_id=current.pk,
+                field=kind,
+                new_value=document.title,
+            )
+    except Exception:
+        default_storage.delete(name)
+        raise
+    return document
+
+
+DOCUMENT_FIELDS = {
+    "kind": "Classement",
+    "label": "Libellé",
+    "has_prices": "Contient des prix",
+    "team_visible": "Visible par l'équipe",
+}
+YES_NO = {True: "oui", False: "non"}
+
+
+def _shown(name: str, value) -> str:
+    if isinstance(value, bool):
+        return YES_NO[value]
+    if name == "kind":
+        return dict(Document._meta.get_field("kind").flatchoices).get(value, value)
+    return str(value)
+
+
+@transaction.atomic
+def update_document(document: Document, *, actor, **values) -> list[str]:
+    """Libellé, classement et cases d'un document ; au journal, élément par élément."""
+    current = _locked(document.worksite)
+    locked = Document.objects.select_for_update().get(pk=document.pk)
+    if locked.removed_at is not None:
+        raise ValidationError("Ce document a été retiré.")
+    before = {name: getattr(locked, name) for name in values if name in DOCUMENT_FIELDS}
+    for name, value in values.items():
+        if name not in DOCUMENT_FIELDS:
+            raise ValueError(name)
+        setattr(locked, name, value)
+    locked.full_clean()
+    locked.save()
+    changed = []
+    for name, old in before.items():
+        new = getattr(locked, name)
+        if old == new:
+            continue
+        record(
+            "worksite.document_update",
+            actor=actor,
+            object_type="worksite",
+            object_id=current.pk,
+            field=name,
+            old_value=f"{locked.title} : {_shown(name, old)}",
+            new_value=f"{locked.title} : {_shown(name, new)}",
+        )
+        changed.append(DOCUMENT_FIELDS[name])
+    return changed
+
+
+@transaction.atomic
+def remove_document(document: Document, *, actor) -> bool:
+    """Retrait doux d'un plan ou d'un document ; fichier effacé après la validation."""
+    current = _locked(document.worksite)
+    locked = Document.objects.select_for_update().get(pk=document.pk)
+    if locked.removed_at is not None:
+        return False
+    locked.removed_at, locked.removed_by = timezone.now(), actor
+    locked.save(update_fields=["removed_at", "removed_by"])
+    record(
+        "worksite.document_remove",
+        actor=actor,
+        object_type="worksite",
+        object_id=current.pk,
+        old_value=locked.title,
+    )
+    _delete_later(locked.file.name)
+    return True

@@ -1,0 +1,43 @@
+{# Une étape de la frise (s1-10) : rang, libellé, dates, état en mot ; deux photos et « +n » ; gestes de son équipe, du responsable et du bureau (FR-012, FR-013). Au terrain, comme la maquette, seule l'étape en cours ou en retard a sa rangée de gestes ; une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer », en un mot à côté de son état (photos et observations par les boutons du bas, qui font choisir l'étape). #}
+<li class="ws-step ws-step--{{ step.state }}" id="etape-{{ step.pk }}">
+  <span class="ws-step-mark" aria-hidden="true"></span>
+  <div class="ws-step-body">
+    <h3 class="ws-step-title"><span class="ws-step-rank">Étape {{ step.position }}<span class="visually-hidden"> sur {{ step.total }}</span></span> <span class="ws-step-label">{{ step.label }}</span></h3>
+    <p class="ws-line i-calendar">{{ step.dates }}</p>
+    <div class="ws-step-state"><span class="status status--{{ step.tone }}">{{ step.state_label }}</span>{% if not sheet.frozen and not office and not step.working and step.can_act %}
+      <form class="ws-inline-form" method="post" action="{% if step.is_done %}{% url 'worksites:step_reopen' number step.pk %}{% else %}{% url 'worksites:step_done' number step.pk %}{% endif %}">{% csrf_token %}<button type="submit" class="link-button">{% if step.is_done %}Rouvrir{% else %}Terminer{% endif %}<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+    {% endif %}</div>
+    {% if office %}
+      <p class="hint">Équipe : {{ step.team|default:"personne" }}{% if step.done_by %} · terminée {{ step.done_by }}{% endif %}</p>
+    {% endif %}
+    {% if not sheet.frozen and office or not sheet.frozen and step.working %}
+      <div class="ws-step-actions">
+        {% if step.can_act %}
+          {% if step.is_done %}
+            <form method="post" action="{% url 'worksites:step_reopen' number step.pk %}">{% csrf_token %}<button type="submit" class="secondary">Rouvrir<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+          {% else %}
+            <form method="post" action="{% url 'worksites:step_done' number step.pk %}">{% csrf_token %}<button type="submit" class="ws-done i-check">Terminer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+          {% endif %}
+        {% endif %}
+        <a class="button secondary i-camera" href="{% url 'worksites:photo_add' number %}?etape={{ step.pk }}">Photo<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>
+        <a class="button secondary i-pen" href="{% url 'worksites:observation_add' number %}?etape={{ step.pk }}">Observation<span class="visually-hidden"> sur l'étape {{ step.position }}</span></a>
+        {% if office %}
+          <a class="button secondary i-edit" href="{% url 'worksites:step_edit' number step.pk %}">Modifier<span class="visually-hidden"> l'étape {{ step.position }}</span></a>
+          {% if not step.is_done and not step.photos and not step.observations %}
+            <form method="post" action="{% url 'worksites:step_remove' number step.pk %}">{% csrf_token %}<button type="submit" class="secondary i-trash">Retirer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+          {% endif %}
+        {% endif %}
+      </div>
+    {% endif %}
+    {% if step.observations %}
+      <ul class="ws-notes">{% for note in step.observations %}{% include "worksites/_observation.html" %}{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% if step.photos %}
+    <ul class="ws-step-photos" aria-label="Photos de l'étape {{ step.position }}">
+      {% for photo in step.photos %}
+        <li><a class="ws-thumb" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async">{% if forloop.last and step.more %}<span class="ws-more">+{{ step.more }}<span class="visually-hidden"> autres photos</span></span>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</li>

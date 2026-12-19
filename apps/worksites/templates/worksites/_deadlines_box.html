@@ -1,0 +1,23 @@
+{# « Échéances chantiers » du tableau de bord (s1-13, FR-051) : étapes à finir, en retard d'abord (rouge et « En retard » écrit sous la date, pour laisser sa place au nom), puis par date de fin ; cinq au plus. #}
+<section class="card ws-deadlines" aria-labelledby="echeances">
+  <div class="card-head">
+    <h2 id="echeances" class="card-title i-calendar">Échéances chantiers</h2>
+    {# « Voir tout » (FR-051) réduit à son chevron : le titre tient sur une ligne, comme la maquette ; le mot reste lu. #}
+    <a class="see-all ws-see-all" href="{{ box.context.list_url }}"><span class="visually-hidden">Voir tout : la liste des chantiers</span></a>
+  </div>
+  {% if box.context.lines %}
+    <ul class="dash-rows ws-deadline-rows">
+      {% for line in box.context.lines %}
+        <li>
+          <a class="dash-row ws-deadline{% if line.late %} ws-deadline--late{% endif %}" href="{{ line.url }}">
+            <span class="ws-deadline-icon i-helmet" aria-hidden="true"></span>
+            <span class="dash-row-title">Chantier {{ line.worksite }} – {{ line.step }}<span class="visually-hidden">, {{ line.number }}</span></span>
+            <span class="ws-deadline-end"><time datetime="{{ line.end|date:'Y-m-d' }}">{{ line.end|date:"d.m.Y" }}</time>{% if line.late %} <span class="status status--late">En retard</span>{% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="hint">Aucune étape de chantier à finir.</p>
+  {% endif %}
+</section>

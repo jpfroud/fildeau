@@ -417,6 +417,12 @@ jobs:
       fail-fast: false
       matrix:
         language: [python, actions]
+    # D-321 : une PR reçoit l'analyse complète de main. Sans ces deux réglages, l'action analyse
+    # une PR en base incrémentale (« overlay ») et ne garde que les alertes des lignes modifiées
+    # (« diff-informed ») : PR 53 verte, puis main rouge sur le même arbre (py/polynomial-redos).
+    env:
+      CODEQL_OVERLAY_DATABASE_MODE: none
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

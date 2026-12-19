@@ -452,6 +452,51 @@ def test_preprod_rollback(preprod_in_service, preprod_root, capsys):
     assert preprod_in_service.running["app"] == fildeau.image_ref(DIGEST_C)
 
 
+# --- Retour arrière exercé en préproduction (US3, T034) ---------------------------------------
+
+
+def rollback_ready(server, root):
+    (root / "state" / "previous").write_text(DIGEST_C + "\n", encoding="utf-8")
+    server.local_images.add(DIGEST_C)
+
+
+def test_preprod_rollback_leaves_the_production_alone(
+    in_service, preprod_in_service, preprod_root, server_root, capsys
+):
+    """Sauvegarde vérifiée de la préproduction d'abord ; état, aiguillage et sauvegardes de la
+    production intacts (seul le verrou commun de l'hôte est pris, puis rendu)."""
+    rollback_ready(preprod_in_service, preprod_root)
+    (server_root / "state").mkdir(exist_ok=True)
+    (server_root / "state" / "host-lock").touch()
+    before = files(server_root)
+    assert preprod_run("rollback", server=preprod_in_service) == 0
+    line = result_line(capsys)
+    assert line.startswith(f"RESULT rollback ok {DIGEST_C} backup=snap")
+    assert steps_of(line).index("backup") < steps_of(line).index("switch")
+    assert in_service.ops == []
+    assert files(server_root) == before
+    assert not is_locked(server_root / "state" / "host-lock")
+
+
+def test_preprod_rollback_after_an_incompatible_migration_is_refused(
+    preprod_in_service, preprod_root, capsys
+):
+    """Comme en production : la version remplacée par une migration incompatible ne revient pas
+    par un retour arrière (D-071)."""
+    rollback_ready(preprod_in_service, preprod_root)
+    (preprod_root / "state" / "rollback-blocked").write_text(DIGEST_C + "\n", encoding="utf-8")
+    assert preprod_run("rollback", server=preprod_in_service) == fildeau.REFUSED
+    assert result_line(capsys).startswith("RESULT rollback failed")
+    assert "up-app" not in preprod_in_service.ops
+    assert state(preprod_root, "current") == DIGEST_A
+
+
+def test_preprod_rollback_without_previous_version_is_refused(preprod_in_service, preprod_root):
+    assert not (preprod_root / "state" / "previous").exists()
+    assert preprod_run("rollback", server=preprod_in_service) == fildeau.REFUSED
+    assert state(preprod_root, "current") == DIGEST_A
+
+
 # --- Comptes fictifs avant la sauvegarde (T029, R8, FR-016) ---------------------------------
 
 

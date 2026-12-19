@@ -35,7 +35,7 @@ Chaque version passe d'abord par une préproduction installée sur le même serv
 | Principe | Vérification | État |
 |---|---|---|
 | I. Produit vérifiable | Critères du backlog T4 repris en scénarios ; chaque exigence a son test ou sa preuve (quickstart.md). | OK |
-| II. Simplicité et réversibilité | Même serveur, même fichier Compose, même commande ; aucune nouvelle infrastructure ; tout s'active ou se désactive par une variable du dépôt ; ADR-0006 pour le choix structurant. | OK |
+| II. Simplicité et réversibilité | Même serveur, même fichier Compose, même commande ; aucune nouvelle infrastructure ; tout s'active ou se désactive par une variable du dépôt ; ADR-0007 pour le choix structurant. | OK |
 | III. Sécurité et confidentialité | Données fictives seulement, marques d'instance, interface locale seulement, seconde clé limitée à la préproduction, secrets tirés sur le serveur ; menaces TM-040 à TM-044. HTTPS : la préproduction n'a pas de site public ; on y entre par un tunnel SSH, qui chiffre tout le trajet jusqu'au serveur, et HTTP n'y circule que sur l'interface locale. | OK |
 | IV. Tests et CI | Tests du faux serveur, du contrat Compose (production inchangée), du workflow, de la porte SSH, des rôles de base sur PostgreSQL réel et des parcours contre un serveur de test. | OK |
 | V. Chaîne de production sûre | Même artefact en préproduction et en production (digest comparé, attestation vérifiée deux fois). « Pas de déploiement automatique en production » : voir Complexity Tracking. | Écart justifié |
@@ -155,7 +155,7 @@ tests/ops/                       # instance, refus, verrou de l'hôte, hôte du 
                                  #   (SQL sur PostgreSQL réel), check, reset, script de plan,
                                  #   porte SSH, contrat Compose (production inchangée), workflow
 tests/core/test_essential_journeys.py   # parcours contre live_server, refus
-docs/adr/0006-preproduction.md
+docs/adr/0007-preproduction.md
 docs/operations/runbook.md       # préproduction, bascule, rôles en deux temps, « Pour JP », effacement de la nuit
 docs/architecture/overview.md, docs/security/threat-model.md (TM-040 à TM-044),
 docs/security/controls.md, docs/project/decisions.md (D-240 à D-249, D-116, EXC-01),
@@ -172,8 +172,8 @@ docs/plans/backlog.md, docs/plans/current.md, specs/001-v1-intervention-complete
    2. `bootstrap.sh preprod`.
    3. Premier déploiement de la préproduction avec le digest en service, puis `reset`, puis `check`, puis le tour des modes de la base (`db-mode runtime`, `single`, `runtime`, `protected`, chacun suivi de `check`).
    4. Seconde clé et environnement GitHub `preprod`.
-   5. Essais par le bouton (`target=preprod` : `deploy`, `rollback`, `deploy`).
-   6. Variable `PREPROD_ENABLED=true`.
+   5. Variable `PREPROD_ENABLED=true` (le job `route` refuse `target=preprod` sans elle).
+   6. Essais par le bouton, aussitôt (`target=preprod` : `deploy`, `rollback`, `deploy`) ; en échec, variable effacée.
    7. Retour arrière exercé en production.
    8. Mémoire relevée.
 3. Retour en arrière de la bascule : effacer la variable, et le chemin d'aujourd'hui revient tel quel. La préproduction peut rester arrêtée sans gêner la production. Pour chaque étape : `files` → l'étape `files` du commit précédent (mêmes empreintes contrôlées) ; installation et premiers déploiements → `fildeau --preprod compose stop`, sans rien toucher à la production ; seconde clé → environnement `preprod` supprimé dans GitHub (la ligne du serveur, limitée à la préproduction, ne sert plus) ; mémoire insuffisante → préproduction arrêtée et variable effacée, puis question à JP (serveur plus grand).
@@ -308,7 +308,7 @@ Dispositions : 1 accepté (R1, D2, B). Scope Challenge : **scope accepted as-is*
 4. [INFORMATIONAL] (confidence: 7/10) `specs/013-preprod-prod/plan.md:73` (avant) — `db-mode` réécrit `config/.env`, puis remplace l'application. Si le remplacement ou un contrôle échoue, `rollout` garde l'ancienne version (`deploy/bin/fildeau.py:1817`), mais `config/.env` annonce déjà le nouveau mode : la mise en ligne automatique suivante finirait le passage sans ses contrôles (et sans JP pour la production), ou échouerait à chaque fois → R5.
 5. [INFORMATIONAL] (confidence: 7/10) `specs/013-preprod-prod/contracts/ops-preprod.md:144` (avant) — `essential_journeys` imprime « la ligne `RESULT check …` », pendant que `fildeau` imprime `RESULT check failed step=<rôle>:<étape> status=<code> durations=…` (`specs/013-preprod-prod/contracts/ops-preprod.md:32`) : un même format écrit par deux programmes livrés séparément (image et serveur), et une liste fixe des étapes (`specs/013-preprod-prod/data-model.md:101`, avant) à tenir des deux côtés → R6.
 6. [INFORMATIONAL] (confidence: 5/10) `specs/013-preprod-prod/plan.md:95` et `:97` (avant) — avec l'approbation de FR-024 activée, un job de la production en attente d'accord pourrait garder le groupe `deploy-dev-partage` et retenir la préproduction des versions suivantes ; la documentation de GitHub ne le dit pas (recherche ci-dessus). Medium confidence, verify this is actually an issue → note au plan et au runbook (« Pour JP »), vérification à l'activation ; sans question (réglage éteint, aucun code).
-7. [INFORMATIONAL] (confidence: 7/10) `apps/core/migration_safety.py:27` et `:28` — en mode `protected`, une migration de données qui modifie des lignes du journal est refusée par le déclencheur, même pour `postgres` (essai), dès la répétition de la préproduction ; la production attend alors. `RunSQL` et `RunPython` sont déjà signalés en CI → amendement (procédure du runbook, ADR-0006), sans question : documentation du contrat approuvé (clarification 4).
+7. [INFORMATIONAL] (confidence: 7/10) `apps/core/migration_safety.py:27` et `:28` — en mode `protected`, une migration de données qui modifie des lignes du journal est refusée par le déclencheur, même pour `postgres` (essai), dès la répétition de la préproduction ; la production attend alors. `RunSQL` et `RunPython` sont déjà signalés en CI → amendement (procédure du runbook, ADR-0007), sans question : documentation du contrat approuvé (clarification 4).
 8. [INFORMATIONAL] (confidence: 8/10) `deploy/compose.yaml:13` — `name: fildeau` en tête du fichier. L'option `--project-name` de `fildeau` l'emporte, mais un `docker compose` lancé à la main sur ce fichier avec le `.env` de la préproduction viserait le projet de la production et recréerait ses services avec les réglages de la préproduction (essai : le `name:` du fichier s'applique quand rien d'autre n'est donné) → R11.
 
 Échec réaliste par chemin nouveau : préproduction qui ne démarre pas → la production n'est pas essayée, le résumé donne l'étape (R2 et tests) ; parcours en échec → production non essayée, préproduction gardée pour l'examen (clarification 3) ; deux opérations croisées sur le serveur → la seconde refusée, code 3 (R4) ; passage de rôle interrompu → `config/.env` et SQL remis (R5) ; compte fictif bloqué → arrêt au premier refus, `reset` (R8) ; erreur de projet Compose à la main → refus de `fildeau`, projet de la préproduction imposé par son `.env` (R11).
@@ -467,7 +467,7 @@ Codex absent (`CODEX_MODE: not_installed`) : relecteur natif lancé en arrière-
 - R9 : contrat de non-régression du chemin actuel (ledger).
 - R10 : `watch` et les alertes acceptent un domaine à plusieurs noms.
 - R11 : `COMPOSE_PROJECT_NAME=fildeau-preprod` dans le `.env` de la préproduction, vérifié par `fildeau`.
-- Sans question : procédure du journal protégé (runbook, ADR-0006) ; note FR-024 sur le groupe de concurrence (runbook, « Pour JP ») ; liens des parcours et déconnexion par POST ; état de `reset` après un échec ; règle « compte fictif » dans une seule fonction ; corrections de fait (identifiants du registre, hôte avec un port).
+- Sans question : procédure du journal protégé (runbook, ADR-0007) ; note FR-024 sur le groupe de concurrence (runbook, « Pour JP ») ; liens des parcours et déconnexion par POST ; état de `reset` après un échec ; règle « compte fictif » dans une seule fonction ; corrections de fait (identifiants du registre, hôte avec un port).
 
 ## Decision ledger
 
@@ -827,9 +827,9 @@ Hypothèse d'effort : rapports par défaut (fonctionnalité ~30x, tests ~50x, ar
   - Surfaced by: Architecture n°1 (R10)
   - Files: `deploy/bin/fildeau.py`, `tests/ops/test_watch.py`
   - Verify: `pytest tests/ops/test_watch.py -q`
-- [ ] **T11 (P1, human: ~4h / CC: ~20min)** — documentation — Runbook (préproduction, bascule, journal protégé, note FR-024, `reset` après un échec, effacement de la nuit), ADR-0006, contrat `ops.md`
+- [ ] **T11 (P1, human: ~4h / CC: ~20min)** — documentation — Runbook (préproduction, bascule, journal protégé, note FR-024, `reset` après un échec, effacement de la nuit), ADR-0007, contrat `ops.md`
   - Surfaced by: Architecture n°6 et n°7, Qualité n°4
-  - Files: `docs/operations/runbook.md`, `docs/adr/0006-preproduction.md`, `specs/001-v1-intervention-complete/contracts/ops.md`
+  - Files: `docs/operations/runbook.md`, `docs/adr/0007-preproduction.md`, `specs/001-v1-intervention-complete/contracts/ops.md`
   - Verify: relecture des commandes et des chemins du runbook contre le code ; Gitleaks avant le premier envoi
 
 _No new tasks from Performance._ (la mémoire réelle est relevée à l'installation, étape 2.8 du « Rollout »)

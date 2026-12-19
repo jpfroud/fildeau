@@ -764,7 +764,7 @@ def roles_sql(
     if mode == "single":
         return ""
     triggers = [
-        f"SELECT 'DROP TRIGGER {name} ON public.{table}' WHERE EXISTS (SELECT FROM pg_trigger "  # noqa: S608 — noms contrôlés par SQL_NAME
+        f"SELECT 'DROP TRIGGER {name} ON public.{table}' WHERE EXISTS (SELECT FROM pg_trigger "  # noqa: S608 — noms contrôlés par SQL_NAME  # nosec B608
         f"WHERE tgname = '{name}' AND tgrelid = 'public.{table}'::regclass) \\gexec"
         for name in JOURNAL_TRIGGERS
     ]
@@ -781,10 +781,10 @@ def roles_sql(
         ]
         for name, when in JOURNAL_TRIGGERS.items():
             triggers += [
-                f"SELECT 'CREATE TRIGGER {name} {when.format(table=table)} EXECUTE FUNCTION "  # noqa: S608 — noms contrôlés par SQL_NAME
+                f"SELECT 'CREATE TRIGGER {name} {when.format(table=table)} EXECUTE FUNCTION "  # noqa: S608 — noms contrôlés par SQL_NAME  # nosec B608
                 f"public.{JOURNAL_FUNCTION}()' WHERE NOT EXISTS (SELECT FROM pg_trigger WHERE "
                 f"tgname = '{name}' AND tgrelid = 'public.{table}'::regclass) \\gexec",
-                f"SELECT 'ALTER TABLE public.{table} ENABLE TRIGGER {name}' WHERE EXISTS (SELECT "  # noqa: S608 — noms contrôlés par SQL_NAME
+                f"SELECT 'ALTER TABLE public.{table} ENABLE TRIGGER {name}' WHERE EXISTS (SELECT "  # noqa: S608 — noms contrôlés par SQL_NAME  # nosec B608
                 f"FROM pg_trigger WHERE tgname = '{name}' AND tgrelid = 'public.{table}'::regclass "
                 "AND tgenabled <> 'O') \\gexec",
             ]
@@ -802,7 +802,7 @@ def roles_sql(
         "\\endif",
         "BEGIN;",
         f"SET LOCAL lock_timeout = '{ROLES_LOCK_TIMEOUT}';",
-        f"SELECT 'CREATE ROLE \"{runtime}\"' WHERE NOT EXISTS "  # noqa: S608 — noms contrôlés par SQL_NAME
+        f"SELECT 'CREATE ROLE \"{runtime}\"' WHERE NOT EXISTS "  # noqa: S608 — noms contrôlés par SQL_NAME  # nosec B608
         f"(SELECT FROM pg_roles WHERE rolname = '{runtime}') \\gexec",
         f'ALTER ROLE "{runtime}" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION '
         "NOBYPASSRLS PASSWORD :'runtime_verifier';",
@@ -840,15 +840,15 @@ def db_state_sql(
     lines = [
         "BEGIN;",
         f"SET LOCAL lock_timeout = '{ROLES_LOCK_TIMEOUT}';",
-        "SELECT 'connexions ' || usename::text || ' ' || count(*)::text FROM pg_stat_activity "  # noqa: S608 — noms contrôlés par SQL_NAME
+        "SELECT 'connexions ' || usename::text || ' ' || count(*)::text FROM pg_stat_activity "  # noqa: S608 — noms contrôlés par SQL_NAME  # nosec B608
         f"WHERE datname = '{database}' AND usename IN ('{owner}', '{runtime}') "
         "AND backend_type = 'client backend' GROUP BY usename ORDER BY usename;",
-        "SELECT 'trigger ' || tgname::text || ' ' || tgenabled::text FROM pg_trigger "  # noqa: S608 — noms contrôlés par SQL_NAME
+        "SELECT 'trigger ' || tgname::text || ' ' || tgenabled::text FROM pg_trigger "  # noqa: S608 — noms contrôlés par SQL_NAME  # nosec B608
         f"WHERE tgrelid = 'public.{table}'::regclass AND tgname IN ({names}) ORDER BY tgname;",
         "CREATE FUNCTION pg_temp.fildeau_journal_check() RETURNS text LANGUAGE plpgsql AS $fn$",
         "BEGIN",
         f'    SET LOCAL ROLE "{runtime}";',
-        f"    UPDATE public.{table} SET at = at WHERE false;",  # noqa: S608 — nom contrôlé par SQL_NAME
+        f"    UPDATE public.{table} SET at = at WHERE false;",  # noqa: S608 — nom contrôlé par SQL_NAME  # nosec B608
         f"    RETURN '{SQLSTATE_OK}';",
         "EXCEPTION WHEN OTHERS THEN",
         "    RETURN SQLSTATE;",

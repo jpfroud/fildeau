@@ -365,6 +365,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : `deploy/`, `scripts/`, `.github/workflows/`, `docs/operations/`, un ADR.
 - En parallèle : tout lot fonctionnel à partir de F2 ; pas avec T3.
 - JP : faire pointer le domaine du client ; approuver EXC-01 et les risques de D-063 ; accord pour changer le rôle de la base réelle en deux temps ; coûts éventuels : serveur temporaire de restauration, verrouillage des copies, serveur plus grand si la préproduction ne tient pas.
+- État (19.12.2026) : **fait** par la PR du lot (spécification 013, D-240 à D-249, ADR-0007) : préproduction outillée et testée en local, mise en ligne en deux étapes prête (inactive sans la variable `PREPROD_ENABLED`), rôles de la base en deux temps (`db-mode`), parcours essentiels, procédures de JP chiffrées au runbook, liste de l'effacement de la nuit relue. **En attente de la session principale** : installation sur le serveur, seconde clé, activation et retour arrière exercé, hors des heures de travail (runbook, « Préproduction : installation et bascule »). **En attente de JP** : les points ci-dessus (runbook, « Ce qui attend JP »).
 
 ### R — Recette complète et guide
 

@@ -574,6 +574,8 @@ ACTIONS = {
     "assignment.add": "Intervenant ajouté",
     "assignment.remove": "Intervenant retiré",
     "assignment.start": "Démarrage noté",  # « Démarrer » sur le terrain (L6, R3, D-069)
+    "assignment.stop": "Arrêt noté",  # chronomètre arrêté sans heures (lot F6, D-263)
+    "intervention.counted": "Durée comptée modifiée",  # bureau (lot F6, FR-018)
     "time_entry.add": "Heures ajoutées",
     "time_entry.update": "Heures corrigées",
     "time_entry.remove": "Heures retirées",
@@ -601,6 +603,7 @@ ACTIONS = {
 }
 FIELDS = {
     "status": "Statut",
+    "counted_minutes": "Durée comptée",
     "report": "Compte rendu",
     "invoice_ref": "Référence de facture",
     "closing_reason": "Motif",

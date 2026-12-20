@@ -375,10 +375,19 @@ def _announce_history(entry: AuditEntry, label: str) -> str:
     """Ligne de l'historique d'une annonce : nouvelle date, ancienne, remarque (journal :
     ``new_value`` = date ISO puis la remarque, ``old_value`` = ancienne date ISO)."""
     new, _, note = entry.new_value.partition(" ")
-    text = f"Fin annoncée : {label}, le {date.fromisoformat(new):%d.%m.%Y}"
+    text = f"Fin annoncée : {label}, le {_day(new)}"
     if entry.old_value:
-        text += f" (avant : {date.fromisoformat(entry.old_value):%d.%m.%Y})"
+        text += f" (avant : {_day(entry.old_value)})"
     return f"{text} — {note}" if note else text
+
+
+def _day(value: str) -> str:
+    """Date ISO du journal au format suisse ; une valeur d'une autre forme reste telle quelle,
+    comme dans les autres lignes de l'historique (jamais d'erreur sur la fiche du bureau)."""
+    try:
+        return f"{date.fromisoformat(value):%d.%m.%Y}"
+    except ValueError:
+        return value
 
 
 def _change(entry: AuditEntry) -> str:

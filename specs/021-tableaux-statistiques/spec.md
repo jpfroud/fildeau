@@ -55,7 +55,7 @@ Une intervention peut être faite avant que le bon de travail de la régie arriv
 
 ### User Story 3 - Heures par mois (Priority: P2)
 
-« Tableaux › Heures par mois » montre, pour un mois choisi, une ligne par personne : heures comptées, semaines validées sur le nombre de semaines du mois, heures facturables le cas échéant ; un total en bas. Le bureau s'en sert pour la paie et le suivi, l'exporte et change de mois.
+« Tableaux › Heures par mois » montre, pour un mois choisi, une ligne par personne suivie : heures effectuées, heures en plus de la journée de base, semaines validées sur le nombre de semaines du mois ; un total en bas. Le bureau s'en sert pour la paie et le suivi, l'exporte et change de mois.
 
 **Why this priority**: les heures existent depuis le lot F6 ; le tableau remplace un décompte fait à la main.
 
@@ -124,7 +124,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - Mois sans aucune donnée dans une statistique : une barre à zéro, écrite « 0 », pas un trou.
 - Valeurs d'un fichier d'export commençant par « = », « + », « - » ou « @ » : neutralisées pour qu'un tableur ne les exécute pas comme une formule.
 - Import : fichier vide, mauvais format, colonnes manquantes ou en trop, fichier trop grand, texte mal encodé, dates et nombres à la manière suisse (« 1'250.50 », « 1 250,50 », « 05.12.2026 ») ; deux lignes identiques dans le même fichier ; ligne qui existe déjà dans Fildeau.
-- Import interrompu (fermeture de la page, deux envois en même temps) : jamais d'import partiel ; le fichier envoyé est effacé.
+- Import interrompu (fermeture de la page, deux envois en même temps) : jamais d'import partiel ; un second import du même fichier trouve tout « déjà présent ».
 - Un technicien ou une personne sans droit qui devine une adresse : refus côté serveur, sans montrer de donnée.
 
 ## Requirements *(mandatory)*
@@ -138,7 +138,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **FR-003**: Le tableau « Chantiers » DOIT montrer par chantier : numéro, nom, client, lieu, responsable, état, avancement (étapes terminées sur le total), prochaine échéance ou retard, devis, acomptes, reste à facturer, budget d'heures, heures du chantier, travaux supplémentaires à facturer ; mêmes règles et mêmes chiffres que la fiche du chantier (lots F5 et F7).
 - **FR-004**: La colonne « Rentabilité » DOIT n'exister que pour la Direction, à l'écran comme dans l'export ; le Bureau ne voit jamais la rentabilité ni le coût horaire (lot F7).
 - **FR-005**: Le tableau « Sans bon reçu » DOIT lister les interventions non annulées sans aucun bon de travail joint : numéro, depuis combien de jours, client, lieu, état, intervenants, lien vers la fiche ; une intervention sort du tableau dès qu'un bon y est joint.
-- **FR-006**: Le tableau « Heures par mois » DOIT montrer, pour le mois choisi, par personne : heures comptées, semaines validées sur le nombre de semaines du mois, et un total ; mêmes chiffres que le lot F6.
+- **FR-006**: Le tableau « Heures par mois » DOIT montrer, pour le mois choisi, par personne suivie : heures effectuées, heures en plus de la journée de base, semaines validées sur le nombre de semaines du mois, et un total ; mêmes chiffres que la carte du mois de la personne (lot F6).
 - **FR-007**: Le tableau « À facturer » DOIT reprendre les éléments de la page « À facturer » (interventions et chantiers), avec type, numéro, client, lieu, date de fin et lien.
 - **FR-008**: Le tableau « Entretiens à venir » DOIT lister les prochaines échéances des entretiens actifs (lot F14) : échéance, client, lieu, rythme, jour de création de la demande ; filtre par période (30, 60, 90 jours).
 - **FR-009**: Chaque tableau DOIT offrir des filtres adaptés, un tri par colonne (croissant et décroissant) et une recherche simple ; filtres et tri restent dans l'adresse de la page, qu'on peut garder ou partager au bureau.
@@ -162,7 +162,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **FR-021**: L'import NE DOIT être possible que sans aucune erreur, et DOIT être tout ou rien : soit toutes les lignes valides sont créées, soit aucune.
 - **FR-022**: Une ligne qui existe déjà dans Fildeau NE DOIT ni créer de doublon ni modifier l'existant : elle est ignorée et comptée « déjà présente », sans être une erreur ; une ligne qui revient dans le même fichier est une erreur sur sa seconde occurrence (D-343). L'existence se reconnaît aux règles de la saisie à la main (D-344). Renvoyer le même fichier n'ajoute rien.
 - **FR-023**: Un article importé DOIT entrer avec son stock de départ comme un mouvement du dépôt, pour que le stock reste égal à la somme des mouvements (lot F9).
-- **FR-024**: Le fichier envoyé NE DOIT pas être gardé : effacé après l'import ou l'abandon, et au plus tard après un jour ; jamais renvoyé ni montré à une autre personne.
+- **FR-024**: Le fichier envoyé et son contenu NE DOIVENT jamais être enregistrés : lus le temps de la vérification, puis de nouveau le temps de l'import (D-346) ; jamais renvoyés ni montrés à une autre personne.
 - **FR-025**: Chaque import DOIT être noté au journal (qui, quelle sorte, combien de lignes créées et déjà présentes), jamais le contenu du fichier.
 - **FR-026**: Un fichier importé DOIT être un fichier Excel (.xlsx) ou CSV (UTF-8 ou Windows, séparateur « ; » ou « , »), d'au plus 5 Mo et 5 000 lignes ; ces limites sont annoncées sur la page (D-341).
 
@@ -177,7 +177,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **Tableau** : une vue prête à l'emploi (colonnes, filtres, tri, droits) sur des données existantes (chantiers, interventions, heures, entretiens) ; ne stocke rien.
 - **Export** : fichier produit à la demande depuis un tableau filtré ; seule la ligne du journal reste.
 - **Statistique** : chiffres calculés sur une période (mois), avec leur tableau de chiffres ; ne stocke rien.
-- **Import** : un envoi de fichier en cours (sorte, personne, date, lignes lues, erreurs, état : aperçu, importé, abandonné) ; son fichier est effacé à la fin, la ligne du journal reste.
+- **Import** : un envoi de fichier, lu puis oublié (sorte, personne, date) ; rien n'est enregistré, sauf la ligne du journal avec les nombres (D-346).
 - **Ligne d'import** : numéro de ligne, valeurs lues, résultat (à créer, déjà présente dans Fildeau, erreur et sa raison, dont « déjà plus haut dans ce fichier »).
 
 ## Success Criteria *(mandatory)*
@@ -196,7 +196,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 
 - Les colonnes exactes des fichiers Excel du client sont dans les documents métier privés, jamais dans le dépôt ; les tableaux s'appuient sur les données de Fildeau, et la correspondance se valide au premier usage (D-112, « à valider au premier usage »).
 - « Sans bon reçu » : aucune pièce jointe de type « Bon de travail » encore présente sur l'intervention ; les interventions annulées n'y figurent pas.
-- Les heures viennent des règles du lot F6 (heures comptées, semaines validées) et la rentabilité de celles du lot F7 (devis moins heures du chantier fois le coût horaire moyen, Direction seulement).
+- Les heures viennent des règles du lot F6 (heures effectuées, heures en plus, semaines validées) et la rentabilité de celles du lot F7 (devis moins heures du chantier fois le coût horaire moyen, Direction seulement).
 - Les exports reprennent le mécanisme d'export existant (lot L5).
 - Les statistiques et tableaux sont calculés à la demande ; aucune donnée nouvelle n'est stockée, sauf l'import en cours et les lignes du journal.
 - Aucune notification nouvelle.

@@ -26,7 +26,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Fusionner `origin/main` (`c967440`, PR 62) dans `f15-tableaux` par un commit de fusion (ni rebase, ni reset, ni changement de branche), conflits résolus en gardant les deux côtés ; relire ensuite `tests/test_data_intact.py` et `docs/plans/current.md` venus de `main`.
+- [X] T001 Fusionner `origin/main` (`c967440`, PR 62) dans `f15-tableaux` par un commit de fusion (ni rebase, ni reset, ni changement de branche), conflits résolus en gardant les deux côtés ; relire ensuite `tests/test_data_intact.py` et `docs/plans/current.md` venus de `main`.
 - [ ] T002 Relire le code touché :
   - `apps/core` : `sections.py` (`SOON`, `TABS`, `SECTION_NAMES`, `EXACT`, `PREFIXES`, `QUICK`), `urls_soon.py`, `templates/base.html`, `policies.py`, `audit.py`, `views.py` (`coming_soon_office`) ;
   - `apps/exports/spreadsheet.py` (`neutralize`, `csv_bytes`, `xlsx_bytes`, `filename`) ;
@@ -35,12 +35,12 @@
   - `apps/interventions` : `views_billing.py` (`to_invoice`), `billing.py`, `interventions_visible_to`, pièces jointes `AttachmentKind.BON`, journal `intervention.status` et `assignment.start` ;
   - `apps/maintenance/display.py` (`rows`) ; `apps/directory/services.py` (`find_or_create_requester`, `find_or_create_building`) et `normalize.py` (`name_key`, `building_key`) ; `apps/stock/services.py` (`create_article`) ;
   - tests : `tests/core/test_shell.py`, `tests/core/test_coming_soon.py`, `tests/interventions/test_home_phone.py`, `tests/e2e/test_shell_overlaps.py`, `tests/test_boundaries.py`, `tests/test_access_inventory.py`, `tests/test_data_intact.py`, `tests/interventions/test_journal_labels.py`, `tests/timesheets/test_sites.py`, `tests/worksites/test_hours_registry.py`, `tests/interventions/test_billing_lists.py` et `test_billing_views.py` ; précédent de la page « bientôt » remplacée : commit `f50528f` (lot F12).
-- [ ] T003 Kit local `.local/recette-look/outils-f15/` dans la copie `fildeau`, hors Git : copie de `outils-f7`, port 8806 (note de coordination), conteneurs `fildeau-f15-*`, réseau `fildeau-f15`, `FILDEAU_REPO` vers `fildeau-f15`, sa propre copie du mot de passe de test ; `specs/021-tableaux-statistiques/quickstart.md` le nomme.
-- [ ] T004 [P] defusedxml dans les dépendances de l'application (research.md R5, D-349 ; tâche T3 de la revue, R3) :
+- [X] T003 Kit local `.local/recette-look/outils-f15/` dans la copie `fildeau`, hors Git : copie de `outils-f7`, port 8806 (note de coordination), conteneurs `fildeau-f15-*`, réseau `fildeau-f15`, `FILDEAU_REPO` vers `fildeau-f15`, sa propre copie du mot de passe de test ; `specs/021-tableaux-statistiques/quickstart.md` le nomme.
+- [X] T004 [P] defusedxml dans les dépendances de l'application (research.md R5, D-349 ; tâche T3 de la revue, R3) :
   - `pyproject.toml` (`[project] dependencies`, version déjà verrouillée) et `uv.lock` mis à jour par le kit (`dev.sh uv lock`) ;
   - `scripts/smoke_image.py` vérifie dans l'image que defusedxml s'importe et que `openpyxl.xml.DEFUSEDXML` vaut vrai (étape de la CI existante, `.github/workflows/ci.yml:403`) ;
   - `uv lock --check` passe.
-- [ ] T005 [P] Relevé de la mise en ligne D-078 de la PR 62 dans `docs/plans/current.md` : run de mise en ligne lu sur GitHub (`gh run list`, `gh run view`), résumé (sonde, version, pages protégées), sans aucun accès au serveur ni aux données du dev partagé.
+- [X] T005 [P] Relevé de la mise en ligne D-078 de la PR 62 dans `docs/plans/current.md` : run de mise en ligne lu sur GitHub (`gh run list`, `gh run view`), résumé (sonde, version, pages protégées), sans aucun accès au serveur ni aux données du dev partagé.
 
 ---
 

@@ -4,9 +4,19 @@
 
 **Created**: 2026-12-20
 
-**Status**: Spécifiée le 20.12.2026 ; points à trancher à la clarification (décisions D-340 à D-344).
+**Status**: Spécifiée et clarifiée le 20.12.2026 (décisions D-340 à D-344, proposées par l'agent, à valider au premier usage).
 
 **Input**: Lot F15 du programme (`docs/plans/backlog.md`, section « F15 — Tableaux, statistiques et reprise des fichiers Excel ») : remplacer les fichiers Excel de suivi que le bureau tient aujourd'hui et donner des chiffres simples à la Direction (D-112). Besoins B-55 (tableaux, fichiers Excel), B-78 (intervention sans bon, tableau de suivi) et B-79 (vue de suivi globale du bureau). Deux fichiers Excel sont tenus aujourd'hui : les chantiers et les interventions sans bon. Statistiques comme la maquette du tableau de bord du bureau (03, une des quatre maquettes partagées par le client, qui priment).
+
+## Clarifications
+
+### Session 2026-12-20
+
+- Q: Qui peut importer les fichiers actuels : la Direction seule, ou le Bureau aussi ? → A: La Direction seule ; le Bureau et le terrain sont refusés côté serveur (D-340).
+- Q: Quels formats et quelles limites pour les exports et les fichiers importés ? → A: Export en fichier Excel (.xlsx) ou CSV, jusqu'à 10 000 lignes (au-delà, un message demande de filtrer) ; import d'un fichier Excel (.xlsx) ou CSV (UTF-8 ou Windows, séparateur « ; » ou « , »), au plus 5 Mo et 5 000 lignes (D-341).
+- Q: Comment mesurer les délais des statistiques ? → A: Délai d'intervention : de la création de la demande au premier « Démarrer » noté ; délai de fin : de la création au premier passage à « Terminée » ; médiane en jours, au dixième, par mois de création, avec le nombre d'interventions comptées ; une intervention jamais démarrée ou pas terminée n'entre pas dans le délai concerné (D-342).
+- Q: Que devient une ligne d'import qui existe déjà ? → A: Déjà dans Fildeau : ignorée et comptée (« déjà présentes : N »), jamais mise à jour, pas une erreur ; deux fois dans le même fichier : erreur sur la seconde ligne (D-343).
+- Q: À quoi reconnaît-on qu'une ligne existe déjà ? → A: Aux mêmes règles que la saisie à la main : client par son nom, lieu par son adresse (mêmes clés normalisées que le répertoire), chantier par la référence du devis, sinon par son nom et son lieu, article par son nom dans sa famille (D-344).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -102,7 +112,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 1. **Given** un fichier fictif de 20 articles dont deux lignes fausses (quantité « abc », famille vide), **When** il est envoyé, **Then** l'aperçu nomme les lignes 7 et 15, la colonne et la raison, et le bouton « Importer » reste indisponible.
 2. **Given** le fichier corrigé, **When** il est importé, **Then** les 20 articles existent avec leur stock de départ, et le résumé le dit.
 3. **Given** le même fichier envoyé une seconde fois, **Then** l'aperçu dit « 20 déjà présents » et l'import n'ajoute rien.
-4. **Given** un technicien ouvre l'adresse de l'import, **Then** l'accès est refusé.
+4. **Given** un technicien ou une personne du Bureau ouvre l'adresse de l'import, **Then** l'accès est refusé (D-340).
 
 ### Edge Cases
 
@@ -123,7 +133,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 
 **Tableaux (Bureau et Direction)**
 
-- **FR-001**: La rubrique « Tableaux » du bureau DOIT offrir cinq tableaux : Chantiers, Sans bon reçu, Heures par mois, À facturer, Entretiens à venir ; la Direction y voit en plus « Statistiques » et « Import » (droits de l'import : à clarifier, D-340).
+- **FR-001**: La rubrique « Tableaux » du bureau DOIT offrir cinq tableaux : Chantiers, Sans bon reçu, Heures par mois, À facturer, Entretiens à venir ; la Direction y voit en plus « Statistiques » et « Import », refusés au Bureau (D-340).
 - **FR-002**: Un technicien NE DOIT avoir accès à aucun tableau, aucune statistique ni à l'import : rubrique absente de son menu, et chaque adresse refusée côté serveur, sans donnée.
 - **FR-003**: Le tableau « Chantiers » DOIT montrer par chantier : numéro, nom, client, lieu, responsable, état, avancement (étapes terminées sur le total), prochaine échéance ou retard, devis, acomptes, reste à facturer, budget d'heures, heures du chantier, travaux supplémentaires à facturer ; mêmes règles et mêmes chiffres que la fiche du chantier (lots F5 et F7).
 - **FR-004**: La colonne « Rentabilité » DOIT n'exister que pour la Direction, à l'écran comme dans l'export ; le Bureau ne voit jamais la rentabilité ni le coût horaire (lot F7).
@@ -133,14 +143,14 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **FR-008**: Le tableau « Entretiens à venir » DOIT lister les prochaines échéances des entretiens actifs (lot F14) : échéance, client, lieu, rythme, jour de création de la demande ; filtre par période (30, 60, 90 jours).
 - **FR-009**: Chaque tableau DOIT offrir des filtres adaptés, un tri par colonne (croissant et décroissant) et une recherche simple ; filtres et tri restent dans l'adresse de la page, qu'on peut garder ou partager au bureau.
 - **FR-010**: Chaque tableau DOIT se lire par pages et indiquer le nombre total de lignes filtrées.
-- **FR-011**: Chaque tableau DOIT s'exporter vers un tableur avec les lignes filtrées, dans l'ordre affiché, avec les mêmes colonnes et les mêmes droits qu'à l'écran ; montants, heures et dates en vraies valeurs de tableur ; formats et limite : à clarifier (D-341).
+- **FR-011**: Chaque tableau DOIT s'exporter vers un tableur avec les lignes filtrées, dans l'ordre affiché, avec les mêmes colonnes et les mêmes droits qu'à l'écran ; montants, heures et dates en vraies valeurs de tableur ; fichier Excel (.xlsx) ou CSV, jusqu'à 10 000 lignes, au-delà un message demande de filtrer (D-341).
 - **FR-012**: Chaque export DOIT être noté au journal (qui, quel tableau, quels filtres, combien de lignes), jamais le contenu des lignes.
 - **FR-013**: Les tableaux NE DOIVENT permettre aucune modification : on modifie depuis la fiche, par le lien de la ligne.
 
 **Statistiques (Direction)**
 
 - **FR-014**: L'onglet « Statistiques » DOIT être réservé à la Direction : refusé au Bureau et au terrain, côté serveur.
-- **FR-015**: Il DOIT montrer, sur les douze derniers mois par défaut : interventions par mois (demandées, terminées), délais par mois (de la demande à l'intervention, de la demande à la fin ; définitions : à clarifier, D-342), heures par personne, rentabilité des chantiers terminés (règle du lot F7).
+- **FR-015**: Il DOIT montrer, sur les douze derniers mois par défaut : interventions par mois (demandées, terminées), délais par mois (médiane en jours de la création de la demande au premier « Démarrer », et de la création au premier passage à « Terminée », avec le nombre compté, D-342), heures par personne, rentabilité des chantiers terminés (règle du lot F7).
 - **FR-016**: Chaque graphique DOIT se lire sans couleur (valeurs écrites, motifs ou libellés) et DOIT être suivi du tableau de ses chiffres, lisible au lecteur d'écran.
 - **FR-017**: La période DOIT pouvoir changer (douze derniers mois, année civile) ; un mois sans donnée vaut zéro.
 
@@ -150,11 +160,11 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **FR-019**: Pour chaque sorte, un modèle de fichier DOIT être téléchargeable (colonnes, une ligne d'exemple fictive, consignes).
 - **FR-020**: Un fichier envoyé DOIT d'abord donner un aperçu : nombre de lignes à créer, lignes déjà présentes, et chaque erreur avec son numéro de ligne, sa colonne et sa raison en français simple.
 - **FR-021**: L'import NE DOIT être possible que sans aucune erreur, et DOIT être tout ou rien : soit toutes les lignes valides sont créées, soit aucune.
-- **FR-022**: Une ligne qui existe déjà dans Fildeau NE DOIT pas créer de doublon ni modifier l'existant (traitement exact : à clarifier, D-343) ; renvoyer le même fichier n'ajoute rien.
+- **FR-022**: Une ligne qui existe déjà dans Fildeau NE DOIT ni créer de doublon ni modifier l'existant : elle est ignorée et comptée « déjà présente », sans être une erreur ; une ligne qui revient dans le même fichier est une erreur sur sa seconde occurrence (D-343). L'existence se reconnaît aux règles de la saisie à la main (D-344). Renvoyer le même fichier n'ajoute rien.
 - **FR-023**: Un article importé DOIT entrer avec son stock de départ comme un mouvement du dépôt, pour que le stock reste égal à la somme des mouvements (lot F9).
 - **FR-024**: Le fichier envoyé NE DOIT pas être gardé : effacé après l'import ou l'abandon, et au plus tard après un jour ; jamais renvoyé ni montré à une autre personne.
 - **FR-025**: Chaque import DOIT être noté au journal (qui, quelle sorte, combien de lignes créées et déjà présentes), jamais le contenu du fichier.
-- **FR-026**: Taille et nombre de lignes d'un fichier DOIVENT être limités et annoncés (limite : à clarifier, D-341).
+- **FR-026**: Un fichier importé DOIT être un fichier Excel (.xlsx) ou CSV (UTF-8 ou Windows, séparateur « ; » ou « , »), d'au plus 5 Mo et 5 000 lignes ; ces limites sont annoncées sur la page (D-341).
 
 **Transversal**
 
@@ -168,7 +178,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 - **Export** : fichier produit à la demande depuis un tableau filtré ; seule la ligne du journal reste.
 - **Statistique** : chiffres calculés sur une période (mois), avec leur tableau de chiffres ; ne stocke rien.
 - **Import** : un envoi de fichier en cours (sorte, personne, date, lignes lues, erreurs, état : aperçu, importé, abandonné) ; son fichier est effacé à la fin, la ligne du journal reste.
-- **Ligne d'import** : numéro de ligne, valeurs lues, résultat (à créer, déjà présente, erreur et sa raison).
+- **Ligne d'import** : numéro de ligne, valeurs lues, résultat (à créer, déjà présente dans Fildeau, erreur et sa raison, dont « déjà plus haut dans ce fichier »).
 
 ## Success Criteria *(mandatory)*
 

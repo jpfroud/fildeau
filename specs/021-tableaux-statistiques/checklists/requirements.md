@@ -31,5 +31,5 @@
 
 ## Notes
 
-- Quatre points sont nommés « à clarifier » (D-340 à D-343 : droits de l'import, formats et limites des exports et des fichiers, définition des délais, lignes déjà présentes) : ce ne sont pas des marqueurs ouverts, `/speckit-clarify` les tranche avant le plan.
+- Clarifiée le 20.12.2026 : droits de l'import, formats et limites, délais, lignes déjà présentes et leur clé (D-340 à D-344) ; plus aucun point ouvert.
 - SC-001 se valide avec le client au premier usage (colonnes des fichiers Excel actuels dans les documents métier privés, jamais dans le dépôt).

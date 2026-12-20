@@ -234,6 +234,7 @@ class FakeServer:
         self.tick_answers: list[tuple[int, str, str]] = []
         # Entretiens périodiques (lot F14) : réponses successives de create_maintenance_requests.
         self.recurring_answers: list[tuple[int, str, str]] = []
+        self.purge_answers: list[tuple[int, str, str]] = []
         # Empreinte complète des fichiers (D19) : durée simulée de chaque calcul, en secondes.
         self.fingerprint_delay = 0.0
         self.media_added_during_backup = False
@@ -402,6 +403,8 @@ class FakeServer:
                     return "notifications"
                 if "create_maintenance_requests" in words:
                     return "recurring"
+                if "purge_expired" in words:
+                    return "purge"
                 return "fingerprint" if "data_fingerprint" in words else "migrate"
             if "pg_dump" in words:
                 return "dump"
@@ -502,6 +505,11 @@ class FakeServer:
         if self.tick_answers:
             return fildeau.Result(*self.tick_answers.pop(0))
         return self.ok(TICK_OK)
+
+    def do_purge(self, args, **_):
+        if self.purge_answers:
+            return fildeau.Result(*self.purge_answers.pop(0))
+        return self.ok("Sessions expirées supprimées ; 0 trace(s) ancienne(s) supprimée(s).\n")
 
     def do_recurring(self, args, **_):
         if self.recurring_answers:

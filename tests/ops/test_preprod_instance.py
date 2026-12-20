@@ -188,6 +188,7 @@ PRODUCTION_COMMANDS = {
     "push-setup": [],
     "notifications-tick": [],
     "recurring-requests": [],
+    "purge": [],
     "restore-test": [],
 }  # fmt: skip
 

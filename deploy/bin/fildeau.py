@@ -87,6 +87,7 @@ PRODUCTION_ONLY = frozenset(
     {
         "restore-test", "offsite-setup", "monitor-setup", "watch", "intake-setup",
         "intake-fetch", "intake-off", "push-setup", "notifications-tick", "recurring-requests",
+        "purge",
     }
 )  # fmt: skip
 # Seulement en préproduction : refusées en production.
@@ -161,7 +162,10 @@ SCAN_RUNS = (
 SCAN_JOB = "build"
 SCAN_REFRESH = 3600
 SCAN_RETRY = 600
-TRIALS = ("disque", "certificat", "erreurs", "scan", "notifications", "chantiers", "entretiens")
+TRIALS = (
+    "disque", "certificat", "erreurs", "scan", "notifications", "chantiers", "entretiens",
+    "effacement",
+)  # fmt: skip
 TRIAL_HEADER = (
     "ESSAI (aucune panne) : alerte provoquée pour vérifier l'envoi ; "
     "elle se termine d'elle-même à la minute suivante.\n"
@@ -231,6 +235,17 @@ RECURRING_LINE = re.compile(r"RESULT maintenance (created=\d+ deferred=\d+ error
 RECURRING_UNKNOWN = "Unknown command: 'create_maintenance_requests'"
 RECURRING_STATE = "recurring-requests"
 RECURRING_ALERT = 26 * 3600
+# Effacement de la nuit (commande purge_expired : crochets des applications, revue de sécurité
+# du lot F12) : « fildeau purge », lancé avant la sauvegarde par fildeau-backup.service, dont il
+# n'empêche jamais la sauvegarde. Heure (secondes UTC) du dernier effacement réussi dans
+# state/nightly-purge ; motif « effacement » de la surveillance au-delà de 48 heures (deux nuits
+# manquées), à avoir avant l'activation des positions des véhicules (30 jours au plus).
+PURGE_STATE = "nightly-purge"
+PURGE_ALERT = 48 * 3600
+# Au journal : les lignes de la commande (une par application, des nombres seulement, comme avant
+# dans le journal du service) et, en échec, les applications en cause (étiquettes du code).
+PURGE_LINES = 20
+PURGE_HOOKS = re.compile(r"effacement de la nuit en échec pour ([a-z_]+(?:, [a-z_]+)*)")
 RESTIC_NO_REPOSITORY = 10  # code de sortie de restic : dépôt inexistant
 # Rôles de la base (D-246, R6 de la spec 013) : propriétaire des tables (migrations, comme
 # aujourd'hui), rôle d'exécution de l'application (modes runtime et protected) et journal
@@ -313,6 +328,7 @@ INTAKE_FAILED = 11
 NOTIFICATIONS_FAILED = 12
 RECURRING_FAILED = 13
 CHECK_FAILED = 14  # contrôle en échec : parcours essentiels, mode de la base (spec 013)
+PURGE_FAILED = 15  # effacement de la nuit en échec (un crochet au moins, code 3 de la commande)
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le premier hôte qu'elle admet
@@ -2155,6 +2171,33 @@ class Ops:
             "entretiens périodiques ne sont plus créées."
         )
 
+    def check_purge(self, trial: bool) -> tuple[bool, str] | None:
+        """Effacement de la nuit (revue de sécurité du lot F12) : alerte quand le dernier
+        effacement réussi a plus de 48 heures (crochet en échec, minuteur de la sauvegarde
+        arrêté). Rien tant que « fildeau purge » n'a jamais tourné ; son premier échec note
+        l'heure, pour que le motif parte aussi d'une panne dès le début."""
+        try:
+            text = (self.state_dir / PURGE_STATE).read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return None if trial else (False, "")
+        except OSError:
+            return None
+        try:
+            last = float(text)
+        except ValueError:
+            return None
+        age = self.system.epoch() - last
+        hours = plural(max(0, int(age // 3600)), "heure")
+        measure = f"Dernier effacement de la nuit réussi il y a {hours}"
+        if trial:
+            return True, f"{measure} (seuil d'essai : toujours)."
+        return age > PURGE_ALERT, (
+            f"{measure} (alerte après {PURGE_ALERT // 3600} heures) : les données dont la durée "
+            "de conservation est écoulée (positions des véhicules de plus de 30 jours, adresses "
+            "converties, traces de connexion) ne sont plus effacées (journal du serveur : "
+            "journalctl -t fildeau)."
+        )
+
     def alert_lines(self, domain: str, trials: Collection[str] = ()) -> list[str]:
         """Motifs constatés (phrases) ; les mesures impossibles sont journalisées une fois."""
         checks: dict[str, Callable[[bool], tuple[bool, str] | None]] = {
@@ -2165,6 +2208,7 @@ class Ops:
             "notifications": self.check_notifications,
             "chantiers": self.check_worksites,
             "entretiens": self.check_recurring,
+            "effacement": self.check_purge,
         }
         lines: list[str] = []
         alerts: list[str] = []
@@ -2469,6 +2513,35 @@ class Ops:
             )
         self.stamp_tick()
         return f"ok {outcome}"
+
+    # --- Effacement de la nuit (revue de sécurité du lot F12) ----------------------------------
+
+    def purge(self) -> str:
+        """Effacement de la nuit (``purge_expired``), avant la sauvegarde (fildeau-backup.service,
+        qui ne l'attend pas en cas d'échec). Remis pendant la page de maintenance, dont la
+        comparaison des empreintes ne supporte aucune écriture (rien de noté : la nuit suivante
+        rattrape, l'alerte attend 48 heures). Code 0 : heure notée pour le motif « effacement ».
+        Sinon (un crochet en échec, code 3 de la commande) : code 15, l'heure n'est notée que si
+        elle manque encore (premier passage). Au journal : les lignes de la commande (des
+        nombres) et les applications en échec, jamais le reste des erreurs du conteneur."""
+        if self.switch_on(SWITCH_MAINTENANCE):
+            return "skipped"
+        digest = self.require_current()
+        result = self.app_command(digest, "purge_expired", what="effacement de la nuit")
+        for line in result.stdout.splitlines()[:PURGE_LINES]:
+            if line.strip():
+                self.log(f"effacement de la nuit : {line.strip()[:200]}")
+        now = f"{self.system.epoch():.0f}"
+        if result.returncode != OK:
+            if not (self.state_dir / PURGE_STATE).exists():
+                self.write_state_value(PURGE_STATE, now)
+            failed = PURGE_HOOKS.findall(result.stderr)
+            where = f" applications={failed[-1]}" if failed else ""
+            raise OpsError(
+                PURGE_FAILED, f"effacement de la nuit en échec : code={result.returncode}{where}"
+            )
+        self.write_state_value(PURGE_STATE, now)
+        return "ok"
 
     # --- Entretiens périodiques (lot F14) -------------------------------------------------
 
@@ -3295,6 +3368,11 @@ def build_parser() -> argparse.ArgumentParser:
         "(minuteur, chaque minute)",
     )
     commands.add_parser(
+        "purge",
+        help="effacement de la nuit : données dont la durée de conservation est écoulée (avant "
+        "la sauvegarde, fildeau-backup.service ; heure notée pour la surveillance)",
+    )
+    commands.add_parser(
         "recurring-requests",
         help="passage quotidien des entretiens périodiques : crée les demandes dues (minuteur, "
         "chaque jour à 7 h, lot F14)",
@@ -3354,6 +3432,8 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         return f"RESULT notifications-tick {ops.notifications_tick()}"
     if command == "recurring-requests":
         return f"RESULT recurring-requests {ops.recurring_requests()}"
+    if command == "purge":
+        return f"RESULT purge {ops.purge()}"
     if command == "check":
         return f"RESULT check ok steps={ops.check()}"
     if command == "reset":

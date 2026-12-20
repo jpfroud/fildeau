@@ -134,4 +134,5 @@ Entrée `authorized_keys` : `restrict,command="/srv/fildeau/bin/deploy-entry" <c
 | 12 | Notifications : passe de la minute en échec (`notifications-tick`), clés non créées ou non lues par un nouveau conteneur (`push-setup`, rien n'est gardé) |
 | 13 | Passage des entretiens périodiques en échec (`recurring-requests`, lot F14) |
 | 14 | Contrôle en échec (spec 013) : parcours essentiels (`check` de la préproduction, `RESULT check failed step=<rôle>:<étape>`) ou contrôles d'un mode de la base encore en écart après 30 s (`db-mode`) |
+| 15 | Effacement de la nuit en échec (`purge`, revue de sécurité du lot F12) : une application au moins ; la sauvegarde qui suit n'est pas empêchée |
 | 143 | Arrêt demandé (SIGTERM) : version en service remise en marche |

@@ -271,9 +271,9 @@ def test_timers_and_services():
         assert "User=deploy" in unit
         assert "SyslogIdentifier=fildeau" in unit
     backup = text("systemd", "fildeau-backup.service")
-    # Purge des tables techniques d'abord ; son échec n'empêche pas la sauvegarde.
-    assert "ExecStartPre=-/srv/fildeau/bin/fildeau compose run" in backup
-    assert backup.index("purge_expired") < backup.index("ExecStart=/srv/fildeau/bin/fildeau backup")
+    # Effacement de la nuit d'abord ; son échec n'empêche pas la sauvegarde (test_purge.py).
+    assert "ExecStartPre=-/srv/fildeau/bin/fildeau purge\n" in backup
+    assert backup.index("fildeau purge") < backup.index("ExecStart=/srv/fildeau/bin/fildeau backup")
     assert "ExecStart=/srv/fildeau/bin/fildeau restore-test" in text(
         "systemd", "fildeau-restore-test.service"
     )

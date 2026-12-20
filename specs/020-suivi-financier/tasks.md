@@ -271,13 +271,14 @@
   - recherche des noms réels (comptes seulement) ;
   - Gitleaks sur un clone nu avant le premier envoi.
 - [X] T036 Revue GStack (`/gstack-review`, en ligne) jusqu'à une revue propre ; QA au navigateur sur le kit `.local/recette-look/outils-f7/`, avec SC-004 chronométré (une description et deux photos en moins d'une minute) ; résultats dans `docs/plans/current.md`.
-- [ ] T037 Livraison (D-078) de la branche `f7-suivi-financier`, PR et run notés dans `docs/plans/current.md` :
+- [X] T037 Livraison (D-078) de la branche `f7-suivi-financier`, PR et run notés dans `docs/plans/current.md` :
   - envoi de la branche, puis PR ;
   - CodeQL en analyse complète : la CI lancée à la main sur la branche, puisque l'analyse incrémentale d'une PR peut manquer une alerte ;
   - commentaires lus une fois et corrigés ;
   - branche à jour avec `main` (migration régénérée si son numéro est pris, `LAST_DEPLOYED` relu), puis `gh pr merge --auto --merge` ;
   - message de jalon à la session principale ;
   - aucune étape du serveur, donc pas de note de relais.
+- [X] T038 Correctif après la mise en ligne (planche f7-6) : libellés français des acomptes dans l'historique du chantier (« Acompte ajouté », « Acompte retiré »), phrase de secours pour une action inconnue, dans `apps/worksites/sheets.py` ; `tests/worksites/test_history_labels.py` relit toutes les actions « worksite.… » du code et échoue si l'une n'a pas son libellé.
 
 ## Dependencies & Execution Order
 

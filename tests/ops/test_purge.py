@@ -1,6 +1,6 @@
 """Effacement de la nuit sur le serveur (revue de sécurité du lot F12, TM-079) : fildeau purge
 (lancé avant la sauvegarde par fildeau-backup.service), heure du dernier effacement réussi et
-motif « effacement » de la surveillance au-delà de 48 heures, avant l'activation des positions
+motif « effacement » de la surveillance au-delà de 50 heures, avant l'activation des positions
 des véhicules. Serveur simulé, sorties fictives.
 """
 
@@ -128,21 +128,23 @@ def test_the_backup_unit_runs_the_purge_first_without_blocking_the_backup():
 # --- Motif « effacement » de la surveillance -------------------------------------------------
 
 
-def test_a_purge_older_than_48_hours_sends_the_alert(watched, server_root, capsys):
-    note_purge(server_root, 49)
+def test_a_purge_older_than_50_hours_sends_the_alert(watched, server_root, capsys):
+    note_purge(server_root, 51)
     assert run("watch", "--once", server=watched) == 0
     assert watched.notified == [FAIL_URL]
     assert (
-        "Dernier effacement de la nuit réussi il y a 49 heures (alerte après 48 heures) : les "
-        "données dont la durée de conservation est écoulée (positions des véhicules de plus de "
-        "30 jours, adresses converties, traces de connexion) ne sont plus effacées (journal du "
-        "serveur : journalctl -t fildeau)."
+        "Dernier effacement de la nuit réussi il y a 51 heures (alerte après 50 heures) : des "
+        "données dont la durée de conservation est écoulée (entre autres les positions des "
+        "véhicules de plus de 30 jours, les adresses converties et les traces de connexion) ne "
+        "sont plus effacées (journal du serveur : journalctl -t fildeau)."
     ) in (watched.bodies[-1] or "")
     assert any("alerte envoyée : effacement" in log for log in watched.logs)
 
 
 def test_one_missed_night_is_no_alert(watched, server_root, capsys):
-    note_purge(server_root, 47)
+    """Une nuit manquée, puis la suivante finie plus tard que la précédente (minuteur à la minute
+    près, durée variable) : 48 heures et des poussières, pas d'alerte (revue GStack)."""
+    note_purge(server_root, 49)
     assert run("watch", "--once", server=watched) == 0
     assert watched.notified == [APP_URL]
     assert result_line(capsys) == "RESULT watch ok"
@@ -164,7 +166,7 @@ def test_an_unreadable_state_is_no_alert_and_is_logged(watched, server_root, tex
 
 
 def test_the_next_purge_ends_the_alert(watched, in_service, server_root, capsys):
-    note_purge(server_root, 50)
+    note_purge(server_root, 52)
     in_service.purge_answers = [HOOK_FAILED]
     assert run("purge", server=in_service) == fildeau.PURGE_FAILED
     assert run("watch", "--once", server=watched) == 0

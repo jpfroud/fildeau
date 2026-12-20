@@ -238,10 +238,11 @@ RECURRING_ALERT = 26 * 3600
 # Effacement de la nuit (commande purge_expired : crochets des applications, revue de sécurité
 # du lot F12) : « fildeau purge », lancé avant la sauvegarde par fildeau-backup.service, dont il
 # n'empêche jamais la sauvegarde. Heure (secondes UTC) du dernier effacement réussi dans
-# state/nightly-purge ; motif « effacement » de la surveillance au-delà de 48 heures (deux nuits
-# manquées), à avoir avant l'activation des positions des véhicules (30 jours au plus).
+# state/nightly-purge ; motif « effacement » de la surveillance au-delà de 50 heures (deux nuits
+# manquées ; 2 heures de marge, comme le motif « entretiens », pour l'heure variable de la fin),
+# à avoir avant l'activation des positions des véhicules (30 jours au plus).
 PURGE_STATE = "nightly-purge"
-PURGE_ALERT = 48 * 3600
+PURGE_ALERT = 50 * 3600
 # Au journal : les lignes de la commande (une par application, des nombres seulement, comme avant
 # dans le journal du service) et, en échec, les applications en cause (étiquettes du code).
 PURGE_LINES = 20
@@ -2173,7 +2174,7 @@ class Ops:
 
     def check_purge(self, trial: bool) -> tuple[bool, str] | None:
         """Effacement de la nuit (revue de sécurité du lot F12) : alerte quand le dernier
-        effacement réussi a plus de 48 heures (crochet en échec, minuteur de la sauvegarde
+        effacement réussi a plus de 50 heures (crochet en échec, minuteur de la sauvegarde
         arrêté). Rien tant que « fildeau purge » n'a jamais tourné ; son premier échec note
         l'heure, pour que le motif parte aussi d'une panne dès le début."""
         try:
@@ -2192,10 +2193,10 @@ class Ops:
         if trial:
             return True, f"{measure} (seuil d'essai : toujours)."
         return age > PURGE_ALERT, (
-            f"{measure} (alerte après {PURGE_ALERT // 3600} heures) : les données dont la durée "
-            "de conservation est écoulée (positions des véhicules de plus de 30 jours, adresses "
-            "converties, traces de connexion) ne sont plus effacées (journal du serveur : "
-            "journalctl -t fildeau)."
+            f"{measure} (alerte après {PURGE_ALERT // 3600} heures) : des données dont la durée "
+            "de conservation est écoulée (entre autres les positions des véhicules de plus de 30 "
+            "jours, les adresses converties et les traces de connexion) ne sont plus effacées "
+            "(journal du serveur : journalctl -t fildeau)."
         )
 
     def alert_lines(self, domain: str, trials: Collection[str] = ()) -> list[str]:

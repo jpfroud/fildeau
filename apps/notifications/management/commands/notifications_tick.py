@@ -7,7 +7,11 @@ un conteneur éphémère de la version en service :
   (terminée par l'intervenant, par exemple ; R5) ;
 - alerte au bureau des envois sans réponse à l'échéance, une seule fois chacun (FR-021) ;
 - envoi aux appareils des notifications créées par la passe, dans ce même processus ;
-- puis, à part, le contrôle des retards des chantiers (lot F5, D-223) et ses envois.
+- puis, à part, le contrôle des retards des chantiers (lot F5, D-223) et ses envois ;
+- enfin, dans son propre bloc, les alertes des échéances des véhicules (lot F12, research.md R8) :
+  un échec écrit son type et ``RESULT fleet deadlines=failed``, sans changer le code de sortie
+  (aucun nouveau motif de surveillance du serveur ; la page des véhicules de la Direction avertit
+  quand le dernier contrôle réussi a plus de 26 heures).
 
 Une ligne ``RESULT`` par bloc : des nombres seulement, jamais de nom, d'adresse ni de texte.
 La ligne des urgences ne change pas ; celle des retards la suit. Code de sortie 0, même sans
@@ -19,7 +23,7 @@ import logging
 
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.notifications import push, urgent, worksites
+from apps.notifications import fleet, push, urgent, worksites
 
 logger = logging.getLogger(__name__)
 # Contrôle des retards des chantiers en échec (D-273) : distinct d'une panne des urgences.
@@ -53,4 +57,17 @@ class Command(BaseCommand):
             ) from None
         self.stdout.write(
             f"RESULT worksites late={late} pushed={report.sent} failed={report.failed}"
+        )
+        try:
+            with push.deferred() as held:
+                due = fleet.notify_deadlines()
+            report = push.deliver(held) if held else push.Report()
+        except Exception as error:
+            # Le type seulement (R8) ; le code de sortie ne change pas : urgences et retards déjà
+            # livrés, le script du serveur n'a aucun nouveau motif.
+            logger.error("contrôle des échéances des véhicules en échec (%s)", type(error).__name__)
+            self.stdout.write("RESULT fleet deadlines=failed")
+            return
+        self.stdout.write(
+            f"RESULT fleet deadlines={due} pushed={report.sent} failed={report.failed}"
         )

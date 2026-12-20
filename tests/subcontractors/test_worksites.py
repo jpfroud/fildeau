@@ -15,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.worksites import extras as extra_works
 from apps.worksites import services as worksite_services
 from apps.worksites.access import worksites_visible_to
 from tests import factories, pages
@@ -101,6 +102,20 @@ def test_the_record_is_the_field_record(subcontractor_client, bureau, subcontrac
         assert 'id="ws-office-title"' not in page, tab
         assert "Documents de l&#x27;immeuble" not in page, tab
         pages.assert_absent(page, HIDDEN, tab)
+
+
+def test_no_extra_work_reaches_him(subcontractor_client, bureau, subcontractor, technicien):
+    """Travaux supplémentaires (lot F7) : de la facturation ; ni leur texte ni « Travaux
+    supplémentaires » sur sa fiche, et leur ajout est refusé (lot F11, FR-009)."""
+    site = make.worksite(bureau, name="Villa Une", team=[technicien])
+    make.step(site, bureau, label="Carrelage", team=[subcontractor])
+    extra_works.add(site, actor=technicien, text="Vanne en plus 4821")
+    add_url = reverse("worksites:extra_add", args=[site.number])
+    for tab in ("", "etapes"):
+        page = subcontractor_client.get(detail(site, tab)).content.decode()
+        assert "Vanne en plus 4821" not in page, tab
+        assert add_url not in page, tab
+    assert subcontractor_client.get(add_url).status_code == 403
 
 
 def _reads(client, url) -> int:

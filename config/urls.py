@@ -15,6 +15,8 @@ urlpatterns = [
     path("reglages/logo/", views_settings.site_logo, name="site_logo"),
     path("reglages/horaires/", views_settings.working_hours, name="working_hours"),
     path("reglages/phrases-types/", include("apps.interventions.urls_phrases")),
+    # Coût horaire moyen (lot F7, spec 020) : onglet de Paramètres, la Direction seulement.
+    path("reglages/cout-horaire/", include("apps.worksites.urls_cost")),
     path("", include("apps.accounts.urls")),
     path("", include("apps.directory.urls")),
     path("", include("apps.interventions.urls_planning")),
@@ -47,6 +49,9 @@ urlpatterns = [
     path("", include("apps.timesheets.urls")),
     # Dépôt et stocks (lot F9, spec 017) : /depot/…
     path("depot/", include("apps.stock.urls")),
+    # Géolocalisation (lot F12, spec 019) : carte du jour, véhicules et réception des positions,
+    # à l'adresse de l'ancienne page « Bientôt » de la rubrique.
+    path("geolocalisation/", include("apps.fleet.urls")),
     # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
     path("", include("apps.core.urls_soon")),
 ]

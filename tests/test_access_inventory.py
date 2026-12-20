@@ -11,11 +11,14 @@ from apps.core.policies import POLICIES, access_policy
 # Le code de la double authentification (T2) : publiques, elles n'ouvrent rien sans connexion
 # en attente valable (tests/accounts/test_two_factor_login.py). Le service worker des
 # notifications (spec 004, D-213) : un fichier fixe, sans donnée, que le navigateur recharge
-# lui-même, sans cookie de session (tests/notifications/test_views.py).
+# lui-même, sans cookie de session (tests/notifications/test_views.py). La réception des
+# positions des traceurs (lot F12, revue D7) : appelée par le service du fournisseur, POST seul,
+# 404 sans le bon secret (tests/fleet/test_tracking.py).
 EXPECTED_PUBLIC = {
     "accounts:login",
     "accounts:login_code",
     "accounts:login_recovery",
+    "fleet:tracker",
     "healthz",
     "notifications:service_worker",
 }
@@ -96,6 +99,17 @@ def test_subcontractor_policy_opens_only_his_pages():
     d'une de ses étapes (T035)."""
     own = {name for name, p in ROUTES if p.callback.access_policy == "subcontractor"}
     assert own == {"subcontractors:home", "worksites:step_announce"}
+
+
+@pytest.mark.django_db
+def test_only_the_tracker_reception_skips_the_csrf_token():
+    """Lot F12 (revue D7) : la seule vue exemptée du jeton CSRF de toute l'application est la
+    réception des positions des traceurs, publique et POST seule ; aucune autre n'y échappe."""
+    exempt = {name for name, p in ROUTES if getattr(p.callback, "csrf_exempt", False)}
+    assert exempt == {"fleet:tracker"}
+    tracker = reverse("fleet:tracker")
+    assert Client().get(tracker).status_code == 405
+    assert Client().head(tracker).status_code == 405
 
 
 def test_unknown_policy_is_rejected():

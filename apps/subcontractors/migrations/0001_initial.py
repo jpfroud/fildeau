@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("chat", "0001_initial"),
-        ("worksites", "0002_step_announced_end"),
+        ("worksites", "0003_step_announced_end"),
     ]
 
     operations = [

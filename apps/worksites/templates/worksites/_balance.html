@@ -1,0 +1,10 @@
+{# Total des acomptes et reste à facturer sur le devis (D-332) : jamais négatif ; l'excédent écrit en mots et en couleur ; sans devis, ce qui manque. Montants « CHF » + floatformat:"2g" (research.md R4). #}
+<dl class="fin-balance">
+  <div><dt>Total des acomptes</dt><dd>CHF {{ balance.deposits|floatformat:"2g" }}</dd></div>
+  {% if balance.remaining is None %}
+    <div><dt>Reste à facturer</dt><dd class="hint">Saisissez le montant du devis pour le calculer.</dd></div>
+  {% else %}
+    <div class="fin-balance-rest"><dt>Reste à facturer sur le devis</dt><dd>CHF {{ balance.remaining|floatformat:"2g" }}</dd></div>
+    {% if balance.excess %}<div class="fin-excess"><dt class="i-alert">Acomptes au-delà du devis</dt><dd>Acomptes au-delà du devis de CHF {{ balance.excess|floatformat:"2g" }}</dd></div>{% endif %}
+  {% endif %}
+</dl>

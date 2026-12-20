@@ -17,11 +17,21 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 
+from . import extras as extra_works
+from . import finance, states
 from . import hours as site_hours
-from . import states
 from .access import author_name, can_act_on_step, can_remove
 from .forms import team_names
-from .models import Document, DocumentKind, Observation, Photo, Step, Worksite
+from .models import (
+    Document,
+    DocumentKind,
+    ExtraWork,
+    ExtraWorkState,
+    Observation,
+    Photo,
+    Step,
+    Worksite,
+)
 
 ILLUSTRATION = "worksites/chantier.svg"
 THUMBS_SHOWN = 2
@@ -34,6 +44,12 @@ STATE_TONES = {
     states.CANCELLED: "off",
 }
 STEP_TONES = {states.DONE: "ok", states.CURRENT: "live", states.TODO: "off", states.LATE: "late"}
+# Pastilles des travaux supplémentaires, au bureau seulement (lot F7) : toujours avec leur mot.
+EXTRA_TONES = {
+    ExtraWorkState.TO_CLASSIFY: "warn",
+    ExtraWorkState.BILLABLE: "live",
+    ExtraWorkState.NOT_BILLABLE: "off",
+}
 STEP_ICONS = {
     states.DONE: "i-check",
     states.CURRENT: "i-play",
@@ -176,6 +192,44 @@ class ObservationView:
 
 
 @dataclass(frozen=True)
+class ExtraWorkView:
+    """Un travail supplémentaire tel que l'équipe le lit (spec 020, FR-006) : jamais son état
+    ni son classement ; ``can_remove`` dit seulement si son auteur peut encore le retirer."""
+
+    pk: int
+    text: str
+    author: str
+    at: datetime
+    step_label: str
+    photos: tuple
+    can_remove: bool
+    remove_url: str
+
+
+@dataclass(frozen=True)
+class ClassChoice:
+    value: str
+    label: str
+
+
+@dataclass(frozen=True)
+class OfficeExtraWorkView(ExtraWorkView):
+    """Réservée au bureau (D-330, D-331) : l'état écrit, « Noté après la facture » et les
+    boutons de classement. Jamais construite pour une page du terrain."""
+
+    state: str = ""
+    state_label: str = ""
+    after_invoice: bool = False
+    excerpt: str = ""
+    classify_url: str = ""
+    choices: tuple = ()
+
+    @property
+    def tone(self) -> str:
+        return EXTRA_TONES[self.state]
+
+
+@dataclass(frozen=True)
 class StepView:
     pk: int
     position: int
@@ -198,6 +252,7 @@ class StepView:
     announced: str = ""
     announced_note: str = ""
     can_announce: bool = False
+    has_extras: bool = False  # un travail supplémentaire non retiré : l'étape ne se retire pas
 
     @property
     def is_done(self) -> bool:
@@ -256,6 +311,8 @@ class OfficePanel:
     is_invoiced: bool = False
     # Total des heures jusqu'à maintenant (lot F6, D-264), par l'app des heures ; None sans elle.
     hours: site_hours.WorksiteHours | None = None
+    # Carte « Suivi financier » (lot F7) ; sa rentabilité n'existe que pour la Direction.
+    finance: finance.FinanceCard | None = None
 
 
 @dataclass
@@ -272,6 +329,10 @@ class Sheet:
     office: OfficePanel | None = None
     closed: bool = False  # annulé : plus aucun ajout (le bureau le réactive d'abord)
     frozen: bool = False  # annulé ou facturé : ses étapes ne changent plus (FR-061)
+    # Travaux supplémentaires (lot F7), du plus récent au plus ancien : vues du terrain
+    # (``ExtraWorkView``) ou du bureau (``OfficeExtraWorkView``) selon la personne.
+    extras: list = field(default_factory=list)
+    extras_frozen: str = ""  # bureau : le refus écrit d'un chantier facturé (D-331)
 
 
 STEP_ACTIONS = {
@@ -287,6 +348,7 @@ FIELD_NAMES = {
     "building": "lieu",
     "quote_reference": "référence du devis",
     "quote_amount": "montant du devis",
+    "hours_budget": "budget d'heures",
     "manager": "responsable",
     "cover": "photo du chantier",
     "team": "équipe",
@@ -323,12 +385,33 @@ def _change(entry: AuditEntry) -> str:
     return f"{name} : {old} → {new}"
 
 
-def history_text(entry: AuditEntry, steps: dict) -> str:
-    """Phrase lisible d'une entrée du journal d'un chantier (historique du bureau, FR-013)."""
+EXTRA_ACTIONS = ("worksite.extra_add", "worksite.extra_classify", "worksite.extra_remove")
+
+
+def _extra_text(entry: AuditEntry, works: dict) -> str:
+    """Travaux supplémentaires (lot F7, D-330) : désignés par le début de leur description."""
+    if entry.action == "worksite.extra_add":
+        return f"Travail supplémentaire noté : {entry.new_value}"
+    if entry.action == "worksite.extra_remove":
+        return f"Travail supplémentaire retiré : {entry.old_value}"
+    key = entry.field.removeprefix("extra:")
+    name = works.get(int(key), "") if key.isdigit() else ""
+    return (
+        f"Travail supplémentaire « {name} » classé : {entry.old_value} → {entry.new_value}"
+        if name
+        else f"Travail supplémentaire classé : {entry.old_value} → {entry.new_value}"
+    )
+
+
+def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> str:
+    """Phrase lisible d'une entrée du journal d'un chantier (historique du bureau, FR-013) ;
+    ``works`` : début de la description de chaque travail supplémentaire, par numéro."""
     action = entry.action
     if action == "worksite.step_announce":
         step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
         return _announce_history(entry, step.label if step else "étape")
+    if action in EXTRA_ACTIONS:
+        return _extra_text(entry, works or {})
     if action in STEP_ACTIONS:
         step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
         label = step.label if step else (entry.new_value or entry.old_value)
@@ -362,7 +445,7 @@ def history_text(entry: AuditEntry, steps: dict) -> str:
     return texts.get(action, action)
 
 
-def history(worksite: Worksite, steps: dict) -> tuple[HistoryLine, ...]:
+def history(worksite: Worksite, steps: dict, works: dict | None = None) -> tuple[HistoryLine, ...]:
     """Journal du chantier et de ses étapes, le plus récent d'abord (bureau seulement)."""
     step_ids = [str(pk) for pk in steps]
     entries = (
@@ -377,7 +460,7 @@ def history(worksite: Worksite, steps: dict) -> tuple[HistoryLine, ...]:
         HistoryLine(
             timezone.localtime(entry.at),
             entry.actor.display_name if entry.actor else "Système",
-            history_text(entry, steps),
+            history_text(entry, steps, works),
         )
         for entry in entries
     )
@@ -390,7 +473,13 @@ def _when(at, who) -> str:
     return f"le {timezone.localtime(at):%d.%m.%Y à %H:%M} par {name}"
 
 
-def office_panel(worksite: Worksite, steps: dict, *, finished: bool) -> OfficePanel:
+def office_panel(
+    worksite: Worksite, steps: dict, *, finished: bool, works=(), direction: bool = False
+) -> OfficePanel:
+    """Panneau du bureau ; ``works`` : tous les travaux supplémentaires du chantier, retirés
+    compris (l'historique les nomme, la carte compte ceux qui restent)."""
+    names = {work.pk: extra_works.excerpt(work.text) for work in works}
+    hours = site_hours.of(worksite, timezone.now())
     return OfficePanel(
         client=worksite.requester.name,
         client_phone=worksite.requester.phone,
@@ -401,11 +490,14 @@ def office_panel(worksite: Worksite, steps: dict, *, finished: bool) -> OfficePa
         invoice_reference=worksite.invoice_reference,
         invoiced=_when(worksite.invoiced_at, worksite.invoiced_by),
         cancelled=_when(worksite.cancelled_at, worksite.cancelled_by),
-        history=history(worksite, steps),
+        history=history(worksite, steps, names),
         finished=finished,
         is_cancelled=worksite.is_cancelled,
         is_invoiced=worksite.is_invoiced,
-        hours=site_hours.of(worksite, timezone.now()),
+        hours=hours,
+        finance=finance.card(
+            worksite, works=works, hours=hours, finished=finished, direction=direction
+        ),
     )
 
 
@@ -420,6 +512,37 @@ def _document_view(worksite: Worksite, document: Document, *, office: bool) -> D
         at=timezone.localtime(document.uploaded_at),
         has_prices=document.has_prices if office else False,
         team_visible=document.team_visible if office else False,
+    )
+
+
+def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: dict, *, office):
+    """Vue d'un travail : celle du terrain n'a ni état ni classement (FR-006, D-330)."""
+    step = steps.get(work.step_id)
+    common = {
+        "pk": work.pk,
+        "text": work.text,
+        "author": work.author.display_name,
+        "at": timezone.localtime(work.created_at),
+        "step_label": step.label if step else "",
+        "photos": tuple(photos.get(work.pk, ())),
+        "can_remove": extra_works.removable(worksite, work, user),
+        "remove_url": reverse("worksites:extra_remove", args=[worksite.number, work.pk]),
+    }
+    if not office:
+        return ExtraWorkView(**common)
+    open_ = not (worksite.is_cancelled or worksite.is_invoiced)
+    return OfficeExtraWorkView(
+        **common,
+        state=work.state,
+        state_label=work.get_state_display(),
+        after_invoice=work.after_invoice,
+        excerpt=extra_works.excerpt(work.text),
+        classify_url=reverse("worksites:extra_classify", args=[worksite.number, work.pk]),
+        choices=tuple(
+            ClassChoice(state.value, state.label)
+            for state in extra_works.CLASSES
+            if open_ and state != work.state
+        ),
     )
 
 
@@ -447,12 +570,21 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
         .select_related("author__company")
         .order_by("created_at", "pk")
     )
+    # Tous les travaux du chantier, retirés compris : l'historique du bureau les nomme.
+    works = list(
+        ExtraWork.objects.filter(worksite=worksite)
+        .select_related("author")
+        .order_by("-created_at", "-pk")
+    )
     photo_views = [photo_view(worksite, photo, user, by_pk) for photo in photos]
     by_observation: dict[int, list] = {}
+    by_work: dict[int, list] = {}
     by_step: dict[int, list] = {}
     for photo, shown in zip(photos, photo_views, strict=True):
         if photo.observation_id:
             by_observation.setdefault(photo.observation_id, []).append(shown)
+        if photo.extra_work_id:
+            by_work.setdefault(photo.extra_work_id, []).append(shown)
         if photo.step_id:
             by_step.setdefault(photo.step_id, []).append(shown)
     notes: dict[int | None, list] = {}
@@ -473,6 +605,8 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             )
         )
     frozen = worksite.is_cancelled or worksite.is_invoiced
+    current_works = [work for work in works if work.removed_at is None]
+    steps_with_works = {work.step_id for work in current_works if work.step_id}
     step_views = []
     for position, step in enumerate(active, start=1):
         state = states.step_state(
@@ -508,6 +642,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 announced=announced_text(step),
                 announced_note=step.announced_note if step.announced_end else "",
                 can_announce=gestures and user.is_subcontractor,
+                has_extras=step.pk in steps_with_works,
             )
         )
     documents = list(documents.select_related("uploaded_by").order_by("-uploaded_at", "-pk"))
@@ -526,7 +661,17 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             worksite,
             by_pk,
             finished=summary.state in (states.FINISHED, states.INVOICED),
+            works=works,
+            direction=user.allows("direction"),
         )
         if office
         else None,
+        # Sous-traitant (lot F11, FR-009) : aucun travail supplémentaire, qui mène à la
+        # facturation (lot F7).
+        extras=[
+            _extra_view(worksite, work, user, by_pk, by_work, office=office)
+            for work in current_works
+            if not user.is_subcontractor
+        ],
+        extras_frozen=extra_works.INVOICED if office and worksite.is_invoiced else "",
     )

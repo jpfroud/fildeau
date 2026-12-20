@@ -197,6 +197,7 @@ def test_the_order_of_the_groups_is_fixed():
         "depot",
         "bons",
         "groupes",
+        "vehicules",
     )
 
 

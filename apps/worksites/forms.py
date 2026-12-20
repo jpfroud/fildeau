@@ -6,6 +6,10 @@ intervenants actifs du terrain. Une personne qui ne l'est plus reste proposée t
 déjà choisie : l'enregistrer ne la retire jamais sans le dire.
 """
 
+import re
+from datetime import date
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -28,6 +32,7 @@ from apps.interventions.planning import name_order
 
 from . import services
 from .models import (
+    MAX_AMOUNT,
     MAX_ANNOUNCE_NOTE,
     MAX_LABEL,
     MAX_NAME,
@@ -37,6 +42,10 @@ from .models import (
 )
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+# Séparateurs des milliers admis (research.md R4) : apostrophes droite et typographique,
+# espaces, espaces insécables (fine et normale).
+GROUPING = str.maketrans("", "", "'’ \u00a0\u202f\u2009")
+AMOUNT_PATTERN = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 ORDER_FIRST = "La fin de l'étape ne peut pas précéder son début."
 TOO_MANY = f"Envoyez {MAX_FILES} photos au plus à la fois."
 PRICES_HIDDEN = (
@@ -73,6 +82,75 @@ def step_people(keep=()):
         .annotate(subcontractor_last=subcontractor_last)
         .order_by("subcontractor_last", "last_name", "first_name", "username")
     )
+
+
+class AmountField(forms.Field):
+    """Montant en francs saisi à la suisse (spec 020, research.md R4, TM-083).
+
+    Champ texte (``inputmode="decimal"``) : un ``type="number"`` refuserait « 12'500 » dans le
+    navigateur (revue, constat 2.2). Lu ici, sur le serveur : « 12'500.50 », « 12 500,50 »,
+    « 12’500 » ; refusés : point et virgule mêlés, plus de deux décimales, hors des bornes que
+    chaque champ donne. Un montant enregistré se réaffiche sans séparateur (« 48763.20 ») et
+    se relit tel quel.
+    """
+
+    widget = forms.TextInput
+    MAX_LENGTH = 30
+    default_error_messages = {
+        "required": "Indiquez le montant.",
+        "invalid": "Écrivez un montant en francs, par exemple 12'500.50.",
+        "mixed": (
+            "Écrivez les centimes après un point ou une virgule, sans mêler les deux "
+            "(par exemple 12'500.50)."
+        ),
+        "decimals": "Deux décimales au plus : les centimes.",
+        "negative": "Le montant ne peut pas être négatif.",
+        "min_value": "Le montant doit être plus grand que zéro.",
+        "max_value": "Ce montant est trop grand.",
+    }
+
+    def __init__(self, *, min_value=Decimal("0.01"), max_value=MAX_AMOUNT, **kwargs):
+        self.min_value = min_value
+        self.max_value = max_value
+        super().__init__(**kwargs)
+
+    def widget_attrs(self, widget):
+        attrs = super().widget_attrs(widget)
+        attrs.update(
+            {"inputmode": "decimal", "autocomplete": "off", "maxlength": str(self.MAX_LENGTH)}
+        )
+        return attrs
+
+    def prepare_value(self, value):
+        if isinstance(value, Decimal):
+            return format(value, "f")
+        return value
+
+    def _refuse(self, code: str):
+        raise ValidationError(self.error_messages[code], code=code)
+
+    def to_python(self, value) -> Decimal | None:
+        text = str(value if value is not None else "").strip()
+        if not text:
+            return None
+        if len(text) > self.MAX_LENGTH:
+            self._refuse("invalid")
+        text = text.translate(GROUPING)
+        if "." in text and "," in text:
+            self._refuse("mixed")
+        text = text.replace(",", ".")
+        if not AMOUNT_PATTERN.fullmatch(text):
+            self._refuse("invalid")
+        if "." in text and len(text.split(".", 1)[1]) > 2:
+            self._refuse("decimals")
+        amount = Decimal(text)
+        if amount < 0:
+            self._refuse("negative")
+        if amount < self.min_value:
+            self._refuse("min_value")
+        if amount > self.max_value:
+            self._refuse("max_value")
+        return amount
 
 
 class PeopleField(forms.ModelMultipleChoiceField):
@@ -112,13 +190,26 @@ class WorksiteForm(DirectoryChoices, forms.Form):
     quote_reference = forms.CharField(
         label="Référence du devis (bexio)", required=False, max_length=MAX_REFERENCE
     )
-    quote_amount = forms.DecimalField(
+    # Saisie suisse (lot F7, research.md R2 et R4) : vide, « 0 », « 48763.20 » et « 48763 »
+    # admis comme avant, « 12'500.50 » aussi ; le montant réaffiché se relit tel quel.
+    quote_amount = AmountField(
         label="Montant du devis (CHF)",
         required=False,
-        min_value=0,
-        max_digits=12,
-        decimal_places=2,
-        error_messages={"min_value": "Le montant du devis ne peut pas être négatif."},
+        min_value=Decimal("0"),
+        error_messages={"negative": "Le montant du devis ne peut pas être négatif."},
+    )
+    hours_budget = forms.IntegerField(
+        label="Budget d'heures (facultatif)",
+        required=False,
+        min_value=1,
+        max_value=99999,
+        help_text="En heures entières. La carte « Suivi financier » le compare aux heures du "
+        "chantier.",
+        error_messages={
+            "invalid": "Écrivez un nombre d'heures entier, par exemple 80.",
+            "min_value": "Le budget d'heures est d'au moins 1 heure.",
+            "max_value": "Le budget d'heures ne dépasse pas 99 999 heures.",
+        },
     )
     manager = PersonField(
         label="Responsable (facultatif)",
@@ -166,6 +257,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
             "building_id": worksite.building_id,
             "quote_reference": worksite.quote_reference,
             "quote_amount": worksite.quote_amount,
+            "hours_budget": worksite.hours_budget,
             "manager": worksite.manager_id,
             "team": [person.pk for person in worksite.team.all()],
             "cover": worksite.cover_id,
@@ -387,6 +479,84 @@ class ObservationForm(PhotosMixin, forms.Form):
         cleaned = super().clean()
         self._clean_photos(cleaned)
         return cleaned
+
+
+class ExtraWorkForm(PhotosMixin, forms.Form):
+    """Travail supplémentaire écrit ou dicté (spec 020, FR-001), comme une observation : étape
+    et photos facultatives. Jamais d'état ni de montant : le bureau le classe à part."""
+
+    step = _step_field()
+    text = forms.CharField(
+        label="Description du travail",
+        max_length=MAX_OBSERVATION,
+        widget=forms.Textarea(attrs={"rows": 5}),
+        error_messages={"required": "Décrivez le travail."},
+        help_text="Le micro du clavier du téléphone permet de la dicter.",
+    )
+    camera = _camera("Prendre une photo (facultatif)")
+    gallery = _gallery("Choisir des photos (facultatif)")
+
+    def __init__(self, *args, worksite, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["step"].queryset = worksite.steps.active().in_order()
+
+    def clean_text(self) -> str:
+        text = self.cleaned_data["text"].strip()
+        if not text:
+            raise ValidationError("Décrivez le travail.")
+        return text
+
+    def clean(self):
+        cleaned = super().clean()
+        self._clean_photos(cleaned)
+        return cleaned
+
+
+class LabourCostForm(forms.Form):
+    """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0,01 à CHF 999,99 de l'heure, le
+    même pour tous les intervenants ; réglé par la Direction."""
+
+    hourly_rate = AmountField(
+        label="Coût horaire moyen (CHF de l'heure)",
+        max_value=Decimal("999.99"),
+        help_text="Salaire et charges d'une heure de travail, en moyenne. Par exemple 65.00.",
+        error_messages={"max_value": "Le coût horaire ne dépasse pas CHF 999,99 de l'heure."},
+    )
+
+
+FIRST_DEPOSIT_DAY = date(2000, 1, 1)
+
+
+class DepositForm(forms.Form):
+    """Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse, date
+    (aujourd'hui proposé, ni après aujourd'hui ni avant 2000), référence bexio facultative."""
+
+    amount = AmountField(label="Montant (CHF)")
+    day = forms.DateField(
+        label="Date",
+        widget=DATE_INPUT,
+        error_messages={"required": "Indiquez la date de l'acompte.", "invalid": "Date invalide."},
+    )
+    # Espaces de bord retirés par le champ lui-même (data-model.md).
+    reference = forms.CharField(
+        label="Référence bexio (facultative)",
+        required=False,
+        max_length=MAX_REFERENCE,
+        help_text="Par exemple le numéro de la facture d'acompte dans bexio.",
+    )
+
+    def __init__(self, *args, today: date, **kwargs):
+        kwargs.setdefault("initial", {"day": today})
+        super().__init__(*args, **kwargs)
+        self.today = today
+
+    def clean_day(self) -> date:
+        day = self.cleaned_data["day"]
+        if day > self.today:
+            raise ValidationError("La date d'un acompte ne peut pas être après aujourd'hui.")
+        if day < FIRST_DEPOSIT_DAY:
+            raise ValidationError("La date d'un acompte ne peut pas être avant le 01.01.2000.")
+        return day
 
 
 class DocumentForm(forms.Form):

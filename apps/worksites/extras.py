@@ -1,0 +1,155 @@
+"""Travaux supplémentaires d'un chantier (spec 020, US1 et US2 ; D-330, D-331).
+
+Vie d'un travail supplémentaire :
+
+```
+ noter (équipe ou bureau) ──▶ À classer ──classer──▶ À facturer
+                                │  ▲                   │  ▲
+                                │  └──── classer ──────┘  │
+                                └──classer──▶ Non facturable ──classer──┘
+ classement : bureau seulement, reclassable tant que le chantier n'est pas facturé
+ retirer (doux) : l'auteur tant que « À classer », le bureau tant que le chantier n'est ni
+                  annulé ni facturé ; ses photos restent photos du chantier (R1)
+ chantier facturé : plus de classement ni de retrait ; un travail noté alors porte
+                    « Noté après la facture » (after_invoice)
+```
+
+Un travail ne se modifie jamais (D-330) : on le retire, puis on le note de nouveau. Chaque
+geste verrouille le chantier (``select_for_update``) avant de lire son état (research.md R8) :
+un classement ne passe pas pendant la saisie de la référence de facture ; deux classements
+simultanés passent l'un après l'autre. Journal au type « worksite » du chantier, champ
+``extra:<id>``, lu par l'historique du bureau. Aucune notification (D-330). Le terrain
+n'apprend jamais l'état d'un travail : le refus du retrait à son auteur ne le nomme pas.
+"""
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from apps.core.audit import record
+
+from . import files
+from .models import ExtraWork, ExtraWorkState, Step, Worksite
+
+CANCELLED = "Ce chantier est annulé : réactivez-le d'abord."
+INVOICED = (
+    "Ce chantier est facturé : ses travaux supplémentaires ne changent plus. Effacez d'abord "
+    "la référence de facture pour les classer ou les retirer, puis saisissez-la de nouveau."
+)
+# Au terrain, le refus ne dit ni l'état ni la facturation (D-330, FR-006).
+NO_LONGER_REMOVABLE = "Ce travail ne peut plus être retiré : demandez au bureau."
+GONE = "Ce travail supplémentaire a été retiré."
+CLASSES = (ExtraWorkState.BILLABLE, ExtraWorkState.NOT_BILLABLE)
+EXCERPT = 80
+
+
+def journal_field(work: ExtraWork) -> str:
+    return f"extra:{work.pk}"
+
+
+def excerpt(text: str) -> str:
+    """Début de la description, sur une ligne (journal, libellés des boutons)."""
+    flat = " ".join(text.split())
+    return flat if len(flat) <= EXCERPT else f"{flat[: EXCERPT - 1].rstrip()}…"
+
+
+def removable(worksite: Worksite, work: ExtraWork, user) -> bool:
+    """« Retirer » montré seulement quand ``remove`` le permettrait (même règle, sans verrou) :
+    le bureau tant que le chantier n'est ni annulé ni facturé, l'auteur tant que « À classer »."""
+    if work.removed_at is not None or worksite.is_cancelled:
+        return False
+    if user.allows("office"):
+        return not worksite.is_invoiced
+    return work.author_id == user.pk and work.state == ExtraWorkState.TO_CLASSIFY
+
+
+def _locked(worksite: Worksite) -> Worksite:
+    return Worksite.objects.select_for_update().get(pk=worksite.pk)
+
+
+def add(worksite: Worksite, *, actor, text: str, step: Step | None = None, reduced=()) -> ExtraWork:
+    """Travail noté avec ses photos déjà réduites (``files.reduce_all``) ; « À classer » ;
+    « Noté après la facture » si le chantier est facturé à cet instant (D-331)."""
+    with transaction.atomic():
+        current = files.locked_open(worksite)
+        files.check_step(current, step)
+        work = ExtraWork.objects.create(
+            worksite=current,
+            step=step,
+            text=text,
+            author=actor,
+            after_invoice=current.is_invoiced,
+        )
+        record(
+            "worksite.extra_add",
+            actor=actor,
+            object_type="worksite",
+            object_id=current.pk,
+            field=journal_field(work),
+            new_value=excerpt(text),
+        )
+        if reduced:
+            files.add_photos(current, reduced, actor=actor, extra_work=work)
+    return work
+
+
+@transaction.atomic
+def classify(work: ExtraWork, state: str, *, actor) -> bool:
+    """« À facturer » ou « Non facturable », par le bureau (la vue le vérifie) ; refusé sur un
+    chantier annulé ou facturé, ou pour un travail retiré ; même état : rien n'est écrit."""
+    if state not in CLASSES:
+        raise ValueError(state)
+    current = _locked(work.worksite)
+    locked = ExtraWork.objects.select_for_update().get(pk=work.pk)
+    if locked.removed_at is not None:
+        raise ValidationError(GONE)
+    if current.is_cancelled:
+        raise ValidationError(CANCELLED)
+    if current.is_invoiced:
+        raise ValidationError(INVOICED)
+    if locked.state == state:
+        return False
+    before = locked.get_state_display()
+    locked.state, locked.classified_at, locked.classified_by = state, timezone.now(), actor
+    locked.save(update_fields=["state", "classified_at", "classified_by"])
+    record(
+        "worksite.extra_classify",
+        actor=actor,
+        object_type="worksite",
+        object_id=current.pk,
+        field=journal_field(locked),
+        old_value=before,
+        new_value=locked.get_state_display(),
+    )
+    return True
+
+
+@transaction.atomic
+def remove(work: ExtraWork, *, actor) -> bool:
+    """Retrait doux (D-330) : son auteur tant qu'il est « À classer » ; le bureau tant que le
+    chantier n'est ni annulé ni facturé. Déjà retiré : rien ne change. Ses photos restent
+    photos du chantier ; aucun fichier n'est effacé (revue technique, R1)."""
+    office = actor.allows("office")
+    current = _locked(work.worksite)
+    locked = ExtraWork.objects.select_for_update().get(pk=work.pk)
+    if not office and locked.author_id != actor.pk:
+        raise PermissionDenied
+    if locked.removed_at is not None:
+        return False
+    if current.is_cancelled:
+        raise ValidationError(CANCELLED)
+    if office and current.is_invoiced:
+        raise ValidationError(INVOICED)
+    if not office and locked.state != ExtraWorkState.TO_CLASSIFY:
+        raise ValidationError(NO_LONGER_REMOVABLE)
+    locked.removed_at, locked.removed_by = timezone.now(), actor
+    locked.save(update_fields=["removed_at", "removed_by"])
+    record(
+        "worksite.extra_remove",
+        actor=actor,
+        object_type="worksite",
+        object_id=current.pk,
+        field=journal_field(locked),
+        old_value=excerpt(locked.text),
+    )
+    return True

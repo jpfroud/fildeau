@@ -17,15 +17,9 @@ class Soon:
 
 
 # Textes en français simple : ce que la rubrique fera, sans date promise. Les heures ont leur
-# page depuis le lot F6 (spec 015), à la même adresse.
+# page depuis le lot F6 (spec 015), la géolocalisation depuis le lot F12 (spec 019), à la même
+# adresse.
 SOON = {
-    "geolocalisation": Soon(
-        "Géolocalisation",
-        "i-pin",
-        "La carte et les véhicules de l'entreprise, avec leur position une fois les traceurs "
-        "installés.",
-        "geolocation",
-    ),
     "tableaux": Soon(
         "Tableaux",
         "i-chart",
@@ -61,6 +55,12 @@ TABS = {
         Tab("billing:to_reschedule", "À reprogrammer"),
         Tab("billing:to_invoice", "À facturer"),
     ),
+    # Lot F12 (spec 019, s1-16) : la carte du jour et les véhicules ; la réception des positions
+    # (Direction seule) se règle depuis la page des véhicules.
+    "geolocation": (
+        Tab("fleet:map", "Carte du jour"),
+        Tab("fleet:vehicles", "Véhicules"),
+    ),
     "settings": (
         Tab("site_settings", "Entreprise"),
         Tab("working_hours", "Horaires"),
@@ -69,6 +69,7 @@ TABS = {
         Tab("intake:mailbox", "Bons régie"),
         Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
         Tab("stock:settings", "Dépôt"),  # F9 (D-293) : notifications de prise
+        Tab("hourly_cost:settings", "Coût horaire"),  # F7 (D-334) : rentabilité des chantiers
     ),
     # Lot F9 (spec 017) : la liste des articles, les familles et les mouvements du dépôt.
     "depot": (
@@ -94,6 +95,7 @@ TAB_ALERTS = frozenset({"billing:to_reschedule"})
 SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
     "interventions": "Interventions",
+    "geolocation": "Géolocalisation",
     "settings": "Paramètres",
     "chantiers": "Chantiers",
     "depot": "Dépôt",
@@ -127,6 +129,8 @@ EXACT = {
     "notifications:devices": "profile",
     "notifications:settings": "settings",
     "notifications:dispatch": "interventions",
+    # Lot F7 (spec 020) : le coût horaire moyen, onglet de Paramètres (Direction).
+    "hourly_cost:settings": "settings",
     "notifications:card": "home",
     # Lot F6 (spec 015) : « Mes heures » et ses gestes sont dans « Profil » ; les pages des
     # heures du bureau sont dans « Employés » (PREFIXES).
@@ -163,6 +167,8 @@ PREFIXES = (
     # Lot F9 (spec 017) : la liste du bureau, ses fiches et « J'ai pris au dépôt » (le réglage,
     # dans EXACT, reste dans Paramètres).
     ("stock:", "depot"),
+    # Lot F12 (spec 019) : la carte du jour, les véhicules et la réception des positions.
+    ("fleet:", "geolocation"),
 )
 
 
@@ -210,7 +216,8 @@ QUICK = (
     # Lot F9 (spec 017) : la liste du bureau ; « J'ai pris au dépôt » pour le terrain seul.
     Quick("stock:index", "Dépôt", "i-box", "office"),
     Quick("stock:take", "Dépôt", "i-box", "field", unless="office"),
-    Quick("soon:geolocalisation", "Géo\u00adlocalisation", "i-pin", "office"),
+    # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien.
+    Quick("fleet:map", "Géo\u00adlocalisation", "i-pin", "office"),
     Quick("chat:groups", "Groupes de discussion", "i-chat", "authenticated"),
     Quick("soon:tableaux", "Tableaux", "i-chart", "office"),
     Quick("site_settings", "Paramètres", "i-gear", "direction"),

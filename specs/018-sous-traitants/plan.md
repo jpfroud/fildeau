@@ -179,7 +179,7 @@ apps/directory/
 └── templates/directory/ # company.html, company_form.html, index.html
 apps/worksites/
 ├── models.py            # Step.announced_*
-├── migrations/0002_step_announced_end.py
+├── migrations/0003_step_announced_end.py
 ├── signals.py           # team_changed, end_announced
 ├── access.py            # sous-traitant : ses chantiers par les équipes d'étapes
 ├── boxes.py             # encadrés refusés par défaut au sous-traitant

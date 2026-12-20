@@ -108,5 +108,5 @@ Groupe créé par la réconciliation : nom « numéro · nom du chantier », le 
 | Migration | Contenu | Compatibilité |
 |---|---|---|
 | `accounts.0003_subcontractors` | table `Company` ; `User.company`, `User.access_ends_on`, `User.phone` (`db_default`) ; contrainte des rôles recréée ; contrainte `accounts_user_subcontractor_fields` | l'ancienne version ignore les colonnes ; ses comptes (rôles connus) respectent la contrainte |
-| `worksites.0002_step_announced_end` | quatre colonnes de `Step` ; contrainte `worksites_step_announce_complete` | l'ancienne version crée des étapes sans annonce : contrainte respectée. Si F6 publie avant nous une `worksites.0002`, la nôtre est régénérée (`makemigrations`), jamais renommée à la main |
+| `worksites.0003_step_announced_end` | quatre colonnes de `Step` ; contrainte `worksites_step_announce_complete` | l'ancienne version crée des étapes sans annonce : contrainte respectée. Si F6 publie avant nous une `worksites.0002`, la nôtre est régénérée (`makemigrations`), jamais renommée à la main |
 | `subcontractors.0001_initial` | table `WorksiteGroup` | table nouvelle |

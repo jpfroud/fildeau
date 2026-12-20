@@ -1,0 +1,140 @@
+"""Coût horaire moyen (spec 020, US6 ; FR-017, FR-019, D-334 ; tâche T027). Montants fictifs.
+
+Onglet « Coût horaire » de Paramètres, la Direction seulement ; un seul montant actuel ; journal
+d'un changement seulement, le premier réglage compris ; deux premiers réglages en même temps
+sans erreur ; jamais dans l'historique d'un chantier."""
+
+import threading
+from decimal import Decimal
+
+import pytest
+from django.db import connection, transaction
+from django.urls import reverse
+from django.utils.html import escape
+
+from apps.core.models import AuditEntry
+from apps.worksites import finance
+from apps.worksites.models import LabourCost
+from tests import pages
+from tests.worksites import make
+
+pytestmark = pytest.mark.django_db
+
+URL = reverse("hourly_cost:settings")
+
+
+def _journal() -> list[tuple[str, str]]:
+    entries = AuditEntry.objects.filter(action="labour_cost.update").order_by("at", "id")
+    return [(entry.old_value, entry.new_value) for entry in entries]
+
+
+def test_the_rate_is_set_then_changed_and_only_changes_are_journaled(direction):
+    assert finance.current_rate() is None
+    assert finance.set_rate(Decimal("65"), actor=direction) is True
+    assert finance.set_rate(Decimal("65.00"), actor=direction) is False  # même montant
+    assert finance.set_rate(Decimal("72.50"), actor=direction) is True
+    assert finance.current_rate() == Decimal("72.50")
+    assert _journal() == [
+        ("", "CHF 65,00 de l'heure"),
+        ("CHF 65,00 de l'heure", "CHF 72,50 de l'heure"),
+    ]
+    entry = AuditEntry.objects.filter(action="labour_cost.update").first()
+    assert (entry.object_type, entry.object_id, entry.actor) == ("labour_cost", "1", direction)
+    assert LabourCost.objects.get().updated_by == direction
+
+
+def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, direction):
+    client = login_client(direction)
+    page = client.get(URL).content.decode()
+    assert "Coût horaire pas encore réglé" in page
+    assert f'href="{URL}"' in page  # onglet « Coût horaire » de Paramètres
+    response = client.post(URL, {"hourly_rate": "1'065.00"})
+    assert escape("Le coût horaire ne dépasse pas CHF 999,99 de l'heure.") in (
+        response.content.decode()
+    )
+    response = client.post(URL, {"hourly_rate": "65,50"}, follow=True)
+    page = response.content.decode()
+    assert escape("Coût horaire enregistré : CHF 65,50 de l'heure.") in page
+    assert "<strong>CHF 65,50 de l'heure</strong>" in page
+    assert "Premier réglage : CHF 65,50 de l&#x27;heure" in page
+    assert direction.display_name in page
+    assert 'value="65.50"' in page  # le montant réaffiché se relit tel quel
+    page = client.post(URL, {"hourly_rate": "65.50"}, follow=True).content.decode()
+    assert escape("Le coût horaire n'a pas changé.") in page
+    assert len(_journal()) == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("0", "Le montant doit être plus grand que zéro."),
+        ("-1", "Le montant ne peut pas être négatif."),
+        ("65.555", "Deux décimales au plus : les centimes."),
+        ("", "Indiquez le montant."),
+    ],
+)
+def test_wrong_rates_are_refused(login_client, direction, text, message):
+    page = login_client(direction).post(URL, {"hourly_rate": text}).content.decode()
+    assert escape(message) in page
+    assert not LabourCost.objects.exists() and not _journal()
+
+
+def test_the_office_and_the_field_get_403_without_tab_or_link(
+    login_client, office, field, bureau, direction
+):
+    finance.set_rate(Decimal("67.85"), actor=direction)
+    for client in (office, field):
+        assert client.get(URL).status_code == 403
+        assert client.post(URL, {"hourly_rate": "1"}).status_code == 403
+    assert finance.current_rate() == Decimal("67.85")
+    settings_page = login_client(direction).get(reverse("site_settings")).content.decode()
+    assert f'href="{URL}"' in settings_page and "Coût horaire" in settings_page
+    for client in (office, field):
+        page = client.get(reverse("home")).content.decode()
+        assert URL not in page
+        pages.assert_absent(page, ("Coût horaire", "67,85", "67.85"), "accueil")
+
+
+def test_a_worksite_history_never_shows_the_rate(login_client, bureau, direction):
+    site = make.worksite(bureau, name="Villa sans Coût")
+    finance.set_rate(Decimal("67.85"), actor=direction)
+    finance.set_rate(Decimal("68.15"), actor=direction)
+    page = login_client(direction).get(reverse("worksites:detail", args=[site.number]))
+    history = page.content.decode().split('<h3 class="ws-sub">Historique</h3>', 1)[1]
+    pages.assert_absent(
+        history, ("67,85", "68,15", "Coût horaire", "de l&#x27;heure"), "historique"
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_first_settings_at_once_raise_no_error(direction, bureau):
+    """Deux premiers réglages en même temps (deux connexions) : l'un crée la ligne, l'autre la
+    lit puis la change ; aucune erreur, deux lignes justes au journal."""
+    barrier = threading.Barrier(2)
+    results: list = [None, None]
+
+    def run(rank, rate):
+        try:
+            barrier.wait()
+            with transaction.atomic():
+                results[rank] = finance.set_rate(rate, actor=direction)
+        except Exception as error:  # noqa: BLE001 - le résultat est relu par le test
+            results[rank] = error
+        finally:
+            connection.close()
+
+    threads = [
+        threading.Thread(target=run, args=(rank, rate))
+        for rank, rate in enumerate((Decimal("60.00"), Decimal("70.00")))
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert results == [True, True]
+    final = LabourCost.objects.get().hourly_rate
+    journal = _journal()
+    assert len(journal) == 2
+    assert journal[0][0] == ""  # premier réglage : ancien montant vide
+    assert journal[1][0] == journal[0][1]  # le second part du premier
+    assert journal[1][1] == finance.rate_text(final)

@@ -107,6 +107,7 @@ def test_the_minute_pass_alerts_the_office_and_sends_to_its_devices(
     assert first.strip().splitlines() == [
         "RESULT notifications alerts=1 pushed=1 failed=0",
         "RESULT worksites late=0 pushed=0 failed=0",
+        "RESULT fleet deadlines=0 pushed=0 failed=0",
     ]
     assert again.strip().splitlines()[0] == "RESULT notifications alerts=0 pushed=0 failed=0"
     assert [call["url"] for call in service.calls] == [
@@ -172,6 +173,7 @@ def test_the_minute_pass_tells_the_direction_of_a_late_step_once(
     assert first.strip().splitlines() == [
         "RESULT notifications alerts=0 pushed=0 failed=0",
         "RESULT worksites late=1 pushed=1 failed=0",
+        "RESULT fleet deadlines=0 pushed=0 failed=0",
     ]
     assert again.strip().splitlines()[1] == "RESULT worksites late=0 pushed=0 failed=0"
     assert late_site.number not in first

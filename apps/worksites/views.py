@@ -221,6 +221,7 @@ def create(request):
         team=data["team"],
         quote_reference=data["quote_reference"],
         quote_amount=data["quote_amount"],
+        hours_budget=data["hours_budget"],
         manager=data["manager"],
     )
     _save_cover(request, worksite, data.get("cover_upload"))
@@ -255,6 +256,7 @@ def edit(request, number):
             building=building,
             quote_reference=data["quote_reference"],
             quote_amount=data["quote_amount"],
+            hours_budget=data["hours_budget"],
             manager=data["manager"],
             cover=data.get("cover"),
         )

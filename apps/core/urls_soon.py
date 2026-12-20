@@ -9,12 +9,7 @@ from . import views
 
 app_name = "soon"
 
+# La géolocalisation a sa rubrique depuis le lot F12 (spec 019), à la même adresse.
 urlpatterns = [
-    path(
-        "geolocalisation/",
-        views.coming_soon_office,
-        {"slug": "geolocalisation"},
-        name="geolocalisation",
-    ),
     path("tableaux/", views.coming_soon_office, {"slug": "tableaux"}, name="tableaux"),
 ]

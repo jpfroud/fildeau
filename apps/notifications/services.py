@@ -45,6 +45,7 @@ from .models import (
     TO_STOCK_MOVEMENTS,
     TO_TO_PLAN,
     TO_URGENT,
+    TO_VEHICLE,
     TO_WORKSITE,
     Device,
     Kind,
@@ -92,6 +93,7 @@ def notify(
     chat_group=None,
     worksite=None,
     stock_article_id=None,
+    vehicle_id=None,
     facts: str = "",
 ) -> list[Notification]:
     """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009),
@@ -121,6 +123,7 @@ def notify(
                 chat_group=chat_group,
                 worksite=worksite,
                 stock_article_id=stock_article_id,
+                vehicle_id=vehicle_id,
                 text=text,
             )
             for user in users
@@ -367,6 +370,9 @@ def link(
         return reverse("stock:movements")
     if target == TO_STOCK_ARTICLE and user.allows("office") and note.stock_article_id:
         return reverse("stock:article", args=[note.stock_article_id])
+    # Géolocalisation (lot F12, FR-022) : la fiche du véhicule, pour le bureau et la Direction.
+    if target == TO_VEHICLE and user.allows("office") and note.vehicle_id:
+        return reverse("fleet:vehicle", args=[note.vehicle_id])
     return ""
 
 

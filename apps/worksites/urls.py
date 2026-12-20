@@ -2,13 +2,14 @@
 
 from django.urls import path
 
-from . import views, views_files
+from . import views, views_files, views_finance
 from .converters import NUMBER
 
 app_name = "worksites"
 
 ONE = f"<{NUMBER}:number>"
 STEP = f"{ONE}/etapes/<int:step_id>"
+EXTRA = f"{ONE}/travaux-supplementaires/<int:work_id>"
 
 urlpatterns = [
     path("", views.worksite_list, name="list"),
@@ -33,6 +34,16 @@ urlpatterns = [
         f"{ONE}/observations/<int:observation_id>/retirer/",
         views_files.observation_remove,
         name="observation_remove",
+    ),
+    path(f"{ONE}/travaux-supplementaires/nouveau/", views_finance.extra_add, name="extra_add"),
+    path(f"{EXTRA}/classer/", views_finance.extra_classify, name="extra_classify"),
+    path(f"{EXTRA}/retirer/", views_finance.extra_remove, name="extra_remove"),
+    path(f"{ONE}/recapitulatif/", views_finance.recap, name="recap"),
+    path(f"{ONE}/acomptes/nouveau/", views_finance.deposit_add, name="deposit_add"),
+    path(
+        f"{ONE}/acomptes/<int:deposit_id>/retirer/",
+        views_finance.deposit_remove,
+        name="deposit_remove",
     ),
     path(f"{ONE}/documents/ajouter/", views_files.document_add, name="document_add"),
     path(

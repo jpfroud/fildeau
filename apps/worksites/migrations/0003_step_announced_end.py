@@ -7,7 +7,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("worksites", "0001_initial"),
+        ("worksites", "0002_finance"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

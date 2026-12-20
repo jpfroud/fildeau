@@ -28,7 +28,9 @@ STEP_ELSEWHERE = "Cette étape n'appartient pas à ce chantier."
 STEP_GONE = "Cette étape a été retirée."
 
 
-def _locked(worksite: Worksite) -> Worksite:
+def locked_open(worksite: Worksite) -> Worksite:
+    """Chantier verrouillé, refusé s'il est annulé (photos, observations, travaux
+    supplémentaires, documents)."""
     current = Worksite.objects.select_for_update().get(pk=worksite.pk)
     if current.is_cancelled:
         raise ValidationError(CANCELLED)
@@ -42,7 +44,7 @@ def _check_open_to(actor, worksite: Worksite) -> None:
         raise ValidationError(FROZEN_FOR_FIELD)
 
 
-def _check_step(worksite: Worksite, step: Step | None) -> None:
+def check_step(worksite: Worksite, step: Step | None) -> None:
     """Étape relue sous le verrou du chantier, que son retrait prend aussi
     (``services._locked_step``) : retirée pendant que la photo se préparait, elle est refusée."""
     if step is None:
@@ -65,18 +67,26 @@ def reduce_all(uploads) -> list:
 
 
 def add_photos(
-    worksite: Worksite, reduced, *, actor, step: Step | None = None, observation=None
+    worksite: Worksite,
+    reduced,
+    *,
+    actor,
+    step: Step | None = None,
+    observation=None,
+    extra_work=None,
 ) -> list[Photo]:
     """Photos déjà réduites (``reduce_all``) ; chaque fichier écrit est effacé si la ligne ne
-    l'est pas. Une photo jointe à l'observation d'une étape porte cette étape (data-model)."""
-    if observation is not None:
-        step = observation.step
+    l'est pas. Une photo jointe à l'observation ou au travail supplémentaire d'une étape porte
+    cette étape (data-model) : elle compte comme photo de l'étape et s'affiche avec elle."""
+    owner = observation or extra_work
+    if owner is not None:
+        step = owner.step
     saved: list[str] = []
     try:
         with transaction.atomic():
-            current = _locked(worksite)
+            current = locked_open(worksite)
             _check_open_to(actor, current)
-            _check_step(current, step)
+            check_step(current, step)
             added = []
             for photo in reduced:
                 name = save_upload(generated_name(PHOTOS, photo.checked), photo.as_file())
@@ -86,6 +96,7 @@ def add_photos(
                         worksite=current,
                         step=step,
                         observation=observation,
+                        extra_work=extra_work,
                         file=name,
                         original_name=photo.checked.original_name,
                         size=photo.checked.size,
@@ -110,7 +121,7 @@ def add_photos(
 @transaction.atomic
 def remove_photo(photo: Photo, *, actor) -> bool:
     """Retrait doux d'une photo ; la photo du chantier choisie est vidée si c'était elle."""
-    current = _locked(photo.worksite)
+    current = locked_open(photo.worksite)
     locked = Photo.objects.select_for_update().get(pk=photo.pk)
     if locked.removed_at is not None:
         return False
@@ -135,9 +146,9 @@ def add_observation(
 ) -> Observation:
     """Observation (et ses photos) ; aucune notification ([F146])."""
     with transaction.atomic():
-        current = _locked(worksite)
+        current = locked_open(worksite)
         _check_open_to(actor, current)
-        _check_step(current, step)
+        check_step(current, step)
         observation = Observation.objects.create(
             worksite=current, step=step, text=text, author=actor
         )
@@ -156,7 +167,7 @@ def add_observation(
 @transaction.atomic
 def remove_observation(observation: Observation, *, actor) -> bool:
     """Retrait doux d'une observation ; ses photos restent sur le chantier."""
-    current = _locked(observation.worksite)
+    current = locked_open(observation.worksite)
     locked = Observation.objects.select_for_update().get(pk=observation.pk)
     if locked.removed_at is not None:
         return False
@@ -182,7 +193,7 @@ def add_document(worksite: Worksite, uploaded, *, actor, kind, label, has_prices
     name = save_upload(generated_name(DOCUMENTS, checked), uploaded)
     try:
         with transaction.atomic():
-            current = _locked(worksite)
+            current = locked_open(worksite)
             document = Document(
                 worksite=current,
                 kind=kind,
@@ -231,7 +242,7 @@ def _shown(name: str, value) -> str:
 @transaction.atomic
 def update_document(document: Document, *, actor, **values) -> list[str]:
     """Libellé, classement et cases d'un document ; au journal, élément par élément."""
-    current = _locked(document.worksite)
+    current = locked_open(document.worksite)
     locked = Document.objects.select_for_update().get(pk=document.pk)
     if locked.removed_at is not None:
         raise ValidationError("Ce document a été retiré.")
@@ -263,7 +274,7 @@ def update_document(document: Document, *, actor, **values) -> list[str]:
 @transaction.atomic
 def remove_document(document: Document, *, actor) -> bool:
     """Retrait doux d'un plan ou d'un document ; fichier effacé après la validation."""
-    current = _locked(document.worksite)
+    current = locked_open(document.worksite)
     locked = Document.objects.select_for_update().get(pk=document.pk)
     if locked.removed_at is not None:
         return False

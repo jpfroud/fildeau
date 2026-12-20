@@ -30,7 +30,7 @@ OFFICE_ONLY = (
     "planning:to_plan",
     "directory:index",
     "staff:list",
-    "soon:geolocalisation",
+    "fleet:map",
     "soon:tableaux",
     "site_settings",
     "interventions:create",
@@ -53,7 +53,7 @@ QUICK = {
         "staff:list",
         "documents:list",
         "stock:index",
-        "soon:geolocalisation",
+        "fleet:map",
         "chat:groups",
         "soon:tableaux",
     ],
@@ -65,12 +65,37 @@ QUICK = {
         "staff:list",
         "documents:list",
         "stock:index",
-        "soon:geolocalisation",
+        "fleet:map",
         "chat:groups",
         "soon:tableaux",
         "site_settings",
     ],
 }
+
+# Contrat de non-régression du lot F12 (revue R8) : les tuiles de l'« Accès rapide » de chaque
+# rôle, icône et adresse, dans l'ordre ; « Géolocalisation » garde son adresse et son libellé.
+QUICK_BY_ROLE = {
+    "technicien": [
+        ("i-helmet", "/chantiers/"),
+        ("i-calendar-check", "/mes-interventions/"),
+        ("i-folder", "/documents/"),
+        ("i-box", "/depot/pris/"),
+        ("i-chat", "/discussions/"),
+    ],
+    "bureau": [
+        ("i-clipboard", "/bons/"),
+        ("i-wrench", "/suivi/"),
+        ("i-helmet", "/chantiers/"),
+        ("i-calendar", "/planning/mois/"),
+        ("i-users", "/employes/"),
+        ("i-folder", "/documents/"),
+        ("i-box", "/depot/"),
+        ("i-pin", "/geolocalisation/"),
+        ("i-chat", "/discussions/"),
+        ("i-chart", "/tableaux/"),
+    ],
+}
+QUICK_BY_ROLE["direction"] = [*QUICK_BY_ROLE["bureau"], ("i-gear", "/reglages/")]
 
 
 def _home(client) -> str:
@@ -145,6 +170,16 @@ def test_office_tiles_show_no_urgent_flag_without_urgent_of_the_day(
     factories.planned(bureau, [technicien], planning.today())
     factories.intervention(bureau, priority=Priority.URGENT)  # urgente, mais pas du jour
     assert "tile-flag" not in _phone(_home(login_client(bureau)))
+
+
+@pytest.mark.parametrize("role", QUICK_BY_ROLE)
+def test_quick_access_of_each_role_is_unchanged(role, request, login_client):
+    quick = _block(
+        _home(login_client(request.getfixturevalue(role))), r'<ul class="quick-grid">.*?</ul>'
+    )
+    tiles = re.findall(r'<a class="quick-link (i-[\w-]+)" href="([^"]+)">', quick)
+    assert tiles == QUICK_BY_ROLE[role]
+    assert ("Géo\u00adlocalisation</a>" in quick) is (role != "technicien")
 
 
 @pytest.mark.parametrize("role", ["technicien", "bureau", "direction"])

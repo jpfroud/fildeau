@@ -39,10 +39,37 @@ OFFICE_MENU = (
     ("staff:list", "Employés"),
     ("documents:list", "Documents"),  # lot F8 (FR-001) : icône dossier, après « Employés »
     ("stock:index", "Dépôt"),  # lot F9 (spec 017) : après « Documents »
-    ("soon:geolocalisation", "Géolocalisation"),
+    ("fleet:map", "Géolocalisation"),  # lot F12 (spec 019) : à l'adresse de la page « bientôt »
     ("chat:groups", "Groupes de discussion"),
     ("soon:tableaux", "Tableaux"),
 )
+# Contrat de non-régression du lot F12 (revue R8) : le menu de chaque rôle, icône et adresse, dans
+# l'ordre ; la rubrique « Géolocalisation » garde son adresse (/geolocalisation/) et n'apparaît
+# jamais au technicien.
+MENU_BY_ROLE = {
+    "technicien": [
+        ("i-home", "/"),
+        ("i-calendar", "/mes-interventions/"),
+        ("i-helmet", "/chantiers/"),
+        ("i-folder", "/documents/"),
+        ("i-box", "/depot/pris/"),
+        ("i-chat", "/discussions/"),
+    ],
+    "bureau": [
+        ("i-home", "/"),
+        ("i-clipboard", "/bons/"),
+        ("i-wrench", "/suivi/"),
+        ("i-helmet", "/chantiers/"),
+        ("i-calendar", "/planning/mois/"),
+        ("i-users", "/employes/"),
+        ("i-folder", "/documents/"),
+        ("i-box", "/depot/"),
+        ("i-pin", "/geolocalisation/"),
+        ("i-chat", "/discussions/"),
+        ("i-chart", "/tableaux/"),
+    ],
+}
+MENU_BY_ROLE["direction"] = [*MENU_BY_ROLE["bureau"], ("i-gear", "/reglages/")]
 # Écrans du bureau rangés en onglets dans leur rubrique : plus dans le menu.
 TABBED_LINKS = (
     "planning:to_plan",
@@ -96,7 +123,7 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         "staff:list",
         "staff:leave",
         "accounts:list",
-        "soon:geolocalisation",
+        "fleet:map",
         "soon:tableaux",
         "timesheets:week",
     )
@@ -105,6 +132,16 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         assert f'action="{reverse(name)}"' not in page, name
     pages.assert_absent(page, ("facturer", "Facturation", "Suivi", "Tableau de bord", "nav-badge"))
     assert "top-search" not in page and "new-request" not in page
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", MENU_BY_ROLE)
+def test_menu_of_each_role_is_unchanged(role, request, login_client):
+    user = request.getfixturevalue(role)
+    nav = _nav(login_client(user).get(reverse("home")).content.decode())
+    links = re.findall(r'<a class="nav-link (?:nav-link--two )?(i-[\w-]+)" href="([^"]+)"', nav)
+    assert links == MENU_BY_ROLE[role]
+    assert ("Géolocalisation" in nav) is (role != "technicien")
 
 
 @pytest.mark.django_db
@@ -184,6 +221,22 @@ def test_section_tabs_show_their_counts(login_client, bureau):
     page = client.get(reverse("interventions:list")).content.decode()
     tabs = _block(page, '<nav class="tabs', "</nav>")
     assert ">Bons reçus (1)<" in tabs and ">À planifier (2)<" in tabs
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("current", ["fleet:map", "fleet:vehicles"])
+def test_geolocation_tabs_lead_to_the_map_and_the_vehicles(login_client, bureau, current):
+    """Lot F12 (spec 019, s1-16) : la rubrique ouverte et ses deux onglets, l'ouvert marqué."""
+    page = login_client(bureau).get(reverse(current)).content.decode()
+    tabs = _block(page, '<nav class="tabs section-tabs" aria-label="Géolocalisation"', "</nav>")
+    found = re.findall(r'<a href="([^"]+)"( aria-current="page")?>([^<]+)</a>', tabs)
+    assert [(href, text) for href, _, text in found] == [
+        (reverse("fleet:map"), "Carte du jour"),
+        (reverse("fleet:vehicles"), "Véhicules"),
+    ]
+    assert [href for href, mark, _ in found if mark] == [reverse(current)]
+    nav = _nav(page)
+    assert f'href="{reverse("fleet:map")}" aria-current="page"' in nav
 
 
 @pytest.mark.django_db

@@ -59,6 +59,7 @@
         <h3 class="ws-sub">Observations du chantier</h3>
         <ul class="ws-notes">{% for note in sheet.observations %}{% include "worksites/_observation.html" %}{% endfor %}</ul>
       {% endif %}
+      {% if sheet.extras %}{% include "worksites/_extras.html" %}{% endif %}
     </section>
     {# Lot F9 : le matériel pris au dépôt pour ce chantier (encadré inscrit pour « Étapes »). #}
     {% for box in boxes %}{{ box }}{% endfor %}
@@ -69,6 +70,7 @@
       <a class="ws-action ws-action--photo i-camera" href="{% url 'worksites:photo_add' number %}">Ajouter des photos</a>
       {% if office %}<a class="ws-action ws-action--doc i-file" href="{% url 'worksites:document_add' number %}{% if tab == 'plans' %}?nature=plan{% endif %}">Ajouter un document</a>{% endif %}
       <a class="ws-action ws-action--note i-pen" href="{% url 'worksites:observation_add' number %}">Observation / Remarque</a>
+      {% if not user.is_subcontractor %}<a class="ws-action ws-action--extra i-plus-square" href="{% url 'worksites:extra_add' number %}">Travaux supplé&shy;mentaires</a>{% endif %}
     </nav>
   {% endif %}
 

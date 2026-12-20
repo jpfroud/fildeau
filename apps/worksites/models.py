@@ -1,11 +1,15 @@
-"""Chantiers, étapes, photos, observations, plans et documents (spec 011, data-model.md).
+"""Chantiers, étapes, photos, observations, plans et documents (spec 011, data-model.md) ;
+travaux supplémentaires, acomptes, budget d'heures et coût horaire (spec 020, D-336).
 
-Rien n'est supprimé par l'application (B-77) : une étape, une photo, une observation ou un
-document se retire (``removed_at``) et reste en base ; seul le fichier d'une photo ou d'un
-document retiré est effacé, après la validation, comme les pièces jointes. Dates, état et
-avancement d'un chantier se calculent de ses étapes actives (``with_progress``) ; les règles
-de l'état et du retard sont dans ``states`` (un seul juge, revue du plan R4).
+Rien n'est supprimé par l'application (B-77) : une étape, une photo, une observation, un
+document, un travail supplémentaire ou un acompte se retire (``removed_at``) et reste en base ;
+seul le fichier d'une photo ou d'un document retiré est effacé, après la validation, comme les
+pièces jointes. Dates, état et avancement d'un chantier se calculent de ses étapes actives
+(``with_progress``) ; les règles de l'état et du retard sont dans ``states`` (un seul juge,
+revue du plan R4). Aucun total d'argent n'est stocké : tout se calcule (``finance``).
 """
+
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
@@ -22,6 +26,10 @@ MAX_REFERENCE = 50
 MAX_OBSERVATION = 2000
 MAX_ANNOUNCE_NOTE = 200
 NUMBER_PATTERN = r"^CH-[0-9]{4}-[0-9]{3,}$"
+# Bornes du suivi financier (spec 020, data-model.md) : la base les vérifie aussi.
+MAX_AMOUNT = Decimal("9999999999.99")
+MAX_HOURLY_RATE = Decimal("999.99")
+MAX_HOURS_BUDGET = 99999
 
 
 def _removal_complete(model: str) -> models.CheckConstraint:
@@ -126,6 +134,8 @@ class Worksite(models.Model):
         on_delete=models.PROTECT,
         related_name="invoiced_worksites+",
     )
+    # Budget d'heures facultatif (spec 020, D-333) : bureau seulement, jamais au terrain.
+    hours_budget = models.PositiveIntegerField("budget d'heures", null=True, blank=True)
     created_at = models.DateTimeField("créé le", default=timezone.now)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -169,6 +179,12 @@ class Worksite(models.Model):
                 condition=Q(cancelled_at__isnull=True) | Q(invoice_reference=""),
                 name="worksites_worksite_not_cancelled_and_invoiced",
                 violation_error_message="Un chantier annulé n'a pas de référence de facture.",
+            ),
+            models.CheckConstraint(
+                condition=Q(hours_budget__isnull=True)
+                | Q(hours_budget__gte=1, hours_budget__lte=MAX_HOURS_BUDGET),
+                name="worksites_worksite_hours_budget_range",
+                violation_error_message="Le budget d'heures va de 1 à 99 999 heures.",
             ),
         ]
 
@@ -351,8 +367,185 @@ class Observation(models.Model):
         return f"observation {self.pk}"
 
 
+class ExtraWorkState(models.TextChoices):
+    """États d'un travail supplémentaire (spec 020) : jamais montrés au terrain (FR-003)."""
+
+    TO_CLASSIFY = "to_classify", "À classer"
+    BILLABLE = "billable", "À facturer"
+    NOT_BILLABLE = "not_billable", "Non facturable"
+
+
+class ExtraWork(models.Model):
+    """Travail supplémentaire (spec 020, D-330, D-331) : décrit par l'équipe ou le bureau,
+    classé par le bureau « À facturer » ou « Non facturable ».
+
+    Jamais modifié : pour le corriger, on le retire et on le note de nouveau. Son état, son
+    classement et ``after_invoice`` ne vont jamais dans le contexte d'une page du terrain
+    (``sheets.ExtraWorkView``, D-221).
+    """
+
+    worksite = models.ForeignKey(
+        Worksite, verbose_name="chantier", on_delete=models.PROTECT, related_name="extra_works"
+    )
+    step = models.ForeignKey(
+        Step,
+        verbose_name="étape",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="extra_works",
+    )
+    text = models.TextField("description", max_length=MAX_OBSERVATION)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="auteur",
+        on_delete=models.PROTECT,
+        related_name="worksite_extra_works+",
+    )
+    created_at = models.DateTimeField("noté le", default=timezone.now)
+    state = models.CharField(
+        "état",
+        max_length=20,
+        choices=ExtraWorkState.choices,
+        default=ExtraWorkState.TO_CLASSIFY,
+        db_default=ExtraWorkState.TO_CLASSIFY,
+    )
+    classified_at = models.DateTimeField("classé le", null=True, blank=True)
+    classified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="classé par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="classified_worksite_extra_works+",
+    )
+    # Noté sur un chantier déjà facturé (D-331) : signalé au bureau, même une fois classé.
+    after_invoice = models.BooleanField("noté après la facture", default=False, db_default=False)
+    removed_at = models.DateTimeField("retiré le", null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retiré par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="removed_worksite_extra_works+",
+    )
+
+    class Meta:
+        verbose_name = "travail supplémentaire"
+        verbose_name_plural = "travaux supplémentaires"
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(text__regex=r"\S"), name="worksites_extrawork_text_present"
+            ),
+            models.CheckConstraint(
+                condition=Q(state__in=ExtraWorkState.values),
+                name="worksites_extrawork_state_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    state=ExtraWorkState.TO_CLASSIFY,
+                    classified_at__isnull=True,
+                    classified_by__isnull=True,
+                )
+                | (
+                    ~Q(state=ExtraWorkState.TO_CLASSIFY)
+                    & Q(classified_at__isnull=False, classified_by__isnull=False)
+                ),
+                name="worksites_extrawork_classification_complete",
+            ),
+            _removal_complete("extrawork"),
+        ]
+
+    def __str__(self) -> str:
+        return f"travail supplémentaire {self.pk}"
+
+    @property
+    def is_removed(self) -> bool:
+        return self.removed_at is not None
+
+
+class Deposit(models.Model):
+    """Acompte d'un chantier (spec 020, D-332) : montant, date et référence bexio en simple
+    texte, sans aucun appel à bexio (lot F13). Bureau et Direction seulement."""
+
+    worksite = models.ForeignKey(
+        Worksite, verbose_name="chantier", on_delete=models.PROTECT, related_name="deposits"
+    )
+    amount = models.DecimalField("montant (CHF)", max_digits=12, decimal_places=2)
+    date = models.DateField("date")
+    reference = models.CharField("référence bexio", max_length=MAX_REFERENCE, blank=True)
+    created_at = models.DateTimeField("saisi le", default=timezone.now)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="saisi par",
+        on_delete=models.PROTECT,
+        related_name="worksite_deposits+",
+    )
+    removed_at = models.DateTimeField("retiré le", null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retiré par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="removed_worksite_deposits+",
+    )
+
+    class Meta:
+        verbose_name = "acompte"
+        verbose_name_plural = "acomptes"
+        ordering = ["date", "created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name="worksites_deposit_amount_positive",
+                violation_error_message="Le montant d'un acompte est plus grand que zéro.",
+            ),
+            _removal_complete("deposit"),
+        ]
+
+    def __str__(self) -> str:
+        return f"acompte {self.pk}"
+
+    @property
+    def is_removed(self) -> bool:
+        return self.removed_at is not None
+
+
+class LabourCost(models.Model):
+    """Coût horaire moyen de la main-d'œuvre (D-334) : une seule ligne, identifiant 1, créée au
+    premier réglage de la Direction. Jamais lu pour le Bureau ni le terrain (FR-019, FR-020)."""
+
+    hourly_rate = models.DecimalField("coût horaire moyen (CHF)", max_digits=5, decimal_places=2)
+    updated_at = models.DateTimeField("réglé le", default=timezone.now)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="réglé par",
+        on_delete=models.PROTECT,
+        related_name="labour_cost_updates+",
+    )
+
+    class Meta:
+        verbose_name = "coût horaire moyen"
+        verbose_name_plural = "coût horaire moyen"
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="worksites_labourcost_single_row"),
+            models.CheckConstraint(
+                condition=Q(hourly_rate__gt=0),
+                name="worksites_labourcost_rate_range",
+                violation_error_message="Le coût horaire est plus grand que zéro.",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"CHF {self.hourly_rate} de l'heure"
+
+
 class Photo(models.Model):
-    """Photo réduite d'un chantier, d'une étape ou d'une observation (FR-014, D-227).
+    """Photo réduite d'un chantier, d'une étape, d'une observation ou d'un travail
+    supplémentaire (FR-014, D-227 ; spec 020).
 
     Servie seulement par la vue qui vérifie les droits, jamais sous /media/.
     """
@@ -371,6 +564,15 @@ class Photo(models.Model):
     observation = models.ForeignKey(
         Observation,
         verbose_name="observation",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="photos",
+    )
+    # Photo d'un travail supplémentaire (spec 020) : elle porte l'étape du travail.
+    extra_work = models.ForeignKey(
+        ExtraWork,
+        verbose_name="travail supplémentaire",
         null=True,
         blank=True,
         on_delete=models.PROTECT,
@@ -413,6 +615,10 @@ class Photo(models.Model):
                 name="worksites_photo_size_valid",
             ),
             _removal_complete("photo"),
+            models.CheckConstraint(
+                condition=Q(observation__isnull=True) | Q(extra_work__isnull=True),
+                name="worksites_photo_one_owner",
+            ),
         ]
 
     def __str__(self) -> str:

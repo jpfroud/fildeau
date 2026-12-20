@@ -32,7 +32,8 @@ aucune ne l'importe et seuls les liens de SUBCONTRACTOR_LINKS nomment ses routes
 stocks (lot F9, spec 017) : ``stock`` s'appuie sur interventions et worksites, sous
 notifications, sans lien avec staff, exports, intake, chat, maintenance, timesheets ni
 documents ; aucune app ne l'importe, et seuls le menu et les rubriques nomment ses routes
-(STOCK_LINKS). Rien d'autre.
+(STOCK_LINKS). Suivi financier (lot F7, spec 020) : seul l'onglet « Coût horaire » de
+Paramètres nomme la page du coût horaire, qui vit dans worksites (COST_LINKS). Rien d'autre.
 """
 
 import ast
@@ -57,6 +58,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -72,6 +74,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -86,6 +89,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -104,6 +108,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -120,6 +125,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -134,6 +140,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -148,6 +155,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -163,6 +171,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -177,6 +186,7 @@ FORBIDDEN = {
         "apps.worksites",
         "apps.timesheets",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -191,6 +201,7 @@ FORBIDDEN = {
         "apps.notifications",
         "apps.maintenance",
         "apps.timesheets",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -203,6 +214,7 @@ FORBIDDEN = {
         "apps.maintenance",
         "apps.notifications",
         "apps.documents",
+        "apps.fleet",
         "apps.stock",
         "apps.subcontractors",
     ),
@@ -216,6 +228,21 @@ FORBIDDEN = {
         "apps.chat",
         "apps.notifications",
         "apps.worksites",
+        "apps.timesheets",
+        "apps.documents",
+        "apps.fleet",
+        "apps.stock",
+    ),
+    # Géolocalisation (lot F12, spec 019, D-319) : lit le socle, les comptes, le répertoire, le
+    # planning et les chantiers ; aucune app du dessous ne l'importe ; les notifications ne
+    # lisent que sa porte des échéances (FLEET_DOORS).
+    "fleet": (
+        "apps.staff",
+        "apps.exports",
+        "apps.intake",
+        "apps.chat",
+        "apps.maintenance",
+        "apps.notifications",
         "apps.timesheets",
         "apps.documents",
         "apps.stock",
@@ -234,6 +261,7 @@ FORBIDDEN = {
         "apps.timesheets",
         "apps.documents",
         "apps.notifications",
+        "apps.fleet",
         "apps.subcontractors",
     ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
@@ -263,6 +291,10 @@ MAINTENANCE_DOORS = ("apps.maintenance.notify",)
 # La porte du dépôt pour les notifications (spec 017, research.md R6) : l'inscription des
 # auditeurs. Ni les modèles, ni les services, ni les vues du dépôt.
 STOCK_DOORS = ("apps.stock.notify",)
+
+# La porte de la géolocalisation pour les notifications (lot F12, revue D4) : les échéances
+# réservées par ``fleet`` ; ni ses modèles, ni ses vues, ni ses services.
+FLEET_DOORS = ("apps.fleet.deadlines",)
 
 # Les boutons d'export (L5, D-053, D-055) : seuls endroits où une autre app nomme les routes
 # d'exports. Un renommage casserait ces deux pages : ce test et ceux des boutons le montrent.
@@ -353,6 +385,11 @@ CHAT_LINKS = {
     "interventions/templates/interventions/_home_quick.html": ["chat:groups"],
 }
 
+# Liens des autres apps vers le coût horaire (lot F7, spec 020) : l'onglet « Coût horaire » de
+# la rubrique « Paramètres ». La carte « Suivi financier » de la Direction y mène depuis
+# l'app des chantiers elle-même (revue technique, constat 1.6).
+COST_LINKS = {"core/sections.py": ["hourly_cost:settings"]}
+
 # Liens des autres apps vers les entretiens (spec 014) : l'onglet « Entretiens » de la rubrique
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
@@ -366,6 +403,14 @@ STOCK_LINKS = {
         "stock:take",
     ],
     "core/templates/base.html": ["stock:index", "stock:take"],
+}
+
+# Liens des autres apps vers la géolocalisation (lot F12, D-319) : le menu, la rubrique ouverte,
+# ses deux onglets et la tuile de l'« Accès rapide ». La cloche nomme la fiche d'un véhicule
+# depuis les notifications, dernière couche (test ci-dessous).
+FLEET_LINKS = {
+    "core/sections.py": ["fleet:map", "fleet:vehicles"],
+    "core/templates/base.html": ["fleet:map"],
 }
 
 
@@ -459,6 +504,12 @@ def test_lower_apps_name_only_these_chat_routes():
     assert _named(lower, r"chat:\w+") == CHAT_LINKS
 
 
+def test_other_apps_name_only_these_cost_routes():
+    """Seul l'onglet de Paramètres nomme la page du coût horaire, en dehors des chantiers."""
+    others = sorted(set(FORBIDDEN) - {"worksites"})
+    assert _named(others, r"hourly_cost:\w+") == COST_LINKS
+
+
 def test_other_apps_name_only_these_maintenance_routes():
     """Aucune app du dessous n'importe ``maintenance`` ; seul l'onglet nomme ses routes."""
     others = sorted(set(FORBIDDEN) - TOP - {"maintenance", "notifications"})
@@ -469,6 +520,13 @@ def test_other_apps_name_only_these_subcontractor_routes():
     """Aucune app n'importe ``subcontractors`` ; seuls ces liens nomment ses routes."""
     others = sorted(set(FORBIDDEN) - TOP)
     assert _named(others, r"subcontractors:\w+") == SUBCONTRACTOR_LINKS
+
+
+def test_other_apps_name_only_these_fleet_routes():
+    """Aucune app du dessous n'importe ``fleet`` ; seuls le menu et les rubriques nomment ses
+    routes (lot F12)."""
+    others = sorted(set(FORBIDDEN) - {"fleet", "notifications"})
+    assert _named(others, r"fleet:\w+") == FLEET_LINKS
 
 
 def test_other_apps_name_only_these_stock_routes():
@@ -522,6 +580,15 @@ def test_notifications_read_the_maintenance_only_through_its_door():
     assert {name for _, name in found} <= set(MAINTENANCE_DOORS), found
     # Le test ne passe pas à vide : les auditeurs des entretiens sont bien inscrits par cette porte.
     assert ("notifications/maintenance.py", "apps.maintenance.notify") in found
+
+
+def test_notifications_read_the_fleet_only_through_its_door():
+    """Les notifications ne lisent de la géolocalisation que les échéances réservées (lot F12,
+    revue D4) : ni les modèles, ni les services, ni les vues de ``fleet``."""
+    found = _read_by_notifications("apps.fleet")
+    assert {name for _, name in found} <= set(FLEET_DOORS), found
+    # Le test ne passe pas à vide : les alertes des échéances passent bien par cette porte.
+    assert ("notifications/fleet.py", "apps.fleet.deadlines") in found
 
 
 def test_notifications_read_the_stock_only_through_its_door():

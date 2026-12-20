@@ -11,3 +11,7 @@
 *.m4a binary
 *.woff2 binary
 *.ttf binary
+
+# Bibliothèque de carte copiée telle quelle (lot F12, research.md R1) : octets identiques aux
+# empreintes publiées, aucune conversion des fins de ligne (tests/fleet/test_leaflet_files.py).
+apps/fleet/static/fleet/leaflet/** -text

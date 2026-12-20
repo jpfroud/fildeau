@@ -1,0 +1,196 @@
+# Feature Specification: Tableaux, statistiques et reprise des fichiers Excel
+
+**Feature Branch**: `f15-tableaux` (lot F15 du programme complet ; dossier `specs/021-tableaux-statistiques/`)
+
+**Created**: 2026-12-20
+
+**Status**: Spécifiée le 20.12.2026 ; points à trancher à la clarification (décisions D-340 à D-344).
+
+**Input**: Lot F15 du programme (`docs/plans/backlog.md`, section « F15 — Tableaux, statistiques et reprise des fichiers Excel ») : remplacer les fichiers Excel de suivi que le bureau tient aujourd'hui et donner des chiffres simples à la Direction (D-112). Besoins B-55 (tableaux, fichiers Excel), B-78 (intervention sans bon, tableau de suivi) et B-79 (vue de suivi globale du bureau). Deux fichiers Excel sont tenus aujourd'hui : les chantiers et les interventions sans bon. Statistiques comme la maquette du tableau de bord du bureau (03, une des quatre maquettes partagées par le client, qui priment).
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Le bureau suit ses chantiers dans un tableau (Priority: P1)
+
+Au lieu de tenir le fichier Excel des chantiers, une personne du bureau ouvre « Tableaux › Chantiers » : une ligne par chantier avec son état, l'avancement de ses étapes, sa prochaine échéance ou son retard, le devis, les acomptes, le reste à facturer, le budget d'heures et les heures du chantier, et le nombre de travaux supplémentaires à facturer. Elle filtre (état, responsable, en retard, reste à facturer), trie par colonne et exporte le tableau vers un tableur.
+
+**Why this priority**: c'est le premier fichier Excel que le bureau veut quitter ; toutes les données existent déjà (lots F5, F6 et F7).
+
+**Independent Test**: avec des chantiers fictifs dans des états variés, le tableau montre les bonnes valeurs, les filtres et le tri changent les lignes, et l'export contient exactement les lignes et colonnes affichées.
+
+**Acceptance Scenarios**:
+
+1. **Given** trois chantiers fictifs (en cours, en retard, terminé avec un reste à facturer), **When** le Bureau ouvre « Tableaux › Chantiers », **Then** chaque ligne montre état, avancement (étapes terminées sur le total), échéance ou retard, devis, acomptes, reste à facturer, budget d'heures, heures du chantier et travaux à facturer, comme la fiche du chantier.
+2. **Given** le filtre « En retard », **When** il est appliqué, **Then** seul le chantier en retard reste et le nombre de lignes l'indique.
+3. **Given** un tri par « Reste à facturer » décroissant, **When** le Bureau exporte, **Then** le fichier contient les mêmes lignes, dans le même ordre, avec les montants en nombres.
+4. **Given** la Direction ouvre le même tableau, **Then** une colonne « Rentabilité » s'ajoute ; pour le Bureau, elle n'existe ni à l'écran ni dans l'export.
+
+---
+
+### User Story 2 - Le bureau suit les interventions sans bon reçu (Priority: P1)
+
+Une intervention peut être faite avant que le bon de travail de la régie arrive (B-78). « Tableaux › Sans bon reçu » liste les interventions qui n'ont encore aucun bon de travail joint : depuis quand, client, lieu, état, intervenants, avec un lien vers la fiche pour y joindre le bon. Le bureau relance les régies à partir de ce tableau, qu'il peut filtrer, trier et exporter.
+
+**Why this priority**: c'est le second fichier Excel tenu aujourd'hui ; un bon manquant retarde la facturation.
+
+**Independent Test**: avec des interventions fictives avec et sans bon joint, seul le second groupe apparaît ; joindre un bon fait sortir la ligne.
+
+**Acceptance Scenarios**:
+
+1. **Given** une intervention sans bon créée il y a 12 jours et une autre avec son bon, **When** le Bureau ouvre le tableau, **Then** seule la première apparaît, avec « 12 jours ».
+2. **Given** le filtre « Plus de 7 jours », **Then** seules les interventions sans bon depuis plus de 7 jours restent.
+3. **Given** un bon joint à l'intervention depuis sa fiche, **When** le tableau est rechargé, **Then** elle n'y figure plus.
+
+---
+
+### User Story 3 - Heures par mois (Priority: P2)
+
+« Tableaux › Heures par mois » montre, pour un mois choisi, une ligne par personne : heures comptées, semaines validées sur le nombre de semaines du mois, heures facturables le cas échéant ; un total en bas. Le bureau s'en sert pour la paie et le suivi, l'exporte et change de mois.
+
+**Why this priority**: les heures existent depuis le lot F6 ; le tableau remplace un décompte fait à la main.
+
+**Independent Test**: avec des heures fictives sur deux mois, chaque mois montre les bons totaux par personne et le total général.
+
+**Acceptance Scenarios**:
+
+1. **Given** des heures fictives pour deux personnes en novembre et en décembre, **When** le Bureau choisit novembre, **Then** chaque ligne montre les heures de novembre seulement et le total est la somme des lignes.
+2. **Given** une semaine non validée, **Then** la ligne l'indique (« 3 semaines validées sur 4 »).
+
+---
+
+### User Story 4 - À facturer et entretiens à venir (Priority: P2)
+
+« Tableaux › À facturer » reprend ce que montre la page « À facturer » (interventions terminées non facturées, chantiers terminés avec des travaux supplémentaires à facturer), avec filtres, tri et export. « Tableaux › Entretiens à venir » liste les prochaines échéances des entretiens périodiques (lot F14) : échéance, client, lieu, rythme, jour de création de la demande.
+
+**Why this priority**: les données et les pages existent ; le tableau ajoute le tri, les filtres et l'export.
+
+**Independent Test**: les deux tableaux montrent les mêmes éléments que les pages existantes, filtrés par période.
+
+**Acceptance Scenarios**:
+
+1. **Given** une intervention terminée non facturée et un chantier terminé avec un travail à facturer, **When** le Bureau ouvre « À facturer », **Then** les deux lignes apparaissent avec leur type et un lien vers leur fiche.
+2. **Given** trois entretiens avec des échéances à 10, 40 et 100 jours, **When** le filtre « 60 prochains jours » est choisi, **Then** seuls les deux premiers apparaissent, triés par échéance.
+
+---
+
+### User Story 5 - Statistiques pour la Direction (Priority: P2)
+
+La Direction ouvre « Tableaux › Statistiques » : interventions par mois (demandes et terminées), délais (de la demande à l'intervention et à la fin), heures par personne et rentabilité des chantiers terminés. Chaque graphique est simple, lisible sans couleur, et suivi de son tableau de chiffres pour un lecteur d'écran.
+
+**Why this priority**: des chiffres simples pour la Direction, après les tableaux qui servent tous les jours.
+
+**Independent Test**: avec des données fictives sur douze mois, chaque graphique montre les valeurs attendues, en texte aussi ; le Bureau et le terrain n'y ont pas accès.
+
+**Acceptance Scenarios**:
+
+1. **Given** 5 demandes en octobre et 8 en novembre (fictives), **When** la Direction ouvre les statistiques, **Then** les barres d'octobre et de novembre portent 5 et 8, et le tableau de chiffres les répète.
+2. **Given** le Bureau ou un technicien ouvre l'adresse des statistiques, **Then** l'accès est refusé.
+3. **Given** aucun coût horaire réglé, **Then** la rentabilité dit « Coût horaire pas encore réglé » au lieu d'un chiffre.
+
+---
+
+### User Story 6 - Reprise des fichiers Excel actuels (Priority: P2)
+
+Le client reprend lui-même ses fichiers actuels : répertoire des clients et des lieux, chantiers en cours, articles du dépôt. Pour chaque sorte, il télécharge un modèle de fichier, le remplit (ou adapte le sien aux colonnes du modèle), l'envoie, voit un aperçu avec les erreurs ligne par ligne, corrige son fichier et recommence, puis importe. Rien n'est importé tant qu'une erreur reste.
+
+**Why this priority**: indispensable au démarrage, mais une seule fois ; les tableaux servent tous les jours.
+
+**Independent Test**: un fichier fictif avec deux erreurs n'importe rien et nomme les deux lignes ; corrigé, il importe tout, une seule fois.
+
+**Acceptance Scenarios**:
+
+1. **Given** un fichier fictif de 20 articles dont deux lignes fausses (quantité « abc », famille vide), **When** il est envoyé, **Then** l'aperçu nomme les lignes 7 et 15, la colonne et la raison, et le bouton « Importer » reste indisponible.
+2. **Given** le fichier corrigé, **When** il est importé, **Then** les 20 articles existent avec leur stock de départ, et le résumé le dit.
+3. **Given** le même fichier envoyé une seconde fois, **Then** l'aperçu dit « 20 déjà présents » et l'import n'ajoute rien.
+4. **Given** un technicien ouvre l'adresse de l'import, **Then** l'accès est refusé.
+
+### Edge Cases
+
+- Tableau vide (aucun chantier, aucune intervention sans bon) : une phrase simple remplace le tableau ; l'export donne un fichier avec les seuls titres de colonnes.
+- Beaucoup de lignes : le tableau se lit par pages ; l'export prend toutes les lignes filtrées, jusqu'à une limite annoncée.
+- Chantier annulé : absent par défaut, visible avec le filtre « Annulés » ; facturé : « Facturé » et plus de reste à facturer.
+- Chantier sans montant de devis : devis, reste à facturer et rentabilité affichent « — » plutôt qu'un zéro trompeur.
+- Heures du chantier pas disponibles (registre des heures du lot F6) : « Heures pas disponibles », comme la fiche.
+- Mois sans aucune donnée dans une statistique : une barre à zéro, écrite « 0 », pas un trou.
+- Valeurs d'un fichier d'export commençant par « = », « + », « - » ou « @ » : neutralisées pour qu'un tableur ne les exécute pas comme une formule.
+- Import : fichier vide, mauvais format, colonnes manquantes ou en trop, fichier trop grand, texte mal encodé, dates et nombres à la manière suisse (« 1'250.50 », « 1 250,50 », « 05.12.2026 ») ; deux lignes identiques dans le même fichier ; ligne qui existe déjà dans Fildeau.
+- Import interrompu (fermeture de la page, deux envois en même temps) : jamais d'import partiel ; le fichier envoyé est effacé.
+- Un technicien ou une personne sans droit qui devine une adresse : refus côté serveur, sans montrer de donnée.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Tableaux (Bureau et Direction)**
+
+- **FR-001**: La rubrique « Tableaux » du bureau DOIT offrir cinq tableaux : Chantiers, Sans bon reçu, Heures par mois, À facturer, Entretiens à venir ; la Direction y voit en plus « Statistiques » et « Import » (droits de l'import : à clarifier, D-340).
+- **FR-002**: Un technicien NE DOIT avoir accès à aucun tableau, aucune statistique ni à l'import : rubrique absente de son menu, et chaque adresse refusée côté serveur, sans donnée.
+- **FR-003**: Le tableau « Chantiers » DOIT montrer par chantier : numéro, nom, client, lieu, responsable, état, avancement (étapes terminées sur le total), prochaine échéance ou retard, devis, acomptes, reste à facturer, budget d'heures, heures du chantier, travaux supplémentaires à facturer ; mêmes règles et mêmes chiffres que la fiche du chantier (lots F5 et F7).
+- **FR-004**: La colonne « Rentabilité » DOIT n'exister que pour la Direction, à l'écran comme dans l'export ; le Bureau ne voit jamais la rentabilité ni le coût horaire (lot F7).
+- **FR-005**: Le tableau « Sans bon reçu » DOIT lister les interventions non annulées sans aucun bon de travail joint : numéro, depuis combien de jours, client, lieu, état, intervenants, lien vers la fiche ; une intervention sort du tableau dès qu'un bon y est joint.
+- **FR-006**: Le tableau « Heures par mois » DOIT montrer, pour le mois choisi, par personne : heures comptées, semaines validées sur le nombre de semaines du mois, et un total ; mêmes chiffres que le lot F6.
+- **FR-007**: Le tableau « À facturer » DOIT reprendre les éléments de la page « À facturer » (interventions et chantiers), avec type, numéro, client, lieu, date de fin et lien.
+- **FR-008**: Le tableau « Entretiens à venir » DOIT lister les prochaines échéances des entretiens actifs (lot F14) : échéance, client, lieu, rythme, jour de création de la demande ; filtre par période (30, 60, 90 jours).
+- **FR-009**: Chaque tableau DOIT offrir des filtres adaptés, un tri par colonne (croissant et décroissant) et une recherche simple ; filtres et tri restent dans l'adresse de la page, qu'on peut garder ou partager au bureau.
+- **FR-010**: Chaque tableau DOIT se lire par pages et indiquer le nombre total de lignes filtrées.
+- **FR-011**: Chaque tableau DOIT s'exporter vers un tableur avec les lignes filtrées, dans l'ordre affiché, avec les mêmes colonnes et les mêmes droits qu'à l'écran ; montants, heures et dates en vraies valeurs de tableur ; formats et limite : à clarifier (D-341).
+- **FR-012**: Chaque export DOIT être noté au journal (qui, quel tableau, quels filtres, combien de lignes), jamais le contenu des lignes.
+- **FR-013**: Les tableaux NE DOIVENT permettre aucune modification : on modifie depuis la fiche, par le lien de la ligne.
+
+**Statistiques (Direction)**
+
+- **FR-014**: L'onglet « Statistiques » DOIT être réservé à la Direction : refusé au Bureau et au terrain, côté serveur.
+- **FR-015**: Il DOIT montrer, sur les douze derniers mois par défaut : interventions par mois (demandées, terminées), délais par mois (de la demande à l'intervention, de la demande à la fin ; définitions : à clarifier, D-342), heures par personne, rentabilité des chantiers terminés (règle du lot F7).
+- **FR-016**: Chaque graphique DOIT se lire sans couleur (valeurs écrites, motifs ou libellés) et DOIT être suivi du tableau de ses chiffres, lisible au lecteur d'écran.
+- **FR-017**: La période DOIT pouvoir changer (douze derniers mois, année civile) ; un mois sans donnée vaut zéro.
+
+**Import (reprise des fichiers actuels)**
+
+- **FR-018**: L'import DOIT accepter trois sortes de fichiers : répertoire (clients et lieux), chantiers, articles du dépôt ; aucune autre.
+- **FR-019**: Pour chaque sorte, un modèle de fichier DOIT être téléchargeable (colonnes, une ligne d'exemple fictive, consignes).
+- **FR-020**: Un fichier envoyé DOIT d'abord donner un aperçu : nombre de lignes à créer, lignes déjà présentes, et chaque erreur avec son numéro de ligne, sa colonne et sa raison en français simple.
+- **FR-021**: L'import NE DOIT être possible que sans aucune erreur, et DOIT être tout ou rien : soit toutes les lignes valides sont créées, soit aucune.
+- **FR-022**: Une ligne qui existe déjà dans Fildeau NE DOIT pas créer de doublon ni modifier l'existant (traitement exact : à clarifier, D-343) ; renvoyer le même fichier n'ajoute rien.
+- **FR-023**: Un article importé DOIT entrer avec son stock de départ comme un mouvement du dépôt, pour que le stock reste égal à la somme des mouvements (lot F9).
+- **FR-024**: Le fichier envoyé NE DOIT pas être gardé : effacé après l'import ou l'abandon, et au plus tard après un jour ; jamais renvoyé ni montré à une autre personne.
+- **FR-025**: Chaque import DOIT être noté au journal (qui, quelle sorte, combien de lignes créées et déjà présentes), jamais le contenu du fichier.
+- **FR-026**: Taille et nombre de lignes d'un fichier DOIVENT être limités et annoncés (limite : à clarifier, D-341).
+
+**Transversal**
+
+- **FR-027**: Les écrans DOIVENT suivre le look « Noir Premium » des écrans déjà faits ; les statistiques suivent la maquette du tableau de bord du bureau.
+- **FR-028**: Les tableaux et l'aperçu d'import DOIVENT être accessibles : en-têtes de colonnes, ordre de tri annoncé, messages d'erreur liés à leur ligne.
+- **FR-029**: Au téléphone (375 px), aucune page ne DOIT défiler de côté ; un tableau large défile dans son cadre.
+
+### Key Entities *(include if feature involves data)*
+
+- **Tableau** : une vue prête à l'emploi (colonnes, filtres, tri, droits) sur des données existantes (chantiers, interventions, heures, entretiens) ; ne stocke rien.
+- **Export** : fichier produit à la demande depuis un tableau filtré ; seule la ligne du journal reste.
+- **Statistique** : chiffres calculés sur une période (mois), avec leur tableau de chiffres ; ne stocke rien.
+- **Import** : un envoi de fichier en cours (sorte, personne, date, lignes lues, erreurs, état : aperçu, importé, abandonné) ; son fichier est effacé à la fin, la ligne du journal reste.
+- **Ligne d'import** : numéro de ligne, valeurs lues, résultat (à créer, déjà présente, erreur et sa raison).
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Chaque colonne des deux fichiers Excel tenus aujourd'hui (chantiers, interventions sans bon) a son équivalent dans un tableau ; la correspondance est écrite et validée par le client au premier usage.
+- **SC-002**: Une personne du bureau trouve les chantiers en retard ou avec un reste à facturer en moins de 30 secondes, depuis le menu.
+- **SC-003**: Un export ouvert dans un tableur contient 100 % des lignes filtrées, dans l'ordre affiché, avec 100 % des montants et des dates en valeurs utilisables (pas du texte).
+- **SC-004**: Un import qui contient au moins une erreur crée 0 ligne (essais) ; un import valide de 1 000 lignes passe de l'envoi au résumé en moins de 30 secondes.
+- **SC-005**: Un technicien n'atteint aucune page ni aucun export de la rubrique ; le Bureau ne voit jamais la rentabilité ni le coût horaire, à l'écran comme dans les fichiers (essais de fuite).
+- **SC-006**: 100 % des valeurs d'un graphique existent aussi en texte ; chaque graphique reste lisible en niveaux de gris.
+- **SC-007**: Chaque tableau et l'onglet des statistiques s'affichent en moins de 2 secondes avec un volume fictif de 5 000 interventions et 500 chantiers.
+
+## Assumptions
+
+- Les colonnes exactes des fichiers Excel du client sont dans les documents métier privés, jamais dans le dépôt ; les tableaux s'appuient sur les données de Fildeau, et la correspondance se valide au premier usage (D-112, « à valider au premier usage »).
+- « Sans bon reçu » : aucune pièce jointe de type « Bon de travail » encore présente sur l'intervention ; les interventions annulées n'y figurent pas.
+- Les heures viennent des règles du lot F6 (heures comptées, semaines validées) et la rentabilité de celles du lot F7 (devis moins heures du chantier fois le coût horaire moyen, Direction seulement).
+- Les exports reprennent le mécanisme d'export existant (lot L5).
+- Les statistiques et tableaux sont calculés à la demande ; aucune donnée nouvelle n'est stockée, sauf l'import en cours et les lignes du journal.
+- Aucune notification nouvelle.
+- Aucun agent ne voit les fichiers réels du client : le client importe lui-même ; les essais utilisent des fichiers fictifs.
+- Fuseau horaire Europe/Zurich ; les mois sont des mois civils.
+- Hors périmètre : tableur libre (les fichiers Excel se rangent dans Documents), rapports sur mesure, envoi programmé de rapports, appel à bexio (lot F13), import d'autres fichiers que les trois sortes listées, mise à jour de fiches existantes par un import.
+- Contraintes : droits contrôlés côté serveur et couverts par des essais de refus ; données fictives seulement ; changements de la base compatibles avec la version en service ; décisions D-340 à D-349 ; menaces TM-085 à TM-089.

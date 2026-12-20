@@ -1,6 +1,6 @@
 # Quickstart : Tableaux, statistiques et reprise des fichiers Excel (lot F15)
 
-Vérification locale avec des données fictives seulement, jamais sur le dev partagé ni avec un fichier du client. Le kit de recette sert la même chose à un navigateur : `.local/recette-look/outils-f7/` avec `FILDEAU_REPO` sur ce dossier, port 8805.
+Vérification locale avec des données fictives seulement, jamais sur le dev partagé ni avec un fichier du client. Le kit de recette sert la même chose à un navigateur : `.local/recette-look/outils-f15/` (copie de `outils-f7`) avec `FILDEAU_REPO` sur ce dossier, port 8806.
 
 Adresses : [contracts/routes.md](contracts/routes.md). Données et règles : [data-model.md](data-model.md). Choix techniques : [research.md](research.md).
 
@@ -14,7 +14,7 @@ Adresses : [contracts/routes.md](contracts/routes.md). Données et règles : [da
 5. **Heures par mois** (US3) : novembre, puis décembre : les totaux par personne et le total général changent ; « 3 semaines validées sur 4 » pour une personne dont une semaine n'est pas validée.
 6. **À facturer et entretiens** (US4) : mêmes éléments que la page « À facturer » ; entretiens à 10, 40 et 100 jours : « 60 prochains jours » en garde deux, triés par échéance.
 7. **Statistiques** (US5), Direction : 5 demandes en octobre et 8 en novembre : barres « 5 » et « 8 », et le tableau des chiffres le répète ; page imprimée en niveaux de gris : lisible ; lecteur d'écran : titre, description et tableau lus ; sans coût horaire : « Coût horaire pas encore réglé ». Bureau et technicien : 403.
-8. **Import** (US6), Direction, avec les fichiers fictifs de `tests/tables/fixtures/` :
+8. **Import** (US6), Direction, avec les fichiers fictifs écrits par l'aide `tests/tables/files.py` (dans `.local/recette-look/`, jamais dans Git) :
    - modèle .xlsx des articles téléchargé, rempli de 20 articles dont deux lignes fausses (quantité « abc », famille vide) : l'aperçu nomme les lignes 7 et 15, la colonne et la raison ; aucun bouton « Importer » ;
    - fichier corrigé : « 20 à créer » ; « Importer » : 20 articles avec leur stock de départ, le résumé le dit, le journal note l'import sans contenu ;
    - même fichier renvoyé : « 20 déjà présents », l'import n'ajoute rien ;

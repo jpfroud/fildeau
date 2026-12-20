@@ -15,9 +15,9 @@ Règles communes :
 | GET | `/tableaux/` | `tables:index` | office | redirige vers le premier tableau, « Chantiers » |
 | GET | `/tableaux/chantiers/` | `tables:worksites` | office | US1 ; filtres : état (en cours par défaut ; annulés seulement sur demande), responsable, en retard, reste à facturer, recherche ; colonne « Rentabilité » pour la Direction seulement |
 | GET | `/tableaux/sans-bon/` | `tables:no_order` | office | US2 ; interventions non annulées sans bon de travail joint ; filtres : depuis plus de 7, 14 ou 30 jours, état, recherche |
-| GET | `/tableaux/heures/` | `tables:hours` | office | US3 ; `?mois=AAAA-MM` (mois en cours par défaut ; mois futur ou mal écrit : mois en cours) ; une ligne par personne et un total |
+| GET | `/tableaux/heures/` | `tables:hours` | office | US3 ; `?mois=AAAA-MM` (mois en cours par défaut ; mois futur ou mal écrit : mois en cours) ; recherche d'une personne ; une ligne par personne et un total |
 | GET | `/tableaux/a-facturer/` | `tables:to_invoice` | office | US4 ; mêmes éléments que « À facturer » ; filtres : type (intervention, chantier), recherche |
-| GET | `/tableaux/entretiens/` | `tables:maintenance` | office | US4 ; prochaines échéances des entretiens actifs ; filtre : 30, 60 (par défaut) ou 90 jours |
+| GET | `/tableaux/entretiens/` | `tables:maintenance` | office | US4 ; prochaines échéances des entretiens actifs ; filtres : 30, 60 (par défaut) ou 90 jours, recherche |
 | GET | `/tableaux/<table>/export/<format>/` | `tables:export` | office | `<table>` parmi `chantiers`, `sans-bon`, `heures`, `a-facturer`, `entretiens` ; `<format>` : `xlsx` ou `csv` ; autre valeur : 404 |
 | GET | `/tableaux/statistiques/` | `tables:stats` | direction | US5 ; `?periode=12-mois` (par défaut) ou `?periode=<année>` (année passée ou en cours) |
 | GET | `/tableaux/import/` | `tables:import` | direction | US6 ; choix de la sorte (répertoire, chantiers, articles du dépôt), limites annoncées, modèles à télécharger |

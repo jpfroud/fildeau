@@ -111,3 +111,15 @@ def test_a_day_without_place_says_so_with_a_link_to_the_planning(login_client, b
     assert "Aucun lieu prévu aujourd'hui au planning de l'équipe." in page
     assert f'<a href="{reverse("planning:day")}">Voir le planning du jour</a>' in page
     assert "map.js" not in page and 'id="carte"' not in page
+
+
+def test_a_day_with_places_links_to_the_planning_too(
+    login_client, bureau, technicien, geocoder, on_monday
+):
+    factories.planned(bureau, [technicien], MONDAY, "matin", subject="Fuite fictive")
+    page = login_client(bureau).get(reverse("fleet:map")).content.decode()
+    places = page[page.index('<section class="card day-places"') :]
+    places = places[: places.index("</section>")]
+    # FR-001, FR-007, D-313 : le planning du jour reste à un clic, liste vide ou non (T059).
+    assert "Lieux du jour (1)" in places
+    assert f'<a href="{reverse("planning:day")}">Voir le planning du jour</a>' in places

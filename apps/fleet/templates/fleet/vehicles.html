@@ -37,6 +37,6 @@
       <p>Aucun véhicule au parc. Ajoutez le premier avec « Ajouter un véhicule ».</p>
     {% endif %}
     {% if retired_count %}<p class="vehicle-retired-link"><a href="?retires=1">Véhicules retirés ({{ retired_count }})</a></p>{% endif %}
-    {% if direction %}<p class="vehicle-retired-link"><a href="{% url 'fleet:reception' %}">Positions des véhicules</a></p>{% endif %}
+    {% if direction %}<p class="vehicle-retired-link"><a href="{% url 'fleet:reception' %}">Positions des véhicules</a> · {% if receiving %}réception activée{% else %}réception coupée{% endif %}</p>{% endif %}
   {% endif %}
 {% endblock %}

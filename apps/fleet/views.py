@@ -142,11 +142,14 @@ class VehicleRow:
 
     @property
     def driver(self) -> str:
-        """Le conducteur habituel, « compte désactivé » si son compte l'est, ou rien."""
+        """Le conducteur habituel, son nom suivi de « (compte désactivé) » si son compte l'est
+        (US2, scénario 6 ; comme la fiche du véhicule), ou rien."""
         driver = self.vehicle.driver
         if driver is None:
             return ""
-        return driver.display_name if driver.is_active else "compte désactivé"
+        if driver.is_active:
+            return driver.display_name
+        return f"{driver.display_name} (compte désactivé)"
 
 
 def _direction(request) -> bool:
@@ -174,6 +177,11 @@ def vehicles(request):
             "rows": rows,
             "retired": False,
             "direction": _direction(request),
+            # État de la réception des positions, à côté de son lien (Direction seule) : les
+            # deux clés réunies, comme la page « Positions des véhicules ».
+            "receiving": _direction(request)
+            and FleetSettings.load().reception_on
+            and tracking.secret_set(),
             # Contrôle des échéances en panne (research.md R8) : la Direction le voit ici.
             "check_late": _direction(request) and deadlines.check_is_late(timezone.now()),
             "tiles": {

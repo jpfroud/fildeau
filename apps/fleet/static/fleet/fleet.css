@@ -33,6 +33,9 @@
 }
 .day-map-failed { margin: 0.6rem 0 0; color: var(--amber-text); font-weight: 600; }
 .day-map-empty { margin: 1rem 0; }
+/* Lien vers le planning du jour sous la liste des lieux (FR-001, D-313) : cible tactile de 44 px. */
+.day-map-planning { margin: 0.75rem 0 0; }
+.day-map-planning a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Leaflet dans le look « Noir Premium » : fond sombre, commandes et mention aux couleurs du site. */
 .day-map-area.leaflet-container { font: inherit; background: #061521; }

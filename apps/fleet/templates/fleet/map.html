@@ -36,6 +36,7 @@
           {% else %}
             <p class="day-map-empty">Aucun lieu prévu aujourd'hui au planning de l'équipe.</p>
           {% endif %}
+          <p class="day-map-planning"><a href="{% url 'planning:day' %}">Voir le planning du jour</a></p>
         </section>
         {% if positions is not None %}
           {# Positions du jour (US4, FR-026) : Direction seule, réception activée et secret posé ; la dernière position du jour de chaque véhicule, avec son heure. Les repères (map.js) reprennent le texte de cette liste. #}

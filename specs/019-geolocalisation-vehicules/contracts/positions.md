@@ -24,7 +24,7 @@ Construite, **coupée** tant que les deux clés ne sont pas réunies (D-311) : l
 | 405 | — | autre méthode que POST | oui |
 | 400 | `bad request` | chaîne de requête présente ; champ manquant ou invalide | oui |
 | 413 | — | corps de plus de 2 Kio, quel que soit l'en-tête `Content-Length` (lecture arrêtée au 2 049e octet) | oui |
-| 429 | — (`Retry-After: 10`) | même véhicule reçu il y a moins de 10 secondes | oui |
+| 429 | — (`Retry-After: 10`) | une position du même véhicule a été gardée (ou remplacée) il y a moins de 10 secondes, le même jour ; un envoi ignoré ou refusé ne compte pas (convergence du 20.12.2026, T062) | oui |
 | 200 | `ignored` | mesure hors des heures de travail (D-317), datée du futur (plus de 2 minutes) ou de plus de 30 jours, ou plus ancienne que la position gardée du même jour | oui |
 | 200 | `ok` | position gardée (ou remplace celle du même jour) | — |
 

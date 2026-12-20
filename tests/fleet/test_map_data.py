@@ -91,6 +91,45 @@ def test_a_day_of_20_places_is_placed_at_the_first_opening(
     assert {request.host for request in providers.requests} == {SWISS_HOST, FRENCH_HOST}
 
 
+def _slow_day(login_client, bureau, technicien, providers, monkeypatch, seconds):
+    """20 lieux (dont un en France voisine) ; chaque conversion « prend » ``seconds`` sur une
+    horloge simulée : l'horloge réelle, plus le temps des appels déjà faits."""
+    import time
+
+    real, spent = time.monotonic, [0.0]
+    monkeypatch.setattr(time, "monotonic", lambda: real() + spent[0])
+    for host, answer in ((SWISS_HOST, _swiss), (FRENCH_HOST, _french)):
+
+        def slow(request, answer=answer):
+            spent[0] += seconds
+            return answer(request)
+
+        providers.reply(host, slow)
+    for number in range(1, 20):
+        factories.planned(bureau, [technicien], MONDAY, "journee", location_=_at(number))
+    factories.planned(bureau, [technicien], MONDAY, "journee", location_=_at(40, "74100"))
+    return _data(login_client(bureau))
+
+
+def test_20_places_are_placed_when_each_call_takes_300_ms(
+    login_client, bureau, technicien, providers, monkeypatch
+):
+    """SC-001 avec un fournisseur lent (T063) : environ 300 ms par conversion, les 20 lieux ont
+    leur repère dès la première ouverture (6 s sur les 8 s d'une ouverture)."""
+    data = _slow_day(login_client, bureau, technicien, providers, monkeypatch, 0.3)
+    assert (len(data["markers"]), data["unplaced"], data["waiting"]) == (20, [], 0)
+
+
+def test_the_simulated_clock_does_bound_an_opening(
+    login_client, bureau, technicien, providers, monkeypatch
+):
+    """Contre-épreuve du test précédent : à 600 ms par conversion, la borne de 8 s par ouverture
+    laisse des adresses pour l'ouverture suivante ; l'horloge simulée compte donc bien."""
+    data = _slow_day(login_client, bureau, technicien, providers, monkeypatch, 0.6)
+    assert data["waiting"] > 0 and len(data["markers"]) + data["waiting"] == 20
+    assert len(providers.requests) < 20
+
+
 def test_the_data_carry_coordinates_and_identifiers_only(
     login_client, bureau, direction, technicien, providers
 ):

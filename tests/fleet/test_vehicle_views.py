@@ -67,7 +67,9 @@ def test_a_deactivated_driver_is_said_so(login_client, bureau, technicien):
     vehicle = _vehicle(driver=technicien)
     technicien.is_active = False
     technicien.save()
-    assert "GE 1</span> · compte désactivé" in _row(_page(login_client(bureau)), vehicle)
+    row = _row(_page(login_client(bureau)), vehicle)
+    # US2, scénario 6 : le véhicule garde le nom du conducteur, marqué « compte désactivé ».
+    assert f"GE 1</span> · {technicien.display_name} (compte désactivé)" in row
 
 
 def test_the_list_reads_do_not_grow_with_the_vehicles(login_client, bureau, technicien):
@@ -127,6 +129,20 @@ def test_the_direction_sets_and_sees_the_tracker(login_client, direction):
     assert vehicle.tracker_id == "traceur-1"
     page = _page(client, "fleet:vehicle", vehicle.pk)
     assert "<dt>Identifiant du traceur</dt><dd>traceur-1</dd>" in page
+
+
+def test_the_direction_sees_the_reception_state_next_to_its_link(
+    login_client, direction, bureau, settings
+):
+    """T060 : les deux clés réunies, comme la page « Positions des véhicules »."""
+    link = f'<a href="{reverse("fleet:reception")}">Positions des véhicules</a>'
+    settings.FLEET_TRACKER_SECRET = "s" * 32
+    assert f"{link} · réception coupée" in _page(login_client(direction))
+    services.reception_on(informed_on=MONDAY, actor=direction)
+    assert f"{link} · réception activée" in _page(login_client(direction))
+    settings.FLEET_TRACKER_SECRET = ""
+    assert f"{link} · réception coupée" in _page(login_client(direction))
+    assert "Positions des véhicules" not in _page(login_client(bureau))
 
 
 def test_the_office_never_sees_the_tracker(login_client, bureau):

@@ -226,3 +226,16 @@ Une seule session, une seule copie : les couloirs de la revue (A : `apps/fleet` 
 - Les cases de la checklist relue portent sur les exigences ; celles-ci, sur le travail fait.
 - Aucune donnée réelle : adresses publiques ou fictives, plaques « GE 0000nn », secret d'essai fictif de faible entropie.
 - Analyse de cohérence (`/speckit-analyze`, 19.12.2026) : 14 constats, aucun critique, corrigés sur place : renvois au modèle de données (T009, T018, T040) ; étape `files` après la fusion (Phase 10, T056, plan, research.md R12) ; plaque du quickstart (« GE 000004 ») ; commande `seed_demo_fleet` et son test (T029, plan) ; fermetures de l'entreprise (FR-025 et cas limite, comme D-317) ; SC-001 et repère partagé (T019) ; cibles de 44 px (T045) ; identifiant du traceur caché au Bureau (T026, T030) ; ordre des contrôles (T038) ; `last_used` (T018) ; lieux non placés (T021) ; lien « Positions des véhicules » (T040) ; correspondance de T6.
+
+## Phase 11: Convergence
+
+Analyse du 20.12.2026 (`/speckit-converge`, T051, sur `main` 4cda791, lecture seule par un sous-agent) : aucun écart critique ni élevé ; 2 moyens, 6 faibles.
+
+- [ ] T057 Montrer le nom du conducteur habituel suivi de « compte désactivé » dans la liste des véhicules (`apps/fleet/views.py`, `tests/fleet/test_vehicle_views.py`), comme la fiche, per US2/AC6 (contradicts)
+- [ ] T058 Relever dans la CI de `main` si Trivy liste Leaflet, l'écrire dans SEC-01 de `docs/security/controls.md`, aligner « Mettre à jour la bibliothèque de carte » de `docs/operations/runbook.md` et garder la veille à chaque lot qui touche la carte, per plan D8/R6 et Constitution VI/VIII (partial)
+- [ ] T059 Lien vers le planning sur la carte du jour dans tous les cas (lieux listés, positions seules, journée vide) dans `apps/fleet/templates/fleet/map.html`, avec son test, per FR-001/FR-007/D-313 (partial)
+- [ ] T060 Montrer à la Direction l'état de la réception (activée ou coupée) à côté de « Positions des véhicules » sur la page des véhicules (`apps/fleet/templates/fleet/vehicles.html`, `apps/fleet/views.py`), avec son test, per plan « Véhicules » (partial)
+- [ ] T061 Écrire la durée réelle au pire d'un appel de conversion (résolution DNS, connexion, TLS, en-têtes, une lecture après l'échéance) dans R5 de `specs/019-geolocalisation-vehicules/research.md` et TM-079 de `docs/security/threat-model.md`, per FR-011/TM-079 (partial)
+- [ ] T062 Aligner `specs/019-geolocalisation-vehicules/contracts/positions.md` sur le code : 429 quand une position du même véhicule a été gardée il y a moins de 10 secondes (« gardée », pas « reçue »), per FR-028 (partial)
+- [ ] T063 Test de SC-001 où chaque conversion prend environ 300 ms (horloge simulée) : les 20 lieux ont leur repère dès la première ouverture ; écrire dans `docs/plans/current.md` que SC-008 (ajout en moins d'une minute) et le chargement en « 4G lente » ne sont vérifiés qu'à la main, per SC-001/SC-008/FR-032 (partial)
+- [ ] T064 Corriger le résumé F12 de `docs/plans/current.md` (« Pas placé sur la carte » ; pause de la conversion seulement sur 429 ou 403), per Constitution VIII (partial)

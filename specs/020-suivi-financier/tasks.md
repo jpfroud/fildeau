@@ -278,7 +278,7 @@
   - branche à jour avec `main` (migration régénérée si son numéro est pris, `LAST_DEPLOYED` relu), puis `gh pr merge --auto --merge` ;
   - message de jalon à la session principale ;
   - aucune étape du serveur, donc pas de note de relais.
-- [X] T038 Correctif après la mise en ligne (planche f7-6) : libellés français des acomptes dans l'historique du chantier (« Acompte ajouté », « Acompte retiré »), phrase de secours pour une action inconnue, dans `apps/worksites/sheets.py` ; `tests/worksites/test_history_labels.py` relit toutes les actions « worksite.… » du code et échoue si l'une n'a pas son libellé.
+- [X] T038 Correctif après la mise en ligne (planche f7-6) : libellés français des acomptes dans l'historique du chantier (« Acompte ajouté », « Acompte retiré »), phrase de secours pour une action inconnue, dans `apps/worksites/sheets.py` ; `tests/worksites/test_history_labels.py` relit toutes les actions « worksite.… » du code et échoue si l'une n'a pas son libellé ; même contrôle et deux libellés ajoutés au journal d'une intervention (`apps/interventions/views_billing.py`, `tests/interventions/test_journal_labels.py`).
 
 ## Dependencies & Execution Order
 

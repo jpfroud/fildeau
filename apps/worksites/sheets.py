@@ -327,6 +327,9 @@ class Sheet:
     extras_frozen: str = ""  # bureau : le refus écrit d'un chantier facturé (D-331)
 
 
+# Action du journal sans libellé à elle : jamais sa clé brute à l'écran (planche f7-6) ; chaque
+# action écrite dans le code a le sien (tests/worksites/test_history_labels.py).
+UNKNOWN_ACTION = "Modification enregistrée"
 STEP_ACTIONS = {
     "worksite.step_add": "Étape ajoutée",
     "worksite.step_update": "Étape modifiée",
@@ -413,8 +416,10 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
             f"{entry.old_value} → {entry.new_value}"
         ),
         "worksite.document_remove": f"Document retiré : {entry.old_value}",
+        "worksite.deposit_add": f"Acompte ajouté : {entry.new_value}",
+        "worksite.deposit_remove": f"Acompte retiré : {entry.old_value}",
     }
-    return texts.get(action, action)
+    return texts.get(action, UNKNOWN_ACTION)
 
 
 def history(worksite: Worksite, steps: dict, works: dict | None = None) -> tuple[HistoryLine, ...]:

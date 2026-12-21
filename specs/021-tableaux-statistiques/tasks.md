@@ -27,7 +27,7 @@
 ## Phase 1: Setup
 
 - [X] T001 Fusionner `origin/main` (`c967440`, PR 62) dans `f15-tableaux` par un commit de fusion (ni rebase, ni reset, ni changement de branche), conflits résolus en gardant les deux côtés ; relire ensuite `tests/test_data_intact.py` et `docs/plans/current.md` venus de `main`.
-- [ ] T002 Relire le code touché :
+- [X] T002 Relire le code touché :
   - `apps/core` : `sections.py` (`SOON`, `TABS`, `SECTION_NAMES`, `EXACT`, `PREFIXES`, `QUICK`), `urls_soon.py`, `templates/base.html`, `policies.py`, `audit.py`, `views.py` (`coming_soon_office`) ;
   - `apps/exports/spreadsheet.py` (`neutralize`, `csv_bytes`, `xlsx_bytes`, `filename`) ;
   - `apps/worksites` : `hours.py`, `finance.py` (`balance`, `profitability`, `current_rate`), `states.py`, `sheets.py` (`rows`), `provider.py` (`office`), `services.py` (`allocate_number`, `create_worksite`) ;
@@ -51,7 +51,7 @@
   - `apps/core/urls_soon.py` : `/tableaux/` retiré ; `apps/core/sections.py` : `SOON["tableaux"]` retiré, onglets, noms, préfixes et `QUICK` de la rubrique ; `apps/core/templates/base.html` : lien du menu vers `tables:index` ;
   - tests d'abord : `tests/core/test_shell.py` (`MENU_BY_ROLE` : 11 liens au Bureau, 12 à la Direction, « Tableaux » vers `tables:index`, absent du terrain), `tests/core/test_coming_soon.py`, `tests/interventions/test_home_phone.py`, `tests/e2e/test_shell_overlaps.py`.
 - [X] T007 [P] Frontières dans `tests/test_boundaries.py` : clé `tables` dans `FORBIDDEN` ; `apps.tables` interdit à toutes les autres apps.
-- [ ] T008 [P] Aides de test `tests/tables/__init__.py` et `tests/tables/make.py` : comptes des trois rôles, chantiers dans des états variés, interventions avec et sans bon, heures, entretiens, en reprenant les fabriques existantes (`tests/worksites/make.py` et celles des autres apps) ; noms fictifs seulement (« Exemple Sanitaire SA », « Sacha Exemple », « Noé Rivière », « Camille Exemple »).
+- [X] T008 [P] Aides de test `tests/tables/__init__.py` et `tests/tables/make.py` : comptes des trois rôles, chantiers dans des états variés, interventions avec et sans bon, heures, entretiens, en reprenant les fabriques existantes (`tests/worksites/make.py` et celles des autres apps) ; noms fictifs seulement (« Exemple Sanitaire SA », « Sacha Exemple », « Noé Rivière », « Camille Exemple »).
 - [X] T009 Droits, tests d'abord, dans `tests/tables/test_access.py` (contracts/routes.md « Règles communes » ; TM-085) :
   - liste des 12 adresses du lot, complétée par chaque story : anonyme 302 vers `/connexion/?next=…` ; technicien 403 sans aucune donnée sur chacune ; Bureau 403 sur `tables:stats` et les cinq adresses de l'import ;
   - aide de fuite pour le Bureau (« Rentabilité », coût horaire, montants de rentabilité dans toutes les écritures suisses), réutilisée par US1 et US5 ;

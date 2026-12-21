@@ -211,7 +211,7 @@
   - recherche des noms réels (comptes seulement) ;
   - Gitleaks sur un clone nu avant le premier envoi.
 - [X] T048 Revue GStack (`/gstack-review`, en ligne) jusqu'à une revue propre ; QA au navigateur sur le kit `outils-f15`, avec SC-002 chronométré (chantiers en retard trouvés depuis le menu en moins de 30 s) ; résultats dans `docs/plans/current.md`.
-- [ ] T049 Livraison (D-078) de la branche `f15-tableaux`, PR et run notés dans `docs/plans/current.md` :
+- [X] T049 Livraison (D-078) de la branche `f15-tableaux`, PR et run notés dans `docs/plans/current.md` :
   - envoi de la branche, puis PR ;
   - CodeQL en analyse complète : la CI lancée à la main sur la branche, puisque l'analyse incrémentale d'une PR peut manquer une alerte ;
   - commentaires lus une fois et corrigés ;

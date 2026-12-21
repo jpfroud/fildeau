@@ -154,12 +154,14 @@ def test_long_names_never_break_the_desktop_header(page: Page):
         "fiche du demandeur": f"{BASE_URL}{requester}",
         "Modifier l'article": f"{article}modifier/",
         "Entrée d'un article": f"{article}entree/",
+        "Inventaire d'un article": f"{article}inventaire/",
         "fiche de la demande": request,
     }
     for width, height in SIZES:
         page.set_viewport_size({"width": width, "height": height})
         for name, url in pages.items():
-            page.goto(url)
+            response = page.goto(url)
+            assert response is not None and response.ok, f"{name} ne s'ouvre pas : {url}"
             _check_header(page, f"{name} à {width} × {height}")
     # Le lien de retour garde le nom entier (lu par les lecteurs d'écran), même coupé à l'écran.
     page.goto(f"{BASE_URL}{location}")
@@ -168,14 +170,33 @@ def test_long_names_never_break_the_desktop_header(page: Page):
     expect(back).to_contain_text(CITY)
 
 
+def _check_beside(page: Page, where: str) -> None:
+    """Le lien de retour est à gauche du titre, sur sa ligne, puis l'en-tête tient."""
+    m = page.evaluate(HEADER)
+    assert m["back"], f"{where} : pas de lien de retour — {m}"
+    assert m["back"]["right"] <= m["title"]["left"], f"{where} : lien au-dessus du titre — {m}"
+    height = m["title"]["bottom"] - m["title"]["top"]
+    assert abs(m["back"]["top"] - m["title"]["top"]) < height, f"{where} : {m}"
+    _check_header(page, f"{where} à 1280 × 800")
+
+
 @pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
 def test_vehicle_pages_have_the_common_header(page: Page):
-    """F5 du relevé : « ← Véhicules » à gauche du titre, sur sa ligne, comme partout (D-143)."""
+    """F5 du relevé : « ← Véhicules » à gauche du titre, sur sa ligne, comme partout (D-143) :
+    ajout, fiche d'un véhicule au nom d'un seul mot, positions des véhicules."""
+    digits = str(100000 + secrets.randbelow(900000))
     _login(page, "direction.demo")
     page.goto(f"{BASE_URL}/geolocalisation/vehicules/nouveau/")
     expect(page.get_by_role("heading", name="Nouveau véhicule")).to_be_visible()
-    m = page.evaluate(HEADER)
-    assert m["back"], m
-    assert m["back"]["right"] <= m["title"]["left"], f"lien de retour au-dessus du titre : {m}"
-    assert abs(m["back"]["top"] - m["title"]["top"]) < m["title"]["bottom"] - m["title"]["top"], m
-    _check_header(page, "Nouveau véhicule à 1280 × 800")
+    _check_beside(page, "Nouveau véhicule")
+    page.get_by_label(_label("Nom")).fill(f"{WORD}{digits}")
+    page.get_by_label(_label("Plaque")).fill(f"GE {digits}")
+    page.get_by_role("button", name="Ajouter le véhicule").click()
+    expect(page.get_by_text("Véhicule ajouté.")).to_be_visible()
+    # Sans le message de l'enregistrement, qui passe avant le lien de retour.
+    page.reload()
+    expect(page.get_by_role("heading", name=f"{WORD}{digits}")).to_be_visible()
+    _check_beside(page, "fiche du véhicule")
+    page.goto(f"{BASE_URL}/geolocalisation/positions/")
+    expect(page.get_by_role("heading", name="Positions des véhicules")).to_be_visible()
+    _check_beside(page, "Positions des véhicules")

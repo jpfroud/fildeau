@@ -278,6 +278,7 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | Lien de retour au nom long (adresse, chantier, article du dépôt) : titre sous la cloche ou en colonne de lettres, page qui défile de côté (fiche d'un lieu à 1024 px : 227 px, 507 px avec les polices de la CI) | Corrigé (D-360) : lien de retour de 18 rem au plus, coupé par des points de suspension ; titre de 12 rem au moins | D-143 |
 | Titre d'un seul mot très long (raison sociale, article) : sous la cloche, page qui défile de côté (46 px à 1024 px) | Corrigé (D-360) : le mot se coupe dans le titre | — |
 | Pages des véhicules : lien de retour souligné au-dessus du titre, recherche générale affichée | Corrigé (D-360) : en-tête commun des fiches | D-143 |
+| Juste après un enregistrement, le message passe avant le lien de retour : ancienne disposition (lien souligné sur sa ligne, titre dessous, recherche générale) jusqu'à la page suivante | Relevé pendant la correction, à corriger avec les finitions | La place du message et du titre se décide sur des captures |
 
 ## Suites
 

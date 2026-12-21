@@ -77,6 +77,11 @@ def name_of(user) -> str:
     return short_name(user)
 
 
+# Les seules sortes qu'un sous-traitant reçoit : celles des groupes de ses chantiers (lot F11,
+# FR-022) ; jamais un dépannage, un entretien, un congé, un bon reçu ni la facturation.
+GROUP_KINDS = frozenset({Kind.CHAT_MESSAGE, Kind.CHAT_ADDED})
+
+
 def notify(
     recipients,
     kind,
@@ -91,7 +96,9 @@ def notify(
     vehicle_id=None,
     facts: str = "",
 ) -> list[Notification]:
-    """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009)."""
+    """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009),
+    ni pour un sous-traitant dont l'accès a pris fin ; à un sous-traitant, seulement les
+    sortes des groupes (lot F11, R10)."""
     ids = {getattr(person, "pk", person) for person in recipients}
     ids.discard(getattr(actor, "pk", None))
     if not ids:
@@ -101,7 +108,10 @@ def notify(
     else:
         number = worksite.number if worksite is not None else ""
     text = KINDS[kind].bell.format(number=number, facts=facts)[:MAX_TEXT]
-    users = get_user_model().objects.filter(pk__in=ids, is_active=True).order_by("pk")
+    users = get_user_model().objects.reachable(timezone.localdate()).filter(pk__in=ids)
+    if kind not in GROUP_KINDS:
+        users = users.staff()
+    users = users.order_by("pk")
     with transaction.atomic():
         created = Notification.objects.bulk_create(
             Notification(
@@ -167,8 +177,10 @@ def notify_chat_message(message, recipients, actor) -> list[Notification]:
     par message, après la validation (research.md R4).
 
     Appelé dans la transaction de l'envoi, sous le verrou du groupe : deux envois d'un groupe ne
-    se croisent pas (``_regroup``)."""
-    ids = {person.pk for person in recipients if person.is_active}
+    se croisent pas (``_regroup``). Jamais pour un sous-traitant dont l'accès a pris fin (lot
+    F11, R10)."""
+    today = timezone.localdate()
+    ids = {person.pk for person in recipients if person.is_active and person.access_open(today)}
     ids.discard(getattr(actor, "pk", None))
     if not ids:
         return []

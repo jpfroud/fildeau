@@ -23,6 +23,10 @@ class WorksiteSearch:
     title = "Chantiers"
 
     def search(self, user, text: str) -> Group | None:
+        # La recherche globale sert le personnel : rien à un sous-traitant, même si une route
+        # s'ouvrait par erreur (lot F11, R10).
+        if not user.allows("office_or_field"):
+            return None
         office = user.allows("office")
         found = (
             worksites_visible_to(user)

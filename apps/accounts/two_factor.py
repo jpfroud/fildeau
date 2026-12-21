@@ -59,11 +59,14 @@ from apps.core.site_settings import current_settings
 from . import limits
 from .models import RecoveryCode, Role, TwoFactor, User
 
-# Rôles pour qui la double authentification est obligatoire (D-114, D-162).
-# Lot F11 : y ajouter le rôle des sous-traitants.
-REQUIRED_ROLES = frozenset({Role.DIRECTION, Role.BUREAU})
+# Rôles pour qui la double authentification est obligatoire (D-114, D-162) ; le
+# sous-traitant dès sa première connexion (lot F11, D-307).
+REQUIRED_ROLES = frozenset({Role.DIRECTION, Role.BUREAU, Role.SOUS_TRAITANT})
 
 GRACE = timedelta(days=7)
+# Délai d'activation propre à un rôle : aucun pour le sous-traitant, jamais refusé à la
+# connexion pour autant ; sa session est limitée à l'activation dès sa première page (D-307).
+GRACE_BY_ROLE = {Role.SOUS_TRAITANT: timedelta(0)}
 PENDING_AGE = timedelta(minutes=10)
 RECENT_CHECK = timedelta(minutes=15)
 TRUST_AGE = timedelta(days=30)
@@ -274,6 +277,9 @@ def password_step(request, user) -> Step:
     if deadline is None:  # activée entre-temps, dans un autre onglet
         return Step("code")
     if now >= deadline:
+        if user.role == Role.SOUS_TRAITANT:
+            # Jamais refusé : date limite déjà passée, session limitée à l'activation (D-307).
+            return Step("login", deadline=deadline)
         record("auth.2fa_refused", object_type="account", object_id=user.pk)
         return Step("refused", deadline=deadline)
     return Step("login", deadline=deadline)
@@ -281,13 +287,14 @@ def password_step(request, user) -> Step:
 
 def _ensure_deadline(user, now: datetime) -> datetime | None:
     """Date limite d'un compte du bureau sans application, fixée et journalisée une seule fois
-    (D-162) ; ``None`` si l'application est active."""
+    (D-162), l'instant même pour un sous-traitant (D-307) ; ``None`` si l'application est
+    active."""
     with transaction.atomic():
         record_, _created = TwoFactor.objects.select_for_update().get_or_create(user=user)
         if record_.confirmed_at is not None:
             return None
         if record_.deadline is None:
-            record_.deadline = now + GRACE
+            record_.deadline = now + GRACE_BY_ROLE.get(user.role, GRACE)
             record_.save(update_fields=["deadline"])
             record(
                 "account.2fa_deadline",
@@ -314,16 +321,30 @@ def clear_pending(request) -> None:
     request.session.pop(_SESSION_PENDING, None)
 
 
+class AccessEnded(Exception):
+    """Connexion en attente d'un sous-traitant dont l'accès a pris fin entre-temps (lot F11,
+    D-303) : abandonnée, avec le message de la fin d'accès."""
+
+    def __init__(self, user):
+        super().__init__(user.pk)
+        self.user = user
+
+
 def pending_user(request) -> tuple[User | None, bool]:
     """Le compte de la connexion en attente, et vrai si une attente vient d'être abandonnée.
 
     L'attente vaut 10 minutes, pour un compte actif dont le mot de passe et les sessions n'ont
-    pas changé depuis, et dont l'application est toujours active.
+    pas changé depuis, et dont l'application est toujours active. Celle d'un sous-traitant
+    dont l'accès a pris fin est abandonnée par ``AccessEnded``.
     """
     data = request.session.get(_SESSION_PENDING)
     if data is None:
         return None, False
-    user = _valid_pending(data)
+    try:
+        user = _valid_pending(data)
+    except AccessEnded:
+        clear_pending(request)
+        raise
     if user is None:
         clear_pending(request)
         return None, True
@@ -351,6 +372,8 @@ def _valid_pending(data) -> User | None:
         return None
     if not state(user).active:
         return None
+    if not user.access_open():
+        raise AccessEnded(user)
     return user
 
 

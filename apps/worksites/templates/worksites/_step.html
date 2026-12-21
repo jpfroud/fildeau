@@ -4,13 +4,18 @@
   <div class="ws-step-body">
     <h3 class="ws-step-title"><span class="ws-step-rank">Étape {{ step.position }}<span class="visually-hidden"> sur {{ step.total }}</span></span> <span class="ws-step-label">{{ step.label }}</span></h3>
     <p class="ws-line i-calendar">{{ step.dates }}</p>
+    {% if step.announced %}
+      {# Fin annoncée par un sous-traitant de l'équipe (lot F11, FR-025), pour tous ceux qui voient la fiche. #}
+      <p class="ws-line ws-announced i-check">{{ step.announced }}</p>
+      {% if step.announced_note %}<p class="hint ws-announced-note">{{ step.announced_note }}</p>{% endif %}
+    {% endif %}
     <div class="ws-step-state"><span class="status status--{{ step.tone }}">{{ step.state_label }}</span>{% if not sheet.frozen and not office and not step.working and step.can_act %}
       <form class="ws-inline-form" method="post" action="{% if step.is_done %}{% url 'worksites:step_reopen' number step.pk %}{% else %}{% url 'worksites:step_done' number step.pk %}{% endif %}">{% csrf_token %}<button type="submit" class="link-button">{% if step.is_done %}Rouvrir{% else %}Terminer{% endif %}<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
     {% endif %}</div>
     {% if office %}
       <p class="hint">Équipe : {{ step.team|default:"personne" }}{% if step.done_by %} · terminée {{ step.done_by }}{% endif %}</p>
     {% endif %}
-    {% if not sheet.frozen and office or not sheet.frozen and step.working %}
+    {% if step.gestures %}
       <div class="ws-step-actions">
         {% if step.can_act %}
           {% if step.is_done %}
@@ -21,6 +26,9 @@
         {% endif %}
         <a class="button secondary i-camera" href="{% url 'worksites:photo_add' number %}?etape={{ step.pk }}">Photo<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>
         <a class="button secondary i-pen" href="{% url 'worksites:observation_add' number %}?etape={{ step.pk }}">Observation<span class="visually-hidden"> sur l'étape {{ step.position }}</span></a>
+        {% if step.can_announce %}
+          <a class="button secondary i-calendar" href="{% url 'worksites:step_announce' number step.pk %}">Annoncer la fin<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>
+        {% endif %}
         {% if office %}
           <a class="button secondary i-edit" href="{% url 'worksites:step_edit' number step.pk %}">Modifier<span class="visually-hidden"> l'étape {{ step.position }}</span></a>
           {% if not step.is_done and not step.photos and not step.observations and not step.has_extras %}

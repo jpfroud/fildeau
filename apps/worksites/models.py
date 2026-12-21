@@ -24,6 +24,7 @@ MAX_NAME = 120
 MAX_LABEL = 120
 MAX_REFERENCE = 50
 MAX_OBSERVATION = 2000
+MAX_ANNOUNCE_NOTE = 200
 NUMBER_PATTERN = r"^CH-[0-9]{4}-[0-9]{3,}$"
 # Bornes du suivi financier (spec 020, data-model.md) : la base les vérifie aussi.
 MAX_AMOUNT = Decimal("9999999999.99")
@@ -235,6 +236,25 @@ class Step(models.Model):
     )
     # Date de fin déjà signalée à la Direction (D-223) : une notification par date de fin.
     late_notice_end = models.DateField("retard signalé pour la fin du", null=True, blank=True)
+    # Dernière fin annoncée par un sous-traitant de l'équipe (lot F11, R7, D-309) : tout ou
+    # rien ; l'historique des annonces est au journal (« worksite.step_announce »).
+    announced_end = models.DateField("fin annoncée", null=True, blank=True)
+    announced_note = models.CharField(
+        "remarque de la fin annoncée",
+        max_length=MAX_ANNOUNCE_NOTE,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    announced_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="fin annoncée par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    announced_at = models.DateTimeField("fin annoncée le", null=True, blank=True)
     removed_at = models.DateTimeField("retirée le", null=True, blank=True)
     removed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -275,6 +295,20 @@ class Step(models.Model):
             models.CheckConstraint(
                 condition=Q(removed_at__isnull=True) | Q(done_at__isnull=True),
                 name="worksites_step_removed_not_done",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    announced_end__isnull=True,
+                    announced_by__isnull=True,
+                    announced_at__isnull=True,
+                    announced_note="",
+                )
+                | Q(
+                    announced_end__isnull=False,
+                    announced_by__isnull=False,
+                    announced_at__isnull=False,
+                ),
+                name="worksites_step_announce_complete",
             ),
         ]
 

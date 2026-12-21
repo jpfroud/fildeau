@@ -3,7 +3,7 @@ from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 
 from . import limits, two_factor
-from .models import Role, User, normalize_username
+from .models import ACCESS_ENDED_CODE, STAFF_ROLES, Role, User, normalize_username
 
 INVALID_LOGIN = "Identifiant ou mot de passe incorrect."
 LIMITED_LOGIN = (
@@ -11,6 +11,10 @@ LIMITED_LOGIN = (
     "ou depuis un appareil où vous vous êtes déjà connecté."
 )
 SAME_AS_CURRENT = "Le nouveau mot de passe doit être différent de l'actuel."
+
+
+# Rôles proposés par les comptes de la Direction : ceux des employés (lot F11, FR-005).
+STAFF_ROLE_CHOICES = [(role.value, role.label) for role in STAFF_ROLES]
 
 
 class LoginForm(AuthenticationForm):
@@ -23,6 +27,13 @@ class LoginForm(AuthenticationForm):
 
     def clean_username(self):
         return normalize_username(self.cleaned_data.get("username"))
+
+    def confirm_login_allowed(self, user):
+        """Appelé après un mot de passe juste seulement : un sous-traitant dont l'accès a pris
+        fin le lit (lot F11, D-303) ; un mot de passe faux garde le message habituel."""
+        super().confirm_login_allowed(user)
+        if not user.access_open():
+            raise forms.ValidationError(user.access_ended_message(), code=ACCESS_ENDED_CODE)
 
     def get_invalid_login_error(self):
         if limits.was_limited(self.request):
@@ -93,7 +104,8 @@ class AccountCreateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Pas de choix vide « --------- » ; le rôle qui a le moins de droits d'avance (D-168).
         # Le compte neuf donne un rôle vide à ``initial`` : il faut le remplacer là.
-        self.fields["role"].choices = Role.choices
+        # Jamais le rôle « Sous-traitant » (lot F11, FR-005) : il se crée par ses pages.
+        self.fields["role"].choices = STAFF_ROLE_CHOICES
         if not self.initial.get("role"):
             self.initial["role"] = Role.TECHNICIEN
 
@@ -142,7 +154,7 @@ class AccountUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["role"].choices = Role.choices
+        self.fields["role"].choices = STAFF_ROLE_CHOICES
         if editor is not None and editor.pk == self.instance.pk:
             # La Direction ne peut pas retirer son propre rôle.
             self.fields["role"].disabled = True

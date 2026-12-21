@@ -8,7 +8,10 @@
   {% else %}
     <p><a href="{% url 'accounts:profile' %}">← Profil</a></p>
     <h1>Double authentification</h1>
-    {% if state.kind == "overdue" %}
+    {% if user.is_subcontractor %}
+      {# Lot F11 (D-307) : aucun délai pour un sous-traitant, l'activation d'abord. #}
+      <div class="notice" role="alert"><p>Activez la double authentification pour continuer.</p></div>
+    {% elif state.kind == "overdue" %}
       <div class="notice" role="alert"><p>Le délai est dépassé : activez la double authentification pour continuer.</p></div>
     {% elif state.kind == "due" %}
       <div class="notice"><p>À activer avant le {{ state.deadline|date:"j F Y à H:i" }} : après cette date, la connexion sera refusée sans elle.</p></div>

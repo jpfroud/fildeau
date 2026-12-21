@@ -20,7 +20,7 @@ from apps.core.models import AuditEntry
 from . import extras as extra_works
 from . import finance, states
 from . import hours as site_hours
-from .access import can_act_on_step, can_remove
+from .access import author_name, can_act_on_step, can_remove
 from .forms import team_names
 from .models import (
     Document,
@@ -172,7 +172,7 @@ def photo_view(worksite: Worksite, photo: Photo, user, steps: dict) -> PhotoView
         url=reverse("worksites:photo", args=[number, photo.pk]),
         thumb_url=reverse("worksites:photo_thumb", args=[number, photo.pk]),
         step_label=step.label if step else "",
-        author=photo.uploaded_by.display_name,
+        author=author_name(photo.uploaded_by),
         at=timezone.localtime(photo.uploaded_at),
         can_remove=can_remove(user, photo),
         remove_url=reverse("worksites:photo_remove", args=[number, photo.pk]),
@@ -244,6 +244,14 @@ class StepView:
     can_act: bool
     team: str = ""  # bureau seulement
     done_by: str = ""  # bureau seulement
+    # Rangée de gestes (photo, observation…) : le bureau partout, le terrain sur l'étape en
+    # cours, le sous-traitant sur chacune de ses étapes non terminées (lot F11, FR-023).
+    gestures: bool = False
+    # Fin annoncée par un sous-traitant (lot F11, FR-025), montrée à tous ceux qui voient la
+    # fiche ; « Annoncer la fin » pour le sous-traitant de l'équipe, dans la rangée de gestes.
+    announced: str = ""
+    announced_note: str = ""
+    can_announce: bool = False
     has_extras: bool = False  # un travail supplémentaire non retiré : l'étape ne se retire pas
 
     @property
@@ -356,6 +364,32 @@ FIELD_NAMES = {
 }
 
 
+def announced_text(step: Step) -> str:
+    """« Fin annoncée le JJ.MM.AAAA par Prénom Nom (Entreprise) » (lot F11, FR-025)."""
+    if step.announced_end is None:
+        return ""
+    return f"Fin annoncée le {step.announced_end:%d.%m.%Y} par {author_name(step.announced_by)}"
+
+
+def _announce_history(entry: AuditEntry, label: str) -> str:
+    """Ligne de l'historique d'une annonce : nouvelle date, ancienne, remarque (journal :
+    ``new_value`` = date ISO puis la remarque, ``old_value`` = ancienne date ISO)."""
+    new, _, note = entry.new_value.partition(" ")
+    text = f"Fin annoncée : {label}, le {_day(new)}"
+    if entry.old_value:
+        text += f" (avant : {_day(entry.old_value)})"
+    return f"{text} — {note}" if note else text
+
+
+def _day(value: str) -> str:
+    """Date ISO du journal au format suisse ; une valeur d'une autre forme reste telle quelle,
+    comme dans les autres lignes de l'historique (jamais d'erreur sur la fiche du bureau)."""
+    try:
+        return f"{date.fromisoformat(value):%d.%m.%Y}"
+    except ValueError:
+        return value
+
+
 def _change(entry: AuditEntry) -> str:
     name = FIELD_NAMES.get(entry.field, entry.field)
     old = entry.old_value or "—"
@@ -385,6 +419,9 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
     """Phrase lisible d'une entrée du journal d'un chantier (historique du bureau, FR-013) ;
     ``works`` : début de la description de chaque travail supplémentaire, par numéro."""
     action = entry.action
+    if action == "worksite.step_announce":
+        step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
+        return _announce_history(entry, step.label if step else "étape")
     if action in EXTRA_ACTIONS:
         return _extra_text(entry, works or {})
     if action in STEP_ACTIONS:
@@ -531,7 +568,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
     summary = states.summary(row, today)
     all_steps = list(
         Step.objects.filter(worksite=worksite)
-        .select_related("done_by")
+        .select_related("done_by", "announced_by__company")
         .prefetch_related("team")
         .order_by("start_date", "end_date", "pk")
     )
@@ -539,12 +576,12 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
     active = states.ordered(all_steps)
     photos = list(
         Photo.objects.filter(worksite=worksite, removed_at__isnull=True)
-        .select_related("uploaded_by")
+        .select_related("uploaded_by__company")
         .order_by("-uploaded_at", "-pk")
     )
     observations = list(
         Observation.objects.filter(worksite=worksite, removed_at__isnull=True)
-        .select_related("author")
+        .select_related("author__company")
         .order_by("created_at", "pk")
     )
     # Tous les travaux du chantier, retirés compris : l'historique du bureau les nomme.
@@ -571,7 +608,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             ObservationView(
                 pk=observation.pk,
                 text=observation.text,
-                author=observation.author.display_name,
+                author=author_name(observation.author),
                 at=timezone.localtime(observation.created_at),
                 step_label=step.label if step else "",
                 photos=tuple(by_observation.get(observation.pk, ())),
@@ -581,6 +618,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 ),
             )
         )
+    frozen = worksite.is_cancelled or worksite.is_invoiced
     current_works = [work for work in works if work.removed_at is None]
     steps_with_works = {work.step_id for work in current_works if work.step_id}
     step_views = []
@@ -591,6 +629,13 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             end_date=step.end_date,
             today=today,
         )
+        if office:
+            gestures = not frozen
+        elif user.is_subcontractor:
+            in_team = any(member.pk == user.pk for member in step.team.all())
+            gestures = not frozen and in_team and state != states.DONE
+        else:
+            gestures = not frozen and state in (states.CURRENT, states.LATE)
         shown = by_step.get(step.pk, [])
         step_views.append(
             StepView(
@@ -607,6 +652,10 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 can_act=can_act_on_step(user, step, worksite=worksite),
                 team=team_names(step.team.all()) if office else "",
                 done_by=_when(step.done_at, step.done_by) if office else "",
+                gestures=gestures,
+                announced=announced_text(step),
+                announced_note=step.announced_note if step.announced_end else "",
+                can_announce=gestures and user.is_subcontractor,
                 has_extras=step.pk in steps_with_works,
             )
         )
@@ -621,7 +670,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
         documents=[item for item in shown_documents if item.kind == DocumentKind.DOCUMENT],
         photo_count=len(photos),
         closed=worksite.is_cancelled,
-        frozen=worksite.is_cancelled or worksite.is_invoiced,
+        frozen=frozen,
         office=office_panel(
             worksite,
             by_pk,
@@ -631,9 +680,12 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
         )
         if office
         else None,
+        # Sous-traitant (lot F11, FR-009) : aucun travail supplémentaire, qui mène à la
+        # facturation (lot F7).
         extras=[
             _extra_view(worksite, work, user, by_pk, by_work, office=office)
             for work in current_works
+            if not user.is_subcontractor
         ],
         extras_frozen=extra_works.INVOICED if office and worksite.is_invoiced else "",
     )

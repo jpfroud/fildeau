@@ -70,7 +70,7 @@
       <a class="ws-action ws-action--photo i-camera" href="{% url 'worksites:photo_add' number %}">Ajouter des photos</a>
       {% if office %}<a class="ws-action ws-action--doc i-file" href="{% url 'worksites:document_add' number %}{% if tab == 'plans' %}?nature=plan{% endif %}">Ajouter un document</a>{% endif %}
       <a class="ws-action ws-action--note i-pen" href="{% url 'worksites:observation_add' number %}">Observation / Remarque</a>
-      <a class="ws-action ws-action--extra i-plus-square" href="{% url 'worksites:extra_add' number %}">Travaux supplé&shy;mentaires</a>
+      {% if not user.is_subcontractor %}<a class="ws-action ws-action--extra i-plus-square" href="{% url 'worksites:extra_add' number %}">Travaux supplé&shy;mentaires</a>{% endif %}
     </nav>
   {% endif %}
 

@@ -95,7 +95,8 @@ def _links():
         Team.objects.filter(
             step__removed_at__isnull=True, step__worksite__cancelled_at__isnull=True
         )
-        .select_related("step__worksite__building", "user")
+        # L'entreprise d'un sous-traitant vient avec son compte (planning, lot F11, R8).
+        .select_related("step__worksite__building", "user__company")
         .order_by("step__start_date", "step__end_date", "step_id", "user_id")
     )
 

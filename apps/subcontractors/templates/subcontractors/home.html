@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Accueil{% endblock %}
+{% block content %}
+  {# Accueil du sous-traitant (maquette s1-07 ; R9, FR-016) : la structure et les classes de l'accueil du technicien, réduites à ses étapes de chantier. Ni interventions, ni heures, ni « Démarrer » ; jamais de prix ni de client. #}
+  <h1 class="hello">Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
+  <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
+  <ul class="mini-tiles" aria-label="Mes chiffres du jour">
+    <li class="mini-tile is-on i-helmet"><span class="count">{{ lists.site_count }}</span> <span class="label">Chantier{% if lists.site_count > 1 %}s{% endif %}</span></li>
+    <li class="mini-tile i-check-circle"><span class="count">{{ lists.late_count }}</span> <span class="label">Pas terminées</span></li>
+  </ul>
+  {% if no_site %}
+    <div class="card notice-card">
+      <span class="row-icon i-helmet" aria-hidden="true"></span>
+      <p>Aucun chantier pour l'instant : le bureau vous ajoutera à une étape.</p>
+    </div>
+  {% else %}
+    <nav class="switch" aria-label="Mes chantiers">
+      <a class="switch-link i-calendar" href="{% url 'subcontractors:home' %}"{% if view == "aujourdhui" %} aria-current="true"{% endif %}>Aujourd'hui</a>
+      <a class="switch-link i-calendar-plus" href="{% url 'subcontractors:home' %}?vue=a-venir"{% if view == "a-venir" %} aria-current="true"{% endif %}>À venir</a>
+    </nav>
+    <div class="field-lists">
+      {% if view == "a-venir" %}
+        <h2 id="a-venir">Mes prochaines étapes</h2>
+        {% if lists.coming %}
+          <ul class="field-list">
+            {% for card in lists.coming %}{% include "interventions/field/_site_card.html" with anchor=True %}{% endfor %}
+          </ul>
+        {% else %}
+          <p>Rien de prévu pour l'instant.</p>
+        {% endif %}
+      {% else %}
+        <h2 id="mes-chantiers">Mes chantiers du jour</h2>
+        {% if lists.sites_today %}
+          <ul class="field-list">
+            {% for card in lists.sites_today %}{% include "interventions/field/_site_card.html" with anchor=True %}{% endfor %}
+          </ul>
+        {% else %}
+          <p>Rien de prévu aujourd'hui.</p>
+        {% endif %}
+        {% if lists.sites_late %}
+          <h2 id="pas-terminees">Pas encore terminées</h2>
+          <p class="hint">Étape en retard&nbsp;: annoncez sa fin sur la fiche du chantier, ou prévenez le bureau.</p>
+          <ul class="field-list">
+            {% for card in lists.sites_late %}{% include "interventions/field/_site_card.html" with anchor=True %}{% endfor %}
+          </ul>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+  {% include "interventions/_home_quick.html" %}
+{% endblock %}

@@ -52,7 +52,10 @@ class SessionMiddleware(DjangoSessionMiddleware):
 
 
 class SessionPolicyMiddleware:
-    """Refuse une session ouverte il y a plus de 30 jours ou avant ``sessions_revoked_at``.
+    """Refuse une session ouverte il y a plus de 30 jours ou avant ``sessions_revoked_at``,
+    et celle d'un sous-traitant dont l'accès a pris fin (lot F11, D-303 : à la première
+    requête après minuit, heure de Genève, avec le message de la fin d'accès ; une requête
+    HTMX est renvoyée à la page de connexion par HX-Redirect).
 
     L'expiration après 7 jours sans utilisation est assurée par SESSION_COOKIE_AGE ;
     un compte désactivé est refusé par Django lui-même.
@@ -63,6 +66,14 @@ class SessionPolicyMiddleware:
 
     def __call__(self, request):
         user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated and not user.access_open():
+            message = user.access_ended_message()
+            request.session.flush()
+            request.user = AnonymousUser()
+            messages.error(request, message)
+            if getattr(request, "htmx", False):
+                return HttpResponseClientRedirect(reverse("accounts:login"))
+            return self.get_response(request)
         if user is not None and user.is_authenticated:
             login_at = _login_time(request)
             revoked_at = user.sessions_revoked_at

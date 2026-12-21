@@ -73,9 +73,15 @@ def _is_direction(request) -> bool:
     return request.user.allows("direction")
 
 
+def _staff_user(pk, *, employee=True):
+    """Compte du personnel, jamais un sous-traitant (lot F11, R6) : 404 sinon."""
+    users = User.objects.staff()
+    return get_object_or_404(users.select_related("employee") if employee else users, pk=pk)
+
+
 def _employee_user(request, pk):
     """Compte d'une fiche ; le Bureau reçoit 404 pour un compte désactivé (revue R10)."""
-    user = get_object_or_404(User.objects.select_related("employee"), pk=pk)
+    user = _staff_user(pk)
     if not user.is_active and not _is_direction(request):
         raise Http404
     return user
@@ -167,7 +173,7 @@ def _edit_page(request, user, *, form=None, photo_form=None, status=200):
 @require_http_methods(["GET", "POST"])
 def employee_edit(request, pk):
     """Fiche et couleur de planning (Direction, FR-005)."""
-    user = get_object_or_404(User.objects.select_related("employee"), pk=pk)
+    user = _staff_user(pk)
     if request.method == "GET":
         return _edit_page(request, user)
     color = _color_of(user)
@@ -195,7 +201,7 @@ def employee_edit(request, pk):
 @require_POST
 def photo_set(request, pk):
     """Photo avec l'accord de la personne (FR-006) : contrôlée, réduite, l'ancienne effacée."""
-    user = get_object_or_404(User.objects.select_related("employee"), pk=pk)
+    user = _staff_user(pk)
     form = PhotoForm(request.POST, request.FILES)
     if form.is_valid():
         try:
@@ -212,7 +218,7 @@ def photo_set(request, pk):
 @direction_only
 @require_POST
 def photo_remove(request, pk):
-    user = get_object_or_404(User, pk=pk)
+    user = _staff_user(pk, employee=False)
     if photos.remove_photo(user, actor=request.user):
         messages.success(request, "Photo retirée.")
     else:
@@ -227,7 +233,7 @@ def photo(request, pk):
     viewer = request.user
     if viewer.pk != pk and not viewer.allows("office"):
         raise Http404
-    user = get_object_or_404(User.objects.select_related("employee"), pk=pk)
+    user = _staff_user(pk)
     if not user.is_active and not viewer.allows("direction"):
         raise Http404
     employee = employee_of(user)
@@ -320,7 +326,7 @@ def employee_leave(request, pk):
 @require_POST
 def entitlement(request, pk):
     """Droit annuel et report d'une année (FR-017), au journal."""
-    user = get_object_or_404(User, pk=pk)
+    user = _staff_user(pk, employee=False)
     form = EntitlementForm(request.POST)
     if not form.is_valid():
         year = year_from(request.POST.get("year"))
@@ -339,7 +345,7 @@ def entitlement(request, pk):
 @require_http_methods(["GET", "POST"])
 def leave_add(request, pk):
     """Saisie directe d'un congé accepté (FR-009) : absence au planning pour un intervenant."""
-    user = get_object_or_404(User, pk=pk)
+    user = _staff_user(pk, employee=False)
     form = LeaveForm(request.POST or None, own=False)
     if request.method == "POST" and form.is_valid():
         try:
@@ -399,7 +405,7 @@ def leave_overview(request):
     year = year_from(request.GET.get("annee"), today=today)
     pending = leave.pending()
     upcoming = leave.upcoming(today)
-    people = User.objects.filter(is_active=True).select_related("employee")
+    people = User.objects.staff().filter(is_active=True).select_related("employee")
     if not direction:
         pending = pending.filter(employee__is_active=True)
         upcoming = upcoming.filter(employee__is_active=True)

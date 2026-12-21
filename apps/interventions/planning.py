@@ -427,7 +427,8 @@ def name_order(worker) -> tuple:
 def office_week(
     monday: date, *, today: date | None = None, lane_px: int = DASHBOARD_LANE_PX
 ) -> OfficeWeek:
-    """Une ligne par intervenant actif du terrain, plus ceux encore affectés cette semaine.
+    """Une ligne par intervenant actif du terrain, plus ceux encore affectés cette semaine,
+    puis une par sous-traitant qui a une étape dans la semaine (lot F11, R8).
 
     ``lane_px`` : largeur des jours à l'écran de référence, pour la longueur des barres."""
     week = OfficeWeek(monday=monday, rows=[], today=today or _current_day())
@@ -438,14 +439,31 @@ def office_week(
     }
     for assignment in assignments:
         workers.setdefault(assignment.worker_id, assignment.worker)
-    cells = {pk: [Cell(day) for day in week.days] for pk in workers}
-    marks = markers(workers.values())
+    # Étapes de chantier (lot F5, D-225) : sur la ligne de chaque intervenant de leur équipe,
+    # aux jours qu'elles occupent (D-271) ; jamais une colonne de plus pour elles.
+    spans: dict[int, list] = {}
+    for span in sites.provider().spans(week.days[0], week.days[-1], today=week.today):
+        spans.setdefault(span.worker_id, []).append(span)
+    # Sous-traitants (lot F11, R8) : après les employés, par nom ; leur compte et leur
+    # entreprise viennent avec l'étape (aucune lecture de plus).
+    outside = sorted(
+        {
+            span.worker_id: span.worker
+            for found in spans.values()
+            for span in found
+            if span.worker_id not in workers and span.worker.is_subcontractor
+        }.values(),
+        key=name_order,
+    )
+    people = [*sorted(workers.values(), key=name_order), *outside]
+    cells = {worker.pk: [Cell(day) for day in week.days] for worker in people}
+    marks = markers(people)
     for assignment in assignments:
         appointment = Appointment.of(assignment.intervention)
         for cell in cells[assignment.worker_id]:
             if appointment.covers(cell.day):
                 cell.append(_entry(assignment.intervention))
-    for worker in sorted(workers.values(), key=name_order):
+    for worker in people:
         for cell in cells[worker.pk]:
             cell.sort(key=_order)
         week.rows.append(Row(worker=worker, cells=cells[worker.pk], marker=marks[worker.pk]))
@@ -454,15 +472,13 @@ def office_week(
     week.shown = [day for day in week.days if day.weekday() in opened or day in busy]
     closed = closures.closed_days(week.days[0], week.days[-1])
     week.holidays, week.holidays_known = closed.days, closed.known
-    # Étapes de chantier (lot F5, D-225) : sur la ligne de chaque intervenant de leur équipe,
-    # aux jours qu'elles occupent (D-271) ; jamais une colonne de plus pour elles.
-    spans: dict[int, list] = {}
-    for span in sites.provider().spans(week.days[0], week.days[-1], today=week.today):
-        spans.setdefault(span.worker_id, []).append(span)
     occupied = working_days(week.days[0], week.days[-1], opened, closed.days)
     for row in week.rows:
         mine = spans.get(row.worker.pk, ())
         row.bars = _bars(row.cells, week.shown, lane_px, mine, occupied)
+    # Sous-traitant (lot F11, R8) : une ligne seulement si une de ses étapes occupe un jour
+    # montré ; une étape sur des jours cachés seulement (samedi, jour férié) n'en donne aucune.
+    week.rows = [row for row in week.rows if row.bars or row.worker.pk in workers]
     return week
 
 
@@ -594,6 +610,16 @@ def worker_lists(worker, *, today: date | None = None) -> WorkerLists:
         late=[_entry(i) for i in late],
         coming=list(upcoming),
     )
+    _with_sites(lists, sites.provider().field(worker, day), day)
+    return lists
+
+
+def site_lists(worker, *, today: date | None = None) -> WorkerLists:
+    """Les seules étapes de chantier de « Mon planning » (accueil du sous-traitant, lot F11,
+    R9) : mêmes jours et même répartition que pour un technicien de la même équipe, sans
+    aucune lecture des interventions."""
+    day = today or _current_day()
+    lists = WorkerLists(today=[], upcoming=[], late=[])
     _with_sites(lists, sites.provider().field(worker, day), day)
     return lists
 

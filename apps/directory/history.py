@@ -5,6 +5,9 @@ Le répertoire ne connaît ni les demandes ni les documents (frontières directo
 interventions ← documents) : chaque app enregistre au démarrage une fonction qui rend son bloc
 en HTML, dans le respect des droits de la personne connectée, dans l'ordre des apps. Le
 contrat ne change pas.
+
+Depuis le lot F11, la fiche d'une entreprise a son propre registre (``register_company``) : le
+bloc « Sous-traitants » vient de l'app des sous-traitants, que le répertoire n'importe pas.
 """
 
 from collections.abc import Callable
@@ -14,6 +17,7 @@ from django.utils.safestring import SafeString
 Provider = Callable[..., SafeString]
 
 _providers: list[Provider] = []
+_company_providers: list[Provider] = []
 
 
 def register(provider: Provider) -> Provider:
@@ -26,3 +30,14 @@ def register(provider: Provider) -> Provider:
 def blocks(request, *, building=None, location=None) -> list[SafeString]:
     """Blocs HTML à afficher sur la fiche, déjà rendus et échappés par leurs gabarits."""
     return [provider(request, building=building, location=location) for provider in _providers]
+
+
+def register_company(provider: Provider) -> Provider:
+    """Bloc de la fiche d'une entreprise (lot F11), enregistré une seule fois par fonction."""
+    if provider not in _company_providers:
+        _company_providers.append(provider)
+    return provider
+
+
+def company_blocks(request, company) -> list[SafeString]:
+    return [provider(request, company=company) for provider in _company_providers]

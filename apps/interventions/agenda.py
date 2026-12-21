@@ -100,7 +100,11 @@ def _hours() -> dict[int, DayHours]:
 
 
 def _by_name(found) -> list[Marker]:
-    return sorted(found, key=lambda marker: planning.name_order(marker.worker))
+    """Par nom, les sous-traitants après les employés (lot F11, R8)."""
+    return sorted(
+        found,
+        key=lambda marker: (marker.worker.is_subcontractor, planning.name_order(marker.worker)),
+    )
 
 
 def _occupied(start: date, end: date, hours: dict, closed: closures.ClosedDays) -> frozenset:

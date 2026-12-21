@@ -24,6 +24,7 @@ urlpatterns = [
     path(f"{STEP}/retirer/", views.step_remove, name="step_remove"),
     path(f"{STEP}/terminer/", views.step_done, name="step_done"),
     path(f"{STEP}/rouvrir/", views.step_reopen, name="step_reopen"),
+    path(f"{STEP}/fin-annoncee/", views.step_announce, name="step_announce"),
     path(f"{ONE}/photos/ajouter/", views_files.photo_add, name="photo_add"),
     path(f"{ONE}/photos/<int:photo_id>/retirer/", views_files.photo_remove, name="photo_remove"),
     path(f"{ONE}/photos/<int:photo_id>/", views_files.photo, name="photo"),

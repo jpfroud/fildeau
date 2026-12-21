@@ -438,6 +438,10 @@ class Page:
 
 
 def _branches(user, filters: Filters):
+    # La liste réunie sert le bureau et le terrain : rien à un autre compte, un sous-traitant
+    # compris, même si une route s'ouvrait par erreur (lot F11, R10).
+    if not user.allows("office_or_field"):
+        return
     for select, align in BRANCHES:
         found = select(user, filters)
         if found is not None:

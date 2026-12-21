@@ -1,0 +1,150 @@
+# Pages de Fildeau dans le vrai Safari d'iOS (simulateur d'Xcode), pour la passe d'affichage au
+# téléphone (D-350) : le WebKit de Playwright n'a ni les champs natifs d'iOS (dates, heures, menus
+# déroulants), ni les barres de Safari. Chaque page de chaque rôle est mesurée dans la page
+# (tests/ios/probe.js) et l'écran capturé (tests/ios/safari.py).
+# Données de démonstration seulement : le dépôt est public, les fichiers produits sont lisibles
+# par tous. Aucun secret. Exécuteur macOS standard (gratuit pour un dépôt public), jamais un
+# « larger runner » (payant). Lancé par un push sur une branche ios-safari/** ; une branche dont
+# le nom contient « preuve » ne mesure que les pages des captures de JP (21.12.2026).
+name: iOS Safari
+
+on:
+  push:
+    branches: ["ios-safari/**"]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Pages à mesurer (morceaux de noms de routes, séparés par des virgules ; vide = toutes)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-safari-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.14.0"
+  PYTHON_VERSION: "3.14"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  safari:
+    name: safari (${{ matrix.device }})
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # 440 × 956 : l'écran du téléphone de JP.
+        device: ["iPhone 17 Pro Max"]
+    env:
+      FILDEAU_DB_HOST: 127.0.0.1
+      FILDEAU_DB_NAME: fildeau_ios
+      FILDEAU_DB_USER: postgres
+      FILDEAU_DB_PASSWORD: ios-seulement
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      IOS_DEVICE: ${{ matrix.device }}
+      IOS_ONLY: >-
+        ${{ inputs.only || (contains(github.ref_name, 'preuve')
+        && 'my_leave_new,planning:absences,working_hours,staff:holidays,billing:tracking,planning:day'
+        || '') }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Exécuteur (macOS, Xcode, simulateurs, safaridriver)
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep -E "iPhone|iPad" || true
+          (man safaridriver 2>/dev/null | col -b | sed -n '1,160p') || true
+      - name: PostgreSQL (Homebrew, base jetable)
+        run: |
+          prefix=""
+          for version in 18 17; do
+            if brew install --quiet "postgresql@${version}"; then
+              prefix="$(brew --prefix "postgresql@${version}")"
+              break
+            fi
+          done
+          test -n "$prefix"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          export PATH="$prefix/bin:$PATH"
+          postgres --version
+          initdb -D "$RUNNER_TEMP/pg" --username=postgres --auth=trust --encoding=UTF8 \
+            --locale=en_US.UTF-8 > /dev/null
+          pg_ctl -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w \
+            -o "-h 127.0.0.1 -k $RUNNER_TEMP" start
+          createdb -h 127.0.0.1 -U postgres "$FILDEAU_DB_NAME"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Application (gunicorn, données de démonstration, logo fictif d'une ligne)
+        run: |
+          demo_password="Demo-$(python3 -c 'import secrets; print(secrets.token_urlsafe(12))')"
+          echo "::add-mask::${demo_password}"
+          echo "FILDEAU_DEMO_PASSWORD=${demo_password}" >> "$GITHUB_ENV"
+          export FILDEAU_DEMO_PASSWORD="${demo_password}"
+          export DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+          export FILDEAU_STATIC_ROOT="$RUNNER_TEMP/static"
+          export FILDEAU_MEDIA_ROOT="$RUNNER_TEMP/media"
+          echo "FILDEAU_MEDIA_ROOT=$FILDEAU_MEDIA_ROOT" >> "$GITHUB_ENV"
+          # Aucune adresse, même fictive, ne part chez un fournisseur de conversion (D-315).
+          export FLEET_GEOCODING=off
+          # Secret d'essai fictif des traceurs, le même que la CI : 40 « e », jamais un vrai secret.
+          FLEET_TRACKER_SECRET="$(printf 'e%.0s' $(seq 1 40))"
+          export FLEET_TRACKER_SECRET
+          uv run python manage.py migrate --noinput
+          for seed in seed_demo seed_demo_staff seed_demo_planning seed_demo_hours \
+              seed_demo_worksites seed_demo_fleet; do
+            uv run python manage.py "$seed"
+          done
+          uv run python tests/ios/safari.py logo
+          uv run python manage.py collectstatic --noinput -v 0
+          uv run gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --daemon \
+            --worker-class gthread --threads 4 \
+            --pid "$RUNNER_TEMP/gunicorn.pid" --error-logfile "$RUNNER_TEMP/gunicorn.log" --no-control-socket
+          for _ in $(seq 1 30); do
+            curl -fsS -H "Host: localhost" http://127.0.0.1:8000/healthz && exit 0
+            sleep 1
+          done
+          echo "Le serveur ne répond pas." >&2
+          exit 1
+      - name: Simulateur (${{ matrix.device }}, français de Suisse, barre d'état figée)
+        timeout-minutes: 15
+        run: uv run python tests/ios/safari.py device "$IOS_DEVICE"
+      - name: Pages dans Safari (mesures et trois captures par page)
+        timeout-minutes: 60
+        run: uv run python tests/ios/safari.py run --out "$RUNNER_TEMP/ios"
+      - name: Résumé
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/ios/summary.md" ]; then
+            cat "$RUNNER_TEMP/ios/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Essai de safaridriver avec le simulateur (gestes, clavier)
+        if: success()
+        continue-on-error: true
+        timeout-minutes: 8
+        run: uv run python tests/ios/safari.py webdriver --out "$RUNNER_TEMP/ios"
+      - name: Journal du serveur
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/gunicorn.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: safari-ios-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/ios/
+          retention-days: 14
+          if-no-files-found: ignore

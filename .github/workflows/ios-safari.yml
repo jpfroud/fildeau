@@ -149,7 +149,8 @@ jobs:
         timeout-minutes: 90
         run: uv run python tests/ios/safari.py run --out "$RUNNER_TEMP/ios"
       - name: Parcours avec de vrais gestes (menu, clavier, sélecteurs, erreurs ; safaridriver)
-        if: ${{ always() && steps.simulator.outcome == 'success' }}
+        # !cancelled() : une course annulée (nouveau push sur la branche) s'arrête aussitôt.
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         timeout-minutes: 35
         run: uv run python tests/ios/parcours.py --out "$RUNNER_TEMP/ios"
       - name: Résumé

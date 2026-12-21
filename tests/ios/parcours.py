@@ -170,7 +170,10 @@ class Driver:
         for attempt in range(3):
             safari.xcrun("simctl", "terminate", udid, "com.apple.mobilesafari", check=False)
             time.sleep(3 + 5 * attempt)
-            status, value = self.raw("POST", "/session", capabilities)
+            try:
+                status, value = self.raw("POST", "/session", capabilities)
+            except OSError as failure:  # safaridriver pas encore à l'écoute
+                status, value = 0, str(failure)
             if status == 200:
                 break
             print(f"safaridriver, essai {attempt + 1} : {status} {str(value)[:200]}")
@@ -218,6 +221,8 @@ class Driver:
     def quit(self) -> None:
         try:
             self.call("DELETE", "")
+        except (OSError, ValueError) as failure:  # safaridriver déjà arrêté
+            print(f"safaridriver : fin de session impossible ({failure})", flush=True)
         finally:
             self.server.terminate()
 
@@ -379,12 +384,13 @@ def main() -> None:
     except TimeoutError:
         print("durée maximale des parcours atteinte", flush=True)
     finally:
-        driver.quit()
-        for server in servers:
-            server.shutdown()
+        # Relevés écrits d'abord : ils restent même si safaridriver s'est arrêté en route.
         (out / "parcours.json").write_text(
             json.dumps(journey.records, ensure_ascii=False, indent=1), encoding="utf-8"
         )
+        for server in servers:
+            server.shutdown()
+        driver.quit()
     summarize(journey.records, out)
 
 

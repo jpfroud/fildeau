@@ -22,9 +22,11 @@ class Problem(models.TextChoices):
     SLOW = "slow", "bexio répond trop lentement"
     MAINTENANCE = "maintenance", "bexio est en maintenance"
     RATE_LIMITED = "rate_limited", "Trop de demandes"
-    REFUSED = "refused", "Accès refusé par bexio"
+    FORBIDDEN = "forbidden", "Droit manquant dans bexio"
+    REFUSED = "refused", "Demande refusée par bexio"
     UNREADABLE = "unreadable", "Réponse de bexio illisible"
     NOT_FOUND = "not_found", "Introuvable dans bexio"
+    ERROR = "error", "Erreur de bexio"
     RENEW = "renew", "Connexion à renouveler"
 
 

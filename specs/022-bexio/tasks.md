@@ -79,7 +79,7 @@
   - modes : lent, en panne, maintenance (503), 429 avec `Retry-After`, 401, réponse perdue après une création ;
   - fixture `bexio_fake` dans `tests/conftest.py`, qui le met à la place de `apps.bexio.client.transport`, et garde automatique qui fait échouer toute connexion réelle (comme la géolocalisation) ;
   - `tests/bexio/test_contract.py` compare chaque demande reçue (méthode, chemin, en-têtes, champs) au contrat.
-- [ ] T011 Client `apps/bexio/client.py` (research.md R6, D-389), essais d'abord dans `tests/bexio/test_client.py` :
+- [X] T011 Client `apps/bexio/client.py` (research.md R6, D-389), essais d'abord dans `tests/bexio/test_client.py` :
   - `transport(method, url, *, headers, body, timeout)`, seul accès au réseau (HTTPS par `http.client`, 10 s par appel, réponse lue jusqu'à 1 Mio) ;
   - adresses de bexio fixées dans le code ; seul remplacement : `BEXIO_KIT_ORIGIN` ;
   - `Deadline` (15 s par geste) ; sortes d'erreurs de R6, avec des messages en français tirés d'une table du code, jamais du texte de bexio ;

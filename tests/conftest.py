@@ -28,6 +28,36 @@ def _no_geocoder_network(monkeypatch):
     monkeypatch.setattr("apps.fleet.geocoding.HTTPSConnection", network.blocked_connection)
 
 
+@pytest.fixture(autouse=True)
+def _no_bexio_network(monkeypatch):
+    """Garde automatique (lot F13, research.md R11) : aucun essai ne joint bexio ; le vrai
+    transport lève une erreur à la connexion. Un essai qui a besoin de bexio prend
+    « bexio_fake »."""
+    from tests import network
+
+    monkeypatch.setattr("apps.bexio.client.HTTPSConnection", network.blocked_connection)
+    monkeypatch.setattr("apps.bexio.client.HTTPConnection", network.blocked_connection)
+
+
+@pytest.fixture
+def bexio_fake(monkeypatch):
+    """Faux bexio à la place du transport (tests/bexio_fake.py) : chaque demande est gardée."""
+    from tests.bexio_fake import FakeBexio
+
+    fake = FakeBexio()
+    monkeypatch.setattr("apps.bexio.client.transport", fake)
+    return fake
+
+
+@pytest.fixture
+def bexio_on(settings):
+    """bexio activé avec des identifiants visiblement factices (research.md R2)."""
+    settings.BEXIO_CLIENT_ID = "identifiant-factice"
+    settings.BEXIO_CLIENT_SECRET = "secret-factice-" + "z" * 20
+    settings.BEXIO_ENABLED = True
+    return settings
+
+
 @pytest.fixture
 def geocoder(monkeypatch):
     """Faux transport de la conversion : chaque demande est enregistrée (SC-003)."""

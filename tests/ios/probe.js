@@ -291,9 +291,32 @@
       }
       return null;
     };
+    // Bas du contenu d'un bloc : ses descendants affichés sans enfants (la boîte d'une rangée de
+    // champs contient aussi les marges de ses champs).
+    const contentBottom = (el) => {
+      const leaves = [...el.querySelectorAll('*')].filter((x) => !x.children.length && shown(x));
+      return leaves.length ? Math.max(...leaves.map((x) => x.getBoundingClientRect().bottom))
+        : el.getBoundingClientRect().bottom;
+    };
+    // Ce qui est juste dessous à l'écran (l'ordre visuel peut différer de celui du code).
+    const below = (el) => {
+      const r = el.getBoundingClientRect();
+      for (let e = el; e && e.parentElement && e !== document.body; e = e.parentElement) {
+        let best = null, top = Infinity;
+        for (const s of e.parentElement.children) {
+          if (s === e || s.contains(el) || !shown(s) || spoken(s)) continue;
+          const sr = s.getBoundingClientRect();
+          if (sr.top >= r.top + 1 && sr.left < r.right && sr.right > r.left && sr.top < top) {
+            best = s;
+            top = sr.top;
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    };
     for (const help of visible.filter((el) => el.matches('.helptext, .hint, .field small'))) {
-      let next = help.nextElementSibling;
-      while (next && !shown(next)) next = next.nextElementSibling;
+      const next = below(help);
       if (!next) continue;
       const gap = next.getBoundingClientRect().top - help.getBoundingClientRect().bottom;
       if (gap < 3) out.stuck.push(`${path(help)} → ${path(next)} ${Math.round(gap)}px`);
@@ -302,7 +325,7 @@
       const start = label.closest('.field') || label.closest('fieldset') || label;
       const prev = before(start);
       if (!prev || prev.contains(label)) continue;
-      const gap = label.getBoundingClientRect().top - prev.getBoundingClientRect().bottom;
+      const gap = label.getBoundingClientRect().top - contentBottom(prev);
       if (gap > -50 && gap < 4) out.stuck.push(`${path(prev)} ↓ ${path(label)} ${Math.round(gap)}px`);
     }
     // 12. En-tête : boîtes du ☰, du logo, de la loupe et de la cloche (la loupe et la cloche sont

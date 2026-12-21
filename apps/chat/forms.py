@@ -16,7 +16,8 @@ from .services import clean_name
 
 
 def active_accounts(*, other_than=()):
-    """Comptes actifs, par rôle (Direction, Bureau, Techniciens) puis par nom."""
+    """Comptes actifs du personnel, par rôle (Direction, Bureau, Techniciens) puis par nom ;
+    jamais un sous-traitant : les étapes de ses chantiers décident de ses groupes (lot F11)."""
     rank = Case(
         When(role="direction", then=Value(0)),
         When(role="bureau", then=Value(1)),
@@ -25,7 +26,8 @@ def active_accounts(*, other_than=()):
     )
     return (
         get_user_model()
-        .objects.filter(is_active=True)
+        .objects.staff()
+        .filter(is_active=True)
         .exclude(pk__in=list(other_than))
         .order_by(rank, "first_name", "last_name", "username")
     )

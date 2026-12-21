@@ -15,9 +15,10 @@
         <span class="person-avatar" aria-hidden="true">{{ item.user|initials }}</span>
         <span class="chat-member-main">
           <span class="chat-member-name">{{ item.user.display_name }}{% if item.user.pk == user.pk %} (vous){% endif %}{% if not item.user.is_active %} <span class="chat-tag">compte désactivé</span>{% endif %}</span>
-          <span class="chat-member-role">{{ item.user.get_role_display }} · {% if not item.added_by_id %}a créé le groupe{% elif item.added_by_id == item.user_id %}a rejoint le groupe{% else %}ajouté par {{ item.added_by|short }}{% endif %} le {{ item.added_at|date:"d.m.Y" }}</span>
+          <span class="chat-member-role">{% if item.user.is_subcontractor %}Sous-traitant · {{ item.user.company.name }}{% else %}{{ item.user.get_role_display }}{% endif %} · {% if not item.added_by_id %}a créé le groupe{% elif item.added_by_id == item.user_id %}a rejoint le groupe{% else %}ajouté par {{ item.added_by|short }}{% endif %} le {{ item.added_at|date:"d.m.Y" }}</span>
         </span>
-        {% if manager %}
+        {% if manager and not item.user.is_subcontractor %}
+          {# Un sous-traitant quitte le groupe par les étapes de ses chantiers (lot F11, FR-028). #}
           <form method="post" class="chat-member-remove">
             {% csrf_token %}
             <input type="hidden" name="action" value="remove">

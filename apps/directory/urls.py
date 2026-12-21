@@ -14,6 +14,9 @@ urlpatterns = [
     path("repertoire/lieux/<int:pk>/occupant/", views.occupant, name="occupant"),
     path("repertoire/personnes/<int:pk>/", views.person, name="person"),
     path("repertoire/personnes/<int:pk>/effacer/", views.person_erase, name="person_erase"),
+    # Lot F11 (FR-006) : entreprises des sous-traitants.
+    path("repertoire/entreprises/<int:pk>/", views.company, name="company"),
+    path("repertoire/entreprises/<int:pk>/modifier/", views.company_update, name="company_update"),
     path("suggestions/<str:kind>/", views_suggest.suggest, name="suggest"),
     path("suggestions/<str:kind>/choix/", views_suggest.choose, name="choose"),
 ]

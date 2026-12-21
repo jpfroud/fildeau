@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Annoncer la fin{% endblock %}
+{% block content %}
+  <p><a href="{% url 'worksites:detail' number %}">← Chantier {{ number }} · {{ name }}</a></p>
+  <h1>Annoncer la fin</h1>
+  {# Sous-traitant de l'équipe (lot F11, FR-025) : la date prévue de la fin de ses travaux, montrée sur l'étape au bureau et à l'équipe ; une nouvelle annonce remplace la précédente. #}
+  <p class="hint">Étape « {{ step.label }} » · {{ dates }}</p>
+  {% if step.announced_end %}<p class="hint">Dernière fin annoncée : le {{ step.announced_end|date:"d.m.Y" }}.</p>{% endif %}
+  <form method="post" class="stack ws-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>La fin n'est pas annoncée : corrigez les éléments signalés.</p></div>{% endif %}
+    <div class="field{% if form.fin.errors %} has-error{% endif %}">{{ form.fin.as_field_group }}</div>
+    <div class="field{% if form.remarque.errors %} has-error{% endif %}">{{ form.remarque.as_field_group }}</div>
+    <p class="hint">De aujourd'hui à un an au plus ; 200 caractères au plus pour la remarque.</p>
+    <div class="actions"><button type="submit" class="cta i-check">Annoncer la fin</button></div>
+  </form>
+{% endblock %}

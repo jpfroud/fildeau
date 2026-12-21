@@ -10,7 +10,7 @@ import uuid
 
 from django.contrib import messages
 from django.core.cache import caches
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -95,7 +95,9 @@ def conversation(request, pk):
     before = _number(request.GET.get("avant"))
     if before is None:
         return _page(request, membership, services.seen(membership))
-    return _page(request, membership, services.latest(membership.group, before=before), paged=True)
+    start = services.history_start(membership)
+    reading = services.latest(membership.group, before=before, start=start)
+    return _page(request, membership, reading, paged=True)
 
 
 @sessions.passive_view
@@ -107,17 +109,18 @@ def poll(request, pk):
     membership = membership_or_403(request.user, pk)
     group = membership.group
     after_id = _number(request.GET.get("apres")) or 0
+    start = services.history_start(membership)
     if request.GET.get("actif") == "1":
         reading = services.seen(membership, after_id=after_id)
     else:
-        reading = services.after(group, after_id)
+        reading = services.after(group, after_id, start=start)
     since = _number(request.GET.get("depuis"))
     return _json(
         {
             "html": _html(request, group, reading),
             "last": reading.last,
             "more": reading.newer,
-            "retracted": services.retracted_since(group, since) if since else [],
+            "retracted": services.retracted_since(group, since, start=start) if since else [],
             "writable": group.is_active,
             "notice": "" if group.is_active else services.ARCHIVED,
         }
@@ -132,7 +135,8 @@ def older(request, pk):
     before = _number(request.GET.get("avant"))
     if before is None:
         return _json({"errors": ["Adresse incomplète : rechargez la page."]}, status=400)
-    reading = services.latest(membership.group, before=before)
+    start = services.history_start(membership)
+    reading = services.latest(membership.group, before=before, start=start)
     return _json(
         {
             "html": _html(request, membership.group, reading),
@@ -176,7 +180,7 @@ def send(request, pk):
             return _json({"errors": errors, "writable": status != 409}, status=status)
         if status == 409:
             messages.error(request, services.ARCHIVED)
-        reading = services.latest(group)
+        reading = services.latest(group, start=services.history_start(membership))
         text = request.POST.get("text", "")
         return _page(request, membership, reading, text=text, errors=errors, status=status)
     if not _wants_json(request):
@@ -236,9 +240,13 @@ def retract(request, pk, message_id):
 
 
 def _file_of(request, pk) -> MessageFile:
-    """Le fichier d'un message, pour un membre de son groupe ; retiré ou absent : 404."""
+    """Le fichier d'un message, pour un membre de son groupe ; retiré ou absent : 404 ; envoyé
+    avant l'arrivée d'un sous-traitant dans le groupe : 403 (lot F11, revue R5)."""
     item = get_object_or_404(MessageFile.objects.select_related("message"), pk=pk)
-    membership_or_403(request.user, item.message.group_id)
+    membership = membership_or_403(request.user, item.message.group_id)
+    start = services.history_start(membership)
+    if start is not None and item.message.created_at < start:
+        raise PermissionDenied
     if item.message.is_retracted:
         raise Http404
     return item

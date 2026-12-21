@@ -1,7 +1,9 @@
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.views import LoginView, LogoutView
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.core.audit import record
@@ -9,6 +11,7 @@ from apps.core.policies import access_policy, public_view
 
 from . import limits, two_factor
 from .forms import LoginForm, NewPasswordForm
+from .models import ACCESS_ENDED_CODE
 
 REFUSED_WITHOUT_TWO_FACTOR = (
     "Connexion refusée : la double authentification n'a pas été activée dans les 7 jours. "
@@ -21,7 +24,9 @@ class LimitedLoginView(LoginView):
 
     Mot de passe juste : code de la double authentification si l'application est active (sauf
     appareil reconnu), refus après la date limite d'un compte du bureau sans application,
-    sinon session ouverte, avec le rappel du délai (``two_factor``, D-162).
+    sinon session ouverte, avec le rappel du délai (``two_factor``, D-162) ; un sous-traitant
+    sans application n'est jamais refusé : sa session est limitée à l'activation (lot F11,
+    D-307). Mot de passe juste d'un sous-traitant dont l'accès a pris fin : 403 (D-303).
     """
 
     template_name = "accounts/login.html"
@@ -40,7 +45,9 @@ class LimitedLoginView(LoginView):
         response = super().form_valid(form)
         limits.remember_device(self.request, response, user)
         two_factor.mark_deadline(self.request.session, step.deadline)
-        if step.deadline is not None:
+        # Le rappel du délai, pas pour une date limite déjà passée (sous-traitant, D-307) : sa
+        # première page est l'activation, qui dit pourquoi.
+        if step.deadline is not None and timezone.now() < step.deadline:
             messages.warning(self.request, two_factor.reminder_text(step.deadline))
         return response
 
@@ -48,6 +55,9 @@ class LimitedLoginView(LoginView):
         response = super().form_invalid(form)
         if limits.was_limited(self.request):
             response.status_code = 429
+        elif form.has_error(NON_FIELD_ERRORS, ACCESS_ENDED_CODE):
+            # Fin d'accès d'un sous-traitant, après un mot de passe juste (lot F11, D-303).
+            response.status_code = 403
         return response
 
 

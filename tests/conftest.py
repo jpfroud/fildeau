@@ -19,6 +19,38 @@ def _plain_static_storage(settings):
     }
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _model_defaults_follow_the_clock():
+    """Les valeurs par défaut ``timezone.now`` des modèles suivent l'horloge figée des essais.
+
+    ``default=timezone.now`` garde la fonction prise à l'import : l'horloge figée par
+    ``monkeypatch.setattr(timezone, "now", …)`` ne l'atteignait pas, et une demande créée sous
+    cette horloge était « reçue » le vrai jour. Seul le calcul de la valeur change
+    (``Field._get_default``, que Django garde en cache sur le champ) : ``field.default`` reste la
+    fonction d'origine, donc les migrations et ``makemigrations --check`` voient les mêmes champs.
+    Garde : ``tests/test_frozen_clock.py``.
+    """
+    from django.apps import apps
+    from django.utils import timezone
+
+    real_now = timezone.now
+
+    def follow_the_clock():
+        return timezone.now()
+
+    fields = [
+        field
+        for model in apps.get_models(include_auto_created=True)
+        for field in model._meta.local_fields
+        if field.default is real_now
+    ]
+    for field in fields:
+        field.__dict__["_get_default"] = follow_the_clock
+    yield
+    for field in fields:
+        field.__dict__.pop("_get_default", None)
+
+
 @pytest.fixture(autouse=True)
 def _no_geocoder_network(monkeypatch):
     """Garde automatique (lot F12, revue R9) : aucun test ne joint un vrai service de conversion

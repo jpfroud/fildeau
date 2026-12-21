@@ -60,6 +60,10 @@ class FakeBexio:
         self.lose_next_create = False
         self.give_refresh = True
         self.expires_in = 3600
+        self.scope = (
+            "openid offline_access company_profile contact_edit kb_invoice_edit kb_offer_show "
+            "article_show"
+        )
         self.company = {"id": 7, "name": "Exemple Sanitaire SA"}
         self.user_id = 3
         self.codes: dict[str, dict] = {}
@@ -248,8 +252,7 @@ class FakeBexio:
             "access_token": access,
             "expires_in": self.expires_in,
             "token_type": "Bearer",
-            "scope": "openid offline_access contact_edit kb_invoice_edit kb_offer_show "
-            "article_show",
+            "scope": self.scope,
         }
         if grant == "authorization_code" or self.give_refresh:
             refresh = "faux-renouvellement-" + secrets.token_urlsafe(12)

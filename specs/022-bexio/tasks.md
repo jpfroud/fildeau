@@ -85,7 +85,7 @@
   - `Deadline` (15 s par geste) ; sortes d'erreurs de R6, avec des messages en français tirés d'une table du code, jamais du texte de bexio ;
   - un seul nouvel essai après un 401 renouvelé ; respect de la pause commune, gardée par `connection.py` ;
   - essais : délais, tailles, `ssl.SSLError` et `TimeoutError`, aucun texte de bexio dans un message.
-- [ ] T012 Jetons dans `apps/bexio/connection.py`, seul à écrire `Connection` (tâches T6 et T10 de la revue, RV0 et RV4 ; research.md R4 à R6), essais d'abord dans `tests/bexio/test_tokens.py` :
+- [X] T012 Jetons dans `apps/bexio/connection.py`, seul à écrire `Connection` (tâches T6 et T10 de la revue, RV0 et RV4 ; research.md R4 à R6), essais d'abord dans `tests/bexio/test_tokens.py` :
   - `current(request)` : une seule lecture de la connexion par requête, mémorisée sur la requête ;
   - `Connection.access_token` et `Connection.refresh_token` scellés par `core.sealing` (étiquette propre), relus avec les clés de repli ; illisibles → état « à renouveler » (`Connection.state`) ;
   - renouvellement 60 s avant `Connection.access_expires_at`, sous verrou de ligne dans sa propre transaction ; la ligne est relue après le verrou ; si elle est alors absente ou « à renouveler », le geste s'arrête avec le message de reconnexion (checklist CHK016) ;

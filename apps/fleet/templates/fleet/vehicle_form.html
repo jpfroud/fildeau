@@ -2,9 +2,9 @@
 {% load static %}
 {% block title %}{% if vehicle %}Modifier le véhicule{% else %}Nouveau véhicule{% endif %}{% endblock %}
 {% block content %}
-  <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
   <p class="vehicle-back">{% if vehicle %}<a href="{% url 'fleet:vehicle' vehicle.pk %}">← {{ vehicle.name }}</a>{% else %}<a href="{% url 'fleet:vehicles' %}">← Véhicules</a>{% endif %}</p>
   <h1 class="page-title i-van vehicle-heading">{% if vehicle %}Modifier le véhicule{% else %}Nouveau véhicule{% endif %}</h1>
+  <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
   {# Saisie d'un véhicule (FR-013, FR-014) : un seul formulaire ; l'identifiant du traceur n'y est que pour la Direction. #}
   <section class="card">
     <form method="post" class="request-form vehicle-form" novalidate>

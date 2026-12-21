@@ -1,0 +1,166 @@
+"""Déroulé de l'import (US6, T036, research.md R4, D-346, revue R2, TM-088).
+
+    « Vérifier » : fichier lu (reading) ─► chaque ligne contrôlée (sorte.check)
+        ─► doublons du fichier (« déjà plus haut dans ce fichier, ligne N »)
+        ─► existence par lots (sorte.look_up)
+        ─► import à blanc : chaque ligne nouvelle dans un point de reprise, annulé aussitôt
+           après l'essai (aucun verrou gardé d'une ligne à l'autre)
+        ─► aperçu : à créer, déjà présentes, annonces, erreurs (200 montrées, avec le total)
+        ─► jeton signé (sorte, compte, empreinte du fichier ; 2 heures), seulement sans erreur
+
+    « Importer » : jeton vérifié ─► fichier relu et revérifié par le même chemin, dans une
+        transaction sous le verrou propre à l'import ─► créations ─► journal ``import.done``
+
+Refus du jeton (rien n'est importé, l'aperçu revient) : absent, faux ou d'un autre compte,
+expiré, d'une autre sorte, d'un autre fichier.
+"""
+
+import hashlib
+from dataclasses import dataclass, field
+
+from django.core import signing
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from . import articles, directory, reading, worksites
+from .base import PRESENT, Kind, Line, Problem
+
+KINDS = {kind.slug: kind for kind in (directory.KIND, worksites.KIND, articles.KIND)}
+SHOWN = 200
+SALT = "apps.tables.imports"
+MAX_AGE = 2 * 60 * 60
+NOT_VERIFIED = "Vérifiez d'abord le fichier : l'import suit son aperçu."
+INVALID_PREVIEW = "Cet aperçu n'est pas valable : vérifiez de nouveau le fichier."
+EXPIRED = "L'aperçu date de plus de 2 heures : vérifiez de nouveau le fichier."
+OTHER_KIND = "L'aperçu portait sur une autre sorte d'import : vérifiez de nouveau le fichier."
+OTHER_FILE = "Ce fichier n'est pas celui de l'aperçu : choisissez le même, ou vérifiez celui-ci."
+
+
+def above(number: int) -> str:
+    return f"Déjà plus haut dans ce fichier, ligne {number}."
+
+
+@dataclass(frozen=True)
+class Error:
+    number: int
+    column: str
+    reason: str
+
+
+@dataclass
+class Preview:
+    kind: Kind
+    lines: list[Line] = field(default_factory=list)
+    new: list[Line] = field(default_factory=list)
+    present: list[Line] = field(default_factory=list)
+    announced: list[str] = field(default_factory=list)
+    stopped: bool = False  # lecture arrêtée après 1 000 lignes vides de suite
+    file_error: str = ""
+    token: str = ""
+    refusal: str = ""  # raison du refus du jeton, à l'import
+
+    @property
+    def errors(self) -> list[Error]:
+        return [
+            Error(line.number, problem.column, problem.reason)
+            for line in self.lines
+            for problem in line.problems
+        ]
+
+    @property
+    def shown(self) -> list[Error]:
+        return self.errors[:SHOWN]
+
+    @property
+    def ok(self) -> bool:
+        return not self.file_error and not self.errors
+
+
+def fingerprint(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def sign(kind: Kind, user, content: bytes) -> str:
+    data = {"kind": kind.slug, "user": user.pk, "sha256": fingerprint(content)}
+    return signing.dumps(data, salt=SALT)
+
+
+def token_problem(token: str, kind: Kind, user, content: bytes) -> str:
+    """« » si le jeton vaut pour cette sorte, ce compte et ce fichier ; sinon la raison."""
+    if not token:
+        return NOT_VERIFIED
+    try:
+        data = signing.loads(token, salt=SALT, max_age=MAX_AGE)
+    except signing.SignatureExpired:
+        return EXPIRED
+    except signing.BadSignature:
+        return INVALID_PREVIEW
+    if not isinstance(data, dict) or data.get("user") != user.pk:
+        return INVALID_PREVIEW
+    if data.get("kind") != kind.slug:
+        return OTHER_KIND
+    return "" if data.get("sha256") == fingerprint(content) else OTHER_FILE
+
+
+def check(kind: Kind, name: str, content: bytes) -> Preview:
+    """Lecture, contrôle de chaque ligne, doublons du fichier et existence ; rien n'est écrit."""
+    preview = Preview(kind)
+    try:
+        sheet = reading.read(name, content)
+        found = reading.match(sheet.headings, kind.declared, kind.required)
+    except reading.Unreadable as error:
+        preview.file_error = str(error)
+        return preview
+    preview.stopped = sheet.stopped
+    seen: dict[tuple, int] = {}
+    for number, cells in sheet.rows:
+        line = Line(number, {title: _cell(cells, index) for title, index in found.items()})
+        kind.check(line)
+        preview.lines.append(line)
+        if not line.problems:
+            key = kind.key(line.values)
+            if key in seen:
+                line.refuse("", above(seen[key]))
+            else:
+                seen[key] = number
+    valid = [line for line in preview.lines if not line.problems]
+    for line, state in zip(valid, kind.look_up(valid) if valid else [], strict=True):
+        if isinstance(state, Problem):
+            line.problems.append(state)
+        else:
+            (preview.present if state == PRESENT else preview.new).append(line)
+    return preview
+
+
+def _cell(cells: tuple, index: int):
+    return cells[index] if index < len(cells) else None
+
+
+class _Undo(Exception):
+    """Annule le point de reprise d'un essai réussi."""
+
+
+def dry_run(preview: Preview, actor) -> None:
+    """Import à blanc (revue R2) : les règles des apps donnent les mêmes erreurs qu'à l'import."""
+    for line in preview.new:
+        try:
+            with transaction.atomic():
+                preview.kind.create(line.values, actor=actor)
+                raise _Undo
+        except _Undo:
+            pass
+        except ValidationError as error:
+            line.problems.extend(preview.kind.problems(error))
+    preview.new = [line for line in preview.new if not line.problems]
+
+
+def verify(kind: Kind, name: str, content: bytes, user) -> Preview:
+    """« Vérifier » : l'aperçu complet ; le jeton seulement sans aucune erreur."""
+    preview = check(kind, name, content)
+    if preview.file_error:
+        return preview
+    dry_run(preview, user)
+    preview.announced = kind.announce(preview.new) if preview.new else []
+    if preview.ok:
+        preview.token = sign(kind, user, content)
+    return preview

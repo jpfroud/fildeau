@@ -15,6 +15,7 @@ Même serveur et mêmes comptes fictifs que tests/e2e/test_access.py.
 import re
 import secrets
 import string
+from datetime import date, timedelta
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -183,19 +184,25 @@ def _check_beside(page: Page, where: str) -> None:
 @pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
 def test_vehicle_pages_have_the_common_header(page: Page):
     """F5 du relevé : « ← Véhicules » à gauche du titre, sur sa ligne, comme partout (D-143) :
-    ajout, fiche d'un véhicule au nom d'un seul mot, positions des véhicules."""
+    ajout, fiche d'un véhicule, positions des véhicules."""
     digits = str(100000 + secrets.randbelow(900000))
+    # Véhicule ordinaire, avec sa prochaine expertise : le serveur des essais est partagé, et la
+    # liste des véhicules au téléphone (320 px, test_fleet) déborde encore avec la pastille
+    # « Aucune échéance saisie ». Le titre d'un seul mot très long est essayé avec l'article.
+    name = f"Fourgon {digits}"
     _login(page, "direction.demo")
     page.goto(f"{BASE_URL}/geolocalisation/vehicules/nouveau/")
     expect(page.get_by_role("heading", name="Nouveau véhicule")).to_be_visible()
     _check_beside(page, "Nouveau véhicule")
-    page.get_by_label(_label("Nom")).fill(f"{WORD}{digits}")
+    page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Plaque")).fill(f"GE {digits}")
+    expertise = date.today() + timedelta(days=200)
+    page.get_by_label(_label("Prochaine expertise")).fill(expertise.isoformat())
     page.get_by_role("button", name="Ajouter le véhicule").click()
     expect(page.get_by_text("Véhicule ajouté.")).to_be_visible()
     # Sans le message de l'enregistrement, qui passe avant le lien de retour.
     page.reload()
-    expect(page.get_by_role("heading", name=f"{WORD}{digits}")).to_be_visible()
+    expect(page.get_by_role("heading", name=name)).to_be_visible()
     _check_beside(page, "fiche du véhicule")
     page.goto(f"{BASE_URL}/geolocalisation/positions/")
     expect(page.get_by_role("heading", name="Positions des véhicules")).to_be_visible()

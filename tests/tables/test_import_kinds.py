@@ -12,8 +12,10 @@ from apps.directory.forms import POSTAL_CODE
 from apps.directory.models import Building, Requester
 from apps.stock import services as stock
 from apps.stock.models import Article, Family, Kind, Movement
-from apps.tables.imports import articles, directory
+from apps.tables.imports import articles, directory, worksites
 from apps.tables.imports.base import NEW, PRESENT, REQUIRED, Line, Problem, too_long
+from apps.worksites import services as sites
+from apps.worksites.models import Worksite
 
 ARTICLE = {
     "Famille": "Robinetterie",
@@ -208,3 +210,139 @@ def test_directory_creates_only_what_is_missing_and_changes_nothing(direction):
     made = Building.objects.get(street="Chemin des Essais")
     assert made.managing_agency == agency
     assert Requester.objects.count() == 2 and Building.objects.count() == 2
+
+
+WORKSITE = {
+    "Nom du chantier": "Villa Exemple",
+    "Type de client": "Particulier",
+    "Nom du client": "Camille Exemple",
+    "Rue": "Chemin des Essais",
+    "Numéro": "5",
+    "NPA": "1200",
+    "Localité": "Genève",
+    "Référence du devis": "D-2026-001",
+    "Montant du devis": "48'500.50",
+    "Budget d'heures": "120",
+    "Responsable": "Sacha Exemple",
+}
+
+
+def test_a_worksite_line_is_read():
+    line = _line(worksites.KIND, WORKSITE)
+    assert line.problems == []
+    assert (line.values["quote_amount"], line.values["hours_budget"]) == (Decimal("48500.50"), 120)
+    no_quote = {"Référence du devis": "", "Montant du devis": "", "Budget d'heures": ""}
+    assert _line(worksites.KIND, {**WORKSITE, **no_quote, "Responsable": ""}).problems == []
+
+
+@pytest.mark.parametrize(
+    "title", ["Nom du chantier", "Type de client", "Nom du client", "Rue", "NPA", "Localité"]
+)
+def test_each_required_worksite_column(title):
+    assert _reasons(_line(worksites.KIND, {**WORKSITE, title: ""})) == {(title, REQUIRED)}
+
+
+@pytest.mark.parametrize(
+    ("title", "limit"),
+    [
+        ("Nom du chantier", 120),
+        ("Nom du client", 200),
+        ("Rue", 200),
+        ("Numéro", 20),
+        ("Localité", 100),
+        ("Référence du devis", 50),
+    ],
+)
+def test_each_worksite_length(title, limit):
+    assert _line(worksites.KIND, {**WORKSITE, title: "x" * limit}).problems == []
+    too_much = _line(worksites.KIND, {**WORKSITE, title: "x" * (limit + 1)})
+    assert _reasons(too_much) == {(title, too_long(limit))}
+
+
+def test_worksite_refusals_say_why():
+    line = _line(worksites.KIND, {**WORKSITE, "Montant du devis": "-5", "Budget d'heures": "4,5"})
+    assert _reasons(line) == {
+        ("Montant du devis", "Le montant ne peut pas être négatif."),
+        ("Budget d'heures", "Écrivez un nombre entier, par exemple 40."),
+    }
+    hours = _line(worksites.KIND, {**WORKSITE, "Budget d'heures": "100000"})
+    assert _reasons(hours) == {("Budget d'heures", worksites.TOO_MANY_HOURS)}
+
+
+def _account(make_user, username, first, last):
+    return make_user(username, first_name=first, last_name=last)
+
+
+@pytest.mark.django_db
+def test_worksites_already_present_and_unknown_names(
+    direction, make_user, django_assert_num_queries
+):
+    client, _ = services.find_or_create_requester(
+        kind="particulier", name="Camille Exemple", actor=direction
+    )
+    _account(make_user, "sacha", "Sacha", "Exemple")
+    for username in ("noe1", "noe2"):
+        _account(make_user, username, "Noé", "Rivière")
+    building, _ = services.find_or_create_building(
+        street="Chemin des Essais", number="5", postal_code="1200", city="Genève", actor=direction
+    )
+    for name, reference in (("Maison Exemple", ""), ("Garage Exemple", "D-2026-001")):
+        sites.create_worksite(
+            actor=direction,
+            name=name,
+            requester=client,
+            building=building,
+            quote_reference=reference,
+        )
+    lines = [
+        _line(worksites.KIND, {**WORKSITE, "Référence du devis": "d-2026-001"}),
+        _line(
+            worksites.KIND,
+            {**WORKSITE, "Référence du devis": "", "Nom du chantier": "maison  exemple"},
+        ),
+        _line(worksites.KIND, {**WORKSITE, "Référence du devis": "D-2026-002"}),
+        _line(
+            worksites.KIND, {**WORKSITE, "Référence du devis": "D-3", "Nom du client": "Inconnu"}
+        ),
+        _line(worksites.KIND, {**WORKSITE, "Référence du devis": "D-4", "Responsable": "Personne"}),
+        _line(
+            worksites.KIND, {**WORKSITE, "Référence du devis": "D-5", "Responsable": "noe riviere"}
+        ),
+    ]
+    with django_assert_num_queries(3):
+        found = worksites.KIND.look_up(lines)
+    assert found == [
+        PRESENT,
+        PRESENT,
+        NEW,
+        Problem("Nom du client", worksites.UNKNOWN_CLIENT),
+        Problem("Responsable", worksites.UNKNOWN_MANAGER),
+        Problem("Responsable", worksites.AMBIGUOUS_MANAGER),
+    ]
+
+
+@pytest.mark.django_db
+def test_worksites_are_created_in_preparation(direction, make_user):
+    client, _ = services.find_or_create_requester(
+        kind="particulier", name="Camille Exemple", actor=direction
+    )
+    sacha = _account(make_user, "sacha", "Sacha", "Exemple")
+    worksites.KIND.create(_line(worksites.KIND, WORKSITE).values, actor=direction)
+    made = Worksite.objects.get(name="Villa Exemple")
+    assert (made.requester, made.manager, made.building.street) == (
+        client,
+        sacha,
+        "Chemin des Essais",
+    )
+    assert (made.quote_reference, made.quote_amount, made.hours_budget) == (
+        "D-2026-001",
+        Decimal("48500.50"),
+        120,
+    )
+    assert made.number and not made.team.exists()
+    stranger = {**WORKSITE, "Nom du client": "Inconnu", "Référence du devis": "D-9"}
+    with pytest.raises(ValidationError) as refused:
+        worksites.KIND.create(_line(worksites.KIND, stranger).values, actor=direction)
+    assert worksites.KIND.problems(refused.value) == [
+        Problem("Nom du client", worksites.UNKNOWN_CLIENT)
+    ]

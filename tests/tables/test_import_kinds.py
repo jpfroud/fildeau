@@ -23,7 +23,7 @@ ARTICLE = {
     "Unité": "pièce",
     "Stock de départ": "12",
     "Seuil d'alerte": "3",
-    "Emplacement": "Étagère A2",
+    "Emplacement": "Étagère B1",
 }
 
 
@@ -46,7 +46,7 @@ def test_an_article_line_is_read():
         "unit": "pièce",
         "quantity": Decimal("12"),
         "threshold": Decimal("3"),
-        "location": "Étagère A2",
+        "location": "Étagère B1",
     }
 
 
@@ -102,7 +102,7 @@ def test_articles_are_created_by_the_depot_with_their_starting_stock(direction):
         articles.KIND.create(line.values, actor=direction)
     assert list(Family.objects.values_list("name", flat=True)) == ["Robinetterie"]
     made = Article.objects.get(name="Mitigeur d'évier")
-    assert (made.quantity, made.threshold, made.location) == (12, 3, "Étagère A2")
+    assert (made.quantity, made.threshold, made.location) == (12, 3, "Étagère B1")
     start = Movement.objects.get(article=made)
     assert (start.kind, start.quantity) == (Kind.START, made.quantity)
     assert Article.objects.get(name="Robinet").threshold is None
@@ -114,7 +114,7 @@ def test_articles_are_created_by_the_depot_with_their_starting_stock(direction):
 DIRECTORY = {
     "Type de client": "Régie",
     "Nom du client": "Exemple Gérance SA",
-    "Téléphone": "022 000 00 00",
+    "Téléphone": "022 000 00 01",
     "E-mail": "contact@example.com",
     "Rue": "Rue des Essais",
     "Numéro": "12",
@@ -203,7 +203,7 @@ def test_directory_creates_only_what_is_missing_and_changes_nothing(direction):
     for cells in rows:
         directory.KIND.create(_line(directory.KIND, cells).values, actor=direction)
     agency = Requester.objects.get(kind="regie")
-    assert (agency.phone, agency.email) == ("022 000 00 00", "contact@example.com")
+    assert (agency.phone, agency.email) == ("022 000 00 01", "contact@example.com")
     kept.refresh_from_db()
     owner.refresh_from_db()
     assert kept.managing_agency is None and (owner.phone, owner.email) == ("", "")

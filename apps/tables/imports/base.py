@@ -18,6 +18,7 @@ from . import values
 
 NEW, PRESENT = "new", "present"
 REQUIRED = "Cette valeur est obligatoire."
+EXAMPLE = "C'est la ligne d'exemple du modèle : remplacez-la par vos données ou supprimez-la."
 
 
 def too_long(limit: int) -> str:
@@ -91,6 +92,8 @@ class Kind:
                 continue
             line.values[column.key] = value
         self.rules(line)
+        if all(values.text(line.cells.get(c.title)) == c.example for c in self.columns):
+            line.refuse("", EXAMPLE)  # la ligne d'exemple du modèle n'est jamais importée
 
     def rules(self, line: Line) -> None:
         """Règles entre colonnes, après la lecture de chacune."""

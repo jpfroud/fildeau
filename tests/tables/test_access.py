@@ -31,7 +31,10 @@ OFFICE_PAGES = [
     ("tables:export", {"table": "entretiens", "extension": "csv"}),
 ]
 # Adresses réservées à la Direction (statistiques et import), avec leur méthode.
-DIRECTION_PAGES: list[tuple[str, dict, str]] = [("tables:stats", {}, "get")]
+DIRECTION_PAGES: list[tuple[str, dict, str]] = [
+    ("tables:stats", {}, "get"),
+    ("tables:import_template", {"kind": "articles", "fmt": "xlsx"}, "get"),
+]
 # Politique déclarée de chaque adresse du lot (D-345).
 POLICIES = {name: "office" for name, _ in OFFICE_PAGES} | {
     name: "direction" for name, _, _ in DIRECTION_PAGES

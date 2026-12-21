@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import views
+from . import views, views_import
 
 app_name = "tables"
 
@@ -14,5 +14,10 @@ urlpatterns = [
     path("a-facturer/", views.to_invoice, name="to_invoice"),
     path("entretiens/", views.maintenance, name="maintenance"),
     path("statistiques/", views.statistics, name="stats"),
+    path(
+        "import/modele/<slug:kind>.<str:fmt>",
+        views_import.template,
+        name="import_template",
+    ),
     path("<str:table>/export/<str:extension>/", views.export, name="export"),
 ]

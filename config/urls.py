@@ -55,6 +55,8 @@ urlpatterns = [
     # Tableaux, statistiques et reprise des fichiers Excel (lot F15, spec 021) : /tableaux/…, à
     # l'adresse de l'ancienne page « Bientôt » de la rubrique.
     path("tableaux/", include("apps.tables.urls")),
+    # bexio (lot F13, spec 022) : adresses en 404 sans activation.
+    path("", include("apps.bexio.urls")),
     # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
     path("", include("apps.core.urls_soon")),
 ]

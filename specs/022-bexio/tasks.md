@@ -34,7 +34,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Relire le code touché :
+- [X] T001 Relire le code touché :
   - `apps/core` : `middleware.py` (`content_security_policy`, `setdefault`), `sections.py` (`Tab`, onglets de Paramètres), `policies.py`, `audit.py` ;
   - `apps/accounts/two_factor.py` (`_TOTP_INFO`, `_derive`, `_fernets`, `_encrypt`, `_decrypt`, `Unreadable`) ;
   - `apps/interventions` : `extensions.py` (registres), `billing.py` (`apply`, `check_office`), `views_billing.py` (`to_invoice`, `ACTIONS`, `journal_row`), gabarit d'« À facturer » ;
@@ -49,12 +49,12 @@
   - conteneur du faux bexio : petit serveur HTTP qui sert `tests/bexio_fake.py` de la copie `fildeau-f13` ;
   - l'application du kit reçoit `BEXIO_KIT_ORIGIN`, `BEXIO_KIT_BROWSER_ORIGIN` et des identifiants d'application visiblement factices ;
   - README du kit ; `specs/022-bexio/quickstart.md` le nomme.
-- [ ] T003 Créer l'app `apps/bexio` : `__init__.py`, `apps.py` (`BexioConfig`), `urls.py` (espace de noms `bexio`), `templates/bexio/` ; l'inscrire dans `INSTALLED_APPS` (`config/settings.py`) et brancher ses adresses dans `config/urls.py`.
-- [ ] T004 Réglages dans `config/settings.py` (research.md R2, R11), essais d'abord dans `tests/bexio/test_settings.py` :
+- [X] T003 Créer l'app `apps/bexio` : `__init__.py`, `apps.py` (`BexioConfig`), `urls.py` (espace de noms `bexio`), `templates/bexio/` ; l'inscrire dans `INSTALLED_APPS` (`config/settings.py`) et brancher ses adresses dans `config/urls.py`.
+- [X] T004 Réglages dans `config/settings.py` (research.md R2, R11), essais d'abord dans `tests/bexio/test_settings.py` :
   - `BEXIO_CLIENT_ID` et `BEXIO_CLIENT_SECRET` lus dans l'environnement ;
   - `BEXIO_ENABLED` vrai seulement si les deux sont présents ;
   - `BEXIO_KIT_ORIGIN` et `BEXIO_KIT_BROWSER_ORIGIN` refusés au démarrage quand `FILDEAU_DATA_PROTECTED=1`, comme `DJANGO_DEBUG`.
-- [ ] T005 [P] `deploy/compose.yaml` : `env_file` `${FILDEAU_ROOT:-/srv/fildeau}/config/bexio.env` avec `required: false` pour chaque service de l'application, comme `trackers.env` ; essai de `tests/ops/` sur la présence et le caractère facultatif de la ligne.
+- [X] T005 [P] `deploy/compose.yaml` : `env_file` `${FILDEAU_ROOT:-/srv/fildeau}/config/bexio.env` avec `required: false` pour chaque service de l'application, comme `trackers.env` ; essai de `tests/ops/` sur la présence et le caractère facultatif de la ligne.
 
 ---
 

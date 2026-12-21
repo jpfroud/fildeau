@@ -173,10 +173,13 @@ def test_push_keys_reach_every_app_container_only_through_their_file(compose):
         assert service["env_file"] == [
             {"path": "/srv/fildeau/config/push.env", "required": False},
             {"path": "/srv/fildeau/config/trackers.env", "required": False},
+            {"path": "/srv/fildeau/config/bexio.env", "required": False},
         ]
         assert not any(key.startswith("FILDEAU_PUSH") for key in service["environment"])
         # Secret des traceurs (lot F12, D-311) : par son fichier seulement, facultatif.
         assert "FLEET_TRACKER_SECRET" not in service["environment"]
+        # Identifiants bexio (lot F13, D-386) : par leur fichier seulement, facultatifs.
+        assert not any(key.startswith("BEXIO") for key in service["environment"])
     for name in ("caddy", "db"):
         assert "env_file" not in compose["services"][name]
 
@@ -384,6 +387,7 @@ def test_preprod_reads_no_file_of_the_production(preprod):
     assert services["app"]["env_file"] == [
         {"path": "/srv/fildeau-preprod/config/push.env", "required": False},
         {"path": "/srv/fildeau-preprod/config/trackers.env", "required": False},
+        {"path": "/srv/fildeau-preprod/config/bexio.env", "required": False},
     ]
     sources = [
         mount["source"]

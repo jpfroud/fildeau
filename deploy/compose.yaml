@@ -67,6 +67,11 @@ x-app: &app
     # Facultatif : sans lui, la réception des positions reste coupée (404).
     - path: ${FILDEAU_ROOT:-/srv/fildeau}/config/trackers.env
       required: false
+    # Identifiants de l'application bexio (lot F13, D-386) : posés par JP dans config/bexio.env
+    # (0600, runbook « bexio : activation »), jamais dans Git ni la base. Facultatifs : sans eux,
+    # rien de bexio n'existe (adresses en 404, aucun élément à l'écran, aucune requête).
+    - path: ${FILDEAU_ROOT:-/srv/fildeau}/config/bexio.env
+      required: false
   volumes:
     - type: bind
       source: ${FILDEAU_ROOT:-/srv/fildeau}/data/media

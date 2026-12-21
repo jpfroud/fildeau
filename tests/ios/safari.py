@@ -638,6 +638,21 @@ def plan(inventory: dict[str, list[dict]], only: list[str]) -> list[dict]:
     return tasks
 
 
+def serve(state: Run) -> list[ThreadingHTTPServer]:
+    """Le relais sur localhost:8080, en IPv4 et en IPv6 quand l'exécuteur l'a."""
+    servers = []
+    for server_class, host in ((ThreadingHTTPServer, "127.0.0.1"), (Relay6, "::1")):
+        try:
+            server = server_class((host, PORT), Relay)
+        except OSError as failure:  # pas d'IPv6 : Safari prend alors 127.0.0.1
+            print(f"relais sur {host} impossible : {failure}")
+            continue
+        server.run = state
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+    return servers
+
+
 def run(out: Path) -> None:
     setup_django()
     password = os.environ["FILDEAU_DEMO_PASSWORD"]
@@ -653,16 +668,7 @@ def run(out: Path) -> None:
     tasks = plan(inventory, only)
     print(f"{sum(task['kind'] == 'visit' for task in tasks)} pages à mesurer dans Safari")
     state = Run(tasks, udid, out, password)
-    servers = []
-    for server_class, host in ((ThreadingHTTPServer, "127.0.0.1"), (Relay6, "::1")):
-        try:
-            server = server_class((host, PORT), Relay)
-        except OSError as failure:  # pas d'IPv6 : Safari prend alors 127.0.0.1
-            print(f"relais sur {host} impossible : {failure}")
-            continue
-        server.run = state
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        servers.append(server)
+    servers = serve(state)
     # Premier lancement de Safari : un écran pour le journal, puis le parcours.
     xcrun("simctl", "launch", udid, "com.apple.mobilesafari", check=False)
     time.sleep(6)
@@ -756,6 +762,7 @@ def webdriver(out: Path) -> None:
     """safaridriver pilote-t-il Safari dans le simulateur ? Pour les parcours avec de vrais
     gestes (menus, clavier). Le journal garde la réponse, rien n'échoue ici."""
     udid = os.environ["IOS_UDID"]
+    servers = serve(Run([], udid, out, ""))  # aucune tâche : la sonde ne fait rien
     print(tool("sudo", "safaridriver", "--enable", check=False).stderr[-400:])
     server = subprocess.Popen(  # noqa: S603
         ["safaridriver", "-p", "4444"],  # noqa: S607
@@ -811,6 +818,8 @@ def webdriver(out: Path) -> None:
         print("fin :", call("DELETE", ""))
     finally:
         server.terminate()
+        for relay in servers:
+            relay.shutdown()
 
 
 def main() -> None:

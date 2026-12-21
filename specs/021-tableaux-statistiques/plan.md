@@ -37,7 +37,7 @@ Playwright au bureau (1280 × 800) et au téléphone (375 × 812), avec axe. Auc
 
 **Project Type**: application web serveur (rendu HTML ; HTMX seulement pour l'aperçu de l'import).
 
-**Performance Goals**: chaque tableau et les statistiques en moins de 2 s avec 5 000 interventions et 500 chantiers fictifs (SC-007), en un nombre fixe de requêtes ; un import de 1 000 lignes en moins de 30 s (SC-004) ; pire cas mesuré dans le kit : 5 000 lignes de chaque sorte, « Vérifier » et « Importer » chacun sous 60 s, sinon la limite de D-341 baisse (revue technique R4).
+**Performance Goals**: chaque tableau et les statistiques en moins de 2 s avec 5 000 interventions et 500 chantiers fictifs (SC-007), en un nombre fixe de requêtes ; un import de 1 000 lignes en moins de 30 s (SC-004) ; pire cas mesuré dans le kit : 5 000 lignes de chaque sorte, « Vérifier » et « Importer » chacun sous 60 s, sinon la limite de D-341 baisse (revue technique R4) ; mesuré (T039) : au plus 47,8 s par requête dans les conditions du service, D-341 gardée (R4).
 
 **Constraints**:
 
@@ -483,6 +483,10 @@ State: approved
 Actual answer: A — auto-décision autorisée par les arguments de la revue, 21.12.2026
 Accepted scope: mesure [measured] du pire cas par sorte, budget 60 s par requête, D-341 ajustée si besoin ; essai SC-004 en CI
 History: aucune
+Mesure (T039, 21.12.2026) [measured: kit outils-f15 sur le poste de développement (Docker, PostgreSQL 18) ; fichiers .xlsx de lignes fictives, toutes nouvelles, envoyés aux pages « Vérifier » puis « Importer » par le client de test de Django ; fichier d'essai temporaire, non commité] :
+- transactions validées comme en service (une requête, une transaction) : répertoire de 5 000 lignes, 21,0 s pour « Vérifier » et 19,5 s pour « Importer » ; chantiers de 5 000 lignes, 37,6 s et 47,8 s ; à 3 000 lignes, répertoire 14,0 s et 13,2 s, chantiers 23,2 s et 26,0 s ;
+- première mesure, plus dure que le service, dans une seule transaction jamais validée (les trois sortes à la suite) : répertoire 39,8 s et 35,8 s, chantiers 52,5 s et 79,6 s, articles 45,1 s et 26,2 s.
+Résultat : dans les conditions du service, chaque requête reste sous 60 s ; D-341 garde 5 000 lignes. Marge la plus faible : « Importer » des chantiers (47,8 s pour 60 s). Le serveur peut être plus lent que ce poste : à remesurer au premier gros import réel ; une requête plus longue n'est pas coupée (gthread) et un déploiement attend jusqu'à 120 s la fin des requêtes en cours.
 
 ### R5: Règle des heures des chantiers (constat A1)
 Finding: A1, INFORMATIONAL, 8/10, plan.md:95-97 ; apps/timesheets/sites.py:103 et :143 ; reviewer plan-eng-review
@@ -712,7 +716,7 @@ Hypothèse d'effort : rapports ajustés à un code existant à lire d'abord (env
   - Surfaced by: Step 0, constat C2 (`Dockerfile:19`, `uv.lock:362`) ; R3
   - Files: `pyproject.toml`, `uv.lock`, `scripts/smoke_image.py`
   - Verify: `uv lock --check` ; contrôle de l'image en CI (`scripts/smoke_image.py`)
-- [ ] **T4 (P2, human: ~2 h / CC: ~20min)** — import (mesure) — Mesurer 5 000 lignes de chaque sorte dans le kit, « Vérifier » et « Importer » chacun sous 60 s, sinon abaisser D-341
+- [x] **T4 (P2, human: ~2 h / CC: ~20min)** — import (mesure) — Mesurer 5 000 lignes de chaque sorte dans le kit, « Vérifier » et « Importer » chacun sous 60 s, sinon abaisser D-341
   - Surfaced by: Step 0, constat C4 (`Dockerfile:94`, `spec.md:190`) ; R4
   - Files: `specs/021-tableaux-statistiques/plan.md` (mesure), `docs/project/decisions.md` (si D-341 baisse), `tests/tables/test_import_flow.py` (SC-004 en CI)
   - Verify: mesure dans le kit (port 8806), notée [measured] dans le plan

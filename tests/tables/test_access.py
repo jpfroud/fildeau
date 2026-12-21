@@ -10,6 +10,7 @@ adresses aux listes ci-dessous.
 import pytest
 from django.urls import reverse
 
+from tests.tables import make
 from tests.test_access_inventory import ROUTES
 
 pytestmark = pytest.mark.django_db
@@ -102,3 +103,37 @@ def test_office_sees_the_tabs_of_the_tables_only(office):
 def test_direction_also_sees_the_statistics_and_import_tabs(boss):
     page = boss.get(reverse("tables:worksites")).content.decode()
     assert _tabs(page) == DIRECTION_TABS
+
+
+# Rentabilité et coût horaire (US1, FR-004, SC-005, TM-085) -------------------------------------
+
+WORKSITES = "/tableaux/chantiers/"
+LEAKS = (make.RUNNING_PROFIT, make.FINISHED_PROFIT, make.PROFIT_RATE)
+
+
+def _files(client, **params):
+    for extension in ("xlsx", "csv"):
+        data = client.get(reverse("tables:export", args=["chantiers", extension]), params).content
+        rows = make.sheet_rows(data) if extension == "xlsx" else make.csv_rows(data)
+        yield extension, make.file_text(rows)
+
+
+@pytest.mark.parametrize(
+    "params", [{}, {"tri": "profit", "ordre": "desc"}, {"profit": "1", "etat": "tous"}]
+)
+def test_office_never_reads_the_profitability(office, bureau, sites, params):
+    make.hourly_rate(bureau)
+    page = office.get(WORKSITES, params).content.decode()
+    make.assert_no_office_leak(page, LEAKS, "page")
+    for extension, text in _files(office, **params):
+        make.assert_no_office_leak(text, LEAKS, extension)
+
+
+def test_direction_reads_the_profitability_on_screen_and_in_both_files(boss, bureau, sites):
+    make.hourly_rate(bureau)
+    page = boss.get(WORKSITES).content.decode()
+    assert ">Rentabilité</a></th>" in page
+    assert "CHF 46\xa0534,50" in page
+    for extension, text in _files(boss):
+        assert "Rentabilité" in text, extension
+        assert "46534.5" in text, extension

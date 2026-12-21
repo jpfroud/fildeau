@@ -6,6 +6,7 @@ fichier ; le journal note le tableau, le format, les filtres et le nombre de lig
 contenu ni le texte d'une recherche.
 """
 
+import re
 from decimal import Decimal
 
 import pytest
@@ -116,3 +117,24 @@ def test_office_files_never_hold_the_direction_column(office, boss, trial):
     rows = make.sheet_rows(_export(boss).content)
     assert rows[0][-1] == "Rentabilité"
     assert Decimal(str(rows[1][-1])) == PROFIT
+
+
+# Tableau « Chantiers » (US1, scénario 3, SC-003) ----------------------------------------------
+
+
+def test_the_worksites_file_follows_the_page_sorted_by_remaining(office, sites):
+
+    params = {"tri": "remaining", "ordre": "desc"}
+    page = office.get(reverse("tables:worksites"), params).content.decode()
+    shown = re.findall(r'<td class="tbl-link"><a href="/chantiers/[^"]+">([^<]+)</a></td><td', page)
+    rows = make.sheet_rows(_export(office, **params).content)
+    assert [row[0] for row in rows[1:]] == shown
+    assert shown[:3] == [sites.late.number, sites.running.number, sites.finished.number]
+    remaining = rows[0].index("Reste à facturer")
+    assert [row[remaining] for row in rows[1:4]] == [48763.2, 38763.2, 15000]
+    assert rows[0].index("Heures du chantier") == rows[0].index("Budget d'heures") + 1
+    running = next(row for row in rows if row[0] == sites.running.number)
+    assert running[rows[0].index("Heures du chantier")] == 25.5  # 1 530 min en heures décimales
+    assert running[rows[0].index("Budget d'heures")] == 40
+    assert running[rows[0].index("Travaux à facturer")] == 2
+    assert "Rentabilité" not in rows[0]

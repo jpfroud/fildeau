@@ -8,6 +8,7 @@ stable, croissant ou décroissant, valeurs vides toujours en dernier. Une valeur
 « — » à l'écran et laisse la cellule vide dans le fichier, jamais 0.
 """
 
+import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -56,6 +57,14 @@ class Link:
 
 
 @dataclass(frozen=True)
+class Note:
+    """Valeur absente avec sa raison (« Heures pas disponibles ») : écrite à l'écran, cellule
+    vide dans le fichier, triée avec les valeurs vides."""
+
+    text: str
+
+
+@dataclass(frozen=True)
 class Table:
     """Un tableau : son nom dans l'adresse de l'export, son titre, ses colonnes, son ordre par
     défaut et la phrase d'un tableau vide."""
@@ -95,7 +104,7 @@ def ordering(table: Table, columns: Sequence[Column], params: QueryDict) -> Orde
 
 
 def _empty(value) -> bool:
-    return value is None or value == ""
+    return value is None or value == "" or isinstance(value, Note)
 
 
 def _plain(text: str) -> str:
@@ -104,11 +113,20 @@ def _plain(text: str) -> str:
     return "".join(char for char in decomposed if not unicodedata.combining(char)).casefold()
 
 
+DIGITS = re.compile(r"(\d+)")
+
+
+def _natural(text: str) -> list:
+    """Texte trié comme on le lit : « CH-2026-9 » avant « CH-2026-10 », « 3 / 5 » avant
+    « 10 / 12 » (les nombres comparés en nombres, le reste sans accents ni majuscules)."""
+    return [int(part) if index % 2 else part for index, part in enumerate(DIGITS.split(text))]
+
+
 def _sort_value(value):
     if isinstance(value, Link):
-        return _plain(value.text)
+        return _natural(_plain(value.text))
     if isinstance(value, str):
-        return _plain(value)
+        return _natural(_plain(value))
     return value
 
 
@@ -157,7 +175,10 @@ TEXTS = {
 
 
 def cell(column: Column, value) -> Cell:
-    """Cellule montrée : texte écrit selon la sorte, adresse d'un lien, « — » si absente."""
+    """Cellule montrée : texte écrit selon la sorte, adresse d'un lien, « — » si absente, ou la
+    raison de son absence."""
+    if isinstance(value, Note):
+        return Cell(column.kind, value.text)
     if _empty(value):
         return Cell(column.kind, ABSENT)
     if isinstance(value, Link):

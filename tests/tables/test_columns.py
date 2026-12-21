@@ -199,3 +199,29 @@ def test_the_query_of_the_page_keeps_the_filters_and_the_sort():
     params = _params("etat=annule&q=villa&page=3&tri=quote&ordre=desc")
     assert columns.query_without_page(params) == "etat=annule&q=villa&tri=quote&ordre=desc"
     assert columns.query_without_page(_params("page=2")) == ""
+
+
+def test_a_note_shows_its_reason_sorts_last_and_leaves_the_file_empty():
+    hours = columns.Column("hours", "Heures", "minutes")
+    missing = columns.Note("Heures pas disponibles")
+    assert columns.cell(hours, missing) == columns.Cell("minutes", "Heures pas disponibles")
+    assert columns.file_value(hours, missing) == ""
+    rows = [{"hours": missing}, {"hours": 90}, {"hours": 30}]
+    for order in columns.ORDERS:
+        found = columns.sort_rows(rows, [hours], columns.Ordering("hours", order))
+        assert found[-1]["hours"] is missing
+
+
+def test_texts_with_numbers_sort_as_read():
+    number = columns.Column("number", "Numéro", "link")
+    rows = [
+        {"number": columns.Link("CH-2026-10", "/10/")},
+        {"number": columns.Link("CH-2026-9", "/9/")},
+        {"number": columns.Link("ch-2026-11", "/11/")},
+    ]
+    found = columns.sort_rows(rows, [number], columns.Ordering("number", "asc"))
+    assert [row["number"].text for row in found] == ["CH-2026-9", "CH-2026-10", "ch-2026-11"]
+    progress = columns.Column("progress", "Avancement")
+    rows = [{"progress": "10 / 12"}, {"progress": "3 / 5"}]
+    found = columns.sort_rows(rows, [progress], columns.Ordering("progress", "asc"))
+    assert [row["progress"] for row in found] == ["3 / 5", "10 / 12"]

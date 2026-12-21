@@ -7,6 +7,8 @@ Comme ceux du planning et des chantiers, ces tests tournent sans calendrier de l
 import pytest
 
 from apps.interventions import closures
+from apps.worksites import hours
+from tests.tables import make
 from tests.tables.trial import trial  # noqa: F401  (tableau d.essai, tests/tables/trial.py)
 
 
@@ -35,3 +37,12 @@ def boss(login_client, direction):
 @pytest.fixture
 def field(login_client, technicien):
     return login_client(technicien)
+
+
+@pytest.fixture
+def sites(bureau, technicien, technicien_b):
+    """Les six chantiers fictifs du tableau « Chantiers », avec des heures d'essai."""
+    found = make.table_sites(bureau, technicien, technicien_b)
+    minutes = {getattr(found, name).pk: value for name, value in make.SITE_MINUTES.items()}
+    with hours.use(make.FixedHours(minutes)):
+        yield found

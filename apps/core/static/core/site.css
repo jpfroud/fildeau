@@ -2672,10 +2672,11 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 }
 .day-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 /* Téléphone (D-353) : les sept jours sur une rangée de colonnes égales, ou quatre et trois sous
-   400 px ; « Dim » ne tombe plus seul sur une deuxième ligne. */
+   400 px ; « Dim » ne tombe plus seul sur une deuxième ligne. La pastille prend toute sa colonne,
+   sans marge intérieure (sélecteur plus précis que la règle de base, plus bas) ; 44 px au moins. */
 @media (max-width: 47.99rem) {
   .day-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
-  .day-chip label { width: 100%; min-width: 0; padding: 0; }
+  .day-chips .day-chip label { width: 100%; padding: 0; }
 }
 @media (max-width: 24.99rem) {
   .day-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }

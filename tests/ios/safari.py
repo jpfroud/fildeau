@@ -767,7 +767,7 @@ def summarize(state: Run, out: Path) -> None:
     print("\n".join(lines[:12]))
 
 
-# ---------------------------------------------------------------- essai de safaridriver
+# ---------------------------------------------------------------- commandes
 
 
 def main() -> None:

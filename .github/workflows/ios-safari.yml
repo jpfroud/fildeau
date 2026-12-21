@@ -7,7 +7,9 @@
 # « larger runner » (payant). Lancé par un push sur une branche ios-safari/** ; une branche dont
 # le nom contient « preuve » ne mesure que les pages des captures de JP (21.12.2026), dans une
 # seule tâche ; sinon, une tâche par rôle (toutes ses pages), et sur trois téléphones si le nom
-# contient « appareils » (440, 402 et 375 px de large).
+# contient « appareils » (440, 402 et 375 px de large) ; « parcours » : les parcours avec de vrais
+# gestes seulement. Un geste qui échoue est noté et les parcours continuent ; la tâche n'échoue que
+# si l'outil lui-même s'arrête (simulateur, connexion, safaridriver).
 name: iOS Safari
 
 on:
@@ -147,8 +149,8 @@ jobs:
         timeout-minutes: 90
         run: uv run python tests/ios/safari.py run --out "$RUNNER_TEMP/ios"
       - name: Parcours avec de vrais gestes (menu, clavier, sélecteurs, erreurs ; safaridriver)
-        if: ${{ always() && steps.simulator.outcome == 'success' }}
-        continue-on-error: true
+        # !cancelled() : une course annulée (nouveau push sur la branche) s'arrête aussitôt.
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         timeout-minutes: 35
         run: uv run python tests/ios/parcours.py --out "$RUNNER_TEMP/ios"
       - name: Résumé

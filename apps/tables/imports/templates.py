@@ -17,7 +17,10 @@ from .base import Kind
 
 FORMATS = ("xlsx", "csv")
 EXAMPLE_LINE = "La ligne 2 est un exemple : remplacez-la par vos lignes."
-LIMITS = "Au plus 5\u202f000 lignes et 5 Mo, en .xlsx (Excel) ou en CSV."
+# Le nombre de lignes vient de la lecture : le texte ne peut pas la contredire.
+LIMITS = f"Au plus {reading.MAX_ROWS:_} lignes et 5 Mo, en .xlsx (Excel) ou en CSV.".replace(
+    "_", "\u202f"
+)
 
 
 def instructions(kind: Kind) -> list[str]:
@@ -62,6 +65,3 @@ def content(kind: Kind, fmt: str) -> bytes:
 
 def filename(kind: Kind, fmt: str) -> str:
     return f"modele-{kind.slug}.{fmt}"
-
-
-assert reading.MAX_ROWS == 5_000  # noqa: S101 : LIMITS l'annonce

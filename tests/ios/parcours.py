@@ -164,8 +164,17 @@ class Driver:
                 }
             }
         }
-        status, value = self.raw("POST", "/session", capabilities)
-        if status != 200:
+        # Safari reste ouvert (et parfois bloqué) après l'étape des pages : safaridriver
+        # répondait alors « The host application never became ready ». Safari fermé avant
+        # chaque essai, trois essais.
+        for attempt in range(3):
+            safari.xcrun("simctl", "terminate", udid, "com.apple.mobilesafari", check=False)
+            time.sleep(3 + 5 * attempt)
+            status, value = self.raw("POST", "/session", capabilities)
+            if status == 200:
+                break
+            print(f"safaridriver, essai {attempt + 1} : {status} {str(value)[:200]}")
+        else:
             self.server.terminate()
             raise SystemExit(f"safaridriver refuse la session : {status} {str(value)[:300]}")
         self.session = value["sessionId"]

@@ -27,6 +27,9 @@
   const shown = (el) => {
     const s = css(el);
     if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
+    // Contenu d'un <details> fermé (content-visibility: hidden) : non peint, mais avec des
+    // boîtes ; sans ce test, les filtres repliés du Suivi passaient pour des superpositions.
+    if (el.checkVisibility && !el.checkVisibility()) return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };

@@ -60,14 +60,14 @@
 
 ## Phase 2: Foundational (bloque toutes les stories)
 
-- [ ] T006 [P] Essais d'abord dans `tests/core/test_sealing.py` (tâche T4 de la revue, RV6), écrits avec le code d'aujourd'hui :
+- [X] T006 [P] Essais d'abord dans `tests/core/test_sealing.py` (tâche T4 de la revue, RV6), écrits avec le code d'aujourd'hui :
   - un secret de double authentification chiffré par le code actuel (texte chiffré épinglé dans l'essai, clé fictive fixe) doit se relire après le changement ;
   - `seal` puis `unseal` rend le texte ;
   - une clé de repli rend `stale` vrai ;
   - un texte abîmé lève `Unreadable` ;
   - deux étiquettes différentes ne se lisent pas l'une l'autre.
-- [ ] T007 `apps/core/sealing.py` : `seal(label, text)`, `unseal(label, token)` qui rend `(text, stale)`, `Unreadable`, dérivation HKDF de `SECRET_KEY` et `SECRET_KEY_FALLBACKS` ; `apps/accounts/two_factor.py` s'appuie dessus avec `_TOTP_INFO` inchangée (RV6) ; T006 et les essais existants de la double authentification passent sans changement.
-- [ ] T008 [P] `content_security_policy(form_targets=…)` dans `apps/core/middleware.py` (tâche T1 de la revue, RV1), essais d'abord dans le fichier d'essais existant de la politique de contenu (`tests/core/`) : sans argument, l'en-tête reste identique octet pour octet ; avec une origine, seule `form-action` s'élargit.
+- [X] T007 `apps/core/sealing.py` : `seal(label, text)`, `unseal(label, token)` qui rend `(text, stale)`, `Unreadable`, dérivation HKDF de `SECRET_KEY` et `SECRET_KEY_FALLBACKS` ; `apps/accounts/two_factor.py` s'appuie dessus avec `_TOTP_INFO` inchangée (RV6) ; T006 et les essais existants de la double authentification passent sans changement.
+- [X] T008 [P] `content_security_policy(form_targets=…)` dans `apps/core/middleware.py` (tâche T1 de la revue, RV1), essais d'abord dans le fichier d'essais existant de la politique de contenu (`tests/core/`) : sans argument, l'en-tête reste identique octet pour octet ; avec une origine, seule `form-action` s'élargit.
 - [ ] T009 Modèles `apps/bexio/models.py` et migration `apps/bexio/migrations/0001_initial.py`, d'après data-model.md :
   - `Connection.singleton`, `Connection.state`, `Connection.company_id`, `Connection.company_name`, `Connection.bexio_user_id`, `Connection.connected_by`, `Connection.connected_at`, `Connection.access_token`, `Connection.refresh_token`, `Connection.access_expires_at`, `Connection.scopes`, `Connection.paused_until`, `Connection.last_success_at`, `Connection.last_sync_at`, `Connection.last_problem_at`, `Connection.last_problem`, `Connection.labour_article_id`, `Connection.labour_article_code`, `Connection.labour_article_name` ;
   - `ContactLink.requester`, `ContactLink.company_id`, `ContactLink.contact_id`, `ContactLink.contact_nr`, `ContactLink.contact_name`, `ContactLink.linked_by`, `ContactLink.linked_at` ;

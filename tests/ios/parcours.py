@@ -125,6 +125,8 @@ return null;
 EMPTY_FORM = """
 const [submit] = arguments;
 const form = submit.form;
+// Sans la vérification du navigateur (bulle native) : le serveur répond avec ses messages.
+form.noValidate = true;
 const typed = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea';
 for (const el of form.querySelectorAll(typed)) {
   if (!el.readOnly && !el.disabled) el.value = '';
@@ -134,6 +136,13 @@ for (const el of form.querySelectorAll('select')) {
 }
 window.__iosMark = performance.now();
 return true;
+"""
+# Champ touché : actif ou non, et hauteur cachée par le clavier (fenêtre visible réduite).
+KEYBOARD = """
+const [el] = arguments;
+const vv = window.visualViewport;
+return {focus: document.activeElement === el,
+        keyboard: vv ? Math.max(0, Math.round(window.innerHeight - vv.height)) : 0};
 """
 # Page chargée : nouveau document, ou même document (HTMX) sans requête en cours depuis 3 s.
 LOADED = """
@@ -231,6 +240,31 @@ class Driver:
         status, _ = self.call("POST", f"/element/{element[ELEMENT]}/click", {})
         return status == 200
 
+    def press(self, element: dict) -> None:
+        """Clic donné par la page (element.click()) : menu, filtres, envoi d'un formulaire. Le
+        clic de safaridriver devient un appui long dans le simulateur (loupe et texte
+        sélectionné sur les captures du 22.12.2026) : rien ne s'ouvre ni ne part."""
+        self.script("arguments[0].click();", element)
+
+    def tap(self, element: dict) -> str:
+        """Toucher bref (doigt posé et levé aussitôt, actions W3C) sur un champ : seul un vrai
+        toucher ouvre le clavier ou un sélecteur d'iOS. Sinon, le clic de safaridriver."""
+        finger = {
+            "type": "pointer",
+            "id": "doigt",
+            "parameters": {"pointerType": "touch"},
+            "actions": [
+                {"type": "pointerMove", "duration": 0, "origin": element, "x": 0, "y": 0},
+                {"type": "pointerDown", "button": 0},
+                {"type": "pointerUp", "button": 0},
+            ],
+        }
+        status, _ = self.call("POST", "/actions", {"actions": [finger]})
+        self.call("DELETE", "/actions")
+        if status == 200:
+            return "toucher bref"
+        return "clic de safaridriver" if self.click(element) else "aucun toucher"
+
     def type(self, element: dict, text: str) -> None:
         self.call("POST", f"/element/{element[ELEMENT]}/value", {"text": text})
 
@@ -295,20 +329,25 @@ class Journey:
             self.capture(role, scene, gesture)
         elif gesture == "menu":
             button = driver.script("return document.querySelector('button.menu-button');")
-            if not button or not driver.click(button):
+            if not button:
                 self.capture(role, scene, gesture, "pas de bouton ☰")
                 return
+            driver.press(button)
             time.sleep(1.0)
-            self.capture(role, scene, gesture)
+            opened = driver.script("return !!document.querySelector('#site-nav:popover-open');")
+            self.capture(role, scene, gesture, "menu ouvert" if opened else "menu fermé")
             driver.script("document.getElementById('site-nav')?.hidePopover?.();")
         elif gesture == "filtres":
             summary = driver.script(
                 "return document.querySelector('details.filters-fold > summary');"
             )
+            note = "filtres déjà ouverts"
             if summary:
-                driver.click(summary)
+                driver.press(summary)
                 time.sleep(0.8)
-            self.capture(role, scene, gesture, "" if summary else "filtres déjà ouverts")
+                shown = driver.script("return arguments[0].parentElement.open;", summary)
+                note = "filtres ouverts" if shown else "filtres fermés"
+            self.capture(role, scene, gesture, note)
         elif gesture in ("clavier", "date", "heure", "liste"):
             selector = {
                 "clavier": TEXT,
@@ -321,9 +360,14 @@ class Journey:
                 self.capture(role, scene, gesture, "aucun champ de cette sorte")
                 return
             time.sleep(0.5)
-            driver.click(element)
+            how = driver.tap(element)
             time.sleep(1.6)  # clavier ou sélecteur d'iOS ouvert
-            self.capture(role, scene, gesture)
+            state = driver.script(KEYBOARD, element) or {}
+            focus = "champ actif" if state.get("focus") else "champ inactif"
+            self.capture(
+                role, scene, gesture, f"{how} : {focus}, clavier {state.get('keyboard', 0)} px"
+            )
+            driver.script("document.activeElement?.blur?.();")  # clavier ou sélecteur refermé
         elif gesture == "erreurs":
             found = driver.script(MAIN_FORM)
             if not found:
@@ -336,7 +380,7 @@ class Journey:
             driver.script(EMPTY_FORM, submit)
             driver.script("arguments[0].scrollIntoView({block: 'center'});", submit)
             time.sleep(0.4)
-            driver.click(submit)
+            driver.press(submit)
             driver.wait()
             errors = driver.script(
                 "return document.querySelectorAll('.errorlist, .errors, [role=alert]').length;"
@@ -349,7 +393,7 @@ class Journey:
         driver.go("/connexion/")
         username = self.field("input[name=username]")
         if username:
-            driver.click(username)
+            driver.tap(username)
             time.sleep(1.6)
             driver.type(username, role)
             time.sleep(0.5)

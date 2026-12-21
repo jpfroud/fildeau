@@ -443,6 +443,27 @@ Rien de nouveau ne tourne sur le serveur : aucune tâche, aucun minuteur, aucune
 
 **Retour arrière vers une version d'avant le lot F7** : `fildeau rollback` seul. L'ancienne version ignore les tables et les champs du lot (travaux supplémentaires, acomptes, coût horaire, budget d'heures, lien des photos aux travaux), qui restent dans la base et reviennent avec la version suivante ; les photos des travaux supplémentaires restent sur le chantier, lisibles dans l'onglet « Photos ».
 
+## Tableaux, statistiques et import (lot F15, D-340 à D-349)
+
+Rien de nouveau ne tourne sur le serveur : aucune tâche, aucun minuteur, aucune migration, aucune notification. La bibliothèque defusedxml entre dans l'image avec la version du lot. Les tableaux et les statistiques lisent les données existantes ; seul l'import écrit (clients et lieux, chantiers, articles du dépôt avec leur stock de départ comme mouvement).
+
+**Importer un fichier, par la Direction** (gestes dans l'application, aucune commande ; aucun agent ne voit ces fichiers) : « Tableaux › Import », télécharger le modèle de la sorte, remplacer sa ligne d'exemple par les vraies lignes, puis « Vérifier ». L'aperçu donne les lignes à créer, les lignes déjà présentes et chaque erreur (ligne, colonne, raison). « Importer » n'apparaît que sans erreur ; tout est créé, ou rien. Ordre : le répertoire d'abord, puis les chantiers et les articles. Limites annoncées sur la page : .xlsx ou CSV, 5 Mo et 5 000 lignes au plus.
+
+| Panne | Que faire |
+|---|---|
+| L'aperçu montre des erreurs | Corriger le fichier aux lignes indiquées et le vérifier de nouveau ; rien n'a été importé. |
+| « Colonne inconnue » ou colonne manquante | Repartir du modèle de la sorte : les titres des colonnes restent ceux du modèle (majuscules et accents n'importent pas). |
+| « Client inconnu : importez d'abord le répertoire. » | Importer le répertoire, puis de nouveau le fichier des chantiers. |
+| La ligne d'exemple est refusée | Normal : elle doit être remplacée par une vraie ligne (aucune donnée fictive dans les données réelles). |
+| Fichier trop grand ou plus de 5 000 lignes | Le couper en plusieurs fichiers, importés l'un après l'autre. |
+| L'aperçu revient au lieu du résumé | Quelque chose a changé depuis la vérification (une ligne créée entre-temps, un autre fichier envoyé) : relire l'aperçu, puis « Importer ». |
+| Déploiement ou page fermée pendant un import | Rien n'est importé à moitié : renvoyer le même fichier ; ce qui avait déjà été importé compte « déjà présent ». |
+| Un chantier créé à la main tarde à s'enregistrer | Pendant un import de chantiers, il attend la fin de l'import (numéros sans trou) ; l'aperçu le dit. |
+
+**Exports** : chaque tableau s'exporte en .xlsx ou CSV, jusqu'à 10 000 lignes (au-delà, un message demande de filtrer) ; chaque export est noté au journal, sans le contenu des lignes.
+
+**Retour arrière vers une version d'avant le lot F15** : `fildeau rollback` seul. Le lot n'a pas de migration : l'ancienne version n'a simplement pas la rubrique « Tableaux » ; ce qui a été importé reste, comme une saisie ordinaire.
+
 ## Restauration complète sur un nouveau serveur (serveur perdu, SC-006)
 
 Objectif : service rendu en moins de 2 heures. La partie données (récupérer la sauvegarde, recharger la base et les fichiers, démarrer l'application, vérifier) est répétée chaque dimanche par `restore-test`, depuis la copie hors du serveur. **Le chemin complet ci-dessous n'a pas encore été répété** : le faire une fois sur un serveur temporaire (quelques heures de VPS, accord de JP pour le coût).

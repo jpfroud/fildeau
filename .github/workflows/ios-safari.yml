@@ -146,7 +146,7 @@ jobs:
         if: ${{ !contains(github.ref_name, 'parcours') }}
         timeout-minutes: 90
         run: uv run python tests/ios/safari.py run --out "$RUNNER_TEMP/ios"
-      - name: Parcours avec de vrais gestes (safaridriver : menu, clavier, sélecteurs, erreurs)
+      - name: Parcours avec de vrais gestes (menu, clavier, sélecteurs, erreurs ; safaridriver)
         if: ${{ always() && steps.simulator.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 35

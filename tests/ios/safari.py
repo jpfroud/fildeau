@@ -138,6 +138,14 @@ def device(name: str) -> None:
         ("AppleLocale", "-string", "fr_CH"),
     ):
         xcrun("simctl", "spawn", udid, "defaults", "write", "-g", key, kind, value)
+    # Bulles d'aide d'iOS (TipKit) cachées, comme avec l'argument de test
+    # « -com.apple.TipKit.HideAllTips 1 » : celle de Safari (« Afficher les signets… ») couvrait
+    # le bas de captures.
+    for domain in ("-g", "com.apple.mobilesafari"):
+        xcrun(
+            "simctl", "spawn", udid, "defaults", "write", domain,
+            "com.apple.TipKit.HideAllTips", "-bool", "YES", check=False,
+        )  # fmt: skip
     xcrun("simctl", "shutdown", udid)
     xcrun("simctl", "boot", udid)
     xcrun("simctl", "bootstatus", udid, "-b")
@@ -671,7 +679,10 @@ def run(out: Path) -> None:
     state = Run(tasks, udid, out, password)
     servers = serve(state)
     # Premier lancement de Safari : un écran pour le journal, puis le parcours.
-    xcrun("simctl", "launch", udid, "com.apple.mobilesafari", check=False)
+    xcrun(
+        "simctl", "launch", udid, "com.apple.mobilesafari",
+        "-com.apple.TipKit.HideAllTips", "1", check=False,
+    )  # fmt: skip
     time.sleep(6)
     screenshot(udid, out / "captures" / "000-safari-au-lancement.jpg")
     xcrun("simctl", "openurl", udid, f"{ORIGIN}/__ios/resume")

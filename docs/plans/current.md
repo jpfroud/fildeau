@@ -769,7 +769,7 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
 - **Prochaine étape** : au début du lot suivant, relever la fusion de la PR 65 et sa mise en ligne (D-078 : run de `main`, « RESULT deploy ok », sonde, version), puis `LAST_DEPLOYED` si la version a changé ; si l'analyse complète de CodeQL (run 50906130880) ou la CI de `main` trouve une alerte, la corriger dans une PR courte. Points ouverts : la grille SC-001 (hors Git) et les décisions D-340 à D-349, à valider au premier usage.
 - **Points ouverts** : décisions D-340 à D-349 à valider au premier usage ; SC-001 : le Drive privé ne décrit pas les colonnes des deux fichiers Excel actuels (discovery B-55, B-78, B-79 : chantiers ; interventions sans bon reçu) ; grille préparée hors Git en T045 (`.local/recette-look/sc-001-f15/correspondance-colonnes.md` du dépôt principal), à remplir et valider avec le client au premier usage ; mesure T039 faite sur le poste de développement : « Importer » des chantiers à 47,8 s pour 5 000 lignes (budget 60 s), à remesurer au premier gros import réel.
 
-## Correctif iPhone : champs de date, d'heure, menus et nom de famille (21.12.2026, D-370 à D-374)
+## Correctif iPhone : champs de date, d'heure, menus et nom de famille (21.12.2026, D-370 à D-374) — PR 66
 
 Demandé par la session principale d'après les captures de JP (dev partagé sur iPhone, écran de 440 × 956, moteur de Safari ; captures hors dépôt). Branche `correctif-iphone-champs`, depuis `main` `e36153e`, une seule PR.
 
@@ -778,7 +778,7 @@ Demandé par la session principale d'après les captures de JP (dev partagé sur
 - **Nom de famille** (D-372, D-373) : libellé « Nom de famille », refus d'un nom égal à l'identifiant (majuscules comprises), remplissage automatique réglé (identifiant `username`, prénom et nom `off`), pour les comptes et les sous-traitants (spécification 018, FR-003).
 - **Essais** (D-374) : inventaire des pages par rôle dans les styles calculés (`tests/e2e/test_field_controls.py`, échoue sur `main`) ; formulaires (`tests/accounts/test_account_names.py`) ; trois essais E2E remplissent désormais « Nom de famille ». Le rendu réel est vérifié sur la branche dans le Safari d'iPhone simulé de la passe mobile.
 - **Pour JP** : corriger le compte dont le nom de famille est l'identifiant (Comptes, fiche du compte, « Nom de famille ») ; jusque-là, sa fiche ne s'enregistre plus sans cette correction.
-- **Mise en ligne** : D-078, sans migration ni étape sur le serveur.
+- **Mise en ligne** : PR 66, D-078 (fusion automatique armée après le contrôle sur le Safari d'iPhone simulé), sans migration ni étape sur le serveur. `main` fusionnée après la PR 65 (lot F15) : conflits de documentation, les deux côtés gardés ; l'inventaire ignore aussi les téléchargements sans extension (exports des tableaux).
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

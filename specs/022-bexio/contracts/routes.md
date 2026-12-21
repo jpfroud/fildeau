@@ -7,7 +7,7 @@ Toutes les adresses du lot vivent dans `apps/bexio` (espace de noms `bexio`). Ch
 | Méthode | Adresse | Nom | Effet |
 |---|---|---|---|
 | GET | `/reglages/bexio/` | `bexio:settings` | état : non relié (droits demandés en français, « Relier bexio ») ; relié (compte, par qui, depuis quand, dernière relecture réussie, dernier problème, article de main-d'œuvre, « Déconnecter ») ; à renouveler ; seule page dont la politique de contenu admet en plus, dans `form-action`, l'origine d'autorisation de bexio (revue RV1) |
-| POST | `/reglages/bexio/relier/` | `bexio:connect` | prépare `state` et PKCE dans la session, 302 vers la page d'autorisation de bexio |
+| POST | `/reglages/bexio/relier/` | `bexio:connect` | sans compte relié ou « à renouveler » seulement (relié : message « Déconnectez d'abord », analyse de la checklist CHK010) ; prépare `state` et PKCE dans la session, 302 vers la page d'autorisation de bexio |
 | GET | `/reglages/bexio/retour/` | `bexio:callback` | contrôle le compte, `state`, le délai ; échange le code ; lit l'utilisateur et l'entreprise ; enregistre ; 302 vers l'onglet avec un message |
 | POST | `/reglages/bexio/deconnecter/` | `bexio:disconnect` | révocation essayée (5 s), ligne effacée, journal ; 302 vers l'onglet |
 | GET | `/reglages/bexio/articles/?q=` | `bexio:articles` | fragment : 20 articles au plus dont le code ou le nom contient `q` |

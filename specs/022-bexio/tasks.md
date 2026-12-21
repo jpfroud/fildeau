@@ -88,7 +88,7 @@
 - [ ] T012 Jetons dans `apps/bexio/connection.py`, seul à écrire `Connection` (tâches T6 et T10 de la revue, RV0 et RV4 ; research.md R4 à R6), essais d'abord dans `tests/bexio/test_tokens.py` :
   - `current(request)` : une seule lecture de la connexion par requête, mémorisée sur la requête ;
   - `Connection.access_token` et `Connection.refresh_token` scellés par `core.sealing` (étiquette propre), relus avec les clés de repli ; illisibles → état « à renouveler » (`Connection.state`) ;
-  - renouvellement 60 s avant `Connection.access_expires_at`, sous verrou de ligne dans sa propre transaction ; la ligne est relue après le verrou ;
+  - renouvellement 60 s avant `Connection.access_expires_at`, sous verrou de ligne dans sa propre transaction ; la ligne est relue après le verrou ; si elle est alors absente ou « à renouveler », le geste s'arrête avec le message de reconnexion (checklist CHK016) ;
   - une réponse sans nouveau jeton de rafraîchissement garde l'ancien (RV4) ;
   - `invalid_grant` → « à renouveler », journal `bexio.renew` (système) ;
   - pause après un 429 (`Connection.paused_until`) ; `Connection.last_success_at`, `Connection.last_problem_at` et `Connection.last_problem` tenus à jour ;
@@ -268,7 +268,7 @@
   - essais.
 - [ ] T038 [US4] Serveur (tâches T7 et T8 de la revue, RV5 et A3) :
   - `deploy/bin/fildeau.py` : sous-commande `bexio-sync` dans `PRODUCTION_ONLY`, qui lance la commande dans un conteneur jetable de la version en service et lit la seule ligne `RESULT` (sans elle, code d'erreur) ;
-  - `deploy/systemd/fildeau-bexio.service` (`TimeoutStartSec=20min`) et `deploy/systemd/fildeau-bexio.timer` (05:30), installés par `deploy/server/bootstrap.sh` ;
+  - `deploy/systemd/fildeau-bexio.service` (`TimeoutStartSec=20min`) et `deploy/systemd/fildeau-bexio.timer` (05:30) avec `Persistent=true` comme `fildeau-backup.timer` (rattrapage après un arrêt du serveur, checklist CHK046), installés par `deploy/server/bootstrap.sh` ;
   - essais `tests/ops/` : classement des commandes, ligne `RESULT`, minuteur.
 
 **Checkpoint** : critère du backlog « facture émise → Facturée » couvert, de nuit et à la demande.

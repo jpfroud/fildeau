@@ -30,20 +30,21 @@ from apps.core.fingerprint import compare, manifest
 # stock 0001 (lot F9) ; les autres n'ont pas changé depuis la PR 53. Le lot F15 n'en ajoute
 # aucune.
 LAST_DEPLOYED = [
-    ("accounts", "0002_two_factor"),
+    ("accounts", "0003_subcontractors"),
     ("core", "0004_auditentry_object_index"),
     ("directory", "0001_initial"),
     ("interventions", "0010_counted_and_outside"),
     ("intake", "0001_initial"),
     ("staff", "0002_workschedule"),
     ("notifications", "0008_vehicles"),
-    ("worksites", "0002_finance"),
+    ("worksites", "0003_step_announced_end"),
     ("chat", "0001_initial"),
     ("maintenance", "0001_initial"),
     ("documents", "0001_initial"),
     ("timesheets", "0001_initial"),
     ("stock", "0001_initial"),
     ("fleet", "0001_initial"),
+    ("subcontractors", "0001_initial"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"

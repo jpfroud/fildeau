@@ -247,7 +247,7 @@ bexio peut être en panne, lent, en maintenance, refuser l'accès (jeton expiré
 - **Connexion bexio** : une au plus ; compte bexio relié (identifiant et nom de l'entreprise), relié par, relié le, accès chiffré, dernière relecture réussie, dernier problème (date, explication), état (non relié, relié, à renouveler), article de main-d'œuvre (identifiant, code, nom).
 - **Lien de contact** : un demandeur du répertoire ↔ un contact bexio (identifiant, numéro, nom au moment du lien), relié par et le.
 - **Brouillon bexio** : pour une intervention ou un chantier ; identifiant et numéro bexio, référence Fildeau unique, préparé par et le, empreinte de ce qui a été envoyé (pour signaler les modifications), dernier état lu dans bexio et sa date, problème signalé.
-- **Devis lié** : un chantier ↔ un devis bexio (identifiant, numéro).
+- **Devis lié** : un chantier dont la référence du devis (lot F5) est le numéro d'un devis bexio ; aucun enregistrement de plus (research.md R10).
 - **Rapprochement d'acompte** : un acompte du lot F7 ↔ l'état lu dans bexio de la facture de même référence (état, date de paiement, montant lu, date de lecture).
 - **Journal** : entrées existantes du journal de Fildeau, sans montant ni secret.
 

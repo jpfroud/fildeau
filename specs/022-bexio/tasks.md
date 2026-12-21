@@ -7,7 +7,7 @@
 
 - Chaque tranche écrit ses tests avec le code, vus en échec d'abord, en particulier pour :
   - les droits négatifs : technicien et sous-traitant en 403 sur chaque adresse du lot, activé ou non, et aucun élément bexio sur leurs pages ; Bureau en 403 sur l'onglet de Paramètres ;
-  - la désactivation : sans secrets, chaque adresse en 404 après le contrôle du rôle ; les pages existantes restent identiques (même HTML utile) ; le nombre de requêtes est épinglé (0 de plus sans activation, 1 activé sans connexion, 3 au plus une fois relié : revue N1) ;
+  - la désactivation : sans secrets, chaque adresse en 404 après le contrôle du rôle ; les pages existantes restent identiques (même HTML utile) ; le nombre de requêtes est épinglé (0 de plus sans activation ; 3 au plus une fois activé, relié ou non : revue N1, corrigée par l'analyse I1) ;
   - l'idempotence des brouillons : deux clics, deux personnes, réponse perdue, ligne abandonnée ;
   - les pannes : lent, injoignable, 503 et maintenance, 429 (pause commune), 401 et jeton retiré, contact introuvable ou en double ;
   - les passages système à « Facturée » (interventions et chantiers, RV2) et la référence saisie à la main, jamais écrasée.
@@ -108,11 +108,11 @@
     - `worksites.boxes` : `register_invoice_notes`, `register_deposit_notes`, `register_creation_block` ;
     - `directory.history` : `register_requester` ;
   - sans inscription, les pages restent identiques ;
-  - `apps/bexio/notes.py` : garde commune qui rend « rien » sans activation (aucune requête) et lit la connexion une fois par requête ;
+  - `apps/bexio/notes.py` : garde commune qui rend « rien » sans activation (aucune requête) et lit la connexion une fois par requête ; sans connexion ou « à renouveler », seuls les liens et numéros déjà là restent visibles, sans action (US1, scénario 4) ;
   - essais :
-    - chaque adresse du lot en 404 sans secrets ;
+    - chaque adresse du lot en 404 sans secrets, même avec une connexion gardée en base (secrets retirés : cas limite de la spec) ;
     - « À facturer », fiche d'un demandeur, « Nouveau chantier », fiche d'un chantier et Paramètres identiques (même HTML utile) ;
-    - nombre de requêtes épinglé : 0 de plus sans activation, 1 activé sans connexion.
+    - nombre de requêtes épinglé : 0 de plus sans activation.
 - [ ] T016 Onglet soumis à un réglage dans `apps/core/sections.py` (`Tab(..., setting="BEXIO_ENABLED")`) : l'onglet « bexio » de Paramètres est absent sans activation ; `tests/core/test_shell.py` : menus et onglets inchangés sans activation (RV7).
 - [ ] T017 [P] Libellés du journal dans `ACTIONS` de `apps/interventions/views_billing.py` : `bexio.connect`, `bexio.disconnect`, `bexio.renew`, `bexio.article`, `bexio.contact_link`, `bexio.contact_unlink`, `bexio.contact_create`, `bexio.draft`, `bexio.invoiced` (data-model.md, « Journal ») ; un essai échoue si une action `bexio.*` écrite dans le code n'a pas de libellé.
 
@@ -178,7 +178,7 @@
   - création (journal `bexio.contact_create`) ;
   - retrait (journal `bexio.contact_unlink`).
 - [ ] T026 [US3] Vues, formulaires et gabarits `bexio:contact_search`, `bexio:contact_link`, `bexio:contact_unlink` et `bexio:contact_create` (`apps/bexio/views.py`, `apps/bexio/forms.py`, `apps/bexio/templates/bexio/contact_*.html`), avec l'aide et les erreurs sous les champs.
-- [ ] T027 [US3] Encadré « Contact bexio » de la fiche d'un demandeur : `directory.history.register_requester` inscrit depuis `apps/bexio/notes.py` et `BexioConfig.ready` (`apps/bexio/apps.py`) ; rien sans activation ni sans connexion.
+- [ ] T027 [US3] Encadré « Contact bexio » de la fiche d'un demandeur : `directory.history.register_requester` inscrit depuis `apps/bexio/notes.py` et `BexioConfig.ready` (`apps/bexio/apps.py`) ; rien sans activation ; sans connexion ou « à renouveler », le lien déjà là reste visible, sans « Changer » ni « Défaire le lien » (US1, scénario 4).
 
 **Checkpoint** : US1 et US3 utilisables ; un demandeur peut être relié.
 
@@ -195,7 +195,9 @@
 - [ ] T028 [P] [US2] Essais d'une intervention dans `tests/bexio/test_drafts.py` :
   - lignes reçues par le faux : contact relié au destinataire de la facture, rappel, heures facturables au centième sur l'article de main-d'œuvre, matériel en lignes de texte, aucun prix venant de Fildeau ;
   - limites : textes coupés à 1 000 caractères (H-11) ; au-delà de 150 lignes, le reste du matériel en une seule ligne (R8) ;
-  - refus clairs : pas de contact relié, pas d'article, intervention pas « Terminée » ;
+  - refus clairs : pas de contact relié, pas d'article alors qu'il y a des heures (FR-008), article supprimé ou désactivé dans bexio (message qui renvoie la Direction à l'onglet), intervention pas « Terminée » ;
+  - ni heure ni matériel : brouillon avec la seule ligne de rappel, et un message qui le dit (US2, scénario 4) ;
+  - caractères spéciaux envoyés tels quels, comme texte ;
   - un seul brouillon pour deux clics, deux personnes en même temps, ou une réponse perdue (`Draft.api_reference` cherché avant la création) ;
   - « Modifiée depuis la préparation » et ce qui a changé ;
   - saisie de la référence à la main encore possible (FR-027) ; technicien 403.
@@ -210,11 +212,13 @@
   - comparaison du résumé avec l'état du moment.
 - [ ] T030 [US2] Vue `bexio:intervention_draft` et gabarit `apps/bexio/templates/bexio/draft.html` :
   - GET : ce qui partira, brouillon existant et ses signaux, lien « Rapport PDF » vers `exports:report_pdf` ;
+  - sans contact relié : rien n'est créé ; la page propose de relier ou de créer le contact du destinataire (`bexio:contact_search`, puis retour à la préparation ; US2 scénario 3, FR-010) ;
   - POST : prépare le brouillon, puis 302 vers « À facturer » avec le numéro ; journal `bexio.draft`.
 - [ ] T031 [US2] Notes d'« À facturer » dans `apps/bexio/notes.py`, via `interventions.extensions.register_invoice_notes` et `register_invoice_header` :
-  - par ligne : « Préparer dans bexio », ou « Brouillon n° … du … par … » et ses signaux ; un seul appel par page ;
+  - par ligne : « Préparer dans bexio », ou « Brouillon n° … du … par … », ses signaux et le lien « Rapport PDF » (FR-024) ; un seul appel par page ;
+  - en-tête (`register_invoice_header`) : liste « À vérifier dans bexio » des problèmes d'objets qui ont quitté la liste (`status_differs`, `reference_duplicate` ; data-model.md, « Problèmes ») ;
   - gabarit d'« À facturer » qui rend les notes ;
-  - au plus 3 requêtes de plus une fois relié, épinglées par un essai (tâche T9 de la revue, N1).
+  - au plus 3 requêtes de plus une fois activé, relié ou non, épinglées par un essai (tâche T9 de la revue, N1 ; analyse I1).
 
 **Checkpoint** : critère du backlog « brouillon créé avec les bonnes lignes et le bon contact » couvert.
 
@@ -232,7 +236,7 @@
 
 ### Tests for User Story 4
 
-- [ ] T032 [P] [US4] Essais d'abord de `invoice_by_system` pour une intervention (`tests/interventions/`) : seulement depuis « Terminée », journal « Système », référence gardée ; la saisie à la main reste inchangée (RV7).
+- [ ] T032 [P] [US4] Essais d'abord de `invoice_by_system` pour une intervention (`tests/interventions/`) : seulement depuis « Terminée », journal « Système », référence gardée, références en double rendues comme par `apply` (`Outcome.duplicates`, FR-031) ; la saisie à la main reste inchangée (RV7).
 - [ ] T033 [P] [US4] Essais d'abord de `worksites.services.invoice_by_system(worksite, reference, *, prepared_by)` dans `tests/worksites/` (tâche T2 de la revue, RV2) :
   - chantier terminé facturé avec `invoiced_by` = `prepared_by` ;
   - chantier annulé ou non terminé refusé ;
@@ -242,6 +246,8 @@
   - 8, 9, 16 et 31 → « Facturée » avec le numéro (journal « Facturée d'après bexio ») ; 7 ne change rien ;
   - 19 et 404 signalés (`Draft.problem`), nouvel essai possible (`Draft.attempt` + 1) ;
   - référence à la main jamais écrasée (`reference_differs`) ; remise en brouillon signalée (`reverted`) ;
+  - numéro déjà référence d'une autre fiche : facturée quand même et signalée (`reference_duplicate`, FR-031) ;
+  - intervention annulée ou « Non facturable », chantier annulé, avec un brouillon ouvert : rien ne change, signalé (`status_differs`) ;
   - lignes « en préparation » abandonnées, cherchées par leur référence (tâche T5 de la revue, RV3) : une facture → reprise, plusieurs → `duplicate`, aucune → inchangée ;
   - panne pendant la passe : rien ne change (FR-054) ;
   - passe bornée (tâche T7 de la revue, RV5) : 300 lectures et 10 minutes la nuit, arrêt propre avec un faux lent ; 15 s et 30 lectures au bouton.
@@ -253,11 +259,11 @@
   - `invoice_by_system(worksite, reference, *, prepared_by)` dans `apps/worksites/services.py`.
 - [ ] T036 [US4] Passe de relecture dans `apps/bexio/sync.py` (research.md R9 ; D-382, D-388) :
   - passe bornée commune à la nuit et au bouton, du plus anciennement lu au plus récent ;
-  - champs tenus à jour : `Draft.read_at`, `Draft.bexio_status`, `Draft.invoiced_at`, `Draft.problem`, `Draft.state`, `Connection.last_sync_at` ;
+  - champs tenus à jour : `Draft.read_at`, `Draft.bexio_status`, `Draft.invoiced_at`, `Draft.problem` (valeurs et sens : data-model.md, « Problèmes »), `Draft.state`, `Connection.last_sync_at` ;
   - une transaction courte par ligne ; reprise des lignes abandonnées (RV3) ;
   - 429 → pause commune et arrêt ; 401 → un renouvellement puis un seul nouvel essai.
 - [ ] T037 [US4] Commande `apps/bexio/management/commands/bexio_sync.py` et bouton ([contracts/routes.md](contracts/routes.md), « Commande et serveur ») :
-  - dernière ligne `RESULT bexio off`, `renew`, `paused` ou `read=<n> invoiced=<n> problems=<n>` ; code 0 dans tous ces cas ;
+  - dernière ligne `RESULT bexio off` (sans activation, ou aucun compte relié), `renew`, `paused` ou `read=<n> invoiced=<n> problems=<n>` ; code 0 dans tous ces cas ;
   - vue `bexio:refresh` (« Relire bexio maintenant ») et en-tête d'« À facturer » avec la dernière relecture ;
   - essais.
 - [ ] T038 [US4] Serveur (tâches T7 et T8 de la revue, RV5 et A3) :
@@ -287,7 +293,7 @@
 ### Implementation for User Story 8
 
 - [ ] T040 [US8] Signes visibles des pannes, d'après le tableau « Failure modes » de la revue (`plan.md`) :
-  - « Connexion à renouveler » dans l'onglet et sur « À facturer » (Direction) ;
+  - « Connexion à renouveler » dans l'onglet (Direction) ; « bexio est à reconnecter par la Direction » pour le Bureau, sur « À facturer » et dans les messages des gestes (US8, scénario 3 ; FR-052) ;
   - attente affichée après un 429 ;
   - « Dernière relecture il y a plus d'un jour » quand la relecture échoue depuis plus de 24 heures ;
   - dernier problème dans l'onglet ; messages tirés de la table du code (`apps/bexio/client.py`), dans les vues et gabarits du lot.
@@ -329,10 +335,11 @@
 ### Tests for User Story 6
 
 - [ ] T043 [P] [US6] Essais dans `tests/bexio/test_quotes.py` et `tests/worksites/` :
-  - 20 devis acceptés au plus (état 3) ;
+  - 20 devis acceptés au plus (état 3), les plus récents d'abord ;
   - un devis dont la référence est déjà celle d'un chantier n'est pas proposé ;
   - en panne, le fragment répond « Devis bexio indisponibles pour le moment » ;
   - « Utiliser ce devis » ne crée rien sans « Enregistrer » ;
+  - contact du devis relié à un demandeur : client pré-rempli ; sinon, Fildeau le dit et laisse choisir le client à la main (US6, scénario 2) ;
   - « Nouveau chantier » sans paramètres reste identique (RV7) ;
   - valeurs de départ `nom`, `devis`, `montant` et `client` validées par le formulaire ; une valeur invalide est ignorée.
 
@@ -396,12 +403,14 @@
   - `docs/security/controls.md`, `docs/architecture/overview.md`, `docs/plans/backlog.md` (F13) ;
   - `docs/operations/runbook.md`, page « bexio : activation » pour JP (FR-071) : ce qu'il vérifie, enregistre et pose, dans l'ordre et sans aucun secret ; contrôles H-01 à H-12 ; retour arrière ;
   - hypothèses à contrôler à l'activation (FR-072, `research.md`).
-- [ ] T052 Contrôles complets :
+- [ ] T052 Convergence et contrôles complets :
+  - `/speckit-converge` d'abord (cycle de la constitution), puis les tâches qu'il ajoute ;
   - ruff, Bandit (commande complète de la CI), `makemigrations --check` ;
   - suite complète avec une couverture d'au moins 85 % ; E2E ; Gitleaks ;
   - `docs/plans/current.md` à jour.
 - [ ] T053 Revue et QA :
   - revue GStack du diff (`/gstack-review`) et corrections ;
+  - revue de sécurité dédiée et indépendante (agent `enterprise-security-reviewer`, en lecture seule) : autorisation et retour, jetons, adresses fixes, droits, journaux et messages (constitution, « Cycle de développement » : droits, secrets, exposition réseau) ;
   - QA au kit (port 8807) et sur l'iPhone simulé (`quickstart.md`, « Dans le navigateur »).
 - [ ] T054 Livraison D-078 :
   - fusion de `origin/main` par un commit de fusion, puis Gitleaks ;

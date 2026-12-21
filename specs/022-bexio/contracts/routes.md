@@ -41,5 +41,5 @@ Toutes les adresses du lot vivent dans `apps/bexio` (espace de noms `bexio`). Ch
 
 | Commande | Effet |
 |---|---|
-| `manage.py bexio_sync` | relecture de nuit (R9), 10 minutes au plus (revue RV5) ; dernière ligne : `RESULT bexio off`, `RESULT bexio renew`, `RESULT bexio paused`, ou `RESULT bexio read=<n> invoiced=<n> problems=<n>` ; code 0 dans tous ces cas |
+| `manage.py bexio_sync` | relecture de nuit (R9), 10 minutes au plus (revue RV5) ; dernière ligne : `RESULT bexio off` (sans activation, ou aucun compte relié), `RESULT bexio renew`, `RESULT bexio paused`, ou `RESULT bexio read=<n> invoiced=<n> problems=<n>` ; code 0 dans tous ces cas |
 | `fildeau bexio-sync` | commande « production seulement » (liste fermée D-242) ; lancée à 05:30 par `fildeau-bexio.timer` (`TimeoutStartSec=20min`) ; exécute la commande dans un conteneur jetable de la version en service, lit la seule ligne `RESULT` ; sans ligne `RESULT`, code d'erreur et rien d'autre dans le journal du serveur |

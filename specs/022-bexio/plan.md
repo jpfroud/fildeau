@@ -41,7 +41,7 @@ Playwright au bureau (1280 × 800) et au téléphone (375 × 812), avec axe, sur
 
 **Project Type**: application web serveur (rendu HTML ; HTMX pour la recherche d'articles et les devis).
 
-**Performance Goals**: aucune page existante n'attend bexio ; un geste bexio répond en 15 s au plus (FR-050) ; « À facturer » : aucune requête de plus sans activation, une activé sans connexion, trois au plus une fois relié (connexion lue une fois par requête, brouillons des interventions de la page, brouillons des chantiers terminés), épinglées par des essais (revue N1) ; relecture de nuit bornée à 300 lectures.
+**Performance Goals**: aucune page existante n'attend bexio ; un geste bexio répond en 15 s au plus (FR-050) ; « À facturer » : aucune requête de plus sans activation, trois au plus une fois activé, relié ou non (connexion lue une fois par requête, brouillons des interventions de la page, brouillons des chantiers terminés ; sans connexion, les numéros déjà préparés restent visibles : US1, scénario 4, analyse I1), épinglées par des essais (revue N1) ; relecture de nuit bornée à 300 lectures.
 
 **Constraints**:
 
@@ -84,7 +84,7 @@ Revu après la conception (Phase 1) : aucun écart. Le passage système à « Fa
 - `worksites.boxes` : `register_invoice_notes` (encadré « Chantiers terminés »), `register_deposit_notes` (carte « Suivi financier »), `register_creation_block` (page « Nouveau chantier ») ;
 - `directory.history` : `register_requester` (fiche d'un demandeur).
 
-Chaque fonction inscrite rend « rien » tout de suite sans activation, sans aucune requête ; activé, elle lit la connexion une fois par requête et rend « rien » sans connexion (revue N1).
+Chaque fonction inscrite rend « rien » tout de suite sans activation, sans aucune requête ; activé, elle lit la connexion une fois par requête ; sans connexion (jamais relié, déconnecté) ou « à renouveler », elle montre encore les liens de contacts et les numéros des brouillons déjà là, sans aucune action bexio (US1, scénario 4 ; analyse I1, qui corrige le compte de requêtes de la revue N1).
 
 Changements dans les apps du dessous, sans migration :
 
@@ -114,7 +114,7 @@ Changements dans les apps du dessous, sans migration :
 
 ### Relecture (US4, US7 ; FR-030 à FR-034, FR-042 ; D-382, D-383, D-388, R9)
 
-`apps/bexio/sync.py` : passe bornée (nombre de lectures ; 10 minutes la nuit, 15 secondes au bouton, revue RV5), commune à la commande de nuit et au bouton « Relire bexio maintenant » ; reprise des lignes « en préparation » abandonnées par leur référence (revue RV3) ; états vers « Facturée » par `billing.invoice_by_system` et `worksites.services.set_invoice` ; signaux ; acomptes. Commande `bexio_sync` ; serveur : `fildeau bexio-sync` (« production seulement », liste fermée D-242), `fildeau-bexio.service` (`TimeoutStartSec=20min`) et `.timer` (05:30), installés par `bootstrap.sh`.
+`apps/bexio/sync.py` : passe bornée (nombre de lectures ; 10 minutes la nuit, 15 secondes au bouton, revue RV5), commune à la commande de nuit et au bouton « Relire bexio maintenant » ; reprise des lignes « en préparation » abandonnées par leur référence (revue RV3) ; écarts listés dans l'en-tête d'« À facturer » (« À vérifier dans bexio ») quand l'objet a quitté la liste : intervention annulée ou « Non facturable », chantier annulé, alors qu'un brouillon ouvert existe (`status_differs`) ; numéro de facture déjà référence d'une autre fiche (`reference_duplicate`, comme les références en double de la saisie à la main, FR-031) ; états vers « Facturée » par `billing.invoice_by_system` et `worksites.services.set_invoice` ; signaux ; acomptes. Commande `bexio_sync` ; serveur : `fildeau bexio-sync` (« production seulement », liste fermée D-242), `fildeau-bexio.service` (`TimeoutStartSec=20min`) et `.timer` (05:30), installés par `bootstrap.sh`.
 
 ### Devis (US6 ; FR-040, FR-041 ; R10)
 

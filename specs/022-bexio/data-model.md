@@ -64,11 +64,23 @@ Changer de contact remplace la ligne ; défaire le lien l'efface ; chaque geste 
 | `bexio_status` | entier, nul permis | dernier état lu dans bexio (7, 8, 9, 16, 19, 31) |
 | `read_at` | date et heure, nul permis | dernière lecture |
 | `invoiced_at` | date et heure, nul permis | passage à « Facturée » d'après bexio |
-| `problem` | texte 40 (choix), vide permis | `cancelled`, `deleted`, `reverted`, `reference_differs`, `status_differs`, `contact_missing`, `duplicate` |
+| `problem` | texte 40 (choix), vide permis | `cancelled`, `deleted`, `reverted`, `reference_differs`, `reference_duplicate`, `status_differs`, `contact_missing`, `duplicate` (sens : « Problèmes » plus bas) |
 
 Contraintes : une seule ligne ouverte (`pending`, `draft`, `invoiced`) par intervention et par chantier (unique partielle) ; `api_reference` unique.
 
 Transitions : `pending` → `draft` (créé ou retrouvé dans bexio) ; `draft` → `invoiced` (états 8, 9, 16, 31) ; `draft` → `cancelled` (19) ou `deleted` (404) ; `invoiced` reste `invoiced` (une remise en brouillon dans bexio met `problem = reverted`, D-382) ; `pending` dont la réservation a expiré : repris par le geste suivant, qui cherche d'abord (R7), ou par la relecture, qui cherche sa référence (revue RV3).
+
+Problèmes (`problem`) :
+
+- `cancelled` (19) et `deleted` (404) : signalés ; un nouvel essai est possible ;
+- `reverted` : facture remise en brouillon après « Facturée » (D-382) ;
+- `reference_differs` : référence saisie à la main différente du numéro bexio ; la saisie est gardée ;
+- `reference_duplicate` : numéro bexio déjà référence d'une autre intervention ou d'un autre chantier ; facturée quand même et signalée, comme dans la saisie à la main (FR-031) ;
+- `status_differs` : intervention annulée ou « Non facturable », ou chantier annulé, alors qu'un brouillon ouvert existe ; rien n'est changé, ni dans Fildeau ni dans bexio ;
+- `contact_missing` : contact du brouillon introuvable dans bexio ;
+- `duplicate` : plusieurs factures portent la même référence (revue RV3).
+
+Les problèmes d'un objet qui a quitté « À facturer » sont listés dans son en-tête (« À vérifier dans bexio ») ; les autres, sur sa ligne.
 
 ## DepositCheck (« Rapprochement d'acompte »)
 

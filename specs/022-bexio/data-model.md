@@ -68,7 +68,7 @@ Changer de contact remplace la ligne ; défaire le lien l'efface ; chaque geste 
 
 Contraintes : une seule ligne ouverte (`pending`, `draft`, `invoiced`) par intervention et par chantier (unique partielle) ; `api_reference` unique.
 
-Transitions : `pending` → `draft` (créé ou retrouvé dans bexio) ; `draft` → `invoiced` (états 8, 9, 16, 31) ; `draft` → `cancelled` (19) ou `deleted` (404) ; `invoiced` reste `invoiced` (une remise en brouillon dans bexio met `problem = reverted`, D-382) ; `pending` dont la réservation a expiré : repris par le geste suivant, qui cherche d'abord (R7).
+Transitions : `pending` → `draft` (créé ou retrouvé dans bexio) ; `draft` → `invoiced` (états 8, 9, 16, 31) ; `draft` → `cancelled` (19) ou `deleted` (404) ; `invoiced` reste `invoiced` (une remise en brouillon dans bexio met `problem = reverted`, D-382) ; `pending` dont la réservation a expiré : repris par le geste suivant, qui cherche d'abord (R7), ou par la relecture, qui cherche sa référence (revue RV3).
 
 ## DepositCheck (« Rapprochement d'acompte »)
 
@@ -86,4 +86,4 @@ Transitions : `pending` → `draft` (créé ou retrouvé dans bexio) ; `draft` �
 
 ## Journal (`core.AuditEntry`, existant)
 
-Actions nouvelles, sans montant ni secret : `bexio.connect`, `bexio.disconnect`, `bexio.renew` (système), `bexio.article`, `bexio.contact_link`, `bexio.contact_unlink`, `bexio.contact_create`, `bexio.draft` (objet : intervention ou chantier ; nouvelle valeur : numéro bexio), `bexio.invoiced` (système ; nouvelle valeur : numéro de la facture). Le journal d'une intervention les nomme en français (« Brouillon bexio préparé », « Facturée d'après bexio »).
+Actions nouvelles, sans montant ni secret : `bexio.connect`, `bexio.disconnect`, `bexio.renew` (système), `bexio.article`, `bexio.contact_link`, `bexio.contact_unlink`, `bexio.contact_create`, `bexio.draft` (objet : intervention ou chantier ; nouvelle valeur : numéro bexio), `bexio.invoiced` (système ; nouvelle valeur : numéro de la facture). Le journal d'une intervention les nomme en français (« Brouillon bexio préparé », « Facturée d'après bexio »). Un chantier passé « Facturé » d'après bexio garde `invoiced_by` = la personne qui a préparé le brouillon (contrainte de la fiche) et un journal « Système » (revue RV2).

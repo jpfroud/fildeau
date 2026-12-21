@@ -6,7 +6,7 @@ Toutes les adresses du lot vivent dans `apps/bexio` (espace de noms `bexio`). Ch
 
 | Méthode | Adresse | Nom | Effet |
 |---|---|---|---|
-| GET | `/reglages/bexio/` | `bexio:settings` | état : non relié (droits demandés en français, « Relier bexio ») ; relié (compte, par qui, depuis quand, dernière relecture réussie, dernier problème, article de main-d'œuvre, « Déconnecter ») ; à renouveler |
+| GET | `/reglages/bexio/` | `bexio:settings` | état : non relié (droits demandés en français, « Relier bexio ») ; relié (compte, par qui, depuis quand, dernière relecture réussie, dernier problème, article de main-d'œuvre, « Déconnecter ») ; à renouveler ; seule page dont la politique de contenu admet en plus, dans `form-action`, l'origine d'autorisation de bexio (revue RV1) |
 | POST | `/reglages/bexio/relier/` | `bexio:connect` | prépare `state` et PKCE dans la session, 302 vers la page d'autorisation de bexio |
 | GET | `/reglages/bexio/retour/` | `bexio:callback` | contrôle le compte, `state`, le délai ; échange le code ; lit l'utilisateur et l'entreprise ; enregistre ; 302 vers l'onglet avec un message |
 | POST | `/reglages/bexio/deconnecter/` | `bexio:disconnect` | révocation essayée (5 s), ligne effacée, journal ; 302 vers l'onglet |
@@ -41,5 +41,5 @@ Toutes les adresses du lot vivent dans `apps/bexio` (espace de noms `bexio`). Ch
 
 | Commande | Effet |
 |---|---|
-| `manage.py bexio_sync` | relecture de nuit (R9) ; dernière ligne : `RESULT bexio off`, `RESULT bexio renew`, `RESULT bexio paused`, ou `RESULT bexio read=<n> invoiced=<n> problems=<n>` ; code 0 dans tous ces cas |
-| `fildeau bexio-sync` | lancé à 05:30 par `fildeau-bexio.timer` ; exécute la commande dans un conteneur jetable de la version en service, lit la seule ligne `RESULT` ; sans ligne `RESULT`, code d'erreur et rien d'autre dans le journal du serveur |
+| `manage.py bexio_sync` | relecture de nuit (R9), 10 minutes au plus (revue RV5) ; dernière ligne : `RESULT bexio off`, `RESULT bexio renew`, `RESULT bexio paused`, ou `RESULT bexio read=<n> invoiced=<n> problems=<n>` ; code 0 dans tous ces cas |
+| `fildeau bexio-sync` | commande « production seulement » (liste fermée D-242) ; lancée à 05:30 par `fildeau-bexio.timer` (`TimeoutStartSec=20min`) ; exécute la commande dans un conteneur jetable de la version en service, lit la seule ligne `RESULT` ; sans ligne `RESULT`, code d'erreur et rien d'autre dans le journal du serveur |

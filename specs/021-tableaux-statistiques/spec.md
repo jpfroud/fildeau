@@ -157,7 +157,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 **Import (reprise des fichiers actuels)**
 
 - **FR-018**: L'import DOIT accepter trois sortes de fichiers : répertoire (clients et lieux), chantiers, articles du dépôt ; aucune autre.
-- **FR-019**: Pour chaque sorte, un modèle de fichier DOIT être téléchargeable (colonnes, une ligne d'exemple fictive, consignes).
+- **FR-019**: Pour chaque sorte, un modèle de fichier DOIT être téléchargeable (colonnes, une ligne d'exemple fictive, consignes) ; la ligne d'exemple laissée telle quelle est refusée à la vérification, pour qu'aucune donnée fictive n'entre dans les données réelles.
 - **FR-020**: Un fichier envoyé DOIT d'abord donner un aperçu : nombre de lignes à créer, lignes déjà présentes, et chaque erreur avec son numéro de ligne, sa colonne et sa raison en français simple.
 - **FR-021**: L'import NE DOIT être possible que sans aucune erreur, et DOIT être tout ou rien : soit toutes les lignes valides sont créées, soit aucune.
 - **FR-022**: Une ligne qui existe déjà dans Fildeau NE DOIT ni créer de doublon ni modifier l'existant : elle est ignorée et comptée « déjà présente », sans être une erreur ; une ligne qui revient dans le même fichier est une erreur sur sa seconde occurrence (D-343). L'existence se reconnaît aux règles de la saisie à la main (D-344). Renvoyer le même fichier n'ajoute rien.

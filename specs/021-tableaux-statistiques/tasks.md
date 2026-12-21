@@ -191,7 +191,7 @@
   - axe au bureau (1280 × 800) et au téléphone (375 px) ; au téléphone, le tableau défile dans son cadre, jamais la page ;
   - aucun défilement horizontal à 320 px avec le pire cas fixe (« W » puis 29 « m ») dans un nom de chantier, un nom de client et une raison d'erreur de l'aperçu.
 - [X] T042 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring (mise en ligne de la PR 62, T005) ; relu à la livraison (T049).
-- [ ] T043 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/021-tableaux-statistiques/tasks.md` si un écart reste.
+- [X] T043 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/021-tableaux-statistiques/tasks.md` si un écart reste.
 - [ ] T044 Documentation dans `docs/` :
   - `docs/project/decisions.md` (D-345 à D-349, et D-341 si T039 l'abaisse) ;
   - `docs/security/threat-model.md` (TM-085 à TM-089, écrites comme le plan les amende : réception en mémoire, defusedxml, lignes vides) et `docs/security/controls.md` ;
@@ -300,3 +300,8 @@ Une seule session écrit ce lot. Avec deux sessions, US6 (import) irait dans une
 - Données fictives seulement ; aucun nom du client, aucun hôte ni adresse dans Git, les tests ou les captures ; aucun accès au dev partagé.
 - Aucune constante nommée `*_KEY = "..."` ; aucun attribut `style` ; graisse au plus 700 ; commentaires `{# #}` de Django sur une seule ligne.
 - Ne pas modifier le code pendant qu'une suite d'essais tourne sur la copie de travail ; jamais deux suites en même temps.
+
+## Phase 10: Convergence
+
+- [X] T050 Dire dans l'aperçu de l'import des chantiers qu'un chantier créé à la main pendant l'import attend la fin de celui-ci (verrou du compteur, numéros sans trou) : `announce` de `apps/tables/imports/worksites.py`, essai dans `tests/tables/test_import_kinds.py` per plan: revue technique, pannes réalistes (plan.md, Step 0) (partial)
+- [X] T051 Écrire dans `specs/021-tableaux-statistiques/spec.md` (FR-019) et `docs/project/decisions.md` (D-349) que la ligne d'exemple du modèle laissée telle quelle est refusée à la vérification (`apps/tables/imports/base.py`, `EXAMPLE`), pour qu'aucune donnée fictive n'entre dans les données réelles per FR-019 (unrequested)

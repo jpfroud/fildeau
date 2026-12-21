@@ -346,3 +346,8 @@ def test_worksites_are_created_in_preparation(direction, make_user):
     assert worksites.KIND.problems(refused.value) == [
         Problem("Nom du client", worksites.UNKNOWN_CLIENT)
     ]
+
+
+def test_the_worksite_preview_says_a_hand_made_worksite_waits_for_the_import():
+    assert worksites.KIND.announce([_line(worksites.KIND, WORKSITE)]) == [worksites.WAIT]
+    assert worksites.KIND.announce([]) == []

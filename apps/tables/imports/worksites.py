@@ -26,6 +26,11 @@ UNKNOWN_CLIENT = "Client inconnu : importez d'abord le répertoire."
 UNKNOWN_MANAGER = "Aucun compte actif ne porte ce nom."
 AMBIGUOUS_MANAGER = "Plusieurs comptes actifs portent ce nom : écrivez l'identifiant du compte."
 TOO_MANY_HOURS = f"{MAX_HOURS_BUDGET} heures au plus."
+# Plan 021, revue technique (pannes réalistes) : l'import numérote sous le verrou du compteur.
+WAIT = (
+    "Pendant l'import, un chantier créé à la main attend la fin de l'import : les numéros "
+    "des chantiers se suivent sans trou."
+)
 
 
 def people() -> dict[str, set[int]]:
@@ -117,6 +122,9 @@ class Worksites(Kind):
             else:
                 found.append(NEW)
         return found
+
+    def announce(self, lines: list[Line]) -> list[str]:
+        return [WAIT] if lines else []
 
     def create(self, row: dict, *, actor) -> None:
         matches = list(

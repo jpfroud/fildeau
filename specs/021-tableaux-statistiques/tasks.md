@@ -156,7 +156,7 @@
 - [ ] T033 [US6] Réception du fichier en mémoire seulement (D-346 ; tâche T1 de la revue, R1 ; TM-089) :
   - `apps/tables/imports/uploads.py` : gestionnaire d'envoi en mémoire, arrêté au-delà de 5 Mo pendant la réception ; posé sur `tables:import_check` et `tables:import_run` avec le motif CSRF de Django (`csrf_exempt` sur la vue extérieure, `csrf_protect` sur la vue intérieure) ;
   - tests d'abord dans `tests/tables/test_import_upload.py` : un fichier de 4,9 Mo reste en mémoire, aucun fichier temporaire créé pendant la requête ; 5,1 Mo refusé pendant la réception avec un message ; CSRF exigé (client avec `enforce_csrf_checks=True`).
-- [ ] T034 [US6] Lecture des fichiers `apps/tables/imports/reading.py` (research.md R5, D-349 ; tâches T7 et T8 de la revue, R3 et R7 ; TM-087) :
+- [X] T034 [US6] Lecture des fichiers `apps/tables/imports/reading.py` (research.md R5, D-349 ; tâches T7 et T8 de la revue, R3 et R7 ; TM-087) :
   - extension contrôlée ; .xls, .xlsm et .ods refusés avec le message qui dit d'enregistrer en .xlsx ou en CSV ;
   - .xlsx contrôlé comme archive avant ouverture (au plus 200 éléments, 50 Mo décompressés), puis openpyxl (`read_only=True`, `data_only=True`, première feuille, classeur fermé), XML lu par defusedxml ;
   - CSV en UTF-8 avec ou sans marque, sinon Windows-1252 ; séparateur pris sur la ligne des titres ; guillemets à la manière d'Excel ;

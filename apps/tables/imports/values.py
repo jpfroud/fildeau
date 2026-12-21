@@ -40,8 +40,9 @@ def text(value) -> str:
 
 
 def heading(value) -> str:
-    """Un titre de colonne, comparé sans majuscules, accents ni espaces en trop."""
-    return fold(text(value))
+    """Un titre de colonne, comparé sans majuscules, accents ni espaces en trop ; l'apostrophe
+    typographique d'Excel (’) vaut l'apostrophe droite."""
+    return fold(text(value).replace("’", "'"))
 
 
 def _numeric(value) -> bool:

@@ -196,12 +196,14 @@ def test_wrong_password_is_sent_once(live_server, seeded, clock, sent, monkeypat
 
 
 def test_menu_link_in_error_gives_its_status(live_server, seeded, clock, monkeypatch):
-    from apps.core import views
+    """Une rubrique du menu en panne (ici « Tableaux », lot F15, dont le lien mène par une
+    redirection au premier tableau) arrête le contrôle avec son code."""
+    from apps.tables import views
 
     def broken(request, slug):
         raise RuntimeError("panne simulée d'une rubrique")
 
-    monkeypatch.setattr(views, "_soon_page", broken)
+    monkeypatch.setattr(views, "_page", broken)
     lines, code, _message = essential_journeys(live_server.url)
     assert code == 14
     assert lines == [*ALL_STEPS[:3], "failed direction:menu status=500"]

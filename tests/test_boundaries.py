@@ -27,13 +27,17 @@ et les rubriques nomment ses routes (TIMESHEET_LINKS). Entretiens périodiques (
 staff, exports, intake, chat, worksites, timesheets ni documents ; aucune app du dessous ne
 l'importe, les notifications ne lisent que son point d'appel (MAINTENANCE_DOORS) et seul
 l'onglet de la rubrique « Demandes » nomme ses routes (MAINTENANCE_LINKS). Sous-traitants
-(lot F11, spec 018) : ``subcontractors`` est la couche du haut ; elle lit toutes les apps,
-aucune ne l'importe et seuls les liens de SUBCONTRACTOR_LINKS nomment ses routes. Dépôt et
-stocks (lot F9, spec 017) : ``stock`` s'appuie sur interventions et worksites, sous
+(lot F11, spec 018) : ``subcontractors`` est la couche du haut ; elle lit toutes les apps sauf
+les tableaux, aucune ne l'importe et seuls les liens de SUBCONTRACTOR_LINKS nomment ses routes.
+Dépôt et stocks (lot F9, spec 017) : ``stock`` s'appuie sur interventions et worksites, sous
 notifications, sans lien avec staff, exports, intake, chat, maintenance, timesheets ni
 documents ; aucune app ne l'importe, et seuls le menu et les rubriques nomment ses routes
 (STOCK_LINKS). Suivi financier (lot F7, spec 020) : seul l'onglet « Coût horaire » de
-Paramètres nomme la page du coût horaire, qui vit dans worksites (COST_LINKS). Rien d'autre.
+Paramètres nomme la page du coût horaire, qui vit dans worksites (COST_LINKS). Tableaux (lot
+F15, spec 021, D-345) : ``tables`` lit les chantiers, le planning, les heures, les entretiens,
+le répertoire et le dépôt, et crée par leurs fonctions ; des exports, elle ne lit que le
+tableur (EXPORT_DOORS) ; aucune app ne l'importe, et seuls le menu et les rubriques nomment
+ses routes (TABLE_LINKS). Rien d'autre.
 """
 
 import ast
@@ -60,6 +64,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     "accounts": (
@@ -76,6 +81,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     "directory": (
@@ -91,6 +97,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
@@ -110,6 +117,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
@@ -127,6 +135,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe, sauf les heures
@@ -142,6 +151,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
@@ -157,6 +167,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
@@ -173,6 +184,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
@@ -188,6 +200,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
@@ -203,6 +216,7 @@ FORBIDDEN = {
         "apps.timesheets",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
@@ -216,6 +230,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
@@ -232,6 +247,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Géolocalisation (lot F12, spec 019, D-319) : lit le socle, les comptes, le répertoire, le
     # planning et les chantiers ; aucune app du dessous ne l'importe ; les notifications ne
@@ -246,6 +262,7 @@ FORBIDDEN = {
         "apps.timesheets",
         "apps.documents",
         "apps.stock",
+        "apps.tables",
         "apps.subcontractors",
     ),
     # Dépôt et stocks (lot F9, spec 017) : lit le socle, les comptes, le planning (ligne de
@@ -262,15 +279,30 @@ FORBIDDEN = {
         "apps.documents",
         "apps.notifications",
         "apps.fleet",
+        "apps.tables",
+        "apps.subcontractors",
+    ),
+    # Tableaux (lot F15, spec 021, D-345) : lit le socle, les comptes, le répertoire, le
+    # planning, les chantiers, les heures, les entretiens et le dépôt, et crée par leurs
+    # fonctions (import) ; des exports, le tableur seulement (test ci-dessous) ; aucune app ne
+    # l'importe.
+    "tables": (
+        "apps.staff",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.documents",
+        "apps.fleet",
         "apps.subcontractors",
     ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
     # NOTIFICATION_LINKS nomment ses routes.
-    "notifications": ("apps.exports", "apps.documents", "apps.subcontractors"),
-    # Sous-traitants (lot F11, spec 018) : la couche du haut ; elle lit toutes les apps et
-    # aucune ne l'importe ; seuls les liens de SUBCONTRACTOR_LINKS nomment ses routes.
-    "subcontractors": (),
+    "notifications": ("apps.exports", "apps.documents", "apps.tables", "apps.subcontractors"),
+    # Sous-traitants (lot F11, spec 018) : la couche du haut ; elle lit toutes les apps sauf les
+    # tableaux (lot F15, qu'aucune app n'importe) et aucune ne l'importe ; seuls les liens de
+    # SUBCONTRACTOR_LINKS nomment ses routes.
+    "subcontractors": ("apps.tables",),
 }
 
 # Les deux portes des groupes pour les notifications (D-231, revue R7) : l'inscription des
@@ -413,6 +445,22 @@ FLEET_LINKS = {
     "core/templates/base.html": ["fleet:map"],
 }
 
+# Liens des autres apps vers les tableaux (lot F15, D-345) : le menu, la rubrique ouverte, ses
+# onglets et la tuile de l'« Accès rapide ». Aucune autre page ne nomme ses routes.
+TABLE_LINKS = {
+    "core/sections.py": [
+        "tables:hours",
+        "tables:import",
+        "tables:index",
+        "tables:maintenance",
+        "tables:no_order",
+        "tables:stats",
+        "tables:to_invoice",
+        "tables:worksites",
+    ],
+    "core/templates/base.html": ["tables:index"],
+}
+
 
 # La couche du haut (lot F11) : elle lit toutes les apps et nomme leurs routes (liste fermée du
 # sous-traitant) ; les tests des liens ne portent que sur les apps du dessous.
@@ -487,8 +535,10 @@ def test_other_apps_name_only_these_notification_routes():
 
 def test_other_apps_name_only_these_worksite_routes():
     """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications,
-    documents et dépôt, au-dessus des chantiers)."""
-    others = sorted(set(FORBIDDEN) - TOP - {"worksites", "notifications", "documents", "stock"})
+    documents, dépôt et tableaux, au-dessus des chantiers)."""
+    others = sorted(
+        set(FORBIDDEN) - TOP - {"worksites", "notifications", "documents", "stock", "tables"}
+    )
     assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
 
 
@@ -512,7 +562,7 @@ def test_other_apps_name_only_these_cost_routes():
 
 def test_other_apps_name_only_these_maintenance_routes():
     """Aucune app du dessous n'importe ``maintenance`` ; seul l'onglet nomme ses routes."""
-    others = sorted(set(FORBIDDEN) - TOP - {"maintenance", "notifications"})
+    others = sorted(set(FORBIDDEN) - TOP - {"maintenance", "notifications", "tables"})
     assert _named(others, r"maintenance:\w+") == MAINTENANCE_LINKS
 
 
@@ -612,7 +662,7 @@ def test_only_the_urgent_dispatches_plan_without_the_office_checks():
 
 def test_other_apps_name_only_these_timesheet_routes():
     """Seuls ces liens nomment les routes des heures (hors notifications, dernière couche)."""
-    others = sorted(set(FORBIDDEN) - TOP - {"timesheets", "notifications"})
+    others = sorted(set(FORBIDDEN) - TOP - {"timesheets", "notifications", "tables"})
     assert _named(others, r"timesheets:\w+") == TIMESHEET_LINKS
 
 
@@ -626,15 +676,34 @@ def test_notifications_read_the_hours_only_through_their_door():
 
 def test_timesheets_read_the_exports_only_through_the_spreadsheet():
     """Les heures ne lisent des exports que les fonctions pures du tableur (revue technique,
-    R2) : ni ses vues, ni le rapport, ni le PDF ; aucune autre app n'importe les exports."""
+    R2) : ni ses vues, ni le rapport, ni le PDF ; aucune autre app n'importe les exports, hors les
+    tableaux (test ci-dessous)."""
     found = {
         (path.relative_to(APPS).as_posix(), name)
         for path in (APPS / "timesheets").rglob("*.py")
         for name in _modules(path, "apps.exports")
     }
     assert {name for _, name in found} <= set(EXPORT_DOORS), found
-    others = sorted(set(FORBIDDEN) - TOP - {"exports", "timesheets"})
+    others = sorted(set(FORBIDDEN) - TOP - {"exports", "timesheets", "tables"})
     assert all("apps.exports" in FORBIDDEN[app] for app in others)
+
+
+def test_tables_read_the_exports_only_through_the_spreadsheet():
+    """Les tableaux ne lisent des exports que les fonctions pures du tableur (lot F15, R8,
+    D-348), comme les heures : ni ses vues, ni le rapport, ni le PDF."""
+    found = {
+        (path.relative_to(APPS).as_posix(), name)
+        for path in (APPS / "tables").rglob("*.py")
+        for name in _modules(path, "apps.exports")
+    }
+    assert {name for _, name in found} <= set(EXPORT_DOORS), found
+
+
+def test_other_apps_name_only_these_table_routes():
+    """Aucune app n'importe ``tables`` ; seuls le menu et les rubriques nomment ses routes
+    (lot F15, contracts/routes.md, « Adresses existantes touchées »)."""
+    others = sorted(set(FORBIDDEN) - {"tables"})
+    assert _named(others, r"tables:\w+") == TABLE_LINKS
 
 
 def test_only_the_subcontractors_call_the_linked_group_services():

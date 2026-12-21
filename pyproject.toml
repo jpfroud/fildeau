@@ -8,6 +8,8 @@ dependencies = [
     "argon2-cffi>=25.1",
     # Chiffrement des secrets de la double authentification (Fernet, HKDF ; D-160, D-161).
     "cryptography>=51.0.1",
+    # Lecture du XML des fichiers Excel importés, la même dans les essais et dans l'image (D-349).
+    "defusedxml>=0.7.1",
     "django>=5.2.20,<5.3",
     "django-axes>=8.0",
     "django-htmx>=1.29",

@@ -21,7 +21,7 @@ pytestmark = pytest.mark.django_db
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 # Actions à ces préfixes écrites sur un autre objet : jamais dans le journal d'une intervention.
-OTHER_OBJECTS = {"export.hours": "user", "export.list": "export"}
+OTHER_OBJECTS = {"export.hours": "user", "export.list": "export", "export.table": "export"}
 
 
 def _literals() -> set[str]:

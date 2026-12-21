@@ -18,13 +18,15 @@ from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Prefetch
 
 from apps.core.audit import record
 
-from . import extensions, fieldwork
-from .access import check_office
+from . import extensions, fieldwork, tracking
+from .access import check_office, interventions_visible_to
 from .appointments import Appointment
-from .models import Intervention, Status
+from .counted import Billable, billable
+from .models import Intervention, Status, TimeEntry, duration_label
 from .services import StaleVersionError
 
 MAX_REFERENCE = 40
@@ -265,3 +267,48 @@ def apply(intervention, action, *, actor, version, reference="", reason="") -> O
         )
     duplicates = duplicates_of(new_reference, current) if new_reference else ()
     return Outcome(duplicates=duplicates)
+
+
+# Lignes « À facturer » (lot F15, tâche T6 de la revue, R6) : la page et le tableau du même nom.
+
+
+@dataclass(frozen=True)
+class InvoiceRow:
+    """Une intervention prête à facturer et ses heures (lot F6, FR-019, FR-020) : au bureau
+    seulement, jamais au terrain."""
+
+    intervention: Intervention
+    total: str  # heures saisies gardées, « 2 h 30 » ; vide sans saisie
+    hours: Billable  # heures facturables et dépassement
+
+
+def ready_to_invoice(user):
+    """Exactement les « Terminée » que ce compte du bureau voit : urgentes d'abord, puis les
+    plus anciennes (D-049), avec leurs saisies d'heures gardées. Un technicien n'en lit aucune
+    (AGENTS.md : jamais le statut « à facturer » au terrain), même hors de la page."""
+    if not user.allows("office"):
+        return Intervention.objects.none()
+    kept_hours = TimeEntry.objects.filter(removed_at__isnull=True)
+    return (
+        interventions_visible_to(user)
+        .filter(status=Status.TERMINEE)
+        .annotate(intervention_date=tracking.INTERVENTION_DATE)
+        .select_related("requester", "invoice_recipient", "location__building")
+        .prefetch_related(Prefetch("time_entries", queryset=kept_hours, to_attr="kept_hours"))
+        .order_by(tracking.URGENT_FIRST, "intervention_date", "created_at", "pk")
+    )
+
+
+def invoice_rows(interventions) -> list[InvoiceRow]:
+    """Les lignes des interventions de ``ready_to_invoice`` (une page ou toutes), dans leur
+    ordre, avec leurs heures saisies et facturables."""
+    return [
+        InvoiceRow(
+            intervention,
+            duration_label(sum(entry.minutes for entry in intervention.kept_hours))
+            if intervention.kept_hours
+            else "",
+            billable(intervention.kept_hours, intervention.counted_minutes),
+        )
+        for intervention in interventions
+    ]

@@ -54,7 +54,7 @@
           <a class="nav-link i-box" href="{% url 'stock:index' %}"{% if section == "depot" %} aria-current="page"{% endif %}>Dépôt</a>
           <a class="nav-link i-pin" href="{% url 'fleet:map' %}"{% if section == "geolocation" %} aria-current="page"{% endif %}>Géolocalisation</a>
           <a class="nav-link i-chat" href="{% url 'chat:groups' %}"{% if section == "discussions" %} aria-current="page"{% endif %}><span class="nav-text">Groupes de discussion</span>{% if nav_chat %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_chat.shown }}<span class="visually-hidden"> {{ nav_chat.unit }})</span></span>{% endif %}</a>
-          <a class="nav-link i-chart" href="{% url 'soon:tableaux' %}"{% if section == "tables" %} aria-current="page"{% endif %}>Tableaux</a>
+          <a class="nav-link i-chart" href="{% url 'tables:index' %}"{% if section == "tables" %} aria-current="page"{% endif %}>Tableaux</a>
           {% if user.role == "direction" %}<a class="nav-link i-gear" href="{% url 'site_settings' %}"{% if section == "settings" %} aria-current="page"{% endif %}>Paramètres</a>{% endif %}
         {% else %}
           <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Accueil</a>

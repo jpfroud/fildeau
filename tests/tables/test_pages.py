@@ -1,0 +1,87 @@
+"""Page commune des tableaux (lot F15, FR-009, FR-010, FR-028, data-model.md « Colonnes d'un
+tableau ») : filtres dans l'adresse, valeur inconnue ignorée, tri par les titres, pages de 50
+lignes, nombre de lignes filtrées, phrase du tableau vide, tableau lisible au lecteur d'écran.
+"""
+
+import re
+
+import pytest
+from django.urls import reverse
+
+pytestmark = pytest.mark.django_db
+
+URL = "/tableaux/chantiers/"
+
+
+def _numbers(page: str) -> list[str]:
+    return re.findall(r'<a href="/essai/\d+/">(E-\d{5})</a>', page)
+
+
+def test_the_table_reads_as_a_table(office, trial):
+    page = office.get(URL).content.decode()
+    assert '<div class="table-wrap tbl-frame" role="region" aria-labelledby="tbl-titre"' in page
+    assert 'tabindex="0"' in page
+    assert (
+        '<caption id="tbl-titre" class="visually-hidden">Essai, 4 lignes, page 1 sur 1</caption>'
+        in page
+    )
+    for label in ("Numéro", "Client", "Montant"):
+        assert f">{label}</a></th>" in page
+    assert page.count('<th scope="col"') == 3
+    assert 'aria-sort="ascending"' in page
+    assert _numbers(page) == ["E-00001", "E-00002", "E-00003", "E-00004"]
+    assert "<strong>4 lignes</strong>" in page
+
+
+def test_sort_and_filters_stay_in_the_address(office, trial):
+    page = office.get(URL, {"tri": "amount", "ordre": "desc", "etat": "ouvert"}).content.decode()
+    assert _numbers(page) == ["E-00003", "E-00001"]
+    assert "<strong>2 lignes</strong>" in page
+    assert 'aria-sort="descending"' in page
+    assert 'href="?tri=amount&amp;ordre=asc&amp;etat=ouvert"' in page
+    assert 'name="tri" value="amount"' in page  # le tri reste quand on filtre
+    export = reverse("tables:export", args=["chantiers", "xlsx"])
+    assert f'href="{export}?tri=amount&amp;ordre=desc&amp;etat=ouvert"' in page
+
+
+def test_an_unknown_filter_value_is_ignored_without_error(office, trial):
+    response = office.get(URL, {"etat": "n'importe", "tri": "inconnue", "page": "zéro"})
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert _numbers(page) == ["E-00001", "E-00002", "E-00003", "E-00004"]
+    assert "errorlist" not in page
+
+
+def test_search_keeps_the_matching_rows(office, trial):
+    page = office.get(URL, {"q": "  sacha  "}).content.decode()
+    assert _numbers(page) == ["E-00001"]
+    assert 'value="sacha"' in page
+
+
+def test_pages_hold_fifty_rows_and_keep_the_query(office, trial):
+    trial(120)
+    page = office.get(URL, {"etat": "", "page": "2"}).content.decode()
+    assert len(_numbers(page)) == 50
+    assert _numbers(page)[0] == "E-00051"
+    assert "<strong>120 lignes</strong>" in page
+    assert "Page 2 sur 3" in page
+    assert 'href="?etat=&amp;page=3"' in page
+    assert "Le fichier contient toute la liste filtrée (120 lignes)" in page
+
+
+def test_an_empty_table_says_so_without_export(office, trial):
+    trial(0)
+    page = office.get(URL).content.decode()
+    assert "Aucune ligne ne correspond à ces filtres (essai)." in page
+    assert "<strong>0 ligne</strong>" in page
+    assert "Exporter" not in page
+    assert "<table" not in page
+
+
+def test_office_never_gets_the_direction_column_even_by_its_sort_key(office, boss, trial):
+    page = office.get(URL, {"tri": "profit", "ordre": "desc"}).content.decode()
+    assert "Rentabilité" not in page
+    assert 'aria-sort="ascending"' in page  # tri par défaut, comme sans clé
+    assert _numbers(page) == ["E-00001", "E-00002", "E-00003", "E-00004"]
+    direction = boss.get(URL).content.decode()
+    assert ">Rentabilité</a></th>" in direction

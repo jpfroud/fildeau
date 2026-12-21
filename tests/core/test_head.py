@@ -11,6 +11,9 @@ from tests import factories
 from tests.test_access_inventory import ROUTES, _sample
 
 EXPORTS = {"exports:list_xlsx", "exports:list_csv", "exports:report_pdf"}
+# Export des tableaux et modèles de l'import (lot F15) : même refus de HEAD, éprouvé par
+# tests/tables/test_exports.py et tests/tables/test_import_views.py.
+REFUSING_HEAD = EXPORTS | {"tables:export", "tables:import_template"}
 
 
 def _seen(request):
@@ -81,7 +84,7 @@ def _url(name):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "name", [name for name, _ in ROUTES if name not in EXPORTS], ids=lambda name: name
+    "name", [name for name, _ in ROUTES if name not in REFUSING_HEAD], ids=lambda name: name
 )
 def test_every_route_answers_head_with_the_status_of_get(name, login_client, direction):
     client = login_client(direction)

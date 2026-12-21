@@ -1,0 +1,126 @@
+"""Pages de l'import (US6, T037, T038, contracts/routes.md) : modèles à télécharger, relus
+par la lecture des fichiers avec exactement les colonnes de leur sorte ; la ligne d'exemple
+laissée telle quelle n'est jamais importée."""
+
+import io
+import re
+
+import pytest
+from django.test import Client
+from django.urls import reverse
+from django.utils.html import escape
+from openpyxl import load_workbook
+
+from apps.stock.models import Article
+from apps.tables.imports import base, flow, reading, templates, uploads
+from tests.tables import files
+
+pytestmark = pytest.mark.django_db
+
+
+def _template(client, kind, fmt):
+    return client.get(reverse("tables:import_template", kwargs={"kind": kind, "fmt": fmt}))
+
+
+@pytest.mark.parametrize("fmt", ["xlsx", "csv"])
+@pytest.mark.parametrize("slug", ["repertoire", "chantiers", "articles"])
+def test_each_template_reads_back_with_exactly_its_columns(boss, slug, fmt):
+    response = _template(boss, slug, fmt)
+    assert response.status_code == 200 and response["Cache-Control"] == "no-store"
+    assert f"modele-{slug}.{fmt}" in response["Content-Disposition"]
+    kind = flow.KINDS[slug]
+    assert reading.read(f"modele.{fmt}", response.content).headings == kind.declared
+    preview = flow.check(kind, f"modele.{fmt}", response.content)
+    assert preview.errors == [flow.Error(2, "", base.EXAMPLE)]
+
+
+def test_the_xlsx_template_carries_its_instructions(boss):
+    book = load_workbook(io.BytesIO(_template(boss, "articles", "xlsx").content))
+    assert book.sheetnames == ["Import", "Consignes"]
+    notes = [row[0] for row in book["Consignes"].iter_rows(values_only=True)]
+    assert templates.EXAMPLE_LINE in notes and templates.LIMITS in notes
+    assert "Colonnes obligatoires : Famille, Article, Unité, Stock de départ." in notes
+
+
+def test_a_template_refuses_head(boss):
+    url = reverse("tables:import_template", kwargs={"kind": "articles", "fmt": "csv"})
+    response = boss.head(url)
+    assert response.status_code == 405 and not response.content
+
+
+def test_an_unknown_kind_or_format_is_not_found(boss):
+    assert _template(boss, "factures", "xlsx").status_code == 404
+    assert _template(boss, "articles", "xls").status_code == 404
+
+
+HEAD = ("Famille", "Article", "Unité", "Stock de départ")
+ROWS = [("Joints", "Joint ½", "pièce", "10"), ("Joints", "Joint ¾", "pièce", "5")]
+
+
+def _articles(*rows):
+    return files.upload(files.csv_bytes([HEAD, *rows]), "articles.csv")
+
+
+def _check(client, *rows, **extra):
+    data = {"sorte": "articles", "fichier": _articles(*rows)}
+    return client.post(reverse("tables:import_check"), data, **extra)
+
+
+def test_the_import_page_shows_the_three_kinds_and_their_templates(boss):
+    page = boss.get(reverse("tables:import")).content.decode()
+    for title in ("Répertoire", "Chantiers", "Articles du dépôt"):
+        assert title in page
+    assert reverse("tables:import_template", kwargs={"kind": "articles", "fmt": "csv"}) in page
+    assert templates.LIMITS in page
+
+
+def test_check_shows_each_error_and_no_import_button(boss):
+    response = _check(boss, ("Joints", "Joint", "pièce", "-1"))
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert "Stock de départ" in page and "La quantité doit être 0 ou plus." in page
+    assert "Importer</button>" not in page and 'name="jeton"' not in page
+    assert not Article.objects.exists()
+
+
+def test_check_then_import_creates_the_lines_and_says_so(boss):
+    page = _check(boss, *ROWS).content.decode()
+    assert "Importer</button>" in page and escape(views_text("choose")) in page
+    token = re.search(r'name="jeton" value="([^"]+)"', page)[1]
+    data = {"sorte": "articles", "fichier": _articles(*ROWS), "jeton": token}
+    response = boss.post(reverse("tables:import_run"), data, follow=True)
+    assert response.redirect_chain[-1][0] == reverse("tables:import")
+    assert "2 articles créés, 0 déjà présents" in response.content.decode()
+    assert Article.objects.count() == 2
+
+
+def test_the_htmx_check_answers_with_the_preview_zone_only(boss):
+    page = _check(boss, *ROWS, headers={"HX-Request": "true"}).content.decode()
+    assert "<html" not in page and "Importer</button>" in page
+    assert escape(views_text("choose")) not in page  # le fichier reste choisi
+
+
+def test_an_import_without_its_preview_imports_nothing(boss):
+    data = {"sorte": "articles", "fichier": _articles(*ROWS)}
+    response = boss.post(reverse("tables:import_run"), data)
+    assert response.status_code == 200 and escape(flow.NOT_VERIFIED) in response.content.decode()
+    assert not Article.objects.exists()
+
+
+def test_a_file_over_5_mb_is_refused_with_a_message(boss):
+    big = files.upload(b"x" * int(5.1 * 1024 * 1024), "articles.csv")
+    response = boss.post(reverse("tables:import_check"), {"sorte": "articles", "fichier": big})
+    assert response.status_code == 200 and escape(uploads.TOO_BIG) in response.content.decode()
+
+
+def test_the_csrf_token_is_required_on_both_posts(direction):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(direction)
+    for name in ("tables:import_check", "tables:import_run"):
+        assert client.post(reverse(name), {"sorte": "articles"}).status_code == 403
+
+
+def views_text(which):
+    from apps.tables import views_import
+
+    return {"choose": views_import.CHOOSE_AGAIN}[which]

@@ -1,0 +1,120 @@
+"""Pages de l'import (US6, T037, T038, contracts/routes.md) : Direction seulement (D-340).
+
+« Vérifier » et « Importer » reçoivent le fichier en mémoire seulement (``memory_upload`` :
+5 Mo au plus, jeton CSRF exigé) ; rien n'est gardé entre les deux (D-346, research.md R4).
+Sans JavaScript, l'aperçu revient en page entière et le fichier se choisit de nouveau.
+"""
+
+from django import forms
+from django.contrib import messages
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_GET, require_POST
+
+from apps.core.policies import access_policy, refuse_head
+
+from . import exporting
+from .imports import flow, templates, uploads
+from .imports.uploads import memory_upload
+
+direction = access_policy("direction")
+STOPPED = (
+    "Lecture arrêtée après 1\u202f000 lignes vides de suite : les lignes plus bas ne sont pas lues."
+)
+CHOOSE_AGAIN = "Pour importer, choisissez de nouveau le même fichier, puis « Importer »."
+
+
+class ImportForm(forms.Form):
+    sorte = forms.ChoiceField(
+        label="Sorte de fichier", choices=[(slug, kind.title) for slug, kind in flow.KINDS.items()]
+    )
+    fichier = forms.FileField(
+        label="Fichier (.xlsx ou CSV)", widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"})
+    )
+    jeton = forms.CharField(required=False, widget=forms.HiddenInput)
+
+
+def _cards() -> list[dict]:
+    return [
+        {
+            "kind": kind,
+            "notes": [*kind.notes, f"Colonnes obligatoires : {', '.join(kind.required)}."],
+            "links": [
+                (fmt, reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}))
+                for fmt in templates.FORMATS
+            ],
+        }
+        for kind in flow.KINDS.values()
+    ]
+
+
+def _render(request, form, *, preview=None, error=""):
+    context = {
+        "title": "Import",
+        "form": form,
+        "preview": preview,
+        "error": error,
+        "cards": _cards(),
+        "limits": templates.LIMITS,
+        "stopped_text": STOPPED,
+        "choose_again": CHOOSE_AGAIN,
+    }
+    shown = "tables/_preview.html" if request.htmx else "tables/import.html"
+    return render(request, shown, context)
+
+
+def _received(request):
+    """Le formulaire envoyé, la sorte, le nom et le contenu du fichier ; ou la raison d'un refus."""
+    form = ImportForm(request.POST, request.FILES)
+    if uploads.too_big(request):
+        return form, None, "", uploads.TOO_BIG
+    if not form.is_valid():
+        return form, None, "", ""
+    upload = form.cleaned_data["fichier"]
+    return form, flow.KINDS[form.cleaned_data["sorte"]], upload.name, upload.read()
+
+
+@direction
+@require_GET
+def page(request):
+    """Page d'import : les trois sortes, leurs modèles et les limites."""
+    return _render(request, ImportForm())
+
+
+@direction
+@memory_upload
+@require_POST
+def check(request):
+    """« Vérifier » : l'aperçu, sans rien écrire."""
+    form, kind, name, content = _received(request)
+    if kind is None:
+        return _render(request, form, error=content)
+    return _render(request, form, preview=flow.verify(kind, name, content, request.user))
+
+
+@direction
+@memory_upload
+@require_POST
+def run(request):
+    """« Importer » : tout ou rien ; sinon l'aperçu revient avec la raison."""
+    form, kind, name, content = _received(request)
+    if kind is None:
+        return _render(request, form, error=content)
+    result = flow.run(kind, name, content, request.user, form.cleaned_data["jeton"])
+    if isinstance(result, flow.Done):
+        messages.success(request, result.summary)
+        return redirect("tables:import")
+    return _render(request, form, preview=result)
+
+
+@direction
+@refuse_head
+@require_GET
+def template(request, kind: str, fmt: str):
+    """Modèle de fichier d'une sorte, .xlsx ou CSV ; sorte ou format inconnu : 404."""
+    found = flow.KINDS.get(kind)
+    if found is None or fmt not in templates.FORMATS:
+        raise Http404
+    data = templates.content(found, fmt)
+    return exporting.download(data, fmt, templates.filename(found, fmt))

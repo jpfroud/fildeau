@@ -70,6 +70,20 @@ Relevées sur le code de la branche `f7-suivi-financier` (19.12.2026), exécuté
 | Verrou et gestes idempotents (TM-084) | Courses à deux connexions : `tests/worksites/test_extras.py` (classement et retrait), `tests/worksites/test_deposits.py` (deux retraits, acompte pendant la facture), `tests/worksites/test_labour_cost.py` (deux premiers réglages) | Oui (CI) |
 | Parcours complet et pire cas à 320 px | E2E `tests/e2e/test_finance.py` (polices de la CI) | Oui (CI) |
 
+## Lot F15 (tableaux, statistiques et import, spécification 021) : preuves des menaces TM-085 à TM-089
+
+Relevées sur le code de la branche `f15-tableaux` (21.12.2026), exécutées dans le kit local du lot ; la CI de la PR les rejoue.
+
+| Contrôle | Preuve | Bloquant |
+|---|---|---|
+| Rien des tableaux au terrain ; statistiques et import à la Direction seulement (TM-085) | `tests/tables/test_access.py` (politique déclarée sur chaque route, technicien refusé partout, Bureau refusé aux statistiques et à l'import, aucun envoi accepté par les tableaux), `tests/e2e/test_tables.py` (technicien sans rubrique, 403 partout) | Oui (CI) |
+| Rentabilité absente pour le Bureau, à l'écran, au tri et dans les fichiers (TM-085) | `tests/tables/test_columns.py` (colonnes de la Direction retirées avant tout, clé de tri interdite ignorée), `tests/tables/test_access.py`, `tests/tables/test_exports.py` (fichiers du Bureau sans la colonne) | Oui (CI) |
+| Formules neutralisées dans les exports (TM-086) | `tests/tables/test_exports.py` (chaque début de formule, .xlsx et CSV ; journal sans le contenu des lignes) | Oui (CI) |
+| Fichiers piégés refusés avant lecture (TM-087) | `tests/tables/test_reading.py` (defusedxml, archive piégée, entités XML, fichier abîmé ou protégé, cellule trop longue, lignes vides, 50 colonnes lues au plus, 10 000 lignes vides en tout), `tests/tables/test_import_upload.py` (5 Mo arrêtés pendant la réception, jeton CSRF exigé), `tests/tables/test_import_views.py` | Oui (CI) |
+| Import tout ou rien, sous verrou, par la Direction seule (TM-088) | `tests/tables/test_import_flow.py` (ligne en erreur : rien de créé ; jeton lié à la sorte, au compte et au fichier ; même fichier renvoyé : rien de plus), `tests/tables/test_import_concurrency.py` (deux imports du même aperçu à deux connexions ; aucun verrou gardé pendant la vérification) | Oui (CI) |
+| Rien du fichier gardé ni montré (TM-089) | `tests/tables/test_import_upload.py` (réception en mémoire, aucun fichier temporaire), `tests/tables/test_import_flow.py` (journal `import.done` en nombres seulement) | Oui (CI) |
+| Écrans accessibles, sans défilement de côté | `tests/e2e/test_tables.py` (axe-core au bureau et au téléphone, 320 px avec le pire cas fixe) | Oui (CI) |
+
 ## Exceptions (EXC-01 proposée ; EXC-02 approuvée le 18.12.2026)
 
 | ID / contrôle | CVE ou risque | Justification + impact/exposition | Mitigation | Responsable | Approbateur et date | Expiration / revalidation |

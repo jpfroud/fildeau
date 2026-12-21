@@ -1,0 +1,26 @@
+{% extends "tables/base.html" %}
+{% block table %}
+  {# Import des fichiers actuels (US6, FR-018 à FR-026), Direction seulement : trois sortes avec leurs modèles et leurs limites ; « Vérifier » montre l'aperçu, « Importer » n'existe que sans erreur. #}
+  <section class="tbl-import-kinds" aria-labelledby="import-sortes">
+    <h2 id="import-sortes">Trois sortes de fichiers</h2>
+    <ul class="tbl-import-list">
+      {% for card in cards %}
+        <li class="card tbl-import-card">
+          <h3>{{ card.kind.title }}</h3>
+          <ul>{% for note in card.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+          <p>Modèle à remplir : {% for fmt, url in card.links %}<a href="{{ url }}">{{ fmt|upper }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  <form method="post" enctype="multipart/form-data" action="{% url 'tables:import_check' %}" class="request-form tbl-import-form" hx-encoding="multipart/form-data" novalidate>
+    {% csrf_token %}
+    <div class="field-row">
+      <div class="field">{{ form.sorte.label_tag }}{{ form.sorte }}{{ form.sorte.errors }}</div>
+      <div class="field">{{ form.fichier.label_tag }}{{ form.fichier }}{{ form.fichier.errors }}</div>
+    </div>
+    <p class="tbl-hint">{{ limits }}</p>
+    <div class="actions"><button type="submit" hx-post="{% url 'tables:import_check' %}" hx-target="#apercu">Vérifier</button></div>
+    <div id="apercu" aria-live="polite">{% include "tables/_preview.html" %}</div>
+  </form>
+{% endblock %}

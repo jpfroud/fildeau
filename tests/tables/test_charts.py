@@ -1,0 +1,78 @@
+"""Graphiques des statistiques (US5, research.md R6, D-347 ; FR-016, SC-006) : échelle
+arrondie, axe zéro, négatifs de l'autre côté de l'axe, valeurs écrites ; SVG accessible sans
+attribut ``style`` ; tableau des chiffres qui reprend toutes les valeurs."""
+
+import re
+from decimal import Decimal
+
+import pytest
+from django.template.loader import render_to_string
+
+from apps.tables import charts
+from apps.tables.columns import money_text
+
+
+@pytest.mark.parametrize(
+    ("value", "scale"), [(0, 1), (0.3, 0.5), (7, 10), (12, 20), (45, 50), (100, 100), (101, 200)]
+)
+def test_the_scale_is_rounded(value, scale):
+    assert charts.nice_max(value) == pytest.approx(scale)
+
+
+def _months():
+    return charts.columns(
+        "essai-mois",
+        "Interventions par mois",
+        "Barres par mois.",
+        ["oct. 26", "nov. 26"],
+        [charts.Series("Demandées", (5, 8)), charts.Series("Terminées", (0, None))],
+    )
+
+
+def test_columns_are_drawn_to_scale_from_the_zero_axis():
+    chart = _months()
+    first, second, third, fourth = chart.bars
+    zero_y = chart.zero[1]
+    assert (first.text, third.text) == ("5", "8")  # échelle 10 : la moitié, puis 8 dixièmes
+    assert first.y + first.height == third.y + third.height == pytest.approx(zero_y)
+    assert third.height / first.height == pytest.approx(8 / 5)
+    assert (second.hatched, second.height, second.text) == (True, 0, "0")
+    assert (fourth.height, fourth.text) == (0, "—")  # rien à compter : aucune barre, un tiret
+    assert chart.legend == (("Demandées", False), ("Terminées", True))
+
+
+def test_a_negative_value_starts_on_the_other_side_of_the_axis():
+    chart = charts.rows(
+        "essai-chantiers",
+        "Rentabilité",
+        "Une barre par chantier.",
+        ["CH-1 · Villa", "CH-2 · Atelier"],
+        charts.Series("Rentabilité", (Decimal("3000"), Decimal("-1200.50")), money_text),
+    )
+    gain, loss = chart.bars
+    zero_x = chart.zero[0]
+    assert gain.x == pytest.approx(zero_x) and not gain.negative
+    assert loss.x + loss.width == pytest.approx(zero_x, abs=0.2) and loss.negative  # au dixième
+    assert loss.text.startswith("CHF -1") and loss.text_x > zero_x  # signe écrit, lisible
+    assert gain.width / loss.width == pytest.approx(5000 / 2000, rel=0.01)  # échelles 5000, 2000
+
+
+def test_the_svg_is_accessible_without_style_and_the_table_repeats_every_value():
+    chart = _months()
+    figures = charts.Figures(
+        "Interventions par mois", ("Mois", "Demandées", "Terminées"), (("Octobre 2026", "5", "0"),)
+    )
+    html = render_to_string("tables/_chart.html", {"chart": chart, "figures": figures})
+    svg = html[html.index("<svg") : html.index("</svg>")]
+    assert 'role="img"' in svg
+    assert re.search(r'<svg [^>]*><title id="essai-mois-titre">[^<]+</title><desc id=', svg)
+    assert 'aria-labelledby="essai-mois-titre essai-mois-desc"' in svg
+    assert html.count('id="essai-mois-titre"') == html.count('id="essai-mois-desc"') == 1
+    assert '<pattern id="essai-mois-hachures"' in svg
+    assert 'fill="url(#essai-mois-hachures)"' in svg
+    assert " style=" not in html and "<style" not in html
+    assert re.search(r'x="\d+\.\d"', svg) and not re.search(r'x="\d+,\d"', svg)  # pas de virgule
+    for bar in chart.bars:
+        assert f">{bar.text}</text>" in svg
+    for value in ("Octobre 2026", "5", "0"):
+        assert f">{value}</t" in html.split("<table", 1)[1]

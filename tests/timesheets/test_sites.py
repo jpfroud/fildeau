@@ -28,7 +28,7 @@ CHRISTMAS = WEEK + timedelta(days=4)
 
 
 def _hours(site, now=AFTER_WEEK):
-    return sites.worksite_hours(site, now)
+    return sites.PROVIDER.of(site, now)
 
 
 @pytest.fixture

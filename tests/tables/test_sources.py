@@ -5,7 +5,7 @@ facturé n'a plus de reste à facturer ; les annulés n'apparaissent qu'avec leu
 rentabilité n'existe que pour la Direction. Chantiers fictifs de ``make.table_sites``.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -15,8 +15,10 @@ from django.utils import timezone
 
 from apps.interventions.models import Status
 from apps.tables.columns import Link, Note
+from apps.tables.sources import hours as month_hours
 from apps.tables.sources import no_order
 from apps.tables.sources import worksites as source
+from apps.timesheets import days, rules
 from apps.worksites import finance, hours
 from tests import factories
 from tests.tables import make
@@ -196,3 +198,60 @@ def test_no_order_filters(bureau, orders):
     state = orders.waiting.status
     assert orders.waiting.number in _orders(bureau, etat=state)
     assert set(_orders(bureau, etat=Status.ANNULEE)) == set(_orders(bureau))  # jamais les annulées
+
+
+# Tableau « Heures par mois » (US3, FR-006, data-model.md « Tableau Heures par mois ») ---------
+
+
+def _hours(user, **params):
+    filters = month_hours.Filters({key: str(value) for key, value in params.items()}).filters()
+    found = month_hours.rows(user, filters, make.HOURS_NOW.date())
+    return {row["person"].text: row for row in found}
+
+
+def _card(person, first):
+    """La carte du mois de la personne (lot F6) : mêmes journées, même somme."""
+    first, last = days.month_bounds(first)
+    sheet = days.read([person], first, last, now=make.HOURS_NOW)
+    return rules.totals(sheet.span(person.pk, first, last))
+
+
+def test_hours_of_a_month_are_those_of_the_person_card(
+    bureau, technicien, technicien_b, team_hours
+):
+    november = _hours(bureau, mois="2026-11")
+    tom, lou = november[technicien.display_name], november[technicien_b.display_name]
+    assert (lou["worked"], lou["extra"], lou["weeks"]) == (make.FULL_NOVEMBER, 0, "0 sur 5")
+    assert (tom["worked"], tom["extra"], tom["weeks"]) == (make.FULL_NOVEMBER + 120, 120, "2 sur 5")
+    assert tom["person"].url == reverse("timesheets:person", args=[technicien.pk])
+    december = _hours(bureau, mois="2026-12")
+    for person in (technicien, technicien_b):
+        for first, found in ((date(2026, 11, 1), november), (date(2026, 12, 1), december)):
+            card = _card(person, first)
+            assert found[person.display_name]["worked"] == card.total
+            assert found[person.display_name]["extra"] == max(card.extra, 0)
+    assert december[technicien.display_name]["extra"] == 180  # le 2 décembre seulement
+    counted = december[technicien_b.display_name]["weeks"].split(" sur ")[1]
+    assert december[technicien.display_name]["weeks"] == f"1 sur {counted}"  # semaine du 30.11
+
+
+def test_the_total_is_the_sum_of_the_rows(bureau, team_hours):
+    filters = month_hours.Filters({"mois": "2026-11"}).filters()
+    found = month_hours.rows(bureau, filters, make.HOURS_NOW.date())
+    assert month_hours.total(found) == {
+        "person": "Total",
+        "worked": sum(row["worked"] for row in found),
+        "extra": 120,
+        "weeks": "2 sur 10",
+    }
+
+
+@pytest.mark.parametrize("month", ["2027-01", "2026-13", "novembre", "", "2024-11"])
+def test_a_future_or_badly_written_month_reads_the_current_month(bureau, team_hours, month):
+    assert month_hours.Filters({"mois": month}).filters()["mois"] == "2026-12"
+    assert _hours(bureau, mois=month) == _hours(bureau)
+
+
+def test_search_finds_a_person(bureau, technicien_b, team_hours):
+    assert set(_hours(bureau, mois="2026-11", q="LAVABO")) == {technicien_b.display_name}
+    assert _hours(bureau, q="personne inconnue") == {}

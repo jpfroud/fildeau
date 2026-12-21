@@ -428,7 +428,7 @@ FLEET_LINKS = {
 # Liens des autres apps vers les tableaux (lot F15, D-345) : le menu, la rubrique ouverte, ses
 # onglets et la tuile de l'« Accès rapide ». Aucune autre page ne nomme ses routes.
 TABLE_LINKS = {
-    "core/sections.py": ["tables:index", "tables:no_order", "tables:worksites"],
+    "core/sections.py": ["tables:hours", "tables:index", "tables:no_order", "tables:worksites"],
     "core/templates/base.html": ["tables:index"],
 }
 

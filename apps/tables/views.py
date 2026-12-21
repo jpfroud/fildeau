@@ -70,6 +70,13 @@ def no_order(request):
 
 
 @office
+@require_GET
+def hours(request):
+    """Tableau « Heures par mois » (US3)."""
+    return _page(request, "heures")
+
+
+@office
 @refuse_head
 @require_GET
 def export(request, table: str, extension: str):

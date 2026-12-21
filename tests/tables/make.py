@@ -204,3 +204,9 @@ def created_days_ago(intervention, days: int, hour: int = 9):
     type(intervention).objects.filter(pk=intervention.pk).update(created_at=moment)
     intervention.refresh_from_db()
     return intervention
+
+
+# Heures fictives du tableau « Heures par mois » (US3, fixture ``team_hours``) ------------------
+
+HOURS_NOW = timezone.make_aware(datetime(2026, 12, 21, 8))  # lundi 21.12.2026, 8 h à Zurich
+FULL_NOVEMBER = 21 * 8 * 60  # 21 jours de semaine de 8 h en novembre 2026, sans jour férié

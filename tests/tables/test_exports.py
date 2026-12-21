@@ -138,3 +138,19 @@ def test_the_worksites_file_follows_the_page_sorted_by_remaining(office, sites):
     assert running[rows[0].index("Budget d'heures")] == 40
     assert running[rows[0].index("Travaux à facturer")] == 2
     assert "Rentabilité" not in rows[0]
+
+
+# Tableau « Heures par mois » (US3) : la ligne de total, à l.écran et dans le fichier --------
+
+
+def test_the_hours_page_and_file_end_with_the_total(office, technicien, technicien_b, team_hours):
+    page = office.get(reverse("tables:hours"), {"mois": "2026-11"}).content.decode()
+    assert '<tr class="tbl-total"><td class="tbl-link">Total</td>' in page
+    assert '<option value="2026-11" selected>Novembre 2026</option>' in page
+    data = office.get(reverse("tables:export", args=["heures", "xlsx"]), {"mois": "2026-11"})
+    rows = make.sheet_rows(data.content)
+    assert list(rows[0]) == ["Personne", "Heures effectuées", "Heures en plus", "Semaines validées"]
+    assert [row[0] for row in rows[1:-1]] == sorted(
+        [technicien.display_name, technicien_b.display_name]
+    )
+    assert list(rows[-1]) == ["Total", 2 * make.FULL_NOVEMBER / 60 + 2, 2, "2 sur 10"]

@@ -16,7 +16,7 @@ from django.utils import timezone
 from . import columns
 from .columns import Column, Ordering, Table
 from .forms import FilterForm
-from .sources import no_order, worksites
+from .sources import hours, no_order, worksites
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,9 @@ LISTINGS: dict[str, Listing] = {
     ),
     no_order.TABLE.slug: Listing(
         no_order.TABLE, no_order.Filters, no_order.rows, "tables:no_order", no_order.NOUN
+    ),
+    hours.TABLE.slug: Listing(
+        hours.TABLE, hours.Filters, hours.rows, "tables:hours", hours.NOUN, total=hours.total
     ),
 }
 

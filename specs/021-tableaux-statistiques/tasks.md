@@ -116,8 +116,8 @@
 **Goal**: le tableau « Heures par mois » avec la ligne de total.
 **Independent Test**: spec §US3 (novembre puis décembre : totaux par personne et total général ; « 3 semaines validées sur 4 »).
 
-- [ ] T022 [P] [US3] Tests d'abord dans `tests/tables/test_sources.py` (data-model.md « Tableau Heures par mois ») : mêmes chiffres que la carte du mois de la personne (`rules.totals`) ; semaine à cheval sur deux mois comptée dans les deux, ses heures jour par jour dans le mois de chaque jour ; « 3 sur 4 » ; total égal à la somme des lignes ; `?mois=` futur ou mal écrit : mois en cours ; recherche d'une personne ; requêtes épinglées dans `tests/tables/test_queries.py`.
-- [ ] T023 [US3] Source `apps/tables/sources/hours.py` (`days.read` pour toutes les personnes suivies d'un coup, `rules.totals`, `Sheet.validation`), tableau (Personne en lien vers ses heures, Heures effectuées, Heures en plus, Semaines validées) et ligne de total, vue `tables:hours`, export `heures`.
+- [X] T022 [P] [US3] Tests d'abord dans `tests/tables/test_sources.py` (data-model.md « Tableau Heures par mois ») : mêmes chiffres que la carte du mois de la personne (`rules.totals`) ; semaine à cheval sur deux mois comptée dans les deux, ses heures jour par jour dans le mois de chaque jour ; « 3 sur 4 » ; total égal à la somme des lignes ; `?mois=` futur ou mal écrit : mois en cours ; recherche d'une personne ; requêtes épinglées dans `tests/tables/test_queries.py`.
+- [X] T023 [US3] Source `apps/tables/sources/hours.py` (`days.read` pour toutes les personnes suivies d'un coup, `rules.totals`, `Sheet.validation`), tableau (Personne en lien vers ses heures, Heures effectuées, Heures en plus, Semaines validées) et ligne de total, vue `tables:hours`, export `heures`.
 
 ---
 

@@ -171,6 +171,7 @@ TEXTS = {
     "date": lambda day: f"{day:%d.%m.%Y}",
     "int": str,
     "text": str,
+    "link": str,  # une ligne de total : « Total » sans lien
 }
 
 

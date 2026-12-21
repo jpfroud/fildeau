@@ -10,5 +10,6 @@ urlpatterns = [
     path("", views.index, name="index"),
     path("chantiers/", views.worksites, name="worksites"),
     path("sans-bon/", views.no_order, name="no_order"),
+    path("heures/", views.hours, name="hours"),
     path("<str:table>/export/<str:extension>/", views.export, name="export"),
 ]

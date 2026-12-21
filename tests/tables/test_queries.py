@@ -52,3 +52,11 @@ def test_the_no_order_table_reads_the_same_for_3_and_30(office, bureau, technici
     few = _reads(office, "/tableaux/sans-bon/")
     _without_order(bureau, [technicien, technicien_b], 27)
     assert _reads(office, "/tableaux/sans-bon/") == few
+
+
+def test_the_hours_table_reads_the_same_for_3_and_30(office, make_user, team_hours):
+    make_user("tech.essai.0", role="technicien", first_name="Ali", last_name="Essai")
+    few = _reads(office, "/tableaux/heures/")
+    for index in range(1, 28):
+        make_user(f"tech.essai.{index}", role="technicien", first_name="Ali", last_name="Essai")
+    assert _reads(office, "/tableaux/heures/") == few

@@ -147,13 +147,7 @@ class Driver:
 
     def __init__(self, udid: str) -> None:
         print(safari.tool("sudo", "safaridriver", "--enable", check=False).stderr[-300:])
-        self.server = subprocess.Popen(  # noqa: S603
-            ["safaridriver", "-p", "4444"],  # noqa: S607
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        time.sleep(3)
-        self.connection = http.client.HTTPConnection("127.0.0.1", 4444, timeout=300)
+        self.server: subprocess.Popen | None = None
         capabilities = {
             "capabilities": {
                 "alwaysMatch": {
@@ -164,11 +158,15 @@ class Driver:
                 }
             }
         }
-        # Safari reste ouvert (et parfois bloqué) après l'étape des pages : safaridriver
-        # répondait alors « The host application never became ready ». Safari fermé avant
-        # chaque essai, trois essais.
-        for attempt in range(3):
+        # Safari du simulateur parfois lent pour safaridriver : « The host application never
+        # became ready » (Safari resté ouvert après l'étape des pages), « The session timed out
+        # while connecting to a Safari instance » (premier lancement). Safari lancé une fois
+        # puis fermé avant chaque essai, safaridriver relancé, quatre essais.
+        safari.xcrun("simctl", "launch", udid, "com.apple.mobilesafari", check=False)
+        time.sleep(10)
+        for attempt in range(4):
             safari.xcrun("simctl", "terminate", udid, "com.apple.mobilesafari", check=False)
+            self.start()
             time.sleep(3 + 5 * attempt)
             try:
                 status, value = self.raw("POST", "/session", capabilities)
@@ -176,17 +174,43 @@ class Driver:
                 status, value = 0, str(failure)
             if status == 200:
                 break
-            print(f"safaridriver, essai {attempt + 1} : {status} {str(value)[:200]}")
+            print(f"safaridriver, essai {attempt + 1} : {status} {str(value)[:200]}", flush=True)
         else:
-            self.server.terminate()
+            self.stop()
             raise SystemExit(f"safaridriver refuse la session : {status} {str(value)[:300]}")
         self.session = value["sessionId"]
 
+    def start(self) -> None:
+        self.stop()
+        self.server = subprocess.Popen(  # noqa: S603
+            ["safaridriver", "-p", "4444"],  # noqa: S607
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        time.sleep(2)
+
+    def stop(self) -> None:
+        if self.server is None:
+            return
+        self.server.terminate()
+        try:
+            self.server.wait(10)
+        except subprocess.TimeoutExpired:
+            self.server.kill()
+        self.server = None
+
     def raw(self, method: str, path: str, payload=None):
+        # Une connexion par commande : safaridriver ferme une connexion restée sans usage (« Remote
+        # end closed connection without response » après une pause), et une connexion rompue
+        # n'empêche pas l'essai suivant.
         body = json.dumps(payload) if payload is not None else None
-        self.connection.request(method, path, body, {"Content-Type": "application/json"})
-        reply = self.connection.getresponse()
-        data = json.loads(reply.read().decode("utf-8", "replace") or "{}")
+        connection = http.client.HTTPConnection("127.0.0.1", 4444, timeout=300)
+        try:
+            connection.request(method, path, body, {"Content-Type": "application/json"})
+            reply = connection.getresponse()
+            data = json.loads(reply.read().decode("utf-8", "replace") or "{}")
+        finally:
+            connection.close()
         return reply.status, data.get("value")
 
     def call(self, method: str, path: str, payload=None):
@@ -224,7 +248,7 @@ class Driver:
         except (OSError, ValueError) as failure:  # safaridriver déjà arrêté
             print(f"safaridriver : fin de session impossible ({failure})", flush=True)
         finally:
-            self.server.terminate()
+            self.stop()
 
 
 class Journey:
@@ -353,6 +377,12 @@ def main() -> None:
         inventory = json.loads(inventory_file.read_text(encoding="utf-8"))
     else:
         inventory = {}
+    # Inventaire d'abord : aucune longue pause entre deux commandes de safaridriver.
+    pages_of = {
+        role: inventory.get(role) or safari.crawl(role, password)
+        for role in roles
+        if role in SCENES
+    }
     state = safari.Run([], udid, out, password)
     servers = safari.serve(state)
     driver = Driver(udid)
@@ -360,14 +390,16 @@ def main() -> None:
     started = time.monotonic()
     limit = float(os.environ.get("IOS_PARCOURS_MINUTES", "25")) * 60
     try:
-        for role in roles:
-            if role not in SCENES:
-                continue
-            pages = inventory.get(role) or safari.crawl(role, password)
+        for role, pages in pages_of.items():
             urls = {}
             for page in pages:
                 urls.setdefault(page["name"], page["url"])
-            if not journey.login(role, password, state):
+            try:
+                logged = journey.login(role, password, state)
+            except (OSError, ValueError) as failure:
+                print(f"{role} : connexion impossible ({failure})", flush=True)
+                logged = False
+            if not logged:
                 continue
             for scene, gestures in SCENES[role]:
                 url = urls.get(scene)

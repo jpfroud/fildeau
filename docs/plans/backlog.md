@@ -67,7 +67,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures faites (F6), documents plus tard | F4 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
 | B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | Fait (F10) | F10 |
-| B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) | F15 |
+| B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) ; F15 codé (spécification 021), livré par sa PR | F15 |
 | B-56 Dépôt, gestion des stocks | [F240] [E] | Fait (F9, spécification 017) ; sans prix ni commande (D-106) | F9 |
 | B-57 Import des e-mails et PDF des régies | [JP] [E] | Fait (F3) ; relève des e-mails à activer par JP | F3 |
 | B-58 Intégration de bexio | [JP] [E] | En partie (L4 : référence saisie à la main) ; à activer par JP | F13 |
@@ -161,7 +161,7 @@ La place des écrans actuels (Demandes, À planifier, À reprogrammer, À factur
 | 15 | F12 Géolocalisation et véhicules | Carte du jour, véhicules | F5 | F11 | Traceurs : coût, juridique, secret (activation) |
 | 16 | F13 bexio | Plus de double saisie des factures | F5, F6, F7 | F14 | Accès à l'API bexio, secrets (activation) |
 | 17 | F14 Entretiens périodiques (livré par sa PR le 19.12.2026, spécification 014) | Demandes créées d'avance | F2 | F13 | Rien (étape serveur du minuteur : note de relais) |
-| 18 | F15 Tableaux, statistiques, reprise Excel | Remplacer les fichiers Excel | F5, F6, F7 | T4 | Rien |
+| 18 | F15 Tableaux, statistiques, reprise Excel (codé le 21.12.2026 sur sa branche, spécification 021 ; livré par sa PR) | Remplacer les fichiers Excel | F5, F6, F7 | T4 | Rien |
 | 19 | T4 Préproduction et mise en production | Essayer avant de mettre en ligne ; passer en production | T3 | tout lot fonctionnel à partir de F2 | Domaine, approbations, coûts éventuels |
 | 20 | R Recette complète et guide | Tout vérifier de bout en bout ; guide version 2 | tous | — | Comptes du client, partage du guide, vrais téléphones, validation des décisions |
 
@@ -358,6 +358,7 @@ Chemin le plus court vers l'essai du client : look, T1, F1, F2 (le dépannage co
 - Touche : nouvelle application `tables` ; `apps/exports`.
 - En parallèle : T4.
 - JP : rien ; le client importe ses fichiers lui-même (aucun agent ne voit ces données).
+- État (21.12.2026) : codé sur la branche `f15-tableaux` (spécification 021, D-340 à D-349, TM-085 à TM-089) : cinq tableaux avec filtres, tri, pages et exports, statistiques de la Direction, import des trois sortes avec modèles, aperçu et import tout ou rien ; restent le look, les contrôles complets, la revue, la QA et la livraison par la PR du lot ; la correspondance avec les colonnes des fichiers Excel (SC-001) se valide avec le client au premier usage.
 
 ### T4 — Préproduction et mise en production
 

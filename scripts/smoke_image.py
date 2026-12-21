@@ -137,6 +137,9 @@ for marker in (b"/FontFile2", b"/ToUnicode", b"/DCTDecode"):
     need(marker in data, marker.decode())
 sheet = spreadsheet.xlsx_bytes(("Numéro", "Demandeur"), [("2026-0001", "=1+1")])
 need(sheet.startswith(b"PK"), "tableur")
+# Les fichiers Excel importés sont lus par defusedxml, comme dans les essais (D-349, TM-087).
+from openpyxl import xml as openpyxl_xml
+need(openpyxl_xml.DEFUSEDXML, "defusedxml pour la lecture des fichiers Excel")
 print(len(data))
 """
 

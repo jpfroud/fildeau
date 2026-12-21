@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Case, IntegerField, Value, When
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -21,16 +20,14 @@ from . import attachments, extensions, fieldwork, services, tracking, visits
 from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
-from .models import ContactRole, Priority, duration_label
+from .models import ContactRole, duration_label
 from .planning import name_order
 from .services import PLANNABLE
 
 office = access_policy("office")
 
 PAGE_SIZE = 50
-URGENT_FIRST = Case(
-    When(priority=Priority.URGENT, then=Value(0)), default=Value(1), output_field=IntegerField()
-)
+URGENT_FIRST = tracking.URGENT_FIRST  # avec les listes depuis le lot F15
 
 
 def visible_intervention(request, number):

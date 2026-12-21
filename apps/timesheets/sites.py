@@ -1,22 +1,34 @@
-"""Heures d'un chantier jusqu'à maintenant (lot F6, spec 015, US7, FR-032, D-264, research.md R7).
+"""Heures des chantiers jusqu'à maintenant (lot F6, spec 015, US7, FR-032, D-264, research.md R7 ;
+lecture groupée du lot F15, research.md R2).
 
-1. Étapes gardées du chantier et leurs équipes (une requête). Jours qu'elles occupent (D-271 :
+``SiteHours.many`` porte seule la règle, pour un ou plusieurs chantiers à la fois :
+
+1. Étapes gardées des chantiers et leurs équipes (une requête). Jours qu'elles occupent (D-271 :
    jours d'ouverture moins jours fermés), de leur début au plus petit de leur fin et
    d'aujourd'hui ; pour un chantier annulé, avant le jour de son annulation.
-2. Pour chaque personne et chaque jour, ses chantiers de ce jour : celui-ci, plus les étapes
-   gardées d'autres chantiers non annulés ce jour-là qui l'ont dans leur équipe (une requête sur
-   la période).
+2. Pour chaque personne et chaque jour, ses chantiers de ce jour : les étapes gardées de
+   chantiers non annulés ce jour-là qui l'ont dans leur équipe (une requête sur la période).
 3. Ses journées comptées (``days.read``, lecture groupée) ; un jour d'une semaine validée se lit
    dans son relevé. Part du jour = max(0, base écoulée − pendant les plages) ÷ nombre de ses
    chantiers ce jour-là.
 4. Plus les heures supplémentaires gardées notées pour ce chantier. Le total n'est pas plafonné
    à 16 h par jour : il additionne des parts de journées et des heures notées.
 
-Inscrit au démarrage dans ``apps.worksites.hours`` : le panneau du bureau seul le montre
-(D-221), jamais une page du terrain. Lectures en nombre fixe, quels que soient le nombre
-d'étapes, de personnes et de jours.
+Partage d'une journée d'équipe entre chantiers (D-271), par exemple :
+
+                    lundi            mardi            mercredi
+    Villa           Tom ½            Tom 1            Tom 1
+    Atelier         Tom ½, Lou 1
+
+  Lundi, Tom compte dans deux chantiers : 8 h ÷ 2 = 4 h pour chacun ; Lou, dans l'atelier
+  seul, y compte ses 8 h. Villa : 4 h + 8 h + 8 h = 20 h ; atelier : 4 h + 8 h = 12 h.
+
+Inscrit au démarrage dans ``apps.worksites.hours`` : le panneau du bureau et le tableau
+« Chantiers » seuls le montrent (D-221), jamais une page du terrain. Lectures en nombre fixe,
+quels que soient le nombre de chantiers, d'étapes, de personnes et de jours.
 """
 
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from fractions import Fraction
@@ -33,6 +45,7 @@ from . import days, rules
 from .models import Overtime
 
 TeamDay = tuple[int, date]  # (personne, jour)
+Period = tuple[date, date]
 
 
 def _cancel_day(cancelled_at: datetime | None) -> date | None:
@@ -45,85 +58,118 @@ def _rounded(value: Fraction) -> int:
     return int(value + Fraction(1, 2))
 
 
-def _team_days(worksite, today: date):
-    """Les (personne, jour) où une étape gardée de ce chantier compte la personne, la période
-    qu'ils couvrent et ses jours d'ouverture (lus une fois)."""
-    rows = list(
-        Step.team.through.objects.filter(
-            step__worksite=worksite, step__removed_at__isnull=True, step__start_date__lte=today
-        ).values_list("step__start_date", "step__end_date", "user_id")
-    )
-    if not rows:
-        return set(), None
-    last = min(max(end for _start, end, _user in rows), today)
-    cancelled = _cancel_day(worksite.cancelled_at)
-    if cancelled is not None:
-        last = min(last, cancelled - timedelta(days=1))
-    first = min(start for start, _end, _user in rows)
-    if first > last:
-        return set(), None
-    opened = planning.open_days(first, last)
-    found = {
-        (user_id, day)
-        for start, end, user_id in rows
-        for day in planning.site_days(start, min(end, last), opened)
-    }
-    return found, (first, last, opened)
+def _between(opened: list[date], start: date, end: date) -> list[date]:
+    """Jours ouvrés lus, de ``start`` à ``end`` inclus (comme ``planning.site_days``)."""
+    return opened[bisect_left(opened, start) : bisect_right(opened, end)]
 
 
-def _other_sites(worksite, team_days: set[TeamDay], period) -> dict[TeamDay, set[int]]:
-    """Pour chaque (personne, jour) de ce chantier : ses autres chantiers non annulés ce jour-là
-    dont une étape gardée la compte (D-271)."""
-    first, last, opened = period
-    rows = (
-        Step.team.through.objects.filter(
-            user_id__in={user_id for user_id, _day in team_days},
-            step__removed_at__isnull=True,
-            step__start_date__lte=last,
-            step__end_date__gte=first,
-        )
-        .exclude(step__worksite=worksite)
-        .values_list(
-            "step__worksite_id",
-            "step__start_date",
-            "step__end_date",
-            "user_id",
-            "step__worksite__cancelled_at",
-        )
+def _periods(steps: dict[int, list], by_id: dict, today: date) -> dict[int, Period]:
+    """Période comptée de chaque chantier : de sa première étape commencée au plus petit de la
+    fin de ses étapes et d'aujourd'hui, avant le jour de son annulation."""
+    found = {}
+    for site_id, rows in steps.items():
+        last = min(max(end for _start, end, _user in rows), today)
+        cancelled = _cancel_day(by_id[site_id].cancelled_at)
+        if cancelled is not None:
+            last = min(last, cancelled - timedelta(days=1))
+        first = min(start for start, _end, _user in rows)
+        if first <= last:
+            found[site_id] = (first, last)
+    return found
+
+
+def _sharing(people: set[int], first: date, last: date, opened) -> dict[TeamDay, set[int]]:
+    """Pour chaque (personne, jour) : ses chantiers non annulés ce jour-là dont une étape gardée
+    la compte (D-271), chacun une fois, même avec plusieurs étapes."""
+    rows = Step.team.through.objects.filter(
+        user_id__in=people,
+        step__removed_at__isnull=True,
+        step__start_date__lte=last,
+        step__end_date__gte=first,
+    ).values_list(
+        "step__worksite_id",
+        "step__start_date",
+        "step__end_date",
+        "user_id",
+        "step__worksite__cancelled_at",
     )
     found: dict[TeamDay, set[int]] = defaultdict(set)
     for site_id, start, end, user_id, cancelled_at in rows:
         stop = _cancel_day(cancelled_at)
-        for day in planning.site_days(max(start, first), min(end, last), opened):
-            if (user_id, day) in team_days and (stop is None or day < stop):
+        for day in _between(opened, max(start, first), min(end, last)):
+            if stop is None or day < stop:
                 found[user_id, day].add(site_id)
     return found
 
 
-def worksite_hours(worksite, now: datetime) -> WorksiteHours:
-    """Total des heures de ce chantier jusqu'à ``now`` et la part de chaque personne."""
-    now = timezone.localtime(now)
-    team_days, period = _team_days(worksite, now.date())
-    noted = dict(
-        Overtime.objects.filter(worksite=worksite, removed_at__isnull=True)
-        .values("worker_id")
-        .annotate(noted=Sum("minutes"))
-        .values_list("worker_id", "noted")
-    )
-    team = {user_id for user_id, _day in team_days}
-    people = {user.pk: user for user in get_user_model().objects.filter(pk__in=team | set(noted))}
-    shares: dict[int, Fraction] = defaultdict(Fraction)
-    if team_days:
-        others = _other_sites(worksite, team_days, period)
-        first, last, _opened = period
-        sheet = days.read([people[pk] for pk in team], first, last, now=now)
-        for user_id, day in team_days:
-            counted = sheet.day(user_id, day)
-            worked = max(0, counted.base - counted.inside)
-            if worked:
-                shares[user_id] += Fraction(worked, 1 + len(others[user_id, day]))
-    for user_id, minutes in noted.items():
-        shares[user_id] += minutes
+class SiteHours:
+    """Fournisseur inscrit dans ``apps.worksites.hours`` (D-265)."""
+
+    def of(self, worksite, now: datetime) -> WorksiteHours:
+        """Total des heures de ce chantier jusqu'à ``now`` et la part de chaque personne."""
+        return self.many([worksite], now)[worksite.pk]
+
+    def many(self, worksites, now: datetime) -> dict[int, WorksiteHours]:
+        """Heures de chaque chantier jusqu'à ``now``, par son identifiant."""
+        by_id = {worksite.pk: worksite for worksite in worksites}
+        if not by_id:
+            return {}
+        now = timezone.localtime(now)
+        steps: dict[int, list] = defaultdict(list)
+        for site_id, start, end, user_id in Step.team.through.objects.filter(
+            step__worksite_id__in=by_id,
+            step__removed_at__isnull=True,
+            step__start_date__lte=now.date(),
+        ).values_list("step__worksite_id", "step__start_date", "step__end_date", "user_id"):
+            steps[site_id].append((start, end, user_id))
+        periods = _periods(steps, by_id, now.date())
+        team_days: dict[int, set[TeamDay]] = {}
+        if periods:
+            opened = sorted(
+                planning.open_days(
+                    min(first for first, _last in periods.values()),
+                    max(last for _first, last in periods.values()),
+                )
+            )
+            for site_id, (_first, last) in periods.items():
+                team_days[site_id] = {
+                    (user_id, day)
+                    for start, end, user_id in steps[site_id]
+                    for day in _between(opened, start, min(end, last))
+                }
+        noted: dict[int, dict[int, int]] = defaultdict(dict)
+        for site_id, worker_id, minutes in (
+            Overtime.objects.filter(worksite_id__in=by_id, removed_at__isnull=True)
+            .values("worksite_id", "worker_id")
+            .annotate(noted=Sum("minutes"))
+            .values_list("worksite_id", "worker_id", "noted")
+        ):
+            noted[site_id][worker_id] = minutes
+        team = {user_id for found in team_days.values() for user_id, _day in found}
+        every = {user_id for found in noted.values() for user_id in found}
+        people = {user.pk: user for user in get_user_model().objects.filter(pk__in=team | every)}
+        shares: dict[int, dict[int, Fraction]] = {
+            site_id: defaultdict(Fraction) for site_id in by_id
+        }
+        counted_days = [day for found in team_days.values() for _user_id, day in found]
+        if counted_days:
+            first, last = min(counted_days), max(counted_days)
+            sharing = _sharing(team, first, last, opened)
+            sheet = days.read([people[pk] for pk in team], first, last, now=now)
+            for site_id, found in team_days.items():
+                for user_id, day in found:
+                    counted = sheet.day(user_id, day)
+                    worked = max(0, counted.base - counted.inside)
+                    if worked:
+                        sites_that_day = len(sharing[user_id, day] | {site_id})
+                        shares[site_id][user_id] += Fraction(worked, sites_that_day)
+        for site_id, found in noted.items():
+            for user_id, minutes in found.items():
+                shares[site_id][user_id] += minutes
+        return {site_id: _hours(shares[site_id], people) for site_id in by_id}
+
+
+def _hours(shares: dict[int, Fraction], people: dict) -> WorksiteHours:
     lines = sorted(
         (planning.name_order(people[pk]), people[pk].display_name, _rounded(share))
         for pk, share in shares.items()
@@ -135,13 +181,6 @@ def worksite_hours(worksite, now: datetime) -> WorksiteHours:
         # Le même total en minutes (lot F7, D-337) : budget d'heures et rentabilité.
         minutes=total,
     )
-
-
-class SiteHours:
-    """Fournisseur inscrit dans ``apps.worksites.hours`` (D-265)."""
-
-    def of(self, worksite, now: datetime) -> WorksiteHours:
-        return worksite_hours(worksite, now)
 
 
 PROVIDER = SiteHours()

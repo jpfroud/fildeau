@@ -31,7 +31,7 @@ OFFICE_ONLY = (
     "directory:index",
     "staff:list",
     "fleet:map",
-    "soon:tableaux",
+    "tables:index",
     "site_settings",
     "interventions:create",
 )
@@ -55,7 +55,7 @@ QUICK = {
         "stock:index",
         "fleet:map",
         "chat:groups",
-        "soon:tableaux",
+        "tables:index",
     ],
     "direction": [
         "intake:inbox",
@@ -67,7 +67,7 @@ QUICK = {
         "stock:index",
         "fleet:map",
         "chat:groups",
-        "soon:tableaux",
+        "tables:index",
         "site_settings",
     ],
 }
@@ -189,7 +189,8 @@ def test_quick_access_holds_only_what_the_role_may_open(role, request, login_cli
     assert views == QUICK[role]
     client = login_client(user)
     for name in views:
-        assert client.get(reverse(name)).status_code == 200, name
+        # « Tableaux » (lot F15) mène à son premier tableau : la page finale doit répondre.
+        assert client.get(reverse(name), follow=True).status_code == 200, name
     quick = _block(_home(client), r'<ul class="quick-grid">.*?</ul>')
     assert _hrefs(quick) == [reverse(name) for name in views]
 

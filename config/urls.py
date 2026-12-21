@@ -52,6 +52,9 @@ urlpatterns = [
     # Géolocalisation (lot F12, spec 019) : carte du jour, véhicules et réception des positions,
     # à l'adresse de l'ancienne page « Bientôt » de la rubrique.
     path("geolocalisation/", include("apps.fleet.urls")),
+    # Tableaux, statistiques et reprise des fichiers Excel (lot F15, spec 021) : /tableaux/…, à
+    # l'adresse de l'ancienne page « Bientôt » de la rubrique.
+    path("tableaux/", include("apps.tables.urls")),
     # Rubriques du menu final dont la fonction arrive avec un lot suivant (D-144).
     path("", include("apps.core.urls_soon")),
 ]

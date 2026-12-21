@@ -41,7 +41,7 @@ OFFICE_MENU = (
     ("stock:index", "Dépôt"),  # lot F9 (spec 017) : après « Documents »
     ("fleet:map", "Géolocalisation"),  # lot F12 (spec 019) : à l'adresse de la page « bientôt »
     ("chat:groups", "Groupes de discussion"),
-    ("soon:tableaux", "Tableaux"),
+    ("tables:index", "Tableaux"),  # lot F15 (spec 021) : à l'adresse de la page « bientôt »
 )
 # Contrat de non-régression du lot F12 (revue R8) : le menu de chaque rôle, icône et adresse, dans
 # l'ordre ; la rubrique « Géolocalisation » garde son adresse (/geolocalisation/) et n'apparaît
@@ -124,7 +124,7 @@ def test_technician_menu_has_only_his_screens(login_client, technicien):
         "staff:leave",
         "accounts:list",
         "fleet:map",
-        "soon:tableaux",
+        "tables:index",
         "timesheets:week",
     )
     for name in OFFICE_LINKS + DIRECTION_LINKS + office_only:

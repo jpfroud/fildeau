@@ -12,6 +12,13 @@ def test_without_provider_there_is_no_card():
         assert hours.of(object(), timezone.now()) is None
 
 
+def test_without_provider_many_sites_have_no_hours():
+    """Lot F15 (research.md R2) : la lecture groupée du tableau « Chantiers », sans app des
+    heures, ne rend rien ; ses colonnes d'heures restent vides, jamais 0 h."""
+    with hours.use():
+        assert hours.many([object(), object()], timezone.now()) == {}
+
+
 def test_one_provider_at_a_time():
     saved = hours.provider()
     first, second = object(), object()

@@ -1,0 +1,209 @@
+"""Les tableaux, les statistiques et l'import de bout en bout (lot F15, spec 021, T041).
+
+- La Direction ouvre les statistiques, puis importe le répertoire et les chantiers : un fichier
+  avec une colonne inconnue, puis une erreur de ligne, corrigée, enfin l'import ; l'aperçu
+  revient par HTMX, sans erreur dans la console.
+- Le Bureau retrouve le chantier importé dans « Chantiers » (recherche, filtre « En retard »,
+  tri, page, export), ouvre « Sans bon reçu », change de mois dans « Heures par mois », ouvre
+  « À facturer » et « Entretiens à venir » ; ni les statistiques ni l'import.
+- Un technicien n'a pas la rubrique : rien au menu, 403 sur chaque adresse.
+- Chaque écran passe axe-core au bureau (1280 × 800) et au téléphone (375 px) ; au téléphone,
+  le tableau défile dans son cadre, jamais la page ; aucun défilement horizontal à 320 px avec le
+  pire cas fixe (« W » puis 29 « m ») dans un nom de chantier, un nom de client et une raison
+  d'erreur de l'aperçu.
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_worksites.py : chaque passage invente
+ses propres noms.
+"""
+
+import csv
+import io
+import re
+import secrets
+import string
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.shell import logout, menu, section_tab
+from tests.e2e.test_worksites import (
+    BASE_URL,
+    NARROW,
+    WIDE,
+    _label,
+    _login,
+    _no_horizontal_scroll,
+    _screen_ok,
+    _server_configured,  # noqa: F401 - fixture automatique du serveur des tests E2E
+)
+
+pytestmark = pytest.mark.e2e
+
+DESK = {"width": 1280, "height": 800}
+VIEWPORTS = [
+    pytest.param(
+        "telephone", marks=pytest.mark.browser_context_args(viewport={"width": 375, "height": 812})
+    ),
+    pytest.param("bureau", marks=pytest.mark.browser_context_args(viewport=DESK)),
+]
+OFFICE_TABS = ["Chantiers", "Sans bon reçu", "Heures par mois", "À facturer", "Entretiens à venir"]
+OFFICE_PATHS = [
+    "/tableaux/chantiers/",
+    "/tableaux/sans-bon/",
+    "/tableaux/heures/",
+    "/tableaux/a-facturer/",
+    "/tableaux/entretiens/",
+]
+DIRECTION_PATHS = ["/tableaux/statistiques/", "/tableaux/import/"]
+DIRECTORY = ("Type de client", "Nom du client", "Rue", "Numéro", "NPA", "Localité")
+WORKSITES = (
+    "Nom du chantier",
+    "Type de client",
+    "Nom du client",
+    "Rue",
+    "Numéro",
+    "NPA",
+    "Localité",
+)
+DONE = re.compile(r"créée?, 0 déjà présente?s")
+FRAME_SCROLLS = "(() => { const f = document.querySelector('.tbl-frame'); return !!f && "
+FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })()"
+
+
+def _tab(page: Page, name: str):
+    """Onglet de la rubrique ; la page en cours porte aria-current (le titre reste « Tableaux »)."""
+    return page.locator("nav.section-tabs").get_by_role("link", name=name, exact=True)
+
+
+def _token() -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+
+
+def _csv(*rows) -> bytes:
+    out = io.StringIO()
+    csv.writer(out, delimiter=";").writerows(rows)
+    return ("\ufeff" + out.getvalue()).encode("utf-8")
+
+
+def _check(page: Page, kind: str, content: bytes) -> None:
+    """« Vérifier » : la sorte, le fichier, puis l'aperçu dans sa zone (HTMX)."""
+    page.get_by_label(_label("Sorte de fichier")).select_option(kind)
+    files = page.get_by_label(_label("Fichier (.xlsx ou CSV)"))
+    files.set_input_files({"name": f"{kind}.csv", "mimeType": "text/csv", "buffer": content})
+    with page.expect_response(re.compile(r"/tableaux/import/verifier/$")):
+        page.get_by_role("button", name="Vérifier").click()
+
+
+def _fits(page: Page, back: dict) -> None:
+    page.set_viewport_size(NARROW)
+    assert _no_horizontal_scroll(page), page.url
+    page.set_viewport_size(back)
+
+
+def _import(page: Page, kind: str, content: bytes) -> None:
+    _check(page, kind, content)
+    expect(page.locator(".tbl-import-errors")).to_have_count(0)
+    page.get_by_role("button", name="Importer").click()
+    expect(page).to_have_url(re.compile(r"/tableaux/import/$"))
+    expect(page.get_by_text(DONE)).to_be_visible()
+
+
+@pytest.mark.browser_context_args(viewport=DESK)
+def test_direction_imports_then_the_office_reads_the_tables(page: Page):
+    errors: list[str] = []
+    page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+    token = _token()
+    client, site = f"Exemple {token} {WIDE}", f"Chantier {token} {WIDE}"
+    _login(page, "direction.demo")
+    section_tab(page, "Tableaux", "Statistiques", heading="Tableaux")
+    expect(_tab(page, "Statistiques")).to_have_attribute("aria-current", "page")
+    expect(page.locator("figure.tbl-chart svg").first).to_be_visible()
+    expect(page.locator("table.tbl-figures").first).to_be_visible()
+    _tab(page, "Import").click()
+    expect(_tab(page, "Import")).to_have_attribute("aria-current", "page")
+
+    _check(
+        page,
+        "repertoire",
+        _csv((*DIRECTORY, WIDE), ("Régie", client, "Rue", "1", "1200", "Genève", "x")),
+    )
+    expect(page.locator("#apercu")).to_contain_text(f"Colonne inconnue : « {WIDE} »")
+    _fits(page, DESK)
+    _check(
+        page,
+        "repertoire",
+        _csv(DIRECTORY, ("Inconnu", client, "Rue des Essais", "7", "1200", "Genève")),
+    )
+    found = page.locator(".tbl-import-errors")
+    expect(found).to_contain_text("Type de client")
+    expect(page.get_by_role("button", name="Importer")).to_have_count(0)
+    _fits(page, DESK)
+    _import(
+        page,
+        "repertoire",
+        _csv(DIRECTORY, ("Régie", client, "Rue des Essais", "7", "1200", "Genève")),
+    )
+    _import(
+        page,
+        "chantiers",
+        _csv(WORKSITES, (site, "Régie", client, "Rue des Essais", "7", "1200", "Genève")),
+    )
+    assert errors == []
+    logout(page)
+
+    _login(page, "bureau.demo")
+    section_tab(page, "Tableaux", "Chantiers", heading="Tableaux")
+    assert page.locator("nav.section-tabs").get_by_role("link").all_inner_texts() == OFFICE_TABS
+    page.get_by_label(_label("Rechercher")).fill(token)
+    page.get_by_role("button", name="Filtrer").click()
+    row = page.locator(".tbl tbody tr", has_text=token)
+    expect(row).to_contain_text(client)
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert page.evaluate(FRAME_SCROLLS)
+    _fits(page, DESK)
+    page.get_by_label(_label("En retard")).check()
+    page.get_by_role("button", name="Filtrer").click()
+    expect(page).to_have_url(re.compile("retard=on"))
+    expect(page.locator(".tbl tbody tr", has_text=token)).to_have_count(0)
+    page.get_by_role("link", name="Effacer les filtres").click()
+    page.locator("a.tbl-sort").first.click()
+    expect(page).to_have_url(re.compile("tri="))
+    expect(page.locator("th[aria-sort]")).to_have_count(1)
+    assert page.goto(f"{page.url}&page=2").status == 200
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Exporter en tableur (.xlsx)").click()
+    assert download.value.suggested_filename.endswith(".xlsx")
+
+    for tab in OFFICE_TABS[1:]:
+        _tab(page, tab).click()
+        expect(_tab(page, tab)).to_have_attribute("aria-current", "page")
+        if tab == "Heures par mois":
+            months = page.get_by_label(_label("Mois")).locator("option")
+            other = months.nth(1).get_attribute("value")
+            page.get_by_label(_label("Mois")).select_option(other)
+            page.get_by_role("button", name="Filtrer").click()
+            expect(page).to_have_url(re.compile(f"mois={other}"))
+    for path in DIRECTION_PATHS:
+        assert page.goto(f"{BASE_URL}{path}").status == 403, path
+
+
+def test_a_technician_has_no_tables(page: Page):
+    _login(page, "technicien.demo")
+    expect(menu(page).get_by_role("link", name="Tableaux")).to_have_count(0)
+    for path in [*OFFICE_PATHS, *DIRECTION_PATHS]:
+        response = page.goto(f"{BASE_URL}{path}")
+        assert response.status == 403, path
+        expect(page.locator(".tbl")).to_have_count(0)
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_tables_screens_are_accessible_and_fit(page: Page, screen):
+    _login(page, "bureau.demo")
+    for path in OFFICE_PATHS:
+        _screen_ok(page, path, screen)
+        if screen == "telephone" and page.locator(".tbl-frame").count():
+            assert page.evaluate(FRAME_SCROLLS), path
+    logout(page)
+    _login(page, "direction.demo")
+    for path in DIRECTION_PATHS:
+        _screen_ok(page, path, screen)

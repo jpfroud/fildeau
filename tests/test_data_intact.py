@@ -23,25 +23,28 @@ from django.utils import timezone
 
 from apps.core.fingerprint import compare, manifest
 
-# Version en service sur le dev partagé au 19.12.2026 : 0ed2fd2 (PR 60, suivi financier, lot
-# F7), relevée au correctif de l'historique depuis le run 50522666297 (après la PR 56, dépôt et
-# stocks, lot F9, run 50511019417). Ses migrations les plus récentes : worksites 0002 (lot F7),
-# stock 0001 et notifications 0007 (lot F9) ; les autres n'ont pas changé depuis la PR 53. Les
-# véhicules (fleet 0001, notifications 0008, lot F12) partent de là.
+# Version en service sur le dev partagé au 21.12.2026 : c967440 (PR 62, libellés de
+# l'historique, lot F7), relevée au lot F15 (T005, T042) depuis le run 50694243906 ; elle porte
+# aussi la PR 57 (géolocalisation des véhicules, lot F12), fusionnée avant elle. Ses migrations
+# les plus récentes : fleet 0001 et notifications 0008 (lot F12), worksites 0002 (lot F7),
+# stock 0001 (lot F9) ; les autres n'ont pas changé depuis la PR 53. Le lot F15 n'en ajoute
+# aucune.
 LAST_DEPLOYED = [
-    ("accounts", "0002_two_factor"),
+    ("accounts", "0003_subcontractors"),
     ("core", "0004_auditentry_object_index"),
     ("directory", "0001_initial"),
     ("interventions", "0010_counted_and_outside"),
     ("intake", "0001_initial"),
     ("staff", "0002_workschedule"),
-    ("notifications", "0007_stock"),
-    ("worksites", "0002_finance"),
+    ("notifications", "0008_vehicles"),
+    ("worksites", "0003_step_announced_end"),
     ("chat", "0001_initial"),
     ("maintenance", "0001_initial"),
     ("documents", "0001_initial"),
     ("timesheets", "0001_initial"),
     ("stock", "0001_initial"),
+    ("fleet", "0001_initial"),
+    ("subcontractors", "0001_initial"),
 ]
 
 FICTITIOUS_PDF = b"%PDF-1.4\n% fichier fictif\n%%EOF\n"

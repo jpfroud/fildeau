@@ -1,0 +1,75 @@
+"""Sorte « Articles du dépôt » (US6, T035, FR-023 ; data-model.md « Articles du dépôt »).
+
+Article déjà présent : même nom, sans majuscules, dans la même famille, archivé compris
+(contrainte du dépôt). Famille absente : créée, et annoncée à l'aperçu. Créé par
+``services.create_article``, qui note le stock de départ comme mouvement « START » ; aucun
+montant dans les textes (règle du dépôt : les techniciens les lisent).
+"""
+
+from apps.stock import services as stock
+from apps.stock.models import MAX_FAMILY, MAX_LOCATION, MAX_NAME, MAX_UNIT, Article, Family
+
+from . import values
+from .base import NEW, PRESENT, Column, Kind, Line, same
+
+
+def _threshold(value):
+    return values.quantity(value, zero=False)
+
+
+class Articles(Kind):
+    slug = "articles"
+    title = "Articles du dépôt"
+    one, many = "article", "articles"
+    columns = (
+        Column("Famille", "family", required=True, limit=MAX_FAMILY, example="Robinetterie"),
+        Column("Article", "name", required=True, limit=MAX_NAME, example="Mitigeur d'évier"),
+        Column("Unité", "unit", required=True, limit=MAX_UNIT, example="pièce"),
+        Column("Stock de départ", "quantity", required=True, read=values.quantity, example="12"),
+        Column("Seuil d'alerte", "threshold", read=_threshold, example="3"),
+        Column("Emplacement", "location", limit=MAX_LOCATION, example="Étagère A2"),
+    )
+    notes = (
+        "Une ligne par article ; un article déjà présent dans sa famille n'est pas repris.",
+        "Une famille absente est créée.",
+        "Aucun prix ni montant : les techniciens lisent ces textes.",
+    )
+
+    def rules(self, line: Line) -> None:
+        for column in self.columns:
+            text = line.values.get(column.key)
+            if isinstance(text, str) and stock.has_money(text):
+                line.refuse(column.title, stock.MONEY)
+
+    def key(self, row: dict) -> tuple:
+        return (same(row["family"]), same(row["name"]))
+
+    def look_up(self, lines: list[Line]) -> list:
+        found = {
+            (same(family), same(name))
+            for family, name in Article.objects.values_list("family__name", "name")
+        }
+        return [PRESENT if self.key(line.values) in found else NEW for line in lines]
+
+    def announce(self, lines: list[Line]) -> list[str]:
+        known = {same(name) for name in Family.objects.values_list("name", flat=True)}
+        wanted = {same(line.values["family"]): line.values["family"] for line in lines}
+        new = sorted((name for key, name in wanted.items() if key not in known), key=same)
+        return [f"Familles à créer : {len(new)} ({', '.join(new)})"] if new else []
+
+    def create(self, row: dict, *, actor) -> None:
+        family = Family.objects.filter(name__iexact=row["family"]).first()
+        if family is None:
+            family = stock.create_family(actor=actor, name=row["family"])
+        stock.create_article(
+            actor=actor,
+            family=family,
+            name=row["name"],
+            unit=row["unit"],
+            quantity=row["quantity"],
+            threshold=row["threshold"],
+            location=row["location"],
+        )
+
+
+KIND = Articles()

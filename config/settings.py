@@ -93,6 +93,10 @@ INSTALLED_APPS = [
     # Dépôt et stocks (lot F9, spec 017) : au-dessus des interventions et des chantiers, sous
     # les notifications ; il s'inscrit dans leurs registres et aucune app ne l'importe.
     "apps.stock",
+    # Rubrique « Tableaux » (lot F15, spec 021) : au-dessus des chantiers, des interventions, des
+    # heures, des entretiens, du répertoire et du dépôt, qu'elle lit ; aucune app ne l'importe
+    # (tests/test_boundaries.py, D-345).
+    "apps.tables",
     # Notifications (spec 004) : seuls les sous-traitants, au-dessus, peuvent l'importer
     # (tests/test_boundaries.py).
     "apps.notifications",

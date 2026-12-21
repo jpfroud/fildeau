@@ -5355,3 +5355,21 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl-import-kinds, .tbl-import-form { overflow-wrap: anywhere; }
 .tbl-hint { color: var(--muted); }
 .tbl-import-counts { margin: 1rem 0; }
+
+/* Tuiles des statistiques (planche T046) : icônes en couleur comme celles du tableau de bord
+   (`docs-tile`), tirées des icônes i-* (trait cyan au lieu du masque noir). */
+.summary .tbl-tile--requested { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='5' width='15' height='16' rx='2.5'/%3E%3Cpath d='M9 3.5h6v3H9z'/%3E%3Cpath d='M8.5 11.5h7M8.5 15.5h4.5'/%3E%3C/svg%3E"); }
+.summary .tbl-tile--finished { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.5 2.5L16 9.5'/%3E%3C/svg%3E"); }
+.summary .tbl-tile--start { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+.summary .tbl-tile--end { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3Cpath d='m9 15.5 2 2 4-4'/%3E%3C/svg%3E"); }
+/* Planche T046 : un en-tête de ligne (numéro de ligne de l'aperçu) s'aligne en haut comme les
+   autres cellules ; dans le tableau des erreurs, seule la raison passe à la ligne n'importe où
+   (les titres et les noms de colonnes ne se coupent plus au milieu d'un mot ; le tableau
+   défile dans son cadre). */
+.tbl tbody th { vertical-align: top; }
+.tbl-import-errors { overflow-wrap: normal; }
+.tbl-import-errors td:last-child { overflow-wrap: anywhere; }
+/* Planche T046 (SC-006) : une règle CSS « fill » l'emporte sur l'attribut fill="url(#…)" ; la
+   seconde série a donc sa propre classe, sans fill, pour que ses hachures s'affichent, et un
+   contour qui la dessine sur le fond sombre. */
+.tbl-bar--hatched { stroke: var(--accent); stroke-width: 1.5; }

@@ -200,7 +200,7 @@
   - `docs/architecture/overview.md` (`apps/tables`, `hours.many`, lignes « À facturer » partagées, defusedxml dans l'image) ;
   - `docs/plans/backlog.md` (F15) et `docs/plans/current.md` (section du lot, état des tests et de la CI).
 - [X] T045 SC-001 : correspondance des colonnes des tableaux avec celles des deux fichiers Excel actuels, préparée hors Git (`.local/`) depuis le dossier Drive privé lu par le connecteur, pour la validation par le client au premier usage ; si le Drive ne décrit pas ces colonnes, point ouvert noté dans `docs/plans/current.md`.
-- [ ] T046 Look, avec le kit `.local/recette-look/outils-f15/` (port 8806) :
+- [X] T046 Look, avec le kit `.local/recette-look/outils-f15/` (port 8806) :
   - données de la recette et captures pour les écrans du lot ;
   - planches côte à côte : statistiques à côté de la maquette 03 du tableau de bord ; un tableau au bureau et au téléphone ; l'aperçu de l'import avec des erreurs ; page des statistiques en niveaux de gris (SC-006) ;
   - planches dans `.local/recette-look/planches-f15/`, regardées une à une avant d'en parler, chemins envoyés à la session principale ;

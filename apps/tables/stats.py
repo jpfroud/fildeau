@@ -224,6 +224,7 @@ def days_text(value: Decimal) -> str:
 class Tile:
     count: str
     label: str
+    icon: str  # classe de l'icône de la tuile (tbl-tile--…, comme les tuiles du tableau de bord)
 
 
 @dataclass(frozen=True)
@@ -373,10 +374,16 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
     span = f"de {MONTHS[first.month - 1]} {first.year} à {MONTHS[last.month - 1]} {last.year}"
     latest = months[-1]
     tiles = [
-        Tile(str(latest.requested), f"Demandes – {latest.label}"),
-        Tile(str(latest.finished), f"Terminées – {latest.label}"),
-        Tile(_delay_text(latest.start_delay), "Jours jusqu'au premier « Démarrer » (médiane)"),
-        Tile(_delay_text(latest.end_delay), "Jours jusqu'à « Terminée » (médiane)"),
+        Tile(str(latest.requested), f"Demandes – {latest.label}", "tbl-tile--requested"),
+        Tile(str(latest.finished), f"Terminées – {latest.label}", "tbl-tile--finished"),
+        Tile(
+            _delay_text(latest.start_delay),
+            "Jours jusqu'au premier « Démarrer » (médiane)",
+            "tbl-tile--start",
+        ),
+        Tile(
+            _delay_text(latest.end_delay), "Jours jusqu'à « Terminée » (médiane)", "tbl-tile--end"
+        ),
     ]
     cards = [
         *_interventions_cards(months, span),

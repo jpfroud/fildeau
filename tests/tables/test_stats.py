@@ -2,10 +2,12 @@
 research.md R7) : demandées et terminées par mois, délais médians, heures par personne et
 rentabilité des chantiers terminés. Données fictives ; le 21.12.2026 à 8 h, heure suisse."""
 
+import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
@@ -129,3 +131,24 @@ def test_the_page_says_when_the_hourly_cost_is_not_set(boss, bureau, sites):
     assert stats.NO_RATE not in page
     assert 'id="stat-rentabilite-titre"' in page
     assert '<option value="12-mois" selected>12 derniers mois</option>' in page
+
+
+def test_each_tile_carries_its_icon(boss):
+    """Tuiles comme celles du tableau de bord : une icône en couleur chacune (planche T046)."""
+    response = boss.get(reverse("tables:stats"))
+    tiles = response.context["tiles"]
+    assert [tile.icon for tile in tiles] == [
+        "tbl-tile--requested",
+        "tbl-tile--finished",
+        "tbl-tile--start",
+        "tbl-tile--end",
+    ]
+    assert response.content.decode().count('class="tile tbl-tile--') == 4
+
+
+def test_the_second_series_shows_its_hatching(boss):
+    """Une règle CSS « fill » l'emporterait sur fill="url(#…)" : la barre hachurée n'a pas la
+    classe tbl-bar (planche T046, SC-006), ni dans le graphique ni dans la légende."""
+    html = boss.get(reverse("tables:stats")).content.decode()
+    hatched = re.findall(r'<rect class="([^"]*)"[^>]*fill="url\(#[^"]*-hachures\)"', html)
+    assert hatched and set(hatched) == {"tbl-bar--hatched"}

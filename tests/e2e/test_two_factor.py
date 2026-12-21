@@ -80,7 +80,7 @@ def _create_office_account(page: Page, username: str, provisional: str) -> None:
     expect(role).to_have_value("technicien")
     page.get_by_label(_label("Identifiant")).fill(username)
     page.get_by_label(_label("Prénom")).fill("Essai")
-    page.get_by_label(_label("Nom")).fill("Bureau")
+    page.get_by_label(_label("Nom de famille")).fill("Bureau")
     role.select_option("bureau")
     page.get_by_label(_label("Mot de passe provisoire")).fill(provisional)
     page.get_by_label(_label("Confirmation du mot de passe provisoire")).fill(provisional)

@@ -280,6 +280,17 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | Pages des véhicules : lien de retour souligné au-dessus du titre, recherche générale affichée | Corrigé (D-360) : en-tête commun des fiches | D-143 |
 | Juste après un enregistrement, le message passe avant le lien de retour : ancienne disposition (lien souligné sur sa ligne, titre dessous, recherche générale) jusqu'à la page suivante | Relevé pendant la correction, à corriger avec les finitions | La place du message et du titre se décide sur des captures |
 
+**Listes et planning** (`tests/e2e/test_desktop_lists.py`)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| « Rattacher à une demande » : toute la page défile de côté (235 px à 1024 px ; 330 px avec les polices de la CI) | Corrigé (D-361) : le cadre du choix ne dépasse plus la page | — |
+| Listes de demandes (« À planifier », « Demandes », « Suivi », « À facturer », « À reprogrammer ») : une rue longue cache la dernière colonne (bouton « Planifier » : 351 px hors du cadre à 1024 px, 95 px à 1280 px) | Corrigé (D-361) : la rue passe à la ligne au besoin, dès 1280 px seulement au-delà de 14 rem ; sous 1280 px, marges réduites et icône de la rangée masquée dans les listes de sept colonnes et plus | — |
+| « Demandes » de 1152 à 1279 px : la barre (cinq onglets, recherche, bouton) fait défiler la page (93 px à 1180 px avec les polices de la CI) | Corrigé (D-361) : la recherche passe sous les onglets | Trouvé pendant la correction (G8) |
+| « Tableaux » à 1024 px : les sept onglets dépassent la page (112 px avec les polices de la CI) | Corrigé (D-361) : ils passent sur deux lignes | Trouvé pendant la correction (G9) |
+| Planning (semaine, tableau de bord) : une barre étroite montre « Rue du Pla… », ou « R.. » au tableau de bord à 1024 px | Corrigé (D-362) : la rue sans son type de voie ni son article ; sous 90 px, plus d'icône, sauf l'alerte d'une urgence ou d'un chantier en retard | s1-13 |
+| Planning du jour à 1024 px : pastille d'initiales réduite à « F… » quand le nom passe sur deux lignes | Corrigé (D-362) : la pastille garde sa taille, le nom passe à la ligne | — |
+
 ## Suites
 
 - Lots des fonctionnalités (programme, D-090 et suivantes) : chantiers (barres vertes, carte « Chantiers en cours », onglet et tuile du téléphone), documents récents, échéances, cloche des notifications, signature du client au rapport (F1), objet court dans les barres du planning du bureau (au téléphone : fait, D-146), vignettes des images jointes par le bureau (les photos du terrain en ont, D-147).

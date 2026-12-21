@@ -291,12 +291,17 @@
       }
       return null;
     };
-    // Bas du contenu d'un bloc : ses descendants affichés sans enfants (la boîte d'une rangée de
-    // champs contient aussi les marges de ses champs).
+    // Bas du contenu d'un bloc, sans sa marge intérieure ni celles de ses enfants (une rangée de
+    // champs, un résumé de details) : la boîte de ce qu'il contient.
     const contentBottom = (el) => {
-      const leaves = [...el.querySelectorAll('*')].filter((x) => !x.children.length && shown(x));
-      return leaves.length ? Math.max(...leaves.map((x) => x.getBoundingClientRect().bottom))
-        : el.getBoundingClientRect().bottom;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rect = range.getBoundingClientRect();
+      return rect.height ? rect.bottom : el.getBoundingClientRect().bottom;
+    };
+    const across = (a, b) => {
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      return ra.left < rb.right && rb.left < ra.right;
     };
     // Ce qui est juste dessous à l'écran (l'ordre visuel peut différer de celui du code).
     const below = (el) => {
@@ -324,7 +329,7 @@
     for (const label of visible.filter((el) => el.matches('.field > label, .field legend, fieldset > legend'))) {
       const start = label.closest('.field') || label.closest('fieldset') || label;
       const prev = before(start);
-      if (!prev || prev.contains(label)) continue;
+      if (!prev || prev.contains(label) || !across(prev, label)) continue;  // côte à côte
       const gap = label.getBoundingClientRect().top - contentBottom(prev);
       if (gap > -50 && gap < 4) out.stuck.push(`${path(prev)} ↓ ${path(label)} ${Math.round(gap)}px`);
     }
@@ -372,6 +377,14 @@
 
   // Trois captures : le haut, le titre de la page juste sous la barre d'état (page défilée),
   // le bas. Le relais prend l'écran entier par `xcrun simctl io` pendant que la page attend.
+  // Parcours pilotés par safaridriver (tests/ios/parcours.py) : la même mesure, à la demande,
+  // après un geste (menu ouvert, clavier, sélecteur de date, formulaire en erreur).
+  window.__iosMeasure = () => {
+    const data = measure();
+    data.env = environment();
+    return data;
+  };
+
   const shots = async (id) => {
     const total = document.documentElement.scrollHeight, height = innerHeight;
     const plan = [['haut', 0]];

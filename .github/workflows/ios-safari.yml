@@ -138,22 +138,25 @@ jobs:
           echo "Le serveur ne répond pas." >&2
           exit 1
       - name: Simulateur (${{ matrix.device }}, français de Suisse, barre d'état figée)
+        id: simulator
         timeout-minutes: 15
         run: uv run python tests/ios/safari.py device "$IOS_DEVICE"
       - name: Pages dans Safari (mesures et trois captures par page)
+        # Branche « parcours » : les parcours seulement.
+        if: ${{ !contains(github.ref_name, 'parcours') }}
         timeout-minutes: 90
         run: uv run python tests/ios/safari.py run --out "$RUNNER_TEMP/ios"
+      - name: Parcours avec de vrais gestes (safaridriver : menu, clavier, sélecteurs, erreurs)
+        if: ${{ always() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 35
+        run: uv run python tests/ios/parcours.py --out "$RUNNER_TEMP/ios"
       - name: Résumé
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/ios/summary.md" ]; then
             cat "$RUNNER_TEMP/ios/summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Essai de safaridriver avec le simulateur (gestes, clavier)
-        if: success()
-        continue-on-error: true
-        timeout-minutes: 8
-        run: uv run python tests/ios/safari.py webdriver --out "$RUNNER_TEMP/ios"
       - name: Journal du serveur
         if: failure()
         run: tail -n 100 "$RUNNER_TEMP/gunicorn.log"

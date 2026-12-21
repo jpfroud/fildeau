@@ -9,7 +9,8 @@ au hasard par le workflow et n'est jamais écrit.
     safari.py device "iPhone 17 Pro Max"   simulateur prêt (français, barre d'état fixe)
     safari.py logo                         logo et nom d'entreprise fictifs, sur une ligne
     safari.py run --out DOSSIER            inventaire, puis chaque page dans Safari
-    safari.py webdriver --out DOSSIER      essai de safaridriver avec le simulateur
+
+Les parcours avec de vrais gestes (menu, clavier, sélecteurs, erreurs) : parcours.py.
 
 « run » : chaque rôle se connecte et suit les liens (une adresse par route et par jeu de
 paramètres). Safari ouvre ensuite http://localhost:8080, un relais vers gunicorn qui ajoute à
@@ -758,86 +759,19 @@ def summarize(state: Run, out: Path) -> None:
 # ---------------------------------------------------------------- essai de safaridriver
 
 
-def webdriver(out: Path) -> None:
-    """safaridriver pilote-t-il Safari dans le simulateur ? Pour les parcours avec de vrais
-    gestes (menus, clavier). Le journal garde la réponse, rien n'échoue ici."""
-    udid = os.environ["IOS_UDID"]
-    servers = serve(Run([], udid, out, ""))  # aucune tâche : la sonde ne fait rien
-    print(tool("sudo", "safaridriver", "--enable", check=False).stderr[-400:])
-    server = subprocess.Popen(  # noqa: S603
-        ["safaridriver", "-p", "4444"],  # noqa: S607
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        time.sleep(3)
-        capabilities = {
-            "capabilities": {
-                "alwaysMatch": {
-                    "browserName": "Safari",
-                    "platformName": "iOS",
-                    "safari:useSimulator": True,
-                    "safari:deviceUDID": udid,
-                }
-            }
-        }
-        connection = http.client.HTTPConnection("127.0.0.1", 4444, timeout=300)
-        connection.request(
-            "POST", "/session", json.dumps(capabilities), {"Content-Type": "application/json"}
-        )
-        response = connection.getresponse()
-        answer = response.read().decode("utf-8", "replace")
-        print("session :", response.status, answer[:1500])
-        if response.status != 200:
-            return
-        session = json.loads(answer)["value"]["sessionId"]
-
-        def call(method: str, path: str, payload=None):
-            connection.request(
-                method,
-                f"/session/{session}{path}",
-                json.dumps(payload) if payload is not None else None,
-                {"Content-Type": "application/json"},
-            )
-            reply = connection.getresponse()
-            return reply.status, reply.read().decode("utf-8", "replace")[:600]
-
-        print("aller :", call("POST", "/url", {"url": f"{ORIGIN}/connexion/"}))
-        status, found = call(
-            "POST", "/element", {"using": "css selector", "value": "input[name=username]"}
-        )
-        print("champ :", status, found)
-        if status == 200:
-            element = next(iter(json.loads(found)["value"].values()))
-            print("toucher :", call("POST", f"/element/{element}/click", {}))
-            time.sleep(2)
-            screenshot(udid, out / "captures" / "zz-webdriver-clavier.jpg")
-            print("taper :", call("POST", f"/element/{element}/value", {"text": "essai"}))
-            time.sleep(1)
-            screenshot(udid, out / "captures" / "zz-webdriver-saisie.jpg")
-        print("fin :", call("DELETE", ""))
-    finally:
-        server.terminate()
-        for relay in servers:
-            relay.shutdown()
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("device").add_argument("name")
     sub.add_parser("logo")
-    for name in ("run", "webdriver"):
-        sub.add_parser(name).add_argument("--out", type=Path, required=True)
+    sub.add_parser("run").add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "device":
         device(args.name)
     elif args.command == "logo":
         logo()
-    elif args.command == "run":
-        run(args.out)
     else:
-        webdriver(args.out)
+        run(args.out)
 
 
 if __name__ == "__main__":

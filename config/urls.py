@@ -36,6 +36,9 @@ urlpatterns = [
     # Cloche, appareils et urgences (spec 004) : /notifications/…, /profil/notifications/…,
     # /urgences/…, /reglages/notifications/ et le service worker /sw.js
     path("", include("apps.notifications.urls")),
+    # Sous-traitants (lot F11, spec 018) : son accueil /sous-traitant/, puis les pages du
+    # bureau /chantiers/sous-traitants/…, avant les chantiers.
+    path("", include("apps.subcontractors.urls")),
     # Chantiers (lot F5, spec 011) : /chantiers/…, adresse de leur ancienne page « Bientôt ».
     path("chantiers/", include("apps.worksites.urls")),
     # Rubrique « Documents » (lot F8, spec 016) : /documents/…

@@ -61,6 +61,16 @@ def test_field_worker_defaults_to_true_for_technicians_only(role, expected):
         (Role.TECHNICIEN, False, "office_or_field", False),
         (Role.TECHNICIEN, True, "authenticated", True),
         (Role.DIRECTION, False, "inconnue", False),
+        # Lot F11 (D-306) : « worksite » répond comme « office_or_field » pour les employés ;
+        # « subcontractor » leur est fermée (les lignes du sous-traitant sont dans
+        # tests/subcontractors/test_policies.py : il lui faut une entreprise).
+        (Role.BUREAU, False, "worksite", True),
+        (Role.DIRECTION, False, "worksite", True),
+        (Role.TECHNICIEN, True, "worksite", True),
+        (Role.TECHNICIEN, False, "worksite", False),
+        (Role.DIRECTION, False, "subcontractor", False),
+        (Role.BUREAU, False, "subcontractor", False),
+        (Role.TECHNICIEN, True, "subcontractor", False),
     ],
 )
 def test_allows_checks_role_server_side(role, field_worker, policy, allowed):

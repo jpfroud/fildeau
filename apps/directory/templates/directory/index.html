@@ -9,9 +9,9 @@
   <div class="list-bar">{% section_tabs %}</div>
   {# Recherche et résultats en rangées, au style de la maquette « Employés » (M5, D-132) : icône ronde, nom en gras, détail, chevron. #}
   <form method="get" role="search" class="search list-search i-search">
-    <label class="visually-hidden" for="id_q">Rechercher un demandeur, une adresse ou une personne</label>
+    <label class="visually-hidden" for="id_q">Rechercher un demandeur, une adresse, une personne ou une entreprise</label>
     <div class="search-row">
-      <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Demandeur, adresse ou personne…" aria-describedby="hint-q">
+      <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Demandeur, adresse, personne ou entreprise…" aria-describedby="hint-q">
       <button type="submit">Rechercher</button>
     </div>
     <p id="hint-q" class="hint">Les premières lettres des mots suffisent, sans accents ni majuscules.</p>
@@ -47,6 +47,17 @@
       </ul>
       {% if results.persons_total > results.persons|length %}<p class="hint">Les {{ results.persons|length }} premières sur {{ results.persons_total }} : précisez la recherche.</p>{% endif %}
     {% else %}<p class="hint">Aucune personne trouvée.</p>{% endif %}
+
+    {# Entreprises des sous-traitants (lot F11, FR-006) : début d'un mot du nom ou du métier. #}
+    <h2>Entreprises</h2>
+    {% if results.companies %}
+      <ul class="row-list">
+        {% for company in results.companies %}
+          <li><a class="row-card" href="{% url 'directory:company' company.pk %}"><span class="row-icon i-helmet" aria-hidden="true"></span><span class="row-name"><span class="row-card-title">{{ company.name }}</span>{% if company.trade %} <span class="hint">{{ company.trade }}</span>{% endif %}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% if results.companies_total > results.companies|length %}<p class="hint">Les {{ results.companies|length }} premières sur {{ results.companies_total }} : précisez la recherche.</p>{% endif %}
+    {% else %}<p class="hint">Aucune entreprise trouvée.</p>{% endif %}
   {% elif query %}
     <p>Tapez au moins deux lettres.</p>
   {% endif %}

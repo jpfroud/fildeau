@@ -97,8 +97,11 @@ INSTALLED_APPS = [
     # heures, des entretiens, du répertoire et du dépôt, qu'elle lit ; aucune app ne l'importe
     # (tests/test_boundaries.py, D-345).
     "apps.tables",
-    # Dernière couche (spec 004) : aucune autre app ne l'importe (tests/test_boundaries.py).
+    # Notifications (spec 004) : seuls les sous-traitants, au-dessus, peuvent l'importer
+    # (tests/test_boundaries.py).
     "apps.notifications",
+    # Sous-traitants (lot F11, spec 018) : la couche du haut, aucune app ne l'importe.
+    "apps.subcontractors",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -129,6 +132,8 @@ MIDDLEWARE = [
     "apps.accounts.middleware.PasswordChangeRequiredMiddleware",
     # Double authentification : rappel du délai, puis activation obligatoire (D-162).
     "apps.accounts.middleware.TwoFactorPolicyMiddleware",
+    # Liste fermée du sous-traitant (lot F11, D-306) : après le mot de passe et l'activation.
+    "apps.subcontractors.scope.SubcontractorScopeMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
 ]

@@ -21,7 +21,8 @@ direction_only = access_policy("direction")
 
 
 def _account(pk) -> User:
-    return get_object_or_404(User, pk=pk)
+    """Compte du personnel ; un sous-traitant se gère par ses pages (lot F11) : 404 ici."""
+    return get_object_or_404(User.objects.staff(), pk=pk)
 
 
 @direction_only
@@ -150,10 +151,7 @@ def account_password_reset(request, pk):
     account = _account(pk)
     form = ProvisionalPasswordForm(request.POST or None, user=account)
     if request.method == "POST" and form.is_valid():
-        account.set_password(form.cleaned_data["password1"])
-        account.must_change_password = True
-        account.sessions_revoked_at = timezone.now()
-        account.save(update_fields=["password", "must_change_password", "sessions_revoked_at"])
+        account.set_provisional_password(form.cleaned_data["password1"])
         record(
             "account.password_reset",
             actor=request.user,

@@ -26,9 +26,12 @@ def interventions_assigned_to(user):
 
 
 def worker_note(worker) -> str:
-    """Pourquoi un intervenant affecté ne voit plus ses interventions ; vide s'il les voit."""
+    """Pourquoi un intervenant affecté ne voit plus ses interventions ; vide s'il les voit. Un
+    sous-traitant (lot F11, FR-029) : son entreprise, lue avec son compte."""
     if not worker.is_active:
         return "compte désactivé"
+    if worker.is_subcontractor:
+        return worker.company.name if worker.company_id else ""
     if not worker.allows("field"):
         return "n'intervient plus sur le terrain"
     return ""

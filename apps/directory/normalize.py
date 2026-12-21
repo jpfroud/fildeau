@@ -5,10 +5,11 @@ reconnaître un élément déjà connu (pas de doublon) et à la recherche penda
 """
 
 import re
-import unicodedata
 
-# Lettres que la décomposition Unicode ne ramène pas à l'alphabet de base.
-_LIGATURES = str.maketrans({"œ": "oe", "Œ": "oe", "æ": "ae", "Æ": "ae", "ø": "o", "Ø": "o"})
+# Règle des noms dans le socle (lot F11, revue R1) : mêmes fonctions, réexportées ici.
+from apps.core.normalize import _LIGATURES, NAME_KEY_LENGTH, name_key, text
+
+__all__ = ["NAME_KEY_LENGTH", "_LIGATURES", "name_key", "text"]
 
 # Abréviations courantes des rues (et des localités : « St-Imier »).
 _ADDRESS_WORDS = {
@@ -47,26 +48,11 @@ _DESIGNATION_PREFIXES = {
 }
 _HOUSE_NUMBER = re.compile(r"\d+[a-z]?")
 
-# Longueur des clés en base : « œ » devient « oe », une saisie très longue est donc coupée
-# ici, pour que la recherche d'un élément connu et l'enregistrement utilisent la même clé.
-NAME_KEY_LENGTH = 255
+# Longueur des clés en base (NAME_KEY_LENGTH : dans le socle) : une saisie très longue est
+# coupée ici, pour que la recherche d'un élément connu et l'enregistrement utilisent la même clé.
 BUILDING_KEY_LENGTH = 400
 FLOOR_KEY_LENGTH = 60
 DESIGNATION_KEY_LENGTH = 120
-
-
-def text(value) -> str:
-    """Minuscules, sans accents ; ponctuation et espaces réduits à une seule espace."""
-    if not value:
-        return ""
-    decomposed = unicodedata.normalize("NFKD", str(value).translate(_LIGATURES))
-    plain = "".join(char for char in decomposed if not unicodedata.combining(char))
-    return " ".join(re.findall(r"[a-z0-9]+", plain.casefold()))
-
-
-def name_key(value) -> str:
-    """Clé d'un nom de demandeur ou de personne."""
-    return text(value)[:NAME_KEY_LENGTH]
 
 
 def tokens(value) -> list[str]:

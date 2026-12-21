@@ -11,7 +11,9 @@ from urllib.parse import urlencode
 from django.db.models import Count, Exists, OuterRef, Q, Window
 from django.urls import reverse
 
-from apps.core.search import SHOWN, Group, Hit
+from apps.accounts.models import Company
+from apps.core.search import SHOWN, Group, Hit, full_text, matching
+from apps.core.search import words as search_words
 
 from . import normalize
 from .models import Building, Location, Occupancy, Person, Requester
@@ -36,6 +38,17 @@ def starting_with(field: str, words: list[str]) -> Q:
 
 def enough(words: list[str]) -> bool:
     return len("".join(words)) >= MIN_LETTERS
+
+
+def companies(typed: str):
+    """Entreprises des sous-traitants (lot F11, FR-006) : chaque mot tapé commence un mot du
+    nom ou du métier, sans accents ni majuscules."""
+    words = search_words(typed)
+    if not enough(words):
+        return Company.objects.none()
+    return Company.objects.filter(matching(full_text("name", "trade"), words)).order_by(
+        "name_key", "pk"
+    )
 
 
 def requesters(typed: str):

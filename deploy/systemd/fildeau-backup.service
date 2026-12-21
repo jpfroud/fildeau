@@ -10,9 +10,10 @@ Type=oneshot
 User=deploy
 Group=deploy
 SyslogIdentifier=fildeau
-# D'abord les tables techniques seulement (sessions expirées, traces de connexion de plus de
-# 90 jours) ; un échec ici n'empêche pas la sauvegarde.
-ExecStartPre=-/srv/fildeau/bin/fildeau compose run --rm --no-deps -T app python manage.py purge_expired
+# D'abord l'effacement de la nuit (purge_expired : sessions expirées, traces de connexion de plus
+# de 90 jours, puis le crochet de chaque application) ; un échec ici n'empêche pas la sauvegarde.
+# « fildeau purge » note l'heure de chaque effacement réussi : motif « effacement » de watch.
+ExecStartPre=-/srv/fildeau/bin/fildeau purge
 ExecStart=/srv/fildeau/bin/fildeau backup
 TimeoutStartSec=1h
 Nice=10

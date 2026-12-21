@@ -8,6 +8,7 @@ from . import normalize, services
 from .models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
 POSTAL_CODE = "Le NPA compte 4 chiffres (5 en France)."
+COMPANY_NOTES = 1000
 
 
 def clean_postal_code(value: str) -> str:
@@ -128,3 +129,44 @@ class OccupantForm(forms.Form):
             except forms.ValidationError as error:
                 self.add_error("start_date", error)
         return cleaned
+
+
+class CompanyForm(forms.Form):
+    """Fiche d'une entreprise (lot F11, FR-006) ; enregistrée par ``Company.update_from``, qui
+    refuse le nom d'une autre entreprise (même clé, D-305)."""
+
+    FIELDS = {
+        "nom": "name",
+        "metier": "trade",
+        "telephone": "phone",
+        "email": "email",
+        "adresse": "address",
+        "remarques": "notes",
+    }
+
+    nom = forms.CharField(label="Nom", max_length=120)
+    metier = forms.CharField(label="Métier", max_length=80, required=False)
+    telephone = forms.CharField(label="Téléphone", max_length=30, required=False)
+    # 254 : la colonne de l'entreprise (le validateur de Django admet 320 caractères).
+    email = forms.EmailField(label="E-mail", max_length=254, required=False)
+    adresse = forms.CharField(label="Adresse", max_length=200, required=False)
+    remarques = forms.CharField(
+        label="Remarques",
+        max_length=COMPANY_NOTES,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    @classmethod
+    def initial_for(cls, company) -> dict:
+        return {name: getattr(company, field) for name, field in cls.FIELDS.items()}
+
+    def values(self) -> dict:
+        return {field: self.cleaned_data[name] for name, field in self.FIELDS.items()}
+
+    def add_model_errors(self, error) -> None:
+        """Erreurs de ``update_from`` (champs du modèle) rendues sous les champs du formulaire."""
+        fields = {field: name for name, field in self.FIELDS.items()}
+        for field, messages in error.message_dict.items():
+            for message in messages:
+                self.add_error(fields.get(field), message)

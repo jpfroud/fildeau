@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{% if person %}Modifier {{ person.display_name }}{% else %}Ajouter un sous-traitant{% endif %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% if person %}{% url 'subcontractors:detail' person.pk %}{% else %}{% url 'subcontractors:list' %}{% endif %}"><span class="visually-hidden">{% if person %}Retour à sa fiche{% else %}Retour aux sous-traitants{% endif %}</span></a>
+    <h1>{% if person %}Modifier {{ person.display_name }}{% else %}Ajouter un sous-traitant{% endif %}</h1>
+  </div>
+  {# Ajout et modification (FR-003, FR-004) : l'entreprise se choisit dans le répertoire ou se tape (nom et métier) ; une entreprise déjà connue sous ce nom est reprise (D-305). Identifiant et mot de passe provisoire à l'ajout seulement. #}
+  {% if not person %}<p class="hint">Il changera le mot de passe provisoire à sa première connexion, puis activera la double authentification avant toute autre page.</p>{% endif %}
+  <form method="post" class="stack card sub-form" novalidate>
+    {% csrf_token %}
+    {% if form.errors %}<div class="errors" role="alert"><p>{% if person %}La fiche n'est pas enregistrée{% else %}Le sous-traitant n'est pas ajouté{% endif %} : corrigez les éléments signalés.</p></div>{% endif %}
+    {% include "core/form.html" %}
+    <div class="actions">
+      <button type="submit">{% if person %}Enregistrer{% else %}Ajouter le sous-traitant{% endif %}</button>
+      <a class="button secondary" href="{% if person %}{% url 'subcontractors:detail' person.pk %}{% else %}{% url 'subcontractors:list' %}{% endif %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

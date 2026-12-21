@@ -4,7 +4,7 @@ l'échappent ; seul le texte d'un message passe par ``text.linkify`` (FR-010).""
 
 from datetime import timedelta
 
-from django.db.models import Max
+from django.db.models import F, Max
 from django.utils import dateformat, timezone
 from django.utils.text import Truncator, capfirst
 
@@ -83,17 +83,19 @@ def preview(message, *, viewer) -> str:
     return f"{who} : {body}"
 
 
-def last_messages(group_ids) -> dict[int, Message]:
-    """Dernier message (ou ligne d'information) de chacun de ces groupes : deux lectures."""
+def last_messages(group_ids, *, viewer=None) -> dict[int, Message]:
+    """Dernier message (ou ligne d'information) de chacun de ces groupes : deux lectures. Pour
+    un sous-traitant, depuis son arrivée dans chaque groupe (lot F11, revue R5)."""
     ids = list(group_ids)
     if not ids:
         return {}
-    last = (
-        Message.objects.filter(group_id__in=ids)
-        .values("group_id")
-        .annotate(last=Max("id"))
-        .values("last")
-    )
+    shown = Message.objects.filter(group_id__in=ids)
+    if viewer is not None and viewer.is_subcontractor:
+        shown = shown.filter(
+            group__memberships__user=viewer,
+            created_at__gte=F("group__memberships__added_at"),
+        )
+    last = shown.values("group_id").annotate(last=Max("id")).values("last")
     rows = (
         Message.objects.filter(id__in=last)
         .select_related("author", "subject")

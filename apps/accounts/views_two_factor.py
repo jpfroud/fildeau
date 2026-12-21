@@ -76,7 +76,11 @@ def _codes_left_message(left: int):
 
 
 def _login_step(request, kind: str):
-    user, expired = two_factor.pending_user(request)
+    try:
+        user, expired = two_factor.pending_user(request)
+    except two_factor.AccessEnded as ended:
+        messages.error(request, ended.user.access_ended_message())
+        return redirect("accounts:login")
     if user is None:
         if expired:
             messages.info(request, EXPIRED)

@@ -18,10 +18,12 @@ from .models import Employee
 
 
 def employees_for(user):
-    """Comptes de la liste, dans son ordre : actifs d'abord, puis par nom."""
+    """Comptes de la liste, dans son ordre : actifs d'abord, puis par nom ; jamais un
+    sous-traitant (lot F11, R6)."""
     users = (
         get_user_model()
-        .objects.select_related("employee")
+        .objects.staff()
+        .select_related("employee")
         .order_by("-is_active", "last_name", "first_name", "username")
     )
     if not user.allows("direction"):

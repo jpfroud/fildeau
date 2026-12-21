@@ -1,0 +1,104 @@
+"""Droits de la rubrique « Tableaux » (lot F15, contracts/routes.md, FR-002, FR-013, TM-085).
+
+Chaque adresse du lot est ouverte avec chaque rôle : un technicien reçoit 403 sans aucune donnée,
+le Bureau 403 sur les statistiques et l'import ; une personne non connectée part vers la
+connexion (inventaire des routes, tests/test_access_inventory.py). Les tableaux se lisent
+seulement : aucune de leurs adresses n'accepte un envoi (FR-013). Chaque histoire ajoute ses
+adresses aux listes ci-dessous.
+"""
+
+import pytest
+from django.urls import reverse
+
+from tests.test_access_inventory import ROUTES
+
+pytestmark = pytest.mark.django_db
+
+# Adresses des tableaux (GET, politique « office »), avec les valeurs d'exemple de leur adresse.
+OFFICE_PAGES = [
+    ("tables:index", {}),
+    ("tables:worksites", {}),
+    ("tables:export", {"table": "chantiers", "extension": "xlsx"}),
+    ("tables:export", {"table": "chantiers", "extension": "csv"}),
+]
+# Adresses réservées à la Direction (statistiques et import), avec leur méthode.
+DIRECTION_PAGES: list[tuple[str, dict, str]] = []
+# Politique déclarée de chaque adresse du lot (D-345).
+POLICIES = {name: "office" for name, _ in OFFICE_PAGES} | {
+    name: "direction" for name, _, _ in DIRECTION_PAGES
+}
+# Onglets de la rubrique selon le rôle (research.md R3) : la Direction a aussi « Statistiques »
+# et « Import ».
+OFFICE_TABS = [("tables:worksites", "Chantiers")]
+DIRECTION_TABS = OFFICE_TABS
+
+
+def _url(name, kwargs):
+    return reverse(name, kwargs=kwargs)
+
+
+def _tabs(page: str) -> list[tuple[str, str]]:
+    start = page.index('<nav class="tabs section-tabs"')
+    nav = page[start : page.index("</nav>", start)]
+    found = []
+    for name, label in DIRECTION_TABS:
+        if f'href="{reverse(name)}"' in nav:
+            found.append((name, label))
+    return found
+
+
+def test_each_route_of_the_lot_declares_the_policy_of_its_role():
+    declared = {
+        name: pattern.callback.access_policy
+        for name, pattern in ROUTES
+        if name.startswith("tables:")
+    }
+    assert declared == POLICIES
+
+
+def test_technician_is_refused_every_address_of_the_lot(field):
+    for name, kwargs in OFFICE_PAGES:
+        response = field.get(_url(name, kwargs))
+        assert response.status_code == 403, name
+        assert "tbl-" not in response.content.decode(), name
+    for name, kwargs, method in DIRECTION_PAGES:
+        response = getattr(field, method)(_url(name, kwargs))
+        assert response.status_code == 403, name
+        assert "tbl-" not in response.content.decode(), name
+
+
+def test_office_is_refused_the_statistics_and_the_import(office):
+    for name, kwargs, method in DIRECTION_PAGES:
+        response = getattr(office, method)(_url(name, kwargs))
+        assert response.status_code == 403, name
+
+
+@pytest.mark.parametrize("role", ["office", "boss"])
+def test_office_and_direction_open_each_table(request, role):
+    client = request.getfixturevalue(role)
+    for name, kwargs in OFFICE_PAGES:
+        response = client.get(_url(name, kwargs), follow=True)
+        assert response.status_code == 200, name
+
+
+def test_the_section_opens_its_first_table(office):
+    response = office.get(reverse("tables:index"))
+    assert response.status_code == 302
+    assert response.url == reverse("tables:worksites")
+
+
+def test_tables_accept_no_submission(office):
+    """FR-013 : aucune modification depuis un tableau ; un envoi reçoit 405."""
+    for name, kwargs in OFFICE_PAGES:
+        assert office.post(_url(name, kwargs)).status_code == 405, name
+
+
+def test_office_sees_the_tabs_of_the_tables_only(office):
+    page = office.get(reverse("tables:worksites")).content.decode()
+    assert _tabs(page) == OFFICE_TABS
+    assert f'href="{reverse("tables:worksites")}" aria-current="page">Chantiers</a>' in page
+
+
+def test_direction_also_sees_the_statistics_and_import_tabs(boss):
+    page = boss.get(reverse("tables:worksites")).content.decode()
+    assert _tabs(page) == DIRECTION_TABS

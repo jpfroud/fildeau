@@ -21,7 +21,8 @@ def section_tabs(context) -> dict:
 
     Un onglet de TAB_COUNTS porte son nombre (« Bons reçus (3) », spec 009, D-175), lu dans le
     contexte : core n'importe pas les apps qui le calculent. Celui d'un onglet de TAB_ALERTS
-    est une pastille rouge (« À reprogrammer », lot F5, D-220), lue « (3) » de même.
+    est une pastille rouge (« À reprogrammer », lot F5, D-220), lue « (3) » de même. Un onglet
+    dont le rôle ne peut pas ouvrir la page n'est pas montré (lot F15, D-345).
     """
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
@@ -31,6 +32,8 @@ def section_tabs(context) -> dict:
         return {"tabs": ()}
     tabs = []
     for tab in TABS[section]:
+        if not user.allows(tab.policy):
+            continue
         count = context.get(TAB_COUNTS.get(tab.view, ""))
         current = tab.view == match.view_name
         if tab.view in TAB_ALERTS:

@@ -1,0 +1,30 @@
+{% extends "tables/base.html" %}
+{% block table %}
+  {# Un tableau du bureau (lot F15, FR-009, FR-010) : filtres et recherche dans l'adresse, nombre de lignes filtrées, tableau trié par ses titres, pages de 50 lignes, exports de toute la liste filtrée. #}
+  <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate>
+    <div class="field-row">
+      {% for field in form %}<div class="field{% if field.name == 'q' %} grow{% endif %}{% if field.widget_type == 'checkbox' %} tbl-check{% endif %}">{{ field.as_field_group }}</div>{% endfor %}
+    </div>
+    {% if ordering.key != table.sort or ordering.order != table.order %}<input type="hidden" name="tri" value="{{ ordering.key }}"><input type="hidden" name="ordre" value="{{ ordering.order }}">{% endif %}
+    <div class="actions">
+      <button type="submit">Filtrer</button>
+      <a class="button secondary" href="{{ request.path }}">Effacer les filtres</a>
+    </div>
+  </form>
+  <div class="list-head">
+    <p role="status"><strong>{{ count }}</strong></p>
+    {% if page.paginator.count %}
+      <div class="actions">
+        <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}">Exporter en tableur (.xlsx)</a>
+        <a class="button secondary" href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}">Exporter en CSV</a>
+      </div>
+    {% endif %}
+  </div>
+  {% if page.paginator.count %}
+    {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}
+    {% include "tables/_table.html" %}
+    {% include "interventions/billing/_pages.html" %}
+  {% else %}
+    <p class="tbl-empty">{{ table.empty }}</p>
+  {% endif %}
+{% endblock %}

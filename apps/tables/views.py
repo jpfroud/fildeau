@@ -1,0 +1,82 @@
+"""Vues de la rubrique « Tableaux » (lot F15, contracts/routes.md) : lecture seule, aucun POST.
+
+Chaque vue déclare sa politique : ``office`` pour les tableaux et leurs exports, ``direction``
+pour les statistiques et l'import (D-345). Les colonnes réservées à la Direction sont retirées
+avant le tri, l'affichage et l'export (apps/tables/columns.py) ; la page et l'export lisent les
+mêmes lignes (apps/tables/listings.py).
+"""
+
+from django.contrib import messages
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET
+
+from apps.core.policies import access_policy, refuse_head
+
+from . import columns, exporting, listings
+
+office = access_policy("office")
+
+
+@office
+@require_GET
+def index(request):
+    """Rubrique « Tableaux » : son premier tableau, « Chantiers » (contracts/routes.md)."""
+    return redirect("tables:worksites")
+
+
+def _page(request, slug: str):
+    listing = listings.LISTINGS[slug]
+    reading = listings.read(listing, request)
+    page = columns.paginate(reading.rows, request.GET.get(columns.PAGE))
+    total = None
+    if listing.total is not None and reading.rows:
+        total = columns.display_rows([listing.total(reading.rows)], reading.columns)[0]
+    query = columns.query_without_page(request.GET)
+    return render(
+        request,
+        "tables/table.html",
+        {
+            "title": listing.table.title,
+            "table": listing.table,
+            "listing": listing,
+            "form": listing.form.shown(reading.filters),
+            "ordering": reading.ordering,
+            "heads": columns.heads(reading.columns, reading.ordering, request.GET),
+            "rows": columns.display_rows(page.object_list, reading.columns),
+            "total": total,
+            "page": page,
+            "count": listing.count_text(page.paginator.count),
+            "query": query,
+            "export_query": f"?{query}" if query else "",
+        },
+    )
+
+
+@office
+@require_GET
+def worksites(request):
+    """Tableau « Chantiers » (US1)."""
+    return _page(request, "chantiers")
+
+
+@office
+@refuse_head
+@require_GET
+def export(request, table: str, extension: str):
+    """Export d'un tableau (FR-011, D-348) : les lignes de la page, toutes les pages."""
+    listing = listings.LISTINGS.get(table)
+    if listing is None or extension not in exporting.FORMATS:
+        raise Http404
+    reading = listings.read(listing, request)
+    if len(reading.rows) > exporting.LIMIT:
+        messages.error(request, exporting.TOO_MANY)
+        query = columns.query_without_page(request.GET)
+        url = reverse(listing.view)
+        return redirect(f"{url}?{query}" if query else url)
+    data = exporting.content(listing, reading, extension)
+    exporting.journal(listing, reading, extension, request.user)
+    name = exporting.filename(listing, extension, timezone.localdate())
+    return exporting.download(data, extension, name)

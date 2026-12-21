@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load shell %}
+{% block title %}{{ title }} · Tableaux{% endblock %}
+{% block content %}
+  {# Rubrique « Tableaux » (lot F15, D-345) : onglets des tableaux en tête, comme les listes du bureau (s1-16) ; la Direction a aussi « Statistiques » et « Import ». #}
+  <h1 class="page-title i-chart">Tableaux</h1>
+  <div class="list-bar">{% section_tabs %}</div>
+  {% block table %}{% endblock %}
+{% endblock %}

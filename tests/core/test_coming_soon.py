@@ -1,8 +1,10 @@
 """Rubriques à venir du menu final (D-144) : une page qui le dit, sans donnée, aux bons rôles.
 
-Chaque rubrique du menu de la maquette figure dès maintenant ; tant que son lot n'est pas fait,
-elle ouvre une page « Bientôt dans Fildeau ». Les pages du bureau restent refusées aux
-intervenants, comme les autres écrans du bureau (contrôle côté serveur).
+Chaque rubrique du menu de la maquette y figure ; tant que son lot n'est pas fait, elle ouvre une
+page « Bientôt dans Fildeau ». Depuis le lot F15 (spec 021, « Tableaux »), chaque rubrique a sa
+page : la liste est vide, et la page reste prête pour une rubrique à venir (servie ici à une
+adresse d'essai, tests/core/soon_urls.py). Les pages du bureau restent refusées aux intervenants,
+comme les autres écrans du bureau (contrôle côté serveur).
 """
 
 from datetime import date
@@ -13,58 +15,72 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils.html import escape
 
-from apps.core import views
-from apps.core.sections import FOR_EVERYONE, SOON, section_of
+from apps.core import sections, views
+from apps.core.sections import FOR_EVERYONE, SOON, Soon, section_of
 from tests import factories
 
-OFFICE_ONLY = sorted(set(SOON) - FOR_EVERYONE)
+TRIAL = Soon("Essai", "i-chart", "Une rubrique d'essai, pour plus tard.", "")
+
+
+@pytest.fixture
+def trial_page(monkeypatch):
+    """Une rubrique à venir d'essai, servie à /essai-bientot/ (bureau seulement)."""
+    monkeypatch.setitem(sections.SOON, "essai", TRIAL)
+    return "/essai-bientot/"
+
+
+def test_every_menu_section_has_its_own_page():
+    """Lot F15 : « Tableaux » était la dernière page « bientôt » ; la rubrique garde son adresse."""
+    assert SOON == {}
+    assert not FOR_EVERYONE
+    assert reverse("tables:index") == "/tableaux/"
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("slug", sorted(SOON))
-def test_office_sees_each_coming_soon_page(login_client, bureau, slug):
-    response = login_client(bureau).get(reverse(f"soon:{slug}"))
+@pytest.mark.urls("tests.core.soon_urls")
+def test_office_sees_a_coming_soon_page(login_client, bureau, trial_page):
+    response = login_client(bureau).get(trial_page)
     assert response.status_code == 200
     page = response.content.decode()
-    soon = SOON[slug]
-    assert f'<h1 class="page-title {soon.icon}">{escape(soon.title)}</h1>' in page
+    assert f'<h1 class="page-title {TRIAL.icon}">{escape(TRIAL.title)}</h1>' in page
     assert "Bientôt dans Fildeau" in page
-    assert escape(soon.text) in page
+    assert escape(TRIAL.text) in page
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("slug", OFFICE_ONLY)
-def test_technician_is_refused_the_office_pages(login_client, technicien, slug):
-    assert login_client(technicien).get(reverse(f"soon:{slug}")).status_code == 403
+@pytest.mark.urls("tests.core.soon_urls")
+def test_technician_is_refused_the_office_pages(login_client, technicien, trial_page):
+    assert login_client(technicien).get(trial_page).status_code == 403
 
 
 @pytest.mark.django_db
 def test_technician_screens_lead_to_no_coming_soon_page(login_client, technicien):
     """Chantiers (lot F5) et groupes de discussion (lot F10) ont leur page : plus aucune rubrique
     « Bientôt » n'est ouverte au terrain, ni montrée dans son menu ou son accueil."""
-    assert not FOR_EVERYONE
     page = login_client(technicien).get(reverse("home")).content.decode()
-    for slug in SOON:
-        assert f'href="{reverse(f"soon:{slug}")}"' not in page, slug
+    assert "Bientôt dans Fildeau" not in page
+    assert f'href="{reverse("tables:index")}"' not in page
 
 
 @pytest.mark.django_db
-def test_coming_soon_page_shows_no_data(login_client, bureau, technicien):
+@pytest.mark.urls("tests.core.soon_urls")
+def test_coming_soon_page_shows_no_data(login_client, bureau, technicien, trial_page):
     item = factories.planned(bureau, [technicien], date(2026, 12, 14))
-    page = login_client(bureau).get(reverse("soon:tableaux")).content.decode()
+    page = login_client(bureau).get(trial_page).content.decode()
     content = page[page.index('<main id="contenu"') :]
     assert item.number not in content
     assert item.location.building.street not in content
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("trial_page")
 def test_a_page_is_only_served_by_its_own_view(bureau):
     request = RequestFactory().get("/")
     request.user = bureau
     with pytest.raises(Http404):
-        views.coming_soon(request, slug="tableaux")
+        views.coming_soon(request, slug="essai")
     with pytest.raises(Http404):
-        views.coming_soon_office(request, slug="discussions")
+        views.coming_soon_office(request, slug="tableaux")
     with pytest.raises(Http404):
         views.coming_soon_office(request, slug="inconnue")
 
@@ -106,10 +122,17 @@ class _Match:
         ("timesheets:mine", "profile"),
         ("worksites:list", "chantiers"),
         ("worksites:detail", "chantiers"),
+        # Lot F15 (spec 021) : les tableaux, leurs exports, les statistiques et l'import.
+        ("tables:index", "tables"),
+        ("tables:worksites", "tables"),
+        ("tables:export", "tables"),
+        ("tables:stats", "tables"),
+        ("tables:import", "tables"),
         ("notifications:list", ""),
         ("notifications:devices", "profile"),
         ("notifications:settings", "settings"),
         ("soon:inconnue", ""),
+        ("soon:tableaux", ""),
         ("site_settings", "settings"),
         ("field:planning", "planning"),
         ("field:detail", "home"),
@@ -125,6 +148,7 @@ def test_pages_for_everyone_are_coming_soon_pages():
     « bientôt » répondrait encore, pour personne."""
     assert set(SOON) >= FOR_EVERYONE
     assert "chantiers" not in SOON
+    assert "tableaux" not in SOON
 
 
 def test_no_match_marks_nothing():

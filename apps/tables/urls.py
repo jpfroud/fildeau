@@ -1,0 +1,13 @@
+"""Adresses de la rubrique « Tableaux » (lot F15, contracts/routes.md), sous /tableaux/."""
+
+from django.urls import path
+
+from . import views
+
+app_name = "tables"
+
+urlpatterns = [
+    path("", views.index, name="index"),
+    path("chantiers/", views.worksites, name="worksites"),
+    path("<str:table>/export/<str:extension>/", views.export, name="export"),
+]

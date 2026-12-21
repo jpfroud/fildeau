@@ -31,7 +31,11 @@ l'onglet de la rubrique « Demandes » nomme ses routes (MAINTENANCE_LINKS). Dé
 sans lien avec staff, exports, intake, chat, maintenance, timesheets ni documents ; aucune app
 ne l'importe, et seuls le menu et les rubriques nomment ses routes (STOCK_LINKS). Suivi
 financier (lot F7, spec 020) : seul l'onglet « Coût horaire » de Paramètres nomme la page du
-coût horaire, qui vit dans worksites (COST_LINKS). Rien d'autre.
+coût horaire, qui vit dans worksites (COST_LINKS). Tableaux (lot F15, spec 021, D-345) :
+``tables`` lit les chantiers, le planning, les heures, les entretiens, le répertoire et le
+dépôt, et crée par leurs fonctions ; des exports, elle ne lit que le tableur (EXPORT_DOORS) ;
+aucune app ne l'importe, et seuls le menu et les rubriques nomment ses routes (TABLE_LINKS).
+Rien d'autre.
 """
 
 import ast
@@ -58,6 +62,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     "accounts": (
         "apps.directory",
@@ -73,6 +78,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     "directory": (
         "apps.interventions",
@@ -87,6 +93,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Le planning annonce ses changements et reçoit l'état des urgences et les encadrés de ses
     # pages par apps/interventions/extensions.py, sans importer les notifications (spec 004).
@@ -105,6 +112,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Employés, congés et jours fériés (lot F4) : lit le planning ; le planning reçoit ses jours
     # fermés par apps/interventions/closures.py et son garde-fou par absences.py, sans l'importer.
@@ -121,6 +129,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Dernière couche (L5) : elle lit les autres apps et aucune ne l'importe, sauf les heures
     # (lot F6), qui ne lisent que ses fonctions pures du tableur (EXPORT_DOORS) ; seuls deux
@@ -135,6 +144,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Bons reçus (spec 009) : dernière couche aussi, à côté des exports ; seuls le menu
     # (base.html) et les rubriques (apps/core/sections.py) nomment ses routes.
@@ -149,6 +159,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Chantiers (lot F5, spec 011) : lisent le répertoire et le planning ; s'inscrivent auprès
     # du planning (sites.py) ; leurs retards partent par les notifications, qui les lisent.
@@ -164,6 +175,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Groupes de discussion (spec 012) : lit le socle, les comptes et la chaîne des photos ;
     # ses événements partent par apps/chat/notify.py (D-231), sans nommer qui écoute.
@@ -178,6 +190,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Documents (lot F8, spec 016) : lit le socle, les comptes, le répertoire, le planning et
     # les chantiers ; se montre par leurs registres (recherche, fiches, tableau de bord) ;
@@ -192,6 +205,7 @@ FORBIDDEN = {
         "apps.timesheets",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Heures (lot F6, spec 015) : au-dessus du planning, des employés et des chantiers ; ses
     # demandes de correction partent par apps/timesheets/notify.py, sans nommer qui écoute.
@@ -204,6 +218,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Entretiens périodiques (spec 014) : lit le répertoire et le planning (demande créée par
     # le service de la V1) ; ses événements partent par apps/maintenance/notify.py, sans nommer
@@ -219,6 +234,7 @@ FORBIDDEN = {
         "apps.documents",
         "apps.fleet",
         "apps.stock",
+        "apps.tables",
     ),
     # Géolocalisation (lot F12, spec 019, D-319) : lit le socle, les comptes, le répertoire, le
     # planning et les chantiers ; aucune app du dessous ne l'importe ; les notifications ne
@@ -233,6 +249,7 @@ FORBIDDEN = {
         "apps.timesheets",
         "apps.documents",
         "apps.stock",
+        "apps.tables",
     ),
     # Dépôt et stocks (lot F9, spec 017) : lit le socle, les comptes, le planning (ligne de
     # matériel par le service de la V1) et les chantiers ; ses événements partent par
@@ -248,11 +265,24 @@ FORBIDDEN = {
         "apps.documents",
         "apps.notifications",
         "apps.fleet",
+        "apps.tables",
+    ),
+    # Tableaux (lot F15, spec 021, D-345) : lit le socle, les comptes, le répertoire, le
+    # planning, les chantiers, les heures, les entretiens et le dépôt, et crée par leurs
+    # fonctions (import) ; des exports, le tableur seulement (test ci-dessous) ; aucune app ne
+    # l'importe.
+    "tables": (
+        "apps.staff",
+        "apps.intake",
+        "apps.chat",
+        "apps.notifications",
+        "apps.documents",
+        "apps.fleet",
     ),
     # Notifications et urgences (spec 004) : dernière couche ; elle s'inscrit auprès du
     # planning, des congés, des groupes et des bons reçus ; seuls les liens de
     # NOTIFICATION_LINKS nomment ses routes.
-    "notifications": ("apps.exports", "apps.documents"),
+    "notifications": ("apps.exports", "apps.documents", "apps.tables"),
 }
 
 # Les deux portes des groupes pour les notifications (D-231, revue R7) : l'inscription des
@@ -395,6 +425,13 @@ FLEET_LINKS = {
     "core/templates/base.html": ["fleet:map"],
 }
 
+# Liens des autres apps vers les tableaux (lot F15, D-345) : le menu, la rubrique ouverte, ses
+# onglets et la tuile de l'« Accès rapide ». Aucune autre page ne nomme ses routes.
+TABLE_LINKS = {
+    "core/sections.py": ["tables:index", "tables:worksites"],
+    "core/templates/base.html": ["tables:index"],
+}
+
 
 def _imports(path: Path):
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -458,8 +495,8 @@ def test_other_apps_name_only_these_notification_routes():
 
 def test_other_apps_name_only_these_worksite_routes():
     """Seuls le menu et les rubriques nomment les routes des chantiers (hors notifications,
-    documents et dépôt, au-dessus des chantiers)."""
-    others = sorted(set(FORBIDDEN) - {"worksites", "notifications", "documents", "stock"})
+    documents, dépôt et tableaux, au-dessus des chantiers)."""
+    others = sorted(set(FORBIDDEN) - {"worksites", "notifications", "documents", "stock", "tables"})
     assert _named(others, r"worksites:\w+") == WORKSITE_LINKS
 
 
@@ -483,7 +520,7 @@ def test_other_apps_name_only_these_cost_routes():
 
 def test_other_apps_name_only_these_maintenance_routes():
     """Aucune app du dessous n'importe ``maintenance`` ; seul l'onglet nomme ses routes."""
-    others = sorted(set(FORBIDDEN) - {"maintenance", "notifications"})
+    others = sorted(set(FORBIDDEN) - {"maintenance", "notifications", "tables"})
     assert _named(others, r"maintenance:\w+") == MAINTENANCE_LINKS
 
 
@@ -577,7 +614,7 @@ def test_only_the_urgent_dispatches_plan_without_the_office_checks():
 
 def test_other_apps_name_only_these_timesheet_routes():
     """Seuls ces liens nomment les routes des heures (hors notifications, dernière couche)."""
-    others = sorted(set(FORBIDDEN) - {"timesheets", "notifications"})
+    others = sorted(set(FORBIDDEN) - {"timesheets", "notifications", "tables"})
     assert _named(others, r"timesheets:\w+") == TIMESHEET_LINKS
 
 
@@ -591,12 +628,31 @@ def test_notifications_read_the_hours_only_through_their_door():
 
 def test_timesheets_read_the_exports_only_through_the_spreadsheet():
     """Les heures ne lisent des exports que les fonctions pures du tableur (revue technique,
-    R2) : ni ses vues, ni le rapport, ni le PDF ; aucune autre app n'importe les exports."""
+    R2) : ni ses vues, ni le rapport, ni le PDF ; aucune autre app n'importe les exports, hors les
+    tableaux (test ci-dessous)."""
     found = {
         (path.relative_to(APPS).as_posix(), name)
         for path in (APPS / "timesheets").rglob("*.py")
         for name in _modules(path, "apps.exports")
     }
     assert {name for _, name in found} <= set(EXPORT_DOORS), found
-    others = sorted(set(FORBIDDEN) - {"exports", "timesheets"})
+    others = sorted(set(FORBIDDEN) - {"exports", "timesheets", "tables"})
     assert all("apps.exports" in FORBIDDEN[app] for app in others)
+
+
+def test_tables_read_the_exports_only_through_the_spreadsheet():
+    """Les tableaux ne lisent des exports que les fonctions pures du tableur (lot F15, R8,
+    D-348), comme les heures : ni ses vues, ni le rapport, ni le PDF."""
+    found = {
+        (path.relative_to(APPS).as_posix(), name)
+        for path in (APPS / "tables").rglob("*.py")
+        for name in _modules(path, "apps.exports")
+    }
+    assert {name for _, name in found} <= set(EXPORT_DOORS), found
+
+
+def test_other_apps_name_only_these_table_routes():
+    """Aucune app n'importe ``tables`` ; seuls le menu et les rubriques nomment ses routes
+    (lot F15, contracts/routes.md, « Adresses existantes touchées »)."""
+    others = sorted(set(FORBIDDEN) - {"tables"})
+    assert _named(others, r"tables:\w+") == TABLE_LINKS

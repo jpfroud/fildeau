@@ -46,26 +46,26 @@
 
 ## Phase 2: Foundational (bloque toutes les stories)
 
-- [ ] T006 App `apps/tables` et rubrique (research.md R3 ; contracts/routes.md « Adresses existantes touchées ») :
+- [X] T006 App `apps/tables` et rubrique (research.md R3 ; contracts/routes.md « Adresses existantes touchées ») :
   - `apps/tables/__init__.py`, `apps.py` (`TablesConfig`), `urls.py` (`app_name = "tables"`, `tables:index` seulement pour l'instant) ; `config/settings.py` (`apps.tables` avant `apps.notifications`) ; `config/urls.py` (`/tableaux/`) ;
   - `apps/core/urls_soon.py` : `/tableaux/` retiré ; `apps/core/sections.py` : `SOON["tableaux"]` retiré, onglets, noms, préfixes et `QUICK` de la rubrique ; `apps/core/templates/base.html` : lien du menu vers `tables:index` ;
   - tests d'abord : `tests/core/test_shell.py` (`MENU_BY_ROLE` : 11 liens au Bureau, 12 à la Direction, « Tableaux » vers `tables:index`, absent du terrain), `tests/core/test_coming_soon.py`, `tests/interventions/test_home_phone.py`, `tests/e2e/test_shell_overlaps.py`.
-- [ ] T007 [P] Frontières dans `tests/test_boundaries.py` : clé `tables` dans `FORBIDDEN` ; `apps.tables` interdit à toutes les autres apps.
+- [X] T007 [P] Frontières dans `tests/test_boundaries.py` : clé `tables` dans `FORBIDDEN` ; `apps.tables` interdit à toutes les autres apps.
 - [ ] T008 [P] Aides de test `tests/tables/__init__.py` et `tests/tables/make.py` : comptes des trois rôles, chantiers dans des états variés, interventions avec et sans bon, heures, entretiens, en reprenant les fabriques existantes (`tests/worksites/make.py` et celles des autres apps) ; noms fictifs seulement (« Exemple Sanitaire SA », « Sacha Exemple », « Noé Rivière », « Camille Exemple »).
-- [ ] T009 Droits, tests d'abord, dans `tests/tables/test_access.py` (contracts/routes.md « Règles communes » ; TM-085) :
+- [X] T009 Droits, tests d'abord, dans `tests/tables/test_access.py` (contracts/routes.md « Règles communes » ; TM-085) :
   - liste des 12 adresses du lot, complétée par chaque story : anonyme 302 vers `/connexion/?next=…` ; technicien 403 sans aucune donnée sur chacune ; Bureau 403 sur `tables:stats` et les cinq adresses de l'import ;
   - aide de fuite pour le Bureau (« Rentabilité », coût horaire, montants de rentabilité dans toutes les écritures suisses), réutilisée par US1 et US5 ;
   - `tests/test_access_inventory.py` : chaque vue de `apps.tables` déclare `access_policy("office")` ou `access_policy("direction")`.
-- [ ] T010 [P] Colonnes et tableau dans `apps/tables/columns.py` (data-model.md « Colonnes d'un tableau » : `Column.key`, `Column.label`, `Column.kind`, `Column.roles`, `Column.sortable`) :
+- [X] T010 [P] Colonnes et tableau dans `apps/tables/columns.py` (data-model.md « Colonnes d'un tableau » : `Column.key`, `Column.label`, `Column.kind`, `Column.roles`, `Column.sortable`) :
   - colonnes `direction` retirées pour le Bureau avant le tri, l'affichage et l'export ; clé de tri ou de filtre inconnue ou interdite au rôle : ordre par défaut, comme absente ;
   - tri stable, croissant et décroissant (`tri`, `ordre`), valeurs vides en dernier ; pages de 50 lignes ; nombre total de lignes filtrées ; valeur absente écrite « — » à l'écran, cellule vide dans le fichier, jamais 0 ;
   - tests d'abord dans `tests/tables/test_columns.py`.
-- [ ] T011 Gabarits et formulaires communs (FR-009, FR-010, FR-013, FR-028, FR-029) :
+- [X] T011 Gabarits et formulaires communs (FR-009, FR-010, FR-013, FR-028, FR-029) :
   - `apps/tables/templates/tables/base.html` (onglets : cinq tableaux, plus Statistiques et Import pour la Direction), `table.html` et `_table.html` (`<th scope="col">`, `aria-sort`, liens de tri, pages, total, phrase du tableau vide, cadre qui défile au téléphone, liens « Exporter » .xlsx et CSV) ;
   - `apps/tables/forms.py` : formulaire GET de base (valeur inconnue ignorée, jamais d'erreur 500, recherche simple) ;
   - classes `tbl-` dans `apps/core/static/core/site.css`, sans attribut `style` (CSP), graisse au plus 700 ;
   - aucune vue des tableaux n'accepte de POST (FR-013), vérifié dans `tests/tables/test_access.py`.
-- [ ] T012 Export commun `apps/tables/exporting.py` et vue `tables:export` (`/tableaux/<table>/export/<format>/` ; research.md R8, D-348 ; FR-011, FR-012 ; TM-086) :
+- [X] T012 Export commun `apps/tables/exporting.py` et vue `tables:export` (`/tableaux/<table>/export/<format>/` ; research.md R8, D-348 ; FR-011, FR-012 ; TM-086) :
   - même lecture que la page (filtres et tri de l'adresse), toutes les pages ; `xlsx_bytes` ou `csv_bytes` et `filename` ; `neutralize` sur chaque texte ; montants, minutes et dates en vraies valeurs de tableur ;
   - plus de 10 000 lignes : retour à la page avec un message, aucun fichier (D-341) ; tableau ou format inconnu : 404 ;
   - journal `export.table` (objet `export` : tableau, format, filtres, nombre de lignes ; data-model.md « Journal »), jamais le contenu ; libellé dans `tests/interventions/test_journal_labels.py` (`OTHER_OBJECTS` au besoin) ;

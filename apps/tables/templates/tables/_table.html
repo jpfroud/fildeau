@@ -1,0 +1,18 @@
+{# Tableau d'un onglet (lot F15, FR-028) : titres de colonne (th scope="col") qui trient, aria-sort sur la colonne triée ; au téléphone, le tableau défile dans son cadre, jamais la page. #}
+<div class="table-wrap tbl-frame" role="region" aria-labelledby="tbl-titre" tabindex="0">
+  <table class="tbl">
+    <caption id="tbl-titre" class="visually-hidden">{{ table.title }}, {{ count }}, page {{ page.number }} sur {{ page.paginator.num_pages }}</caption>
+    <thead>
+      <tr>{% for head in heads %}<th scope="col" class="tbl-{{ head.column.kind }}"{% if head.sort %} aria-sort="{{ head.sort }}"{% endif %}>{% if head.url %}<a class="tbl-sort" href="{{ head.url }}">{{ head.column.label }}</a>{% else %}{{ head.column.label }}{% endif %}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}<tr>{% for cell in row %}<td class="tbl-{{ cell.kind }}">{% if cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+    {% if total %}
+      <tfoot>
+        <tr class="tbl-total">{% for cell in total %}<td class="tbl-{{ cell.kind }}">{{ cell.text }}</td>{% endfor %}</tr>
+      </tfoot>
+    {% endif %}
+  </table>
+</div>

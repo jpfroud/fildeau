@@ -1,0 +1,60 @@
+"""Registre des tableaux du bureau (lot F15) et lecture commune à la page et à l'export.
+
+Un tableau : sa déclaration (``columns.Table``), son formulaire de filtres, sa source (une
+fonction qui lit les lignes en un nombre fixe de requêtes), la route de sa page et le nom de
+ses lignes. La page et l'export lisent les mêmes lignes de la même façon (research.md R8) :
+colonnes du rôle, filtres de l'adresse, tri demandé, toutes les pages.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+
+from django.http import HttpRequest
+from django.utils import timezone
+
+from . import columns
+from .columns import Column, Ordering, Table
+from .forms import FilterForm
+from .sources import worksites
+
+
+@dataclass(frozen=True)
+class Listing:
+    table: Table
+    form: type[FilterForm]
+    # (compte, filtres, jour) -> lignes : dictionnaires indexés par la clé des colonnes.
+    source: Callable[..., list[dict]]
+    view: str
+    noun: tuple[str, str]  # « chantier », « chantiers »
+    # Ligne de total sous le tableau (« Heures par mois ») : (lignes) -> valeurs par clé.
+    total: Callable[[list[dict]], dict] | None = None
+
+    def count_text(self, count: int) -> str:
+        """« 0 ligne », « 1 ligne », « 2 lignes » (singulier jusqu'à un, en français)."""
+        return f"{count} {self.noun[1] if count > 1 else self.noun[0]}"
+
+
+LISTINGS: dict[str, Listing] = {
+    worksites.TABLE.slug: Listing(
+        worksites.TABLE, worksites.Filters, worksites.rows, "tables:worksites", worksites.NOUN
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Reading:
+    columns: tuple[Column, ...]
+    filters: dict
+    ordering: Ordering
+    rows: list[dict]
+
+
+def read(listing: Listing, request: HttpRequest, today: date | None = None) -> Reading:
+    """Les lignes du tableau pour ce compte : colonnes de son rôle, filtres, tri, toutes pages."""
+    user = request.user
+    shown = listing.table.columns_for(user)
+    filters = listing.form(request.GET).filters()
+    rows = listing.source(user, filters, today or timezone.localdate())
+    wanted = columns.ordering(listing.table, shown, request.GET)
+    return Reading(shown, filters, wanted, columns.sort_rows(rows, shown, wanted))

@@ -17,16 +17,10 @@ class Soon:
 
 
 # Textes en français simple : ce que la rubrique fera, sans date promise. Les heures ont leur
-# page depuis le lot F6 (spec 015), la géolocalisation depuis le lot F12 (spec 019), à la même
-# adresse.
-SOON = {
-    "tableaux": Soon(
-        "Tableaux",
-        "i-chart",
-        "Les tableaux de suivi et les statistiques, pour remplacer les fichiers Excel.",
-        "tables",
-    ),
-}
+# page depuis le lot F6 (spec 015), la géolocalisation depuis le lot F12 (spec 019), les tableaux
+# depuis le lot F15 (spec 021), à la même adresse : chaque rubrique du menu final a maintenant sa
+# page, et la liste est vide.
+SOON: dict[str, Soon] = {}
 # Pages « bientôt » ouvertes à tous les rôles ; les autres sont réservées au bureau. La cloche
 # a sa page depuis le lot F2 (spec 004), les groupes de discussion depuis le lot F10 (spec 012),
 # les chantiers depuis le lot F5 (spec 011) : aucune pour le moment.
@@ -37,11 +31,14 @@ FOR_EVERYONE: frozenset[str] = frozenset()
 class Tab:
     view: str
     label: str
+    # Politique de la page de l'onglet (lot F15, D-345) : un onglet que le rôle ne peut pas ouvrir
+    # n'est pas montré (« Statistiques » et « Import » des tableaux, Direction seulement).
+    policy: str = "office"
 
 
 # Onglets des rubriques (D-144) : les écrans sortis du menu restent à un clic, dans leur rubrique.
 # Toutes ces pages sont réservées au bureau (Paramètres : à la Direction) ; les onglets ne
-# s'affichent qu'au bureau.
+# s'affichent qu'au bureau, chacun au rôle que sa politique admet.
 TABS = {
     "requests": (
         Tab("intake:inbox", "Bons reçus"),
@@ -77,6 +74,9 @@ TABS = {
         Tab("stock:families", "Familles"),
         Tab("stock:movements", "Mouvements"),
     ),
+    # Lot F15 (spec 021, D-345) : les cinq tableaux du bureau ; « Statistiques » et « Import »
+    # pour la Direction seulement.
+    "tables": (Tab("tables:worksites", "Chantiers"),),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
 # par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.
@@ -93,6 +93,7 @@ SECTION_NAMES = {
     "geolocation": "Géolocalisation",
     "settings": "Paramètres",
     "depot": "Dépôt",
+    "tables": "Tableaux",
 }
 
 # Rubrique ouverte (aria-current) d'après la vue : d'abord le nom exact, puis le préfixe.
@@ -159,6 +160,8 @@ PREFIXES = (
     ("stock:", "depot"),
     # Lot F12 (spec 019) : la carte du jour, les véhicules et la réception des positions.
     ("fleet:", "geolocation"),
+    # Lot F15 (spec 021) : les tableaux, leurs exports, les statistiques et l'import.
+    ("tables:", "tables"),
 )
 
 
@@ -209,7 +212,8 @@ QUICK = (
     # Lot F12 (spec 019) : règle explicite sur la tuile, le bureau ; jamais un technicien.
     Quick("fleet:map", "Géo\u00adlocalisation", "i-pin", "office"),
     Quick("chat:groups", "Groupes de discussion", "i-chat", "authenticated"),
-    Quick("soon:tableaux", "Tableaux", "i-chart", "office"),
+    # Lot F15 (spec 021) : le premier tableau ; jamais un technicien.
+    Quick("tables:index", "Tableaux", "i-chart", "office"),
     Quick("site_settings", "Paramètres", "i-gear", "direction"),
 )
 

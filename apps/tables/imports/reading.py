@@ -6,8 +6,11 @@ première feuille, classeur fermé) ; openpyxl lit son XML par defusedxml. Un CS
 UTF-8, avec ou sans marque, sinon en Windows-1252, avec le séparateur de sa ligne de titres et
 les guillemets à la manière d'Excel. Titres sur la première ligne non vide ; lignes vides
 ignorées ; lecture arrêtée après 1 000 lignes vides de suite (dit à l'aperçu) ; 5 000 lignes
-de données au plus. Toute erreur de lecture devient ``Unreadable``, dont le message en français
-est montré tel quel ; le journal du serveur ne note que la classe de l'erreur, aucun contenu.
+de données au plus. Mémoire et durée bornées quel que soit le fichier (revue GStack du lot
+F15) : 50 colonnes lues au plus (un modèle en a 11), sans quoi une cellule en colonne XFD
+faisait de chaque ligne 16 384 cellules, et 10 000 lignes vides en tout. Toute erreur de
+lecture devient ``Unreadable``, dont le message en français est montré tel quel ; le journal
+du serveur ne note que la classe de l'erreur, aucun contenu.
 """
 
 import codecs
@@ -30,6 +33,8 @@ MAX_ROWS = 5_000
 MAX_BLANK_RUN = 1_000
 MAX_MEMBERS = 200
 MAX_UNZIPPED = 50 * 1024 * 1024
+MAX_COLUMNS = 50
+MAX_BLANKS = 10_000
 SAVE_AS = "Enregistrez le fichier en .xlsx (Excel) ou en CSV, puis envoyez-le de nouveau."
 BROKEN = (
     "Ce fichier ne se lit pas : il est peut-être abîmé ou protégé par un mot de passe. "
@@ -38,6 +43,9 @@ BROKEN = (
 ARCHIVE = "Ce fichier .xlsx est trop gros une fois ouvert : gardez moins de lignes ou de feuilles."
 CELL = "Une cellule du CSV est trop longue ou ses guillemets ne sont pas fermés."
 EMPTY = "Ce fichier est vide : la première ligne doit porter les titres des colonnes."
+BLANKS = (
+    f"Ce fichier a plus de {MAX_BLANKS:_} lignes vides : supprimez-les, puis envoyez-le de nouveau."
+).replace("_", "\u202f")
 TOO_MANY = f"Ce fichier a plus de {MAX_ROWS:,} lignes : partagez-le en plusieurs fichiers.".replace(
     ",", "\u202f"
 )
@@ -67,7 +75,11 @@ def _xlsx(content: bytes) -> Iterator[tuple]:
     _check_archive(content)
     book = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
-        yield from book.worksheets[0].iter_rows(values_only=True)
+        sheet = book.worksheets[0]
+        # Largeur de la feuille annoncée par le fichier, bornée : chaque ligne lue a
+        # autant de cellules (au-delà, openpyxl ne garde rien).
+        width = min(sheet.max_column or MAX_COLUMNS, MAX_COLUMNS)
+        yield from sheet.iter_rows(max_col=width, values_only=True)
     finally:
         book.close()
 
@@ -87,7 +99,8 @@ def _csv(content: bytes) -> Iterator[tuple]:
     separator = ";" if first.count(";") >= first.count(",") else ","
     try:
         yield from (
-            tuple(row) for row in csv.reader(io.StringIO(text, newline=""), delimiter=separator)
+            tuple(row[:MAX_COLUMNS])
+            for row in csv.reader(io.StringIO(text, newline=""), delimiter=separator)
         )
     except csv.Error:
         raise Unreadable(CELL) from None
@@ -100,14 +113,17 @@ def _blank(cell) -> bool:
 def _sheet(lines: Iterator[tuple]) -> Sheet:
     headings: tuple[str, ...] | None = None
     rows: list[tuple[int, tuple]] = []
-    blank_run, stopped = 0, False
+    blank_run, blanks, stopped = 0, 0, False
     with closing(lines):
         for number, cells in enumerate(lines, start=1):
             if all(_blank(cell) for cell in cells):
                 blank_run += 1
+                blanks += 1
                 if blank_run >= MAX_BLANK_RUN:
                     stopped = True
                     break
+                if blanks > MAX_BLANKS:
+                    raise Unreadable(BLANKS)
                 continue
             blank_run = 0
             if headings is None:

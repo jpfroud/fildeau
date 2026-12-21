@@ -107,6 +107,40 @@ def test_blank_rows_stop_the_reading_after_a_thousand():
     assert found.stopped and [number for number, _cells in found.rows] == [2, 4]
 
 
+def test_only_the_first_fifty_columns_are_read():
+    """Revue GStack du lot F15 : une cellule en colonne XFD faisait de chaque ligne 16 384
+    cellules (650 Mo pour 5 000 lignes) ; au-delà de la 50e colonne, plus rien n'est lu."""
+    book = Workbook()
+    sheet = book.active
+    for row in ROWS:
+        sheet.append(list(row))
+    for number in range(1, len(ROWS) + 1):
+        sheet.cell(row=number, column=16_384, value="Loin")
+    out = io.BytesIO()
+    book.save(out)
+    found = _read(out.getvalue())
+    assert found.headings[:2] == ("Famille", "Article")
+    assert len(found.headings) == reading.MAX_COLUMNS
+    assert [number for number, _cells in found.rows] == [2, 4]
+    assert {len(cells) for _number, cells in found.rows} == {reading.MAX_COLUMNS}
+    wide = [(*row, *[""] * 60, "Loin") for row in (("Famille", "Article"), ("Joints", "Joint ½"))]
+    found = _read(files.csv_bytes(wide), "large.csv")
+    assert found.headings[:2] == ("Famille", "Article")
+    assert "Loin" not in found.headings
+    assert [len(cells) for _number, cells in found.rows] == [reading.MAX_COLUMNS]
+
+
+def test_too_many_blank_rows_in_all_are_refused():
+    """Revue GStack du lot F15 : des lignes vides intercalées, jamais 1 000 de suite, sont
+    comptées en tout ; au-delà de 10 000, le fichier est refusé avec ce qu'il faut faire."""
+    rows = [("Famille", "Article")]
+    for index in range(11):
+        rows += [("", "")] * 999 + [("Joints", f"Joint {index}")]
+    with pytest.raises(reading.Unreadable, match="plus de 10\u202f000 lignes vides"):
+        _read(files.csv_bytes(rows), "vides.csv")
+    assert len(_read(files.csv_bytes(rows[: 1 + 10 * 1_000]), "dix.csv").rows) == 10
+
+
 def test_empty_files_and_too_many_rows():
     for content, name in ((b"", "a.csv"), (files.csv_bytes([("", ""), ("", "")]), "b.csv")):
         with pytest.raises(reading.Unreadable, match="vide"):

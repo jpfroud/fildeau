@@ -11,5 +11,7 @@ urlpatterns = [
     path("chantiers/", views.worksites, name="worksites"),
     path("sans-bon/", views.no_order, name="no_order"),
     path("heures/", views.hours, name="hours"),
+    path("a-facturer/", views.to_invoice, name="to_invoice"),
+    path("entretiens/", views.maintenance, name="maintenance"),
     path("<str:table>/export/<str:extension>/", views.export, name="export"),
 ]

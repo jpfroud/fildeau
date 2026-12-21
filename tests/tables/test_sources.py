@@ -14,12 +14,16 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.interventions.models import Status
+from apps.maintenance.models import MaintenanceRule
+from apps.maintenance.models import State as MaintenanceState
 from apps.tables.columns import Link, Note
 from apps.tables.sources import hours as month_hours
-from apps.tables.sources import no_order
+from apps.tables.sources import maintenance as upcoming
+from apps.tables.sources import no_order, to_invoice
 from apps.tables.sources import worksites as source
 from apps.timesheets import days, rules
 from apps.worksites import finance, hours
+from apps.worksites.models import ExtraWorkState
 from tests import factories
 from tests.tables import make
 
@@ -255,3 +259,89 @@ def test_a_future_or_badly_written_month_reads_the_current_month(bureau, team_ho
 def test_search_finds_a_person(bureau, technicien_b, team_hours):
     assert set(_hours(bureau, mois="2026-11", q="LAVABO")) == {technicien_b.display_name}
     assert _hours(bureau, q="personne inconnue") == {}
+
+
+# Tableau « À facturer » (US4, FR-007, data-model.md « Tableau À facturer », R6) -------------
+
+
+@pytest.fixture
+def ready(bureau, sites):
+    """Une intervention terminée (à facturer), une en cours et une facturée ; le chantier
+    terminé de ``sites`` a un travail « À facturer »."""
+    found = SimpleNamespace(done=factories.intervention(bureau))
+    found.open = factories.intervention(bureau)
+    factories.force_status(found.done, Status.TERMINEE)
+    found.invoiced = factories.intervention(bureau)
+    factories.force_status(found.invoiced, Status.FACTUREE)
+    make.extra_work(sites.finished, bureau, ExtraWorkState.BILLABLE)
+    return found
+
+
+def _ready(user, **params):
+    filters = to_invoice.Filters({key: str(value) for key, value in params.items()}).filters()
+    found = to_invoice.rows(user, filters, make.worksite_make.today())
+    return {row["number"].text: row for row in found}
+
+
+def test_to_invoice_shows_the_items_of_the_to_invoice_page(office, bureau, sites, ready):
+    found = _ready(bureau)
+    assert set(found) == {ready.done.number, sites.finished.number}
+    page = office.get(reverse("billing:to_invoice")).content.decode()
+    for row in found.values():
+        assert f'href="{row["number"].url}"' in page
+    for absent in (ready.open, ready.invoiced):
+        assert reverse("interventions:detail", args=[absent.number]) not in page
+    done, site = found[ready.done.number], found[sites.finished.number]
+    assert (done["type"], done["client"], done["works"]) == (
+        "Intervention",
+        ready.done.requester.name,
+        None,
+    )
+    assert (site["type"], site["client"], site["works"]) == (
+        "Chantier",
+        sites.finished.requester.name,
+        1,
+    )
+    assert site["end"] == sites.today - timedelta(days=15)
+
+
+def test_to_invoice_filters(bureau, technicien, sites, ready):
+    assert set(_ready(bureau, type="interventions")) == {ready.done.number}
+    assert set(_ready(bureau, type="chantiers")) == {sites.finished.number}
+    assert set(_ready(bureau, q=sites.finished.number)) == {sites.finished.number}
+    assert set(_ready(bureau, q=ready.done.number)) == {ready.done.number}
+    assert _ready(technicien) == {}  # jamais « à facturer » au terrain, même hors de la page
+
+
+# Tableau « Entretiens à venir » (US4, FR-008, data-model.md « Tableau Entretiens à venir ») --
+
+
+@pytest.fixture
+def upkeep(bureau):
+    """Entretiens actifs à 100, 10 et 40 jours, et un suspendu à 20 jours."""
+    today = make.worksite_make.today()
+    for days_ahead in (100, 10, 40, 20):
+        rule = factories.maintenance_rule(
+            bureau,
+            first_due=today + timedelta(days=days_ahead),
+            subject=f"Contrôle à {days_ahead} jours",
+        )
+    MaintenanceRule.objects.filter(pk=rule.pk).update(state=MaintenanceState.SUSPENDED)
+    return today
+
+
+def _dues(user, today, **params):
+    filters = upcoming.Filters({key: str(value) for key, value in params.items()}).filters()
+    return [(row["due"] - today).days for row in upcoming.rows(user, filters, today)]
+
+
+def test_upcoming_maintenance_in_the_chosen_period(bureau, upkeep):
+    assert _dues(bureau, upkeep) == [10, 40]  # 60 prochains jours par défaut, par échéance
+    assert _dues(bureau, upkeep, periode=30) == [10]
+    assert _dues(bureau, upkeep, periode=90) == [10, 40]
+    assert _dues(bureau, upkeep, periode=45) == _dues(bureau, upkeep, periode="") == [10, 40]
+    assert _dues(bureau, upkeep, periode=90, q="40 JOURS") == [40]
+    row = upcoming.rows(bureau, upcoming.Filters({}).filters(), upkeep)[0]
+    assert row["subject"].text == "Contrôle à 10 jours"
+    assert row["rhythm"] == "Tous les 6 mois"
+    assert row["created"] <= row["due"]

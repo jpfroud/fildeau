@@ -18,6 +18,7 @@ from apps.interventions.models import Assignment, Attachment, AttachmentKind, St
 
 from ..columns import Column, Link, Table
 from ..forms import FilterForm, choice
+from . import intervention_place
 
 NOUN = ("intervention", "interventions")
 TABLE = Table(
@@ -44,10 +45,6 @@ class Filters(FilterForm):
     search_help = "Numéro, adresse, demandeur, objet ou référence du bon."
     depuis = choice("Sans bon depuis", SINCE)
     etat = choice("État", STATES)
-
-
-def _place(location) -> str:
-    return f"{location.building}, {location.place}" if location.place else str(location.building)
 
 
 def rows(user, filters: dict, today: date) -> list[dict]:
@@ -85,7 +82,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
                 ),
                 "since": since,
                 "client": intervention.requester.name,
-                "place": _place(intervention.location),
+                "place": intervention_place(intervention.location),
                 "state": intervention.get_status_display(),
                 "workers": ", ".join(worker.display_name for worker in workers),
             }

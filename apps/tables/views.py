@@ -77,6 +77,20 @@ def hours(request):
 
 
 @office
+@require_GET
+def to_invoice(request):
+    """Tableau « À facturer » (US4)."""
+    return _page(request, "a-facturer")
+
+
+@office
+@require_GET
+def maintenance(request):
+    """Tableau « Entretiens à venir » (US4)."""
+    return _page(request, "entretiens")
+
+
+@office
 @refuse_head
 @require_GET
 def export(request, table: str, extension: str):

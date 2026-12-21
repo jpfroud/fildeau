@@ -126,9 +126,9 @@
 **Goal**: les tableaux « À facturer » et « Entretiens à venir », avec filtres, tri et export.
 **Independent Test**: spec §US4 (intervention terminée non facturée et chantier terminé avec un travail à facturer ; entretiens à 10, 40 et 100 jours, « 60 prochains jours »).
 
-- [ ] T024 [P] [US4] Tests d'abord dans `tests/tables/test_sources.py` (data-model.md « Tableau À facturer » et « Tableau Entretiens à venir ») : « À facturer » montre exactement les éléments de la page `billing:to_invoice` (essai d'égalité de la page et du tableau, R6), avec type et lien ; entretiens à 10, 40 et 100 jours : « 60 prochains jours » (par défaut) en garde deux, triés par échéance ; 30 et 90 jours ; recherche ; technicien 403.
-- [ ] T025 [US4] Source `apps/tables/sources/to_invoice.py` (fonction partagée de T014 et `sites.provider().office(today)`), tableau, filtre de type et recherche, vue `tables:to_invoice`, export `a-facturer` ; requêtes épinglées.
-- [ ] T026 [P] [US4] Source `apps/tables/sources/maintenance.py` (`maintenance.display.rows` des entretiens actifs dont la prochaine échéance tombe dans la période), tableau, filtre de période et recherche, vue `tables:maintenance`, export `entretiens` ; requêtes épinglées.
+- [X] T024 [P] [US4] Tests d'abord dans `tests/tables/test_sources.py` (data-model.md « Tableau À facturer » et « Tableau Entretiens à venir ») : « À facturer » montre exactement les éléments de la page `billing:to_invoice` (essai d'égalité de la page et du tableau, R6), avec type et lien ; entretiens à 10, 40 et 100 jours : « 60 prochains jours » (par défaut) en garde deux, triés par échéance ; 30 et 90 jours ; recherche ; technicien 403.
+- [X] T025 [US4] Source `apps/tables/sources/to_invoice.py` (fonction partagée de T014 et `sites.provider().office(today)`), tableau, filtre de type et recherche, vue `tables:to_invoice`, export `a-facturer` ; requêtes épinglées.
+- [X] T026 [P] [US4] Source `apps/tables/sources/maintenance.py` (`maintenance.display.rows` des entretiens actifs dont la prochaine échéance tombe dans la période), tableau, filtre de période et recherche, vue `tables:maintenance`, export `entretiens` ; requêtes épinglées.
 
 **Checkpoint** : les cinq tableaux du bureau servis et exportés.
 

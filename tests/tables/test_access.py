@@ -25,6 +25,10 @@ OFFICE_PAGES = [
     ("tables:export", {"table": "sans-bon", "extension": "xlsx"}),
     ("tables:hours", {}),
     ("tables:export", {"table": "heures", "extension": "csv"}),
+    ("tables:to_invoice", {}),
+    ("tables:export", {"table": "a-facturer", "extension": "xlsx"}),
+    ("tables:maintenance", {}),
+    ("tables:export", {"table": "entretiens", "extension": "csv"}),
 ]
 # Adresses réservées à la Direction (statistiques et import), avec leur méthode.
 DIRECTION_PAGES: list[tuple[str, dict, str]] = []
@@ -38,6 +42,8 @@ OFFICE_TABS = [
     ("tables:worksites", "Chantiers"),
     ("tables:no_order", "Sans bon reçu"),
     ("tables:hours", "Heures par mois"),
+    ("tables:to_invoice", "À facturer"),
+    ("tables:maintenance", "Entretiens à venir"),
 ]
 DIRECTION_TABS = OFFICE_TABS
 

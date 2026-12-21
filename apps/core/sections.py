@@ -80,6 +80,8 @@ TABS = {
         Tab("tables:worksites", "Chantiers"),
         Tab("tables:no_order", "Sans bon reçu"),
         Tab("tables:hours", "Heures par mois"),
+        Tab("tables:to_invoice", "À facturer"),
+        Tab("tables:maintenance", "Entretiens à venir"),
     ),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie

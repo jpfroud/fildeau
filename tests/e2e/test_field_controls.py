@@ -20,7 +20,7 @@ from collections import deque
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Error, Page
 
 from tests.e2e.shell import menu
 from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, REQUIRED, _login
@@ -33,7 +33,7 @@ SKIP = re.compile(
     r"^/(?:notifications/(?:\d|tout-lu|pastille)|discussions/(?:\d|fichiers)|urgences/\d"
     r"|pieces-jointes/|media/|static/|connexion|deconnexion|sw\.js)"
     r"|/(?:essai|rejoindre|absent|retirer|reactiver|archiver|valider|remettre|repondre|prendre"
-    r"|renvoyer|envoyer|supprimer|annuler)/"
+    r"|renvoyer|envoyer|supprimer|annuler|export)/"
     r"|\.(?:pdf|xlsx|csv|zip|ics|png|jpe?g|webp|svg)$"
 )
 PAGES_PER_ROLE = 150
@@ -108,7 +108,13 @@ def _walk(page: Page, username: str) -> tuple[int, list[str], set[str]]:
         if _shape(path) in shapes:
             continue
         shapes.add(_shape(path))
-        response = page.goto(f"{BASE_URL}{path}")
+        try:
+            response = page.goto(f"{BASE_URL}{path}")
+        except Error as error:
+            # Téléchargement sans extension reconnue : ce n'est pas une page.
+            if "Download is starting" not in error.message:
+                raise
+            continue
         if (
             response is None
             or response.status >= 400

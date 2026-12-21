@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from django import forms
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce, TruncDate
 
 from apps.core import search
@@ -41,6 +41,10 @@ COLUMNS = (
 
 # Date de l'intervention : premier jour du rendez-vous, sinon jour de réception à Zurich.
 INTERVENTION_DATE = Coalesce("appointment_start_date", TruncDate("created_at"))
+# Urgentes d'abord (D-049) : listes du bureau, « À facturer » et son tableau (lot F15).
+URGENT_FIRST = Case(
+    When(priority=Priority.URGENT, then=Value(0)), default=Value(1), output_field=IntegerField()
+)
 
 
 def _date_field(label):

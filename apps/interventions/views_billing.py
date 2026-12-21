@@ -11,7 +11,6 @@ from datetime import datetime
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -55,36 +54,18 @@ def _page(request, queryset, size):
 @office
 @require_GET
 def to_invoice(request):
-    """Exactement les « Terminée » : urgentes d'abord, puis les plus anciennes (D-049)."""
-    kept_hours = TimeEntry.objects.filter(removed_at__isnull=True)
-    interventions = (
-        interventions_visible_to(request.user)
-        .filter(status=Status.TERMINEE)
-        .annotate(intervention_date=tracking.INTERVENTION_DATE)
-        .select_related("requester", "invoice_recipient", "location__building")
-        .prefetch_related(Prefetch("time_entries", queryset=kept_hours, to_attr="kept_hours"))
-        .order_by(URGENT_FIRST, "intervention_date", "created_at", "pk")
-    )
-    interventions, text = tracking.searched(interventions, request.GET)
+    """Exactement les « Terminée » : urgentes d'abord, puis les plus anciennes (D-049) ; lignes
+    partagées avec le tableau « À facturer » (lot F15, ``billing.ready_to_invoice``)."""
+    interventions, text = tracking.searched(billing.ready_to_invoice(request.user), request.GET)
     page = _page(request, interventions, PAGE_SIZE)
     # Heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020).
-    rows = [
-        (
-            intervention,
-            _total(intervention.kept_hours),
-            billable(intervention.kept_hours, intervention.counted_minutes),
-        )
-        for intervention in page.object_list
-    ]
+    found = billing.invoice_rows(page.object_list)
+    rows = [(row.intervention, row.total, row.hours) for row in found]
     context = {"page": page, "rows": rows, **tracking.search_context(text)}
     if not text and page.number == 1:
         # Chantiers terminés sans référence de facture, en tête (lot F5, FR-060).
         context["sites"] = sites.provider().office(timezone.localdate())
     return render(request, "interventions/billing/to_invoice.html", context)
-
-
-def _total(entries) -> str:
-    return duration_label(sum(entry.minutes for entry in entries)) if entries else ""
 
 
 @office

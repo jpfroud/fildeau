@@ -70,12 +70,12 @@
   - plus de 10 000 lignes : retour à la page avec un message, aucun fichier (D-341) ; tableau ou format inconnu : 404 ;
   - journal `export.table` (objet `export` : tableau, format, filtres, nombre de lignes ; data-model.md « Journal »), jamais le contenu ; libellé dans `tests/interventions/test_journal_labels.py` (`OTHER_OBJECTS` au besoin) ;
   - tests d'abord dans `tests/tables/test_exports.py` sur un tableau d'essai : valeurs fictives qui commencent par « = », « + », « - », « @ » ; 10 001 lignes ; fichier d'un tableau vide avec les seuls titres ; journal sans contenu.
-- [ ] T013 [P] Lecture groupée des heures des chantiers (research.md R2 ; tâche T5 de la revue, R5 et R8) :
+- [X] T013 [P] Lecture groupée des heures des chantiers (research.md R2 ; tâche T5 de la revue, R5 et R8) :
   - `apps/timesheets/sites.py` : `SiteHours.many` porte seule la règle ; `of(w)` rend `many([w])[w.pk]` ; `worksite_hours`, `_team_days` et `_other_sites` retirés dans le même changement ; schéma du partage des journées d'équipe entre chantiers en commentaire ;
   - `apps/worksites/hours.py` : `many(worksites, now) -> dict[int, WorksiteHours]` ; fournisseur vide : `{}` ;
   - tests d'abord dans `tests/timesheets/test_sites_many.py` : valeurs attendues écrites à la main pour des chantiers fictifs (équipes partagées le même jour, chantier annulé, étape retirée ou future, heures notées à part, chantier sans étape) ; nombre de requêtes de `many` épinglé, le même pour 3 et pour 30 chantiers ; `tests/worksites/test_hours_registry.py` : `many` sans fournisseur ;
   - essais actuels des heures (`tests/timesheets/test_sites.py`, `tests/worksites/test_hours_registry.py`, `tests/worksites/test_finance_*.py` et pages du lot F6) inchangés et verts : aucune assertion modifiée.
-- [ ] T014 [P] Lignes « À facturer » partagées (tâche T6 de la revue, R6 et R8) :
+- [X] T014 [P] Lignes « À facturer » partagées (tâche T6 de la revue, R6 et R8) :
   - requête et calcul des heures facturables sortis de la vue `to_invoice` (`apps/interventions/views_billing.py:57-63`) dans une fonction publique de `apps/interventions/billing.py`, appelée par la page ;
   - tests de la fonction dans `tests/interventions/test_billing_rows.py` (lignes, ordre, heures) ;
   - essais actuels de la page (`tests/interventions/test_billing_lists.py`, `test_billing_views.py`, `test_billing_rights.py`) inchangés et verts.

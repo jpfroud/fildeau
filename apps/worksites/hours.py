@@ -3,7 +3,8 @@
 Les chantiers ne connaissent pas l'app des heures (frontière worksites ← timesheets,
 tests/test_boundaries.py) : elle inscrit au démarrage un fournisseur qui rend, pour un
 chantier, le total de ses heures jusqu'à maintenant et la part de chaque personne. Le panneau
-du bureau seul le montre (D-221), jamais le terrain.
+du bureau et le tableau « Chantiers » (lot F15, lecture groupée ``many``) seuls le montrent
+(D-221), jamais le terrain.
 
 Sans fournisseur inscrit : rien, et le panneau garde son contenu d'avant le lot F6.
 """
@@ -34,6 +35,9 @@ class EmptyProvider:
     def of(self, worksite, now: datetime) -> WorksiteHours | None:
         return None
 
+    def many(self, worksites, now: datetime) -> dict[int, WorksiteHours]:
+        return {}
+
 
 EMPTY = EmptyProvider()
 _providers: list = []
@@ -52,6 +56,12 @@ def provider():
 
 def of(worksite, now: datetime) -> WorksiteHours | None:
     return provider().of(worksite, now)
+
+
+def many(worksites, now: datetime) -> dict[int, WorksiteHours]:
+    """Heures de plusieurs chantiers d'un coup, par identifiant (lot F15, tableau « Chantiers »,
+    research.md R2) : même règle que ``of``, lectures en nombre fixe ; sans fournisseur, rien."""
+    return provider().many(worksites, now)
 
 
 @contextmanager

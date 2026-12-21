@@ -1126,6 +1126,18 @@ input[type="file"]::file-selector-button {
   border-radius: 12px;
   cursor: pointer;
 }
+/* Champ rempli par le navigateur (Trousseau d'iCloud, Chrome) : jaune pâle ou bleu clair, texte
+   noir, par une règle du navigateur que la page ne peut pas remplacer. Une ombre intérieure de la
+   couleur du champ le recouvre ; texte et curseur de la couleur du site ; l'anneau du focus
+   revient avec elle (D-356). */
+input:-webkit-autofill, select:-webkit-autofill, textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  box-shadow: inset 0 0 0 1000px var(--field), inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-autofill:focus {
+  box-shadow: inset 0 0 0 1000px var(--field), 0 0 0 3px rgba(34, 211, 245, 0.18);
+}
 
 /* ---------------------------------------------------------------------------------------- */
 /* Boutons : l'action principale en bleu lumineux, les autres en contour.                     */
@@ -1402,6 +1414,13 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .list-search input[type="search"] { text-overflow: ellipsis; }
 .list-search input[type="search"]:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .list-search-clear { flex: none; display: inline-flex; align-items: center; min-height: 2.5rem; font-size: 0.875rem; font-weight: 600; }
+/* Téléphone : Safari d'iOS agrandit la page quand on touche un champ écrit à moins de 16 px, et
+   elle reste agrandie ; barre et « Effacer » d'au moins 44 px, la cible au doigt (D-355). Le
+   bureau garde les 40 px de la maquette « Employés ». */
+@media (max-width: 47.99rem) {
+  .list-search--bar input[type="search"] { min-height: 44px; font-size: 1rem; }
+  .list-search-clear { min-height: 44px; }
+}
 @media (min-width: 64rem) {
   .list-bar > .button { min-height: 2.5rem; padding: 0.35rem 1.05rem; font-size: 0.9375rem; font-weight: 600; border-color: #5cc4ff; border-radius: 10px; box-shadow: 0 0 18px rgba(0, 140, 255, 0.85), 0 0 4px rgba(120, 205, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
 }

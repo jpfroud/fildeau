@@ -749,6 +749,17 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
 - **Alerte de l'effacement de la nuit** (21.12.2026, suite de la revue de sécurité, avant l'activation des positions) : `fildeau-backup.service` lance désormais `fildeau purge` (toujours avant la sauvegarde, qu'il n'empêche pas), qui note l'heure de chaque effacement réussi dans `state/nightly-purge` et sort en code 15 si une application échoue (lignes de nombres et applications en cause au journal `-t fildeau`) ; motif « effacement » de `fildeau watch` au-delà de 50 heures (deux nuits manquées, 2 heures de marge comme le motif « entretiens »), essai `fildeau watch --essai effacement` ; le cas sans positions (réception coupée) compte comme un effacement réussi. Tests : `tests/ops/test_purge.py` et `tests/fleet/test_purge.py`. Reste : étape du serveur `files` après la fusion (nouvelle commande et unité modifiée ; `files` recharge systemd et relance `fildeau-watch`), sans coupure, à toute heure ; l'alerte ne part qu'après 50 heures sans effacement réussi noté.
 - **Tests** : section « État des tests et CI ».
 
+## Correctif iPhone : champs de date, d'heure, menus et nom de famille (21.12.2026, D-370 à D-374)
+
+Demandé par la session principale d'après les captures de JP (dev partagé sur iPhone, écran de 440 × 956, moteur de Safari ; captures hors dépôt). Branche `correctif-iphone-champs`, depuis `main` `e36153e`, une seule PR.
+
+- **Champs de date et d'heure** (D-370) : sur iPhone, chaque champ dépassait son cadre d'environ 29 px (deux champs côte à côte se chevauchaient) ; désormais sans apparence native, en `border-box`, valeur à gauche, même hauteur vide ou rempli ; icône du calendrier ou de l'horloge réservée à iOS.
+- **Menus déroulants** (D-371) : sans apparence native, flèche des icônes du site ; 48 px sur iPhone comme ailleurs (42 px mesurés avant). Au bureau, seule la flèche change.
+- **Nom de famille** (D-372, D-373) : libellé « Nom de famille », refus d'un nom égal à l'identifiant (majuscules comprises), remplissage automatique réglé (identifiant `username`, prénom et nom `off`), pour les comptes et les sous-traitants (spécification 018, FR-003).
+- **Essais** (D-374) : inventaire des pages par rôle dans les styles calculés (`tests/e2e/test_field_controls.py`, échoue sur `main`) ; formulaires (`tests/accounts/test_account_names.py`) ; trois essais E2E remplissent désormais « Nom de famille ». Le rendu réel est vérifié sur la branche dans le Safari d'iPhone simulé de la passe mobile.
+- **Pour JP** : corriger le compte dont le nom de famille est l'identifiant (Comptes, fiche du compte, « Nom de famille ») ; jusque-là, sa fiche ne s'enregistre plus sans cette correction.
+- **Mise en ligne** : D-078, sans migration ni étape sur le serveur.
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

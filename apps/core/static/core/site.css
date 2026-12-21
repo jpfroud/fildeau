@@ -5328,3 +5328,20 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl tfoot td { font-weight: 700; border-top: 1px solid var(--edge-strong); }
 .tbl-filters .tbl-check { display: flex; align-items: flex-end; flex: 0 1 12rem; }
 .tbl-empty { color: var(--muted); }
+
+/* Statistiques de la Direction (lot F15, US5, research.md R6) : graphiques SVG lisibles sans
+   couleur (valeurs écrites, hachures, axe zéro), puis le tableau de leurs chiffres. */
+.tbl-stat { margin-top: 1rem; }
+.tbl-chart { margin: 0 0 0.75rem; }
+.tbl-chart-svg { display: block; width: 100%; max-width: 48rem; height: auto; }
+.tbl-bar { fill: var(--accent); }
+.tbl-bar--neg { fill: var(--muted); }
+.tbl-hatch-bg { fill: var(--surface); }
+.tbl-hatch-line { stroke: var(--accent); stroke-width: 3; }
+.tbl-value { fill: var(--text); font-size: 11px; font-weight: 700; }
+.tbl-tick { fill: var(--muted); font-size: 11px; }
+.tbl-zero { stroke: var(--text); stroke-width: 1.5; }
+.tbl-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.5rem 0 0; padding: 0; list-style: none; color: var(--muted); }
+.tbl-legend-key { width: 14px; height: 14px; margin-right: 0.4rem; vertical-align: -2px; }
+.tbl-figures caption { padding-bottom: 0.4rem; color: var(--label); text-align: left; }
+

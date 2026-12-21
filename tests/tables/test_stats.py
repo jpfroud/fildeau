@@ -1,0 +1,131 @@
+"""Statistiques de la Direction (US5, data-model.md « Séries des statistiques », D-342,
+research.md R7) : demandées et terminées par mois, délais médians, heures par personne et
+rentabilité des chantiers terminés. Données fictives ; le 21.12.2026 à 8 h, heure suisse."""
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+
+from apps.core.models import AuditEntry
+from apps.tables import stats
+from apps.tables.sources import hours as month_hours
+from tests import factories
+from tests.tables import make
+
+pytestmark = pytest.mark.django_db
+TODAY = make.HOURS_NOW.date()
+
+
+def _at(year, month, day, hour=9, minute=0):
+    return timezone.make_aware(datetime(year, month, day, hour, minute))
+
+
+def _request(actor, moment):
+    found = factories.intervention(actor)
+    type(found).objects.filter(pk=found.pk).update(created_at=moment)
+    return found
+
+
+def _journal(intervention, action, moment, new=""):
+    AuditEntry.objects.create(
+        action=action,
+        object_type="intervention",
+        object_id=str(intervention.pk),
+        at=moment,
+        new_value=new,
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "first", "key"),
+    [
+        ("", date(2026, 1, 1), "12-mois"),
+        ("12-mois", date(2026, 1, 1), "12-mois"),
+        ("2025", date(2025, 1, 1), "2025"),
+        ("2027", date(2026, 1, 1), "12-mois"),
+        ("2021", date(2026, 1, 1), "12-mois"),
+        ("abc", date(2026, 1, 1), "12-mois"),
+    ],
+)
+def test_the_period_is_twelve_months_or_a_calendar_year(value, first, key):
+    chosen = stats.period(value, TODAY)
+    assert (chosen.key, chosen.first, len(chosen.months)) == (key, first, 12)
+    assert chosen.last == date(chosen.first.year, 12, 31)
+
+
+def test_requested_and_finished_by_swiss_month(bureau, direction):
+    for day in range(5):
+        _request(bureau, _at(2026, 10, 1 + day))
+    november = [_request(bureau, _at(2026, 11, 2 + day)) for day in range(8)]
+    _request(bureau, _at(2026, 12, 1, 0, 30))  # 30.11 à 23 h 30 en UTC : décembre en Suisse
+    _journal(november[0], stats.STATUS, _at(2026, 10, 30), "Terminée")  # impossible, mais lu
+    _journal(november[0], stats.STATUS, _at(2026, 11, 20), "Terminée")  # pas une seconde fois
+    _journal(november[1], stats.STATUS, _at(2026, 11, 21), "En cours")
+    _journal(november[2], stats.STATUS, _at(2026, 12, 1, 0, 30), "Terminée")
+    found = {
+        month.first: month for month in stats.interventions(direction, stats.period("", TODAY))
+    }
+    assert (found[date(2026, 10, 1)].requested, found[date(2026, 11, 1)].requested) == (5, 8)
+    assert found[date(2026, 12, 1)].requested == 1
+    assert found[date(2026, 9, 1)].requested == found[date(2026, 9, 1)].finished == 0
+    assert [found[date(2026, m, 1)].finished for m in (10, 11, 12)] == [1, 0, 1]
+
+
+def test_delays_are_medians_in_tenths_of_a_day_with_their_count(bureau, direction):
+    created = _at(2026, 11, 2)
+    jobs = [_request(bureau, created) for _ in range(4)]
+    for job, hours_later in zip(jobs, (60, 24, 96), strict=False):  # le 4e jamais démarré
+        _journal(job, stats.STARTED, created + timedelta(hours=hours_later))
+    _journal(jobs[0], stats.STARTED, created + timedelta(hours=200))  # seul le premier compte
+    _journal(jobs[0], stats.STATUS, created + timedelta(hours=30), "Terminée")
+    november = next(
+        month
+        for month in stats.interventions(direction, stats.period("", TODAY))
+        if month.first == date(2026, 11, 1)
+    )
+    assert november.start_delay == stats.Delay(Decimal("2.5"), 3)  # 2,5 j, 1 j et 4 j
+    assert november.end_delay == stats.Delay(Decimal("1.3"), 1)  # 1,25 j arrondi au dixième
+    october = next(
+        m
+        for m in stats.interventions(direction, stats.period("", TODAY))
+        if m.first == date(2026, 10, 1)
+    )
+    assert october.start_delay == stats.Delay(None, 0)
+
+
+def test_hours_by_person_equal_the_monthly_table(bureau, technicien, technicien_b, team_hours):
+    chosen = stats.period("", TODAY)
+    found = dict(stats.hours_by_person(chosen, make.HOURS_NOW))
+    for person in (technicien, technicien_b):
+        monthly = 0
+        for first in chosen.months:
+            filters = month_hours.Filters({"mois": f"{first:%Y-%m}"}).filters()
+            rows = month_hours.rows(bureau, filters, TODAY)
+            monthly += sum(
+                row["worked"] for row in rows if row["person"].text == person.display_name
+            )
+        assert found[person.display_name] == monthly
+
+
+def test_profitability_of_the_finished_worksites(bureau, sites):
+    chosen = stats.period("", sites.today)
+    assert stats.profitability(chosen, sites.today, timezone.now()) is None  # pas de coût horaire
+    make.hourly_rate(bureau)
+    found = stats.profitability(chosen, sites.today, timezone.now())
+    assert {site.number: site.amount for site in found.sites} == {
+        sites.finished.number: make.FINISHED_PROFIT,
+        sites.billed.number: Decimal("48064.00"),  # 48 763,20 − 480 min × 87,40 ÷ 60
+    }
+    assert found.missing == 0
+
+
+def test_the_page_says_when_the_hourly_cost_is_not_set(boss, bureau, sites):
+    page = boss.get("/tableaux/statistiques/").content.decode()
+    assert stats.NO_RATE in page
+    make.hourly_rate(bureau)
+    page = boss.get("/tableaux/statistiques/", {"periode": "abc"}).content.decode()
+    assert stats.NO_RATE not in page
+    assert 'id="stat-rentabilite-titre"' in page
+    assert '<option value="12-mois" selected>12 derniers mois</option>' in page

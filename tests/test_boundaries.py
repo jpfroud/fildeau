@@ -433,6 +433,7 @@ TABLE_LINKS = {
         "tables:index",
         "tables:maintenance",
         "tables:no_order",
+        "tables:stats",
         "tables:to_invoice",
         "tables:worksites",
     ],

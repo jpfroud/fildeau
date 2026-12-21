@@ -15,9 +15,10 @@ from django.views.decorators.http import require_GET
 
 from apps.core.policies import access_policy, refuse_head
 
-from . import columns, exporting, listings
+from . import columns, exporting, listings, stats
 
 office = access_policy("office")
+direction = access_policy("direction")
 
 
 @office
@@ -88,6 +89,16 @@ def to_invoice(request):
 def maintenance(request):
     """Tableau « Entretiens à venir » (US4)."""
     return _page(request, "entretiens")
+
+
+@direction
+@require_GET
+def statistics(request):
+    """Onglet « Statistiques », Direction seulement (US5, D-340)."""
+    today = timezone.localdate()
+    chosen = stats.period(request.GET.get("periode", ""), today)
+    context = stats.page(request.user, chosen, today, timezone.now())
+    return render(request, "tables/stats.html", {"title": "Statistiques", **context})
 
 
 @office

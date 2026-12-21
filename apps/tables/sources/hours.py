@@ -66,7 +66,7 @@ class Filters(FilterForm):
         return self.cleaned_data["mois"] or self.fields["mois"].initial
 
 
-def _people(first: date, last: date) -> list:
+def people(first: date, last: date) -> list:
     """Personnes suivies, et celles qui ont des heures saisies ce mois-là."""
     entered = Q(time_entries__day__range=(first, last), time_entries__removed_at__isnull=True)
     noted = Q(overtime_entries__day__range=(first, last), overtime_entries__removed_at__isnull=True)
@@ -91,17 +91,15 @@ def _weeks(sheet, person_id: int, first: date, last: date) -> tuple[int, int]:
 def rows(user, filters: dict, today: date) -> list[dict]:
     """Heures du mois choisi, par personne, comme sa carte du mois."""
     first, last = days.month_bounds(date.fromisoformat(f"{filters['mois']}-01"))
-    people = _people(first, last)
+    found = people(first, last)
     if filters["q"]:
         wanted = fold(filters["q"])
-        people = [
-            person
-            for person in people
-            if wanted in fold(f"{person.display_name} {person.username}")
+        found = [
+            person for person in found if wanted in fold(f"{person.display_name} {person.username}")
         ]
-    sheet = days.read(people, first, last, now=timezone.now())
+    sheet = days.read(found, first, last, now=timezone.now())
     lines = []
-    for person in people:
+    for person in found:
         totals = rules.totals(sheet.span(person.pk, first, last))
         if totals.total <= 0:
             continue

@@ -205,12 +205,12 @@
   - planches côte à côte : statistiques à côté de la maquette 03 du tableau de bord ; un tableau au bureau et au téléphone ; l'aperçu de l'import avec des erreurs ; page des statistiques en niveaux de gris (SC-006) ;
   - planches dans `.local/recette-look/planches-f15/`, regardées une à une avant d'en parler, chemins envoyés à la session principale ;
   - conteneurs du kit arrêtés.
-- [ ] T047 Contrôles complets, résultats dans `docs/plans/current.md` :
+- [X] T047 Contrôles complets, résultats dans `docs/plans/current.md` :
   - `ruff check`, `ruff format --check` ; suite complète et couverture (au moins 85 %) ; E2E dans les polices de la CI ;
   - Bandit (commande de la CI) ; `makemigrations --check` (aucune migration) ; contrôle des migrations ; contrôles du socle (`PYTHONUTF8=1`) ; `uv lock --check` ;
   - recherche des noms réels (comptes seulement) ;
   - Gitleaks sur un clone nu avant le premier envoi.
-- [ ] T048 Revue GStack (`/gstack-review`, en ligne) jusqu'à une revue propre ; QA au navigateur sur le kit `outils-f15`, avec SC-002 chronométré (chantiers en retard trouvés depuis le menu en moins de 30 s) ; résultats dans `docs/plans/current.md`.
+- [X] T048 Revue GStack (`/gstack-review`, en ligne) jusqu'à une revue propre ; QA au navigateur sur le kit `outils-f15`, avec SC-002 chronométré (chantiers en retard trouvés depuis le menu en moins de 30 s) ; résultats dans `docs/plans/current.md`.
 - [ ] T049 Livraison (D-078) de la branche `f15-tableaux`, PR et run notés dans `docs/plans/current.md` :
   - envoi de la branche, puis PR ;
   - CodeQL en analyse complète : la CI lancée à la main sur la branche, puisque l'analyse incrémentale d'une PR peut manquer une alerte ;

@@ -20,7 +20,9 @@ from dataclasses import dataclass, field
 
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connection, transaction
+
+from apps.core.audit import record
 
 from . import articles, directory, reading, worksites
 from .base import PRESENT, Kind, Line, Problem
@@ -34,6 +36,22 @@ INVALID_PREVIEW = "Cet aperçu n'est pas valable : vérifiez de nouveau le fichi
 EXPIRED = "L'aperçu date de plus de 2 heures : vérifiez de nouveau le fichier."
 OTHER_KIND = "L'aperçu portait sur une autre sorte d'import : vérifiez de nouveau le fichier."
 OTHER_FILE = "Ce fichier n'est pas celui de l'aperçu : choisissez le même, ou vérifiez celui-ci."
+CHANGED = "Fildeau a changé depuis l'aperçu : rien n'est importé, voici l'aperçu à jour."
+LOCK = (0x46494C44, 0x494D5054)  # « FILD », « IMPT » : un import à la fois
+
+
+def summary(kind: Kind, created: int, present: int) -> str:
+    """« 20 articles créés, 0 déjà présents » : des nombres, jamais une valeur du fichier."""
+    ending = "e" if kind.feminine else ""
+
+    def plural(number: int) -> str:
+        return "" if number == 1 else "s"
+
+    noun = kind.one if created == 1 else kind.many
+    return (
+        f"{created} {noun} créé{ending}{plural(created)}, "
+        f"{present} déjà présent{ending}{plural(present)}"
+    )
 
 
 def above(number: int) -> str:
@@ -80,8 +98,9 @@ def fingerprint(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def sign(kind: Kind, user, content: bytes) -> str:
-    data = {"kind": kind.slug, "user": user.pk, "sha256": fingerprint(content)}
+def sign(kind: Kind, user, content: bytes, new: int) -> str:
+    """Jeton de l'aperçu ; ``new`` : le nombre de lignes à créer qu'il promet."""
+    data = {"kind": kind.slug, "user": user.pk, "sha256": fingerprint(content), "new": new}
     return signing.dumps(data, salt=SALT)
 
 
@@ -162,5 +181,51 @@ def verify(kind: Kind, name: str, content: bytes, user) -> Preview:
     dry_run(preview, user)
     preview.announced = kind.announce(preview.new) if preview.new else []
     if preview.ok:
-        preview.token = sign(kind, user, content)
+        preview.token = sign(kind, user, content, len(preview.new))
+    return preview
+
+
+@dataclass(frozen=True)
+class Done:
+    kind: Kind
+    created: int
+    present: int
+
+    @property
+    def summary(self) -> str:
+        return summary(self.kind, self.created, self.present)
+
+
+def run(kind: Kind, name: str, content: bytes, user, token: str) -> Preview | Done:
+    """« Importer » : tout ou rien, sous le verrou propre à l'import ; refus : l'aperçu revient."""
+    refusal = token_problem(token, kind, user, content)
+    if refusal:
+        preview = verify(kind, name, content, user)
+        preview.refusal = refusal
+        return preview
+    promised = signing.loads(token, salt=SALT, max_age=MAX_AGE).get("new")
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", LOCK)
+        preview = check(kind, name, content)
+        if preview.ok and len(preview.new) == promised:
+            for line in preview.new:
+                try:
+                    with transaction.atomic():
+                        kind.create(line.values, actor=user)
+                except ValidationError as error:
+                    line.problems.extend(kind.problems(error))
+            if preview.ok:
+                done = Done(kind, len(preview.new), len(preview.present))
+                record(
+                    "import.done",
+                    actor=user,
+                    object_type="import",
+                    object_id=kind.slug,
+                    new_value=done.summary,
+                )
+                return done
+        transaction.set_rollback(True)
+    preview = verify(kind, name, content, user)
+    preview.refusal = CHANGED
     return preview

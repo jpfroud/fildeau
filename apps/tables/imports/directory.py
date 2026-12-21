@@ -69,6 +69,7 @@ class Directory(Kind):
     slug = "repertoire"
     title = "Répertoire"
     one, many = "ligne du répertoire", "lignes du répertoire"
+    feminine = True
     columns = (
         Column("Type de client", "kind", required=True, read=client_kind, example="Régie"),
         Column("Nom du client", "name", required=True, limit=200, example="Exemple Gérance SA"),

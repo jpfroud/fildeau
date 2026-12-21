@@ -10,8 +10,9 @@ import pytest
 from django.core import signing
 from django.core.exceptions import ValidationError
 
+from apps.core.models import AuditEntry
 from apps.stock import services as stock
-from apps.stock.models import Article, Family
+from apps.stock.models import Article, Family, Movement
 from apps.tables.imports import articles, flow, reading
 from tests.tables import files
 
@@ -90,6 +91,7 @@ def test_the_token_names_the_kind_the_account_and_the_file(direction, bureau, mo
         "kind": "articles",
         "user": direction.pk,
         "sha256": flow.fingerprint(content),
+        "new": 1,
     }
     assert flow.token_problem(token, articles.KIND, direction, content) == ""
     assert flow.token_problem("", articles.KIND, direction, content) == flow.NOT_VERIFIED
@@ -102,6 +104,86 @@ def test_the_token_names_the_kind_the_account_and_the_file(direction, bureau, mo
     assert flow.token_problem(token, articles.KIND, direction, content + b"x") == flow.OTHER_FILE
     now = time.time()
     monkeypatch.setattr(time, "time", lambda: now - flow.MAX_AGE - 60)
-    old = flow.sign(articles.KIND, direction, content)
+    old = flow.sign(articles.KIND, direction, content, 1)
     monkeypatch.undo()
     assert flow.token_problem(old, articles.KIND, direction, content) == flow.EXPIRED
+
+
+def _import(content, user):
+    token = flow.verify(articles.KIND, "a.csv", content, user).token
+    return flow.run(articles.KIND, "a.csv", content, user, token)
+
+
+def test_the_import_creates_everything_and_says_so(direction):
+    done = _import(_file(_row("Mitigeur", "4"), _row("Vanne", "2,5")), direction)
+    assert done.summary == "2 articles créés, 0 déjà présents"
+    entry = AuditEntry.objects.get(action="import.done")
+    assert (entry.object_type, entry.object_id, entry.new_value) == (
+        "import",
+        "articles",
+        done.summary,
+    )
+    for article in Article.objects.all():  # stock égal à la somme des mouvements
+        moves = Movement.objects.filter(article=article)
+        assert article.quantity == sum(move.quantity for move in moves) > 0
+
+
+def test_sending_the_same_file_again_adds_nothing(direction):
+    content = _file(_row("Mitigeur"), _row("Vanne"))
+    _import(content, direction)
+    again = _import(content, direction)
+    assert again.summary == "0 articles créés, 2 déjà présents"
+    assert Article.objects.count() == 2
+
+
+def test_a_refused_token_imports_nothing(direction):
+    content = _file(_row("Mitigeur"))
+    for token, reason in (("", flow.NOT_VERIFIED), ("faux", flow.INVALID_PREVIEW)):
+        refused = flow.run(articles.KIND, "a.csv", content, direction, token)
+        assert (refused.refusal, refused.token != "") == (reason, True)
+    other = flow.verify(articles.KIND, "a.csv", _file(_row("Vanne")), direction).token
+    assert flow.run(articles.KIND, "a.csv", content, direction, other).refusal == flow.OTHER_FILE
+    assert not Article.objects.exists() and not AuditEntry.objects.filter(action="import.done")
+
+
+def test_a_record_created_after_the_preview_brings_the_preview_back(direction):
+    content = _file(_row("Mitigeur"), _row("Vanne"))
+    token = flow.verify(articles.KIND, "a.csv", content, direction).token
+    family = stock.create_family(actor=direction, name="Robinetterie")
+    stock.create_article(
+        actor=direction, family=family, name="Vanne", unit="pièce", quantity=Decimal("1")
+    )
+    back = flow.run(articles.KIND, "a.csv", content, direction, token)
+    assert (back.refusal, len(back.new), len(back.present)) == (flow.CHANGED, 1, 1)
+    assert Article.objects.count() == 1
+    assert flow.run(articles.KIND, "a.csv", content, direction, back.token).created == 1
+
+
+def test_an_error_at_the_import_creates_nothing(direction, monkeypatch):
+    content = _file(_row("Mitigeur"), _row("Vanne"))
+    token = flow.verify(articles.KIND, "a.csv", content, direction).token
+    create = articles.KIND.create
+
+    def fail_on_the_second(row, *, actor):
+        if row["name"] == "Vanne":
+            raise ValidationError({"name": "Refus du dépôt."})
+        create(row, actor=actor)
+
+    monkeypatch.setattr(articles.KIND, "create", fail_on_the_second)
+    back = flow.run(articles.KIND, "a.csv", content, direction, token)
+    assert back.errors == [flow.Error(3, "Article", "Refus du dépôt.")]
+    assert not Article.objects.exists() and not Family.objects.exists()
+
+
+def test_a_thousand_valid_lines_in_under_30_seconds(direction):
+    content = _file(*(_row(f"Article {index}") for index in range(1000)))
+    started = time.perf_counter()
+    done = _import(content, direction)
+    assert done.created == 1000 and time.perf_counter() - started < 30
+
+
+def test_the_summary_agrees_with_each_kind():
+    assert flow.summary(flow.KINDS["repertoire"], 1, 3) == (
+        "1 ligne du répertoire créée, 3 déjà présentes"
+    )
+    assert flow.summary(flow.KINDS["chantiers"], 0, 1) == "0 chantiers créés, 1 déjà présent"

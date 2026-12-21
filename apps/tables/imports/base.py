@@ -63,6 +63,7 @@ class Kind:
     title = ""
     one = ""  # « article »
     many = ""  # « articles »
+    feminine = False  # accord du résumé : « créées », « déjà présentes »
     columns: tuple[Column, ...] = ()
     notes: tuple[str, ...] = ()
 

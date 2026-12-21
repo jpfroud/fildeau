@@ -190,7 +190,7 @@
   - technicien : rien au menu, 403 ;
   - axe au bureau (1280 × 800) et au téléphone (375 px) ; au téléphone, le tableau défile dans son cadre, jamais la page ;
   - aucun défilement horizontal à 320 px avec le pire cas fixe (« W » puis 29 « m ») dans un nom de chantier, un nom de client et une raison d'erreur de l'aperçu.
-- [ ] T042 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring (mise en ligne de la PR 62, T005) ; relu à la livraison (T049).
+- [X] T042 `tests/test_data_intact.py` : `LAST_DEPLOYED` passé à la version en service, relevée comme le dit sa docstring (mise en ligne de la PR 62, T005) ; relu à la livraison (T049).
 - [ ] T043 Converge (`/speckit-converge`) : le code comparé à la spec, au plan et aux tâches ; tâches ajoutées à `specs/021-tableaux-statistiques/tasks.md` si un écart reste.
 - [ ] T044 Documentation dans `docs/` :
   - `docs/project/decisions.md` (D-345 à D-349, et D-341 si T039 l'abaisse) ;

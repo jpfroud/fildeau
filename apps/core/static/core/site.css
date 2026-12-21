@@ -190,6 +190,25 @@ a:hover { text-decoration-thickness: 2px; }
   background: var(--surface);
   color: var(--text);
 }
+/* Téléphone (D-351) : Safari d'iOS 26 laisse voir la page défilée sous l'heure et la batterie
+   (captures de JP) ; il peint cette zone de la couleur de fond d'un élément fixe collé en haut,
+   pleine largeur et d'au moins 6 px. Bande de la couleur du fond, sans effet ni dégradé (Safari
+   ne les reprend pas), sous les dialogues et le menu (couche du haut) ; écran d'accueil : la
+   zone de l'encoche entière. */
+.status-cover { display: none; }
+@media (max-width: 47.99rem) {
+  .status-cover {
+    display: block;
+    position: fixed;
+    z-index: 20;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: max(8px, env(safe-area-inset-top));
+    background-color: var(--bg);
+    pointer-events: none;
+  }
+}
 
 .visually-hidden {
   position: absolute;
@@ -318,6 +337,16 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .menu-button:hover { background: rgba(255, 255, 255, 0.06); border: 0; }
 .menu-icon { --icon: var(--i-menu); display: inline-flex; }
 .menu-icon::before { width: 1.6rem; height: 1.6rem; }
+/* Téléphone (passe d'affichage, D-351) : le ☰ et le logo sur la ligne de la loupe et de la
+   cloche (haut à 0,6 rem, comme la barre du haut), et l'en-tête assez haut pour que la traînée
+   passe sous les icônes, comme s1-08 et s1-09, quel que soit le logo. Avec un logo d'une ligne,
+   l'en-tête faisait 75 px : la traînée coupait le ☰, la loupe et la cloche, et le ☰ était 5 px
+   plus bas qu'elles (captures de JP, iPhone, 21.12.2026). */
+@media (max-width: 47.99rem) {
+  .signed-in .site-header { min-height: calc(0.6rem + 44px + 2.6rem + 0.3rem); }
+  .signed-in .menu-button { margin-top: 0.15rem; }
+  .signed-in .brand { align-self: start; margin-top: 0.15rem; }
+}
 
 .brand {
   grid-column: 2;
@@ -2479,6 +2508,31 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
   background: linear-gradient(180deg, #0b3f78, #062a52);
   border-color: var(--active-edge);
   box-shadow: 0 0 10px rgba(0, 150, 255, 0.5), inset 0 0 8px rgba(0, 140, 255, 0.25);
+}
+/* Téléphone (D-352) : la barre d'onglets prend toute la largeur du contenu (elle s'arrêtait
+   avant le bord droit, captures de JP) ; onglets de même largeur quand ils tiennent, sinon une
+   seule rangée qui défile de côté, l'onglet ouvert amené en vue (core/shell.js) : les huit
+   onglets des réglages passaient sur trois lignes aux colonnes irrégulières. Onglets de 44 px. */
+@media (max-width: 47.99rem) {
+  .tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs a {
+    flex: 1 0 0;
+    min-width: max-content;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    font-size: 0.95rem;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .list-bar > .tabs, .planning-bar > .tabs { flex: 1 1 100%; min-width: 0; }
 }
 .planning-card { padding-top: 0.85rem; }
 .planning-card .table-wrap { margin: 0 -0.35rem; border: 0; background: none; box-shadow: none; }

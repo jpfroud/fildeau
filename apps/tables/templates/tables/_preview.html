@@ -1,0 +1,27 @@
+{# Aperçu de l'import (US6, research.md R4) : refus, fichier illisible, nombres, annonces, erreurs ligne par ligne (200 montrées avec leur total), puis « Importer » seulement sans erreur. #}
+{% if error %}<p class="tbl-empty" role="alert">{{ error }}</p>{% endif %}
+{% if preview %}
+  {% if preview.refusal %}<p class="tbl-empty" role="alert">{{ preview.refusal }}</p>{% endif %}
+  {% if preview.file_error %}
+    <p class="tbl-empty" role="alert">{{ preview.file_error }}</p>
+  {% else %}
+    <ul class="summary tbl-import-counts">
+      <li>À créer : <strong>{{ preview.new|length }}</strong></li>
+      <li>Déjà présentes : <strong>{{ preview.present|length }}</strong></li>
+      <li>Erreurs : <strong>{{ preview.errors|length }}</strong></li>
+    </ul>
+    {% for line in preview.announced %}<p>{{ line }}</p>{% endfor %}
+    {% if preview.stopped %}<p>{{ stopped_text }}</p>{% endif %}
+    {% if preview.errors %}
+      <table class="tbl tbl-import-errors">
+        <caption>Erreurs à corriger dans le fichier{% if preview.errors|length > preview.shown|length %} ({{ preview.shown|length }} montrées sur {{ preview.errors|length }}){% endif %} : rien n'est importé tant qu'il en reste.</caption>
+        <thead><tr><th scope="col">Ligne</th><th scope="col">Colonne</th><th scope="col">Raison</th></tr></thead>
+        <tbody>{% for item in preview.shown %}<tr><th scope="row">{{ item.number }}</th><td>{{ item.column|default:"—" }}</td><td>{{ item.reason }}</td></tr>{% endfor %}</tbody>
+      </table>
+    {% elif preview.token %}
+      <input type="hidden" name="jeton" value="{{ preview.token }}">
+      {% if not request.htmx %}<p>{{ choose_again }}</p>{% endif %}
+      <div class="actions"><button type="submit" formaction="{% url 'tables:import_run' %}">Importer</button></div>
+    {% endif %}
+  {% endif %}
+{% endif %}

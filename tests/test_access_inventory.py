@@ -94,11 +94,13 @@ def test_mixed_policy_only_opens_files():
 
 
 @pytest.mark.django_db
-def test_only_the_tracker_reception_skips_the_csrf_token():
-    """Lot F12 (revue D7) : la seule vue exemptée du jeton CSRF de toute l'application est la
-    réception des positions des traceurs, publique et POST seule ; aucune autre n'y échappe."""
+def test_only_the_tracker_and_the_import_uploads_skip_the_csrf_middleware():
+    """Lot F12 (revue D7) : la réception des positions des traceurs, publique et POST seule,
+    est la seule vue sans jeton CSRF. Lot F15 (D-346, revue R1) : les deux envois de l'import
+    sautent le contrôle du middleware le temps de poser le gestionnaire d'envoi en mémoire,
+    puis ``csrf_protect`` contrôle le jeton (tests/tables/test_import_views.py)."""
     exempt = {name for name, p in ROUTES if getattr(p.callback, "csrf_exempt", False)}
-    assert exempt == {"fleet:tracker"}
+    assert exempt == {"fleet:tracker", "tables:import_check", "tables:import_run"}
     tracker = reverse("fleet:tracker")
     assert Client().get(tracker).status_code == 405
     assert Client().head(tracker).status_code == 405

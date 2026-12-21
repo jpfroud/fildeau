@@ -34,6 +34,9 @@ OFFICE_PAGES = [
 DIRECTION_PAGES: list[tuple[str, dict, str]] = [
     ("tables:stats", {}, "get"),
     ("tables:import_template", {"kind": "articles", "fmt": "xlsx"}, "get"),
+    ("tables:import", {}, "get"),
+    ("tables:import_check", {}, "post"),
+    ("tables:import_run", {}, "post"),
 ]
 # Politique déclarée de chaque adresse du lot (D-345).
 POLICIES = {name: "office" for name, _ in OFFICE_PAGES} | {
@@ -48,7 +51,7 @@ OFFICE_TABS = [
     ("tables:to_invoice", "À facturer"),
     ("tables:maintenance", "Entretiens à venir"),
 ]
-DIRECTION_TABS = [*OFFICE_TABS, ("tables:stats", "Statistiques")]
+DIRECTION_TABS = [*OFFICE_TABS, ("tables:stats", "Statistiques"), ("tables:import", "Import")]
 
 
 def _url(name, kwargs):

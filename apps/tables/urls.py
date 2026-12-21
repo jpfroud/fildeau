@@ -14,6 +14,9 @@ urlpatterns = [
     path("a-facturer/", views.to_invoice, name="to_invoice"),
     path("entretiens/", views.maintenance, name="maintenance"),
     path("statistiques/", views.statistics, name="stats"),
+    path("import/", views_import.page, name="import"),
+    path("import/verifier/", views_import.check, name="import_check"),
+    path("import/importer/", views_import.run, name="import_run"),
     path(
         "import/modele/<slug:kind>.<str:fmt>",
         views_import.template,

@@ -430,6 +430,7 @@ FLEET_LINKS = {
 TABLE_LINKS = {
     "core/sections.py": [
         "tables:hours",
+        "tables:import",
         "tables:index",
         "tables:maintenance",
         "tables:no_order",

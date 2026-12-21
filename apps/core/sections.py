@@ -83,6 +83,7 @@ TABS = {
         Tab("tables:to_invoice", "À facturer"),
         Tab("tables:maintenance", "Entretiens à venir"),
         Tab("tables:stats", "Statistiques", policy="direction"),
+        Tab("tables:import", "Import", policy="direction"),
     ),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie

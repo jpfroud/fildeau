@@ -78,6 +78,16 @@ def test_the_nightly_hook_says_both_numbers_in_one_line():
     assert hook() == "Géolocalisation : 2 position(s) et 1 adresse(s) convertie(s) effacée(s)."
 
 
+def test_the_nightly_purge_ends_well_without_any_position():
+    """Cas sans positions (réception jamais activée) : l'effacement de la nuit finit bien, sans
+    ligne de la rubrique ; « fildeau purge » note alors l'heure et le motif « effacement » de la
+    surveillance reste muet (tests/ops/test_purge.py)."""
+    out = io.StringIO()
+    call_command("purge_expired", stdout=out, stderr=io.StringIO())
+    assert not Position.objects.exists()
+    assert "Géolocalisation" not in out.getvalue()
+
+
 def test_the_purge_command_runs_the_hook():
     van = Vehicle.objects.create(name="Fourgon 1", plate="GE 1")
     _position(van, date(2026, 10, 1))

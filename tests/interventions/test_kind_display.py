@@ -57,8 +57,11 @@ def test_the_week_and_the_dashboard_read_the_kind_of_each_request(
         office.get(reverse("home")).content.decode(),
     ):
         assert "bar--maintenance" in page and 'class="bar-link i-refresh"' in page
-        assert "Entretien – </span>Rue Courte 7" in page
-        assert "Dépannage – </span>Rue Longue 3" in page
+        assert 'Entretien – </span><span class="bar-street">Rue Courte 7</span>' in page
+        assert 'Dépannage – </span><span class="bar-street">Rue Longue 3</span>' in page
+        # Barre étroite : la rue sans son type de voie, montrée à la place de la rue entière, qui
+        # reste lue par les lecteurs d'écran (G7, D-362).
+        assert '<span class="bar-short" aria-hidden="true">Courte 7</span>' in page
         assert page.count("bar--maintenance") == 1
 
 

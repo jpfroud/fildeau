@@ -1,0 +1,153 @@
+"""US1 : la Direction relie le compte bexio (FR-001 à FR-008, research.md R3, revue RV1)."""
+
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from apps.bexio.models import Connection
+from apps.core.models import AuditEntry
+from tests.core.test_security_headers import LITERAL_POLICY
+
+pytestmark = pytest.mark.django_db
+SETTINGS = "/reglages/bexio/"
+
+
+def start(client):
+    """« Relier bexio » : rend les paramètres envoyés à la page d'autorisation."""
+    response = client.post("/reglages/bexio/relier/")
+    assert response.status_code == 302
+    location = urlsplit(response["Location"])
+    assert f"{location.scheme}://{location.netloc}" == "https://auth.bexio.com"
+    return {key: values[-1] for key, values in parse_qs(location.query).items()}
+
+
+def finish(client, fake, params, **override):
+    code = fake.authorize(params)
+    query = {"code": code, "state": params["state"]} | override
+    return client.get("/reglages/bexio/retour/", query)
+
+
+def test_the_tab_lists_the_rights_in_french_and_widens_only_form_action(
+    bexio_on, login_client, direction
+):
+    response = login_client(direction).get(SETTINGS)
+    page = response.content.decode()
+    assert "Relier bexio" in page
+    assert "Créer des brouillons de factures et lire leur état" in page
+    assert response["Content-Security-Policy"] == LITERAL_POLICY.replace(
+        "form-action 'self'", "form-action 'self' https://auth.bexio.com"
+    )
+    other = login_client(direction).get("/reglages/")
+    assert other["Content-Security-Policy"] == LITERAL_POLICY
+
+
+def test_the_kit_widens_form_action_to_the_fake_browser_origin(bexio_on, login_client, direction):
+    bexio_on.BEXIO_KIT_BROWSER_ORIGIN = "http://localhost:8817"
+    response = login_client(direction).get(SETTINGS)
+    assert "form-action 'self' http://localhost:8817;" in response["Content-Security-Policy"]
+
+
+def test_connect_then_callback_links_the_account(bexio_on, bexio_fake, login_client, direction):
+    client = login_client(direction)
+    params = start(client)
+    assert params["code_challenge_method"] == "S256"
+    assert params["redirect_uri"].endswith("/reglages/bexio/retour/")
+    assert set(params["scope"].split()) >= {"kb_invoice_edit", "contact_edit"}
+    response = finish(client, bexio_fake, params)
+    assert response.status_code == 302
+    connection = Connection.objects.get()
+    assert (connection.connected_by, connection.company_name) == (direction, "Exemple Sanitaire SA")
+    page = client.get(SETTINGS).content.decode()
+    assert "Relié à Exemple Sanitaire SA" in page
+    assert "Déconnecter" in page
+
+
+@pytest.mark.parametrize(
+    "forged",
+    [{"state": "etat-forge"}, {"state": ""}],
+)
+def test_forged_state_links_nothing(bexio_on, bexio_fake, login_client, direction, forged):
+    client = login_client(direction)
+    params = start(client)
+    response = finish(client, bexio_fake, params, **forged)
+    assert response.status_code == 302
+    assert not Connection.objects.exists()
+    assert "pas valable" in client.get(SETTINGS).content.decode()
+
+
+def test_a_callback_works_once_only(bexio_on, bexio_fake, login_client, direction):
+    client = login_client(direction)
+    params = start(client)
+    code = bexio_fake.authorize(params)
+    client.get("/reglages/bexio/retour/", {"code": code, "state": params["state"]})
+    Connection.objects.all().delete()
+    client.get("/reglages/bexio/retour/", {"code": code, "state": params["state"]})
+    assert not Connection.objects.exists()
+
+
+def test_another_direction_account_cannot_finish(
+    bexio_on, bexio_fake, login_client, direction, make_user
+):
+    params = start(login_client(direction))
+    other = make_user("direction.autre", role="direction")
+    finish(login_client(other), bexio_fake, params)
+    assert not Connection.objects.exists()
+
+
+def test_expired_start_links_nothing(bexio_on, bexio_fake, login_client, direction, monkeypatch):
+    client = login_client(direction)
+    params = start(client)
+    monkeypatch.setattr("apps.bexio.views.OAUTH_SECONDS", -1)
+    session = client.session
+    session["bexio_oauth"]["until"] = 0
+    session.save()
+    finish(client, bexio_fake, params)
+    assert not Connection.objects.exists()
+
+
+def test_refusal_in_bexio_is_said(bexio_on, bexio_fake, login_client, direction):
+    client = login_client(direction)
+    params = start(client)
+    client.get("/reglages/bexio/retour/", {"error": "access_denied", "state": params["state"]})
+    assert not Connection.objects.exists()
+    assert "refusée dans bexio" in client.get(SETTINGS).content.decode()
+
+
+def test_connected_account_must_be_disconnected_first(
+    bexio_on, bexio_fake, login_client, direction
+):
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+    response = client.post("/reglages/bexio/relier/")
+    assert response["Location"] == SETTINGS
+
+
+def test_disconnect_erases_and_journals(bexio_on, bexio_fake, login_client, direction):
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+    client.post("/reglages/bexio/deconnecter/")
+    assert not Connection.objects.exists()
+    assert AuditEntry.objects.filter(action="bexio.disconnect").exists()
+    assert "Relier bexio" in client.get(SETTINGS).content.decode()
+
+
+def test_article_is_searched_then_read_again_before_being_kept(
+    bexio_on, bexio_fake, login_client, direction
+):
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+    page = client.get("/reglages/bexio/articles/", {"q": "installateur"}).content.decode()
+    assert "MO-01" in page and "MO-02" not in page
+    client.post("/reglages/bexio/article/", {"article": "501"})
+    connection = Connection.objects.get()
+    assert (connection.labour_article_id, connection.labour_article_code) == (501, "MO-01")
+    assert bexio_fake.seen("/2.0/article/501")
+    assert AuditEntry.objects.filter(action="bexio.article", new_value="MO-01").exists()
+
+
+def test_tokens_never_appear_in_the_tab(bexio_on, bexio_fake, login_client, direction):
+    client = login_client(direction)
+    finish(client, bexio_fake, start(client))
+    page = client.get(SETTINGS).content.decode()
+    for token in bexio_fake.access | bexio_fake.refresh:
+        assert token not in page

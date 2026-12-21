@@ -34,6 +34,9 @@ class Tab:
     # Politique de la page de l'onglet (lot F15, D-345) : un onglet que le rôle ne peut pas ouvrir
     # n'est pas montré (« Statistiques » et « Import » des tableaux, Direction seulement).
     policy: str = "office"
+    # Réglage qui doit être vrai pour montrer l'onglet (lot F13, revue RV7) : « bexio » n'existe
+    # qu'avec ses secrets posés (BEXIO_ENABLED).
+    setting: str = ""
 
 
 # Onglets des rubriques (D-144) : les écrans sortis du menu restent à un clic, dans leur rubrique.
@@ -67,6 +70,7 @@ TABS = {
         Tab("notifications:settings", "Notifications"),  # F2 : délai d'alerte des urgences
         Tab("stock:settings", "Dépôt"),  # F9 (D-293) : notifications de prise
         Tab("hourly_cost:settings", "Coût horaire"),  # F7 (D-334) : rentabilité des chantiers
+        Tab("bexio:settings", "bexio", policy="direction", setting="BEXIO_ENABLED"),  # F13 (D-386)
     ),
     # Lot F9 (spec 017) : la liste des articles, les familles et les mouvements du dépôt.
     "depot": (
@@ -140,6 +144,8 @@ EXACT = {
     "notifications:dispatch": "interventions",
     # Lot F7 (spec 020) : le coût horaire moyen, onglet de Paramètres (Direction).
     "hourly_cost:settings": "settings",
+    # Lot F13 (spec 022) : l'onglet « bexio » de Paramètres (Direction), présent avec ses secrets.
+    "bexio:settings": "settings",
     "notifications:card": "home",
     # Lot F6 (spec 015) : « Mes heures » et ses gestes sont dans « Profil » ; les pages des
     # heures du bureau sont dans « Employés » (PREFIXES).

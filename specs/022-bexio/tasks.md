@@ -93,7 +93,7 @@
   - `invalid_grant` → « à renouveler », journal `bexio.renew` (système) ;
   - pause après un 429 (`Connection.paused_until`) ; `Connection.last_success_at`, `Connection.last_problem_at` et `Connection.last_problem` tenus à jour ;
   - essais : deux processus en même temps ne renouvellent qu'une fois ; réponse sans `refresh_token` ; clé de repli ; canari.
-- [ ] T013 Droits communs dans `apps/bexio/views.py` (research.md R2, R5) :
+- [X] T013 Droits communs dans `apps/bexio/views.py` (research.md R2, R5) :
   - décorateur : politique déclarée (`access_policy` : Direction pour l'onglet, `office` pour le reste) ; 404 sans activation, après le contrôle du rôle ; vue hors de la transaction de la requête (`non_atomic_requests`) ;
   - `tests/bexio/test_access.py` énumère toutes les adresses `bexio:*` depuis le résolveur : technicien et sous-traitant en 403 partout, activé ou non ; échec si une adresse n'a pas de politique ; ainsi chaque nouvelle adresse est couverte d'office ;
   - `tests/test_access_inventory.py` mis à jour.
@@ -113,8 +113,8 @@
     - chaque adresse du lot en 404 sans secrets, même avec une connexion gardée en base (secrets retirés : cas limite de la spec) ;
     - « À facturer », fiche d'un demandeur, « Nouveau chantier », fiche d'un chantier et Paramètres identiques (même HTML utile) ;
     - nombre de requêtes épinglé : 0 de plus sans activation.
-- [ ] T016 Onglet soumis à un réglage dans `apps/core/sections.py` (`Tab(..., setting="BEXIO_ENABLED")`) : l'onglet « bexio » de Paramètres est absent sans activation ; `tests/core/test_shell.py` : menus et onglets inchangés sans activation (RV7).
-- [ ] T017 [P] Libellés du journal dans `ACTIONS` de `apps/interventions/views_billing.py` : `bexio.connect`, `bexio.disconnect`, `bexio.renew`, `bexio.article`, `bexio.contact_link`, `bexio.contact_unlink`, `bexio.contact_create`, `bexio.draft`, `bexio.invoiced` (data-model.md, « Journal ») ; un essai échoue si une action `bexio.*` écrite dans le code n'a pas de libellé.
+- [X] T016 Onglet soumis à un réglage dans `apps/core/sections.py` (`Tab(..., setting="BEXIO_ENABLED")`) : l'onglet « bexio » de Paramètres est absent sans activation ; `tests/core/test_shell.py` : menus et onglets inchangés sans activation (RV7).
+- [X] T017 [P] Libellés du journal dans `ACTIONS` de `apps/interventions/views_billing.py` : `bexio.connect`, `bexio.disconnect`, `bexio.renew`, `bexio.article`, `bexio.contact_link`, `bexio.contact_unlink`, `bexio.contact_create`, `bexio.draft`, `bexio.invoiced` (data-model.md, « Journal ») ; un essai échoue si une action `bexio.*` écrite dans le code n'a pas de libellé.
 
 **Checkpoint** : fondations prêtes ; sans secrets, rien ne change (T015, T016) ; les stories peuvent commencer.
 
@@ -128,23 +128,23 @@
 
 ### Tests for User Story 1
 
-- [ ] T018 [P] [US1] Essais dans `tests/bexio/test_connect.py` :
+- [X] T018 [P] [US1] Essais dans `tests/bexio/test_connect.py` :
   - « Relier bexio » : 302 vers la page d'autorisation du faux avec `client_id`, `redirect_uri`, `scope`, `state` et `code_challenge` (S256) ;
   - retour réussi : `Connection.company_id`, `Connection.company_name`, `Connection.bexio_user_id`, `Connection.scopes`, `Connection.connected_by`, `Connection.connected_at` relus (data-model.md) ;
   - retours refusés, sans rien garder : `error=`, `state` faux (comparaison en temps constant), expiré (10 minutes), déjà servi, d'un autre compte, droits incomplets, échange du code en panne ;
   - canari des jetons ; Direction seule (Bureau 403).
-- [ ] T019 [P] [US1] Essais de la politique de contenu de l'onglet (tâche T1 de la revue, RV1) : en-tête exact de `bexio:settings` (`form-action 'self'` plus l'origine d'autorisation, ou l'origine navigateur du faux au kit) ; toutes les autres pages inchangées.
+- [X] T019 [P] [US1] Essais de la politique de contenu de l'onglet (tâche T1 de la revue, RV1) : en-tête exact de `bexio:settings` (`form-action 'self'` plus l'origine d'autorisation, ou l'origine navigateur du faux au kit) ; toutes les autres pages inchangées.
 
 ### Implementation for User Story 1
 
-- [ ] T020 [US1] Autorisation dans `apps/bexio/connection.py` (research.md R3, R4) :
+- [X] T020 [US1] Autorisation dans `apps/bexio/connection.py` (research.md R3, R4) :
   - `start(request)` : session avec `state` de 32 octets, vérificateur PKCE, adresse de retour, compte et heure (10 minutes, un seul usage) ;
   - `finish(request)` : contrôles, échange du code par POST, droits accordés comparés aux droits demandés, `/3.0/users/me` et `/2.0/company_profile`, ligne créée ou remplacée (`Connection.state`, `Connection.company_id`, `Connection.company_name`, `Connection.bexio_user_id`, `Connection.scopes`, `Connection.connected_by`, `Connection.connected_at`), journal `bexio.connect` avec l'entreprise reliée ;
   - `disconnect(actor)` : révocation essayée (5 s, H-08), ligne effacée quoi qu'il arrive, journal `bexio.disconnect`.
-- [ ] T021 [US1] Vues `bexio:settings`, `bexio:connect`, `bexio:callback` et `bexio:disconnect` ([contracts/routes.md](contracts/routes.md)) dans `apps/bexio/views.py` et `apps/bexio/urls.py` :
+- [X] T021 [US1] Vues `bexio:settings`, `bexio:connect`, `bexio:callback` et `bexio:disconnect` ([contracts/routes.md](contracts/routes.md)) dans `apps/bexio/views.py` et `apps/bexio/urls.py` :
   - l'onglet emploie `content_security_policy(form_targets=…)` (RV1) ;
   - gabarit `apps/bexio/templates/bexio/settings.html` : non relié (droits demandés en français, « Relier bexio »), relié (compte, par qui, depuis quand, dernière relecture réussie, dernier problème), à renouveler ; « Déconnecter » avec confirmation.
-- [ ] T022 [US1] Article de main-d'œuvre (FR-008) :
+- [X] T022 [US1] Article de main-d'œuvre (FR-008) :
   - `bexio:articles` : fragment HTMX, 20 articles au plus ;
   - `bexio:article` : identifiant relu dans bexio avant d'être gardé (`Connection.labour_article_id`, `Connection.labour_article_code`, `Connection.labour_article_name`) ; journal `bexio.article` ;
   - essais dans `tests/bexio/test_connect.py`.

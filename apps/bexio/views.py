@@ -1,1 +1,206 @@
-"""Vues de bexio (lot F13) : droits communs, puis une vue par adresse de contracts/routes.md."""
+"""Vues de bexio (lot F13, contracts/routes.md).
+
+Droits communs (research.md R2, R5) : chaque vue déclare sa politique (Direction pour
+l'onglet de Paramètres, bureau pour le reste) ; technicien et sous-traitant reçoivent 403
+partout, activé ou non ; sans activation, la vue répond 404 après le contrôle du rôle. Les vues
+tournent hors de la transaction de la requête : un appel à bexio ne garde aucun verrou.
+"""
+
+import secrets
+import time
+from functools import wraps
+
+from django.conf import settings
+from django.contrib import messages
+from django.db import transaction
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_GET, require_POST
+
+from apps.core.middleware import content_security_policy
+from apps.core.policies import access_policy
+
+from . import client
+from . import connection as bexio_connection
+from .client import BexioError
+from .models import Problem
+
+OAUTH_SESSION = "bexio_oauth"
+OAUTH_SECONDS = 600
+SCOPE_TEXTS = {
+    "openid": "Vous identifier dans bexio",
+    "offline_access": "Rester relié hors de votre présence, pour la relecture de nuit",
+    "company_profile": "Lire le nom de l'entreprise",
+    "contact_edit": "Lire les contacts et en créer sur demande du bureau",
+    "kb_invoice_edit": "Créer des brouillons de factures et lire leur état",
+    "kb_offer_show": "Lire les devis",
+    "article_show": "Lire les articles",
+}
+ARTICLES_MAX = 20
+
+
+def bexio_view(policy: str):
+    """Politique déclarée, puis 404 sans activation, hors de la transaction de la requête."""
+
+    def decorator(view):
+        @wraps(view)
+        def enabled_only(request, *args, **kwargs):
+            if not settings.BEXIO_ENABLED:
+                raise Http404
+            return view(request, *args, **kwargs)
+
+        return access_policy(policy)(transaction.non_atomic_requests(enabled_only))
+
+    return decorator
+
+
+def _settings_page(request, *, articles=None, query=""):
+    connection = bexio_connection.current(request)
+    context = {
+        "connection": connection,
+        "scopes": [SCOPE_TEXTS[name] for name in bexio_connection.SCOPES],
+        "problem": Problem(connection.last_problem).label
+        if connection and connection.last_problem
+        else "",
+        "articles": articles,
+        "query": query,
+    }
+    response = render(request, "bexio/settings.html", context)
+    response.headers["Content-Security-Policy"] = content_security_policy(
+        form_targets=(client.browser_auth_origin(),)
+    )
+    return response
+
+
+@bexio_view("direction")
+@require_GET
+def settings_tab(request):
+    """Onglet « bexio » de Paramètres (US1) : état de la connexion et article de main-d'œuvre."""
+    return _settings_page(request)
+
+
+@bexio_view("direction")
+@require_POST
+def connect(request):
+    """« Relier bexio » : state et PKCE gardés dans la session, puis la page de bexio (R3)."""
+    if bexio_connection.usable(bexio_connection.current(request)):
+        messages.info(request, "Le compte bexio est déjà relié : déconnectez-le d'abord.")
+        return redirect("bexio:settings")
+    state = secrets.token_urlsafe(32)
+    verifier, challenge = bexio_connection.pkce_pair()
+    redirect_uri = request.build_absolute_uri(reverse("bexio:callback"))
+    request.session[OAUTH_SESSION] = {
+        "state": state,
+        "verifier": verifier,
+        "user": request.user.pk,
+        "until": int(time.time()) + OAUTH_SECONDS,
+        "redirect_uri": redirect_uri,
+    }
+    return redirect(
+        bexio_connection.authorize_url(state=state, challenge=challenge, redirect_uri=redirect_uri)
+    )
+
+
+@bexio_view("direction")
+@require_GET
+def callback(request):
+    """Retour de bexio : même compte, même state, dans le délai, une seule fois (R3, TM-091)."""
+    pending = request.session.pop(OAUTH_SESSION, None)
+    state = request.GET.get("state", "")
+    if (
+        not isinstance(pending, dict)
+        or pending.get("user") != request.user.pk
+        or int(pending.get("until", 0)) < time.time()
+        or not secrets.compare_digest(str(pending.get("state", "")), state)
+    ):
+        messages.error(
+            request,
+            "Ce retour de bexio n'est pas valable (expiré, déjà utilisé ou lancé par un autre "
+            "compte). Rien n'a été relié ; recommencez avec « Relier bexio ».",
+        )
+        return redirect("bexio:settings")
+    if request.GET.get("error") or not request.GET.get("code"):
+        messages.error(request, "L'autorisation a été refusée dans bexio. Rien n'a été relié.")
+        return redirect("bexio:settings")
+    try:
+        connection = bexio_connection.connect(
+            request.user,
+            code=request.GET["code"],
+            verifier=pending["verifier"],
+            redirect_uri=pending["redirect_uri"],
+        )
+    except bexio_connection.MissingScopes:
+        messages.error(
+            request,
+            "bexio n'a pas accordé tous les droits demandés. Rien n'a été relié ; recommencez "
+            "et acceptez la liste entière.",
+        )
+    except BexioError as error:
+        messages.error(request, f"Rien n'a été relié. {error.message}")
+    else:
+        messages.success(request, f"Compte bexio relié : {connection.company_name}.")
+    return redirect("bexio:settings")
+
+
+@bexio_view("direction")
+@require_POST
+def disconnect(request):
+    """« Déconnecter » : jetons effacés, même si bexio ne répond pas (FR-005)."""
+    bexio_connection.disconnect(request.user)
+    messages.success(
+        request, "bexio est déconnecté : Fildeau n'a plus aucun accès au compte de l'entreprise."
+    )
+    return redirect("bexio:settings")
+
+
+@bexio_view("direction")
+@require_GET
+def articles(request):
+    """Articles de bexio dont le code ou le nom contient le texte cherché (FR-008)."""
+    query = request.GET.get("q", "").strip()[:100]
+    connection = bexio_connection.current(request)
+    found = []
+    if len(query) >= 2 and bexio_connection.usable(connection):
+        api = bexio_connection.Api(connection)
+        try:
+            for field in ("intern_name", "intern_code"):
+                rows = api.post(
+                    f"/2.0/article/search?limit={ARTICLES_MAX}",
+                    [{"field": field, "value": query, "criteria": "like"}],
+                )
+                for row in rows if isinstance(rows, list) else []:
+                    if row.get("id") not in {item["id"] for item in found}:
+                        found.append(
+                            {
+                                "id": row.get("id"),
+                                "code": str(row.get("intern_code", "")),
+                                "name": str(row.get("intern_name", "")),
+                            }
+                        )
+        except BexioError as error:
+            messages.error(request, error.message)
+    return _settings_page(request, articles=found[:ARTICLES_MAX], query=query)
+
+
+@bexio_view("direction")
+@require_POST
+def article(request):
+    """Article de main-d'œuvre : relu dans bexio avant d'être gardé (FR-008)."""
+    connection = bexio_connection.current(request)
+    chosen = request.POST.get("article", "")
+    if not chosen.isdigit() or not bexio_connection.usable(connection):
+        messages.error(request, "Choisissez un article dans la liste.")
+        return redirect("bexio:settings")
+    try:
+        found = bexio_connection.Api(connection).get(f"/2.0/article/{int(chosen)}")
+    except BexioError as error:
+        messages.error(request, error.message)
+        return redirect("bexio:settings")
+    bexio_connection.set_article(request.user, connection, found)
+    messages.success(
+        request,
+        f"Article de main-d'œuvre enregistré : {found.get('intern_code', '')} "
+        f"{found.get('intern_name', '')}.",
+    )
+    return redirect("bexio:settings")

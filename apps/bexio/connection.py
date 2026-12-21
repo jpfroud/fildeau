@@ -36,6 +36,7 @@ SCOPES = (
     "article_show",
 )
 RENEW_MARGIN = timedelta(seconds=60)
+REVOKE_SECONDS = 5  # révocation essayée, jamais attendue plus (H-08)
 SUCCESS_EVERY = timedelta(seconds=60)
 SYSTEM = "Système"
 _UNSET = object()
@@ -160,7 +161,7 @@ def disconnect(actor) -> None:
         client.request(
             "POST",
             client.auth_origin() + client.REVOKE_PATH,
-            deadline=Deadline(),
+            deadline=Deadline(REVOKE_SECONDS),
             form={
                 "token": refresh,
                 "token_type_hint": "refresh_token",

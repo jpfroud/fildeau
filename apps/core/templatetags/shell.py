@@ -1,6 +1,7 @@
 """Petits filtres de l'enveloppe des pages (look « Noir Premium », docs/design)."""
 
 from django import template
+from django.conf import settings
 from django.urls import reverse
 
 from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, section_of
@@ -33,6 +34,8 @@ def section_tabs(context) -> dict:
     tabs = []
     for tab in TABS[section]:
         if not user.allows(tab.policy):
+            continue
+        if tab.setting and not getattr(settings, tab.setting, False):
             continue
         count = context.get(TAB_COUNTS.get(tab.view, ""))
         current = tab.view == match.view_name

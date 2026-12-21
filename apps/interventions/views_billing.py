@@ -581,6 +581,17 @@ ACTIONS = {
     "urgence.closed": "Urgence fermée",
     # Entretiens périodiques (lot F14, D-253) : écrit par le passage quotidien, lu ici.
     "intervention.maintenance": "Créée par l'entretien périodique",
+    # bexio (lot F13, data-model.md, « Journal ») : sans montant ni secret ; les deux derniers
+    # sont écrits sur l'intervention ou le chantier, les autres sur la connexion ou un demandeur.
+    "bexio.connect": "bexio relié",
+    "bexio.disconnect": "bexio déconnecté",
+    "bexio.renew": "Connexion bexio à renouveler",
+    "bexio.article": "Article de main-d'œuvre bexio choisi",
+    "bexio.contact_link": "Contact bexio relié",
+    "bexio.contact_unlink": "Lien au contact bexio retiré",
+    "bexio.contact_create": "Contact créé dans bexio",
+    "bexio.draft": "Facture préparée dans bexio",
+    "bexio.invoiced": "Facturée d'après bexio",
 }
 FIELDS = {
     "status": "Statut",

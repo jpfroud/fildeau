@@ -5,7 +5,9 @@
 # Données de démonstration seulement : le dépôt est public, les fichiers produits sont lisibles
 # par tous. Aucun secret. Exécuteur macOS standard (gratuit pour un dépôt public), jamais un
 # « larger runner » (payant). Lancé par un push sur une branche ios-safari/** ; une branche dont
-# le nom contient « preuve » ne mesure que les pages des captures de JP (21.12.2026).
+# le nom contient « preuve » ne mesure que les pages des captures de JP (21.12.2026), dans une
+# seule tâche ; sinon, une tâche par rôle (toutes ses pages), et sur trois téléphones si le nom
+# contient « appareils » (440, 402 et 375 px de large).
 name: iOS Safari
 
 on:
@@ -15,6 +17,12 @@ on:
     inputs:
       only:
         description: Pages à mesurer (morceaux de noms de routes, séparés par des virgules ; vide = toutes)
+        default: ""
+      devices:
+        description: Téléphones du simulateur (liste JSON ; vide = selon le nom de la branche)
+        default: ""
+      roles:
+        description: Rôles, un par tâche (liste JSON ; « tous » = tous dans une tâche ; vide = selon la branche)
         default: ""
 
 permissions:
@@ -34,14 +42,20 @@ defaults:
 
 jobs:
   safari:
-    name: safari (${{ matrix.device }})
+    name: safari (${{ matrix.device }}, ${{ matrix.role }})
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 130
     strategy:
       fail-fast: false
       matrix:
-        # 440 × 956 : l'écran du téléphone de JP.
-        device: ["iPhone 17 Pro Max"]
+        # 440 × 956 : l'écran du téléphone de JP ; 402 (iPhone 17) et 375 (le plus étroit d'iOS 26).
+        device: >-
+          ${{ fromJSON(inputs.devices || (contains(github.ref_name, 'appareils')
+          && '["iPhone 17 Pro Max", "iPhone 17", "iPhone SE (3rd generation)"]'
+          || '["iPhone 17 Pro Max"]')) }}
+        role: >-
+          ${{ fromJSON(inputs.roles || (contains(github.ref_name, 'preuve') && '["tous"]'
+          || '["direction.demo", "bureau.demo", "technicien.demo"]')) }}
     env:
       FILDEAU_DB_HOST: 127.0.0.1
       FILDEAU_DB_NAME: fildeau_ios
@@ -49,6 +63,8 @@ jobs:
       FILDEAU_DB_PASSWORD: ios-seulement
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
       IOS_DEVICE: ${{ matrix.device }}
+      IOS_ROLES: ${{ matrix.role != 'tous' && matrix.role || '' }}
+      IOS_MINUTES: "80"
       IOS_ONLY: >-
         ${{ inputs.only || (contains(github.ref_name, 'preuve')
         && 'my_leave_new,planning:absences,working_hours,staff:holidays,billing:tracking,planning:day'
@@ -125,7 +141,7 @@ jobs:
         timeout-minutes: 15
         run: uv run python tests/ios/safari.py device "$IOS_DEVICE"
       - name: Pages dans Safari (mesures et trois captures par page)
-        timeout-minutes: 60
+        timeout-minutes: 90
         run: uv run python tests/ios/safari.py run --out "$RUNNER_TEMP/ios"
       - name: Résumé
         if: always()

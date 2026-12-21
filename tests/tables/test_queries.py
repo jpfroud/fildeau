@@ -7,6 +7,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from tests import factories
 from tests.tables import make
 from tests.worksites import make as worksite_make
 
@@ -39,3 +40,15 @@ def test_the_worksites_table_reads_the_same_for_3_and_30(request, role, bureau, 
     assert _reads(client, "/tableaux/chantiers/export/xlsx/") == _reads(
         client, "/tableaux/chantiers/export/csv/"
     )
+
+
+def _without_order(bureau, workers, count):
+    for _ in range(count):
+        factories.planned(bureau, workers, worksite_make.today())
+
+
+def test_the_no_order_table_reads_the_same_for_3_and_30(office, bureau, technicien, technicien_b):
+    _without_order(bureau, [technicien, technicien_b], 3)
+    few = _reads(office, "/tableaux/sans-bon/")
+    _without_order(bureau, [technicien, technicien_b], 27)
+    assert _reads(office, "/tableaux/sans-bon/") == few

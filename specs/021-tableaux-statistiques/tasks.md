@@ -104,8 +104,8 @@
 **Goal**: le tableau « Sans bon reçu » ; un bon joint fait sortir la ligne.
 **Independent Test**: spec §US2 (sans bon depuis 12 jours : « 12 jours » ; « Plus de 7 jours » ; bon joint : la ligne sort).
 
-- [ ] T020 [P] [US2] Tests d'abord dans `tests/tables/test_sources.py` (data-model.md « Tableau Sans bon reçu ») : « 12 jours », compté en heure suisse ; bon joint gardé : la ligne sort ; bon retiré (`removed_at`) : la ligne reste ; référence écrite sans fichier joint : la ligne reste ; intervention annulée : jamais ; intervenants dans l'ordre du planning ; filtres 7, 14 et 30 jours, état, recherche ; technicien 403 dans `tests/tables/test_access.py`.
-- [ ] T021 [US2] Source `apps/tables/sources/no_order.py` (`interventions_visible_to(user)`, sans les annulées, `NOT EXISTS` sur les pièces jointes « Bon de travail » gardées, intervenants en une lecture des affectations), tableau, filtres, vue `tables:no_order`, export `sans-bon` ; requêtes épinglées dans `tests/tables/test_queries.py`.
+- [X] T020 [P] [US2] Tests d'abord dans `tests/tables/test_sources.py` (data-model.md « Tableau Sans bon reçu ») : « 12 jours », compté en heure suisse ; bon joint gardé : la ligne sort ; bon retiré (`removed_at`) : la ligne reste ; référence écrite sans fichier joint : la ligne reste ; intervention annulée : jamais ; intervenants dans l'ordre du planning ; filtres 7, 14 et 30 jours, état, recherche ; technicien 403 dans `tests/tables/test_access.py`.
+- [X] T021 [US2] Source `apps/tables/sources/no_order.py` (`interventions_visible_to(user)`, sans les annulées, `NOT EXISTS` sur les pièces jointes « Bon de travail » gardées, intervenants en une lecture des affectations), tableau, filtres, vue `tables:no_order`, export `sans-bon` ; requêtes épinglées dans `tests/tables/test_queries.py`.
 
 **Checkpoint** : US1 et US2 servent le bureau ; les deux fichiers Excel suivis aujourd'hui ont leur tableau.
 

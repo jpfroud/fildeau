@@ -7,14 +7,18 @@ rentabilité n'existe que pour la Direction. Chantiers fictifs de ``make.table_s
 
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.interventions.models import Status
 from apps.tables.columns import Link, Note
+from apps.tables.sources import no_order
 from apps.tables.sources import worksites as source
 from apps.worksites import finance, hours
+from tests import factories
 from tests.tables import make
 
 pytestmark = pytest.mark.django_db
@@ -130,3 +134,65 @@ def test_unknown_filter_values_are_ignored(bureau, sites):
     assert set(_rows(bureau, sites, etat="inconnu", responsable="999999")) == (
         set(_rows(bureau, sites))
     )
+
+
+# Tableau « Sans bon reçu » (US2, FR-005, data-model.md « Tableau Sans bon reçu ») --------------
+
+
+@pytest.fixture
+def orders(bureau, technicien, technicien_b):
+    """Interventions fictives : sans bon depuis 12 jours, bon joint, bon retiré, référence
+    écrite sans fichier, annulée, et une reçue ce jour à 0 h (heure suisse)."""
+    found = SimpleNamespace()
+    found.waiting = make.created_days_ago(
+        factories.planned(bureau, [technicien_b, technicien], make.worksite_make.today()), 12
+    )
+    found.joined = make.created_days_ago(factories.intervention(bureau), 20)
+    make.work_order(found.joined, bureau)
+    found.removed = make.created_days_ago(factories.intervention(bureau), 15)
+    make.work_order(found.removed, bureau, removed=True)
+    found.written = make.created_days_ago(factories.intervention(bureau, work_order_ref="B-77"), 8)
+    found.cancelled = make.created_days_ago(factories.intervention(bureau), 40)
+    factories.force_status(found.cancelled, Status.ANNULEE)
+    found.midnight = make.created_days_ago(factories.intervention(bureau), 0, hour=0)
+    return found
+
+
+def _orders(user, **params):
+    filters = no_order.Filters({key: str(value) for key, value in params.items()}).filters()
+    return {
+        row["number"].text: row for row in no_order.rows(user, filters, make.worksite_make.today())
+    }
+
+
+def test_interventions_without_a_kept_work_order(bureau, technicien, technicien_b, orders):
+    found = _orders(bureau)
+    assert set(found) == {
+        orders.waiting.number,
+        orders.removed.number,
+        orders.written.number,
+        orders.midnight.number,
+    }
+    waiting = found[orders.waiting.number]
+    assert waiting["since"] == 12
+    assert waiting["number"].url == reverse("interventions:detail", args=[orders.waiting.number])
+    assert waiting["client"] == orders.waiting.requester.name
+    assert waiting["state"] == orders.waiting.get_status_display()
+    names = sorted([technicien, technicien_b], key=lambda user: (user.last_name, user.first_name))
+    assert waiting["workers"] == ", ".join(user.display_name for user in names)
+    assert found[orders.midnight.number]["since"] == 0  # 0 h à Zurich : 23 h la veille en UTC
+
+
+def test_no_order_filters(bureau, orders):
+    assert set(_orders(bureau, depuis=7)) == {
+        orders.waiting.number,
+        orders.removed.number,
+        orders.written.number,
+    }
+    assert set(_orders(bureau, depuis=14)) == {orders.removed.number}
+    assert set(_orders(bureau, depuis=30)) == set()
+    assert set(_orders(bureau, depuis="inconnu")) == set(_orders(bureau))
+    assert set(_orders(bureau, q=orders.written.number)) == {orders.written.number}
+    state = orders.waiting.status
+    assert orders.waiting.number in _orders(bureau, etat=state)
+    assert set(_orders(bureau, etat=Status.ANNULEE)) == set(_orders(bureau))  # jamais les annulées

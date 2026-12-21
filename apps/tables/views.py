@@ -63,6 +63,13 @@ def worksites(request):
 
 
 @office
+@require_GET
+def no_order(request):
+    """Tableau « Sans bon reçu » (US2)."""
+    return _page(request, "sans-bon")
+
+
+@office
 @refuse_head
 @require_GET
 def export(request, table: str, extension: str):

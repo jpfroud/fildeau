@@ -9,13 +9,14 @@ pour ne paraître nulle part ailleurs : les tests de fuite les cherchent sous to
 
 import csv
 import io
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
 from django.utils import timezone
 from openpyxl import load_workbook
 
+from apps.interventions.models import Attachment, AttachmentKind
 from apps.worksites import services as worksite_services
 from apps.worksites.hours import WorksiteHours
 from apps.worksites.models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Step, Worksite
@@ -174,3 +175,32 @@ def table_sites(bureau, manager, other_manager) -> SimpleNamespace:
 SITE_MINUTES = {"running": 1530, "late": 600, "finished": 2400, "billed": 480, "cancelled": 120}
 RUNNING_PROFIT = Decimal("46534.50")  # 48 763,20 − 1 530 min × 87,40 ÷ 60 (2 228,70)
 FINISHED_PROFIT = Decimal("16504.00")  # 20 000,00 − 2 400 min × 87,40 ÷ 60 (3 496,00)
+
+
+# Interventions fictives du tableau « Sans bon reçu » (US2) ------------------------------------
+
+
+def work_order(intervention, actor, *, removed=False):
+    """Pièce jointe « Bon de travail » enregistrée en base (aucun fichier lu par le tableau)."""
+    values = {"removed_at": timezone.now(), "removed_by": actor} if removed else {}
+    return Attachment.objects.create(
+        intervention=intervention,
+        file="interventions/bon-essai.pdf",
+        original_name="bon.pdf",
+        content_type="application/pdf",
+        size=10,
+        sha256="0" * 64,
+        kind=AttachmentKind.BON,
+        visible_to_field=True,
+        uploaded_by=actor,
+        **values,
+    )
+
+
+def created_days_ago(intervention, days: int, hour: int = 9):
+    """Demande reçue il y a ``days`` jours, à l'heure dite à Zurich."""
+    day = worksite_make.today() - timedelta(days=days)
+    moment = timezone.make_aware(datetime.combine(day, time(hour)))
+    type(intervention).objects.filter(pk=intervention.pk).update(created_at=moment)
+    intervention.refresh_from_db()
+    return intervention

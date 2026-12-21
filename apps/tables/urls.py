@@ -9,5 +9,6 @@ app_name = "tables"
 urlpatterns = [
     path("", views.index, name="index"),
     path("chantiers/", views.worksites, name="worksites"),
+    path("sans-bon/", views.no_order, name="no_order"),
     path("<str:table>/export/<str:extension>/", views.export, name="export"),
 ]

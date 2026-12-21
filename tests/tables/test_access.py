@@ -21,6 +21,8 @@ OFFICE_PAGES = [
     ("tables:worksites", {}),
     ("tables:export", {"table": "chantiers", "extension": "xlsx"}),
     ("tables:export", {"table": "chantiers", "extension": "csv"}),
+    ("tables:no_order", {}),
+    ("tables:export", {"table": "sans-bon", "extension": "xlsx"}),
 ]
 # Adresses réservées à la Direction (statistiques et import), avec leur méthode.
 DIRECTION_PAGES: list[tuple[str, dict, str]] = []
@@ -30,7 +32,7 @@ POLICIES = {name: "office" for name, _ in OFFICE_PAGES} | {
 }
 # Onglets de la rubrique selon le rôle (research.md R3) : la Direction a aussi « Statistiques »
 # et « Import ».
-OFFICE_TABS = [("tables:worksites", "Chantiers")]
+OFFICE_TABS = [("tables:worksites", "Chantiers"), ("tables:no_order", "Sans bon reçu")]
 DIRECTION_TABS = OFFICE_TABS
 
 

@@ -76,7 +76,10 @@ TABS = {
     ),
     # Lot F15 (spec 021, D-345) : les cinq tableaux du bureau ; « Statistiques » et « Import »
     # pour la Direction seulement.
-    "tables": (Tab("tables:worksites", "Chantiers"),),
+    "tables": (
+        Tab("tables:worksites", "Chantiers"),
+        Tab("tables:no_order", "Sans bon reçu"),
+    ),
 }
 # Nombre ajouté au nom d'un onglet (spec 009, D-175) : nom de la valeur du contexte, fournie
 # par le processeur de contexte de l'app (paresseuse, bureau seulement) ; 0 n'est pas montré.

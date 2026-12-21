@@ -267,6 +267,18 @@ Signalé par la session F6 sur ses planches (f6-1 à f6-4) et repris par la sess
 | Loupe sur la goutte du logo ; à 320 px, loupe sur le nom de l'entreprise et cloche sur un logo large | Corrigé (D-209) : les deux colonnes de côté de l'en-tête prennent la largeur de la loupe et de la cloche ; le logo reste au milieu, comme sur s1-07, et rétrécit dans sa colonne au lieu d'en sortir | — |
 | Logo du bureau plus petit que sur s1-07 (150 px de large à 390 px contre environ 170 ; 80 px à 320 px) | Gardé (D-209) | Loupe et cloche en carrés de 44 px (FR-025), plus larges que les deux icônes de la maquette : le logo rétrécit pour rester au milieu, comme elle, plutôt que d'être décalé vers la gauche ; le technicien, une seule cloche, garde son logo jusqu'à 200 px |
 
+## Partie G : passe bureau et tablette (21.12.2026)
+
+Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait pas faite. Relevé avant toute correction, hors Git (notes de la session principale) : 7 383 pages contrôlées dans Chromium, Firefox et WebKit, de 768 × 1024 à 2560 × 1440, avec les données de démonstration et un pire cas fixe de noms longs ; aucun défaut bloquant, 7 gênants, 7 finitions. Sous 1024 px de large, l'application a la coque du téléphone, traitée dans une passe à part. Corrections par petites PR, chacune avec un essai de bout en bout écrit d'abord et qui échouait avant elle ; décisions D-360 à D-369 ; planches avant et après hors Git.
+
+**En-tête des pages : lien de retour et titre** (`tests/e2e/test_desktop_titles.py`)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Lien de retour au nom long (adresse, chantier, article du dépôt) : titre sous la cloche ou en colonne de lettres, page qui défile de côté (fiche d'un lieu à 1024 px : 227 px, 507 px avec les polices de la CI) | Corrigé (D-360) : lien de retour de 18 rem au plus, coupé par des points de suspension ; titre de 12 rem au moins | D-143 |
+| Titre d'un seul mot très long (raison sociale, article) : sous la cloche, page qui défile de côté (46 px à 1024 px) | Corrigé (D-360) : le mot se coupe dans le titre | — |
+| Pages des véhicules : lien de retour souligné au-dessus du titre, recherche générale affichée | Corrigé (D-360) : en-tête commun des fiches | D-143 |
+
 ## Suites
 
 - Lots des fonctionnalités (programme, D-090 et suivantes) : chantiers (barres vertes, carte « Chantiers en cours », onglet et tuile du téléphone), documents récents, échéances, cloche des notifications, signature du client au rapport (F1), objet court dans les barres du planning du bureau (au téléphone : fait, D-146), vignettes des images jointes par le bureau (les photos du terrain en ont, D-147).

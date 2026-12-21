@@ -2,9 +2,9 @@
 {% load static %}
 {% block title %}{{ vehicle.name }}{% endblock %}
 {% block content %}
-  <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
   <p class="vehicle-back"><a href="{% url 'fleet:vehicles' %}{% if vehicle.retired_at %}?retires=1{% endif %}">← {% if vehicle.retired_at %}Véhicules retirés{% else %}Véhicules{% endif %}</a></p>
   <h1 class="page-title i-van vehicle-heading">{{ vehicle.name }}</h1>
+  <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
   {# Fiche d'un véhicule (FR-013 à FR-017) : état des échéances en mots, conducteur, dates ; identifiant du traceur pour la Direction seulement ; retrait et remise au parc en deux gestes, sans JavaScript. #}
   <p class="detail-status">
     {% if vehicle.retired_at %}<span class="status status--off">Retiré du parc</span> · le {{ vehicle.retired_at|date:"d.m.Y" }}{% else %}<span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span>{% if row.state.due %} · {{ row.state.what }} le {{ row.state.due|date:"d.m.Y" }}{% endif %}{% endif %}

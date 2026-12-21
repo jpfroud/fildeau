@@ -877,11 +877,13 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
 @media (min-width: 64rem) {
   h1 {
     min-height: 0;
+    min-width: min(12rem, 100%);
     margin: 0 0 1rem 0.45rem;
     display: flex;
     align-items: center;
     font-size: 1.6rem;
     font-weight: 700;
+    overflow-wrap: anywhere;
   }
   h2 { font-size: 1.25rem; }
   .page-date { margin: -0.25rem 0 0.95rem 0.45rem; font-size: 1.03rem; }
@@ -890,17 +892,24 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
   .content > h1:not(:has(+ .page-date)) { margin-bottom: 2.75rem; }
   /* Un lien de retour au-dessus du titre passe à sa gauche, en petit bouton, comme le bouton
      retour devant le titre des maquettes du téléphone : le titre reste dans la barre du haut,
-     au-dessus de la traînée lumineuse (D-143). */
-  .content > p:first-child:has(> a:only-child):has(+ h1) { float: left; margin: 0 0.75rem 0 0.45rem; }
+     au-dessus de la traînée lumineuse (D-143). Un nom long (adresse, chantier, article) ne pousse
+     plus le titre sous la cloche ni en colonne de lettres : le bouton garde au plus 18 rem (35 % de
+     la page au plus) et se coupe par des points de suspension, le nom entier restant dans le lien ;
+     le titre garde au moins 12 rem à côté (sinon il passe dessous), et un mot plus long que sa
+     place s'y coupe (D-360). */
+  .content > p:first-child:has(> a:only-child):has(+ h1) { float: left; max-width: min(18rem, 35%); margin: 0 0.75rem 0 0.45rem; }
   .content > p:first-child:has(> a:only-child):has(+ h1) > a {
-    display: inline-flex;
-    align-items: center;
+    display: block;
+    overflow: hidden;
     min-height: 2rem;
     padding: 0 0.75rem;
     color: var(--text);
     font-size: 0.875rem;
     font-weight: 600;
+    line-height: calc(2rem - 2px);
     text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background: #0d1f2c;
     border: 1px solid rgba(150, 190, 215, 0.45);
     border-radius: 8px;

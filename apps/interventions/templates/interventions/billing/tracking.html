@@ -6,6 +6,9 @@
   <h1 class="page-title i-wrench">Suivi</h1>
   <div class="list-bar">{% section_tabs %}</div>
   {% with form=tracking.form %}
+    {# Téléphone (D-354) : filtres repliés derrière « Filtrer », avec le nombre de filtres choisis ; ouverts si l'un est invalide. Au bureau, toujours affichés (site.css). #}
+    <details class="filters-fold"{% if form.errors %} open{% endif %}>
+    <summary class="button secondary">Filtrer{% if tracking.active %}<span aria-hidden="true"> ({{ tracking.active }})</span><span class="visually-hidden"> : {{ tracking.active }} filtre{{ tracking.active|pluralize }} choisi{{ tracking.active|pluralize }}</span>{% endif %}</summary>
     <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" novalidate>
       {% if form.errors %}
         <div class="errors" role="alert"><p>Aucune liste n'est affichée : corrigez le filtre signalé.</p></div>
@@ -26,6 +29,7 @@
         <a class="button secondary" href="{% url 'billing:tracking' %}">Effacer les filtres</a>
       </div>
     </form>
+    </details>
   {% endwith %}
   {% if listed %}
     <div class="list-head">

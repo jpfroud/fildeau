@@ -55,10 +55,11 @@ def amount(value) -> Decimal | None:
     return AmountField(min_value=Decimal("0"), required=False).clean(cleaned)
 
 
-def quantity(value) -> Decimal | None:
-    """Quantité, positive ou nulle : « 1'000 », « 1,5 » (règle de la ligne de matériel)."""
+def quantity(value, *, zero: bool = True) -> Decimal | None:
+    """Quantité : « 1'000 », « 1,5 » (règle de la ligne de matériel) ; positive ou nulle, ou
+    plus grande que 0 avec ``zero=False`` (seuil d'alerte)."""
     cleaned = _number_text(value) if _numeric(value) else text(value)
-    return parse_quantity(cleaned, allow_zero=True) if cleaned else None
+    return parse_quantity(cleaned, allow_zero=zero) if cleaned else None
 
 
 def whole(value) -> int | None:

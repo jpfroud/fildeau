@@ -11,8 +11,9 @@ from tests import factories
 from tests.test_access_inventory import ROUTES, _sample
 
 EXPORTS = {"exports:list_xlsx", "exports:list_csv", "exports:report_pdf"}
-# Export des tableaux (lot F15) : même refus de HEAD, éprouvé par tests/tables/test_exports.py.
-REFUSING_HEAD = EXPORTS | {"tables:export"}
+# Export des tableaux et modèles de l'import (lot F15) : même refus de HEAD, éprouvé par
+# tests/tables/test_exports.py et tests/tables/test_import_views.py.
+REFUSING_HEAD = EXPORTS | {"tables:export", "tables:import_template"}
 
 
 def _seen(request):

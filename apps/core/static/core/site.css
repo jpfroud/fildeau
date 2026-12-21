@@ -5345,3 +5345,13 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl-legend-key { width: 14px; height: 14px; margin-right: 0.4rem; vertical-align: -2px; }
 .tbl-figures caption { padding-bottom: 0.4rem; color: var(--label); text-align: left; }
 
+
+/* Import (US6) : les trois sortes en cartes, puis le formulaire et l'aperçu. Tout message,
+   toute raison et tout nom passe à la ligne, même sans espace (pire cas fixe à 320 px) ; le
+   tableau des erreurs défile dans son cadre, comme les tableaux. */
+.tbl-import-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.tbl-import-card h3 { margin-top: 0; }
+.tbl-import-card ul { margin: 0 0 0.75rem; padding-left: 1.1rem; color: var(--muted); }
+.tbl-import-kinds, .tbl-import-form { overflow-wrap: anywhere; }
+.tbl-hint { color: var(--muted); }
+.tbl-import-counts { margin: 1rem 0; }

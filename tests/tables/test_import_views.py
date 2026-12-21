@@ -42,6 +42,12 @@ def test_the_xlsx_template_carries_its_instructions(boss):
     assert "Colonnes obligatoires : Famille, Article, Unité, Stock de départ." in notes
 
 
+def test_a_template_refuses_head(boss):
+    url = reverse("tables:import_template", kwargs={"kind": "articles", "fmt": "csv"})
+    response = boss.head(url)
+    assert response.status_code == 405 and not response.content
+
+
 def test_an_unknown_kind_or_format_is_not_found(boss):
     assert _template(boss, "factures", "xlsx").status_code == 404
     assert _template(boss, "articles", "xls").status_code == 404

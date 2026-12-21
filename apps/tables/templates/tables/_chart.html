@@ -8,9 +8,9 @@
   </svg>
   {% if chart.legend %}<ul class="tbl-legend">{% for label, hatched in chart.legend %}<li><svg class="tbl-legend-key" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect class="tbl-bar" width="14" height="14"{% if hatched %} fill="url(#{{ chart.uid }}-hachures)"{% endif %}/></svg>{{ label }}{% if hatched %}<span class="visually-hidden"> (hachures)</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% endlocalize %}
 </figure>
-<div class="table-wrap tbl-frame">
+<div class="table-wrap tbl-frame" role="region" aria-labelledby="{{ chart.uid }}-chiffres" tabindex="0">
   <table class="tbl tbl-figures">
-    <caption>{{ figures.caption }}</caption>
+    <caption id="{{ chart.uid }}-chiffres">{{ figures.caption }}</caption>
     <thead><tr>{% for head in figures.headers %}<th scope="col"{% if not forloop.first %} class="tbl-int"{% endif %}>{{ head }}</th>{% endfor %}</tr></thead>
     <tbody>{% for row in figures.rows %}<tr>{% for value in row %}{% if forloop.first %}<th scope="row">{{ value }}</th>{% else %}<td class="tbl-int">{{ value }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
   </table>

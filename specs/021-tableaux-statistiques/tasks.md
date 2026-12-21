@@ -184,7 +184,7 @@
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [X] T040 SC-007 mesuré au kit avec `seed_volume` (5 000 interventions, 500 chantiers, données fictives) : chaque tableau et les statistiques en moins de 2 s ; mesures dans `docs/plans/current.md`.
-- [ ] T041 E2E `tests/e2e/test_tables.py`, en polices de la CI :
+- [X] T041 E2E `tests/e2e/test_tables.py`, en polices de la CI :
   - Bureau : menu, « Chantiers », filtre « En retard », tri, page, export ; « Sans bon reçu » ; changement de mois ; « À facturer » ; « Entretiens à venir » ;
   - Direction : statistiques ; import (vérifier un fichier avec des erreurs, corriger, importer), aperçu HTMX sans erreur de console (leçon `htmx-abort-console-error`) ;
   - technicien : rien au menu, 403 ;

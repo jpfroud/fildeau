@@ -7,10 +7,13 @@ from decimal import Decimal
 import pytest
 from django.core.exceptions import ValidationError
 
+from apps.directory import services
+from apps.directory.forms import POSTAL_CODE
+from apps.directory.models import Building, Requester
 from apps.stock import services as stock
 from apps.stock.models import Article, Family, Kind, Movement
-from apps.tables.imports import articles
-from apps.tables.imports.base import NEW, PRESENT, REQUIRED, Line, too_long
+from apps.tables.imports import articles, directory
+from apps.tables.imports.base import NEW, PRESENT, REQUIRED, Line, Problem, too_long
 
 ARTICLE = {
     "Famille": "Robinetterie",
@@ -104,3 +107,104 @@ def test_articles_are_created_by_the_depot_with_their_starting_stock(direction):
     with pytest.raises(ValidationError) as refused:
         articles.KIND.create(first.values, actor=direction)
     assert [problem.column for problem in articles.KIND.problems(refused.value)] == ["Article"]
+
+
+DIRECTORY = {
+    "Type de client": "Régie",
+    "Nom du client": "Exemple Gérance SA",
+    "Téléphone": "022 000 00 00",
+    "E-mail": "contact@example.com",
+    "Rue": "Rue des Essais",
+    "Numéro": "12",
+    "NPA": "1200",
+    "Localité": "Genève",
+}
+NO_PLACE = {"Rue": "", "Numéro": "", "NPA": "", "Localité": ""}
+
+
+def test_a_directory_line_is_read():
+    line = _line(directory.KIND, DIRECTORY)
+    assert line.problems == []
+    assert (line.values["kind"], line.values["postal_code"]) == ("regie", "1200")
+    assert _line(directory.KIND, {**DIRECTORY, "Type de client": "administration PUBLIQUE"})
+    assert _line(directory.KIND, {**DIRECTORY, **NO_PLACE}).problems == []
+
+
+@pytest.mark.parametrize("title", ["Type de client", "Nom du client"])
+def test_each_required_directory_column(title):
+    assert _reasons(_line(directory.KIND, {**DIRECTORY, title: ""})) == {(title, REQUIRED)}
+
+
+@pytest.mark.parametrize(
+    ("title", "limit"),
+    [("Nom du client", 200), ("Téléphone", 50), ("Rue", 200), ("Numéro", 20), ("Localité", 100)],
+)
+def test_each_directory_length(title, limit):
+    assert _line(directory.KIND, {**DIRECTORY, title: "x" * limit}).problems == []
+    too_much = _line(directory.KIND, {**DIRECTORY, title: "x" * (limit + 1)})
+    assert _reasons(too_much) == {(title, too_long(limit))}
+
+
+def test_directory_refusals_say_why():
+    line = _line(
+        directory.KIND,
+        {**DIRECTORY, "Type de client": "Gérance", "E-mail": "pas une adresse", "NPA": "12"},
+    )
+    assert _reasons(line) == {
+        ("Type de client", directory.BAD_KIND),
+        ("E-mail", directory.BAD_EMAIL),
+        ("NPA", POSTAL_CODE),
+    }
+    assert "Régie, Propriétaire, Particulier ou Administration publique" in directory.BAD_KIND
+    half = _line(directory.KIND, {**DIRECTORY, **NO_PLACE, "Numéro": "12"})
+    assert _reasons(half) == {(title, directory.ADDRESS) for title in ("Rue", "NPA", "Localité")}
+
+
+@pytest.mark.django_db
+def test_directory_lines_already_present_are_found_by_batch(direction, django_assert_num_queries):
+    agency, _ = services.find_or_create_requester(
+        kind="regie", name="Exemple Gérance SA", actor=direction
+    )
+    services.find_or_create_building(
+        street="Rue des Essais", number="12", postal_code="1200", city="Genève", actor=direction
+    )
+    for _ in range(2):
+        Requester.objects.create(kind="particulier", name="Sacha Exemple")
+    lines = [
+        _line(directory.KIND, {**DIRECTORY, "Nom du client": "exemple  gérance sa"}),
+        _line(directory.KIND, {**DIRECTORY, "Rue": "Chemin des Essais"}),
+        _line(directory.KIND, {**DIRECTORY, **NO_PLACE}),
+        _line(
+            directory.KIND,
+            {**DIRECTORY, "Type de client": "Particulier", "Nom du client": "Sacha Exemple"},
+        ),
+    ]
+    with django_assert_num_queries(2):
+        found = directory.KIND.look_up(lines)
+    assert found == [PRESENT, NEW, PRESENT, Problem("Nom du client", directory.NAMESAKES)]
+    assert agency.pk
+
+
+@pytest.mark.django_db
+def test_directory_creates_only_what_is_missing_and_changes_nothing(direction):
+    kept = services.find_or_create_building(
+        street="Rue des Essais", number="12", postal_code="1200", city="Genève", actor=direction
+    )[0]
+    owner, _ = services.find_or_create_requester(
+        kind="proprietaire", name="Noé Rivière", actor=direction
+    )
+    rows = [
+        DIRECTORY,
+        {**DIRECTORY, "Rue": "Chemin des Essais", "Numéro": "3"},
+        {**DIRECTORY, "Type de client": "Propriétaire", "Nom du client": "Noé Rivière", **NO_PLACE},
+    ]
+    for cells in rows:
+        directory.KIND.create(_line(directory.KIND, cells).values, actor=direction)
+    agency = Requester.objects.get(kind="regie")
+    assert (agency.phone, agency.email) == ("022 000 00 00", "contact@example.com")
+    kept.refresh_from_db()
+    owner.refresh_from_db()
+    assert kept.managing_agency is None and (owner.phone, owner.email) == ("", "")
+    made = Building.objects.get(street="Chemin des Essais")
+    assert made.managing_agency == agency
+    assert Requester.objects.count() == 2 and Building.objects.count() == 2

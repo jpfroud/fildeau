@@ -29,6 +29,7 @@ FUTURE = ("À venir", "off")
 ONGOING = ("En cours", "live")
 TO_VALIDATE = ("À valider", "warn")
 VALIDATED = ("Validée", "ok")
+OUTSIDE = "off"  # « Avant l'entrée », « Après le départ » (D-611)
 HALVES = {
     (True, True): "matin et après-midi",
     (True, False): "matin",
@@ -45,19 +46,25 @@ def plus_text(minutes: int) -> str:
 
 @dataclass(frozen=True)
 class WeekState:
+    """``due`` : faux quand la semaine n'a rien à valider, avant l'entrée ou après le départ."""
+
     label: str
     tone: str
     detail: str = ""
+    due: bool = True
 
 
-def week_state(monday: date, today: date, validation) -> WeekState:
-    """« En cours », « À valider », « Validée le 21.12.2026 à 08:15 par … », ou « À venir »."""
+def week_state(monday: date, today: date, validation, employment: days.Employment) -> WeekState:
+    """« En cours », « À valider », « Validée le 21.12.2026 à 08:15 par … », « À venir » ; « Avant
+    l'entrée » ou « Après le départ » pour une semaine entièrement hors de l'entreprise."""
     if validation is not None:
         when = timezone.localtime(validation.validated_at)
         detail = (
             f"Validée le {when:%d.%m.%Y} à {when:%H:%M} par {validation.validated_by.display_name}"
         )
         return WeekState(*VALIDATED, detail)
+    if outside := employment.outside(monday):
+        return WeekState(outside, OUTSIDE, due=False)
     if monday > today:
         return WeekState(*FUTURE)
     if monday + timedelta(days=6) >= today:
@@ -282,7 +289,7 @@ def person_week(
         today=today,
         days=tuple(DayView(count, count.day == today, count.day > today, links) for count in week),
         totals=rules.totals(week),
-        state=week_state(monday, today, validation),
+        state=week_state(monday, today, validation, sheet.employments[person.pk]),
         validation=validation,
         month=MonthView(first, rules.totals(sheet.span(person.pk, first, last))),
         schedule=schedule(person.pk, today, days.company_hours_by_weekday()),

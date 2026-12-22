@@ -179,6 +179,14 @@ def test_a_validated_week_says_when_and_by_whom(clock, worker, bureau, direction
     assert "Validée le 28.12.2026 à 09:15 par Dana Direction" in page
 
 
+def test_my_week_before_my_entry_is_not_to_validate(clock, worker, login_client):
+    """D-611 : la même pastille grise que sur les pages du bureau."""
+    entered(worker, WEEK + timedelta(days=7))
+    page = _page(login_client(worker).get(URL, {"semaine": "2026-12-21"}))
+    assert '<span class="status status--off">Avant l\'entrée</span>' in page
+    assert "À valider" not in page
+
+
 def test_nothing_reserved_to_the_office(clock, worker, bureau, login_client):
     fictitious_week(worker, bureau)
     page = _page(login_client(worker).get(URL, {"semaine": "2026-12-21"}))

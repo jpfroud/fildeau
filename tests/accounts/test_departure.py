@@ -117,7 +117,7 @@ def _groups(person) -> dict:
 
 def _box(page: str) -> str:
     """L'encadré de confirmation de « Désactiver le compte »."""
-    start = page.index('<summary class="button secondary">Désactiver le compte</summary>')
+    start = page.index('<summary class="button danger">Désactiver le compte</summary>')
     return page[start : page.index("</details>", start)]
 
 
@@ -304,6 +304,29 @@ def test_weeks_before_the_account_or_before_the_entry_are_not_asked(leaving):
     employee.start_date = date(2027, 1, 4)
     employee.save()
     assert "heures" not in _groups(leaving)
+
+
+def test_the_hours_pages_follow_the_same_rule(direction, leaving, login_client):
+    """D-611 : une semaine que la liste ne demande pas n'est pas à valider non plus sur les pages
+    des heures, avant l'entrée comme après le départ."""
+    Employee.objects.filter(user=leaving).update(
+        start_date=date(2026, 12, 16), inactive_since=date(2026, 12, 19)
+    )
+    leaving.is_active = False
+    leaving.save(update_fields=["is_active"])
+    assert [item.text for item in _groups(leaving)["heures"].items] == [
+        "Semaine du 14 au 20.12.2026"
+    ]
+    client = login_client(direction)
+    states = {
+        day: client.get(f"/heures/{leaving.pk}/", {"semaine": day}).context["week"].state
+        for day in ("2026-12-07", "2026-12-14", "2026-12-21")
+    }
+    assert [(state.label, state.due) for state in states.values()] == [
+        ("Avant l'entrée", False),
+        ("À valider", True),
+        ("Après le départ", False),
+    ]
 
 
 def test_many_weeks_are_counted_and_the_oldest_shown(leaving):

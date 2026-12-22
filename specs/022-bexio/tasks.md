@@ -365,7 +365,7 @@
 
 ### Tests for User Story 7
 
-- [ ] T045 [P] [US7] Essais dans `tests/bexio/test_deposits.py` :
+- [X] T045 [P] [US7] Essais dans `tests/bexio/test_deposits.py` :
   - acompte avec une référence bexio : état lu (payé, en partie, ouvert, annulé, introuvable, plusieurs) et date du dernier paiement ;
   - « Montant différent » quand le total lu diffère ;
   - rien sans référence ; lecture seule, aucune écriture dans bexio ;
@@ -373,7 +373,7 @@
 
 ### Implementation for User Story 7
 
-- [ ] T046 [US7] Rapprochement des acomptes :
+- [X] T046 [US7] Rapprochement des acomptes :
   - dans `apps/bexio/sync.py` : `DepositCheck.deposit`, `DepositCheck.company_id`, `DepositCheck.outcome`, `DepositCheck.bexio_id`, `DepositCheck.amount_read`, `DepositCheck.paid_on`, `DepositCheck.read_at` (data-model.md) ;
   - affichage sur la carte « Suivi financier » via `worksites.boxes.register_deposit_notes`.
 

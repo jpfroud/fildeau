@@ -180,12 +180,12 @@ class Draft(models.Model):
 
 
 class DepositOutcome(models.TextChoices):
-    PAID = "paid", "Payé"
-    PARTIAL = "partial", "Payé en partie"
-    OPEN = "open", "Ouvert"
-    CANCELLED = "cancelled", "Annulé"
-    NOT_FOUND = "not_found", "Introuvable dans bexio"
-    SEVERAL = "several", "Plusieurs factures"
+    PAID = "paid", "Payée"
+    PARTIAL = "partial", "Payée en partie"
+    OPEN = "open", "En attente de paiement"
+    CANCELLED = "cancelled", "Annulée"
+    NOT_FOUND = "not_found", "Aucune facture de ce numéro"
+    SEVERAL = "several", "Plusieurs factures de ce numéro"
 
 
 class DepositCheck(models.Model):

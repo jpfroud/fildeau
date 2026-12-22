@@ -15,10 +15,28 @@ from django.template.loader import render_to_string
 from django.utils.safestring import SafeString
 
 from apps.interventions.models import MaterialLine, Status
+from apps.worksites.finance import chf
+from apps.worksites.models import Deposit
 
 from . import connection as bexio_connection
 from . import contacts, drafts, sync
-from .models import Draft, DraftProblem, DraftState
+from .models import DepositOutcome, Draft, DraftProblem, DraftState
+
+
+def _day(value) -> str:
+    return value.strftime("%d.%m.%Y") if value else ""
+
+
+DEPOSIT_TEXTS = {
+    DepositOutcome.PAID: lambda day: f"payée le {_day(day)}" if day else "payée",
+    DepositOutcome.PARTIAL: lambda day: (
+        f"payée en partie, dernier paiement le {_day(day)}" if day else "payée en partie"
+    ),
+    DepositOutcome.OPEN: lambda day: "en attente de paiement",
+    DepositOutcome.CANCELLED: lambda day: "facture annulée",
+    DepositOutcome.NOT_FOUND: lambda day: "aucune facture de ce numéro",
+    DepositOutcome.SEVERAL: lambda day: "plusieurs factures de ce numéro",
+}
 
 NOTHING = SafeString("")
 
@@ -145,7 +163,29 @@ def worksite_note(request, number):
 
 
 def deposit_note(request, deposit_pk):
-    return NOTHING
+    """Note d'un acompte de la carte « Suivi financier » (US7, FR-042, D-383) : la dernière lecture
+    gardée, sans appel à bexio ; une seule requête pour tous les acomptes du chantier."""
+    connection = bexio_connection.current(request)
+    if connection is None:
+        return NOTHING
+    known = getattr(request, "_bexio_deposits", None)
+    if known is None or deposit_pk not in known:
+        rows = Deposit.objects.filter(worksite__deposits__pk=deposit_pk).select_related(
+            "bexio_check"
+        )
+        known = {row.pk: row for row in rows}
+        request._bexio_deposits = known
+    deposit = known.get(deposit_pk)
+    check = getattr(deposit, "bexio_check", None)
+    if check is None or check.company_id != connection.company_id:
+        return NOTHING
+    differs = check.amount_read is not None and check.amount_read != deposit.amount
+    context = {
+        "text": DEPOSIT_TEXTS[check.outcome](check.paid_on),
+        "check": check,
+        "amount_read": chf(check.amount_read) if differs else "",
+    }
+    return render_to_string("bexio/_deposit_note.html", context)
 
 
 def quotes_block(request):

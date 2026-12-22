@@ -9,7 +9,8 @@ commune et arrête la passe. Seul module qui appelle les passages « système »
 
 import time
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -20,18 +21,28 @@ from django.utils import timezone
 from apps.interventions import billing
 from apps.interventions.models import Intervention, Status
 from apps.worksites import services as worksite_services
-from apps.worksites.models import Worksite
+from apps.worksites.models import Deposit, Worksite
 
 from . import connection as bexio_connection
 from .client import BexioError, Deadline
 from .drafts import CLAIM
-from .models import ConnectionState, Draft, DraftProblem, DraftState, Problem
+from .models import (
+    ConnectionState,
+    DepositCheck,
+    DepositOutcome,
+    Draft,
+    DraftProblem,
+    DraftState,
+    Problem,
+)
 
 INVOICED_STATUSES = frozenset({8, 9, 16, 31})
 DRAFT_STATUS = 7
 CANCELLED_STATUS = 19
 RECENT = timedelta(days=60)
 STALE_SYNC = timedelta(days=1)
+CENT = Decimal("0.01")
+AMOUNT_LIMIT = Decimal("1e10")  # DepositCheck.amount_read : 12 chiffres dont 2 décimales
 
 
 @dataclass(frozen=True)
@@ -77,6 +88,18 @@ def candidates(connection, now):
     )
 
 
+def deposit_candidates(now):
+    """Acomptes à rapprocher (D-383) : avec une référence, présents, sur un chantier non annulé,
+    pas facturé ou facturé depuis moins de 60 jours ; les plus anciennement lus d'abord."""
+    return (
+        Deposit.objects.filter(removed_at__isnull=True, worksite__cancelled_at__isnull=True)
+        .exclude(reference="")
+        .filter(Q(worksite__invoice_reference="") | Q(worksite__invoiced_at__gte=now - RECENT))
+        .order_by(F("bexio_check__read_at").asc(nulls_first=True), "pk")
+        .values_list("pk", flat=True)
+    )
+
+
 def run(limits: Limits, *, clock=time.monotonic) -> Result:
     """Une passe : rien sans activation ni compte relié, rien pendant la pause commune."""
     if not settings.BEXIO_ENABLED:
@@ -94,11 +117,15 @@ def run(limits: Limits, *, clock=time.monotonic) -> Result:
     start = clock()
     api = bexio_connection.Api(connection, Deadline(limits.seconds, clock=clock))
     result = Result()
-    for pk in list(candidates(connection, now)[: limits.reads]):
-        if result.read >= limits.reads or clock() - start >= limits.seconds - 1:
+    # Les brouillons d'abord (une lecture chacun), puis les acomptes (deux au plus : la facture,
+    # puis ses paiements) dans ce qui reste du budget.
+    jobs = [(_read, 1, pk) for pk in candidates(connection, now)[: limits.reads]]
+    jobs += [(_check_deposit, 2, pk) for pk in deposit_candidates(now)[: limits.reads]]
+    for job, cost, pk in jobs:
+        if result.read + cost > limits.reads or clock() - start >= limits.seconds - 1:
             break
         try:
-            _read(api, pk, result)
+            job(api, pk, result)
         except BexioError as error:
             if error.kind == Problem.SLOW and clock() - start >= limits.seconds - 1:
                 break  # le temps de la passe est écoulé : arrêt propre, la suite au prochain tour
@@ -129,6 +156,75 @@ def _read(api, pk, result: Result) -> None:
         invoice = None
     result.read += 1
     _settle(pk, invoice, result)
+
+
+DEPOSIT_OUTCOMES = {
+    9: DepositOutcome.PAID,
+    16: DepositOutcome.PARTIAL,
+    CANCELLED_STATUS: DepositOutcome.CANCELLED,
+}  # tout autre état (7, 8, 31) : en attente de paiement
+
+
+def _amount(value) -> Decimal | None:
+    """Total lu dans bexio, gardé s'il tient dans la colonne (12 chiffres, 2 décimales)."""
+    try:
+        amount = Decimal(str(value)).quantize(CENT)
+    except InvalidOperation, ValueError:
+        return None
+    return amount if amount.is_finite() and abs(amount) < AMOUNT_LIMIT else None
+
+
+def _last_day(payments) -> date | None:
+    days = []
+    for payment in payments if isinstance(payments, list) else []:
+        try:
+            days.append(date.fromisoformat(str(payment.get("date", ""))[:10]))
+        except AttributeError, ValueError:
+            continue
+    return max(days, default=None)
+
+
+def _payments_day(api, fields, result: Result) -> date | None:
+    """Date du dernier paiement ; une facture supprimée entre les deux lectures est introuvable."""
+    try:
+        payments = api.get(f"/2.0/kb_invoice/{fields['bexio_id']}/payment")
+    except BexioError as error:
+        if error.kind != Problem.NOT_FOUND:
+            raise
+        fields.update(outcome=DepositOutcome.NOT_FOUND, bexio_id=None, amount_read=None)
+        payments = []
+    result.read += 1
+    return _last_day(payments)
+
+
+def _check_deposit(api, pk, result: Result) -> None:
+    """Un acompte rapproché de la facture de même numéro (D-383) : lecture seule."""
+    deposit = Deposit.objects.filter(pk=pk).first()
+    if deposit is None or not deposit.reference:
+        return
+    found = api.post(
+        "/2.0/kb_invoice/search",
+        [{"field": "document_nr", "value": deposit.reference, "criteria": "="}],
+    )
+    result.read += 1
+    if not isinstance(found, list):
+        raise BexioError(Problem.UNREADABLE)  # arrête la passe comme une panne : rien n'est noté
+    found = [row for row in found if isinstance(row, dict) and str(row.get("id", "")).isdigit()]
+    fields = {"company_id": api.connection.company_id, "outcome": DepositOutcome.NOT_FOUND}
+    fields.update(bexio_id=None, amount_read=None, paid_on=None)
+    if len(found) > 1:
+        fields["outcome"] = DepositOutcome.SEVERAL
+    elif found:
+        invoice = found[0]
+        status = str(invoice.get("kb_item_status_id", ""))
+        outcome = DEPOSIT_OUTCOMES.get(int(status) if status.isdigit() else None)
+        fields["outcome"] = outcome or DepositOutcome.OPEN
+        fields["bexio_id"] = int(invoice["id"])
+        fields["amount_read"] = _amount(invoice.get("total"))
+        if outcome in (DepositOutcome.PAID, DepositOutcome.PARTIAL):
+            fields["paid_on"] = _payments_day(api, fields, result)
+    fields["read_at"] = timezone.now()
+    DepositCheck.objects.update_or_create(deposit_id=pk, defaults=fields)
 
 
 def _adopt(api, draft: Draft, result: Result) -> None:

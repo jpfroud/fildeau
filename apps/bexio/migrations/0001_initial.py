@@ -136,12 +136,12 @@ class Migration(migrations.Migration):
                     "outcome",
                     models.CharField(
                         choices=[
-                            ("paid", "Payé"),
-                            ("partial", "Payé en partie"),
-                            ("open", "Ouvert"),
-                            ("cancelled", "Annulé"),
-                            ("not_found", "Introuvable dans bexio"),
-                            ("several", "Plusieurs factures"),
+                            ("paid", "Payée"),
+                            ("partial", "Payée en partie"),
+                            ("open", "En attente de paiement"),
+                            ("cancelled", "Annulée"),
+                            ("not_found", "Aucune facture de ce numéro"),
+                            ("several", "Plusieurs factures de ce numéro"),
                         ],
                         max_length=20,
                     ),

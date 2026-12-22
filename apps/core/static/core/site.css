@@ -3210,6 +3210,13 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 }
 .field-menu .button:hover { box-shadow: 0 0 18px rgba(34, 211, 245, 0.32); }
 .field-menu .button::before { width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
+/* L'état de la saisie sous son nom (T-E3) : « Aucune », « 1 h 30 », « À écrire ». Au téléphone,
+   des tuiles serrées : une rangée entière au-dessus du bouton collé quand la fiche est courte. */
+.tile-state { color: var(--muted); font-size: 0.8rem; font-weight: 500; line-height: 1.15; }
+@media (max-width: 47.99rem) {
+  .field-menu .button { gap: 0.2rem; min-height: 4.25rem; padding-block: 0.45rem; line-height: 1.2; }
+  .field-menu .button::before { width: 1.4rem; height: 1.4rem; }
+}
 .field-menu a[href$="/heures/"] { --icon: var(--i-clock); }
 .field-menu a[href$="/materiel/"] { --icon: var(--i-box); }
 .field-menu a[href$="/photos/"] { --icon: var(--i-camera); }

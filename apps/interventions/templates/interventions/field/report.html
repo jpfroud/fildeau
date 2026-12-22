@@ -17,6 +17,8 @@
     {% if not conflict %}{% include "interventions/field/_errors.html" %}{% endif %}
     {{ form.token }}{{ form.base }}
     <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
+    {# Qui l'a touché en dernier, ici plutôt que sur la fiche, qui n'a plus la carte (T-E3). #}
+    {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
     {# Dictée (F1, FR-021) : le micro du clavier du téléphone ; l'application n'écoute rien. Le libellé place le curseur dans le texte. #}
     <p class="dictation"><label for="{{ form.text.id_for_label }}" class="i-mic">Dicter : touchez ici, puis le micro du clavier du téléphone.</label></p>
     {% if phrases %}

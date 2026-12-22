@@ -83,16 +83,19 @@
     </div>
     <div class="sheet-side">
     {% if intervention.is_field_open %}
+      {# L'état de chaque saisie dans sa tuile (T-E3) : lu après le nom du lien, qui ne change pas. #}
       <nav class="field-menu" aria-label="Saisies de l'intervention">
-        <a class="button secondary" href="{% url 'field:hours' intervention.number %}">Saisir des heures</a>
-        <a class="button secondary" href="{% url 'field:material' intervention.number %}">Matériel</a>
+        <a class="button secondary" href="{% url 'field:hours' intervention.number %}" aria-describedby="etat-heures">Saisir des heures<span class="tile-state" id="etat-heures" aria-hidden="true">{{ tile_states.hours }}</span></a>
+        <a class="button secondary" href="{% url 'field:material' intervention.number %}" aria-describedby="etat-materiel">Matériel<span class="tile-state" id="etat-materiel" aria-hidden="true">{{ tile_states.material }}</span></a>
         {% for action in field_actions %}<a class="button secondary{% if action.icon %} {{ action.icon }}{% endif %}" href="{{ action.url }}">{{ action.label }}</a>{% endfor %}
         <a class="button secondary" href="{% url 'field:photos' intervention.number %}">Photos</a>
-        <a class="button secondary" href="{% url 'field:report' intervention.number %}">Compte rendu</a>
+        <a class="button secondary" href="{% url 'field:report' intervention.number %}" aria-describedby="etat-compte-rendu">Compte rendu<span class="tile-state" id="etat-compte-rendu" aria-hidden="true">{{ tile_states.report }}</span></a>
         <a class="button secondary" href="{% url 'field:visit' intervention.number %}">Rapport d'intervention</a>
       </nav>
     {% endif %}
 
+    {% if not intervention.is_field_open %}
+    {# Fermée : plus de tuiles, ce qui a été saisi reste lisible ici (T-E3). #}
     <section aria-labelledby="heures">
       <h2 id="heures">Heures</h2>
       {% if entries %}
@@ -124,6 +127,7 @@
         <p>Pas encore de compte rendu.</p>
       {% endif %}
     </section>
+    {% endif %}
 
     {% if visits %}
       {# Passages signés (F1, FR-010) : l'issue et la preuve, jamais l'image de la signature. #}

@@ -295,8 +295,7 @@ def test_detail_offers_the_actions_while_open(field, planned):
 
 def test_detail_columns_keep_the_order_of_the_mockup(field, planned):
     """TAB-G5 et G1 (D-400) : le lieu, le contact, la description et les photos dans une colonne ;
-    les tuiles, les heures, le matériel, le compte rendu et la grande action dans l'autre. Dans la
-    page, l'ordre de s1-08 au téléphone."""
+    les tuiles et la grande action dans l'autre. Dans la page, l'ordre de s1-08 au téléphone."""
     page = _page(field.get(_url("detail", planned)))
     marks = [
         '<div class="sheet-columns">',
@@ -307,9 +306,6 @@ def test_detail_columns_keep_the_order_of_the_mockup(field, planned):
         'id="documents"',
         '<div class="sheet-side">',
         'class="field-menu"',
-        'id="heures"',
-        'id="materiel"',
-        'id="compte-rendu"',
         'class="field-actions"',
     ]
     places = [page.index(mark) for mark in marks]
@@ -357,13 +353,33 @@ def test_detail_shows_what_was_entered(field, technicien, technicien_b, planned,
         text="Joint changé.",
         base=fieldwork.fingerprint(""),
     )
+    # Ouverte (T-E3) : l'état dans les tuiles, aucune carte qui les répète ; le détail sur la
+    # page de chaque saisie.
     page = _page(field.get(_url("detail", planned)))
-    assert "1 h 30" in page
-    assert "Lou Lavabo" in page
-    assert "saisi par Tom Terrain" in page
-    assert "2 pce · Joint" in page
-    assert "Joint changé." in page
+    # 1 h 30 chacun : le total des deux, comme la « Durée » du rapport.
+    states = {"etat-heures": "3 h", "etat-materiel": "1 ligne", "etat-compte-rendu": "Écrit"}
+    for state, text in states.items():
+        assert f'id="{state}" aria-hidden="true">{text}</span>' in page
+        assert f'aria-describedby="{state}"' in page
+    for card in ('id="heures"', 'id="materiel"', 'id="compte-rendu"', "Joint changé."):
+        assert card not in page
+    hours = _page(field.get(_url("hours", planned)))
+    assert "Lou Lavabo" in hours and "saisi par Tom Terrain" in hours
+    assert "modifié par Lou Lavabo" in _page(field.get(_url("report", planned)))
+    # Fermée : plus de tuiles, ce qui a été saisi reste sur la fiche.
+    factories.force_status(planned, Status.TERMINEE)
+    page = _page(field.get(_url("detail", planned)))
+    assert 'class="field-menu"' not in page
+    for text in ("1 h 30", "saisi par Tom Terrain", "2 pce · Joint", "Joint changé."):
+        assert text in page
     assert "modifié par Lou Lavabo" in page
+
+
+def test_tiles_say_when_nothing_is_entered(field, planned):
+    page = _page(field.get(_url("detail", planned)))
+    states = {"etat-heures": "Aucune", "etat-materiel": "Aucun", "etat-compte-rendu": "À écrire"}
+    for state, text in states.items():
+        assert f'id="{state}" aria-hidden="true">{text}</span>' in page
 
 
 # Démarrer et heures -------------------------------------------------------------------------

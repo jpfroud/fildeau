@@ -36,7 +36,7 @@ from .forms_field import (
     TimeEntryForm,
     VisitForm,
 )
-from .models import MAX_DAY_MINUTES, AttachmentKind
+from .models import MAX_DAY_MINUTES, AttachmentKind, duration_label
 from .views_planning import with_workers
 
 field = access_policy("field")
@@ -172,6 +172,18 @@ def _photos(intervention):
 # Fiche --------------------------------------------------------------------------------------
 
 
+def _tile_states(intervention, entries, material) -> dict[str, str]:
+    """État des saisies dans leurs tuiles (T-E3) : la fiche ouverte n'a plus de cartes « Heures »,
+    « Matériel » et « Compte rendu » qui les répètent ; le détail est sur chaque page de saisie."""
+    minutes = sum(entry.minutes for entry in entries)
+    lines = len(material)
+    return {
+        "hours": duration_label(minutes) if minutes else "Aucune",
+        "material": f"{lines} ligne{'s' if lines > 1 else ''}" if lines else "Aucun",
+        "report": "Écrit" if intervention.report.strip() else "À écrire",
+    }
+
+
 @field
 @require_GET
 def detail(request, number):
@@ -189,15 +201,20 @@ def detail(request, number):
         for tile in extensions.file_tiles(request, intervention, for_field=True)
         if not tile.is_action
     ]
+    entries = list(
+        intervention.time_entries.filter(removed_at__isnull=True).select_related(
+            "worker", "entered_by"
+        )
+    )
+    material = list(intervention.material_lines.filter(removed_at__isnull=True))
     context = {
         "intervention": intervention,
         "files": files,
         "tiles": tiles,
         "file_count": len(files) + len(tiles),
-        "entries": intervention.time_entries.filter(removed_at__isnull=True).select_related(
-            "worker", "entered_by"
-        ),
-        "material": intervention.material_lines.filter(removed_at__isnull=True),
+        "entries": entries,
+        "material": material,
+        "tile_states": _tile_states(intervention, entries, material),
         # Issue et preuve de chaque passage (FR-010) ; jamais l'image de la signature.
         "visits": intervention.visits.only(
             "intervention_id", "recorded_at", "outcome", "proof", "signer_name"

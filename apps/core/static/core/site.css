@@ -10059,6 +10059,12 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 .i-meeting { --icon: var(--i-meeting); }
 /* Barre de la semaine, du tableau de bord et de la vue du jour : ses demi-journées exactes. */
 .bar.meeting-bar, a.day-item--meeting, a.day-item--offer { background: var(--meeting-tube); border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+/* Durée comptée pendant la saisie et pause de midi comprise (recettes R10-6, R10-7, hours.js). */
+.hours-total { margin: 0.35rem 0 0; font-weight: 600; color: var(--text); }
+.hours-total:empty { display: none; }
+.hours-break { margin: 0.35rem 0 0; }
+.hours-break-text { margin: 0; color: var(--muted); }
+.hours-break .field { margin: 0; }
 /* Heures du travail encore en marche sur le rapport (recette R10-5) : début et fin côte à côte. */
 .report-hours { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .report-hours .hint { margin: 0; }

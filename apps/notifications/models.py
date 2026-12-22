@@ -64,6 +64,11 @@ class Kind(models.TextChoices):
     # Direction.
     VEHICLE_SOON = "vehicle_soon", "Échéance proche"
     VEHICLE_OVERDUE = "vehicle_overdue", "Échéance dépassée"
+    # Rendez-vous simples (spécification 025, R7) : à chaque personne ajoutée, déplacée ou retirée
+    # d'un rendez-vous à venir ; jamais urgents.
+    MEETING_ADDED = "meeting_added", "Rendez-vous"
+    MEETING_MOVED = "meeting_moved", "Rendez-vous déplacé"
+    MEETING_REMOVED = "meeting_removed", "Rendez-vous retiré"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -82,6 +87,7 @@ TO_MY_HOURS = "my_hours"  # « Mes heures », si la personne intervient encore (
 TO_STOCK_MOVEMENTS = "stock_movements"  # mouvements du dépôt, pour le bureau (spec 017)
 TO_STOCK_ARTICLE = "stock_article"  # fiche de l'article, pour le bureau, s'il existe encore
 TO_VEHICLE = "vehicle"  # fiche du véhicule, pour le bureau et la Direction (lot F12)
+TO_MEETING = "meeting"  # fiche du rendez-vous, si la personne y figure encore (spécification 025)
 
 
 @dataclass(frozen=True)
@@ -176,6 +182,11 @@ KINDS = {
     # plaque, échéance et date) ; vers l'appareil, le libellé seulement, aucun nom.
     Kind.VEHICLE_SOON: KindInfo("{facts}", "Échéance proche d'un véhicule", TO_VEHICLE),
     Kind.VEHICLE_OVERDUE: KindInfo("{facts}", "Échéance dépassée d'un véhicule", TO_VEHICLE),
+    # Rendez-vous simples (spécification 025, R7) : à la cloche, le jour et le moment ; le titre et
+    # le lieu se lisent à l'affichage, selon les droits du moment ; vers l'appareil, le libellé.
+    Kind.MEETING_ADDED: KindInfo("Rendez-vous{facts}", "Rendez-vous", TO_MEETING),
+    Kind.MEETING_MOVED: KindInfo("Rendez-vous déplacé{facts}", "Rendez-vous déplacé", TO_MEETING),
+    Kind.MEETING_REMOVED: KindInfo("Rendez-vous retiré{facts}", "Rendez-vous retiré", TO_MEETING),
 }
 # Types regroupés en une ligne non lue par personne (nombre + 1) : chaque élément alerte
 # l'appareil, étiquette ``fildeau-<id>-<nombre>`` (spec 012, research.md R4 ; spec 017, revue R5).
@@ -279,6 +290,16 @@ class Notification(models.Model):
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    # Rendez-vous simples (spécification 025, R7) : le rendez-vous, ouvert depuis la cloche ; son
+    # titre et son lieu se lisent à l'affichage, selon les droits du moment, jamais dans le texte.
+    meeting = models.ForeignKey(
+        "interventions.Meeting",
+        verbose_name="rendez-vous",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
         related_name="+",
     )
     text = models.CharField("texte", max_length=MAX_TEXT)

@@ -6380,3 +6380,64 @@ details.remove > form .actions { margin: 0; }
 /* A-F21 (D-394) : les cas particuliers d'une règle, repliés sous elle. */
 details.hint-more { margin: 0 0 0.75rem; }
 details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
+
+/* Rendez-vous simples (spécification 025) : classes propres « meeting- », toutes les tailles ici.
+   Une visite, une séance, un passage à l'atelier : tube turquoise et icône d'un calendrier avec
+   une personne ; le mot est toujours écrit (« Séance – titre », « Rendez-vous »), jamais la
+   couleur seule (D-521). Une offre à rendre : l'icône d'un document, sans heure ni personne.  */
+:root {
+  --i-meeting: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4'/%3E%3Ccircle cx='12' cy='12.5' r='2.3'/%3E%3Cpath d='M7.8 19a4.2 4.2 0 0 1 8.4 0'/%3E%3C/svg%3E");
+  --meeting-tube: linear-gradient(180deg, #1fb8a8 0%, #12907f 22%, #0a5a50 50%, #0f7e70 78%, #1aa898 100%);
+  --meeting-edge: #6ff0de;
+  --meeting-glow: rgba(40, 220, 200, 0.55);
+}
+.i-meeting { --icon: var(--i-meeting); }
+/* Barre de la semaine, du tableau de bord et de la vue du jour : ses demi-journées exactes. */
+.bar.meeting-bar, a.day-item--meeting { background: var(--meeting-tube); border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+.bar.meeting-bar:hover { border-color: #b6fff4; box-shadow: 0 0 14px rgba(40, 220, 200, 0.8), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+.meeting-tag { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.6rem; color: #dcfff9; font-size: 0.8125rem; font-weight: 600; background: rgba(10, 90, 80, 0.6); border: 1px solid rgba(111, 240, 222, 0.65); border-radius: 999px; }
+.meeting-tag::before { width: 0.95rem; height: 0.95rem; }
+/* Vue du jour : le lieu sous le titre, à la ligne entre deux mots (un lieu n'est pas un numéro :
+   il passe à la ligne, jamais en largeur). */
+.appointments .meeting-bar a.bar-link { flex-wrap: wrap; }
+.appointments .meeting-bar .meeting-where { flex: 1 0 100%; min-width: 0; color: #d7e9ff; font-weight: 400; overflow-wrap: anywhere; }
+@media (max-width: 47.99rem) {
+  .appointments .meeting-bar .meeting-where { grid-row: 3; grid-column: 1 / -1; }
+}
+/* « Qui est disponible » de la vue du jour : la ligne « En rendez-vous », du même turquoise. */
+.availability .meeting-busy { color: #9ff5e8; }
+/* Mois : « Offre » dans la case du jour où une offre est à rendre. */
+.meeting-offer { display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.15rem; color: #dcfff9; font-size: 0.75rem; font-weight: 600; }
+.meeting-offer::before { width: 0.8rem; height: 0.8rem; }
+/* Vue du jour : les offres à rendre avant les rendez-vous, une rangée de 44 px chacune. */
+.meeting-offers { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+a.meeting-offer-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-height: 44px; padding: 0.35rem 0.8rem; color: var(--text); text-decoration: none; background: rgba(8, 24, 36, 0.75); border: 1px solid rgba(111, 240, 222, 0.55); border-radius: var(--radius-sm); }
+a.meeting-offer-link::before { width: 1.1rem; height: 1.1rem; background-color: var(--meeting-edge); }
+a.meeting-offer-link:hover { border-color: var(--meeting-edge); }
+.meeting-offer-what { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+/* Carte du terrain (s1-07) : liseré et pastille turquoise, dessin d'un calendrier à droite. */
+.field-list > li.job.meeting-job { border-left-color: var(--meeting-edge); box-shadow: var(--card-shadow), -3px 0 12px rgba(40, 220, 200, 0.3); }
+@media (hover: hover) { .field-list > li.job.meeting-job:hover { border-left-color: var(--meeting-edge); } }
+.field-list > li.job.meeting-job::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='none' stroke='%23b9cbd8' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='30' y='18' width='90' height='78' rx='8'/%3E%3Cpath d='M50 10v18M100 10v18M30 40h90'/%3E%3Ccircle cx='75' cy='60' r='9'/%3E%3Cpath d='M58 86a17 17 0 0 1 34 0'/%3E%3C/svg%3E"); }
+.meeting-kind::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235ff0dc' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4'/%3E%3Ccircle cx='12' cy='12.5' r='2.3'/%3E%3Cpath d='M7.8 19a4.2 4.2 0 0 1 8.4 0'/%3E%3C/svg%3E"); box-shadow: inset 0 0 0 1px rgba(111, 240, 222, 0.7); }
+.meeting-kind span { color: #dcfff9; background: rgba(10, 90, 80, 0.6); border-color: rgba(111, 240, 222, 0.65); }
+.meeting-job .job-note { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+.meeting-job .job-subject, .meeting-job .job-addr { overflow-wrap: anywhere; }
+/* « Mes rendez-vous » de l'accueil du bureau : au-dessus du tableau de bord, une rangée de
+   44 px par rendez-vous ; au téléphone, entre les tuiles et « Nouvelle intervention ». */
+.my-meetings { margin: 0 0 1rem; }
+.my-meetings-list { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.75rem; min-height: 44px; padding: 0.3rem 0.6rem; color: var(--text); text-decoration: none; border-radius: var(--radius-sm); }
+a.my-meeting:hover { background: var(--accent-soft); }
+.my-meeting-when { flex: none; color: #9ff5e8; font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.my-meeting-what { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+/* Fiche, formulaire et retrait : un mot long passe à la ligne, jamais de défilement de côté. */
+.meeting-title, .meeting-text, .meeting-details dd { overflow-wrap: anywhere; }
+.meeting-handed { display: contents; }
+/* Formulaire : une offre à rendre n'a qu'un jour, sans moment, heures ni personnes (D-525). */
+.meeting-offer-hint { display: none; }
+.meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-not-offer { display: none; }
+.meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-offer-hint { display: block; }
+@media (forced-colors: active) {
+  .bar.meeting-bar, a.day-item--meeting, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
+}

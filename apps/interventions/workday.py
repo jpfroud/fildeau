@@ -3,15 +3,17 @@
 À côté de son nom, avant d'envoyer une urgence (spécification 004, FR-015) : « 10:00–11:30, Rue
 des Lilas 4 » ou « Matin, Rue des Lilas 4 » pour chaque intervention de ce jour au planning, dans
 l'ordre de l'heure ; « Congé » ou « Absent » avec son moment, jamais le motif (FR-012, D-462) ;
-« Chantier X – Étape » pour une étape de ses équipes ; « Rien de planifié » quand il n'y a rien.
+« Chantier X – Étape » pour une étape de ses équipes ; « En rendez-vous » avec l'heure ou le
+moment pour un rendez-vous simple (spécification 025, R6), jamais son titre ni son lieu ; « Rien
+de planifié » quand il n'y a rien.
 Jamais « Disponible » deviné (D-077), et rien n'empêche de choisir la personne (D-032). Trois
-lectures, quel que soit le nombre de personnes.
+lectures (quatre avec les rendez-vous), quel que soit le nombre de personnes.
 """
 
 from collections import defaultdict
 from datetime import date
 
-from . import absences, planning, sites
+from . import absences, meetings, planning, sites
 from .appointments import Appointment, AppointmentSlot
 from .availability import NOTHING_PLANNED
 from .models import IN_PLANNING, AbsenceReason, Assignment
@@ -28,6 +30,13 @@ SLOT_WORD = {
     AppointmentSlot.MATIN: "Matin",
     AppointmentSlot.APRES_MIDI: "Après-midi",
     AppointmentSlot.JOURNEE: "Journée",
+}
+
+
+MEETING_MOMENT = {
+    AppointmentSlot.JOURNEE: "toute la journée",
+    AppointmentSlot.MATIN: "le matin",
+    AppointmentSlot.APRES_MIDI: "l'après-midi",
 }
 
 
@@ -60,6 +69,14 @@ def day_texts(people, day: date) -> dict[int, list[str]]:
     ).select_related("intervention__location__building")
     for assignment in found:
         works[assignment.worker_id].append(_work(assignment.intervention))
+    wanted_ids = set(ids)
+    for meeting in meetings.occupying(day, day):
+        span = meeting.span()
+        start, end = span.minutes()
+        when = span.when() if span.slot == AppointmentSlot.HEURE else MEETING_MOMENT[span.slot]
+        for person in meeting.people.all():
+            if person.pk in wanted_ids:
+                works[person.pk].append(((start, end, ""), f"En rendez-vous {when}"))
     for worker_id, items in works.items():
         texts[worker_id] += [text for _order, text in sorted(items)]
     # Étapes de chantier : seulement un jour qu'elles peuvent occuper (D-271).

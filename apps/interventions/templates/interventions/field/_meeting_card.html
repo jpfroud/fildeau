@@ -1,0 +1,12 @@
+{# Carte d'un rendez-vous simple au terrain (spécification 025, FR-010) : sa sorte, son moment, son titre, son lieu et sa note, avec « Rendez-vous » écrit et son icône ; jamais « Démarrer » ni rapport. Toute la carte mène à sa fiche. #}
+{% with meeting=card.meeting %}
+<li class="job meeting-job">
+  <a class="job-link" href="{% url 'planning:meeting' meeting.pk %}">
+    <span class="job-top"><span class="job-kind meeting-kind"><span>{{ meeting.get_kind_display }}</span></span> <span class="job-when i-clock"><span>{% if show_days %}{{ card.days|capfirst }} · <span class="job-time">{{ card.when }}</span>{% else %}<span class="job-time">{{ card.when|capfirst }}</span>{% endif %}</span></span></span>
+    <span class="job-subject">{{ meeting.title }}</span>
+    {% if meeting.place %}<span class="job-addr i-pin">{{ meeting.place }}</span>{% endif %}
+    {% if meeting.note %}<span class="job-note meeting-note">{{ meeting.note|truncatechars:140 }}</span>{% endif %}
+    <span class="job-tags"><span class="meeting-tag i-meeting">Rendez-vous</span></span>
+  </a>
+</li>
+{% endwith %}

@@ -19,6 +19,17 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
       {% if wd.visits or wd.sites %}
         <ul class="day-items">
           {% for visit in wd.visits %}
+            {% if visit.meeting %}
+              {# Rendez-vous simple (spécification 025, R13) : à son heure parmi les interventions, son icône, « Rendez-vous » écrit, sa sorte et son titre, puis ses personnes. #}
+              <li>
+                <a class="day-item day-item--meeting i-meeting" href="{% url 'planning:meeting' visit.meeting.pk %}">
+                  <span class="day-item-when">{{ visit.when }}</span>
+                  <span class="day-item-what">{{ visit.meeting.get_kind_display }} – {{ visit.meeting.title }}</span>
+                  <span class="day-item-meta">Rendez-vous{% if visit.meeting.place %} · {{ visit.meeting.place }}{% endif %}</span>
+                  <span class="day-people">{% for marker in visit.people %}<span class="day-person">{% include "interventions/planning/_chip.html" %}<span aria-hidden="true">{{ marker.short_name }}</span><span class="visually-hidden">{{ marker.name }}</span></span>{% endfor %}</span>
+                </a>
+              </li>
+            {% else %}
             {% with intervention=visit.entry.intervention state=urgent_states|urgent_of:visit.entry.intervention %}
               <li>
                 <a class="day-item {% if intervention.is_urgent %}day-item--urgent i-alert{% elif intervention.is_maintenance %}day-item--maintenance i-refresh{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}">
@@ -29,6 +40,7 @@ contiennent. La tablette et l'ordinateur gardent la grille (site.css, partie du 
                 </a>
               </li>
             {% endwith %}
+            {% endif %}
           {% endfor %}
           {% for site in wd.sites %}
             <li>

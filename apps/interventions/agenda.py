@@ -15,15 +15,16 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 
 from apps.core.working_hours import SHORT_DAYS, absences_tracked, company_hours
 
-from . import closures, planning, schedules, sites
+from . import closures, meetings, planning, schedules, sites
 from .absences import in_force
 from .appointments import MONTHS, NOON, WEEKDAYS, Appointment, AppointmentSlot, long_date
 from .availability import DayAbsence, DayHours, DaySite, DayWork, Line, lines_for
 from .colors import Marker, markers
-from .models import IN_PLANNING, Assignment, Intervention
+from .models import IN_PLANNING, Assignment, Intervention, Meeting
 
 # Repères montrés dans une case du mois ; au-delà, « +N » (FR-003).
 MAX_CHIPS = 4
@@ -152,24 +153,32 @@ class MonthDay:
     holiday: str = ""
     # Sur chantier ce jour (lot F5, FR-022), sans intervention ce jour-là.
     on_site: list[Marker] = field(default_factory=list)
+    # En rendez-vous simple ce jour (spécification 025, FR-007), sans intervention ce jour-là :
+    # un repère plein, comme une intervention ; « Offre » écrit sur la case d'une offre à rendre.
+    meeting: list[Marker] = field(default_factory=list)
+    offers: int = 0
 
     @property
     def chips(self) -> list[Chip]:
         found = [Chip(marker) for marker in self.busy]
+        found += [Chip(marker) for marker in self.meeting]
         found += [Chip(marker, site=True) for marker in self.on_site]
         found += [Chip(marker, absent=True) for marker in self.absent]
         return found[:MAX_CHIPS]
 
     @property
     def more(self) -> int:
-        return max(0, len(self.busy) + len(self.on_site) + len(self.absent) - MAX_CHIPS)
+        return max(
+            0,
+            len(self.busy) + len(self.meeting) + len(self.on_site) + len(self.absent) - MAX_CHIPS,
+        )
 
     @property
     def taken(self) -> int:
-        """Personnes prises ce jour, en intervention ou sur chantier : le chiffre plein du
-        téléphone, à la place des repères et de « +N » (R-13 de la relecture sur iPhone, D-521).
-        Une personne n'a qu'un repère (``month``) : rien n'est compté deux fois."""
-        return len(self.busy) + len(self.on_site)
+        """Personnes prises ce jour, en intervention, en rendez-vous ou sur chantier : le chiffre
+        plein du téléphone, à la place des repères et de « +N » (R-13 de la relecture sur iPhone,
+        D-521). Une personne n'a qu'un repère (``month``) : rien n'est compté deux fois."""
+        return len(self.busy) + len(self.meeting) + len(self.on_site)
 
     @property
     def away(self) -> int:
@@ -187,11 +196,17 @@ class MonthDay:
         details = []
         if self.busy:
             details.append("en intervention : " + ", ".join(m.name for m in self.busy))
+        if self.meeting:
+            details.append("en rendez-vous : " + ", ".join(m.name for m in self.meeting))
         if self.on_site:
             details.append("sur chantier : " + ", ".join(m.name for m in self.on_site))
         if self.absent:
             label = "absences : " if len(self.absent) > 1 else "absence : "
             details.append(label + ", ".join(m.name for m in self.absent))
+        if self.offers:
+            details.append(
+                "offre à rendre" if self.offers == 1 else f"{self.offers} offres à rendre"
+            )
         if not details:
             return f"{head} : aucune intervention ni absence."  # ni chantier (lot F5)
         return f"{head} : {' ; '.join(details)}."
@@ -250,6 +265,19 @@ def month(first: date, *, today: date | None = None) -> Month:
         people[absence.worker_id] = absence.worker
         for day in _covered(absence.span(), start, end):
             absent[day].add(absence.worker_id)
+    # Rendez-vous simples (spécification 025, FR-007) : leurs personnes sont prises ces jours-là ;
+    # une offre n'occupe personne et écrit « Offre » sur la case de son jour (D-526).
+    in_meeting = {day: set() for day in days}
+    offers = dict.fromkeys(days, 0)
+    for meeting in meetings.in_period(start, end):
+        if meeting.is_offer:
+            if meeting.start_date in offers:
+                offers[meeting.start_date] += 1
+            continue
+        for person in meeting.people.all():
+            people.setdefault(person.pk, person)
+            for day in _covered(meeting.span(), start, end):
+                in_meeting[day].add(person.pk)
     hours = _hours()
     closed = closures.closed_days(start, end)
     on_site = {day: set() for day in days}
@@ -269,11 +297,16 @@ def month(first: date, *, today: date | None = None) -> Month:
                 today=day == today,
                 closed=bool(hours) and hours[day.weekday()].closed,
                 busy=_by_name(marks[pk] for pk in busy[day]),
-                # Un seul repère par personne : en intervention, sinon sur chantier, sinon
-                # absent (absent une demi-journée et occupé le même jour : le repère plein).
-                on_site=_by_name(marks[pk] for pk in on_site[day] - busy[day]),
-                absent=_by_name(marks[pk] for pk in absent[day] - busy[day] - on_site[day]),
+                # Un seul repère par personne : en intervention, sinon en rendez-vous, sinon sur
+                # chantier, sinon absent (absent une demi-journée et occupé le même jour : le
+                # repère plein).
+                meeting=_by_name(marks[pk] for pk in in_meeting[day] - busy[day]),
+                on_site=_by_name(marks[pk] for pk in on_site[day] - busy[day] - in_meeting[day]),
+                absent=_by_name(
+                    marks[pk] for pk in absent[day] - busy[day] - in_meeting[day] - on_site[day]
+                ),
                 holiday=closed.name(day),
+                offers=offers[day],
             )
             for day in days[index : index + 7]
         ]
@@ -294,12 +327,14 @@ def month(first: date, *, today: date | None = None) -> Month:
 
 @dataclass(frozen=True)
 class Visit:
-    """Un rendez-vous du jour, avec ses intervenants (FR-007)."""
+    """Un rendez-vous du jour, avec ses intervenants (FR-007) ; une intervention, ou un rendez-vous
+    simple (``meeting``, spécification 025, FR-008), mêlés dans l'ordre de la vue du jour."""
 
-    intervention: Intervention
+    intervention: Intervention | None
     when: str
     people: list[Marker]
     order: tuple
+    meeting: Meeting | None = None
 
 
 @dataclass(frozen=True)
@@ -320,6 +355,8 @@ class DayView:
     # Jour férié observé ou fermeture (lot F4) : son nom ; jours fériés connus (canton choisi).
     holiday: str = ""
     holidays_known: bool = True
+    # Offres à rendre de ce jour, en tête de la liste, sans heure (spécification 025, D-525).
+    offers: list = field(default_factory=list)
 
     @property
     def label(self) -> str:
@@ -377,6 +414,12 @@ def day(day: date, *, today: date | None = None) -> DayView:
     }
     for item in (*assignments, *absences):
         people.setdefault(item.worker_id, item.worker)
+    # Rendez-vous simples (spécification 025, R3) : leurs personnes ont une ligne ce jour-là.
+    found = list(meetings.in_period(day, day))
+    held = [meeting for meeting in found if not meeting.is_offer]
+    for meeting in held:
+        for person in meeting.people.all():
+            people.setdefault(person.pk, person)
     on_site: dict[int, list[DaySite]] = defaultdict(list)
     for span in spans:
         people.setdefault(span.worker_id, span.worker)
@@ -405,6 +448,22 @@ def day(day: date, *, today: date | None = None) -> DayView:
                 _day_order(work),
             )
         )
+    for meeting in held:
+        span = meeting.span()
+        start, end = span.minutes()
+        url = reverse("planning:meeting", args=[meeting.pk])
+        work = DayWork("", span.slot, start, end, meeting.get_kind_display(), url)
+        visits.append(
+            Visit(
+                None,
+                span.when(),
+                _by_name([marks[person.pk] for person in meeting.people.all()]),
+                (*meetings.day_order(meeting)[:3], f"~{meeting.pk:09d}"),
+                meeting,
+            )
+        )
+        for person in meeting.people.all():
+            works[person.pk].append(work)
     visits.sort(key=lambda visit: visit.order)
 
     offs: dict[int, list[DayAbsence]] = defaultdict(list)
@@ -442,4 +501,5 @@ def day(day: date, *, today: date | None = None) -> DayView:
         closed=day_hours is not None and day_hours.closed,
         holiday=closed.name(day),
         holidays_known=closed.known,
+        offers=[meeting for meeting in found if meeting.is_offer],
     )

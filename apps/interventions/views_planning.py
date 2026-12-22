@@ -25,6 +25,7 @@ from . import (
     agenda,
     extensions,
     library,
+    meetings,
     planning,
     planning_person,
     services,
@@ -70,6 +71,12 @@ def home(request):
         context["today_lines"] = planning.today_interventions(visible, today=today)
         # Au téléphone, l'accueil du bureau (D-119, FR-041) : ses dernières activités.
         context["activities"] = activities.latest(visible)
+        if not user.allows("field"):
+            # « Mes rendez-vous » (spécification 025, R12) : son accueil du terrain les montre
+            # déjà à qui intervient aussi.
+            context["my_meetings"] = [
+                planning.MeetingCard(meeting) for meeting in meetings.upcoming_for(user, today)
+            ]
     if user.allows("field"):
         _field_home(request, user, today, context)
         # Urgences qui attendent sa réponse, propositions comprises (spec 004, FR-026).
@@ -170,7 +177,9 @@ def day(request):
     person = _person(request)
     if person is not None:
         planning_person.only_day(view, person)
-    shown = planning.shown_interventions(visits=[visit.intervention for visit in view.visits])
+    shown = planning.shown_interventions(
+        visits=[visit.intervention for visit in view.visits if visit.intervention is not None]
+    )
     context = {
         "view": view,
         "tab": "day",

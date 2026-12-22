@@ -16,7 +16,7 @@
   </div>
   {% if not month.holidays_known %}{% include "interventions/planning/_holidays_notice.html" %}{% endif %}
   <table class="month">
-    <caption class="visually-hidden">{{ month.label|capfirst }} : qui intervient, qui est sur chantier et qui est absent, jour par jour. Touchez un jour pour ses rendez-vous.</caption>
+    <caption class="visually-hidden">{{ month.label|capfirst }} : qui intervient, qui est en rendez-vous, qui est sur chantier et qui est absent, jour par jour. Touchez un jour pour ses rendez-vous.</caption>
     <thead>
       {# R-36 : le jour en abrégé, sans le soulignement d'un lien ; son nom entier pour les lecteurs d'écran. #}
       <tr>{% for short, long in month.weekdays %}<th scope="col"><span aria-hidden="true">{{ short }}</span><span class="visually-hidden">{{ long }}</span></th>{% endfor %}</tr>
@@ -30,6 +30,7 @@
                 <span class="visually-hidden">{{ cell.sentence }}</span>
                 <span class="day-number" aria-hidden="true">{{ cell.day.day }}</span>
                 {% with states=urgent_days|urgent_of:cell.day %}{% if states %}<span class="month-urgent i-alert"><span class="visually-hidden">Urgence{{ states|length|pluralize }} : </span>{{ states.0.short }}{% if states|length > 1 %} +{{ states|length|add:"-1" }}{% endif %}</span>{% endif %}{% endwith %}
+                {% if cell.offers %}<span class="meeting-offer i-file" aria-hidden="true">Offre</span>{% endif %}
                 {% if cell.holiday %}<span class="closed-label emp-holiday" aria-hidden="true"><span class="closed-long">Fermé · {{ cell.holiday }}</span><span class="closed-short">Fermé</span></span>{% elif cell.closed and not cell.chips %}<span class="closed-label" aria-hidden="true">fermé</span>{% endif %}
                 {% if cell.chips %}
                   {# Au téléphone (R-13, D-521) : le nombre de personnes prises (plein) et d'absents (pointillé) à la place des repères, sauf au planning d'une personne. #}
@@ -55,8 +56,8 @@
         {% for marker in month.legend %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
       </ul>
       {# D-521 : chaque repère désigné par sa forme, jamais par sa couleur, qui est aussi celle d'une personne. #}
-      <p class="hint legend-markers">Repère plein : en intervention. Repère avec un casque : sur chantier. Repère en pointillé : absent.</p>
-      {% if not person %}<p class="hint legend-counts">Chiffre plein : les personnes prises ce jour-là, en intervention ou sur chantier. Chiffre en pointillé : les personnes absentes. Touchez un jour pour savoir qui.</p>{% endif %}
+      <p class="hint legend-markers">Repère plein : en intervention ou en rendez-vous. Repère avec un casque : sur chantier. Repère en pointillé : absent.</p>
+      {% if not person %}<p class="hint legend-counts">Chiffre plein : les personnes prises ce jour-là, en intervention, en rendez-vous ou sur chantier. Chiffre en pointillé : les personnes absentes. Touchez un jour pour savoir qui.</p>{% endif %}
     </section>
   {% else %}
     <p class="hint">Aucune intervention planifiée ni absence ce mois-ci.</p>

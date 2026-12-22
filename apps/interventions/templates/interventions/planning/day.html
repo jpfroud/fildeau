@@ -18,10 +18,29 @@
 
   <section aria-labelledby="rendez-vous">
     <h2 id="rendez-vous">Rendez-vous</h2>
+    {% if view.offers %}
+      {# Offres à rendre ce jour (spécification 025, R8) : avant les rendez-vous, sans heure ni personne ; « Rendue » écrit quand elle l'est. #}
+      <ul class="meeting-offers">
+        {% for offer in view.offers %}
+          <li><a class="meeting-offer-link i-file" href="{% url 'planning:meeting' offer.pk %}"><span class="meeting-offer-what">Offre à rendre – {{ offer.title }}</span>{% if offer.is_handed %} <span class="status status--ok">Rendue</span>{% endif %}</a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
     {% if view.visits %}
       {# Une rangée par rendez-vous, avec la barre de la semaine et du tableau de bord (D-137) : l'heure, la barre « Dépannage – rue » ou « Entretien – rue » (lot F14 ; rouge et alerte si urgente) qui mène à la demande, son numéro, sa pastille d'état, puis les intervenants. #}
       <ol class="appointments">
         {% for visit in view.visits %}
+          {% if visit.meeting %}
+            {# Rendez-vous simple (spécification 025) : à son heure, sa barre propre « Séance – titre » qui mène à sa fiche, le lieu dessous (il passe à la ligne, jamais en largeur comme un numéro), « Rendez-vous » à la place de l'état, puis ses personnes. #}
+            <li>
+              <strong class="when">{{ visit.when }}</strong>
+              <span class="bar visit-bar meeting-bar"><a class="bar-link i-meeting" href="{% url 'planning:meeting' visit.meeting.pk %}" title="{{ visit.meeting.get_kind_display }} – {{ visit.meeting.title }}{% if visit.meeting.place %} · {{ visit.meeting.place }}{% endif %}"><span class="bar-place"><span class="bar-kind">{{ visit.meeting.get_kind_display }}<span class="bar-dash"> – </span></span><span class="bar-street">{{ visit.meeting.title }}</span></span>{% if visit.meeting.place %}<span class="meeting-where">{{ visit.meeting.place }}</span>{% endif %}</a></span>
+              <span class="visit-state"><span class="meeting-tag">Rendez-vous</span></span>
+              <ul class="people">
+                {% for marker in visit.people %}<li>{% include "interventions/planning/_chip.html" %} {{ marker.name }}{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}</li>{% endfor %}
+              </ul>
+            </li>
+          {% else %}
           {% with intervention=visit.intervention %}
             <li>
               <strong class="when">{{ visit.when }}</strong>
@@ -32,9 +51,10 @@
               </ul>
             </li>
           {% endwith %}
+          {% endif %}
         {% endfor %}
       </ol>
-    {% else %}
+    {% elif not view.offers %}
       <p class="hint">Aucun rendez-vous ce jour.</p>
     {% endif %}
   </section>

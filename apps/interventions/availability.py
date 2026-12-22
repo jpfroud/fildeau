@@ -18,7 +18,12 @@ jamais par simple absence de rendez-vous (consigne de JP). Étapes, dans l'ordre
    (``DayHours.limited``) ;
 4. absences non confirmées, jours fériés pas encore connus (canton non choisi, lot F4), ou
    intervention sans heure précise : « Rien de planifié » s'il n'a aucune ligne ;
-5. plages libres = plages du jour − interventions − absences, avec la règle prudente (R1) :
+Un rendez-vous simple (spécification 025, R6) compte comme une intervention : « En rendez-vous »
+suivi de l'heure ou du moment ; son moment est connu même sans heure (il retire sa demi-journée
+comme une absence) : il n'empêche pas « Disponible » ailleurs ce jour-là.
+
+5. plages libres = plages du jour − interventions − rendez-vous − absences, avec la règle
+   prudente (R1) :
    une absence du matin retire [0 h, 12 h) et toute la plage du matin, une absence de
    l'après-midi [12 h, 24 h) et toute la plage de l'après-midi, la journée retire tout.
    « Disponible » et les plages s'il en reste ; sinon « Aucune plage libre » s'il a une
@@ -31,6 +36,7 @@ from .appointments import END_OF_DAY, NOON, SHORT, AppointmentSlot
 
 ABSENT = "absent"
 INTERVENTION = "intervention"
+MEETING = "meeting-busy"  # classe de la ligne (classes de la spécification 025 préfixées meeting-)
 SITE = "ws-site"  # classe de la ligne (classes du lot F5 préfixées ws-)
 AVAILABLE = "available"
 FULL = "full"
@@ -108,12 +114,15 @@ class DayAbsence:
 
 @dataclass(frozen=True)
 class DayWork:
-    """Une intervention de l'intervenant ce jour-là."""
+    """Une intervention de l'intervenant ce jour-là, ou un rendez-vous simple (``meeting`` : sa
+    sorte, lien de la ligne ; spécification 025, R6)."""
 
     number: str
     slot: str
     start: int
     end: int  # minutes couvertes ; tout le créneau quand l'heure n'est pas précisée
+    meeting: str = ""
+    url: str = ""
 
     @property
     def precise(self) -> bool:
@@ -123,6 +132,8 @@ class DayWork:
     def when(self) -> str:
         if self.precise:
             return span_label(self.start, self.end)
+        if self.meeting:
+            return SHORT[self.slot]
         return f"{SHORT[self.slot]} · {UNSPECIFIED}"
 
 
@@ -164,6 +175,8 @@ def _absence_line(absence: DayAbsence) -> Line:
 
 
 def _work_line(work: DayWork) -> Line:
+    if work.meeting:
+        return Line(MEETING, f"En rendez-vous {work.when}", work.meeting, work.url)
     return Line(INTERVENTION, f"En intervention {work.when}", work.number)
 
 
@@ -206,7 +219,7 @@ def lines_for(
         return lines or [Line(NOT_WORKING_KIND, NOT_WORKING)]
     if hours.closed:
         return lines or [Line(CLOSED, OUT_OF_HOURS)]
-    if not tracked or not all(work.precise for work in works):
+    if not tracked or not all(work.precise for work in works if not work.meeting):
         return lines or [Line(NOTHING, NOTHING_PLANNED)]
     free = free_ranges(hours, absences, works)
     if free:
@@ -220,8 +233,14 @@ def lines_for(
 def free_ranges(
     hours: DayHours, absences: list[DayAbsence], works: list[DayWork]
 ) -> list[tuple[int, int]]:
-    """Plages du jour moins les interventions et les absences (règle prudente, R1)."""
+    """Plages du jour moins les interventions, les rendez-vous et les absences (règle prudente,
+    R1) ; un rendez-vous sans heure retire sa demi-journée comme une absence (R6)."""
     blocked = [(work.start, work.end) for work in works]
+    for work in works:
+        if work.meeting and work.slot == AppointmentSlot.MATIN and hours.morning:
+            blocked.append(hours.morning)
+        elif work.meeting and work.slot == AppointmentSlot.APRES_MIDI and hours.afternoon:
+            blocked.append(hours.afternoon)
     for absence in absences:
         if absence.period == AppointmentSlot.JOURNEE:
             return []

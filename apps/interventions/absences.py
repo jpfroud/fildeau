@@ -23,7 +23,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.templatetags.texts import de
 
-from . import closures, planning, sites
+from . import closures, meetings, planning, sites
 from .access import check_office
 from .appointments import SHORT, Appointment, long_date, overlapping_days
 from .models import Absence, AbsenceReason, Assignment
@@ -269,16 +269,17 @@ def _site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) ->
 
 def planning_alerts(intervention) -> list[str]:
     """Après « Planifier » : une alerte par jour fermé du rendez-vous (lot F4), puis par
-    intervenant affecté absent au rendez-vous (R3), puis par intervenant affecté sur un chantier
+    intervenant affecté absent au rendez-vous (R3), puis par intervenant affecté à un rendez-vous
+    simple au même moment (spécification 025, R5), puis par intervenant affecté sur un chantier
     ces jours-là (lot F5, D-275). Aucune ne bloque."""
     appointment = Appointment.of(intervention)
     if not appointment:
         return []
     closed = closures.closed_days(appointment.start_date, appointment.end_date)
     alerts = _closed_alerts(appointment, closed)
-    workers = set(
-        Assignment.objects.filter(intervention=intervention).values_list("worker_id", flat=True)
-    )
+    assigned = Assignment.objects.filter(intervention=intervention).select_related("worker")
+    names = {assignment.worker_id: assignment.worker.display_name for assignment in assigned}
+    workers = set(names)
     absences = (
         in_force(appointment.start_date, appointment.end_date)
         .filter(worker__in=workers)
@@ -293,4 +294,5 @@ def planning_alerts(intervention) -> list[str]:
                 f"({absence.get_reason_display().lower()}) {_days(days)} "
                 f"({SHORT[absence.period]})."
             )
+    alerts += meetings.meeting_alerts(appointment, names)
     return alerts + _site_alerts(appointment, workers, closed)

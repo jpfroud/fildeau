@@ -23,6 +23,9 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
 - ``material_removed`` : appelé par ``fieldwork.remove_material`` dans sa transaction, après que
   la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (le dépôt annule
   ainsi la prise de cette ligne, lot F9, research.md R4).
+- ``meeting_changed`` : appelé dans la transaction de chaque enregistrement d'un rendez-vous
+  simple (création, modification, retrait ; spécification 025, R7), avec ses jours, son moment
+  et ses personnes avant et après ; un auditeur qui lève fait échouer l'enregistrement.
 
 Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'avant (R11).
 """
@@ -237,6 +240,34 @@ def material_removed(line, actor) -> None:
         listener(line, actor)
 
 
+@dataclass(frozen=True)
+class MeetingSnapshot:
+    """Ce que les notifications comparent d'un rendez-vous simple : jours, moment, personnes.
+    Vide avant la création et après le retrait."""
+
+    span: Appointment = field(default_factory=Appointment)
+    people: frozenset = field(default_factory=frozenset)
+
+
+# (rendez-vous, avant, après, auteur) ; lève pour refuser l'enregistrement.
+MeetingListener = Callable[..., None]
+_meeting_listeners: list[MeetingListener] = []
+
+
+def register_meeting_listener(listener: MeetingListener) -> MeetingListener:
+    if listener not in _meeting_listeners:
+        _meeting_listeners.append(listener)
+    return listener
+
+
+def meeting_changed(meeting, before: MeetingSnapshot, after: MeetingSnapshot, actor) -> None:
+    """Prévient chaque auditeur, dans la transaction de l'enregistrement du rendez-vous."""
+    if before == after:
+        return
+    for listener in _meeting_listeners:
+        listener(meeting, before, after, actor)
+
+
 @contextmanager
 def use(
     *,
@@ -247,6 +278,7 @@ def use(
     workers: Iterable[WorkerReader] = (),
     actions: Iterable[ActionMaker] = (),
     material_listeners: Iterable[MaterialListener] = (),
+    meeting_listeners: Iterable[MeetingListener] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
     registries = (
@@ -257,9 +289,19 @@ def use(
         _worker_readers,
         _action_makers,
         _material_listeners,
+        _meeting_listeners,
     )
     saved = [list(registry) for registry in registries]
-    replacements = (listeners, readers, makers, tiles, workers, actions, material_listeners)
+    replacements = (
+        listeners,
+        readers,
+        makers,
+        tiles,
+        workers,
+        actions,
+        material_listeners,
+        meeting_listeners,
+    )
     for registry, replacement in zip(registries, replacements, strict=True):
         registry[:] = list(replacement)
     try:

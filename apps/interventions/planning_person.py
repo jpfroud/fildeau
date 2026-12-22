@@ -40,17 +40,22 @@ def only_week(week, person) -> None:
 
 def only_month(month, person) -> None:
     """Le mois (``agenda.Month``) : dans chaque case, les repères de la personne seulement, et
-    la légende réduite au sien."""
+    la légende réduite au sien ; les offres à rendre, qui n'ont personne, n'y sont pas
+    (spécification 025)."""
     for days in month.weeks:
         for day in days:
             day.busy = _mine(day.busy, person)
+            day.meeting = _mine(day.meeting, person)
             day.on_site = _mine(day.on_site, person)
             day.absent = _mine(day.absent, person)
+            day.offers = 0
     month.legend = _mine(month.legend, person)
 
 
 def only_day(view, person) -> None:
     """Le jour (``agenda.DayView``) : les rendez-vous où la personne est (avec ceux qui y vont
-    avec elle) et sa seule ligne d'état."""
+    avec elle), rendez-vous simples compris, et sa seule ligne d'état ; jamais les offres à
+    rendre, qui n'ont personne (spécification 025)."""
     view.visits = [visit for visit in view.visits if _mine(visit.people, person)]
+    view.offers = []
     view.workers = [worker for worker in view.workers if worker.marker.worker.pk == person.pk]

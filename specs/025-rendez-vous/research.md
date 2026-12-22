@@ -51,8 +51,10 @@ de produit sont D-523 à D-528.
   leur propre liste de la case, « en rendez-vous : … », à côté de « en intervention : … » (revue
   technique, constat 2) ; une offre écrit
   « Offre » sur la case de son jour. Après l'enregistrement d'un rendez-vous, une alerte par
-  personne déjà prise ce jour-là (absence, intervention, autre rendez-vous), comme
-  `planning.find_conflicts` pour « Planifier », qui signale aussi les rendez-vous.
+  personne déjà prise ce jour-là (absence, intervention, autre rendez-vous) ; après
+  « Planifier », les alertes d'après l'enregistrement (`absences.planning_alerts`) signalent aussi
+  un rendez-vous au même moment (changé à la réalisation, R14 : `find_conflicts` ne regarde que
+  les interventions, et les alertes de « Planifier » sur les absences passent déjà par là).
 - **Raison** : D-526 ; « signalée, jamais refusée » (FR-003).
 
 ## R6. Disponibilité
@@ -97,9 +99,9 @@ de produit sont D-523 à D-528.
 
 ## R11. Journal
 
-- **Choix** : `core.audit.record` dans la transaction : `meeting_created`, `meeting_updated` (un
-  enregistrement par champ changé, personnes comprises), `meeting_removed`, `meeting_handed`,
-  `meeting_unhanded`, objet `meeting`.
+- **Choix** : `core.audit.record` dans la transaction : `meeting.create`, `meeting.update` (un
+  enregistrement par champ changé, personnes comprises, par leurs identifiants), `meeting.remove`,
+  `meeting.hand`, `meeting.unhand`, objet `meeting` (noms changés à la réalisation, R14).
 
 ## R12. Boutons et accueil du bureau
 
@@ -120,3 +122,40 @@ de produit sont D-523 à D-528.
   comme les étapes de chantier : aucune lecture de plus (revue technique, constat 3).
 - **Raison** : la semaine du téléphone ne montre plus la grille ; sans cela, un rendez-vous n'y
   paraîtrait pas.
+
+## R14. Choix de la réalisation (22.12.2026)
+
+Choix faits en réalisant, sur la consigne de la session principale (« choisis toi-même et note
+chaque choix ») ; aucun ne change une exigence de la spécification.
+
+- **Journal** : actions `meeting.create`, `meeting.update`, `meeting.remove`, `meeting.hand`,
+  `meeting.unhand`, la forme de tout le journal ; personnes par leurs identifiants (comme les
+  absences, « aucun nom » au journal). `data-model.md` et R11 mis à jour.
+- **Offre** : ce qui est saisi pour une offre (dernier jour, moment, heures, personnes) n'est pas
+  gardé ; ses champs se cachent dès que « Offre à rendre » est choisie (`:has()`), sans
+  JavaScript. Un moment autre que « Heures précises » oublie les heures tapées, au lieu d'une
+  erreur (plus simple au téléphone).
+- **Alertes de « Planifier »** : par `absences.planning_alerts`, après l'enregistrement, comme les
+  absences et les chantiers (R5 amendé).
+- **Rendez-vous retiré** : sa fiche répond 404 « Ce rendez-vous n'existe plus » à qui pouvait le
+  voir (bureau, Direction, ses personnes), 403 aux autres (R10) ; « Modifier » et « Retirer » d'un
+  rendez-vous déjà retiré : 404 ordinaire.
+- **Planning d'une personne** (`?personne=`, rang 15) : ses rendez-vous y sont ; les offres, qui
+  n'ont personne, n'y sont pas (mois et jour).
+- **Semaine** : la barre d'un rendez-vous couvre ses demi-journées exactes, comme une absence, et
+  dit « Séance – titre », l'heure en deuxième ligne sur tablette, le lieu dans l'infobulle ;
+  tube turquoise, icône d'un calendrier avec une personne, « Rendez-vous » lu.
+- **Téléphone, semaine jour par jour** : les rendez-vous se mêlent aux interventions du jour à
+  leur heure (`WeekDay.visits`) ; le résumé d'un jour replié compte « n rendez-vous » à part.
+- **Accueil du terrain** : un rendez-vous ne passe jamais en tête du jour (il n'a pas de
+  « Démarrer ») ; il se mêle aux autres cartes à son heure ; « À venir » les range par date puis
+  à l'heure ; la carte mène à la fiche du rendez-vous.
+- **« Mes rendez-vous » du bureau** : au-dessus du tableau de bord sur grand écran (il ne
+  déplace aucun bloc de la maquette quand il est vide : il n'est pas dessiné), entre les tuiles et
+  « Nouvelle intervention » au téléphone.
+- **« Échéances chantiers »** : une lecture de plus (les offres), trois lignes au plus en tout ;
+  une étape passe avant une offre du même jour.
+- **Données fictives** : les rendez-vous du kit viennent de son propre script, hors du dépôt ; `seed_demo_planning` n'en ajoute pas, parce que la CI le lance avant tous les E2E : des rendez-vous dans la semaine en cours changeraient les essais des autres écrans selon le jour de la semaine. L'E2E de la spécification note les siens et les retire à la fin.
+- **Essais** : réunis dans `tests/interventions/test_meetings.py` (modèle, services, pages et
+  droits) et `tests/interventions/test_meetings_planning.py` (planning, accueils, échéances,
+  notifications), au lieu des cinq fichiers prévus par `tasks.md`.

@@ -41,6 +41,9 @@ pour une offre, **rendue** (`handed_at`). Un rendez-vous retiré ne revient pas.
 
 ## Journal (`core.AuditEntry`)
 
-`object_type = "meeting"`, `object_id` = identifiant ; actions `meeting_created`,
-`meeting_updated` (champ, ancienne et nouvelle valeur ; personnes par leurs noms),
-`meeting_removed`, `meeting_handed`, `meeting_unhanded`.
+`object_type = "meeting"`, `object_id` = identifiant ; actions `meeting.create`,
+`meeting.update` (champ, ancienne et nouvelle valeur ; personnes par leurs identifiants),
+`meeting.remove`, `meeting.hand`, `meeting.unhand` (une offre devenue un rendez-vous perd
+« Rendue » : `meeting.unhand` aussi). Changé à la réalisation (research.md R14) : la forme
+`objet.geste` est celle de tout le journal (`absence.add`, `intervention.plan`…), et les
+personnes y sont nommées par leurs identifiants, comme les absences, jamais par leur nom.

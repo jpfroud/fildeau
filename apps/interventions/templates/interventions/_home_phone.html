@@ -46,6 +46,7 @@
   </div>
 {% endif %}
 {# « Ajouter des photos » (D-119, FR-040) est dans la carte de l'intervention en cours (T-E1, D-359) : rien entre les tuiles et « Aujourd'hui / À venir », comme s1-07. #}
+{% if summary and my_meetings %}{% include "interventions/_my_meetings.html" with heading_id="mes-rendez-vous-tel" %}{% endif %}
 {% if summary %}
   <div class="home-actions">
     <a class="button cta i-plus" href="{% url 'interventions:create' %}">Nouvelle intervention</a>
@@ -67,7 +68,7 @@
         <h2 id="a-venir">Mes prochaines interventions</h2>
         {% if field_lists.coming %}
           <ul class="field-list">
-            {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
+            {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item show_days=True %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
           </ul>
         {% else %}
           <p>Rien de prévu pour l'instant.</p>
@@ -76,10 +77,10 @@
     {% else %}
       <div class="field-lists field-main">
         <h2 id="mes-interventions">Mes interventions du jour</h2>
-        {% if field_lists.today or field_lists.sites_today %}
+        {% if field_lists.today or field_lists.sites_today or field_lists.meetings_today %}
           {# En tête, l'intervention en cours ou la prochaine à démarrer ; puis ses étapes de chantier ; puis le reste par heure (D-359, s1-07). #}
           <ul class="field-list">
-            {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
+            {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
           </ul>
         {% else %}
           <p>Rien de prévu aujourd'hui.</p>

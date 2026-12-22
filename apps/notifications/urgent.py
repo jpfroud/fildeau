@@ -16,7 +16,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.audit import record
-from apps.interventions import absences
+from apps.interventions import absences, meetings
 from apps.interventions import services as planning
 from apps.interventions.access import check_office
 from apps.interventions.appointments import Appointment, AppointmentSlot
@@ -93,9 +93,11 @@ def _starts_at(appointment: Appointment) -> datetime:
 
 
 def available_workers(now: datetime, *, exclude=None) -> list:
-    """Intervenants actifs sans absence qui couvre ce moment (FR-017), sauf l'auteur."""
+    """Intervenants actifs sans absence ni rendez-vous simple qui couvre ce moment (FR-017 ;
+    spécification 025, R6), sauf l'auteur."""
     local = timezone.localtime(now)
-    away = absences.away_at(local.date(), local.hour * 60 + local.minute)
+    minute = local.hour * 60 + local.minute
+    away = absences.away_at(local.date(), minute) | meetings.busy_at(local.date(), minute)
     people = (
         get_user_model()
         .objects.filter(is_active=True, is_field_worker=True)

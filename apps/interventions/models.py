@@ -7,6 +7,7 @@ from django.db.models.functions import Length, Mod
 from django.db.models.lookups import Exact, GreaterThan, LessThanOrEqual
 from django.utils import timezone
 
+from apps.core.durations import duration_label
 from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
@@ -680,14 +681,6 @@ class TimeEntry(models.Model):
     def label(self) -> str:
         """Jour et heures, tels qu'ils sont montrés et journalisés."""
         return f"{long_date(self.day)}, {self.hours_label}"
-
-
-def duration_label(minutes: int) -> str:
-    """« 2 h », « 2 h 30 » ou « 45 min »."""
-    hours, rest = divmod(minutes, 60)
-    if not hours:
-        return f"{rest} min"
-    return f"{hours} h {rest:02d}" if rest else f"{hours} h"
 
 
 class MaterialLine(models.Model):

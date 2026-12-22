@@ -16,7 +16,9 @@ depuis minuit, sur des intervalles demi-ouverts [début, fin).
 4. Durées sans heures : entières « hors des heures » si le jour n'a pas de plage ou si elles
    portent la marque ; sinon « pendant les plages ».
 5. Total : base + hors des heures + heures notées, compté à 16 h au plus ; le surplus est
-   indiqué. « Heures supplémentaires » = total compté − journée de base.
+   indiqué. « Heures supplémentaires » = total compté − journée de base, qui s'arrête aux mêmes
+   16 h : des horaires absurdes, enregistrés avant d'être refusés (12 h par jour au plus,
+   ``apps/core/working_hours.py``), ne donnent jamais d'heures négatives (D-714).
 6. Aujourd'hui, la journée de base s'arrête à l'instant ; les saisies et les heures notées
    comptent entières, puisqu'elles sont enregistrées après coup.
 """
@@ -306,7 +308,7 @@ def count_day(facts: DayFacts) -> DayCount:
         day=facts.day,
         kind=kind,
         label=label,
-        base=base,
+        base=min(base, MAX_COUNTED),
         inside=inside,
         outside=outside,
         overtime=facts.overtime,
@@ -388,12 +390,13 @@ def snapshot(days: list[DayCount], *, hours_set: bool, holidays_known: bool) -> 
 
 
 def from_snapshot(entry: dict) -> DayCount:
-    """Un jour du relevé (version 1 ; une version future devra lire les précédentes)."""
+    """Un jour du relevé (version 1 ; une version future devra lire les précédentes). Une base
+    gardée avant D-714 se lit avec la même limite que le calcul ; le relevé n'est pas réécrit."""
     return DayCount(
         day=date.fromisoformat(entry["day"]),
         kind=entry["kind"],
         label=entry["label"],
-        base=int(entry["base"]),
+        base=min(int(entry["base"]), MAX_COUNTED),
         inside=int(entry["inside"]),
         outside=int(entry["outside"]),
         overtime=int(entry["overtime"]),

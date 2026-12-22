@@ -14,6 +14,7 @@ from .working_hours import (
     initial_values,
     lock_settings,
     save_working_hours,
+    total_text,
 )
 
 
@@ -60,10 +61,11 @@ def working_hours(request):
     form = WorkingHoursForm(request.POST or None, initial=initial_values())
     if request.method == "POST" and form.is_valid():
         if save_working_hours(form.cleaned_data, actor=request.user):
-            messages.success(request, "Horaires enregistrés.")
+            total = total_text(company_hours())
+            messages.success(request, f"Horaires enregistrés\u00a0: {total}.")
         else:
             messages.info(request, "Aucune modification.")
         return redirect("working_hours")
-    return render(
-        request, "core/working_hours.html", {"form": form, "is_set": bool(company_hours())}
-    )
+    saved = company_hours()
+    context = {"form": form, "is_set": bool(saved), "total": total_text(saved)}
+    return render(request, "core/working_hours.html", context)

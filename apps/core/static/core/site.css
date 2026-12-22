@@ -10019,3 +10019,5 @@ form.card > input[type="hidden"] + p { margin-top: 0; }
 .login-blocked p { margin: 0; }
 .login-blocked .status { max-width: 100%; padding-block: 0.2rem; line-height: 1.25; white-space: normal; }
 .info-body > .login-blocked { margin-block: 0.4rem 0.75rem; }
+/* Horaires de l'entreprise : le total des horaires enregistrés, sous les horaires habituels (D-714). */
+.hours-total { margin: 0.35rem 0 0; font-weight: 700; }

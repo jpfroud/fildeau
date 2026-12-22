@@ -130,8 +130,12 @@ def _server_configured():
 @pytest.fixture(scope="module")
 def worst_case() -> dict:
     """Rue et numéro d'un rendez-vous d'aujourd'hui au pire cas, une seule fois pour le fichier."""
+    # Préparée avant la garde de chaque test (portée du module) : même règle, un échec en CI.
     if not (BASE_URL and DEMO_PASSWORD):
-        pytest.skip("E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E.")
+        message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+        if REQUIRED:
+            pytest.fail(message)
+        pytest.skip(message)
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
     street = f"Rue {WIDE} {token}"
     done = subprocess.run(  # noqa: S603  # nosec B603 : interpréteur et arguments fixes

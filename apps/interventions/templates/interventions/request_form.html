@@ -13,7 +13,7 @@
   son rendez-vous ; pièces jointes et facture. Dès 1024 px, le premier et le dernier à gauche, la
   demande et le rendez-vous à droite, sur la hauteur des deux.
   {% endcomment %}
-  <form method="post" class="request-form" novalidate{% if attachment_form %} enctype="multipart/form-data"{% endif %}>
+  {% block form %}<form method="post" class="request-form" novalidate{% if attachment_form %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     <div class="request-head">
       {% if form.non_field_errors or attachment_form.non_field_errors or appointment_form.non_field_errors or appointment_form.token.errors %}
@@ -103,5 +103,5 @@
       <button type="submit" class="cta i-check">{% if intervention %}Enregistrer{% else %}Enregistrer l'intervention{% endif %}</button>
       {% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Retour sans enregistrer</a>{% endif %}
     </div>
-  </form>
+  </form>{% endblock %}
 {% endblock %}

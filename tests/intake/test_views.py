@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
+from apps.core.middleware import CONTENT_SECURITY_POLICY
 from apps.intake import services
 from apps.intake.models import (
     MailboxProblem,
@@ -20,7 +21,7 @@ from apps.intake.models import (
     ReceivedOrder,
     Source,
 )
-from apps.intake.views import created_message, initial_for
+from apps.intake.views import FILE_POLICY, created_message, initial_for, subject_for
 from apps.interventions.models import (
     Attachment,
     AttachmentKind,
@@ -286,6 +287,55 @@ def test_file_is_served_to_the_office_only_with_safe_headers(office, deposit):
     assert response["Cache-Control"] == "no-store"
     assert response["X-Content-Type-Options"] == "nosniff"
     assert b"".join(response.streaming_content).startswith(b"%PDF")
+    # Montré à droite des champs dès 1280 px par une page de Fildeau, jamais par un autre site
+    # (D-594) : seul « frame-ancestors » change, et pour ce seul fichier.
+    assert response["X-Frame-Options"] == "SAMEORIGIN"
+    assert response["Content-Security-Policy"] == FILE_POLICY
+    assert (
+        CONTENT_SECURITY_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+        == FILE_POLICY
+    )
+    page = office.get(reverse("intake:detail", args=[order.pk]))
+    assert page["X-Frame-Options"] == "DENY"
+    assert page["Content-Security-Policy"] == CONTENT_SECURITY_POLICY
+
+
+def test_the_bon_sits_beside_the_fields_of_the_new_intervention(office, deposit):
+    """N-G8, N-G13 (liste t1 n° 7) : le cadre du bon accompagne le formulaire ; il n'est chargé
+    qu'à 1280 px et plus (document_pane.js). Une ligne sans fichier n'en a pas."""
+    order = deposit()
+    page = office.get(reverse("intake:create_request", args=[order.pk])).content.decode()
+    assert '<div class="with-document"><form method="post" class="request-form"' in page
+    assert f'data-document-pane data-src="{reverse("intake:file", args=[order.pk])}"' in page
+    assert 'data-kind="pdf"' in page and "intake/document_pane" in page
+    line = _line()
+    page = office.get(reverse("intake:create_request", args=[line.pk])).content.decode()
+    assert "with-document" not in page and "data-document-pane" not in page
+
+
+@pytest.mark.parametrize(
+    ("subject", "reference", "expected"),
+    [
+        ("Fuite sous l'évier", "", "Fuite sous l'évier"),
+        ("RE: TR : Fwd: Fuite sous l'évier", "", "Fuite sous l'évier"),
+        ("Réf. BT-12 : Fuite sous l'évier", "BT-12", "Fuite sous l'évier"),
+        ("TR: BT-12", "BT-12", ""),
+        ("Retour : chauffage", "", "Retour : chauffage"),
+        ("", "", ""),
+    ],
+)
+def test_the_subject_of_the_email_becomes_the_object(subject, reference, expected):
+    order = ReceivedOrder(subject=subject, proposed_reference=reference)
+    assert subject_for(order) == expected
+    assert initial_for(order).get("subject", "") == expected
+
+
+def test_a_long_subject_is_cut_between_two_words():
+    subject = "Fuite " + " ".join(["importante"] * 12)
+    short = subject_for(ReceivedOrder(subject=subject))
+    assert len(short) <= 80 and subject.startswith(short) and short.endswith("importante")
+    word = subject_for(ReceivedOrder(subject="x" * 120))
+    assert word == "x" * 80
 
 
 def test_line_without_file_has_no_file_and_only_dismiss(office):

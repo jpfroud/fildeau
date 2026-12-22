@@ -1,7 +1,10 @@
-def content_security_policy(img_sources: tuple[str, ...] = ()) -> str:
+def content_security_policy(
+    img_sources: tuple[str, ...] = (), frame_ancestors: str = "'none'"
+) -> str:
     """Politique de contenu de Fildeau. ``img_sources`` : origines d'images ajoutées pour une
-    seule page, posées par sa vue (fond de carte de la carte du jour, lot F12, D-319) ; rien
-    d'autre ne s'élargit."""
+    seule page, posées par sa vue (fond de carte de la carte du jour, lot F12, D-319).
+    ``frame_ancestors`` : « 'self' » pour le seul fichier d'un bon reçu, montré par Fildeau à
+    droite des champs dès 1280 px (liste t1 n° 7, D-594). Rien d'autre ne s'élargit."""
     return "; ".join(
         [
             "default-src 'self'",
@@ -13,7 +16,7 @@ def content_security_policy(img_sources: tuple[str, ...] = ()) -> str:
             "object-src 'none'",
             "base-uri 'none'",
             "form-action 'self'",
-            "frame-ancestors 'none'",
+            f"frame-ancestors {frame_ancestors}",
         ]
     )
 

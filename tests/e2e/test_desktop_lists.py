@@ -94,7 +94,8 @@ def _request(page: Page, token: str) -> str:
 def _bon(page: Page, token: str) -> str:
     """Un bon reçu (photo), puis sa page « Rattacher à une demande » : renvoie son adresse."""
     menu(page).get_by_role("link", name="Bons régie / Demandes").click()
-    expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
+    current = page.locator("nav.section-tabs a[aria-current='page']")
+    expect(current).to_have_text(re.compile(r"^Bons reçus( \(\d+\))?$"))
     page.locator("main").get_by_role("link", name="Déposer un bon").click()
     page.locator("input[name=bons]").set_input_files(
         files=[{"name": f"bon-{token}.jpg", "mimeType": "image/jpeg", "buffer": samples.photo()}]

@@ -2,7 +2,7 @@
 {% load shell %}
 {% block title %}Horaires de l'entreprise{% endblock %}
 {% block content %}
-  <h1 class="page-title i-gear">Horaires de l'entreprise</h1>
+  <h1 class="page-title i-gear">Paramètres</h1>
   {# Onglet de la rubrique « Paramètres » du menu (D-144). #}
   <div class="list-bar">{% section_tabs %}</div>
   <p class="hint">Cochez les jours ouverts et saisissez une seule fois leurs horaires : une plage le matin, l'après-midi, ou les deux. Rien n'est prérempli. Le planning s'en sert pour dire qui est disponible, et quand.</p>
@@ -47,6 +47,6 @@
     <div class="section">
       <div class="field{% if form.absences_tracked.errors %} has-error{% endif %}">{{ form.absences_tracked.as_field_group }}</div>
     </div>
-    <div class="actions"><button type="submit">Enregistrer</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
   </form>
 {% endblock %}

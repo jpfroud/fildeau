@@ -30,6 +30,7 @@ def rubric_choices() -> list:
 
 
 class DocumentForm(forms.Form):
+    optional_fields = ("libelle",)
     rattachement = forms.ChoiceField(
         label="Rattaché à",
         widget=forms.RadioSelect(attrs={"class": "radios"}),
@@ -43,7 +44,7 @@ class DocumentForm(forms.Form):
         widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
     )
     libelle = forms.CharField(
-        label="Libellé (facultatif)",
+        label="Libellé",
         required=False,
         max_length=MAX_LABEL,
         help_text="Sinon, le nom du fichier sert de titre.",

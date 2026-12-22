@@ -25,7 +25,7 @@
         <div class="field{% if form.observed.errors %} has-error{% endif %}">{{ form.observed.as_field_group }}</div>
         <p class="hint">Un jour décoché vaut chaque année ; le planning le traite comme un jour ouvré.</p>
       {% endif %}
-      <div class="actions"><button type="submit">Enregistrer</button></div>
+      <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
     </form>
   </section>
   <section aria-labelledby="fermetures">
@@ -56,7 +56,7 @@
         <div class="field{% if closure_form.end_date.errors %} has-error{% endif %}">{{ closure_form.end_date.as_field_group }}</div>
       </div>
       <div class="field{% if closure_form.label.errors %} has-error{% endif %}">{{ closure_form.label.as_field_group }}</div>
-      <div class="actions"><button type="submit">Ajouter la fermeture</button></div>
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter la fermeture</button></div>
     </form>
   </section>
 {% endblock %}

@@ -4925,6 +4925,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-history { list-style: none; display: grid; gap: 0.35rem; margin: 0; padding: 0; }
 .ws-history li { padding-left: 0.65rem; border-left: 2px solid var(--border); }
 .ws-history-text { overflow-wrap: anywhere; }
+/* Date et auteur sous le texte, sur leur propre ligne (B-G9) : alignés d'un changement à l'autre. */
+.ws-history-when { display: block; }
 .ws-history-more { margin: 0.6rem 0 0; }
 .ws-reminder { flex-wrap: wrap; }
 

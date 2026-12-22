@@ -7,6 +7,7 @@ import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from html import unescape
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
@@ -229,6 +230,20 @@ def test_the_two_add_buttons_of_the_documents_tab_name_their_place(office, burea
 
 def _history(page: str) -> str:
     return page.split('id="ws-history-title"', 1)[1]
+
+
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
+
+
+def test_date_and_author_have_their_own_line(office, bureau):
+    """B-G9, point 10 de f4 dans « décidé contre fait » : la date et l'auteur d'un changement sur
+    leur propre ligne, sous le texte, et donc alignés d'un changement à l'autre."""
+    site = make.worksite(bureau, name="Villa Historique")
+    services.update_worksite(site, actor=bureau, name="Villa Historique 2")
+    history = _history(office.get(_detail(site)).content.decode())
+    when = r'</span><span class="hint ws-history-when">\d\d\.\d\d\.\d{4} à \d\d:\d\d · '
+    assert re.search(r'<li><span class="ws-history-text">[^<]+' + when, history)
+    assert ".ws-history-when { display: block;" in SITE_CSS.read_text(encoding="utf-8")
 
 
 def test_the_history_shows_ten_lines_then_all_of_them_without_photo_changes(office, bureau):

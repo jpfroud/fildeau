@@ -362,7 +362,7 @@ def test_each_chosen_filter_is_written_with_a_button_to_remove_it(office, bureau
     shown = re.findall(r'<li><span>(.*?)</span> <a class="button secondary" href="(.*?)">', page)
     assert shown == [
         (
-            "État : <strong>Terminée</strong>",
+            "Statut : <strong>Terminée</strong>",
             "/suivi/?demandeur=R%C3%A9gie+Exemple&amp;du=01.12.2026",
         ),
         ("Demandeur : <strong>Régie Exemple</strong>", "/suivi/?etat=terminee&amp;du=01.12.2026"),

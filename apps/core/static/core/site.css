@@ -1067,6 +1067,15 @@ div.section {
 .content section > :first-child { margin-top: 0; }
 .content section > :last-child { margin-bottom: 0; }
 .content section section { box-shadow: none; }
+/* Fiche d'une demande, dès 768 px (relecture de l'iPad, R-115) : « Heures », « Matériel » et
+   « Compte rendu » côte à côte, de même largeur et de même hauteur ; « Heures » prend toute la
+   rangée quand il montre le tableau des heures saisies, et les deux autres se partagent la
+   suivante. Au téléphone, l'une sous l'autre, comme avant. */
+@media (min-width: 48rem) {
+  .sheet-trio { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0 0 1rem; }
+  .content .sheet-trio > section { flex: 1 1 14rem; min-width: 0; margin: 0; }
+  .content .sheet-trio > section:has(.table-wrap) { flex-basis: 100%; }
+}
 /* Résumé et listes du terrain : leurs éléments sont déjà des cartes. */
 .content section:has(> .summary),
 .content section:has(.field-list),
@@ -1537,20 +1546,22 @@ table.row-table td.row-who { min-width: 9.5rem; }
 table.row-table td.row-action { width: 1%; text-align: right; }
 /* Écran de moins de 1280 px : l'état et le chevron restent toujours visibles (D-149). La date
    sous l'état passe à la ligne ; sous 1152 px, la colonne secondaire marquée (le demandeur des
-   « Demandes ») s'efface : elle reste sur la fiche. Au téléphone, les rangées sont des cartes. */
-@media (min-width: 48.01rem) and (max-width: 79.99rem) {
+   « Demandes ») s'efface : elle reste sur la fiche. Jusqu'à 1023 px (téléphone et tablette,
+   décision 13 ; relecture de l'iPad, R-113), les rangées sont des cartes. */
+@media (min-width: 64rem) and (max-width: 79.99rem) {
   table.row-table td.row-end .hint { white-space: normal; }
 }
-@media (min-width: 48.01rem) and (max-width: 71.99rem) {
+@media (min-width: 64rem) and (max-width: 71.99rem) {
   table.row-table .col-opt { display: none; }
 }
-/* Rue longue (passe bureau et tablette, D-361) : dès 769 px, elle passe à la ligne au lieu
+/* Rue longue (passe bureau et tablette, D-361) : dès 1024 px (en dessous, les rangées sont des
+   cartes, R-113), elle passe à la ligne au lieu
    d'élargir la colonne « Lieu » de toutes les rangées et de pousser la fin de la liste (bouton
    « Planifier », état, chevron) hors de l'écran. La colonne garde 11,5 rem, la place d'une rue
    courante sur une ligne (9 rem sous 1152 px) ; aucun minimum dans le cadre du choix de
    « Rattacher à une demande » (46 rem), ni sous 1152 px dans une liste de six colonnes ou plus
    (« À facturer »). */
-@media (min-width: 48.01rem) {
+@media (min-width: 64rem) {
   .row-street { white-space: normal; }
   /* Jamais un numéro seul sur sa ligne (« Chemin des / Tests 3 », pas « Chemin des Tests / 3 »)
      là où le navigateur sait éviter un dernier mot isolé. */
@@ -1566,15 +1577,15 @@ table.row-table td.row-action { width: 1%; text-align: right; }
   table.row-table td.row-place { min-width: auto; }
   .intake-pick .row-street { display: inline; width: auto; max-width: none; }
 }
-/* De 769 à 1279 px, une liste de sept colonnes ou plus (« Suivi », « À facturer ») resserre les
+/* De 1024 à 1279 px, une liste de sept colonnes ou plus (« Suivi », « À facturer ») resserre les
    marges de ses cellules et cache l'icône ronde, décorative : elle tient sans défiler (D-361). */
-@media (min-width: 48.01rem) and (max-width: 79.99rem) {
+@media (min-width: 64rem) and (max-width: 79.99rem) {
   table.row-table:has(> thead th:nth-child(7)) :is(th, td) { padding-right: 0.55rem; padding-left: 0.55rem; }
   table.row-table:has(> thead th:nth-child(7)) .row-icon { display: none; }
 }
-/* De 769 à 1151 px (D-361) : dans une liste avec un lieu, la pastille « Urgent » passe au-dessus
+/* De 1024 à 1151 px (D-361) : dans une liste avec un lieu, la pastille « Urgent » passe au-dessus
    de la date de réception, qui reste d'un bloc. */
-@media (min-width: 48.01rem) and (max-width: 71.99rem) {
+@media (min-width: 64rem) and (max-width: 71.99rem) {
   table.row-table:has(td.row-place) td.number .hint > .badge { display: flex; width: fit-content; margin: 0.1rem 0; }
   table.row-table td.row-place { min-width: 9rem; }
   table.row-table:has(> thead th:nth-child(6)) td.row-place, .intake-pick table.row-table td.row-place { min-width: auto; }
@@ -1917,8 +1928,10 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
   .emp-facts { justify-self: start; }
   table.emp-balances .emp-cell-label { display: inline; color: var(--muted); }
 }
-@media (max-width: 48rem) {
-  /* Au téléphone : une carte par ligne, ses cellules l'une sous l'autre. */
+@media (max-width: 63.99rem) {
+  /* Au téléphone et sur tablette, jusqu'à 1023 px (décision 13 ; relecture de l'iPad, R-113 : à
+     820 px, l'adresse prenait cinq ou six lignes dans une colonne de 110 px) : une carte par
+     ligne, ses cellules l'une sous l'autre. */
   table.row-table, table.row-table tbody, table.row-table tr, table.row-table td { display: block; width: 100%; }
   table.row-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   table.row-table { margin: 0; border-spacing: 0; }
@@ -1935,6 +1948,12 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
   table.row-table tbody tr:hover > * { background: none; }
   table.row-table td.row-end { position: static; padding-right: 3rem; }
   a.row-go { top: 50%; right: 0.4rem; }
+}
+/* Rangées en cartes sur tablette (R-113) : cibles de 44 px au doigt, comme au téléphone (D-357). */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  table.row-table td.number a, table.row-table .row-name a { min-height: 44px; margin-block: -6px; }
+  table.row-table .button { min-height: 44px; }
+  a.row-go { width: 44px; min-height: 44px; margin-top: -22px; }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -2098,7 +2117,9 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 .filters-fold > summary::-webkit-details-marker { display: none; }
 .filters-fold[open] > summary { margin-bottom: 0.6rem; }
 .filters-fold > form.filters { margin-bottom: 0; }
-@media (min-width: 48rem) {
+/* Jusqu'à 1023 px (téléphone et tablette, décision 13, R-113), les filtres restent derrière
+   « Filtrer » ; dès 1024 px, ils sont ouverts. */
+@media (min-width: 64rem) {
   @supports selector(::details-content) {
     .filters-fold > summary { display: none; }
     .filters-fold::details-content { display: block; content-visibility: visible; }
@@ -2112,7 +2133,7 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 .shown-filters > li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.2rem 0.2rem 0.2rem 0.85rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
 .shown-filters > li > span { min-width: 0; overflow-wrap: anywhere; }
 .shown-filters > li > .button { flex: none; }
-@media (min-width: 48rem) {
+@media (min-width: 64rem) {
   @supports selector(::details-content) {
     .shown-filters > li:not(.shown-filter--place) { display: none; }
     .shown-filters:not(:has(> li.shown-filter--place)) { display: none; }
@@ -3280,9 +3301,9 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 @media (min-width: 48.01rem) {
   fieldset.intake-pick { min-width: 0; }
 }
-@media (max-width: 48rem) {
+@media (max-width: 63.99rem) {
   table.intake-table td.number { min-width: 0; }
-  /* Carte au téléphone : un objet d'e-mail long passe à la ligne avant le chevron. */
+  /* Carte au téléphone et sur tablette (R-113) : un objet d'e-mail long passe à la ligne avant le chevron. */
   table.intake-table tbody td, table.intake-table tbody td:first-child { padding-right: 3rem; }
   .intake-pick tr:has(input:checked) { border-color: var(--active-edge); }
 }
@@ -4224,7 +4245,8 @@ table.month .month-urgent {
 table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; background-color: #ffffff; }
 
 /* Encadré « Urgence » des fiches (bureau et terrain) : trait rouge, comme les cartes urgentes. */
-.urg-box { max-width: 48rem; margin: 1rem 0; border-left: 4px solid #ff4b55; }
+.urg-box { margin: 1rem 0; border-left: 4px solid #ff4b55; }
+@media (min-width: 64rem) { .urg-box { max-width: 48rem; } }
 .urg-box .card-head { flex-wrap: wrap; gap: 0.5rem; }
 .urg-box p { margin: 0.4rem 0; }
 .urg-box .actions { margin: 0.75rem 0 0.25rem; }
@@ -5794,7 +5816,10 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 @media (max-width: 48rem) {
   .ts-row .person { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
   .ts-row .person .status { grid-column: 2; }
-  /* « À facturer » au téléphone : l'en-tête des colonnes est masqué, chaque chiffre dit le sien. */
+}
+@media (max-width: 63.99rem) {
+  /* « À facturer » en cartes (téléphone et tablette, R-113) : l'en-tête des colonnes est masqué,
+     chaque chiffre dit le sien. */
   table.row-table td.ts-labelled::before { content: attr(data-label) " : "; color: var(--muted); }
 }
 @media (min-width: 64rem) {

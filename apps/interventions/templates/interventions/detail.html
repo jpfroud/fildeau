@@ -60,7 +60,8 @@
     <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a> <span class="hint">· {{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
   </dl>
 
-  {# Saisies du terrain (US4-10), corrigées par le bureau sur leurs pages (L4, D-047). #}
+  {# Saisies du terrain (US4-10), corrigées par le bureau sur leurs pages (L4, D-047). Dès 768 px, côte à côte (R-115, site.css). #}
+  <div class="sheet-trio">
   <section aria-labelledby="heures">
     <h2 id="heures">Heures</h2>
     <p><a href="{% url 'interventions:hours' intervention.number %}">Corriger les heures et la durée comptée</a></p>
@@ -136,6 +137,7 @@
     {# Texte changé après le dernier passage (F1, FR-016) : la copie signée reste dans le passage. #}
     {% if report_changed_after %}<p class="hint">Modifié après le dernier passage : le texte vu par le client reste dans le récapitulatif de ce passage (« Passages et signatures »).</p>{% endif %}
   </section>
+  </div>
 
   {% if visit_rows %}
     {# Passages et signatures (F1, FR-025) : jamais modifiables ; l'image vient d'une adresse du bureau seul. #}

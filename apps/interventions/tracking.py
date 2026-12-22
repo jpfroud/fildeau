@@ -37,7 +37,7 @@ COLUMNS = (
     "Objet",
     "Demandeur",
     "Adresse et lieu",
-    "État",
+    "Statut",
     "Référence de facture",
 )
 
@@ -63,7 +63,7 @@ class TrackingForm(forms.Form):
     """Filtres de la vue de suivi ; tous facultatifs, lus dans l'adresse de la page."""
 
     etat = forms.ChoiceField(
-        label="État",
+        label="Statut",
         choices=STATES,
         required=False,
         error_messages={"invalid_choice": UNKNOWN_CHOICE},

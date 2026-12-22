@@ -854,6 +854,16 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   nouveaux : `forms_planning.py` (garder « Moment » et les deux colonnes de D-468) et `billing/status.html`
   (garder la page sans la carte « Statut » et l'échéance `_overdue.html` sous l'en-tête) ; les autres
   étaient déjà là entre les deux groupes. Garder les deux côtés.
+- Relecture du vrai iPad du bureau (820 px), même branche `l4a-ios` (22.12.2026) : R-113, de 768 à 1023 px, les
+  listes du bureau en rangées sont des cartes, comme au téléphone, et leurs filtres restent derrière « Filtrer »
+  (limite commune relevée de 48 à 64 rem, décision 13 du plan du bureau, D-361 et D-354 précisées) ; les deux
+  exports du Suivi et leurs phrases d'aide passent sous la liste. R-115, fiche d'une demande dès 768 px :
+  « Heures », « Matériel » et « Compte rendu » côte à côte, de même largeur (« Heures » sur toute la rangée avec
+  son tableau) ; « Urgence » de la largeur des autres cartes jusqu'à 1023 px (même règle que L8). R-116 :
+  « Statut » au lieu de « État » dans les listes et les filtres (demande de la session principale, qui
+  remplace le mot « État » de la décision 27 du plan du bureau). Fusion : le bloc « À facturer » de
+  `l4a-interventions` (`invoice-table`, `max-width: 48rem`) passe à `63.99rem`, et la carte « Rapport » de la
+  fiche se place après la `</div>` de `sheet-trio`.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

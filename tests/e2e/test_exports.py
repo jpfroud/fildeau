@@ -43,7 +43,7 @@ COLUMNS = [
     "Objet",
     "Demandeur",
     "Adresse et lieu",
-    "État",
+    "Statut",
     "Référence de facture",
 ]
 COUNT = re.compile(r"(\d+) intervention")
@@ -143,7 +143,7 @@ def test_the_month_to_invoice_and_the_report_are_exported(new_context, tmp_path)
     expect(_row(office, number)).to_contain_text("1 h 30")
     _interventions(office)
     first, last = _month()
-    office.get_by_label(_label("État")).select_option("terminee")
+    office.get_by_label(_label("Statut")).select_option("terminee")
     office.get_by_label(_label("Du")).fill(first)
     office.get_by_label(_label("Au")).fill(last)
     # Le choix agit seul (D-399) : la liste suit le dernier champ rempli.

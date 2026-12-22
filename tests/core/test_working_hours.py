@@ -80,8 +80,9 @@ def as_posted(initial: dict) -> dict:
 
 
 def day_states(page) -> list[str]:
-    """Le texte à droite de chaque jour de « Jours aux horaires différents »."""
-    summaries = re.findall(r"<summary[^>]*>(.*?)</summary>", page)
+    """Le texte à droite de chaque jour de « Jours aux horaires différents » ; la ligne qui déplie
+    les pages de « Paramètres » (D-406) n'en est pas une."""
+    summaries = re.findall(r'<summary class="i-chevron-right">(.*?)</summary>', page)
     return [(re.findall(r'class="hours">(.*?)</span>', text) or [""])[0] for text in summaries]
 
 

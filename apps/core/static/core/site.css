@@ -5712,7 +5712,9 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   /* La barre du bas flotte sur la page : elle garde un fond plein, sinon les deux textes se mêlent. */
   .tabbar { background: Canvas; }
   .chip { border-color: CanvasText; }
-  .nav-link[aria-current="page"], .tab[aria-current="page"] { border: 2px solid CanvasText; }
+  /* Page ou onglet ouvert : un bord, puisque ces couleurs effacent les fonds. */
+  .nav-link[aria-current="page"], .tab[aria-current="page"], .segmented a[aria-current], .dash-planning .segmented a[aria-current],
+  .filter-links a[aria-current], .tabs a[aria-current], .switch-link[aria-current], .ws-tab[aria-current] { border: 2px solid CanvasText; }
   /* Le code QR garde son noir sur blanc : les applications doivent pouvoir le lire. */
   .qr, .qr svg { forced-color-adjust: none; }
 }

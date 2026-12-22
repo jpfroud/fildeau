@@ -79,6 +79,8 @@ class Sheet:
     hours_set: bool
     holidays_known: bool
     days: dict[tuple[int, date], rules.DayCount] = field(default_factory=dict)
+    # Horaires de l'entreprise par jour de la semaine : la séparation du matin (spec 024, R8).
+    hours: dict = field(default_factory=dict)
     validations: dict[tuple[int, date], WeekValidation] = field(default_factory=dict)
 
     def day(self, worker_id: int, day: date) -> rules.DayCount:
@@ -222,6 +224,7 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
         today=today,
         hours_set=bool(hours),
         holidays_known=bool(staff_settings.canton),
+        hours=hours,
     )
     if not ids:
         return sheet

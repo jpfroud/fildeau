@@ -9,8 +9,9 @@ lecture groupée du lot F15, research.md R2).
 2. Pour chaque personne et chaque jour, ses chantiers de ce jour : les étapes gardées de
    chantiers non annulés ce jour-là qui l'ont dans leur équipe (une requête sur la période).
 3. Ses journées comptées (``days.read``, lecture groupée) ; un jour d'une semaine validée se lit
-   dans son relevé. Part du jour = max(0, base écoulée − pendant les plages) ÷ nombre de ses
-   chantiers ce jour-là.
+   dans son relevé. Journée à répartir = max(0, base écoulée − pendant les plages), entre ses
+   chantiers de ce jour au prorata de ses plages libres couvertes par le moment de leurs étapes
+   (spec 024, D-498, ``_part``) ; « Toute la journée » partout : à parts égales.
 4. Plus les heures supplémentaires gardées notées pour ce chantier. Le total n'est pas plafonné
    à 16 h par jour : il additionne des parts de journées et des heures notées.
 
@@ -32,12 +33,14 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from fractions import Fraction
+from itertools import pairwise
 
 from django.contrib.auth import get_user_model
 from django.db.models import Sum
 from django.utils import timezone
 
 from apps.interventions import planning
+from apps.interventions.appointments import StepMoment
 from apps.worksites.hours import WorksiteHours
 from apps.worksites.models import Step
 
@@ -78,9 +81,9 @@ def _periods(steps: dict[int, list], by_id: dict, today: date) -> dict[int, Peri
     return found
 
 
-def _sharing(people: set[int], first: date, last: date, opened) -> dict[TeamDay, set[int]]:
+def _sharing(people: set[int], first: date, last: date, opened) -> dict[TeamDay, dict[int, list]]:
     """Pour chaque (personne, jour) : ses chantiers non annulés ce jour-là dont une étape gardée
-    la compte (D-271), chacun une fois, même avec plusieurs étapes."""
+    la compte (D-271), chacun une fois, avec le moment de chacune de ces étapes (spec 024)."""
     rows = Step.team.through.objects.filter(
         user_id__in=people,
         step__removed_at__isnull=True,
@@ -92,14 +95,54 @@ def _sharing(people: set[int], first: date, last: date, opened) -> dict[TeamDay,
         "step__end_date",
         "user_id",
         "step__worksite__cancelled_at",
+        "step__slot",
+        "step__start_time",
+        "step__end_time",
     )
-    found: dict[TeamDay, set[int]] = defaultdict(set)
-    for site_id, start, end, user_id, cancelled_at in rows:
+    found: dict[TeamDay, dict[int, list]] = defaultdict(dict)
+    for site_id, start, end, user_id, cancelled_at, *moment in rows:
         stop = _cancel_day(cancelled_at)
         for day in _between(opened, max(start, first), min(end, last)):
             if stop is None or day < stop:
-                found[user_id, day].add(site_id)
+                found[user_id, day].setdefault(site_id, []).append(StepMoment(*moment))
     return found
+
+
+def _part(worked: int, site_id: int, sites: dict[int, list], free, day_hours) -> Fraction:
+    """Part d'un chantier dans la journée comptée d'une personne (spec 024, D-498, R8).
+
+    La journée se répartit au prorata de ses plages libres (``DayCount.free``), découpées aux
+    bornes des fenêtres des moments : chaque morceau va, à parts égales, aux chantiers dont une
+    étape le couvre ; un morceau qu'aucun moment ne couvre ne va à aucun chantier ; les durées
+    sans heure réduisent chaque morceau au prorata. Sans plage libre : parts égales. Par
+    exemple, de 7:30 à 12:00 et de 13:00 à 16:30, l'atelier le matin, la villa l'après-midi ::
+
+        libre      7:30 ───── 12:00   13:00 ───── 16:30
+        atelier    ███████████████                          4 h 30 des 8 h
+        villa                         ███████████████       3 h 30 des 8 h
+
+    « Toute la journée » couvre tout : chacun de ses k chantiers reçoit la journée ÷ k (RV7).
+    Les horaires sont ceux que la feuille a déjà lus (RV8) : aucune lecture de plus.
+    """
+    windows = {
+        site: [moment.window(day_hours) for moment in moments] for site, moments in sites.items()
+    }
+    windows.setdefault(site_id, [StepMoment().window(day_hours)])
+    if not free:
+        return Fraction(worked, len(windows))
+    edges = sorted({edge for spans in windows.values() for span in spans for edge in span})
+    mine = Fraction(0)
+    for start, end in free:
+        cuts = [start, *(edge for edge in edges if start < edge < end), end]
+        for low, high in pairwise(cuts):
+            covering = [
+                site
+                for site, spans in windows.items()
+                if any(first <= low and high <= last for first, last in spans)
+            ]
+            if site_id in covering:
+                mine += Fraction(high - low, len(covering))
+    return worked * mine / sum(end - start for start, end in free)
 
 
 class SiteHours:
@@ -161,8 +204,11 @@ class SiteHours:
                     counted = sheet.day(user_id, day)
                     worked = max(0, counted.base - counted.inside)
                     if worked:
-                        sites_that_day = len(sharing[user_id, day] | {site_id})
-                        shares[site_id][user_id] += Fraction(worked, sites_that_day)
+                        free = (counted.live or counted).free
+                        hours = sheet.hours.get(day.weekday())
+                        shares[site_id][user_id] += _part(
+                            worked, site_id, sharing[user_id, day], free, hours
+                        )
         for site_id, found in noted.items():
             for user_id, minutes in found.items():
                 shares[site_id][user_id] += minutes

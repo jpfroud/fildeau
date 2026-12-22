@@ -149,12 +149,12 @@ description: "Tâches de la spécification 024 : moment des étapes de chantier 
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T036 [P] [US4] Dans `tests/timesheets/test_sites_moment.py` : 4 h 30 et 3 h 30 (US4) ; personne du matin seulement sur une étape « Après-midi » : rien ; deux étapes qui se chevauchent : parts égales ; intervention de l'après-midi sans effet sur le matin ; durées sans heure au prorata ; semaine validée : total inchangé, répartition selon `live.free` ; sans plage libre : parts égales ; « Toute la journée » égal à aujourd'hui (RV7) ; nombre de requêtes inchangé (RV8)
+- [X] T036 [P] [US4] Dans `tests/timesheets/test_sites_moment.py` : 4 h 30 et 3 h 30 (US4) ; personne du matin seulement sur une étape « Après-midi » : rien ; deux étapes qui se chevauchent : parts égales ; intervention de l'après-midi sans effet sur le matin ; durées sans heure au prorata ; semaine validée : total inchangé, répartition selon `live.free` ; sans plage libre : parts égales ; « Toute la journée » égal à aujourd'hui (RV7) ; nombre de requêtes inchangé (RV8) — Fait : `tests/timesheets/test_sites_moment.py` (11 essais ; « sans plage libre » : semaine validée puis saisie qui couvre toute la journée, un jour sans horaires n'étant plus un jour ouvert).
 
 ### Implementation for User Story 4
 
-- [ ] T037 [US4] Calculer `DayCount.free` (data-model.md, DayCount.free) dans `count_day` de `apps/timesheets/rules.py`
-- [ ] T038 [US4] Répartir selon D-498 dans `apps/timesheets/sites.py` (morceaux libres découpés aux fenêtres des moments, prorata, parts égales entre chantiers d'un même morceau, horaires lus par la feuille) ; court schéma en commentaire (R8, RV8)
+- [X] T037 [US4] Calculer `DayCount.free` (data-model.md, DayCount.free) dans `count_day` de `apps/timesheets/rules.py` — Fait (`_without`).
+- [X] T038 [US4] Répartir selon D-498 dans `apps/timesheets/sites.py` (morceaux libres découpés aux fenêtres des moments, prorata, parts égales entre chantiers d'un même morceau, horaires lus par la feuille) ; court schéma en commentaire (R8, RV8) — Fait : `_part` ; horaires gardés par la feuille (`Sheet.hours`), moments lus par la même requête que les chantiers du jour.
 
 **Checkpoint**: heures des chantiers justes selon le moment.
 
@@ -163,7 +163,7 @@ description: "Tâches de la spécification 024 : moment des étapes de chantier 
 ## Phase 8: Polish & Cross-Cutting Concerns (finitions)
 
 - [ ] T039 [P] Écrire le parcours E2E `tests/e2e/test_step_moment.py` (bureau règle « Matin » → semaine → jour « Disponible » → accueil du technicien → cloche) et adapter les libellés de `tests/e2e/test_worksites.py`
-- [ ] T040 Relancer les essais à nombre de requêtes fixe sans changer les nombres : `tests/worksites/test_provider.py`, `tests/timesheets/test_days.py`, `tests/interventions/test_team_day.py`, `test_field_actions.py`, `test_search.py`, `test_colors.py`
+- [X] T040 Relancer les essais à nombre de requêtes fixe sans changer les nombres : `tests/worksites/test_provider.py`, `tests/timesheets/test_days.py`, `tests/interventions/test_team_day.py`, `test_field_actions.py`, `test_search.py`, `test_colors.py` — Fait : 104 essais verts (avec `tests/subcontractors/test_notifications.py`), nombres inchangés.
 - [ ] T041 Look au kit (port réservé en T001) : planches du formulaire d'étape, de la semaine, du jour, de l'accueil du technicien et de la cloche, à côté des maquettes s1-07 et s1-13 ; iPhone simulé (workflow « iOS Safari ») à 390 px
 - [ ] T042 Pire cas à 320 px dans les polices de la CI, puis 390, 820, 1180, 1280 et 1440 px (SC-006) : correction par la mise en page seulement, jamais au pixel
 - [ ] T043 Documentation : statut de D-497 à D-499 dans `docs/project/decisions.md`, TM-104 dans `docs/security/threat-model.md`, contrôles dans `docs/security/controls.md`, porte `WORKSITE_DOORS` dans `docs/architecture/overview.md`, rangs 4 et 5 dans `docs/plans/backlog.md`, état réel dans `docs/plans/current.md`

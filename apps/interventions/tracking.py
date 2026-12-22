@@ -6,6 +6,7 @@ Casse, accents et abréviations des rues ne comptent pas (D-023).
 """
 
 from dataclasses import dataclass
+from datetime import date
 from urllib.parse import urlencode
 
 from django import forms
@@ -94,12 +95,14 @@ class TrackingForm(forms.Form):
     # de la liste.
     immeuble = forms.ModelChoiceField(
         queryset=Building.objects.all(),
+        label="Immeuble",
         required=False,
         widget=forms.HiddenInput,
         error_messages={"invalid_choice": PLACE_GONE},
     )
     lieu = forms.ModelChoiceField(
         queryset=Location.objects.select_related("building"),
+        label="Lieu",
         required=False,
         widget=forms.HiddenInput,
         error_messages={"invalid_choice": PLACE_GONE},
@@ -191,6 +194,17 @@ def row(intervention) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True)
+class Shown:
+    """Un filtre choisi, écrit au-dessus de la liste avec « Retirer », qui mène à ``without``,
+    la même page sans lui (relecture du Safari d'iPhone, R-20)."""
+
+    label: str
+    value: str
+    without: str
+    hidden: bool = False  # venu d'une fiche (« Voir toutes »), sans champ dans le formulaire
+
+
+@dataclass(frozen=True)
 class Tracking:
     """Filtres lus, et la liste ; aucune liste si un filtre est invalide (D-050). ``active`` :
     nombre de filtres choisis, sur le bouton « Filtrer » du téléphone (D-354)."""
@@ -199,11 +213,9 @@ class Tracking:
     interventions: object = None
     hides_closed: bool = False
     active: int = 0
-    place: object = None  # immeuble ou lieu choisi par « Voir toutes » d'une fiche (I-4)
-
-    @property
-    def place_label(self) -> str:
-        return "Lieu" if isinstance(self.place, Location) else "Immeuble"
+    # Chaque filtre choisi, sur sa ligne (R-20) ; l'immeuble ou le lieu de « Voir toutes » d'une
+    # fiche (I-4) en est un.
+    shown: tuple = ()
 
 
 def active_filters(params) -> int:
@@ -214,6 +226,32 @@ def active_filters(params) -> int:
         if value and not (name == "etat" and value == TO_PROCESS):
             count += 1
     return count
+
+
+def shown_filters(form: TrackingForm, params) -> list[Shown]:
+    """Chaque filtre choisi d'un formulaire valide, dans son ordre, avec sa valeur en clair
+    (relecture du Safari d'iPhone, R-20) : « Filtrer (2) » ne disait pas lesquels, et le nom
+    d'une régie venue par « Voir toutes » n'était écrit nulle part. L'état par défaut
+    (« À traiter ») n'en est pas un, comme pour ``active_filters``."""
+    shown = []
+    for name, field in form.fields.items():
+        raw = (params.get(name) or "").strip()
+        if not raw or (name == "etat" and raw == TO_PROCESS):
+            continue
+        value = form.cleaned_data.get(name)
+        if isinstance(field, forms.ModelChoiceField):
+            text = str(value)
+        elif isinstance(field, forms.ChoiceField):
+            text = str(dict(field.choices).get(raw, raw))
+        elif isinstance(value, date):
+            text = f"{value:%d.%m.%Y}"
+        else:
+            text = str(value)
+        rest = params.copy()
+        for gone in (name, "page"):
+            rest.pop(gone, None)
+        shown.append(Shown(str(field.label), text, rest.urlencode(), field.widget.is_hidden))
+    return shown
 
 
 def tracked(params, *, queryset) -> Tracking:
@@ -227,5 +265,5 @@ def tracked(params, *, queryset) -> Tracking:
         filter_interventions(queryset, form.cleaned_data),
         hides_closed=state == TO_PROCESS,
         active=active,
-        place=form.cleaned_data.get("lieu") or form.cleaned_data.get("immeuble"),
+        shown=tuple(shown_filters(form, params)),
     )

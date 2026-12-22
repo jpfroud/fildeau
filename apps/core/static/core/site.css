@@ -1426,6 +1426,9 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .file-tile-status { color: var(--muted); font-size: 0.9rem; font-weight: 400; overflow-wrap: anywhere; }
 .has-error .file-tile { border-color: var(--danger-text); }
 .file-current { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
+/* « Document à ranger », lien de la même rangée que les tuiles de fichiers (R-25). */
+a.file-tile { text-decoration: none; }
+a.file-tile > .file-tile-label { color: inherit; }
 
 /* Champs utiles pour un seul choix (D-368) : cachés tant que ce choix n'est pas coché, au lieu de
    se demander s'il faut les remplir ; le serveur ignore leur valeur sinon. Heures d'un rendez-vous
@@ -2099,6 +2102,20 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
   @supports selector(::details-content) {
     .filters-fold > summary { display: none; }
     .filters-fold::details-content { display: block; content-visibility: visible; }
+  }
+}
+/* Filtres choisis du Suivi (relecture du Safari d'iPhone, R-20) : un par ligne, le filtre et sa
+   valeur, puis « Retirer » (46 px) ; la valeur longue passe à la ligne, le bouton reste. Au
+   bureau, les champs sont ouverts sous les yeux : seul le filtre venu d'une fiche (« Voir
+   toutes », lot L5), qui n'a pas de champ, reste écrit. */
+.shown-filters { list-style: none; display: grid; gap: 0.4rem; padding: 0; margin: 0 0 0.9rem; }
+.shown-filters > li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.2rem 0.2rem 0.2rem 0.85rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
+.shown-filters > li > span { min-width: 0; overflow-wrap: anywhere; }
+.shown-filters > li > .button { flex: none; }
+@media (min-width: 48rem) {
+  @supports selector(::details-content) {
+    .shown-filters > li:not(.shown-filter--place) { display: none; }
+    .shown-filters:not(:has(> li.shown-filter--place)) { display: none; }
   }
 }
 /* Compte, exports et ordre d'une liste sur une ligne. */
@@ -3552,26 +3569,30 @@ form.htmx-request .sending { display: block; }
   mask: linear-gradient(90deg, transparent, #000 65%);
   pointer-events: none;
 }
-/* Le dessin remplit la hauteur de la carte, à gauche de la colonne du chevron, qui reste nette
-   (T-E10, s1-07) ; sans chevron (carte au bouton « Démarrer »), il garde le bord. */
+/* Le dessin, à gauche de la colonne du chevron, qui reste nette (T-E10, s1-07), tient entier
+   dans la bande que le texte laisse libre (3,1 rem, le texte s'arrête à 5,5 rem du bord) : plus
+   rien n'écrit dessus (relecture du Safari d'iPhone, R-28 ; il prenait la hauteur de la carte et
+   le titre, la rue et le créneau passaient dessus). Sans chevron (carte au bouton « Démarrer »),
+   il garde le coin du haut. */
 .field-list > li.job:not(.has-action)::before {
   right: 2.25rem;
-  width: 6.6rem;
+  width: 3.1rem;
   background-position: right center;
-  background-size: auto 76%;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 80%);
-  mask: linear-gradient(90deg, transparent, #000 80%);
+  background-size: contain;
+  -webkit-mask: none;
+  mask: none;
 }
 .field-list > li.job.is-urgent { border-left-color: #ff4b55; box-shadow: var(--card-shadow), -3px 0 12px rgba(255, 60, 70, 0.3); }
 @media (hover: hover) { .field-list > li.job:hover { border-color: rgba(34, 211, 245, 0.5); } }
 @media (hover: hover) { .field-list > li.job.is-urgent:hover { border-left-color: #ff4b55; } }
-.job-link { position: relative; display: grid; gap: 0.15rem; color: var(--text); text-decoration: none; }
+.job-link { position: relative; display: grid; gap: 0.15rem; padding-right: 3.1rem; color: var(--text); text-decoration: none; }
 .job-link::after { content: ""; position: absolute; inset: -0.45rem -2.4rem -0.5rem -0.9rem; }
 .has-action .job-link::after { right: -0.9rem; bottom: -0.45rem; }
-/* Le créneau et l'objet s'arrêtent au bord du dessin (rien n'écrit dessus) : trop long, le créneau
-   passe à la ligne entre les mots, jamais au milieu des heures. */
-.job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.45rem; min-width: 0; margin-right: 3.1rem; }
-.has-action .job-top, .has-action .job-subject { margin-right: 4.6rem; }
+/* Tout le texte s'arrête au bord du dessin (rien n'écrit dessus) : le créneau, l'objet, la rue et
+   les pastilles (relecture du Safari d'iPhone, R-28 ; seuls les deux premiers le faisaient).
+   Trop long, le créneau passe à la ligne entre les mots, jamais au milieu des heures. */
+.job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.45rem; min-width: 0; }
+.has-action .job-link { padding-right: 4.6rem; }
 .job-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 0; margin-top: 0.15rem; }
 .job-tags .badge, .job-tags .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; line-height: 1.3; }
 .job-tags .status { gap: 0.35rem; }
@@ -3605,7 +3626,7 @@ form.htmx-request .sending { display: block; }
 .job-when { display: inline-flex; align-items: center; gap: 0.3rem; min-width: 0; color: #eef5fb; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .job-time { white-space: nowrap; }
 .job-when::before { width: 0.95rem; height: 0.95rem; }
-.job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; margin-right: 3.1rem; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
+.job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
 .job-addr { display: flex; align-items: center; gap: 0.35rem; color: #dbe6ee; font-size: 0.85rem; }
 .job-addr::before { flex: none; width: 0.95rem; height: 0.95rem; }
 .job-start, .job-photo { position: relative; z-index: 1; margin: 0.45rem 0 0; }
@@ -3715,6 +3736,10 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   .entry-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
   .entry-columns > .entry-noted { margin-top: 0; }
   .entry-noted > h2:first-child { margin-top: 0; }
+  /* Photos : les deux tuiles côte à côte (D-367) prennent les trois cinquièmes, « Prendre une
+     photo » et « Aucune photo choisie » tiennent sur une ligne ; la liste des photos envoyées
+     garde ses vignettes à droite (relecture du Safari d'iPhone, R-27). */
+  .entry-columns--photos { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 /* « Ma semaine » (T-A7, T-A20, D-401) : la barre de « Mes heures » (flèches rondes de 44 px,
    « Semaine du … »), puis chaque jour ouvré ; un jour sans travail dit pourquoi, en rangée pâle.

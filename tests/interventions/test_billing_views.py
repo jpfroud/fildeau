@@ -134,6 +134,18 @@ def test_status_page_offers_the_actions_of_the_status(office, planned, status, o
         assert label not in page, label
 
 
+def test_status_page_says_the_state_once(office, planned):
+    """Relecture du Safari d'iPhone (R-23) : l'état sous le titre, puis seul dans une carte
+    « Statut » ; la carte reste pour la référence de facture ou le motif."""
+    _at(planned, "terminee")
+    page = _page(office.get(_url("status", planned)))
+    assert "<dt>Statut</dt>" not in page and '<dl class="details">' not in page
+    assert page.count(">Terminée<") == 1
+    _status_post(office, planned, billing.INVOICE, reference="FA-12")
+    page = _page(office.get(_url("status", planned)))
+    assert "<dt>Référence de facture</dt>" in page and "<dt>Statut</dt>" not in page
+
+
 def test_invoicing_from_the_status_page(office, planned):
     _at(planned, "terminee")
     response = _status_post(office, planned, billing.INVOICE, reference=" FA-12 ")
@@ -260,6 +272,18 @@ def test_office_hours_page(office, planned, entry, technicien_b):
     assert response.status_code == 302
     added = TimeEntry.objects.get(worker=technicien_b)
     assert added.minutes == 45 and added.entered_by.username == "bureau.test"
+
+
+def test_the_only_possible_worker_is_checked_and_the_day_says_its_help(office, bureau, technicien):
+    """Relecture du Safari d'iPhone (R-24) : le seul intervenant possible n'était pas coché, et
+    l'aide du « Jour » était sous « En dehors des heures de travail »."""
+    alone = _received_before_monday(factories.planned(bureau, [technicien], MONDAY))
+    page = _page(office.get(_url("hours", alone)))
+    assert re.search(rf'name="worker" value="{technicien.pk}"[^>]*checked', page)
+    day = page.index('id="id_day_helptext"')
+    assert page.index("choisissez le jour où le travail a commencé", day) < page.index(
+        'name="outside_hours"'
+    )
 
 
 def test_office_hours_correction_page(office, planned, entry):

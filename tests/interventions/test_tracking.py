@@ -333,8 +333,10 @@ def test_a_building_from_its_sheet_is_an_exact_filter(office, bureau):
     found = _found(office, etat="toutes", immeuble=one.pk)
     assert sorted(found) == sorted([here.number, common.number])
     page = office.get(URL, {"etat": "toutes", "immeuble": one.pk}).content.decode()
-    assert f'<p class="tracking-place">Immeuble : <strong>{escape(str(one))}</strong>' in page
-    assert '<a href="/suivi/?etat=toutes">Retirer ce filtre</a>' in page
+    assert (
+        f'<li class="shown-filter--place"><span>Immeuble : <strong>{escape(str(one))}</strong>'
+        '</span> <a class="button secondary" href="/suivi/?etat=toutes">Retirer'
+    ) in page
     # Gardé quand on change un autre filtre, et dans les fichiers exportés.
     assert f'name="immeuble" value="{one.pk}"' in page
     exported = office.get("/exports/liste.csv", {"etat": "toutes", "immeuble": one.pk})
@@ -346,7 +348,36 @@ def test_a_place_from_its_sheet_is_an_exact_filter(office, bureau):
     _, flat, here, _, _ = _neighbours(bureau)
     assert _found(office, etat="toutes", lieu=flat.pk) == [here.number]
     page = office.get(URL, {"etat": "toutes", "lieu": flat.pk}).content.decode()
-    assert f'<p class="tracking-place">Lieu : <strong>{escape(str(flat))}</strong>' in page
+    assert (
+        f'<li class="shown-filter--place"><span>Lieu : <strong>{escape(str(flat))}</strong>' in page
+    )
+
+
+def test_each_chosen_filter_is_written_with_a_button_to_remove_it(office, bureau):
+    """Relecture du Safari d'iPhone (R-20) : « Filtrer (3) » ne disait pas lesquels, et le nom
+    d'une régie venue par « Voir toutes » n'était écrit nulle part. Chaque filtre a sa ligne et
+    son « Retirer », qui garde les autres ; l'état par défaut n'en est pas un."""
+    query = {"etat": "terminee", "demandeur": "Régie Exemple", "du": "01.12.2026", "page": "2"}
+    page = office.get(URL, query).content.decode()
+    shown = re.findall(r'<li><span>(.*?)</span> <a class="button secondary" href="(.*?)">', page)
+    assert shown == [
+        (
+            "État : <strong>Terminée</strong>",
+            "/suivi/?demandeur=R%C3%A9gie+Exemple&amp;du=01.12.2026",
+        ),
+        ("Demandeur : <strong>Régie Exemple</strong>", "/suivi/?etat=terminee&amp;du=01.12.2026"),
+        (
+            "Du : <strong>01.12.2026</strong>",
+            "/suivi/?etat=terminee&amp;demandeur=R%C3%A9gie+Exemple",
+        ),
+    ]
+    assert page.count('<span class="visually-hidden"> le filtre ') == 3
+    # « À traiter » est l'état par défaut : aucune ligne, aucun filtre compté.
+    page = office.get(URL, {"etat": "a_traiter"}).content.decode()
+    assert "shown-filters" not in page
+    # Un filtre invalide : la liste n'est pas montrée, ses lignes non plus.
+    page = office.get(URL, {"du": "hier", "demandeur": "Régie Exemple"}).content.decode()
+    assert "corrigez le filtre signalé" in page and "shown-filters" not in page
 
 
 @pytest.mark.parametrize("value", ["999999", "abc"])

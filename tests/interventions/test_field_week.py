@@ -120,6 +120,10 @@ def test_week_bar_of_my_hours_and_day_or_week_switch(field):
     assert f'<a class="switch-link i-calendar" href="{week}">Semaine</a>' in planning_page
     # Le seul accès à la semaine était un bouton en bas de page (T-A8).
     assert "Voir ma semaine" not in planning_page
+    # Deux onglets d'une page : le même titre, sans flèche de retour (R-103).
+    heading = '<h1 class="i-calendar-check">Mon planning</h1>'
+    assert heading in page and heading in planning_page
+    assert 'class="back"' not in page and "Ma semaine" not in page
 
 
 def test_planning_columns_keep_the_phone_order(field, bureau, technicien):

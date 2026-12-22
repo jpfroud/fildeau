@@ -82,7 +82,14 @@ class HoursForm(forms.Form):
     """
 
     day = forms.DateField(
-        label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+        label="Jour",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        # Sous « Jour », dont elle parle : elle était sous « En dehors des heures de travail »
+        # (relecture du Safari d'iPhone, R-24).
+        help_text=(
+            "Si vous notez seulement une durée (par exemple une urgence de nuit), choisissez le "
+            "jour où le travail a commencé."
+        ),
     )
     start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
     end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
@@ -96,14 +103,7 @@ class HoursForm(forms.Form):
     # Lot F6 (FR-004, D-260) : une durée seule ne compte en plus de la journée de base que si
     # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
     # de son début. Avec un début et une fin, la journée se compte seule : pas de marque.
-    outside_hours = forms.BooleanField(
-        label="En dehors des heures de travail",
-        required=False,
-        help_text=(
-            "Si vous notez seulement une durée (par exemple une urgence de nuit), choisissez le "
-            "jour où le travail a commencé."
-        ),
-    )
+    outside_hours = forms.BooleanField(label="En dehors des heures de travail", required=False)
 
     def clean_duration(self) -> int | None:
         text = self.cleaned_data["duration"].strip().replace(",", ".")
@@ -340,7 +340,8 @@ class ReportForm(FieldForm):
         strip=False,
         widget=forms.Textarea(attrs={"rows": 10}),
         # La dictée est dite à côté du bouton « Dicter » (T-A5), pas redite ici.
-        help_text="Commun aux intervenants de cette intervention.",
+        # Phrases simples (relecture du Safari d'iPhone, R-102).
+        help_text="Un seul texte pour toute l'équipe.",
     )
     base = forms.CharField(
         widget=forms.HiddenInput,

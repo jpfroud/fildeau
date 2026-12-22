@@ -37,8 +37,14 @@
     <div class="errors" role="alert"><p>Aucune liste n'est affichée : corrigez le filtre signalé.</p>{% for field in tracking.form.hidden_fields %}{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}{% endfor %}<ul>{% for field in tracking.form.visible_fields %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a> : {{ error }}</li>{% endfor %}{% endfor %}{% for error in tracking.form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
   {% endif %}
   {% if listed %}
-    {# Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu ; écrit hors du pli du téléphone. #}
-    {% if tracking.place %}<p class="tracking-place">{{ tracking.place_label }} : <strong>{{ tracking.place }}</strong> · <a href="{% url 'billing:tracking' %}{% if elsewhere %}?{{ elsewhere }}{% endif %}">Retirer ce filtre</a></p>{% endif %}
+    {# Relecture du Safari d'iPhone (R-20) : chaque filtre choisi sur sa ligne, hors du pli du téléphone, avec « Retirer » (44 px) ; « Voir toutes » d'une fiche (lot L5, I-4) en est un. Au bureau, les champs sont ouverts : seul celui d'une fiche reste écrit (site.css). #}
+    {% if tracking.shown %}
+      <ul class="shown-filters" aria-label="Filtres choisis">
+        {% for filter in tracking.shown %}
+          <li{% if filter.hidden %} class="shown-filter--place"{% endif %}><span>{{ filter.label }} : <strong>{{ filter.value }}</strong></span> <a class="button secondary" href="{% url 'billing:tracking' %}{% if filter.without %}?{{ filter.without }}{% endif %}">Retirer<span class="visually-hidden"> le filtre {{ filter.label }}</span></a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
     <div class="list-head">
       <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
       {% if rows %}

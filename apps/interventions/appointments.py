@@ -107,7 +107,7 @@ class Appointment:
                 f"Un rendez-vous couvre {MAX_DAYS} jours au plus : planifiez la suite à part."
             )
         if self.slot not in AppointmentSlot.values:
-            errors["slot"] = "Choisissez un créneau."
+            errors["slot"] = "Choisissez un moment."  # « Moment » partout (R-22)
         elif self.slot == AppointmentSlot.HEURE:
             if self.start_time is None or self.end_time is None:
                 errors["start_time"] = "Indiquez l'heure de début et l'heure de fin."
@@ -116,7 +116,7 @@ class Appointment:
         elif self.start_time is not None or self.end_time is not None:
             errors["start_time"] = (
                 "Ces heures ne servent qu'avec « Heures précises » : "
-                "effacez-les ou choisissez ce créneau."
+                "effacez-les ou choisissez ce moment."
             )
         if errors:
             raise ValidationError(errors)

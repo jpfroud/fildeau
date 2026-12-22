@@ -28,6 +28,7 @@ from apps.worksites.access import worksites_visible_to
 
 from . import push, webpush
 from .models import (
+    CREW_KINDS,
     KINDS,
     MAX_DEVICES,
     MAX_TEXT,
@@ -98,7 +99,7 @@ def notify(
 ) -> list[Notification]:
     """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009),
     ni pour un sous-traitant dont l'accès a pris fin ; à un sous-traitant, seulement les
-    sortes des groupes (lot F11, R10)."""
+    sortes des groupes (lot F11, R10) et celles des équipes de chantier (spec 024, FR-015)."""
     ids = {getattr(person, "pk", person) for person in recipients}
     ids.discard(getattr(actor, "pk", None))
     if not ids:
@@ -109,7 +110,7 @@ def notify(
         number = worksite.number if worksite is not None else ""
     text = KINDS[kind].bell.format(number=number, facts=facts)[:MAX_TEXT]
     users = get_user_model().objects.reachable(timezone.localdate()).filter(pk__in=ids)
-    if kind not in GROUP_KINDS:
+    if kind not in GROUP_KINDS | CREW_KINDS:
         users = users.staff()
     users = users.order_by("pk")
     with transaction.atomic():
@@ -400,7 +401,8 @@ def rows(user, notes) -> list[Row]:
         intervention = note.intervention if shown else None
         if intervention is not None:
             title, place = intervention.title, intervention.location.building.street_line
-        elif note.worksite_id in sites:
+        elif note.worksite_id in sites and note.kind not in CREW_KINDS:
+            # Équipes de chantier (D-495) : ni le nom ni la rue, le numéro suffit.
             title, place = note.worksite.name, note.worksite.building.street_line
         else:
             title, place = "", ""

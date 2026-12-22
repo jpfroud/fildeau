@@ -69,5 +69,6 @@ Ce qu'un enregistrement change pour une personne d'un chantier, calculé à la v
 | `worksite` | le chantier (numéro lu pour les textes) |
 | `kind` | le plus fort : `site_cancelled` > `site_restored` > `crew_removed` > `crew_added` > `crew_moved` |
 | `facts` | texte de la cloche : chaque étape concernée (rang, libellé, dates, moment), chaque changement précédé de son mot s'il y en a plusieurs |
+| `short` | le même en nombres d'étapes (« retrait : 1 étape ; ajout : 2 étapes ») : la cloche le prend quand `facts` ne tient pas dans ses 200 caractères (revue technique, RV6) |
 
 Transitions relevées par étape et par personne (R10) : absente → présente (ajout) ; présente → absente ou étape retirée (retrait) ; présente des deux côtés avec début, fin ou moment changé (déplacée) ; chantier annulé ou réactivé (chaque personne des étapes actives). Écartées : étape terminée au moment du geste ; fin avant aujourd'hui avant et après ; l'auteur.

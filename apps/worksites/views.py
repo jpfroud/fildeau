@@ -20,7 +20,7 @@ from apps.core.policies import access_policy
 from apps.directory import services as directory
 from apps.interventions.views_field import route_url
 
-from . import boxes, files, services, sheets, states, usual
+from . import boxes, files, notify, services, sheets, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
 from .forms import (
     AnnounceForm,
@@ -249,32 +249,34 @@ def create(request):
     except ValidationError as error:
         form.add_error(None, error)
         return _form_page(request, form, title=title, plan=plan)
-    worksite = services.create_worksite(
-        actor=request.user,
-        name=data["name"],
-        requester=requester,
-        building=building,
-        team=data["team"],
-        contact_name=data["contact_name"],
-        contact_phone=data["contact_phone"],
-        quote_reference=data["quote_reference"],
-        quote_amount=data["quote_amount"],
-        hours_budget=data["hours_budget"],
-        manager=data["manager"],
-    )
-    rows = plan.dated() if plan.is_bound else []
-    for row in rows:
-        services.add_step(
-            worksite,
+    # Un seul message par personne pour le chantier et ses étapes (spec 024, FR-016, T034).
+    with notify.record(request.user):
+        worksite = services.create_worksite(
             actor=request.user,
-            label=row["label"],
-            start_date=row["start_date"],
-            end_date=row["end_date"],
-            slot=row["slot"],
-            start_time=row["start_time"],
-            end_time=row["end_time"],
+            name=data["name"],
+            requester=requester,
+            building=building,
             team=data["team"],
+            contact_name=data["contact_name"],
+            contact_phone=data["contact_phone"],
+            quote_reference=data["quote_reference"],
+            quote_amount=data["quote_amount"],
+            hours_budget=data["hours_budget"],
+            manager=data["manager"],
         )
+        rows = plan.dated() if plan.is_bound else []
+        for row in rows:
+            services.add_step(
+                worksite,
+                actor=request.user,
+                label=row["label"],
+                start_date=row["start_date"],
+                end_date=row["end_date"],
+                slot=row["slot"],
+                start_time=row["start_time"],
+                end_time=row["end_time"],
+                team=data["team"],
+            )
     _save_cover(request, worksite, data.get("cover_upload"))
     messages.success(request, _created_text(worksite, len(rows)))
     return to_detail(worksite)

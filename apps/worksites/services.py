@@ -16,7 +16,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.interventions.appointments import AppointmentSlot
 
-from . import signals, states
+from . import notify, signals, states
 from .models import Step, Worksite, WorksiteCounter
 
 INVOICED = (
@@ -226,6 +226,8 @@ def cancel(worksite: Worksite, *, actor) -> bool:
     current.save(update_fields=["cancelled_at", "cancelled_by", "updated_at"])
     record("worksite.cancel", actor=actor, object_type="worksite", object_id=current.pk)
     _team_changed(current, actor)
+    with notify.record(actor):
+        notify.worksite_cancelled(current)
     return True
 
 
@@ -238,6 +240,8 @@ def restore(worksite: Worksite, *, actor) -> bool:
     current.save(update_fields=["cancelled_at", "cancelled_by", "updated_at"])
     record("worksite.restore", actor=actor, object_type="worksite", object_id=current.pk)
     _team_changed(current, actor)
+    with notify.record(actor):
+        notify.worksite_restored(current)
     return True
 
 
@@ -335,6 +339,8 @@ def add_step(
         new_value=f"{label} ({when})",
     )
     _team_changed(current, actor)
+    with notify.record(actor):
+        notify.added(step)
     return step
 
 
@@ -348,37 +354,38 @@ def update_step(step: Step, *, actor, team=None, **values) -> list[str]:
     unknown = set(values) - set(STEP_FIELDS) - set(MOMENT_FIELDS)
     if unknown:
         raise ValueError(sorted(unknown))
-    before = {name: getattr(current, name) for name in values if name in STEP_FIELDS}
-    moment_before = current.moment
-    for name, value in values.items():
-        setattr(current, name, value)
-    current.full_clean(exclude=["team"])
-    current.save()
-    changed = _journal(
-        current,
-        before,
-        actor=actor,
-        labels=STEP_FIELDS,
-        action="worksite.step_update",
-        object_type="worksite_step",
-    )
-    if current.moment != moment_before:
-        record(
-            "worksite.step_update",
+    with notify.record(actor), notify.watch(current):
+        before = {name: getattr(current, name) for name in values if name in STEP_FIELDS}
+        moment_before = current.moment
+        for name, value in values.items():
+            setattr(current, name, value)
+        current.full_clean(exclude=["team"])
+        current.save()
+        changed = _journal(
+            current,
+            before,
             actor=actor,
+            labels=STEP_FIELDS,
+            action="worksite.step_update",
             object_type="worksite_step",
-            object_id=current.pk,
-            field=MOMENT,
-            old_value=_moment_text(moment_before),
-            new_value=_moment_text(current.moment),
         )
-        changed.append(MOMENT_LABEL)
-    if team is not None and _set_team(
-        current, team, actor=actor, action="worksite.step_update", object_type="worksite_step"
-    ):
-        changed.append(TEAM_LABEL)
-        _team_changed(worksite, actor)
-    return changed
+        if current.moment != moment_before:
+            record(
+                "worksite.step_update",
+                actor=actor,
+                object_type="worksite_step",
+                object_id=current.pk,
+                field=MOMENT,
+                old_value=_moment_text(moment_before),
+                new_value=_moment_text(current.moment),
+            )
+            changed.append(MOMENT_LABEL)
+        if team is not None and _set_team(
+            current, team, actor=actor, action="worksite.step_update", object_type="worksite_step"
+        ):
+            changed.append(TEAM_LABEL)
+            _team_changed(worksite, actor)
+        return changed
 
 
 def remove_step(step: Step, *, actor) -> bool:
@@ -396,8 +403,9 @@ def remove_step(step: Step, *, actor) -> bool:
         or current.extra_works.filter(removed_at__isnull=True).exists()
     ):
         raise ValidationError(STEP_USED)
-    current.removed_at, current.removed_by = timezone.now(), actor
-    current.save(update_fields=["removed_at", "removed_by"])
+    with notify.record(actor), notify.watch(current):
+        current.removed_at, current.removed_by = timezone.now(), actor
+        current.save(update_fields=["removed_at", "removed_by"])
     record(
         "worksite.step_remove",
         actor=actor,

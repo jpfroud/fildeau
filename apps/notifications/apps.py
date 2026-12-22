@@ -22,6 +22,7 @@ class NotificationsConfig(AppConfig):
         from . import (  # noqa: F401
             boxes,
             chat,
+            crews,
             hours,
             intake,
             leave,
@@ -46,6 +47,9 @@ class NotificationsConfig(AppConfig):
         hours.register()
         # Dépôt (spec 017, D-293) : prises regroupées et articles à racheter, pour la Direction.
         stock.register()
+        # Équipes des étapes de chantier (spec 024, D-499) : un message par personne et par
+        # enregistrement.
+        crews.register()
 
     def purge_expired(self) -> str:
         """Crochet de la purge de nuit (D-177) : notifications de plus de 90 jours (FR-008) et

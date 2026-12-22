@@ -22,7 +22,7 @@
           <td class="stock-move-num stock-move-qty">{% if move.kind == "count" %}écart {{ move.quantity|signed }} {{ move.unit }}{% elif move.kind == "start" %}{{ move.quantity|qty }} {{ move.unit }}{% else %}{{ move.quantity|signed }} {{ move.unit }}{% endif %}</td>
           <td class="stock-move-num stock-move-after" data-label="Stock après">{{ move.balance|qty }} {{ move.unit }}</td>
           <td class="stock-move-who">{{ move.actor|short_name }}{% if move.note %}<span class="stock-move-note">{{ move.note }}</span>{% endif %}</td>
-          {% if show_target %}<td class="stock-move-target">{% if move.intervention_id %}<a href="{% url 'interventions:detail' move.intervention.number %}">Intervention <span class="stock-move-number">{{ move.intervention.number }}</span></a>{% elif move.worksite_id %}<a href="{% url 'worksites:detail' move.worksite.number %}" title="{{ move.worksite.number }} · {{ move.worksite.name }}">{{ move.worksite.number }} · {{ move.worksite.name }}</a>{% else %}—{% endif %}</td>{% endif %}
+          {% if show_target %}<td class="stock-move-target{% if not move.intervention_id and not move.worksite_id %} stock-move-target--none{% endif %}">{% if move.intervention_id %}<a href="{% url 'interventions:detail' move.intervention.number %}">Intervention <span class="stock-move-number">{{ move.intervention.number }}</span></a>{% elif move.worksite_id %}<a href="{% url 'worksites:detail' move.worksite.number %}" title="{{ move.worksite.number }} · {{ move.worksite.name }}">{{ move.worksite.number }} · {{ move.worksite.name }}</a>{% else %}—{% endif %}</td>{% endif %}
         </tr>
       {% endfor %}
     </tbody>

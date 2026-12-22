@@ -219,6 +219,13 @@ def test_delays_are_said_in_plain_words(bureau, direction):
     assert "médiane" not in " ".join(labels)
     delays = next(card for card in found["cards"] if card.title == "Délais par mois")
     assert delays.figures.headers[2:5:2] == ("Interventions démarrées", "Interventions terminées")
+    short = ("Délai avant le début", "Délai jusqu'à la fin")  # les titres des tuiles
+    assert delays.figures.headers[1:4:2] == short
+    assert tuple(label for label, _hatched in delays.chart.legend) == short
+    november = next(row for row in delays.figures.rows if row[0] == "Novembre 2026")
+    assert (november[1], november[3]) == ("—", "2 jours")  # le délai avec son unité
+    assert stats._delay_words(stats.Delay(Decimal("0.0"), 1)) == "le jour même"
+    assert stats._delay_words(stats.Delay(Decimal("1.5"), 1)) == "1,5 jour"
     for median, count, unit in (
         ("0.0", "", "le jour même"),
         ("1.0", "1", "jour"),

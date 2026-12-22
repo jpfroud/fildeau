@@ -383,6 +383,9 @@ def test_movements_are_cards_up_to_1023_px(page: Page, new_context, size: dict):
     assert box and kind and when
     assert box["y"] + box["height"] <= kind["y"] + 1, (box, kind)  # l'article en titre
     assert kind["y"] + kind["height"] <= when["y"] + 1, (kind, when)  # puis la date
+    expect(move.locator(".stock-move-target")).to_be_hidden()  # sans cible : pas de ligne « — »
+    after = move.locator(".stock-move-after").bounding_box()
+    assert after and after["height"] < 1.8 * 16, after  # « Stock après : 2 pce » sur une ligne
     # Le nom entier, jamais coupé ni sorti de la carte.
     assert title.evaluate(
         "a => a.scrollHeight <= a.clientHeight + 1 && a.innerText.includes(a.title)"

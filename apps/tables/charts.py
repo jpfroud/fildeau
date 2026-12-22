@@ -19,6 +19,7 @@ from dataclasses import dataclass
 WIDTH = 640
 COLUMNS_HEIGHT = 220
 ABSENT = "—"
+STUB = 2  # hauteur d'une barre d'un zéro mesuré (un délai « le jour même »), sans chiffre
 LABEL_CHARS = 26  # nom plus long : coupé dans le graphique, entier dans le tableau
 PHONE_WIDTH = 320
 PHONE_CHAR = 9.6  # largeur d'un caractère de 16 au plus (0,6 em), pour réserver la place
@@ -58,6 +59,17 @@ class Series:
     label: str
     values: tuple  # nombres, ou None quand il n'y a rien à compter
     text: Callable[[object], str] = str
+    # Un zéro est une mesure (un délai « le jour même ») : une barre très courte, sans chiffre,
+    # pour ne pas le confondre avec un mois sans valeur (relecture du 22.12.2026). Sinon, un zéro
+    # est une barre vide (rien à compter).
+    zero_is_value: bool = False
+
+
+def _length(series: Series, value, length: float) -> float:
+    """Longueur d'une barre : un zéro mesuré garde ``STUB``, une valeur absente n'a rien."""
+    if value is None or not series.zero_is_value:
+        return length
+    return max(length, STUB)
 
 
 @dataclass(frozen=True)
@@ -110,7 +122,7 @@ def columns(uid: str, title: str, description: str, labels: Sequence[str], serie
         left = side + index * group + group * 0.15
         for rank, item in enumerate(series):
             value = item.values[index]
-            height = 0 if value is None else float(value) / scale * plot
+            height = _length(item, value, 0 if value is None else float(value) / scale * plot)
             x = left + rank * width
             y = top + plot - height
             bars.append(
@@ -235,7 +247,7 @@ def phone(
         for rank, item in enumerate(series):
             value = item.values[index]
             number = 0.0 if value is None else float(value)
-            width = abs(number) * unit
+            width = _length(item, value, abs(number) * unit)
             x = zero_x if number >= 0 else zero_x - width
             y = y0 + head + rank * (bar + gap)
             bars.append(

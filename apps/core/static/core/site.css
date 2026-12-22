@@ -6282,7 +6282,15 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
   .stock-move-table td.stock-move-when { grid-area: when; margin-top: 0.4rem; color: var(--muted); }
   .stock-move-table td.stock-move-who { grid-area: who; margin-top: 0.4rem; overflow-wrap: anywhere; }
   .stock-move-table td.stock-move-target { grid-area: target; margin-top: 0.4rem; }
+  /* Sans chantier ni intervention : rien sous la carte (le « — » reste dans le tableau). */
+  .stock-move-table tr.stock-move > td.stock-move-target--none { display: none; }
   .stock-move-table td.stock-move-target > a { display: block; max-width: none; padding-block: 0.65rem; margin-block: -0.65rem; -webkit-line-clamp: none; line-clamp: none; }
+}
+/* Au téléphone, le stock après sur sa ligne, sous la sorte et la quantité : à côté d'elles, il
+   se coupait entre le nombre et son unité (« Stock après : 2 » puis « pce »). */
+@media (max-width: 47.99rem) {
+  .stock-move-table tr.stock-move { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "article article" "kind qty" "after after" "when who" "target target"; }
+  .stock-move-table td.stock-move-after { justify-self: start; margin-top: 0.3rem; text-align: left; }
 }
 @media print {
   .stock-move-type { display: none; }
@@ -6581,6 +6589,13 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
    (`docs-tile`), tirées des icônes i-* (trait cyan au lieu du masque noir). Le mois au-dessus,
    une fois ; l'unité d'un délai après son nombre, plus petite (relecture du 22.12.2026). */
 .tbl-tiles-month { margin: 0 0 0.6rem; font-size: 1.0625rem; }
+/* Quatre tuiles, deux par rangée tant que quatre ne tiennent pas : jamais trois puis une seule
+   (relecture à 820 et 1024 px, 22.12.2026) ; quatre dès 52 rem de large. */
+.stats-tiles { container-type: inline-size; }
+.summary.tbl-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 52rem) {
+  .summary.tbl-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .summary .count-unit { font-size: 1.05rem; font-weight: 600; }
 .summary .tbl-tile--requested { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='5' width='15' height='16' rx='2.5'/%3E%3Cpath d='M9 3.5h6v3H9z'/%3E%3Cpath d='M8.5 11.5h7M8.5 15.5h4.5'/%3E%3C/svg%3E"); }
 .summary .tbl-tile--finished { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.5 2.5L16 9.5'/%3E%3C/svg%3E"); }

@@ -320,3 +320,9 @@ def test_tables_screens_are_accessible_and_fit(page: Page, screen):
     _login(page, "direction.demo")
     for path in DIRECTION_PATHS:
         _screen_ok(page, path, screen)
+        if path == "/tableaux/statistiques/":
+            # Quatre tuiles : deux par rangée, ou quatre sur une, jamais trois puis une (820 px).
+            tops = page.locator(".tbl-tiles > li").evaluate_all(
+                "items => items.map(i => Math.round(i.getBoundingClientRect().top))"
+            )
+            assert len(tops) == 4 and len(set(tops)) == (1 if screen == "bureau" else 2), tops

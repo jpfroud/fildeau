@@ -40,6 +40,21 @@ def test_columns_are_drawn_to_scale_from_the_zero_axis():
     assert (second.hatched, second.height, second.text) == (True, 0, "")
     assert (fourth.height, fourth.text) == (0, "")
     assert chart.legend == (("Demandées", False), ("Terminées", True))
+    assert [bar.text for bar in chart.phone.bars] == ["5", "", "8", ""]  # et au téléphone
+
+
+def test_a_measured_zero_keeps_a_short_bar_without_a_number():
+    """Relecture du 22.12.2026 : un délai « le jour même » (zéro mesuré) garde une barre très
+    courte, sans chiffre, pour ne pas le confondre avec un mois sans intervention."""
+    delays = charts.Series("Délai", (Decimal("0"), None, Decimal("2.5")), str, zero_is_value=True)
+    chart = charts.columns("essai-delais", "Délais par mois", "Barres.", ["a", "b", "c"], [delays])
+    same_day, nothing, measured = chart.bars
+    assert (same_day.height, same_day.text) == (charts.STUB, "")
+    assert (nothing.height, nothing.text) == (0, "")
+    assert measured.text == "2.5" and measured.height > charts.STUB
+    same_day, nothing, measured = chart.phone.bars
+    assert (same_day.width, same_day.text) == (charts.STUB, "")
+    assert (nothing.width, nothing.text) == (0, "")
 
 
 def test_a_negative_value_starts_on_the_other_side_of_the_axis():

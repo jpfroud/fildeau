@@ -9,10 +9,10 @@
     </div>
   </form>
   <div id="tbl-results">
-  <section class="dash-tiles" aria-labelledby="stats-resume">
+  <section class="dash-tiles stats-tiles" aria-labelledby="stats-resume">
     {# Relecture du 22.12.2026 : le dernier mois de la période, écrit une fois au-dessus des tuiles. #}
     <h2 id="stats-resume" class="tbl-tiles-month">{{ month }}</h2>
-    <ul class="summary">
+    <ul class="summary tbl-tiles">
       {% for tile in tiles %}<li><span class="tile {{ tile.icon }}"><span class="count">{{ tile.count }}{% if tile.unit %}{% if tile.count %} {% endif %}<span class="count-unit">{{ tile.unit }}</span>{% endif %}</span> <span class="label">{{ tile.label }}</span></span></li>{% endfor %}
     </ul>
   </section>

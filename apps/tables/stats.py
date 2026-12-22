@@ -230,8 +230,8 @@ NO_SITE = "Aucun chantier terminé dans cette période."
 
 
 def days_text(value: Decimal) -> str:
-    """« 2,5 » jours."""
-    return floatformat(value, 1)
+    """« 2,5 » ou « 1 » jour, comme dans les tuiles."""
+    return floatformat(value, -1)
 
 
 @dataclass(frozen=True)
@@ -251,19 +251,26 @@ class Card:
     reserve: str = ""  # ce que le chiffre ne compte pas, sous le graphique (décision 20)
 
 
-def _delay_text(delay: Delay) -> str:
-    return charts.ABSENT if delay.median is None else days_text(delay.median)
+def _delay_parts(delay: Delay) -> tuple[str, str]:
+    """Un délai et son unité (relecture du 22.12.2026) : (« », « le jour même »), (« 1 »,
+    « jour »), (« 2,5 », « jours ») ; (« — », « ») sans intervention comptée."""
+    if delay.median is None:
+        return charts.ABSENT, ""
+    if delay.median == 0:
+        return "", "le jour même"
+    return days_text(delay.median), "jour" if delay.median < 2 else "jours"
+
+
+def _delay_words(delay: Delay) -> str:
+    """Le délai écrit en entier, dans le tableau des chiffres : « 2,5 jours »."""
+    return " ".join(part for part in _delay_parts(delay) if part)
 
 
 def _delay_tile(delay: Delay, label: str, icon: str) -> Tile:
-    """Tuile d'un délai avec son unité (relecture du 22.12.2026) : « le jour même », « 1 jour »,
-    « 2,5 jours » ; « — » sans intervention comptée. Le mois est écrit une fois, au-dessus."""
-    if delay.median is None:
-        return Tile(charts.ABSENT, label, icon)
-    if delay.median == 0:
-        return Tile("", label, icon, "le jour même")
-    unit = "jour" if delay.median < 2 else "jours"
-    return Tile(floatformat(delay.median, -1), label, icon, unit)
+    """Tuile d'un délai avec son unité, plus petite que le nombre ; le mois est écrit une fois,
+    au-dessus des tuiles."""
+    count, unit = _delay_parts(delay)
+    return Tile(count, label, icon, unit)
 
 
 # Sans aucun délai sur la période, une phrase à la place d'un graphique vide (G11).
@@ -301,38 +308,40 @@ def _interventions_cards(months: list[Month], span: str) -> list[Card]:
             charts.columns(
                 "stat-delais",
                 delays,
-                f"Barres par mois de la demande, {span} : attente en général (la valeur du "
-                "milieu), en jours, avant le début du travail, et en hachures jusqu'à la fin du "
-                "travail. Les chiffres suivent dans le tableau.",
+                f"Barres par mois de la demande, {span} : délai en général (la valeur du "
+                "milieu), en jours, avant le début, et en hachures jusqu'à la fin ; un délai le "
+                "jour même, une barre très courte. Les chiffres suivent dans le tableau.",
                 labels,
                 [
                     charts.Series(
-                        "Attente avant le début du travail",
+                        "Délai avant le début",
                         tuple(month.start_delay.median for month in months),
                         days_text,
+                        zero_is_value=True,
                     ),
                     charts.Series(
-                        "Attente jusqu'à la fin du travail",
+                        "Délai jusqu'à la fin",
                         tuple(month.end_delay.median for month in months),
                         days_text,
+                        zero_is_value=True,
                     ),
                 ],
             ),
             charts.Figures(
-                f"{delays} en jours, en général, {span}",
+                f"{delays}, en général, {span}",
                 (
                     "Mois de la demande",
-                    "Attente avant le début du travail",
+                    "Délai avant le début",
                     "Interventions démarrées",
-                    "Attente jusqu'à la fin du travail",
+                    "Délai jusqu'à la fin",
                     "Interventions terminées",
                 ),
                 tuple(
                     (
                         month.label,
-                        _delay_text(month.start_delay),
+                        _delay_words(month.start_delay),
                         str(month.start_delay.count),
-                        _delay_text(month.end_delay),
+                        _delay_words(month.end_delay),
                         str(month.end_delay.count),
                     )
                     for month in months

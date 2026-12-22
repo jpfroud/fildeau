@@ -148,3 +148,13 @@ def test_the_types_also_come_as_a_list_that_keeps_the_search(office, technicien,
     assert '<option value="depart">Stock de départ (1)</option>' in form
     assert 'name="chantier"' not in form
     assert '<button type="submit" class="button secondary">Afficher</button>' in form
+
+
+def test_a_card_without_a_target_has_no_empty_line(office, technicien, item, job):
+    """Relecture du 22.12.2026 : sans chantier ni intervention, la cellule est marquée pour que la
+    carte n'ait pas de ligne « — » (site.css) ; le tableau du bureau garde son « — »."""
+    _take(technicien, item, "3", intervention=job)
+    html = page(office, type="depart")
+    assert '<td class="stock-move-target stock-move-target--none">—</td>' in html
+    html = page(office, type="prises")
+    assert '<td class="stock-move-target">' in html and "stock-move-target--none" not in html

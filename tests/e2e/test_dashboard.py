@@ -8,7 +8,10 @@ grand en copiant ses lignes dans la page (comme tests/e2e/test_exports.py). La p
 pas et le planning montre six employés en entier ; avec plus d'employés, sa carte grandit et rien
 n'est coupé (D-454). La colonne de droite garde la hauteur du planning et montre ses lignes en
 entier ; le titre des urgentes tient sur une ligne avec son nombre, à côté du chevron « Voir tout ».
-Imprimée, la page est en noir sur blanc (D-459).
+Imprimée, la page est en noir sur blanc, logo compris (D-459).
+
+Barres du planning : la place comptée pour un libellé est celle qu'il prend vraiment (D-452) ; une
+étape de chantier en retard reste verte, bordée de rouge (D-453, B-G2).
 """
 
 import re
@@ -19,7 +22,8 @@ from datetime import timedelta
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.shell import new_request
+from apps.interventions import planning as planning_module
+from tests.e2e.shell import REAL_LETTERS, new_request
 from tests.e2e.test_planning import (
     BASE_URL,
     NUMBER,
@@ -93,6 +97,61 @@ NOT_BLACK = """() => [...document.querySelectorAll('main *')].filter((el) => {
   const style = getComputedStyle(el);
   return el.checkVisibility() && (style.color !== 'rgb(0, 0, 0)' || style.textShadow !== 'none');
 }).map((el) => el.outerHTML.slice(0, 80))"""
+# Filtre du logo d'une entreprise, qu'elle en ait déposé un ou non.
+LOGO_FILTER = """() => {
+  const logo = document.createElement('img');
+  logo.className = 'brand-logo';
+  document.querySelector('.site-header .brand').append(logo);
+  const filter = getComputedStyle(logo).filter;
+  logo.remove();
+  return filter;
+}"""
+# Libellés fictifs posés dans une vraie barre du planning : leur largeur, celle de l'habillage de la
+# barre (marges, bord, icône et espace) et celle des jours.
+LABELS = [
+    "Dépannage – Rue du Test 14",
+    "Dépannage – Rue de l'Exemple 40",
+    "Entretien – Avenue des Mimosas 14",
+    "Dépannage – Rue des Marronniers 142",
+    "Entretien – Chemin des Hirondelles 14",
+    "Dépannage – Boulevard du Vieux-Pont 118",
+]
+BAR_SIZES = """(labels) => {
+  const bar = document.querySelector('td.lane .bar:not(.ws-bar, .bar--before, .bar--after)');
+  bar.style.gridColumn = '1 / -1';  // large : l'icône et le libellé entier se voient
+  const link = bar.querySelector('a.bar-link');
+  const place = bar.querySelector('.bar-place');
+  const px = (style, ...names) => names.reduce((sum, name) => sum + parseFloat(style[name]), 0);
+  return {
+    lane: bar.closest('td.lane').getBoundingClientRect().width,
+    chrome: px(getComputedStyle(bar), 'marginLeft', 'marginRight', 'borderLeftWidth',
+        'borderRightWidth')
+      + px(getComputedStyle(link), 'paddingLeft', 'paddingRight', 'columnGap')
+      + px(getComputedStyle(link, '::before'), 'width'),
+    labels: labels.map((label) => {
+      const text = document.createElement('span');
+      text.textContent = label;
+      text.style.position = 'absolute';
+      text.style.whiteSpace = 'nowrap';
+      place.append(text);
+      const width = text.getBoundingClientRect().width;
+      text.remove();
+      return width;
+    }),
+  };
+}"""
+# Couleurs d'une barre selon son genre : le verre (« core ») et le trait (« rim »).
+BAR_COLOURS = """() => {
+  const bar = document.querySelector('td.lane .bar');
+  const look = (...kinds) => {
+    bar.className = ['bar', ...kinds].join(' ');
+    const style = getComputedStyle(bar);
+    return [style.getPropertyValue('--bar-core'), style.getPropertyValue('--bar-rim')];
+  };
+  return {
+    site: look('ws-bar'), late: look('ws-bar', 'ws-bar--late'), urgent: look('bar--urgent'),
+  };
+}"""
 
 
 def _token() -> str:
@@ -165,7 +224,10 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     assert page.evaluate(NOT_BLACK) == []
     for screen_only in (".site-nav", ".home-desk .segmented", ".home-desk .today-link"):
         expect(page.locator(screen_only)).to_be_hidden()
+    # Le logo, lettres claires pour un fond noir, s'inverse : il ne sort plus blanc sur blanc.
+    assert page.evaluate(LOGO_FILTER).startswith("invert(1)")
     page.emulate_media(media="screen")
+    assert page.evaluate(LOGO_FILTER) == "none"
 
     # Formulaire de document d'un chantier au téléphone (D-208) : chaque case à cocher sur une
     # rangée de 44 px, comme les autres commandes tactiles (FR-025), que tout le libellé coche.
@@ -182,3 +244,42 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     _accessible(page)
     page.set_viewport_size(NARROW)
     assert _no_horizontal_scroll(page), _sideways(page)
+
+
+@pytest.mark.browser_context_args(viewport=DESK_720)
+@pytest.mark.parametrize(
+    ("path", "lane"),
+    [
+        ("/", planning_module.DASHBOARD_LANE_PX),
+        ("/planning/", planning_module.WEEK_LANE_PX),
+    ],
+)
+def test_the_planning_counts_the_true_width_of_a_label(page: Page, path: str, lane: int):
+    """D-452 : la place d'un libellé et la largeur des jours, comptées par le serveur, sont celles
+    de l'écran de 1280 px avec la police de l'application. Comptée trop petite, le numéro de la rue
+    se perd derrière « … » ; trop grande, la barre s'allonge pour rien."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}{path}")
+    page.evaluate("document.fonts.ready")
+    page.evaluate(REAL_LETTERS)
+    sizes = page.evaluate(BAR_SIZES, LABELS)
+    assert 0.97 * sizes["lane"] <= lane <= sizes["lane"], sizes
+    for label, width in zip(LABELS, sizes["labels"], strict=True):
+        counted = planning_module.BAR_CHROME_PX + planning_module.BAR_CHAR_PX * len(label)
+        assert counted >= sizes["chrome"] + width, (label, counted, sizes)
+    widest = max(width / len(label) for label, width in zip(LABELS, sizes["labels"], strict=True))
+    assert 1.15 * widest >= planning_module.BAR_CHAR_PX, (widest, sizes)
+
+
+@pytest.mark.browser_context_args(viewport=DESK_720)
+def test_a_late_step_stays_green_and_only_an_emergency_is_solid_red(page: Page):
+    """B-G2 (D-453) : une étape de chantier en retard n'est pas une urgence. Sa barre garde le vert
+    du chantier et prend le trait rouge ; le verre rouge est réservé aux urgences."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/planning/")
+    colours = page.evaluate(BAR_COLOURS)
+    (glass, _), (late_glass, late_rim), (urgent_glass, _) = (
+        colours[kind] for kind in ("site", "late", "urgent")
+    )
+    assert late_glass == glass and glass != urgent_glass, colours
+    assert late_rim != colours["site"][1] and "#ff3a46" in late_rim, colours

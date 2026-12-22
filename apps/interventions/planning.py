@@ -320,9 +320,16 @@ class Bar:
 
     @property
     def short_place(self) -> str:
-        """« Lausanne 42 » : ce qu'écrit une barre de moins de 13 rem, où « Rue de » prenait la
-        place du nom (G7, D-362) ; le libellé entier reste lu et dans l'infobulle."""
+        """« Lausanne 42 » : ce qu'écrit une barre trop courte pour la rue entière, où « Rue de »
+        prenait la place du nom (G7, D-362, D-452) ; le libellé entier reste lu et dans
+        l'infobulle."""
         return short_street(self.place)
+
+    @property
+    def is_long_place(self) -> bool:
+        """Une rue de plus de ``LONG_STREET`` caractères : elle s'abrège plus tôt que les autres,
+        pour que son numéro ne se perde jamais derrière « … » (D-452)."""
+        return len(self.place) > LONG_STREET
 
     @property
     def order(self) -> tuple:
@@ -334,14 +341,20 @@ class Bar:
 
 # Une étape de chantier est un « Chantier » (F5) ; une intervention porte sa propre nature (F14).
 SITE_LABEL = "Chantier"
-# Largeur d'un libellé de barre au corps de la maquette (12,5 px, demi-gras) : marges, bord,
-# icône et espace (48 px), puis environ 6,6 px par caractère.
+# Largeur d'un libellé de barre dans la police de l'application (« Fildeau Sans » resserrée,
+# D-451), la même sur tous les ordinateurs : marges, bord, icône et espace (48 px), puis 6 px par
+# caractère ; 5,3 px en moyenne, 5,8 pour les libellés les plus larges, vérifiés dans le navigateur
+# (tests/e2e/test_dashboard.py). Trop petit, le numéro de la rue se perd derrière « … » ; trop
+# grand, la barre s'allonge pour rien.
 BAR_CHROME_PX = 48
-BAR_CHAR_PX = 6.6
+BAR_CHAR_PX = 6.0
 # Largeur des jours (sans la colonne des noms) sur un écran de 1280 px : tableau de bord et page
-# de la semaine. Plus large, la barre garde de la place ; plus étroit, le libellé finit par « … ».
+# de la semaine. Plus large, la barre garde de la place ; plus étroit, le libellé s'abrège.
 DASHBOARD_LANE_PX = 600
-WEEK_LANE_PX = 860
+WEEK_LANE_PX = 840
+# Une rue de 20 caractères tient dans une barre de 9,75 rem (site.css, « @container ») ; plus
+# longue, elle s'abrège dès 14 rem.
+LONG_STREET = 20
 
 
 def label_halves(label: str, days: int, lane_px: int) -> int:

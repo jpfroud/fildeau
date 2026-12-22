@@ -170,6 +170,8 @@ BARS = """() => [...document.querySelectorAll('main .bar')].map((bar) => {
     text: shown.join('').trim(),
     icon: link !== null && getComputedStyle(link, '::before').display !== 'none',
     urgent: bar.matches('.bar--urgent, .ws-bar--late'),
+    long: bar.querySelector('.bar-street--long') !== null,
+    cut: place !== null && place.scrollWidth > place.clientWidth + 1,
   };
 })"""
 
@@ -185,17 +187,21 @@ CHIPS = """() => [...document.querySelectorAll('main .people li')].map((item) =>
 
 @pytest.mark.parametrize("size", [(1024, 768), (1280, 800)])
 def test_narrow_planning_bars_show_the_street_name(page: Page, size):
-    """G7 du relevé (D-362) : dans la semaine et au tableau de bord, une barre de moins de 13 rem
-    écrit « Planning Fictif 1 », plus « Rue du Planning Fic… » ; sous 90 px, plus d'icône, la
-    couleur dit le type, sauf l'alerte d'une urgence."""
+    """G7 du relevé (D-362, D-452) : dans la semaine et au tableau de bord, une barre trop courte
+    pour la rue entière écrit « Planning Fictif 1 », plus « Rue du Planning Fic… » : sous 9,75 rem,
+    ou sous 14 rem si la rue a plus de 20 caractères ; dès 156 px, cette adresse n'est jamais
+    coupée. Sous 90 px, plus d'icône, la couleur dit le type, sauf l'alerte d'une urgence."""
     width, height = size
     page.set_viewport_size({"width": width, "height": height})
     _login(page, "direction.demo")
     for where, url in (("semaine", f"{BASE_URL}/planning/"), ("tableau de bord", f"{BASE_URL}/")):
         page.goto(url)
-        narrow = [bar for bar in page.evaluate(BARS) if bar["width"] < 208]
+        bars = page.evaluate(BARS)
+        narrow = [bar for bar in bars if bar["width"] < (224 if bar["long"] else 156)]
         note = f"{where} à {width} × {height}"
         assert narrow, f"aucune barre étroite — {note}"
+        cut = [b for b in bars if b["cut"] and b["width"] >= 156 and "Planning Fictif" in b["text"]]
+        assert not cut, f"adresse coupée — {note} : {cut[:3]}"
         empty = [bar["width"] for bar in narrow if not bar["text"]]
         assert not empty, f"barre étroite sans texte visible — {note} : {empty[:5]} px"
         roads = [bar["text"] for bar in narrow if ROAD.match(bar["text"])]

@@ -3334,9 +3334,9 @@ table.planning td.lane {
   box-shadow: 0 0 5px rgba(var(--bar-near), 0.45), inset 0 0 4px rgba(var(--bar-near), 0.4);
 }
 /* Urgente : barre rouge et icône d'alerte, jamais la couleur seule ; « Urgent » est lu par les
-   lecteurs d'écran et écrit au téléphone. L'étape d'un chantier en retard (« .ws-bar--late »)
-   prend les mêmes couleurs. */
-.bar--urgent, .ws-bar.ws-bar--late {
+   lecteurs d'écran et écrit au téléphone. Le rouge plein est réservé aux urgences (B-G2) : l'étape
+   d'un chantier en retard reste verte, bordée de rouge (« .ws-bar--late », avec les chantiers). */
+.bar--urgent {
   --bar-core: linear-gradient(180deg, #e4202c 0, #c4141f 8%, #960d18 18%, #6c0911 32%, #54060d 50%, #560710 64%, #6e0912 78%, #940d18 90%, #b8131f 100%);
   --bar-rim: linear-gradient(180deg, #ff7a80, #ff3a46);
   --bar-near: 255, 40, 50;
@@ -3369,14 +3369,21 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 .bar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
 .bar-short { display: none; }
-/* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : la rue seule. */
+/* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : l'adresse garde la
+   place. La nature s'efface d'abord, puis la rue perd son type de voie et son article (« Lausanne
+   42 ») : le numéro ne se coupe jamais. Cachés à l'écran seulement : la nature et la rue entière
+   restent lues par les lecteurs d'écran et dans l'infobulle (lot F14, G7, D-362). Seuils mesurés
+   avec « Fildeau Sans » resserrée (D-452) : une rue de 20 caractères tient dans 9,75 rem, et avec
+   sa nature dans 14 rem ; plus longue (« --long »), elle s'abrège avant. */
 .bar { container-type: inline-size; }
-@container (max-width: 13rem) {
-  /* Caché à l'écran seulement : la nature reste lue par les lecteurs d'écran (lot F14). */
-  .bar-kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* La rue sans son type de voie ni son article (« Lausanne 42 ») : « Rue de » ne prend plus la
-     place du nom ; la rue entière reste lue par les lecteurs d'écran et dans l'infobulle (G7,
-     D-362). */
+@container (max-width: 18rem) {
+  .bar-kind:has(+ .bar-street--long) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container (max-width: 14rem) {
+  .bar-kind, .bar-street--long:has(+ .bar-short) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar-street--long + .bar-short { display: inline; }
+}
+@container (max-width: 9.75rem) {
   .bar-street:has(+ .bar-short) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .bar-short { display: inline; }
 }
@@ -3441,7 +3448,10 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
   table.planning tbody tr:last-child > th { border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
   .bars { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .bars > .bar { grid-column: 1 / -1; height: auto; margin: 0; border-width: 1px; border-radius: 7px; }
-  /* Au téléphone, la barre écrit aussi le numéro, les jours et le créneau, sur deux lignes. */
+  .bars > .ws-bar--late { border-width: 2px; }
+  /* Au téléphone, la barre écrit aussi le numéro, les jours et le créneau, sur deux lignes ; son
+     texte passe à la ligne, rien ne s'abrège. */
+  .bar { container-type: normal; }
   a.bar-link { flex-wrap: wrap; column-gap: 0.4rem; row-gap: 0; min-height: 44px; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
   .bar-place { flex: 1 1 0; white-space: normal; }
   .bar-meta { position: static; flex: 1 0 100%; width: auto; height: auto; overflow: visible; clip-path: none; color: #d7e9ff; font-size: 0.8rem; font-weight: 400; white-space: normal; }
@@ -5603,14 +5613,25 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .dash-row.ws-deadline--late { --row-mark: linear-gradient(90deg, #ff2622, #fa0c0e 45%, #ff1613); }
 .ws-deadline--late .ws-deadline-end { flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.05; }
 
-/* Planning : barre verte d'une étape (semaine, tableau de bord), rouge si elle est en retard ;
-   pastille verte au mois ; « Sur chantier » au jour. */
+/* Planning : barre verte d'une étape (semaine, tableau de bord) ; pastille verte au mois ; « Sur
+   chantier » au jour. */
 .ws-bar, table.month .chip.ws-chip {
   --bar-core: var(--ws-tube);
   --bar-rim: linear-gradient(180deg, #98f404, #4fd405 42%, #16c400);
   --bar-near: 60, 200, 0;
   --bar-ink: #d6f62a;
 }
+/* Étape en retard (B-G2, D-453) : ce n'est pas une urgence. La barre reste verte, c'est un
+   chantier ; le trait et la lueur passent au rouge, et le triangle d'alerte remplace le casque. */
+.ws-bar.ws-bar--late {
+  --bar-rim: linear-gradient(180deg, #ff8086, #ff3a46 55%, #ff2f3c);
+  --bar-near: 255, 40, 50;
+  --bar-ink: #ffffff;
+  border-top-width: 2px;
+  border-bottom-width: 2px;
+  box-shadow: 0 0 7px rgba(var(--bar-near), 0.7), inset 0 0 4px rgba(60, 200, 0, 0.4);
+}
+.ws-bar.ws-bar--late:hover { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(60, 200, 0, 0.6); }
 .chip.ws-chip { border-color: var(--ws-edge); }
 .availability .ws-site { color: #c6ff9a; }
 
@@ -5709,6 +5730,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .page.signed-in { display: block; }
   .site-nav, .site-nav[popover], .topbar, .tabbar, .menu-button, .skip, .site-header::after, .side-streak { display: none; }
   .site-header, .signed-in .site-header { position: static; height: auto; padding: 0 0 1rem; border: 0; background: none; }
+  /* Le logo de l'entreprise est fait pour un fond noir, lettres claires sur fond transparent : sur le
+     papier, il sortait blanc sur blanc. Ses clairs et ses sombres s'inversent, ses couleurs restent
+     (le demi-tour des teintes annule celui de l'inversion) ; un logo à fond blanc reste lisible. */
+  .brand-logo { filter: invert(1) hue-rotate(180deg) brightness(0.75) saturate(2.2); }
   .content, .signed-in .content { padding: 0; }
   h1 { margin-right: 0; }
   /* Rien à toucher sur une feuille : ni onglets, ni vues, ni flèches de période, ni « Voir tout ». */

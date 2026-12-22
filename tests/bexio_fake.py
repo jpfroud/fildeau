@@ -2,8 +2,9 @@
 
 Dans les essais, la fixture ``bexio_fake`` le met à la place de ``apps.bexio.client.transport`` ;
 chaque demande reçue est gardée (``requests``) pour les essais de contrat. Au kit, le même faux
-est servi en HTTP (``python tests/bexio_fake.py 8080``), avec la page d'autorisation du
-navigateur et quelques adresses de pilotage (``/_kit/…``). Données fictives seulement.
+est servi en HTTP (``python tests/bexio_fake.py 8080 [hôte]``), avec la page d'autorisation
+du navigateur et quelques adresses de pilotage (``/_kit/…``) ; le kit et les parcours E2E
+l'emploient ainsi. Données fictives seulement.
 Aucun import de Django : le kit le lance seul.
 """
 
@@ -13,6 +14,7 @@ import itertools
 import json
 import secrets
 import sys
+import threading
 from dataclasses import dataclass, field
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -341,8 +343,10 @@ def _page(title, body):
     ).encode()
 
 
-def serve(port: int) -> None:
+def serve(port: int, host: str = "127.0.0.1") -> None:
+    """Sert le faux ; un verrou : le faux n'est pas fait pour deux demandes à la fois."""
     fake = FakeBexio()
+    lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, reply):
@@ -359,18 +363,21 @@ def serve(port: int) -> None:
             headers = dict(self.headers.items())
             url = f"http://kit{self.path}"
             try:
-                self._send(fake(self.command, url, headers=headers, body=body, timeout=10))
+                with lock:
+                    reply = fake(self.command, url, headers=headers, body=body, timeout=10)
+                self._send(reply)
             except OSError:
                 self.close_connection = True
 
-        def do_GET(self):  # noqa: N802
+        def do_GET(self):
             parts = urlsplit(self.path)
             query = {key: values[-1] for key, values in parse_qs(parts.query).items()}
             if parts.path == AUTH:
-                code = fake.authorize(query)
-                back = query["redirect_uri"]
-                accept = f"{back}?{urlencode({'code': code, 'state': query.get('state', '')})}"
-                refuse = f"{back}?{urlencode({'error': 'access_denied', 'state': query.get('state', '')})}"  # noqa: E501
+                with lock:
+                    code = fake.authorize(query)
+                back, state = query["redirect_uri"], query.get("state", "")
+                accept = f"{back}?{urlencode({'code': code, 'state': state})}"
+                refuse = f"{back}?{urlencode({'error': 'access_denied', 'state': state})}"
                 body = (
                     "<p>Fildeau demande l'accès au compte « Exemple Sanitaire SA ».</p>"
                     f"<p><a href='{escape(accept)}'>Autoriser</a> · "
@@ -385,19 +392,25 @@ def serve(port: int) -> None:
             if parts.path == "/_kit/status":
                 fake.set_status(int(query["id"]), int(query["value"]))
                 return self._send(_json(200, fake.invoices[int(query["id"])]))
+            if parts.path == "/_kit/contact":
+                with lock:
+                    added = fake.add_contact(query["name"], kind=int(query.get("kind", "1")))
+                return self._send(_json(200, added))
             if parts.path == "/_kit/invoices":
                 return self._send(_json(200, list(fake.invoices.values())))
             return self._forward()
 
-        def do_POST(self):  # noqa: N802
+        def do_POST(self):
             return self._forward()
 
         def log_message(self, *args):
             return
 
     fake.add_offer("Rénovation salle de bains", contact_id=next(iter(fake.contacts)))
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()  # noqa: S104
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
-    serve(int(sys.argv[1]) if len(sys.argv) > 1 else 8080)
+    # « python tests/bexio_fake.py PORT [HÔTE] » : 127.0.0.1 par défaut ; le kit, dans son
+    # conteneur, écoute sur toutes ses interfaces (« 0.0.0.0 », jamais sur le poste lui-même).
+    serve(int(sys.argv[1]) if len(sys.argv) > 1 else 8080, *sys.argv[2:3])

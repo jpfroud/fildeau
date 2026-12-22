@@ -44,7 +44,7 @@
   - `config/settings.py` (secrets facultatifs, refus de `DJANGO_DEBUG` sur un environnement protégé) ;
   - serveur : `deploy/compose.yaml` (`trackers.env`), `deploy/bin/fildeau.py` (`PREPROD_COMMANDS`, `PRODUCTION_ONLY`, `recurring-requests`, `app_command`), `deploy/systemd/`, `deploy/server/bootstrap.sh` ;
   - tests : `tests/conftest.py`, `tests/test_boundaries.py`, `tests/test_access_inventory.py`, `tests/core/test_shell.py`, essais de la double authentification et de la politique de contenu, `tests/interventions/` (facturation, libellés du journal), `tests/worksites/`, `tests/ops/`.
-- [ ] T002 Kit local `.local/recette-look/outils-f13/` dans la copie `fildeau`, hors Git (port 8807, conteneurs `fildeau-f13-*`) :
+- [X] T002 Kit local `.local/recette-look/outils-f13/` dans la copie `fildeau`, hors Git (port 8807, conteneurs `fildeau-f13-*`) :
   - adapter `look.sh` (planches `planches-f13`) et `capture.py` ;
   - conteneur du faux bexio : petit serveur HTTP qui sert `tests/bexio_fake.py` de la copie `fildeau-f13` ;
   - l'application du kit reçoit `BEXIO_KIT_ORIGIN`, `BEXIO_KIT_BROWSER_ORIGIN` et des identifiants d'application visiblement factices ;
@@ -148,7 +148,7 @@
   - `bexio:articles` : fragment HTMX, 20 articles au plus ;
   - `bexio:article` : identifiant relu dans bexio avant d'être gardé (`Connection.labour_article_id`, `Connection.labour_article_code`, `Connection.labour_article_name`) ; journal `bexio.article` ;
   - essais dans `tests/bexio/test_connect.py`.
-- [ ] T023 [US1] E2E de la connexion dans `tests/e2e/test_bexio.py`, dans Chromium, contre le faux servi par un petit serveur local lancé par la fixture : « Relier bexio » arrive sur la page d'autorisation du faux sans refus de la politique de contenu dans la console, puis l'onglet montre « Relié » (RV1).
+- [X] T023 [US1] E2E de la connexion dans `tests/e2e/test_bexio.py`, dans Chromium, contre le faux servi par un petit serveur local lancé par la fixture : « Relier bexio » arrive sur la page d'autorisation du faux sans refus de la politique de contenu dans la console, puis l'onglet montre « Relié » (RV1).
 
 **Checkpoint** : US1 utilisable seule (onglet, connexion, article, déconnexion).
 
@@ -385,10 +385,10 @@
   - `tests/bexio/test_access.py` couvre chaque adresse `bexio:*` ;
   - pages du terrain relues : aucune trace de bexio (mot « bexio », numéros de brouillon, états de facture, états d'acompte) ;
   - `tests/test_access_inventory.py` à jour.
-- [ ] T048 [P] Styles et formulaires :
+- [X] T048 [P] Styles et formulaires :
   - `static/css/site.css` : classes `bx-`, graisse 700 au plus ;
   - gabarits du lot avec l'aide et les erreurs sous les champs : gabarit de champ commun s'il est dans `main`, sinon le gabarit actuel des formulaires (R12).
-- [ ] T049 E2E dans `tests/e2e/test_bexio.py` :
+- [X] T049 E2E dans `tests/e2e/test_bexio.py` :
   - parcours du bureau : relier un contact, préparer, voir le numéro ;
   - au téléphone (375 × 812), avec axe ;
   - pire cas fixe à 320 px dans les polices de la CI (noms de 30 lettres) ;

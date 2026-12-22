@@ -25,12 +25,13 @@ Attendu : tout passe ; couverture totale au-dessus du seuil (85 %).
 | Relecture | `tests/bexio/test_sync.py` | 8, 9, 16, 31 → « Facturée » avec le numéro (journal « Facturée d'après bexio ») ; 7 rien ; 19 et 404 signalés, nouvel essai possible ; référence à la main jamais écrasée ; remise en brouillon signalée ; acomptes rapprochés |
 | Pannes | `tests/bexio/test_failures.py` | lent, injoignable, 503, 429 (pause commune, aucune demande avant la fin), 401 : message en 15 s au plus, autres pages intactes |
 | Droits | `tests/bexio/test_access.py` | technicien et sous-traitant : 403 sur chaque adresse, aucun élément bexio sur leurs pages ; Bureau : 403 sur l'onglet de Paramètres |
-| Contrat | `tests/bexio/test_contract.py` | chaque demande au faux : méthode, chemin, en-têtes, champs de [contracts/bexio-api.md](contracts/bexio-api.md) |
+| Contrat | `tests/bexio/test_contract.py` | chaque demande au faux : méthode, chemin, en-têtes, champs de [contracts/bexio-api.md](contracts/bexio-api.md), contrôlée aussi après chaque essai du dossier |
 | Serveur | `tests/ops/` | `fildeau bexio-sync` lit la ligne `RESULT`, refuse une sortie sans elle ; minuteur à 05:30 |
+| Parcours E2E | `tests/e2e/test_bexio.py` (`bash e2e-run.sh -k test_bexio` au kit ; en CI, job e2e) | la Direction relie le faux sans refus de la politique de contenu et choisit l'article ; le bureau relie un contact, prépare le brouillon et lit son numéro ; axe-core au bureau et au téléphone, rien qui dépasse à 320 px (contact au nom de 30 lettres) ; déconnexion à la fin |
 
 ## Dans le navigateur (kit, port 8807)
 
-1. Démarrer le faux bexio du kit, puis l'application avec `BEXIO_KIT_ORIGIN` et `BEXIO_KIT_BROWSER_ORIGIN` (README du kit).
+1. `bash look.sh start` dans le kit `outils-f13` (README du kit) : il démarre le faux bexio du dépôt (`tests/bexio_fake.py`, conteneur `fildeau-f13-bexio`, page d'autorisation sur http://localhost:8808), puis l'application sur le port 8807 avec des identifiants visiblement factices, `BEXIO_KIT_ORIGIN` et `BEXIO_KIT_BROWSER_ORIGIN`. Pilotage du faux : `/_kit/mode?value=down` (ou `slow`, `maintenance`, `rate_limited`, rien pour revenir), `/_kit/status?id=…&value=9`, `/_kit/invoices`, `/_kit/contact?name=…`.
 2. Direction (Camille Exemple) : Paramètres → « bexio » → « Relier bexio » → page d'autorisation du faux → « Autoriser » ; l'onglet montre « Relié au compte bexio Exemple Sanitaire SA » ; choisir l'article de main-d'œuvre.
 3. Bureau (Sacha Exemple) : fiche du demandeur « Exemple Gérance SA » → « Relier un contact » → choisir le contact ; « À facturer » → « Préparer dans bexio » → relire ce qui sera envoyé → « Préparer » ; la ligne montre le numéro du brouillon.
 4. Faire passer le brouillon à « émise » dans le faux, puis « Relire bexio maintenant » : l'intervention passe « Facturée » avec le numéro.

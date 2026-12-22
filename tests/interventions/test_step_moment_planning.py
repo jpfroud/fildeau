@@ -358,8 +358,10 @@ def test_the_week_page_writes_the_moment_and_keeps_it_whole_in_the_tooltip(
     # Écrit en tête de la barre, visible sur l'ordinateur aussi ; le jour dit au téléphone quelle
     # barre est celle de quel jour (revue GStack, design). Des heures précises restent écrites
     # même dans une barre côte à côte (revue GStack, passe 3).
-    when = '<span class="bar-when"><span class="stp-when">10:00–15:30</span> · </span>'
-    assert f'<span class="bar-kind">Chantier · </span>{when}Villa' in page
+    # Le « · » qui annonce le chantier part avec son nom quand la barre est étroite : les heures
+    # restent entières (QA de la spec 024, ISSUE-001).
+    when = '<span class="bar-when"><span class="stp-when">10:00–15:30</span></span>'
+    assert f'<span class="bar-kind">Chantier · </span>{when}<span class="bar-site"> · Villa' in page
     assert 'Lundi 14.12 · <span class="bar-num">' in page
 
 
@@ -377,9 +379,9 @@ def test_a_half_bar_says_its_half_by_its_place_and_keeps_precise_hours(
     _step(site, bureau, technicien, HEURE, tuesday, times=(time(7, 30), time(11)))
     page = login_client(bureau).get(reverse("planning:week")).content.decode()
     half = '<span class="bar-when bar-when--half"><span class="stp-when">Matin</span> · </span>'
-    precise = '<span class="bar-when"><span class="stp-when">07:30–11:00</span> · </span>'
-    assert f"{half}Villa" in page
-    assert f"{precise}Villa" in page
+    precise = '<span class="bar-when"><span class="stp-when">07:30–11:00</span></span>'
+    assert f'{half}<span class="bar-site">Villa' in page
+    assert f'{precise}<span class="bar-site"> · Villa' in page
 
 
 # Jour, mois et avertissement de D-275 (FR-010, FR-011, FR-024, R6) ---------------------------

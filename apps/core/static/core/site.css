@@ -2702,6 +2702,12 @@ a.bar-link {
 a.bar-link::before { width: 1.05rem; height: 1.05rem; }
 a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .bar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Barre de chantier : le moment écrit (des heures précises) passe avant le nom, qui seul prend
+   les points de suspension et emporte le « · » qui l'annonce ; trop étroite même pour elles, la
+   barre coupe les heures à leur tour, par des points de suspension (QA de la spec 024, ISSUE-001). */
+.bar-place:has(> .bar-site) { display: flex; column-gap: 0.3em; }
+.bar-place > .bar-when { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.bar-place > .bar-site { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
 .bar-short { display: none; }
 /* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : la rue seule. */
@@ -2719,6 +2725,12 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
    urgence ou d'un chantier en retard reste, jamais dite par la couleur seule (D-362). */
 @container (max-width: 5.6rem) {
   .bar:not(.bar--urgent, .ws-bar--late) > a.bar-link::before { display: none; }
+}
+/* Barre de chantier à heures écrites, étroite (moins de 8 rem : la place des heures et de l'icône
+   dans la police la plus large, celle de la CI) : l'icône cède la place aux heures, la couleur dit
+   le chantier ; un chantier en retard garde son alerte (D-362 ; QA de la spec 024, ISSUE-001). */
+@container (max-width: 8rem) {
+  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late) > a.bar-link::before { display: none; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Demi-barre d'une étape du matin ou de l'après-midi, côte à côte avec les autres : sa place dans
@@ -2784,6 +2796,7 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
   /* Au téléphone, la barre écrit aussi le numéro, les jours et le créneau, sur deux lignes. */
   a.bar-link { flex-wrap: wrap; column-gap: 0.4rem; row-gap: 0; min-height: 44px; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
   .bar-place { flex: 1 1 0; white-space: normal; }
+  .bar-place:has(> .bar-site) { display: block; }
   .bar-when--half { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .bar-meta { position: static; flex: 1 0 100%; width: auto; height: auto; overflow: visible; clip-path: none; color: #d7e9ff; font-size: 0.8rem; font-weight: 400; white-space: normal; }
   .content > .table-wrap:has(table.planning), .card .table-wrap:has(table.planning) { border: 0; background: none; box-shadow: none; }

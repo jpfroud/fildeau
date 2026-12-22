@@ -35,21 +35,55 @@ from tests.e2e.test_worksites import (  # noqa: F401 (fixture automatique)
 pytestmark = pytest.mark.e2e
 
 STEP = "Dépose du matin"
+HOURS_STEP = "Essais à heures précises"
 DESKTOP = {"width": 1280, "height": 800}
+TABLET = {"width": 1180, "height": 820}
+
+# Heures écrites dans une barre : en entier, ni rognées par un bord ni mangées par les points de
+# suspension du nom qui les suit (la ligne qui les porte déborde : son bout cède la place à « … »).
+HOURS_SHOWN = """(link) => {
+  const when = link.querySelector('.stp-when');
+  if (!when) return 'aucune heure écrite';
+  const right = when.getBoundingClientRect().right;
+  let line = when.parentElement;
+  while (getComputedStyle(line).display === 'inline') line = line.parentElement;
+  for (let box = when.parentElement; box !== link.parentElement; box = box.parentElement) {
+    const style = getComputedStyle(box);
+    if (style.overflowX === 'visible') continue;
+    const rect = box.getBoundingClientRect();
+    let edge = rect.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+    const ellipsis = style.textOverflow === 'ellipsis' && box.scrollWidth > box.clientWidth + 1;
+    if (box === line && ellipsis) {
+      const pen = document.createElement('canvas').getContext('2d');
+      pen.font = style.font;
+      edge -= pen.measureText('…').width;
+    }
+    if (right <= edge + 0.5) continue;
+    const width = (node) => node.getBoundingClientRect().width.toFixed(1);
+    const icon = getComputedStyle(link, '::before').display;
+    return `${when.textContent} (${width(when)} px) coupées de ${(right - edge).toFixed(1)} px`
+      + ` par .${String(box.className).split(' ')[0]} (${width(box)} px ; barre`
+      + ` ${width(link.parentElement)} px, icône ${icon}, « … » ${ellipsis})`;
+  }
+  return '';
+}"""
 
 
-def _add_morning_step(page: Page, first) -> None:
+def _add_step(page: Page, first, label: str, moment: str, times=None) -> None:
     page.get_by_role("link", name="Ajouter une étape").click()
     expect(page.get_by_role("heading", name="Nouvelle étape")).to_be_visible()
-    page.get_by_label(_label("Libellé de l'étape")).fill(STEP)
+    page.get_by_label(_label("Libellé de l'étape")).fill(label)
     page.get_by_label(_label("Début")).fill(first.isoformat())
     page.get_by_label(_label("Fin")).fill((first + timedelta(days=4)).isoformat())
-    page.get_by_label("Matin", exact=True).check()
+    page.get_by_label(moment, exact=True).check()
+    if times:
+        page.get_by_label(_label("Heure de début")).fill(times[0])
+        page.get_by_label(_label("Heure de fin")).fill(times[1])
     for member in TEAM:
         page.get_by_label(member, exact=True).check()
     _accessible(page)
     page.get_by_role("button", name="Ajouter l'étape").click()
-    expect(page.get_by_text(f"Étape « {STEP} » ajoutée.")).to_be_visible()
+    expect(page.get_by_text(f"Étape « {label} » ajoutée.")).to_be_visible()
 
 
 def _technician_row(page: Page):
@@ -96,7 +130,7 @@ def test_a_morning_step_from_the_office_to_the_technician(page: Page, new_contex
 def _office_then_technician(page: Page, token: str, name: str, first) -> None:
     _login(page, "bureau.demo")
     number = _create(page, token, name)
-    _add_morning_step(page, first)
+    _add_step(page, first, STEP, "Matin")
 
     # Bureau : la barre de l'étape sur la semaine, puis l'après-midi libre au jour (US2).
     _bars_week(page, first, re.compile(re.escape(f"{name} – {STEP}")))
@@ -120,3 +154,34 @@ def _office_then_technician(page: Page, token: str, name: str, first) -> None:
     expect(row).not_to_contain_text(name)
     expect(row).not_to_contain_text(f"Chemin {token}")
     _accessible(page)
+
+
+def test_precise_hours_stay_whole_on_a_narrow_office_bar(page: Page, new_context):
+    """Regression: ISSUE-001 — heures précises coupées (« 10:00–15:3… ») dans une barre étroite
+    Found by /qa on 2026-12-22
+    Report: .local/qa/run-20261222T100200Z/qa-report-localhost-8807-2026-12-22.md
+
+    Une barre d'un jour d'une étape « Heures précises » écrit ses heures en entier quand elles
+    tiennent dans la barre (contracts/ui.md : des heures précises restent écrites) : le nom du
+    chantier, après elles, prend seul les points de suspension, et l'icône leur cède la place.
+    À 1180 × 820 (tablette en paysage), la semaine compte six jours (samedi des horaires de
+    l'E2E) : avant la correction, la police de la CI les coupait de 18 px. À 1024 px et six
+    jours, la barre est trop étroite pour elles dans cette police : elle les coupe alors à leur
+    tour, par des points de suspension (limite notée au rapport de QA). Cinq jours d'heures, une
+    barre par jour : une fermeture de l'entreprise n'en retire qu'une."""
+    boss = new_context(viewport=DESKTOP).new_page()
+    _login(boss, "direction.demo")
+    _ensure_company_hours(boss)
+    token = "".join(secrets.choice(string.ascii_uppercase) for _ in range(6))
+    name = f"Villa Horaire {token}"
+    first = _next_monday()
+    page.set_viewport_size(TABLET)
+    _login(page, "bureau.demo")
+    _create(page, token, name)
+    _add_step(page, first, HOURS_STEP, "Heures précises", times=("10:00", "15:30"))
+    _bars_week(page, first, re.compile(re.escape(f"{name} – {HOURS_STEP}")))
+    bars = page.locator(".planning a.bar-link").filter(has_text=f"{name} – {HOURS_STEP}")
+    assert bars.count(), "aucune barre de l'étape à heures précises"
+    shown = bars.evaluate_all(f"(links) => links.map({HOURS_SHOWN})")
+    cut = [problem for problem in shown if problem]
+    assert not cut, f"heures précises coupées à 1180 × 820 : {cut[:3]}"

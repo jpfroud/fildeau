@@ -73,7 +73,7 @@ quickstart 1.
 - [X] T030 Documents : D-529 si un choix de produit le demande (`docs/project/decisions.md`), menaces TM-100 et TM-101 (`docs/security/threat-model.md`), contrôles, `docs/plans/current.md`
 - [X] T031 Captures avant et après à 390, 820, 1 180, 1 280 et 1 440 px, regardées une à une (hors dépôt)
 - [X] T032 Contrôles : ruff, Bandit (commande de la CI), unitaires des applications touchées, E2E des écrans touchés, Gitleaks sur la branche
-- [ ] T033 Revue GStack en ligne depuis `b326fd2` (les quatre points de l4b et la spécification 025), corrections
+- [X] T033 Revue GStack en ligne depuis `b326fd2` (les quatre points de l4b et la spécification 025), corrections
 - [ ] T034 PR en brouillon vers `affichage-groupe-2`, sans fusion automatique (D-078 : pas ici) ; la PR liste les conflits attendus avec L4a (constat 5) et l'union des sortes de notification à la fusion du groupe (constat 4)
 
 ## Dépendances

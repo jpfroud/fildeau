@@ -159,3 +159,10 @@ chaque choix ») ; aucun ne change une exigence de la spécification.
 - **Essais** : réunis dans `tests/interventions/test_meetings.py` (modèle, services, pages et
   droits) et `tests/interventions/test_meetings_planning.py` (planning, accueils, échéances,
   notifications), au lieu des cinq fichiers prévus par `tasks.md`.
+- Après les captures (22.12.2026) : une personne du bureau ou de la Direction porte son rôle dans
+  le planning (« bureau », « Direction », `access.worker_note`) au lieu de « n'intervient plus sur
+  le terrain », qu'elle n'a peut-être jamais fait (D-528 l'y fait entrer) ; « Nouveau rendez-vous »
+  reste à droite quand la barre passe à la ligne ; la note d'une personne passe sous son nom dans
+  la vue du jour (1 180 px défilait de 12 px).
+- Revue GStack en ligne depuis `b326fd2c` : aucun constat ; budgets de lectures relevés pour les
+  seules lectures nouvelles (une au planning du terrain, deux à l'accueil, une aux échéances).

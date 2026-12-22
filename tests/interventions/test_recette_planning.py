@@ -410,8 +410,8 @@ def test_the_week_shows_the_offers_to_hand_in(hours, login_client, bureau, techn
     assert '<tr class="offers-row">' in page
     assert 'class="bar meeting-bar offer-bar at-5 span-2 dat-5 dsp-2 bar--tight"' in page
     assert "Offre à rendre – Rénovation Exemple" in page
-    # Au bureau comme sur tablette, chaque barre a sa place dans la feuille de style : une classe sans
-    # règle la remettait au lundi.
+    # Au bureau comme sur tablette, chaque barre a sa place dans la feuille de style : une classe
+    # sans règle la remettait au lundi.
     places = set(re.findall(r"\b(?:at|span|dat|dsp)-\d+\b", page))
     styles = SITE_CSS.read_text(encoding="utf-8")
     assert places and {place for place in places if f".{place} {{" not in styles} == set()

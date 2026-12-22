@@ -58,7 +58,7 @@
       {% if closure_form.errors %}
         <div class="errors" role="alert"><p>La fermeture n'est pas enregistrée&nbsp;: corrigez les éléments signalés.</p></div>
       {% endif %}
-      <div class="field-row">
+      <div class="field-row aligned pair">
         <div class="field{% if closure_form.start_date.errors %} has-error{% endif %}">{{ closure_form.start_date.as_field_group }}</div>
         <div class="field{% if closure_form.end_date.errors %} has-error{% endif %}">{{ closure_form.end_date.as_field_group }}</div>
       </div>

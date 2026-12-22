@@ -158,14 +158,14 @@ class AbsenceForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Laissez vide pour un seul jour.",
+        help_text="Vide : un seul jour.",
         error_messages={"invalid": "Indiquez le dernier jour."},
     )
     period = forms.ChoiceField(
         label="Moment",
         choices=ABSENCE_PERIODS,
         initial=AppointmentSlot.JOURNEE,
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
         help_text="Le même moment pour chaque jour de l'absence.",
         error_messages={
             "required": "Choisissez le moment.",
@@ -178,7 +178,7 @@ class AbsenceForm(forms.Form):
             (value, CONGE_NOT_COUNTED if value == AbsenceReason.CONGE else label)
             for value, label in AbsenceReason.choices
         ],
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
         help_text="Jamais de motif de santé : « Autre » suffit.",
         error_messages={
             "required": "Choisissez un motif.",

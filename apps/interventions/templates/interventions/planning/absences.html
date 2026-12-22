@@ -18,7 +18,7 @@
       {% else %}
         <p><strong>Intervenant</strong> : aucun compte n'intervient sur le terrain. La Direction l'indique sur la fiche du compte.</p>
       {% endif %}
-      <div class="field-row">
+      <div class="field-row aligned pair">
         <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
         <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
       </div>
@@ -33,9 +33,9 @@
     <h2 id="liste">Absences récentes et à venir</h2>
     {% if absences %}
       {% include "interventions/planning/_absence_lines.html" with show_worker=True %}
-      <p class="hint">Les absences finies depuis plus de 30 jours ne sont plus listées. Une absence ne se modifie pas : retirez-la, puis saisissez-la de nouveau.</p>
     {% else %}
       <p class="hint">Aucune absence en cours ni à venir.</p>
     {% endif %}
+    <p class="hint">Les absences finies depuis plus de 30 jours sont sur la fiche de l'employé, page « Absences ». Une absence ne se modifie pas : retirez-la, puis saisissez-la de nouveau.</p>
   </section>
 {% endblock %}

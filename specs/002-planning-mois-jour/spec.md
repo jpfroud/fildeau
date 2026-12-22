@@ -165,7 +165,7 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 - **FR-012**: Le Bureau et la Direction DOIVENT pouvoir saisir une absence : intervenant (actif, qui intervient sur le terrain), premier jour, dernier jour (366 jours au plus), moment (toute la journée, matin, après-midi, valable chaque jour) et motif parmi « Congé », « Formation », « Autre » ; aucun champ libre, jamais de motif de santé.
 - **FR-013**: Une absence qui chevauche une autre absence du même intervenant (mêmes jours et même moment) DOIT être refusée, y compris quand deux saisies arrivent en même temps. Une absence pendant une intervention de cet intervenant, ou une planification pendant son absence, DOIT donner une alerte qui nomme la demande ou l'absence, sans bloquer.
 - **FR-014**: Une absence DOIT pouvoir être retirée ; elle est alors marquée retirée (qui, quand) et sort du planning ; l'ajout et le retrait sont journalisés ; rien n'est effacé. Une absence ne se modifie pas : on la retire, puis on la saisit de nouveau. Les jours passés sont admis (correction de l'historique).
-- **FR-015**: La page des absences DOIT lister les absences en cours, à venir et finies depuis moins de 30 jours, par premier jour.
+- **FR-015**: La page des absences DOIT lister les absences en cours, à venir et finies depuis moins de 30 jours, par premier jour. Les plus anciennes se lisent et se retirent sur la page « Absences » de la personne, et la liste le dit (D-429).
 
 **Horaires et disponibilité (US4)**
 

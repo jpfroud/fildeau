@@ -87,6 +87,28 @@ def _worker_day(page: Page):
     return page.locator(".availability > li").filter(has=name)
 
 
+def _refusal_on_one_row(page: Page, request) -> None:
+    """« Refuser » ouvre le motif ; ses deux boutons sont côte à côte, au téléphone comme à 820 px,
+    où deux cartes se partagent l'écran ; à 320 px, s'ils ne tiennent pas, l'un sous l'autre et de
+    même largeur. « Annuler » referme l'encadré."""
+    size = page.viewport_size
+    request.locator("summary", has_text="Refuser").click()
+    confirm = request.get_by_role("button", name=re.compile("^Refuser la demande"))
+    cancel = request.get_by_role("link", name="Annuler")
+    for width in (320, 390, 820, 1280):
+        page.set_viewport_size({"width": width, "height": 900})
+        left, right = confirm.bounding_box(), cancel.bounding_box()
+        if width == 320 and left["y"] != right["y"]:
+            assert abs(left["width"] - right["width"]) <= 1, (width, left, right)
+        else:
+            assert abs(left["y"] - right["y"]) <= 1, (width, left, right)
+            assert left["x"] + left["width"] < right["x"], (width, left, right)
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.set_viewport_size(size)
+    cancel.click()
+    expect(confirm).to_be_hidden()
+
+
 def _weekday_ahead(days: int) -> date:
     day = datetime.now(ZoneInfo("Europe/Zurich")).date() + timedelta(days=days)
     while day.weekday() >= 5:
@@ -128,6 +150,7 @@ def test_leave_request_decision_and_planning(page: Page, screen: str):
     expect(page.get_by_role("heading", name=re.compile(r"^Demandes en attente"))).to_be_visible()
     _checked(page)
     request = page.locator(".emp-leave", has_text=when).filter(has_text=WORKER)
+    _refusal_on_one_row(page, request)
     request.get_by_role("button", name=re.compile("^Accepter")).click()
     expect(page.get_by_text(re.compile(rf"^Congé de {WORKER} accepté, "))).to_be_visible()
 

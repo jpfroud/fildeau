@@ -1,4 +1,4 @@
-{% load texts %}{# Les absences, une ligne chacune (E-G6, E-G7, D-429) : la personne (show_worker, son nom ouvre sa fiche), les jours, le moment, le motif, puis le geste à droite : « Retirer », ou « Voir le congé » quand l'absence vient d'un congé accepté, qui se retire avec lui. back : page de retour. La Direction ouvre aussi la fiche d'un compte désactivé. #}
+{% load texts %}{# Les absences, une ligne chacune (E-G6, E-G7, D-429) : la personne (show_worker, son nom ouvre sa fiche), les jours, le moment, le motif, puis le geste à droite : « Retirer », quel que soit l'âge de l'absence, ou « Voir le congé » quand l'absence vient d'un congé accepté, qui se retire avec lui. back : page de retour. La Direction ouvre aussi la fiche d'un compte désactivé. #}
 <ul class="emp-lines{% if not show_worker %} emp-lines--own{% endif %}">
   {% for absence in absences %}
     <li class="emp-line{% if absence.is_past %} emp-line--past{% endif %}">
@@ -9,7 +9,7 @@
       </p>
       {% if absence.from_leave %}
         {% if direction or absence.worker.is_active %}<a class="button secondary emp-line-act" href="{% url 'staff:employee_leave' absence.worker_id %}?annee={{ absence.start_date|date:'Y' }}#demandes">Voir le congé<span class="visually-hidden"> {{ absence.worker.display_name|de }}, {{ absence.span.label }}</span></a>{% endif %}
-      {% elif absence.removable %}
+      {% else %}
         <details class="remove emp-line-act">
           <summary class="button secondary">Retirer<span class="visually-hidden"> l'absence {{ absence.worker.display_name|de }}, {{ absence.span.label }}</span></summary>
           <form method="post" action="{% url 'planning:absence_remove' absence.pk %}">

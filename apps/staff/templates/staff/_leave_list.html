@@ -26,7 +26,7 @@
               {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
               <p>Refuser la demande {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}&nbsp;? La personne est prévenue et lit le motif.</p>
               <div class="field"><label for="motif-{{ row.leave.pk }}">Motif du refus <span class="optional">(facultatif)</span></label><input type="text" id="motif-{{ row.leave.pk }}" name="note" maxlength="200" autocomplete="off"></div>
-              <div class="actions"><button type="submit" class="danger">Refuser la demande<span class="visually-hidden"> {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}</span></button>{% include "core/_cancel.html" %}</div>
+              <div class="actions"><button type="submit" class="danger">Refuser<span class="visually-hidden"> la demande {{ row.leave.employee.display_name|de }}, {{ row.leave|leave_when|lower }}</span></button>{% include "core/_cancel.html" %}</div>
             </form>
           </details>
         </div>

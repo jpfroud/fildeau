@@ -13,12 +13,16 @@ from django.utils.html import strip_tags
 
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Absence
-from apps.staff import holidays, leave
+from apps.staff import holidays, leave, views
 from tests.staff.conftest import leave_data
 
 pytestmark = pytest.mark.django_db
 
 PLANNING = "/planning/absences/"
+# La liste du planning s'arrête à 30 jours : elle dit où sont les autres (D-429).
+OLDER = (
+    "Les absences finies depuis plus de 30 jours sont sur la fiche de l'employé, page « Absences »."
+)
 
 
 def _note(person, start, end=None, *, actor, period="journee", reason="formation"):
@@ -130,17 +134,59 @@ def test_the_absence_of_a_leave_opens_the_leave(login_client, direction, technic
     ]
 
 
-def test_an_old_absence_is_only_read(login_client, direction, technicien):
-    """La page d'une personne remonte plus loin que celle du planning : au-delà de 30 jours, une
-    absence se lit, elle ne se retire plus."""
+def test_an_absence_of_last_year_is_added_then_removed_from_the_sheet(
+    login_client, bureau, technicien
+):
+    """D-429 : une faute d'année se corrige. « Retirer » reste sur la page de la personne quel que
+    soit l'âge de l'absence ; la liste du planning, limitée à 30 jours, dit où la trouver."""
+    client = login_client(bureau)
+    sheet = reverse("staff:employee_absences", args=[technicien.pk])
+    asked = f"{PLANNING}?intervenant={technicien.pk}"
+    day = timezone.localdate() - timedelta(days=365)
+    data = {
+        "worker": technicien.pk,
+        "start_date": day.isoformat(),
+        "period": "journee",
+        "reason": "formation",
+    }
+    assert client.post(asked, data).url == sheet
+    remove = reverse("planning:absence_remove", args=[Absence.objects.get().pk])
+    page = client.get(PLANNING).content.decode()
+    assert remove not in page and OLDER in page
+    assert "retirez-la d&#x27;abord" in client.post(asked, data).content.decode()
+    response = client.get(sheet)
+    assert _lines(response) == [f"Le {day:%d.%m.%Y} Toute la journée Formation, passée"]
+    assert f'action="{remove}"' in response.content.decode()
+    assert client.post(remove, {"back": "employee"}).url == sheet
+    response = client.get(sheet)
+    assert "Absence retirée." in response.content.decode() and _lines(response) == []
+    assert client.post(asked, data).url == sheet
+
+
+def test_an_old_absence_of_a_leave_still_opens_the_leave(login_client, direction, technicien):
+    day = timezone.localdate() - timedelta(days=365)
+    leave.add_leave(technicien, leave_data(day), actor=direction)
+    sheet = reverse("staff:employee_absences", args=[technicien.pk])
+    page = login_client(direction).get(sheet).content.decode()
+    assert f"/conges/?annee={day.year}#demandes" in page and ">Voir le congé<" in page
+    assert reverse("planning:absence_remove", args=[Absence.objects.get().pk]) not in page
+
+
+def test_no_absence_of_a_person_is_out_of_reach(login_client, direction, technicien, monkeypatch):
+    """Au-delà de la première page, les plus anciennes restent à portée et se retirent aussi."""
+    monkeypatch.setattr(views, "ABSENCES_SHOWN", 2)
     today = timezone.localdate()
-    old = _note(technicien, today - timedelta(days=60), actor=direction)
-    recent = _note(technicien, today - timedelta(days=5), actor=direction)
-    response = login_client(direction).get(reverse("staff:employee_absences", args=[technicien.pk]))
-    page = response.content.decode()
-    assert [line.endswith("Formation, passée") for line in _lines(response)] == [True, True]
-    assert reverse("planning:absence_remove", args=[recent.pk]) in page
-    assert reverse("planning:absence_remove", args=[old.pk]) not in page
+    oldest, _, _ = (
+        _note(technicien, today - timedelta(days=days), actor=direction) for days in (900, 60, 5)
+    )
+    client = login_client(direction)
+    sheet = reverse("staff:employee_absences", args=[technicien.pk])
+    remove = f'action="{reverse("planning:absence_remove", args=[oldest.pk])}"'
+    first = client.get(sheet)
+    assert len(_lines(first)) == 2 and remove not in first.content.decode()
+    assert 'href="?page=2">Suivante →</a>' in first.content.decode()
+    second = client.get(sheet, {"page": 2})
+    assert len(_lines(second)) == 1 and remove in second.content.decode()
 
 
 def test_the_office_gets_no_link_to_a_closed_sheet(

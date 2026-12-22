@@ -2054,6 +2054,35 @@ a.emp-line-name:hover { color: var(--cyan); }
   .emp-line-when { flex-flow: row wrap; gap: 0 1rem; }
   .emp-line-when > :first-child { min-width: 13.5rem; }
 }
+/* Deux champs de même rang sur une ligne, même au téléphone (D-429) : « Premier jour » et « Dernier
+   jour », « Droit annuel » et « Report ». Libellés, champs, aides et erreurs sur les mêmes rangées :
+   un libellé ou une erreur sur deux lignes ne décale pas l'autre champ. Ce sont les règles du lot
+   L4a (« Nouvelle intervention », D-468) : à l'assemblage, n'en garder qu'un exemplaire. */
+.field-row.aligned { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); column-gap: 1rem; margin-bottom: 1.1rem; }
+.field-row.aligned > .field { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; min-width: 0; margin-bottom: 0; }
+.field-row.aligned > .field > label { align-self: end; }
+.field-row.aligned.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Deux dates : à 320 px, où leur valeur serait coupée, l'une sous l'autre. Sur iPhone, l'icône du
+   calendrier prend moins de place : « 21 déc. 2026 » y mesure 92 px (simulateur), « 24 sept. 2026 »
+   environ 98, et la demi-largeur en laissait 90 à 375 px. */
+@media (max-width: 22rem) {
+  .field-row.aligned.pair:has(input[type="date"]) { display: block; }
+  .field-row.aligned.pair:has(input[type="date"]) > .field:first-child { margin-bottom: 1.1rem; }
+}
+@supports (-webkit-touch-callout: none) {
+  .field-row.pair input[type="date"] { padding-inline: 0.7rem 2rem; background-position: right 0.6rem center; background-size: 1.05rem; }
+}
+/* Choix courts à la suite, même au téléphone (D-429) : un choix ne passe à la ligne que s'il ne
+   tient pas. Sans cette classe, trois choix ou plus restent un par ligne (D-353). */
+.field .radios.inline { display: flex; flex-flow: row wrap; align-items: flex-start; column-gap: 1rem; }
+.field .radios.inline > div { margin-right: 0; }
+/* Encadré de confirmation dans une carte étroite (téléphone, ou deux cartes à 820 px) : ses deux
+   boutons se partagent la rangée ; trop longs, chacun prend toute la largeur. */
+:is(.emp-leave, .emp-line) details.remove > form { container-type: inline-size; }
+@container (max-width: 22rem) {
+  :is(.emp-leave, .emp-line) details.remove .actions { gap: 0.6rem; }
+  :is(.emp-leave, .emp-line) details.remove .actions > * { flex: 1 1 auto; padding-inline: 0.7rem; }
+}
 /* Jours fériés (E-F4, D-428) : sur une à trois colonnes, la date alignée puis le nom ; en gris, un
    jour férié de week-end. Les deux années voisines restent sur une seule rangée (I-11). */
 .emp-years-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.9rem; }

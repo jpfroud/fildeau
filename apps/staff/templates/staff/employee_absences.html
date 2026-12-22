@@ -15,6 +15,7 @@
       <h2 id="absences" class="ts-card-title i-aid">Absences au planning</h2>
       {% if absences %}
         {% include "interventions/planning/_absence_lines.html" with back="employee" %}
+        {% include "interventions/billing/_pages.html" %}
       {% else %}
         <p class="hint">Aucune absence au planning.</p>
       {% endif %}

@@ -15,6 +15,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
@@ -55,7 +56,7 @@ direction_only = access_policy("direction")
 connected = access_policy("authenticated")
 
 User = get_user_model()
-# Absences montrées sur la page d'un employé : les plus récentes d'abord.
+# Absences par page sur la fiche d'un employé : les plus récentes d'abord, toutes à portée (D-429).
 ABSENCES_SHOWN = 100
 
 
@@ -579,15 +580,20 @@ def leave_new(request):
 @office
 @require_GET
 def employee_absences(request, pk):
-    """Absences de l'employé au planning ; « Ajouter » et « Retirer » y reviennent (E-G7)."""
+    """Absences de l'employé au planning, aussi anciennes soient-elles ; « Ajouter » et « Retirer »
+    y reviennent (E-G7, D-429)."""
     user = _employee_user(request, pk)
     found = Absence.objects.filter(worker=user, removed_at__isnull=True).select_related("worker")
-    rows = with_reasons(found.order_by("-start_date", "-pk")[:ABSENCES_SHOWN])
-    return render(
-        request,
-        "staff/employee_absences.html",
-        {"person": user, "absences": rows, "direction": _is_direction(request)},
+    page = Paginator(found.order_by("-start_date", "-pk"), ABSENCES_SHOWN).get_page(
+        request.GET.get("page")
     )
+    context = {
+        "person": user,
+        "absences": with_reasons(page.object_list),
+        "page": page,
+        "direction": _is_direction(request),
+    }
+    return render(request, "staff/employee_absences.html", context)
 
 
 # Congés / Vacances (bureau) ---------------------------------------------------------------------

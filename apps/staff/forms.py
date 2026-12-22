@@ -211,7 +211,7 @@ class LeaveForm(forms.Form):
         label="Type",
         choices=list(KIND_LABELS.items()),
         initial=LeaveKind.VACANCES,
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
         help_text="Seules les vacances sont déduites du solde. Les congés spéciaux "
         "(déménagement, naissance…) ne le sont pas.",
     )
@@ -220,13 +220,13 @@ class LeaveForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Laissez vide pour un seul jour.",
+        help_text="Vide : un seul jour.",
     )
     period = forms.ChoiceField(
         label="Moment",
         choices=ABSENCE_PERIODS,
         initial=ABSENCE_PERIODS[0][0],
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
         help_text="Le même moment pour chaque jour.",
     )
     note = forms.CharField(
@@ -308,7 +308,7 @@ class EntitlementForm(forms.Form):
         decimal_places=1,
         initial=0,
         widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
-        help_text="De l'année précédente\u00a0; négatif si des jours ont été pris d'avance.",
+        help_text="De l'année précédente\u00a0; négatif si pris d'avance.",
     )
 
     def clean(self):
@@ -397,7 +397,7 @@ class ClosureForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Laissez vide pour un seul jour.",
+        help_text="Vide : un seul jour.",
     )
     label = forms.CharField(
         label="Libellé", max_length=60, help_text="Par exemple « Fermeture de fin d'année »."

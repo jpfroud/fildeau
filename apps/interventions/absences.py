@@ -28,7 +28,8 @@ from .access import check_office
 from .appointments import SHORT, Appointment, long_date, overlapping_days
 from .models import Absence, AbsenceReason, Assignment
 
-# Liste : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015).
+# Liste du planning : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015) ;
+# les plus anciennes, sur la page « Absences » de la personne, où elles se retirent aussi (D-429).
 RECENT_DAYS = 30
 NOT_A_WORKER = "Choisissez un intervenant."
 
@@ -61,8 +62,8 @@ def register_leave_labels(reader: LeaveLabels) -> LeaveLabels:
 
 def with_reasons(rows) -> list[Absence]:
     """Absences d'une page, chacune avec son motif en toutes lettres (``reason_label``), si elle
-    vient d'un congé accepté (``from_leave``), si elle est passée (``is_past``) et si « Retirer »
-    s'y propose (``removable`` : comme la page « Absences », jusqu'à 30 jours après sa fin)."""
+    vient d'un congé accepté (``from_leave`` : elle se retire par lui) et si elle est passée
+    (``is_past``)."""
     rows = list(rows)
     today = planning.today()
     from_leave: dict[int, str] = {}
@@ -76,9 +77,6 @@ def with_reasons(rows) -> list[Absence]:
             else absence.get_reason_display()
         )
         absence.is_past = absence.end_date < today
-        absence.removable = not absence.from_leave and absence.end_date > today - timedelta(
-            days=RECENT_DAYS
-        )
     return rows
 
 

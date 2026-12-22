@@ -93,7 +93,7 @@ def _urgent_request(page: Page, token: str) -> str:
     page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 12")
     page.get_by_label(_label("Description de la demande")).fill(f"Fuite {token} au plafond.")
     page.get_by_label("Urgente").check()
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
     return NUMBER.search(page.url).group(1)
 

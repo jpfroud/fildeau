@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ requester.name }}{% endblock %}
 {% block content %}
   {# Fiche d'un client ou d'une régie en cartes, comme celle d'une entreprise (lot L5, C-G7) : type, coordonnées, « Modifier » sur sa page, puis ses interventions et ses chantiers (blocs des apps du dessus, D-490) et ses immeubles en rangées. #}
@@ -18,7 +19,7 @@
     <div class="info-body">
       <h2 id="requester-contact" class="info-label">Coordonnées</h2>
       {% if requester.phone or requester.email or requester.address %}
-        {% if requester.phone %}<p>Téléphone : <a href="tel:{{ requester.phone|cut:' ' }}">{{ requester.phone }}</a></p>{% endif %}
+        {% if requester.phone %}<p>Téléphone : {{ requester.phone|phone_link|default:requester.phone }}</p>{% endif %}
         {% if requester.email %}<p class="dir-email">E-mail : <a href="mailto:{{ requester.email }}">{{ requester.email }}</a></p>{% endif %}
         {% if requester.address %}<p>Adresse : {{ requester.address|linebreaksbr }}</p>{% endif %}
       {% else %}

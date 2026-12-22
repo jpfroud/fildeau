@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ person.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -24,9 +25,13 @@
   </form>
 
   <h2>Effacer les coordonnées</h2>
-  <p>Le téléphone, l'e-mail et les notes sont effacés ; le nom et les demandes liées restent.</p>
-  <form method="post" action="{% url 'directory:person_erase' person.pk %}">
-    {% csrf_token %}
-    <button type="submit" class="danger">Effacer les coordonnées</button>
-  </form>
+  <p>Le téléphone, l'e-mail et les notes sont effacés ; le nom et les interventions liées restent.</p>
+  <details class="remove">
+    <summary class="button secondary">Effacer les coordonnées</summary>
+    <form method="post" action="{% url 'directory:person_erase' person.pk %}">
+      {% csrf_token %}
+      <p>Effacer pour de bon le téléphone, l'e-mail et les notes {{ person.name|de }} ? Ils ne pourront pas être retrouvés.</p>
+      <div class="actions"><button type="submit" class="danger">Effacer définitivement</button>{% include "core/_cancel.html" %}</div>
+    </form>
+  </details>
 {% endblock %}

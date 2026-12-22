@@ -362,3 +362,27 @@ def test_a_technician_chooses_it_and_cannot_turn_it_off_alone(login_client, tech
     assert "désactiv" not in status.lower() and "supprimer" not in status.lower()
     assert client.post(TWO_FACTOR_URL, {"action": "disable"}).status_code in {200, 302}
     assert two_factor.is_active(technicien)
+
+
+def test_on_a_phone_the_account_is_added_to_the_app_first(login_client, technicien):
+    """D-379 (relecture de l'iPhone, A-G10, T-A31) : on ne scanne pas l'écran de son propre
+    téléphone. « Ajouter à mon application » d'abord, puis la clé et « Copier la clé » ; le code
+    QR, pour un autre appareil, dans un bloc qui se replie au téléphone."""
+    content = login_client(technicien).get(TWO_FACTOR_URL).content.decode()
+    key = two_factor.group_key(pending_secret(technicien))
+    add = content.index('<a class="button i-phone" href="otpauth://totp/')
+    assert add < content.index(key) < content.index('<details class="tf-qr" open>')
+    assert ">Ajouter à mon application</a>" in content
+    assert f'<code class="secret-key" id="tf-key">{key}</code>' in content
+    assert 'data-copy="tf-key" hidden>Copier la clé</button>' in content
+    assert "<summary>Avec un autre appareil : code QR</summary>" in content
+    assert content.count("<svg") == 1  # un seul code QR, donc un seul titre « qr-title »
+    assert "Sur ce téléphone même" not in content
+
+
+def test_the_profile_shows_the_deadline_under_the_name_as_a_state(login_client, bureau):
+    """A-G16 : « À activer avant le … » sous « Double authentification », dans la pastille
+    jaune des alertes, et non plus en petit gris poussé à droite."""
+    content = login_client(bureau).get("/profil/").content.decode()
+    label = content.index('<span class="row-label">Double authentification<span class="row-state">')
+    assert content.index('<span class="status ', label) < content.index("</a>", label)

@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.templatetags.texts import de
 from apps.interventions import agenda, planning
 from apps.staff import photos
 from apps.staff.models import Employee
@@ -46,7 +47,10 @@ def _shown_week(request, now) -> date:
 
 def _posted_week(request) -> date | None:
     """Le lundi de la semaine envoyée (champ ``semaine``) ; None s'il est faux."""
-    value = request.POST.get("semaine", "")
+    return _week_of(request.POST.get("semaine", ""))
+
+
+def _week_of(value: str) -> date | None:
     try:
         day = date.fromisoformat(value)
     except TypeError, ValueError:
@@ -154,6 +158,9 @@ def person(request, pk):
             "pending": weeks.pending_requests([person.pk], monday).get(person.pk, 0),
             "direction": request.user.allows("direction"),
             "tracked": days.tracked(person),
+            # B-G10 (D-394) : « Avant l'entrée » sans date d'entrée se lit avec cet avis.
+            "start_missing": days.tracked(person) and days.start_missing(person),
+            "joined": timezone.localdate(person.date_joined),
             # Jours de travail (US6) : la Direction les règle depuis la fiche des heures.
             "schedule_url": (
                 reverse("staff:schedule", args=[person.pk])
@@ -203,9 +210,13 @@ def _report(request, outcomes) -> None:
 
 
 @access_policy("direction")
-@require_POST
+@require_http_methods(["GET", "POST"])
 def validate_all(request):
-    """« Valider la semaine pour tous » : chaque personne suivie pas encore validée."""
+    """« Valider la semaine pour tous » : chaque personne suivie pas encore validée. Une page
+    demande d'abord confirmation (D-377) et nomme les personnes à 0 h ou avec une demande de
+    correction en attente : ensuite, chaque semaine se rouvre une par une."""
+    if request.method != "POST":
+        return _confirm_all(request)
     monday = _posted_week(request)
     if monday is None:
         messages.error(request, "Semaine introuvable : rien n'est validé.")
@@ -214,6 +225,26 @@ def validate_all(request):
     outcomes = weeks.validate(people, monday, actor=request.user)
     _report(request, outcomes)
     return redirect(_week_url("timesheets:week", monday))
+
+
+def _confirm_all(request):
+    monday = _week_of(request.GET.get("semaine", ""))
+    if monday is None:
+        messages.error(request, "Semaine introuvable : rien n'est validé.")
+        return redirect("timesheets:week")
+    found = weeks.week_rows(monday, now=_now())
+    if not found.to_validate:
+        messages.info(request, "Personne n'a d'heures à valider cette semaine.")
+        return redirect(_week_url("timesheets:week", monday))
+    return render(
+        request,
+        "timesheets/validate_all.html",
+        {
+            "monday": monday,
+            "dates": planning.week_title(monday).removeprefix(planning.TITLE_LEAD),
+            "week": found,
+        },
+    )
 
 
 @access_policy("direction")
@@ -242,7 +273,7 @@ def reopen(request, pk):
     if refusal is None:
         messages.success(
             request,
-            f"Semaine de {person.display_name} rouverte : ses heures se corrigent de nouveau.",
+            f"Semaine {de(person.display_name)} rouverte : ses heures se corrigent de nouveau.",
         )
     else:
         messages.error(request, refusal.text)
@@ -303,7 +334,7 @@ def overtime_add(request, pk):
         person,
         action=reverse("timesheets:overtime_add", args=[person.pk]),
         back_url=reverse("timesheets:person", args=[person.pk]),
-        title=f"Heures supplémentaires de {person.display_name}",
+        title=f"Heures supplémentaires {de(person.display_name)}",
         done=lambda monday: _week_url("timesheets:person", monday, person.pk),
     )
 

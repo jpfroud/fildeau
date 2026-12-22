@@ -10,6 +10,9 @@ notifier (``late``) choisit ses étapes en SQL ; un test de parité la compare �
 from dataclasses import dataclass
 from datetime import date
 
+from django.utils.text import capfirst
+
+from apps.core.templatetags.texts import period_text
 from apps.interventions.sites import CURRENT, DONE, LATE, TODO
 
 # État d'un chantier (FR-004, D-224).
@@ -75,21 +78,16 @@ def progress(steps_done: int, steps_total: int) -> int:
 
 
 def dates_text(first_day: date | None, last_day: date | None) -> str:
-    """« 14.12.2026 – 22.01.2027 » ; sans étape : « Dates à fixer » (FR-003)."""
+    """« Du 14.12.2026 au 22.01.2027 », « Le 14.12.2026 » (D-393) ; sans étape : « Dates à
+    fixer » (FR-003)."""
     if first_day is None or last_day is None:
         return NO_DATES
-    if first_day == last_day:
-        return f"{first_day:%d.%m.%Y}"
-    return f"{first_day:%d.%m.%Y} – {last_day:%d.%m.%Y}"
+    return capfirst(period_text(first_day, last_day))
 
 
 def step_dates(start_date: date, end_date: date) -> str:
-    """« 14.12 – 18.12.2026 » pour une étape ; un seul jour : « 14.12.2026 »."""
-    if start_date == end_date:
-        return f"{start_date:%d.%m.%Y}"
-    if start_date.year == end_date.year:
-        return f"{start_date:%d.%m} – {end_date:%d.%m.%Y}"
-    return f"{start_date:%d.%m.%Y} – {end_date:%d.%m.%Y}"
+    """« Du 14.12.2026 au 18.12.2026 » pour une étape ; un seul jour : « Le 14.12.2026 »."""
+    return capfirst(period_text(start_date, end_date))
 
 
 @dataclass(frozen=True)

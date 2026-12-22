@@ -37,8 +37,8 @@
     {# Sous-traitant (lot F11) : seule l'équipe d'une étape lui donne un chantier (FR-013). #}
     <p>Aucun chantier pour l'instant : le bureau vous ajoutera à une étape.</p>
   {% elif is_office %}
-    <p>Aucun chantier dans ce filtre.{% if chosen == "actifs" %} Créez le premier avec « Nouveau chantier ».{% endif %}</p>
+    <p>Aucun chantier à afficher.{% if chosen == "actifs" %} Créez le premier avec « Nouveau chantier ».{% endif %}</p>
   {% else %}
-    <p>Aucun chantier pour vous dans ce filtre : le bureau vous ajoute à l'équipe d'un chantier.</p>
+    <p>Aucun chantier pour vous ici : le bureau vous ajoute à l'équipe d'un chantier.</p>
   {% endif %}
 {% endblock %}

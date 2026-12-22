@@ -57,12 +57,14 @@ class AttachForm(forms.Form):
 
     optional_fields = ("work_order_ref",)
 
-    demande = forms.CharField(max_length=20, error_messages={"required": "Choisissez la demande."})
+    demande = forms.CharField(
+        max_length=20, error_messages={"required": "Choisissez l'intervention."}
+    )
     work_order_ref = forms.CharField(
         label="Référence du bon",
         required=False,
         max_length=100,
-        help_text="Remplace la référence actuelle de la demande si vous en saisissez une.",
+        help_text="Remplace la référence actuelle de l'intervention si vous en saisissez une.",
     )
 
 

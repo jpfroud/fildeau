@@ -7,6 +7,7 @@ from datetime import time, timedelta
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
 from apps.core.models import WorkingDay
 from apps.interventions.absences import add_absence
@@ -68,6 +69,34 @@ def test_the_direction_validates_one_person_or_everyone(
     assert "La semaine de Tom Terrain est déjà validée." in page
     assert WeekValidation.objects.filter(monday=WEEK, reopened_at__isnull=True).count() == 2
     assert "Valider la semaine pour tous" not in _page(client.get(WEEK_URL))
+
+
+def test_everyone_is_validated_only_after_a_confirmation(
+    clock, login_client, bureau, direction, worker, worker_b
+):
+    """« Valider la semaine pour tous » vient après la liste et ouvre une page de confirmation
+    qui nomme les personnes à 0 h et celles qui attendent une correction (D-377) ; rien n'est
+    validé avant l'envoi de cette page."""
+    entered(worker_b, WEEK + timedelta(days=7))  # pas encore entrée : 0 h cette semaine
+    corrections.create(worker, day=WEEK + timedelta(days=1), message="Oubli du mardi")
+    client = login_client(direction)
+    page = _page(client.get(WEEK_URL))
+    link = f'href="{ALL_URL}?semaine=2026-12-21"'
+    assert page.index('<ul class="ts-people">') < page.index(link)
+    assert f'action="{ALL_URL}"' not in page
+    confirm = _page(client.get(f"{ALL_URL}?semaine=2026-12-21"))
+    assert "Valider la semaine pour tous ?" in confirm
+    assert "La semaine sera validée pour 2 personnes." in confirm
+    assert "Sans aucune heure notée : Lou Lavabo." in confirm
+    assert "Demande de correction en attente : Tom Terrain." in confirm
+    assert f'action="{ALL_URL}"' in confirm and 'value="2026-12-21"' in confirm
+    assert not WeekValidation.objects.exists()
+    response = client.get(f"{ALL_URL}?semaine=pas-une-date", follow=True)
+    assert "Semaine introuvable : rien n'est validé." in _page(response)
+    assert login_client(bureau).get(f"{ALL_URL}?semaine=2026-12-21").status_code == 403
+    assert not WeekValidation.objects.exists()
+    _post(client, ALL_URL)
+    assert WeekValidation.objects.filter(monday=WEEK, reopened_at__isnull=True).count() == 2
 
 
 def test_a_validated_week_is_reopened_with_its_history(clock, login_client, direction, worker):
@@ -266,11 +295,11 @@ def test_a_wrong_posted_week_validates_nothing(clock, login_client, direction, w
 def test_the_month_card_moves_by_month(clock, login_client, bureau, worker):
     client = login_client(bureau)
     page = _page(client.get(_person_url(worker), {"semaine": "2026-12-21", "mois": "2026-11"}))
-    assert "Heures – Novembre 2026" in page
+    assert "Heures – novembre 2026" in page
     assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-10"' in page
     assert f'href="/heures/{worker.pk}/?semaine=2026-12-21&mois=2026-12"' in page
     page = _page(client.get(_person_url(worker), {"mois": "abc"}))
-    assert "Heures – Décembre 2026" in page
+    assert "Heures – décembre 2026" in page
 
 
 def test_roles_and_anonymous(clock, client, login_client, bureau, technicien, worker):
@@ -307,3 +336,18 @@ def test_the_week_reads_a_fixed_number_of_queries(
     fictitious_week(worker, direction)
     assert count() == few
     assert weeks.tracked_people()
+
+
+def test_a_missing_entry_date_is_said_on_the_person_page(
+    clock, login_client, direction, bureau, technicien, company_hours, canton
+):
+    """B-G10 (D-394) : sans date d'entrée, « Avant l'entrée » se lit avec un avis qui dit d'où
+    partent les heures et qui mène la Direction à la fiche."""
+    page = _page(login_client(direction).get(_person_url(technicien)))
+    assert "Date d'entrée à compléter" in page
+    assert reverse("staff:edit", args=[technicien.pk]) in page
+    page = _page(login_client(bureau).get(_person_url(technicien)))
+    assert "La Direction la complète sur la fiche." in page
+    entered(technicien)
+    page = _page(login_client(direction).get(_person_url(technicien)))
+    assert "Date d'entrée à compléter" not in page

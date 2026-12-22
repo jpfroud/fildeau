@@ -322,10 +322,22 @@ def document_edit(request, number, document_id):
 
 
 @office
-@require_POST
+@require_http_methods(["GET", "POST"])
 def document_remove(request, number, document_id):
+    """Retirer un plan ou un document : une page demande d'abord confirmation, car le fichier
+    est effacé (D-376), comme pour les autres documents de l'application."""
     worksite = visible_worksite(request, number)
+    if _cancelled(request, worksite):
+        return to_detail(worksite)
     document = _document(worksite, document_id, request.user)
+    if request.method != "POST":
+        context = {
+            "number": worksite.number,
+            "name": worksite.name,
+            "document": document,
+            "tab": _tab_of(document.kind),
+        }
+        return render(request, "worksites/document_remove.html", context)
     try:
         if files.remove_document(document, actor=request.user):
             messages.success(request, f"« {document.title} » retiré.")

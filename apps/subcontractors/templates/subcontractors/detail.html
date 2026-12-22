@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ person.display_name }}{% endblock %}
 {% block content %}
   {# Fiche d'un sous-traitant au bureau (FR-008), en cartes comme les fiches C2 (s1-08) : nom et fin d'accès en tête, entreprise, coordonnées, accès, puis ses étapes ; une étape qui finit après la fin d'accès est signalée en mots. #}
@@ -25,7 +26,7 @@
   <section class="info-card i-phone" aria-labelledby="sub-contact">
     <div class="info-body">
       <h2 id="sub-contact" class="info-label">Coordonnées</h2>
-      <p>Téléphone : {{ person.phone|default:"—" }}</p>
+      <p>Téléphone : {{ person.phone|phone_link|default:"—" }}</p>
       <p>E-mail : {{ person.email|default:"—" }}</p>
     </div>
   </section>

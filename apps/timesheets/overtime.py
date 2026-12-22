@@ -13,6 +13,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.templatetags.texts import de
 from apps.interventions.counted import parse_minutes
 from apps.interventions.models import duration_label
 from apps.interventions.planning import open_days
@@ -25,10 +26,10 @@ from .models import MAX_NOTE, OVERTIME_MAX, OVERTIME_STEP, Overtime
 SITE_WINDOW = 31
 DURATION_INVALID = "Durée : de 5 min à 12 h, par 5 minutes, par exemple 1 h 30, 1:30 ou 1,5."
 FUTURE_DAY = "Les heures supplémentaires se notent pour aujourd'hui ou un jour passé."
-BEFORE_START = "Ce jour est avant l'entrée en fonction de {name} : rien n'est enregistré."
+BEFORE_START = "Ce jour est avant l'entrée en fonction {of_name} : rien n'est enregistré."
 NOT_TRACKED = "{name} n'intervient pas sur le terrain : ses heures ne sont pas suivies."
 SITE_NOT_THAT_DAY = (
-    "Ce chantier n'a pas d'étape de {name} ce jour-là : choisissez-en un autre, ou aucun."
+    "Ce chantier n'a pas d'étape {of_name} ce jour-là : choisissez-en un autre, ou aucun."
 )
 NOTE_TOO_LONG = f"La remarque fait {MAX_NOTE} caractères au plus."
 GONE = "Ces heures supplémentaires sont déjà retirées : rien n'a changé."
@@ -93,14 +94,14 @@ def _check_values(person, day: date, minutes: int, worksite, note: str) -> str:
     if day > timezone.localdate():
         raise ValidationError(FUTURE_DAY)
     if day < days.first_day(person):
-        raise ValidationError(BEFORE_START.format(name=name))
+        raise ValidationError(BEFORE_START.format(of_name=de(name)))
     if not OVERTIME_STEP <= minutes <= OVERTIME_MAX or minutes % OVERTIME_STEP:
         raise ValidationError(DURATION_INVALID)
     note = (note or "").strip()
     if len(note) > MAX_NOTE:
         raise ValidationError(NOTE_TOO_LONG)
     if worksite is not None and not allowed_site(person, worksite, day):
-        raise ValidationError(SITE_NOT_THAT_DAY.format(name=name))
+        raise ValidationError(SITE_NOT_THAT_DAY.format(of_name=de(name)))
     return note
 
 

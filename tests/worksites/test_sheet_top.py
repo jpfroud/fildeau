@@ -131,8 +131,8 @@ def test_the_office_reads_three_facts_at_the_top(office, bureau):
     with site_hours.use(FixedHours(96 * 60 + 30)):
         page = office.get(_detail(site)).content.decode()
         facts = _facts(office, site)
-    assert "<dt>Devis</dt><dd>CHF 12\xa0000,00</dd>" in facts
-    assert "<dt>Reste à facturer</dt><dd>CHF 9\xa0500,00</dd>" in facts
+    assert "<dt>Devis</dt><dd>CHF 12&#x27;000.00</dd>" in facts
+    assert "<dt>Reste à facturer</dt><dd>CHF 9&#x27;500.00</dd>" in facts
     assert "<dt>Heures</dt><dd>96 h 30 sur 80 h" in facts
     assert "Dépassé de 16 h 30" in facts  # le dépassement en mots, pas la couleur seule
     # Au premier écran : dans la carte du chantier, avant les onglets et les étapes.

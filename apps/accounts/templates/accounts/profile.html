@@ -26,7 +26,7 @@
       <li><a class="row-link i-bell" href="{% url 'notifications:devices' %}">Notifications sur mes appareils</a></li>
       <li><a class="row-link i-lock" href="{% url 'accounts:password_change' %}">Changer mon mot de passe</a></li>
       {# L'état passe sous le libellé quand la ligne est trop étroite (320 px, D-206) : la ligne reste dans la carte. #}
-      <li><a class="row-link row-link--state i-shield" href="{% url 'accounts:two_factor' %}"><span class="row-label">Double authentification</span><span class="hint">{{ two_factor_state.label|capfirst }}</span></a></li>
+      <li><a class="row-link row-link--state i-shield" href="{% url 'accounts:two_factor' %}"><span class="row-label">Double authentification<span class="row-state"><span class="status {{ two_factor_state.css }}">{{ two_factor_state.label|capfirst }}</span></span></span></a></li>
     </ul>
     <form method="post" action="{% url 'accounts:logout' %}" class="profile-logout">
       {% csrf_token %}

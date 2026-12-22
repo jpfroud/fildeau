@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
+from apps.core.templatetags.texts import de
 from apps.interventions.planning import monday_of
 
 from .models import WeekValidation
@@ -42,7 +43,7 @@ def locked_message(worker, monday: date, *, actor=None) -> str:
     """Message du refus ; pour soi, il dit comment demander une correction."""
     own = actor is not None and actor.pk == worker.pk
     return (
-        f"La semaine {week_span(monday)} de {worker.display_name} est validée : rien n'est "
+        f"La semaine {week_span(monday)} {de(worker.display_name)} est validée : rien n'est "
         f"enregistré. {ASK_A_CORRECTION if own else ASK_THE_DIRECTION}"
     )
 

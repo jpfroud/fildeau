@@ -144,7 +144,7 @@ def test_the_chart_carries_the_reserve_and_writes_a_loss_in_words(boss, bureau, 
     make.hourly_rate(bureau)
     page = boss.get("/tableaux/statistiques/").content.decode()
     assert f'<p class="hint tbl-note">{escape(finance.PROFIT_RESERVE)}</p>' in page
-    assert ">Perte de CHF 2\xa0496,00<" in page
+    assert ">Perte de CHF 2&#x27;496.00<" in page
     assert "CHF -2" not in page
 
 

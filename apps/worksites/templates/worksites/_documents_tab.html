@@ -13,10 +13,11 @@
               {% if item.has_prices %}<span class="doc-price-mark"><span class="visually-hidden">Contient des </span>prix</span>{% endif %}
             </p>
             {% if not sheet.closed %}
-              <p class="ws-doc-actions">
+              {# Un <div> : un formulaire dans un <p> en sortait, et les boutons passaient l'un sous l'autre. Le retrait passe par une page de confirmation (D-376). #}
+              <div class="ws-doc-actions">
                 <a class="button secondary i-edit" href="{% url 'worksites:document_edit' number item.pk %}">Modifier<span class="visually-hidden"> {{ item.title }}</span></a>
-                <form method="post" action="{% url 'worksites:document_remove' number item.pk %}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="secondary i-trash">Retirer<span class="visually-hidden"> {{ item.title }}</span></button></form>
-              </p>
+                <a class="button secondary i-trash" href="{% url 'worksites:document_remove' number item.pk %}">Retirer<span class="visually-hidden"> {{ item.title }}</span></a>
+              </div>
             {% endif %}
           {% endif %}
         </li>

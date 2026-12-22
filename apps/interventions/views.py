@@ -81,10 +81,10 @@ def create(request):
             added = attachments.add_all(
                 intervention, files.cleaned_data["files"], actor=request.user
             )
-            message = f"Demande {intervention.number} enregistrée"
+            message = f"Intervention {intervention.number} enregistrée"
             messages.success(request, f"{message}{with_attachments(len(added))}.")
             return redirect("interventions:detail", number=intervention.number)
-    return request_form_page(request, form, attachment_form=files, title="Nouvelle demande")
+    return request_form_page(request, form, attachment_form=files, title="Nouvelle intervention")
 
 
 def _filed(request, intervention) -> dict:
@@ -222,13 +222,13 @@ def update(request, number):
             form.add_error(None, error)
         else:
             if changed:
-                messages.success(request, f"Demande {intervention.number} enregistrée.")
+                messages.success(request, f"Intervention {intervention.number} enregistrée.")
             else:
                 messages.info(request, "Aucune modification.")
             return redirect("interventions:detail", number=intervention.number)
     return request_form_page(
         request,
         form,
-        title=f"Modifier la demande {intervention.number}",
+        title=f"Modifier l'intervention {intervention.number}",
         intervention=intervention,
     )

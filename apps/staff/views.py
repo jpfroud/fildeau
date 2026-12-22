@@ -530,18 +530,30 @@ def my_leave(request):
 @connected
 @require_http_methods(["GET", "POST"])
 def my_leave_new(request):
-    """Nouvelle demande pour soi (FR-007) : en attente de la Direction."""
+    """Nouvelle demande pour soi (FR-007) : en attente de la Direction. La Direction saisit son
+    propre congé, accepté tout de suite comme sur la fiche d'un employé (FR-009, E-F9, D-394)."""
+    direct = request.user.allows("direction")
     form = LeaveForm(request.POST or None, own=True)
     if request.method == "POST" and form.is_valid():
         try:
-            leave.request_leave(form.cleaned_data, actor=request.user)
+            if direct:
+                outcome = leave.add_leave(request.user, form.cleaned_data, actor=request.user)
+            else:
+                leave.request_leave(form.cleaned_data, actor=request.user)
         except ValidationError as error:
             for message in error.messages:
                 form.add_error(None, message)
         else:
-            messages.success(request, "Demande envoyée : elle attend la décision de la Direction.")
+            if direct:
+                messages.success(request, "Congé enregistré et accepté.")
+                for alert in outcome.alerts:
+                    messages.warning(request, alert)
+            else:
+                messages.success(
+                    request, "Demande envoyée : elle attend la décision de la Direction."
+                )
             return redirect("staff:my_leave")
-    return render(request, "staff/my_leave_new.html", {"form": form})
+    return render(request, "staff/my_leave_new.html", {"form": form, "direct": direct})
 
 
 @connected

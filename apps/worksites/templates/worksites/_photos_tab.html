@@ -8,7 +8,14 @@
           <a class="ws-thumb ws-thumb--large" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async"></a>
           <p class="hint">{% if photo.step_label %}{{ photo.step_label }} · {% endif %}{{ photo.author }}, {{ photo.at|date:"d.m.Y" }}</p>
           {% if photo.can_remove and not sheet.closed %}
-            <form method="post" action="{{ photo.remove_url }}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="link-button">Retirer<span class="visually-hidden"> la photo {{ photo.name }}</span></button></form>
+            <details class="remove">
+              <summary class="link-button">Retirer<span class="visually-hidden"> la photo {{ photo.name }}</span></summary>
+              <form method="post" action="{{ photo.remove_url }}">
+                {% csrf_token %}
+                <p>Retirer cette photo ? Son fichier sera effacé pour de bon.</p>
+                <div class="actions"><button type="submit" class="danger">Retirer la photo<span class="visually-hidden"> {{ photo.name }}</span></button>{% include "core/_cancel.html" %}</div>
+              </form>
+            </details>
           {% endif %}
         </li>
       {% endfor %}

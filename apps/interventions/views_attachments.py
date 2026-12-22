@@ -45,7 +45,7 @@ def add(request, number):
     )
     added = attachments.add_all(intervention, form.cleaned_data["files"], actor=request.user)
     messages.success(
-        request, f"Demande {intervention.number} complétée{with_attachments(len(added))}."
+        request, f"Intervention {intervention.number} complétée{with_attachments(len(added))}."
     )
     return redirect("interventions:detail", number=intervention.number)
 

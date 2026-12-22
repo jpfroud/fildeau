@@ -99,7 +99,7 @@ def test_the_month_card_of_an_employee(clock, worker, bureau):
     """Même calcul que « Mes heures » : décembre 2026 jusqu'au mardi 29 à 08:00."""
     fictitious_week(worker, bureau)
     assert home.month_card(worker, AFTER_WEEK) == MonthHours(
-        title="Heures – Décembre 2026",
+        title="Heures – décembre 2026",
         worked="147 h 30",
         extra="+ 3 h",
         url=f"/heures/{worker.pk}/",
@@ -119,7 +119,7 @@ def test_no_card_for_a_person_without_hours(clock, bureau, technicien):
 
 def test_the_employee_page_shows_the_card_and_its_tile(clock, worker, direction, login_client):
     page = login_client(direction).get(f"/employes/{worker.pk}/").content.decode()
-    assert "Heures – Décembre 2026" in page
+    assert "Heures – décembre 2026" in page
     assert '<dd class="ts-plus">0 h</dd>' in page
     assert f'<a class="staff-tile i-clock" href="/heures/{worker.pk}/">Heures</a>' in page
     assert f'<a class="see-all" href="/heures/{worker.pk}/">Voir tout' in page

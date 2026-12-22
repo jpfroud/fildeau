@@ -9,8 +9,8 @@ haut (``ROUND_HALF_UP``) :
   part du devis au dixième (aucune pour un devis à 0) ; il manque une valeur : rien de calculé ;
 - budget consommé en pour cent entier ; dépassement en minutes.
 
-Les montants s'écrivent « CHF » suivi de ``floatformat:"2g"``, comme le devis du lot F5
-(« CHF 12 000,00 »), à l'écran comme dans le journal (revue technique, R3).
+Les montants s'écrivent « CHF 12'000.00 » (``chf``, D-391), à l'écran comme dans le journal
+(revue technique, R3).
 """
 
 from collections.abc import Iterable
@@ -22,12 +22,12 @@ from functools import cached_property
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
-from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.audit import record
 from apps.core.models import AuditEntry
+from apps.core.templatetags.texts import chf_text
 from apps.interventions.models import duration_label
 
 from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Photo, Worksite
@@ -51,8 +51,8 @@ PROFIT_RESERVE = (
 
 
 def chf(amount: Decimal) -> str:
-    """« CHF 12 000,00 » : même écriture que le devis à l'écran (``floatformat:"2g"``)."""
-    return f"CHF {floatformat(amount, '2g')}"
+    """« CHF 12'000.00 » : la même écriture partout (D-391, ``core.templatetags.texts``)."""
+    return chf_text(amount)
 
 
 def _cents(value: Decimal) -> Decimal:
@@ -189,7 +189,7 @@ class RecapWork:
 
 @dataclass(frozen=True)
 class DepositLine:
-    """Un acompte écrit comme à l'écran : « CHF 3 000,00 du 05.12.2026, réf. … »."""
+    """Un acompte écrit comme à l'écran : « CHF 3'000.00 du 05.12.2026, réf. … »."""
 
     pk: int
     amount: Decimal
@@ -213,7 +213,7 @@ DEPOSIT_GONE = "Cet acompte a déjà été retiré."
 
 
 def deposit_text(amount: Decimal, day: date, reference: str) -> str:
-    """« CHF 3 000,00 du 05.12.2026, réf. AC-1 » : au journal comme à l'écran (R3)."""
+    """« CHF 3'000.00 du 05.12.2026, réf. AC-1 » : au journal comme à l'écran (R3)."""
     text = f"{chf(amount)} du {day:%d.%m.%Y}"
     return f"{text}, réf. {reference}" if reference else text
 
@@ -247,7 +247,7 @@ def add_deposit(worksite: Worksite, *, actor, amount: Decimal, day: date, refere
 
 def deposit_context(worksite) -> str:
     """Au-dessus du montant d'un nouvel acompte (lot L5, C-G17), bureau seulement : « Devis
-    CHF 38 400,00 · déjà versé CHF 10 000,00 · reste CHF 28 400,00 ». Dépasser le devis reste
+    CHF 38'400.00 · déjà versé CHF 10'000.00 · reste CHF 28'400.00 ». Dépasser le devis reste
     permis (D-332) : l'excédent est écrit à la place du reste."""
     amounts = Deposit.objects.filter(worksite=worksite, removed_at__isnull=True).values_list(
         "amount", flat=True
@@ -479,7 +479,7 @@ RATE_JOURNAL = {"object_type": "labour_cost", "object_id": "1"}  # lu par « Co�
 
 
 def rate_text(rate: Decimal) -> str:
-    """« CHF 65,00 de l'heure », au journal comme à l'écran."""
+    """« CHF 65.00 de l'heure », au journal comme à l'écran."""
     return f"{chf(rate)} de l'heure"
 
 

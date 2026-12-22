@@ -351,7 +351,7 @@ def _links(page: Page, path: str, selector: str) -> list[str]:
 
 def _observe(page: Page, sheet: str, text: str) -> None:
     page.goto(f"{BASE_URL}{sheet}observations/nouvelle/")
-    page.get_by_label(_label("Observation / Remarque")).fill(text)
+    page.get_by_label(_label("Votre remarque")).fill(text)
     page.get_by_role("button", name="Enregistrer l'observation").click()
     expect(page.get_by_text("Observation enregistrée.")).to_be_visible()
 

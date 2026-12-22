@@ -91,7 +91,7 @@ def test_conflict_message_is_plain_french(bureau, technicien):
     second = factories.planned(bureau, [technicien], MONDAY, "journee")
     [conflict] = planning.find_conflicts(second)
     assert conflict.message() == (
-        f"Attention : Tom Terrain a déjà la demande {first.number} le lundi 14.12.2026 (matin)."
+        f"Attention : Tom Terrain a déjà l'intervention {first.number} le lundi 14.12.2026 (matin)."
     )
 
 

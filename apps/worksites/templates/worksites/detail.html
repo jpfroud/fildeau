@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Chantier {{ sheet.card.number }}{% endblock %}
 {% block content %}
   {# Fiche d'un chantier : plan de la maquette s1-10 dessiné comme la fiche de référence s1-08 (C2, D-229) ; même fiche au bureau et au téléphone (FR-011). Le bureau a en plus ses cartes (trois faits du haut, suivi financier, heures, client et équipe, facture, historique) : elles ne sont jamais dans le contexte d'une page du terrain (D-221). Lot L5 (C-B1, TAB-G8) : dès la tablette, deux colonnes, le chantier et ses étapes à gauche, les ajouts et les cartes du bureau à droite. #}
@@ -29,7 +30,7 @@
       {% endif %}
       <div class="ws-reach-actions">
         <a class="button secondary i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer">Itinéraire<span class="visually-hidden"> vers {{ card.place }} (ouvre le service de cartes)</span></a>
-        {% if sheet.contact_phone %}<a class="button call i-phone" href="tel:{{ sheet.contact_phone|cut:' ' }}">Appeler<span class="visually-hidden"> {{ sheet.contact_name|default:"le contact sur place" }}</span></a>{% endif %}
+        {% if sheet.contact_phone %}<a class="button call i-phone" href="{{ sheet.contact_phone|tel_href }}">Appeler<span class="visually-hidden"> {{ sheet.contact_name|default:"le contact sur place" }}</span></a>{% endif %}
       </div>
     </div>
     {% if office.facts %}

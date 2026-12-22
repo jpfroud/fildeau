@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Corriger du matériel · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Corriger du matériel · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'interventions:material' intervention.number %}"><span class="visually-hidden">Retour au matériel de la demande {{ intervention.number }}</span></a>
+    <a class="back" href="{% url 'interventions:material' intervention.number %}"><span class="visually-hidden">Retour au matériel de l'intervention {{ intervention.number }}</span></a>
     <h1 class="i-wrench">Corriger du matériel</h1>
     {% include "interventions/_head_context.html" %}
   </div>

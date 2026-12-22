@@ -2825,6 +2825,10 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-planning > :not(h2, .week-head) { grid-column: 1 / -1; align-self: start; }
   .dash-planning .week-head { justify-content: flex-end; gap: 0.4rem; }
   .dash-planning .week-head .week-nav { gap: 0.7rem; margin-left: 1.6rem; }
+  /* Quand tout ne tient pas sur une ligne, les vues et « Aujourd'hui » passent ensemble sur la
+     suivante : la marge des vues compte sa place, qu'il reprend aussitôt. */
+  .dash-planning .segmented:has(+ .today-link) { margin-right: 4.95rem; }
+  .dash-planning .segmented + .today-link { margin-left: -4.95rem; }
   /* Le planning laisse leur place aux autres blocs : sa carte remplit la hauteur de l'écran, et
      la colonne de droite (urgentes, échéances des chantiers) s'aligne sur elle. Six employés y
      tiennent en entier sur 1280 × 720, sans défilement ; avec plus de lignes, ou des rendez-vous
@@ -2837,6 +2841,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
 .dash-planning { container: dash-planning / inline-size; }
 @container dash-planning (max-width: 45rem) {
   .week-title-lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dash-planning .week-head .week-nav { gap: 0.5rem; margin-left: 0; }
 }
 .week-head .segmented { margin-left: auto; }
 /* Au bureau, commandes de la semaine à la taille de la maquette : flèches en carrés arrondis de
@@ -5604,8 +5609,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-deadline-icon { display: inline-flex; flex: none; }
 .ws-deadline-icon::before { width: 1.45rem; height: 1.45rem; background-color: #96ff0a; }
 /* « Voir tout » des échéances : le chevron seul, 44 px de large ; 24 px de haut dans la colonne
-   de droite du tableau de bord (D-207). */
+   de droite du tableau de bord (D-207). Il n'y prend que 24 px à côté du titre : le reste de la
+   cible couvre la fin du titre, qui n'est pas un lien. */
 .ws-see-all { justify-content: flex-end; min-width: 44px; }
+.dash-side .ws-see-all { flex: none; margin-left: -1.25rem; }
+.dash-side .ws-deadlines .card-head { gap: 0.25rem; }
 .ws-deadline--late .ws-deadline-icon::before { background-color: #ff4b4b; }
 .ws-deadline-end { display: inline-flex; flex: none; align-items: center; gap: 0.35rem; margin-left: auto; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .ws-deadline-end .status { min-height: 0; padding: 0; color: var(--danger-text); font-size: 0.75rem; background: none; border: 0; box-shadow: none; }
@@ -7000,6 +7008,20 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
   .dashboard .ws-running-row .ws-percent { letter-spacing: 0; }
   .dashboard .doc-recent-title { font-size: 1rem; font-weight: 450; letter-spacing: -0.027em; line-height: 1.35; }
   .dashboard .doc-recent-when { color: #ffffff; font-size: 0.8775rem; font-weight: 400; }
+  /* De 1024 à 1160 px (iPad couché) : les titres des cartes suivent la largeur de l'écran, comme une
+     maquette réduite, et tiennent sur une ligne au lieu de se couper (« Interventions ur… »). */
+  @media (max-width: 72.49rem) {
+    .dashboard .card h2.dash-title { font-size: calc(2.2vw - 0.495rem); }
+    .dashboard .see-all { font-size: 0.8125rem; }
+    .dash-bottom .card-head { padding-left: 0; }
+  }
+  /* Au-delà de deux urgentes, le chevron « Voir tout » s'ajoute à leur titre, au-dessus de celui des
+     échéances ; sous 1264 px, le titre prend deux lignes, son nombre à côté. */
+  .dash-urgent .dash-see-all { margin-right: 0; }
+  @media (max-width: 78.99rem) {
+    .dash-urgent .card-head:has(.dash-see-all) .dash-title { line-height: 1.1; white-space: normal; }
+    .dash-urgent .card-head:has(.dash-see-all) .dash-title-words { width: min-content; }
+  }
 }
 
 /* Lot L1 (relecture de l'iPhone) : un numéro de téléphone est un vrai lien « tel: » (D-378), jamais coupé. */

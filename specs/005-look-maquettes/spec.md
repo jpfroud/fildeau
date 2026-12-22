@@ -347,6 +347,7 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Sixième ligne du planning coupée à 1280 × 720 | Corrigé (D-454) : six employés en entier ; au-delà, la carte grandit | — |
 | Traînée derrière la ligne de contexte (« Planifier ») | Corrigé (D-458) : elle part après le texte, ou s'éteint | — |
 | Barres du planning qui abrègent la rue dès 13 rem, et place comptée pour une police plus large | Corrigé (D-452) : place mesurée avec « Fildeau Sans » ; la rue entière reste jusqu'à 9,75 rem (14 rem si elle a plus de 20 caractères) | À 1024 px, un nom de rue composé reste coupé dans une barre de moins de 165 px |
+| Titres des cartes de l'accueil coupés (« Interventions ur… », « Documents r… ») de 1024 à 1152 px, la largeur d'un iPad couché | Corrigé (D-452) : ils suivent la largeur, comme une maquette réduite ; au-delà de deux urgentes, le leur prend deux lignes sous 1264 px | — |
 | Étape de chantier en retard en rouge plein, comme une urgence (B-G2) | Corrigé (D-453) : barre verte bordée de rouge, triangle d'alerte | Aucune maquette ne montre un chantier en retard au planning |
 | Titre « Employés » plus grand sur s1-16 (32 px contre 28 px) | Gardé | Une seule taille pour toutes les pages ; s1-13 prime (D-136) |
 | Menu plus gros que sur s1-16, qui poussait la traînée hors d'un écran de 576 px de haut (essai de bout en bout) | Corrigé (D-452) : 17 px sur un écran de 704 px de haut au plus, « Groupes de discussion » sur une ligne | — |

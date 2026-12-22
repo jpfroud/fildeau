@@ -140,6 +140,27 @@ BAR_SIZES = """(labels) => {
     }),
   };
 }"""
+# Plus de deux urgentes, un nombre de deux chiffres : le titre le plus long, avec son chevron.
+MANY_URGENT = """() => {
+  const head = document.querySelector('.dash-urgent .card-head');
+  if (!head.querySelector('.dash-see-all'))
+    head.insertAdjacentHTML('beforeend', '<a class="see-all dash-see-all" href="/"></a>');
+  const count = head.querySelector('h2').lastChild;
+  count.data = count.data.replace(/[0-9]+/, '12');
+}"""
+# Titres de cartes coupés ; écart de hauteur entre les vues du planning et « Aujourd'hui ».
+CARD_TITLES = """() => {
+  const middle = (selector) => {
+    const box = document.querySelector('.dash-planning ' + selector).getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
+  return {
+    cut: [...document.querySelectorAll('.dash-title-words')]
+      .filter((words) => words.scrollWidth > words.clientWidth + 1)
+      .map((words) => words.textContent),
+    apart: Math.abs(middle('.segmented') - middle('.today-link')),
+  };
+}"""
 # Couleurs d'une barre selon son genre : le verre (« core ») et le trait (« rim »).
 BAR_COLOURS = """() => {
   const bar = document.querySelector('td.lane .bar');
@@ -269,6 +290,23 @@ def test_the_planning_counts_the_true_width_of_a_label(page: Page, path: str, la
         assert counted >= sizes["chrome"] + width, (label, counted, sizes)
     widest = max(width / len(label) for label, width in zip(LABELS, sizes["labels"], strict=True))
     assert 1.15 * widest >= planning_module.BAR_CHAR_PX, (widest, sizes)
+
+
+@pytest.mark.browser_context_args(viewport=DESK_720)
+def test_card_titles_are_whole_on_a_landscape_tablet(page: Page):
+    """D-452 : de 1024 à 1280 px, aucun titre de carte ne finit par « … », même au-delà de deux
+    urgentes ; les vues du planning et « Aujourd'hui » passent à la ligne ensemble."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/")
+    page.evaluate("document.fonts.ready")
+    page.evaluate(REAL_LETTERS)
+    for many in (False, True):
+        if many:
+            page.evaluate(MANY_URGENT)
+        for width in (1024, 1080, 1133, 1180, 1263, 1264, 1280):
+            page.set_viewport_size({"width": width, "height": 810})
+            titles = page.evaluate(CARD_TITLES)
+            assert titles["cut"] == [] and titles["apart"] <= 1, (width, many, titles)
 
 
 @pytest.mark.browser_context_args(viewport=DESK_720)

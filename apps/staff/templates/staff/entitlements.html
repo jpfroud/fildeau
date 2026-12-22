@@ -12,7 +12,7 @@
     <div class="week-head emp-year-head">
       {% include "staff/_year_nav.html" with title="Droits" anchor="droits" %}
     </div>
-    <p class="hint">En jours, demi-journées comprises (0,5). Le report vient de l'année précédente ; il est négatif si des jours ont été pris d'avance.</p>
+    <p class="hint">En jours, demi-journées comprises (0,5). Le report vient de l'année précédente ; il est négatif si des jours ont été pris d'avance. {{ part_time }}</p>
     <form method="post" action="{% url 'staff:entitlements' %}" class="emp-rights-form" novalidate>
       {% csrf_token %}
       <input type="hidden" name="year" value="{{ year }}">

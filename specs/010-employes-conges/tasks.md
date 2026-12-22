@@ -108,3 +108,4 @@ Les tâches ci-dessus restent ; la revue y ajoute ces exigences (origine : plan.
 
 - [x] T055 [US10] Départ : registre `apps/accounts/open_work.py`, une réponse par application (interventions, étapes, congés, heures), liste dans la confirmation, sur la page du compte désactivé et sur sa propre page ; tests écrits d'abord, dont les droits, les liens qui s'ouvrent encore et le nombre fixe de lectures (D-540, FR-040)
 - [x] T056 [US10] Téléphone perdu : registre `apps/accounts/devices.py`, un seul endroit qui ferme les sessions (`User.close_sessions`), messages avant et après, sous-traitants compris ; tests écrits d'abord avec un vrai envoi (D-541, FR-041, TM-111)
+- [x] T057 [US10] Vacances d'un temps partiel : `balance.counted_days` reçoit les demi-journées travaillées (argument obligatoire, pour qu'aucun écran ne l'oublie) ; phrase à l'écran du droit annuel ; tests écrits d'abord, dont le même nombre partout et le nombre fixe de lectures (D-542, FR-042)

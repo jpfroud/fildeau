@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 
 from apps.core.models import AuditEntry
+from apps.interventions.schedules import ALL
 from apps.staff import balance, leave
 from apps.staff.models import LeaveEntitlement, LeaveRequest
 from tests import factories
@@ -84,7 +85,7 @@ def test_a_leave_over_new_year_shows_both_years(direction, technicien):
     _right(technicien, 2027, "20", direction)
     found = balance.balances_by_year([technicien.pk], [2026, 2027])
     start, end = date(2026, 12, 28), date(2027, 1, 8)
-    lines = balance.years_after(found, technicien.pk, start, end, "journee", {})
+    lines = balance.years_after(found, technicien.pk, start, end, "journee", {}, lambda day: ALL)
     assert [(line.year, line.days, line.after) for line in lines] == [(2026, 4, 6), (2027, 6, 14)]
 
 

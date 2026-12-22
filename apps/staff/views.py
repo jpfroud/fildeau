@@ -34,6 +34,7 @@ from apps.interventions.models import Absence, AppointmentSlot, PlanningColor, W
 from . import balance, documents, holidays, hours, leave, photos, presence, purge, schedules
 from .employees import FIELDS, employee_of, save_employee
 from .forms import (
+    PART_TIME_RIGHT,
     ClosureForm,
     DocumentForm,
     EmployeeForm,
@@ -366,13 +367,14 @@ class LeaveRow:
 
 def _rows(requests) -> list[LeaveRow]:
     """Demandes et leurs jours comptés ; pour des vacances en attente, le solde avant et après
-    (D-426). Jours fermés, droits et congés lus une fois pour toute la liste."""
+    (D-426). Jours fermés, jours de travail, droits et congés lus une fois pour toute la liste."""
     requests = list(requests)
     if not requests:
         return []
-    closed = holidays.closed_days(
-        min(item.start_date for item in requests), max(item.end_date for item in requests)
-    )
+    first = min(item.start_date for item in requests)
+    last = max(item.end_date for item in requests)
+    closed = holidays.closed_days(first, last).days
+    worked = schedules.half_days({item.employee_id for item in requests}, first, last)
     waiting = {
         item.pk: item
         for item in requests
@@ -385,16 +387,24 @@ def _rows(requests) -> list[LeaveRow]:
     return [
         LeaveRow(
             item,
-            balance.counted_days(item.start_date, item.end_date, item.period, closed.days),
-            tuple(_after(found, item, closed.days)) if item.pk in waiting else (),
+            balance.counted_days(
+                item.start_date, item.end_date, item.period, closed, worked.works(item.employee_id)
+            ),
+            tuple(_after(found, item, closed, worked)) if item.pk in waiting else (),
         )
         for item in requests
     ]
 
 
-def _after(found, item, closed) -> list[balance.YearAfter]:
+def _after(found, item, closed, worked) -> list[balance.YearAfter]:
     return balance.years_after(
-        found, item.employee_id, item.start_date, item.end_date, item.period, closed
+        found,
+        item.employee_id,
+        item.start_date,
+        item.end_date,
+        item.period,
+        closed,
+        worked.works(item.employee_id),
     )
 
 
@@ -433,9 +443,11 @@ def _leave_aid(person, data) -> LeaveAid:
     row, taken = None, {}
     if chosen is not None:
         closed = holidays.closed_days(start, end).days
-        row = LeaveRow(chosen, balance.counted_days(start, end, chosen.period, closed))
+        worked = schedules.half_days([person.pk], start, end)
+        days = balance.counted_days(start, end, chosen.period, closed, worked.works(person.pk))
+        row = LeaveRow(chosen, days)
         if row.counts:
-            taken = {line.year: line for line in _after(found, chosen, closed)}
+            taken = {line.year: line for line in _after(found, chosen, closed, worked)}
     lines = [taken.get(year) or balance.YearAfter(found[person.pk, year]) for year in sorted(years)]
     return LeaveAid(person, tuple(lines), row)
 
@@ -473,6 +485,7 @@ def _employee_leave_page(request, user, year: int, *, form=None, status=200):
             "rows": _rows(requests),
             "direction": direction,
             "entitlement_form": form or (_entitlement_form(user, year) if direction else None),
+            "part_time": PART_TIME_RIGHT,
             "today": _today(),
         },
         status=status,
@@ -709,7 +722,13 @@ def entitlements(request):
         else:
             messages.info(request, "Rien n'a changé.")
         return redirect(f"{reverse('staff:leave')}?annee={year}#soldes")
-    context = {"year": year, "previous_year": year - 1, "lines": lines, "invalid": len(invalid)}
+    context = {
+        "year": year,
+        "previous_year": year - 1,
+        "lines": lines,
+        "invalid": len(invalid),
+        "part_time": PART_TIME_RIGHT,
+    }
     return render(request, "staff/entitlements.html", context)
 
 

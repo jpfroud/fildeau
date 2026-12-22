@@ -12,8 +12,9 @@ passée ne change pas une semaine validée, lue dans son relevé (D-266).
 
 from bisect import bisect_right
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date
+from functools import partial
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
@@ -52,6 +53,10 @@ class Schedules:
             return ALL
         morning, afternoon = found.half_days(day.weekday())
         return HalfDays(morning, afternoon)
+
+    def works(self, worker_id: int) -> Callable[[date], HalfDays]:
+        """Ses demi-journées, jour par jour (calcul des vacances, D-542)."""
+        return partial(self.of, worker_id)
 
 
 def half_days(worker_ids: Iterable[int], start: date, end: date) -> Schedules:

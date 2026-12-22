@@ -6,10 +6,16 @@ from decimal import Decimal
 import pytest
 from django.utils import timezone
 
+from apps.interventions.schedules import ALL
 from apps.staff import balance, holidays
 from apps.staff.models import LeaveEntitlement, LeaveRequest
 
 pytestmark = pytest.mark.django_db
+
+
+def every_half(day):
+    """Sans réglage : toutes les demi-journées."""
+    return ALL
 
 
 def _leave(employee, start, end, *, status="accepted", kind="vacances", period="journee"):
@@ -30,15 +36,20 @@ def _leave(employee, start, end, *, status="accepted", kind="vacances", period="
 def test_counted_days_skip_weekends_and_closed_days():
     closed = {date(2026, 5, 14): "Ascension"}
     # Du lundi 11 au dimanche 17 mai 2026 : cinq jours ouvrés, moins l'Ascension.
-    assert balance.counted_days(date(2026, 5, 11), date(2026, 5, 17), "journee", closed) == 4
-    assert balance.counted_days(date(2026, 5, 11), date(2026, 5, 12), "matin", {}) == 1
-    assert balance.counted_days(date(2026, 5, 16), date(2026, 5, 17), "journee", {}) == 0
+    assert (
+        balance.counted_days(date(2026, 5, 11), date(2026, 5, 17), "journee", closed, every_half)
+        == 4
+    )
+    assert balance.counted_days(date(2026, 5, 11), date(2026, 5, 12), "matin", {}, every_half) == 1
+    assert (
+        balance.counted_days(date(2026, 5, 16), date(2026, 5, 17), "journee", {}, every_half) == 0
+    )
 
 
 def test_a_leave_over_new_year_counts_in_each_year():
     start, end = date(2026, 12, 28), date(2027, 1, 8)
-    assert balance.counted_days(start, end, "journee", {}, year=2026) == 4
-    assert balance.counted_days(start, end, "journee", {}, year=2027) == 6
+    assert balance.counted_days(start, end, "journee", {}, every_half, year=2026) == 4
+    assert balance.counted_days(start, end, "journee", {}, every_half, year=2027) == 6
 
 
 def test_days_label():
@@ -65,7 +76,7 @@ def test_balance_counts_accepted_holidays_and_shows_pending_apart(
     _leave(technicien, date(2026, 8, 10), date(2026, 8, 14), kind="conge")  # hors solde
     _leave(technicien, date(2026, 9, 1), date(2026, 9, 2), status="refused")
     _leave(technicien, date(2026, 9, 7), date(2026, 9, 8), status="withdrawn")
-    with django_assert_num_queries(4):
+    with django_assert_num_queries(5):
         found = balance.balance(technicien.pk, 2026)
     assert found.entitlement == Decimal("25")
     assert found.available == Decimal("27.5")
@@ -88,6 +99,6 @@ def test_balances_of_many_employees_take_fixed_reads(make_user, django_assert_nu
     for person in people:
         _leave(person, date(2026, 3, 2), date(2026, 3, 3))
     closed = holidays.closed_days(date(2026, 1, 1), date(2026, 12, 31))
-    with django_assert_num_queries(2):
+    with django_assert_num_queries(3):
         found = balance.balances([person.pk for person in people], 2026, closed=closed)
     assert {value.taken for value in found.values()} == {Decimal("2")}

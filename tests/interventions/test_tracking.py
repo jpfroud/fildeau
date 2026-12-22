@@ -261,11 +261,15 @@ def test_columns(office, world):
 
 def test_the_page_reads_like_the_plan(office, world):
     """Liste t1 n° 5 et 10 (N-G11) : « Nouvelle intervention » en tête, une seule recherche
-    (celle des filtres), « En cours et à venir » par défaut, la date dit rendez-vous ou
-    réception, l'intervenant à la place de la référence de facture."""
+    (le champ des filtres, dans la barre de la liste et hors de « Filtrer », V8), « En cours et à
+    venir » par défaut, la date dit rendez-vous ou réception, l'intervenant à la place de la
+    référence de facture."""
     page = office.get(URL, {"etat": "toutes"}).content.decode()
     assert f'<a class="button i-plus" href="{reverse("interventions:create")}">' in page
     assert page.count('name="q"') == 1 and 'id="recherche-globale"' not in page
+    # Visible sans rien ouvrir : dans la barre de la liste, avant le pli « Filtrer » (V8).
+    bar = page.index('<div class="list-bar">')
+    assert bar < page.index('name="q"') < page.index('<details class="filters-fold"')
     assert '<option value="a_traiter">En cours et à venir</option>' in page
     assert page.count('<span class="hint">Rendez-vous</span></td>') == 4
     assert '<td class="row-when">21.11.2026<span class="hint">Réception</span></td>' in page
@@ -377,6 +381,16 @@ def test_active_filters_count_what_was_chosen():
     assert tracking.active_filters({"etat": "toutes", "adresse": " Rue "}) == 2
     assert tracking.active_filters({"priorite": "inconnue"}) == 1  # invalide, mais choisi
     assert tracking.active_filters({"page": "2", "autre": "x"}) == 0  # hors des filtres
+
+
+def test_search_is_written_in_the_bar_not_under_filtrer(office, world):
+    """Liste t1, V8 : « Filtrer (n) » ne compte pas la recherche, écrite dans la barre et non en
+    pastille ; son « Effacer » garde les autres filtres, « Effacer les filtres » vide tout."""
+    page = office.get(URL, {"q": "Rue", "etat": "toutes"}).content.decode()
+    assert '<span aria-hidden="true"> (1)</span>' in page
+    assert 'value="Rue" maxlength="100"' in page and "Rechercher : <strong>" not in page
+    assert 'href="?etat=toutes">Effacer<span class="visually-hidden"> la recherche</span>' in page
+    assert f'<a class="button secondary" href="{URL}">Effacer les filtres</a>' in page
 
 
 def test_filter_button_tells_how_many_filters_are_chosen(office, world):

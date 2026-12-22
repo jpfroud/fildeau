@@ -261,6 +261,10 @@ class Tracking:
     interventions: object = None
     hides_closed: bool = False
     active: int = 0
+    # « Filtrer (n) » du téléphone : les filtres sous le pli, sans la recherche, qui est dans la
+    # barre de la liste (liste t1, V8) ; et l'adresse sans la recherche, pour son « Effacer ».
+    folded: int = 0
+    search_clear: str | None = None
     # Chaque filtre choisi, sur sa ligne (R-20) ; l'immeuble ou le lieu de « Voir toutes » d'une
     # fiche (I-4) en est un.
     shown: tuple = ()
@@ -284,11 +288,12 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
     """Chaque filtre choisi d'un formulaire valide, dans son ordre, avec sa valeur en clair
     (relecture du Safari d'iPhone, R-20) : « Filtrer (2) » ne disait pas lesquels, et le nom
     d'une régie venue par « Voir toutes » n'était écrit nulle part. L'état par défaut
-    (« En cours et à venir ») n'en est pas un, comme pour ``active_filters``."""
+    (« En cours et à venir ») n'en est pas un, comme pour ``active_filters`` ; la recherche non
+    plus : elle reste écrite dans la barre de la liste (liste t1, V8)."""
     shown = []
     for name, field in form.fields.items():
         raw = (params.get(name) or "").strip()
-        if not raw or (name == "etat" and raw == TO_PROCESS):
+        if not raw or name == "q" or (name == "etat" and raw == TO_PROCESS):
             continue
         value = form.cleaned_data.get(name)
         if isinstance(field, forms.ModelChoiceField):
@@ -309,10 +314,17 @@ def shown_filters(form: TrackingForm, params) -> list[Shown]:
 def tracked(params, *, queryset) -> Tracking:
     form = TrackingForm(params)
     active = active_filters(params)
+    search_clear = None
+    if searching := bool((params.get("q") or "").strip()):
+        rest = params.copy()
+        for gone in ("q", "page"):
+            rest.pop(gone, None)
+        search_clear = rest.urlencode()
+    kept = {"folded": active - searching, "search_clear": search_clear}
     more = sum(1 for name in MORE_FIELDS if (params.get(name) or "").strip())
     if not form.is_valid():
         more_open = bool(more) or any(name in form.errors for name in MORE_FIELDS)
-        return Tracking(form, active=active, more=more, more_open=more_open)
+        return Tracking(form, active=active, more=more, more_open=more_open, **kept)
     state = form.cleaned_data.get("etat") or TO_PROCESS
     return Tracking(
         form,
@@ -322,4 +334,5 @@ def tracked(params, *, queryset) -> Tracking:
         shown=tuple(shown_filters(form, params)),
         more=more,
         more_open=bool(more),
+        **kept,
     )

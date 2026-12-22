@@ -21,6 +21,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.middleware import content_security_policy
 from apps.core.policies import access_policy, public_view, reads_anonymous_body
+from apps.core.seen import locked
 from apps.interventions.appointments import long_date
 
 from . import deadlines, geocoding, places, services, tracking
@@ -310,11 +311,14 @@ def deadline_done(request, pk, field):
 @access_policy("office")
 @require_http_methods(["GET", "POST"])
 def vehicle_edit(request, pk):
-    """Modification ; le formulaire du Bureau n'a pas l'identifiant du traceur (FR-013)."""
-    found = get_object_or_404(Vehicle.objects.select_related("driver"), pk=pk)
+    """Modification ; le formulaire du Bureau n'a pas l'identifiant du traceur (FR-013). Une
+    correction n'efface plus celle qu'une autre personne vient d'enregistrer (D-661)."""
+    found = locked(request, Vehicle.objects.select_related("driver"), pk=pk)
     direction = _direction(request)
     if request.method == "POST":
-        form = VehicleForm(request.POST, vehicle=found, direction=direction)
+        form = VehicleForm(
+            request.POST, initial=VehicleForm.initial_for(found), vehicle=found, direction=direction
+        )
         if form.is_valid():
             data = {field: form.cleaned_data[field] for field in FIELDS if field in form.fields}
             saved = _saved(

@@ -97,6 +97,36 @@ def test_a_cancelled_site_counts_until_its_cancellation(clock, site, bureau, wor
     assert _hours(site).total == "20 h"  # 4 h + 8 h + 8 h
 
 
+def test_a_step_finished_early_counts_no_day_after(clock, site, bureau, worker):
+    """Recette du 22.12.2026 (R37-2, D-672) : terminée le lundi au lieu du mercredi, l'étape
+    comptait encore le mardi et le mercredi ; budget et rentabilité étaient faux. L'autre chantier
+    reçoit alors toute la journée de Tom."""
+    other = make.worksite(bureau, name="Atelier Suivant")
+    make.step(other, bureau, start=MONDAY, end=WEDNESDAY, team=[worker])
+    assert (_hours(site).total, _hours(other).total) == ("12 h", "12 h")
+    clock(at(MONDAY, 7, 37))
+    step = site.steps.get()
+    make.finish(step, bureau)
+    clock(AFTER_WEEK)
+    assert _hours(site) == registry.WorksiteHours("4 h", (("Tom Terrain", "4 h"),), minutes=4 * 60)
+    assert _hours(other).total == "20 h"  # 4 h + 8 h + 8 h
+    worksites.reopen_step(step, actor=bureau)  # rouverte, elle reprend ses dates
+    assert (_hours(site).total, _hours(other).total) == ("12 h", "12 h")
+
+
+def test_a_step_finished_late_or_before_its_start(clock, site, bureau, worker):
+    """Finie après sa date : ses jours prévus, sans un de plus. Finie avant de commencer : son
+    premier jour, jamais un jour d'avant."""
+    clock(AFTER_WEEK)
+    make.finish(site.steps.get(), bureau)
+    assert _hours(site).total == "24 h"
+    early = make.worksite(bureau, name="Atelier Avancé")
+    clock(at(MONDAY, 9))
+    make.finish(make.step(early, bureau, start=TUESDAY, end=WEDNESDAY, team=[worker]), bureau)
+    clock(AFTER_WEEK)
+    assert _hours(early).total == "4 h"  # mardi seulement, partagé avec la villa
+
+
 def test_today_counts_the_elapsed_base_only(clock, site, worker):
     assert _hours(site, at(MONDAY, 10)).total == "2 h 30"
     assert _hours(site, at(MONDAY, 7)).total == "0 h"

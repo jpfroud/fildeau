@@ -9,8 +9,10 @@
     <h1 class="i-wrench sheet-title"><span class="title-line"><span>{{ intervention.title|whole_numbers }}</span>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</span><span class="visually-hidden">, intervention {{ intervention.number }}</span></h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
-  <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.invoice_ref %}{% dot %}facture {{ intervention.invoice_ref }}{% endif %}{% dot %}reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
-  {# Deux colonnes dès 1280 px (décision 29, G7) : à gauche les faits et l'urgence, à droite le travail fait et les pièces jointes ; les boutons au-dessus. Au téléphone et à la tablette, l'une sous l'autre : les faits d'abord (R-133). #}
+  <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.invoice_ref %}{% dot %}facture {{ intervention.invoice_ref }}{% endif %}</p>
+  {# Sur sa ligne, sous les pastilles, en gris (liste t1, V5). #}
+  <p class="detail-received">Reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
+  {# Deux colonnes dès 1280 px (décision 29, G7) : à gauche les faits et l'urgence, à droite le travail fait ; les passages à gauche sous l'urgence et les pièces jointes sur toute la largeur, dessous (liste t1, V3) ; les boutons au-dessus. Au téléphone et à la tablette, l'une sous l'autre : les faits d'abord (R-133). #}
   <div class="sheet-grid">
     <div class="sheet-facts">
     <dl class="details">
@@ -23,6 +25,11 @@
         <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
       <dt>Contact sur place</dt>
       <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
+      {# Concierge de l'immeuble (spéc. 023, FR-026) : jamais deux fois la même personne. #}
+      {% with concierge=intervention.location.building.concierge %}{% if concierge and concierge.pk != intervention.onsite_contact_id %}
+        <dt>Concierge</dt>
+        <dd><a href="{% url 'directory:person' concierge.pk %}">{{ concierge.name }}</a>{% if concierge.phone %}<span class="hint">{% dot %}{{ concierge.phone|phone_link }}</span>{% endif %}</dd>
+      {% endif %}{% endwith %}
       {% if intervention.continue_reason_kind %}
         <dt>{% if intervention.status == "a_poursuivre" %}Motif de « À poursuivre »{% else %}Dernier motif de « À poursuivre »{% endif %}</dt>
         <dd>{{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</dd>
@@ -65,7 +72,7 @@
     <div class="sheet-buttons">
     <div class="actions sheet-actions">
       {% if intervention.status == "a_poursuivre" %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">Reprogrammer</a>{% elif plannable %}<a class="button sheet-plan" href="{% url 'interventions:plan' intervention.number %}">{% if intervention.appointment %}Changer le rendez-vous{% else %}Planifier{% endif %}</a>{% endif %}
-      {% if intervention.status == "terminee" %}<a class="button" href="{% url 'interventions:status' intervention.number %}#action-invoice">Facturer</a>{% elif intervention.status == "planifiee" or intervention.status == "en_cours" or intervention.status == "a_poursuivre" %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}#action-complete">Marquer « Terminée »</a>{% elif not plannable %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>{% endif %}
+      {% if intervention.status == "terminee" %}<a class="button" href="{% url 'interventions:status' intervention.number %}#action-invoice">Facturer</a>{% elif intervention.status == "planifiee" or intervention.status == "en_cours" or intervention.status == "a_poursuivre" %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}#action-complete">Marquer «&nbsp;Terminée&nbsp;»</a>{% elif not plannable %}<a class="button secondary" href="{% url 'interventions:status' intervention.number %}">État et facturation</a>{% endif %}
       <a class="button secondary" href="{% url 'interventions:update' intervention.number %}">Modifier</a>
       <span class="sheet-tools desk-report">
         <a class="button secondary" href="{% url 'exports:report_pdf' intervention.number %}">Rapport PDF</a>
@@ -83,6 +90,7 @@
       {# Encadrés inscrits par les apps du dessus (spec 004 : urgence), sans nommer leurs routes ici ; après les faits et les boutons (R-133). #}
       {% for box in detail_boxes %}{% include box.template with box=box %}{% endfor %}
     </div>{% endif %}
+    <div class="sheet-flow">
     <div class="sheet-work">
     {# Saisies du terrain (US4-10), corrigées par le bureau sur leurs pages (L4, D-047). Dès 768 px, côte à côte (R-115, site.css). #}
     <div class="sheet-trio">
@@ -113,12 +121,12 @@
       {% if hours %}
         {# Au téléphone, le tableau défile : la zone se prend au clavier, comme celle du journal (SC-006 du lot F6). #}
         <div class="table-wrap" tabindex="0" role="region" aria-label="Heures saisies, défilement horizontal">
-          <table>
+          <table class="hours-cards">
             <caption class="visually-hidden">Heures saisies sur le terrain</caption>
             <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th></tr></thead>
             <tbody>
               {% for entry in hours %}
-                <tr><td>{{ entry.worker.display_name }}</td><td>{{ entry.day|date:"d.m.Y" }}</td><td>{{ entry.hours_label }}{% if has_visits and not entry.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td>{{ entry.entered_by.display_name }}</td></tr>
+                <tr><td class="hc-who">{{ entry.worker.display_name }}</td><td class="hc-day">{{ entry.day|date:"d.m.Y" }}</td><td class="hc-hours">{{ entry.hours_label|unbroken }}{% if has_visits and not entry.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</td><td class="hc-by" data-label="Saisi par">{{ entry.entered_by.display_name }}</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -196,10 +204,12 @@
       </div>
       <p class="hint send-report-status" id="envoi-rapport-carte" role="status" data-send-report-status></p>
     </section>
+    </div>
 
+    <div class="sheet-files">
     {% if visit_rows %}
       {# Passages et signatures (F1, FR-025) : jamais modifiables ; l'image vient d'une adresse du bureau seul. #}
-      <section aria-labelledby="passages">
+      <section class="sheet-passages" aria-labelledby="passages">
         <h2 id="passages">Passages et signatures</h2>
         <ol class="visit-list">
           {% for row in visit_rows %}
@@ -240,7 +250,7 @@
       </section>
     {% endif %}
 
-    <section aria-labelledby="pieces-jointes">
+    <section class="sheet-attachments" aria-labelledby="pieces-jointes">
       <h2 id="pieces-jointes">Pièces jointes</h2>
       <p class="hint">Rapport PDF : seules les photos visibles par le technicien y figurent.</p>
       {% if attachments %}
@@ -252,9 +262,12 @@
                 <span class="hint">Retirée le {{ attachment.removed_at|date:"d.m.Y à H:i" }} par {{ attachment.removed_by.display_name }}</span>
               </li>
             {% else %}
-              <li>
+              {# Une photo montre sa vignette à gauche, le nom et les détails à droite, ses commandes dessous (liste t1, V4) ; la vignette double le lien du nom, hors du clavier. #}
+              <li{% if attachment.has_thumbnail %} class="att-photo"{% endif %}>
+                {% if attachment.has_thumbnail %}<a class="att-thumb" href="{% url 'attachments:serve' attachment.pk %}" tabindex="-1" aria-hidden="true"><img class="photo-row-img" src="{% url 'attachments:thumb' attachment.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"></a>{% endif %}
                 <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
                 <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|filesizeformat }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+                <div class="att-commands">
                 {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}
                 <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
                   {% csrf_token %}
@@ -262,6 +275,7 @@
                   <button type="submit" class="secondary">{% if attachment.visible_to_field %}Masquer au technicien{% else %}Montrer au technicien{% endif %}<span class="visually-hidden"> : {{ attachment.original_name }}</span></button>
                 </form>
                 <a class="button secondary" href="{% url 'attachments:remove' attachment.pk %}">Retirer<span class="visually-hidden"> {{ attachment.original_name }}</span></a>
+                </div>
               </li>
             {% endif %}
           {% endfor %}
@@ -298,12 +312,13 @@
         <div class="file-pair add-file">
           <div class="field{% if add_form.work_order_file.errors %} has-error{% endif %}">{{ add_form.work_order_file.as_field_group }}</div>
           <div class="field{% if add_form.documents.errors %} has-error{% endif %}">{{ add_form.documents.as_field_group }}</div>
-          {% for tile in filed_actions %}<div class="field"><a class="file-tile i-folder" href="{{ tile.url }}"><span class="file-tile-label">Document à ranger</span><span class="file-tile-status">plan, notice, contrat…</span></a><div class="helptext">Rangé dans « Documents », avec cette intervention.</div></div>{% endfor %}
+          {% for tile in filed_actions %}<div class="field"><a class="file-tile i-folder" href="{{ tile.url }}"><span class="file-tile-label">Document à ranger</span><span class="file-tile-status">plan, notice, contrat…</span></a><div class="helptext">Rangé dans «&nbsp;Documents&nbsp;», avec cette intervention.</div></div>{% endfor %}
         </div>
         <div class="field{% if add_form.work_order_ref.errors %} has-error{% endif %}">{{ add_form.work_order_ref.as_field_group }}</div>
         <div class="actions"><button type="submit" class="cta i-plus">Ajouter</button></div>
       </form>
     </section>
+    </div>
     </div>
   </div>
 {% endblock %}

@@ -16,7 +16,7 @@
     <form method="post" action="{% url 'staff:entitlements' %}" class="emp-rights-form" novalidate>
       {% csrf_token %}
       <input type="hidden" name="year" value="{{ year }}">
-      {% if invalid %}<div class="errors" role="alert"><p>Rien n'est enregistré&nbsp;: corrigez {% if invalid == 1 %}la ligne signalée{% else %}les {{ invalid }} lignes signalées{% endif %}.</p></div>{% endif %}
+      {% if invalid %}<div class="errors" role="alert"><p>Rien n'est enregistré&nbsp;: corrigez {% if invalid == 1 %}la ligne signalée{% else %}les {{ invalid }} lignes signalées{% endif %}.</p>{% for line in lines %}{% for error in line.form.non_field_errors %}<p>{{ line.person.display_name }}&nbsp;: {{ error }}</p>{% endfor %}{% endfor %}</div>{% endif %}
       <table class="emp-rights" role="table" aria-labelledby="droits">
         <thead role="rowgroup">
           <tr role="row">
@@ -29,7 +29,7 @@
         <tbody role="rowgroup">
           {% for line in lines %}
             <tr role="row">
-              <th scope="row" role="rowheader" class="emp-who">{{ line.person.display_name }}</th>
+              <th scope="row" role="rowheader" class="emp-who">{{ line.person.display_name }}{{ line.form.seen }}</th>
               <td role="cell" class="emp-num"><span class="emp-cell-label" aria-hidden="true">Restant {{ previous_year }} : </span>{{ line.previous.remaining|days }}</td>
               {% for field in line.form.visible_fields %}
                 <td role="cell" class="emp-right{% if field.errors %} has-error{% endif %}">

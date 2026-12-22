@@ -11,31 +11,31 @@
     {% include "directory/pickers/errors.html" with errors=picker.errors.id %}
     <div class="field{% if picker.errors.name %} has-error{% endif %}">
       <label for="id_{{ p }}_name">{% if p == "invoice" %}Autre destinataire de la facture{% else %}Nom ou raison sociale{% endif %}</label>
-      <input type="text" id="id_{{ p }}_name" name="{{ p }}_name" value="{{ picker.values.name }}" maxlength="200" autocomplete="off" aria-describedby="hint-{{ p }}"{% if picker.errors.name %} aria-invalid="true"{% endif %}
+      <input type="text" id="id_{{ p }}_name" name="{{ p }}_name" value="{{ picker.values.name }}" maxlength="200" autocomplete="off" aria-describedby="hint-{{ p }}{% if picker.errors.name %} id_{{ p }}_name_error{% endif %}"{% if picker.errors.name %} aria-invalid="true"{% endif %}
         hx-get="{% url 'directory:suggest' 'demandeurs' %}?prefixe={{ p }}" hx-trigger="input changed delay:300ms" hx-target="#suggest-{{ p }}" hx-sync="this:replace">
       <p id="hint-{{ p }}" class="hint">Tapez les premières lettres : les demandeurs connus sont proposés.</p>
-      {% include "directory/pickers/errors.html" with errors=picker.errors.name %}
+      {% include "directory/pickers/errors.html" with errors=picker.errors.name error_prefix=p error_for="name" %}
     </div>
     <div id="suggest-{{ p }}" class="suggestions" aria-live="polite"></div>
     {# Type et téléphone côte à côte même au téléphone ; l'e-mail seul sur sa ligne, à toutes les tailles : une adresse y tient (D-468). #}
     <div class="field-row aligned compact">
       <div class="field{% if picker.errors.kind %} has-error{% endif %}">
         <label for="id_{{ p }}_kind">Type</label>
-        <select id="id_{{ p }}_kind" name="{{ p }}_kind"{% if picker.errors.kind %} aria-invalid="true"{% endif %}>
+        <select id="id_{{ p }}_kind" name="{{ p }}_kind"{% if picker.errors.kind %} aria-invalid="true" aria-describedby="id_{{ p }}_kind_error"{% endif %}>
           <option value="">Choisir…</option>
           {% for value, label in picker.requester_kinds %}<option value="{{ value }}"{% if picker.values.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.kind %}
+        {% include "directory/pickers/errors.html" with errors=picker.errors.kind error_prefix=p error_for="kind" %}
       </div>
       <div class="field{% if picker.errors.phone %} has-error{% endif %}">
         <label for="id_{{ p }}_phone">Téléphone <span class="optional">(facultatif)</span></label>
-        <input type="tel" id="id_{{ p }}_phone" name="{{ p }}_phone" value="{{ picker.values.phone }}" maxlength="50" autocomplete="off">
-        {% include "directory/pickers/errors.html" with errors=picker.errors.phone %}
+        <input type="tel" id="id_{{ p }}_phone"{% if picker.errors.phone %} aria-invalid="true" aria-describedby="id_{{ p }}_phone_error"{% endif %} name="{{ p }}_phone" value="{{ picker.values.phone }}" maxlength="50" autocomplete="off">
+        {% include "directory/pickers/errors.html" with errors=picker.errors.phone error_prefix=p error_for="phone" %}
       </div>
       <div class="field wide{% if picker.errors.email %} has-error{% endif %}">
         <label for="id_{{ p }}_email">E-mail <span class="optional">(facultatif)</span></label>
-        <input type="email" id="id_{{ p }}_email" name="{{ p }}_email" value="{{ picker.values.email }}" maxlength="254" autocomplete="off"{% if picker.errors.email %} aria-invalid="true"{% endif %}>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.email %}
+        <input type="email" id="id_{{ p }}_email" name="{{ p }}_email" value="{{ picker.values.email }}" maxlength="254" autocomplete="off"{% if picker.errors.email %} aria-invalid="true" aria-describedby="id_{{ p }}_email_error"{% endif %}>
+        {% include "directory/pickers/errors.html" with errors=picker.errors.email error_prefix=p error_for="email" %}
       </div>
     </div>
   {% endif %}

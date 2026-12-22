@@ -88,6 +88,10 @@ class Proposal:
     contact_name: str = ""
     contact_role: str = ""
     contact_from: str = ""
+    # Concierge nommé en plus du contact (demande A10, D-618) : nom, téléphone, provenance.
+    concierge_name: str = ""
+    concierge_phone: str = ""
+    concierge_from: str = ""
     phone: str = ""
     phone_from: str = ""
     floor: str = ""
@@ -103,6 +107,8 @@ class Proposal:
         phone = self.phone if len(self.phone) <= MAX_PHONES else ""
         floor = self.floor[:50]
         problem = self.problem[:KEPT]
+        concierge = self.concierge_name[:200]
+        concierge_phone = self.concierge_phone if len(self.concierge_phone) <= MAX_PHONES else ""
         return {
             "proposed_requester": self.requester,
             "proposed_from": self.proposed_from if self.requester else "",
@@ -117,6 +123,9 @@ class Proposal:
             "contact_read_from": self.contact_from if name else "",
             "proposed_contact_phone": phone,
             "phone_read_from": self.phone_from if phone else "",
+            "proposed_concierge_name": concierge,
+            "proposed_concierge_phone": concierge_phone if concierge else "",
+            "concierge_read_from": self.concierge_from if concierge else "",
             "proposed_floor": floor,
             "floor_read_from": self.floor_from if floor else "",
             "proposed_problem": problem,
@@ -296,6 +305,9 @@ _CONTACT_GROUPS = (
     ),
     (ContactRole.CONCIERGE, re.compile(r"\bconcierge(?![a-z])")),
 )
+CONCIERGE_GROUP = next(
+    group for group, (role, _) in enumerate(_CONTACT_GROUPS) if role == ContactRole.CONCIERGE
+)
 _LABEL_END = re.compile(r"(?: [a-z'-]{2,15}){0,2} ?: ?")
 _BEFORE_CIVILITY = re.compile(r"[ ,]{0,3}")
 _NAME_STOP = re.compile(r"[,;:()\[\]<>/|\"\d]")
@@ -309,6 +321,10 @@ EMPTY_WORDS = frozenset({
     "aucun", "aucune", "nc", "non", "pas", "sans", "personne", "merci", "bonjour", "cf",
 })  # fmt: skip
 PHONE_WORDS = frozenset({"tel", "telephone", "natel", "mobile", "portable"})
+# Mots d'un rôle : un nom s'arrête avant eux, comme avant un mot du téléphone (deux colonnes sur
+# une même ligne, « Locataire : … Concierge : … » ; revue de recette-corrections, n° 4).
+ROLE_WORDS = frozenset({"concierge", "locataire", "occupant", "occupante", "contact"})
+_NAME_BREAK = PHONE_WORDS | ROLE_WORDS
 
 _PHONE = re.compile(
     r"(?<![\d+])(?:"
@@ -360,13 +376,14 @@ _ANY_LABEL = re.compile(r"[a-z][a-z'’ -]{0,30}:(?: |$)")
 @dataclass(frozen=True)
 class Contact:
     """Contact lu : nom tel qu'écrit, rôle (vide : celui du formulaire), groupe de mots, ligne
-    et fin du nom dans cette ligne (-1 : contact d'un autre texte)."""
+    et fin du nom dans cette ligne (-1 : contact d'un autre texte), début de son mot."""
 
     name: str
     role: str
     group: int
     line: int = -1
     end: int = 0
+    start: int = 0
 
 
 @dataclass(frozen=True)
@@ -395,7 +412,7 @@ def _name_after(line: str, folded: str, end: int, chez: bool) -> tuple[str, int]
     taken: list[tuple[int, int]] = []
     for index, token in enumerate(tokens):
         word = token.group(0)
-        if fold(word).rstrip(".") in PHONE_WORDS:
+        if fold(word).rstrip(".") in _NAME_BREAK:
             break
         sentence_end = word.endswith(".") and len(word) > 2
         word = word[:-1] if sentence_end else word
@@ -429,26 +446,50 @@ def _same(one: Contact, other: Contact) -> bool:
     return bool(first and second) and (first <= second or second <= first)
 
 
+def _in_group(text: _Lines, group: int) -> tuple[Contact | None, bool]:
+    """Contact écrit avec les mots d'un groupe, et vrai si un nom y est écrit ; deux noms
+    différents dans ce groupe : aucun contact (FR-003)."""
+    role, pattern = _CONTACT_GROUPS[group]
+    found: dict[frozenset, Contact] = {}
+    for number, (line, folded) in enumerate(zip(text.lines, text.folded, strict=True)):
+        for match in pattern.finditer(folded):
+            named = _name_after(line, folded, match.end(), match.group(0) == "chez")
+            if named and _name_key(named[0]):
+                contact = Contact(named[0], role, group, number, named[1], match.start())
+                found.setdefault(_name_key(contact.name), contact)
+    if not found:
+        return None, False
+    names = list(found.values())
+    if len(names) > MAX_NAMES or any(
+        not _same(one, other) for index, one in enumerate(names) for other in names[index + 1 :]
+    ):
+        return None, True
+    return max(names, key=lambda contact: len(_name_key(contact.name))), True
+
+
 def _contact(text: _Lines) -> tuple[Contact | None, bool]:
-    """Contact du groupe de mots le plus prioritaire écrit, et vrai si un contact est écrit ;
-    deux noms différents dans ce groupe : aucun contact (FR-003)."""
-    for group, (role, pattern) in enumerate(_CONTACT_GROUPS):
-        found: dict[frozenset, Contact] = {}
-        for number, (line, folded) in enumerate(zip(text.lines, text.folded, strict=True)):
-            for match in pattern.finditer(folded):
-                named = _name_after(line, folded, match.end(), match.group(0) == "chez")
-                if named and _name_key(named[0]):
-                    contact = Contact(named[0], role, group, number, named[1])
-                    found.setdefault(_name_key(contact.name), contact)
-        if not found:
-            continue
-        names = list(found.values())
-        if len(names) > MAX_NAMES or any(
-            not _same(one, other) for index, one in enumerate(names) for other in names[index + 1 :]
-        ):
-            return None, True
-        return max(names, key=lambda contact: len(_name_key(contact.name))), True
+    """Contact du groupe de mots le plus prioritaire écrit, et vrai si un contact est écrit."""
+    for group in range(len(_CONTACT_GROUPS)):
+        contact, written = _in_group(text, group)
+        if written:
+            return contact, True
     return None, False
+
+
+def _concierge(pdf: _Lines, mail: _Lines, contact: Contact | None) -> tuple[Contact | None, str]:
+    """Concierge nommé en plus du contact retenu (demande A10, D-618) : celui du PDF, sinon
+    celui du corps si le PDF n'en écrit aucun. Rien si le contact est déjà le concierge, si
+    c'est la même personne, ou si deux concierges différents sont écrits (R5)."""
+    if contact is not None and contact.group == CONCIERGE_GROUP:
+        return None, ""
+    for text, source in ((pdf, ReadFrom.PDF), (mail, ReadFrom.EMAIL)):
+        concierge, written = _in_group(text, CONCIERGE_GROUP)
+        if not written:
+            continue
+        if concierge is None or (contact is not None and _same(concierge, contact)):
+            return None, ""
+        return concierge, source
+    return None, ""
 
 
 def contact_in(lines: list[str]) -> Contact | None:
@@ -465,13 +506,19 @@ def _digits(value: str) -> str:
     return f"0{digits[4:]}" if digits.startswith("0041") else digits
 
 
-def _phones(text: _Lines, contact: Contact | None, requester) -> list[str]:
+def _phones(text: _Lines, contact: Contact | None, requester, others=()) -> list[str]:
     """Numéros du contact (R4) : sur sa ligne, après son nom ; sur l'une des deux lignes
     suivantes qui commence par un mot du téléphone ; après un mot du téléphone qualifié par son
     groupe (« Tél. locataire »). Jamais sur une ligne de régie, de bureau ou de fax, jamais le
-    numéro de la régie proposée. Sans contact : le premier groupe qualifié qui en donne."""
+    numéro de la régie proposée. Sans contact : le premier groupe qualifié qui en donne.
+
+    ``others`` : autres contacts nommés dans ce texte (le concierge en plus du locataire,
+    D-618) ; jamais leur numéro : la ligne de l'un s'arrête où l'autre commence, les lignes
+    suivantes s'arrêtent à la sienne, une ligne qualifiée par son groupe n'est pas lue."""
     banned = _digits(requester.phone) if requester is not None and requester.phone else ""
     numbers: dict[str, str] = {}
+    other_lines = {other.line for other in others}
+    other_groups = {other.group for other in others}
 
     def take(index: int, start: int = 0, limit: int | None = None) -> None:
         if _OTHER_LINE.search(text.folded[index]):
@@ -483,15 +530,34 @@ def _phones(text: _Lines, contact: Contact | None, requester) -> list[str]:
                 numbers.setdefault(key, match.group(0))
 
     if contact is not None and contact.line >= 0:
-        take(contact.line, contact.end, contact.end + NEAR_NAME)
+        limit = contact.end + NEAR_NAME
+        for other in others:
+            if other.line == contact.line and other.start >= contact.end:
+                limit = min(limit, other.start)
+        take(contact.line, contact.end, limit)
         for index in range(contact.line + 1, min(contact.line + 3, len(text.lines))):
-            if _PHONE_START.match(text.folded[index]):
+            if index in other_lines:
+                break
+            folded = text.folded[index]
+            if _PHONE_START.match(folded) and not any(
+                _QUALIFIED[group].search(folded) for group in other_groups
+            ):
                 take(index)
-    groups = [contact.group] if contact is not None else range(len(_QUALIFIED))
+    if contact is not None:
+        groups = [contact.group]
+    else:
+        groups = [group for group in range(len(_QUALIFIED)) if group not in other_groups]
     for group in groups:
         for index, folded in enumerate(text.folded):
             if match := _QUALIFIED[group].search(folded):
-                take(index, match.end())
+                # Une ligne qualifiée s'arrête au mot qualifié d'un autre groupe (« Tél.
+                # locataire : … Tél. concierge : … » ; revue de recette-corrections, n° 3).
+                after = [
+                    found.start()
+                    for other in range(len(_QUALIFIED))
+                    if other != group and (found := _QUALIFIED[other].search(folded, match.end()))
+                ]
+                take(index, match.end(), min(after) if after else None)
         if numbers:
             break
     return list(numbers.values())
@@ -608,11 +674,22 @@ def _read_four(proposal: Proposal, pdf: _Lines, mail: _Lines, requester) -> None
     if chosen is not None:
         proposal.contact_name, proposal.contact_role = chosen.name, chosen.role
         proposal.contact_from = source
-    numbers, source = _phones(pdf, contact, requester), ReadFrom.PDF
+    concierge, concierge_from = _concierge(pdf, mail, chosen)
+    in_pdf = (concierge,) if concierge is not None and concierge_from == ReadFrom.PDF else ()
+    in_mail = (concierge,) if concierge is not None and concierge_from == ReadFrom.EMAIL else ()
+    if concierge is not None:
+        text = pdf if in_pdf else mail
+        # L'autre contact lu dans le même texte que le concierge, même s'il n'est pas celui
+        # qu'on propose : jamais son numéro (revue de recette-corrections, n° 2).
+        other = contact if concierge_from == ReadFrom.PDF else mail_contact
+        beside = (other,) if other is not None and not _same(other, concierge) else ()
+        proposal.concierge_name, proposal.concierge_from = concierge.name, concierge_from
+        proposal.concierge_phone = _joined(_phones(text, concierge, requester, beside))
+    numbers, source = _phones(pdf, contact, requester, in_pdf), ReadFrom.PDF
     if not numbers and mail.lines:
         allowed, holder = _body_phone_holder(contact, written, mail_contact)
         if allowed:
-            numbers, source = _phones(mail, holder, requester), ReadFrom.EMAIL
+            numbers, source = _phones(mail, holder, requester, in_mail), ReadFrom.EMAIL
     if phone := _joined(numbers):
         proposal.phone, proposal.phone_from = phone, source
     floor, written = _floor(pdf)

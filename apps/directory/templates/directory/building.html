@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ building.street_line }}{% endblock %}
 {% block content %}
   {# Fiche d'un immeuble en cartes (lot L5, C-G7) : sa régie, « Modifier », ses lieux en rangées, puis l'historique des demandes, ses chantiers et ses documents (blocs des apps du dessus). #}
@@ -14,8 +15,16 @@
     </div>
   </section>
 
+  {# Concierge de l'immeuble (demande A10, D-616) : chaque intervention de l'immeuble le montre. #}
+  <section class="info-card i-phone" aria-labelledby="building-concierge">
+    <div class="info-body">
+      <h2 id="building-concierge" class="info-label">Concierge</h2>
+      <p>{% if building.concierge %}<a href="{% url 'directory:person' building.concierge.pk %}">{{ building.concierge.name }}</a>{% if building.concierge.phone %}<span class="hint">{% dot %}{{ building.concierge.phone|phone_link|default:building.concierge.phone }}</span>{% endif %}{% else %}Aucun concierge.{% endif %}</p>
+    </div>
+  </section>
+
   {# « Nouvelle intervention » à cette adresse, pendant l'appel (C-G7, D-597). #}
-  <div class="actions">{% if new_link %}<a class="button i-plus" href="{{ new_link }}">Nouvelle intervention</a>{% endif %}<a class="button secondary i-edit" href="{% url 'directory:building_update' building.pk %}">Modifier l'adresse ou la régie</a></div>
+  <div class="actions dir-actions">{% if new_link %}<a class="button i-plus" href="{{ new_link }}">Nouvelle intervention</a>{% endif %}<a class="button secondary i-edit" href="{% url 'directory:building_update' building.pk %}">Modifier l'immeuble</a></div>
 
   <section class="dir-block" aria-labelledby="building-places">
     <h2 id="building-places">Logements et parties communes ({{ locations|length }})</h2>

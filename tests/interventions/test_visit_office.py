@@ -87,7 +87,7 @@ def _fiche(client, intervention) -> str:
 
 
 def _section(page) -> str:
-    found = re.search(r'<section aria-labelledby="passages">.*?</section>', page, re.S)
+    found = re.search(r'<section[^>]*aria-labelledby="passages"[^>]*>.*?</section>', page, re.S)
     return found.group(0) if found else ""
 
 

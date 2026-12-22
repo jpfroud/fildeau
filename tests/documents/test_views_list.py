@@ -85,7 +85,8 @@ def test_filters_stay_in_the_tabs_the_search_and_the_pages(office, bureau):
     second = office.get(URL, {"nature": "plan", "q": "plan", "periode": "7j", "page": "2"})
     text = second.content.decode()
     assert "Page 2 sur 2" in text
-    assert 'href="?nature=plan&amp;periode=7j&amp;q=plan"' in text  # première page, sans numéro
+    # « ← Précédente » du gabarit commun des pages (D-606) : le numéro de la première page écrit.
+    assert 'href="?nature=plan&amp;periode=7j&amp;q=plan&amp;page=1"' in text
 
 
 def test_the_pages_are_also_above_the_list(office, bureau):
@@ -93,7 +94,10 @@ def test_the_pages_are_also_above_the_list(office, bureau):
     de la liste, seulement s'il y a plus d'une page."""
     for index in range(26):
         factories.document(bureau, name=f"plan-{index:02d}.pdf", is_plan=True)
-    page = office.get(URL, {"nature": "plan"}).content.decode()
+    response = office.get(URL, {"nature": "plan"})
+    # Le gabarit commun des pages (D-606), celui des autres listes.
+    assert "interventions/billing/_pages.html" in [used.name for used in response.templates]
+    page = response.content.decode()
     top = page.index('aria-label="Pages, en haut de la liste"')
     assert top < page.index('class="doc-list"') < page.index('aria-label="Pages"')
     assert page.count("Page 1 sur 2") == 2

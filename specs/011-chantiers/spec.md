@@ -249,6 +249,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 - Étape terminée à temps puis rouverte après sa date de fin : elle est en retard, et la Direction est notifiée une fois (ce retard n'avait jamais été signalé).
 - Personne du bureau qui intervient aussi sur le terrain : elle a la vue du bureau.
 - Deux chantiers portant le même nom : permis ; le numéro les distingue.
+- Deux personnes corrigent le même chantier, la même étape ou le même document : la deuxième n'écrase rien ; sa saisie reste à l'écran, le message nomme les champs changés entre-temps et mène à « Ouvrir la dernière version » (D-671).
 
 ## Requirements *(mandatory)*
 
@@ -335,6 +336,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 - **FR-092** (relecture C-G7): Les fiches d'un client ou d'une régie, d'un immeuble et d'un lieu DOIVENT être en cartes, comme celle d'une entreprise ; la fiche d'un client DOIT montrer aussi ses chantiers (bloc de l'app des chantiers, `register_requester`) et ses immeubles en rangées ; sa correction DOIT avoir sa page (`directory:requester_update`, journal inchangé), la fiche étant en lecture seule.
 - **FR-093** (I-4): L'historique des demandes d'un immeuble ou d'un lieu DOIT montrer les 20 plus récentes dans les rangées de la liste des demandes, avec leur nombre, puis « Voir toutes » vers le suivi (`/suivi/?etat=toutes&immeuble=…` ou `&lieu=…`) ; ce filtre est exact (le champ « Adresse » prend aussi les numéros voisins), gardé quand un autre filtre change et suivi par les exports ; un immeuble ou un lieu inconnu donne le message d'un filtre invalide, sans liste.
 - **FR-094** (I-5): Les tuiles d'action de la fiche ne DOIVENT jamais couper un mot : deux par rangée au téléphone (une tuile seule prend la rangée), toutes sur une rangée sous les étapes jusqu'à 1024 px, puis, au bureau, une par rangée dans la colonne de droite ; sous 1024 px, la fiche n'a qu'une colonne *(D-610, 22.12.2026)*.
+- **FR-095** (R31-9): Une correction (fiche, étape et son équipe, fin annoncée, document, étapes habituelles, coût horaire, référence de facture, acompte, classement d'un travail supplémentaire) NE DOIT jamais remplacer sans un mot ce que quelqu'un d'autre a enregistré depuis l'ouverture de la page : rien n'est enregistré, la saisie reste, le message dit ce qui a changé *(D-671, 22.12.2026)*.
 - **FR-091**: La fiche d'un immeuble DOIT lister tous ses chantiers, annulés compris (nom, numéro, dates, client, avancement, état), sans prix ; le bloc vient de l'app des chantiers par le registre du répertoire (`register`) ; la fiche d'un lieu ne l'a pas.
 
 **Transverse**

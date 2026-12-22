@@ -174,6 +174,35 @@ def find_or_create_person(*, name, location, actor, phone="", email="", also_kno
     return create_person(name=name, actor=actor, phone=phone, email=email), True
 
 
+def set_concierge(building: Building, *, actor, person=None, name="", phone="") -> bool:
+    """Concierge de l'immeuble (demande A10, D-616, D-617) : la personne choisie, ou celle
+    écrite, reprise si c'est déjà le concierge ou un occupant de l'immeuble au même nom (D-023),
+    sinon créée ; ni l'une ni l'autre : plus de concierge. Le changement va au journal de
+    l'immeuble, le nom seulement (D-027). Vrai si quelque chose a changé (concierge, ou son
+    téléphone ajouté)."""
+    name = name.strip()
+    completed = False
+    if person is None and normalize.text(name):
+        known = Q(pk=building.concierge_id) | Q(occupancies__location__building=building)
+        person = (
+            Person.objects.filter(known, name_key=normalize.name_key(name))
+            .distinct()
+            .order_by("pk")
+            .first()
+        )
+        if person:
+            completed = bool(phone.strip()) and not person.phone
+            _complete(person, actor=actor, object_type="person", phone=phone)
+        else:
+            person = create_person(name=name, actor=actor, phone=phone)
+    if (person.pk if person else None) == building.concierge_id:
+        return completed
+    before = snapshot(building, ["concierge"])
+    building.concierge = person
+    building.save(update_fields=["concierge"])
+    return bool(journal_changes(building, before, actor=actor, object_type="building"))
+
+
 def current_occupancy(location) -> Occupancy | None:
     return location.occupancies.filter(end_date__isnull=True).select_related("person").first()
 

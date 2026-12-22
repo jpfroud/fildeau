@@ -8,7 +8,7 @@
   </div>
   {# Plans et documents (FR-040) : les champs, les mots et l'ordre de « Ajouter un document » de la rubrique (C-G11) ; « Contient des prix » coché impose « Bureau seulement » (field.js), le serveur refait le contrôle. #}
   <form method="post" class="request-form ws-form"{% if not document %} enctype="multipart/form-data"{% endif %} novalidate>
-    {% csrf_token %}
+    {% csrf_token %}{% if document %}{{ form.seen }}{% endif %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>{% if document %}Le document n'est pas modifié{% else %}Rien n'est rangé{% endif %} : corrigez les éléments signalés.</p></div>{% endif %}
     {% if form.uploads %}<div class="field{% if form.uploads.errors %} has-error{% endif %}">{{ form.uploads.as_field_group }}</div>{% endif %}
     <div class="field check{% if form.is_plan.errors %} has-error{% endif %}">{{ form.is_plan.as_field_group }}</div>

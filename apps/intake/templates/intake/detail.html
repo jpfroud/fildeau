@@ -115,6 +115,11 @@
       <dd>{% if order.proposed_contact_name %}{{ order.proposed_contact_name }}{% if order.proposed_contact_role %}<span class="hint">{% dot %}{{ order.get_proposed_contact_role_display|lower }}</span>{% endif %}{% if order.contact_read_from %}<span class="hint">{% dot %}{{ order.get_contact_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
       <dt>Téléphone du contact</dt>
       <dd>{% if order.proposed_contact_phone %}{{ order.proposed_contact_phone }}{% if order.phone_read_from %}<span class="hint">{% dot %}{{ order.get_phone_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
+      {% if order.proposed_concierge_name %}
+        {# Concierge nommé en plus du contact (demande A10, D-618). #}
+        <dt>Concierge</dt>
+        <dd>{{ order.proposed_concierge_name }}{% if order.proposed_concierge_phone %}<span class="hint">{% dot %}{{ order.proposed_concierge_phone }}</span>{% endif %}{% if order.concierge_read_from %}<span class="hint">{% dot %}{{ order.get_concierge_read_from_display }}</span>{% endif %}</dd>
+      {% endif %}
       <dt>Étage</dt>
       <dd>{% if order.proposed_floor %}{{ order.proposed_floor }}{% if order.floor_read_from %}<span class="hint">{% dot %}{{ order.get_floor_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
       <dt>Problème</dt>

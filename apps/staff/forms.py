@@ -16,6 +16,7 @@ from django.utils.html import format_html
 from apps.accounts.forms import AccountCreateForm, propose_username, require_names
 from apps.core.seen import SeenMixin
 from apps.core.working_hours import SHORT_DAYS, company_hours
+from apps.directory.forms import PhoneField
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
 from apps.interventions.colors import initials
@@ -59,7 +60,7 @@ class CardFields(forms.Form):
     optional_fields = ("job_title", "work_phone", "work_email", "start_date")
 
     job_title = forms.CharField(label="Fonction", max_length=60, required=False)
-    work_phone = forms.CharField(
+    work_phone = PhoneField(
         label="Téléphone professionnel",
         max_length=30,
         required=False,

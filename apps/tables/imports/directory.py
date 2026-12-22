@@ -8,7 +8,8 @@ immeuble déjà là. Un immeuble créé sur la ligne d'une régie a cette régie
 
 L'adresse d'un client privé (particulier, propriétaire, administration) va aussi sur sa fiche,
 jamais par-dessus une adresse déjà écrite (R56-1, D-731) : la première du fichier compte, et une
-fiche déjà là sans adresse la reçoit. L'aperçu dit l'un et l'autre.
+fiche déjà là sans adresse la reçoit. L'aperçu dit l'un et l'autre, et combien de téléphones ont
+retrouvé le 0 qu'Excel leur avait enlevé (R56-10, D-732).
 """
 
 from collections import defaultdict
@@ -45,6 +46,9 @@ FILLED_SOME = (
     "{count} clients déjà présents n'ont pas d'adresse sur leur fiche : celle du fichier y est "
     "ajoutée (lignes {lines})."
 )
+ZERO = "zero"  # marque : la fiche créée reçoit un téléphone complété par un 0
+ZERO_ONE = "1 téléphone complété par un 0."
+ZERO_SOME = "{count} téléphones complétés par un 0."
 PLACE = ("Rue", "Numéro", "NPA", "Localité")
 PLACE_NEEDED = ("Rue", "NPA", "Localité")
 
@@ -67,6 +71,10 @@ def _email(value) -> str:
         except ValidationError:
             raise ValidationError(BAD_EMAIL) from None
     return cleaned
+
+
+def _phone(value) -> str:
+    return normalize.phone(values.text(value))
 
 
 def postal_code(value) -> str:
@@ -106,7 +114,7 @@ class Directory(Kind):
     columns = (
         Column("Type de client", "kind", required=True, read=client_kind, example="Régie"),
         Column("Nom du client", "name", required=True, limit=200, example="Exemple Gérance SA"),
-        Column("Téléphone", "phone", limit=50, example="022 000 00 00"),
+        Column("Téléphone", "phone", read=_phone, limit=50, example="022 000 00 00"),
         Column("E-mail", "email", read=_email, limit=254, example="contact@example.com"),
         Column("Rue", "street", limit=200, example="Rue des Essais"),
         Column("Numéro", "number", limit=20, example="12"),
@@ -146,12 +154,15 @@ class Directory(Kind):
         )
         found = []
         written: dict[tuple, str] = {}  # l'adresse que la fiche aura après les lignes du dessus
+        first: dict[tuple, Line] = {}  # la ligne qui crée la fiche de chaque nouveau client
         for line in lines:
             client = (line.values["kind"], normalize.name_key(line.values["name"]))
             there = sheets.get(client, [])
             if len(there) > 1:
                 found.append(Problem("Nom du client", NAMESAKES))
                 continue
+            if not there:
+                self._details(first.setdefault(client, line), line)
             address = sheet_address(line.values)
             before = written.setdefault(client, there[0].strip() if there else "")
             if address and not before:
@@ -163,9 +174,22 @@ class Directory(Kind):
             found.append(PRESENT if there and place(line.values) in known | {""} else NEW)
         return found
 
+    def _details(self, sheet: Line, line: Line) -> None:
+        """Le téléphone et l'e-mail de la fiche à créer : les premiers écrits sur ses lignes."""
+        phone = line.values["phone"]
+        if phone and (sheet is line or not sheet.values["phone"]):
+            sheet.values["phone"] = phone
+            if phone != values.text(line.cells.get("Téléphone")):
+                sheet.marks.add(ZERO)
+        sheet.values["email"] = sheet.values["email"] or line.values["email"]
+
     def announce(self, lines: list[Line], present: Sequence[Line] = ()) -> list[str]:
-        """Les fiches déjà là qui reçoivent leur adresse, puis celles dont l'adresse reste."""
+        """Les téléphones complétés, les fiches déjà là qui reçoivent leur adresse, puis celles dont
+        l'adresse reste."""
         said = []
+        zeros = len(_marked(lines, ZERO))
+        if zeros:
+            said.append(ZERO_ONE if zeros == 1 else ZERO_SOME.format(count=zeros))
         for mark, one, some in ((FILLED, FILLED_ONE, FILLED_SOME), (KEPT, KEPT_ONE, KEPT_SOME)):
             numbers = _marked([*lines, *present], mark)
             if numbers:

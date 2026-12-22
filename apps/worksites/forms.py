@@ -23,6 +23,7 @@ from apps.core.search import containing
 from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import swiss_amount
+from apps.directory.forms import PhoneField
 from apps.directory.models import Building, Requester
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
@@ -252,7 +253,7 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
     requester_id = forms.IntegerField(label="Client", required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_phone = PhoneField(required=False, max_length=50)
     requester_email = forms.EmailField(required=False)
     building_id = forms.IntegerField(label="Lieu", required=False, min_value=1)
     street = forms.CharField(required=False, max_length=200)
@@ -268,7 +269,7 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
         "sous-traitants compris : ni prix ni nom de régie.",
     )
     # « Téléphone » seul, à côté de « Contact sur place » : les deux champs restent alignés.
-    contact_phone = forms.CharField(
+    contact_phone = PhoneField(
         label="Téléphone",
         required=False,
         max_length=MAX_PHONE,

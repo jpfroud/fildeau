@@ -6269,7 +6269,10 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 .quick-grid > li { display: flex; }
 /* Répertoire parcouru sans recherche (V15, R-9, D-533) : « Voir tout » et pages d'une sorte. */
 .dir-more { margin: 0.4rem 0 1rem; }
-.dir-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.6rem 0; }
+/* Une lettre du répertoire (R56-13, D-769) : la barre d'onglets, plus serrée ; elle défile de côté au
+   téléphone, la lettre choisie en vue. */
+.dir-letters a { justify-content: center; min-width: 2.1rem; padding: 0 0.4rem; }
+@media (pointer: coarse) { .dir-letters a { min-width: var(--touch); } }
 /* « À faire pour démarrer » (V16, D-532) : une carte en haut du tableau de bord de la Direction,
    une ligne et un lien chacun. */
 .start-card { margin: 0 0 1rem; }

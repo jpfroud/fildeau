@@ -150,6 +150,64 @@ def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
     expect(page.get_by_role("alert").first).to_contain_text("corrigez le filtre signalé")
 
 
+# Boîte du champ d'un filtre du Suivi, par son identifiant.
+BOX = """(id) => {
+  const r = document.getElementById(id).getBoundingClientRect();
+  return {top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right)};
+}"""
+
+
+def _boxes(page: Page, *names: str) -> dict:
+    return {name: page.evaluate(BOX, f"id_{name}") for name in names}
+
+
+@pytest.mark.parametrize("screen", PHONES)
+def test_tracking_filters_pair_their_fields_on_the_phone(page: Page, screen: str):
+    """Liste t1 n° 11 : sous « Filtrer », la recherche, puis « État » avec « Priorité », « Du »
+    avec « Au », le demandeur et l'adresse ; pas de second pli ; rien ne dépasse l'écran."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/suivi/")
+    page.locator("details.filters-fold > summary").click()
+    expect(page.get_by_label("Priorité")).to_be_visible()
+    expect(page.get_by_role("button", name="Plus de filtres")).to_be_hidden()
+    box = _boxes(page, "q", "etat", "priorite", "du", "au", "demandeur", "adresse")
+    assert box["etat"]["top"] == box["priorite"]["top"], box
+    assert box["etat"]["right"] < box["priorite"]["left"], box
+    assert box["du"]["top"] == box["au"]["top"] and box["du"]["right"] < box["au"]["left"], box
+    tops = [box[name]["top"] for name in ("q", "etat", "du", "demandeur", "adresse")]
+    assert tops == sorted(set(tops)), box
+    width = page.viewport_size["width"]
+    assert max(field["right"] for field in box.values()) <= width, box
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+@DESK
+def test_tracking_filters_hold_on_one_line_at_the_desk(page: Page):
+    """N-G11 (liste t1 n° 5) : la recherche, l'état et la période sur une ligne ; la priorité,
+    le demandeur et l'adresse sous « Plus de filtres », sous les champs de la première ligne
+    (N-F10) ; un choix agit seul et le pli reste ouvert, le bouton dit combien de ses filtres."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/suivi/")
+    more = page.get_by_role("button", name="Plus de filtres")
+    expect(more).to_have_attribute("aria-expanded", "false")
+    expect(page.get_by_label("Priorité")).to_be_hidden()
+    first = _boxes(page, "q", "etat", "du", "au")
+    assert len({field["top"] for field in first.values()}) == 1, first
+    more.click()
+    expect(more).to_have_attribute("aria-expanded", "true")
+    expect(page.get_by_label("Priorité")).to_be_visible()
+    second = _boxes(page, "demandeur", "priorite", "adresse")
+    assert len({field["top"] for field in second.values()}) == 1, second
+    assert second["demandeur"]["left"] == first["q"]["left"], (first, second)
+    assert second["priorite"]["left"] == first["etat"]["left"], (first, second)
+    assert second["adresse"]["left"] == first["du"]["left"], (first, second)
+    assert second["adresse"]["right"] == first["au"]["right"], (first, second)
+    page.get_by_label("Priorité").select_option("urgent")
+    expect(page).to_have_url(re.compile("priorite=urgent"))
+    expect(more).to_contain_text("(1)")
+    expect(page.get_by_label("Priorité")).to_be_visible()
+
+
 @DESK
 def test_tracking_filters_always_open_at_the_desk(page: Page):
     _login(page, "bureau.demo")

@@ -885,7 +885,11 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   vient, filtres compris (D-591) ; le lieu s'écrit « App. 21, étage 2 » partout (D-592) ; l'état d'une
   urgence ouverte (« Sans réponse ») suit l'état dans les listes et la recherche (D-217). Essais de la
   CI : « Nouvelle intervention » mesurée à dix intervenants (la CI en affichait douze : `hidden` ne
-  cachait pas une case en flex), titre caché de « Compte rendu » sur la carte vide.
+  cachait pas une case en flex), titre caché de « Compte rendu » sur la carte vide. « Suivi » (D-593) :
+  une ligne de filtres au bureau et « Plus de filtres », « État » avec « Priorité » et « Du » avec
+  « Au » au téléphone, une seule recherche, « Nouvelle intervention » en tête, « En cours et à venir »,
+  « Intervenant » à la place de la référence de facture (gardée dans les fichiers, D-053), la date dit
+  « Rendez-vous » ou « Réception », un seul « Exporter » replié.
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

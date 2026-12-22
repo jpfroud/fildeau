@@ -167,7 +167,8 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     expect(office.get_by_role("status")).to_contain_text("1 intervention")
     expect(office.locator("tbody tr")).to_have_count(1)
     expect(_row(office, first)).to_contain_text("Facturée")
-    expect(_row(office, first)).to_contain_text(reference)
+    # La ligne dit l'intervenant ; la référence reste sur la fiche et dans les exports (D-593).
+    expect(_row(office, first)).to_contain_text(TECHNICIAN)
     _accessible(office)
 
     # Le journal garde qui, quand, l'élément, l'avant et l'après (CA-6).

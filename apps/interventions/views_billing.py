@@ -99,7 +99,8 @@ def tracking_page(request):
     result = tracking.tracked(request.GET, queryset=interventions_visible_to(request.user))
     page = rows = None
     if result.interventions is not None:
-        page = _page(request, result.interventions, PAGE_SIZE)
+        # Les intervenants de chaque ligne (colonne « Intervenant », N-G11), lus avec la page.
+        page = _page(request, with_workers(result.interventions), PAGE_SIZE)
         rows = [(intervention, tracking.row(intervention)) for intervention in page.object_list]
     params = request.GET.copy()
     params.pop("page", None)
@@ -108,7 +109,7 @@ def tracking_page(request):
         "listed": page is not None,
         "page": page,
         "rows": rows,
-        "columns": tracking.COLUMNS,
+        "columns": tracking.PAGE_COLUMNS,
         "query": params.urlencode(),
         # Urgence ouverte à côté de l'état (N-G10) : lue une fois pour la page.
         "urgent_states": extensions.urgent_states(page.object_list if page else []),

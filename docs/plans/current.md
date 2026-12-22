@@ -814,7 +814,7 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
 - **Vérifié** : essais hors E2E (7 742) verts après six attentes de dates mises à jour ; captures avant et après, iPhone simulé (WebKit, 390 et 320 px) et bureau (1280 et 1024 px), données fictives : aucun débordement après deux pastilles raccourcies (double authentification au profil : la date seule ; présence : « En intervention » gardée, lot L4b). Le balayage du lot L2 (`bureau-finitions`, `cb53005`) est fusionné dans la branche sur demande de la session principale : la structure (en-tête, champ et bouton communs) vient du balayage, les mots, les dates et les confirmations de L1. Revue GStack : un constat critique corrigé (essai E2E des positions des véhicules), deux informatifs (copie de la clé refusée : un message ; « de Hélène » : laissé). Gitleaks : aucune fuite. Suite complète et E2E : CI de la PR.
 - **Mise en ligne** : PR en brouillon, sans fusion automatique : `affichage-groupe` n'a pas de contrôle obligatoire et la PR 72 doit rester telle quelle. Les autres lots fusionnent le commit de L1 dans leur branche, puis la session principale assemble le groupe ; la fusion attend l'accord de JP pour l'exception Pillow. Aucune migration, aucune étape sur le serveur.
 
-## Moment des étapes et ouvriers prévenus (22.12.2026, spécification 024, D-492 à D-499) — branche en cours
+## Moment des étapes et ouvriers prévenus (22.12.2026, spécification 024, D-492 à D-499) — PR 81 en brouillon
 
 Rangs 4 et 5 de la relecture des demandes du client (constats C3 et C6). Branche `024-horaires-chantiers`, depuis `l5-chantiers` (lot L5 réuni le 22.12.2026). Deux migrations, compatibles avec la version en service (D-071, contrôlé par la CI) : `worksites.0007_step_moment` (champs du moment et leurs contraintes, ajouts seulement) et `notifications.0009_crew_kinds` (la contrainte des sortes de notification remplacée pour admettre les sortes nouvelles : la table des notifications est relue une fois pendant la migration).
 
@@ -842,10 +842,11 @@ Rangs 4 et 5 de la relecture des demandes du client (constats C3 et C6). Branche
   - les migrations n'ont pas de `lock_timeout` au déploiement (point antérieur au lot) ;
   - un champ nouveau se perd pendant le remplacement des versions (noté au runbook).
 - **QA `/gstack-qa` (22.12.2026, kit du look, 900 s d'exploration)** : parcours C1 à C7 tenus (semaine, jour, mois et disponibilité du bureau, formulaire d'étape et heures inversées refusées, « Nouveau chantier » à 320 px, semaine et cloche du technicien sans nom, rue ni prix, refus 403 au technicien hors équipe). Un défaut moyen corrigé : ISSUE-001, heures précises coupées (« 10:00–15:3… ») dans une barre d'un jour de la semaine du bureau à 1024 px ; `2402eb9` : le nom du chantier seul prend les points de suspension, l'icône cède la place sous 8 rem ; essai E2E vu en échec d'abord (polices de la CI). Limite : à 1024 px avec une semaine de six jours, en DejaVu Sans, les heures finissent par « … » (Segoe UI et SF tiennent). Score 93 → 94 (provisoire). Rapport hors dépôt : `.local/qa/run-20261222T100200Z/`.
+- **Livraison (22.12.2026)** : branche poussée après Gitleaks (18 commits, aucune fuite) ; PR 81 en brouillon sur `l5-chantiers`, sans fusion automatique (la session principale assemble le groupe, comme la PR 79).
 - **Reste** :
-  - iPhone simulé (workflow « iOS Safari ») ;
-  - CI et CodeQL de la PR ;
-  - livraison : PR en brouillon sur `l5-chantiers`, sans fusion automatique.
+  - lire la CI de la PR 81 (suite complète), CodeQL complet (`ci.yml` lancé à la main sur la branche) et l'iPhone simulé (workflow « iOS Safari ») : lancés le 22.12.2026, pas encore lus ; T041 et T046 restent ouvertes jusque-là ;
+  - revue GStack non convergée (3 passes) : une nouvelle revue avant la fusion ;
+  - fusion avec le groupe (L5, puis 024) : décision de la session principale et de JP (exception Pillow).
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

@@ -89,6 +89,30 @@ def test_tablet_card_holds_on_two_lines(page: Page, path: str):
         assert boxes["extra"]["top"] >= second["bottom"] - 1, boxes
 
 
+JUST_ABOVE_THE_PHONE = [
+    pytest.param(
+        width,
+        marks=pytest.mark.browser_context_args(viewport={"width": width, "height": 1024}),
+        id=str(width),
+    )
+    for width in (769, 800)
+]
+
+
+@pytest.mark.parametrize("width", JUST_ABOVE_THE_PHONE)
+@pytest.mark.parametrize("path", ["/a-facturer/", "/suivi/"])
+def test_lists_stay_in_the_screen_just_above_the_phone(page: Page, path: str, width: int):
+    """R-113 : de 769 à 800 px, « À facturer » et le « Suivi » sont des cartes dans la largeur de
+    l'écran ; rien ne fait glisser la page de côté."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}{path}")
+    cards = page.locator("table.row-table tbody td.iv-cell .iv-card")
+    if cards.count():
+        box = cards.first.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width, box
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
 @pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
 @pytest.mark.parametrize("path", LISTS)
 def test_desk_rows_keep_their_columns(page: Page, path: str):

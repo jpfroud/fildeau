@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Notification{% endblock %}
 {% block content %}
   {# Notification dont la page n'est plus accessible (retrait, annulation ; FR-003, FR-013) : affichée seule, sans lien ni erreur. #}
@@ -8,7 +9,7 @@
   </div>
   <section class="card ntf-alone" aria-label="Notification">
     <p class="ntf-text">{{ row.notification.text }}</p>
-    {% if row.title or row.place %}<p class="ntf-about">{{ row.title }}{% if row.title and row.place %} · {% endif %}{{ row.place }}</p>{% endif %}
+    {% if row.title or row.place %}<p class="ntf-about">{{ row.title }}{% if row.title and row.place %}{% dot %}{% endif %}{{ row.place }}</p>{% endif %}
     <p class="hint"><time datetime="{{ row.notification.created_at|date:'c' }}">{{ row.notification.created_at|date:"d.m.Y à H:i" }}</time></p>
     <p class="hint">Cette page n'est plus accessible depuis votre compte.</p>
   </section>

@@ -146,7 +146,7 @@ def _add(page: Page, files: list, *, number="", label="", team=False, prices=Fal
     if number:
         page.get_by_label("Intervention (n°)", exact=True).check()
         page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=files)
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=files)
     if label:
         page.get_by_label(_label("Libellé (facultatif)")).fill(label)
     if team:
@@ -202,7 +202,7 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     expect(page.get_by_label(f"Immeuble : {building}", exact=True)).to_be_checked()
     expect(page.get_by_label("Bureau seulement", exact=True)).to_be_checked()
     _screen_ok(page, screen)
-    page.get_by_label(_label("Fichiers")).set_input_files(
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
         files=[_pdf(f"colonnes-{token}.pdf"), _pdf(f"schema-{token}.pdf")]
     )
     page.get_by_role("button", name="Ajouter", exact=True).click()
@@ -218,7 +218,9 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_video(f"visite-{token}.mp4")])
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
+        files=[_video(f"visite-{token}.mp4")]
+    )
     page.get_by_label("Montré à l'équipe", exact=True).check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     _message(page, "Document ajouté.")
@@ -230,7 +232,9 @@ def test_the_office_files_documents_where_they_belong(page: Page, screen: str):
     page.locator(".list-bar").get_by_role("link", name="Ajouter un document").click()
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(number)
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"devis-{token}.pdf")])
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(
+        files=[_pdf(f"devis-{token}.pdf")]
+    )
     page.get_by_label("Montré à l'équipe", exact=True).check()
     page.get_by_label(_label("Contient des prix")).check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
@@ -515,7 +519,7 @@ def test_long_words_never_scroll_sideways(page: Page, new_context):
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(WIDE[:20])
     page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {WIDE}")
-    page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
+    page.get_by_label(_label("Choisir des fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(
         page.get_by_text(f"Aucune intervention ne porte le numéro « {WIDE[:20]} ».")

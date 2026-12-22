@@ -28,16 +28,20 @@ REFUSED = "Semaine validée (essai) : rien n'est enregistré."
 
 
 class Recorder:
-    """Faux fournisseur : note chaque appel de la garde ; refuse s'il le doit."""
+    """Faux fournisseur : note chaque appel de la garde et chaque annonce ; refuse s'il le doit."""
 
     def __init__(self, refuse=False):
         self.calls = []
+        self.changes = []
         self.refuse = refuse
 
     def check_open(self, worker_ids, days, *, actor=None):
         self.calls.append((list(worker_ids), list(days), actor.pk if actor else None))
         if self.refuse:
             raise ValidationError(REFUSED)
+
+    def changed(self, worker_id, days, what, *, actor):
+        self.changes.append((worker_id, days, what, actor.pk))
 
     def home(self, user, now):
         return timekeeping.HomeHours(timekeeping.ZERO)
@@ -137,6 +141,7 @@ def test_a_refusal_writes_nothing(job, bureau, technicien, technicien_b):
                 write()
             assert refused.value.messages == [REFUSED]
     assert refusing.calls == [expected for _write, expected in writes]
+    assert refusing.changes == []
     assert list(TimeEntry.objects.values_list("pk", "removed_at")) == lines
     assert AuditEntry.objects.count() == journal
 
@@ -165,3 +170,10 @@ def test_an_accepting_provider_sees_each_write_once(job, bureau, technicien, tec
         for write, _expected in writes:
             write()
     assert accepting.calls == [expected for _write, expected in writes]
+    # La personne est prévenue de ce que le bureau change, jamais de ses propres saisies (D-543) ;
+    # pour des heures déplacées, l'ancien jour puis le nouveau.
+    assert accepting.changes == [
+        (technicien.pk, [MONDAY], timekeeping.ADDED, bureau.pk),
+        (technicien_b.pk, [TUESDAY, MONDAY], timekeeping.CORRECTED, bureau.pk),
+        (technicien_b.pk, [TUESDAY], timekeeping.REMOVED, bureau.pk),
+    ]

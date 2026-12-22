@@ -118,6 +118,11 @@ class _Match:
         # « Mes congés » relève du profil ; les jours fériés, des paramètres (lot F4).
         ("staff:my_leave", "profile"),
         ("staff:my_leave_new", "profile"),
+        # Lot L6 : ses documents dans « Profil », ceux d'un employé dans « Employés ».
+        ("staff:my_documents", "profile"),
+        ("staff:my_document_file", "profile"),
+        ("staff:documents", "employees"),
+        ("staff:document_remove", "employees"),
         ("staff:holidays", "settings"),
         ("staff:closure_add", "settings"),
         # Lot F6 (spec 015) : les heures du bureau dans « Employés », « Mes heures » dans
@@ -139,6 +144,13 @@ class _Match:
         ("soon:inconnue", ""),
         ("soon:tableaux", ""),
         ("site_settings", "settings"),
+        # Lot F13 (spec 022) : chaque page de bexio reste dans la rubrique d'où elle s'ouvre.
+        ("bexio:settings", "settings"),
+        ("bexio:articles", "settings"),
+        ("bexio:contact_search", "requests"),
+        ("bexio:contact_create", "requests"),
+        ("bexio:intervention_draft", "interventions"),
+        ("bexio:worksite_draft", "interventions"),
         ("field:planning", "planning"),
         ("field:detail", "home"),
         # T-A21 : sa double authentification sous « Profil » ; la remise à zéro du compte d'un

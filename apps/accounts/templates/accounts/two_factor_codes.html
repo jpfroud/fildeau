@@ -3,14 +3,14 @@
 {% block content %}
   <h1 class="i-user">Vos codes de secours</h1>
   <div class="notice" role="alert">
-    <p><strong>Notez-les maintenant</strong>, ou imprimez cette page, et rangez-les en lieu sûr, hors du téléphone : ils ne seront plus affichés.</p>
+    <p><strong>Notez-les maintenant</strong>, ou imprimez cette page, et rangez-les en lieu sûr, hors du téléphone&nbsp;: ils ne seront plus affichés.</p>
   </div>
-  <section class="card" aria-labelledby="codes">
+  <section class="card tf-card" aria-labelledby="codes">
     <h2 id="codes">10 codes de secours</h2>
     <p>Sans votre téléphone (perte, panne, changement), chaque code permet une seule connexion.{% if not first %} Les anciens codes ne fonctionnent plus.{% endif %}</p>
     <ol class="recovery-codes">
       {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
     </ol>
-    <a class="button" href="{% url 'home' %}">J'ai noté mes codes</a>
+    <div class="actions"><a class="button cta i-check" href="{% url 'home' %}">J'ai noté mes codes</a></div>
   </section>
 {% endblock %}

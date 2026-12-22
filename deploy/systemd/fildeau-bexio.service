@@ -1,0 +1,25 @@
+# Relecture de nuit des factures dans bexio (lot F13, spec 022, research.md R9 ; runbook
+# « bexio : activation ») : relit les brouillons préparés et passe « Facturée » ce qui est émis
+# dans bexio. Sans secrets posés (config/bexio.env) ou sans compte relié : RESULT bexio off, rien
+# d'autre. Lancé chaque matin par fildeau-bexio.timer ; une passe ne commence pas tant que la
+# précédente tourne (oneshot).
+[Unit]
+Description=Fildeau : relecture de nuit des factures dans bexio
+Documentation=https://github.com/jpfroud/fildeau/blob/main/docs/operations/runbook.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+SyslogIdentifier=fildeau
+ExecStart=/srv/fildeau/bin/fildeau bexio-sync
+# La passe s'arrête d'elle-même après 10 minutes (300 lectures au plus, revue RV5) ; conteneur
+# jetable compris, elle tient dans 20 minutes, au-delà desquelles elle est arrêtée : rien n'est
+# perdu, la nuit suivante reprend par les brouillons les plus anciennement lus.
+TimeoutStartSec=20min
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077

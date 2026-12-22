@@ -1,8 +1,8 @@
 """Double authentification (lot T2, spécification 008, décisions D-160 à D-169).
 
 Seul module qui connaît les clés de session, le format des cookies, l'ordre des verrous,
-les limites d'essais, le chiffrement et le journal de la double authentification : vues,
-middleware et commandes passent par ses fonctions.
+le chiffrement et le journal de la double authentification : vues, middleware et commandes
+passent par ses fonctions. L'attente après des essais faux est celle de ``waiting``.
 
 Parcours de connexion::
 
@@ -28,7 +28,6 @@ les adresses.
 """
 
 import base64
-import functools
 import hashlib
 import hmac
 import secrets
@@ -36,9 +35,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import pyotp
-from cryptography.fernet import Fernet, InvalidToken
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from django.conf import settings
 from django.contrib.auth import login as auth_login
 from django.db import transaction
@@ -52,11 +48,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.debug import sensitive_variables
 from pyotp.exceptions import OTPVerificationError
 
+from apps.core import sealing
 from apps.core.audit import record
 from apps.core.models import AuditEntry
 from apps.core.site_settings import current_settings
 
-from . import limits
+from . import limits, waiting
 from .models import RecoveryCode, Role, TwoFactor, User
 
 # Rôles pour qui la double authentification est obligatoire (D-114, D-162) ; le
@@ -70,14 +67,6 @@ GRACE_BY_ROLE = {Role.SOUS_TRAITANT: timedelta(0)}
 PENDING_AGE = timedelta(minutes=10)
 RECENT_CHECK = timedelta(minutes=15)
 TRUST_AGE = timedelta(days=30)
-
-# Limites des codes (D-165) : 5 codes faux libres, puis 15 minutes doublées à chaque code
-# faux, 24 heures au plus. Au-delà de 2^7 × 15 minutes, le plafond s'applique déjà.
-FREE_FAILURES = 5
-FIRST_WAIT = timedelta(minutes=15)
-MAX_WAIT = timedelta(hours=24)
-_MAX_DOUBLINGS = 7
-_MAX_FAILURES = 30000
 
 # Réglages lus par toutes les applications (D-169).
 DIGITS = 6
@@ -104,43 +93,24 @@ _TOTP_INFO = b"fildeau/two-factor/totp-secret/v1"
 _RECOVERY_INFO = b"fildeau/two-factor/recovery-code/v1"
 
 
-class Unreadable(Exception):
-    """Aucune clé ne lit le secret (clé secrète changée sans garder l'ancienne)."""
+Unreadable = sealing.Unreadable
 
 
-# --- Clés et chiffrement (D-161) -----------------------------------------------------------
+# --- Clés et chiffrement (D-161 ; scellement partagé avec bexio, revue RV6 du lot F13) ------
 
-
-@functools.lru_cache(maxsize=16)
-@sensitive_variables()
-def _derive(secret_key: str, info: bytes) -> bytes:
-    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=info).derive(
-        secret_key.encode()
-    )
-
-
-def _secret_keys() -> list[str]:
-    return [settings.SECRET_KEY, *settings.SECRET_KEY_FALLBACKS]
-
-
-def _fernets() -> list[Fernet]:
-    return [Fernet(base64.urlsafe_b64encode(_derive(key, _TOTP_INFO))) for key in _secret_keys()]
+_derive = sealing.derive
+_secret_keys = sealing.secret_keys
 
 
 @sensitive_variables()
 def _encrypt(plain: str) -> str:
-    return _fernets()[0].encrypt(plain.encode()).decode()
+    return sealing.seal(_TOTP_INFO, plain)
 
 
 @sensitive_variables()
 def _decrypt(token: str) -> tuple[str, bool]:
     """Le secret en clair, et vrai s'il a fallu une ancienne clé (à rechiffrer)."""
-    for index, fernet in enumerate(_fernets()):
-        try:
-            return fernet.decrypt(token.encode()).decode(), index > 0
-        except InvalidToken:
-            continue
-    raise Unreadable
+    return sealing.unseal(_TOTP_INFO, token)
 
 
 @sensitive_variables()
@@ -209,7 +179,7 @@ class State:
             "active": "activée",
             "overdue": "délai dépassé",
             "not_asked": "pas encore demandée",
-        }.get(self.kind, "facultative")
+        }.get(self.kind, "pas activée (facultative)")
 
     @property
     def css(self) -> str:
@@ -324,8 +294,9 @@ def clear_pending(request) -> None:
 
 
 class AccessEnded(Exception):
-    """Connexion en attente d'un sous-traitant dont l'accès a pris fin entre-temps (lot F11,
-    D-303) : abandonnée, avec le message de la fin d'accès."""
+    """Connexion en attente d'un compte qui n'entre plus depuis (``User.refusal`` : fin d'accès
+    d'un sous-traitant, D-303, ou mot de passe provisoire trop ancien, D-556) : abandonnée, avec
+    le message qui dit pourquoi."""
 
     def __init__(self, user):
         super().__init__(user.pk)
@@ -336,8 +307,8 @@ def pending_user(request) -> tuple[User | None, bool]:
     """Le compte de la connexion en attente, et vrai si une attente vient d'être abandonnée.
 
     L'attente vaut 10 minutes, pour un compte actif dont le mot de passe et les sessions n'ont
-    pas changé depuis, et dont l'application est toujours active. Celle d'un sous-traitant
-    dont l'accès a pris fin est abandonnée par ``AccessEnded``.
+    pas changé depuis, et dont l'application est toujours active. Celle d'un compte qui n'entre
+    plus depuis est abandonnée par ``AccessEnded``.
     """
     data = request.session.get(_SESSION_PENDING)
     if data is None:
@@ -374,7 +345,7 @@ def _valid_pending(data) -> User | None:
         return None
     if not state(user).active:
         return None
-    if not user.access_open():
+    if user.refusal():
         raise AccessEnded(user)
     return user
 
@@ -430,20 +401,20 @@ def local_datetime(value: datetime) -> str:
 def reminder_text(deadline: datetime):
     """Rappel du délai, avec le lien vers l'activation (connexion et rappel quotidien)."""
     return format_html(
-        "Activez la double authentification avant le {} : après cette date, la connexion "
+        "Activez la double authentification avant le {}&nbsp;: après cette date, la connexion "
         'sera refusée sans elle. <a href="{}">L\'activer maintenant</a>',
         local_datetime(deadline),
         reverse("accounts:two_factor"),
     )
 
 
-def mark_deadline(session, deadline: datetime | None) -> None:
-    """Repère posé à la connexion : la date limite (rappel du jour déjà fait par la connexion),
-    ou ``None`` quand rien n'est à demander. Sans repère, la session est réglée à sa première
-    requête (``_settle``)."""
+def mark_deadline(session, deadline: datetime | None, *, reminded: bool = True) -> None:
+    """Repère posé à la connexion : la date limite (rappel du jour fait par la connexion, sinon
+    ``reminded=False`` : une page suivante le fera), ou ``None`` quand rien n'est à demander.
+    Sans repère, la session est réglée à sa première requête (``_settle``)."""
     session[_SESSION_DEADLINE] = {
         "deadline": deadline.timestamp() if deadline is not None else None,
-        "reminded": timezone.localdate().isoformat() if deadline is not None else "",
+        "reminded": timezone.localdate().isoformat() if deadline and reminded else "",
     }
 
 
@@ -507,13 +478,6 @@ class Check:
     codes_left: int | None = None
 
 
-def _wait_until(record_: TwoFactor) -> datetime | None:
-    if record_.failures < FREE_FAILURES or record_.last_failure_at is None:
-        return None
-    doublings = min(record_.failures - FREE_FAILURES, _MAX_DOUBLINGS)
-    return record_.last_failure_at + min(FIRST_WAIT * 2**doublings, MAX_WAIT)
-
-
 def _totp(secret: str) -> pyotp.TOTP:
     return pyotp.TOTP(secret, digits=DIGITS, interval=INTERVAL, digest=hashlib.sha1)
 
@@ -530,8 +494,8 @@ def _match_step(secret: str, code: str) -> int | None:
 def check_code(user, code: str, kind: str) -> Check:
     """Vérifie un code déjà normalisé, sur la ligne verrouillée du compte.
 
-    Attente en cours : refus sans examen. Code de l'application : période voisine admise,
-    jamais une période déjà acceptée. Code de secours : un seul usage, même en envois
+    Attente en cours (``waiting``) : refus sans examen. Code de l'application : période voisine
+    admise, jamais une période déjà acceptée. Code de secours : un seul usage, même en envois
     simultanés. Chaque code faux compte et se note au journal.
     """
     now = timezone.now()
@@ -539,15 +503,15 @@ def check_code(user, code: str, kind: str) -> Check:
         record_ = TwoFactor.objects.select_for_update().filter(user=user).first()
         if record_ is None or not record_.secret:
             return Check(False)
-        wait_until = _wait_until(record_)
-        if wait_until is not None and now < wait_until:
+        end = waiting.wait_until(record_.failures, record_.last_failure_at)
+        if end is not None and now < end:
             record(
                 "auth.2fa_throttled",
                 object_type="account",
                 object_id=user.pk,
-                new_value=wait_until.isoformat(),
+                new_value=end.isoformat(),
             )
-            return Check(False, retry_at=wait_until, throttled=True)
+            return Check(False, retry_at=end, throttled=True)
         updated: list[str] = []
         left = None
         if kind == TOTP:
@@ -587,12 +551,11 @@ def check_code(user, code: str, kind: str) -> Check:
                     new_value=str(left),
                 )
             return Check(True, codes_left=left)
-        record_.failures = min(record_.failures + 1, _MAX_FAILURES)
+        record_.failures = waiting.one_more(record_.failures)
         record_.last_failure_at = now
         record_.save(update_fields=[*updated, "failures", "last_failure_at"])
         record("auth.2fa_failed", object_type="account", object_id=user.pk, new_value=reason)
-        retry_at = _wait_until(record_)
-        return Check(False, retry_at=retry_at if retry_at is not None and retry_at > now else None)
+        return Check(False, retry_at=waiting.wait_until(record_.failures, now))
 
 
 @sensitive_variables()
@@ -798,15 +761,15 @@ def enroll_demo(user, secret: str) -> None:
 
 
 def reset(user, actor) -> None:
-    """Efface la double authentification du compte et ferme ses sessions (D-166).
+    """Efface la double authentification du compte, ferme ses sessions (D-166) et retire ses
+    appareils des notifications (D-541).
 
     ``actor`` vide : commande du serveur. La date limite repart à la connexion suivante.
     """
     with transaction.atomic():
         TwoFactor.objects.filter(user=user).delete()
         RecoveryCode.objects.filter(user=user).delete()
-        user.sessions_revoked_at = timezone.now()
-        user.save(update_fields=["sessions_revoked_at"])
+        user.close_sessions()
         record(
             "account.2fa_reset",
             actor=actor,

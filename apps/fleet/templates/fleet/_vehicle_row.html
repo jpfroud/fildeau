@@ -1,8 +1,8 @@
-{# Un véhicule (FR-015) : pastille d'état en mots, jamais une couleur seule ; un retiré dit la date de son retrait. #}
+{% load texts %}{# Un véhicule (FR-015) : pastille d'état en mots, jamais une couleur seule ; un retiré dit la date de son retrait. #}
 <li>
   <a class="person vehicle-row{% if row.vehicle.retired_at %} person--off{% endif %}" href="{% url 'fleet:vehicle' row.vehicle.pk %}">
     <span class="person-avatar vehicle-avatar i-van" aria-hidden="true"></span>
-    <span class="person-name"><span class="person-title">{{ row.vehicle.name }}</span><span class="person-role"><span class="vehicle-plate">{{ row.vehicle.plate }}</span>{% if row.driver %} · {{ row.driver }}{% endif %}</span></span>
+    <span class="person-name"><span class="person-title">{{ row.vehicle.name }}</span><span class="person-role"><span class="vehicle-plate">{{ row.vehicle.plate }}</span>{% if row.driver %}{% dot %}{{ row.driver }}{% endif %}</span></span>
     {% if row.vehicle.retired_at %}
       <span class="vehicle-state"><span class="status status--off">Retiré</span><span class="vehicle-due">le {{ row.vehicle.retired_at|date:"d.m.Y" }}</span></span>
     {% else %}

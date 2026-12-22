@@ -12,7 +12,8 @@ désactivé ou qui n'intervient plus, chronomètre démarré un jour de la semai
 sur une intervention de la personne (revue technique, R1). Une demande de correction en
 attente n'empêche rien.
 
-Ni la validation ni la réouverture ne notifient personne (FR-009) ; les deux vont au journal.
+La validation ne notifie personne (FR-009) ; la réouverture prévient la personne, dont les heures
+peuvent de nouveau changer (lot L6, D-543, FR-041) ; les deux vont au journal.
 """
 
 from dataclasses import dataclass, field
@@ -29,9 +30,9 @@ from apps.interventions.appointments import WEEKDAYS
 from apps.interventions.planning import name_order
 from apps.staff.employees import check_direction
 
-from . import days, guard, rules
+from . import days, guard, notify, rules
 from .models import CorrectionRequest, RequestStatus, WeekValidation
-from .pages import DayView, WeekState, week_state
+from .pages import DayView, WeekState, plus_text, week_state
 
 # Codes des refus : la page y ajoute le lien qui règle la cause.
 ONGOING = "ongoing"
@@ -231,6 +232,7 @@ def reopen(person_id: int, monday: date, *, actor, now: datetime | None = None) 
             f"dont {rules.hours_text(int(totals.get('extra', 0)))} en plus"
         ),
     )
+    notify.week_reopened(person.pk, monday, actor=actor)
     return None
 
 
@@ -309,7 +311,13 @@ class Row:
 
     @property
     def extra(self) -> str:
+        """« 3 h » : « 27 h, dont 3 h supplémentaires » (téléphone et tablette)."""
         return rules.hours_text(self.totals.extra)
+
+    @property
+    def plus(self) -> str:
+        """« + 3 h » : la colonne des heures supplémentaires du bureau."""
+        return plus_text(self.totals.extra)
 
     @property
     def to_validate(self) -> bool:

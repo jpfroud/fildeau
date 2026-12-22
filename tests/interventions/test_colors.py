@@ -8,7 +8,7 @@ import pytest
 from django.db import connection, transaction
 
 from apps.interventions import colors
-from apps.interventions.colors import PALETTE, colors_for, initials, markers, short_name
+from apps.interventions.colors import PALETTE, colors_for, markers, short_name
 from apps.interventions.models import WorkerColor
 from tests.locks import wait_until_a_connection_waits_for_a_lock
 
@@ -167,63 +167,13 @@ def test_the_lock_key_is_two_named_integers():
     assert 0 < colors.LOCK_NAMESPACE < 2**31
 
 
-# Initiales et noms courts (FR-011) ---------------------------------------------------------
+# Noms courts (les initiales : tests/core/test_initials.py) ----------------------------------
 
 
 class Person:
     def __init__(self, pk, first="", last="", username=None):
         self.pk, self.first_name, self.last_name = pk, first, last
         self.username = username or f"compte{pk}"
-
-
-def test_initials_are_first_name_and_last_name_letters():
-    assert initials([Person(1, "Tom", "Terrain"), Person(2, "élodie", "ébène")]) == {
-        1: "TT",
-        2: "ÉÉ",
-    }
-
-
-def test_same_initials_grow_until_they_differ():
-    assert initials([Person(1, "Jean", "Dupont"), Person(2, "Julie", "Droz")]) == {
-        1: "JDu",
-        2: "JDr",
-    }
-
-
-def test_initials_that_differ_only_by_case_also_grow():
-    found = initials([Person(1, "Ana", "Bel", username="ab"), Person(2, username="abc")])
-    assert len({label.casefold() for label in found.values()}) == 2
-
-
-def test_three_people_with_the_same_initials():
-    found = initials(
-        [Person(1, "Marc", "Muller"), Person(2, "Marie", "Martin"), Person(3, "Max", "Meyer")]
-    )
-    assert found == {1: "MMu", 2: "MMa", 3: "MMe"}
-
-
-def test_initials_fall_back_to_the_account_name():
-    assert initials([Person(1, username="technicien.test")]) == {1: "TE"}
-
-
-def test_homonyms_are_numbered_and_stay_short():
-    """Mêmes noms complets : numérotés dans l'ordre des comptes, jamais le compte en entier."""
-    twins = initials([Person(1, "Léa", "Roux", "lea.roux"), Person(2, "Léa", "Roux", "lea.r")])
-    assert twins == {1: "LR2", 2: "LR1"}
-    many = initials([Person(n, "Essai", "Terrain", f"e2e.{n}") for n in range(1, 5)])
-    assert sorted(many.values()) == ["ET1", "ET2", "ET3", "ET4"]
-    accounts = initials([Person(1, username="e2e.bureau.1"), Person(2, username="e2e.bureau.2")])
-    assert sorted(accounts.values()) == ["E21", "E22"]
-
-
-def test_digits_of_a_name_are_kept():
-    found = initials([Person(1, "Démo", "Technicien"), Person(2, "Démo", "Technicien 2")])
-    assert found == {1: "DT", 2: "DT2"}
-    assert initials([Person(3, "Équipe 3")]) == {3: "ÉQ3"}
-
-
-def test_initials_with_only_one_name():
-    assert initials([Person(1, "Tom")]) == {1: "TO"}
 
 
 def test_short_name():

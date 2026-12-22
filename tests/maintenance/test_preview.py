@@ -5,15 +5,20 @@ import re
 import pytest
 from django.urls import reverse
 
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
 FIVE = {"every": "6", "unit": "month", "next_due": "2027-08-31", "ends_on": "", "lead_days": "30"}
 
 
+def _preview(office, **changes) -> str:
+    response = office.get(reverse("maintenance:preview"), {**FIVE, **changes})
+    return pages.as_read(response.content.decode())
+
+
 def test_the_preview_shows_the_rhythm_and_three_dates(login_client, bureau, today):
-    page = login_client(bureau).get(reverse("maintenance:preview"), FIVE).content.decode()
+    page = _preview(login_client(bureau))
     assert "Tous les 6 mois" in page
     assert "Échéance le <strong>31.08.2027</strong> · demande prévue le 01.08.2027" in page
     # 29 février 2028 (bissextile), puis de nouveau le 31 : aucun glissement.
@@ -27,15 +32,14 @@ def test_a_creation_day_already_come_says_tomorrow_morning(login_client, bureau,
     """Jour de création passé ou du jour : la demande vient au passage suivant du serveur
     (spec, cas limites), jamais « prévue » à une date déjà passée."""
     office = login_client(bureau)
-    url = reverse("maintenance:preview")
-    past = office.get(url, {**FIVE, "next_due": "2027-07-20"}).content.decode()
+    past = _preview(office, next_due="2027-07-20")
     assert "Échéance le <strong>20.07.2027</strong> · demande au plus tard demain matin" in past
     assert "prévue le 20.06.2027" not in past
     # L'échéance suivante garde son jour : 20.01.2028 moins 30 jours.
     assert "Échéance le <strong>20.01.2028</strong> · demande prévue le 21.12.2027" in past
-    this_day = office.get(url, {**FIVE, "next_due": "2027-07-31"}).content.decode()
+    this_day = _preview(office, next_due="2027-07-31")
     assert "Échéance le <strong>31.07.2027</strong> · demande au plus tard demain matin" in this_day
-    tomorrow = office.get(url, {**FIVE, "next_due": "2027-08-01"}).content.decode()
+    tomorrow = _preview(office, next_due="2027-08-01")
     assert "Échéance le <strong>01.08.2027</strong> · demande prévue le 02.07.2027" in tomorrow
 
 

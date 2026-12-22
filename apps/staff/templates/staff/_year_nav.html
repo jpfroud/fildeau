@@ -1,0 +1,6 @@
+{# « ‹ Soldes 2026 › » (B-F3) : le titre d'une carte entre ses deux flèches rondes ; « anchor » ramène à la carte après le changement d'année. #}
+<nav class="week-nav" aria-label="{{ nav_label|default:'Années' }}">
+  <a class="week-step i-chevron-left" href="?annee={{ year|add:'-1' }}{{ keep }}#{{ anchor }}"><span class="visually-hidden">Année {{ year|add:"-1" }}</span></a>
+  <h2 id="{{ anchor }}" class="week-title">{{ title }} {{ year }}</h2>
+  <a class="week-step i-chevron-right" href="?annee={{ year|add:'1' }}{{ keep }}#{{ anchor }}"><span class="visually-hidden">Année {{ year|add:"1" }}</span></a>
+</nav>

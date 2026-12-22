@@ -1,0 +1,28 @@
+{% load texts %}{# En-tête bexio d'« À facturer » (spec 022, FR-024, US4, R9) : dernière relecture et « Relire bexio maintenant », connexion à renouveler, objets sortis de la liste à vérifier dans bexio (en rangées, comme les chantiers terminés de la même page). #}
+<section class="card bx-header" aria-labelledby="bx-header">
+  <div class="card-head">
+    <h2 class="card-title i-refresh" id="bx-header">bexio</h2>
+    {% if usable %}
+      <form method="post" action="{% url 'bexio:refresh' %}">
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        <button type="submit" class="secondary">Relire bexio maintenant</button>
+      </form>
+    {% else %}
+      <span class="status status--warn">À reconnecter</span>
+    {% endif %}
+  </div>
+  {% if usable %}
+    <p class="hint">{% if connection.last_sync_at %}Dernière relecture le {{ connection.last_sync_at|date:"d.m.Y à H:i" }}.{% else %}Pas encore relu.{% endif %} Chaque nuit, Fildeau relit l'état des brouillons préparés.</p>
+    {% if old %}<p class="notice" role="status">Dernière relecture il y a plus d'un jour : relisez maintenant, ou signalez-le à la Direction si cela dure.</p>{% endif %}
+  {% else %}
+    <p class="notice">bexio est à reconnecter par la Direction (Paramètres, onglet « bexio ») : les brouillons déjà préparés restent notés, rien de nouveau ne part.</p>
+  {% endif %}
+  {% if problems %}
+    <h3 class="ws-sub">À vérifier dans bexio</h3>
+    <ul class="dash-rows bx-problems">
+      {% for draft in problems %}
+        <li><a class="dash-row" href="{% if draft.intervention %}{% url 'interventions:detail' draft.intervention.number %}{% else %}{% url 'worksites:detail' draft.worksite.number %}{% endif %}"><span class="dash-row-text"><span class="dash-row-title">{% if draft.intervention %}Intervention {{ draft.intervention.number }}{% else %}Chantier {{ draft.worksite.number }}{% endif %}</span> <span class="dash-row-sub">{{ draft.get_problem_display }}{% dot %}<span class="bx-whole">facture bexio n° {{ draft.document_nr|default:"—" }}</span></span></span></a></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>

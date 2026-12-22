@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Corriger du matériel · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -6,7 +7,7 @@
     <h1 class="i-wrench">Corriger du matériel</h1>
     {% include "interventions/_head_context.html" %}
   </div>
-  <p>{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span></p>
+  <p>{{ line|dotted }}<span class="hint">{% dot %}noté par {{ line.added_by.display_name }}</span></p>
   <p class="hint">La ligne actuelle sera marquée retirée et remplacée ; le journal garde l'ancienne et la nouvelle valeur.</p>
   <form method="post" class="request-form" novalidate>
     {% csrf_token %}
@@ -18,6 +19,6 @@
       <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
     </div>
     {% include "interventions/billing/_datalists.html" %}
-    <div class="actions"><button type="submit" class="cta i-check">Enregistrer la correction</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer la correction</button> <a class="button secondary" href="{% url 'interventions:material' intervention.number %}">Annuler</a></div>
   </form>
 {% endblock %}

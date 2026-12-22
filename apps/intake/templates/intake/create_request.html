@@ -1,4 +1,5 @@
 {% extends "interventions/request_form.html" %}
+{% load texts %}
 {# Formulaire de la V1, prérempli d'après le bon (FR-016, R3) : le bon devient la pièce jointe #}
 {# « Bon de travail » de la demande ; seuls d'autres documents peuvent s'y ajouter. Une ligne #}
 {# « aucune pièce jointe » n'a pas de fichier : le texte de l'e-mail est au-dessus (spéc. 026). #}
@@ -22,6 +23,7 @@
 {% endblock %}
 {# Le bon à droite des champs dès 1280 px (N-G8, N-G13 ; liste t1 n° 7, D-594). #}
 {% block form %}{% if order.has_file %}<div class="with-document">{{ block.super }}{% include "intake/_document_pane.html" %}</div>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block cancel_link %}<a class="button secondary" href="{% url 'intake:detail' order.pk %}">Annuler</a>{% endblock %}
 {% block work_order_field %}
-  {% if order.has_file %}<p class="field">Bon de travail : <strong>{{ order.original_name|default:order.title }}</strong> <span class="hint">· joint à l'intervention à l'enregistrement, non visible par le technicien</span></p>{% endif %}
+  {% if order.has_file %}<p class="field">Bon de travail : <strong>{{ order.original_name|default:order.title }}</strong><span class="hint">{% dot %}joint à l'intervention à l'enregistrement, non visible par le technicien</span></p>{% endif %}
 {% endblock %}

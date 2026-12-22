@@ -115,7 +115,7 @@ def test_field_sees_finished_never_invoiced(login_client, technicien, finished, 
 
 
 def _to_invoice(office) -> str:
-    return office.get(reverse("billing:to_invoice")).content.decode()
+    return pages.as_read(office.get(reverse("billing:to_invoice")).content.decode())
 
 
 def _line(page: str) -> str:

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Acompte{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -10,10 +11,10 @@
   <form method="post" class="stack ws-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>L'acompte n'est pas enregistré : corrigez les éléments signalés.</p></div>{% endif %}
-    <p class="fin-deposit-context" id="acompte-contexte">{{ balance_text }}</p>
+    <p class="fin-deposit-context" id="acompte-contexte">{{ balance_text|dotted }}</p>
     <div class="field{% if form.amount.errors %} has-error{% endif %}">{{ form.amount.as_field_group }}</div>
     <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
     <div class="field{% if form.reference.errors %} has-error{% endif %}">{{ form.reference.as_field_group }}</div>
-    <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'acompte</button> <a class="button secondary" href="{% url 'worksites:detail' number %}#suivi-financier">Annuler</a></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer l'acompte</button> <a class="button secondary" href="{% url 'worksites:detail' number %}#suivi-financier" hx-boost="false">Annuler</a></div>
   </form>
 {% endblock %}

@@ -92,7 +92,7 @@ def test_a_long_run_of_spaces_is_refused_at_once(head):
 
 @pytest.mark.parametrize(
     "text",
-    ["2:07", "0", "0:00", "-1", "2:60", "99:59", "100 h", "abc", "1e999999", "NaN", "Infinity"],
+    ["2:07", "0", "0:00", "-1", "99:59", "100 h", "abc", "1e999999", "NaN", "Infinity"],
 )
 def test_a_wrong_counted_duration_is_refused(text):
     with pytest.raises(ValidationError) as caught:
@@ -163,13 +163,15 @@ def test_the_office_sets_it_from_the_hours_page(login_client, bureau, done):
     page = html.unescape(office.get(_hours_url(done)).content.decode())
     assert "Durée comptée" in page
     assert f'action="{_counted_url(done)}"' in page
-    response = office.post(_counted_url(done), {"version": done.version, "counted": "2 h 30"})
+    typed = {"version": done.version, "counted_h": "2", "counted_min": "30"}
+    response = office.post(_counted_url(done), typed)
     assert response.url == _hours_url(done)
     page = html.unescape(office.get(response.url).content.decode())
     assert "Durée comptée enregistrée : 2 h 30." in page
-    assert 'name="counted" value="2 h 30"' in page
+    assert 'name="counted_h" value="2"' in page and 'name="counted_min" value="30"' in page
     done.refresh_from_db()
-    response = office.post(_counted_url(done), {"version": done.version, "counted": ""})
+    typed = {"version": done.version, "counted_h": "", "counted_min": ""}
+    response = office.post(_counted_url(done), typed)
     page = html.unescape(office.get(response.url).content.decode())
     assert "Durée comptée effacée : les heures saisies sont facturées." in page
     assert Intervention.objects.get(pk=done.pk).counted_minutes is None
@@ -177,11 +179,12 @@ def test_the_office_sets_it_from_the_hours_page(login_client, bureau, done):
 
 def test_a_wrong_value_or_a_stale_screen_keeps_the_input(login_client, bureau, done):
     office = login_client(bureau)
-    response = office.post(_counted_url(done), {"version": done.version, "counted": "2:07"})
+    typed = {"version": done.version, "counted_h": "2", "counted_min": "07"}
+    response = office.post(_counted_url(done), typed)
     assert response.status_code == 200
     page = html.unescape(response.content.decode())
     assert COUNTED_INVALID in page
-    assert 'name="counted" value="2:07"' in page
+    assert 'name="counted_h" value="2"' in page and 'name="counted_min" value="07"' in page
     response = office.post(_counted_url(done), {"version": done.version - 1, "counted": "1 h"})
     page = html.unescape(response.content.decode())
     assert corrections.STALE_CORRECTION in page

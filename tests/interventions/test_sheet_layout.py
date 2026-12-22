@@ -34,11 +34,12 @@ def _buttons(page: str) -> str:
 
 
 def test_the_work_is_the_title_and_the_number_is_small(office, bureau):
+    """Le travail en titre, avec ses pastilles sur la même ligne (D-408), le numéro lu après."""
     job = factories.intervention(bureau, subject="Robinet qui fuit")
     page = _sheet(office, job)
     assert (
-        '<h1 class="i-wrench sheet-title"><span>Robinet qui fuit</span>'
-        f'<span class="visually-hidden">, intervention {job.number}</span></h1>'
+        '<h1 class="i-wrench sheet-title"><span class="title-line"><span>Robinet qui fuit</span>'
+        f'</span><span class="visually-hidden">, intervention {job.number}</span></h1>'
     ) in page
     assert f'<span class="head-number" aria-hidden="true">{job.number}</span>' in page
     assert "detail-title" not in page
@@ -177,9 +178,11 @@ def test_send_urgently_is_red_only_for_an_urgent_intervention(office, bureau):
     assert f'<a class="button urg-send" href="{dispatch}">Envoyer en urgence</a>' in page
 
 
-def test_leaving_a_form_says_nothing_is_saved(office, bureau):
+def test_leaving_a_form_is_cancel_back_to_the_sheet(office, bureau):
+    """D-409, D-046 (décision 29) : « Annuler » quitte « Modifier » sans rien changer et ramène
+    à la fiche ; « Retour sans enregistrer » n'existe plus."""
     job = factories.intervention(bureau)
     page = office.get(reverse("interventions:update", args=[job.number])).content.decode()
     detail = reverse("interventions:detail", args=[job.number])
-    assert f'<a class="button secondary" href="{detail}">Retour sans enregistrer</a>' in page
-    assert ">Annuler</a>" not in page
+    assert f'<a class="button secondary" href="{detail}">Annuler</a>' in page
+    assert "Retour sans enregistrer" not in page

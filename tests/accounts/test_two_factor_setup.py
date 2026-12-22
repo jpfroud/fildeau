@@ -176,6 +176,9 @@ def test_after_the_deadline_an_open_session_only_reaches_the_activation(login_cl
     page = client.get(TWO_FACTOR_URL)
     assert page.status_code == 200
     assert "Le délai est dépassé" in page.content.decode()
+    # Aucune autre page ne s'ouvre : ni retour ni « Annuler » (comme le mot de passe provisoire).
+    assert "Annuler" not in page.content.decode()
+    assert 'class="back"' not in page.content.decode()
     assert client.get("/mot-de-passe/").status_code == 200
     assert client.post("/deconnexion/").status_code == 302
 
@@ -344,6 +347,26 @@ def test_new_recovery_codes_replace_all_the_old_ones(clock, login_client, enroll
     assert AuditEntry.objects.filter(action="account.2fa_recovery_codes").count() == 1
 
 
+def _cancel(url: str) -> str:
+    return f'<a class="button secondary" href="{url}">Annuler</a>'
+
+
+def test_each_page_can_be_left_without_changing_anything(clock, login_client, enroll, bureau):
+    """D-368 : « Annuler » à droite du bouton principal, là où mène le retour de l'en-tête."""
+    client = login_client(bureau)
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert '<a class="back" href="/profil/">' in page and _cancel("/profil/") in page
+    enrolled = enroll(bureau)
+    back = f'<a class="back" href="{TWO_FACTOR_URL}">'
+    for url in (REPLACE_URL, CODES_URL):  # le code récent demandé d'abord
+        page = client.get(url).content.decode()
+        assert back in page and _cancel(TWO_FACTOR_URL) in page, url
+    client.post(REPLACE_URL, {"action": "confirm", "code": enrolled.code()})
+    for url in (REPLACE_URL, CODES_URL):  # puis la page elle-même
+        page = client.get(url).content.decode()
+        assert back in page and _cancel(TWO_FACTOR_URL) in page, url
+
+
 def test_profile_shows_the_state(login_client, bureau, enroll):
     client = login_client(bureau)
     content = client.get("/profil/").content.decode()
@@ -352,10 +375,35 @@ def test_profile_shows_the_state(login_client, bureau, enroll):
     assert "Activée" in client.get("/profil/").content.decode()
 
 
+def test_the_button_that_changes_the_phone_says_it_in_three_words(
+    clock, login_client, enroll, bureau
+):
+    """R-73 (D-548) : comme la ligne qui ouvre la page ; sur une seule ligne au téléphone."""
+    enrolled = enroll(bureau)
+    client = login_client(bureau)
+    client.post(REPLACE_URL, {"action": "confirm", "code": enrolled.code()})
+    page = client.get(REPLACE_URL).content.decode()
+    assert '<button type="submit" class="cta i-check">Changer de téléphone</button>' in page
+
+
+def test_no_recovery_code_left_stands_out(login_client, enroll, bureau):
+    """R-74 (D-548) : « 0 sur 10 » se lisait comme une simple information."""
+    enrolled = enroll(bureau)
+    client = login_client(bureau)
+    none_left = '<p class="notice">Plus aucun code de secours&nbsp;: créez-en de nouveaux.</p>'
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert "Codes de secours restants&nbsp;: <strong>10</strong> sur 10." in page
+    assert none_left not in page
+    for code in enrolled.codes:
+        two_factor.check_code(bureau, two_factor.normalize_recovery_code(code), two_factor.RECOVERY)
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert none_left in page and "Codes de secours restants" not in page
+
+
 def test_a_technician_chooses_it_and_cannot_turn_it_off_alone(login_client, technicien, enroll):
     """US5 : facultative, puis comme pour le bureau ; seule la Direction la retire (D-166)."""
     client = login_client(technicien)
-    assert "Facultative" in _text(client.get("/profil/"))
+    assert "Pas activée (facultative)" in _text(client.get("/profil/"))
     enroll(technicien)
     status = _text(client.get(TWO_FACTOR_URL))
     assert "Changer de téléphone" in status and "Nouveaux codes de secours" in status
@@ -375,7 +423,7 @@ def test_on_a_phone_the_account_is_added_to_the_app_first(login_client, technici
     assert ">Ajouter à mon application</a>" in content
     assert f'<code class="secret-key" id="tf-key">{key}</code>' in content
     assert 'data-copy="tf-key" hidden>Copier la clé</button>' in content
-    assert "<summary>Avec un autre appareil : code QR</summary>" in content
+    assert ">Avec un autre appareil&nbsp;: code QR</summary>" in content
     assert content.count("<svg") == 1  # un seul code QR, donc un seul titre « qr-title »
     assert "Sur ce téléphone même" not in content
 

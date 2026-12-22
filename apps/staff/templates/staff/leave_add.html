@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% load texts %}
-{% block title %}Saisir un congé pour {{ person.display_name }}{% endblock %}
+{% block title %}Saisir un congé{% if person %} pour {{ person.display_name }}{% endif %}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
+  {# Saisie directe de la Direction (FR-009) : depuis la fiche, la personne est connue ; depuis « Congés / Vacances », elle se choisit d'abord (E-G8, D-426). #}
   <div class="page-head">
-    <a class="back" href="{% url 'staff:employee_leave' person.pk %}"><span class="visually-hidden">Retour aux congés {{ person.display_name|de }}</span></a>
-    <h1 class="i-users">Saisir un congé</h1>
+    <a class="back" href="{{ cancel_url }}"><span class="visually-hidden">{% if person %}Retour aux congés {{ person.display_name|de }}{% else %}Retour à Congés / Vacances{% endif %}</span></a>
+    <h1 class="page-title i-plane">Saisir un congé</h1>
+    {% if person %}{% include "core/_head_context.html" with work=person.display_name %}{% endif %}
   </div>
-  <p>{{ person.display_name }} : le congé est accepté d'emblée{% if person.is_field_worker %} et s'inscrit au planning{% endif %}.</p>
-  {% include "staff/_leave_form.html" with submit="Enregistrer le congé" submit_icon="i-check" %}
+  {% include "staff/_leave_form.html" with submit="Enregistrer le congé" submit_icon="i-check" direct=True direction=True show_person=form.employee %}
 {% endblock %}

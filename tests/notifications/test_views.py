@@ -320,7 +320,7 @@ def test_the_office_page_offers_to_send_then_shows_the_state(
         f"Urgence {open_request.number} envoyée à Tom Terrain, aujourd'hui à 09:05. Le bureau "
         "est alerté s'il ne répond pas dans les 10 minutes."
     ]
-    page = client.get(detail).content.decode()
+    page = pages.as_read(client.get(detail).content.decode())
     assert "Envoyée à Tom T. · " in page
     assert "Renvoyer" in page
     assert "Nouvel envoi" in page
@@ -384,7 +384,7 @@ def test_the_form_picks_the_worker_in_rows_like_the_staff_list(
     assert f'<span class="person-title" id="{worker_id}_nom">Tom Terrain</span>' in page
     assert f'<span id="{worker_id}_fonction">Technicien</span>' in page
     assert 'class="status status--' in page
-    assert '<span class="person-avatar" aria-hidden="true">TT</span>' in page
+    assert '<span class="person-avatar person-ring" aria-hidden="true">TT</span>' in page
     data = {"mode": Mode.DESIGNATED, "worker": technicien.pk, "duration": 60}
     page = client.post(url, data | {"version": open_request.version}).content.decode()
     assert "Indiquez l&#x27;heure de début." in page
@@ -415,7 +415,7 @@ def test_the_form_says_who_is_away_now(login_client, bureau, technicien, open_re
     worker_id = re.search(rf'value="{technicien.pk}" id="(id_worker_\d+)"', page).group(1)
     assert f'aria-labelledby="{worker_id}_nom {worker_id}_absent"' in page
     assert f'<span class="urg-away" id="{worker_id}_absent">(absent maintenant)</span>' in page
-    assert ">Absent</span>" in page
+    assert ">Absent aujourd&#x27;hui</span>" in page  # la pastille dit jusqu'à quand (D-421)
 
 
 def test_a_finished_request_is_no_longer_sent(login_client, bureau, open_request):

@@ -19,7 +19,7 @@ Limites connues : un cookie d'appareil copié depuis le navigateur rend à son d
 seule limite d'axes pour ce compte (5 échecs par adresse) ; il est signé, HttpOnly, envoyé
 à la seule page de connexion et expire après 90 jours. Le comptage n'est pas atomique : des
 essais simultanés peuvent dépasser un seuil d'autant de requêtes que le serveur en traite
-à la fois (12), une fois par période.
+à la fois (24), une fois par période.
 """
 
 from datetime import UTC, datetime, timedelta

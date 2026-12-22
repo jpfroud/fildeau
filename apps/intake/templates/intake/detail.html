@@ -1,13 +1,14 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}{{ order.title }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'intake:inbox' %}"><span class="visually-hidden">Retour aux bons reçus</span></a>
     <h1 class="page-title {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %} intake-title">{{ order.title }}</h1>
   </div>
-  {# Le bon à droite de sa fiche dès 1280 px (N-G13 ; liste t1 n° 13, D-595). #}
-  {% if order.has_file %}<div class="with-document"><div class="document-main">{% endif %}
-  <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span> · reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %} · traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
+    {# Le bon à droite de sa fiche dès 1280 px (N-G13 ; liste t1 n° 13, D-595). #}
+    {% if order.has_file %}<div class="with-document"><div class="document-main">{% endif %}
+    <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span>{% dot %}reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %}{% dot %}traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
 
   {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}
   {# Une ligne « aucune pièce jointe » devient une intervention ; sans fichier, rien à rattacher (spéc. 026, D-449). #}
@@ -82,7 +83,7 @@
       <p class="hint">Même immeuble ou même régie : si ce message concerne l'une d'elles, classez-le sans suite.</p>
       <ul class="plain-list">
         {% for intervention in nearby %}
-          <li><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a> {{ intervention.title }} <span class="hint">· {{ intervention.location.building.street_line }} · {{ intervention.get_status_display|lower }}</span></li>
+            <li><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a> {{ intervention.title }}<span class="hint">{% dot %}{{ intervention.location.building.street_line }}{% dot %}{{ intervention.get_status_display|lower }}</span></li>
         {% endfor %}
       </ul>
     </section>
@@ -90,7 +91,7 @@
 
   <dl class="details intake-facts">
     <dt>Provenance</dt>
-    <dd>{% if order.source == "email" %}E-mail de {{ order.sender_name|default:order.sender|default:"expéditeur inconnu" }}{% if order.sender_name and order.sender %} <span class="hint">· {{ order.sender }}</span>{% endif %}{% else %}Déposé par {{ order.uploaded_by.display_name }}{% endif %}</dd>
+    <dd>{% if order.source == "email" %}E-mail de {{ order.sender_name|default:order.sender|default:"expéditeur inconnu" }}{% if order.sender_name and order.sender %}<span class="hint">{% dot %}{{ order.sender }}</span>{% endif %}{% else %}Déposé par {{ order.uploaded_by.display_name }}{% endif %}</dd>
     {% if order.source == "email" %}
       <dt>Objet</dt>
       <dd>{{ order.subject|default:"(sans objet)" }}</dd>
@@ -100,24 +101,24 @@
     {# Rien quand la lecture a réussi (liste t1 n° 13) : seulement ce qui empêche de proposer. #}
     {% if order.is_pdf and order.reading != "found" %}
       <dt>Lecture du PDF</dt>
-      <dd>{{ order.get_reading_display }}{% if order.reading == "no_text" %} <span class="hint">· rien n'est proposé : lisez le bon</span>{% endif %}</dd>
+      <dd>{{ order.get_reading_display }}{% if order.reading == "no_text" %}<span class="hint">{% dot %}rien n'est proposé : lisez le bon</span>{% endif %}</dd>
     {% endif %}
     {% if order.is_open %}
       <dt>Régie proposée</dt>
-      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a> <span class="hint">· {{ order.get_proposed_from_display }}</span>{% else %}Aucune{% endif %}</dd>
+      <dd>{% if order.proposed_requester %}<a href="{% url 'directory:requester' order.proposed_requester.pk %}">{{ order.proposed_requester.name }}</a>{% if order.proposed_from %}<span class="hint">{% dot %}{{ order.get_proposed_from_display }}</span>{% endif %}{% else %}Aucune{% endif %}</dd>
       <dt>Adresse proposée</dt>
-      <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a> <span class="hint">· immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }} <span class="hint">· nouvel immeuble</span>{% else %}Aucune{% endif %}</dd>
+      <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a><span class="hint">{% dot %}immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }}<span class="hint">{% dot %}nouvel immeuble</span>{% else %}Aucune{% endif %}</dd>
       <dt>Référence du bon</dt>
       <dd>{{ order.proposed_reference|default:"Aucune" }}</dd>
       {# Lus dans le PDF ou dans l'e-mail (spéc. 026, D-444) : de simples propositions. #}
       <dt>Contact sur place</dt>
-      <dd>{% if order.proposed_contact_name %}{{ order.proposed_contact_name }} <span class="hint">{% if order.proposed_contact_role %}· {{ order.get_proposed_contact_role_display|lower }} {% endif %}· {{ order.get_contact_read_from_display }}</span>{% else %}Aucun{% endif %}</dd>
+      <dd>{% if order.proposed_contact_name %}{{ order.proposed_contact_name }}{% if order.proposed_contact_role %}<span class="hint">{% dot %}{{ order.get_proposed_contact_role_display|lower }}</span>{% endif %}{% if order.contact_read_from %}<span class="hint">{% dot %}{{ order.get_contact_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
       <dt>Téléphone du contact</dt>
-      <dd>{% if order.proposed_contact_phone %}{{ order.proposed_contact_phone }} <span class="hint">· {{ order.get_phone_read_from_display }}</span>{% else %}Aucun{% endif %}</dd>
+      <dd>{% if order.proposed_contact_phone %}{{ order.proposed_contact_phone }}{% if order.phone_read_from %}<span class="hint">{% dot %}{{ order.get_phone_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
       <dt>Étage</dt>
-      <dd>{% if order.proposed_floor %}{{ order.proposed_floor }} <span class="hint">· {{ order.get_floor_read_from_display }}</span>{% else %}Aucun{% endif %}</dd>
+      <dd>{% if order.proposed_floor %}{{ order.proposed_floor }}{% if order.floor_read_from %}<span class="hint">{% dot %}{{ order.get_floor_read_from_display }}</span>{% endif %}{% else %}Aucun{% endif %}</dd>
       <dt>Problème</dt>
-      <dd>{% if order.proposed_problem %}<span class="message-text">{{ order.proposed_problem }}</span> <span class="hint">· {{ order.get_problem_read_from_display }}</span>{% elif order.message_text %}Aucun : la description reprendra le texte de l'e-mail{% else %}Aucun{% endif %}</dd>
+      <dd>{% if order.proposed_problem %}<span class="message-text">{{ order.proposed_problem }}</span>{% if order.problem_read_from %}<span class="hint">{% dot %}{{ order.get_problem_read_from_display }}</span>{% endif %}{% elif order.message_text %}Aucun : la description reprendra le texte de l'e-mail{% else %}Aucun{% endif %}</dd>
     {% endif %}
     {% if order.status == "sans_suite" %}
       <dt>Motif</dt>

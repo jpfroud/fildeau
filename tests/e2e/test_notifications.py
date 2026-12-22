@@ -176,7 +176,8 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     _send(page, number, team=False, message=f"Clé chez le concierge {token}")
     _message(page, re.compile(rf"^Urgence {number} envoyée à Démo Technicien, aujourd'hui à"))
     box = page.locator(".urg-box")
-    expect(box.locator(".urg-state")).to_have_text(re.compile(rf"^Envoyée à Démo T\. · {CLOCK}$"))
+    # Le « · » entre deux informations est dessiné, pas écrit (D-407).
+    expect(box.locator(".urg-state")).to_have_text(re.compile(rf"^Envoyée à Démo T\. {CLOCK}$"))
     expect(page.locator(".badge.urgent").first).to_be_visible()
     _checked(page)
     if screen == "bureau":
@@ -196,7 +197,7 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     _login(page, "technicien.demo")
     if screen == "telephone":
         waiting = page.locator(".urg-waiting")
-        expect(waiting).to_contain_text(f"À confirmer · n° {number}")
+        expect(waiting).to_contain_text(f"À confirmer n° {number}")
     _open_from_bell(page, f"Urgence n° {number} : aujourd'hui à")
     expect(page.get_by_role("heading", name="Urgence", exact=True)).to_be_visible()
     card = page.locator(".urg-card")
@@ -231,13 +232,13 @@ def test_urgent_offered_to_the_team_first_one_takes_it(page: Page):
     _send(page, number, team=True, message=f"Dégât d'eau {token}")
     _message(page, re.compile(rf"^Urgence {number} proposée à \d+ intervenants"))
     expect(page.locator(".urg-box .urg-state")).to_have_text(
-        re.compile(rf"^Proposée à l'équipe · {CLOCK}$")
+        re.compile(rf"^Proposée à l'équipe {CLOCK}$")
     )
     logout(page)
 
     # Le second technicien la prend le premier : elle est planifiée pour lui (FR-018).
     _login(page, "technicien2.demo")
-    expect(page.locator(".urg-waiting")).to_contain_text(f"À prendre · n° {number}")
+    expect(page.locator(".urg-waiting")).to_contain_text(f"À prendre n° {number}")
     _open_from_bell(page, f"Urgence à prendre n° {number}")
     expect(page.locator(".urg-card")).to_contain_text("Proposée à l'équipe")
     page.get_by_role("button", name="Je la prends").click()

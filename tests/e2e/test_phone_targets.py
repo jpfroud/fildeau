@@ -19,10 +19,19 @@ import secrets
 import string
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
+from tests.e2e.shell import type_duration
 from tests.e2e.test_field import TECHNICIAN
-from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, _login, _new_request, _plan, _today
+from tests.e2e.test_planning import (
+    BASE_URL,
+    DEMO_PASSWORD,
+    _label,
+    _login,
+    _new_request,
+    _plan,
+    _today,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -39,6 +48,8 @@ PHONES = [
 
 # Pages où le relevé a trouvé des cibles trop petites. (page, motifs, fin) : de la page, le premier
 # lien de chaque motif tour à tour, puis la fin d'adresse (les numéros dépendent des données).
+REQUEST = r"/interventions/\d{4}-\d{4}/"
+BUILDING = r"/repertoire/immeubles/\d+/"
 PAGES = {
     "bureau.demo": [
         "/suivi/",
@@ -50,11 +61,13 @@ PAGES = {
         "/heures/",
         "/heures/demandes/",
         ("/heures/", (r"/heures/\d+/",), ""),
-        # « Demandes » ne montre que ce qui n'est pas encore planifié (décision 27), parfois rien
-        # dans les données fictives : la fiche et l'immeuble s'ouvrent depuis le « Suivi ».
+        # « À planifier » ne montre que ce qui n'est pas encore planifié (décision 27), parfois rien
+        # dans les données fictives : la fiche et ses liens s'ouvrent depuis le « Suivi ».
         "/interventions/",
-        ("/suivi/", (r"/interventions/\d{4}-\d{4}/",), ""),
-        ("/suivi/", (r"/interventions/\d{4}-\d{4}/", r"/repertoire/immeubles/\d+/"), ""),
+        ("/suivi/", (REQUEST,), ""),
+        ("/suivi/", (REQUEST, r"/repertoire/demandeurs/\d+/"), ""),
+        ("/suivi/", (REQUEST, BUILDING), ""),
+        ("/suivi/", (REQUEST, BUILDING, r"/repertoire/lieux/\d+/"), ""),
         "/chantiers/nouveau/",
         "/documents/ajouter/",
         "/",
@@ -173,3 +186,41 @@ def test_the_field_sheet_targets_reach_44_px(new_context):
         overlaps += [(size["width"], *item) for item in found[1]]
     assert not small, small
     assert not overlaps, overlaps
+
+
+# Ce que le doigt ouvre en touchant l'heure d'une intervention, sous son numéro.
+TOUCHED = """(link) => {
+  link.scrollIntoView({block: 'center'});
+  const time = link.parentElement.querySelector('.ts-item-text').getBoundingClientRect();
+  const found = document.elementFromPoint(time.left + 4, time.top + time.height / 2);
+  return found.closest('a')?.getAttribute('href');
+}"""
+
+
+def test_the_interventions_of_a_day_never_share_a_target(new_context):
+    """D-357, « Mes heures » : deux interventions du même jour ont chacune leur cible de 44 px ;
+    toucher l'heure écrite sous un numéro ouvre cette intervention, jamais la voisine."""
+    office = new_context(viewport={"width": 1280, "height": 800}).new_page()
+    _login(office, "bureau.demo")
+    numbers = []
+    for _ in range(2):
+        token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+        number = _new_request(office, token)
+        _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today())
+        office.goto(f"{BASE_URL}/interventions/{number}/heures/")
+        office.get_by_label(TECHNICIAN, exact=True).check()
+        office.get_by_label(_label("Jour")).fill(_today())
+        type_duration(office, "Ou une durée", "", "30")
+        office.get_by_role("button", name="Ajouter les heures").click()
+        expect(office.get_by_text("Heures ajoutées.")).to_be_visible()
+        numbers.append(number)
+    for touch in (False, True):
+        phone = new_context(viewport={"width": 390, "height": 844}, has_touch=touch).new_page()
+        _login(phone, "technicien.demo")
+        for width in (320, 390, 440):
+            phone.set_viewport_size({"width": width, "height": 844})
+            found = _measured(phone, "/profil/heures/")
+            assert found == ([], []), (width, touch, found)
+            for number in numbers:
+                link = phone.locator("a.ts-item-number", has_text=number)
+                assert link.evaluate(TOUCHED) == link.get_attribute("href"), (width, number)

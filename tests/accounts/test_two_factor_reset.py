@@ -102,7 +102,7 @@ def test_account_detail_shows_the_state_and_the_reset_button_only_when_useful(
     assert "Pas encore demandée" in office
     assert _url(bureau) not in office
     field = client.get(f"/comptes/{technicien.pk}/").content.decode()
-    assert "Facultative" in field and _url(technicien) not in field
+    assert "Pas activée (facultative)" in field and _url(technicien) not in field
     enroll(bureau)
     active = client.get(f"/comptes/{bureau.pk}/").content.decode()
     assert "Activée" in active and _url(bureau) in active

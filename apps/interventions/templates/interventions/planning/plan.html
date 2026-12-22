@@ -3,7 +3,7 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>
-    <h1 class="i-wrench">{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} l'intervention {{ intervention.number }}</h1>
+    <h1 class="i-wrench"><span>{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} l'intervention <span class="nobr">{{ intervention.number }}</span></span></h1>
     {% include "interventions/_head_context.html" %}
   </div>
   {% if intervention.status == "a_poursuivre" %}<p class="notice">À poursuivre : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</p>{% endif %}
@@ -32,6 +32,6 @@
     {% else %}
       <p class="hint">Une date et au moins un intervenant : l'intervention devient « Planifiée ». Sinon, elle reste « À planifier ».</p>
     {% endif %}
-    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le rendez-vous</button></div>
+      <div class="actions"><button type="submit" class="cta i-check">Enregistrer le rendez-vous</button> <a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a></div>
   </form>
 {% endblock %}

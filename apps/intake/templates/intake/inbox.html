@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}Bons reçus{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -28,7 +28,7 @@
   </nav>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : l{% else %}L{% endif %}{% if state == "a-traiter" %}es bons les plus anciens d'abord.{% elif state == "tous" %}es bons de tous les états, les plus récents d'abord.{% else %}es derniers traités d'abord.{% endif %}</p>
-    {% include "interventions/billing/_pages.html" with top=True %}
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     <div class="table-wrap">
       <table class="row-table intake-table">
         <thead>
@@ -43,7 +43,7 @@
           {% for order in page.object_list %}
             <tr>
               <td class="number"><div class="row-lead"><span class="row-icon {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %}" aria-hidden="true"></span><span class="row-name"><a href="{% url 'intake:detail' order.pk %}">{{ order.title|truncatechars:60 }}</a><span class="hint">Reçu le {{ order.received_at|date:"d.m.Y à H:i" }}</span></span></div></td>
-              <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.original_name %} · {{ order.original_name|truncatechars:40 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Déposé à la main{% if order.original_name %} · {{ order.original_name|truncatechars:40 }}{% endif %}</span>{% endif %}</td>
+              <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Déposé à la main{% if order.original_name %}{% dot %}{{ order.original_name|truncatechars:40 }}{% endif %}</span>{% endif %}</td>
               <td class="row-place">
                 {% if order.status == "demande" or order.status == "rattache" %}
                   <a href="{% url 'interventions:detail' order.intervention.number %}">Intervention {{ order.intervention.number }}</a><span class="hint clamp-2">{{ order.intervention.title }}</span>
@@ -53,7 +53,7 @@
                   <span class="clamp-2">{{ order.get_problem_display }}</span>
                 {% elif order.proposed_requester or order.proposed_address or order.proposed_reference %}
                   <span class="clamp-2">{{ order.proposed_requester.name|default:"Régie à choisir" }}</span>
-                  <span class="hint">{% if order.proposed_address %}{{ order.proposed_address }}{% endif %}{% if order.proposed_address and order.proposed_reference %} · {% endif %}{% if order.proposed_reference %}réf. {{ order.proposed_reference }}{% endif %}</span>
+                  <span class="hint">{% if order.proposed_address %}{{ order.proposed_address }}{% endif %}{% if order.proposed_address and order.proposed_reference %}{% dot %}{% endif %}{% if order.proposed_reference %}réf. {{ order.proposed_reference }}{% endif %}</span>
                 {% elif order.is_photo %}
                   <span class="hint">Photo : à lire sur la fiche</span>
                 {% else %}
@@ -70,8 +70,9 @@
   {% elif search %}
     <p>Aucun bon ne correspond à « {{ search }} ».</p>
   {% elif state == "a-traiter" %}
-    <p>Aucun bon à traiter. {% if box_on %}Les bons envoyés à la boîte des bons arrivent ici ; vous pouvez aussi déposer un PDF ou une photo.{% else %}Vous pouvez déposer un PDF ou la photo d'un bon.{% endif %}</p>
+    {# Liste vide : une carte, l'icône de la rubrique et une phrase (D-606) ; le dépôt d'un bon est en tête de page. #}
+    <div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true"></span><p>Aucun bon à traiter. {% if box_on %}Les bons envoyés à la boîte des bons arrivent ici ; vous pouvez aussi déposer un PDF ou une photo.{% else %}Vous pouvez déposer un PDF ou la photo d'un bon.{% endif %}</p></div>
   {% else %}
-    <p>Aucun bon pour le moment.</p>
+    <div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true"></span><p>Aucun bon pour le moment.</p></div>
   {% endif %}
 {% endblock %}

@@ -8,6 +8,7 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.policies import access_policy
@@ -78,7 +79,8 @@ def phrase_move(request, pk):
     wanted = request.POST.get("direction")
     if wanted in (phrases.UP, phrases.DOWN):
         phrases.move(phrase.pk, wanted, actor=request.user)
-    return redirect("phrases:list")
+    # Revient à la phrase déplacée : dans une longue liste, la flèche suivante reste sous le doigt.
+    return redirect(f"{reverse('phrases:list')}#phrase-{phrase.pk}")
 
 
 @direction

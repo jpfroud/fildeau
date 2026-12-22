@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load intervention_ui shell static %}
+{% load intervention_ui shell static texts %}
 {% block title %}Suivi{% endblock %}
 {# Une seule recherche sur la page, celle des filtres (décision 15) : l'en-tête n'a pas la sienne. #}
 {% block top_search %}{% endblock %}
@@ -59,7 +59,7 @@
       </ul>
     {% endif %}
     {% if rows %}
-      {% include "interventions/billing/_pages.html" with top=True %}
+      {% include "interventions/billing/_pages.html" with at_top=True %}
       <div class="table-wrap">
         <table class="row-table">
           <thead>
@@ -68,10 +68,10 @@
           <tbody>
             {% for intervention, cells in rows %}
               <tr>
-                <td class="iv-cell">{% include "interventions/_card.html" %}</td>
-                <td class="number">{% include "interventions/_row_icon.html" %}<a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}</td>
-                {# La date dit si c'est le rendez-vous ou la réception, comme la carte (N-G11). #}
-                <td class="row-when">{{ cells.1 }}<span class="hint">{% if intervention.appointment_start_date %}Rendez-vous{% else %}Réception{% endif %}</span></td>
+                  <td class="iv-cell">{% include "interventions/_card.html" %}</td>
+                  <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ cells.0 }}</a>{% if intervention.is_urgent %} <span class="hint"><span class="badge urgent">Urgent</span></span>{% endif %}</span></div></td>
+                  {# La date dit si c'est le rendez-vous ou la réception, comme la carte (N-G11). #}
+                  <td class="row-when">{{ cells.1 }}<span class="hint">{% if intervention.appointment_start_date %}Rendez-vous{% else %}Réception{% endif %}</span></td>
                 <td><span class="clamp-2">{{ cells.2 }}</span></td>
                 <td>{{ cells.3 }}</td>
                 <td class="row-where">{{ cells.4|linebreaksbr }}</td>
@@ -97,7 +97,8 @@
         </div>
       </details>
     {% else %}
-      <p>{% if tracking.active %}Aucune intervention ne correspond à ces filtres.{% else %}Aucune intervention en cours ou à venir pour l'instant.{% endif %}</p>
+      {# Sans filtre, une liste vide est une carte (D-606) ; avec un filtre, une phrase, comme une recherche. #}
+      {% if tracking.active %}<p>Aucune intervention ne correspond à ces filtres.</p>{% else %}<div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true"></span><p>Aucune intervention en cours ou à venir pour l'instant.</p></div>{% endif %}
       {% if tracking.hides_closed %}<p class="hint list-note">Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.</p>{% endif %}
     {% endif %}
   {% endif %}

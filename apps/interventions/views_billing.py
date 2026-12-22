@@ -228,10 +228,6 @@ def _corrected(request, intervention, text) -> None:
         messages.warning(request, corrections.BEXIO_REMINDER)
 
 
-def _duration_text(minutes) -> str:
-    return f"{minutes // 60}:{minutes % 60:02d}" if minutes else ""
-
-
 def _line_or_list(request, model, intervention, line_id, gone, name):
     """Ligne de cette intervention (404 sinon) ; une ligne retirée renvoie à la liste."""
     line = get_object_or_404(model, pk=line_id, intervention=intervention)
@@ -242,11 +238,7 @@ def _line_or_list(request, model, intervention, line_id, gone, name):
 
 
 def _counted_form(intervention, data=None) -> CountedForm:
-    minutes = intervention.counted_minutes
-    initial = {
-        "version": intervention.version,
-        "counted": duration_label(minutes) if minutes else "",
-    }
+    initial = {"version": intervention.version, "counted": intervention.counted_minutes}
     return CountedForm(data, initial=initial)
 
 
@@ -360,7 +352,7 @@ def hours_correct(request, number, entry_id):
         "day": entry.day,
         "start_time": entry.start_time,
         "end_time": entry.end_time,
-        "duration": _duration_text(entry.duration_minutes),
+        "duration": entry.duration_minutes,
         "outside_hours": entry.outside_hours,
     }
     form = OfficeHoursCorrectionForm(request.POST or None, initial=initial)
@@ -596,6 +588,17 @@ ACTIONS = {
     "urgence.closed": "Urgence fermée",
     # Entretiens périodiques (lot F14, D-253) : écrit par le passage quotidien, lu ici.
     "intervention.maintenance": "Créée par l'entretien périodique",
+    # bexio (lot F13, data-model.md, « Journal ») : sans montant ni secret ; les deux derniers
+    # sont écrits sur l'intervention ou le chantier, les autres sur la connexion ou un demandeur.
+    "bexio.connect": "bexio relié",
+    "bexio.disconnect": "bexio déconnecté",
+    "bexio.renew": "Connexion bexio à renouveler",
+    "bexio.article": "Article de main-d'œuvre bexio choisi",
+    "bexio.contact_link": "Contact bexio relié",
+    "bexio.contact_unlink": "Lien au contact bexio retiré",
+    "bexio.contact_create": "Contact créé dans bexio",
+    "bexio.draft": "Facture préparée dans bexio",
+    "bexio.invoiced": "Facturée d'après bexio",
 }
 FIELDS = {
     "status": "État",

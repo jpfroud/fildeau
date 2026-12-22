@@ -3,7 +3,7 @@
 
 Sous-commandes : deploy, rollback, backup, restore-test, compose, offsite-setup,
 monitor-setup, watch, intake-setup, intake-fetch, intake-off, push-setup,
-notifications-tick et recurring-requests (contrat :
+notifications-tick, recurring-requests et bexio-sync (contrat :
 specs/001-v1-intervention-complete/contracts/ops.md ; mode d'emploi :
 docs/operations/runbook.md). Tourne sous l'utilisateur deploy, bibliothèque standard
 seulement (Python 3.12+). Chaque sous-commande journalise (journalctl -t fildeau), sort avec
@@ -87,7 +87,7 @@ PRODUCTION_ONLY = frozenset(
     {
         "restore-test", "offsite-setup", "monitor-setup", "watch", "intake-setup",
         "intake-fetch", "intake-off", "push-setup", "notifications-tick", "recurring-requests",
-        "purge",
+        "purge", "bexio-sync",
     }
 )  # fmt: skip
 # Seulement en préproduction : refusées en production.
@@ -235,6 +235,11 @@ RECURRING_LINE = re.compile(r"RESULT maintenance (created=\d+ deferred=\d+ error
 RECURRING_UNKNOWN = "Unknown command: 'create_maintenance_requests'"
 RECURRING_STATE = "recurring-requests"
 RECURRING_ALERT = 26 * 3600
+# Relecture de nuit des factures dans bexio (lot F13, spec 022, R9), à 05:30 : seule sa ligne
+# RESULT est lue. La surveillance ne la suit pas : une panne de bexio n'est pas une panne du
+# serveur, et l'application montre la dernière relecture réussie (« À facturer », onglet bexio).
+BEXIO_LINE = re.compile(r"RESULT bexio (off|renew|paused|read=\d+ invoiced=\d+ problems=\d+)")
+BEXIO_UNKNOWN = "Unknown command: 'bexio_sync'"
 # Effacement de la nuit (commande purge_expired : crochets des applications, revue de sécurité
 # du lot F12) : « fildeau purge », lancé avant la sauvegarde par fildeau-backup.service, dont il
 # n'empêche jamais la sauvegarde. Heure (secondes UTC) du dernier effacement réussi dans
@@ -330,6 +335,7 @@ NOTIFICATIONS_FAILED = 12
 RECURRING_FAILED = 13
 CHECK_FAILED = 14  # contrôle en échec : parcours essentiels, mode de la base (spec 013)
 PURGE_FAILED = 15  # effacement de la nuit en échec (un crochet au moins, code 3 de la commande)
+BEXIO_FAILED = 16  # relecture de bexio en échec (plantage, sans ligne RESULT)
 INTERRUPTED = 143
 
 # Interroge /healthz depuis le conteneur de l'application, avec le premier hôte qu'elle admet
@@ -511,6 +517,16 @@ class System:
 
                 syslog.openlog("fildeau")
                 syslog.syslog(message)
+
+
+# Secrets facultatifs que Compose lit avec les droits de deploy (compose.yaml, env_file) : posé
+# illisible (root:root), un seul ferait échouer chaque commande sur une erreur de Compose peu
+# claire (revue de sécurité du lot F13, C3).
+SECRET_FILES = ("push.env", "trackers.env", "bexio.env")
+
+
+def readable(path: Path) -> bool:
+    return os.access(path, os.R_OK)
 
 
 def is_temporary_volume(mount: dict, project: str = PROJECT) -> bool:
@@ -1103,6 +1119,13 @@ class Ops:
     def push_file(self) -> Path:
         return self.config_dir / "push.env"
 
+    @property
+    def bexio_file(self) -> Path:
+        """Secret du client bexio (lot F13) : jamais dans une sauvegarde. Avec la base et la clé
+        Django, il suffirait à renouveler les jetons ; sans lui, une copie volée ne sert pas
+        (revue de sécurité du lot F13, C1). Reposé par JP après une restauration (runbook)."""
+        return self.config_dir / "bexio.env"
+
     # --- Outils ---------------------------------------------------------------------------
 
     def log(self, message: str) -> None:
@@ -1312,6 +1335,17 @@ class Ops:
     def check_environment(self) -> None:
         self.check_instance()
         self.check_no_docker_volume()
+        self.check_secret_files()
+
+    def check_secret_files(self) -> None:
+        for name in SECRET_FILES:
+            path = self.config_dir / name
+            if path.exists() and not readable(path):
+                raise OpsError(
+                    REFUSED,
+                    f"config/{name} est illisible pour deploy : le poser avec « sudo chown "
+                    f"deploy:deploy » et « sudo chmod 600 » (runbook), puis relancer",
+                )
 
     def check_no_docker_volume(self) -> None:
         label = f"label=com.docker.compose.project={self.project}"
@@ -1727,7 +1761,7 @@ class Ops:
     # --- Sauvegarde ----------------------------------------------------------------------
 
     def snapshot(self, tag: str | None, files: Sequence[Path]) -> str:
-        args = ["backup", "--json", "--tag", PROJECT]
+        args = ["backup", "--json", "--tag", PROJECT, f"--exclude={self.bexio_file}"]
         if tag:
             args += ["--tag", tag]
         paths = [*map(str, files), str(self.media_dir), str(self.config_dir)]
@@ -2585,6 +2619,33 @@ class Ops:
             raise OpsError(RECURRING_FAILED, f"passage des entretiens avec erreurs : {outcome}")
         return f"ok {outcome}"
 
+    # --- Relecture de bexio (lot F13) ------------------------------------------------------
+
+    def bexio_sync(self) -> str:
+        """Relecture de nuit des factures dans bexio (minuteur fildeau-bexio.timer, 05:30, R9).
+
+        Remise pendant la page de maintenance (aucune écriture pendant la comparaison des
+        empreintes ; la nuit suivante relit) ; « absent » si la version en service n'a pas la
+        commande (retour arrière avant le lot F13). Seule la ligne RESULT est relayée : « off »
+        sans secrets ni compte relié, « renew », « paused » ou les nombres de la passe. Sans
+        ligne RESULT ou avec un autre code que 0 : le code seulement au journal, code 16.
+        """
+        if self.switch_on(SWITCH_MAINTENANCE):
+            return "skipped"
+        digest = self.require_current()
+        result = self.app_command(digest, "bexio_sync", what="relecture de bexio")
+        if result.returncode != OK and BEXIO_UNKNOWN in result.stderr:
+            return "absent"
+        outcome = ""
+        for line in reversed(result.stdout.splitlines()):
+            if match := BEXIO_LINE.fullmatch(line.strip()):
+                outcome = match.group(1)
+                break
+        if not outcome or result.returncode != OK:
+            # Ni la sortie ni les erreurs du conteneur au journal : le code seulement.
+            raise OpsError(BEXIO_FAILED, f"relecture de bexio en échec : code={result.returncode}")
+        return f"ok {outcome}"
+
     # --- Déploiement ---------------------------------------------------------------------
 
     def start_services(self, digest: str, code: int) -> None:
@@ -3378,6 +3439,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="passage quotidien des entretiens périodiques : crée les demandes dues (minuteur, "
         "chaque jour à 7 h, lot F14)",
     )
+    commands.add_parser(
+        "bexio-sync",
+        help="relecture de nuit des factures dans bexio (minuteur, chaque jour à 05:30, lot "
+        "F13) ; sans config/bexio.env : rien",
+    )
     watch = commands.add_parser(
         "watch",
         help="signale chaque minute que l'application répond, ou l'alerte avec ses motifs "
@@ -3433,6 +3499,8 @@ def run_command(ops: Ops, args: argparse.Namespace) -> str:
         return f"RESULT notifications-tick {ops.notifications_tick()}"
     if command == "recurring-requests":
         return f"RESULT recurring-requests {ops.recurring_requests()}"
+    if command == "bexio-sync":
+        return f"RESULT bexio-sync {ops.bexio_sync()}"
     if command == "purge":
         return f"RESULT purge {ops.purge()}"
     if command == "check":

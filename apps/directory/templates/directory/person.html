@@ -11,8 +11,7 @@
     <h2>Logements</h2>
     <ul class="plain-list">
       {% for occupancy in occupancies %}
-        <li><a href="{% url 'directory:location' occupancy.location.pk %}">{{ occupancy.location }}</a>
-          <span class="hint">· depuis le {{ occupancy.start_date|date:"d.m.Y" }}{% if occupancy.end_date %} jusqu'au {{ occupancy.end_date|date:"d.m.Y" }}{% endif %}</span></li>
+        <li><a href="{% url 'directory:location' occupancy.location.pk %}">{{ occupancy.location }}</a><span class="hint">{% dot %}depuis le {{ occupancy.start_date|date:"d.m.Y" }}{% if occupancy.end_date %} jusqu'au {{ occupancy.end_date|date:"d.m.Y" }}{% endif %}</span></li>
       {% endfor %}
     </ul>
   {% endif %}

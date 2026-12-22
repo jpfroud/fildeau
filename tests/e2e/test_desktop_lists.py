@@ -9,7 +9,7 @@ défile pas de côté et la dernière colonne de chaque rangée (bouton « Plani
 reste dans le cadre du tableau, sans le faire défiler. « Suivi » et « À facturer » (sept et huit
 colonnes) tiennent aussi, quelles que soient leurs rangées du moment ; de 1152 à 1279 px, la
 barre d'« À planifier » (quatre onglets, recherche, bouton) ne fait plus défiler la page, ni les
-sept onglets de « Tableaux » à 1024 px.
+sept onglets de « Tableaux » à 1024 px. Sous la rue, le logement et l'étage se lisent en entier.
 
 Planning (D-362) : une barre étroite écrit la rue sans « Rue du » ; sous 90 px, plus d'icône,
 sauf l'alerte d'une urgence ; dans le planning du jour, une pastille d'initiales reste entière
@@ -41,7 +41,9 @@ ATTACH = re.compile(r"/bons/\d+/rattacher/$")
 
 ROWS = """() => {
   const sideways = document.documentElement.scrollWidth - window.innerWidth;
-  const out = {sideways, rows: [], cut: []};
+  const out = {sideways, rows: [], cut: [], short: []};
+  const cut = (el) =>
+    el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
   for (const wrap of document.querySelectorAll('main .table-wrap')) {
     const table = wrap.querySelector(':scope > table.row-table');
     if (!table || !table.tBodies.length) continue;
@@ -53,6 +55,8 @@ ROWS = """() => {
       const last = row.cells[row.cells.length - 1].getBoundingClientRect();
       const over = Math.round(last.right - frame.right);
       if (over > 1) out.cut.push(`${name} (${over} px)`);
+      const place = row.querySelector('.row-place .hint');
+      if (place && cut(place)) out.short.push(name);
     }
   }
   return out;
@@ -116,6 +120,7 @@ def _check(page: Page, url: str, where: str, expected: str | None) -> None:
     note = f"{where} : {m}"
     if expected is not None:
         assert expected in m["rows"], f"rangée {expected} absente — {note}"
+        assert expected not in m["short"], f"logement ou étage coupé — {note}"
     assert m["sideways"] <= 0, f"la page défile de côté de {m['sideways']} px — {note}"
     assert not m["cut"], f"fin de rangée hors du cadre du tableau — {note}"
 
@@ -170,6 +175,8 @@ BARS = """() => [...document.querySelectorAll('main .bar')].map((bar) => {
     text: shown.join('').trim(),
     icon: link !== null && getComputedStyle(link, '::before').display !== 'none',
     urgent: bar.matches('.bar--urgent, .ws-bar--late'),
+    long: bar.querySelector('.bar-street--long') !== null,
+    cut: place !== null && place.scrollWidth > place.clientWidth + 1,
   };
 })"""
 
@@ -185,17 +192,21 @@ CHIPS = """() => [...document.querySelectorAll('main .people li')].map((item) =>
 
 @pytest.mark.parametrize("size", [(1024, 768), (1280, 800)])
 def test_narrow_planning_bars_show_the_street_name(page: Page, size):
-    """G7 du relevé (D-362) : dans la semaine et au tableau de bord, une barre de moins de 13 rem
-    écrit « Planning Fictif 1 », plus « Rue du Planning Fic… » ; sous 90 px, plus d'icône, la
-    couleur dit le type, sauf l'alerte d'une urgence."""
+    """G7 du relevé (D-362, D-452) : dans la semaine et au tableau de bord, une barre trop courte
+    pour la rue entière écrit « Planning Fictif 1 », plus « Rue du Planning Fic… » : sous 9,75 rem,
+    ou sous 14 rem si la rue a plus de 20 caractères ; dès 156 px, cette adresse n'est jamais
+    coupée. Sous 90 px, plus d'icône, la couleur dit le type, sauf l'alerte d'une urgence."""
     width, height = size
     page.set_viewport_size({"width": width, "height": height})
     _login(page, "direction.demo")
     for where, url in (("semaine", f"{BASE_URL}/planning/"), ("tableau de bord", f"{BASE_URL}/")):
         page.goto(url)
-        narrow = [bar for bar in page.evaluate(BARS) if bar["width"] < 208]
+        bars = page.evaluate(BARS)
+        narrow = [bar for bar in bars if bar["width"] < (224 if bar["long"] else 156)]
         note = f"{where} à {width} × {height}"
         assert narrow, f"aucune barre étroite — {note}"
+        cut = [b for b in bars if b["cut"] and b["width"] >= 156 and "Planning Fictif" in b["text"]]
+        assert not cut, f"adresse coupée — {note} : {cut[:3]}"
         empty = [bar["width"] for bar in narrow if not bar["text"]]
         assert not empty, f"barre étroite sans texte visible — {note} : {empty[:5]} px"
         roads = [bar["text"] for bar in narrow if ROAD.match(bar["text"])]

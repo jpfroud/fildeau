@@ -201,14 +201,17 @@ def test_without_filters_the_file_follows_the_default_state(office, world, url, 
 
 
 def test_the_pages_are_also_above_a_long_list(office, many):
-    """Liste t1 n° 12 : plus d'une page, les pages aussi au-dessus de la liste ; une seule page,
-    aucune."""
-    page = office.get(TRACKING, {"etat": "toutes"}).content.decode()
-    assert page.count('<nav class="pagination') == 2
-    top = page.index(
-        '<nav class="pagination pagination--top" aria-label="Pages, en haut de la liste">'
-    )
-    assert top < page.index("<table") < page.index('<nav class="pagination" aria-label="Pages">')
+    """Liste t1 n° 12, D-606 : plus d'une page, les pages aussi au-dessus de la liste, marquées
+    « première page » sur la page 1 (le téléphone et la tablette ne les montrent qu'à partir de la
+    page 2) ; une seule page, aucune."""
+    for number, top in (
+        (1, '<nav class="pagination pagination--top pagination--first" aria-label="Pages, en haut'),
+        (2, '<nav class="pagination pagination--top" aria-label="Pages, en haut de la liste">'),
+    ):
+        page = office.get(TRACKING, {"etat": "toutes", "page": number}).content.decode()
+        assert page.count('<nav class="pagination') == 2
+        assert page.index(top) < page.index("<table")
+        assert page.index("<table") < page.index('<nav class="pagination" aria-label="Pages">')
     single = office.get(TRACKING, {"etat": "toutes", "q": "Fictive 07"}).content.decode()
     assert "<table" in single and '<nav class="pagination' not in single
 

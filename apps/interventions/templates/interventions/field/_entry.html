@@ -1,12 +1,12 @@
-{% load intervention_ui %}
+{% load intervention_ui texts %}
 {# Carte d'une intervention du terrain, comme l'accueil du téléphone (s1-07, D-146) : nature et créneau (« 08:00 – 09:30 », T-E13) ; objet court ; rue et ville ; les pastilles utiles (urgente, en cours, terminée) sur une dernière ligne, comme « Étape 2 sur 3 » de la maquette ; le dessin estompé à droite. Toute la carte mène à la fiche ; le numéro est lu, pas montré. À l'accueil, la prochaine à démarrer porte le bouton vert, et chaque intervention en cours « Ajouter des photos » (T-E1, D-359). #}
 {% with job=entry.intervention %}
 <li class="job{% if job.is_urgent %} is-urgent{% elif job.is_maintenance %} is-maintenance{% endif %}{% if start_form and job.number == start_number or late or job.number in photo_numbers %} has-action{% endif %}">
   <a class="job-link" href="{% url 'field:detail' job.number %}">
-    <span class="job-top"><span class="job-kind{% if job.is_maintenance %} job-kind--maintenance{% endif %}"><span>{{ job.kind_label }}</span></span> <span class="job-when i-clock"><span>{% if show_days %}{{ entry.days|capfirst }} · <span class="job-time">{{ entry.card_when }}</span>{% else %}<span class="job-time">{{ entry.card_when|capfirst }}</span>{% endif %}</span></span></span>
+    <span class="job-top"><span class="job-kind{% if job.is_maintenance %} job-kind--maintenance{% endif %}"><span>{{ job.kind_label }}</span></span> <span class="job-when i-clock"><span>{% if show_days %}{{ entry.days|capfirst }}{% dot %}<span class="job-time">{{ entry.card_when }}</span>{% else %}<span class="job-time">{{ entry.card_when|capfirst }}</span>{% endif %}</span></span></span>
     <span class="job-subject">{{ job.title|default:job.number }}<span class="visually-hidden">, intervention {{ job.number }}</span></span>
     <span class="job-addr i-pin">{{ job.location.building.street_line }}, {{ job.location.building.city }}</span>
-    {% if job.is_urgent or job.status != "planifiee" %}<span class="job-tags">{% if job.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% with state=urgent_states|urgent_of:job %}{% if state %}<span class="urg-state urg-state--{{ state.tone }}">{{ state.text }}</span> {% endif %}{% endwith %}{% if job.status != "planifiee" %}<span class="{{ job|field_status_class }}">{{ job.field_label }}</span>{% endif %}</span>{% endif %}
+    {% if job.is_urgent or job.status != "planifiee" %}<span class="job-tags">{% if job.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% with state=urgent_states|urgent_of:job %}{% if state %}<span class="urg-state urg-state--{{ state.tone }}"><span>{{ state.text|dotted }}</span></span> {% endif %}{% endwith %}{% if job.status != "planifiee" %}<span class="{{ job|field_status_class }}">{{ job.field_label }}</span>{% endif %}</span>{% endif %}
   </a>
   {% if start_form and job.number == start_number %}
     <form method="post" action="{% url 'field:start' job.number %}" class="job-start" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>

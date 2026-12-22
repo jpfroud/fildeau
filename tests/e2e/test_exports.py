@@ -20,6 +20,7 @@ from pypdf import PdfReader
 
 from apps.exports.spreadsheet import neutralize
 from tests import files
+from tests.e2e.shell import type_duration
 from tests.e2e.test_billing import _checked, _detail, _interventions, _row, _tile, _token
 from tests.e2e.test_field import DESKTOP, PHONE, TECHNICIAN, _finish, _menu, _message, _open
 from tests.e2e.test_planning import (
@@ -130,7 +131,7 @@ def test_the_month_to_invoice_and_the_report_are_exported(new_context, tmp_path)
     _login(phone, "technicien.demo")
     _open(phone, number)
     phone.get_by_role("link", name="Saisir des heures", exact=True).click()
-    phone.get_by_label(_label("Ou une durée")).fill("1:30")
+    type_duration(phone, "Ou une durée", "1", "30")
     phone.get_by_role("button", name="Enregistrer les heures").click()
     _message(phone, "Heures enregistrées.")
     _menu(phone, "Matériel", "Matériel")

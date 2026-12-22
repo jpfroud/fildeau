@@ -57,12 +57,27 @@ def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, directio
     assert escape("Coût horaire enregistré : CHF 65.50 de l'heure.") in page
     # E-F9 (D-394) : le montant une seule fois, dans le champ ; « modifié le … par … ».
     assert "fin-cost-now" not in page and page.count("65.50") == 3  # message, champ, historique
-    assert "Premier montant : CHF 65.50 de l&#x27;heure" in page
-    assert f"par {direction.display_name}" in page and "modifié le " in page
+    # R-82 (D-548) : le premier montant est saisi, les suivants sont modifiés.
+    assert '<span class="ws-history-text">CHF 65.50 de l&#x27;heure</span>' in page
+    assert f"par {direction.display_name}" in page and "montant saisi le " in page
+    assert "Premier montant" not in page and "modifié le " not in page
     assert 'value="65.50"' in page  # le montant réaffiché se relit tel quel
     page = client.post(URL, {"hourly_rate": "65.50"}, follow=True).content.decode()
     assert escape("Le coût horaire n'a pas changé.") in page
     assert len(_journal()) == 1
+    page = client.post(URL, {"hourly_rate": "68"}, follow=True).content.decode()
+    changed = escape("CHF 65.50 de l'heure → CHF 68.00 de l'heure")
+    assert f'<span class="ws-history-text">{changed}</span>' in page
+    assert page.count("modifié le ") == 1 and page.count("montant saisi le ") == 1
+
+
+def test_the_page_says_how_the_profit_is_counted_without_a_formula(login_client, direction):
+    """R-82 (D-548) : des mots, pas « × »."""
+    page = login_client(direction).get(URL).content.decode()
+    told = (
+        "La rentabilité d'un chantier&nbsp;: le devis, moins le coût des heures, sans le matériel."
+    )
+    assert told in page and "×" not in page
 
 
 @pytest.mark.parametrize(
@@ -76,7 +91,9 @@ def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, directio
 )
 def test_wrong_rates_are_refused(login_client, direction, text, message):
     page = login_client(direction).post(URL, {"hourly_rate": text}).content.decode()
-    assert escape(message) in page
+    # R-83 (D-548) : la raison une seule fois, sous le champ ; le bandeau dit ce qui s'est passé.
+    assert page.count(escape(message)) == 1
+    assert '<div class="errors" role="alert"><p>Le montant n\'est pas enregistré.</p></div>' in page
     assert not LabourCost.objects.exists() and not _journal()
 
 

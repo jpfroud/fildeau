@@ -94,6 +94,10 @@
 - [x] T036 Revue de sécurité dédiée (TM-035 à TM-039), puis `/gstack-review` (contrat vérifié) ; corrections. Revue de sécurité : aucun point élevé ni moyen, un point faible corrigé (vignettes en requête passive). `/gstack-review` en ligne, après la fusion de `main` : trois points, corrigés avec leurs tests (chacun échoue sur l'ancien code) : texte saisi perdu quand le groupe est archivé pendant l'écriture (cas limite de la spec) ; texte écrit ou fichier choisi pendant un envoi effacés quand l'envoi aboutit ; formulaire « Retirer » trafiqué en erreur 500 (refus 400). Aucun garde-fou assoupli (11 morceaux relus).
 - [x] T037 Gitleaks sur un clone neuf, contrôle des noms réels, poussée avec refspec explicite, PR, CodeQL lu et corrigé, branche à jour avec `main`, `gh pr merge --auto --merge`. Fait le 19.12.2026 : PR 43, Gitleaks sans fuite (233 commits), aucun nom réel, CodeQL sans alerte, fusion automatique activée.
 
+## Phase 9: Lot L6 - compte qui change de rôle (22.12.2026)
+
+- [x] T046 Groupes d'un compte dans « Encore à son nom » : `apps/chat/open_work.py`, « Retirer » (`chat:take_out`), avertissement dès l'enregistrement d'un rôle qui a moins de droits (`apps/accounts/roles.py`) ; tests écrits d'abord `tests/accounts/test_role_change.py`, droits de chaque rôle compris (D-549, FR-031, TM-035)
+
 ## Dependencies & Execution Order
 
 - Phase 1 puis Phase 2 : bloquent tout.

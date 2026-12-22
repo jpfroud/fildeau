@@ -42,6 +42,10 @@ BROKEN = (
 )
 ARCHIVE = "Ce fichier .xlsx est trop gros une fois ouvert : gardez moins de lignes ou de feuilles."
 CELL = "Une cellule du CSV est trop longue ou ses guillemets ne sont pas fermés."
+ENCODING = (
+    "Les caractères de ce fichier ne se lisent pas : enregistrez-le de nouveau en .xlsx (Excel) "
+    "ou en « CSV UTF-8 »."
+)
 EMPTY = "Ce fichier est vide : la première ligne doit porter les titres des colonnes."
 BLANKS = (
     f"Ce fichier a plus de {MAX_BLANKS:_} lignes vides : supprimez-les, puis envoyez-le de nouveau."
@@ -95,6 +99,10 @@ def _decoded(content: bytes) -> str:
 
 def _csv(content: bytes) -> Iterator[tuple]:
     text = _decoded(content)
+    if "\0" in text:
+        # Aucun texte n'en contient, et la base les refuse (D-558). Le cas courant : « Texte
+        # Unicode » d'Excel (UTF-16), que ce lecteur ne lit pas.
+        raise Unreadable(ENCODING)
     first = next((line for line in text.splitlines() if line.strip()), "")
     separator = ";" if first.count(";") >= first.count(",") else ","
     try:

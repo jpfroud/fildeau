@@ -9,13 +9,19 @@ le corps sert aux propositions d'un bon seul et n'est gardé que pour un e-mail 
 import contextlib
 import email
 import email.policy
+import errno
 import io
+import re
 import ssl
+from datetime import timedelta
 from email.message import EmailMessage
+from email.utils import format_datetime
 
 import pytest
 from django.core.management import call_command
-from django.db import connection
+from django.db import DataError, OperationalError, connection
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.intake import mailbox
@@ -184,19 +190,90 @@ def test_accented_password_uses_authenticate_plain(connect, box):
     assert "AUTHENTICATE PLAIN" in box.commands
 
 
-def test_refused_email_is_retried_then_becomes_a_line(connect, box):
-    box.add(samples.message(message_id="<poison@regie-fictive.test>"))
-    box.add(samples.message(samples.pdf_attachment(), message_id="<sain@regie-fictive.test>"))
+def _two_emails(box):
+    box.add(samples.message(samples.pdf_attachment(), message_id="<un@regie-fictive.test>"))
+    box.add(samples.message(samples.pdf_attachment(), message_id="<deux@regie-fictive.test>"))
+
+
+def _reported_then_next(outcome, counts, error):
+    """Le premier e-mail est une ligne « à lire dans la boîte des bons », le second un bon ; la
+    ligne de résultat dit le type de l'erreur, jamais son texte."""
+    assert outcome == "ok" and counts.text() == f"({error}) emails=2 bons=1 lignes=1"
+    line = ReceivedOrder.objects.get(problem=Problem.UNREADABLE_MESSAGE)
+    assert not line.has_file
+    state = _state()
+    assert (state.last_uid, state.pending_uid, state.problem) == (2, None, "")
+
+
+def test_an_email_the_mailbox_refuses_does_not_delay_the_next_one(connect, box):
+    """D-553 : la boîte donne le suivant, donc elle marche ; le premier est signalé."""
+    _two_emails(box)
+    box.refuse_fetch = {1}
+    _reported_then_next(*run(connect), error="Failure")
+
+
+def test_a_mailbox_that_refuses_everything_stops_the_pass_and_loses_nothing(connect, box):
+    _two_emails(box)
+    box.refuse_fetch = {1, 2}
+    assert run(connect)[0] == MailboxProblem.OTHER
+    assert _state().last_uid == 0 and not ReceivedOrder.objects.exists()
+    box.refuse_fetch = set()
+    assert run(connect)[1].text() == "emails=2 bons=2 lignes=0"
+
+
+def test_a_refused_email_with_nothing_behind_is_retried_then_becomes_a_line(connect, box):
+    box.add(samples.message(message_id="<seul@regie-fictive.test>"))
     box.refuse_fetch = {1}
     for tries in (1, 2, 3):
         assert run(connect)[0] == MailboxProblem.OTHER
         state = _state()
         assert (state.pending_uid, state.pending_tries, state.last_uid) == (1, tries, 0)
     outcome, counts = run(connect)
-    assert outcome == "ok" and counts.text() == "emails=2 bons=1 lignes=1"
-    line = ReceivedOrder.objects.get(problem=Problem.UNREADABLE_MESSAGE)
-    assert not line.has_file
-    assert _state().last_uid == 2
+    assert outcome == "ok" and counts.text() == "emails=1 bons=0 lignes=1"
+    assert ReceivedOrder.objects.get().problem == Problem.UNREADABLE_MESSAGE
+    assert _state().last_uid == 1
+
+
+@pytest.mark.parametrize("error", [RuntimeError, DataError, RecursionError])
+def test_an_email_whose_content_cannot_be_read_does_not_delay_the_next_one(
+    connect, box, monkeypatch, error
+):
+    """D-553 : signalé tout de suite ; la ligne de résultat ne dit que le type de l'erreur."""
+    _two_emails(box)
+    read, seen = mailbox.receive_parts, []
+
+    def receive_parts(items, *, left):
+        seen.append(items)
+        if len(seen) == 1:
+            raise error("texte de l'e-mail")
+        return read(items, left=left)
+
+    monkeypatch.setattr(mailbox, "receive_parts", receive_parts)
+    _reported_then_next(*run(connect), error=error.__name__)
+    assert "texte de l'e-mail" not in _texts()
+
+
+@pytest.mark.parametrize(
+    ("error", "problem"),
+    [
+        (OSError(errno.ENOSPC, "disque plein"), MailboxProblem.CONNECTION),
+        (OperationalError("base arrêtée"), MailboxProblem.OTHER),
+        (mailbox.Busy(), MailboxProblem.OTHER),
+    ],
+    ids=["disque plein", "base arrêtée", "serveur occupé"],
+)
+def test_an_outage_stops_the_pass_and_loses_nothing(connect, box, monkeypatch, error, problem):
+    """D-553 : l'e-mail n'y est pour rien ; tout est relu à la relève suivante."""
+    _two_emails(box)
+    with monkeypatch.context() as patched:
+
+        def down(items, *, left):
+            raise error
+
+        patched.setattr(mailbox, "receive_parts", down)
+        assert run(connect)[0] == problem
+    assert _state().last_uid == 0 and not ReceivedOrder.objects.exists()
+    assert run(connect)[1].text() == "emails=2 bons=2 lignes=0"
 
 
 def test_connection_cut_is_read_again_at_the_next_pass(connect, box):
@@ -459,6 +536,37 @@ def test_bad_date_is_unknown():
     assert mailbox.sent_at_of(_parsed(b"Date: demain matin\r\n\r\n")) is None
     naive = mailbox.sent_at_of(_parsed(b"Date: Fri, 18 Dec 2026 09:30:00 -0000\r\n\r\n"))
     assert naive is not None and naive.tzinfo is not None
+
+
+@pytest.mark.parametrize(
+    ("shift", "kept"),
+    [(timedelta(hours=20), True), (timedelta(days=2), False), (-timedelta(days=3650), True)],
+    ids=["horloge en avance", "trop loin", "dix ans"],
+)
+def test_a_sent_date_ahead_by_more_than_a_day_is_unknown(shift, kept):
+    """D-553 : l'horloge de l'expéditeur peut être fausse."""
+    sent = (timezone.now() + shift).replace(microsecond=0)
+    found = mailbox.sent_at_of(_parsed(f"Date: {format_datetime(sent)}\r\n\r\n".encode()))
+    assert found == (sent if kept else None)
+
+
+@pytest.mark.parametrize("year", ["0101", "1970", "1998", "9999"])
+@pytest.mark.parametrize("zone", ["+0000", "-2359", "+2359"])
+def test_a_sent_date_from_another_age_is_unknown(year, zone):
+    raw = f"Date: 31 Dec {year} 12:00:00 {zone}\r\n\r\n"
+    assert mailbox.sent_at_of(_parsed(raw.encode())) is None
+
+
+def test_an_email_with_an_implausible_date_gives_its_bon(connect, box, login_client, bureau):
+    """Le bon arrive et sa fiche s'ouvre : « Date inconnue »."""
+    raw = samples.message(samples.pdf_attachment())
+    date = re.search(rb"\r\nDate: [^\r]+", raw).group()
+    box.add(raw.replace(date, b"\r\nDate: Fri, 31 Dec 9999 23:59:00 -0100"))
+    assert run(connect)[1].text() == "emails=1 bons=1 lignes=0"
+    order = ReceivedOrder.objects.get()
+    assert order.sent_at is None
+    page = login_client(bureau).get(reverse("intake:detail", args=[order.pk]))
+    assert page.status_code == 200 and "Date inconnue" in page.content.decode()
 
 
 def test_long_header_is_cut():

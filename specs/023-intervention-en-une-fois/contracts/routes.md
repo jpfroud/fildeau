@@ -27,7 +27,7 @@ Champs de la demande et des pièces jointes (inchangés), plus, facultatifs :
 | `slot` | `matin`, `apres_midi`, `journee`, `heure` | |
 | `start_time`, `end_time` | `HH:MM` | avec `heure` |
 | `workers` | identifiants, répétables | comptes actifs du terrain |
-| `counted` | « 2 h 30 », « 2:30 », « 2,5 » | durée comptée, déplacement compris (D-262) |
+| `counted_h`, `counted_min` | « 2 » et « 30 », ou « 2,5 » dans les heures seules | durée comptée, déplacement compris (D-262), en deux cases (D-545) ; `counted` seul (page ouverte avant la mise en ligne) est encore lu |
 | `already_done` | case | « Travail déjà fait » |
 | `token` | UUID | jeton d'envoi, mis par la page ; absent (page ouverte avant une mise en ligne) : un jeton neuf, sans protection du double envoi pour cet envoi (D-466) ; abîmé : refusé |
 

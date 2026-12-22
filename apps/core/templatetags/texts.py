@@ -2,7 +2,8 @@
 
 Un numéro de téléphone écrit dans une page est toujours un vrai lien « tel: » (D-378) : la page
 dit à l'iPhone de ne rien deviner (``format-detection``), sinon il prenait « 2026-0145 » pour un
-numéro à appeler.
+numéro à appeler. Une adresse e-mail est un lien « mailto: », coupé au besoin avant « @ »
+(D-420).
 
 Un montant s'écrit à la suisse, à l'écran comme dans les champs : « CHF 21'500.00 », apostrophe
 entre les milliers et point avant les centimes (D-391). Django l'échappe en « &#x27; » dans le
@@ -10,17 +11,24 @@ HTML, que le navigateur montre comme une apostrophe : aucun texte n'est marqué 
 
 Une date s'écrit sous deux formes : courte « 21.12.2026 », longue « lundi 21.12.2026 » ; un
 moment « 21.12.2026 à 14:32 » ; une période « du 09.12.2026 au 11.12.2026 » (« le 09.12.2026 »
-pour un seul jour). En début de ligne, le gabarit met la majuscule (« |capfirst ») (D-393).
+pour un seul jour). En début de ligne, le gabarit met la majuscule (« |capfirst ») (D-393). Un seul
+endroit écrit le mois en lettres : sous le titre du tableau de bord et des accueils, « Mardi
+17 novembre 2026 » (« |full_day ») (D-604).
 
 « de » s'élide devant un nom qui commence par une voyelle : « Heures d'Alix », « Heures de Tom »
 (B-F2, D-394).
+
+Une durée (« 1 h 30 ») et la ponctuation double d'un texte composé par le serveur ne se coupent
+pas en fin de ligne (D-425) ; dans un titre, nos numéros non plus (D-408). Le « · » entre deux
+informations ne reste jamais seul au bout d'une ligne (« {% dot %} », D-407).
 """
 
 import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from urllib.parse import quote
 
 from django import template
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
 register = template.Library()
 
@@ -48,6 +56,17 @@ def phone_link(number) -> str:
     if not href:
         return ""
     return format_html('<a class="tel" href="{}">{}</a>', href, str(number).strip())
+
+
+@register.filter
+def mail_link(address) -> str:
+    """L'adresse e-mail en lien « mailto: » ; trop longue pour sa ligne, elle se coupe avant « @ »
+    plutôt qu'au milieu d'un mot (D-420). Vide sans adresse (``|default`` ensuite)."""
+    text = str(address or "").strip()
+    name, at, host = text.rpartition("@")
+    if not at:
+        return ""
+    return format_html('<a href="mailto:{}">{}<wbr>@{}</a>', quote(text, safe="@"), name, host)
 
 
 def swiss_amount(value) -> str:
@@ -83,9 +102,70 @@ def de(name) -> str:
     return f"d'{text}" if text[:1].lower() in VOWELS else f"de {text}"
 
 
+# Espaces d'une durée (« 1 h 30 », « 45 min ») et de la ponctuation double : insécables à l'écran.
+_UNBROKEN = re.compile(r"(?<=\d) (?=(?:h|min)\b)|(?<=\d h) (?=\d\d\b)| (?=[:;?!»])|(?<=«) ")
+
+
+@register.filter
+def unbroken(text) -> str:
+    """Le même texte, sans coupure au milieu d'une durée ni avant « : » (D-425). À l'écran
+    seulement : les exports et le journal gardent leurs espaces ordinaires."""
+    return _UNBROKEN.sub("\u00a0", str(text or ""))
+
+
+# Nos numéros : « 2026-0145 » (intervention) et « CH-2026-001 » (chantier).
+_NUMBER = re.compile(r"\b((?:CH-)?\d{4}-\d{3,5})\b")
+
+
+@register.filter
+def whole_numbers(text) -> str:
+    """Un titre dont les numéros passent entiers à la ligne : « Modifier l'intervention » puis
+    « 2026-0145 », jamais « 2026- » puis « 0145 » (D-408). À mettre dans un seul ``<span>`` avec
+    le reste du titre : un titre à icône range ses enfants côte à côte."""
+    pieces = enumerate(_NUMBER.split(str(text or "")))
+    return format_html_join(
+        "",
+        "{}",
+        (
+            (format_html('<span class="nobr">{}</span>', piece) if rank % 2 else piece,)
+            for rank, piece in pieces
+        ),
+    )
+
+
+@register.simple_tag
+def dot() -> str:
+    """« · » entre deux informations d'une même ligne : ``{{ rue }}{% dot %}{{ étage }}``, sans
+    espace autour. Le point est dessiné sur une espace (site.css) : quand la ligne se coupe là,
+    l'espace disparaît et le point avec elle, jamais seul en fin ni en début de ligne (I-20,
+    D-407)."""
+    return format_html('<span class="{}"> </span>', "dot")
+
+
+@register.filter
+def dotted(text) -> str:
+    """Le même séparateur dans un texte composé par le serveur : « Férié · Noël » (D-407)."""
+    parts = ((part,) for part in str(text or "").split(" · "))
+    return format_html_join(dot(), "{}", parts)
+
+
 # Dates (D-393) ------------------------------------------------------------------------------------
 
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+MONTHS = (
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+)
 
 
 def long_date(day, year: bool = True) -> str:
@@ -109,8 +189,31 @@ def long_day(day) -> str:
 
 
 @register.filter
+def full_day(day) -> str:
+    """``{{ today|full_day|capfirst }}`` : « Mardi 17 novembre 2026 », « Mardi 1er décembre 2026 » ;
+    vide sans jour. Seulement sous le titre du tableau de bord et des accueils, comme s1-07 et
+    s1-13 (D-604) ; partout ailleurs, ``long_day``."""
+    if not day:
+        return ""
+    number = "1er" if day.day == 1 else day.day
+    return f"{WEEKDAYS[day.weekday()]} {number} {MONTHS[day.month - 1]} {day.year}"
+
+
+@register.filter
 def period(start, end) -> str:
     """``{{ debut|period:fin|capfirst }}`` : « Du 09.12.2026 au 11.12.2026 » ; vide sans début."""
     if not start:
         return ""
     return period_text(start, end or start)
+
+
+@register.filter
+def short_period(start, end) -> str:
+    """``{{ debut|short_period:fin|capfirst }}`` : « 16.11 – 24.11 », ou « Mardi 17.11 » pour un
+    seul jour ; sur une carte du téléphone, à la place des heures (s1-07, D-457). La période
+    entière (``period``) reste écrite à côté pour les lecteurs d'écran."""
+    if not start:
+        return ""
+    if not end or start == end:
+        return f"{WEEKDAYS[start.weekday()]} {start:%d.%m}"
+    return f"{start:%d.%m} – {end:%d.%m}"

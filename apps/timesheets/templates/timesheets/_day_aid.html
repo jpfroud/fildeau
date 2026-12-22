@@ -1,0 +1,7 @@
+{% load texts %}{# Aide à côté d'un formulaire d'heures (décision 14) : la journée du jour choisi ; changer le jour la redemande (HTMX), sans JavaScript elle reste celle d'ouverture. #}
+<aside class="form-aid ts-aid" aria-label="Journée choisie" aria-live="polite">
+  <div id="ts-day-aid">
+    <h2 class="ts-card-title i-clock">{{ counted.day|long_day|capfirst }}</h2>
+    {% include "timesheets/_counted.html" with day=counted title="Déjà compté" %}
+  </div>
+</aside>

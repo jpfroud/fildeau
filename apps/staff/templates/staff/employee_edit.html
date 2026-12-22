@@ -3,54 +3,47 @@
 {% block title %}Modifier la fiche {{ person.display_name|de }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
+  {# Un seul formulaire et un seul « Enregistrer la fiche », photo comprise (E-G10, D-427) : avant, ajouter la photo effaçait ce qu'on venait d'écrire au-dessus. #}
   <div class="page-head">
     <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
     <h1 class="i-users">Modifier la fiche</h1>
+    {% if person.is_active %}{% include "core/_head_context.html" with work=person.display_name street=person.get_role_display %}{% else %}{% include "core/_head_context.html" with work=person.display_name street=person.get_role_display state="Désactivé" state_class="status status--off" %}{% endif %}
   </div>
-  <p>{{ person.display_name }} · {{ person.get_role_display }}{% if not person.is_active %} · <span class="status status--off">Désactivé</span>{% endif %}</p>
-  <form method="post" class="stack card" novalidate>
+  <form method="post" enctype="multipart/form-data" class="request-form" novalidate>
     {% csrf_token %}
     {% if form.errors %}
-      <div class="errors" role="alert"><p>La fiche n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+      <div class="errors" role="alert"><p>La fiche n'est pas enregistrée&nbsp;: corrigez les éléments signalés.</p></div>
+      {% if form.files.photo %}<p class="notice">Choisissez à nouveau la photo : le navigateur ne la garde pas quand la page revient avec une erreur.</p>{% endif %}
     {% endif %}
-    <div class="field-row">
-      <div class="field grow{% if form.job_title.errors %} has-error{% endif %}">{{ form.job_title.as_field_group }}</div>
+    <fieldset class="section">
+      <legend>Fiche</legend>
+      <div class="field{% if form.job_title.errors %} has-error{% endif %}">{{ form.job_title.as_field_group }}</div>
       <div class="field{% if form.work_phone.errors %} has-error{% endif %}">{{ form.work_phone.as_field_group }}</div>
-    </div>
-    <div class="field-row">
-      <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
-      <div class="field{% if form.activity_rate.errors %} has-error{% endif %}">{{ form.activity_rate.as_field_group }}</div>
-    </div>
-    {% if form.color %}<div class="field{% if form.color.errors %} has-error{% endif %}">{{ form.color.as_field_group }}</div>{% endif %}
-    <div class="actions"><button type="submit" class="cta i-check">Enregistrer la fiche</button></div>
-  </form>
-
-  <section aria-labelledby="photo">
-    <h2 id="photo">Photo</h2>
-    {% if photo_url %}
-      <p class="emp-photo-current"><img class="emp-photo-preview" src="{{ photo_url }}" alt="Photo actuelle {{ person.display_name|de }}" width="512" height="512"></p>
-    {% else %}
-      <p class="hint">Pas de photo : les initiales la remplacent.</p>
-    {% endif %}
-    <p class="hint">Seulement avec l'accord de la personne. La photo est réduite et enregistrée sans le lieu ni l'appareil ; elle n'est montrée qu'au bureau et à la personne, et elle est effacée la nuit qui suit la désactivation du compte.</p>
-    <form method="post" action="{% url 'staff:photo_set' person.pk %}" enctype="multipart/form-data" novalidate>
-      {% csrf_token %}
-      {% if photo_form.errors %}
-        <div class="errors" role="alert"><p>La photo n'est pas enregistrée : corrigez les éléments signalés.</p></div>
+      <div class="field{% if form.work_email.errors %} has-error{% endif %}">{{ form.work_email.as_field_group }}</div>
+      <div class="field-row">
+        <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
+        <div class="field{% if form.activity_rate.errors %} has-error{% endif %}">{{ form.activity_rate.as_field_group }}</div>
+      </div>
+      {% if form.color %}<div class="field{% if form.color.errors %} has-error{% endif %}">{{ form.color.as_field_group }}</div>{% endif %}
+    </fieldset>
+    <fieldset class="section">
+      <legend>Photo</legend>
+      {% if photo_url %}
+        <div class="emp-photo-now">
+          <img class="emp-photo-preview" src="{{ photo_url }}" alt="Photo actuelle {{ person.display_name|de }}" width="512" height="512">
+          <div class="field checkbox">{{ form.remove_photo.as_field_group }}</div>
+        </div>
+      {% else %}
+        <p class="hint emp-intro">Pas de photo : les initiales la remplacent.</p>
       {% endif %}
-      <div class="field{% if photo_form.photo.errors %} has-error{% endif %}">{{ photo_form.photo.as_field_group }}</div>
-      <div class="field checkbox{% if photo_form.consent.errors %} has-error{% endif %}">{{ photo_form.consent.as_field_group }}</div>
-      <div class="actions"><button type="submit" class="cta {% if photo_url %}i-check{% else %}i-plus{% endif %}">{% if photo_url %}Remplacer la photo{% else %}Ajouter la photo{% endif %}</button></div>
-    </form>
-    {% if photo_url %}
-      <details class="remove">
-        <summary class="button secondary">Retirer la photo</summary>
-        <form method="post" action="{% url 'staff:photo_remove' person.pk %}">
-          {% csrf_token %}
-          <p>Retirer la photo {{ person.display_name|de }} ? Elle sera effacée pour de bon.</p>
-          <div class="actions"><button type="submit" class="danger">Retirer la photo</button>{% include "core/_cancel.html" %}</div>
-        </form>
-      </details>
-    {% endif %}
-  </section>
+      <div class="field{% if form.photo.errors %} has-error{% endif %}">{{ form.photo.as_field_group }}</div>
+      <div class="field checkbox{% if form.consent.errors %} has-error{% endif %}">{{ form.consent.as_field_group }}</div>
+      <p class="hint">Seulement avec l'accord de la personne. La photo est réduite et enregistrée sans le lieu ni l'appareil ; seuls le bureau et la personne la voient, et elle est effacée la nuit qui suit la désactivation du compte.</p>
+    </fieldset>
+    <div class="actions">
+      <button type="submit" class="cta i-check">Enregistrer la fiche</button>
+      <a class="button secondary" href="{% url 'staff:detail' person.pk %}">Annuler</a>
+    </div>
+    <p class="emp-account-link">Nom, rôle et mot de passe : <a href="{% url 'accounts:detail' person.pk %}">Compte et accès</a></p>
+  </form>
 {% endblock %}

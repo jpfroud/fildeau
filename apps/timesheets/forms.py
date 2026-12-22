@@ -7,6 +7,9 @@ fait que lire la saisie.
 
 from django import forms
 
+from apps.core.durations import DurationField
+from apps.core.submissions import OnceForm
+from apps.core.templatetags.texts import unbroken
 from apps.worksites.models import Worksite
 
 from . import overtime
@@ -20,20 +23,15 @@ class SiteChoice(forms.ModelChoiceField):
         return f"{obj.number} · {obj.name}"
 
 
-class OvertimeForm(forms.Form):
+class OvertimeForm(OnceForm):
     """Heures supplémentaires d'un jour : durée, chantier facultatif, remarque (FR-025)."""
 
-    optional_fields = ("worksite",)
+    optional_fields = ("worksite", "note")
 
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
-    duration = forms.CharField(
-        label="Durée",
-        max_length=12,
-        help_text="Par exemple 1 h 30, 1:30 ou 1,5 ; de 5 min à 12 h.",
-        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
-    )
+    duration = DurationField(label="Durée", help_text=unbroken("De 5 min à 12 h, par 5 minutes."))
     worksite = SiteChoice(
         label="Chantier",
         required=False,
@@ -48,8 +46,10 @@ class OvertimeForm(forms.Form):
         widget=forms.TextInput(attrs={"autocomplete": "off"}),
     )
 
-    def __init__(self, *args, sites=(), **kwargs):
+    def __init__(self, *args, sites=(), own: bool = True, **kwargs):
         super().__init__(*args, **kwargs)
+        if not own:  # le bureau note pour quelqu'un d'autre
+            self.fields["worksite"].help_text = "Un chantier où la personne travaille ce jour-là."
         self.fields["worksite"].queryset = Worksite.objects.filter(
             pk__in=[site.pk for site in sites]
         ).order_by("number")
@@ -68,7 +68,7 @@ class OvertimeForm(forms.Form):
 
 
 class CorrectionForm(forms.Form):
-    """Demande de correction d'un de ses jours (FR-028) : rappel, pas de détail médical."""
+    """Demande de correction d'un de ses jours (FR-028) : rappel, aucune raison de santé."""
 
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -77,9 +77,9 @@ class CorrectionForm(forms.Form):
         label="Ce qu'il faut corriger",
         max_length=MAX_MESSAGE,
         widget=forms.Textarea(attrs={"rows": 4}),
-        help_text=(
-            f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de détail médical : "
-            "« absent » ou « malade » suffit."
+        help_text=unbroken(
+            f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de raison de santé : "
+            "« absent » suffit."
         ),
     )
 

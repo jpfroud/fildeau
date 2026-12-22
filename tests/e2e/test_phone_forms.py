@@ -1,4 +1,4 @@
-"""Aides, choix et filtres des formulaires au téléphone (passe d'affichage, D-353, D-354).
+"""Aides, dates, choix et filtres des formulaires au téléphone (D-353, D-354, D-429).
 
 Défauts vus par JP sur son iPhone (440 × 956 px), le 21.12.2026 : aides collées au champ qui
 suit, « Dernier jour » plus bas que « Premier jour », « Type » collé au paragraphe du dessus,
@@ -27,25 +27,54 @@ PHONES = [
         marks=pytest.mark.browser_context_args(viewport={"width": 320, "height": 568}),
     ),
 ]
+COMMON_PHONE = pytest.param(
+    "390",
+    marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}),
+)
 DESK = pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
 
-# Boîtes d'un formulaire de congé : libellés, aides et champs des deux dates, paragraphe
-# d'introduction et premier libellé qui le suit.
-LEAVE = """() => {
+# Les quatre formulaires à deux dates des congés, absences et fermetures (D-429).
+TWO_DATES = [
+    pytest.param("technicien.demo", "/profil/conges/nouvelle/", id="demande"),
+    pytest.param("direction.demo", "/conges/ajouter/", id="conge"),
+    pytest.param("direction.demo", "/planning/absences/", id="absence"),
+    pytest.param("direction.demo", "/reglages/jours-feries/", id="fermeture"),
+]
+
+# Boîtes de deux champs de même rang : libellé, champ, aide et erreur de chacun.
+PAIR = """(names) => {
   const box = (el) => {
+    if (!el) return null;
     const r = el.getBoundingClientRect();
     return {top: r.top, bottom: r.bottom, left: r.left, right: r.right};
   };
-  const field = (name) => {
-    const input = document.getElementById('id_' + name);
-    const help = document.getElementById('id_' + name + '_helptext');
-    const label = document.querySelector('label[for="id_' + name + '"]');
-    return {input: box(input), help: help ? box(help) : null, label: box(label)};
-  };
+  return names.map((name) => ({
+    label: box(document.querySelector('label[for="id_' + name + '"]')),
+    input: box(document.getElementById('id_' + name)),
+    help: box(document.getElementById('id_' + name + '_helptext')),
+    error: box(document.getElementById('id_' + name + '_error')),
+  }));
+}"""
+
+# Espace entre le paragraphe d'introduction d'une page et ce qui le suit.
+INTRO_GAP = """() => {
   const intro = document.querySelector('main > p.hint');
-  const first = document.querySelector('main form .field label, main form legend');
-  return {start: field('start_date'), end: field('end_date'),
-          intro: box(intro), first: box(first)};
+  const next = intro.nextElementSibling;
+  return next.getBoundingClientRect().top - intro.getBoundingClientRect().bottom;
+}"""
+
+# Choix courts à la suite : aucun ne passe à la ligne tant qu'il tient sur la rangée en cours.
+FLOW = """(selector) => {
+  const group = document.querySelector(selector);
+  const gap = parseFloat(getComputedStyle(group).columnGap) || 0;
+  const end = group.getBoundingClientRect().right;
+  const kids = [...group.children].map((el) => el.getBoundingClientRect());
+  return kids.slice(1).map((kid, i) => {
+    const before = kids[i];
+    const below = kid.top >= before.bottom - 1;
+    const fits = before.right + gap + kid.width <= end + 0.5;
+    return {below, fits, inside: kid.right <= end + 0.5};
+  });
 }"""
 
 # Rangées d'un groupe : sommets distincts des enfants, et taille de la dernière rangée.
@@ -70,28 +99,90 @@ def _server_configured():
     pytest.skip(message)
 
 
-@pytest.mark.parametrize("screen", PHONES)
-def test_hint_below_its_field_and_dates_aligned(page: Page, screen: str):
-    """D-353 : l'aide sous son champ ; « Premier jour » et « Dernier jour » alignés côte à côte ;
-    le premier libellé s'écarte du paragraphe d'introduction."""
-    _login(page, "technicien.demo")
-    page.goto(f"{BASE_URL}/profil/conges/nouvelle/")
-    leave = page.evaluate(LEAVE)
-    end = leave["end"]
-    assert end["help"], leave
-    assert end["help"]["top"] >= end["input"]["bottom"] - 0.5, leave
-    start = leave["start"]
-    if start["input"]["right"] <= end["input"]["left"]:  # côte à côte
-        assert abs(start["label"]["top"] - end["label"]["top"]) <= 1, leave
-        assert abs(start["input"]["top"] - end["input"]["top"]) <= 1, leave
-    assert leave["first"]["top"] - leave["intro"]["bottom"] >= 8, leave
+def _paired(page: Page, *names: str, beside: bool) -> list[dict]:
+    """Deux champs : côte à côte et au même niveau (``beside``), sinon l'un sous l'autre ; l'aide et
+    l'erreur sous leur champ ; rien ne dépasse l'écran."""
+    first, second = found = page.evaluate(PAIR, list(names))
+    if beside:
+        assert first["input"]["right"] < second["input"]["left"], found
+        assert abs(first["input"]["top"] - second["input"]["top"]) <= 1, found
+        assert abs(first["label"]["bottom"] - second["label"]["bottom"]) <= 1, found
+    else:
+        assert second["label"]["top"] >= first["input"]["bottom"], found
+    for field in found:
+        for below in filter(None, (field["help"], field["error"])):
+            assert below["top"] >= field["input"]["bottom"] - 0.5, found
+            assert below["left"] >= field["label"]["left"] - 0.5, found
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    return found
+
+
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+@pytest.mark.parametrize("username, address", TWO_DATES)
+def test_the_two_dates_share_a_line(page: Page, username: str, address: str, screen: str):
+    """D-353, D-429 : « Premier jour » et « Dernier jour » sur une ligne au téléphone, vides,
+    remplis et en erreur ; l'un sous l'autre à 320 px, où une date serait coupée."""
+    _login(page, username)
+    page.goto(f"{BASE_URL}{address}")
+    beside = screen != "320"
+    _, last = _paired(page, "start_date", "end_date", beside=beside)
+    assert last["help"], last
+    page.locator("#id_start_date").fill("2027-09-24")
+    page.locator("#id_end_date").fill("2027-09-20")
+    _paired(page, "start_date", "end_date", beside=beside)
+    page.locator("form:has(#id_start_date) button[type=submit]").click()
+    expect(page.locator("#id_end_date_error")).to_contain_text("précéder")
+    assert _paired(page, "start_date", "end_date", beside=beside)[1]["error"]
+
+
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+def test_the_yearly_right_and_the_carryover_share_a_line(page: Page, screen: str):
+    """D-429 : « Droit annuel » et « Report » côte à côte, à toutes les tailles (deux nombres)."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/employes/")
+    page.locator(".staff-list a", has_text="Démo Technicien").first.click()
+    page.locator(".staff-tiles").get_by_role("link", name="Congés / Vacances").click()
+    _paired(page, "days", "carryover", beside=True)
+    page.locator("#id_days").fill("25.3")
+    page.locator("#id_carryover").fill("")
+    page.get_by_role("button", name=re.compile("^Enregistrer le droit")).click()
+    expect(page.locator("#id_days_error")).to_be_visible()
+    first, second = _paired(page, "days", "carryover", beside=True)
+    assert first["error"] and second["error"] and second["help"]
 
 
 @pytest.mark.parametrize("screen", PHONES)
-def test_three_choices_one_per_line(page: Page, screen: str):
-    """D-353 : « Toute la journée », « Matin », « Après-midi » : un choix par ligne, alignés."""
+def test_introduction_stands_clear_of_the_form(page: Page, screen: str):
+    """D-353 : le formulaire s'écarte du paragraphe d'introduction de la page. Mesuré sur
+    « Phrases types » : celui d'une demande de congé est passé au-dessus de son bouton (D-426)."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/reglages/phrases-types/")
+    assert page.evaluate(INTRO_GAP) >= 8
+
+
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+def test_short_choices_follow_each_other(page: Page, screen: str):
+    """D-429 : « Toute la journée », « Matin », « Après-midi » à la suite, et de même pour le motif
+    d'une absence ; un choix ne passe à la ligne que s'il ne tient pas."""
+    _login(page, "direction.demo")
+    for address, groups in (
+        ("/conges/ajouter/", ("#id_period",)),
+        ("/planning/absences/", ("#id_period", "#id_reason")),
+    ):
+        page.goto(f"{BASE_URL}{address}")
+        for group in groups:
+            steps = page.evaluate(FLOW, group)
+            assert len(steps) == 2, (address, group, steps)
+            for step in steps:
+                assert step["below"] != step["fits"] and step["inside"], (address, group, steps)
+
+
+@pytest.mark.parametrize("screen", PHONES)
+def test_other_groups_keep_one_choice_per_line(page: Page, screen: str):
+    """D-353 : sans la classe « inline », trois choix ou plus restent un par ligne, alignés."""
     _login(page, "technicien.demo")
     page.goto(f"{BASE_URL}/profil/conges/nouvelle/")
+    page.evaluate("document.querySelector('#id_period').classList.remove('inline')")
     period = page.evaluate(ROWS, "#id_period")
     assert period["count"] == 3, period
     assert period["rows"] == 3 and period["lefts"] == 1, period
@@ -105,6 +196,51 @@ def test_week_days_never_leave_one_alone(page: Page, screen: str):
     days = page.evaluate(ROWS, ".day-chips")
     assert days["count"] == 7, days
     assert days["rows"] in (1, 2) and days["last"] >= 3, days
+
+
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+def test_a_wrong_hour_is_explained_below_both_hours(page: Page, screen: str):
+    """R-84 (D-548) : l'erreur d'un horaire prend la largeur des deux heures de sa demi-journée ; à
+    moitié moins, elle tenait sur quatre lignes sous « Début du matin ». Rien n'est enregistré."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/reglages/horaires/")
+    page.locator("#id_morning_start").fill("12:00")
+    page.locator("#id_morning_end").fill("07:30")
+    page.locator("main form button[type=submit]").click()
+    expect(page.locator("#id_morning_end_error")).to_be_visible()
+    start, end = page.evaluate(PAIR, ["morning_start", "morning_end"])
+    error = end["error"]
+    assert abs(start["input"]["top"] - end["input"]["top"]) <= 1, (start, end)
+    assert error["top"] >= end["input"]["bottom"], (start, end)
+    assert abs(error["left"] - start["input"]["left"]) <= 1, (start, end)
+    assert error["right"] >= end["input"]["right"] - 1, (start, end)
+    after, _ = _paired(page, "afternoon_start", "afternoon_end", beside=True)
+    assert after["label"]["top"] >= error["bottom"] + 12, (error, after)
+
+
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+def test_the_missing_yearly_right_is_a_button_clear_of_the_rest(page: Page, screen: str):
+    """R-78 (D-548) : « Saisir le droit annuel … » à 16 px de ce qui l'entoure, assez haut pour le
+    doigt, et non plus un petit lien collé au bouton suivant."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/employes/")
+    page.locator(".staff-list a", has_text="Démo Technicien").first.click()
+    page.locator(".staff-tiles").get_by_role("link", name="Congés / Vacances").click()
+    page.goto(f"{page.url.split('?')[0]}?annee=2031")  # une année sans droit saisi
+    button = page.get_by_role("link", name="Saisir le droit annuel 2031", exact=True)
+    gaps = button.evaluate(
+        """(el) => {
+          const r = el.getBoundingClientRect();
+          return [
+            r.top - el.previousElementSibling.getBoundingClientRect().bottom,
+            el.nextElementSibling.getBoundingClientRect().top - r.bottom,
+            r.height,
+          ];
+        }"""
+    )
+    assert gaps[0] >= 15.5 and gaps[1] >= 15.5 and gaps[2] >= 44, gaps
+    button.click()
+    expect(page).to_have_url(re.compile(r"annee=2031#droit$"))
 
 
 @pytest.mark.parametrize("screen", PHONES)
@@ -129,7 +265,7 @@ def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
     assert number["x"] + number["width"] <= button["x"]
     card = page.locator("table.row-table tbody tr").first.bounding_box()
     assert card["y"] - (button["y"] + button["height"]) < 30
-    # Les pages du haut sont pour le bureau (liste t1 n° 12) : ici, seulement sous la liste.
+    # Page 1 au téléphone : les pages seulement sous la liste (D-606, liste t1 n° 12).
     expect(page.get_by_role("navigation", name="Pages, en haut de la liste")).to_be_hidden()
     toggle.click()
     expect(page.get_by_label("État")).to_be_visible()
@@ -150,6 +286,23 @@ def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
     page.goto(f"{BASE_URL}/suivi/?priorite=inconnue")
     expect(page.locator("form.filters")).to_be_visible()
     expect(page.get_by_role("alert").first).to_contain_text("corrigez le filtre signalé")
+
+
+@pytest.mark.parametrize("screen", PHONES)
+def test_from_page_two_the_pages_are_also_above_the_list(page: Page, screen: str):
+    """D-606, liste t1 n° 12 : au téléphone, la page 1 garde sa première carte sous les onglets ;
+    à partir de la page 2, les pages aussi au-dessus de la liste, avant la première carte, sans
+    faire défiler la page de côté."""
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/suivi/?page=2")
+    top = page.get_by_role("navigation", name="Pages, en haut de la liste")
+    expect(top).to_be_visible()
+    expect(top.get_by_role("link", name="← Précédente")).to_be_visible()
+    box = top.bounding_box()
+    card = page.locator("table.row-table tbody tr").first.bounding_box()
+    assert box["y"] + box["height"] <= card["y"], (box, card)
+    expect(page.get_by_role("navigation", name="Pages", exact=True)).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") <= page.viewport_size["width"]
 
 
 # Boîte du champ d'un filtre du Suivi, par son identifiant.

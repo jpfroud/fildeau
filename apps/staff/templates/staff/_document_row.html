@@ -1,0 +1,12 @@
+{# Rangée d'un document d'employé (lot L6, FR-027) : le style de la rubrique « Documents » (s1-16) ; toute la rangée ouvre le fichier dans un nouvel onglet ; « Retirer » à côté, pour la Direction seulement (remove_url), réduit à sa corbeille au téléphone. #}
+<li class="emp-doc">
+  <a class="doc-row" href="{{ url }}" target="_blank" rel="noopener">
+    <span class="doc-tile {% if document.content_type == 'application/pdf' %}doc-tile--document i-file{% else %}doc-tile--photo i-image{% endif %}" aria-hidden="true"></span>
+    <span class="doc-row-main">
+      <span class="doc-row-title">{{ document.get_kind_display }}</span>
+      <span class="doc-row-sub">{{ document.original_name }}</span>
+      <span class="doc-row-sub">Ajouté le {{ document.uploaded_at|date:"d.m.Y" }}{% if remove_url %} par {{ document.uploaded_by.display_name }}{% endif %}<span class="visually-hidden"> (nouvel onglet)</span></span>
+    </span>
+  </a>
+  {% if remove_url %}<a class="button secondary i-trash emp-doc-remove" href="{{ remove_url }}"><span class="emp-doc-remove-word">Retirer</span><span class="visually-hidden"> : {{ document.get_kind_display }}, {{ document.original_name }}</span></a>{% endif %}
+</li>

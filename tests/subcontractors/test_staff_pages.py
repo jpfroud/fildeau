@@ -85,6 +85,8 @@ DIRECTION_PAGES = [
     ("staff:leave_add", "get"),
     ("staff:leave_add", "post"),
     ("staff:employee_absences", "get"),
+    ("staff:documents", "get"),
+    ("staff:documents", "post"),
     ("staff:schedule", "get"),
     ("staff:schedule", "post"),
     ("accounts:detail", "get"),
@@ -148,7 +150,7 @@ def test_the_account_forms_never_offer_the_subcontractor_role(technicien):
 
 def test_a_forged_creation_with_the_subcontractor_role_is_refused(login_client, direction):
     response = login_client(direction).post(
-        reverse("accounts:create"),
+        reverse("staff:new"),
         {
             "username": "faux.sous.traitant",
             "first_name": "Sam",

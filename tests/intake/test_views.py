@@ -28,7 +28,7 @@ from apps.interventions.models import (
     ContactRole,
     Intervention,
 )
-from tests import factories, files
+from tests import factories, files, pages
 from tests.interventions.test_create import PHONE_CALL
 
 from . import samples
@@ -95,6 +95,9 @@ def test_pdf_bon_becomes_a_prefilled_request(office, regie, media):
     assert 'value="Rue des Essais"' in page and 'value="1000"' in page
     assert "Bon de travail : <strong>bon.pdf</strong>" in page
     assert 'name="work_order_file"' not in page
+    # « Annuler » ramène au bon, comme le retour de l'en-tête (R-70).
+    detail_url = reverse("intake:detail", args=[order.pk])
+    assert f'<a class="button secondary" href="{detail_url}">Annuler</a>' in page
 
     data = PHONE_CALL | {
         "requester_id": str(regie.pk),
@@ -132,7 +135,7 @@ def test_the_four_proposals_show_on_the_bon_and_prefill_the_request(office, depo
     """Spéc. 026 (US1) : contact, téléphone, étage et problème lus dans le PDF, avec leur
     provenance sur la fiche, préremplis dans « Créer l'intervention »."""
     order = deposit(samples.full_pdf())
-    detail = office.get(reverse("intake:detail", args=[order.pk])).content.decode()
+    detail = pages.as_read(office.get(reverse("intake:detail", args=[order.pk])).content.decode())
     for label in ("Contact sur place", "Téléphone du contact", "Étage", "Problème"):
         assert f"<dt>{label}</dt>" in detail
     assert samples.TENANT in detail and samples.TENANT_PHONE in detail
@@ -182,10 +185,30 @@ def test_the_provenance_of_the_body_is_said_on_the_bon(office):
         body="Contact sur place : M. Paul Fictif, 079 000 00 03",
     )
     assert line.contact_read_from == ReadFrom.EMAIL and not line.proposed_problem
-    detail = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
+    detail = pages.as_read(office.get(reverse("intake:detail", args=[line.pk])).content.decode())
     assert "M. Paul Fictif" in detail and "079 000 00 03" in detail
     assert detail.count(escape("· lu dans l'e-mail")) == 2
     assert "Aucun : la description reprendra le texte de l" in detail
+
+
+def test_a_proposal_without_its_source_ends_without_a_separator(office, regie):
+    """D-407 : « Régie proposée » et les autres propositions ne finissent jamais par « · » quand
+    rien ne dit d'où elles viennent."""
+    line = services.store_problem(
+        Problem.NO_ATTACHMENT, envelope=services.Envelope(message_key="u" * 64)
+    )
+    ReceivedOrder.objects.filter(pk=line.pk).update(
+        proposed_requester=regie,
+        proposed_from="",
+        proposed_contact_name="M. Paul Fictif",
+        proposed_contact_phone="079 000 00 03",
+        proposed_floor="3e",
+        proposed_problem="Fuite sous l'évier.",
+    )
+    detail = pages.as_read(office.get(reverse("intake:detail", args=[line.pk])).content.decode())
+    facts = detail[detail.index("Régie proposée") : detail.index("</dl>")]
+    assert regie.name in facts and "M. Paul Fictif" in facts and "Fuite sous l" in facts
+    assert "·" not in facts
 
 
 def test_photo_arrives_without_extraction(office):
@@ -485,7 +508,7 @@ def test_a_line_shows_the_interventions_nearby(office, bureau, regie):
     assert "Déjà une intervention ?" in page
     assert len([one for one in same if one.number in page]) == 5
     # Le travail de chacune (liste t1 n° 13).
-    assert f'</a> {escape(same[0].title)} <span class="hint">' in page
+    assert f'</a> {escape(same[0].title)}<span class="hint"><span class="dot"> </span>' in page
     assert elsewhere.number not in page
     assert reverse("interventions:detail", args=[same[-1].number]) in page
     managed = factories.intervention(bureau, requester_=regie)
@@ -561,6 +584,8 @@ def test_attach_proposes_the_same_building_first(office, deposit, bureau):
     same = factories.intervention(bureau, location_=factories.location(building))
     page = office.get(reverse("intake:attach", args=[order.pk])).content.decode()
     assert page.index(same.number) < page.index(elsewhere.number)
+    detail_url = reverse("intake:detail", args=[order.pk])
+    assert f'<a class="button secondary" href="{detail_url}">Annuler</a>' in page  # R-70
     response = office.post(
         reverse("intake:attach", args=[order.pk]),
         {"demande": same.number, "work_order_ref": "BT-99"},

@@ -1887,6 +1887,24 @@ table.row-table td.row-action { width: 1%; text-align: right; }
   table.row-table td.row-place { min-width: 9rem; }
   table.row-table:has(> thead th:nth-child(6)) td.row-place, .intake-pick table.row-table td.row-place { min-width: auto; }
 }
+/* Logement et étage, sous la rue (lot L8) : la colonne se réglait sur les rues, et chaque rangée
+   coupait l'étage (« Logement App. 21, é… »), même à 1440 px. Dès 1024 px, elle compte aussi cette
+   ligne, jusqu'à 11,5 rem (9,5 rem avec sept colonnes ou plus sous 1152 px) ; la ligne occupe
+   ensuite toute la colonne. De 1152 à 1279 px, le minimum de la colonne suffit déjà. Un lieu plus
+   long prend deux lignes ; de 769 à 1023 px, il reste coupé dans les listes de sept colonnes ou
+   plus (« À facturer »), où il en prendrait trois. */
+@media (min-width: 64rem) and (max-width: 71.99rem), (min-width: 80rem) {
+  table.row-table td.row-place .hint:not(.intake-pick *) { width: max-content; max-width: 11.5rem; }
+}
+@media (min-width: 64rem) and (max-width: 71.99rem) {
+  table.row-table:has(> thead th:nth-child(7)) td.row-place .hint { max-width: 9.5rem; }
+}
+@media (min-width: 48.01rem) {
+  table.row-table td.row-place .hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; }
+}
+@media (min-width: 48.01rem) and (max-width: 63.99rem) {
+  table.row-table:has(> thead th:nth-child(7)) td.row-place .hint { display: block; white-space: nowrap; }
+}
 /* Icône ronde en tête de ligne (la photo de la maquette) : document, alerte si urgente. */
 .row-icon {
   flex: none;

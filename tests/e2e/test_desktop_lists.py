@@ -9,7 +9,7 @@ défile pas de côté et la dernière colonne de chaque rangée (bouton « Plani
 reste dans le cadre du tableau, sans le faire défiler. « Suivi » et « À facturer » (sept et huit
 colonnes) tiennent aussi, quelles que soient leurs rangées du moment ; de 1152 à 1279 px, la
 barre de « Demandes » (cinq onglets, recherche, bouton) ne fait plus défiler la page, ni les sept
-onglets de « Tableaux » à 1024 px.
+onglets de « Tableaux » à 1024 px. Sous la rue, le logement et l'étage se lisent en entier.
 
 Planning (D-362) : une barre étroite écrit la rue sans « Rue du » ; sous 90 px, plus d'icône,
 sauf l'alerte d'une urgence ; dans le planning du jour, une pastille d'initiales reste entière
@@ -41,7 +41,9 @@ ATTACH = re.compile(r"/bons/\d+/rattacher/$")
 
 ROWS = """() => {
   const sideways = document.documentElement.scrollWidth - window.innerWidth;
-  const out = {sideways, rows: [], cut: []};
+  const out = {sideways, rows: [], cut: [], short: []};
+  const cut = (el) =>
+    el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
   for (const wrap of document.querySelectorAll('main .table-wrap')) {
     const table = wrap.querySelector(':scope > table.row-table');
     if (!table || !table.tBodies.length) continue;
@@ -52,6 +54,8 @@ ROWS = """() => {
       const last = row.cells[row.cells.length - 1].getBoundingClientRect();
       const over = Math.round(last.right - frame.right);
       if (over > 1) out.cut.push(`${name} (${over} px)`);
+      const place = row.querySelector('.row-place .hint');
+      if (place && cut(place)) out.short.push(name);
     }
   }
   return out;
@@ -115,6 +119,7 @@ def _check(page: Page, url: str, where: str, expected: str | None) -> None:
     note = f"{where} : {m}"
     if expected is not None:
         assert expected in m["rows"], f"rangée {expected} absente — {note}"
+        assert expected not in m["short"], f"logement ou étage coupé — {note}"
     assert m["sideways"] <= 0, f"la page défile de côté de {m['sideways']} px — {note}"
     assert not m["cut"], f"fin de rangée hors du cadre du tableau — {note}"
 

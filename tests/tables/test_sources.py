@@ -471,9 +471,10 @@ def test_to_invoice_finds_a_worksite_like_the_worksite_list(bureau, sites, ready
 
 
 def test_the_worksite_table_finds_the_quote_and_the_invoice(bureau, sites):
-    """R38-11 (D-678) : la même recherche que la liste des chantiers."""
+    """R38-11 (D-678) : la même recherche que la liste des chantiers, « Terminés » compris avec
+    « Tous » (D-658)."""
     type(sites.finished).objects.filter(pk=sites.finished.pk).update(quote_reference="DE-2026-0147")
-    assert set(_rows(bureau, sites, q="DE-2026-0147")) == {sites.finished.number}
+    assert set(_every_row(bureau, sites, q="DE-2026-0147")) == {sites.finished.number}
 
 
 # Tableau « Entretiens à venir » (US4, FR-008, data-model.md « Tableau Entretiens à venir ») --

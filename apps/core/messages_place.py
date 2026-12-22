@@ -5,12 +5,19 @@ date), jamais avant lui : avant, il prenait la ligne du titre à côté de la ba
 titre descendait sous lui. Le contenu de la page est écrit par chaque gabarit ; la fin de son
 en-tête est cherchée dans le texte rendu. Un en-tête qui ne suit pas le modèle commun (la
 conversation d'un groupe : retour, avatar, titre, membres et outils) porte « data-page-head ».
+
+L'accueil du bureau a deux en-têtes, l'un pour l'ordinateur (« Tableau de bord ») et l'autre pour
+le téléphone (« Bonjour » et la date), chacun montré à sa largeur : le message est répété après le
+second, marqué « data-phone-head », pour se lire sous « Bonjour » au téléphone (passage final du
+lot L2). Une page qui n'a qu'un en-tête (l'accueil du technicien) n'a qu'un message.
 """
 
 from html.parser import HTMLParser
 
 # L'en-tête est en haut du contenu : il n'est cherché que dans ses premiers caractères.
 WINDOW = 20_000
+# En-tête de l'accueil du téléphone dans l'accueil du bureau, après tout le tableau de bord.
+PHONE_HEAD = "data-phone-head"
 
 
 class _HeadEnd(HTMLParser):
@@ -18,8 +25,9 @@ class _HeadEnd(HTMLParser):
     sans eux, le premier « h1 » ; une date (« .page-date ») qui le suit immédiatement en fait
     partie."""
 
-    def __init__(self):
+    def __init__(self, marker: str | None = None):
         super().__init__(convert_charrefs=False)
+        self.marker = marker  # seul un élément qui porte cet attribut ouvre l'en-tête
         self.tag = None
         self.depth = 0
         self.end = None
@@ -32,8 +40,12 @@ class _HeadEnd(HTMLParser):
         given = dict(attrs)
         classes = (given.get("class") or "").split()
         if self.tag is None:
-            marked = "data-page-head" in given
-            if marked or (tag == "div" and "page-head" in classes) or tag == "h1":
+            if self.marker is not None:
+                opens = self.marker in given
+            else:
+                marked = "data-page-head" in given
+                opens = marked or (tag == "div" and "page-head" in classes) or tag == "h1"
+            if opens:
                 self.tag, self.depth = tag, 1
         elif self.after:
             if "page-date" in classes:
@@ -59,11 +71,26 @@ def _offset(text: str, line: int, column: int) -> int:
     return start + column
 
 
-def insert_after_head(html: str, block: str) -> str:
-    """``html`` avec ``block`` juste après son en-tête ; au début quand la page n'en a pas."""
-    parser = _HeadEnd()
-    parser.feed(html[:WINDOW])
+def _close(html: str, *, marker: str | None = None, window: int = WINDOW) -> int | None:
+    """Position juste après la fin de l'en-tête de ``html`` ; aucune sans en-tête."""
+    parser = _HeadEnd(marker)
+    parser.feed(html[:window])
     if parser.end is None:
+        return None
+    return html.index(">", _offset(html, *parser.end)) + 1
+
+
+def insert_after_head(html: str, block: str) -> str:
+    """``html`` avec ``block`` juste après son en-tête ; au début quand la page n'en a pas. Après
+    l'en-tête du téléphone de l'accueil du bureau aussi, quand la page en a un plus bas."""
+    close = _close(html)
+    if close is None:
         return block + html
-    close = html.index(">", _offset(html, *parser.end)) + 1
-    return html[:close] + block + html[close:]
+    html = html[:close] + block + html[close:]
+    after = close + len(block)
+    rest = html[after:]
+    # Lu jusqu'au bout seulement quand le repère y figure (l'accueil du bureau, après un message).
+    second = _close(rest, marker=PHONE_HEAD, window=len(rest)) if PHONE_HEAD in rest else None
+    if second is None:
+        return html
+    return html[: after + second] + block + html[after + second :]

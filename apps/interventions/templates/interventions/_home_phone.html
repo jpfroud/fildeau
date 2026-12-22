@@ -1,5 +1,5 @@
 {# Accueil du téléphone (structure de la maquette s1-07 ; D-119, FR-040 à FR-042) : les chiffres du jour, les actions, « Mes interventions du jour » de qui intervient, l'« Accès rapide » de ses seules rubriques ; au bureau, « Nouvelle intervention » et les dernières activités. Les blocs du bureau ne sont produits que pour le bureau (FR-042). Les identifiants diffèrent de ceux du tableau de bord, produit dans la même page pour le bureau. #}
-<h1 class="hello">Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
+<h1 class="hello" data-phone-head>Bonjour {{ user.first_name|default:user.username }} <span class="wave" aria-hidden="true">👋</span></h1>
 <p class="page-date">{{ today|date:"l j F Y"|capfirst }}</p>
 {% if summary %}
   {# Mêmes quatre compteurs que le tableau de bord (FR-053, D-220). #}

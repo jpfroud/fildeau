@@ -1,0 +1,107 @@
+# Recherche : rendez-vous simples et échéance d'une offre (spécification 025)
+
+Choix techniques de la tranche, faits en autonomie (consigne de la session principale) ; les choix
+de produit sont D-523 à D-528.
+
+## R1. Où vit le rendez-vous simple
+
+- **Choix** : modèle `Meeting` dans l'app `interventions`, à côté d'`Absence` ; lectures et services
+  dans `apps/interventions/meetings.py`, pages dans `views_meetings.py`.
+- **Raison** : la semaine, le mois, le jour, « Qui est disponible », la journée avant une urgence
+  et l'accueil du terrain sont dans `interventions` ; ils lisent le modèle directement, comme les
+  absences, sans registre ni lecture de plus par personne.
+- **Écarté** : une app `agenda` au-dessus d'`interventions` (il faudrait un registre par vue du
+  planning, sept points d'entrée de plus) ; une « intervention sans client » (elle entrerait dans
+  les compteurs, « À planifier », la facturation et les heures, ce que FR-019 interdit).
+
+## R2. Forme du créneau
+
+- **Choix** : les champs du créneau d'une intervention (`start_date`, `end_date`, `slot`,
+  `start_time`, `end_time`) et `Meeting.span()` qui rend un `appointments.Appointment` ; la
+  validation reprend `Appointment.validate()` (31 jours au plus, heures dans l'ordre). Une offre a
+  `start_date == end_date`, `slot` vide et aucune heure (contraintes en base).
+- **Raison** : chevauchements, minutes couvertes, « matin » avant 12 h et libellés existent déjà et
+  sont essayés ; une seule règle pour tout ce qui occupe une personne.
+
+## R3. Personnes et lignes du planning
+
+- **Choix** : `people` en plusieurs-à-plusieurs vers le compte ; proposées : comptes actifs du
+  personnel (`staff()`, jamais un sous-traitant), le terrain d'abord puis le bureau et la Direction,
+  chaque groupe par nom (D-528) ; une personne désactivée reste sur ses rendez-vous passés.
+  `office_week` et `agenda.day` ajoutent les personnes des rendez-vous de la période aux lignes,
+  comme celles affectées à une intervention (`workers.setdefault`).
+- **Raison** : demande de la session principale ; la règle des lignes existe déjà pour les
+  interventions.
+
+## R4. Barres de la semaine
+
+- **Choix** : `planning.Bar` gagne `meeting` ; `_bars()` place les rendez-vous comme les
+  interventions (demi-journées, allongement pour le libellé, flèches avant et après) ; libellé
+  « Séance – titre », lieu en deuxième ligne sur tablette (R-111), icône propre (`i-meeting`) et
+  bord distinct : jamais la couleur seule (D-521). Le lien mène à la fiche du rendez-vous.
+- **Raison** : mêmes règles de place que les interventions ; le pire cas (titre de 120 lettres)
+  s'abrège par « … » comme une rue longue.
+
+## R5. Mois et alertes
+
+- **Choix** : `agenda.month` compte les personnes d'un rendez-vous parmi les personnes prises
+  (repère plein, chiffre plein ; légende « en intervention ou en rendez-vous ») ; une offre écrit
+  « Offre » sur la case de son jour. Après l'enregistrement d'un rendez-vous, une alerte par
+  personne déjà prise ce jour-là (absence, intervention, autre rendez-vous), comme
+  `planning.find_conflicts` pour « Planifier », qui signale aussi les rendez-vous.
+- **Raison** : D-526 ; « signalée, jamais refusée » (FR-003).
+
+## R6. Disponibilité
+
+- **Choix** : `availability.DayWork` porte une sorte (`meeting`) : la ligne dit « En rendez-vous
+  10:00–11:30 » et les plages libres excluent ce moment (`free_ranges` inchangé) ;
+  `workday.day_texts` écrit « En rendez-vous » avec l'heure ou le moment ;
+  `notifications.urgent.available_workers` écarte qui est en rendez-vous à cette minute
+  (`meetings.busy_at`, même règle que `absences.away_at`).
+- **Raison** : FR-009 ; une seule règle des minutes.
+
+## R7. Notifications
+
+- **Choix** : trois sortes, `meeting_added` « Rendez-vous », `meeting_moved` « Rendez-vous déplacé »,
+  `meeting_removed` « Rendez-vous retiré », et une colonne facultative `meeting`. Le texte enregistré
+  dit le jour et le moment (« Rendez-vous : mardi 22.12.2026, 10:00–11:30 ») ; le titre et le lieu
+  se lisent à l'affichage, seulement si la personne figure encore sur un rendez-vous non retiré (ou
+  si elle est du bureau), comme le titre d'une intervention. Écouteur inscrit
+  (`extensions.register_meeting_listener`) : `interventions` n'importe pas `notifications`.
+  Un rendez-vous passé ou une offre ne notifie personne ; l'auteur non plus (règle de `notify`).
+- **Raison** : règle du modèle des notifications (ni objet ni adresse dans le texte gardé 90 jours).
+
+## R8. « Échéances chantiers »
+
+- **Choix** : `worksites.provider.deadlines()` réunit les étapes et les offres ni rendues ni
+  retirées, en retard d'abord puis par date, trois au plus (D-207) ; la ligne d'une offre dit
+  « Offre à rendre – titre », avec l'icône d'un document et un lien vers sa fiche.
+- **Raison** : FR-012 ; `worksites` est au-dessus d'`interventions` et lit déjà ses modèles.
+
+## R9. Enregistrements concurrents
+
+- **Choix** : `version` sur le rendez-vous ; le formulaire la renvoie ; le service verrouille la
+  ligne (`select_for_update`) et refuse une version dépassée avec un message, comme « Planifier ».
+
+## R10. Droits
+
+- **Choix** : nouveau, modifier, retirer et rendue : politique `office` (403 au terrain) ; fiche :
+  bureau et Direction, ou une personne du rendez-vous (jamais une offre), sinon 403, même pour un
+  numéro inconnu ; rendez-vous retiré : 404 « n'existe plus » pour qui pouvait le voir. Le
+  sous-traitant n'a aucune de ces adresses dans sa liste fermée (403 par l'intergiciel).
+- **Raison** : FR-017, FR-018, D-524 ; ne rien révéler de l'existence d'un rendez-vous.
+
+## R11. Journal
+
+- **Choix** : `core.audit.record` dans la transaction : `meeting_created`, `meeting_updated` (un
+  enregistrement par champ changé, personnes comprises), `meeting_removed`, `meeting_handed`,
+  `meeting_unhanded`, objet `meeting`.
+
+## R12. Boutons et accueil du bureau
+
+- **Choix** : « Nouveau rendez-vous », bouton secondaire, suit « Nouvelle intervention » dans la
+  barre du planning (semaine, mois, jour, absences exclues) ; sur tablette, il reste dans la
+  rangée des onglets quand « Nouvelle intervention » monte sur la rangée de la date (D-527), et au
+  téléphone il passe sous les onglets comme l'autre. L'accueil du bureau montre « Mes
+  rendez-vous » (aujourd'hui et les 14 jours suivants, cinq au plus) à qui y figure, au bureau et
+  au téléphone, sauf s'il intervient aussi sur le terrain (son accueil du terrain les montre déjà).

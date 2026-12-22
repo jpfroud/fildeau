@@ -1,6 +1,6 @@
 # Spécification : rendez-vous simples dans l'agenda et échéance d'une offre
 
-**Branche** : `s025-rendez-vous` (depuis `l4b-planning`, commit 9fb3b2e)
+**Branche** : `s025-rendez-vous` (depuis `l4b-planning`, commit 9fb3b2e ; reprend b326fd2)
 
 **Créée** : 22.12.2026
 
@@ -41,6 +41,14 @@ rendez-vous », jamais « Événement » (D-523).
   téléphone ; légende « Repère plein : en intervention ou en rendez-vous ») ; une offre écrit
   « Offre » sur la case de son jour, au bureau et au téléphone, sans compter personne (D-526).
 
+### Session 2026-12-22 (relecture de la session principale)
+
+- Q: Qui peut-on ajouter à un rendez-vous ? → A: toutes les personnes actives, celles du terrain
+  d'abord, puis le bureau et la Direction : la visite la plus courante est celle du patron, qui va
+  voir un chantier avant de faire une offre. Une personne sans ligne au planning en a une les
+  semaines où elle a un rendez-vous, comme pour une intervention, et le voit sur son accueil. Les
+  sous-traitants ne sont jamais proposés (D-528).
+
 ## Scénarios et essais *(obligatoire)*
 
 ### Histoire 1 — Noter un rendez-vous simple (priorité P1)
@@ -71,8 +79,11 @@ rendez-vous à 10:00.
    début, **quand** le bureau enregistre, **alors** chaque erreur est dite en français à côté de son
    champ et rien n'est enregistré.
 5. **Étant donné** une personne absente ce jour-là ou déjà prise à cette heure, **quand** le bureau
-   la coche, **alors** sa journée est écrite à côté de son nom (comme pour planifier une
-   intervention), sans l'empêcher de l'ajouter.
+   enregistre, **alors** une alerte dit ce qu'elle a déjà ce jour-là (comme « Planifier » une
+   intervention), sans l'empêcher d'être ajoutée.
+6. **Étant donné** la Direction, qui n'a pas de ligne au planning, **quand** le bureau la met sur une
+   visite de chantier jeudi, **alors** elle a une ligne dans la semaine de jeudi (et seulement
+   celle-là), avec la barre de la visite, et son accueil montre la visite.
 
 ---
 
@@ -204,10 +215,13 @@ journal.
 - **FR-002** : « Nouveau rendez-vous » DOIT paraître à côté de « Nouvelle intervention » sur la
   semaine, le mois, le jour et le planning d'une personne ; venu d'un jour, ce jour est rempli ;
   venu du planning d'une personne, elle est cochée.
-- **FR-003** : Les personnes proposées DOIVENT être celles des lignes du planning (employés actifs
-  qui interviennent sur le terrain), chacune avec sa journée (absences, interventions, chantier,
-  rendez-vous), comme pour planifier une intervention ; une personne absente ou déjà prise est
-  signalée, jamais refusée.
+- **FR-003** : Les personnes proposées DOIVENT être toutes les personnes actives : celles du terrain
+  d'abord, puis le bureau et la Direction, chaque groupe par nom ; jamais un sous-traitant (D-528).
+  Une personne absente ou déjà prise (absence, intervention, autre rendez-vous) est signalée par
+  une alerte après l'enregistrement, comme pour planifier une intervention, jamais refusée.
+- **FR-003a** : Une personne sans ligne au planning (bureau, Direction) DOIT en avoir une dans
+  chaque semaine où elle a un rendez-vous, comme une personne affectée à une intervention, et
+  seulement ces semaines-là ; son accueil DOIT montrer ses rendez-vous à venir (D-528).
 - **FR-004** : Un rendez-vous DOIT avoir au moins une personne ; une « Offre à rendre » n'en a
   aucune : elle n'occupe et ne notifie personne (D-525).
 - **FR-005** : Les erreurs DOIVENT être dites en français à côté de leur champ ; rien n'est
@@ -236,6 +250,8 @@ journal.
 - **FR-010** : L'accueil du technicien DOIT montrer ses rendez-vous dans « Aujourd'hui » et « À
   venir », avec la sorte, le titre, le moment, le lieu et la note, sans « Démarrer » ni rapport ; un
   rendez-vous n'entre jamais dans « Pas encore terminées » ; une « Offre à rendre » n'y paraît jamais.
+  L'accueil du bureau et de la Direction DOIT montrer, à qui y figure, ses rendez-vous d'aujourd'hui
+  et des jours qui suivent (FR-003a).
 - **FR-011** : La fiche d'un rendez-vous DOIT montrer sa sorte, son titre, ses jours et son moment,
   ses personnes, son lieu et sa note ; au bureau, les gestes « Modifier » et « Retirer le
   rendez-vous », et pour une offre « Rendue » ou « Pas encore rendue ».
@@ -272,7 +288,8 @@ journal.
   modification, retrait ou « Rendue » lui sont refusés (403, D-524) ; aucune liste ne lui montre les
   rendez-vous des autres.
 - **FR-018** : Un sous-traitant NE DOIT avoir accès à aucune adresse de rendez-vous (403, liste
-  fermée inchangée) et n'est jamais proposé comme personne.
+  fermée inchangée) et n'est jamais proposé comme personne ; un compte de sous-traitant envoyé à la
+  main dans le formulaire est refusé (D-528).
 - **FR-019** : Aucune page, notification ni liste de rendez-vous NE DOIT montrer de prix, de
   facturation, de statut « À facturer » ni de nom de régie, pour aucun rôle ; un rendez-vous n'entre
   dans aucune liste de facturation, aucun compteur « À planifier » ni aucune feuille d'heures.
@@ -294,8 +311,9 @@ journal.
   et l'auteur de « Rendue » ; retrait (date,
   auteur) ; version pour refuser un enregistrement dépassé. Jamais de client, de lieu du répertoire,
   de bon ni de prix.
-- **Personne d'un rendez-vous** : un employé du planning lié au rendez-vous ; reçoit ses
-  notifications et le voit sur ses pages.
+- **Personne d'un rendez-vous** : une personne active du personnel (terrain, bureau ou Direction),
+  jamais un sous-traitant ; reçoit ses notifications, a une ligne au planning les semaines de ses
+  rendez-vous et les voit sur son accueil.
 
 ## Critères de réussite *(obligatoire)*
 
@@ -304,8 +322,8 @@ journal.
 - **SC-001** : Depuis le planning, le bureau note un rendez-vous pour deux personnes en moins d'une
   minute, en un seul écran.
 - **SC-002** : Dans les essais, un rendez-vous paraît au bon jour et au bon moment pour chacune de
-  ses personnes sur les huit vues concernées (semaine, bloc du tableau de bord, mois, jour, planning
-  d'une personne, semaine et accueil du technicien, envoi d'une urgence).
+  ses personnes sur les neuf vues concernées (semaine, bloc du tableau de bord, mois, jour, planning
+  d'une personne, semaine et accueil du technicien, accueil du bureau, envoi d'une urgence).
 - **SC-003** : Aucun prix, aucune facturation, aucun « À facturer » ni nom de régie sur aucune page
   ni notification de rendez-vous, pour aucun rôle ; 403 pour un technicien sur le rendez-vous d'un
   autre et pour un sous-traitant sur toute adresse de rendez-vous (essais négatifs sur chaque
@@ -319,9 +337,9 @@ journal.
 
 ## Hypothèses
 
-- Les personnes d'un rendez-vous sont les lignes du planning (employés actifs qui interviennent sur
-  le terrain) ; les employés du bureau sans ligne au planning ne sont pas proposés, leur agenda
-  n'est pas dans Fildeau.
+- Les personnes d'un rendez-vous sont les personnes actives du personnel, terrain, bureau et
+  Direction (D-528) ; Fildeau ne tient pas tout l'agenda du bureau : seulement ses rendez-vous
+  notés ici.
 - Pas de rendez-vous qui se répète (chaque semaine) dans cette spécification.
 - Le lieu est un texte libre, sans lien vers le répertoire ni itinéraire.
 - Un rendez-vous ne crée ni heures ni facture ; les heures restent saisies comme aujourd'hui.

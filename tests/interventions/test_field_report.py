@@ -9,6 +9,7 @@ montre de prix
 ni de facturation, même par la teinte d'un statut (FR-004, D-031).
 """
 
+import re
 import uuid
 
 import pytest
@@ -215,8 +216,13 @@ def test_edits_opened_from_the_report_come_back_to_it(field, mine):
 
 
 def test_dictation_goes_through_the_phone_keyboard(field, mine):
+    """T-A5 : « Dicter » est un libellé du texte (le curseur s'y place, le clavier s'ouvre), en
+    bouton, avec une seule consigne ; « Enregistrer » dans la barre collée en bas de l'écran."""
     page = _page(field, _url("report", mine))
-    assert "Pour dicter, touchez le micro du clavier du téléphone." in page
+    assert re.search(r'<label for="id_text" class="button secondary i-mic">Dicter</label>', page)
+    assert page.count("micro du clavier") == 1
+    bar = page.index('<div class="field-actions">')
+    assert bar < page.index("Enregistrer le compte rendu") < page.index("</form>", bar)
 
 
 # Jamais de facturation au téléphone ---------------------------------------------------------

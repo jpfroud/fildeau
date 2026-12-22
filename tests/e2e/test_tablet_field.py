@@ -21,6 +21,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.test_field import TECHNICIAN
 from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, _login, _new_request, _plan, _today
+from tests.e2e.test_stock import _article, _family
 
 pytestmark = pytest.mark.e2e
 
@@ -227,6 +228,93 @@ def test_tabs_light_their_section_and_step_aside_while_typing(new_context):
     expect(tabbar).to_be_hidden()
     field.blur()
     expect(tabbar).to_be_visible()
+
+
+FOCUS = """(el) => {
+  const style = getComputedStyle(el);
+  return {outline: style.outlineStyle, caret: style.caretColor};
+}"""
+
+
+def test_a_phone_field_lights_cyan_without_the_keyboard_frame(new_context):
+    """T-A29 (D-403) : au téléphone, le champ actif garde son bord cyan, sans le cadre jaune du
+    clavier, que l'on prenait pour une erreur ; dès 768 px, le cadre jaune revient. Curseur cyan,
+    visible sur le noir, à toutes les tailles."""
+    for width, outline in ((390, "none"), (820, "solid")):
+        page = new_context(viewport={"width": width, "height": 844}).new_page()
+        _login(page, "technicien.demo")
+        page.goto(f"{BASE_URL}/mot-de-passe/")
+        field = page.locator("main input[type=password]").first
+        field.focus()
+        assert field.evaluate(FOCUS) == {"outline": outline, "caret": "rgb(34, 211, 245)"}
+
+
+UNCOVERED = """(el) => {
+  const box = el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+}"""
+
+
+def test_the_report_text_keeps_its_save_button_in_view(new_context):
+    """T-A5 : au téléphone, « Enregistrer le compte rendu » se voit dès l'arrivée, entier et
+    au-dessus des onglets, même sous les cinq phrases types ; « Dicter » met le curseur dans le
+    texte (le clavier s'ouvre)."""
+    office = new_context(viewport={"width": 1280, "height": 800}).new_page()
+    _login(office, "bureau.demo")
+    number = _new_request(office, _token())
+    _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today())
+    page = new_context(viewport={"width": 390, "height": 844}).new_page()
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/mes-interventions/{number}/compte-rendu/")
+    assert page.locator(".phrase-choice").count() >= 5
+    save = page.get_by_role("button", name="Enregistrer le compte rendu")
+    expect(save).to_be_in_viewport(ratio=1)
+    assert save.evaluate(UNCOVERED)
+    page.locator(".dictation .button").click()
+    expect(page.locator("textarea[name=text]")).to_be_focused()
+
+
+BESIDE = """([left, right]) => {
+  const a = document.querySelector(left).getBoundingClientRect();
+  const b = document.querySelector(right).getBoundingClientRect();
+  return {beside: b.left >= a.right, gap: Math.round(Math.abs(a.top - b.top))};
+}"""
+
+ROWS = """(buttons) => {
+  const rows = {};
+  for (const el of buttons) {
+    const box = el.getBoundingClientRect();
+    (rows[Math.round(box.top)] ||= new Set()).add(Math.round(box.height));
+  }
+  return Object.values(rows).map((heights) => heights.size);
+}"""
+
+
+def test_entries_depot_and_profile_fit_the_tablet(new_context):
+    """TAB-G7 : heures, matériel et photos d'une intervention en deux colonnes dès 768 px, saisir
+    à gauche, déjà noté à droite. TAB-F4 : « J'ai pris au dépôt » aussi (chercher et choisir,
+    « Mes prises du jour ») ; les familles d'une rangée, de noms courts ou longs, à la même
+    hauteur. TAB-F6 : le profil à la largeur de lecture (46 rem)."""
+    token = _token()
+    office = new_context(viewport={"width": 1280, "height": 800}).new_page()
+    _login(office, "bureau.demo")
+    number = _new_request(office, token)
+    _plan(office, number, slot="Matin", check=[TECHNICIAN], day=_today())
+    for family in (f"Tubes {token}", f"Robinetterie sanitaire et chauffage {token}"):
+        _family(office, family)
+        _article(office, family, f"Article {family}", start="5", threshold="1")
+    page = new_context(viewport={"width": 820, "height": 1180}).new_page()
+    _login(page, "technicien.demo")
+    for entry in ("heures", "materiel", "photos"):
+        page.goto(f"{BASE_URL}/mes-interventions/{number}/{entry}/")
+        found = page.evaluate(BESIDE, [".entry-main", ".entry-noted"])
+        assert found == {"beside": True, "gap": 0}, (entry, found)
+    page.goto(f"{BASE_URL}/depot/pris/")
+    found = page.evaluate(BESIDE, [".take-main", ".take-today"])
+    assert found == {"beside": True, "gap": 0}, found
+    assert set(page.locator(".take-family").evaluate_all(ROWS)) == {1}
+    page.goto(f"{BASE_URL}/profil/")
+    assert page.locator(".profile-card").evaluate("(el) => el.offsetWidth") <= 46 * 16
 
 
 CARD = """() => {

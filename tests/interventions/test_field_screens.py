@@ -932,6 +932,19 @@ def test_manifest_and_icons_are_complete():
             assert icon.mode == "RGB"  # opaque : iOS remplirait la transparence de noir
 
 
+@pytest.mark.parametrize("name", ["hours", "material", "photos", "report"])
+def test_an_entry_page_says_which_job_under_its_title(field, planned, name):
+    """T-A2 : sur chaque saisie, l'objet de l'intervention et sa rue sous le titre, pour ne
+    jamais saisir sur la mauvaise après une interruption ; jamais son état chez le technicien."""
+    html = field.get(_url(name, planned)).content.decode()
+    start = html.index('<p class="head-context">')
+    line = html[start : html.index("</p>", start)]
+    assert html.index("</h1>") < start < html.index("</div>", start)
+    assert escape(planned.subject or planned.kind_label) in line
+    assert escape(planned.location.building.street_line) in line
+    assert planned.get_status_display() not in line
+
+
 # Écrans légers (SC-008, D-042) --------------------------------------------------------------
 
 

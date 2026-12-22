@@ -4,6 +4,7 @@
   <div class="page-head">
     {% include "interventions/field/_back.html" %}
     <h1 class="i-report">Compte rendu</h1>
+    {# Pour quelle intervention l'on saisit, sous le titre (T-A2). #}{% include "interventions/_head_context.html" %}
   </div>
   {% if conflict %}
     <div class="errors" role="alert"><p>{{ conflict.message }}</p></div>
@@ -16,11 +17,12 @@
     {% csrf_token %}{% include "interventions/field/_return.html" %}
     {% if not conflict %}{% include "interventions/field/_errors.html" %}{% endif %}
     {{ form.token }}{{ form.base }}
-    <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
+    {# Le titre de la page nomme déjà le texte : son libellé reste pour les lecteurs d'écran (T-A5). #}
+    <div class="field report-text{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
     {# Qui l'a touché en dernier, ici plutôt que sur la fiche, qui n'a plus la carte (T-E3). #}
     {% if intervention.report_updated_by %}<p class="hint">Dernière fois modifié par {{ intervention.report_updated_by.display_name }}, le {{ intervention.report_updated_at|date:"d.m.Y à H:i" }}.</p>{% endif %}
-    {# Dictée (F1, FR-021) : le micro du clavier du téléphone ; l'application n'écoute rien. Le libellé place le curseur dans le texte. #}
-    <p class="dictation"><label for="{{ form.text.id_for_label }}" class="i-mic">Dicter : touchez ici, puis le micro du clavier du téléphone.</label></p>
+    {# Dictée (F1, FR-021) : le micro du clavier du téléphone ; l'application n'écoute rien. « Dicter » est un libellé du texte : il y met le curseur et ouvre le clavier ; une seule consigne, à côté (T-A5). #}
+    <p class="dictation"><label for="{{ form.text.id_for_label }}" class="button secondary i-mic">Dicter</label><span class="hint">puis touchez le micro du clavier.</span></p>
     {% if phrases %}
       {# Phrases types (F1, FR-020) : un toucher ajoute la phrase à la fin, sur une nouvelle ligne, et enregistre. #}
       <fieldset class="section phrase-buttons">
@@ -31,7 +33,10 @@
         </div>
       </fieldset>
     {% endif %}
-    {% include "interventions/field/_send.html" %}
-    <div class="actions"><button type="submit" class="cta i-check-circle">Enregistrer le compte rendu</button></div>
+    {# Collé en bas de l'écran, au-dessus des onglets, comme le bouton de la fiche : visible dès l'arrivée, même sous les phrases types (T-A5). #}
+    <div class="field-actions">
+      {% include "interventions/field/_send.html" %}
+      <button type="submit" class="cta i-check-circle">Enregistrer le compte rendu</button>
+    </div>
   </form>
 {% endblock %}

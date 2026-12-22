@@ -1203,6 +1203,17 @@ textarea {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 input:focus, select:focus, textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34, 211, 245, 0.18); }
+/* Champ actif au téléphone (T-A29, D-403) : son bord cyan et un halo plus net, sans le cadre jaune du
+   clavier, que l'on prenait pour une erreur avant d'avoir écrit ; le jaune reste partout ailleurs.
+   Curseur cyan à toutes les tailles : celui de l'iPhone, bleu foncé, se perdait sur le noir. Avant
+   les règles du remplissage automatique, qui gardent leur propre ombre. */
+input, textarea { caret-color: var(--cyan); }
+@media (max-width: 47.99rem) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), select, textarea):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(34, 211, 245, 0.32);
+  }
+}
 ::placeholder { color: #8ea6b8; opacity: 1; }
 textarea { line-height: 1.5; }
 input[type="checkbox"], input[type="radio"] { accent-color: #1a86ff; }
@@ -2579,6 +2590,8 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 /* Nom et entreprise sans coupure possible (lot F11, FR-030) : retour à la ligne dans la colonne. */
 .profile-head > div { min-width: 0; overflow-wrap: anywhere; }
 .profile-logout { margin: 0.5rem 0 0; }
+/* Cinq rubriques courtes : la carte à la largeur de lecture, chaque flèche près de son mot (TAB-F6). */
+.content > .profile-card { max-width: 46rem; }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Planning                                                                                   */
@@ -3195,7 +3208,7 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   /* La bande prend toute sa largeur ; seul le bouton est limité (TAB-G1) : une bande plus étroite
      que la page laissait voir, à sa droite, ce qui défilait dessous. */
   .field-actions { bottom: 0; margin: 1.5rem 0 0; padding: 1rem 0; }
-  .field-actions form, .field-actions > .button { max-width: 36rem; }
+  .field-actions form, .field-actions > .button, .field-actions > button { max-width: 36rem; }
 }
 /* Un élément qui reçoit le focus au clavier ne se cache pas sous les onglets ni sous cette
    barre (WCAG 2.4.11) : le défilement s'arrête au-dessus d'eux. */
@@ -3523,8 +3536,16 @@ form.htmx-request .sending { display: block; }
 .phrase-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .phrase-actions form { margin: 0; }
 /* Compte rendu au téléphone (F1) : rappel de la dictée, phrases en un toucher. */
-.dictation { margin: 0.25rem 0 0.75rem; }
-.dictation label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; color: var(--sky-text); font-weight: 600; cursor: text; }
+/* Compte rendu (T-A5) : « Dicter », un vrai bouton (le libellé du texte, qui y met le curseur et ouvre
+   le clavier), avec sa seule consigne à côté ; le libellé du champ, que le titre de la page répète,
+   reste pour les lecteurs d'écran. */
+/* Sans phrases types, le formulaire du compte rendu devient une carte (D-368) : la barre collée en bas
+   y prend le fond de la carte, et reste dans son cadre. */
+.content form.request-form:not(:has(fieldset.section)) > .field-actions { margin-inline: 0; background: linear-gradient(180deg, transparent, var(--card) 0.8rem); }
+.dictation { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0.25rem 0 0.75rem; }
+.dictation .button { cursor: pointer; }
+.dictation .hint { margin: 0; }
+.report-text > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .phrase-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 button.phrase-choice { min-height: 44px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
 /* Étiquette d'une photo (F1) : liste et bouton sur une ligne, qui passe à la ligne au besoin. */
@@ -3578,6 +3599,14 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   .field-columns:not(:has(> .field-boxes, > .field-side)) > .field-main { grid-column: 1 / -1; }
   .field-columns:not(:has(> .field-boxes, > .field-side)) .field-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .field-columns ~ .home-block .quick-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+/* Heures, matériel et photos d'une intervention sur tablette, dès 768 px (TAB-G7) : saisir à gauche,
+   ce qui est déjà noté à droite, à la même hauteur ; une seule largeur sur la page. Au téléphone, l'un
+   sous l'autre. */
+@media (min-width: 48rem) {
+  .entry-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
+  .entry-columns > .entry-noted { margin-top: 0; }
+  .entry-noted > h2:first-child { margin-top: 0; }
 }
 /* « Ma semaine » (T-A7, T-A20, D-401) : la barre de « Mes heures » (flèches rondes de 44 px,
    « Semaine du … »), puis chaque jour ouvré ; un jour sans travail dit pourquoi, en rangée pâle.
@@ -5846,6 +5875,16 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .take-item .take-stock { grid-column: 2; grid-row: 1 / span 2; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .take-subtitle { margin: 0.4rem 0 0.5rem; font-size: 1.05rem; }
 .take-families { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+/* Toutes les familles d'une rangée à la même hauteur (TAB-F4) : le bouton remplit sa case. */
+.take-families > li { display: flex; }
+.take-families > li > .take-family { flex: 1 1 auto; }
+/* Tablette, dès 768 px (TAB-F4) : chercher et les familles à gauche, « Mes prises du jour » à droite ;
+   deux familles par rangée en portrait, trois en paysage. */
+@media (min-width: 48rem) {
+  .take-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
+  .take-columns > .take-today { margin-top: 0; }
+  .take-columns > .take-today > h2:first-child { margin-top: 0; }
+}
 .take-family {
   display: flex;
   align-items: center;

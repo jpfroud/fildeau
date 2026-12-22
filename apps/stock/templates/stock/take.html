@@ -6,7 +6,12 @@
   <div class="page-head">
     <a class="back" href="{{ back_url }}"><span class="visually-hidden">{{ back_label }}</span></a>
     <h1 class="i-box">J'ai pris au dépôt</h1>
+    {# Pour quoi l'on prend, quand on vient d'une fiche ou d'un chantier (T-A2). #}
+    {% if target_job %}{% include "interventions/_head_context.html" with intervention=target_job %}{% elif target_site %}{% include "core/_head_context.html" with work=target_site.name street=target_site.building.street_line %}{% endif %}
   </div>
+  {# Tablette, dès 768 px (TAB-F4) : chercher et choisir à gauche, « Mes prises du jour » à droite. #}
+  <div class="take-columns">
+  <div class="take-main">
   {% if article %}
     <section class="take-chosen" aria-labelledby="take-article">
       <div class="job-title take-title"><span class="icon-box i-box" aria-hidden="true"></span><h2 id="take-article" class="take-name">{{ article.name }}</h2></div>
@@ -52,5 +57,7 @@
     <p id="take-count" class="take-count" role="status">{% include "stock/_count.html" %}</p>
     <div id="take-results">{% include "stock/_list.html" %}</div>
   {% endif %}
+  </div>
   {% include "stock/_today.html" %}
+  </div>
 {% endblock %}

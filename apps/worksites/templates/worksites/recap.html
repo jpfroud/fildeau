@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Récapitulatif {{ card.number }}{% endblock %}
 {% block content %}
   {# Récapitulatif de fin de chantier (spec 020, FR-008, D-331) : chantier, travaux supplémentaires groupés par état du plus ancien au plus récent, acomptes, total et reste à facturer. Bureau seulement ; jamais la rentabilité, même pour la Direction (TM-081). Imprimé par la feuille commune : « Imprimer » ou l'impression du navigateur. #}
@@ -17,7 +18,7 @@
       <div><dt>Client</dt><dd>{{ card.client }}</dd></div>
       <div><dt>Période</dt><dd>{{ card.period }}</dd></div>
       <div><dt>État</dt><dd><span class="status status--{{ card.tone }}">{{ card.state_label }}</span>{% if invoice_reference %} <span class="fin-recap-ref">Facture {{ invoice_reference }}</span>{% endif %}</dd></div>
-      <div><dt>Devis</dt><dd>{% if quote is not None %}CHF {{ quote|floatformat:"2g" }}{% else %}Montant du devis non saisi{% endif %}</dd></div>
+      <div><dt>Devis</dt><dd>{% if quote is not None %}{{ quote|chf }}{% else %}Montant du devis non saisi{% endif %}</dd></div>
     </dl>
   </section>
 

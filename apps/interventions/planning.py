@@ -152,7 +152,7 @@ class Conflict:
 
     def message(self) -> str:
         return (
-            f"Attention : {self.worker.display_name} a déjà la demande {self.other.number} "
+            f"Attention : {self.worker.display_name} a déjà l'intervention {self.other.number} "
             f"le {long_date(self.day)} ({Appointment.of(self.other).when()})."
         )
 

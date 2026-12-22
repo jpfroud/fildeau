@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.core.search import containing
+from apps.core.templatetags.texts import swiss_amount
 from apps.directory.models import Building
 from apps.interventions import photos as photo_chain
 from apps.interventions.attachments import MAX_FILES
@@ -91,8 +92,8 @@ class AmountField(forms.Field):
     Champ texte (``inputmode="decimal"``) : un ``type="number"`` refuserait « 12'500 » dans le
     navigateur (revue, constat 2.2). Lu ici, sur le serveur : « 12'500.50 », « 12 500,50 »,
     « 12’500 » ; refusés : point et virgule mêlés, plus de deux décimales, hors des bornes que
-    chaque champ donne. Un montant enregistré se réaffiche sans séparateur (« 48763.20 ») et
-    se relit tel quel.
+    chaque champ donne. Un montant enregistré se réaffiche à la suisse (« 48'763.20 », D-391)
+    et se relit tel quel.
     """
 
     widget = forms.TextInput
@@ -124,7 +125,7 @@ class AmountField(forms.Field):
 
     def prepare_value(self, value):
         if isinstance(value, Decimal):
-            return format(value, "f")
+            return swiss_amount(value)
         return value
 
     def _refuse(self, code: str):
@@ -486,11 +487,11 @@ class ObservationForm(PhotosMixin, forms.Form):
 
     step = _step_field()
     text = forms.CharField(
-        label="Observation / Remarque",
+        label="Votre remarque",
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Écrivez l'observation."},
-        help_text="Le micro du clavier du téléphone permet de la dicter.",
+        help_text="Le micro du clavier permet de la dicter.",
     )
     camera = _camera("Prendre une photo")
     gallery = _gallery("Choisir des photos")
@@ -521,7 +522,7 @@ class ExtraWorkForm(PhotosMixin, forms.Form):
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Décrivez le travail."},
-        help_text="Le micro du clavier du téléphone permet de la dicter.",
+        help_text="Le micro du clavier permet de la dicter.",
     )
     camera = _camera("Prendre une photo")
     gallery = _gallery("Choisir des photos")
@@ -543,14 +544,14 @@ class ExtraWorkForm(PhotosMixin, forms.Form):
 
 
 class LabourCostForm(forms.Form):
-    """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0,01 à CHF 999,99 de l'heure, le
+    """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0.01 à CHF 999.99 de l'heure, le
     même pour tous les intervenants ; réglé par la Direction."""
 
     hourly_rate = AmountField(
         label="Coût horaire moyen (CHF de l'heure)",
         max_value=Decimal("999.99"),
         help_text="Salaire et charges d'une heure de travail, en moyenne. Par exemple 65.00.",
-        error_messages={"max_value": "Le coût horaire ne dépasse pas CHF 999,99 de l'heure."},
+        error_messages={"max_value": "Le coût horaire ne dépasse pas CHF 999.99 de l'heure."},
     )
 
 
@@ -606,7 +607,7 @@ class DocumentForm(forms.Form):
         label="Libellé",
         required=False,
         max_length=MAX_LABEL,
-        help_text="À défaut, le nom du fichier.",
+        help_text="Sans libellé, on affiche le nom du fichier.",
     )
     has_prices = forms.BooleanField(label="Contient des prix", required=False)
     team_visible = forms.BooleanField(

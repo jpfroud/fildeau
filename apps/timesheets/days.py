@@ -47,6 +47,11 @@ def tracked(user) -> bool:
     return user.allows("field")
 
 
+def start_missing(user) -> bool:
+    """Sans « Entrée en fonction », les heures comptent dès la création du compte (B-G10)."""
+    return not Employee.objects.filter(user=user, start_date__isnull=False).exists()
+
+
 def first_day(user) -> date:
     """Premier jour compté : l'entrée en fonction, sinon la création du compte."""
     started = Employee.objects.filter(user=user).values_list("start_date", flat=True).first()

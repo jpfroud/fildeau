@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Documents de {{ person.display_name }}{% endblock %}
+{% load texts %}
+{% block title %}Documents {{ person.display_name|de }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche de {{ person.display_name }}</span></a>
+    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
     <h1 class="page-title i-file">Documents</h1>
     {% include "core/_head_context.html" with work=person.display_name %}
   </div>

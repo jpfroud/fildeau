@@ -190,7 +190,7 @@ def person(request, pk):
 def person_erase(request, pk):
     person = get_object_or_404(Person, pk=pk)
     services.erase_person_details(person, actor=request.user)
-    messages.success(request, "Coordonnées effacées : le nom et les demandes liées restent.")
+    messages.success(request, "Coordonnées effacées : le nom et les interventions liées restent.")
     return redirect("directory:person", pk=person.pk)
 
 

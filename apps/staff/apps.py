@@ -15,13 +15,15 @@ class StaffConfig(AppConfig):
 
         from . import signals  # noqa: F401  (une fiche pour chaque compte créé)
         from .holidays import closed_days
-        from .leave import removal_guard
+        from .leave import absence_labels, removal_guard
         from .presence import presences
         from .schedules import half_days
         from .search import EmployeeSearch
 
         closures.register(closed_days)
         absences.register_removal_guard(removal_guard)
+        # « Vacances » ou « Congé spécial » dans la liste des absences (E-B1, D-394).
+        absences.register_leave_labels(absence_labels)
         # Jours de travail des temps partiels (lot F6, D-268) : lus par le planning du jour.
         schedules.register(half_days)
         # État du jour (D-181) : le point vert des employés au tableau de bord (s1-13, lot L8).

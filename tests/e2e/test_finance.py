@@ -126,7 +126,7 @@ def _set_rate(page: Page, amount: str) -> None:
     section_tab(page, "Paramètres", "Coût horaire", heading="Paramètres")
     page.get_by_label(_label("Coût horaire moyen (CHF de l'heure)")).fill(amount)
     page.get_by_role("button", name="Enregistrer").click()
-    expect(page.locator(".fin-cost-now")).to_contain_text("de l'heure")
+    expect(page.locator(".fin-cost-changes")).to_contain_text("de l'heure")
 
 
 def _finish(page: Page, sheet: str, rank: int) -> None:
@@ -186,8 +186,8 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     _deposit(page, sheet, "3'000.50", f"AC-{token}")
     card = page.locator("#suivi-financier")
     expect(card).to_contain_text(f"réf. AC-{token}")
-    expect(card).to_contain_text(re.compile(r"Total des acomptes\s*CHF 3.000,50"))
-    expect(card).to_contain_text(re.compile(r"Reste à facturer sur le devis\s*CHF 41.999,50"))
+    expect(card).to_contain_text(re.compile(r"Total des acomptes\s*CHF 3'000\.50"))
+    expect(card).to_contain_text(re.compile(r"Reste à facturer sur le devis\s*CHF 41'999\.50"))
     expect(card.locator(".fin-counts")).to_contain_text("À facturer")
     expect(card).not_to_contain_text("Rentabilité")
     _budget(page, sheet, "80")
@@ -203,7 +203,7 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     page.goto(f"{BASE_URL}{sheet}")
     profit = page.locator(".fin-profit")
     expect(profit).to_contain_text("Rentabilité")
-    expect(profit).to_contain_text("Main-d'œuvre à CHF 65,00 de l'heure")
+    expect(profit).to_contain_text("Main-d'œuvre à CHF 65.00 de l'heure")
     expect(profit).to_contain_text("% du devis")
     _screen_ok(page, sheet, screen)
     logout(page)

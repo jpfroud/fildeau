@@ -117,12 +117,12 @@ def test_detail_offers_rescheduling_for_to_continue(office, planned):
         (
             "terminee",
             ["Marquer « Facturée »", "Marquer « Non facturable »", "Rouvrir"],
-            ["Annuler la demande"],
+            ["Annuler l'intervention"],
         ),
         ("facturee", ["Corriger la référence", "Remettre à facturer"], ["Rouvrir"]),
-        ("planifiee", ["Marquer « Terminée »", "Annuler la demande"], ["Réactiver"]),
-        ("annulee", ["Réactiver"], ["Annuler la demande"]),
-        ("a_planifier", ["Annuler la demande"], ["Marquer « Terminée »"]),
+        ("planifiee", ["Marquer « Terminée »", "Annuler l'intervention"], ["Réactiver"]),
+        ("annulee", ["Réactiver"], ["Annuler l'intervention"]),
+        ("a_planifier", ["Annuler l'intervention"], ["Marquer « Terminée »"]),
     ],
 )
 def test_status_page_offers_the_actions_of_the_status(office, planned, status, offered, absent):

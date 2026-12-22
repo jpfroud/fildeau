@@ -8,6 +8,13 @@
     </ul>
   {% endif %}
   {% if note.can_remove and not sheet.closed %}
-    <form method="post" action="{{ note.remove_url }}" class="ws-inline-form">{% csrf_token %}<button type="submit" class="link-button">Retirer<span class="visually-hidden"> l'observation du {{ note.at|date:"d.m.Y à H:i" }}</span></button></form>
+    <details class="remove">
+      <summary class="link-button">Retirer<span class="visually-hidden"> l'observation du {{ note.at|date:"d.m.Y à H:i" }}</span></summary>
+      <form method="post" action="{{ note.remove_url }}">
+        {% csrf_token %}
+        <p>Retirer l'observation du {{ note.at|date:"d.m.Y à H:i" }} ? Ses photos restent sur le chantier ; le texte serait à ressaisir.</p>
+        <div class="actions"><button type="submit" class="danger">Retirer l'observation</button>{% include "core/_cancel.html" %}</div>
+      </form>
+    </details>
   {% endif %}
 </li>

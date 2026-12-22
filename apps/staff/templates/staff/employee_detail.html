@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}{{ person.display_name }}{% endblock %}
 {# Barre du haut de la maquette s1-14 : la recherche des employés, à la place de celle des interventions. #}
 {% block top_search %}
@@ -16,11 +16,11 @@
   {# Fiche d'un employé (s1-14 en plus simple, D-187) : l'en-tête de la maquette, une tuile par #}
   {# page comme la liste (s1-16), puis les cartes des congés de la colonne de droite. #}
   <section class="emp-head" aria-labelledby="fiche-nom">
-    <span class="emp-portrait">{% if photo_url %}<img src="{{ photo_url }}" alt="Photo de {{ person.display_name }}" width="512" height="512">{% else %}<span aria-hidden="true">{{ person|initials }}</span>{% endif %}</span>
+    <span class="emp-portrait">{% if photo_url %}<img src="{{ photo_url }}" alt="Photo {{ person.display_name|de }}" width="512" height="512">{% else %}<span aria-hidden="true">{{ person|initials }}</span>{% endif %}</span>
     <div class="emp-identity">
       <h2 id="fiche-nom">{{ person.display_name }}</h2>
       <p class="emp-job">{{ employee.job_title|default:person.get_role_display }}</p>
-      {% if employee.work_phone %}<p class="emp-phone i-phone"><a href="tel:{{ employee.work_phone|cut:' ' }}">{{ employee.work_phone }}</a></p>{% endif %}
+      {% if employee.work_phone %}<p class="emp-phone i-phone"><a href="{{ employee.work_phone|tel_href }}">{{ employee.work_phone }}</a></p>{% endif %}
       {% if employee.work_email %}<p class="emp-email i-mail"><a href="mailto:{{ employee.work_email|urlencode:'@' }}">{{ employee.work_email }}</a></p>{% endif %}
     </div>
     <p class="emp-state"><span class="status status--{{ state.tone }}">{{ state.label }}</span></p>
@@ -36,7 +36,7 @@
       <a class="button secondary i-calendar" href="{% url 'staff:schedule' person.pk %}">Jours de travail</a>
     </div>
   {% endif %}
-  <nav class="staff-tiles" aria-label="Pages de {{ person.display_name }}">
+  <nav class="staff-tiles" aria-label="Pages {{ person.display_name|de }}">
     <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}">Planning</a>
     <a class="staff-tile i-clock" href="{% if hours_card %}{{ hours_card.url }}{% else %}{% url 'timesheets:week' %}{% endif %}">Heures</a>
     <a class="staff-tile i-plane" href="{% url 'staff:employee_leave' person.pk %}">Congés / Vacances</a>
@@ -48,7 +48,7 @@
     <section class="card" aria-labelledby="solde">
       <div class="card-head">
         <h2 id="solde" class="card-title i-plane">Congés / Vacances {{ balance.year }}</h2>
-        <a class="see-all" href="{% url 'staff:employee_leave' person.pk %}">Voir tout<span class="visually-hidden"> : congés de {{ person.display_name }}</span></a>
+        <a class="see-all" href="{% url 'staff:employee_leave' person.pk %}">Voir tout<span class="visually-hidden"> : congés {{ person.display_name|de }}</span></a>
       </div>
       {% include "staff/_balance.html" with compact=True %}
       {% if direction %}<a class="button secondary i-plus" href="{% url 'staff:leave_add' person.pk %}">Saisir un congé</a>{% endif %}
@@ -68,7 +68,7 @@
       <section class="card ts-month-card" aria-labelledby="heures-mois">
         <div class="card-head">
           <h2 id="heures-mois" class="card-title i-clock">{{ hours_card.title }}</h2>
-          <a class="see-all" href="{{ hours_card.url }}">Voir tout<span class="visually-hidden"> : heures de {{ person.display_name }}</span></a>
+          <a class="see-all" href="{{ hours_card.url }}">Voir tout<span class="visually-hidden"> : heures {{ person.display_name|de }}</span></a>
         </div>
         <dl class="ts-month-figures ts-month-rows">
           <div><dt>Heures effectuées</dt><dd>{{ hours_card.worked }}</dd></div>

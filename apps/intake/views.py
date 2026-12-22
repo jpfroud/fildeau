@@ -134,6 +134,8 @@ def inbox(request):
         "search": search,
         "query": urlencode(query),
         "banner": _banner(timezone.now()),
+        # A-G22 (D-394) : la boîte des bons n'est citée que si sa relève est activée.
+        "box_on": MailboxState.objects.filter(id=1, enabled=True).exists(),
     }
     return render(request, "intake/inbox.html", context)
 
@@ -212,10 +214,10 @@ def _processed(request, order, error: ValidationError):
 
 def created_message(number: str, others: int) -> str:
     if others <= 0:
-        return f"Demande {number} enregistrée, avec le bon en pièce jointe."
+        return f"Intervention {number} enregistrée, avec le bon en pièce jointe."
     plural = "s" if others > 1 else ""
     return (
-        f"Demande {number} enregistrée, avec le bon et {others} autre{plural} "
+        f"Intervention {number} enregistrée, avec le bon et {others} autre{plural} "
         f"document{plural} en pièces jointes."
     )
 
@@ -265,7 +267,7 @@ def create_request(request, pk):
         form,
         template="intake/create_request.html",
         attachment_form=files,
-        title="Créer la demande",
+        title="Créer l'intervention",
         order=order,
     )
 
@@ -306,7 +308,7 @@ def attach(request, pk):
                 )
             except ValidationError as error:
                 return _processed(request, order, error)
-            messages.success(request, f"Bon rattaché à la demande {intervention.number}.")
+            messages.success(request, f"Bon rattaché à l'intervention {intervention.number}.")
             return redirect("interventions:detail", number=intervention.number)
     candidates, search = _candidates(request, order)
     context = {

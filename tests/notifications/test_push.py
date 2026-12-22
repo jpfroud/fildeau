@@ -7,6 +7,8 @@ créées pour chaque test (fixture ``push_keys``) ; sans elles, rien ne part.
 import json
 import logging
 import os
+import subprocess  # nosec B404 : interpréteur de l'essai, texte fixe
+import sys
 import threading
 import time
 
@@ -277,6 +279,47 @@ def test_the_page_answers_before_the_service_and_the_thread_notes_the_result(
             thread.join(timeout=10)
     phone.device.refresh_from_db()
     assert phone.device.last_success_at is not None
+
+
+# Une tâche du serveur (relève des bons, entretiens du matin) finit juste après avoir écrit ses
+# notifications : l'envoi ne commence qu'une fois le programme en train de s'arrêter.
+ENDING_TASK = """
+import threading
+from types import SimpleNamespace
+
+import django
+
+django.setup()
+from apps.notifications import push
+
+
+class NoRows:
+    def filter(self, **found):
+        return self
+
+    def update(self, **values):
+        return 0
+
+    def delete(self):
+        return 0
+
+
+def late(jobs):
+    threading.main_thread().join()
+    print(push._send(jobs, None).sent)
+
+
+push.Device = SimpleNamespace(objects=NoRows())
+push._post = lambda *job: 201
+push._spawn(late, [(SimpleNamespace(pk=rank), b"", False) for rank in range(12)])
+"""
+
+
+def test_a_task_that_ends_still_sends_its_alerts():
+    done = subprocess.run(  # noqa: S603  # nosec B603 : interpréteur et texte fixes
+        [sys.executable, "-c", ENDING_TASK], capture_output=True, text=True, timeout=60, check=True
+    )
+    assert done.stdout.strip() == "12", done.stderr
 
 
 @pytest.mark.django_db(transaction=True)

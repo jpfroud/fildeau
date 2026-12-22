@@ -68,7 +68,7 @@ def test_the_office_edits_the_list_in_the_settings(login_client, make_user, role
     response = client.post(SETTINGS, {"labels": " Dépose \n\nColonnes  et attentes\nPose\n"})
     assert response.status_code == 302 and response["Location"] == SETTINGS
     assert usual.labels() == ["Dépose", "Colonnes et attentes", "Pose"]
-    entry = AuditEntry.objects.get(action="worksite.usual_steps")
+    entry = AuditEntry.objects.get(action="usual_steps.update")
     assert entry.old_value == "Dépose · Colonnes et dérivations · Appareillage"
     assert entry.new_value == "Dépose · Colonnes et attentes · Pose"
 
@@ -76,7 +76,7 @@ def test_the_office_edits_the_list_in_the_settings(login_client, make_user, role
 def test_an_unchanged_list_is_not_journaled(login_client, bureau):
     client = login_client(bureau)
     client.post(SETTINGS, {"labels": "\n".join(DEFAULTS)})
-    assert not AuditEntry.objects.filter(action="worksite.usual_steps").exists()
+    assert not AuditEntry.objects.filter(action="usual_steps.update").exists()
 
 
 def test_an_empty_list_offers_no_step(login_client, bureau):

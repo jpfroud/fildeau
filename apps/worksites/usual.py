@@ -60,7 +60,7 @@ def save(text: str, *, actor) -> bool:
         row.labels, row.updated_at, row.updated_by = value, timezone.now(), actor
         row.save(update_fields=["labels", "updated_at", "updated_by"])
     record(
-        "worksite.usual_steps",
+        "usual_steps.update",
         actor=actor,
         object_type="usual_steps",
         object_id=1,

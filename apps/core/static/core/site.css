@@ -5879,10 +5879,11 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .take-families > li { display: flex; }
 .take-families > li > .take-family { flex: 1 1 auto; }
 /* Tablette, dès 768 px (TAB-F4) : chercher et les familles à gauche, « Mes prises du jour » à droite ;
-   deux familles par rangée en portrait, trois en paysage. */
+   deux familles par rangée en portrait, trois en paysage. Les deux colonnes partent à la même hauteur :
+   la règle l'emporte sur la marge de « .content section.take-today », écrite plus bas. */
 @media (min-width: 48rem) {
   .take-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
-  .take-columns > .take-today { margin-top: 0; }
+  .content .take-columns > .take-today { margin-top: 0; }
   .take-columns > .take-today > h2:first-child { margin-top: 0; }
 }
 .take-family {

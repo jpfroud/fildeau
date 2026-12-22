@@ -6,6 +6,7 @@ une demande existante ou le classe sans suite. Le fichier traité devient la pi�
 les propositions le sont (FR-013).
 """
 
+import re
 from datetime import timedelta
 
 from django.conf import settings
@@ -228,8 +229,9 @@ class ReceivedOrder(models.Model):
     @property
     def title(self) -> str:
         """Nom du bon dans les listes et sur sa fiche (décision 25 du plan commun, D-441) :
-        l'objet du message, sinon l'adresse, sinon le nom du fichier."""
-        for text in (self.subject, self.proposed_address, self.original_name):
+        l'objet du message sans la référence du bon, sinon l'adresse, sinon le nom du fichier."""
+        subject = without_reference(self.subject, self.proposed_reference)
+        for text in (subject, self.proposed_address, self.original_name):
             if text.strip():
                 return text.strip()
         return "E-mail sans objet" if self.source == Source.EMAIL else f"Bon {self.pk}"
@@ -246,6 +248,21 @@ class ReceivedOrder(models.Model):
         street = f"{self.proposed_street} {self.proposed_number}".strip()
         place = f"{self.proposed_postal_code} {self.proposed_city}".strip()
         return ", ".join(part for part in (street, place) if part)
+
+
+# Séparateurs laissés en bord d'objet quand la référence en est retirée.
+EDGES = " -–—:/|,;."
+
+
+def without_reference(subject: str, reference: str) -> str:
+    """L'objet d'un e-mail sans la référence du bon, qui est écrite à part (relecture G13) :
+    « Réf. BT-12 : Fuite sous l'évier » devient « Fuite sous l'évier »."""
+    if not reference or not subject:
+        return subject
+    prefix = r"(?:\b(?:r[ée]f(?:[ée]rence)?|n[°o])\s*\.?\s*:?\s*)?"
+    text = re.sub(prefix + re.escape(reference), " ", subject, flags=re.IGNORECASE)
+    text = re.sub(r"\(\s*\)|\[\s*\]", " ", text)
+    return " ".join(text.split()).strip(EDGES)
 
 
 class SenderMemory(models.Model):

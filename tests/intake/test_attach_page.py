@@ -35,6 +35,28 @@ def test_title_subject_then_address_then_file(fields, title):
     assert ReceivedOrder(source=Source.EMAIL, **fields).title == title
 
 
+@pytest.mark.parametrize(
+    ("subject", "title"),
+    [
+        ("Réf. BT-12 : Fuite sous l'évier", "Fuite sous l'évier"),
+        ("BT-12 Fuite sous l'évier", "Fuite sous l'évier"),
+        ("Fuite (réf BT-12)", "Fuite"),
+        ("N° BT-12 - Robinet", "Robinet"),
+        # Seulement la référence : l'adresse prend la place.
+        ("BT-12", "Rue des Essais 4"),
+    ],
+)
+def test_the_subject_loses_the_reference_written_apart(subject, title):
+    order = ReceivedOrder(
+        source=Source.EMAIL,
+        subject=subject,
+        proposed_reference="BT-12",
+        proposed_street="Rue des Essais",
+        proposed_number="4",
+    )
+    assert order.title == title
+
+
 def test_title_without_anything():
     assert ReceivedOrder(source=Source.EMAIL).title == "E-mail sans objet"
     assert ReceivedOrder(pk=7, source=Source.DEPOT).title == "Bon 7"

@@ -296,10 +296,9 @@ def alerts(meeting: Meeting, people) -> list[str]:
     for absence in absences:
         days = overlapping_days(span, absence.span())
         if days:
-            # Tournure neutre : « absence de X », comme après « Planifier ».
+            # Tournure neutre : « absence de X », sans motif, comme après « Planifier » (D-771).
             found.append(
-                f"Attention : absence {de(names[absence.worker_id])} "
-                f"({absence.get_reason_display().lower()}) {days_phrase(days)} "
+                f"Attention : absence {de(names[absence.worker_id])} {days_phrase(days)} "
                 f"({SHORT[absence.period]})."
             )
     assignments = (

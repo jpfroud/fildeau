@@ -347,10 +347,10 @@ def planning_alerts(intervention) -> list[str]:
     for absence in absences:
         days = overlapping_days(appointment, absence.span())
         if days:
-            # Tournure neutre : « absence de X », juste pour une intervenante comme un intervenant.
+            # Tournure neutre : « absence de X », juste pour une intervenante comme un intervenant ;
+            # le motif reste dans « Absences », la fiche de l'employé et la vue du jour (D-771).
             alerts.append(
-                f"Attention : absence {de(absence.worker.display_name)} "
-                f"({absence.get_reason_display().lower()}) {_days(days)} "
+                f"Attention : absence {de(absence.worker.display_name)} {_days(days)} "
                 f"({SHORT[absence.period]})."
             )
     alerts += meetings.meeting_alerts(appointment, names)

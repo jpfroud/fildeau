@@ -383,6 +383,14 @@ class Row:
         """« En poste » ou « En intervention » aujourd'hui : le point vert de s1-13 (lot L8)."""
         return self.presence is not None and self.presence.tone in ("ok", "live")
 
+    @property
+    def away(self) -> str:
+        """« En congé jusqu'au 24.12 » ou « Absent aujourd'hui » (spec 010, FR-026, lot L6), sous le
+        nom au tableau de bord ; vide sinon."""
+        if self.presence is None or self.presence.tone != "warn":
+            return ""
+        return self.presence.label
+
 
 @dataclass
 class OfficeWeek:

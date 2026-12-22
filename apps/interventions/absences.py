@@ -25,7 +25,7 @@ from apps.core.audit import record
 from . import closures, planning, sites
 from .access import check_office
 from .appointments import SHORT, Appointment, long_date, overlapping_days
-from .models import Absence, AbsenceReason, Assignment
+from .models import Absence, Assignment
 
 # Liste : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015).
 RECENT_DAYS = 30
@@ -64,17 +64,12 @@ def in_force(start: date, end: date):
     ).select_related("worker")
 
 
-def away_on(day: date) -> dict[int, str]:
-    """Motif de l'absence en vigueur ce jour, par intervenant (page « Employés », D-141). Deux
-    absences le même jour (matin et après-midi) : le congé l'emporte, sinon la première saisie."""
-    found: dict[int, str] = {}
-    absences = Absence.objects.filter(
-        removed_at__isnull=True, start_date__lte=day, end_date__gte=day
-    ).order_by("pk")
-    for worker_id, reason in absences.values_list("worker_id", "reason"):
-        if worker_id not in found or reason == AbsenceReason.CONGE:
-            found[worker_id] = reason
-    return found
+def periods_from(day: date):
+    """Absences en vigueur ce jour ou plus tard : (intervenant, motif, premier jour, dernier jour,
+    moment). De quoi dire l'état du jour d'un employé et jusqu'à quand (D-141, D-421)."""
+    return Absence.objects.filter(removed_at__isnull=True, end_date__gte=day).values_list(
+        "worker_id", "reason", "start_date", "end_date", "period"
+    )
 
 
 def away_at(day: date, minute: int) -> set[int]:

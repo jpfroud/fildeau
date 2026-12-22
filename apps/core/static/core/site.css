@@ -3438,10 +3438,21 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .media-name { display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .media-tile--add { background: rgba(1, 10, 18, 0.4); border-style: solid; }
 .media-tile--add::before { background-color: var(--text); }
+/* Fiche du technicien sans contact ni photo (relecture du Safari d'iPhone, R-99) : une ligne
+   chacune, pour que la première rangée de tuiles tienne à l'écran dès l'arrivée ; la maquette
+   s1-08 quand ils y sont. « Ajouter une photo » se touche sur 44 px sans grandir la carte. */
+.content section.info-card--line { padding-block: 0.55rem; }
+.info-card--line .info-value { color: var(--text); font-weight: 400; }
+.content section.media-card--line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding-block: 0.55rem; }
+.media-card--line h2#documents { margin: 0; }
+.media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; margin-block: calc((44px - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
+.media-add::before { width: 1.25rem; height: 1.25rem; background-color: var(--cyan); }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Toutes les tuiles de la hauteur de la plus haute (relecture du Safari d'iPhone, R-100). */
+  grid-auto-rows: 1fr;
   gap: 0.6rem;
   margin: 1rem 0;
 }

@@ -148,3 +148,120 @@ TM-095 (journée des autres au mauvais compte), TM-096 (double envoi, doubles no
 ## Complexity Tracking
 
 Aucune violation de la constitution à justifier.
+
+## Revue technique (/gstack-plan-eng-review, 22.12.2026)
+
+Cible fixée : ce fichier (`specs/023-intervention-en-une-fois/plan.md`), avec research.md, data-model.md, contracts/routes.md, quickstart.md et spec.md. Consigne d'autonomie de JP (18.12.2026) : chaque recommandation est appliquée sans question (décision automatique autorisée) et consignée ci-dessous.
+
+### Scope Challenge
+
+- **Déjà là** : création (`services.py:217` `submit_request`), planification (`services.py:307` `plan_intervention`, `:379` `_plan_locked`), durée comptée (`corrections.py:219` `set_counted`), « Terminée » (`billing.py:219` `apply`), jeton d'envoi (`models.py:770` `FieldSubmission`, course traitée comme `stock/services.py:97`), journée d'un intervenant (`availability.py:158` `lines_for`, `agenda.py:339` `day`), HTMX chargé (`apps/core/templates/base.html:22`).
+- **Complexité** : 15 fichiers touchés (2 gabarits et 1 module nouveaux), 3 classes ou services nouveaux (`create_and_plan`, `AppointmentFields`, `NewAppointmentForm`) : la porte de complexité s'ouvre. Question de structure (`plan-eng-review-structure`) décidée automatiquement : **arrangement d'origine**. Aucun arrangement plus petit ne garde les engagements : mettre `create_and_plan` dans `services.py` crée un import circulaire (`corrections.py:33` et `billing.py:30` importent `services`) ; renoncer aux deux gabarits partagés recopie les mêmes champs dans deux pages. Aucune coupe de fonctionnalité. Résultat : **scope accepted as-is**.
+- **Recherche** : Aside indisponible, pas d'outil de recherche ici : « Search unavailable — proceeding with in-distribution knowledge only. » Motifs employés : point de sauvegarde Django dans `ATOMIC_REQUESTS` [Layer 1], jeton d'idempotence en clé primaire [Layer 1, déjà au dépôt], fragment HTMX en GET [Layer 1, déjà au dépôt].
+- **TODOS.md** : absent du dépôt ; rien à reporter.
+
+REALITY: premise-table pass unverified=0 (prémisses vérifiées dans le code : services.py:307, corrections.py:219, billing.py:219, models.py:770, agenda.py:339)
+REALITY: already-done pass aucune création planifiée n'existe (views.py:71 crée seulement)
+REALITY: surface-check pass interfaces lues : plan_intervention(…, version, actor) services.py:308 ; set_counted(…, version, minutes) corrections.py:219 ; apply(…, version) billing.py:219
+REALITY: binding-decisions pass D-460 à D-464 (docs/project/decisions.md, fin) respectées
+REALITY: numbers pass 15 fichiers et 3 classes comptés sur Project Structure (plan.md)
+REALITY: deferred-asks pass aucune demande liée hors du plan (rang 3 de plan-manques couvert : spec.md FR-001 à FR-019)
+REALITY: pr-count pass une PR pour le lot L4a (plan.md, Tranches)
+REALITY: transaction-semantics finding versions et point de sauvegarde, voir R1 et R2 (corrections.py:222, stock/services.py:97)
+
+### 1. Architecture
+
+Deux formes comparées : **A (retenue)** `creation.create_and_plan(data, appointment, workers, counted, done, token, actor) -> Created` cache cinq étapes, le jeton, la course et la cause derrière un appel ; **B** l'enchaînement dans `views.create` (la vue connaîtrait l'ordre des étapes, les versions et le jeton, et ne serait vérifiable que par HTTP). A est plus profonde pour une surface plus petite, et L4b ou la création depuis un bon pourront l'appeler.
+
+```text
+POST /interventions/nouvelle/
+  └─ views.create ── formulaires valides ? ── non → page, erreurs, rien de créé
+        └─ creation.create_and_plan (point de sauvegarde)
+             ├─ jeton déjà vu ? ─ même auteur → Created(replayed) ; autre → refus
+             ├─ services.submit_request ............ « intervention.create »
+             ├─ [jour ou intervenant] plan_intervention(cause) → Planifiée | À planifier, alertes
+             ├─ [durée] corrections.set_counted(version relue)
+             ├─ [déjà fait] billing.apply(COMPLETE, version relue) → Terminée
+             └─ FieldSubmission(token) ─ IntegrityError (clé du jeton) → tout annulé → rejouer
+```
+
+Défaillance réaliste : un intervenant désactivé entre l'affichage et l'envoi → `_check_new_workers` refuse, le point de sauvegarde annule la création, la page revient avec l'erreur (essai prévu). Signaux d'alerte : (6) deux façons de créer → R3 ; (8) liste tenue à la main → les valeurs de `moment` viennent d'`AppointmentSlot`, les noms des paramètres sont figés par un essai ; aucun autre.
+
+### 2. Qualité du code
+
+Code partagé, deux appelants prouvés chacun : `AppointmentFields` (`PlanForm` existant, `forms_planning.py:32`, et le formulaire nouveau), `worker_lines` (`agenda.day`, `agenda.py:339`, et le fragment), `_appointment.html` et `_workers.html` (`plan.html` et `request_form.html`). Économie estimée : environ 60 lignes de champs et de gabarit non recopiées.
+
+### 3. Essais
+
+```text
+CODE PATHS                                         USER FLOWS
+[+] creation.create_and_plan                       [+] Saisir et planifier (US1)
+  ├── [GAP] sans rendez-vous → À planifier           ├── [GAP] [→E2E] (browser) un envoi, fiche, message
+  ├── [GAP] jour + intervenant → Planifiée, notif.   ├── [GAP] [→E2E] (browser) double clic → une seule
+  ├── [GAP] jour seul / intervenant seul             └── [GAP] erreur → saisie gardée, rien de créé
+  ├── [GAP] déjà fait (+ durée) → Terminée, 0 notif.[+] Journée de chacun (US2)
+  ├── [GAP] refus (compte désactivé) → rien créé     ├── [GAP] [→E2E] (browser) le jour change, lignes à jour
+  ├── [GAP] jeton rejoué même auteur / autre auteur  └── [GAP] « Planifier » montre la même liste
+  └── [GAP] course : même jeton deux fois → une     [+] Préremplissage (US4), droits (US5)
+[+] prefill / NewAppointmentForm                      ├── [GAP] valeurs justes, fausses, répétées
+  └── [GAP] règles de « Travail déjà fait »           └── [GAP] technicien, sous-traitant : 403 partout
+[+] agenda.worker_lines : [GAP] sans motif ; « Disponible » aux conditions de la spéc. 002
+Régression : PlanForm (test_absences, test_continue_reasons, test_office_fieldwork, test_field_rights,
+test_billing_lists, test_forms_frame) et agenda.day (test_agenda) inchangés et verts.
+COVERAGE: 0/19 (fonction à écrire) | GAPS: 19 (4 E2E)
+```
+
+Contrat de non-régression (décision automatique, consigne d'autonomie) : `PlanForm` et la vue du jour gardent leur comportement ; leurs essais actuels passent sans changement d'attente, sauf le texte d'une absence sans motif qui n'existe pas dans la vue du jour.
+
+### 4. Performance
+
+`worker_lines` : un nombre fixe de lectures (affectations du jour, absences, horaires, fermetures, étapes, demi-journées, comptes), quel que soit le nombre d'intervenants ; un appel par changement de jour. Création : une dizaine d'écritures par envoi. Aucune requête dans une boucle (`agenda.py:355` construit les comptes une fois).
+
+## Decision ledger
+
+### R0: structure (plan-eng-review-structure)
+Finding: porte de complexité (15 fichiers, 3 classes), reviewer: plan-eng-review
+Plan baseline: arrangement d'origine (Project Structure)
+Runtime evidence: import circulaire si fusion dans services (corrections.py:33, billing.py:30)
+Comparison grid: | Choix | Actuel | A | B | — | R0 structure | origine | origine (15 fichiers, 3 classes) | plus petit (impossible sans cycle) |
+State: approved
+Actual answer: A) Original arrangement — décision automatique (consigne d'autonomie de JP du 18.12.2026)
+Accepted scope: arrangement d'origine
+
+### R1: versions relues entre les étapes
+Finding: 1, INFORMATIONAL, 9/10, corrections.py:221-222 `current = _locked(intervention, actor)` / `_check_version(current, version)` ; billing.py:229 `current = lock(intervention, version)` ; reviewer: plan-eng-review
+Plan baseline: le plan enchaîne les étapes sans dire quelle version passer
+Runtime evidence: chaque étape vérifie puis augmente `version` ; passer la version d'avant lève `StaleVersionError`
+Comparison grid: | R1 | non dit | A : relire la version après chaque étape | B : rien |
+State: approved
+Actual answer: A) relire la version (lecture de la ligne verrouillée) après chaque étape — décision automatique
+Accepted scope: `create_and_plan` relit `version` avant `set_counted` et `apply` ; essai « déjà fait + durée comptée » sans erreur
+
+### R2: reconnaître la course du jeton par sa contrainte
+Finding: 2, INFORMATIONAL, 8/10, stock/services.py:44 `ONE_SUBMISSION_PER_FORM = "interventions_fieldsubmission_pkey"`, :97 ; reviewer: plan-eng-review
+Plan baseline: « IntegrityError sur la clé du jeton »
+Runtime evidence: le stock filtre par le nom de la contrainte et relance toute autre erreur d'intégrité
+Comparison grid: | R2 | non précisé | A : même filtre, sinon relancer | B : toute IntegrityError rejoue |
+State: approved
+Actual answer: A) — décision automatique
+Accepted scope: filtre sur `interventions_fieldsubmission_pkey` ; autre erreur relancée ; essai de course (deux connexions)
+
+### R3: un seul chemin de création au bureau
+Finding: 3, INFORMATIONAL, 8/10, views.py:76 `intervention = services.submit_request(form.cleaned_data, actor=request.user)` ; reviewer: plan-eng-review
+Plan baseline: la vue appelle `create_and_plan` « après l'envoi »
+Runtime evidence: aujourd'hui la vue appelle `submit_request` directement
+Comparison grid: | R3 | deux chemins possibles | A : la vue passe toujours par create_and_plan (jeton compris) | B : seulement avec un rendez-vous |
+State: approved
+Actual answer: A) — décision automatique
+Accepted scope: `views.create` appelle toujours `create_and_plan` ; une création sans rendez-vous est aussi protégée du double envoi
+
+### R4: même liste d'intervenants dans le fragment de « Planifier »
+Finding: 4, INFORMATIONAL, 7/10, forms_planning.py:94-97 `Q(is_active=True, is_field_worker=True) | Q(pk__in=assigned)` ; reviewer: plan-eng-review
+Plan baseline: paramètre `intervention` du fragment (contracts/routes.md)
+Runtime evidence: un intervenant affecté puis désactivé reste proposé sur « Planifier »
+Comparison grid: | R4 | contrat écrit | A : fragment lu par `visible_intervention` (404 inconnu), même requête | B : comptes actifs seulement |
+State: approved
+Actual answer: A) — décision automatique
+Accepted scope: le fragment reconstruit la requête de `PlanForm` ; essai d'un intervenant désactivé gardé
+
+Approval readiness: PASS (R0 à R4, décisions automatiques autorisées par la consigne d'autonomie de JP du 18.12.2026)

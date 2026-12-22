@@ -39,6 +39,8 @@ PHONES = [
 
 # Pages où le relevé a trouvé des cibles trop petites. (page, motifs, fin) : de la page, le premier
 # lien de chaque motif tour à tour, puis la fin d'adresse (les numéros dépendent des données).
+REQUEST = r"/interventions/\d{4}-\d{4}/"
+BUILDING = r"/repertoire/immeubles/\d+/"
 PAGES = {
     "bureau.demo": [
         "/suivi/",
@@ -50,8 +52,10 @@ PAGES = {
         "/heures/",
         "/heures/demandes/",
         ("/heures/", (r"/heures/\d+/",), ""),
-        ("/interventions/", (r"/interventions/\d{4}-\d{4}/",), ""),
-        ("/interventions/", (r"/interventions/\d{4}-\d{4}/", r"/repertoire/immeubles/\d+/"), ""),
+        ("/interventions/", (REQUEST,), ""),
+        ("/interventions/", (REQUEST, r"/repertoire/demandeurs/\d+/"), ""),
+        ("/interventions/", (REQUEST, BUILDING), ""),
+        ("/interventions/", (REQUEST, BUILDING, r"/repertoire/lieux/\d+/"), ""),
         "/chantiers/nouveau/",
         "/documents/ajouter/",
         "/",

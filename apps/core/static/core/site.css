@@ -2549,22 +2549,27 @@ dl.details dd { margin: 0; }
    (:where), le style propre de ce bouton l'emporte. */
 @media (max-width: 47.99rem) {
   :where(main > p > a:only-child:not(.button), main section > p > a:only-child:not(.button),
-    .doc-page > p > a:only-child:not(.button)) {
+    main fieldset > p > a:only-child:not(.button), .doc-page > p > a:only-child:not(.button)) {
     padding-block: calc((44px - 1.1em) / 2);
   }
   main h1 > a:not(.button), .head-number a,
   .ts-item-number a, a.ts-day-request, .ts-row-foot .hint a, .ntf-devices-hint a {
     padding-block: calc((44px - 1.1em) / 2);
   }
-  /* Liens d'une fiche, parfois l'un sous l'autre (immeuble puis logement d'une demande) : chacun
-     sa ligne de 44 px, sinon la marge de l'un couvrirait le bas du texte de l'autre. */
-  dl.details dd > a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Liens d'une fiche, parfois l'un sous l'autre (immeuble puis logement d'une demande, téléphone
+     puis e-mail d'un client) : chacun sa ligne de 44 px, sinon la marge de l'un couvrirait le bas du
+     texte de l'autre. Chez le technicien, « Appeler » double déjà le numéro : sa carte reste celle
+     de la maquette. */
+  dl.details dd > a:not(.button), .ws-facts dd > a:not(.button),
+  .info-body > p > a:only-child:not(.button, .sheet-main a) { display: inline-flex; align-items: center; min-height: 44px; }
   .checks > div > label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
      l'écart avec un bouton « Retirer » passé à la ligne, et la rangée ne grandit que de 4 px. */
   .attachments a.name:not(.photo-name) { display: flex; align-items: center; min-height: 44px; margin-block: -8px; }
-  table.row-table td.number a, .row-name a { min-height: 44px; margin-block: -6px; }
+  /* À la largeur de son texte : étiré par « Urgent » et la date, un numéro passait sous la flèche de
+     sa rangée à 320 px. */
+  table.row-table td.number a, .row-name a { align-self: flex-start; min-height: 44px; margin-block: -6px; }
   table.row-table .button { min-height: 44px; }
   a.row-go { width: 44px; min-height: 44px; margin-top: -22px; }
   /* Refus d'une semaine : le lien qui le règle (« Choisir le canton ») dépasse sa ligne de 11 px,

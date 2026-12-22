@@ -26,6 +26,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.policies import access_policy
 from apps.core.templatetags.texts import de
 from apps.interventions import colors
+from apps.interventions.absences import with_reasons
 from apps.interventions.models import Absence, AppointmentSlot, PlanningColor, WorkerColor
 
 from . import balance, documents, holidays, hours, leave, photos, presence, purge, schedules
@@ -568,15 +569,14 @@ def leave_new(request):
 @office
 @require_GET
 def employee_absences(request, pk):
-    """Absences du planning de l'employé (lecture) ; elles se saisissent au planning."""
+    """Absences de l'employé au planning ; « Ajouter » et « Retirer » y reviennent (E-G7)."""
     user = _employee_user(request, pk)
-    absences = Absence.objects.filter(worker=user, removed_at__isnull=True).order_by(
-        "-start_date", "-pk"
-    )[:ABSENCES_SHOWN]
+    found = Absence.objects.filter(worker=user, removed_at__isnull=True).select_related("worker")
+    rows = with_reasons(found.order_by("-start_date", "-pk")[:ABSENCES_SHOWN])
     return render(
         request,
         "staff/employee_absences.html",
-        {"person": user, "absences": absences, "today": _today()},
+        {"person": user, "absences": rows, "direction": _is_direction(request)},
     )
 
 
@@ -874,11 +874,16 @@ def holidays_settings(request):
     form = HolidaySettingsForm(request.POST, canton=staff_settings.canton, year=year)
     if not form.is_valid():
         return _holidays_page(request, form=form)
-    changed = holidays.save_settings(
-        canton=form.cleaned_data["canton"],
-        observed=form.cleaned_data["observed"],
-        actor=request.user,
-    )
+    try:
+        changed = holidays.save_settings(
+            canton=form.cleaned_data["canton"],
+            observed=form.cleaned_data["observed"],
+            shown=[code for code, _ in form.fields["observed"].choices],
+            actor=request.user,
+        )
+    except ValidationError as error:  # un canton choisi ne s'efface pas (I-11)
+        form.add_error(None, error)
+        return _holidays_page(request, form=form)
     if changed == "canton":
         messages.success(request, "Canton enregistré : vérifiez la liste de ses jours fériés.")
     elif changed:

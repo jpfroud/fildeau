@@ -60,8 +60,11 @@ def register_leave_labels(reader: LeaveLabels) -> LeaveLabels:
 
 
 def with_reasons(rows) -> list[Absence]:
-    """Absences de la page « Absences », chacune avec ``reason_label`` et ``from_leave``."""
+    """Absences d'une page, chacune avec son motif en toutes lettres (``reason_label``), si elle
+    vient d'un congé accepté (``from_leave``), si elle est passée (``is_past``) et si « Retirer »
+    s'y propose (``removable`` : comme la page « Absences », jusqu'à 30 jours après sa fin)."""
     rows = list(rows)
+    today = planning.today()
     from_leave: dict[int, str] = {}
     for reader in _leave_labels:
         from_leave.update(reader(rows))
@@ -71,6 +74,10 @@ def with_reasons(rows) -> list[Absence]:
             CONGE_NOT_COUNTED
             if absence.reason == AbsenceReason.CONGE
             else absence.get_reason_display()
+        )
+        absence.is_past = absence.end_date < today
+        absence.removable = not absence.from_leave and absence.end_date > today - timedelta(
+            days=RECENT_DAYS
         )
     return rows
 

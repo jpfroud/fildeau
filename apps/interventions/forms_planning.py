@@ -128,6 +128,15 @@ class FieldWorkerField(forms.ModelChoiceField):
         return worker.display_name
 
 
+def field_workers():
+    """Les intervenants qu'une absence peut nommer : comptes actifs, dans l'ordre des noms."""
+    return (
+        get_user_model()
+        .objects.filter(is_active=True, is_field_worker=True)
+        .order_by("last_name", "first_name", "username")
+    )
+
+
 class AbsenceForm(forms.Form):
     """Saisie d'une absence (FR-012, SC-006) : cinq champs, choix fermés, aucun champ libre."""
 
@@ -179,11 +188,7 @@ class AbsenceForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["worker"].queryset = (
-            get_user_model()
-            .objects.filter(is_active=True, is_field_worker=True)
-            .order_by("last_name", "first_name", "username")
-        )
+        self.fields["worker"].queryset = field_workers()
 
     def clean(self):
         cleaned = super().clean()

@@ -487,6 +487,27 @@ def test_holiday_settings_and_closures(login_client, direction):
     assert not Closure.objects.exists()
 
 
+def test_a_chosen_canton_is_never_emptied(login_client, direction):
+    """I-11 : la liste vide effaçait le canton et répondait « Canton enregistré ». Une fois un
+    canton choisi, elle est refusée sur son champ, et rien ne change."""
+    client = login_client(direction)
+    url = f"{reverse('staff:holidays')}?annee=2026"
+    # Rien de choisi encore : la liste vide ne change rien et n'est pas une erreur.
+    page = client.post(url, {"canton": ""}, follow=True).content.decode()
+    assert "Rien n&#x27;a changé." in page and "Canton pas encore choisi" in page
+    client.post(url, {"canton": "GE"}, follow=True)  # son message est lu ici
+    entries = AuditEntry.objects.count()
+    response = client.post(url, {"canton": ""})
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert "Choisissez un canton." in page and 'aria-invalid="true"' in page
+    assert "Les jours fériés ne sont pas enregistrés" in page
+    assert "Canton enregistré" not in page and "Canton pas encore choisi" not in page
+    assert "Jours fériés 2026 · Genève" in page and "Jeûne genevois" in page
+    assert holidays.current_settings().canton == "GE"
+    assert AuditEntry.objects.count() == entries
+
+
 def test_the_direction_chooses_how_long_absences_are_kept(login_client, direction):
     """« Conservation », onglet de Paramètres (D-428) : plus au bas de « Congés / Vacances »."""
     client = login_client(direction)

@@ -34,6 +34,8 @@ class Tab:
     # Politique de la page de l'onglet (lot F15, D-345) : un onglet que le rôle ne peut pas ouvrir
     # n'est pas montré (« Statistiques » et « Import » des tableaux, Direction seulement).
     policy: str = "office"
+    # Autres vues qui montrent la même page (une saisie refusée) : l'onglet y reste allumé.
+    also: tuple[str, ...] = ()
 
 
 # Onglets des rubriques (D-144) : les écrans sortis du menu restent à un clic, dans leur rubrique.
@@ -61,7 +63,7 @@ TABS = {
     "settings": (
         Tab("site_settings", "Entreprise"),
         Tab("working_hours", "Horaires"),
-        Tab("staff:holidays", "Jours fériés"),
+        Tab("staff:holidays", "Jours fériés", also=("staff:closure_add",)),
         Tab("staff:retention", "Conservation"),  # lot L6 (D-428) : données des employés
         Tab("phrases:list", "Phrases types"),  # F1 (D-196) : nom de route seulement
         Tab("intake:mailbox", "Bons régie"),

@@ -38,7 +38,7 @@ def section_tabs(context) -> dict:
         if not user.allows(tab.policy):
             continue
         count = context.get(TAB_COUNTS.get(tab.view, ""))
-        current = tab.view == match.view_name
+        current = match.view_name in (tab.view, *tab.also)
         if tab.view in TAB_ALERTS:
             tabs.append((reverse(tab.view), tab.label, current, count or 0))
             continue

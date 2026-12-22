@@ -361,8 +361,18 @@ STAFF_LINKS = {
     ],
     "core/templates/base.html": ["staff:list"],
     "interventions/templates/interventions/planning/_holidays_notice.html": ["staff:holidays"],
+    # Absences (E-G7, D-429) : le nom ouvre la fiche, « Voir le congé » mène au congé accepté ;
+    # venu de la fiche, on y revient.
+    "interventions/templates/interventions/planning/_absence_lines.html": [
+        "staff:detail",
+        "staff:employee_leave",
+    ],
     # E-B1 (D-394) : « Des vacances ? Saisissez-les dans « Congés / Vacances » ».
-    "interventions/templates/interventions/planning/absences.html": ["staff:leave"],
+    "interventions/templates/interventions/planning/absences.html": [
+        "staff:employee_absences",
+        "staff:leave",
+    ],
+    "interventions/views_planning.py": ["staff:employee_absences"],
 }
 
 # Liens des autres apps vers les notifications (spec 004) : la cloche du menu, le lien du

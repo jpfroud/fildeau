@@ -11,8 +11,9 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.html import format_html
 
-from apps.core.working_hours import company_hours
+from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
 from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
@@ -31,6 +32,7 @@ PHOTO_TYPES = "image/jpeg,image/png,image/webp"
 DOCUMENT_TYPES = f"application/pdf,.pdf,{PHOTO_TYPES}"
 PHONE = re.compile(r"[0-9 +().\-]*")
 HALF_STEP = Decimal("0.5")
+SATURDAY = 5
 
 
 def _date_input():
@@ -294,6 +296,18 @@ class EntitlementLineForm(EntitlementForm):
         return cleaned
 
 
+def _holiday_label(day, name: str) -> str:
+    """« ven 03.04.2026  Vendredi saint » (E-F4, D-428) : le jour de la semaine d'abord ; en gris,
+    un jour férié de week-end, qui ne change rien à la semaine de travail."""
+    return format_html(
+        '<span class="emp-holiday{}"><span class="emp-day">{} {}</span> <span>{}</span></span>',
+        " emp-holiday--weekend" if day.weekday() >= SATURDAY else "",
+        SHORT_DAYS[day.weekday()],
+        f"{day:%d.%m.%Y}",
+        name,
+    )
+
+
 class HolidaySettingsForm(forms.Form):
     """Canton et jours fériés que l'entreprise ne travaille pas (FR-013, FR-014)."""
 
@@ -305,15 +319,15 @@ class HolidaySettingsForm(forms.Form):
     observed = forms.MultipleChoiceField(
         label="Jours fériés où l'entreprise est fermée",
         required=False,
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
-        help_text="Décochez un jour que l'entreprise travaille.",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "emp-holidays"}),
+        help_text="Décochez les jours où l'entreprise travaille.",
     )
 
     def __init__(self, *args, canton: str = "", year: int | None = None, **kwargs):
         super().__init__(*args, **kwargs)
         year = year or timezone.localdate().year
         self.fields["observed"].choices = [
-            (holiday.code, f"{holiday.name} ({day:%d.%m.%Y})")
+            (holiday.code, _holiday_label(day, holiday.name))
             for day, holiday in holidays.year_list(canton, year)
         ]
 

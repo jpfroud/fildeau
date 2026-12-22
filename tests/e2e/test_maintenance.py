@@ -422,3 +422,16 @@ def test_long_words_never_scroll_sideways(page: Page):
     expect(page.locator("h1")).to_contain_text("Entretien")
     _narrow(page, "", wide)
     assert not wide, wide
+
+
+def test_the_places_show_while_typing_the_address(page: Page):
+    """Constat R08-1 : « Nouvel entretien » propose les lieux connus pendant la frappe de
+    l'adresse, sans Entrée ni bouton ; la page ne change pas d'adresse."""
+    token = _token()
+    _login(page, "bureau.demo")
+    _new_request(page, token, street=f"Rue {token}", lodging="App. 4", requester=f"Régie {token}")
+    page.goto(f"{BASE_URL}/entretiens/nouveau/")
+    page.get_by_label("Adresse de l'immeuble").press_sequentially(f"Rue {token}")
+    expect(page.locator("#lieux a.suggestion").first).to_be_visible()
+    assert "adresse=" not in page.url
+

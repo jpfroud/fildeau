@@ -83,12 +83,12 @@ Les tâches ci-dessus restent ; la revue y ajoute ces exigences (origine : plan.
 
 ## Phase 10: Lot L6 - ce qui manque à la fiche (22.12.2026 ; US7, US8)
 
-- [ ] T038 [US7] Migration additive `staff/0003` : `Employee.work_email`, `Employee.inactive_since`, `EmployeeDocument` et ses contraintes ; contrôle de compatibilité des migrations
-- [ ] T039 [US7] E-mail professionnel : formulaire de la fiche, journal sans la valeur, lien pour écrire sous le téléphone ; tests (Direction seule l'écrit, Bureau le lit, un technicien reçoit 403, adresse échappée)
-- [ ] T040 [US7] `staff.presence` : « jusqu'au », « aujourd'hui », « ce matin », « cet après-midi », suites de congés, année ; mêmes textes à la liste, à la fiche, au tableau de bord et à l'envoi d'une urgence ; tests des dates limites et du nombre de lectures
-- [ ] T041 [US8] `apps/staff/documents.py` (ajout, ouverture, retrait ; contrôles et enregistrement de `apps.core.uploads`) et ses tests : tout ou rien, faux types, taille, journal sans nom
-- [ ] T042 [US8] Pages « Documents » de la fiche (Direction) et « Mes documents » (Profil) ; phrase sur les documents de santé ; retrait confirmé
-- [ ] T043 [US8] Essais négatifs de droits, un par rôle et par adresse ; jamais dans la recherche, « Documents » ni « Documents récents »
-- [ ] T044 [US8] Conservation : `inactive_since` tenue par la purge, effacement des documents au-delà de la durée, texte du réglage ; tests
-- [ ] T045 Politique de données, modèle de menaces (TM-105 et suivantes), contrôles, runbook, décisions D-420 à D-423, guide du look
-- [ ] T046 E2E : ajouter, ouvrir et retirer un document ; l'employé le retrouve dans « Profil » ; pages sans défilement de côté (320 px) et sans défaut axe
+- [x] T038 [US7] Migration additive `staff/0003` : `Employee.work_email`, `Employee.inactive_since`, `EmployeeDocument` et ses contraintes ; contrôle de compatibilité des migrations
+- [x] T039 [US7] E-mail professionnel : formulaire de la fiche, journal sans la valeur, lien pour écrire sous le téléphone ; tests (Direction seule l'écrit, Bureau le lit, un technicien reçoit 403, adresse échappée)
+- [x] T040 [US7] `staff.presence` : « jusqu'au », « aujourd'hui », « ce matin », « cet après-midi », suites de congés, année ; mêmes textes à la liste, à la fiche, au tableau de bord et à l'envoi d'une urgence ; tests des dates limites et du nombre de lectures
+- [x] T041 [US8] `apps/staff/documents.py` (ajout, ouverture, retrait ; contrôles et enregistrement de `apps.core.uploads`) et ses tests : tout ou rien, faux types, taille, journal sans nom
+- [x] T042 [US8] Pages « Documents » de la fiche (Direction) et « Mes documents » (Profil) ; phrase sur les documents de santé ; retrait confirmé
+- [x] T043 [US8] Essais négatifs de droits, un par rôle et par adresse ; jamais dans la recherche, « Documents » ni « Documents récents »
+- [x] T044 [US8] Conservation : `inactive_since` tenue par la purge, effacement des documents au-delà de la durée, texte du réglage ; tests
+- [x] T045 Politique de données, modèle de menaces (TM-105 et suivantes), contrôles, runbook, décisions D-420 à D-423, guide du look
+- [x] T046 E2E : ajouter, ouvrir et retirer un document ; l'employé le retrouve dans « Profil » ; pages sans défilement de côté (320 px) et sans défaut axe

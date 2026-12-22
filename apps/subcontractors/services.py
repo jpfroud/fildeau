@@ -19,6 +19,8 @@ from apps.core.audit import record
 from apps.notifications.models import Device
 from apps.worksites.models import Step
 
+from . import groups
+
 # Fin d'accès saisie : d'aujourd'hui à 366 jours après le jour de la saisie (FR-004).
 ACCESS_DAYS = 366
 # Champs que la fiche modifie ; l'identifiant et le rôle sont fixés à la création (FR-005).
@@ -78,6 +80,7 @@ def create_subcontractor(
         object_id=person.pk,
         new_value=f"{person.username} ({firm.name}), accès jusqu'au {access_ends_on:%d.%m.%Y}",
     )
+    groups.reconcile_companies([firm], actor=actor)  # groupe de l'entreprise (lot L7, US9)
     return person
 
 
@@ -90,11 +93,15 @@ def update_subcontractor(person, *, actor, company: CompanyChoice, **values) -> 
     values["company"] = company.resolve(actor)
     before = {name: getattr(current, name) for name in EDITABLE}
     changed = [name for name in EDITABLE if name in values and values[name] != before[name]]
-    if not changed:
-        return []
     for name in changed:
         setattr(current, name, values[name])
-    current.save(update_fields=changed)
+    if changed:
+        current.save(update_fields=changed)
+    # Même sans changement, la fiche enregistrée remet le groupe de l'entreprise d'aplomb ; un
+    # changement d'entreprise touche l'ancienne et la nouvelle (lot L7, FR-032, revue Q3).
+    groups.reconcile_companies([before["company"], current.company], actor=actor)
+    if not changed:
+        return []
     ends = "access_ends_on" in changed
     record(
         "subcontractor.update",
@@ -116,6 +123,7 @@ def end_access(person, *, actor) -> bool:
     current = _locked(person)
     today = timezone.localdate()
     if not current.access_open(today):
+        groups.reconcile_companies([current.company], actor=actor)
         return False
     before = current.access_ends_on
     current.access_ends_on = today - timedelta(days=1)
@@ -129,6 +137,7 @@ def end_access(person, *, actor) -> bool:
         object_id=current.pk,
         old_value=before.isoformat(),
     )
+    groups.reconcile_companies([current.company], actor=actor)  # archivé si c'était le dernier
     return True
 
 

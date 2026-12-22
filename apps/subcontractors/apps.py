@@ -32,8 +32,22 @@ class SubcontractorsConfig(AppConfig):
 
     def purge_expired(self) -> str:
         """Crochet de la purge de nuit (apps/core/management/commands/purge_expired.py) :
-        appareils des accès terminés (R10). Rend la ligne du compte rendu (vide : rien)."""
+        appareils des accès terminés (R10), puis groupes des entreprises (lot L7, D-P11). Rend la
+        ligne du compte rendu (vide : rien) ; une entreprise en échec : le crochet finit en échec
+        après toutes les autres, sa ligne en nombres écrite au journal du serveur avant."""
+        import logging
+
+        from . import groups
         from .services import remove_ended_devices
 
         removed = remove_ended_devices()
-        return f"Appareils des accès terminés retirés : {removed}." if removed else ""
+        night = groups.nightly()
+        lines = [
+            f"Appareils des accès terminés retirés : {removed}." if removed else "",
+            night.line(),
+        ]
+        report = " ".join(line for line in lines if line)
+        if night.failed:
+            logging.getLogger(__name__).error(report)
+            raise RuntimeError(f"groupes des entreprises : {night.failed} en erreur")
+        return report

@@ -711,12 +711,13 @@ def test_other_apps_name_only_these_table_routes():
 
 
 def test_only_the_subcontractors_call_the_linked_group_services():
-    """Les groupes liés à un chantier (lot F11, R6) s'écrivent sans les contrôles « gère le
-    groupe » ni « groupe actif » : seuls les sous-traitants (réconciliation) les appellent."""
+    """Les groupes liés à un chantier ou à une entreprise (lot F11, R6 ; lot L7, D-P3)
+    s'écrivent sans les contrôles « gère le groupe » ni « groupe actif » : seuls les
+    sous-traitants (réconciliation) appellent un service lié, présent ou futur (revue A7)."""
     callers = sorted(
         path.relative_to(APPS).as_posix()
         for path in APPS.rglob("*.py")
-        if re.search(r"\blinked_(create|add|remove)\(", path.read_text(encoding="utf-8"))
+        if re.search(r"\blinked_\w+\(", path.read_text(encoding="utf-8"))
     )
     assert all(
         name == "chat/services.py" or name.startswith("subcontractors/") for name in callers

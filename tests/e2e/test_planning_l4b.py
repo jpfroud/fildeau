@@ -14,6 +14,8 @@
   côte à côte sous les chiffres, « Accès rapide » sans case vide (R-112) ; 16 px sous le mois
   (R-117) ; « Nouvelle intervention » sur la rangée de la date, « Ajouter une absence » à droite
   des onglets (R-118).
+- Retouches 1 et 2 de look-c : au téléphone, une ligne de deux boutons sous la date et le planning
+  avant 300 px à 390 × 844 ; au bureau, « Nouveau rendez-vous » à droite de la date.
 
 Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py (``seed_demo_planning``
 remplit le mois en cours). Le rendez-vous au pire cas est écrit dans la base du serveur de test
@@ -556,6 +558,12 @@ def test_the_add_buttons_share_a_row_on_a_tablet(page: Page):
         box = add.bounding_box()
         assert nav and box and _same_row(nav, box), f"bouton sous la date sur {path}"
         assert box["height"] >= 43.95
+        # Retouche 1 de look-c : « Nouveau rendez-vous » à côté, en mot court, le nom entier lu.
+        meet = page.locator(".week-head").get_by_role("link", name="Nouveau rendez-vous")
+        expect(meet.locator(".add-short")).to_have_text("Rendez-vous")
+        expect(meet.locator(".add-short")).to_be_visible()
+        other = meet.bounding_box()
+        assert other and _same_row(nav, other), f"rendez-vous sous la date sur {path}"
     page.goto(f"{BASE_URL}/planning/absences/")
     tabs = page.locator(".planning-bar .tabs").bounding_box()
     add = page.locator(".planning-bar").get_by_role("link", name="Ajouter une absence")
@@ -563,6 +571,86 @@ def test_the_add_buttons_share_a_row_on_a_tablet(page: Page):
     assert tabs and box and _same_row(tabs, box) and box["x"] > tabs["x"] + tabs["width"]
     add.click()
     expect(page.locator("section.add-absence > h2")).to_have_text("Ajouter une absence")
+
+
+# Retouches 1 et 2 de look-c : les deux gestes sur la rangée de la date. Le message des jours
+# fériés pas encore connus (canton vide sur le serveur de test) est retiré avant la mesure : la
+# hauteur mesurée est celle du planning d'une entreprise réglée.
+VIEWS = ("/planning/", "/planning/mois/", "/planning/jour/")
+HEAD_PROBE = r"""() => {
+  const box = (el) => {
+    const r = el.getBoundingClientRect();
+    return {x: r.x, y: r.y, width: r.width, height: r.height};
+  };
+  const shown = (el) => el && getComputedStyle(el).display !== 'none'
+    && el.getBoundingClientRect().height > 0;
+  const head = document.querySelector('main .week-head');
+  for (const notice of document.querySelectorAll('main .notice')) {
+    const above = notice.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if (above) notice.style.display = 'none';
+  }
+  let next = head.nextElementSibling;
+  while (next && !shown(next)) next = next.nextElementSibling;
+  const bar = [...document.querySelectorAll('main .planning-bar > *')].filter(shown);
+  return {
+    nav: box(head.querySelector('.week-nav')),
+    tabs: box(document.querySelector('main .planning-bar .tabs')),
+    bar: bar.map((item) => box(item)),
+    toPlan: shown(document.querySelector('main .planning-bar .to-plan')),
+    // Le mot écrit sur le bouton : le nom entier, lu, est hors du flux (position absolue).
+    buttons: [...head.querySelectorAll('.planning-adds .button')].filter(shown).map((button) => ({
+      ...box(button), cut: button.scrollWidth > button.clientWidth + 0.5,
+      name: [...button.children].filter((word) => shown(word)
+        && getComputedStyle(word).position !== 'absolute').map((word) => word.textContent).join(''),
+    })),
+    content: next ? next.getBoundingClientRect().top : null,
+    wide: document.documentElement.scrollWidth > innerWidth,
+  };
+}"""
+
+
+@pytest.mark.parametrize("width", [_size(390, 844), _size(320, 568)])
+def test_the_phone_planning_starts_high_with_two_buttons(page: Page, width: int):
+    # Sous 1024 px : les onglets, la rangée de la date, puis une ligne de deux boutons de même
+    # largeur (« Intervention », « Rendez-vous ») ; « À planifier » s'efface (« Demandes » de la
+    # barre du bas) ; le planning commence avant 300 px à 390 × 844. À 320 px, les deux mots ne
+    # tiennent pas côte à côte : l'un sous l'autre, jamais coupés.
+    _login(page, "bureau.demo")
+    for path in VIEWS:
+        page.goto(f"{BASE_URL}{path}")
+        found = page.evaluate(HEAD_PROBE)
+        assert not found["wide"] and not found["toPlan"], (path, found)
+        first, second = found["buttons"]
+        assert (first["name"], second["name"]) == ("Intervention", "Rendez-vous"), found
+        assert abs(first["width"] - second["width"]) <= 1 and not first["cut"], (path, found)
+        assert found["tabs"]["y"] + found["tabs"]["height"] <= found["nav"]["y"], found
+        assert found["nav"]["y"] + found["nav"]["height"] <= first["y"], (path, found)
+        if width >= 390:
+            assert _same_row(first, second), (path, found)
+            assert found["content"] < 300, (path, found)
+        else:
+            assert second["y"] >= first["y"] + first["height"], (path, found)
+        expect(page.get_by_role("link", name="Nouvelle intervention", exact=True)).to_be_visible()
+        expect(page.get_by_role("link", name="Nouveau rendez-vous", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", level=1, name="Planning")).to_have_count(1)
+
+
+@pytest.mark.parametrize("width", [_size(1024, 768), _size(1280, 800), _size(1440, 900)])
+def test_the_desk_puts_the_new_meeting_beside_the_period(page: Page, width: int):
+    # De 1024 à 1500 px, « Nouveau rendez-vous » restait seul sous les onglets : il passe à droite
+    # de la rangée de la date ; la barre des vues tient sur une ligne (mot court de 1024 à 1119).
+    _login(page, "bureau.demo")
+    for path in VIEWS:
+        page.goto(f"{BASE_URL}{path}")
+        found = page.evaluate(HEAD_PROBE)
+        assert not found["wide"] and found["toPlan"], (path, found)
+        assert all(_same_row(found["tabs"], item) for item in found["bar"]), (path, found)
+        [meet] = found["buttons"]
+        word = "Rendez-vous" if width < 1120 else "Nouveau rendez-vous"
+        assert meet["name"] == word and _same_row(found["nav"], meet), found
+        assert meet["x"] > found["nav"]["x"] + found["nav"]["width"], (path, found)
+        new = page.locator(".planning-bar").get_by_role("link", name="Nouvelle intervention")
+        expect(new).to_be_visible()
 
 
 @pytest.mark.parametrize("width", PHONES)

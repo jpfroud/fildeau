@@ -15,7 +15,7 @@
   {% elif not week.is_current %}
     <a class="today-link" href="{% url 'planning:week' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Cette semaine</a>
   {% endif %}
-  {% if not dashboard %}{% include "interventions/planning/_new_intervention.html" with place="head" %}{% endif %}
+  {% if not dashboard %}{% include "interventions/planning/_adds.html" %}{% endif %}
 </div>
 {% if week.rows %}
   <div class="table-wrap">

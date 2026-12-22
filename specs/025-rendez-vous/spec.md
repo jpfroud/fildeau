@@ -213,9 +213,10 @@ journal.
   (texte libre facultatif, 200 caractères au plus) et note (facultative, 1 000 caractères au plus).
   Une « Offre à rendre » n'a qu'un jour, sans moment ni heures (D-525). Un technicien ne note aucun
   rendez-vous, même pour lui (D-524).
-- **FR-002** : « Nouveau rendez-vous » DOIT paraître à côté de « Nouvelle intervention » sur la
-  semaine, le mois, le jour et le planning d'une personne ; venu d'un jour, ce jour est rempli ;
-  venu du planning d'une personne, elle est cochée.
+- **FR-002** : « Nouveau rendez-vous » DOIT paraître sur la rangée de la date de la semaine, du
+  mois, du jour et du planning d'une personne, avec « Nouvelle intervention » sous 1024 px (look-c,
+  retouches 1 et 2 ; spécification 002, FR-038) ; venu d'un jour, ce jour est rempli ; venu du
+  planning d'une personne, elle est cochée.
 - **FR-003** : Les personnes proposées DOIVENT être toutes les personnes actives : celles du terrain
   d'abord, puis le bureau et la Direction, chaque groupe par nom ; jamais un sous-traitant (D-528).
   Une personne absente ou déjà prise (absence, intervention, autre rendez-vous) est signalée par

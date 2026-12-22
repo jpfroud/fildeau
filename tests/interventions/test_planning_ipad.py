@@ -109,5 +109,5 @@ def test_each_view_puts_a_second_new_button_on_its_date_row(office, view):
 
 def test_a_persons_planning_keeps_them_in_both_new_buttons(office, technicien):
     page = office.get(reverse("planning:month"), {"personne": str(technicien.pk)}).content.decode()
-    link = f'{reverse("interventions:create")}?personne={technicien.pk}">Nouvelle intervention</a>'
+    link = f'{reverse("interventions:create")}?personne={technicien.pk}"><span class="add-long">'
     assert page.count(link) == 2

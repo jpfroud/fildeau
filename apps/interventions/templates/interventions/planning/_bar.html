@@ -1,12 +1,11 @@
 {% comment %}
 Barre des vues du planning, sur la semaine, le mois et le jour (rang 3 du plan des manques ; N-F9, décision 30) :
-   les vues, « À planifier » avec son nombre (D-282, FR-024) et « Nouvelle intervention », qui ouvre l'écran unique
-   (spéc. 023) ; au jour, déjà réglée sur ce jour. Sur tablette, ce bouton passe sur la rangée de la date (R-118).
+   les vues, « À planifier » avec son nombre (D-282, FR-024 ; caché au téléphone, où « Demandes » de la barre du bas
+   ouvre la même liste) et, au bureau, « Nouvelle intervention », qui ouvre l'écran unique (spéc. 023) ; au jour,
+   déjà réglée sur ce jour. Sous 1024 px, les deux gestes passent sur la rangée de la date (_adds.html).
 {% endcomment %}
 <div class="planning-bar">
   {% include "interventions/planning/_tabs.html" %}
-  <a class="button secondary" href="{% url 'planning:to_plan' %}">À planifier{% if nav_to_plan %}<span class="visually-hidden"> ({{ nav_to_plan }})</span><span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>
+  <a class="button secondary to-plan" href="{% url 'planning:to_plan' %}">À planifier{% if nav_to_plan %}<span class="visually-hidden"> ({{ nav_to_plan }})</span><span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>
   {% include "interventions/planning/_new_intervention.html" with place="bar" %}
-  {# « Nouveau rendez-vous » (spécification 025, FR-002, R12) : après « Nouvelle intervention », réglé sur le jour montré et la personne du planning ; sur tablette il reste sur cette rangée quand l'autre monte sur la rangée de la date (D-527). #}
-  <a class="button secondary i-meeting meeting-add" href="{% url 'planning:meeting_new' %}{% if new_day %}?jour={{ new_day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}{% elif person_keep %}?{{ person_keep }}{% endif %}">Nouveau rendez-vous</a>
 </div>

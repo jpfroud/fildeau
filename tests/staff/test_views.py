@@ -343,7 +343,7 @@ def test_the_direction_enters_its_own_leave_accepted_at_once(login_client, direc
     client = login_client(direction)
     assert "Saisir un congé" in client.get(reverse("staff:my_leave")).content.decode()
     form = client.get(reverse("staff:my_leave_new")).content.decode()
-    assert "<h1>Saisir un congé</h1>" in form and "Enregistrer le congé" in form
+    assert ">Saisir un congé</h1>" in form and "Enregistrer le congé" in form
     assert "La Direction accepte ou refuse" not in form
     response = client.post(
         reverse("staff:my_leave_new"),

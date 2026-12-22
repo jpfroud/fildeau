@@ -601,7 +601,11 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 
 /* Onglets du téléphone : Accueil, Planning, Chantiers, Profil pour le terrain (s1-08, s1-09).
    Barre opaque : la page ne se devine pas dessous. L'onglet allumé est une tuile sombre au bas
-   lumineux, comme la maquette (D-145). */
+   lumineux, comme la maquette (D-145). Cachés tant qu'un champ attend le clavier : sur l'iPhone, la
+   barre fixée flotterait au milieu de l'écran, au-dessus du clavier (T-A30). */
+@media (max-width: 47.99rem) {
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) .tabbar { display: none; }
+}
 .tabbar {
   position: fixed;
   z-index: 15;

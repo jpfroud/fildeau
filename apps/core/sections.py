@@ -124,6 +124,11 @@ EXACT = {
     "intake:mailbox": "settings",
     "accounts:profile": "profile",
     "accounts:password_change": "profile",
+    # Sa propre double authentification est dans « Profil » (T-A21) ; la remise à zéro du
+    # compte d'un autre reste dans « Employés » (PREFIXES).
+    "accounts:two_factor": "profile",
+    "accounts:two_factor_replace": "profile",
+    "accounts:two_factor_recovery_codes": "profile",
     "field:planning": "planning",
     "field:week": "planning",
     # Lot F4 (spec 010) : « Mes congés » est dans « Profil », les jours fériés dans Paramètres.

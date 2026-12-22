@@ -17,7 +17,7 @@ import string
 from datetime import date, timedelta
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from tests.e2e.test_field import TECHNICIAN
 from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, _login, _new_request, _plan, _today
@@ -207,3 +207,23 @@ def test_report_shows_the_summary_beside_the_signature_on_a_tablet(new_context):
     page.goto(f"{BASE_URL}/mes-interventions/{number}/terminer/")
     found = page.evaluate(REPORT)
     assert found["form"]["top"] >= found["summary"]["bottom"], found
+
+
+def test_tabs_light_their_section_and_step_aside_while_typing(new_context):
+    """T-A21 : « Profil » allumé sur la double authentification, « Accueil » sur « J'ai pris au
+    dépôt ». T-A30 : plus d'onglets tant qu'un champ attend le clavier (sur l'iPhone, la barre
+    fixée flotterait au-dessus du clavier), de retour ensuite."""
+    page = new_context(viewport={"width": 390, "height": 844}, has_touch=True).new_page()
+    _login(page, "technicien.demo")
+    tabbar = page.locator(".tabbar")
+    page.goto(f"{BASE_URL}/profil/double-authentification/")
+    expect(tabbar.locator('[aria-current="page"]')).to_have_text("Profil")
+    page.goto(f"{BASE_URL}/depot/pris/")
+    expect(tabbar.locator('[aria-current="page"]')).to_have_text("Accueil")
+    page.goto(f"{BASE_URL}/mot-de-passe/")
+    # Le premier champ a « autofocus » (Django) : partir de lui, puis le quitter.
+    field = page.locator("main input[type=password]").first
+    field.focus()
+    expect(tabbar).to_be_hidden()
+    field.blur()
+    expect(tabbar).to_be_visible()

@@ -413,3 +413,17 @@ def test_the_depot_section_is_in_the_menu_and_marked_open(role, name, request, l
     assert link and f'href="{reverse(name)}"' in link.group(0)
     assert 'aria-current="page"' in link.group(0)
     assert nav.index(">Documents<") < nav.index(">Dépôt<")
+
+
+@pytest.mark.django_db
+def test_the_technicians_depot_lights_the_home_tab(login_client, technicien, bureau):
+    """T-A21 : la barre d'onglets du terrain n'a pas de « Dépôt » ; « Accueil » s'allume sur
+    « J'ai pris au dépôt », le menu garde « Dépôt » ouvert. Rien ne change pour le bureau."""
+    home = f'<a class="tab i-home" href="{reverse("home")}" aria-current="page">Accueil</a>'
+    page = login_client(technicien).get(reverse("stock:take")).content.decode()
+    tabbar = re.search(r'<nav class="tabbar".*?</nav>', page, re.S).group(0)
+    assert home in tabbar
+    assert re.search(r'<a class="nav-link i-box"[^>]*aria-current="page"[^>]*>Dépôt</a>', page)
+    page = login_client(bureau).get(reverse("stock:index")).content.decode()
+    tabbar = re.search(r'<nav class="tabbar".*?</nav>', page, re.S).group(0)
+    assert 'aria-current="page"' not in tabbar

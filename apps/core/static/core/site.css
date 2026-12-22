@@ -4841,8 +4841,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    (photo, nom et numéro, lieu, dates, avancement, état). */
 .ws-list-bar { flex-wrap: wrap; }
 /* Lot L5 (C-G5) : la recherche rétrécit comme celle des sous-traitants ; « Nouveau chantier »
-   reste sur la ligne des filtres. */
-.ws-list-bar .list-search--bar { flex: 1 1 14rem; max-width: 24rem; }
+   reste sur la ligne des filtres. Au téléphone, elle va jusqu'au bord des cartes (I-10). */
+@media (min-width: 48rem) {
+  .ws-list-bar .list-search--bar { flex: 1 1 14rem; max-width: 24rem; }
+}
 .ws-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .ws-list { list-style: none; display: grid; gap: 0.55rem; margin: 0; padding: 0; }
 .ws-row {

@@ -21,6 +21,9 @@
     {% else %}
       {% include "core/form.html" %}
     {% endif %}
-    <button type="submit" class="cta i-check">Enregistrer le nouvel occupant</button>
+    <div class="actions">
+      <button type="submit" class="cta i-check">Enregistrer le nouvel occupant</button>
+      <a class="button secondary" href="{% url 'directory:location' location.pk %}">Annuler</a>
+    </div>
   </form>
 {% endblock %}

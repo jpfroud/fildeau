@@ -8,20 +8,20 @@
     <a class="back" href="{{ back_url }}"><span class="visually-hidden">Retour aux heures</span></a>
     <h1 class="page-title i-clock">{{ title }}</h1>
   </div>
-  <section class="card ts-overtime-form">
-    <form method="post" action="{{ action }}" class="request-form" novalidate>
-      {% csrf_token %}
-      {% if form.errors %}
-        <div class="errors" role="alert">
-          {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% else %}<p>Rien n'est enregistré : corrigez les éléments signalés.</p>{% endif %}
-        </div>
-      {% endif %}
-      <div class="field{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
+  <form method="post" action="{{ action }}" class="request-form ts-overtime-form" novalidate>
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="errors" role="alert">
+        {% if form.non_field_errors %}{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% else %}<p>Rien n'est enregistré : corrigez les éléments signalés.</p>{% endif %}
+      </div>
+    {% endif %}
+    <div class="field-row">
+      <div class="field narrow{% if form.day.errors %} has-error{% endif %}">{{ form.day.as_field_group }}</div>
       <div class="field narrow{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
-      {% if form.fields.worksite.queryset %}<div class="field{% if form.worksite.errors %} has-error{% endif %}">{{ form.worksite.as_field_group }}</div>{% endif %}
-      <div class="field{% if form.note.errors %} has-error{% endif %}">{{ form.note.as_field_group }}</div>
-      <p class="hint">{% if own %}Elles comptent dans votre journée et dans vos heures supplémentaires.{% else %}Elles comptent dans la journée {{ person.display_name|de }} ; aucune notification ne part.{% endif %}</p>
-      <div class="actions"><button type="submit" class="cta i-check-circle">Noter les heures</button></div>
-    </form>
-  </section>
+    </div>
+    {% if form.fields.worksite.queryset %}<div class="field{% if form.worksite.errors %} has-error{% endif %}">{{ form.worksite.as_field_group }}</div>{% endif %}
+    <div class="field{% if form.note.errors %} has-error{% endif %}">{{ form.note.as_field_group }}</div>
+    <p class="hint">{% if own %}Elles comptent dans votre journée et dans vos heures supplémentaires.{% else %}Elles comptent dans la journée {{ person.display_name|de }} ; aucune notification ne part.{% endif %}</p>
+    <div class="actions"><button type="submit" class="cta i-check-circle">Noter les heures</button></div>
+  </form>
 {% endblock %}

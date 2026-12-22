@@ -140,3 +140,38 @@ def test_the_sheet_says_why_to_go_back_until_the_work_is_done(
     waiting.refresh_from_db()
     assert waiting.status == Status.TERMINEE
     assert "À poursuivre depuis" not in _page(tom.get(url))
+
+
+def test_reschedule_starts_with_empty_days_and_refuses_a_past_one(
+    clock, waiting, bureau, technicien, login_client
+):
+    """R12-2 : « Reprogrammer » montre les jours vides et l'ancien rendez-vous au-dessus ; un
+    jour passé est refusé (« Cette date est passée. ») et l'intervention reste « À poursuivre »
+    dans « À reprogrammer » ; un jour à venir la replanifie."""
+    office = login_client(bureau)
+    url = reverse("interventions:plan", args=[waiting.number])
+    page = _page(office.get(url))
+    assert "Était prévu lundi 04.01, " in page
+    for name in ("start_date", "end_date"):
+        field = re.search(rf'<input[^>]*name="{name}"[^>]*>', page).group(0)
+        assert "value=" not in field, name
+    data = {
+        "version": waiting.version,
+        "start_date": MONDAY.isoformat(),
+        "end_date": "",
+        "slot": "matin",
+        "start_time": "",
+        "end_time": "",
+        "workers": [technicien.pk],
+    }
+    refused = office.post(url, data)
+    assert refused.status_code == 200
+    assert "Cette date est passée." in _page(refused)
+    waiting.refresh_from_db()
+    assert waiting.status == Status.A_POURSUIVRE
+    assert waiting.number in _page(office.get(reverse("billing:to_reschedule")))
+
+    data["start_date"] = THURSDAY.isoformat()
+    assert office.post(url, data).status_code == 302
+    waiting.refresh_from_db()
+    assert (waiting.status, waiting.appointment_start_date) == (Status.PLANIFIEE, THURSDAY)

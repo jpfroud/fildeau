@@ -1132,7 +1132,11 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
     column-gap: 1rem;
   }
   .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section { break-inside: avoid; }
-  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > :not(fieldset.section) { column-span: all; }
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > :not(fieldset.section, details.appointment) { column-span: all; }
+  /* « Nouvelle intervention » avec son rendez-vous (spéc. 023) : qui et où à gauche ; la demande,
+     son rendez-vous, ses pièces et sa facture à droite, que le rendez-vous soit ouvert ou non. */
+  .content form.request-form > details.appointment { break-inside: avoid; }
+  .content form.request-form:has(> details.appointment) > fieldset.demand { break-before: column; }
 }
 /* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
    fond devient la carte ; celui qui a déjà ses cadres (rubriques, cartes) ou qui est lui-même dans
@@ -1982,6 +1986,22 @@ fieldset.section > legend {
   font-size: 1.1rem;
 }
 fieldset.section > legend + * { clear: both; }
+/* Partie facultative « Rendez-vous » de « Nouvelle intervention » (spéc. 023, FR-001) : une
+   carte comme les autres parties, son titre est le bouton qui l'ouvre (cible de 44 px). */
+details.appointment {
+  margin: 0 0 1rem;
+  padding: 0.35rem 1.05rem 0.35rem;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+details.appointment[open] { padding-bottom: 1rem; }
+details.appointment > summary { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; font-weight: 700; font-size: 1.1rem; cursor: pointer; }
+details.appointment[open] > summary { margin-bottom: 0.5rem; }
+@media (min-width: 64rem) {
+  details.appointment { padding-inline: 1.25rem; }
+}
 .field fieldset, fieldset.choices { border: 0; padding: 0; margin: 0 0 1rem; }
 .field legend, fieldset.choices > legend { font-weight: 700; margin-bottom: 0.25rem; padding: 0; }
 .radios > div, .choice { display: inline-flex; margin-right: 1.25rem; }
@@ -2037,6 +2057,14 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 .field.narrow { max-width: 13rem; }
 .field-row > .field.grow { flex: 3 1 16rem; }
 form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
+/* Champs côte à côte alignés ligne à ligne (spéc. 023, défaut I-2 vu dans Safari d'iPhone) :
+   libellés, champs, aides et erreurs de chaque colonne sur les mêmes rangées. Un libellé qui
+   passe sur deux lignes reste posé sur son champ, et les deux champs restent au même niveau.
+   Deux colonnes dès qu'elles tiennent, une seule sinon ; jamais de hauteur fixée. */
+.field-row.aligned { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); column-gap: 1rem; }
+.field-row.aligned.slot-times { grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); max-width: 27rem; }
+.field-row.aligned > .field { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.field-row.aligned > .field > label { align-self: end; }
 /* Filtres du suivi : une carte compacte, champs alignés par le bas, boutons à droite. */
 form.filters { max-width: none; margin: 0 0 1rem; padding: 0.85rem 1.05rem 0.4rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow); }
 form.filters .field-row { align-items: flex-end; }
@@ -4882,6 +4910,10 @@ div:is(.chat-pick, .pick-list) label {
 div:is(.chat-pick, .pick-list) label:hover { border-color: rgba(34, 211, 245, 0.45); }
 div:is(.chat-pick, .pick-list) label:has(input:checked) { background: rgba(10, 70, 130, 0.35); border-color: var(--active-edge); }
 div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 1.3rem; height: 1.3rem; margin: 0; }
+/* Journée de chacun sous son nom (spéc. 023, D-460) : chaque ligne passe à la ligne dans sa
+   carte, jamais au-delà. */
+.workers-day .who { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; padding-block: 0.2rem; }
+.workers-day .day { display: flex; flex-direction: column; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 
 /* Photo affichée d'un chantier (B-G17, D-369) : une vignette par photo, la choisie cernée de
    bleu, « La plus récente » d'abord ; « Ajouter une autre photo » suit, en tuile. */

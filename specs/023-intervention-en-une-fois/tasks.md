@@ -54,17 +54,17 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T009 [P] [US1] Essais du service dans `tests/interventions/test_create_once.py` : sans rendez-vous → « À planifier » ; jour et intervenants → « Planifiée » et notifications ; jour seul ou intervenant seul → « À planifier » ; durée comptée enregistrée (revue T1 : version relue, aucune `StaleVersionError`) ; intervenant désactivé entre l'affichage et l'envoi → erreur et rien de créé (point de sauvegarde) ; ordre du journal (data-model.md) ; chevauchement ou absence d'un intervenant signalés après l'enregistrement, sans bloquer (FR-008)
-- [ ] T010 [P] [US1] Essais du jeton dans `tests/interventions/test_create_once.py` : même jeton, même auteur → l'intervention existante, même message ; autre auteur → refus « Ce formulaire a déjà servi : rechargez la page, puis recommencez. » (contracts/routes.md) ; course à deux connexions (`transaction=True`) → une seule intervention ; une autre `IntegrityError` est relancée (revue T2)
-- [ ] T011 [P] [US1] Essais des vues dans `tests/interventions/test_create_once.py` : `POST /interventions/nouvelle/` crée toujours par `create_and_plan`, avec ou sans rendez-vous (revue T3) ; une erreur garde tout ce qui est saisi et rouvre la partie « Rendez-vous », et l'avis des fichiers joints à renvoyer reste affiché (FR-015) ; messages du tableau de contracts/routes.md
+- [X] T009 [P] [US1] Essais du service dans `tests/interventions/test_create_once.py` : sans rendez-vous → « À planifier » ; jour et intervenants → « Planifiée » et notifications ; jour seul ou intervenant seul → « À planifier » ; durée comptée enregistrée (revue T1 : version relue, aucune `StaleVersionError`) ; intervenant désactivé entre l'affichage et l'envoi → erreur et rien de créé (point de sauvegarde) ; ordre du journal (data-model.md) ; chevauchement ou absence d'un intervenant signalés après l'enregistrement, sans bloquer (FR-008)
+- [X] T010 [P] [US1] Essais du jeton dans `tests/interventions/test_create_once.py` : même jeton, même auteur → l'intervention existante, même message ; autre auteur → refus « Ce formulaire a déjà servi : rechargez la page, puis recommencez. » (contracts/routes.md) ; course à deux connexions (`transaction=True`) → une seule intervention ; une autre `IntegrityError` est relancée (revue T2)
+- [X] T011 [P] [US1] Essais des vues dans `tests/interventions/test_create_once.py` : `POST /interventions/nouvelle/` crée toujours par `create_and_plan`, avec ou sans rendez-vous (revue T3) ; une erreur garde tout ce qui est saisi et rouvre la partie « Rendez-vous », et l'avis des fichiers joints à renvoyer reste affiché (FR-015) ; messages du tableau de contracts/routes.md
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Créer `apps/interventions/creation.py` : `create_and_plan(data, *, appointment, workers, counted, done, token, actor) -> Created` (plan.md, « Design » étapes 1 à 7) ; version relue entre les étapes (revue T1) ; course du jeton reconnue par la contrainte `interventions_fieldsubmission_pkey` comme `apps/stock/services.py`, toute autre erreur relancée (revue T2) ; `FieldSubmission` écrit en dernier (data-model.md, `FieldSubmission.token`)
-- [ ] T013 [US1] Ajouter `NewAppointmentForm(AppointmentFields)` dans `apps/interventions/forms_planning.py` avec `counted` (même analyse que `CountedForm`, D-262) et `token` (champ caché, `INCOMPLETE` comme `FieldForm`) ; partie facultative : vide → aucun rendez-vous
-- [ ] T014 [US1] Brancher `views.create` dans `apps/interventions/views.py` : les trois formulaires, `create_and_plan` toujours (revue T3), messages de contracts/routes.md et avertissements de chevauchement et d'absence repris de `views_planning._report` (FR-008), rejeu → redirection vers l'intervention existante ; contrat de non-régression : `tests/interventions/test_create.py` vert sans changement d'attente (FR-019)
-- [ ] T015 [US1] Créer `apps/interventions/templates/interventions/planning/_appointment.html` (jours, moment, heures) et l'inclure dans `plan.html` et dans le bloc « Rendez-vous » de `request_form.html` (`details` fermé par défaut, ouvert sur erreur) ; conventions du balayage L2 (champ commun, « (facultatif) », `cta`) ; champs d'heure et de jour alignés par le bas (défaut I-2, plan.md « Gabarits et styles »)
-- [ ] T016 [US1] Styles de la partie repliable et de l'alignement par le bas dans `apps/core/static/core/site.css` : mise en page en flux, cibles de 44 px au téléphone, aucune largeur au pixel
+- [X] T012 [US1] Créer `apps/interventions/creation.py` : `create_and_plan(data, *, appointment, workers, counted, done, token, actor) -> Created` (plan.md, « Design » étapes 1 à 7) ; version relue entre les étapes (revue T1) ; course du jeton reconnue par la contrainte `interventions_fieldsubmission_pkey` comme `apps/stock/services.py`, toute autre erreur relancée (revue T2) ; `FieldSubmission` écrit en dernier (data-model.md, `FieldSubmission.token`)
+- [X] T013 [US1] Ajouter `NewAppointmentForm(AppointmentFields)` dans `apps/interventions/forms_planning.py` avec `counted` (même analyse que `CountedForm`, D-262) et `token` (champ caché, `INCOMPLETE` comme `FieldForm`) ; partie facultative : vide → aucun rendez-vous
+- [X] T014 [US1] Brancher `views.create` dans `apps/interventions/views.py` : les trois formulaires, `create_and_plan` toujours (revue T3), messages de contracts/routes.md et avertissements de chevauchement et d'absence repris de `views_planning._report` (FR-008), rejeu → redirection vers l'intervention existante ; contrat de non-régression : `tests/interventions/test_create.py` vert sans changement d'attente (FR-019)
+- [X] T015 [US1] Créer `apps/interventions/templates/interventions/planning/_appointment.html` (jours, moment, heures) et l'inclure dans `plan.html` et dans le bloc « Rendez-vous » de `request_form.html` (`details` fermé par défaut, ouvert sur erreur) ; conventions du balayage L2 (champ commun, « (facultatif) », `cta`) ; champs d'heure et de jour alignés par le bas (défaut I-2, plan.md « Gabarits et styles »)
+- [X] T016 [US1] Styles de la partie repliable et de l'alignement par le bas dans `apps/core/static/core/site.css` : mise en page en flux, cibles de 44 px au téléphone, aucune largeur au pixel
 
 **Checkpoint**: US1 complète et vérifiable seule (MVP)
 
@@ -78,14 +78,14 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T017 [P] [US2] Essais dans `tests/interventions/test_workers_day.py` : `worker_lines` rend les lignes de la vue du jour sans le motif d'absence ; « Disponible » seulement aux conditions de la spéc. 002 ; la vue du jour garde ses lignes avec motif (`tests/interventions/test_agenda.py` vert sans changement d'attente) ; fragment : `start_date` faux → lignes sans journée, `intervention=<numéro>` inconnu → 404, intervenant affecté puis désactivé encore listé (revue T4) ; nombre de requêtes fixe quel que soit le nombre d'intervenants (`django_assert_max_num_queries`)
+- [X] T017 [P] [US2] Essais dans `tests/interventions/test_workers_day.py` : `worker_lines` rend les lignes de la vue du jour sans le motif d'absence ; « Disponible » seulement aux conditions de la spéc. 002 ; la vue du jour garde ses lignes avec motif (`tests/interventions/test_agenda.py` vert sans changement d'attente) ; fragment : `start_date` faux → lignes sans journée, `intervention=<numéro>` inconnu → 404, intervenant affecté puis désactivé encore listé (revue T4) ; nombre de requêtes fixe quel que soit le nombre d'intervenants (`django_assert_max_num_queries`)
 
 ### Implementation for User Story 2
 
-- [ ] T018 [US2] Extraire `worker_lines(day, *, reasons)` de `agenda.day` dans `apps/interventions/agenda.py` et rendre `_absence_line` sans parenthèses quand le motif est tu dans `apps/interventions/availability.py`
-- [ ] T019 [US2] Ajouter la vue `workers_day` (GET, `access_policy("office")`, requête de `PlanForm` reprise, revue T4) dans `apps/interventions/views_planning.py` et la route `intervenants-du-jour/` (`interventions:workers_day`) dans `apps/interventions/urls.py`
-- [ ] T020 [US2] Créer `apps/interventions/templates/interventions/planning/_workers.html` (cases des intervenants, ligne de la journée liée par `aria-describedby`) et l'utiliser dans `plan.html` et `request_form.html` ; `hx-get` sur `workers_day`, `hx-trigger="change"` sur le premier jour, `hx-include` des cases cochées (cochées gardées)
-- [ ] T021 [US2] Styles des lignes de la journée dans `apps/core/static/core/site.css` (passent sous le nom au téléphone, mise en page seulement)
+- [X] T018 [US2] Extraire `worker_lines(day, *, reasons)` de `agenda.day` dans `apps/interventions/agenda.py` et rendre `_absence_line` sans parenthèses quand le motif est tu dans `apps/interventions/availability.py`
+- [X] T019 [US2] Ajouter la vue `workers_day` (GET, `access_policy("office")`, requête de `PlanForm` reprise, revue T4) dans `apps/interventions/views_planning.py` et la route `intervenants-du-jour/` (`interventions:workers_day`) dans `apps/interventions/urls.py`
+- [X] T020 [US2] Créer `apps/interventions/templates/interventions/planning/_workers.html` (cases des intervenants, ligne de la journée liée par `aria-describedby`) et l'utiliser dans `plan.html` et `request_form.html` ; `hx-get` sur `workers_day`, `hx-trigger="change"` sur le premier jour, `hx-include` des cases cochées (cochées gardées)
+- [X] T021 [US2] Styles des lignes de la journée dans `apps/core/static/core/site.css` (passent sous le nom au téléphone, mise en page seulement)
 
 **Checkpoint**: US1 et US2 fonctionnent chacune seule
 
@@ -99,12 +99,12 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T022 [P] [US3] Essais dans `tests/interventions/test_create_once.py` : jour après aujourd'hui à Genève (`timezone.localdate()`) → « Un travail déjà fait ne peut pas être daté après aujourd'hui. » ; sans jour ou sans intervenant → « Pour un travail déjà fait, indiquez le jour et qui l'a fait. » ; cas valide → « Terminée », journal complet, aucune notification, aucune heure créée, ligne dans « À facturer »
+- [X] T022 [P] [US3] Essais dans `tests/interventions/test_create_once.py` : jour après aujourd'hui à Genève (`timezone.localdate()`) → « Un travail déjà fait ne peut pas être daté après aujourd'hui. » ; sans jour ou sans intervenant → « Pour un travail déjà fait, indiquez le jour et qui l'a fait. » ; cas valide → « Terminée », journal complet, aucune notification, aucune heure créée, ligne dans « À facturer »
 
 ### Implementation for User Story 3
 
-- [ ] T023 [US3] Ajouter `already_done` et ses règles à `NewAppointmentForm` dans `apps/interventions/forms_planning.py`
-- [ ] T024 [US3] Dans `apps/interventions/creation.py` : `plan_intervention(…, cause=ALREADY_DONE)` puis `billing.apply(COMPLETE)` avec la version relue (revue T1) ; case et texte d'aide dans `_appointment.html`
+- [X] T023 [US3] Ajouter `already_done` et ses règles à `NewAppointmentForm` dans `apps/interventions/forms_planning.py`
+- [X] T024 [US3] Dans `apps/interventions/creation.py` : `plan_intervention(…, cause=ALREADY_DONE)` puis `billing.apply(COMPLETE)` avec la version relue (revue T1) ; case et texte d'aide dans `_appointment.html`
 
 **Checkpoint**: US1, US2 et US3 fonctionnent chacune seule
 
@@ -118,11 +118,11 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T025 [P] [US4] Essais dans `tests/interventions/test_create_once.py` : chaque paramètre juste, faux, absent ou répété (première valeur juste retenue) ; `moment=heure` avec et sans `debut`/`fin` ; personne inactive ou inconnue ignorée ; noms des paramètres figés (contrat envoyé au lot L4b) ; valeurs de `moment` tirées d'`AppointmentSlot`
+- [X] T025 [P] [US4] Essais dans `tests/interventions/test_create_once.py` : chaque paramètre juste, faux, absent ou répété (première valeur juste retenue) ; `moment=heure` avec et sans `debut`/`fin` ; personne inactive ou inconnue ignorée ; noms des paramètres figés (contrat envoyé au lot L4b) ; valeurs de `moment` tirées d'`AppointmentSlot`
 
 ### Implementation for User Story 4
 
-- [ ] T026 [US4] Ajouter `prefill(query)` dans `apps/interventions/forms_planning.py` et l'utiliser dans `views.create` (GET) pour les valeurs initiales et l'ouverture de la partie
+- [X] T026 [US4] Ajouter `prefill(query)` dans `apps/interventions/forms_planning.py` et l'utiliser dans `views.create` (GET) pour les valeurs initiales et l'ouverture de la partie
 
 **Checkpoint**: tous les récits fonctionnels sont en place
 
@@ -134,15 +134,15 @@ Projet Django unique : `apps/`, `tests/` à la racine de la copie `fildeau-l4a`.
 
 **Independent Test**: technicien et sous-traitant reçoivent 403 sur les deux routes ; parcours au téléphone et au bureau sans débordement
 
-- [ ] T027 [P] [US5] Essais négatifs dans `tests/interventions/test_create_once.py` et `tests/interventions/test_workers_day.py` : technicien et sous-traitant → 403 sur `GET`/`POST /interventions/nouvelle/` et `GET /interventions/intervenants-du-jour/` ; aucune journée d'une autre personne dans une réponse refusée (TM-095) ; `tests/test_access_inventory.py` vert
-- [ ] T028 [US5] E2E `tests/e2e/test_create_once.py` à 390 et 1280 px dans la police de la CI : saisir et planifier, la journée se met à jour au changement de jour, double clic sur « Enregistrer » → une seule intervention, « Travail déjà fait », aucun défilement de côté ; tests lus via `section_tab` de `tests/e2e/shell.py` si un onglet compte
+- [X] T027 [P] [US5] Essais négatifs dans `tests/interventions/test_create_once.py` et `tests/interventions/test_workers_day.py` : technicien et sous-traitant → 403 sur `GET`/`POST /interventions/nouvelle/` et `GET /interventions/intervenants-du-jour/` ; aucune journée d'une autre personne dans une réponse refusée (TM-095) ; `tests/test_access_inventory.py` vert
+- [X] T028 [US5] E2E `tests/e2e/test_create_once.py` à 390 et 1280 px dans la police de la CI : saisir et planifier, la journée se met à jour au changement de jour, double clic sur « Enregistrer » → une seule intervention, « Travail déjà fait », aucun défilement de côté ; tests lus via `section_tab` de `tests/e2e/shell.py` si un onglet compte
 
 ---
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T029 [P] Menaces TM-095 (journée d'autrui vue par un mauvais compte), TM-096 (double envoi et notifications) et TM-097 (paramètres d'adresse détournés) dans `docs/security/threat-model.md`
-- [ ] T030 [P] Section L4a de `docs/plans/current.md` (état, essais réellement passés, « Pour JP » : rien d'attendu côté serveur) et décisions éventuelles D-465 à D-469 dans `docs/project/decisions.md`
+- [X] T029 [P] Menaces TM-095 (journée d'autrui vue par un mauvais compte), TM-096 (double envoi et notifications) et TM-097 (paramètres d'adresse détournés) dans `docs/security/threat-model.md`
+- [X] T030 [P] Section L4a de `docs/plans/current.md` (état, essais réellement passés, « Pour JP » : rien d'attendu côté serveur) et décisions éventuelles D-465 à D-469 dans `docs/project/decisions.md`
 - [ ] T031 Parcours à la main de `specs/023-intervention-en-une-fois/quickstart.md` et captures « après » à 390, 820, 1180, 1280 et 1440 px dans `passe-bureau/l4a/apres/` du dossier de notes partagé (jamais dans Git)
 - [ ] T032 Contrôles avant l'envoi : `ruff check` et `ruff format --check`, essais des applications touchées (`tests/interventions`, `tests/notifications`, E2E touchés), Gitleaks sur un clone nu, aucun nom ni chemin local dans les lignes ajoutées, aucun nom tiré des maquettes
 - [ ] T033 Revue GStack du diff (`/gstack-review`), constats intégrés à ces documents, puis PR selon la consigne de la session principale

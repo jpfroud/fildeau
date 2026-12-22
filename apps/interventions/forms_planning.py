@@ -1,14 +1,20 @@
 """Formulaires du planning : « Planifier » (US3, D-032) et la saisie d'une absence (US3 de 002)."""
 
+import re
+import uuid
+from datetime import date, time
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
-from . import extensions
+from . import agenda, creation, extensions, planning
 from .absences import CONGE_NOT_COUNTED, NOT_A_WORKER
 from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
+from .counted import parse_counted
+from .forms_billing import INCOMPLETE, counted_field
 from .models import ABSENCE_PERIODS, AbsenceReason
 from .planning import YEARS, name_order
 
@@ -100,6 +106,23 @@ class AppointmentFields(forms.Form):
     def chosen_workers(self) -> list:
         return sorted(self.cleaned_data["workers"], key=name_order)
 
+    def shown_day(self) -> date | None:
+        """Le premier jour dont la liste montre la journée de chacun (D-460) : celui envoyé, sinon
+        celui affiché à l'ouverture ; aucun s'il est vide ou faux."""
+        if self.is_bound:
+            return agenda.parse_day(self.data.get("start_date"))
+        value = self.initial.get("start_date")
+        return value if isinstance(value, date) else None
+
+    def worker_rows(self) -> list[tuple]:
+        """Chaque case d'intervenant avec sa journée du premier jour (vide : le nom seul) ; une
+        lecture par source, quel que soit le nombre d'intervenants (spéc. 023, US2)."""
+        day = self.shown_day()
+        lines = agenda.worker_lines(day) if day else {}
+        return [
+            (choice, lines.get(int(str(choice.data["value"])), [])) for choice in self["workers"]
+        ]
+
 
 class PlanForm(AppointmentFields):
     version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
@@ -135,6 +158,114 @@ class PlanForm(AppointmentFields):
             },
         )
         super().__init__(*args, assigned=assigned, **kwargs)
+
+
+# Champs qui ouvrent la partie « Rendez-vous » quand ils reviennent remplis (erreur ailleurs).
+OPENING_FIELDS = (*APPOINTMENT_FIELDS, "workers", "counted", "already_done")
+
+
+# Paramètres d'adresse de « Nouvelle intervention » (spéc. 023, FR-013) : noms figés, contrat
+# avec le lot L4b (le planning ouvre la page avec eux).
+PREFILL_DAY, PREFILL_WORKER, PREFILL_SLOT, PREFILL_START, PREFILL_END = (
+    "jour",
+    "personne",
+    "moment",
+    "debut",
+    "fin",
+)
+# Au plus tant de personnes lues : une adresse fabriquée ne fait pas une requête démesurée.
+PREFILL_MAX_WORKERS = 20
+
+
+def _clock(value: str) -> time | None:
+    if not re.fullmatch(r"[0-9]{2}:[0-9]{2}", value):
+        return None
+    try:
+        return time.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def prefill(query) -> tuple[dict, bool]:
+    """Valeurs initiales de la partie « Rendez-vous » tirées de l'adresse (FR-013) : la première
+    valeur juste d'un paramètre répété compte (toutes pour ``personne``) ; une valeur fausse est
+    ignorée sans message. Rend les valeurs, et vrai si au moins une est juste (partie ouverte).
+    N'écrit jamais rien ; ne recopie jamais une valeur reçue sans l'avoir reconnue (TM-097)."""
+    initial: dict = {}
+    days = (agenda.parse_day(value) for value in query.getlist(PREFILL_DAY))
+    if day := next((day for day in days if day), None):
+        initial["start_date"] = day
+    asked = {
+        int(value)
+        for value in query.getlist(PREFILL_WORKER)[:PREFILL_MAX_WORKERS]
+        if re.fullmatch(r"[0-9]{1,9}", value)
+    }
+    if asked and (found := list(field_workers().filter(pk__in=asked).values_list("pk", flat=True))):
+        initial["workers"] = found
+    slots = (value for value in query.getlist(PREFILL_SLOT) if value in AppointmentSlot.values)
+    if slot := next(slots, None):
+        initial["slot"] = slot
+        if slot == AppointmentSlot.HEURE:
+            for name, key in ((PREFILL_START, "start_time"), (PREFILL_END, "end_time")):
+                clocks = (_clock(value) for value in query.getlist(name))
+                if clock := next((clock for clock in clocks if clock), None):
+                    initial[key] = clock
+    return initial, bool(initial)
+
+
+class NewAppointmentForm(AppointmentFields):
+    """Partie « Rendez-vous » de « Nouvelle intervention » (spéc. 023, FR-001 à FR-003, FR-012,
+    FR-013) : les champs de « Planifier », la durée comptée, « Travail déjà fait » et le jeton
+    d'envoi, neuf à chaque affichage (D-463). Tout est facultatif : vide, l'intervention reste
+    « À planifier » comme avant."""
+
+    counted = counted_field()
+    already_done = forms.BooleanField(
+        label="Travail déjà fait",
+        required=False,
+        help_text=(
+            "Pour un travail fini, noté après coup : l'intervention est « Terminée » tout de "
+            "suite et va dans « À facturer », sans prévenir les intervenants. Indiquez le jour "
+            "(aujourd'hui au plus tard) et qui l'a fait."
+        ),
+    )
+    token = forms.UUIDField(
+        required=False, widget=forms.HiddenInput, error_messages={"invalid": INCOMPLETE}
+    )
+
+    def __init__(self, *args, opened: bool = False, **kwargs):
+        kwargs["initial"] = {"token": uuid.uuid4(), **kwargs.get("initial", {})}
+        super().__init__(*args, **kwargs)
+        self.opened = opened
+
+    def clean_counted(self) -> int | None:
+        return parse_counted(self.cleaned_data["counted"])
+
+    def clean_token(self):
+        # Page ouverte avant la mise en ligne, sans jeton : un jeton neuf, pour ne jamais perdre
+        # la saisie (D-071) ; seul cet envoi-là n'est pas protégé d'un double envoi.
+        return self.cleaned_data["token"] or uuid.uuid4()
+
+    def clean(self):
+        cleaned = super().clean()
+        appointment = cleaned.get("appointment")
+        if cleaned.get("already_done") and appointment is not None:
+            # Mêmes règles que le service (creation.check_done), chacune sous son champ.
+            if not appointment or not cleaned.get("workers"):
+                self.add_error("already_done", creation.DONE_NEEDS)
+            elif appointment.end_date > planning.today():
+                late = "end_date" if cleaned.get("end_date") else "start_date"
+                self.add_error(late, creation.DONE_IN_FUTURE)
+        return cleaned
+
+    @property
+    def is_open(self) -> bool:
+        """Ouverte si elle est préremplie, ou revient remplie ou en erreur."""
+        if not self.is_bound:
+            return self.opened
+        if any(name != "token" for name in self.errors):
+            return True
+        return any(self.data.get(name) for name in OPENING_FIELDS)
 
 
 # Une absence couvre 366 jours au plus : au-delà, on saisit la suite à part (FR-012).

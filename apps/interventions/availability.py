@@ -144,7 +144,9 @@ class Line:
 
 
 def _absence_line(absence: DayAbsence) -> Line:
-    return Line(ABSENT, f"{ABSENT_WHEN[absence.period]} ({absence.reason})")
+    """« Absent le matin (congé) » ; sans motif quand il est tu (spéc. 023, D-462)."""
+    when = ABSENT_WHEN[absence.period]
+    return Line(ABSENT, f"{when} ({absence.reason})" if absence.reason else when)
 
 
 def _work_line(work: DayWork) -> Line:

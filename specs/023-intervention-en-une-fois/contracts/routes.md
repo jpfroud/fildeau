@@ -29,13 +29,13 @@ Champs de la demande et des pièces jointes (inchangés), plus, facultatifs :
 | `workers` | identifiants, répétables | comptes actifs du terrain |
 | `counted` | « 2 h 30 », « 2:30 », « 2,5 » | durée comptée, déplacement compris (D-262) |
 | `already_done` | case | « Travail déjà fait » |
-| `token` | UUID | jeton d'envoi, obligatoire |
+| `token` | UUID | jeton d'envoi, mis par la page ; absent (page ouverte avant une mise en ligne) : un jeton neuf, sans protection du double envoi pour cet envoi (D-466) ; abîmé : refusé |
 
 Réponses :
 
 - succès → 302 vers la fiche, avec un message (tableau ci-dessous) puis une alerte par chevauchement et par absence ;
 - erreur → 200, la page avec tout ce qui était saisi (sauf les fichiers, que la page demande de choisir à nouveau), chaque erreur sous son champ, la partie ouverte si l'erreur y est ; rien n'est créé ;
-- même jeton une seconde fois → 302 vers la fiche de l'intervention déjà créée, même message, rien de plus n'est créé ; jeton d'un autre compte → 200 avec « Ce formulaire a déjà servi : rechargez la page, puis recommencez. ».
+- même jeton une seconde fois, même simultanément (D-465) → 302 vers la fiche de l'intervention déjà créée, même message, rien de plus n'est créé ; jeton d'un autre compte → 200 avec « Ce formulaire a déjà servi : rechargez la page, puis recommencez. ».
 
 | Issue | Message |
 |---|---|

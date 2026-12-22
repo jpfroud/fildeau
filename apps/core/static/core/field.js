@@ -288,3 +288,39 @@
   // Retour en arrière : le navigateur peut garder les fichiers choisis.
   Array.prototype.forEach.call(document.querySelectorAll(".file-tile input[type=file]"), describe);
 })();
+
+/* Intervenants avec la journée de chacun (spéc. 023) : la liste revient du serveur quand le
+   premier jour change. Une case cochée ou décochée pendant ce temps reste comme la personne
+   l'a laissée : la réponse ne connaît que les cases cochées au moment de la demande. */
+(function () {
+  "use strict";
+
+  var chosen = null;
+
+  function boxes(list) {
+    return list ? list.querySelectorAll("input[name='workers']") : [];
+  }
+
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var list = event.detail && event.detail.target;
+    if (!list || list.id !== "workers-day") {
+      return;
+    }
+    chosen = {};
+    Array.prototype.forEach.call(boxes(list), function (input) {
+      chosen[input.value] = input.checked;
+    });
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    if (!chosen) {
+      return;
+    }
+    var kept = chosen;
+    chosen = null;
+    Array.prototype.forEach.call(boxes(document.getElementById("workers-day")), function (input) {
+      if (Object.prototype.hasOwnProperty.call(kept, input.value)) {
+        input.checked = kept[input.value];
+      }
+    });
+  });
+})();

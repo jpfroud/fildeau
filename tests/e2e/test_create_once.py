@@ -1,0 +1,173 @@
+"""Intervention saisie et planifiée en un seul envoi, dans un vrai navigateur (spéc. 023, T028).
+
+Même serveur et mêmes comptes fictifs que tests/e2e/test_requests.py. Chaque passage invente
+ses propres noms et adresses : les deux formats d'écran partagent la même base.
+"""
+
+import os
+import re
+import secrets
+import string
+from datetime import date, timedelta
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.shell import new_request
+
+BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
+DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
+REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
+NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
+WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+# Nombre de lignes qu'occupe le texte d'un élément.
+ONE_LINE = """el => {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+}"""
+
+VIEWPORTS = [
+    pytest.param(
+        "telephone",
+        marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}),
+    ),
+    pytest.param(
+        "bureau",
+        marks=pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800}),
+    ),
+]
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(autouse=True)
+def _server_configured():
+    if BASE_URL and DEMO_PASSWORD:
+        return
+    message = "E2E_BASE_URL et FILDEAU_DEMO_PASSWORD sont nécessaires aux tests E2E."
+    if REQUIRED:
+        pytest.fail(message)
+    pytest.skip(message)
+
+
+def _label(text: str) -> re.Pattern:
+    return re.compile(rf"^{re.escape(text)}\s*:?$")
+
+
+def _login(page: Page, username: str) -> None:
+    page.goto(f"{BASE_URL}/connexion/")
+    page.get_by_label(_label("Identifiant")).fill(username)
+    page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
+    page.get_by_role("button", name="Se connecter").click()
+    home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
+    expect(home).to_be_visible()
+
+
+def _token() -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+
+
+def _request(page: Page, token: str, description: str) -> None:
+    """Demande d'un propriétaire inventé, tout inconnu du répertoire."""
+    page.get_by_label(_label("Nom ou raison sociale")).fill(f"Propriétaire Essai {token}")
+    page.locator("#id_requester_kind").select_option("proprietaire")
+    page.get_by_label(_label("Rue")).fill(f"Chemin {token}")
+    page.get_by_label(_label("N°")).fill("3")
+    page.get_by_label(_label("NPA")).fill("1000")
+    page.get_by_label(_label("Localité")).fill("Exempleville")
+    page.get_by_label(_label("Étage")).fill("1er")
+    page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 4")
+    page.get_by_label(_label("Description de la demande")).fill(description)
+
+
+def _long_day(day: date) -> str:
+    return f"{WEEKDAYS[day.weekday()]} {day:%d.%m.%Y}"
+
+
+def _no_side_scroll(page: Page) -> None:
+    wide = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    assert wide <= 0, f"la page dépasse de {wide} px"
+
+
+def _open_appointment(page: Page) -> None:
+    page.locator("details.appointment > summary").click()
+    expect(page.get_by_label(_label("Premier jour"))).to_be_visible()
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_entered_and_planned_in_one_send(page: Page, screen: str):
+    _login(page, "bureau.demo")
+    new_request(page)
+    token = _token()
+    description = f"Fuite d'essai {token}, saisie et planifiée en une fois."
+    _request(page, token, description)
+    _open_appointment(page)
+    _no_side_scroll(page)
+
+    # La journée de chacun suit le premier jour choisi (D-460), sans recharger la page. Sur un
+    # réseau lent, une case cochée pendant que la liste revient reste cochée (T020).
+    day = date.today() + timedelta(days=7)
+    hint = page.locator("#workers-day-hint")
+    expect(hint).to_have_text("Choisissez le premier jour pour voir la journée de chacun.")
+    network = page.context.new_cdp_session(page)
+    network.send("Network.enable")
+    slow = {"offline": False, "downloadThroughput": -1, "uploadThroughput": -1}
+    network.send("Network.emulateNetworkConditions", {**slow, "latency": 1500})
+    page.get_by_label(_label("Premier jour")).fill(day.isoformat())
+    first = page.locator("#workers-day input[name='workers']").first
+    first.check()
+    expect(hint).to_have_text(f"Sous chaque nom, sa journée du {_long_day(day)}.")
+    network.send("Network.emulateNetworkConditions", {**slow, "latency": 0})
+    expect(first).to_be_checked()
+    # Défaut I-2 : « Début » et « Fin » côte à côte, leurs champs sur la même ligne.
+    page.get_by_label("Heures précises", exact=True).check()
+    start = page.locator("#id_start_time").bounding_box()
+    end = page.locator("#id_end_time").bounding_box()
+    assert end["x"] > start["x"] and abs(end["y"] - start["y"]) < 1
+    page.get_by_label("Matin", exact=True).check()
+    _no_side_scroll(page)
+
+    # Double clic sur « Enregistrer » : un seul envoi enregistré (D-463).
+    page.get_by_role("button", name="Enregistrer l'intervention").dblclick()
+    expect(page).to_have_url(NUMBER)
+    number = NUMBER.search(page.url).group(1)
+    expect(page.get_by_text(f"Intervention {number} enregistrée et planifiée")).to_be_visible()
+    # Une seule intervention à cette adresse inventée, quoi qu'ait fait le second clic.
+    page.goto(f"{BASE_URL}/interventions/?q={token}")
+    expect(page.locator("main table.row-table tbody tr")).to_have_count(1)
+
+    # Défaut I-1 : au téléphone, le journal met chaque changement en bloc (date, heure et
+    # personne, puis l'action, puis avant → après), sans couper la date.
+    page.goto(f"{BASE_URL}/interventions/{number}/journal/")
+    row = page.locator("table.journal tbody tr").first
+    when, action, after = (row.locator("td").nth(index) for index in (0, 2, 5))
+    if screen == "telephone":
+        assert when.evaluate(ONE_LINE) == 1
+        assert when.bounding_box()["y"] < action.bounding_box()["y"] < after.bounding_box()["y"]
+    _no_side_scroll(page)
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_work_already_done_goes_to_invoicing(page: Page, screen: str):
+    _login(page, "bureau.demo")
+    new_request(page)
+    token = _token()
+    _request(page, token, f"Joint d'essai {token}, changé hier.")
+    _open_appointment(page)
+    today = date.today()
+    page.get_by_label(_label("Premier jour")).fill(today.isoformat())
+    expect(page.locator("#workers-day-hint")).to_contain_text(_long_day(today))
+    page.locator("#workers-day input[name='workers']").first.check()
+    page.get_by_label("Toute la journée", exact=True).check()
+    page.get_by_label(_label("Durée comptée")).fill("1 h 30")
+    page.get_by_label("Travail déjà fait").check()
+    _no_side_scroll(page)
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
+    expect(page).to_have_url(NUMBER)
+    number = NUMBER.search(page.url).group(1)
+    expect(
+        page.get_by_text(
+            f"Intervention {number} enregistrée et terminée : elle est dans « À facturer »."
+        )
+    ).to_be_visible()

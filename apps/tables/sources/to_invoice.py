@@ -36,6 +36,7 @@ TABLE = Table(
     sort="end",
     order="asc",
     empty="Rien à facturer pour ces filtres.",
+    nothing="Rien à facturer pour l'instant.",
     related=("billing:to_invoice", "Facturer depuis la page « À facturer »"),
 )
 TYPES = [("", "Tous"), ("interventions", "Interventions"), ("chantiers", "Chantiers")]
@@ -103,3 +104,8 @@ def rows(user, filters: dict, today: date) -> list[dict]:
     if filters["type"] != "interventions":
         lines += _worksites(today, filters["q"])
     return lines
+
+
+def anything(user, today: date) -> bool:
+    """Quelque chose à facturer, sans type ni recherche."""
+    return bool(rows(user, {"type": "", "q": ""}, today))

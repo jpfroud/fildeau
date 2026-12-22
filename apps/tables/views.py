@@ -53,6 +53,9 @@ def _page(request, slug: str):
             "total": total,
             "page": page,
             "count": listing.count_text(page.paginator.count),
+            "empty": ""
+            if page.paginator.count
+            else listing.empty_text(request.user, timezone.localdate()),
             "query": query,
             "export_query": f"?{query}" if query else "",
         },

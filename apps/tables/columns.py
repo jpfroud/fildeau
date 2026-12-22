@@ -81,7 +81,7 @@ class Note:
 @dataclass(frozen=True)
 class Table:
     """Un tableau : son nom dans l'adresse de l'export, son titre, ses colonnes, son ordre par
-    défaut et la phrase d'un tableau vide."""
+    défaut et les phrases d'un tableau vide (rien pour ces filtres, rien encore)."""
 
     slug: str
     title: str
@@ -89,6 +89,8 @@ class Table:
     sort: str
     order: str = "asc"
     empty: str = "Aucune ligne ne correspond à ces filtres."
+    # Rien du tout encore, quels que soient les filtres (cahier de recette) ; vide : ``empty``.
+    nothing: str = ""
     # Page de travail du même nom (G9) : nom d'adresse et texte du lien sous le tableau.
     related: tuple[str, str] | None = None
 

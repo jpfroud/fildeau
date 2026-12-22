@@ -64,6 +64,7 @@ TABLE = Table(
     ),
     sort="number",
     empty="Aucun chantier ne correspond à ces filtres.",
+    nothing="Aucun chantier pour l'instant.",
 )
 HOURS_MISSING = Note("Heures pas disponibles")
 ZERO = Decimal("0.00")
@@ -170,3 +171,8 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             line["profit"] = _profit(worksite, summary.state, minutes, rate)
         lines.append(line)
     return lines
+
+
+def anything(user, today: date) -> bool:
+    """Un chantier que ce compte voit, quels que soient les filtres."""
+    return worksites_visible_to(user).exists()

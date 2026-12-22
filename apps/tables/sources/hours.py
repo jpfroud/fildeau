@@ -37,6 +37,7 @@ TABLE = Table(
     sort="person",
     order="asc",
     empty="Aucune heure ce mois-là pour ces filtres.",
+    nothing="Aucune heure saisie pour l'instant.",
 )
 TOTAL = "Total"
 
@@ -128,3 +129,10 @@ def total(lines: list[dict]) -> dict:
         "extra": sum(line["extra"] for line in lines),
         "weeks": f"{validated} sur {counted}",
     }
+
+
+def anything(user, today: date) -> bool:
+    """Des heures saisies (ou des heures en plus notées), quel que soit le mois."""
+    entered = Q(time_entries__removed_at__isnull=True, time_entries__isnull=False)
+    noted = Q(overtime_entries__removed_at__isnull=True, overtime_entries__isnull=False)
+    return get_user_model().objects.filter(entered | noted).exists()

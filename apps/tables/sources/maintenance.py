@@ -36,6 +36,7 @@ TABLE = Table(
     sort="due",
     order="asc",
     empty="Aucune échéance d'entretien dans cette période.",
+    nothing="Aucun entretien actif pour l'instant.",
 )
 
 
@@ -75,3 +76,8 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             }
         )
     return lines
+
+
+def anything(user, today: date) -> bool:
+    """Un entretien actif, quelle que soit la période."""
+    return MaintenanceRule.objects.filter(state=State.ACTIVE).exists()

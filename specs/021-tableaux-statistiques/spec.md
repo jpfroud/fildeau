@@ -128,7 +128,7 @@ Le client reprend lui-même ses fichiers actuels : répertoire des clients et de
 
 ### Edge Cases
 
-- Tableau vide (aucun chantier, aucune intervention sans bon) : une phrase simple remplace le tableau ; l'export donne un fichier avec les seuls titres de colonnes.
+- Tableau vide (aucun chantier, aucune intervention sans bon) : une phrase simple remplace le tableau ; l'export donne un fichier avec les seuls titres de colonnes. La phrase distingue « rien encore » (rien du tout, quels que soient les filtres : « Aucun chantier pour l'instant. ») de « rien pour ces filtres » (des lignes existent, les filtres les cachent) ; elle n'affirme jamais ce qu'elle ne sait pas (« Sans bon reçu » ne dit plus que tout a son bon quand il n'y a rien) (cahier de recette, 22.12.2026).
 - Beaucoup de lignes : le tableau se lit par pages ; l'export prend toutes les lignes filtrées, jusqu'à une limite annoncée.
 - Chantier annulé : absent par défaut, visible avec le filtre « Annulés » ; facturé : « Facturé » et plus de reste à facturer.
 - Chantier sans montant de devis : devis, reste à facturer et rentabilité affichent « — » plutôt qu'un zéro trompeur.

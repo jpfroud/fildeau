@@ -42,7 +42,9 @@ TABLE = Table(
     ),
     sort="since",
     order="desc",
-    empty="Toutes les interventions de ces filtres ont leur bon de travail.",
+    # Cahier de recette : rien ne dit « tout a son bon » quand il n'y a rien.
+    empty="Aucune intervention sans bon de travail pour ces filtres.",
+    nothing="Aucune intervention pour l'instant.",
 )
 SINCE = [("", "Toutes"), *((str(days), f"Plus de {days} jours") for days in (7, 14, 30))]
 # Jamais les annulées (FR-005) : leur état n'est pas un choix du filtre. Par défaut, « À
@@ -120,3 +122,8 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             }
         )
     return lines
+
+
+def anything(user, today: date) -> bool:
+    """Une intervention non annulée que ce compte voit, quels que soient les filtres."""
+    return interventions_visible_to(user).exclude(status=Status.ANNULEE).exists()

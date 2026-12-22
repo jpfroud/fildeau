@@ -14,7 +14,7 @@
   <div class="list-head">
     {# « Effacer les filtres » seulement s'il y en a un (G7), dans la région mise à jour au choix. #}
     {# F12 : une seule phrase quand rien ne correspond, au lieu de « 0 entretien » et d'une phrase. #}
-    <p role="status">{% if page.paginator.count %}<strong>{{ count }}</strong>{% else %}{{ table.empty }}{% endif %}{% if filtered %} · <a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>
+    <p role="status">{% if page.paginator.count %}<strong>{{ count }}</strong>{% else %}{{ empty }}{% endif %}{% if filtered %} · <a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>
     {% if page.paginator.count %}
       {# F13 : Excel en clair ; le CSV, pour un autre logiciel, dans un menu. #}
       <div class="actions tbl-exports">

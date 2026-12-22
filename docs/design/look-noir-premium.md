@@ -73,7 +73,7 @@ Bordure des champs : `--line: #2f86a3` (4,3 à 4,8:1, au-dessus de 3:1 requis). 
 | Élément | Bureau (px CSS) | Téléphone (px CSS) |
 |---|---|---|
 | Menu latéral | 224 de large (14 rem) | menu en tiroir |
-| Rubrique du menu | 38 de haut, 42 ouverte, icône 26 | 48 de haut dans le tiroir, icône 22 |
+| Rubrique du menu | 38 de haut, icône 26 ; ouverte, son cadre déborde de 2 en haut et en bas (4 pour « Groupes de discussion »), sans déplacer les autres (D-729) | 48 de haut dans le tiroir, icône 22 |
 | Carte | rayon 14 (12 au tableau de bord), marge intérieure 18 à 20 | rayon 14, marge 16 |
 | Tuile de chiffre clé | 67 de haut, carré d'icône 46 (rayon 11) | 2 par ligne |
 | Bouton principal | 46 de haut (40 dans la barre d'une liste), rayon 12 | pilule de 52 |

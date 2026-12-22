@@ -642,7 +642,8 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  min-height: 48px;
+  --nav-h: 48px;
+  min-height: var(--nav-h);
   padding: 0 0.8rem;
   color: #f2f7fb;
   font-size: 1.0625rem;
@@ -967,13 +968,19 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   }
   .site-nav { gap: 1px; }
   /* Icônes à la taille et à la place de s1-13 (dessins de 23 à 25 px, 31 px pour les personnages,
-     plus larges) ; le texte à 72 px du bord de l'écran. */
+     plus larges) ; le texte à 72 px du bord de l'écran.
+     L'ouverte déborde de « --nav-out » sur ses voisines sans les déplacer (P50-7, D-729) : sa marge
+     reprend ce que gagnent sa hauteur (« --nav-h » quand elle est fermée) et ses blancs
+     (« --nav-pad »), sur une ligne comme sur deux ; le bord garde la même épaisseur. */
   .nav-link {
+    --nav-h: 2.375rem;
+    --nav-pad: 0rem;
+    --nav-out: 0.125rem;
     gap: 1.3rem;
-    min-height: 2.375rem;
-    padding: 0 0.2rem 0 1rem;
+    padding: var(--nav-pad) 0.2rem var(--nav-pad) 1rem;
     font-size: 0.875rem;
     line-height: 1.15;
+    border-width: 1.6px;
     border-radius: 0.6875rem;
   }
   .nav-link::before { width: 1.6rem; height: 1.6rem; }
@@ -981,8 +988,9 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   /* Rubrique ouverte (s1-13, mesures du lot L8) : bleu nuit au centre, éclairée par ses bords,
      cernée d'un cyan qui passe au blanc par éclats ; un peu plus haute que le pas du menu (41 px). */
   .nav-link[aria-current="page"] {
-    min-height: 2.625rem;
-    margin: -0.125rem 0;
+    min-height: calc(var(--nav-h) + 2 * var(--nav-out));
+    margin: calc(-1 * var(--nav-out)) 0;
+    padding-block: calc(var(--nav-pad) + var(--nav-out));
     background:
       radial-gradient(1.5rem 1.1rem at 0 0, rgba(0, 232, 255, 0.85), rgba(0, 170, 255, 0.4) 45%, rgba(0, 120, 255, 0)) padding-box,
       radial-gradient(1.5rem 1.1rem at 100% 0, rgba(0, 232, 255, 0.85), rgba(0, 170, 255, 0.4) 45%, rgba(0, 120, 255, 0)) padding-box,
@@ -1002,9 +1010,10 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
       -8px -2px 13px -4px rgba(0, 104, 255, 1), 7px -1px 11px -4px rgba(0, 110, 255, 0.85), 0 0 4px rgba(0, 124, 220, 0.4),
       inset 0 0 0 1px rgba(0, 192, 255, 0.55), inset 0 0 6px rgba(0, 156, 255, 0.75), inset 0 0 14px rgba(0, 106, 240, 0.55);
   }
-  /* « Bons régie / Demandes » sur deux lignes, comme la maquette (D-144). */
-  .nav-link--two { min-height: 2.75rem; padding-top: 0.25rem; padding-bottom: 0.25rem; }
-  .nav-link--two[aria-current="page"] { min-height: 3rem; }
+  /* « Bons régie / Demandes » sur deux lignes, comme la maquette (D-144). « Groupes de discussion » y
+     passe aussi, sans blanc au-dessus ni au-dessous : ouverte, son cadre s'écarte un peu plus. */
+  .nav-link--two { --nav-h: 2.75rem; --nav-pad: 0.25rem; }
+  .nav-link.i-chat { --nav-out: 0.25rem; }
   .nav-link .nav-text { min-width: 0; }
   /* Pastille rouge de 27 px, chiffre blanc bien lisible (M4) : rouge pur éclairé par le haut
      (s1-13, L8), assez sombre derrière le chiffre (contraste 4,5:1). */
@@ -1023,17 +1032,14 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   @media (max-height: 44rem) {
     .signed-in .site-header { gap: 0.9rem; padding-bottom: 0.6rem; }
     .side-streak { flex-basis: 4.4rem; min-height: 2.5rem; width: 11rem; margin-top: -0.5rem; }
-    .nav-link { min-height: 2.3125rem; line-height: 1.05; }
-    .nav-link[aria-current="page"] { min-height: 2.5625rem; }
-    .nav-link--two { min-height: 2.6875rem; padding-top: 0; padding-bottom: 0; }
-    .nav-link--two[aria-current="page"] { min-height: 2.9375rem; }
+    .nav-link { --nav-h: 2.3125rem; line-height: 1.05; }
+    .nav-link--two { --nav-h: 2.6875rem; --nav-pad: 0rem; }
+    .nav-link.i-chat { --nav-out: 0.125rem; }
     /* Lot F9 : avec « Dépôt », le menu de la Direction a douze rubriques, deux de plus que la
        maquette ; elles se serrent de 3 px (pas de 35 px) pour que la traînée tienne encore en
        entier sous « Paramètres » (D-209, tests/e2e/test_shell_overlaps.py). */
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { min-height: 2.125rem; }
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 2.375rem; }
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two { min-height: 2.5rem; }
-    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two[aria-current="page"] { min-height: 2.75rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { --nav-h: 2.125rem; }
+    .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link--two { --nav-h: 2.5rem; }
   }
 
   .signed-in .main-col { position: relative; min-height: 100vh; isolation: isolate; }
@@ -1819,10 +1825,9 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   html .list-search-clear, html :is(.list-bar, .chat-bar, .chat-all-actions) :is(.button, button) { min-height: var(--touch); }
   html .bell, html .account-chip { min-width: var(--touch); min-height: var(--touch); height: var(--touch); }
   html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented, .filter-links) a,
-  html :is(.today-link, .dash-planning .today-link, .see-all, .site-nav .nav-link),
-  html .dash-planning .week-nav a.week-step,
-  html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link,
-  html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: var(--touch); }
+  html :is(.today-link, .dash-planning .today-link, .see-all),
+  html .dash-planning .week-nav a.week-step { min-height: var(--touch); }
+  html .site-nav .nav-link, html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link { --nav-h: var(--touch); }
   html .dash-planning .week-nav a.week-step { min-width: var(--touch); }
   html table.row-table :is(td.number, .row-name) a { display: inline-flex; align-items: center; min-height: var(--touch); }
   html .dash-rows .dash-row { min-height: var(--touch); }

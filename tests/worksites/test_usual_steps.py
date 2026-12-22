@@ -12,6 +12,7 @@ import re
 from datetime import UTC, date, datetime
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -287,3 +288,23 @@ def test_the_edit_page_offers_no_usual_step(office, bureau):
     worksite = make.worksite(bureau)
     page = office.get(reverse("worksites:edit", args=[worksite.number])).content.decode()
     assert "etapes-0-label" not in page
+
+
+def test_two_first_saves_at_once_keep_the_first_and_say_so(bureau, monkeypatch):
+    """Revue GStack du lot L5 : quand deux personnes enregistrent la première liste au même
+    instant, la seconde ne reçoit pas d'erreur serveur ; la première liste reste, et la page dit
+    de recharger."""
+    UsualSteps.objects.create(pk=1, labels="Dépose", updated_by=bureau)
+
+    class NotYetSaved:  # ce que la seconde personne a lu : aucune liste encore enregistrée
+        def filter(self, **_lookups):
+            return self
+
+        def first(self):
+            return None
+
+    monkeypatch.setattr(UsualSteps.objects, "select_for_update", NotYetSaved)
+    with pytest.raises(ValidationError) as caught:
+        usual.save("Pose", actor=bureau)
+    assert caught.value.messages == [usual.RACED]
+    assert UsualSteps.objects.get().labels == "Dépose"

@@ -29,6 +29,8 @@ from .video import _sha256
 MAX_MEMBERS = 2_000
 MAX_UNZIPPED = 300 * 1024 * 1024
 MAX_TYPES = 1024 * 1024
+# Seules méthodes de compression qu'Excel et LibreOffice écrivent (stocké, deflate).
+PLAIN_METHODS = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
 SUFFIXES = frozenset({".xlsx", ".csv", ".xls", ".xlsm", ".xltm", ".xlam", ".xlsb"})
 WITH_MACROS = frozenset({".xlsm", ".xltm", ".xlam", ".xlsb"})
 TYPES = "[Content_Types].xml"
@@ -92,6 +94,10 @@ def _check_xlsx(uploaded, name: str) -> None:
                 or "xl/workbook.bin" in parts
             ):
                 raise _active(name)
+            if any(member.compress_type not in PLAIN_METHODS for member in members):
+                # LZMA, bzip2 ou zstd : Excel n'en écrit pas, et leurs erreurs ne sont pas celles
+                # de zlib (revue GStack du lot L5, TM-103) ; refus avant toute lecture.
+                raise _broken(name)
             info = archive.getinfo(TYPES)
             if info.file_size > MAX_TYPES:
                 raise _broken(name)

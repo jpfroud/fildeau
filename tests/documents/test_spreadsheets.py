@@ -7,6 +7,7 @@ types déclarés lus par defusedxml, ni macros ni contenu actif ; .xlsm, .xlsb e
 la page. Données fictives.
 """
 
+import zipfile
 from datetime import UTC, datetime
 
 import pytest
@@ -111,6 +112,14 @@ def test_a_csv_in_utf8_or_windows_encoding_is_filed(bureau, encoding):
             ),
             "ne s'ouvre pas comme un classeur Excel",
         ),
+        (
+            lambda: sheets.upload(sheets.rebuilt(sheets.workbook(), compression=zipfile.ZIP_LZMA)),
+            "ne s'ouvre pas comme un classeur Excel",
+        ),
+        (
+            lambda: sheets.upload(sheets.rebuilt(sheets.workbook(), compression=zipfile.ZIP_BZIP2)),
+            "ne s'ouvre pas comme un classeur Excel",
+        ),
         (lambda: sheets.csv("Article\x00;3\n"), "n'est pas un fichier CSV lisible"),
         (lambda: sheets.csv("Article;3\n", encoding="utf-16"), "n'est pas un fichier CSV lisible"),
         (lambda: sheets.csv(""), "est vide"),
@@ -128,6 +137,8 @@ def test_a_csv_in_utf8_or_windows_encoding_is_filed(bureau, encoding):
         "sans-types",
         "entites-xml",
         "document-word",
+        "compression-lzma",
+        "compression-bzip2",
         "csv-nul",
         "csv-utf16",
         "csv-vide",
@@ -152,6 +163,13 @@ def test_an_archive_too_big_once_opened_or_with_too_many_parts_is_refused(
     with pytest.raises(ValidationError, match="trop gros une fois ouvert"):
         _add(sheets.upload(content), actor=bureau)
     _nothing_stored(media)
+
+
+def test_a_workbook_stored_without_compression_is_filed(bureau, media):
+    """Stocké ou deflate : les deux méthodes qu'écrivent Excel et LibreOffice (revue du lot L5) ;
+    toute autre est refusée avant d'ouvrir un élément (TM-103)."""
+    upload = sheets.upload(sheets.rebuilt(sheets.workbook(), compression=zipfile.ZIP_STORED))
+    assert _add(upload, actor=bureau).is_spreadsheet
 
 
 def test_a_spreadsheet_is_never_shown_to_the_team_nor_a_plan(bureau, media):

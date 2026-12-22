@@ -18,6 +18,7 @@ from django.utils.html import escape
 from apps.directory.models import Building
 from apps.interventions import billing, meetings
 from apps.interventions.models import Absence
+from apps.interventions.planning import find_conflicts
 from apps.notifications import urgent, views, views_urgent
 from apps.notifications.models import (
     Device,
@@ -367,8 +368,34 @@ def test_a_stale_form_sends_nothing_and_says_so(login_client, bureau, technicien
         {"mode": Mode.TEAM, "duration": 60, "version": open_request.version + 1},
     )
     assert response.status_code == 200
-    assert escape(views_urgent.STALE_DISPATCH) in response.content.decode()
+    # La phrase finit par le lien « Ouvrir la dernière version » (liste C2, R26-7).
+    assert views_urgent.STALE_DISPATCH in response.content.decode()
     assert not UrgentDispatch.objects.exists()
+
+
+def test_a_busy_worker_is_said_in_a_sentence(login_client, bureau, technicien, open_request):
+    """Constat R16-1 : l'urgence envoyée à quelqu'un qui a déjà une intervention à cette heure le
+    dit en une phrase, comme le planning ; jamais le texte du programme."""
+    other = factories.planned(bureau, [technicien], timezone.localdate())
+    url = reverse("notifications:dispatch", args=[open_request.number])
+    data = {
+        "mode": Mode.DESIGNATED,
+        "worker": technicien.pk,
+        "start": "09:07",
+        "duration": 60,
+        "message": "Fuite au 2e",
+        "version": open_request.version,
+    }
+    response = login_client(bureau).post(url, data)
+    assert response.status_code == 302
+    said = [message.message for message in get_messages(response.wsgi_request)]
+    busy = f"Attention : {technicien.display_name} a déjà l'intervention {other.number} le "
+    assert any(text.startswith(busy) for text in said), said
+    for text in said:
+        assert not any(code in text for code in ("<", "=", "datetime", "Conflict")), text
+    open_request.refresh_from_db()
+    conflicts = find_conflicts(open_request)
+    assert conflicts and [str(c) for c in conflicts] == [c.message() for c in conflicts]
 
 
 def test_the_form_asks_for_the_worker(login_client, bureau, technicien, open_request):

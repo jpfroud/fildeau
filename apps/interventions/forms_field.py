@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from apps.core.durations import DurationField
+from apps.core.seen import reopen
 from apps.core.submissions import OnceForm
 
 from . import attachments, photos
@@ -40,7 +41,7 @@ from .models import (
 UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
-INCOMPLETE = "Ce formulaire est incomplet : rechargez la page, puis recommencez."
+INCOMPLETE = reopen("Ce formulaire est incomplet : recommencez depuis sa dernière version.")
 DURATION_RANGE = "Durée : entre 1 minute et 24 heures."
 CENTS = Decimal("0.01")
 
@@ -97,6 +98,9 @@ class HoursForm(forms.Form):
     # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
     # de son début. Avec un début et une fin, la journée se compte seule : pas de marque.
     outside_hours = forms.BooleanField(label="En dehors des heures de travail", required=False)
+    # Recette R10-6 : la pause de midi comprise dans la plage, retirée si la case est cochée ; la
+    # page la montre et la coche d'elle-même quand la plage contient toute la pause (hours.js).
+    remove_break = forms.BooleanField(label="Retirer la pause", required=False)
 
     def clean_duration(self) -> int | None:
         return parse_minutes(
@@ -134,6 +138,7 @@ class HoursForm(forms.Form):
             "end_time": data["end_time"],
             "duration_minutes": data["duration"],
             "outside_hours": data["outside_hours"],
+            "remove_break": data["remove_break"],
         }
 
 
@@ -417,7 +422,10 @@ class VisitForm(FieldForm):
         help_text="Par exemple : avis laissé dans la boîte aux lettres.",
     )
     # Traits du doigt, normalisés par core/signature.js ; lus strictement par le serveur (R4).
-    strokes = forms.CharField(required=False, strip=False, widget=forms.HiddenInput)
+    # « data-kept » : la signature reste gardée sur l'appareil tant que l'onglet vit (R10-3, D-662).
+    strokes = forms.CharField(
+        required=False, strip=False, widget=forms.HiddenInput(attrs={"data-kept": ""})
+    )
     shown = forms.CharField(
         widget=forms.HiddenInput,
         max_length=64,
@@ -439,6 +447,11 @@ class VisitForm(FieldForm):
         label="Fin",
         required=False,
         widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
+    )
+    hours_break = forms.BooleanField(
+        label="Retirer la pause",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"form": "rapport"}),
     )
 
     def clean(self):

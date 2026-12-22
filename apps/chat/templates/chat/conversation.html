@@ -4,7 +4,7 @@
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Conversation d'un groupe (spec 012, FR-007 à FR-012) : en-tête (retour, nom, membres, notifications), bulles (les siennes à droite), séparateurs de jour, zone d'écriture collée en bas. Sans script : formulaires et liens classiques ; avec chat.js : envoi sans rechargement et rafraîchissement d'environ 15 s (D-236). #}
-  <div class="chat"{% if live %} data-chat data-poll="{% url 'chat:poll' group.pk %}" data-older="{% url 'chat:older' group.pk %}" data-away="{% url 'chat:away' group.pk %}" data-last="{{ last }}" data-oldest="{{ oldest }}"{% endif %}>
+  <div class="chat"{% if live %} data-chat data-poll="{% url 'chat:poll' group.pk %}" data-older="{% url 'chat:older' group.pk %}" data-away="{% url 'chat:away' group.pk %}" data-last="{{ last }}" data-oldest="{{ oldest }}" data-draft="{{ user.pk }}-{{ group.pk }}"{% endif %}>
     <div class="chat-head" data-page-head>
       <a class="back" href="{% url 'chat:groups' %}" title="Retour aux groupes"><span class="visually-hidden">Retour aux groupes</span></a>
       <span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span>
@@ -37,7 +37,7 @@
     </section>
     <p class="visually-hidden" role="status" data-chat-status></p>
     {% if form and not paged %}
-      <form class="chat-compose" method="post" action="{% url 'chat:send' group.pk %}" enctype="multipart/form-data" novalidate data-compose>
+      <form class="chat-compose" method="post" action="{% url 'chat:send' group.pk %}" enctype="multipart/form-data" novalidate data-compose data-own-send>
         {% csrf_token %}
         {{ form.token }}{{ form.apres }}
         {{ form.files }}<label class="chat-attach i-attach" for="{{ form.files.id_for_label }}" title="Joindre des photos, des documents (PDF) ou des vidéos, 10 au plus"><span class="visually-hidden">Joindre des photos, des documents (PDF) ou des vidéos, 10 au plus</span></label>

@@ -53,9 +53,9 @@
           {% for photo, removable in photos %}
             <li class="thumb-item">
               {% if photo.has_thumbnail %}
-                <a class="media-tile media-thumb" href="{% url 'attachments:serve' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
+                <a class="media-tile media-thumb" href="{% url 'attachments:photo_open' photo.pk %}"><img src="{% url 'attachments:thumb' photo.pk %}" alt="Photo {{ photo.original_name }}" loading="lazy" decoding="async"></a>
               {% else %}
-                <a class="media-tile i-image" href="{% url 'attachments:serve' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
+                <a class="media-tile i-image" href="{% url 'attachments:photo_open' photo.pk %}"><span class="media-name">{{ photo.original_name }}</span></a>
               {% endif %}
               {% if removable %}{% url 'field:photo_remove' intervention.number photo.pk as remove_url %}{% include "interventions/field/_remove_photo.html" with url=remove_url label=photo.original_name %}{% endif %}
             </li>
@@ -94,13 +94,14 @@
         {% endif %}
         {% if report_timer %}
           {# Recette R10-5 : le travail tourne encore. Ses heures, déjà remplies depuis « Démarrer » et corrigeables, partent avec le rapport, pour toute l'équipe comme « Terminer » ; plus de rappel jaune. #}
-          <div class="report-hours" id="heures-rapport">
+          <div class="report-hours" id="heures-rapport" data-hours-box data-hours-day="{{ report_timer.started_at|date:'Y-m-d' }}">
             <p class="hint">Démarré à {{ report_timer.started_at|time:"H:i" }} : ces heures partent avec le rapport{% if report_team %}, pour {{ report_team }} (<a href="{{ finish_link }}">changer</a>){% endif %}.</p>
             {{ form.hours_timer }}
             <div class="report-hours-pair">
               <div class="field{% if form.hours_start.errors %} has-error{% endif %}">{{ form.hours_start.as_field_group }}</div>
               <div class="field{% if form.hours_end.errors %} has-error{% endif %}">{{ form.hours_end.as_field_group }}</div>
             </div>
+            {% include "interventions/_hours_live.html" with field=form.hours_break %}
           </div>
         {% endif %}
       </section>

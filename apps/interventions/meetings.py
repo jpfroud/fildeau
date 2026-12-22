@@ -26,6 +26,7 @@ from django.db.models import Case, IntegerField, Prefetch, Q, Value, When
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.seen import reopen
 from apps.core.templatetags.texts import de
 from apps.core.working_hours import company_hours
 
@@ -48,9 +49,8 @@ FIELDS = (
     "place",
     "note",
 )
-STALE = (
-    "Ce rendez-vous a été modifié entre-temps par quelqu'un d'autre : rien n'a été enregistré. "
-    "Rechargez la page pour voir sa dernière version."
+STALE = reopen(
+    "Ce rendez-vous a été modifié entre-temps par quelqu'un d'autre : rien n'a été enregistré."
 )
 NO_PEOPLE = "Ajoutez au moins une personne."
 NOT_PROPOSED = "Cette personne ne peut pas être ajoutée à un rendez-vous."
@@ -307,10 +307,9 @@ def alerts(meeting: Meeting, people) -> list[str]:
     for absence in absences:
         days = overlapping_days(span, absence.span())
         if days:
-            # Tournure neutre : « absence de X », comme après « Planifier ».
+            # Tournure neutre : « absence de X », sans motif, comme après « Planifier » (D-771).
             found.append(
-                f"Attention : absence {de(names[absence.worker_id])} "
-                f"({absence.get_reason_display().lower()}) {days_phrase(days)} "
+                f"Attention : absence {de(names[absence.worker_id])} {days_phrase(days)} "
                 f"({SHORT[absence.period]})."
             )
     assignments = (

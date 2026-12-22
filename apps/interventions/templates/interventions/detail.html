@@ -66,7 +66,7 @@
     {% if hours_prompt %}
       <div class="notice" role="status">
         <p>Travail déjà fait : les heures de {{ hours_prompt.names }} ne sont pas ajoutées à {{ hours_prompt.several|yesno:"leur,sa" }} semaine.</p>
-        <a class="button" href="{% url 'interventions:hours' intervention.number %}">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
+        <a class="button" href="{% url 'interventions:hours' intervention.number %}?fait=1">{{ hours_prompt.several|yesno:"Ajouter leurs heures,Ajouter ses heures" }}</a>
       </div>
     {% endif %}
     </div>
@@ -266,8 +266,8 @@
             {% else %}
               {# Une photo montre sa vignette à gauche, le nom et les détails à droite, ses commandes dessous (liste t1, V4) ; la vignette double le lien du nom, hors du clavier. #}
               <li{% if attachment.has_thumbnail %} class="att-photo"{% endif %}>
-                {% if attachment.has_thumbnail %}<a class="att-thumb" href="{% url 'attachments:serve' attachment.pk %}" tabindex="-1" aria-hidden="true"><img class="photo-row-img" src="{% url 'attachments:thumb' attachment.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"></a>{% endif %}
-                <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
+                {% if attachment.has_thumbnail %}<a class="att-thumb" href="{% url 'attachments:photo_open' attachment.pk %}" tabindex="-1" aria-hidden="true"><img class="photo-row-img" src="{% url 'attachments:thumb' attachment.pk %}" alt="" width="72" height="72" loading="lazy" decoding="async"></a>{% endif %}
+                <a class="name" href="{% if attachment.kind == "photo" %}{% url 'attachments:photo_open' attachment.pk %}{% else %}{% url 'attachments:serve' attachment.pk %}{% endif %}">{{ attachment.original_name }}</a>
                 <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|filesizeformat }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}{% if attachment.has_prices %}{% dot %}Contient des prix{% endif %}</span>
                 <div class="att-commands">
                 {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}

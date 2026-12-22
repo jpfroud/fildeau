@@ -14,14 +14,16 @@ D-066).
 Les heures (lot F6, D-269) lisent aussi ce module, par cette seule porte : titres de la feuille
 et du document, largeurs et cellules ``Decimal`` (un nombre au format ``0.00`` dans le tableur,
 deux décimales et un point dans le CSV). Les valeurs par défaut gardent les exports existants à
-l'identique.
+l'identique. Les tableaux du bureau y ajoutent des nombres entiers (``int``, sans décimales) et
+des durées (``Duration``, « 16:07 », additionnables dans le tableur), recette R55-2 et R55-3.
 """
 
 import csv
 import io
 import re
 from collections.abc import Iterable, Sequence
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal
 
 from openpyxl import Workbook
@@ -38,6 +40,8 @@ AFTER_SEPARATOR = re.compile(r'([,\t\r\n][\s"]*)([=+\-@])')
 UNWRITABLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 DATE_FORMAT = "DD.MM.YYYY"
 NUMBER_FORMAT = "0.00"
+WHOLE_FORMAT = "0"
+DURATION_FORMAT = "[h]:mm"
 SHEET_TITLE = "Suivi"
 DOCUMENT_TITLE = "Suivi des interventions"
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -48,7 +52,20 @@ HEADER_FONT = Font(bold=True)
 TOP = Alignment(vertical="top")
 WRAPPED = Alignment(vertical="top", wrap_text=True)
 
-type Cell = str | date | Decimal
+
+@dataclass(frozen=True)
+class Duration:
+    """Durée en minutes, écrite « 16:07 » comme à l'écran ; une vraie durée dans le tableur."""
+
+    minutes: int
+
+    def __str__(self) -> str:
+        sign = "-" if self.minutes < 0 else ""
+        hours, rest = divmod(abs(self.minutes), 60)
+        return f"{sign}{hours}:{rest:02d}"
+
+
+type Cell = str | date | Decimal | int | Duration
 
 
 def neutralize(value: str) -> str:
@@ -61,6 +78,8 @@ def cell_text(value: Cell) -> str:
     point (« 8.50 »), un texte nettoyé puis neutralisé."""
     if isinstance(value, Decimal):
         return f"{value:.2f}"
+    if isinstance(value, Duration | int):
+        return str(value)
     if isinstance(value, date):
         return f"{value:%d.%m.%Y}"
     return neutralize(UNWRITABLE.sub("", value))
@@ -68,7 +87,7 @@ def cell_text(value: Cell) -> str:
 
 def csv_text(value: Cell) -> str:
     """Valeur du CSV : comme dans le tableur, et neutralisée aussi après un séparateur (B2)."""
-    if isinstance(value, Decimal):
+    if isinstance(value, Decimal | Duration | int):
         return cell_text(value)
     return AFTER_SEPARATOR.sub(r"\1'\2", cell_text(value))
 
@@ -87,6 +106,12 @@ def _cell(sheet, value: Cell, *, wrapped: bool) -> WriteOnlyCell:
     if isinstance(value, Decimal):
         cell = WriteOnlyCell(sheet, value=value)
         cell.number_format = NUMBER_FORMAT  # valeur exacte, affichée à deux décimales
+    elif isinstance(value, Duration) and value.minutes >= 0:
+        cell = WriteOnlyCell(sheet, value=timedelta(minutes=value.minutes))
+        cell.number_format = DURATION_FORMAT  # additionnable : 16:07 + 0:53 = 17:00
+    elif isinstance(value, int) and not isinstance(value, bool):
+        cell = WriteOnlyCell(sheet, value=value)
+        cell.number_format = WHOLE_FORMAT
     elif isinstance(value, date):
         cell = WriteOnlyCell(sheet, value=value)
         cell.number_format = DATE_FORMAT

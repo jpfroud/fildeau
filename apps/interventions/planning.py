@@ -229,6 +229,10 @@ class Conflict:
     other: Intervention
     day: date
 
+    def __str__(self) -> str:
+        # Affiché tel quel, il dit sa phrase, jamais le texte du programme (constat R16-1).
+        return self.message()
+
     def message(self) -> str:
         return (
             f"Attention : {self.worker.display_name} a déjà l'intervention {self.other.number} "
@@ -1003,12 +1007,13 @@ class OfficeWeek:
         self.shown = list(self.days)
 
     @property
-    def offer_bars(self) -> list[tuple[int, int, object]]:
-        """Les offres des jours montrés : leur première demi-journée et leur colonne (1 = premier
-        jour montré), une case d'un jour dans la rangée « Offres à rendre » (R26-4)."""
+    def offer_bars(self) -> list[tuple[int, object]]:
+        """Les offres des jours montrés, chacune avec sa première demi-journée : une case d'un jour
+        dans la rangée « Offres à rendre », à la même place sur tablette (``dat-``) qu'au bureau
+        (``at-``) (R26-4)."""
         return [
-            (2 * column - 1, column, offer)
-            for column, day in enumerate(self.shown, start=1)
+            (2 * column + 1, offer)
+            for column, day in enumerate(self.shown)
             for offer in self.offers.get(day, ())
         ]
 

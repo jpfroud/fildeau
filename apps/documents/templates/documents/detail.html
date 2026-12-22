@@ -1,56 +1,54 @@
 {% extends "base.html" %}
 {% load texts %}
-{% block title %}{{ document.title }}{% endblock %}
+{% block title %}{{ file.title }}{% endblock %}
 {% block content %}
-  {# Fiche d'un document (C-G13, point 1 de f4 dans « décidé contre fait ») : la nature en titre de page comme « Dépannage » ; la grande carte porte le nom, l'icône, la visibilité et les gestes (ouvrir ou télécharger ; Modifier et Retirer au bureau) ; une seule carte de faits à trois colonnes ; l'aperçu seulement pour une image ou une vidéo. « Télécharger » toujours ; une vidéo se lit sur place et se télécharge toujours (R5). #}
+  {# Fiche d'un fichier de la liste, la même pour chaque sorte : document de la rubrique, pièce jointe, document ou photo d'un chantier (R52-5, D-696). La nature en titre de page comme « Dépannage » (C-G13, point 1 de f4) ; la grande carte porte le nom, l'icône, la visibilité et les gestes (ouvrir ou télécharger ; Modifier et Retirer au bureau) ; une seule carte de faits à trois colonnes ; l'aperçu seulement pour une image ou une vidéo, lue sur place. « Télécharger » toujours (R5). #}
   <div class="page-head doc-head">
-    <a class="back" href="{% url 'documents:list' %}"><span class="visually-hidden">Retour aux documents</span></a>
-    <h1 class="i-folder">{{ nature_label }}</h1>
+    <a class="back" href="{{ back_url }}"><span class="visually-hidden">{{ back_label }}</span></a>
+    <h1 class="i-folder">{{ file.nature_label }}</h1>
   </div>
 
   <section class="job-card doc-card" aria-labelledby="doc-title">
     <div class="job-title">
-      <span class="icon-box doc-box--{{ document.nature }} {{ icon }}" aria-hidden="true"></span>
-      <h2 id="doc-title">{{ document.title }}</h2>
-      {% if office %}<span class="doc-head-flags"><span class="status status--{{ visibility.1 }}">{{ visibility.0 }}</span>{% if document.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}</span>{% endif %}
+      <span class="icon-box doc-box--{{ file.nature }} {{ file.icon }}" aria-hidden="true"></span>
+      <h2 id="doc-title">{{ file.title }}</h2>
+      {% if office %}{% with pill=file.visibility %}<span class="doc-head-flags"><span class="status status--{{ pill.1 }}">{{ pill.0 }}</span>{% if file.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}</span>{% endwith %}{% endif %}
     </div>
-    {% if document.is_spreadsheet %}
+    {% if file.is_spreadsheet %}
       {# Tableur (lot L5, rang 18, D-489) : jamais affiché dans la page, toujours téléchargé. #}
       <p class="hint doc-card-hint">Aperçu impossible pour un tableur : téléchargez-le, puis ouvrez-le dans Excel.</p>
     {% endif %}
     <div class="doc-preview-actions doc-actions">
-      {% if document.is_video %}
-        <a class="button secondary" href="{{ download_url }}">Télécharger la vidéo</a>
-      {% elif document.is_spreadsheet %}
-        <a class="button" href="{{ download_url }}">Télécharger</a>
-      {% elif document.is_image %}
-        <a class="button secondary" href="{{ download_url }}">Télécharger</a>
+      {% if file.is_video %}
+        <a class="button secondary" href="{{ links.download }}">Télécharger la vidéo</a>
+      {% elif file.is_spreadsheet %}
+        <a class="button" href="{{ links.download }}">Télécharger</a>
+      {% elif file.is_image %}
+        <a class="button secondary" href="{{ links.download }}">Télécharger</a>
       {% else %}
-        <a class="button" href="{{ file_url }}" target="_blank" rel="noopener">Ouvrir le PDF<span class="visually-hidden"> (nouvel onglet)</span></a>
-        <a class="button secondary" href="{{ download_url }}">Télécharger</a>
+        <a class="button" href="{{ links.file }}" target="_blank" rel="noopener">Ouvrir le PDF<span class="visually-hidden"> (nouvel onglet)</span></a>
+        <a class="button secondary" href="{{ links.download }}">Télécharger</a>
       {% endif %}
-      {% if office %}
-        <a class="button secondary i-edit" href="{% url 'documents:edit' document.pk %}">Modifier</a>
-        <a class="button secondary i-trash" href="{% url 'documents:remove' document.pk %}">Retirer</a>
-      {% endif %}
+      {% if links.edit %}<a class="button secondary i-edit" href="{{ links.edit }}">Modifier</a>{% endif %}
+      {% if links.remove %}<a class="button secondary i-trash" href="{{ links.remove }}">Retirer</a>{% endif %}
     </div>
   </section>
 
   <section class="card doc-facts" aria-label="Rattachement, ajout et fichier">
     <dl class="ws-facts">
-      <div><dt>Rattaché à</dt><dd>{% if target_url %}<a href="{{ target_url }}">{{ target_label|dotted }}</a>{% else %}{{ target_label|dotted }}{% endif %}</dd></div>
-      <div><dt>Ajouté</dt><dd>Le {{ document.uploaded_at|date:"d.m.Y" }} à {{ document.uploaded_at|time:"H:i" }}, par {{ author }}</dd></div>
-      <div><dt>Fichier</dt><dd class="doc-file-name">{{ document.original_name }}{% dot %}{{ document.size|filesizeformat }}</dd></div>
+      <div><dt>Rattaché à</dt><dd>{% if links.target %}<a href="{{ links.target }}">{{ file.target_label|dotted }}</a>{% else %}{{ file.target_label|dotted }}{% endif %}{% if file.street %}{% dot %}{{ file.street }}{% endif %}</dd></div>
+      <div><dt>Ajouté</dt><dd>Le {{ file.at|date:"d.m.Y" }} à {{ file.at|time:"H:i" }}, par {{ file.author }}</dd></div>
+      <div><dt>Fichier</dt><dd class="doc-file-name">{{ file.original_name }}{% dot %}{{ file.size|filesizeformat }}</dd></div>
     </dl>
   </section>
 
-  {% if document.is_video or document.is_image %}
+  {% if file.is_video or file.is_image %}
     <section class="media-card doc-preview" aria-labelledby="doc-preview">
       <h2 id="doc-preview" class="info-label">Aperçu</h2>
-      {% if document.is_video %}
-        <video class="doc-video" controls preload="metadata" playsinline src="{{ file_url }}"></video>
+      {% if file.is_video %}
+        <video class="doc-video" controls preload="metadata" playsinline src="{{ links.file }}"></video>
       {% else %}
-        <a class="doc-image-link" href="{{ file_url }}"><img class="doc-image" src="{{ file_url }}" alt="{{ document.title }}" loading="lazy" decoding="async"></a>
+        <a class="doc-image-link" href="{{ links.file }}"><img class="doc-image" src="{{ links.file }}" alt="{{ file.title }}" loading="lazy" decoding="async"></a>
       {% endif %}
     </section>
   {% endif %}

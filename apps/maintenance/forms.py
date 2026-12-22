@@ -9,9 +9,13 @@
 - Rythme (« mois » au départ, D-431), prochaine échéance (aujourd'hui ou plus tard quand elle
   change), fin, délai, intervenants habituels (comptes actifs du terrain).
 
+Rythme changé (R08-2, D-776) : la prochaine échéance se recompte depuis la dernière servie, tant
+que personne n'en a écrit une autre (``next_due``) ; changée à la main, elle vaut.
+
 Chaque erreur est écrite en français simple, à côté de son champ, jamais une erreur de la base.
 """
 
+from dataclasses import dataclass
 from datetime import date
 
 from django import forms
@@ -28,7 +32,7 @@ from apps.interventions.models import MAX_SUBJECT
 from apps.interventions.planning import name_order
 from apps.interventions.text import squeeze
 
-from . import schedule
+from . import schedule, services
 from .models import DEFAULT_LEAD_DAYS, MAX_EVERY, MAX_LEAD_DAYS, Unit
 
 KIND_CHOICES = [("", "Choisir…"), *RequesterKind.choices]
@@ -42,6 +46,9 @@ NEW_PLACE = "nouvelle"
 UNITS = [(unit.value, unit.label) for unit in (Unit.MONTH, Unit.YEAR, Unit.WEEK, Unit.DAY)]
 # Clés lues par l'aperçu du rythme, et seulement elles (revue technique R15).
 PREVIEW_FIELDS = ("every", "unit", "next_due", "ends_on", "lead_days")
+# Champ caché de la modification : la date que Fildeau a écrite lui-même dans « Prochaine
+# échéance ». Encore la même à l'envoi, personne ne l'a changée : elle suit le rythme (D-776).
+PROPOSED = "proposed_due"
 
 
 def _date_input():
@@ -338,6 +345,49 @@ class RuleForm(DirectoryChoices, forms.Form):
             values={name: self._submitted(f"requester_{name}") for name in REQUESTER_DETAILS},
             errors=errors,
         )
+
+
+@dataclass(frozen=True)
+class NextDue:
+    """« Prochaine échéance » de la page de modification."""
+
+    value: date | None  # ce que le champ doit montrer
+    proposed: date | None  # la dernière date écrite par Fildeau (``PROPOSED``)
+    moved: bool = False  # le champ montre encore l'ancienne date : à remplacer
+    note: str = ""  # « 3 mois après celle du 10.01.2027 »
+
+
+def _read(values, name: str, field: str):
+    """Une valeur envoyée, lue comme son champ la lirait ; absente ou fausse : ``None``."""
+    try:
+        return RuleForm.base_fields[field].clean(values.get(name))
+    except ValidationError:
+        return None
+
+
+def next_due(values, rule, *, today: date) -> NextDue:
+    """La prochaine échéance suit le rythme changé tant qu'elle n'a pas été touchée (D-776).
+
+    Une page sans le champ caché (ouverte avant la mise à jour, D-071) : la date est encore celle
+    de l'entretien, donc intacte."""
+    current = services.next_due(rule)
+    typed = _read(values, "next_due", "next_due")
+    proposed = _read(values, PROPOSED, "next_due") or current
+    every, unit = _read(values, "every", "every"), _read(values, "unit", "unit")
+    if typed is None or typed != proposed or every is None or unit is None:
+        return NextDue(typed, proposed)
+    found = services.restart(rule, every=every, unit=unit, today=today)
+    due = found.due if found else current
+    return NextDue(due, due, moved=due != typed, note=found.note if found else "")
+
+
+def with_next_due(values, due: NextDue):
+    """Les valeurs envoyées, avec la prochaine échéance recomptée s'il le faut."""
+    if not due.moved:
+        return values
+    values = values.copy()
+    values["next_due"] = due.value.isoformat()
+    return values
 
 
 def preview_values(query) -> dict | None:

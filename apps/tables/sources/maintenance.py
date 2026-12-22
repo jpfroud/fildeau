@@ -1,18 +1,22 @@
 """Tableau « Entretiens à venir » (US4, FR-008, data-model.md « Tableau Entretiens à venir »).
 
-Une ligne par prochaine échéance d'un entretien actif (lot F14, ``display.rows``, lectures en
-nombre fixe) qui tombe dans la période choisie : 30, 60 (par défaut) ou 90 prochains jours.
-Une échéance passée dont la demande n'a pas pu être créée reste dans la liste (« Demande en
-retard » sur la fiche de l'entretien) : elle est encore à faire.
+Une ligne par échéance d'un entretien actif qui tombe dans la période choisie : 30, 60 (par
+défaut) ou 90 prochains jours, lectures en nombre fixe. Recette R55-5 (D-655) : une échéance
+reste après la création de sa demande, avec l'état et le jour de création de celle-ci ; un
+entretien qui revient chaque mois a une ligne par échéance. Une échéance passée dont la demande
+n'a pas pu être créée reste aussi (« Demande en retard », lot F14) : elle est encore à faire.
 """
 
+from collections import defaultdict
 from datetime import date, timedelta
 
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.search import fold
-from apps.maintenance import display
-from apps.maintenance.models import MaintenanceRule, State
+from apps.interventions.templatetags.intervention_ui import TONES
+from apps.maintenance import display, schedule, services
+from apps.maintenance.models import MaintenanceRule, Occurrence, State
 
 from ..columns import Column, Link, Pill, Table
 from ..forms import FilterForm, choice
@@ -29,6 +33,8 @@ TABLE = Table(
         Column(
             "state", "État"
         ),  # G13, décision 27 : « Demande en retard » se voit, comme dans la liste
+        # Recette R55-5 (D-655) : une échéance déjà servie mène à sa demande.
+        Column("request", "Demande", "link", nowrap=True),
         Column("subject", "Entretien", "link"),
         Column("created", "Création de la demande", "date"),
         Column("client", "Demandeur"),  # F12 : le mot des pages des entretiens
@@ -52,31 +58,62 @@ class Filters(FilterForm):
 
 
 def rows(user, filters: dict, today: date) -> list[dict]:
-    """Prochaines échéances des entretiens actifs jusqu'à la fin de la période."""
+    """Échéances des entretiens actifs jusqu'à la fin de la période, servies ou non (R55-5)."""
     last = today + timedelta(days=int(filters["periode"]))
-    rules = MaintenanceRule.objects.filter(state=State.ACTIVE).select_related(
-        "location__building", "requester"
+    rules = list(
+        MaintenanceRule.objects.filter(state=State.ACTIVE).select_related(
+            "location__building", "requester"
+        )
     )
+    served = services.served_by_rule(rules)
+    failed = display.failed_dues(rules)
+    requests = defaultdict(list)
+    for occurrence in Occurrence.objects.filter(
+        rule__in=rules, due_date__gte=today, due_date__lte=last
+    ).select_related("intervention"):
+        requests[occurrence.rule_id].append(occurrence)
+    # Une échéance par jour au plus : la période et les échéances en retard d'avant.
+    most = int(filters["periode"]) + 1 + max((len(dues) for dues in failed.values()), default=0)
     wanted = fold(filters["q"])
     lines = []
-    for row in display.rows(rules, today=today):
-        if row.next is None or row.next.due > last:
-            continue
-        rule = row.rule
+    for rule in rules:
         place = intervention_place(rule.location)
         if wanted and wanted not in fold(f"{rule.subject} {rule.requester.name} {place}"):
             continue
-        lines.append(
-            {
-                "due": row.next.due,
-                "state": Pill(row.status.label, row.status.tone),
-                "subject": Link(rule.subject, reverse("maintenance:detail", args=[rule.pk])),
-                "created": row.next.created,
-                "client": rule.requester.name,
-                "place": place,
-                "rhythm": row.rhythm,
-            }
-        )
+        same = {
+            "subject": Link(rule.subject, reverse("maintenance:detail", args=[rule.pk])),
+            "client": rule.requester.name,
+            "place": place,
+            "rhythm": schedule.describe(rule.every, rule.unit),
+        }
+        for occurrence in requests[rule.pk]:
+            request = occurrence.intervention
+            tone = TONES.get(request.status, "").removeprefix("status--")
+            lines.append(
+                same
+                | {
+                    "due": occurrence.due_date,
+                    "state": Pill(request.get_status_display(), tone),
+                    "request": Link(
+                        request.number, reverse("interventions:detail", args=[request.number])
+                    ),
+                    "created": timezone.localtime(occurrence.created_at).date(),
+                }
+            )
+        for step in services.upcoming(rule, served[rule.pk], count=most):
+            if step.due > last:
+                break
+            status = display.status(rule, step, failed[rule.pk], today)
+            lines.append(
+                same
+                | {
+                    "due": step.due,
+                    "state": Pill(status.label, status.tone),
+                    # Jamais un jour passé pour une demande qui n'existe pas : le prochain passage
+                    # la crée, « au plus tard demain matin » comme sur la fiche (D-432).
+                    "created": max(step.created, today + timedelta(days=1)),
+                }
+            )
     return lines
 
 

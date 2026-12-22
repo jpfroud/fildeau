@@ -1,0 +1,7 @@
+{% comment %}
+Fichier déjà enregistré (D-367) : le fichier actuel, la case pour l'effacer à gauche de son texte, puis
+la tuile de la maquette s1-09 pour le remplacer (champ natif étiré par-dessus, état écrit par
+core/field.js), à la place du bouton brut du navigateur.
+{% endcomment %}{% if widget.is_initial %}<p class="file-current">{{ widget.initial_text }} : <a href="{{ widget.value.url }}">{{ widget.value }}</a></p>{% if not widget.required %}
+<div class="check-line"><input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.attrs.checked %} checked{% endif %}><label for="{{ widget.checkbox_id }}">{{ widget.clear_checkbox_label }}</label></div>{% endif %}{% endif %}
+<div class="file-tile i-plus-circle"><input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}><span class="file-tile-label">{% if widget.is_initial %}Remplacer le fichier{% else %}Choisir un fichier{% endif %}</span><span class="file-tile-status" aria-hidden="true" data-file-status="fichier">Aucun fichier choisi</span></div>

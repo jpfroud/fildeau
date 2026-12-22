@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} la demande {{ intervention.number }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'interventions:detail' intervention.number %}">← Demande {{ intervention.number }}</a></p>
-  <h1>{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} la demande {{ intervention.number }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à la demande {{ intervention.number }}</span></a>
+    <h1 class="i-wrench">{% if intervention.status == "a_poursuivre" %}Reprogrammer{% else %}Planifier{% endif %} la demande {{ intervention.number }}</h1>
+    {% include "interventions/_head_context.html" %}
+  </div>
   {% if intervention.status == "a_poursuivre" %}<p class="notice">À poursuivre : {{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</p>{% endif %}
   <p>{{ intervention.location.building }}<br><span class="hint">{{ intervention.location.place }}</span></p>
-  {% if intervention.subject %}<p class="detail-title">{{ intervention.subject }}</p>{% endif %}
+  {# L'objet est dans la ligne de contexte de l'en-tête (N-G16). #}
   <p>{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{{ intervention.description|linebreaksbr }}</p>
   <form method="post" class="request-form" novalidate>
     {% csrf_token %}
@@ -22,11 +25,11 @@
         <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
       </div>
       <div class="field{% if form.slot.errors %} has-error{% endif %}">{{ form.slot.as_field_group }}</div>
-      <div class="field-row">
+      {# Début et fin : seulement avec « Heures précises » (feuille commune, D-368), et toujours quand l'une a une erreur. #}
+      <div class="field-row slot-times">
         <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
         <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
       </div>
-      <p class="hint">Les heures servent seulement avec « Heures précises ».</p>
     </fieldset>
     <div class="section">
       {% if form.workers.field.queryset.exists %}
@@ -40,6 +43,6 @@
     {% else %}
       <p class="hint">Une date et au moins un intervenant : la demande devient « Planifiée ». Sinon, elle reste « À planifier ».</p>
     {% endif %}
-    <div class="actions"><button type="submit">Enregistrer le planning</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le planning</button></div>
   </form>
 {% endblock %}

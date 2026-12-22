@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Réinitialiser la double authentification{% endblock %}
 {% block content %}
-  <p><a href="{% url 'accounts:detail' account.pk %}">← {{ account.display_name }}</a></p>
-  <h1>Réinitialiser la double authentification</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'accounts:detail' account.pk %}"><span class="visually-hidden">Retour au compte de {{ account.display_name }}</span></a>
+    <h1 class="i-users">Réinitialiser la double authentification</h1>
+  </div>
   <form method="post" class="stack card">
     {% csrf_token %}
     <p>Double authentification de {{ account.display_name }} : <span class="status {{ two_factor_state.css }}">{{ two_factor_state.label|capfirst }}</span></p>

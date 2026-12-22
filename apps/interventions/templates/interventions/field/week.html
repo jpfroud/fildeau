@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Ma semaine{% endblock %}
 {% block content %}
-  <p><a href="{% url 'field:planning' %}">← Mon planning</a></p>
-  <h1>Ma semaine</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'field:planning' %}"><span class="visually-hidden">Retour à mon planning</span></a>
+    <h1 class="i-calendar-check">Ma semaine</h1>
+  </div>
   {% include "interventions/field/_planning_switch.html" with current="semaine" %}
   {% include "interventions/field/_week.html" %}
 {% endblock %}

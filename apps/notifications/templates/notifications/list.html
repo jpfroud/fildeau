@@ -3,6 +3,8 @@
 {% block content %}
   {# La cloche (spec 004, US5, FR-003) : les plus récentes d'abord ; toucher une notification la marque lue et ouvre la page concernée si la personne y a encore accès. #}
   <div class="page-head">
+    {# Terrain : retour à l'accueil, comme ses autres pages ; le bureau y arrive par son menu. #}
+    {% if not user.is_office %}<a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>{% endif %}
     <h1 class="page-title i-bell">Notifications</h1>
   </div>
   {# Dans la page, au-dessus de la liste, comme « Ajouter un employé » (maquette s1-16) : le titre reste seul dans la barre du haut. #}

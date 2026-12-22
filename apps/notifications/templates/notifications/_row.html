@@ -1,4 +1,4 @@
-{# Une notification de la liste (FR-003) : l'objet du travail en titre si la personne voit encore l'intervention, puis ce qui arrive (type, numéro, jour) et la rue, puis l'heure ; sans accès, le texte seul fait le titre (T-A27). Non lue : un texte et un point dans sa propre colonne, jamais la couleur seule. #}
+{% load shell %}{# Une notification de la liste (FR-003) : l'objet du travail en titre si la personne voit encore l'intervention, puis ce qui arrive (type, numéro, jour) et la rue, puis l'heure ; sans accès, le texte seul fait le titre (T-A27). Non lue : un texte et un point dans sa propre colonne, jamais la couleur seule. #}
 {% with note=row.notification %}
   <li class="ntf-item{% if not note.is_read %} ntf-item--unread{% endif %}{% if note.info.urgent %} ntf-item--urgent{% endif %}">
     <a class="ntf-link" href="{% url 'notifications:open' note.pk %}">
@@ -6,7 +6,7 @@
       <span class="ntf-title">{% if not note.is_read %}<span class="visually-hidden">Non lue : </span>{% endif %}{% firstof row.title note.text %}</span>
       {% if row.title %}<span class="ntf-text">{{ note.text }}</span>{% endif %}
       {% if row.place %}<span class="ntf-about">{{ row.place }}</span>{% endif %}
-      <time class="ntf-time" datetime="{{ note.created_at|date:'c' }}">{{ note.created_at|date:"d.m.Y à H:i" }}</time>
+      <time class="ntf-time" datetime="{{ note.created_at|date:'c' }}">{{ note.created_at|day_and_time }}</time>
     </a>
   </li>
 {% endwith %}

@@ -9,11 +9,12 @@
     {% csrf_token %}{% include "interventions/field/_return.html" %}
     {% include "interventions/field/_errors.html" %}
     {{ form.token }}
+    {# La pièce d'abord, puis la quantité et l'unité (T-A28, D-369). #}
+    <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
     <div class="field-row">
       <div class="field narrow{% if form.quantity.errors %} has-error{% endif %}">{{ form.quantity.as_field_group }}</div>
       <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
     </div>
-    <div class="field{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
     <datalist id="unites">{% for unit in units %}<option value="{{ unit }}">{% endfor %}</datalist>
     <datalist id="libelles">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
     {% include "interventions/field/_send.html" %}

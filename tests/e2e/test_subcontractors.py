@@ -84,7 +84,7 @@ def _add_subcontractor(
     """« Chantiers » → « Sous-traitants » → « Ajouter un sous-traitant » ; rend l'adresse de la
     fiche. Avec ``trade`` : une entreprise nouvelle, sinon celle du répertoire."""
     page.goto(f"{BASE_URL}/chantiers/sous-traitants/")
-    expect(page.get_by_role("heading", name="Sous-traitants", exact=True)).to_be_visible()
+    expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text("Sous-traitants")
     page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
     expect(page.get_by_role("heading", name="Ajouter un sous-traitant")).to_be_visible()
     page.get_by_label(_label("Prénom")).fill(first)
@@ -273,7 +273,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     _accessible(phone)
     end = _today() + timedelta(days=10)
     phone.get_by_label(_label("Fin prévue de vos travaux")).fill(end.isoformat())
-    phone.get_by_label(_label("Remarque (facultative)")).fill(f"Livraison {token}")
+    phone.get_by_label(_label("Remarque (facultatif)")).fill(f"Livraison {token}")
     phone.get_by_role("button", name="Annoncer la fin").click()
     expect(phone.get_by_text(f"Fin annoncée pour l'étape « Carrelage {token} ».")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}")

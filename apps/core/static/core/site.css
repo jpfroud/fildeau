@@ -912,6 +912,10 @@ h1 {
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.005em;
+  /* Un mot plus long que la place se coupe (D-360), aussi au téléphone, où l'icône et le bouton
+     « ‹ » prennent la ligne du titre (D-365) ; à la syllabe quand le navigateur le sait. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 h2 { margin: 1.5rem 0 0.75rem; font-size: 1.125rem; line-height: 1.3; font-weight: 700; }
 h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
@@ -933,42 +937,26 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
   .page-date { margin: -0.25rem 0 0.95rem 0.45rem; font-size: 1.03rem; }
   /* Sans date dessous, le contenu commence à 78 px du haut, sous la traînée lumineuse, comme
      « Rechercher un employé… » sur la maquette « Employés » (D-140). */
-  .content > h1:not(:has(+ .page-date)) { margin-bottom: 2.75rem; }
-  /* Un lien de retour au-dessus du titre passe à sa gauche, en petit bouton, comme le bouton
-     retour devant le titre des maquettes du téléphone : le titre reste dans la barre du haut,
-     au-dessus de la traînée lumineuse (D-143). Un nom long (adresse, chantier, article) ne pousse
-     plus le titre sous la cloche ni en colonne de lettres : le bouton garde au plus 18 rem (35 % de
-     la page au plus) et se coupe par des points de suspension, le nom entier restant dans le lien ;
-     le titre garde au moins 12 rem à côté (sinon il passe dessous), et un mot plus long que sa
-     place s'y coupe (D-360). */
-  .content > p:first-child:has(> a:only-child):has(+ h1) { float: left; max-width: min(18rem, 35%); margin: 0 0.75rem 0 0.45rem; }
-  .content > p:first-child:has(> a:only-child):has(+ h1) > a {
-    display: block;
-    overflow: hidden;
-    min-height: 2rem;
-    padding: 0 0.75rem;
-    color: var(--text);
-    font-size: 0.875rem;
-    font-weight: 600;
-    line-height: calc(2rem - 2px);
-    text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    background: #0d1f2c;
-    border: 1px solid rgba(150, 190, 215, 0.45);
-    border-radius: 8px;
-  }
-  .content > p:first-child:has(> a:only-child):has(+ h1) > a:hover { border-color: rgba(34, 211, 245, 0.6); }
-  .content > p:first-child:has(> a:only-child) + h1 { margin-left: 0; }
-  /* Ces pages de détail n'ont pas la recherche générale, comme les écrans de détail des
-     maquettes (bouton retour et titre seuls) : le titre garde sa ligne. */
-  .signed-in:has(.content > p:first-child + h1) .top-search { display: none; }
+  /* Même hauteur avec ou sans bouton de retour (décision 15, D-365) : le titre au milieu d'une
+     ligne de 52 px, à la hauteur du compte dans la barre du haut (s1-16). */
+  .content > h1:not(:has(+ .page-date)), .content > .page-head:not(:has(+ .page-date)),
+  .content > .doc-page > .page-head:not(:has(+ .page-date)) { min-height: 3.25rem; margin-bottom: 1.5rem; }
+  /* En-tête de page (D-143, D-360, D-365) : le bouton carré « ‹ » des maquettes devant le titre,
+     dans la barre du haut, au-dessus de la traînée lumineuse ; le nom de la page d'avant reste
+     dans le lien (lecteurs d'écran). Un titre long garde au moins 12 rem et passe à la ligne entre
+     les mots ; un mot plus long que sa place s'y coupe (h1 ci-dessus). Le contenu commence au même
+     endroit que sous un titre seul (D-140). Ces pages n'ont pas la recherche générale, comme les
+     écrans de détail des maquettes : le titre garde sa ligne. */
+  .content > .page-head, .content > .doc-page > .page-head { margin: 0 0 1rem 0.45rem; }
+  .signed-in:has(.content > .page-head > .back, .content > .doc-page > .page-head > .back) .top-search { display: none; }
 }
 /* Le badge « Urgent » d'un titre garde son espace (le titre est en flex au bureau). */
 h1 > .badge { margin-left: 0.6rem; }
-/* Titre de page avec sa grande icône cyan, comme « Employés » sur la maquette (M7). */
-h1.page-title[class*="i-"] { display: flex; align-items: center; gap: 0.65rem; }
-h1.page-title[class*="i-"]::before { width: 2rem; height: 2rem; background-color: var(--cyan); }
+/* Titre de page avec l'icône cyan de sa rubrique, partout et d'une seule taille, proportionnelle au
+   titre (M7, D-365, décision 15) : 2,6 rem environ à côté du titre de 26 px du bureau, comme
+   « Employés » sur la maquette s1-16. */
+h1[class*="i-"] { display: flex; align-items: center; gap: 0.6rem; }
+h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-color: var(--cyan); }
 
 /* Rubrique à venir (D-144) : une carte sobre qui le dit, sans donnée inventée. */
 .content section.soon-card {
@@ -997,7 +985,17 @@ h1.page-title[class*="i-"]::before { width: 2rem; height: 2rem; background-color
 .soon-card p { margin: 0; }
 .soon-card .hint { margin-bottom: 0.6rem; }
 .soon-card .button { justify-self: start; }
+/* Ligne de contexte facultative de l'en-tête (N-G16, D-365) : travail, rue, état, sous le titre et
+   alignés sur lui ; discrète, elle dit de quoi parle la page. */
+.page-head:has(> .head-context) { flex-wrap: wrap; row-gap: 0.2rem; }
+.head-context { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; min-width: 0; margin: 0; color: var(--muted); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.page-head > .back ~ .head-context { padding-left: calc(44px + 0.75rem); }
 /* Ligne de titre avec bouton retour carré (M1, M2). */
+/* Téléphone et tablette : un titre seul à la même place qu'à côté du bouton « ‹ » (même ligne de
+   44 px, même écart dessous, D-365) ; le titre ne saute plus d'une page à l'autre. */
+@media (max-width: 63.99rem) {
+  .content > h1[class*="i-"]:not(:has(+ .page-date)) { min-height: 2.75rem; margin-bottom: 0.6rem; }
+}
 /* Écrans du terrain : le retour et le titre, puis la première carte tout près (s1-08, s1-09). */
 .page-head { display: flex; align-items: center; gap: 0.75rem; margin: 0.35rem 0 0.6rem; }
 .head-number { flex: none; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
@@ -1102,7 +1100,8 @@ div.section {
 .message.warning { border-left-color: var(--warning); }
 
 .errors, .errorlist { color: var(--danger-text); }
-.errorlist { padding-left: 1.25rem; margin: 0.25rem 0; }
+/* Erreurs sans puce (D-364) : une phrase sous son champ, comme l'aide. */
+.errorlist { margin: 0.25rem 0; padding: 0; list-style: none; }
 div.errors {
   margin: 0 0 1rem;
   padding: 0.6rem 1rem;
@@ -1131,31 +1130,61 @@ div.errors p { margin: 0.25rem 0; }
 /* Formulaires                                                                                */
 /* ---------------------------------------------------------------------------------------- */
 
-form.stack { max-width: 30rem; }
-form.request-form { max-width: 46rem; }
+/* Largeur d'un formulaire d'une seule partie, carte comprise : 46 rem partout (décision 14 du plan
+   du bureau, D-368), celle de « Nouvelle demande ». Champs courts pour une date, une heure, une
+   durée, un nombre ou un code : leur valeur tient dans 13 rem. */
+form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
+.field :is(input[type="date"], input[type="time"], input[type="month"], input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]) { max-width: 13rem; }
+/* Formulaire de plusieurs parties (décision 14, D-368 ; N-G8) : dès 1280 px, ses cartes se rangent
+   sur deux colonnes de même hauteur, dans l'ordre de lecture (la première colonne d'abord : qui et
+   où à gauche, quoi et quand à droite pour une demande) ; erreurs, avis et boutons sur toute la
+   largeur. Le bouton d'enregistrement remonte d'autant. */
+@media (min-width: 80rem) {
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) {
+    max-width: 93rem;
+    columns: 2;
+    column-gap: 1rem;
+  }
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > fieldset.section { break-inside: avoid; }
+  .content form:is(.request-form, .ws-form):has(> fieldset.section ~ fieldset.section) > :not(fieldset.section) { column-span: all; }
+}
+/* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
+   fond devient la carte ; celui qui a déjà ses cadres (rubriques, cartes) ou qui est lui-même dans
+   un cadre reste sans bord. La règle vaut pour les pages à venir. */
+.content form:is(.request-form, .stack, .ws-form):not(.card, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) {
+  margin: 0 0 1rem;
+  padding: 1rem 1.05rem;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+@media (min-width: 64rem) {
+  .content form:is(.request-form, .stack, .ws-form):not(.card, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) { padding: 1.1rem 1.25rem; }
+}
 
 .field { margin-bottom: 1.1rem; }
 .field label { display: block; margin-bottom: 0.35rem; color: #e6eef5; font-weight: 700; }
 .field input[type="checkbox"] { width: 1.5rem; height: 1.5rem; vertical-align: middle; }
-/* Rangée d'une case à cocher (« field check » : documents de la rubrique et d'un chantier) : la
-   case devant son libellé, sur une rangée de 44 px que tout le libellé coche, comme les autres
-   commandes tactiles (FR-025, D-208) ; l'aide dessous. Ordre du code inchangé (libellé, aide,
-   case). */
-.field.check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.65rem; }
-.field.check input[type="checkbox"] { grid-row: 1; grid-column: 1; margin: 0; }
-.field.check label { grid-row: 1; grid-column: 2; display: flex; align-items: center; min-height: 44px; margin-bottom: 0; }
-.field.check .helptext, .field.check div[id$="_helptext"], .field.check .errorlist { grid-column: 2; margin-top: 0; }
-.field .helptext, .field div[id$="_helptext"] { margin-top: 0.3rem; color: var(--muted); font-size: 0.9rem; }
-/* Téléphone (D-353) : l'aide passe sous son champ, à 0,3 rem, au lieu d'être collée au champ
-   qui la suit ; deux champs côte à côte gardent libellés et champs alignés quand un seul a une
-   aide (« Premier jour » et « Dernier jour », captures de JP). L'ordre du code ne change pas
-   (libellé, aide, erreurs, champ) : l'aide reste liée au champ (aria-describedby). Le
-   paragraphe d'introduction d'une page s'écarte du premier libellé (« Type »). */
+/* Un seul gabarit de champ (D-364, apps/core/templates/django/forms/field.html), à toutes les
+   tailles : libellé sans deux-points, « (facultatif) » en clair après lui, puis le champ, son aide
+   et ses erreurs dessous ; l'ordre du code est celui de l'écran (aria-describedby inchangé).
+   Remplace la mise en page du téléphone de D-353, qui plaçait l'aide sous le champ sans changer
+   le code : deux champs côte à côte gardent ainsi libellés et champs alignés. Choix groupés :
+   l'aide sous le titre du groupe. */
+.optional { color: var(--muted); font-weight: 400; }
+.field .helptext { margin-top: 0.3rem; color: var(--muted); font-size: 0.9rem; }
+.field > fieldset > .helptext { margin: 0.1rem 0 0.5rem; }
+.field .errorlist { margin: 0.3rem 0 0; }
+/* Case à cocher : à gauche de son texte, sur une rangée de 44 px que tout le texte coche, comme
+   les autres commandes tactiles (FR-025, D-208) ; l'aide et l'erreur alignées sur le texte. */
+.check-line { display: flex; align-items: center; gap: 0.7rem; min-height: 44px; }
+.check-line > input[type="checkbox"] { flex: none; margin: 0; }
+/* Le libellé remplit la rangée de 44 px : tout le texte coche, au doigt (FR-025, D-208). */
+.field .check-line > label { align-self: stretch; display: flex; align-items: center; min-width: 0; margin: 0; }
+.field .check-line ~ :is(.helptext, .errorlist) { margin-top: 0; padding-left: 2.2rem; }
 @media (max-width: 47.99rem) {
-  .field:not(.check):has(> .helptext), .field > fieldset:has(> .helptext) { display: flex; flex-direction: column; }
-  .field:not(.check) > .helptext { order: 1; margin: 0; }
-  .field > fieldset > .helptext { order: 1; margin: 0.15rem 0 0; }
-  .field > .helptext ~ :is(input, select, textarea) { margin-bottom: 0.3rem; }
+  /* Le paragraphe d'introduction d'une page s'écarte du premier libellé (« Type », D-353). */
   main > p.hint { margin-bottom: 0.9rem; }
 }
 
@@ -1289,6 +1318,21 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
 }
 .button:hover, button:hover { box-shadow: 0 0 22px rgba(0, 150, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
 .button::before, button::before { width: 1.2rem; height: 1.2rem; }
+/* Écran tactile, quelle que soit sa largeur (décision 17 du plan du bureau ; FR-025, D-208) : 44 px
+   pour chaque commande. Une tablette couchée prend la mise en page du bureau, mais se touche du
+   doigt (TAB-G10) ; la souris garde les commandes compactes du bureau. « html » devant chaque
+   sélecteur : la règle passe avant celles des rubriques, plus bas dans la feuille. */
+@media (pointer: coarse) {
+  html .top-search input[type="search"] { min-height: 44px; height: 44px; }
+  html .bell, html .account-chip { min-width: 44px; min-height: 44px; height: 44px; }
+  html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented) a,
+  html :is(.week-nav .week-other, .today-link, .dash-planning .today-link, .see-all, .site-nav .nav-link),
+  html .dash-planning .week-nav a.week-step,
+  html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link,
+  html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 44px; }
+  html .dash-planning .week-nav a.week-step { min-width: 44px; }
+  html table.row-table :is(td.number, .row-name) a { display: inline-flex; align-items: center; min-height: 44px; }
+}
 .button.secondary, button.secondary {
   color: var(--text);
   background: linear-gradient(180deg, #0f2333, #0a1a26);
@@ -1320,7 +1364,55 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   background: linear-gradient(180deg, #1f86f2, #0b5ccf 55%, #0a4fbb);
   box-shadow: 0 0 22px rgba(0, 140, 255, 0.6), 0 0 2px rgba(120, 210, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
+/* Bouton principal de chaque formulaire (D-366) : la pilule des maquettes, avec sa coche
+   (enregistrer), son avion (envoyer) ou son plus (ajouter) ; pleine largeur au téléphone, à sa
+   largeur naturelle dès la tablette. */
+@media (min-width: 48rem) {
+  .button.cta, button.cta { width: auto; min-width: 13rem; padding-inline: 1.75rem; }
+}
 button:disabled { opacity: 0.6; cursor: progress; }
+
+/* Tuile des fichiers et des photos (D-367, maquette s1-09 « Ajouter une photo ») : icône, nom du
+   champ et état (« Aucune photo choisie », nom du fichier ou nombre, écrit par core/field.js), à
+   la place du bouton brut du navigateur écrit en tout petit. Le champ natif, transparent, couvre
+   toute la tuile : un toucher l'ouvre directement (appareil photo ou galerie sur iPhone). */
+.file-tile, .field .file-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 6.5rem;
+  margin: 0;
+  padding: 0.9rem 1rem;
+  color: var(--text);
+  font-weight: 700;
+  text-align: center;
+  background: linear-gradient(180deg, #13212b, #0b151c);
+  border: 1px dashed rgba(34, 211, 245, 0.55);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 var(--sheen);
+  cursor: pointer;
+}
+.file-tile::before { width: 2rem; height: 2rem; background-color: var(--cyan); }
+.file-tile > input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.file-tile:hover { border-color: rgba(34, 211, 245, 0.9); }
+.file-tile:has(> input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.file-tile > .file-tile-label { margin: 0; color: inherit; cursor: pointer; }
+.file-tile-status { color: var(--muted); font-size: 0.9rem; font-weight: 400; overflow-wrap: anywhere; }
+.has-error .file-tile { border-color: var(--danger-text); }
+.file-current { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
+
+/* Champs utiles pour un seul choix (D-368) : cachés tant que ce choix n'est pas coché, au lieu de
+   se demander s'il faut les remplir ; le serveur ignore leur valeur sinon. Heures d'un rendez-vous
+   avec « Heures précises » seulement ; numéro d'intervention d'un document rattaché à une
+   intervention seulement. */
+form:not(:has(input[name="slot"][value="heure"]:checked)) .slot-times:not(:has(.has-error)) { display: none; }
+form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-number:not(.has-error) { display: none; }
+@media (min-width: 48rem) {
+  .file-tile, .field .file-tile { max-width: 26rem; }
+}
 
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
 .actions form { margin: 0; }
@@ -1899,9 +1991,40 @@ input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; }
   .radios:has(> :nth-child(3)) > div { margin-right: 0; }
 }
 
+/* Choix courts en une rangée de boutons (étiquette d'une photo : Aucune, Avant, Pendant, Après ;
+   T-A3, D-369) : 44 px de haut, le choisi en bleu ; deux par ligne sur un écran très étroit. Le rond
+   reste dans le bouton, pour le clavier et les lecteurs d'écran. */
+div.choice-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr)); gap: 0.4rem; margin: 0.25rem 0 0; }
+div.choice-row > div { margin: 0; }
+div.choice-row label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  color: var(--text);
+  font-weight: 600;
+  background: rgba(4, 16, 26, 0.6);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  cursor: pointer;
+}
+div.choice-row label:hover { border-color: rgba(34, 211, 245, 0.45); }
+div.choice-row label:has(input:checked) { color: #fff; background: rgba(10, 70, 130, 0.55); border-color: var(--active-edge); }
+div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
+
+/* Deux tuiles côte à côte : « Prendre une photo » et « Choisir des photos » (D-367). */
+.file-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0 0.75rem; }
+.file-pair > .field .file-tile { max-width: none; }
+
 .field-row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .field-row > .field { flex: 1 1 12rem; }
 .field-row > .field.narrow { flex: 0 1 8rem; }
+/* Champ court (heure, durée, nombre) seul sur sa ligne : la même largeur que dans une rangée de
+   champs, jamais toute la carte (N-F7, D-368). */
+.field.narrow { max-width: 13rem; }
 .field-row > .field.grow { flex: 3 1 16rem; }
 form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 /* Filtres du suivi : une carte compacte, champs alignés par le bas, boutons à droite. */
@@ -1935,8 +2058,7 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 .notice-card p:last-child { margin-bottom: 0.15rem; }
 /* Formulaires simples du bureau (comptes, mot de passe, réglages) : en carte, comme la
    nouvelle demande (D-133). */
-.signed-in form.stack.card { max-width: 36rem; }
-form.settings-form { max-width: 46rem; }
+.signed-in form.stack.card { max-width: 46rem; }
 form.card > h2.card-title { margin-top: 0; }
 
 .picker.chosen {
@@ -2759,6 +2881,13 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
   }
   .list-bar > .tabs, .planning-bar > .tabs { flex: 1 1 100%; min-width: 0; }
 }
+/* Une seule taille d'onglets au bureau (décision 16, N-F9) : partout celle des listes, un
+   groupe de 40 px (liens de 32 px dans le cadre de 3 px), les vues du planning et les
+   sélecteurs aussi. Après les règles de base, qu'elle remplace à cette largeur. */
+@media (min-width: 64rem) {
+  .tabs a, .segmented a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
+  .today-link { min-height: 40px; }
+}
 .planning-card { padding-top: 0.85rem; }
 .planning-card .table-wrap { margin: 0 -0.35rem; border: 0; background: none; box-shadow: none; }
 
@@ -3577,8 +3706,6 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 /* Rapport d'intervention comme la maquette (s1-09, D-148) : le récapitulatif et sa durée, les
    travaux effectués avec « Modifier » à la place du micro, les photos en vignettes avec leur
    corbeille, le matériel et la signature hors carte, puis la grande action. */
-.page-head h1[class*="i-"] { display: flex; align-items: center; gap: 0.6rem; }
-.page-head h1[class*="i-"]::before { width: 1.75rem; height: 1.75rem; background-color: var(--cyan); }
 .content section.recap-card { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.55rem 0.55rem 0.85rem; }
 .recap-place { position: relative; flex: 1 1 auto; min-width: 0; padding-left: 2.55rem; }
 .recap-place::before { position: absolute; left: 0; top: 50%; width: 1.9rem; height: 1.9rem; margin-top: -0.95rem; background-color: var(--cyan); }
@@ -3825,8 +3952,9 @@ button.signature-clear {
    trait cyan à gauche, point et texte gras (et « Non lue » lu, jamais la couleur seule) ;
    urgente : trait rouge. */
 /* « Tout marquer comme lu » : au-dessus de la liste, aligné sur son bord droit. */
-.ntf-read-all { display: flex; justify-content: flex-end; max-width: 48rem; margin: 0 0 0.5rem; }
-.ntf-list { display: grid; gap: 0.5rem; max-width: 48rem; margin: 0.5rem 0 1rem; padding: 0; list-style: none; }
+.ntf-read-all { display: flex; justify-content: flex-end; margin: 0 0 0.5rem; }
+/* Liste en pleine largeur, comme les autres listes (décision 14, N-F6). */
+.ntf-list { display: grid; gap: 0.5rem; margin: 0.5rem 0 1rem; padding: 0; list-style: none; }
 .ntf-link {
   display: grid;
   gap: 0.15rem;
@@ -4364,7 +4492,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Récapitulatif d'un chantier (lot F7, FR-008) : cartes du style « Noir Premium », montants
    alignés à droite ; imprimé en noir sur blanc par la feuille commune. */
-.fin-recap-back { margin: 0 0 0.5rem; }
 .fin-recap-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .fin-recap-card { margin: 0 0 1rem; }
 /* Titre en flex (icône) : un nom fait d'un seul mot très long se coupe au lieu de faire défiler la page à 320 px, comme le titre de la fiche (.ws-card-text h2). */
@@ -4873,10 +5000,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 
 /* « Nouveau groupe » et « Ajouter des membres » : une case par personne, la case cochée
-   cernée de bleu. */
+   cernée de bleu. Même liste partout où l'on choisit des personnes (pick-list : intervenants du
+   planning, des heures et des entretiens, équipe d'un chantier ou d'une étape, D-369). */
 .chat-form { max-width: 46rem; }
-div.chat-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem; margin: 0.25rem 0 0; }
-div.chat-pick label {
+div:is(.chat-pick, .pick-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem; margin: 0.25rem 0 0; }
+div:is(.chat-pick, .pick-list) label {
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -4890,9 +5018,41 @@ div.chat-pick label {
   border-radius: 10px;
   cursor: pointer;
 }
-div.chat-pick label:hover { border-color: rgba(34, 211, 245, 0.45); }
-div.chat-pick label:has(input:checked) { background: rgba(10, 70, 130, 0.35); border-color: var(--active-edge); }
-div.chat-pick input[type="checkbox"] { flex: none; width: 1.3rem; height: 1.3rem; margin: 0; }
+div:is(.chat-pick, .pick-list) label:hover { border-color: rgba(34, 211, 245, 0.45); }
+div:is(.chat-pick, .pick-list) label:has(input:checked) { background: rgba(10, 70, 130, 0.35); border-color: var(--active-edge); }
+div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 1.3rem; height: 1.3rem; margin: 0; }
+
+/* Photo affichée d'un chantier (B-G17, D-369) : une vignette par photo, la choisie cernée de
+   bleu, « La plus récente » d'abord ; « Ajouter une autre photo » suit, en tuile. */
+div.photo-pick { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.25rem 0 0; }
+div.photo-pick > div { margin: 0; }
+div.photo-pick label.photo-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 7.75rem;
+  min-height: 6.25rem;
+  margin: 0;
+  padding: 0.4rem;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+  background: rgba(4, 16, 26, 0.6);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  cursor: pointer;
+}
+div.photo-pick label.photo-choice:hover { border-color: rgba(34, 211, 245, 0.45); }
+div.photo-pick label.photo-choice:has(input:checked) { background: rgba(10, 70, 130, 0.35); border-color: var(--active-edge); box-shadow: 0 0 0 1px var(--active-edge); }
+div.photo-pick label.photo-choice:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+div.photo-pick input[type="radio"] { position: absolute; top: 0.45rem; left: 0.45rem; width: 1.2rem; height: 1.2rem; margin: 0; }
+div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: cover; border-radius: 8px; }
+.photo-choice-latest::before { width: 1.8rem; height: 1.8rem; background-color: var(--cyan); }
+.field:has(> fieldset > div.photo-pick) + .field .file-tile { margin-top: -0.25rem; }
 
 /* Conversation : en-tête en carte (retour, rond, nom et membres, notifications, membres),
    bulles (les siennes à droite, en bleu), zone d'écriture collée en bas de l'écran. */
@@ -5126,6 +5286,14 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .chat-compose { bottom: 0.75rem; margin: 1rem 0 0.75rem; padding: 0.6rem; border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow); }
   .chat-msg { max-width: min(80%, 34rem); }
   html:has(.chat-compose) { scroll-padding-bottom: 7rem; }
+}
+/* Au bureau, la barre du haut flotte à droite. Une boîte flexible ne passe pas sous un flottant :
+   toute la conversation se rangeait à côté de la barre (535 px sur 800 à 1024 px, saisie de
+   404 px). Seul l'en-tête reste à côté de la barre ; les messages et la saisie reprennent toute la
+   colonne, 56 rem au plus (G5, D-363). */
+@media (min-width: 64rem) {
+  .chat { display: block; }
+  .chat > .chat-head ~ * { clear: right; }
 }
 @media (forced-colors: active) {
   .chat-badge, .chat-bubble, .chat-row, .chat-tag { border: 1px solid CanvasText; }

@@ -69,6 +69,9 @@ def test_find_a_new_request_then_see_all(page: Page, screen: str):
         expect(page).to_have_url(re.compile(r"/recherche/$"))
         page.get_by_label(FIELD).fill(token)
     else:
+        # Pas de recherche générale sur une page qui a son bouton « ‹ » (D-143, D-365) : celle
+        # de l'accueil.
+        page.goto(f"{BASE_URL}/")
         page.locator(".top-search").get_by_label(FIELD).fill(token)
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(rf"/recherche/\?q={token}$"))

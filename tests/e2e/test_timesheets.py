@@ -345,7 +345,7 @@ def _ensure_company_hours(page: Page) -> None:
     page.goto(f"{BASE_URL}/heures/")
     if page.locator(".ts-refusal", has_text=HOURS_MISSING).count() == 0:
         return
-    section_tab(page, "Paramètres", "Horaires", "Horaires de l'entreprise")
+    section_tab(page, "Paramètres", "Horaires", "Paramètres")
     for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"):
         page.get_by_role("checkbox", name=day, exact=True).check()
     usual = page.get_by_role("group", name="Horaires habituels")
@@ -505,7 +505,7 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     expect(boss.get_by_role("heading", name=f"Répondre à {COLLEAGUE}")).to_be_visible()
     _screen(boss)
     answer = f"{WIDE} {_token()}"
-    boss.get_by_label(_label("Réponse")).fill(answer)
+    boss.get_by_label(_label("Réponse (facultatif)")).fill(answer)
     boss.get_by_role("button", name="Envoyer la réponse").click()
     _message(boss, f"Réponse envoyée à {COLLEAGUE}.")
 

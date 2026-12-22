@@ -5590,6 +5590,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-strip-value { max-width: 100%; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* « Valider la semaine pour tous » : après la liste, puis une page de confirmation (D-377). */
 .ts-validate-all { margin: 0.9rem 0 0; }
+.ts-confirm .notice a { white-space: nowrap; }
 .ts-request-link .badge { margin-left: 0.3rem; }
 .badge.ts-waiting { color: var(--amber-text); background: var(--amber-fill); border: 1px solid rgba(245, 196, 0, 0.8); }
 .ts-refusal { margin: 0 0 0.6rem; color: var(--amber-text); overflow-wrap: anywhere; }
@@ -5655,7 +5656,17 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .ts-asks { min-height: 24px; margin: 0.1rem 0 0.25rem 3.75rem; }
 }
 @container (min-width: 60rem) {
-  .ts-asks { margin: 0; }
+  /* La demande reste sous le nom, pas sous le portrait, comme sur les autres tailles. */
+  .ts-row .ts-who { display: grid; justify-items: start; }
+  .ts-asks { margin-left: 3.3rem; }
+}
+@media (pointer: fine) {
+  @container (min-width: 60rem) {
+    /* À la souris, le nom et sa demande tiennent dans la hauteur du portrait : des lignes égales. */
+    .ts-person:has(+ .ts-asks) { min-height: 0; align-items: flex-start; }
+    .ts-person:has(+ .ts-asks) .person-avatar { margin-bottom: -1.5rem; }
+    .ts-asks { margin: 0.1rem 0 0 3.3rem; }
+  }
 }
 
 /* Semaine d'une personne : sept lignes et leur total. Au téléphone, le jour et son total, puis sa

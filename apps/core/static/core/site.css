@@ -2016,9 +2016,10 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 .field.narrow { max-width: 13rem; }
 .field-row > .field.grow { flex: 3 1 16rem; }
 form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
-/* Filtres du suivi : une carte compacte, champs alignés par le bas, boutons à droite. */
+/* Filtres du suivi : une carte compacte, libellés alignés par le haut (une aide sous un champ ne
+   décale plus ses voisins), boutons à droite. */
 form.filters { max-width: none; margin: 0 0 1rem; padding: 0.85rem 1.05rem 0.4rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow); }
-form.filters .field-row { align-items: flex-end; }
+form.filters .field-row { align-items: flex-start; }
 form.filters .field { margin-bottom: 0.55rem; }
 form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 /* Téléphone (D-354) : les filtres ouverts prenaient tout l'écran avant la première intervention
@@ -5812,7 +5813,10 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl th[aria-sort="ascending"] a.tbl-sort::after { content: "▲" / ""; font-size: 0.7em; }
 .tbl th[aria-sort="descending"] a.tbl-sort::after { content: "▼" / ""; font-size: 0.7em; }
 .tbl tfoot td { font-weight: 700; border-top: 1px solid var(--edge-strong); }
-.tbl-filters .tbl-check { display: flex; align-items: flex-end; flex: 0 1 12rem; }
+/* Une case des filtres garde au-dessus d'elle la place d'un libellé, à la même typographie, pour
+   rester au niveau des champs voisins quelle que soit la police. */
+.tbl-filters .tbl-check { display: flex; flex-direction: column; flex: 0 1 12rem; }
+.tbl-filters .tbl-check::before { content: "\200b"; display: block; margin-bottom: 0.35rem; font-weight: 700; }
 .tbl-empty { color: var(--muted); }
 
 /* Statistiques de la Direction (lot F15, US5, research.md R6) : graphiques SVG lisibles sans

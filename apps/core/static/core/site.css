@@ -2828,6 +2828,15 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
 .bar--before { margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .bar--after { margin-right: 0; border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Rang 13 : une absence à la semaine et au tableau de bord, en barre grise en pointillé comme le
+   repère « absent » du mois (.chip--absent) : « Congé » ou « Absent », jamais le motif ; ni lien,
+   ni halo, ni survol ; au téléphone, ses jours et son moment sous le libellé, comme les autres. */
+.bar.away-bar, .bar.away-bar:hover { background: transparent; border-style: dashed; border-color: var(--muted); box-shadow: none; }
+.away-in { display: flex; align-items: center; gap: 0.4rem; min-width: 0; height: 100%; padding: 0 0.45rem; color: var(--muted); font-size: 0.78rem; font-weight: 600; line-height: 1.2; }
+@media (max-width: 47.99rem) {
+  .away-in { flex-wrap: wrap; column-gap: 0.4rem; row-gap: 0; min-height: 44px; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
+  .away-bar .bar-meta { color: var(--muted); }
+}
 .at-1 { grid-column-start: 1; }
 .at-2 { grid-column-start: 2; }
 .at-3 { grid-column-start: 3; }

@@ -36,7 +36,10 @@
               {% if row.bars %}
                 <ul class="bars">
                   {% for bar in row.bars %}
-                    {% if bar.site %}
+                    {% if bar.away %}
+                      {# Absence (rang 13, D-481) : barre grise en pointillé sur ses demi-journées, sans lien ; « Congé » ou « Absent », jamais le motif (FR-012, D-462) ; les jours et le moment sont lus par les lecteurs d'écran, écrits au téléphone et dans l'infobulle. #}
+                      <li class="bar away-bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}" title="{{ bar.label }} · {{ bar.away.days }}, {{ bar.away.when }}"><span class="away-in"><span class="bar-place">{{ bar.label }}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{{ bar.away.days }}, {{ bar.away.when }}</span></span></li>
+                    {% elif bar.site %}
                       {# Étape de chantier (lot F5, FR-020) : barre verte sur ses jours occupés, lien vers la fiche ; en retard (FR-030) : rouge et le triangle d'alerte des urgences, jamais la couleur seule, « En retard » écrit dans l'info-bulle, pour les lecteurs d'écran et sous la barre au téléphone. #}
                       <li class="bar ws-bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}{% if bar.site.late %} ws-bar--late{% endif %}">
                         <a class="bar-link {% if bar.site.late %}i-alert{% else %}i-helmet{% endif %}" href="{{ bar.site.url }}" title="{{ bar.label }} · {{ bar.site.number }} · {{ bar.site.rank }}{% if bar.site.late %} · En retard{% endif %}"><span class="bar-place"><span class="bar-kind">{{ bar.kind }} </span>{{ bar.site.worksite }} – {{ bar.site.step }}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{% if bar.site.late %}<strong class="bar-urgent">En retard</strong> · {% endif %}<span class="bar-num">{{ bar.site.number }}</span> · {{ bar.site.rank }}</span></a>

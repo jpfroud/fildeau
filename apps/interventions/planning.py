@@ -213,10 +213,43 @@ class Entry:
     @property
     def days(self) -> str:
         """Jours du rendez-vous en abrégé : « lundi 14.12 » ou « du lundi 14.12 au mardi 15.12 »."""
-        appointment = Appointment.of(self.intervention)
-        if appointment.start_date == appointment.end_date:
-            return short_date(appointment.start_date)
-        return f"du {short_date(appointment.start_date)} au {short_date(appointment.end_date)}"
+        return span_days(Appointment.of(self.intervention))
+
+
+def span_days(span: Appointment) -> str:
+    """« lundi 14.12 » ou « du lundi 14.12 au mardi 15.12 » : un rendez-vous ou une absence."""
+    if span.start_date == span.end_date:
+        return short_date(span.start_date)
+    return f"du {short_date(span.start_date)} au {short_date(span.end_date)}"
+
+
+# Absence à la semaine et au tableau de bord (rang 13 du plan des manques, D-481) : « Congé »
+# pour un congé, « Absent » pour tout autre motif, comme au mois et au jour : la formation ou un
+# autre motif ne sont jamais écrits (FR-012, D-462).
+AWAY_LEAVE = "Congé"
+AWAY_OTHER = "Absent"
+
+
+@dataclass(frozen=True)
+class Away:
+    """Une absence sur la ligne d'un intervenant : son libellé, ses jours et son moment."""
+
+    label: str
+    span: Appointment
+
+    @classmethod
+    def of(cls, absence) -> Away:
+        label = AWAY_LEAVE if absence.reason == AbsenceReason.CONGE else AWAY_OTHER
+        return cls(label, absence.span())
+
+    @property
+    def days(self) -> str:
+        return span_days(self.span)
+
+    @property
+    def when(self) -> str:
+        """« journée », « matin » ou « après-midi »."""
+        return self.span.when()
 
 
 def _entry(intervention) -> Entry:
@@ -303,17 +336,25 @@ class Bar:
     place: str = ""  # la rue et le numéro
     # Étape de chantier (lot F5, D-225) : barre verte, sans intervention.
     site: sites.SiteSpan | None = None
+    # Absence (rang 13, D-481) : barre grise en pointillé, sans lien ni motif.
+    away: Away | None = None
 
     @property
     def kind(self) -> str:
-        """Nature de la barre : « Chantier » pour une étape (F5), sinon celle de sa demande,
-        « Dépannage » ou « Entretien » (F14, revue technique R2)."""
+        """Nature de la barre : « Chantier » pour une étape (F5), « Congé » ou « Absent » pour
+        une absence (rang 13), sinon celle de sa demande, « Dépannage » ou « Entretien » (F14,
+        revue technique R2)."""
+        if self.away:
+            return self.away.label
         return SITE_LABEL if self.site else self.entry.intervention.kind_label
 
     @property
     def label(self) -> str:
         """« Dépannage – Rue de Lausanne 42 » : la nature, puis la rue (M4) ; pour une étape,
-        « Chantier Villa Les Pins – Gros œuvre » (FR-020)."""
+        « Chantier Villa Les Pins – Gros œuvre » (FR-020) ; pour une absence, « Congé » ou
+        « Absent »."""
+        if self.away:
+            return self.away.label
         if self.site:
             return self.site.title
         return f"{self.kind} – {self.place}"
@@ -326,7 +367,10 @@ class Bar:
 
     @property
     def order(self) -> tuple:
-        """Ordre des barres qui commencent ensemble : les étapes (sans heure) d'abord."""
+        """Ordre des barres qui commencent ensemble : une absence d'abord, puis les étapes (sans
+        heure)."""
+        if self.away:
+            return (-2, -2, "")
         if self.site:
             return (-1, -1, f"{self.site.number}-{self.site.key:012d}")
         return self.entry.order
@@ -351,7 +395,12 @@ def label_halves(label: str, days: int, lane_px: int) -> int:
 
 
 def _bars(
-    cells: list[Cell], shown: list[date], lane_px: int, spans=(), occupied=frozenset()
+    cells: list[Cell],
+    shown: list[date],
+    lane_px: int,
+    spans=(),
+    occupied=frozenset(),
+    absences=(),
 ) -> list[Bar]:
     """Barres d'une ligne. Une barre s'allonge seulement dans la place libre, jusqu'à la barre
     suivante ou au bout de la semaine : seules des interventions qui se croisent vraiment
@@ -360,7 +409,11 @@ def _bars(
 
     ``spans`` : étapes de chantier de la ligne (lot F5) ; chacune va, continue, de son premier
     à son dernier jour occupé montré (``occupied`` : jours ouvrés de la semaine, D-271), placée
-    avec les interventions pour que les libellés tiennent compte de toutes."""
+    avec les interventions pour que les libellés tiennent compte de toutes.
+
+    ``absences`` : absences de la ligne (rang 13) ; chacune couvre exactement ses demi-journées
+    montrées, sans s'allonger pour son libellé : la demi-journée libre à côté reste libre (et sa
+    case vide ouvre « Nouvelle intervention », rang 3). Aucune autre barre ne passe dessus."""
     columns = {day: index for index, day in enumerate(shown)}
     found: dict[int, list] = {}
     for cell in cells:
@@ -380,7 +433,16 @@ def _bars(
         end = 2 * last + (0 if finish <= NOON and not after else 1)
         place = entry.intervention.location.building.street_line
         placed.append(
-            (entry, None, start, end, before, after, f"{entry.intervention.kind_label} – {place}")
+            (
+                entry,
+                None,
+                None,
+                start,
+                end,
+                before,
+                after,
+                f"{entry.intervention.kind_label} – {place}",
+            )
         )
     for span in spans:
         days = [day for day in site_days(span.start, span.end, occupied) if day in columns]
@@ -389,10 +451,23 @@ def _bars(
         # Flèches : l'étape a commencé avant la semaine montrée, ou continue après.
         before, after = span.start < shown[0], span.end > shown[-1]
         start, end = 2 * columns[days[0]], 2 * columns[days[-1]] + 1
-        placed.append((None, span, start, end, before, after, span.title))
-    starts = [start for _, _, start, _, _, _, _ in placed]
+        placed.append((None, span, None, start, end, before, after, span.title))
+    for absence in absences:
+        away = Away.of(absence)
+        days = [day for day in shown if away.span.covers(day)]
+        if not days:
+            continue
+        before, after = away.span.start_date < days[0], away.span.end_date > days[-1]
+        begin, finish = away.span.minutes()
+        start = 2 * columns[days[0]] + (1 if begin >= NOON and not before else 0)
+        end = 2 * columns[days[-1]] + (0 if finish <= NOON and not after else 1)
+        placed.append((None, None, away, start, end, before, after, away.label))
+    starts = [item[3] for item in placed]
     bars = []
-    for entry, span, start, end, before, after, label in placed:
+    for entry, span, away, start, end, before, after, label in placed:
+        if away:
+            bars.append(Bar(None, start + 1, end - start + 1, before, after, away=away))
+            continue
         room = min((other for other in starts if other > end), default=halves) - start
         wanted = label_halves(label, len(shown), lane_px)
         width = max(end - start + 1, min(wanted, room))
@@ -533,9 +608,17 @@ def office_week(
     closed = closures.closed_days(week.days[0], week.days[-1])
     week.holidays, week.holidays_known = closed.days, closed.known
     occupied = working_days(week.days[0], week.days[-1], opened, closed.days)
+    # Absences (rang 13, D-481) : sur la ligne de chacun, comme au mois et au jour ; une lecture.
+    away: dict[int, list] = {}
+    for absence in Absence.objects.filter(
+        removed_at__isnull=True, start_date__lte=week.days[-1], end_date__gte=week.days[0]
+    ):
+        away.setdefault(absence.worker_id, []).append(absence)
     for row in week.rows:
         mine = spans.get(row.worker.pk, ())
-        row.bars = _bars(row.cells, week.shown, lane_px, mine, occupied)
+        row.bars = _bars(
+            row.cells, week.shown, lane_px, mine, occupied, away.get(row.worker.pk, ())
+        )
     # Sous-traitant (lot F11, R8) : une ligne seulement si une de ses étapes occupe un jour
     # montré ; une étape sur des jours cachés seulement (samedi, jour férié) n'en donne aucune.
     week.rows = [row for row in week.rows if row.bars or row.worker.pk in workers]

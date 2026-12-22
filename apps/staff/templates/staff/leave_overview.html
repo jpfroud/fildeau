@@ -7,58 +7,62 @@
     <a class="back" href="{% url 'staff:list' %}"><span class="visually-hidden">Retour à la liste des employés</span></a>
     <h1 class="page-title i-plane">Congés / Vacances</h1>
   </div>
-  {# Tuile « Congés / Vacances » de la page « Employés » (s1-16, D-187) : demandes à décider, #}
-  {# congés à venir et soldes de l'année. Le Bureau lit, la Direction décide (FR-009). #}
-  <section aria-labelledby="a-decider">
-    <h2 id="a-decider" class="card-title i-clock">Demandes en attente ({{ pending|length }})</h2>
-    {% if pending %}
-      {% include "staff/_leave_list.html" with rows=pending show_name=True show_note=direction decide=direction back="list" %}
-    {% else %}
-      <p class="hint">Aucune demande en attente.</p>
-    {% endif %}
-    {% if not direction %}<p class="hint">La Direction accepte ou refuse les demandes.</p>{% endif %}
-  </section>
-  <section aria-labelledby="a-venir">
-    <h2 id="a-venir" class="card-title i-plane">Congés en cours et à venir</h2>
-    {% if upcoming %}
-      {% include "staff/_leave_list.html" with rows=upcoming show_name=True show_note=direction decide=direction back="list" %}
-    {% else %}
-      <p class="hint">Aucun congé accepté dans les deux prochains mois.</p>
-    {% endif %}
-  </section>
-  <section aria-labelledby="soldes">
-    <div class="card-head">
-      <h2 id="soldes">Soldes {{ year }}</h2>
-      <nav class="week-nav" aria-label="Années">
-        <a href="?annee={{ year|add:'-1' }}">{{ year|add:"-1" }}</a>
-        <a href="?annee={{ year|add:'1' }}">{{ year|add:"1" }}</a>
-      </nav>
+  {# Tuile « Congés / Vacances » de la page « Employés » (s1-16, D-187, D-426) : demandes à décider, #}
+  {# congés à venir et soldes de l'année. Le Bureau lit, la Direction décide et saisit (FR-009). #}
+  {% if direction %}<div class="list-bar"><a class="button i-plus" href="{% url 'staff:leave_new' %}">Saisir un congé</a></div>{% endif %}
+  <div class="ts-columns">
+    <section class="ts-column" aria-labelledby="a-decider">
+      <h2 id="a-decider" class="ts-card-title i-clock">Demandes en attente ({{ pending|length }})</h2>
+      {% if pending %}
+        {% include "staff/_leave_list.html" with rows=pending show_name=True show_note=direction decide=direction back="list" %}
+      {% else %}
+        <p class="hint">Aucune demande en attente.</p>
+      {% endif %}
+      {% if not direction %}<p class="hint">La Direction accepte ou refuse les demandes.</p>{% endif %}
+    </section>
+    <section class="ts-column" aria-labelledby="a-venir">
+      {% if whole_year %}
+        <div class="week-head emp-year-head">{% include "staff/_year_nav.html" with title="Congés" anchor="a-venir" keep="&conges=annee" nav_label="Années des congés" %}</div>
+      {% else %}
+        <h2 id="a-venir" class="ts-card-title i-plane">Congés des deux prochains mois</h2>
+      {% endif %}
+      {% if upcoming %}
+        {% include "staff/_leave_list.html" with rows=upcoming show_name=True show_note=direction decide=direction back="list" %}
+      {% else %}
+        <p class="hint">Aucun congé accepté {% if whole_year %}en {{ year }}{% else %}dans les deux prochains mois{% endif %}.</p>
+      {% endif %}
+      {% if whole_year %}<a class="see-all" href="?annee={{ year }}#a-venir">Les deux prochains mois</a>{% else %}<a class="see-all" href="?annee={{ year }}&amp;conges=annee#a-venir">Toute l'année {{ year }}</a>{% endif %}
+    </section>
+  </div>
+  <section class="emp-balances-card" aria-labelledby="soldes">
+    <div class="week-head emp-year-head">
+      {% include "staff/_year_nav.html" with title="Soldes" anchor="soldes" nav_label="Années des soldes" %}
+      {% if direction %}<a class="see-all" href="{% url 'staff:entitlements' %}?annee={{ year }}">Droits annuels {{ year }}</a>{% endif %}
     </div>
     {% if not holidays_known %}<p class="notice">Jours fériés pas encore réglés : ils ne sont pas déduits des jours pris. {% if direction %}<a href="{% url 'staff:holidays' %}">Choisir le canton</a>{% else %}La Direction choisit le canton dans « Paramètres ».{% endif %}</p>{% endif %}
-    <div class="table-wrap">
-      <table class="row-table emp-balances">
-        <thead>
-          <tr>
-            <th scope="col">Employé</th>
-            <th scope="col">Solde annuel</th>
-            <th scope="col">Pris</th>
-            <th scope="col">En attente</th>
-            <th scope="col">Restant</th>
+    {# Un solde par ligne (B-G7), la rangée entière ouvre les congés de la personne. Les rôles ARIA gardent le tableau quand la mise en page est une grille. #}
+    <table class="emp-balances" role="table" aria-labelledby="soldes">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Employé</th>
+          <th scope="col" role="columnheader" class="emp-num">Solde annuel</th>
+          <th scope="col" role="columnheader" class="emp-num">Pris</th>
+          <th scope="col" role="columnheader" class="emp-num">En attente</th>
+          <th scope="col" role="columnheader" class="emp-num">Restant</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {% for person, balance in balances %}
+          <tr role="row">
+            <th scope="row" role="rowheader" class="emp-who"><a href="{% url 'staff:employee_leave' person.pk %}?annee={{ year }}">{{ person.display_name }}</a></th>
+            <td role="cell" class="emp-num"><span class="emp-cell-label" aria-hidden="true">Solde</span>{{ balance.available|days }}</td>
+            <td role="cell" class="emp-num"><span class="emp-cell-label" aria-hidden="true">Pris</span>{{ balance.taken|days }}</td>
+            <td role="cell" class="emp-num"><span class="emp-cell-label" aria-hidden="true">En attente</span>{{ balance.pending|days }}</td>
+            <td role="cell" class="emp-num emp-left"><span class="emp-cell-label" aria-hidden="true">Restant</span>{{ balance.remaining|days }}</td>
           </tr>
-        </thead>
-        <tbody>
-          {% for person, balance in balances %}
-            <tr>
-              <td><a href="{% url 'staff:employee_leave' person.pk %}?annee={{ year }}">{{ person.display_name }}</a></td>
-              <td><span class="emp-cell-label" aria-hidden="true">Solde annuel : </span>{{ balance.available|days }}</td>
-              <td><span class="emp-cell-label" aria-hidden="true">Pris : </span>{{ balance.taken|days }}</td>
-              <td><span class="emp-cell-label" aria-hidden="true">En attente : </span>{{ balance.pending|days }}</td>
-              <td><span class="emp-cell-label" aria-hidden="true">Restant : </span>{{ balance.remaining|days }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p class="hint">Les soldes tiennent compte des jours fériés et des fermetures ; un tiret veut dire que le droit annuel n'est pas encore saisi.</p>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">Jours fériés et fermetures déduits ; un tiret : le droit annuel n'est pas encore saisi.</p>
   </section>
 {% endblock %}

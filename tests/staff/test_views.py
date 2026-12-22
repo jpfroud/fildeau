@@ -44,6 +44,8 @@ def _direction_pages(person):
     return [
         reverse("staff:edit", args=[person.pk]),
         reverse("staff:leave_add", args=[person.pk]),
+        reverse("staff:leave_new"),
+        reverse("staff:entitlements"),
         reverse("staff:holidays"),
         reverse("staff:retention"),
     ]
@@ -56,6 +58,8 @@ def _direction_actions(person, item, closure):
         reverse("staff:photo_remove", args=[person.pk]),
         reverse("staff:entitlement", args=[person.pk]),
         reverse("staff:leave_add", args=[person.pk]),
+        reverse("staff:leave_new"),
+        reverse("staff:entitlements"),
         reverse("staff:leave_accept", args=[item.pk]),
         reverse("staff:leave_refuse", args=[item.pk]),
         reverse("staff:leave_withdraw", args=[item.pk]),
@@ -123,11 +127,28 @@ def test_the_direction_decides_from_the_card(login_client, direction, technicien
     accept = reverse("staff:leave_accept", args=[pending.pk])
     response = client.post(accept, {"back": "detail"})
     assert response.status_code == 302 and response.url == detail
-    assert "Demandes en attente (0)" in client.get(detail).content.decode()
+    assert "Aucune demande en attente" in client.get(detail).content.decode()
     # Une page de retour inconnue ramène à « Congés / Vacances ».
     withdraw = reverse("staff:leave_withdraw", args=[pending.pk])
     response = client.post(withdraw, {"back": "https://ailleurs.example"})
     assert response.status_code == 302 and response.url == reverse("staff:leave")
+
+
+def test_what_is_missing_on_the_card_is_said(login_client, direction, bureau, technicien):
+    """E-G4 (D-424) : un téléphone ou une date d'entrée manquants se voient ; la Direction les
+    complète d'ici, le Bureau n'a pas de lien vers une page fermée pour lui."""
+    detail = reverse("staff:detail", args=[technicien.pk])
+    edit = reverse("staff:edit", args=[technicien.pk])
+    page = login_client(direction).get(detail).content.decode()
+    assert f'href="{edit}#id_work_phone">Téléphone à compléter</a>' in page
+    assert f'href="{edit}#id_start_date">À compléter</a>' in page
+    page = login_client(bureau).get(detail).content.decode()
+    assert "Téléphone à compléter" in page and "À compléter" in page and edit not in page
+    Employee.objects.update_or_create(
+        user=technicien, defaults={"work_phone": "000 000 00 00", "start_date": date(2020, 1, 1)}
+    )
+    page = login_client(direction).get(detail).content.decode()
+    assert "à compléter" not in page.lower() and "01.01.2020" in page
 
 
 def test_the_hours_tile_and_card_come_from_the_hours_app(login_client, bureau, technicien):
@@ -314,7 +335,8 @@ def test_a_missing_entitlement_tells_the_direction_where_to_enter_it(
     """B-G8 (D-394) : la Direction lit « Droit annuel … à saisir », qui mène au formulaire ; le
     Bureau lit qui le saisit."""
     url = reverse("staff:detail", args=[technicien.pk])
-    target = reverse("staff:employee_leave", args=[technicien.pk]) + "#droit"
+    leaves = reverse("staff:employee_leave", args=[technicien.pk])
+    target = f"{leaves}?annee={date.today().year}#droit"
     page = login_client(direction).get(url).content.decode()
     assert f'<a href="{target}">Droit annuel' in page and "à saisir</a>" in page
     page = login_client(bureau).get(url).content.decode()
@@ -349,10 +371,12 @@ def test_my_leave_request_waits_for_the_direction(login_client, technicien, dire
             "note": "Déménagement",
         },
     )
-    assert response.status_code == 302 and response.url == reverse("staff:my_leave")
+    # On revient à l'année du congé, où la demande se lit (E-G8, D-426).
+    mine = f"{reverse('staff:my_leave')}?annee={monday.year}"
+    assert response.status_code == 302 and response.url == mine
     item = LeaveRequest.objects.get()
     assert (item.employee, item.end_date, item.period) == (technicien, monday, "matin")
-    page = client.get(reverse("staff:my_leave")).content.decode()
+    page = client.get(mine).content.decode()
     assert "En attente" in page and "Déménagement" in page
     assert reverse("staff:my_leave_cancel", args=[item.pk]) in page
     # La Direction lit la remarque et décide depuis « Congés / Vacances ».
@@ -364,7 +388,10 @@ def test_my_leave_request_waits_for_the_direction(login_client, technicien, dire
     item.refresh_from_db()
     assert item.status == "accepted" and item.absence.reason == "conge"
     response = boss.post(reverse("staff:leave_withdraw", args=[item.pk]), {"back": "employee"})
-    assert response.url == reverse("staff:employee_leave", args=[technicien.pk])
+    page = reverse("staff:employee_leave", args=[technicien.pk])
+    assert response.url == f"{page}?annee={monday.year}"
+    told = f"Congé de {technicien.display_name} retiré, le {monday:%d.%m.%Y} : il a quitté"
+    assert told in boss.get(response.url).content.decode()
 
 
 def test_the_direction_enters_its_own_leave_accepted_at_once(login_client, direction, monday):
@@ -401,7 +428,8 @@ def test_a_refusal_shows_its_reason_to_the_employee(login_client, direction, tec
         reverse("staff:leave_refuse", args=[pending.pk]),
         {"note": "Semaine de forte demande", "back": "employee"},
     )
-    assert response.url == reverse("staff:employee_leave", args=[technicien.pk])
+    page = reverse("staff:employee_leave", args=[technicien.pk])
+    assert response.url == f"{page}?annee={pending.start_date.year}"
     mine = login_client(technicien).get(
         reverse("staff:my_leave"), {"annee": pending.start_date.year}
     )
@@ -432,7 +460,8 @@ def test_the_direction_adds_a_leave_directly(login_client, direction, technicien
         reverse("staff:leave_add", args=[technicien.pk]),
         {"kind": "vacances", "start_date": monday.isoformat(), "period": "journee"},
     )
-    assert response.url == reverse("staff:employee_leave", args=[technicien.pk])
+    page = reverse("staff:employee_leave", args=[technicien.pk])
+    assert response.url == f"{page}?annee={monday.year}"
     item = LeaveRequest.objects.get()
     assert item.status == "accepted" and item.absence is not None
 

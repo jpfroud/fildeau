@@ -129,7 +129,7 @@ def test_leave_request_decision_and_planning(page: Page, screen: str):
     _checked(page)
     request = page.locator(".emp-leave", has_text=when).filter(has_text=WORKER)
     request.get_by_role("button", name=re.compile("^Accepter")).click()
-    expect(page.get_by_text("Demande acceptée.")).to_be_visible()
+    expect(page.get_by_text(re.compile(rf"^Congé de {WORKER} accepté, "))).to_be_visible()
 
     # Le jour est au planning : absence « Congé » de l'intervenant.
     page.goto(f"{BASE_URL}/planning/jour/?jour={day.isoformat()}")
@@ -138,9 +138,10 @@ def test_leave_request_decision_and_planning(page: Page, screen: str):
     # La Direction retire le congé : il quitte le planning.
     page.goto(f"{BASE_URL}/conges/")
     accepted = page.locator(".emp-leave", has_text=when).filter(has_text=WORKER)
-    accepted.locator("summary", has_text="Retirer le congé").click()  # encadré (D-392)
+    accepted.locator("summary", has_text=re.compile("^Retirer le congé")).click()  # encadré (D-392)
     accepted.get_by_role("button", name=re.compile("^Retirer le congé")).click()
-    expect(page.get_by_text("Congé retiré : il a quitté le planning.")).to_be_visible()
+    withdrawn = re.compile(rf"^Congé de {WORKER} retiré, .* : il a quitté le planning\.$")
+    expect(page.get_by_text(withdrawn)).to_be_visible()
     page.goto(f"{BASE_URL}/planning/jour/?jour={day.isoformat()}")
     expect(_worker_day(page)).not_to_contain_text("(congé)")
     logout(page)

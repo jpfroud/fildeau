@@ -4,7 +4,7 @@
   <div class="emp-balance-cell"><span class="emp-balance-label">Pris</span><strong class="emp-taken">{{ balance.taken|days }}</strong></div>
   <div class="emp-balance-cell"><span class="emp-balance-label">Restant</span><strong class="emp-left">{{ balance.remaining|days }}</strong></div>
 </div>
-{% if balance.entitlement is None %}<p class="hint">{% if user.role == "direction" %}{% with who=person|default:user %}<a href="{% url 'staff:employee_leave' who.pk %}#droit">Droit annuel {{ balance.year }} à saisir</a>{% endwith %}{% else %}Droit annuel {{ balance.year }} pas encore saisi par la Direction.{% endif %}</p>{% elif balance.carryover %}<p class="hint">Droit {{ balance.entitlement|days }}, report {{ balance.carryover|days }}.</p>{% endif %}
+{% if balance.entitlement is None %}<p class="hint">{% if user.role == "direction" %}{% with who=person|default:user %}<a href="{% url 'staff:employee_leave' who.pk %}?annee={{ balance.year }}#droit">Droit annuel {{ balance.year }} à saisir</a>{% endwith %}{% else %}Droit annuel {{ balance.year }} pas encore saisi par la Direction.{% endif %}</p>{% elif balance.carryover %}<p class="hint">Droit {{ balance.entitlement|days }}, report {{ balance.carryover|days }}.</p>{% endif %}
 {% if balance.pending %}<p class="hint">En attente de décision : {{ balance.pending|days }}.</p>{% endif %}
 {% if not compact %}<p class="hint">Seules les vacances acceptées sont déduites du solde, du lundi au vendredi, hors jours fériés et fermetures. Les congés spéciaux (déménagement, naissance…) ne sont pas déduits.</p>{% endif %}
 {% if not balance.holidays_known %}<p class="notice">Jours fériés pas encore réglés : ils ne sont pas déduits des jours pris. La Direction choisit le canton dans « Paramètres ».</p>{% endif %}

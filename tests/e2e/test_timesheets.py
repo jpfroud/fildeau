@@ -232,7 +232,7 @@ def test_the_technician_notes_hours_and_asks_for_a_correction(new_context):
     phone.set_viewport_size(PHONE)
     phone.get_by_label(_label("Jour")).fill(today.isoformat())
     phone.get_by_label(_label("Durée")).fill("0:15")
-    phone.get_by_label(_label("Remarque")).fill(note)
+    phone.get_by_label(_label("Remarque (facultatif)")).fill(note)
     phone.get_by_role("button", name="Noter les heures").click()
     _message(phone, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
     expect(phone.locator(".ts-overtime-list")).to_contain_text(note)
@@ -383,7 +383,7 @@ def _set_canton(page: Page, value: str) -> str:
 def _set_start(page: Page, pk: int, value: str) -> str:
     """Entrée en fonction d'un employé (« » : vide) ; rend celle d'avant."""
     page.goto(f"{BASE_URL}/employes/{pk}/modifier/")
-    field = page.get_by_label(_label("Entrée en fonction"))
+    field = page.get_by_label(_label("Entrée en fonction (facultatif)"))
     before = field.input_value()
     if before != value:
         field.fill(value)
@@ -526,7 +526,7 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     note = f"{WIDE} {_token()}"
     boss.get_by_label(_label("Jour")).fill(today.isoformat())
     boss.get_by_label(_label("Durée")).fill("0:15")
-    boss.get_by_label(_label("Remarque")).fill(note)
+    boss.get_by_label(_label("Remarque (facultatif)")).fill(note)
     boss.get_by_role("button", name="Noter les heures").click()
     _message(boss, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
     expect(boss.locator(".ts-overtime-list > li", has_text=note)).to_be_visible()

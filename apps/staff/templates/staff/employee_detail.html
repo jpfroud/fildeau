@@ -20,22 +20,16 @@
     <div class="emp-identity">
       <h2 id="fiche-nom">{{ person.display_name }}</h2>
       <p class="emp-job">{{ employee.job_title|default:person.get_role_display }}</p>
-      {% if employee.work_phone %}<p class="emp-phone i-phone"><a href="{{ employee.work_phone|tel_href }}">{{ employee.work_phone }}</a></p>{% endif %}
+      {# Un numéro manquant se voit (E-G4) : la Direction le complète d'ici. #}
+      <p class="emp-phone i-phone">{% if employee.work_phone %}<a href="{{ employee.work_phone|tel_href }}">{{ employee.work_phone }}</a>{% elif direction %}<a class="emp-missing" href="{% url 'staff:edit' person.pk %}#id_work_phone">Téléphone à compléter</a>{% else %}<span class="emp-missing">Téléphone à compléter</span>{% endif %}</p>
       {% if employee.work_email %}<p class="emp-email i-mail"><a href="mailto:{{ employee.work_email|urlencode:'@' }}">{{ employee.work_email }}</a></p>{% endif %}
     </div>
     <p class="emp-state"><span class="status status--{{ state.tone }}">{{ state.label }}</span></p>
     <dl class="emp-facts">
       <div><dt>Taux d'activité</dt><dd class="i-calendar">{{ employee.activity_rate }} %</dd></div>
-      <div><dt>Entrée en fonction</dt><dd class="i-calendar">{% if employee.start_date %}{{ employee.start_date|date:"d.m.Y" }}{% else %}–{% endif %}</dd></div>
+      <div><dt>Entrée en fonction</dt><dd class="i-calendar">{% if employee.start_date %}{{ employee.start_date|date:"d.m.Y" }}{% elif direction %}<a class="emp-missing" href="{% url 'staff:edit' person.pk %}#id_start_date">À compléter</a>{% else %}<span class="emp-missing">À compléter</span>{% endif %}</dd></div>
     </dl>
   </section>
-  {% if direction %}
-    <div class="actions">
-      <a class="button i-pen" href="{% url 'staff:edit' person.pk %}">Modifier la fiche</a>
-      <a class="button secondary i-lock" href="{% url 'accounts:detail' person.pk %}">Compte et accès</a>
-      <a class="button secondary i-calendar" href="{% url 'staff:schedule' person.pk %}">Jours de travail</a>
-    </div>
-  {% endif %}
   <nav class="staff-tiles" aria-label="Pages {{ person.display_name|de }}">
     <a class="staff-tile i-calendar-edit" href="{% url 'planning:month' %}">Planning</a>
     <a class="staff-tile i-clock" href="{% if hours_card %}{{ hours_card.url }}{% else %}{% url 'timesheets:week' %}{% endif %}">Heures</a>
@@ -44,37 +38,40 @@
     {# Onglet « Documents » de s1-14 (lot L6, D-422) : la Direction seulement ; le Bureau n'apprend pas qu'il existe. #}
     {% if direction %}<a class="staff-tile i-file" href="{% url 'staff:documents' person.pk %}">Documents</a>{% endif %}
   </nav>
+  {# Les cartes de la colonne de droite de s1-14, dans le même ordre (E-G4, D-424) : le solde et la #}
+  {# saisie d'un congé, les demandes en attente, les heures du mois, puis « Modifier ». #}
   <div class="emp-panels">
     <section class="card" aria-labelledby="solde">
-      <div class="card-head">
-        <h2 id="solde" class="card-title i-plane">Congés / Vacances {{ balance.year }}</h2>
-        <a class="see-all" href="{% url 'staff:employee_leave' person.pk %}">Voir tout<span class="visually-hidden"> : congés {{ person.display_name|de }}</span></a>
-      </div>
+      <h2 id="solde" class="ts-card-title i-plane">Congés / Vacances {{ balance.year }}</h2>
       {% include "staff/_balance.html" with compact=True %}
-      {% if direction %}<a class="button secondary i-plus" href="{% url 'staff:leave_add' person.pk %}">Saisir un congé</a>{% endif %}
+      {% if direction %}<a class="button i-plus emp-wide" href="{% url 'staff:leave_add' person.pk %}">Saisir un congé</a>{% endif %}
     </section>
-    <section class="card" aria-labelledby="en-attente">
-      <div class="card-head">
-        <h2 id="en-attente" class="card-title i-clock">Demandes en attente ({{ pending_rows|length }})</h2>
-      </div>
-      {% if pending_rows %}
-        {% include "staff/_leave_list.html" with rows=pending_rows show_note=direction decide=direction back="detail" %}
-      {% else %}
-        <p class="hint">Aucune demande en attente.</p>
-      {% endif %}
-    </section>
-    {% if hours_card %}
-      {# Carte « Heures – <mois> » de s1-14 (lot F6, FR-036) : une ligne par chiffre, comme la maquette ; heures en plus en vert. #}
-      <section class="card ts-month-card" aria-labelledby="heures-mois">
-        <div class="card-head">
-          <h2 id="heures-mois" class="card-title i-clock">{{ hours_card.title }}</h2>
-          <a class="see-all" href="{{ hours_card.url }}">Voir tout<span class="visually-hidden"> : heures {{ person.display_name|de }}</span></a>
-        </div>
-        <dl class="ts-month-figures ts-month-rows">
-          <div><dt>Heures effectuées</dt><dd>{{ hours_card.worked }}</dd></div>
-          <div><dt>Heures supplémentaires</dt><dd class="ts-plus">{{ hours_card.extra }}</dd></div>
-        </dl>
+    <div class="emp-side">
+      <section class="card" aria-labelledby="en-attente">
+        {% if pending_rows %}
+          <h2 id="en-attente" class="ts-card-title i-clock">Demandes en attente ({{ pending_rows|length }})</h2>
+          {% include "staff/_leave_list.html" with rows=pending_rows show_note=direction decide=direction back="detail" %}
+        {% else %}
+          <h2 id="en-attente" class="ts-card-title i-clock">Aucune demande en attente</h2>
+        {% endif %}
       </section>
+      {% if hours_card %}
+        {# Carte « Heures – <mois> » (lot F6, FR-036) : une ligne par chiffre ; les heures supplémentaires en vert dès qu'il y en a. #}
+        <section class="card ts-month-card" aria-labelledby="heures-mois">
+          <h2 id="heures-mois" class="ts-card-title i-clock">{{ hours_card.title }}</h2>
+          <dl class="ts-month-figures ts-month-rows">
+            <div><dt>Heures effectuées</dt><dd>{{ hours_card.worked }}</dd></div>
+            <div><dt>Heures supplémentaires</dt><dd{% if hours_card.has_extra %} class="ts-plus"{% endif %}>{{ hours_card.extra }}</dd></div>
+          </dl>
+        </section>
+      {% endif %}
+    </div>
+    {% if direction %}
+      <div class="emp-links">
+        <a class="button secondary i-pen" href="{% url 'staff:edit' person.pk %}">Modifier la fiche</a>
+        <a class="button secondary i-lock" href="{% url 'accounts:detail' person.pk %}">Compte et accès</a>
+        <a class="button secondary i-calendar" href="{% url 'staff:schedule' person.pk %}">Jours de travail</a>
+      </div>
     {% endif %}
   </div>
 {% endblock %}

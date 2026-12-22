@@ -198,6 +198,25 @@ class LeaveForm(forms.Form):
         return cleaned
 
 
+class StaffChoice(forms.ModelChoiceField):
+    """Une personne, par son nom."""
+
+    def label_from_instance(self, obj) -> str:
+        return obj.display_name
+
+
+class LeaveForForm(LeaveForm):
+    """« Saisir un congé » depuis « Congés / Vacances » (E-G8, D-426) : d'abord la personne."""
+
+    field_order = ("employee",)
+
+    employee = StaffChoice(label="Employé", queryset=None, empty_label="Choisir une personne")
+
+    def __init__(self, *args, people, **kwargs):
+        super().__init__(*args, own=False, **kwargs)
+        self.fields["employee"].queryset = people
+
+
 class RefuseForm(forms.Form):
     optional_fields = ("note",)
     note = forms.CharField(
@@ -238,6 +257,40 @@ class EntitlementForm(forms.Form):
                 _check_half(cleaned.get(name), name)
             except ValidationError as error:
                 self.add_error(name, error.message_dict[name])
+        return cleaned
+
+
+class EntitlementLineForm(EntitlementForm):
+    """Une ligne de « Droits annuels » (E-G8, D-426) : vide, elle reste à saisir. Les valeurs
+    lues à l'ouverture repartent avec la page (``show_hidden_initial``) : seules les lignes que
+    la personne a changées sont enregistrées, jamais une valeur qu'un autre vient de corriger."""
+
+    year = None
+    days = forms.DecimalField(
+        label="Droit",
+        required=False,
+        min_value=0,
+        max_value=365,
+        max_digits=4,
+        decimal_places=1,
+        show_hidden_initial=True,
+        widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
+    )
+    carryover = forms.DecimalField(
+        label="Report",
+        required=False,
+        min_value=-365,
+        max_value=365,
+        max_digits=4,
+        decimal_places=1,
+        show_hidden_initial=True,
+        widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.has_changed() and cleaned.get("days") is None and "days" not in self.errors:
+            self.add_error("days", "Écrivez le droit annuel ; 0 s'il n'y en a pas.")
         return cleaned
 
 

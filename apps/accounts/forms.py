@@ -11,6 +11,14 @@ LIMITED_LOGIN = (
     "ou depuis un appareil où vous vous êtes déjà connecté."
 )
 SAME_AS_CURRENT = "Le nouveau mot de passe doit être différent de l'actuel."
+# Un nom de famille égal à l'identifiant (D-373) : majuscules comprises, « Dupont » reste
+# permis avec l'identifiant « dupont ».
+NAME_IS_USERNAME = (
+    "Le nom de famille ne peut pas être l'identifiant : saisissez le vrai nom de famille."
+)
+# Un gestionnaire de mots de passe ne doit pas prendre le prénom ou le nom pour l'identifiant.
+USERNAME_ATTRS = {"autocomplete": "username", "autocapitalize": "none", "spellcheck": "false"}
+NAME_ATTRS = {"autocomplete": "off"}
 
 
 # Rôles proposés par les comptes de la Direction : ceux des employés (lot F11, FR-005).
@@ -85,6 +93,11 @@ class ProvisionalPasswordForm(forms.Form):
         return cleaned
 
 
+def is_username(last_name, username) -> bool:
+    """Nom de famille identique à l'identifiant enregistré (tel quel, majuscules comprises)."""
+    return bool(last_name) and last_name == username
+
+
 class AccountCreateForm(forms.ModelForm):
     class Meta:
         model = User
@@ -92,8 +105,13 @@ class AccountCreateForm(forms.ModelForm):
         labels = {
             "username": "Identifiant",
             "first_name": "Prénom",
-            "last_name": "Nom",
+            "last_name": "Nom de famille",
             "role": "Rôle",
+        }
+        widgets = {
+            "username": forms.TextInput(attrs=USERNAME_ATTRS),
+            "first_name": forms.TextInput(attrs=NAME_ATTRS),
+            "last_name": forms.TextInput(attrs=NAME_ATTRS),
         }
         help_texts = {"username": "En minuscules, sans espace (par exemple prenom.nom)."}
 
@@ -120,6 +138,8 @@ class AccountCreateForm(forms.ModelForm):
         first, second = cleaned.get("password1"), cleaned.get("password2")
         if first and second and first != second:
             self.add_error("password2", "Les deux mots de passe ne sont pas identiques.")
+        if is_username(cleaned.get("last_name"), cleaned.get("username")):
+            self.add_error("last_name", NAME_IS_USERNAME)
         return cleaned
 
     def _post_clean(self):
@@ -147,9 +167,13 @@ class AccountUpdateForm(forms.ModelForm):
         fields = ["first_name", "last_name", "role", "is_field_worker"]
         labels = {
             "first_name": "Prénom",
-            "last_name": "Nom",
+            "last_name": "Nom de famille",
             "role": "Rôle",
             "is_field_worker": "Intervient sur le terrain",
+        }
+        widgets = {
+            "first_name": forms.TextInput(attrs=NAME_ATTRS),
+            "last_name": forms.TextInput(attrs=NAME_ATTRS),
         }
 
     def __init__(self, *args, editor=None, **kwargs):
@@ -159,6 +183,13 @@ class AccountUpdateForm(forms.ModelForm):
             # La Direction ne peut pas retirer son propre rôle.
             self.fields["role"].disabled = True
             self.fields["role"].help_text = "Vous ne pouvez pas modifier votre propre rôle."
+
+    def clean_last_name(self):
+        # Le compte déjà mal saisi se corrige ici : son nom ne peut pas être gardé tel quel.
+        last_name = self.cleaned_data.get("last_name")
+        if is_username(last_name, self.instance.username):
+            raise forms.ValidationError(NAME_IS_USERNAME, code="name_is_username")
+        return last_name
 
 
 # --- Double authentification (lot T2) ------------------------------------------------------

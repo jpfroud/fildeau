@@ -88,7 +88,7 @@ def _add_subcontractor(
     page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
     expect(page.get_by_role("heading", name="Ajouter un sous-traitant")).to_be_visible()
     page.get_by_label(_label("Prénom")).fill(first)
-    page.get_by_label(_label("Nom")).fill(last)
+    page.get_by_label(_label("Nom de famille")).fill(last)
     page.get_by_label(_label("Identifiant")).fill(username)
     if trade:
         page.get_by_label(_label("Ou nouvelle entreprise")).fill(company)

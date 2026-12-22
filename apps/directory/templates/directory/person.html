@@ -20,6 +20,16 @@
     </div>
   </section>
 
+  {% if concierge_of %}
+    {# Concierge d'un ou de plusieurs immeubles (demande A10, D-616). #}
+    <section class="info-card i-clipboard" aria-labelledby="person-concierge">
+      <div class="info-body">
+        <h2 id="person-concierge" class="info-label">Concierge</h2>
+        {% for building in concierge_of %}<p>Concierge de <a href="{% url 'directory:building' building.pk %}">{{ building }}</a></p>{% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
   {% if person.notes %}
     <section class="info-card i-file" aria-labelledby="person-notes">
       <div class="info-body">

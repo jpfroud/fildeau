@@ -18,6 +18,8 @@ from . import search
 from .models import COMMON_PLACES, LocationKind, RequesterKind
 
 REQUESTER_PREFIXES = ("requester", "invoice")
+# Personnes : le contact sur place et le concierge de l'immeuble (demande A10, D-617).
+PERSON_PREFIXES = ("contact", "concierge")
 OPTIONS_SHOWN = 8
 # Au-delà, aucun identifiant de la base (entier sur 64 bits) : inutile de le convertir.
 MAX_ID_DIGITS = 18
@@ -28,6 +30,7 @@ _TEMPLATES = {
     "building": "directory/pickers/building.html",
     "location": "directory/pickers/location.html",
     "contact": "directory/pickers/contact.html",
+    "concierge": "directory/pickers/concierge.html",
 }
 # Type d'élément du répertoire dans les adresses des fragments (contracts/routes.md).
 KINDS = {
@@ -36,6 +39,7 @@ KINDS = {
     "building": "immeubles",
     "location": "lieux",
     "contact": "personnes",
+    "concierge": "personnes",
 }
 
 
@@ -50,7 +54,8 @@ def parse_id(value) -> int | None:
 def choose_url(prefix: str) -> str:
     """Adresse qui remplit le sélecteur avec l'élément choisi (identifiant ajouté à la fin)."""
     url = reverse("directory:choose", args=[KINDS[prefix]])
-    if prefix in REQUESTER_PREFIXES:
+    # Le contact garde son adresse sans préfixe (pages ouvertes avant une mise en ligne, D-071).
+    if prefix in REQUESTER_PREFIXES or prefix == "concierge":
         return f"{url}?prefixe={prefix}&id="
     return f"{url}?id="
 
@@ -117,8 +122,14 @@ def location_picker(*, building=None, selected=None, values=None, errors=None, o
     return Picker("location", selected, values or {}, errors or {}, building, options, oob)
 
 
+def person_picker(prefix, *, selected=None, values=None, errors=None, oob=False) -> Picker:
+    if prefix not in PERSON_PREFIXES:
+        raise ValueError(prefix)
+    return Picker(prefix, selected, values or {}, errors or {}, oob=oob)
+
+
 def contact_picker(*, selected=None, values=None, errors=None, oob=False) -> Picker:
-    return Picker("contact", selected, values or {}, errors or {}, oob=oob)
+    return person_picker("contact", selected=selected, values=values, errors=errors, oob=oob)
 
 
 def common_places() -> tuple[str, ...]:

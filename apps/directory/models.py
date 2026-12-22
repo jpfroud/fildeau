@@ -77,6 +77,16 @@ class Building(models.Model):
         on_delete=models.PROTECT,
         related_name="managed_buildings",
     )
+    # Le concierge appartient à l'immeuble (demande A10, D-616) : écrit une fois, chaque
+    # intervention de l'immeuble le montre. Une personne n'est jamais supprimée (FR-053).
+    concierge = models.ForeignKey(
+        "Person",
+        verbose_name="concierge",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="concierge_of",
+    )
 
     class Meta:
         verbose_name = "immeuble"

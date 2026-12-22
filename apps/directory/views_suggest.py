@@ -25,6 +25,14 @@ def _requester_prefix(request) -> str:
     return prefix
 
 
+def _person_prefix(request) -> str:
+    """Contact sur place (sans préfixe, comme avant) ou concierge de l'immeuble (D-617)."""
+    prefix = request.GET.get("prefixe", "contact")
+    if prefix not in pickers.PERSON_PREFIXES:
+        raise Http404
+    return prefix
+
+
 def _suggestions(request, prefix, items, *, empty=""):
     context = {
         "prefix": prefix,
@@ -68,15 +76,20 @@ def suggest(request, kind):
         items = [search.Suggestion(location.pk, location.place) for location in found]
         return _suggestions(request, "location", items)
     if kind == "personnes":
-        location = Location.objects.filter(pk=_int(params.get("location_id"))).first()
-        typed = params.get("contact_name", "")
+        prefix = _person_prefix(request)
+        location = (
+            Location.objects.filter(pk=_int(params.get("location_id"))).first()
+            if prefix == "contact"
+            else None
+        )
+        typed = params.get(f"{prefix}_name", "")
         found = list(search.persons(typed, location=location)[:MAX_SUGGESTIONS])
         places = search.current_places(found)
         items = [
             search.Suggestion(p.pk, p.name, places[p.pk].place if p.pk in places else "")
             for p in found
         ]
-        return _suggestions(request, "contact", items)
+        return _suggestions(request, prefix, items)
     raise Http404
 
 
@@ -121,6 +134,7 @@ def choose(request, kind):
             result.append(pickers.contact_picker(selected=occupancy.person, oob=True))
         return _pickers(request, *result)
     if kind == "personnes":
+        prefix = _person_prefix(request)
         selected = Person.objects.filter(pk=pk).first() if pk else None
-        return _pickers(request, pickers.contact_picker(selected=selected))
+        return _pickers(request, pickers.person_picker(prefix, selected=selected))
     raise Http404

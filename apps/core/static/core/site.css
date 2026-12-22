@@ -4076,6 +4076,8 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
 }
 .activity::before { grid-row: 1 / span 3; width: 1.35rem; height: 1.35rem; background-color: var(--cyan); }
 .activity > span { grid-column: 2; min-width: 0; }
+/* Chaque ligne s'ouvre : sa flèche à droite, comme les autres rangées (A-F15, look-c n° 15). */
+.activity { padding-right: 2.4rem; background: var(--chevron) no-repeat right 0.75rem center / 1.15rem, var(--card); }
 @media (hover: hover) { .activity:hover { border-color: rgba(34, 211, 245, 0.5); } }
 .activity-text { font-weight: 700; }
 .activity-job { overflow: hidden; color: #dbe6ee; font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }

@@ -49,7 +49,13 @@ def test_each_role_has_its_phone_home_and_the_office_keeps_its_dashboard(new_con
     expect(quick.get_by_role("link", name="Employés", exact=True)).to_be_visible()
     # R-138 (décision 10) : « Carte » sur la tuile ; « Géo-localisation » s'y coupait en deux.
     expect(quick.get_by_role("link", name="Carte", exact=True)).to_be_visible()
-    expect(phone.get_by_role("region", name="Dernières activités")).to_be_visible()
+    activities = phone.get_by_role("region", name="Dernières activités")
+    expect(activities).to_be_visible()
+    # A-F15 (look-c n° 15) : chaque ligne qui s'ouvre a sa flèche, comme les autres rangées.
+    first = activities.locator("a.activity").first
+    expect(first).to_be_visible()
+    arrow = first.evaluate("row => getComputedStyle(row).backgroundImage")
+    assert "svg" in arrow, arrow
     _checked(phone)
     phone.get_by_role("link", name="Nouvelle intervention").click()
     expect(phone).to_have_url(re.compile(r"/interventions/nouvelle/$"))

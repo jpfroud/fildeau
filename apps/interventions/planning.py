@@ -249,15 +249,16 @@ def day_items(entries, cards, *, lead: bool) -> list:
 
 
 def slot_label(intervention, *, today: date | None = None) -> str:
-    """Créneau d'une fiche du terrain : « 08:00–10:00 » le jour même, sinon avec ses jours."""
+    """Créneau d'une fiche du terrain : « 08:00 – 10:00 » le jour même, sinon avec ses jours ;
+    espaces autour du tiret des heures, comme s1-08 et les cartes (T-E13)."""
     appointment = Appointment.of(intervention)
     if not appointment:
         return ""
     entry = _entry(intervention)
     day = today or _current_day()
     if appointment.start_date == appointment.end_date == day:
-        return entry.when
-    return f"{entry.days} · {entry.when}"
+        return entry.card_when
+    return f"{entry.days} · {entry.card_when}"
 
 
 class Cell(list):

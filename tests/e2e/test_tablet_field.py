@@ -227,3 +227,38 @@ def test_tabs_light_their_section_and_step_aside_while_typing(new_context):
     expect(tabbar).to_be_hidden()
     field.blur()
     expect(tabbar).to_be_visible()
+
+
+CARD = """() => {
+  const card = document.querySelector('.field-list > li.job:not(.has-action)');
+  const box = card.getBoundingClientRect();
+  const art = getComputedStyle(card, '::before');
+  const chevron = getComputedStyle(card).backgroundPosition.split(',')[0];
+  return {right: parseFloat(art.right), width: parseFloat(art.width), card: box.width, chevron};
+}"""
+
+
+def test_cards_keep_a_column_for_the_chevron_and_a_touch_leaves_no_light(new_context):
+    """T-E10 (s1-07) : le dessin estompé, plus grand, s'arrête avant la colonne du chevron ; le
+    chevron (2,4 rem de marge à droite de la carte) ne se pose plus sur lui. I-F4 (pieges-ios.md
+    7) : sur un écran tactile, une carte touchée ne reste pas allumée comme survolée ; à la
+    souris, le survol l'allume toujours."""
+    office = new_context(viewport={"width": 1280, "height": 800}).new_page()
+    _login(office, "bureau.demo")
+    # Deux aujourd'hui : la première porte « Démarrer » (sans chevron), la seconde le chevron.
+    for slot in ("Matin", "Après-midi"):
+        _plan(office, _new_request(office, _token()), slot=slot, check=[TECHNICIAN], day=_today())
+    lit = "rgba(34, 211, 245, 0.5)"
+    for touch in (False, True):
+        page = new_context(viewport={"width": 390, "height": 844}, has_touch=touch).new_page()
+        _login(page, "technicien.demo")
+        page.goto(f"{BASE_URL}/mes-interventions/")
+        if not touch:
+            found = page.evaluate(CARD)
+            assert found["right"] >= 36 and found["width"] >= 100, found  # 2,25 rem ; > 5 rem
+        card = page.locator(".field-list > li.job:not(.has-action)").first
+        card.hover()
+        if touch:
+            assert card.evaluate("(el) => getComputedStyle(el).borderTopColor") != lit
+        else:
+            expect(card).to_have_css("border-top-color", lit)

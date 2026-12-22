@@ -377,8 +377,9 @@ def test_slot_label_shows_the_hours_alone_on_the_day(bureau, technicien):
     hours = factories.planned(
         bureau, [technicien], MONDAY, "heure", start_time=time(8, 0), end_time=time(10, 0)
     )
-    assert planning.slot_label(hours, today=MONDAY) == "08:00–10:00"
-    assert planning.slot_label(hours, today=TUESDAY) == "lundi 14.12 · 08:00–10:00"
+    # Espaces autour du tiret, comme s1-08 et les cartes du téléphone (T-E13).
+    assert planning.slot_label(hours, today=MONDAY) == "08:00 – 10:00"
+    assert planning.slot_label(hours, today=TUESDAY) == "lundi 14.12 · 08:00 – 10:00"
 
 
 def test_slot_label_keeps_the_days_of_a_longer_appointment(bureau, technicien):

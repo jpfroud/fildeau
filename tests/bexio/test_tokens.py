@@ -17,7 +17,7 @@ from tests.bexio.helpers import connect, expire
 
 pytestmark = pytest.mark.django_db
 TOKEN_PATH = "/realms/bexio/protocol/openid-connect/token"
-OLD_KEY = "ancienne-cle-de-test-bexio-" + "o" * 40
+PREVIOUS_SECRET = "ancienne-cle-de-test-bexio-" + "o" * 40
 
 
 def api(conn):
@@ -106,16 +106,17 @@ def test_429_pauses_every_process_without_insisting(bexio_on, bexio_fake, direct
 
 
 def test_old_key_still_reads_and_reseals(bexio_on, bexio_fake, direction, settings):
-    settings.SECRET_KEY, settings.SECRET_KEY_FALLBACKS = OLD_KEY, []
+    settings.SECRET_KEY, settings.SECRET_KEY_FALLBACKS = PREVIOUS_SECRET, []
     conn = connect(bexio_fake, direction)
-    settings.SECRET_KEY, settings.SECRET_KEY_FALLBACKS = "nouvelle-cle-bexio-" + "n" * 40, [OLD_KEY]
+    settings.SECRET_KEY = "nouvelle-cle-bexio-" + "n" * 40
+    settings.SECRET_KEY_FALLBACKS = [PREVIOUS_SECRET]
     assert api(conn).get("/3.0/users/me")["id"] == 3
     settings.SECRET_KEY_FALLBACKS = []
     sealing.unseal(bexio_connection.TOKEN_LABEL, Connection.objects.get().access_token)
 
 
 def test_lost_key_means_connection_to_renew(bexio_on, bexio_fake, direction, settings):
-    settings.SECRET_KEY, settings.SECRET_KEY_FALLBACKS = OLD_KEY, []
+    settings.SECRET_KEY, settings.SECRET_KEY_FALLBACKS = PREVIOUS_SECRET, []
     conn = connect(bexio_fake, direction)
     settings.SECRET_KEY = "nouvelle-cle-bexio-" + "n" * 40
     with pytest.raises(BexioError) as caught:

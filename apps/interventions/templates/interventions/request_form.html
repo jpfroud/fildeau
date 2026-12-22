@@ -28,7 +28,8 @@
     </div>
     {% if intervention %}<input type="hidden" name="version" value="{{ form.version.value }}">{% endif %}
 
-    <div class="request-who">
+    {# hx-vals et hx-include : chaque choix de ce groupe dit que la page montre « Son adresse » et quels client et immeuble sont choisis (R56-1, D-731). #}
+    <div class="request-who" hx-vals='{"adresse": "1"}' hx-include="[name='requester_id'], [name='building_id']">
       <fieldset class="section">
         <legend>Demandeur</legend>
         {% include pickers.requester.template with picker=pickers.requester %}
@@ -36,6 +37,8 @@
 
       <fieldset class="section">
         <legend>Lieu</legend>
+        {# Avant les champs qu'elle remplit : on la voit avant de commencer à taper. #}
+        {% include pickers.own_address.template with picker=pickers.own_address %}
         {% include pickers.building.template with picker=pickers.building %}
         {% include pickers.location.template with picker=pickers.location %}
       </fieldset>

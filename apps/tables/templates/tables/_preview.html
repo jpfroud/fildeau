@@ -7,7 +7,7 @@
   {% else %}
     <ul class="summary tbl-import-counts">
       <li>À créer : <strong>{{ preview.new|length }}</strong></li>
-      <li>Déjà présentes : <strong>{{ preview.present|length }}</strong></li>
+      <li>Déjà présentes : <strong>{{ preview.already }}</strong></li>
       <li>Erreurs : <strong>{{ preview.errors|length }}</strong></li>
     </ul>
     {% for line in preview.announced %}<p>{{ line }}</p>{% endfor %}

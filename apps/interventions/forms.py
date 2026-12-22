@@ -7,9 +7,9 @@ il est alors repris s'il est déjà connu, ou créé à l'enregistrement (D-023 
 from django import forms
 from django.core.exceptions import ValidationError
 
-from apps.directory import normalize, pickers
+from apps.directory import addresses, normalize, pickers
 from apps.directory import services as directory
-from apps.directory.forms import clean_postal_code
+from apps.directory.forms import PhoneField, clean_postal_code
 from apps.directory.models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
 from . import attachments
@@ -123,7 +123,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     requester_id = forms.IntegerField(required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_phone = PhoneField(required=False, max_length=50)
     requester_email = forms.EmailField(required=False)
     building_id = forms.IntegerField(required=False, min_value=1)
     street = forms.CharField(required=False, max_length=200)
@@ -136,7 +136,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     designation = forms.CharField(required=False, max_length=100)
     contact_id = forms.IntegerField(required=False, min_value=1)
     contact_name = forms.CharField(required=False, max_length=200)
-    contact_phone = forms.CharField(required=False, max_length=50)
+    contact_phone = PhoneField(required=False, max_length=50)
     contact_role = forms.ChoiceField(
         label="Rôle du contact",
         required=False,
@@ -147,7 +147,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     # Concierge de l'immeuble (spéc. 023, FR-025, D-616) : même sélecteur que le contact.
     concierge_id = forms.IntegerField(required=False, min_value=1)
     concierge_name = forms.CharField(required=False, max_length=200)
-    concierge_phone = forms.CharField(required=False, max_length=50)
+    concierge_phone = PhoneField(required=False, max_length=50)
     # Objet facultatif (F1, D-190, FR-001) : le titre de l'intervention partout.
     subject = forms.CharField(
         label="Objet",
@@ -180,7 +180,7 @@ class RequestForm(DirectoryChoices, forms.Form):
     invoice_id = forms.IntegerField(required=False, min_value=1)
     invoice_name = forms.CharField(required=False, max_length=200)
     invoice_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    invoice_phone = forms.CharField(required=False, max_length=50)
+    invoice_phone = PhoneField(required=False, max_length=50)
     invoice_email = forms.EmailField(required=False)
 
     def clean_subject(self) -> str:
@@ -256,10 +256,15 @@ class RequestForm(DirectoryChoices, forms.Form):
         location = self._chosen(Location.objects.select_related("building"), "location_id")
         if location and building and location.building_id != building.pk:
             location = None
+        requester = self._requester_picker("requester")
         return {
-            "requester": self._requester_picker("requester"),
+            "requester": requester,
             "invoice": self._requester_picker("invoice"),
             "building": self._building_picker(building),
+            # L'adresse du client, proposée tant qu'aucun immeuble n'est choisi (R56-1, D-731).
+            "own_address": addresses.own_address(
+                requester.selected if building is None else None, place=self._typed_place()
+            ),
             "location": pickers.location_picker(
                 building=building,
                 selected=location,
@@ -294,6 +299,10 @@ class RequestForm(DirectoryChoices, forms.Form):
                 ),
             ),
         }
+
+    def _typed_place(self) -> str:
+        """Clé de l'adresse écrite dans les champs, pour ne pas proposer la même."""
+        return normalize.building_key(*(self._submitted(name) for name in BUILDING_FIELDS))
 
     def _concierge(self, building):
         """Concierge choisi ; à l'ouverture, celui de l'immeuble, sauf si un bon en nomme un

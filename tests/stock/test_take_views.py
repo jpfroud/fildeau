@@ -178,7 +178,7 @@ def test_the_same_form_sent_again_says_noted_once(field, item):
         ({"pour": "intervention-"}, "pour", forms.CHOOSE_TARGET),
         ({"pour": "facture-12"}, "pour", forms.CHOOSE_TARGET),
         ({"quantity": "0"}, "quantity", "La quantité doit être plus grande que 0."),
-        ({"quantity": ""}, "quantity", "Quantité : un nombre, par exemple 2 ou 1,5."),
+        ({"quantity": ""}, "quantity", "Les pièces se comptent en nombres entiers, par exemple 2."),
     ],
 )
 def test_a_refused_field_says_why_next_to_it(field, item, data, field_name, message):

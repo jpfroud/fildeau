@@ -401,6 +401,12 @@ a { color: var(--accent); text-underline-offset: 0.18em; }
     pointer-events: none;
   }
 }
+/* Un lien vers une partie de la page (« Pas terminées », « Ajouter une absence ») s'arrête 12 px
+   au-dessus d'elle, jamais sous la bande du haut, encoche comprise (R30-7, P43-6) ; le titre d'une
+   carte garde le bord de sa carte en vue. */
+html { scroll-padding-top: calc(0.75rem + env(safe-area-inset-top)); }
+@media screen and (max-width: 47.99rem) { html { scroll-padding-top: calc(0.75rem + max(8px, env(safe-area-inset-top))); } }
+.card > :is(h2, h3)[id]:first-child { scroll-margin-top: 1rem; }
 
 .visually-hidden {
   position: absolute;
@@ -2889,7 +2895,6 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .duration-fields input[type="text"] { flex: none; width: 4.25rem; text-align: center; }
 .duration-fields label { margin: 0 0.35rem 0 0; font-weight: 600; }
 /* Heures d'une personne : les flèches du mois reviennent sur leur carte (R-14, D-546). */
-.ts-month { scroll-margin-top: 1rem; }
 /* Encadré de confirmation dans une carte étroite (téléphone, ou deux cartes à 820 px) : ses deux
    boutons se partagent la rangée ; trop longs, chacun prend toute la largeur. */
 :is(.emp-leave, .emp-line) details.remove > form { container-type: inline-size; }
@@ -2942,7 +2947,7 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 /* Phrases types (B-G18, D-428) : une ligne chacune. La phrase ouvre sa page ; ses deux flèches de
    44 px restent à la même place, même quand la première ou la dernière n'en a qu'une. */
 .phrase-list { margin: 0; padding: 0; list-style: none; }
-.phrase-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); scroll-margin-top: 1rem; }
+.phrase-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
 .phrase-list > li:last-child { border-bottom: 0; }
 .phrase-open { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; min-height: var(--touch); color: var(--text); text-decoration: none; }
 .phrase-text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
@@ -5795,7 +5800,7 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .info-card--line .info-value { color: var(--text); font-weight: 400; }
 .content section.media-card--line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding-block: 0.55rem; }
 .media-card--line h2#documents { margin: 0; }
-.media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--touch); margin-block: calc((var(--touch) - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
+.media-card--line > .media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--touch); margin-block: calc((var(--touch) - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
 .media-add::before { width: 1.25rem; height: 1.25rem; background-color: var(--cyan); }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
@@ -7417,9 +7422,8 @@ p > .fin-recap-link { padding-inline: 0; }
 .fin-recap-card--warn { border-color: rgba(255, 191, 71, 0.55); }
 .fin-recap-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
 /* Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier. */
-.fin-recap-site-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
-.fin-recap-site-head h2.card-title { flex: 1 1 14rem; margin: 0; }
-.fin-recap-site-head .fin-print { flex: none; }
+.fin-recap-site-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
+.fin-recap-site-head h2.card-title { margin: 0; overflow-wrap: anywhere; }
 /* Lot L5 (C-G4) : acomptes, total et reste sur 28 rem, chaque montant aligné à droite sur le
    total ; la référence sous sa ligne. Puis le travail en plus du devis, rappelé (C-G14). */
 .fin-recap-card .fin-deposits, .fin-recap-card .fin-balance { max-width: 28rem; }

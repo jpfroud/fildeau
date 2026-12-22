@@ -338,9 +338,10 @@ def test_tracking_filters_pair_their_fields_on_the_phone(page: Page, screen: str
 
 @DESK
 def test_tracking_filters_hold_on_one_line_at_the_desk(page: Page):
-    """N-G11 (liste t1 n° 5) : la recherche, l'état et la période sur une ligne ; la priorité,
-    le demandeur et l'adresse sous « Plus de filtres », sous les champs de la première ligne
-    (N-F10) ; un choix agit seul et le pli reste ouvert, le bouton dit combien de ses filtres."""
+    """N-G11 (liste t1 n° 5) : la recherche dans la barre de la liste (V8), l'état et la période
+    sur une ligne ; la priorité, le demandeur et l'adresse sous « Plus de filtres », sous les
+    champs de la première ligne (N-F10) ; un choix agit seul et le pli reste ouvert, le bouton
+    dit combien de ses filtres."""
     _login(page, "bureau.demo")
     page.goto(f"{BASE_URL}/suivi/")
     # Plus d'une page : les pages aussi au-dessus du tableau, avant sa première ligne (n° 12).
@@ -351,17 +352,17 @@ def test_tracking_filters_hold_on_one_line_at_the_desk(page: Page):
     more = page.get_by_role("button", name="Plus de filtres")
     expect(more).to_have_attribute("aria-expanded", "false")
     expect(page.get_by_label("Priorité")).to_be_hidden()
-    first = _boxes(page, "q", "etat", "du", "au")
+    expect(page.locator(".list-bar").get_by_role("searchbox")).to_be_visible()
+    first = _boxes(page, "etat", "du", "au")
     assert len({field["top"] for field in first.values()}) == 1, first
     more.click()
     expect(more).to_have_attribute("aria-expanded", "true")
     expect(page.get_by_label("Priorité")).to_be_visible()
     second = _boxes(page, "demandeur", "priorite", "adresse")
     assert len({field["top"] for field in second.values()}) == 1, second
-    assert second["demandeur"]["left"] == first["q"]["left"], (first, second)
     assert second["priorite"]["left"] == first["etat"]["left"], (first, second)
-    assert second["adresse"]["left"] == first["du"]["left"], (first, second)
-    assert second["adresse"]["right"] == first["au"]["right"], (first, second)
+    assert second["demandeur"]["left"] == first["du"]["left"], (first, second)
+    assert second["adresse"]["left"] == first["au"]["left"], (first, second)
     page.get_by_label("Priorité").select_option("urgent")
     expect(page).to_have_url(re.compile("priorite=urgent"))
     expect(more).to_contain_text("(1)")

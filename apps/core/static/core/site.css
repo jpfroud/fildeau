@@ -8938,6 +8938,9 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
    manque (1024 px), sans élargir la colonne du numéro ni couper « Planifier ». */
 table.row-table td.number .hint.due-hint { white-space: normal; }
 .due-hint .due-date { white-space: nowrap; }
+/* Échéance passée sans rendez-vous (R08-10, D-780) : l'orange de « Date passée », en toutes
+   lettres. */
+.due-late { color: #ffc48a; font-weight: 600; }
 /* Tuile de la fiche du téléphone (s1-08) : flèches de la répétition sur fond violet. */
 .icon-box--maintenance {
   color: #e6d8ff;

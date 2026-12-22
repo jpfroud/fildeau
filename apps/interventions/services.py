@@ -107,9 +107,11 @@ def create_intervention(
     subject="",
     kind=Kind.DEPANNAGE,
     due_date=None,
+    by_system=False,
 ) -> Intervention:
     """Seule façon de créer une demande : formulaire du bureau, bon reçu, entretien périodique
-    (``kind`` et ``due_date``, F14 ; le formulaire de la V1 ne les montre pas)."""
+    (``kind`` et ``due_date``, F14 ; le formulaire de la V1 ne les montre pas). ``by_system`` :
+    personne ne l'a saisie, le journal dit « Système » (R08-4, D-779)."""
     intervention = Intervention.objects.create(
         number=allocate_number(),
         requester=requester,
@@ -127,7 +129,7 @@ def create_intervention(
     )
     record(
         "intervention.create",
-        actor=actor,
+        actor=None if by_system else actor,
         object_type="intervention",
         object_id=intervention.pk,
         new_value=intervention.number,

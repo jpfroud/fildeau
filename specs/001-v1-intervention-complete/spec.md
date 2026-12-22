@@ -215,7 +215,7 @@ Le bureau exporte une liste filtrée (à facturer, période, demandeur) en fichi
 - **FR-027**: Les pièces jointes DOIVENT être servies uniquement après contrôle des droits ; un technicien n'accède qu'aux pièces jointes visibles des interventions qui lui sont affectées.
 - **FR-028**: Le bureau DOIT pouvoir retirer une pièce jointe ajoutée par erreur ; l'action est journalisée.
 - **FR-029**: L'historique d'un immeuble et d'un logement DOIT lister toutes leurs interventions, y compris celles des anciens occupants (CA-9). Lot L5 (I-4, D-491) : la fiche en montre les 20 plus récentes avec leur nombre ; « Voir toutes » ouvre le suivi filtré exactement sur cet immeuble ou ce logement, où elles sont toutes.
-- **FR-030**: Les interventions urgentes DOIVENT porter un badge et être triées avant les autres dans les listes (D-021).
+- **FR-030**: Les interventions urgentes DOIVENT porter un badge et être triées avant les autres dans les listes (D-021) ; dans « À planifier », les entretiens dont l'échéance est passée viennent juste après elles (D-780).
 
 **Planification (L2)**
 

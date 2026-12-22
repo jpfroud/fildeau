@@ -43,7 +43,6 @@ field = access_policy("field")
 
 ALREADY = "Déjà enregistré : cet envoi était bien arrivé."
 NO_CHANGE = "Aucune modification."
-APPLE_DEVICES = ("iPhone", "iPad", "iPod")
 
 
 # Planning -----------------------------------------------------------------------------------
@@ -153,17 +152,13 @@ def _token(form):
     return form.cleaned_data["token"]
 
 
-def route_url(intervention, user_agent: str) -> str:
-    """Itinéraire : Plans d'Apple sur iPhone et iPad, Google Maps ailleurs (D-035).
+def route_url(intervention) -> str:
+    """Itinéraire dans Google Maps, sur tous les téléphones, iPhone compris (D-480, demande B5).
 
-    L'adresse ne part chez ce service que si l'intervenant touche le lien.
+    L'application Google Maps s'ouvre si elle est installée, son site sinon. L'adresse ne part
+    chez ce service que si l'intervenant touche le lien.
     """
     address = str(intervention.location.building)
-    apple = any(device in user_agent for device in APPLE_DEVICES) or (
-        "Macintosh" in user_agent and "Mobile" in user_agent
-    )
-    if apple:
-        return "https://maps.apple.com/?" + urlencode({"daddr": address})
     return "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": address})
 
 
@@ -215,7 +210,7 @@ def detail(request, number):
             if a.worker_id != request.user.pk
         ],
         "slot_label": planning.slot_label(intervention),
-        "route": route_url(intervention, request.headers.get("User-Agent", "")),
+        "route": route_url(intervention),
         "start_form": StartForm(),
         "locked_message": fieldwork.locked_message(intervention),
         # Spec 004 : l'urgence qui lui est envoyée et ses réponses (FR-019).

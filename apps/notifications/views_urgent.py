@@ -222,7 +222,7 @@ def card(request, pk):
         "duration": duration_label(found.duration_minutes),
         "slot_label": slot_label,
         "slot_spoken": slot_spoken,
-        "route": route_url(found.intervention, request.headers.get("User-Agent", "")),
+        "route": route_url(found.intervention),
         "show_contact": current and found.intervention.onsite_contact_id is not None,
         "answer_form": AnswerForm(),
     }

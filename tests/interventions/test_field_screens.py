@@ -10,6 +10,7 @@ import re
 import threading
 import uuid
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -36,6 +37,8 @@ pytestmark = pytest.mark.django_db
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile"
 ANDROID = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Mobile"
+SITE_CSS = Path(__file__).resolve().parents[2] / "apps" / "core" / "static" / "core" / "site.css"
 HEIC = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64
 # Requêtes à la base par écran : bornées, pour les 2 s sur 4G (SC-008, D-042).
 MAX_QUERIES = 16
@@ -313,12 +316,25 @@ def test_detail_columns_keep_the_order_of_the_mockup(field, planned):
     assert places == sorted(places)
 
 
-def test_route_opens_apple_maps_on_an_iphone(login_client, technicien, planned):
-    page = _page(login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=IPHONE))
-    assert "https://maps.apple.com/?daddr=" in page
-    assert "google.com/maps" not in page
-    android = login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=ANDROID)
-    assert "google.com/maps" in _page(android)
+def test_route_opens_google_maps_on_every_phone(login_client, technicien, planned):
+    """Demande B5 du client, D-480 : Google Maps partout, iPhone et iPad compris."""
+    for agent in (IPHONE, IPAD, ANDROID):
+        page = _page(login_client(technicien).get(_url("detail", planned), HTTP_USER_AGENT=agent))
+        assert "https://www.google.com/maps/dir/?api=1&amp;destination=" in page, agent
+        assert "maps.apple.com" not in page, agent
+
+
+def test_every_tile_of_the_sheet_has_its_icon(field, planned):
+    """Chaque tuile de la fiche a son icône : une classe, ou une règle de site.css sur la fin de son
+    adresse (la tuile « Rapport d'intervention » visait encore l'ancienne adresse `/fin/`)."""
+    page = _page(field.get(_url("detail", planned)))
+    menu = re.search(r'<nav class="field-menu".*?</nav>', page, re.S).group(0)
+    css = SITE_CSS.read_text(encoding="utf-8")
+    tiles = re.findall(r'<a class="([^"]*)" href="([^"]+)"', menu)
+    assert len(tiles) >= 6
+    for classes, href in tiles:
+        end = "/" + href.split("?")[0].rstrip("/").rsplit("/", 1)[1] + "/"
+        assert " i-" in f" {classes}" or f'.field-menu a[href$="{end}"]' in css, href
 
 
 def test_detail_shows_what_was_entered(field, technicien, technicien_b, planned, today):

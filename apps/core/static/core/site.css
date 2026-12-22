@@ -3213,7 +3213,8 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .field-menu a[href$="/materiel/"] { --icon: var(--i-box); }
 .field-menu a[href$="/photos/"] { --icon: var(--i-camera); }
 .field-menu a[href$="/compte-rendu/"] { --icon: var(--i-pen); }
-.field-menu a[href$="/fin/"] { --icon: var(--i-check-circle); }
+/* Le rapport, avec l'icône de son titre ; la règle visait encore l'ancienne adresse `/fin/`. */
+.field-menu a[href$="/terminer/"] { --icon: var(--i-report); }
 /* Plus petits téléphones (lot F9) : « d'intervention », en troisième colonne depuis la tuile du
    dépôt (D-298), débordait de l'écran à 320 px ; le mot se coupe dans sa tuile (après la règle
    des tuiles, pour l'emporter sur sa marge). */

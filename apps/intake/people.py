@@ -276,10 +276,14 @@ def _name_key(name: str) -> frozenset:
     return frozenset(normalize.text(name).split()) - _CIVILITY_WORDS
 
 
-def same_person(one: Contact, other: Contact) -> bool:
+def same_name(one: str, other: str) -> bool:
     """Même personne écrite deux fois (« Mme Anne Exemple », « Mme Exemple »)."""
-    first, second = _name_key(one.name), _name_key(other.name)
+    first, second = _name_key(one), _name_key(other)
     return bool(first and second) and (first <= second or second <= first)
+
+
+def same_person(one: Contact, other: Contact) -> bool:
+    return same_name(one.name, other.name)
 
 
 def _single(found: dict[frozenset, Contact]) -> tuple[Contact | None, bool]:

@@ -5395,6 +5395,30 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .attach-actions > .field { flex: 1 1 14rem; min-width: 0; margin: 0; }
 /* Son aide est dite en tête de page : la barre reste basse au téléphone (lue par le lecteur d'écran). */
 .attach-actions > .field .helptext { display: none; }
+/* « Rattacher » après la recette du 22.12.2026. Au téléphone, « Rattacher à 2026-0303 » prend toute la
+   largeur et « Annuler » passe dessous, comme dans les autres formulaires (R06-11) ; le libellé de la
+   référence reste à gauche de son champ, la barre reste basse. */
+@media (max-width: 47.99rem) {
+  .request-actions.attach-actions { flex-wrap: wrap; gap: 0.5rem; }
+  .request-actions.attach-actions > :is(.cta, .button.secondary) { flex: 1 1 100%; }
+  .attach-actions > .field { display: flex; flex: 1 1 100%; align-items: center; gap: 0.6rem; }
+  .attach-actions > .field > label { flex: 0 1 auto; margin: 0; }
+  .attach-actions > .field > input { flex: 1 1 8rem; width: 8rem; min-width: 0; }
+  html:has(.attach-actions) { scroll-padding-bottom: calc(18rem + env(safe-area-inset-bottom)); }
+}
+/* Le contact du bon, à ajouter à l'intervention choisie (R06-3) : une case, sur sa hauteur de doigt. */
+.attach-contact label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; }
+.attach-contact input { flex: none; width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--cyan); }
+.contact-question fieldset { margin: 0; }
+.contact-question .radios { flex-direction: column; gap: 0; }
+/* Une longue référence passe à la ligne dans sa colonne, « Travail » garde la sienne (R06-8). */
+.intake-pick table.row-table td.row-end .row-ref { max-width: 11rem; white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 64rem) {
+  .intake-pick table.row-table td.row-work { min-width: 9rem; }
+}
+/* La date du travail et l'ouvrier, sous le numéro : deux lignes plutôt qu'une colonne trop large. */
+.intake-pick table.row-table td.number .hint { max-width: 12rem; white-space: normal; }
+.group-cut { margin: 0 0 0.6rem; }
 @media (min-width: 80rem) {
   .attach-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem); }
   .attach-order { grid-column: 2; grid-row: 1; position: sticky; top: 1rem; align-self: start; }
@@ -5468,7 +5492,10 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
    la marge de la rangée, la date reste donc juste sous le numéro, comme dans les listes. */
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
 .intake-pick .row-name label { display: inline-flex; align-items: center; min-height: 44px; margin-block: -0.6rem; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
-.intake-pick tr:has(input:checked) > td { border-color: var(--active-edge); box-shadow: inset 0 0 0 1px rgba(0, 150, 255, 0.25); }
+/* La rangée choisie s'éclaire autour d'elle, sans trait entre ses cellules (recette, R06-9). */
+@media (min-width: 64rem) {
+  .intake-pick tr:has(input:checked) > td { border-color: var(--active-edge); box-shadow: inset 0 1px rgba(0, 150, 255, 0.3), inset 0 -1px rgba(0, 150, 255, 0.3); }
+}
 /* Le cadre du choix ne s'élargit plus au tableau des demandes (D-361) : il garde la largeur de
    la page, et le tableau défile au besoin dans son cadre, jamais la page. */
 @media (min-width: 48.01rem) {

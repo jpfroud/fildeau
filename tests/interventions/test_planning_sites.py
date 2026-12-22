@@ -14,7 +14,7 @@ from apps.interventions.absences import planning_alerts
 from apps.interventions.models import Absence, Status
 from apps.worksites import late, services
 from apps.worksites.provider import deadlines
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -125,7 +125,10 @@ def test_week_page_draws_the_bar_and_links_the_worksite(office, site, bureau, te
     make.step(site, bureau, label="Dépose", start=MONDAY, end=TUESDAY, team=[technicien])
     for name in ("planning:week", "home"):
         page = office.get(reverse(name)).content.decode()
-        assert re.search(r'<li class="bar ws-bar at-1 span-\d+">', page), name
+        # Rallongée pour son nom (décision 28) : la vraie durée en plein, la rallonge pâle.
+        assert re.search(
+            r'<li class="bar ws-bar at-1 span-\d+(?: bar--extended fill-\d+)?">', page
+        ), name
         assert f'href="{reverse("worksites:detail", args=[site.number])}"' in page
         assert "Villa des Essais – Dépose" in page
 
@@ -160,7 +163,9 @@ def test_on_site_is_never_available(site, bureau, technicien, technicien_b):
 
 def test_day_page_links_the_worksite(office, site, bureau, technicien):
     make.step(site, bureau, start=MONDAY, team=[technicien])
-    page = office.get(reverse("planning:day"), {"jour": "2026-12-14"}).content.decode()
+    page = pages.as_read(
+        office.get(reverse("planning:day"), {"jour": "2026-12-14"}).content.decode()
+    )
     url = reverse("worksites:detail", args=[site.number])
     assert (
         f'<li class="ws-site">Sur chantier : Villa des Essais – Gros œuvre · <a href="{url}">'
@@ -176,7 +181,9 @@ def test_month_marks_who_is_on_a_worksite(office, site, bureau, technicien):
     assert "sur chantier : Tom Terrain" in cells[TUESDAY].sentence
     assert cells[WEDNESDAY].on_site == []
     page = office.get(reverse("planning:month"), {"mois": "2026-12"}).content.decode()
-    assert "ws-chip" in page and "Repère vert : sur chantier." in page
+    # D-521 : le repère « sur chantier » porte un casque ; sa couleur seule était celle d'une
+    # personne (R-13 de la relecture sur iPhone).
+    assert "ws-chip i-helmet" in page and "Repère avec un casque : sur chantier." in page
 
 
 def test_busy_wins_over_on_site_in_the_month(site, bureau, technicien):

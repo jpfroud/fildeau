@@ -27,9 +27,11 @@ from .files import (
 )
 from .models import MAX_LABEL, Document
 
+# Mêmes mots sur le formulaire d'un chantier (apps/worksites/forms.py, C-G11) ; « Bureau
+# seulement » est un rond, que field.js choisit dès que « Contient des prix » est coché.
 PRICES_STAY_IN_OFFICE = (
-    "Un document qui contient des prix reste au bureau : décochez « Montré à l'équipe » "
-    "ou « Contient des prix »."
+    "Un document qui contient des prix reste au bureau : choisissez «\u00a0Bureau "
+    "seulement\u00a0» ou décochez «\u00a0Contient des prix\u00a0»."
 )
 NO_FILE = "Choisissez au moins un fichier."
 TOO_MANY = f"{MAX_FILES} fichiers au plus par envoi : envoyez le reste ensuite."
@@ -40,7 +42,7 @@ UNKNOWN = (
     "vidéo MP4 ou MOV, ni un tableur .xlsx ou CSV."
 )
 LABEL_FOR_ONE = (
-    "Un libellé se donne à un seul fichier : videz le libellé, ou envoyez les fichiers un à un."
+    "Un titre se donne à un seul fichier : videz le titre, ou envoyez les fichiers un à un."
 )
 LABEL_TOO_LONG = f"Le libellé fait {MAX_LABEL} caractères au plus."
 VIDEO_NOT_PLAN = "Une vidéo n'est jamais un plan : décochez « C'est un plan »."

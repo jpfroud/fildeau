@@ -3,15 +3,7 @@
 {% if office.finance %}{% include "worksites/_finance_card.html" %}{% endif %}
 
 {% if office.finished or office.is_invoiced %}
-  <section class="card ws-invoice-card" aria-labelledby="ws-invoice-title">
-    <h2 id="ws-invoice-title" class="card-title i-file">Facture</h2>
-    <form method="post" action="{% url 'worksites:invoice' number %}" class="ws-invoice">
-      {% csrf_token %}
-      <div class="field">{{ invoice_form.invoice_reference.as_field_group }}</div>
-      <p class="hint">{% if office.is_invoiced %}Facturé {{ office.invoiced }}. Effacée, la référence remet le chantier dans « À facturer ».{% else %}Terminé : il reste dans « À facturer » jusqu'à la saisie de sa référence.{% endif %}</p>
-      <button type="submit" class="cta i-check">Enregistrer la référence</button>
-    </form>
-  </section>
+  {% include "worksites/_invoice_card.html" with is_invoiced=office.is_invoiced invoiced=office.invoiced %}
 {% endif %}
 
 {% with budget=office.finance.budget %}
@@ -44,25 +36,10 @@
 <section class="card ws-people" aria-labelledby="ws-people-title">
   <h2 id="ws-people-title" class="card-title i-users">Client et équipe</h2>
   <dl class="ws-facts">
-    <div><dt>Client</dt><dd>{{ office.client }}{% if office.client_phone %}<br><a href="{{ office.client_phone|tel_href }}">{{ office.client_phone }}</a>{% endif %}</dd></div>
+    <div><dt>Client</dt><dd>{% if office.client_id %}<a href="{% url 'directory:requester' office.client_id %}">{{ office.client }}</a>{% else %}{{ office.client }}{% endif %}{% if office.client_phone %}<br><a href="{{ office.client_phone|tel_href }}">{{ office.client_phone }}</a>{% endif %}</dd></div>
     <div><dt>Devis (bexio)</dt><dd>{{ office.quote_reference|default:"—" }}</dd></div>
     <div><dt>Responsable</dt><dd>{% if office.manager %}{{ office.manager }}{% elif office.is_cancelled %}Aucun{% else %}<a href="{% url 'worksites:edit' number %}#id_manager">À choisir</a>{% endif %}</dd></div>
     <div><dt>Équipe par défaut</dt><dd>{{ office.team|default:"—" }}</dd></div>
   </dl>
   {% if not office.is_cancelled %}<p class="ws-people-edit"><a class="button secondary i-edit" href="{% url 'worksites:edit' number %}">Modifier la fiche</a></p>{% endif %}
 </section>
-
-<div class="ws-office-actions">
-  {% if office.is_cancelled %}
-    <form method="post" action="{% url 'worksites:restore' number %}">{% csrf_token %}<button type="submit" class="cta i-check">Réactiver le chantier</button></form>
-  {% elif not office.is_invoiced %}
-    <details class="remove">
-      <summary class="button secondary">Annuler le chantier</summary>
-      <form method="post" action="{% url 'worksites:cancel' number %}">
-        {% csrf_token %}
-        <p>Annuler ce chantier ? Il disparaît aussitôt chez l'équipe. Rien n'est effacé : vous pourrez le réactiver.</p>
-        <div class="actions"><button type="submit" class="danger">Annuler le chantier</button>{% include "core/_cancel.html" with cancel_label="Garder le chantier" %}</div>
-      </form>
-    </details>
-  {% endif %}
-</div>

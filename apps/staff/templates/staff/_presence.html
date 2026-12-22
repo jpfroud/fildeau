@@ -1,0 +1,2 @@
+{# Pastille de l'état d'une personne (staff.presence) : l'état, puis le moment en petit dessous quand il y en a un (B-G12, look-c n° 6). #}
+<span class="status status--{{ state.tone }}{% if state.detail %} status--moment{% endif %}"{% if state_id %} id="{{ state_id }}"{% endif %}>{% if state.detail %}<span class="status-moment">{{ state.label }} <small>{{ state.detail }}</small></span>{% else %}{{ state.label }}{% endif %}</span>

@@ -6,16 +6,15 @@ au démarrage dans leurs registres (``DocumentsConfig.ready``). Chaque bloc ne m
 que la personne peut ouvrir (``documents_visible_to``), comme la liste et la fiche.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date
 
 from django.db.models import Exists, OuterRef, Q
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.safestring import SafeString
 
 from apps.directory.models import Location
-from apps.interventions.extensions import Box, Tile
+from apps.interventions.extensions import MORE_ROWS, Box, Tile
 from apps.interventions.library import OfficeLibrary
 
 from . import catalog, targets
@@ -24,6 +23,8 @@ from .access import documents_visible_to
 # Fiches du répertoire : les plus récents d'abord ; au-delà, la rubrique.
 SHOWN_ON_PLACES = 20
 ADD_LABEL = "Ajouter un document"
+# Sur un chantier, le bloc de son immeuble (R-4, D-538) : un autre nom que l'ajout au chantier.
+BUILDING_ADD_LABEL = "Ajouter à l'immeuble"
 # Bloc « Documents récents » du tableau de bord (s1-13) : trois rangées.
 RECENT_SHOWN = 3
 
@@ -47,7 +48,9 @@ def _rows(documents) -> list[catalog.Row]:
     ]
 
 
-def _box(request, found, *, title: str, empty: str, add_query: str) -> SafeString:
+def _box(
+    request, found, *, title: str, empty: str, add_query: str, add_label: str = ADD_LABEL
+) -> SafeString:
     """Bloc de rangées de la rubrique (``documents/_box.html``) : les plus récents d'abord."""
     found = found.select_related(
         "building", "location__building", "intervention", "uploaded_by"
@@ -62,6 +65,7 @@ def _box(request, found, *, title: str, empty: str, add_query: str) -> SafeStrin
         "shown": min(total, SHOWN_ON_PLACES),
         "office": office,
         "add_url": f"{reverse('documents:add')}?{add_query}" if office else "",
+        "add_label": add_label,
     }
     return render_to_string("documents/_box.html", context, request=request)
 
@@ -91,6 +95,8 @@ def worksite_documents(request, worksite) -> SafeString:
         title="Documents de l'immeuble",
         empty="Aucun document rangé sur l'immeuble.",
         add_query=f"chantier={worksite.number}",
+        # Relecture iOS du groupe 2, R-4 (D-538) : à côté de « Ajouter un document » du chantier.
+        add_label=BUILDING_ADD_LABEL,
     )
 
 
@@ -125,29 +131,23 @@ def intervention_tiles(request, intervention, *, for_field: bool = False) -> lis
     return tiles
 
 
-def added(at: datetime, today: date) -> str:
-    """« Ajouté aujourd'hui – 10:14 », « Ajouté hier – 16:32 », sinon « Ajouté le 12.12.2026 »."""
-    local = timezone.localtime(at)
-    if local.date() == today:
-        return f"Ajouté aujourd'hui – {local:%H:%M}"
-    if local.date() == today - timedelta(days=1):
-        return f"Ajouté hier – {local:%H:%M}"
-    return f"Ajouté le {local:%d.%m.%Y}"
-
-
 class Library:
     """Tuile et bloc « Documents récents » du tableau de bord (``interventions.library``) :
     deux lectures, le nombre de la vue « Documents » des sept derniers jours (celle où mène la
-    tuile) et ses trois dernières rangées, sans rattachement ni auteur."""
+    tuile) et ses trois dernières rangées, avec le chantier ou la rue, sans rattachement ni auteur
+    (N-F4 : l'heure d'ajout ne disait pas d'où venait le document)."""
 
     def office(self, user, today: date) -> OfficeLibrary:
         week = catalog.Filters(view=catalog.VIEW_DOCUMENTS, period="7j")
-        rows = catalog.latest(user, catalog.Filters(view=catalog.VIEW_DOCUMENTS), RECENT_SHOWN)
+        # Deux rangées de plus pour un écran assez haut (décision 30), marquées par le gabarit.
+        documents = catalog.Filters(view=catalog.VIEW_DOCUMENTS)
+        rows = catalog.latest(user, documents, RECENT_SHOWN + MORE_ROWS)
         box = Box(
             "documents/_recent_box.html",
             {
-                "lines": [{"row": row, "added": added(row.at, today)} for row in rows],
+                "lines": [{"row": row} for row in rows],
                 "list_url": reverse("documents:list"),
+                "shown": RECENT_SHOWN,
             },
         )
         return OfficeLibrary(

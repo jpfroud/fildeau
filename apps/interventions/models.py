@@ -938,6 +938,148 @@ class Absence(models.Model):
         return self.removed_at is not None
 
 
+# Rendez-vous simples (spécification 025, D-523 à D-528) --------------------------------------
+
+MAX_MEETING_TITLE = 120
+MAX_MEETING_PLACE = 200
+MAX_MEETING_NOTE = 1000
+
+
+class MeetingKind(models.TextChoices):
+    """Sortes d'un rendez-vous simple (FR-001) ; « Offre à rendre » est une échéance (R8)."""
+
+    VISITE = "visite", "Visite"
+    SEANCE = "seance", "Séance"
+    ATELIER = "atelier", "Atelier ou dépôt"
+    OFFRE = "offre", "Offre à rendre"
+    AUTRE = "autre", "Autre"
+
+
+_OFFER = Q(kind=MeetingKind.OFFRE)
+_HOURS = Q(slot=AppointmentSlot.HEURE)
+_NO_TIMES = Q(start_time__isnull=True, end_time__isnull=True)
+
+
+class Meeting(models.Model):
+    """Rendez-vous simple (spécification 025) : une visite, une séance, un passage à l'atelier ou
+    au dépôt, sans client ni bon ; jamais effacé, seulement retiré (R11). Une « Offre à rendre »
+    n'a ni moment ni personne : un seul jour, son échéance (R8, D-526). Le nombre et la sorte des
+    personnes sont vérifiés par le service, dans la transaction (data-model.md)."""
+
+    title = models.CharField("titre", max_length=MAX_MEETING_TITLE)
+    kind = models.CharField("sorte", max_length=10, choices=MeetingKind.choices)
+    start_date = models.DateField("premier jour")
+    end_date = models.DateField("dernier jour")
+    slot = models.CharField("moment", max_length=10, choices=AppointmentSlot.choices, blank=True)
+    start_time = models.TimeField("début", null=True, blank=True)
+    end_time = models.TimeField("fin", null=True, blank=True)
+    place = models.CharField("lieu", max_length=MAX_MEETING_PLACE, blank=True)
+    note = models.TextField("note", max_length=MAX_MEETING_NOTE, blank=True)
+    people = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, verbose_name="personnes", related_name="meetings", blank=True
+    )
+    handed_at = models.DateTimeField("rendue le", null=True, blank=True)
+    handed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="rendue par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    version = models.PositiveIntegerField("version", default=1)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="noté par",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField("noté le", auto_now_add=True)
+    updated_at = models.DateTimeField("modifié le", auto_now=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retiré par",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    removed_at = models.DateTimeField("retiré le", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "rendez-vous"
+        verbose_name_plural = "rendez-vous"
+        ordering = ["start_date", "pk"]
+        indexes = [
+            models.Index(fields=["start_date", "end_date"], name="interventions_meeting_dates"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_date__gte=F("start_date")),
+                name="interventions_meeting_dates_ordered",
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=MeetingKind.values), name="interventions_meeting_kind_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(slot__in=[*AppointmentSlot.values, ""]),
+                name="interventions_meeting_slot_valid",
+            ),
+            # Une offre : un seul jour, ni moment ni heure ; tout autre rendez-vous a un moment.
+            models.CheckConstraint(
+                condition=(_OFFER & Q(slot="", end_date=F("start_date")) & _NO_TIMES)
+                | (~_OFFER & ~Q(slot="")),
+                name="interventions_meeting_offer_shape",
+            ),
+            # Les heures seulement avec « Heures précises », et la fin après le début.
+            models.CheckConstraint(
+                condition=(
+                    _HOURS
+                    & Q(start_time__isnull=False, end_time__isnull=False)
+                    & Q(end_time__gt=F("start_time"))
+                )
+                | (~_HOURS & _NO_TIMES),
+                name="interventions_meeting_hours",
+            ),
+            # « Rendue » : une offre seulement, la date et la personne ensemble.
+            models.CheckConstraint(
+                condition=Q(handed_at__isnull=True, handed_by__isnull=True)
+                | (_OFFER & Q(handed_at__isnull=False, handed_by__isnull=False)),
+                name="interventions_meeting_handed",
+            ),
+            models.CheckConstraint(
+                condition=Q(version__gte=1), name="interventions_meeting_version_positive"
+            ),
+            models.CheckConstraint(
+                condition=REMOVAL_COMPLETE, name="interventions_meeting_removal_complete"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"rendez-vous {self.pk}"
+
+    def span(self) -> Appointment:
+        """Les jours et le moment, comme un rendez-vous d'intervention (R2) ; une offre n'a pas de
+        moment : vide."""
+        if self.kind == MeetingKind.OFFRE:
+            return Appointment()
+        return Appointment(
+            self.start_date, self.end_date, self.slot, self.start_time, self.end_time
+        )
+
+    @property
+    def is_offer(self) -> bool:
+        return self.kind == MeetingKind.OFFRE
+
+    @property
+    def is_handed(self) -> bool:
+        return self.handed_at is not None
+
+    @property
+    def is_removed(self) -> bool:
+        return self.removed_at is not None
+
+
 # Bon de travail signé (F1, D-190 à D-199) ---------------------------------------------------
 
 APPEND_ONLY = "Un passage et sa signature ne se modifient ni ne se retirent (FR-015)."

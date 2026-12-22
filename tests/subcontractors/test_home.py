@@ -19,6 +19,7 @@ from django.urls import resolve, reverse
 from apps.interventions import planning
 from apps.subcontractors.models import WorksiteGroup
 from apps.subcontractors.scope import OPEN_TO_SUBCONTRACTORS
+from apps.worksites import services as worksite_services
 from tests import factories, pages
 from tests.worksites import make
 
@@ -93,7 +94,13 @@ def test_greeting_figures_and_today(client, subcontractor, steps):
     assert "Bonjour Sam" in page
     assert '<p class="page-date">Lundi 21 décembre 2026</p>' in page  # en toutes lettres (D-604)
     assert re.search(r'<span class="count">1</span> <span class="label">Chantier</span>', page)
-    assert re.search(r'<span class="count">1</span> <span class="label">Pas terminées</span>', page)
+    # Relecture iOS du groupe 2, R-19 (D-539) : ce que le chiffre compte, et deux tuiles sur
+    # toute la largeur, en haut comme dans « Accès rapide ».
+    late = r'<span class="count">1</span> <span class="label">Étape en retard</span>'
+    assert re.search(late, page)
+    assert "Pas terminées" not in page
+    assert '<ul class="mini-tiles mini-tiles--fit"' in page
+    assert '<ul class="quick-grid quick-grid--fit">' in page
     for absent in ('<span class="label">Interventions</span>', "Heures du jour", "Démarrer"):
         assert absent not in page
     today = page.split('id="pas-terminees"')[0]
@@ -202,3 +209,27 @@ def test_his_profile_shows_his_company_and_access_end(client, subcontractor, fir
         assert absent not in page
     for name in ("accounts:password_change", "accounts:two_factor", "notifications:devices"):
         assert f'href="{reverse(name)}"' in page
+
+
+def test_his_steps_of_the_day_follow_the_order_of_the_day_with_their_moment(
+    day, client, bureau, technicien, subcontractor
+):
+    """Spec 024 (R7, FR-012) : à l'accueil du sous-traitant, ses seules étapes du jour, dans
+    l'ordre de la journée (« Toute la journée » d'abord), leur moment écrit."""
+    site = make.worksite(bureau, name="Villa Deux")
+    worksite_services.add_step(
+        site,
+        actor=bureau,
+        label="Faïence tardive",
+        start_date=day,
+        end_date=day,
+        team=[subcontractor],
+        slot="apres_midi",
+    )
+    make.step(site, bureau, label="Chape du jour", start=day, end=day, team=[subcontractor])
+    make.step(site, bureau, label="Étape voisine", start=day, end=day, team=[technicien])
+    page = home(client)
+    assert page.index("Chape du jour") < page.index("Faïence tardive")
+    # Le moment après son « · », écrit ou dessiné (D-407) : la page comme on la lit.
+    shown = re.sub(r"<[^>]+>", "", pages.as_read(page))
+    assert "· Après-midi" in shown and "Étape voisine" not in page

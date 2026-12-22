@@ -6,31 +6,39 @@ dans Fildeau et que l'intervenant n'a ce jour-là aucune intervention sans heure
 jamais par simple absence de rendez-vous (consigne de JP). Étapes, dans l'ordre :
 
 1. lignes d'absence (moment, motif), puis « Sur chantier » (lot F5 : une étape de son équipe
-   occupe ce jour, D-271), puis d'intervention (horaire, numéro) ; un intervenant désactivé ou
-   qui n'intervient plus sur le terrain s'arrête là (R2) ; sur chantier, il n'est jamais
-   « Disponible » ce jour-là (FR-021) ;
+   occupe ce jour, D-271) et d'intervention (horaire, numéro), dans l'ordre de la journée
+   (spec 024) ; un intervenant désactivé ou qui n'intervient plus sur le terrain s'arrête là
+   (R2) ; sur chantier toute la journée, il n'est jamais « Disponible » ce jour-là (FR-021) ;
+   une étape du matin, de l'après-midi ou à heures précises ne retire que sa fenêtre (étape 5) ;
 2. jour férié observé ou fermeture de l'entreprise (lot F4, ``closures``) : « Fermé · nom »
    s'il n'a aucune ligne (une urgence ce jour-là reste montrée), jamais « Disponible » ;
-   horaires non saisis : « Rien de planifié » s'il n'a aucune ligne ;
+   horaires non saisis : « Disponibilité inconnue » s'il n'a aucune ligne (N-G2) ;
 3. jour fermé : « Hors horaires » s'il n'a aucune ligne ; l'entreprise travaille mais pas lui
    (lot F6, jours de travail des temps partiels, D-268) : « Ne travaille pas » s'il n'a aucune
    ligne ; ``hours`` ne garde que les plages de ses demi-journées travaillées
    (``DayHours.limited``) ;
 4. absences non confirmées, jours fériés pas encore connus (canton non choisi, lot F4), ou
-   intervention sans heure précise : « Rien de planifié » s'il n'a aucune ligne ;
-5. plages libres = plages du jour − interventions − absences, avec la règle prudente (R1) :
+   intervention sans heure précise : « Disponibilité inconnue » s'il n'a aucune ligne (N-G2 :
+   la journée ne peut pas être calculée ; « Rien de planifié » faisait croire à une journée libre) ;
+Un rendez-vous simple (spécification 025, R6) compte comme une intervention : « En rendez-vous »
+suivi de l'heure ou du moment ; son moment est connu même sans heure (il retire sa demi-journée
+comme une absence) : il n'empêche pas « Disponible » ailleurs ce jour-là.
+
+5. plages libres = plages du jour − interventions − rendez-vous − étapes (fenêtre de leur
+   moment, spec 024) − absences, avec la règle prudente (R1) :
    une absence du matin retire [0 h, 12 h) et toute la plage du matin, une absence de
    l'après-midi [12 h, 24 h) et toute la plage de l'après-midi, la journée retire tout.
    « Disponible » et les plages s'il en reste ; sinon « Aucune plage libre » s'il a une
-   intervention (rien de plus s'il est absent toute la journée).
+   intervention ou une étape (rien de plus s'il est absent toute la journée).
 """
 
 from dataclasses import dataclass
 
-from .appointments import END_OF_DAY, IN_A_SENTENCE, NOON, SHORT, AppointmentSlot
+from .appointments import END_OF_DAY, IN_A_SENTENCE, NOON, SHORT, AppointmentSlot, StepMoment
 
 ABSENT = "absent"
 INTERVENTION = "intervention"
+MEETING = "meeting-busy"  # classe de la ligne (classes de la spécification 025 préfixées meeting-)
 SITE = "ws-site"  # classe de la ligne (classes du lot F5 préfixées ws-)
 AVAILABLE = "available"
 FULL = "full"
@@ -40,6 +48,8 @@ NOT_WORKING_KIND = "ts-off"  # classe de la ligne (classes du lot F6 préfixées
 
 UNSPECIFIED = "heure non précisée"
 NOTHING_PLANNED = "Rien de planifié"
+# Journée qui ne peut pas être calculée (horaires non saisis, absences non confirmées) : N-G2.
+UNKNOWN = "Disponibilité inconnue"
 OUT_OF_HOURS = "Hors horaires"
 CLOSED_DAY = "Fermé"
 ON_SITE = "Sur chantier"
@@ -108,12 +118,16 @@ class DayAbsence:
 
 @dataclass(frozen=True)
 class DayWork:
-    """Une intervention de l'intervenant ce jour-là."""
+    """Une intervention de l'intervenant ce jour-là, ou un rendez-vous simple (``meeting`` : sa
+    sorte, lien de la ligne ; spécification 025, R6)."""
 
     number: str
     slot: str
     start: int
     end: int  # minutes couvertes ; tout le créneau quand l'heure n'est pas précisée
+    meeting: str = ""
+    url: str = ""
+    running: bool = False  # intervention « En cours » : la personne y est, quelle que soit l'heure
 
     @property
     def precise(self) -> bool:
@@ -123,6 +137,8 @@ class DayWork:
     def when(self) -> str:
         if self.precise:
             return span_label(self.start, self.end)
+        if self.meeting:
+            return SHORT[self.slot]
         return f"{SHORT[self.slot]} · {UNSPECIFIED}"
 
     @property
@@ -136,11 +152,33 @@ class DayWork:
 
 @dataclass(frozen=True)
 class DaySite:
-    """Une étape de chantier qui occupe ce jour (lot F5, D-271) : « Chantier X – Étape »."""
+    """Une étape de chantier qui occupe ce jour (lot F5, D-271) : « Chantier X – Étape ».
+
+    Son moment (spec 024, R6) et sa fenêtre du jour en minutes, lue avec les horaires de
+    l'entreprise (jamais ceux d'une personne à temps partiel : ses demi-journées comptent
+    dans sa disponibilité, pas dans l'occupation de l'étape). « Toute la journée » : le jour
+    entier, comme avant."""
 
     title: str
     number: str
     url: str
+    moment: StepMoment = StepMoment()
+    start: int = 0
+    end: int = END_OF_DAY
+
+    @classmethod
+    def of(cls, title, number, url, moment: StepMoment, day_hours=None) -> DaySite:
+        start, end = moment.window(day_hours)
+        return cls(title, number, url, moment, start, end)
+
+    @property
+    def all_day(self) -> bool:
+        return self.moment.all_day
+
+    @property
+    def words(self) -> str:
+        """« le matin », « l'après-midi », « 10:00–15:30 » ; rien pour toute la journée."""
+        return self.moment.when if self.moment.precise else self.moment.in_a_sentence
 
 
 @dataclass(frozen=True)
@@ -149,6 +187,22 @@ class Line:
     text: str
     number: str = ""  # demande ou chantier concerné
     url: str = ""  # fiche du chantier (ligne « Sur chantier »)
+    # Plages libres de la ligne « Disponible », en minutes : la première règle « Nouvelle
+    # intervention » ouverte depuis le planning du jour (rang 3 du plan des manques, D-481).
+    free: tuple[tuple[int, int], ...] = ()
+
+    @property
+    def plannable(self) -> bool:
+        """La personne a du temps ce jour : « Disponible … » ou « Rien de planifié »."""
+        return self.kind in (AVAILABLE, NOTHING)
+
+    @property
+    def free_start(self) -> str:
+        return clock(self.free[0][0]) if self.free else ""
+
+    @property
+    def free_end(self) -> str:
+        return clock(self.free[0][1]) if self.free else ""
 
 
 def _absence_line(absence: DayAbsence) -> Line:
@@ -158,17 +212,23 @@ def _absence_line(absence: DayAbsence) -> Line:
 
 
 def _work_line(work: DayWork) -> Line:
+    if work.meeting:
+        return Line(MEETING, f"En rendez-vous {work.when}", work.meeting, work.url)
     return Line(INTERVENTION, f"En intervention {work.when}", work.number)
 
 
 def _works_line(works: list[DayWork]) -> Line:
     """Les rendez-vous du jour en une ligne courte (liste des intervenants, D-468) : « En
-    intervention le matin, l'après-midi », chaque moment une seule fois."""
+    intervention le matin, l'après-midi », chaque moment une seule fois ; les rendez-vous simples
+    sur la leur, « En rendez-vous … » (FR-009 de la spécification 025 ; relecture de f4)."""
     moments: list[str] = []
     for work in works:
         if work.brief not in moments:
             moments.append(work.brief)
-    return Line(INTERVENTION, "En intervention " + ", ".join(moments), works[0].number)
+    first = works[0]
+    if first.meeting:
+        return Line(MEETING, "En rendez-vous " + ", ".join(moments), first.meeting, first.url)
+    return Line(INTERVENTION, "En intervention " + ", ".join(moments), first.number)
 
 
 def _once(lines: list[Line]) -> list[Line]:
@@ -181,7 +241,16 @@ def _once(lines: list[Line]) -> list[Line]:
 
 
 def _site_line(site: DaySite) -> Line:
-    return Line(SITE, f"{ON_SITE} : {site.title}", site.number, site.url)
+    head = f"{ON_SITE} {site.words}" if site.words else ON_SITE
+    return Line(SITE, f"{head} : {site.title}", site.number, site.url)
+
+
+def _site_key(site: DaySite) -> tuple[int, int, int]:
+    """Début, l'étape avant l'intervention à début égal, puis fin ; « Toute la journée » en
+    tête, même devant une étape du matin (revue GStack, passe 3)."""
+    if site.moment.all_day:
+        return (-1, 0, -1)
+    return (site.start, 0, site.end)
 
 
 def lines_for(
@@ -220,42 +289,84 @@ def lines_for(
 
 
 def _day_lines(*, absences, works, hours, tracked, note, closed_label, sites, off, brief):
-    """Les lignes de ``lines_for``, dans l'ordre : absences, chantiers, interventions, état."""
+    """Les lignes de ``lines_for``, dans l'ordre : absences, puis étapes et interventions dans
+    l'ordre de la journée (spec 024), puis l'état."""
     absences = sorted(absences, key=lambda absence: PERIOD_ORDER.index(absence.period))
     works = sorted(works, key=lambda work: (work.start, work.end, work.number))
     lines = [_absence_line(absence) for absence in absences]
-    lines += [
-        _site_line(site) for site in sorted(sites, key=lambda site: (site.number, site.title))
-    ]
+    # Ordre de la journée (spec 024, FR-011) : étapes et interventions mêlées par leur début ;
+    # à début égal, l'étape d'abord. Une étape « Toute la journée » en tête, comme à l'accueil du
+    # terrain et sur la carte du jour (revue GStack, passe 3). En mots courts (D-468), les
+    # interventions du jour font une seule ligne, à la place de la première ; les rendez-vous
+    # simples une autre (FR-009 de la spécification 025).
     if brief and works:
-        lines.append(_works_line(works))
+        jobs = [work for work in works if not work.meeting]
+        met = [work for work in works if work.meeting]
+        work_lines = [(group[0], _works_line(group)) for group in (jobs, met) if group]
     else:
-        lines += [_work_line(work) for work in works]
-    if note or sites:
+        work_lines = [(work, _work_line(work)) for work in works]
+    day = [((*_site_key(site), site.number, site.title), _site_line(site)) for site in sites]
+    day += [((work.start, 1, work.end, work.number, ""), line) for work, line in work_lines]
+    lines += [line for _key, line in sorted(day, key=lambda item: item[0])]
+    # Retour anticipé (FR-021) : seule une étape « Toute la journée » occupe tout le jour ; une
+    # étape du matin, de l'après-midi ou à heures précises laisse le reste du jour libre (R6).
+    if note or any(site.all_day for site in sites):
         return lines
     if closed_label:
         return lines or [Line(CLOSED, f"{CLOSED_DAY} · {closed_label}")]
     if hours is None:
-        return lines or [Line(NOTHING, NOTHING_PLANNED)]
+        return lines or [Line(NOTHING, UNKNOWN)]
     if off:
         return lines or [Line(NOT_WORKING_KIND, NOT_WORKING)]
     if hours.closed:
         return lines or [Line(CLOSED, OUT_OF_HOURS)]
-    if not tracked or not all(work.precise for work in works):
-        return lines or [Line(NOTHING, NOTHING_PLANNED)]
-    free = free_ranges(hours, absences, works)
+    if not tracked or not all(work.precise for work in works if not work.meeting):
+        return lines or [Line(NOTHING, UNKNOWN)]
+    free = free_ranges(hours, absences, works, sites)
     if free:
-        return [*lines, Line(AVAILABLE, "Disponible " + ", ".join(span_label(*f) for f in free))]
-    if works:
+        text = "Disponible " + ", ".join(span_label(*span) for span in free)
+        return [*lines, Line(AVAILABLE, text, free=tuple(free))]
+    if works or sites:
         return [*lines, Line(FULL, NO_FREE_RANGE)]
     return lines
 
 
+def _whole(work: DayWork) -> bool:
+    """Le rendez-vous prend tout son créneau : une heure précise, la journée entière, ou un
+    rendez-vous simple, dont le moment compte entier même sans heure (R6 de 025)."""
+    return work.precise or work.slot == AppointmentSlot.JOURNEE or bool(work.meeting)
+
+
+def clash(one: DayWork, other: DayWork) -> bool:
+    """Deux rendez-vous d'une personne en même temps (N-G2) : leurs heures se croisent, ou l'un
+    prend tout le moment où l'autre est prévu. Deux interventions du matin (ou de l'après-midi)
+    sans heure, ou l'une d'elles et une heure précise de ce moment, ne se gênent pas : elles se
+    font l'une après l'autre."""
+    if one.end <= other.start or other.end <= one.start:
+        return False
+    if _whole(one) and _whole(other):
+        return True
+    return (_whole(one) and one.start <= other.start and other.end <= one.end) or (
+        _whole(other) and other.start <= one.start and one.end <= other.end
+    )
+
+
 def free_ranges(
-    hours: DayHours, absences: list[DayAbsence], works: list[DayWork]
+    hours: DayHours,
+    absences: list[DayAbsence],
+    works: list[DayWork],
+    sites: tuple[DaySite, ...] | list[DaySite] = (),
 ) -> list[tuple[int, int]]:
-    """Plages du jour moins les interventions et les absences (règle prudente, R1)."""
+    """Plages du jour moins les interventions, les rendez-vous, les étapes de chantier
+    (fenêtre de leur moment, spec 024, R6) et les absences (règle prudente, R1) ; un
+    rendez-vous sans heure retire sa demi-journée comme une absence (spécification 025, R6)."""
     blocked = [(work.start, work.end) for work in works]
+    blocked += [(site.start, site.end) for site in sites]
+    for work in works:
+        if work.meeting and work.slot == AppointmentSlot.MATIN and hours.morning:
+            blocked.append(hours.morning)
+        elif work.meeting and work.slot == AppointmentSlot.APRES_MIDI and hours.afternoon:
+            blocked.append(hours.afternoon)
     for absence in absences:
         if absence.period == AppointmentSlot.JOURNEE:
             return []

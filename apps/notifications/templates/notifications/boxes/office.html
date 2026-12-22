@@ -17,10 +17,15 @@
           </form>
         {% endif %}
         {% if dispatch.state == "proposed" %}
-          <form method="post" action="{% url 'notifications:withdraw' dispatch.pk %}">
-            {% csrf_token %}
-            <button type="submit" class="button secondary">Retirer la proposition</button>
-          </form>
+          {# Une confirmation avant de retirer la proposition (D-392, lot L1 ; ajoutée par le lot L4b). #}
+          <details class="remove">
+            <summary class="button secondary">Retirer la proposition</summary>
+            <form method="post" action="{% url 'notifications:withdraw' dispatch.pk %}">
+              {% csrf_token %}
+              <p>Retirer la proposition ? Plus personne de l'équipe ne pourra la prendre ; « Nouvel envoi » reste possible.</p>
+              <div class="actions"><button type="submit" class="danger">Retirer la proposition</button>{% include "core/_cancel.html" %}</div>
+            </form>
+          </details>
         {% endif %}
         {% if box.context.can_send %}<a class="button secondary" href="{% url 'notifications:dispatch' item.number %}">Nouvel envoi</a>{% endif %}
       </div>

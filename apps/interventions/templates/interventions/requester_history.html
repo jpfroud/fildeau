@@ -18,7 +18,7 @@
           {% for intervention in interventions %}
             <tr>
               <td class="iv-cell">{% include "interventions/_card.html" %}</td>
-              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %} {% endif %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}</span></span></div></td>
+              <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %} {% endif %}{% if intervention.appointment_start_date %}Rendez-vous le {{ intervention.appointment_start_date|date:"d.m.Y" }}{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}{% endif %}</span></span></div></td>
               <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
               <td><span class="clamp-2">{{ intervention.title }}</span></td>
               <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_row_go.html" %}</td>

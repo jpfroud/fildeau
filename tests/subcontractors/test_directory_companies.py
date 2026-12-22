@@ -7,13 +7,16 @@ de la recherche du Répertoire, adresses mal formées, droits, libellé piégé.
 """
 
 import html
+import re
 from datetime import timedelta
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import COMPANY_NAME_TAKEN, Company
 from apps.core.models import AuditEntry
+from apps.directory.forms import CompanyForm, RequesterForm
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -170,3 +173,47 @@ def test_trapped_labels_are_shown_as_text(office, bureau):
 def test_a_company_is_never_deleted_by_these_pages(office, firm):
     office.post(edit_url(firm), form_data(nom=""))
     assert Company.objects.filter(pk=firm.pk).exists()
+
+
+def test_a_company_without_contact_details_says_so_with_a_link(office, bureau):
+    """Relecture iOS R-109 (D-539) : ni « Téléphone : — », ni « E-mail : — », ni « Adresse : — »,
+    mais la phrase et le lien de la fiche d'un client ou d'une régie ; le métier manquant aussi."""
+    lonely = factories.company(bureau, name="Peinture Essai", trade="")
+    page = text(office.get(record_url(lonely)))
+    assert f'Aucune coordonnée. <a href="{edit_url(lonely)}">Les ajouter</a>' in page
+    assert f'Aucun métier noté. <a href="{edit_url(lonely)}">L\'ajouter</a>' in page
+    assert "—" not in page[page.index('id="company-trade"') : page.index("Modifier l'entreprise")]
+
+
+def test_the_record_puts_its_cards_side_by_side(office, firm):
+    """Relecture iPad R-123 (D-539, décision 13) : dès 768 px, les cartes de la fiche vont par
+    deux ; leur boîte (sheet-cards) les tient, au téléphone l'une sous l'autre."""
+    page = text(office.get(record_url(firm)))
+    cards = page[page.index('<div class="sheet-cards">') :]
+    assert cards.index('id="company-trade"') < cards.index('id="company-contact"')
+
+
+def test_the_twin_forms_share_remarks_and_a_multiline_address(office, firm):
+    """Relecture iPad R-128 (D-539) : « Remarques » et la même adresse de plusieurs lignes pour
+    une entreprise et pour un client ou une régie."""
+    company_form = office.get(edit_url(firm)).content.decode()
+    requester = factories.requester()
+    requester_form = office.get(
+        reverse("directory:requester_update", args=[requester.pk])
+    ).content.decode()
+    assert re.search(r'<textarea name="adresse" cols="40" rows="3"', company_form)
+    assert re.search(r'<textarea name="address" cols="40" rows="3"', requester_form)
+    assert re.search(r'for="id_remarques"[^>]*>Remarques', company_form)
+    assert re.search(r'for="id_notes"[^>]*>Remarques', requester_form)
+    assert ">Notes" not in requester_form
+    # Rendus champ par champ (R-122) : un champ oublié dans le gabarit serait enregistré vide.
+    for form_class, page in ((CompanyForm, company_form), (RequesterForm, requester_form)):
+        for name in form_class.base_fields:
+            assert page.count(f'name="{name}"') == 1, (form_class.__name__, name)
+
+
+def test_a_multiline_company_address_keeps_its_lines(office, bureau):
+    lonely = factories.company(
+        bureau, name="Peinture Essai", address="Rue Fictive 1\n0000 Testville"
+    )
+    assert "Rue Fictive 1<br>0000 Testville" in text(office.get(record_url(lonely)))

@@ -6,8 +6,9 @@ fiche, choisi parmi les choix proposés ; un refus garde le formulaire, rien n'e
 
 import pytest
 from django.urls import reverse
+from django.utils.html import escape
 
-from apps.documents import views
+from apps.documents import targets, views
 from apps.documents.models import Document
 from tests import factories, videos
 from tests import files as test_files
@@ -75,6 +76,26 @@ def test_from_a_worksite_only_its_building(office, bureau):
     site = make.worksite(bureau)
     response = office.get(URL, {"chantier": site.number})
     assert _choices(response) == [f"immeuble-{site.building_id}"]
+
+
+@pytest.mark.parametrize("origin", ["immeuble", "chantier"])
+def test_a_single_place_is_a_sentence_not_a_lone_round(office, bureau, media, origin):
+    """A-F24, point 17 de f4 dans « décidé contre fait » : depuis une fiche qui n'offre qu'un
+    rattachement (un immeuble, ou l'immeuble d'un chantier), une phrase le dit au lieu d'un seul
+    rond déjà coché ; la valeur part quand même et le serveur la contrôle comme un choix."""
+    site = make.worksite(bureau)
+    building = site.building
+    query = {"immeuble": building.pk} if origin == "immeuble" else {"chantier": site.number}
+    page = office.get(URL, query).content.decode()
+    key = f"immeuble-{building.pk}"
+    assert f'<input type="hidden" name="rattachement" value="{key}"' in page
+    assert 'type="radio" name="rattachement"' not in page
+    assert f"Rattaché à : <strong>{escape(targets.label(building))}</strong>" in page
+    several = office.get(URL, {"lieu": factories.location().pk}).content.decode()
+    assert 'type="radio" name="rattachement"' in several and "Rattaché à : <strong>" not in several
+    response = _post(office, f"?immeuble={building.pk}", rattachement=key)
+    assert response.status_code == 302
+    assert Document.objects.filter(building=building).count() == 2
 
 
 @pytest.mark.parametrize(
@@ -153,6 +174,11 @@ def test_a_choice_that_was_not_offered_is_refused(office, media):
     response = _post(office, f"?immeuble={building.pk}", rattachement=f"immeuble-{other.pk}")
     assert response.status_code == 200
     assert not Document.objects.exists()
+    # Le rattachement caché d'une fiche (A-F24) : son refus reste écrit sur la page.
+    assert (
+        "Rattaché à" in response.content.decode()
+        and response.context["form"].errors["rattachement"]
+    )
     response = _post(office, rattachement=f"immeuble-{other.pk}")
     assert response.status_code == 200
     assert not Document.objects.exists()

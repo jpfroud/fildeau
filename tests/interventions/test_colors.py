@@ -109,6 +109,15 @@ def test_a_deactivated_worker_frees_their_color_for_a_newcomer(make_user):
     assert colors_for([old])[old.pk] == "blue"
 
 
+def test_an_office_person_in_the_planning_keeps_her_color_apart(make_user):
+    """Relecture de f4 n° 14 : la Direction, au planning pour un rendez-vous, a sa couleur ; le
+    technicien suivant en reçoit une autre."""
+    chief = make_user("chef", role="direction", first_name="Dana", last_name="Exemple")
+    assert colors_for([chief])[chief.pk] == "blue"
+    (worker,) = _people(make_user, 1)
+    assert colors_for([worker])[worker.pk] == "orange"
+
+
 def test_known_colors_are_read_in_one_query(make_user, django_assert_num_queries):
     workers = _people(make_user, 3)
     colors_for(workers)

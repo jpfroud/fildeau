@@ -20,12 +20,16 @@ def access(person, today: date) -> tuple[str, str]:
     return f"Accès terminé le {end}", "off"
 
 
+TWO_FACTOR_ON = "Double authentification activée"
+TWO_FACTOR_OFF = "Double authentification à activer"
+
+
 def two_factor(person) -> str:
     """Lu dans la jointure ``two_factor`` de la requête de la page (aucune lecture de plus)."""
     record_ = getattr(person, "two_factor", None)
     if record_ is not None and record_.confirmed_at is not None:
-        return "Double authentification activée"
-    return "Double authentification à activer"
+        return TWO_FACTOR_ON
+    return TWO_FACTOR_OFF
 
 
 def worksites(count: int) -> str:
@@ -60,6 +64,8 @@ def row(person, counts: dict, today) -> Row:
         access_text,
         tone,
         company(person),
-        two_factor(person),
+        # Dans la rangée, seulement quand elle manque (relecture iPad R-121, D-539) ; la fiche
+        # l'écrit toujours.
+        "" if two_factor(person) == TWO_FACTOR_ON else TWO_FACTOR_OFF,
         worksites(counts.get(person.pk, 0)),
     )

@@ -33,7 +33,8 @@ def colors_for(workers) -> dict[int, str]:
     Une seule requête quand tous ont déjà leur couleur. Sinon, sous le verrou (tenu jusqu'à
     la fin de la transaction de la requête), les couleurs sont relues, puis chaque intervenant
     sans couleur, dans l'ordre des identifiants, reçoit la première couleur de la palette
-    qu'aucun intervenant actif du terrain n'a, ou à défaut la moins employée.
+    qu'aucune personne active du planning n'a, ou à défaut la moins employée : le bureau et la
+    Direction y sont depuis leurs rendez-vous (spécification 025 ; relecture de f4 n° 14).
     """
     ids = sorted({worker.pk for worker in workers})
     known = dict(WorkerColor.objects.filter(worker_id__in=ids).values_list("worker_id", "color"))
@@ -43,11 +44,7 @@ def colors_for(workers) -> dict[int, str]:
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [LOCK_NAMESPACE, LOCK_COLORS])
         assigned = dict(WorkerColor.objects.values_list("worker_id", "color"))
-        active = set(
-            get_user_model()
-            .objects.filter(is_active=True, is_field_worker=True)
-            .values_list("pk", flat=True)
-        )
+        active = set(get_user_model().objects.filter(is_active=True).values_list("pk", flat=True))
         used = Counter(color for pk, color in assigned.items() if pk in active)
         new = []
         for pk in ids:

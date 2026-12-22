@@ -6,10 +6,10 @@ Toutes exigent une session ; une personne non connectée est renvoyée vers `/co
 |---|---|---|---|---|
 | `/planning/mois/?mois=AAAA-MM` | `planning:month` | GET | `office` | Vue du mois ; sans paramètre ou invalide : mois en cours |
 | `/planning/jour/?jour=AAAA-MM-JJ` | `planning:day` | GET | `office` | Vue du jour ; sans paramètre ou invalide : aujourd'hui |
-| `/planning/absences/?jour=AAAA-MM-JJ` | `planning:absences` | GET, POST | `office` | Liste et formulaire ; `jour` préremplit les dates ; POST ajoute |
+| `/planning/absences/?jour=AAAA-MM-JJ` | `planning:absences` | GET, POST | `office` | Liste et formulaire ; `jour` préremplit les dates ; `ajouter` ouvre la saisie (R-33, R-118) ; `intervenant=<id>` la préremplit pour cette personne et y revient (E-G7) ; POST ajoute |
 | `/planning/absences/<id>/retirer/` | `planning:absence_remove` | POST | `office` | Retire une absence en vigueur ; 404 si elle n'existe pas |
 | `/reglages/horaires/` | `working_hours` | GET, POST | `direction` | Horaires de l'entreprise et confirmation des absences |
-| `/planning/` | `planning:week` | GET | `office` | Inchangée (semaine), têtes de ligne avec repères |
+| `/planning/?semaine=AAAA-MM-JJ` | `planning:week` | GET | `office` | Semaine, têtes de ligne avec repères ; `personne=<id>` : le planning d'une seule personne (rang 15, D-483), gardé par le mois et le jour ; une case vide ouvre « Nouvelle intervention » pour un intervenant, « Nouveau rendez-vous » pour le bureau et la Direction, rien pour un sous-traitant (spécification 025 ; relecture de f4 n° 12 et 19) |
 | `/` | `home` | GET | `authenticated` | Inchangée ; la tuile « Aujourd'hui » du bureau mène à `planning:day` |
 | `/interventions/<numéro>/planifier/` | `interventions:plan` | GET, POST | `office` | Inchangée ; alerte d'absence en plus après l'enregistrement |
 

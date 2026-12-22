@@ -88,10 +88,10 @@ def test_a_finished_site_serves_its_recap_to_the_office(office, site, step, bure
     page = office.get(_recap_url(site)).content.decode()
     assert "Récapitulatif du chantier" in page and "Villa du Récapitulatif" in page
     assert "Travaux supplémentaires à facturer (1)" in page and "Vanne fictive" in page
-    assert "Encore à classer (1)" in page and "Siphon fictif" in page
-    assert "Non facturables (0)" in page
+    assert "Encore à décider (1)" in page and "Siphon fictif" in page
+    assert "Non facturables" not in page  # pas de carte vide (R-50)
     assert "CHF 3&#x27;000.00" in page and "réf. AC-1" in page
-    assert "Reste à facturer sur le devis" in page and "CHF 9&#x27;000.00" in page
+    assert "<dt>Reste à facturer</dt>" in page and "CHF 9&#x27;000.00" in page
     assert make.CLIENT in page
     billable = page[page.index("fin-recap-billable") : page.index("fin-recap-to-classify")]
     assert "Siphon fictif" not in billable
@@ -182,7 +182,7 @@ def test_print_sits_beside_the_name_and_the_extra_work_is_recalled(
     assert 'id="fin-recap-site"' in head and "data-print>Imprimer</button>" in head
     line = "En plus du devis : 1 travail supplémentaire à facturer, listé plus haut."
     assert f'<p class="fin-recap-extra i-alert">{line}</p>' in page
-    assert page.index("Reste à facturer sur le devis") < page.index(line)
+    assert page.index("<dt>Reste à facturer</dt>") < page.index(line)
     _work(site, technicien, "Robinet fictif", BILLABLE, by=bureau)
     page = office.get(_recap_url(site)).content.decode()
     assert "En plus du devis : 2 travaux supplémentaires à facturer, listés plus haut." in page
@@ -191,3 +191,40 @@ def test_print_sits_beside_the_name_and_the_extra_work_is_recalled(
 def test_without_extra_work_to_invoice_nothing_is_recalled(office, site, step, bureau):
     make.finish(step, bureau)
     assert "fin-recap-extra" not in office.get(_recap_url(site)).content.decode()
+
+
+def test_the_invoice_reference_ends_the_recap(office, site, step, bureau):
+    """C-G14, point 5 de f4 dans « décidé contre fait » : la page ne disait pas quoi faire
+    ensuite. Le champ « Référence de la facture » la termine, comme sur la fiche (FR-061) ;
+    l'enregistrer sort le chantier de « À facturer ». Il ne s'imprime pas."""
+    make.finish(step, bureau)
+    page = office.get(_recap_url(site)).content.decode()
+    assert page.index("Récapitulatif établi le") < page.index('id="ws-invoice-title"')
+    card = page[page.index('id="ws-invoice-title"') :]
+    assert f'action="{reverse("worksites:invoice", args=[site.number])}"' in card
+    assert 'name="invoice_reference"' in card and ">Enregistrer<" in card
+    assert 'class="card ws-invoice-card fin-recap-invoice"' in page
+    url = reverse("worksites:invoice", args=[site.number])
+    office.post(url, {"invoice_reference": "FA-2026-0042"})
+    page = office.get(_recap_url(site)).content.decode()
+    assert 'value="FA-2026-0042"' in page and "Facturé le " in page
+
+
+def test_works_and_photos_are_signed_author_then_date(office, site, step, bureau, technicien):
+    """C-F15, point 22 de f4 dans « décidé contre fait » : un travail signé « date · auteur »
+    au récapitulatif, « auteur · date » sur la fiche, et une photo « étape · auteur, date » ;
+    un seul ordre partout : l'auteur, la date, puis l'étape."""
+    _work(site, technicien, "Vanne fictive", step=step)
+    make.photo(site, technicien, step_=step)
+    make.finish(step, bureau)
+    signed = re.compile(
+        r'<p class="hint">Tom Terrain · \d\d\.\d\d\.\d{4}[^<]*? · étape « Colonnes »'
+    )
+    sheet = reverse("worksites:detail", args=[site.number])
+    pages_ = {
+        "récapitulatif": office.get(_recap_url(site)),
+        "fiche": office.get(sheet),
+        "photos": office.get(sheet, {"onglet": "photos"}),
+    }
+    for where, response in pages_.items():
+        assert signed.search(pages.as_read(response.content.decode())), where

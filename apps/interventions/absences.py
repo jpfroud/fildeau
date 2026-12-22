@@ -23,9 +23,9 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.templatetags.texts import de
 
-from . import closures, planning, sites
+from . import closures, meetings, planning, sites
 from .access import check_office
-from .appointments import SHORT, Appointment, long_date, overlapping_days
+from .appointments import SHORT, Appointment, StepMoment, long_date, overlapping_days
 from .models import Absence, AbsenceReason, Assignment
 
 # Liste du planning : les absences en cours, à venir et finies depuis moins de 30 jours (FR-015) ;
@@ -176,7 +176,8 @@ def add_absence(*, worker, start_date, end_date, period, reason, actor) -> Added
 
 
 def _work_alerts(absence: Absence) -> list[str]:
-    """Une alerte par intervention planifiée ou en cours de l'intervenant pendant l'absence."""
+    """Une alerte par intervention planifiée ou en cours de l'intervenant pendant l'absence, puis
+    par rendez-vous simple qu'elle recouvre (relecture de f4 n° 8)."""
     span = absence.span()
     assignments = (
         Assignment.objects.filter(
@@ -197,7 +198,7 @@ def _work_alerts(absence: Absence) -> list[str]:
                 f"Attention : {absence.worker.display_name} a l'intervention "
                 f"{assignment.intervention.number} {_days(days)} ({appointment.when()})."
             )
-    return alerts
+    return alerts + meetings.meeting_alerts(span, {absence.worker_id: absence.worker.display_name})
 
 
 @transaction.atomic
@@ -246,7 +247,10 @@ def _closed_alerts(appointment, closed: closures.ClosedDays) -> list[str]:
 
 def _site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) -> list[str]:
     """Une alerte par intervenant affecté et par étape de chantier de son équipe qui occupe un
-    jour du rendez-vous (lot F5, D-275) : ses jours ouvrés seulement (D-271)."""
+    jour du rendez-vous (lot F5, D-275) : ses jours ouvrés seulement (D-271), et seulement ceux
+    où le moment de l'étape chevauche le créneau du rendez-vous, l'un et l'autre lus avec la
+    même séparation du matin (spec 024, FR-024, R3) ; le texte dit le moment : « (étape
+    « Gros œuvre », le matin) »."""
     start, end = appointment.start_date, appointment.end_date
     found = [
         span
@@ -255,30 +259,44 @@ def _site_alerts(appointment, workers: set[int], closed: closures.ClosedDays) ->
     ]
     if not found:
         return []
-    occupied = planning.working_days(start, end, planning.open_weekdays(), closed.days)
+    occupied = planning.opening(start, end, closed.days)
+    booked = StepMoment(appointment.slot, appointment.start_time, appointment.end_time)
     alerts = []
     for span in sorted(found, key=lambda span: (planning.name_order(span.worker), span.start)):
-        days = planning.site_days(span.start, span.end, occupied)
+        days = [
+            day
+            for day in occupied.site_days(span.start, span.end, span.moment)
+            if _overlap(span.moment, booked, occupied.hours_of(day))
+        ]
         if days:
+            moment = f", {span.moment.in_a_sentence}" if not span.moment.all_day else ""
             alerts.append(
                 f"Attention : {span.worker.display_name} est sur le chantier {span.number} "
-                f"{span.worksite} (étape « {span.step} ») {_days(days)}."
+                f"{span.worksite} (étape « {span.step} »{moment}) {_days(days)}."
             )
     return alerts
 
 
+def _overlap(step, booked, day_hours) -> bool:
+    """Le moment d'une étape et le créneau d'un rendez-vous se chevauchent-ils ce jour-là ?"""
+    step_start, step_end = step.window(day_hours)
+    booked_start, booked_end = booked.window(day_hours)
+    return max(step_start, booked_start) < min(step_end, booked_end)
+
+
 def planning_alerts(intervention) -> list[str]:
     """Après « Planifier » : une alerte par jour fermé du rendez-vous (lot F4), puis par
-    intervenant affecté absent au rendez-vous (R3), puis par intervenant affecté sur un chantier
+    intervenant affecté absent au rendez-vous (R3), puis par intervenant affecté à un rendez-vous
+    simple au même moment (spécification 025, R5), puis par intervenant affecté sur un chantier
     ces jours-là (lot F5, D-275). Aucune ne bloque."""
     appointment = Appointment.of(intervention)
     if not appointment:
         return []
     closed = closures.closed_days(appointment.start_date, appointment.end_date)
     alerts = _closed_alerts(appointment, closed)
-    workers = set(
-        Assignment.objects.filter(intervention=intervention).values_list("worker_id", flat=True)
-    )
+    assigned = Assignment.objects.filter(intervention=intervention).select_related("worker")
+    names = {assignment.worker_id: assignment.worker.display_name for assignment in assigned}
+    workers = set(names)
     absences = (
         in_force(appointment.start_date, appointment.end_date)
         .filter(worker__in=workers)
@@ -293,4 +311,5 @@ def planning_alerts(intervention) -> list[str]:
                 f"({absence.get_reason_display().lower()}) {_days(days)} "
                 f"({SHORT[absence.period]})."
             )
+    alerts += meetings.meeting_alerts(appointment, names)
     return alerts + _site_alerts(appointment, workers, closed)

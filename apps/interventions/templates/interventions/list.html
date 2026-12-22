@@ -42,6 +42,7 @@
   {% elif search %}
     <p>Aucune demande à planifier ne correspond à « {{ search }} » ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
   {% else %}
-    <p>Aucune demande à planifier pour le moment ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
+    {# Écran vide (partie 5.3, D-535) en carte, le bouton dedans : « Nouvelle intervention » est déjà dans la barre, la carte mène à l'autre source, les bons reçus. #}
+    <div class="card empty-state"><span class="row-icon i-clipboard" aria-hidden="true"></span><p>Aucune demande à planifier pour le moment ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p><a class="button secondary" href="{% url 'intake:inbox' %}">Voir les bons reçus</a></div>
   {% endif %}
 {% endblock %}

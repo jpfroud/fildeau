@@ -7,7 +7,7 @@
   {% if box.context.cards %}
     <ul class="ws-running-rows">
       {% for card in box.context.cards %}
-        <li>
+        <li{% if forloop.counter > box.context.shown %} class="dash-more"{% endif %}>
           <a class="ws-running-row" href="{{ card.url }}">
             {% include "worksites/_photo.html" with card=card %}
             <span class="ws-running-name"><span class="ws-running-title">{{ card.name }}</span>{% if card.late %} <span class="status status--late">En retard</span>{% endif %}</span>
@@ -17,6 +17,7 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="hint">Aucun chantier en cours.</p>
+    {# Écran vide (partie 5.3, D-535) : quand un chantier y figure, et où en créer un. #}
+    <p class="hint">Aucun chantier en cours. Un chantier figure ici dès que sa première étape commence ; <a href="{% url 'worksites:create' %}">créer un chantier</a>.</p>
   {% endif %}
 </section>

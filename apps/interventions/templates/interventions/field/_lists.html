@@ -1,10 +1,10 @@
 {# « Mon planning » de l'intervenant (D-035) : jamais de demandeur ni de facturation. Aujourd'hui dans une colonne ; « Pas encore terminées » et « À venir » dans l'autre (TAB-G5). #}
 <div class="field-lists field-main">
 <{{ heading }} id="aujourdhui">Aujourd'hui</{{ heading }}>
-{% if field_lists.today or field_lists.sites_today %}
-  {# Même ordre que l'accueil (D-359, s1-07). #}
+{% if field_lists.today or field_lists.sites_today or field_lists.meetings_today %}
+  {# Même ordre que l'accueil (D-359, s1-07 ; spec 024, R7 ; D-531). #}
   <ul class="field-list">
-    {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
+    {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
   </ul>
 {% else %}
   <p>Rien de prévu aujourd'hui.</p>
@@ -29,7 +29,7 @@
 <{{ heading }} id="a-venir">À venir</{{ heading }}>
 {% if field_lists.coming %}
   <ul class="field-list">
-    {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
+    {% for item in field_lists.coming %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% elif item.meeting %}{% include "interventions/field/_meeting_card.html" with card=item show_days=True %}{% else %}{% include "interventions/field/_entry.html" with entry=item show_days=True %}{% endif %}{% endfor %}
   </ul>
 {% else %}
   <p>Rien de prévu pour l'instant.</p>

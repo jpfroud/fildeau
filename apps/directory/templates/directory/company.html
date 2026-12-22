@@ -15,30 +15,37 @@
     </div>
   </section>
 
-  <section class="info-card i-helmet" aria-labelledby="company-trade">
-    <div class="info-body">
-      <h2 id="company-trade" class="info-label">Métier</h2>
-      <p>{{ company.trade|default:"—" }}</p>
-    </div>
-  </section>
-
-  <section class="info-card i-phone" aria-labelledby="company-contact">
-    <div class="info-body">
-      <h2 id="company-contact" class="info-label">Coordonnées</h2>
-      <p>Téléphone : {{ company.phone|phone_link|default:"—" }}</p>
-      <p>E-mail : {{ company.email|default:"—" }}</p>
-      <p>Adresse : {{ company.address|default:"—" }}</p>
-    </div>
-  </section>
-
-  {% if company.notes %}
-    <section class="info-card i-file" aria-labelledby="company-notes">
+  {# Cartes par deux dès 768 px (relecture iPad R-123, D-539, décision 13) ; au téléphone, l'une sous l'autre. Ce qui manque est dit avec son lien, comme sur la fiche d'un client ou d'une régie, jamais par « — » (relecture iOS R-109). #}
+  <div class="sheet-cards">
+    <section class="info-card i-helmet" aria-labelledby="company-trade">
       <div class="info-body">
-        <h2 id="company-notes" class="info-label">Remarques</h2>
-        <p>{{ company.notes|linebreaksbr }}</p>
+        <h2 id="company-trade" class="info-label">Métier</h2>
+        {% if company.trade %}<p>{{ company.trade }}</p>{% else %}<p>Aucun métier noté. <a href="{% url 'directory:company_update' company.pk %}">L'ajouter</a></p>{% endif %}
       </div>
     </section>
-  {% endif %}
+
+    <section class="info-card i-phone" aria-labelledby="company-contact">
+      <div class="info-body">
+        <h2 id="company-contact" class="info-label">Coordonnées</h2>
+        {% if company.phone or company.email or company.address %}
+          {% if company.phone %}<p>Téléphone : {{ company.phone|phone_link }}</p>{% endif %}
+          {% if company.email %}<p>E-mail : {{ company.email }}</p>{% endif %}
+          {% if company.address %}<p>Adresse : {{ company.address|linebreaksbr }}</p>{% endif %}
+        {% else %}
+          <p>Aucune coordonnée. <a href="{% url 'directory:company_update' company.pk %}">Les ajouter</a></p>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if company.notes %}
+      <section class="info-card i-file" aria-labelledby="company-notes">
+        <div class="info-body">
+          <h2 id="company-notes" class="info-label">Remarques</h2>
+          <p>{{ company.notes|linebreaksbr }}</p>
+        </div>
+      </section>
+    {% endif %}
+  </div>
 
   <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:company_update' company.pk %}">Modifier l'entreprise</a></div>
 

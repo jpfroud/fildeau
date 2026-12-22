@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.core.models import SiteSettings, WorkingDay
-from apps.interventions import agenda, planning
+from apps.interventions import agenda, meetings, planning
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment, Intervention, Status
 from apps.staff.models import HALF_DAY_FIELDS, WorkSchedule
@@ -200,8 +200,18 @@ def test_at_most_four_markers_then_more(bureau, make_user):
     workers = [field_worker(make_user, n) for n in range(6)]
     factories.planned(bureau, workers, DAY, "journee")
     cell = cell_of(agenda.month(FIRST), DAY)
-    assert len(cell.chips) == 4 and cell.more == 2
+    assert [chip.extra for chip in cell.chips] == [False] * 4 + [True] * 2
+    assert cell.more == 2 and cell.more_wide == 0
     assert "Prénom5 Nom05" in cell.sentence
+
+
+def test_two_rows_of_four_on_the_tablet_then_more(bureau, make_user):
+    """TAB-F12 (look-c n° 10) : huit repères lus, les quatre derniers pour la tablette."""
+    workers = [field_worker(make_user, n) for n in range(10)]
+    factories.planned(bureau, workers, DAY, "journee")
+    cell = cell_of(agenda.month(FIRST), DAY)
+    assert len(cell.chips) == 8 and sum(chip.extra for chip in cell.chips) == 4
+    assert cell.more == 6 and cell.more_wide == 2
 
 
 def test_closed_days_only_when_hours_are_set():
@@ -225,12 +235,43 @@ def test_day_visits_in_the_order_of_the_week(bureau, technicien, technicien_b):
     morning = factories.planned(bureau, [technicien, technicien_b], DAY, "matin")
     view = agenda.day(DAY)
     assert [visit.intervention for visit in view.visits] == [morning, hours, afternoon]
-    assert [visit.when for visit in view.visits] == [
-        "matin · heure non précisée",
-        "08:00–10:00",
-        "après-midi · heure non précisée",
+    # TAB-G9 : « Matin » en gras, « heure non précisée » en petit dessous.
+    assert [(visit.when, visit.when_note) for visit in view.visits] == [
+        ("Matin", "heure non précisée"),
+        ("08:00–10:00", ""),
+        ("Après-midi", "heure non précisée"),
     ]
     assert [marker.name for marker in view.visits[0].people] == ["Lou Lavabo", "Tom Terrain"]
+
+
+def test_two_appointments_of_one_person_at_the_same_hour_are_both_marked(
+    bureau, technicien, technicien_b
+):
+    """N-G2 : les deux rendez-vous en rouge, pour la personne prise deux fois seulement."""
+    first = factories.planned(
+        bureau, [technicien, technicien_b], DAY, "heure", start_time=time(8), end_time=time(10)
+    )
+    second = factories.planned(
+        bureau, [technicien], DAY, "heure", start_time=time(9), end_time=time(11)
+    )
+    after = factories.planned(
+        bureau, [technicien], DAY, "heure", start_time=time(11), end_time=time(12)
+    )
+    clashes = {visit.intervention: visit.clashes for visit in agenda.day(DAY).visits}
+    assert clashes == {first: {technicien.pk}, second: {technicien.pk}, after: frozenset()}
+
+
+def test_day_page_puts_availability_first_and_writes_the_clash(office, bureau, technicien):
+    """Décision 26 : « Qui est disponible » en haut (à droite dès 80rem, par la feuille de
+    style) ; N-G2 : la phrase écrite sous la rangée, jamais la couleur seule."""
+    for start in (8, 9):
+        factories.planned(
+            bureau, [technicien], DAY, "heure", start_time=time(start), end_time=time(start + 2)
+        )
+    html = office.get(reverse("planning:day"), {"jour": DAY.isoformat()}).content.decode()
+    assert html.index('id="disponibilites"') < html.index('id="rendez-vous"')
+    assert html.count('class="visit--clash"') == 2
+    assert html.count("Tom Terrain : deux rendez-vous à la même heure") == 2
 
 
 def test_day_states_without_hours_never_say_available(bureau, technicien, technicien_b):
@@ -238,8 +279,9 @@ def test_day_states_without_hours_never_say_available(bureau, technicien, techni
     view = agenda.day(DAY)
     assert not view.hours_set and not view.tracked
     lines = {worker.marker.name: [line.text for line in worker.lines] for worker in view.workers}
+    # N-G2 : journée impossible à calculer ; jamais « Rien de planifié », qui la disait libre.
     assert lines == {
-        "Lou Lavabo": ["Rien de planifié"],
+        "Lou Lavabo": ["Disponibilité inconnue"],
         "Tom Terrain": ["En intervention 08:00–10:00"],
     }
 
@@ -354,9 +396,10 @@ def test_month_page(office, bureau, technicien, technicien_b):
     page = office.get(reverse("planning:month"), {"mois": "2026-12"}).content.decode()
     assert "Décembre 2026" in page
     assert f'href="{reverse("planning:day")}?jour=2026-12-14"' in page
+    # Le nom entier dans le repère, plus « Tom T. » (I-21, FR-029, D-520).
     assert (
         '<span class="chip chip--blue"><span class="chip-initials">TT</span>'
-        '<span class="chip-name">Tom T.</span></span>'
+        '<span class="chip-name">Tom Terrain</span></span>'
     ) in page
     assert "chip--absent" in page
     assert "lundi 14.12.2026 : en intervention : Tom Terrain ; absence : Lou Lavabo." in page
@@ -410,7 +453,11 @@ def test_day_page(office, bureau, technicien):
     assert f'href="{reverse("working_hours")}"' not in page
     # Même barre que la semaine et le tableau de bord (D-137) : rouge et alerte si urgente.
     assert '<span class="bar visit-bar bar--urgent"><a class="bar-link i-alert"' in page
-    assert f"Dépannage – </span>{urgent.location.building.street_line}" in page
+    # La nature, le tiret et la rue dans leurs propres éléments (I-21, FR-029, D-520).
+    building = urgent.location.building
+    street = f"{building.street}\u00a0{building.number}"  # le numéro avec sa rue
+    bar = f'Dépannage<span class="bar-dash"> – </span></span><span class="bar-street">{street}'
+    assert bar in page
     assert "?jour=2026-12-13" in page and "?jour=2026-12-15" in page and ">Aujourd'hui</a>" in page
     assert f'href="{reverse("planning:absences")}?jour=2026-12-14"' in page
     content = page[page.index("<main") :]  # le menu du bureau nomme « À facturer »
@@ -421,6 +468,8 @@ def test_day_page_without_appointments(office):
     page = office.get(reverse("planning:day"), {"jour": "2026-12-14"}).content.decode()
     assert "Aucun rendez-vous ce jour." in page
     assert "Aucun intervenant pour le moment" in page
+    # Le lien vers « Employés », où la Direction coche « intervient sur le terrain » (D-535).
+    assert f'<a href="{reverse("staff:list")}">Employés</a>' in page
 
 
 def test_direction_gets_a_link_to_settle_the_banner(login_client, direction, technicien):
@@ -473,14 +522,41 @@ def _queries(client, name, params):
     return len(captured)
 
 
+def _meet(actor, people, day, n):
+    """Un rendez-vous simple de ces personnes, par le service (spécification 025)."""
+    meetings.create_meeting(
+        actor=actor,
+        people=people,
+        title=f"Séance {n}",
+        kind="seance",
+        start_date=day,
+        end_date=None,
+        slot="matin" if n % 2 else "apres_midi",
+        start_time=None,
+        end_time=None,
+        place="",
+        note="",
+    )
+
+
 def test_month_and_day_read_a_fixed_number_of_times(office, bureau, technicien, make_user):
+    """Avec des rendez-vous et des personnes du bureau (relecture de f4 n° 9) : la semaine, le mois
+    et le jour lisent autant de fois pour 2 personnes que pour 16."""
     set_hours()
-    pages = (("planning:month", {"mois": "2026-12"}), ("planning:day", {"jour": "2026-12-14"}))
+    pages = (
+        ("planning:month", {"mois": "2026-12"}),
+        ("planning:day", {"jour": "2026-12-14"}),
+        ("planning:week", {"semaine": "2026-12-14"}),
+    )
     _plan_directly(bureau, [technicien], 1)
+    _meet(bureau, [technicien, bureau], date(2026, 12, 14), 1)  # le jour montré a le sien
     small = [_queries(office, name, params) for name, params in pages]
     workers = [technicien] + [field_worker(make_user, n) for n in range(9)]
     _plan_directly(bureau, workers, 299)
     for worker in workers[1:4]:
         absent(worker, bureau, date(2026, 12, 21), date(2026, 12, 23))
+    desk = [make_user(f"bureau{n}", first_name="Bureau", last_name=f"N{n}") for n in range(5)]
+    for n, day in enumerate((14, 15, 16, 17, 18)):
+        _meet(bureau, [*workers[n : n + 3], *desk[n:], bureau], date(2026, 12, day), n)
     large = [_queries(office, name, params) for name, params in pages]
     assert large == small

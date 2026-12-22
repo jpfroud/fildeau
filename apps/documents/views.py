@@ -43,8 +43,10 @@ _FIELD_OF = {
 class _Origin:
     """Page d'où vient l'ajout : objet de la fiche, ses parents proposés, retour."""
 
-    def __init__(self, *, places=(), back_url="", back_label=""):
+    def __init__(self, *, places=(), back_url="", back_label="", worksite_add_url=""):
         self.places = list(places)
+        # Depuis un chantier (R-4, D-538) : l'ajout au chantier lui-même, sur sa fiche.
+        self.worksite_add_url = worksite_add_url
         self.back_url = back_url or reverse("documents:list")
         self.back_label = back_label or "Documents"
 
@@ -93,6 +95,7 @@ def _origin(request) -> _Origin:
             # Retour à l'onglet où le bloc de l'immeuble montre le document rangé.
             back_url=reverse("worksites:detail", args=[site.number]) + "?onglet=documents",
             back_label=f"Chantier {site.number} · {site.name}",
+            worksite_add_url=reverse("worksites:document_add", args=[site.number]),
         )
     return _Origin()
 

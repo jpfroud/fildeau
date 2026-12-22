@@ -56,7 +56,7 @@
           <a class="nav-link i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
           {# Pastille neutre « n à planifier » (D-282, FR-024), absente à 0 : le nombre est lu en description, le lien garde son nom « Planning ». #}
           <a class="nav-link i-calendar" href="{% url 'planning:month' %}"{% if section == "planning" and current != "field:planning" and current != "field:week" %} aria-current="page"{% endif %}{% if nav_to_plan %} aria-describedby="nav-a-planifier"{% endif %}><span class="nav-text">Planning</span>{% if nav_to_plan %}<span class="nav-badge nav-badge--neutral" aria-hidden="true">{{ nav_to_plan }}</span>{% endif %}</a>{% if nav_to_plan %}<span id="nav-a-planifier" class="visually-hidden">{{ nav_to_plan }} à planifier</span>{% endif %}
-          {% if user.is_field_worker %}<a class="nav-link i-calendar-check" href="{% url 'field:planning' %}"{% if current == "field:planning" or current == "field:week" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
+          {% if user.is_field_worker %}<a class="nav-link i-calendar" href="{% url 'field:planning' %}"{% if current == "field:planning" or current == "field:week" %} aria-current="page"{% endif %}>Mon planning</a>{% endif %}
           <a class="nav-link i-users" href="{% url 'staff:list' %}"{% if section == "employees" %} aria-current="page"{% endif %}>Employés</a>
           <a class="nav-link i-folder" href="{% url 'documents:list' %}"{% if section == "documents" %} aria-current="page"{% endif %}>Documents</a>
           <a class="nav-link i-box" href="{% url 'stock:index' %}"{% if section == "depot" %} aria-current="page"{% endif %}>Dépôt</a>

@@ -66,7 +66,8 @@ def test_a_cancelled_worksite_takes_nothing_and_loses_nothing(office, bureau):
     for url in removals:
         assert _said(office.post(url, follow=True), files.CANCELLED), url
     edit = reverse("worksites:document_edit", args=[number, document.pk])
-    response = office.post(edit, {"kind": "plan", "label": "Autre nom", "team_visible": "on"})
+    data = {"is_plan": "on", "label": "Autre nom", "visibility": "equipe"}
+    response = office.post(edit, data)
     assert response.status_code == 200 and _said(response, files.CANCELLED)
     assert Photo.objects.get(pk=photo.pk).removed_at is None
     assert Observation.objects.get(pk=note.pk).removed_at is None
@@ -77,14 +78,14 @@ def test_a_cancelled_worksite_takes_nothing_and_loses_nothing(office, bureau):
 def test_document_pages_are_prefilled(office, bureau):
     site = make.worksite(bureau)
     add = reverse("worksites:document_add", args=[site.number])
-    assert _checked(office.get(add, {"nature": "plan"}).content.decode(), "kind", "plan")
-    assert _checked(office.get(add).content.decode(), "kind", "document")
+    assert _checked(office.get(add, {"nature": "plan"}).content.decode(), "is_plan")
+    assert not _checked(office.get(add).content.decode(), "is_plan")
     document = _document(site, bureau, kind=DocumentKind.DOCUMENT, label="Notice")
     edit = reverse("worksites:document_edit", args=[site.number, document.pk])
     page = office.get(edit).content.decode()
-    assert 'value="Notice"' in page and _checked(page, "kind", "document")
-    assert _checked(page, "team_visible") and not _checked(page, "has_prices")
-    data = {"kind": "document", "label": "Notice", "team_visible": "on"}
+    assert 'value="Notice"' in page and not _checked(page, "is_plan")
+    assert _checked(page, "visibility", "equipe") and not _checked(page, "has_prices")
+    data = {"label": "Notice", "visibility": "equipe"}
     response = office.post(edit, data, follow=True)
     assert response.redirect_chain[-1][0] == _detail(site, "documents")
     assert _said(response, "Aucun changement.")

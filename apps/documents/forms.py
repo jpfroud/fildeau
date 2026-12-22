@@ -19,9 +19,16 @@ OFFICE_ONLY = "bureau"
 TEAM = "equipe"
 VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
 # Qui verra un document montré à l'équipe (lot L5, C-G2, FR-034 ; règles de ``access``).
+# Une phrase selon le rattachement possible (R-64) : la rubrique (« Entreprise » ou
+# « Intervention (n°) »), une adresse (immeuble, lieu), une intervention et son adresse.
 WHO_SEES = (
-    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; sinon, ceux qui travaillent "
-    "sur cette intervention ou à cette adresse."
+    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; pour une intervention, ceux "
+    "qui y travaillent."
+)
+WHO_SEES_PLACE = "Montré à l'équipe : les techniciens qui travaillent à cette adresse."
+WHO_SEES_JOB = (
+    "Montré à l'équipe : les techniciens de cette intervention ; sur l'immeuble ou le lieu, "
+    "ceux qui travaillent à cette adresse."
 )
 # Une ligne, même au téléphone (R-63, D-409) : ce qui se choisit et la limite qu'on dépasse le plus
 # souvent. Les autres limites sont dites par le message de refus (``files``, ``services``).
@@ -30,7 +37,8 @@ FILES_HINT = "PDF, photo, tableur, ou vidéo de 50 Mo au plus."
 
 def rubric_choices() -> list:
     """Depuis la rubrique : l'entreprise, ou une intervention par son numéro."""
-    return [(targets.COMPANY, "Entreprise"), (targets.NUMBER, "Intervention (n°)")]
+    # « Notre entreprise » (C-G12, décision 23) : ailleurs, « Entreprise » est une autre société.
+    return [(targets.COMPANY, "Notre entreprise"), (targets.NUMBER, "Intervention (n°)")]
 
 
 class DocumentForm(forms.Form):
@@ -47,14 +55,23 @@ class DocumentForm(forms.Form):
         help_text="Par exemple 2026-0012.",
         widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
     )
+    # Ordre et mots communs avec le formulaire d'un chantier (C-G11) : fichiers, plan ou
+    # document, titre, contient des prix, qui le voit ; « Rattaché à » reste ici (D-538).
+    plan = forms.BooleanField(
+        label="C'est un plan", required=False, help_text="Pour un PDF ou une image."
+    )
     libelle = forms.CharField(
-        label="Libellé",
+        label="Titre",  # une seule règle, « Titre » (R-65)
         required=False,
         max_length=MAX_LABEL,
         help_text="Sinon, le nom du fichier sert de titre.",
     )
-    plan = forms.BooleanField(
-        label="C'est un plan", required=False, help_text="Pour un PDF ou une image."
+    prix = forms.BooleanField(
+        label="Contient des prix",
+        required=False,
+        help_text="Un document qui contient des prix reste au bureau.",
+        # Coché, « Bureau seulement » est choisi tout de suite (core/field.js).
+        widget=forms.CheckboxInput(attrs={"data-office-only": "visibilite"}),
     )
     visibilite = forms.ChoiceField(
         label="Visibilité",
@@ -62,11 +79,6 @@ class DocumentForm(forms.Form):
         initial=OFFICE_ONLY,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         help_text=WHO_SEES,
-    )
-    prix = forms.BooleanField(
-        label="Contient des prix",
-        required=False,
-        help_text="Un document qui contient des prix reste au bureau.",
     )
 
     def __init__(self, *args, places=None, rubric=None, **kwargs):
@@ -81,8 +93,16 @@ class DocumentForm(forms.Form):
             choices += [choice for choice in rubric_choices() if choice[0] not in self.places]
         self.fields["rattachement"].choices = choices
         self.fields["rattachement"].initial = self.initial.get("rattachement", choices[0][0])
+        # Un seul rattachement possible (A-F24) : une phrase le dit au lieu d'un rond déjà coché ;
+        # la valeur part en champ caché et reste contrôlée comme un choix.
+        self.single_place = choices[0][1] if len(choices) == 1 else ""
+        if self.single_place:
+            self.fields["rattachement"].widget = forms.HiddenInput()
         if not rubric:
             del self.fields["numero"]
+        if self.places:
+            jobs = any(isinstance(place, Intervention) for place in self.places.values())
+            self.fields["visibilite"].help_text = WHO_SEES_JOB if jobs else WHO_SEES_PLACE
 
     def clean(self):
         cleaned = super().clean()
@@ -120,7 +140,7 @@ class AddForm(DocumentForm):
         widget=MultipleFileInput(attrs={"accept": ACCEPT, "class": "upload-files"}),
     )
 
-    field_order = ["fichiers", "rattachement", "numero", "libelle", "plan", "visibilite", "prix"]
+    field_order = ["fichiers", "rattachement", "numero", "plan", "libelle", "prix", "visibilite"]
 
     def clean_fichiers(self):
         files = self.cleaned_data.get("fichiers") or []

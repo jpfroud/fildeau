@@ -129,7 +129,7 @@ def test_removal_keeps_the_row_and_the_journal_and_erases_the_file(
     document.refresh_from_db()
     assert document.is_removed and document.removed_by == bureau
     assert not default_storage.exists(name)
-    assert _journal("document.remove") == [("Entreprise", "Ancien plan", "")]
+    assert _journal("document.remove") == [("Notre entreprise", "Ancien plan", "")]
     with pytest.raises(ValidationError) as again:
         services.remove(document, actor=bureau)
     assert again.value.messages == [services.ALREADY_REMOVED]

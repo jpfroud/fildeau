@@ -15,8 +15,9 @@ class StaffConfig(AppConfig):
         from apps.interventions import absences, closures, extensions, schedules
 
         from . import signals  # noqa: F401  (une fiche pour chaque compte créé)
+        from .getting_started import home_box
         from .holidays import closed_days
-        from .leave import absence_labels, removal_guard
+        from .leave import absence_labels, office_leaves, removal_guard
         from .open_work import waiting_leaves
         from .presence import presences
         from .schedules import half_days
@@ -26,12 +27,17 @@ class StaffConfig(AppConfig):
         absences.register_removal_guard(removal_guard)
         # « Vacances » ou « Congé spécial » dans la liste des absences (E-B1, D-394).
         absences.register_leave_labels(absence_labels)
+        # Congés du bureau et de la Direction : leur ligne de la semaine et les alertes d'un
+        # rendez-vous (relecture de f4 n° 7).
+        extensions.register_office_leaves(office_leaves)
         # Jours de travail des temps partiels (lot F6, D-268) : lus par le planning du jour.
         schedules.register(half_days)
         # État du jour (D-181) : le point vert des employés au tableau de bord (s1-13, lot L8).
         extensions.register_presences(presences)
         # Groupe « Employés » de la recherche globale (lot F8, R6).
         search.register("employes", EmployeeSearch())
+        # « À faire pour démarrer » en haut du tableau de bord de la Direction (V16, D-532).
+        extensions.register_home_box(home_box)
         # Demandes en attente d'une personne qui part (lot L6, D-540).
         open_work.register(open_work.LEAVES, waiting_leaves)
 

@@ -9,7 +9,8 @@ from apps.notifications.models import DIRECTION_KINDS, OFFICE_KINDS, Kind, Notif
 
 pytestmark = pytest.mark.django_db
 
-# Celles qui s'adressent à la personne : ses interventions, ses congés, ses heures, ses groupes.
+# Celles qui s'adressent à la personne : ses interventions, ses congés, ses heures, ses groupes,
+# les étapes de chantier de ses équipes (spécification 024, aussi pour un sous-traitant).
 PERSONAL_KINDS = {
     Kind.ASSIGNED,
     Kind.REMOVED,
@@ -23,6 +24,16 @@ PERSONAL_KINDS = {
     Kind.HOURS_CHANGED,
     Kind.CHAT_MESSAGE,
     Kind.CHAT_ADDED,
+    Kind.CREW_ADDED,
+    Kind.CREW_REMOVED,
+    Kind.CREW_MOVED,
+    Kind.SITE_CANCELLED,
+    Kind.SITE_RESTORED,
+    # Rendez-vous simples (spécification 025) : à qui figure sur le rendez-vous, quel que soit
+    # son rôle.
+    Kind.MEETING_ADDED,
+    Kind.MEETING_MOVED,
+    Kind.MEETING_REMOVED,
 }
 
 

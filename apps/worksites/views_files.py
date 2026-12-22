@@ -22,6 +22,8 @@ from apps.interventions.photos import thumbnail_response
 from . import files
 from .access import can_remove, closed_to_subcontractors, field_documents
 from .forms import (
+    OFFICE_ONLY,
+    TEAM,
     DocumentAddForm,
     DocumentForm,
     ObservationForm,
@@ -29,7 +31,7 @@ from .forms import (
     TeamDocumentForm,
     team_steps,
 )
-from .models import Observation, Photo
+from .models import DocumentKind, Observation, Photo
 from .services import FROZEN_FOR_FIELD
 from .views import refused, to_detail, visible_worksite
 
@@ -232,6 +234,23 @@ def _tab_of(kind: str) -> str:
     return "plans" if kind == "plan" else "documents"
 
 
+def _from_older_page(request):
+    """D-071 : une page « Ajouter » ou « Modifier » ouverte avant le déploiement envoie les anciens
+    noms (`file`, `kind`, `team_visible`) ; ils se lisent comme les nouveaux (`uploads`, `is_plan`,
+    `visibility`) : rien n'est refusé ni perdu, un plan reste un plan (revue GStack du lot f4)."""
+    data, uploads = request.POST, request.FILES
+    if "visibility" in data or "kind" not in data:
+        return data, uploads
+    data = data.copy()
+    if data.get("kind") == DocumentKind.PLAN:
+        data["is_plan"] = "on"
+    data["visibility"] = TEAM if data.get("team_visible") else OFFICE_ONLY
+    if "file" in uploads and "uploads" not in uploads:
+        uploads = uploads.copy()
+        uploads.setlist("uploads", uploads.getlist("file"))
+    return data, uploads
+
+
 @office
 @require_http_methods(["GET", "POST"])
 def document_add(request, number):
@@ -239,28 +258,25 @@ def document_add(request, number):
     if _cancelled(request, worksite):
         return to_detail(worksite)
     if request.method != "POST":
-        kind = "plan" if request.GET.get("nature") == "plan" else "document"
-        form = DocumentAddForm(initial={"kind": kind})
+        form = DocumentAddForm(initial={"is_plan": request.GET.get("nature") == "plan"})
         return _page(request, "worksites/document_form.html", worksite, form)
-    form = DocumentAddForm(request.POST, request.FILES)
+    form = DocumentAddForm(*_from_older_page(request))
     if not form.is_valid():
         return _page(request, "worksites/document_form.html", worksite, form)
-    data = form.cleaned_data
+    values = form.values()
     try:
-        document = files.add_document(
-            worksite,
-            data["file"],
-            actor=request.user,
-            kind=data["kind"],
-            label=data["label"],
-            has_prices=data["has_prices"],
-            team_visible=data["team_visible"],
+        added = files.add_documents(
+            worksite, form.cleaned_data["uploads"], actor=request.user, **values
         )
     except ValidationError as error:
-        form.add_error("file", error)
+        form.add_error("uploads", error)
         return _page(request, "worksites/document_form.html", worksite, form)
-    messages.success(request, f"« {document.title} » ajouté.")
-    return to_detail(worksite, _tab_of(document.kind))
+    if len(added) == 1:
+        messages.success(request, f"« {added[0].title} » ajouté.")
+    else:
+        noun = "plans" if values["kind"] == "plan" else "documents"
+        messages.success(request, f"{len(added)} {noun} ajoutés.")
+    return to_detail(worksite, _tab_of(values["kind"]))
 
 
 @everyone
@@ -315,24 +331,17 @@ def _document(worksite, document_id, user):
 @office
 @require_http_methods(["GET", "POST"])
 def document_edit(request, number, document_id):
-    """Libellé, classement et cases « Contient des prix », « Visible par l'équipe » (FR-042)."""
+    """Titre, plan ou document, « Contient des prix » et visibilité (FR-042, C-G11)."""
     worksite = visible_worksite(request, number)
     document = _document(worksite, document_id, request.user)
     if request.method != "POST":
-        form = DocumentForm(
-            initial={
-                "kind": document.kind,
-                "label": document.label,
-                "has_prices": document.has_prices,
-                "team_visible": document.team_visible,
-            }
-        )
+        form = DocumentForm(initial=DocumentForm.initial_for(document))
         return _page(request, "worksites/document_form.html", worksite, form, document=document)
-    form = DocumentForm(request.POST)
+    form = DocumentForm(_from_older_page(request)[0])
     if not form.is_valid():
         return _page(request, "worksites/document_form.html", worksite, form, document=document)
     try:
-        changed = files.update_document(document, actor=request.user, **form.cleaned_data)
+        changed = files.update_document(document, actor=request.user, **form.values())
     except ValidationError as error:
         form.add_error(None, error)
         return _page(request, "worksites/document_form.html", worksite, form, document=document)
@@ -340,7 +349,7 @@ def document_edit(request, number, document_id):
         messages.success(request, f"« {document.title} » enregistré.")
     else:
         messages.info(request, "Aucun changement.")
-    return to_detail(worksite, _tab_of(form.cleaned_data["kind"]))
+    return to_detail(worksite, _tab_of(form.values()["kind"]))
 
 
 @office

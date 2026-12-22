@@ -7,11 +7,11 @@
     {% if not user.is_office %}<a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>{% endif %}
     <h1 class="page-title i-bell">Notifications</h1>
   </div>
-  {# Dans la page, au-dessus de la liste, comme « Ajouter un employé » (maquette s1-16) : le titre reste seul dans la barre du haut. #}
+  {# Un petit lien au-dessus de la liste, à droite, plus un bouton (B-F14, T-A27, look-c n° 18) : le titre reste seul dans la barre du haut du bureau, à côté de la recherche ; un formulaire, puisqu'il change l'état. #}
   {% if nav_bell.count %}
     <form method="post" action="{% url 'notifications:read_all' %}" class="ntf-read-all">
       {% csrf_token %}
-      <button type="submit" class="button secondary">Tout marquer comme lu</button>
+      <button type="submit" class="link-button">Tout marquer comme lu</button>
     </form>
   {% endif %}
   {% if rows %}

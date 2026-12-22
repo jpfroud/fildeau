@@ -16,7 +16,7 @@ from datetime import datetime, time, timedelta
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.db import connection, transaction
-from django.db.models import IntegerField, Subquery
+from django.db.models import IntegerField, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 
@@ -24,11 +24,13 @@ from apps.accounts.models import Role
 from apps.chat.access import member_group_names, menu_unread
 from apps.interventions.access import interventions_visible_to
 from apps.interventions.colors import LOCK_NAMESPACE, short_name
+from apps.interventions.meetings import visible_to as meetings_visible_to
 from apps.interventions.planning import monday_of
 from apps.worksites.access import worksites_visible_to
 
 from . import push, webpush
 from .models import (
+    CREW_KINDS,
     DIRECTION_KINDS,
     KINDS,
     MAX_DEVICES,
@@ -40,6 +42,7 @@ from .models import (
     TO_INTERVENTION,
     TO_LEAVE_REVIEW,
     TO_MAINTENANCE,
+    TO_MEETING,
     TO_MY_HOURS,
     TO_MY_LEAVE,
     TO_OFFICE,
@@ -80,8 +83,9 @@ def name_of(user) -> str:
     return short_name(user)
 
 
-# Les seules sortes qu'un sous-traitant reçoit : celles des groupes de ses chantiers (lot F11,
-# FR-022) ; jamais un dépannage, un entretien, un congé, un bon reçu ni la facturation.
+# Les sortes des groupes de ses chantiers (lot F11, FR-022) : avec celles des équipes des étapes
+# (``CREW_KINDS``, spec 024, FR-015, TM-104), les seules qu'un sous-traitant reçoit ; jamais un
+# dépannage, un entretien, un congé, un bon reçu ni la facturation.
 GROUP_KINDS = frozenset({Kind.CHAT_MESSAGE, Kind.CHAT_ADDED})
 
 
@@ -97,12 +101,13 @@ def notify(
     worksite=None,
     stock_article_id=None,
     vehicle_id=None,
+    meeting=None,
     hours_day=None,
     facts: str = "",
 ) -> list[Notification]:
     """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009),
     ni pour un sous-traitant dont l'accès a pris fin ; à un sous-traitant, seulement les
-    sortes des groupes (lot F11, R10)."""
+    sortes des groupes (lot F11, R10) et celles des équipes de chantier (spec 024, FR-015)."""
     ids = {getattr(person, "pk", person) for person in recipients}
     ids.discard(getattr(actor, "pk", None))
     if not ids:
@@ -113,7 +118,11 @@ def notify(
         number = worksite.number if worksite is not None else ""
     text = KINDS[kind].bell.format(number=number, facts=facts)[:MAX_TEXT]
     users = get_user_model().objects.reachable(timezone.localdate()).filter(pk__in=ids)
-    if kind not in GROUP_KINDS:
+    if kind in CREW_KINDS:
+        # Une étape n'est lue que par ceux qui interviennent encore sur le terrain (spec 024,
+        # FR-015) : un employé à qui la Direction a retiré le terrain ne voit plus aucun chantier.
+        users = users.filter(Q(is_field_worker=True) | Q(role=Role.SOUS_TRAITANT))
+    elif kind not in GROUP_KINDS:
         users = users.staff()
     users = users.order_by("pk")
     with transaction.atomic():
@@ -128,6 +137,7 @@ def notify(
                 worksite=worksite,
                 stock_article_id=stock_article_id,
                 vehicle_id=vehicle_id,
+                meeting=meeting,
                 hours_day=hours_day,
                 text=text,
             )
@@ -375,6 +385,15 @@ def _worksites(user, notes) -> set[int]:
     return set(worksites_visible_to(user).filter(pk__in=ids).values_list("pk", flat=True))
 
 
+def _meetings(user, notes) -> set[int]:
+    """Rendez-vous que la personne voit encore (spécification 025, R7) ; aucune lecture sans
+    eux."""
+    ids = {note.meeting_id for note in notes if note.meeting_id}
+    if not ids:
+        return set()
+    return set(meetings_visible_to(user).filter(pk__in=ids).values_list("pk", flat=True))
+
+
 def _recipient_of(user, dispatch_ids) -> set[int]:
     return set(
         UrgentDispatch.objects.filter(pk__in=dispatch_ids, recipients=user).values_list(
@@ -391,11 +410,17 @@ def link(
     received: set[int],
     groups=None,
     sites=frozenset(),
+    meetings=frozenset(),
 ) -> str:
     """Page à ouvrir si la personne y a encore accès (FR-003, FR-013) ; vide sinon. ``groups`` :
     groupes de discussion dont elle est encore membre (``chat.access.member_group_names``) ;
-    ``sites`` : chantiers qu'elle voit encore (lot F5)."""
+    ``sites`` : chantiers qu'elle voit encore (lot F5) ; ``meetings`` : rendez-vous qu'elle voit
+    encore (spécification 025)."""
     target = kind_info(note.kind).target
+    if target == TO_MEETING:
+        if note.meeting_id and note.meeting_id in meetings:
+            return reverse("planning:meeting", args=[note.meeting_id])
+        return ""
     if target == TO_CHAT:
         if note.chat_group_id and note.chat_group_id in (groups or {}):
             return reverse("chat:conversation", args=[note.chat_group_id])
@@ -455,9 +480,18 @@ def rows(user, notes) -> list[Row]:
     received = _recipient_of(user, {note.dispatch_id for note in notes if note.dispatch_id})
     groups = _groups(user, notes)
     sites = _worksites(user, notes)
+    meetings = _meetings(user, notes)
     found = []
     for note in notes:
-        url = link(user, note, visible=visible, received=received, groups=groups, sites=sites)
+        url = link(
+            user,
+            note,
+            visible=visible,
+            received=received,
+            groups=groups,
+            sites=sites,
+            meetings=meetings,
+        )
         if note.chat_group_id:
             found.append(Row(note, url, title=groups.get(note.chat_group_id, "")))
             continue
@@ -465,8 +499,11 @@ def rows(user, notes) -> list[Row]:
         intervention = note.intervention if shown else None
         if intervention is not None:
             title, place = intervention.title, intervention.location.building.street_line
-        elif note.worksite_id in sites:
+        elif note.worksite_id in sites and note.kind not in CREW_KINDS:
+            # Équipes de chantier (D-495) : ni le nom ni la rue, le numéro suffit.
             title, place = note.worksite.name, note.worksite.building.street_line
+        elif note.meeting_id in meetings:
+            title, place = note.meeting.title, note.meeting.place
         else:
             title, place = "", ""
         found.append(Row(note, url, title=title, place=place))
@@ -475,14 +512,14 @@ def rows(user, notes) -> list[Row]:
 
 def page_of(user, number):
     notes = Notification.objects.filter(recipient=user).select_related(
-        "intervention__location__building", "worksite__building"
+        "intervention__location__building", "worksite__building", "meeting"
     )
     return Paginator(notes, PAGE_SIZE).get_page(number)
 
 
 def open_notification(user, pk: int) -> tuple[Notification, str]:
     """Marque lue et rend l'adresse de la page liée, vide si l'accès n'existe plus."""
-    note = Notification.objects.select_related("intervention", "worksite").get(
+    note = Notification.objects.select_related("intervention", "worksite", "meeting").get(
         pk=pk, recipient=user
     )
     if note.read_at is None:
@@ -492,7 +529,16 @@ def open_notification(user, pk: int) -> tuple[Notification, str]:
     received = _recipient_of(user, [note.dispatch_id] if note.dispatch_id else [])
     groups = _groups(user, [note])
     sites = _worksites(user, [note])
-    return note, link(user, note, visible=visible, received=received, groups=groups, sites=sites)
+    meetings = _meetings(user, [note])
+    return note, link(
+        user,
+        note,
+        visible=visible,
+        received=received,
+        groups=groups,
+        sites=sites,
+        meetings=meetings,
+    )
 
 
 def purge(now=None) -> str:

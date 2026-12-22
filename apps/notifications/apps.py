@@ -23,15 +23,18 @@ class NotificationsConfig(AppConfig):
         from . import (  # noqa: F401
             boxes,
             chat,
+            crews,
             hours,
             intake,
             leave,
             maintenance,
+            meetings,
             planning,
             services,
             signals,
             stock,
             urgent,
+            worksites,
         )
 
         # Téléphone perdu (lot L6, D-541) : un compte dont on ferme les sessions perd ses appareils.
@@ -39,6 +42,8 @@ class NotificationsConfig(AppConfig):
         # Compte qui quitte le Bureau ou la Direction (D-549) : les lignes réservées à son rôle.
         roles.register(services.forget_reserved)
         extensions.register_planning_listener(planning.on_planning_changed)
+        # Rendez-vous simples (spécification 025, R7) : ajoutée, déplacé ou retiré.
+        extensions.register_meeting_listener(meetings.on_meeting_changed)
         extensions.register_urgent_states(urgent.states)
         extensions.register_detail_box(boxes.detail_boxes)
         notify.register(leave.on_leave_event)
@@ -53,6 +58,11 @@ class NotificationsConfig(AppConfig):
         hours.register()
         # Dépôt (spec 017, D-293) : prises regroupées et articles à racheter, pour la Direction.
         stock.register()
+        # Équipes des étapes de chantier (spec 024, D-499) : un message par personne et par
+        # enregistrement.
+        crews.register()
+        # Fin annoncée par un sous-traitant après la fin prévue (V7, D-534) : la Direction.
+        worksites.register()
 
     def purge_expired(self) -> str:
         """Crochet de la purge de nuit (D-177) : notifications de plus de 90 jours (FR-008) et

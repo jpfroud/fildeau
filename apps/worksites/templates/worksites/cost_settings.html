@@ -8,7 +8,7 @@
   <form method="post" class="card stack fin-cost" novalidate>
     {% csrf_token %}
     <div class="card-head"><h2 class="card-title i-receipt">Coût horaire moyen</h2></div>
-    <p>Un seul montant, le même pour tous les intervenants. La rentabilité d'un chantier&nbsp;: le devis, moins le coût des heures, sans le matériel.</p>
+    <p>Un seul montant, le même pour toute l'équipe. La rentabilité d'un chantier&nbsp;: le devis, moins le coût des heures, sans le matériel.</p>
     {# E-F9 (D-394) : le montant une seule fois, dans le champ ; les changements disent qui et quand. #}
     {% if not cost %}<p class="notice">Coût horaire pas encore réglé : la rentabilité des chantiers ne se calcule pas.</p>{% endif %}
     {% if form.errors %}<div class="errors" role="alert"><p>Le montant n'est pas enregistré.</p></div>{% endif %}

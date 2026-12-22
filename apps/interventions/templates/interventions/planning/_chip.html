@@ -1,1 +1,1 @@
-{# Repère d'une personne (FR-010) : couleur, initiales ; le nom complet est dit à côté ou dans la phrase du jour. #}<span class="chip chip--{{ marker.color }}{% if absent %} chip--absent{% endif %}" aria-hidden="true">{{ marker.initials }}</span>
+{% load people %}{# Repère d'une personne (FR-010) : couleur, initiales ; le nom complet est dit à côté ou dans la phrase du jour ; plus de trois signes, plus petits (D-608). #}<span class="chip chip--{{ marker.color }}{% if absent %} chip--absent{% endif %}" aria-hidden="true">{{ marker.initials|framed }}</span>

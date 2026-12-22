@@ -55,6 +55,9 @@ class DirectoryChoices:
             data[f"{prefix}_name"] = ""
             if required:
                 self.add_error(f"{prefix}_name", self.REQUESTER_MISSING)
+                # Tout ce qui manque est dit du premier coup, le type aussi (R25-13, R31-3, D-664).
+                if not data.get(f"{prefix}_kind"):
+                    self.add_error(f"{prefix}_kind", self.REQUESTER_KIND_MISSING)
             return
         kind = data.get(f"{prefix}_kind")
         if not kind:

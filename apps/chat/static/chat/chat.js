@@ -24,7 +24,10 @@
 
   var PERIOD = 15000;
   var IN_USE = 120000;
-  var SESSION_ENDED = "Votre session est terminée : rechargez la page pour vous reconnecter.";
+  var LATEST = "Ouvrir la dernière version";
+  // Session finie : le message en cours d'écriture est gardé, « Se reconnecter » le remet après
+  // la connexion (core/send_check.js ; liste C2, R58-5, D-662).
+  var SESSION_ENDED = "Votre session est finie.";
   var GONE = "Vous ne faites plus partie de ce groupe.";
   var FAILED = "L'envoi n'a pas abouti. Votre message est gardé : réessayez.";
   var ARCHIVED = "Ce groupe est archivé : on ne peut plus y écrire.";
@@ -93,7 +96,14 @@
     settings.headers = {"Accept": "application/json", "X-CSRFToken": token()};
     return window.fetch(url, settings).then(function (response) {
       if (response.type === "opaqueredirect" || response.status === 0) {
-        stop(SESSION_ENDED);
+        // Le texte en cours est gardé avant que le champ se ferme ; la phrase et « Se reconnecter »
+        // se posent dans le formulaire (core/send_check.js).
+        if (!stopped) {
+          var handled = Boolean(compose) && !compose.dispatchEvent(
+            new CustomEvent("fildeau:session-ended", { bubbles: true, cancelable: true })
+          );
+          stop(handled ? "" : SESSION_ENDED);
+        }
         return null;
       }
       if (response.status === 403) {
@@ -224,11 +234,11 @@
     stopped = true;
     schedule();
     var head = root.querySelector(".chat-head");
-    if (head) {
+    if (head && text) {
       head.insertAdjacentElement("afterend", notice(text));
     }
     if (compose) {
-      compose.querySelectorAll("button, textarea, input[type=file]").forEach(function (field) {
+      compose.querySelectorAll("button:not([data-reconnect]), textarea, input[type=file]").forEach(function (field) {
         field.disabled = true;
       });
     }
@@ -564,12 +574,20 @@
       return messages;
     };
 
-    var showErrors = function (messages) {
+    var showErrors = function (messages, latest) {
       if (!errors) {
         return;
       }
       errors.textContent = messages.join(" ");
       errors.hidden = messages.length === 0;
+      // Un envoi déjà servi : un lien rouvre la conversation dans sa dernière version (D-665).
+      if (latest && messages.length) {
+        var link = document.createElement("a");
+        link.href = window.location.pathname + window.location.search;
+        link.textContent = LATEST;
+        errors.appendChild(document.createTextNode(" "));
+        errors.appendChild(link);
+      }
     };
 
     /* Un fichier trop lourd est dit dès son choix, avant tout envoi (constat R52-1), vidéos et
@@ -661,7 +679,7 @@
           return;
         }
         if (!result.ok) {
-          showErrors(result.body.errors && result.body.errors.length ? result.body.errors : [FAILED]);
+          showErrors(result.body.errors && result.body.errors.length ? result.body.errors : [FAILED], result.body.latest);
           if (result.status === 409) {
             readOnly(ARCHIVED);
           }

@@ -1546,6 +1546,8 @@ div.errors {
 div.errors p { margin: 0.25rem 0; }
 /* Liste des champs en erreur vide (seule la phrase d'un filtre caché) : rien à montrer ni à lire. */
 div.errors ul:empty { display: none; }
+/* Formulaire refusé : les éléments à corriger, chacun en lien vers son champ (core/refused.js, liste C2, D-663). */
+div.errors ul.refused-links { margin: 0; padding: 0; list-style: none; }
 
 .notice {
   margin: 1rem 0;

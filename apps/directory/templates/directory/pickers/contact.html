@@ -1,5 +1,5 @@
 {% load texts %}
-<div id="picker-contact"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}">
+<div id="picker-contact"{% if picker.oob %} hx-swap-oob="true"{% endif %} class="picker{% if picker.selected %} chosen{% endif %}" data-kept-choose="{{ picker.choose_url }}">
   {% if picker.selected %}
     <input type="hidden" name="contact_id" value="{{ picker.selected.pk }}">
     <p class="chosen-item"><strong>{{ picker.selected.name }}</strong>{% if picker.selected.phone %}<span class="hint">{% dot %}{{ picker.selected.phone|phone_link }}</span>{% endif %}</p>

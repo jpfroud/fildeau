@@ -3137,6 +3137,25 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-form, .intake-mailbox { max-width: 46rem; }
 .intake-form .actions, .intake-mailbox .actions { margin-top: 1rem; }
 .intake-file, dl.intake-facts { max-width: 46rem; }
+/* « Rattacher » (décision 25 du plan commun, D-441) : le bon reste sous les yeux pendant le
+   choix, en haut au téléphone, à droite de la liste et fixe au défilement sur un grand écran. */
+.attach-layout { display: grid; gap: 0 1.25rem; }
+.attach-order { margin-bottom: 1rem; min-width: 0; }
+.attach-order h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+.attach-order dl.intake-facts { margin: 0; }
+.attach-choice { min-width: 0; }
+.attach-choice .intake-form { max-width: none; }
+.pick-group { font-size: 1rem; margin: 1rem 0 0.5rem; }
+/* Encadré « Bon reçu » de la fiche (D-442) : le titre du bon et « Détacher ce bon » sur une
+   ligne quand la place le permet, l'un sous l'autre sinon. */
+.order-box-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+.order-box-row p { flex: 1 1 14rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.intake-pick > legend + .pick-group, .intake-pick > .errors + .pick-group { margin-top: 0.25rem; }
+@media (min-width: 64rem) {
+  .attach-layout { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
+  .attach-order { grid-column: 2; grid-row: 1; position: sticky; top: 1rem; align-self: start; }
+  .attach-choice { grid-column: 1; grid-row: 1; }
+}
 .intake-file p .hint { margin-left: 0.5rem; }
 .intake-photo {
   display: block;

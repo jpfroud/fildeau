@@ -227,11 +227,11 @@ class ReceivedOrder(models.Model):
 
     @property
     def title(self) -> str:
-        """Nom de la ligne dans la liste et sur la fiche."""
-        if self.original_name:
-            return self.original_name
-        if self.subject:
-            return self.subject
+        """Nom du bon dans les listes et sur sa fiche (décision 25 du plan commun, D-441) :
+        l'objet du message, sinon l'adresse, sinon le nom du fichier."""
+        for text in (self.subject, self.proposed_address, self.original_name):
+            if text.strip():
+                return text.strip()
         return "E-mail sans objet" if self.source == Source.EMAIL else f"Bon {self.pk}"
 
     @property

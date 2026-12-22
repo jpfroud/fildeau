@@ -90,9 +90,10 @@ def _no_side_scroll(page: Page) -> None:
     assert wide <= 0, f"la page dépasse de {wide} px"
 
 
-def _open_appointment(page: Page) -> None:
-    page.locator("details.appointment > summary").click()
+def _appointment_open(page: Page) -> None:
+    """La partie « Rendez-vous » est toujours ouverte (FR-001, D-467) : rien à déplier."""
     expect(page.get_by_label(_label("Premier jour"))).to_be_visible()
+    expect(page.locator("details.appointment")).to_have_count(0)
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
@@ -102,7 +103,7 @@ def test_entered_and_planned_in_one_send(page: Page, screen: str):
     token = _token()
     description = f"Fuite d'essai {token}, saisie et planifiée en une fois."
     _request(page, token, description)
-    _open_appointment(page)
+    _appointment_open(page)
     _no_side_scroll(page)
 
     # La journée de chacun suit le premier jour choisi (D-460), sans recharger la page. Sur un
@@ -167,7 +168,7 @@ def test_work_already_done_goes_to_invoicing(page: Page, screen: str):
     new_request(page)
     token = _token()
     _request(page, token, f"Joint d'essai {token}, changé hier.")
-    _open_appointment(page)
+    _appointment_open(page)
     today = date.today()
     page.get_by_label(_label("Premier jour")).fill(today.isoformat())
     expect(page.locator("#workers-day-hint")).to_contain_text(_long_day(today))
@@ -184,3 +185,69 @@ def test_work_already_done_goes_to_invoicing(page: Page, screen: str):
             f"Intervention {number} enregistrée et terminée : elle est dans « À facturer »."
         )
     ).to_be_visible()
+
+
+# Page plus courte (relecture de la PR 77, SC-008, FR-020 à FR-022, D-468) ----------------------
+
+SHORT = [
+    pytest.param(
+        "telephone",
+        4000,
+        marks=pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}),
+    ),
+    pytest.param(
+        "bureau",
+        2000,
+        marks=pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800}),
+    ),
+]
+# La mesure se fait à dix intervenants (SC-008) : les cases suivantes, ajoutées par d'autres
+# parcours de la même base, sont masquées le temps de la mesure.
+TEN_WORKERS = """() => [...document.querySelectorAll("#workers-day .pick-list > label")]
+  .slice(10).forEach((label) => { label.hidden = true; })"""
+# Le champ qui a le focus est entier, au-dessus du bouton collé en bas de la fenêtre.
+CLEAR_OF_BUTTON = """() => {
+  const field = document.activeElement.getBoundingClientRect();
+  const bar = document.querySelector(".request-actions").getBoundingClientRect();
+  return field.top >= 0 && field.bottom <= bar.top;
+}"""
+
+
+def _same_line(page: Page, first: str, second: str) -> None:
+    left, right = (page.get_by_label(_label(name)).bounding_box() for name in (first, second))
+    assert abs(left["y"] - right["y"]) < 1 and right["x"] > left["x"], f"{first} et {second}"
+
+
+@pytest.mark.parametrize(("screen", "most"), SHORT)
+def test_the_page_is_short_and_the_button_stays_in_sight(page: Page, screen: str, most: int):
+    _login(page, "bureau.demo")
+    today = date.today()
+    page.goto(f"{BASE_URL}/interventions/nouvelle/?jour={today.isoformat()}")
+    expect(page.locator("#workers-day-hint")).to_contain_text(_long_day(today))
+    _no_side_scroll(page)
+    save = page.get_by_role("button", name="Enregistrer l'intervention")
+    expect(save).to_be_in_viewport()
+    # « Facturer à quelqu'un d'autre » repliée partout ; « Pièces jointes » au téléphone.
+    expect(page.locator("details.invoice")).not_to_have_attribute("open", "")
+    attachments = page.locator("details.attachments")
+    if screen == "telephone":
+        expect(attachments).not_to_have_attribute("open", "")
+        for first, second in (("Rue", "N°"), ("NPA", "Localité"), ("Premier jour", "Dernier jour")):
+            _same_line(page, first, second)
+    else:
+        expect(attachments).to_have_attribute("open", "")
+        # Deux colonnes : la demande et son rendez-vous à droite du demandeur.
+        requester = page.locator("fieldset.section").first.bounding_box()
+        demand = page.locator("fieldset.demand").bounding_box()
+        appointment = page.locator("fieldset.appointment").bounding_box()
+        assert demand["x"] >= requester["x"] + requester["width"]
+        assert appointment["x"] == demand["x"] and appointment["y"] > demand["y"]
+    page.evaluate(TEN_WORKERS)
+    height = page.evaluate("document.documentElement.scrollHeight")
+    assert height <= most, f"la page fait {height} px"
+    # Au clavier, le champ suivant la liste ne passe pas sous le bouton (FR-022).
+    page.locator("#workers-day input[name='workers']").last.focus()
+    page.keyboard.press("Tab")
+    expect(page.get_by_label(_label("Durée comptée"))).to_be_focused()
+    page.wait_for_function(CLEAR_OF_BUTTON)
+    expect(save).to_be_in_viewport()

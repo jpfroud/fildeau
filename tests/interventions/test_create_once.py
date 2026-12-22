@@ -328,6 +328,10 @@ def office(login_client, bureau):
     return login_client(bureau)
 
 
+# La partie « Rendez-vous », toujours ouverte (FR-001, D-467).
+APPOINTMENT = '<fieldset class="section appointment">'
+
+
 def _post(client, **changes):
     return client.post(URL, {**PHONE_CALL, "token": str(uuid.uuid4()), **changes})
 
@@ -342,7 +346,9 @@ def test_an_appointment_error_keeps_the_attachment_notice(office, settings, tmp_
     page = response.content.decode()
     assert response.status_code == 200
     assert "Joignez à nouveau vos fichiers" in page
-    assert '<details class="appointment" open' in page
+    assert APPOINTMENT in page
+    # Les pièces jointes restent ouvertes, même au téléphone, pour les joindre à nouveau (D-468).
+    assert '<details class="section fold attachments" open>' in page
     assert not Intervention.objects.filter(description=PHONE_CALL["description"]).exists()
     assert files.stored_files(settings.MEDIA_ROOT) == []
 
@@ -368,12 +374,12 @@ def test_saving_with_a_day_and_a_worker_plans_it(office, technicien):
     )
 
 
-def test_an_error_keeps_everything_and_opens_the_appointment(office, technicien):
+def test_an_error_keeps_everything(office, technicien):
     response = _post(office, start_date="2026-12-21", slot="heure", workers=[technicien.pk])
     assert response.status_code == 200
     page = response.content.decode()
     assert PHONE_CALL["description"].replace("'", "&#x27;") in page
-    assert '<details class="appointment" open' in page
+    assert APPOINTMENT in page and 'name="start_date" value="2026-12-21"' in page
     assert not Intervention.objects.filter(description=PHONE_CALL["description"]).exists()
 
 
@@ -436,14 +442,13 @@ def test_the_parameter_names_and_moments_are_frozen():
 
 
 def test_every_right_value_is_taken(technicien, technicien_b):
-    initial, opened = _prefill(
+    initial = _prefill(
         jour="2026-12-28",
         personne=[str(technicien.pk), str(technicien_b.pk)],
         moment="heure",
         debut="07:30",
         fin="11:00",
     )
-    assert opened
     assert sorted(initial.pop("workers")) == sorted([technicien.pk, technicien_b.pk])
     assert initial == {
         "start_date": date(2026, 12, 28),
@@ -468,15 +473,15 @@ def test_every_right_value_is_taken(technicien, technicien_b):
     ],
 )
 def test_a_wrong_or_absent_value_is_ignored_silently(params):
-    initial, opened = _prefill(**params)
+    initial = _prefill(**params)
     if params.get("moment") == "matin":
-        assert initial == {"slot": "matin"} and opened
+        assert initial == {"slot": "matin"}
     else:
-        assert (initial, opened) == ({}, False)
+        assert initial == {}
 
 
 def test_the_first_right_value_of_a_repeated_parameter_wins(technicien):
-    initial, _ = _prefill(
+    initial = _prefill(
         jour=["faux", "2026-12-28", "2026-12-29"],
         moment=["soir", "journee", "matin"],
         personne=["x", str(technicien.pk), "999999"],
@@ -487,15 +492,14 @@ def test_the_first_right_value_of_a_repeated_parameter_wins(technicien):
 
 
 def test_hours_need_the_precise_moment(technicien):
-    initial, _ = _prefill(moment="heure", debut=["25:00", "08:15"], fin="pas-une-heure")
+    initial = _prefill(moment="heure", debut=["25:00", "08:15"], fin="pas-une-heure")
     assert initial == {"slot": "heure", "start_time": time(8, 15)}
 
 
 def test_an_inactive_or_office_account_is_not_checked(technicien, bureau):
     technicien.is_active = False
     technicien.save(update_fields=["is_active"])
-    initial, opened = _prefill(personne=[str(technicien.pk), str(bureau.pk)])
-    assert (initial, opened) == ({}, False)
+    assert _prefill(personne=[str(technicien.pk), str(bureau.pk)]) == {}
 
 
 def test_the_page_opens_prefilled_and_saves_nothing(office, technicien):
@@ -503,7 +507,7 @@ def test_the_page_opens_prefilled_and_saves_nothing(office, technicien):
     page = office.get(
         URL, {"jour": "2026-12-28", "personne": technicien.pk, "moment": "matin"}
     ).content.decode()
-    assert '<details class="appointment" open' in page
+    assert APPOINTMENT in page
     assert 'name="start_date" value="2026-12-28"' in page
     assert re.search(rf'value="{technicien.pk}"[^>]*\bchecked>', page)
     assert re.search(r'value="matin"[^>]*\bchecked', page)
@@ -511,9 +515,49 @@ def test_the_page_opens_prefilled_and_saves_nothing(office, technicien):
     assert (Intervention.objects.count(), FieldSubmission.objects.count()) == before
 
 
-def test_without_parameters_the_part_is_closed(office):
+def test_without_parameters_the_part_is_open_and_empty(office):
+    """FR-001, D-467 : toujours ouverte, au téléphone comme au bureau ; vide, rien ne change."""
     page = office.get(URL, {"jour": "faux"}).content.decode()
-    assert '<details class="appointment">' in page
+    assert APPOINTMENT in page and '<details class="appointment' not in page
+    assert re.search(r'<input type="date" name="start_date"(?![^>]*\bvalue=)[^>]*>', page)
+    assert not re.search(r'<input type="checkbox" name="workers"[^>]*\bchecked>', page)
+
+
+# Page plus courte (relecture de la PR 77, D-468) -----------------------------------------------
+
+
+def test_the_page_is_three_groups_with_the_button_last(office):
+    page = office.get(URL).content.decode()
+    groups = ("request-who", "request-what", "request-more")
+    order = [page.index(f'<div class="{name}">') for name in groups]
+    assert order == sorted(order)
+    assert page.index('<div class="actions request-actions">') > order[-1]
+    assert page.index('<fieldset class="section demand">') < page.index(APPOINTMENT)
+
+
+def test_invoice_is_folded_until_it_has_a_value_or_an_error(office):
+    page = office.get(URL).content.decode()
+    assert '<details class="section fold invoice">' in page
+    assert "<summary>Facturer à quelqu'un d'autre</summary>" in page
+    response = _post(office, description="", invoice_name="Régie Facture SA")
+    assert response.status_code == 200
+    assert '<details class="section fold invoice" open>' in response.content.decode()
+
+
+def test_attachments_fold_on_a_phone_only_when_empty(office):
+    """Ouvertes dans la page (sans script, et dès 1024 px) ; le script les replie au téléphone,
+    sauf si elles reviennent avec une erreur ou des fichiers à joindre à nouveau."""
+    page = office.get(URL).content.decode()
+    assert '<details class="section fold attachments" open data-fold-below="64rem">' in page
+
+
+def test_short_choices_and_helps(office):
+    page = office.get(URL).content.decode()
+    assert 'class="radios inline"' in page  # rôle du contact, à la suite
+    assert 'class="radios two-columns"' in page  # créneau, deux colonnes au téléphone
+    assert (
+        "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est prévenu."
+    ) in page
 
 
 # Droits (US5, T027, TM-095) ------------------------------------------------------------------

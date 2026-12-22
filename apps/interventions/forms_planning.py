@@ -62,14 +62,16 @@ class AppointmentFields(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Laissez vide pour un seul jour.",
+        # Une ligne dans la demi-largeur du téléphone (D-468).
+        help_text="Vide : un seul jour.",
     )
     slot = forms.ChoiceField(
         label="Créneau",
         required=False,
         choices=AppointmentSlot.choices,
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Le même créneau pour chaque jour du rendez-vous.",
+        # Deux colonnes au téléphone (spéc. 023, D-468) : quatre choix en deux rangées.
+        widget=forms.RadioSelect(attrs={"class": "radios two-columns"}),
+        help_text="Le même créneau chaque jour.",
     )
     start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
     end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
@@ -160,10 +162,6 @@ class PlanForm(AppointmentFields):
         super().__init__(*args, assigned=assigned, **kwargs)
 
 
-# Champs qui ouvrent la partie « Rendez-vous » quand ils reviennent remplis (erreur ailleurs).
-OPENING_FIELDS = (*APPOINTMENT_FIELDS, "workers", "counted", "already_done")
-
-
 # Paramètres d'adresse de « Nouvelle intervention » (spéc. 023, FR-013) : noms figés, contrat
 # avec le lot L4b (le planning ouvre la page avec eux).
 PREFILL_DAY, PREFILL_WORKER, PREFILL_SLOT, PREFILL_START, PREFILL_END = (
@@ -186,10 +184,10 @@ def _clock(value: str) -> time | None:
         return None
 
 
-def prefill(query) -> tuple[dict, bool]:
+def prefill(query) -> dict:
     """Valeurs initiales de la partie « Rendez-vous » tirées de l'adresse (FR-013) : la première
     valeur juste d'un paramètre répété compte (toutes pour ``personne``) ; une valeur fausse est
-    ignorée sans message. Rend les valeurs, et vrai si au moins une est juste (partie ouverte).
+    ignorée sans message. La partie est toujours ouverte (D-467) : rien d'autre à rendre.
     N'écrit jamais rien ; ne recopie jamais une valeur reçue sans l'avoir reconnue (TM-097)."""
     initial: dict = {}
     days = (agenda.parse_day(value) for value in query.getlist(PREFILL_DAY))
@@ -210,33 +208,32 @@ def prefill(query) -> tuple[dict, bool]:
                 clocks = (_clock(value) for value in query.getlist(name))
                 if clock := next((clock for clock in clocks if clock), None):
                     initial[key] = clock
-    return initial, bool(initial)
+    return initial
 
 
 class NewAppointmentForm(AppointmentFields):
     """Partie « Rendez-vous » de « Nouvelle intervention » (spéc. 023, FR-001 à FR-003, FR-012,
-    FR-013) : les champs de « Planifier », la durée comptée, « Travail déjà fait » et le jeton
-    d'envoi, neuf à chaque affichage (D-463). Tout est facultatif : vide, l'intervention reste
-    « À planifier » comme avant."""
+    FR-013), toujours ouverte (D-467) : les champs de « Planifier », la durée comptée, « Travail
+    déjà fait » et le jeton d'envoi, neuf à chaque affichage (D-463). Tout est facultatif : vide,
+    l'intervention reste « À planifier » comme avant."""
 
     counted = counted_field()
     already_done = forms.BooleanField(
         label="Travail déjà fait",
         required=False,
         help_text=(
-            "Pour un travail fini, noté après coup : l'intervention est « Terminée » tout de "
-            "suite et va dans « À facturer », sans prévenir les intervenants. Indiquez le jour "
-            "(aujourd'hui au plus tard) et qui l'a fait."
+            "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est prévenu."
         ),
     )
     token = forms.UUIDField(
         required=False, widget=forms.HiddenInput, error_messages={"invalid": INCOMPLETE}
     )
 
-    def __init__(self, *args, opened: bool = False, **kwargs):
+    def __init__(self, *args, **kwargs):
         kwargs["initial"] = {"token": uuid.uuid4(), **kwargs.get("initial", {})}
         super().__init__(*args, **kwargs)
-        self.opened = opened
+        # L'aide de la carte dit déjà qu'un rendez-vous vide laisse l'intervention « À planifier ».
+        self.fields["start_date"].help_text = ""
 
     def clean_counted(self) -> int | None:
         return parse_counted(self.cleaned_data["counted"])
@@ -257,15 +254,6 @@ class NewAppointmentForm(AppointmentFields):
                 late = "end_date" if cleaned.get("end_date") else "start_date"
                 self.add_error(late, creation.DONE_IN_FUTURE)
         return cleaned
-
-    @property
-    def is_open(self) -> bool:
-        """Ouverte si elle est préremplie, ou revient remplie ou en erreur."""
-        if not self.is_bound:
-            return self.opened
-        if any(name != "token" for name in self.errors):
-            return True
-        return any(self.data.get(name) for name in OPENING_FIELDS)
 
 
 # Une absence couvre 366 jours au plus : au-delà, on saisit la suite à part (FR-012).

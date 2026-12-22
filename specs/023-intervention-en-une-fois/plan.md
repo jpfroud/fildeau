@@ -116,7 +116,7 @@ Rend `Created(intervention, outcome, conflicts, absences, replayed)` ; `outcome`
 
 - `AppointmentFields` : premier et dernier jour, moment, début et fin, intervenants, et le `clean()` qui construit le rendez-vous, tirés tels quels de `PlanForm`, qui en hérite (aucun changement de comportement, ses essais le gardent).
 - `NewAppointmentForm(AppointmentFields)` : `counted` (même écriture que la fiche, `parse_counted`), `already_done` (case, avec son texte d'aide qui dit ce qui va se passer), `token` (jeton neuf à chaque affichage). Intervenants proposés : comptes actifs du terrain. Erreurs propres à « Travail déjà fait » sous leurs champs.
-- `prefill(query)` : `jour` (lu par `agenda.parse_day`, la même lecture que `day_from` sans le repli sur aujourd'hui), `personne` (comptes actifs du terrain, répétable), `moment` (valeurs de `AppointmentSlot`), `debut` et `fin` (HH:MM, avec `heure` seulement) ; une valeur fausse est ignorée ; la première valeur valide d'un paramètre répété compte. Rend les valeurs initiales et dit si la partie s'ouvre (au moins une valeur valide).
+- `prefill(query)` : `jour` (lu par `agenda.parse_day`, la même lecture que `day_from` sans le repli sur aujourd'hui), `personne` (comptes actifs du terrain, répétable), `moment` (valeurs de `AppointmentSlot`), `debut` et `fin` (HH:MM, avec `heure` seulement) ; une valeur fausse est ignorée ; la première valeur valide d'un paramètre répété compte. Rend les valeurs initiales (la partie est toujours ouverte, D-467, 22.12.2026).
 
 ### Journée de chacun (FR-009 à FR-011, D-460, D-462, D-464)
 
@@ -131,7 +131,7 @@ Rend `Created(intervention, outcome, conflicts, absences, replayed)` ; `outcome`
 
 ### Gabarits et styles (FR-018)
 
-Partie « Rendez-vous » : un `details` repliable dans `request_form.html` (bloc rempli seulement à la création), fermé par défaut ; `_appointment.html` commun avec `plan.html`. Mise en page en flux (grilles qui passent à la ligne), cibles de 44 px au téléphone, en-tête, champs et bouton principal du balayage L2. Aucune largeur au pixel. Les deux champs d'heure (et les deux jours) sont alignés par le bas : une étiquette qui passe sur deux lignes (« Heure de début » dans Safari d'iPhone, défaut I-2 de la course bfcc337) ne décale plus les champs.
+Partie « Rendez-vous » : une carte toujours ouverte dans `request_form.html` (bloc rempli seulement à la création ; repliable et fermée par défaut jusqu'à la relecture de la PR 77, D-467) ; `_appointment.html` commun avec `plan.html`. Mise en page en flux (grilles qui passent à la ligne), cibles de 44 px au téléphone, en-tête, champs et bouton principal du balayage L2. Aucune largeur au pixel. Les deux champs d'heure (et les deux jours) sont alignés par le bas : une étiquette qui passe sur deux lignes (« Heure de début » dans Safari d'iPhone, défaut I-2 de la course bfcc337) ne décale plus les champs.
 
 ### Droits et menaces
 

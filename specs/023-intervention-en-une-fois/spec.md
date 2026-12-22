@@ -18,6 +18,11 @@
 - Q: Que se passe-t-il si le même formulaire est envoyé deux fois (double clic, réseau lent) ? → A: Il ne s'enregistre qu'une fois : le second envoi ouvre l'intervention déjà créée, avec le même message (D-463).
 - Q: La liste des intervenants avec leur journée est-elle propre à « Nouvelle intervention » ? → A: Non : une seule liste, construite ici, sert aussi à « Planifier » ; le lot L4b la reprend pour « Envoyer en urgence » sans la refaire (D-464).
 
+### Relecture de la PR 77 (22.12.2026, session principale)
+
+- Q: La partie « Rendez-vous » se replie-t-elle ? → A: Non : toujours ouverte, au téléphone comme au bureau. Le client demande de tout saisir en une fois, date, heures et employé compris ; repliée, elle cachait justement ce qu'il réclame. Vide, elle ne change rien (FR-019). Une carte comme les autres, après la demande, avec la durée comptée et « Travail déjà fait » (D-467).
+- Q: La page est trop longue (3 600 px à 1280 avec le rendez-vous, 6 250 px au téléphone) : comment la raccourcir ? → A: Deux colonnes dès 1024 px, l'ordre du téléphone gardé ; « Facture » repliée sous « Facturer à quelqu'un d'autre », « Pièces jointes » repliée au téléphone ; champs appariés sur une ligne ; journée de chacun plus courte ; aides sur toute la largeur de la carte ; « Enregistrer l'intervention » collé en bas de l'écran. Au plus 2 000 px à 1280 et 4 000 px à 390, avec dix intervenants (D-468).
+
 ## User Scenarios & Testing *(mandatory)*
 
 Aujourd'hui, noter une intervention demande deux écrans et deux envois : « Nouvelle intervention », puis « Planifier » sur sa fiche pour le jour, le moment et les intervenants. La durée comptée se règle sur une troisième page, et un travail déjà fait demande encore « Marquer « Terminée » ». Le planning n'a aucun lien pour noter une intervention.
@@ -36,7 +41,7 @@ Le bureau reçoit un appel. Sur « Nouvelle intervention », il note la demande 
 2. **Given** un jour mais aucun intervenant, **When** il enregistre, **Then** l'intervention est créée « À planifier » avec son jour, comme « Planifier » le fait aujourd'hui.
 3. **Given** une partie « Rendez-vous » vide, **When** il enregistre, **Then** tout se passe comme aujourd'hui : « À planifier », sans rendez-vous.
 4. **Given** un intervenant absent ce jour-là ou déjà pris au même moment, **When** il enregistre, **Then** l'intervention est quand même planifiée et la fiche dit l'absence ou le chevauchement, comme après « Planifier ».
-5. **Given** une erreur dans la demande ou dans le rendez-vous, **When** il enregistre, **Then** rien n'est créé ; la page revient avec tout ce qui était saisi et l'erreur sous son champ, la partie « Rendez-vous » ouverte si l'erreur y est.
+5. **Given** une erreur dans la demande ou dans le rendez-vous, **When** il enregistre, **Then** rien n'est créé ; la page revient avec tout ce qui était saisi et l'erreur sous son champ ; une partie repliée qui a une erreur ou une valeur revient ouverte (D-468).
 6. **Given** un double clic sur « Enregistrer », **When** les deux envois arrivent, **Then** une seule intervention est créée et le second envoi ouvre sa fiche (D-463).
 
 ---
@@ -81,15 +86,15 @@ Le planning (lot L4b) ouvre « Nouvelle intervention » depuis un bouton ou depu
 
 **Why this priority**: c'est la seconde moitié de la demande B30 ; le planning pose ses liens dans son propre lot, cette page n'a qu'à les comprendre.
 
-**Independent Test**: ouvrir `/interventions/nouvelle/?jour=2026-12-28&personne=<id>&moment=matin` : la partie « Rendez-vous » est ouverte, le 28.12.2026, « Matin » et la personne sont remplis, rien n'est enregistré.
+**Independent Test**: ouvrir `/interventions/nouvelle/?jour=2026-12-28&personne=<id>&moment=matin` : la partie « Rendez-vous » montre le 28.12.2026, « Matin » et la personne cochée, rien n'est enregistré.
 
 **Acceptance Scenarios**:
 
-1. **Given** une adresse avec `jour`, `personne` et `moment` valides, **When** la page s'ouvre, **Then** la partie « Rendez-vous » est ouverte avec ce jour, ce moment et cette personne cochée ; rien n'est enregistré avant « Enregistrer ».
+1. **Given** une adresse avec `jour`, `personne` et `moment` valides, **When** la page s'ouvre, **Then** la partie « Rendez-vous », toujours ouverte (D-467), montre ce jour, ce moment et cette personne cochée ; rien n'est enregistré avant « Enregistrer ».
 2. **Given** `moment=heure&debut=10:00&fin=15:30`, **Then** « Heures précises » est choisi avec ces heures.
 3. **Given** plusieurs `personne`, **Then** chacune est cochée.
 4. **Given** une valeur fausse (jour impossible ou hors des années du planning, personne inconnue, désactivée ou qui n'intervient pas sur le terrain, moment inconnu, heure mal écrite), **Then** elle est ignorée sans message ; les autres valeurs restent.
-5. **Given** aucun paramètre, **Then** la partie « Rendez-vous » est fermée, comme aujourd'hui.
+5. **Given** aucun paramètre, **Then** la partie « Rendez-vous » est ouverte et vide ; enregistrée ainsi, l'intervention reste « À planifier », comme avant (FR-019, D-467).
 
 ---
 
@@ -118,13 +123,14 @@ La page et son envoi restent au Bureau et à la Direction, au téléphone comme 
 - Heures précises avec « Travail déjà fait » aujourd'hui : acceptées, même si l'heure de fin n'est pas encore passée ; seul le jour est contrôlé.
 - Paramètre répété (`jour` deux fois) : la première valeur valide compte.
 - Pièces jointes et erreur : le navigateur ne garde pas les fichiers choisis ; après une erreur, la page dit de les choisir à nouveau.
-- Bureau au téléphone : la partie « Rendez-vous » se replie ; ouverte, elle tient dans la largeur, la liste des intervenants comprise.
+- Bureau au téléphone : la partie « Rendez-vous » reste ouverte et tient dans la largeur, la liste des intervenants comprise ; « Enregistrer l'intervention » reste visible au-dessus des onglets sans jamais cacher le champ en cours (D-467, D-468).
+- Intervenant avec deux rendez-vous du même moment sans heure précise : une seule ligne « En intervention le matin » sous son nom (D-468).
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: « Nouvelle intervention » DOIT proposer, après les champs de la demande, une partie facultative « Rendez-vous », fermée à l'ouverture, ouverte quand un paramètre d'adresse est présent ou quand une erreur y est signalée.
+- **FR-001**: « Nouvelle intervention » DOIT proposer, après les champs de la demande, une partie facultative « Rendez-vous », toujours ouverte, au téléphone comme au bureau : une carte comme les autres, avec la durée comptée et « Travail déjà fait » (D-467). Vide, elle ne change rien (FR-019).
 - **FR-002**: La partie « Rendez-vous » DOIT reprendre les champs et les contrôles de « Planifier » : premier jour, dernier jour (le premier par défaut), moment (matin, après-midi, toute la journée ou heures précises, avec début et fin pour les heures précises) et intervenants (comptes actifs qui interviennent sur le terrain).
 - **FR-003**: La partie « Rendez-vous » DOIT proposer la durée comptée, facultative, déplacement compris, avec l'écriture et les contrôles de la fiche (D-262).
 - **FR-004**: Un seul envoi DOIT créer l'intervention et enregistrer son rendez-vous, ses intervenants, sa durée comptée et, le cas échéant, son passage à « Terminée », tout ou rien : un refus à n'importe quelle étape ne laisse aucune intervention créée.
@@ -143,6 +149,9 @@ La page et son envoi restent au Bureau et à la Direction, au téléphone comme 
 - **FR-017**: La page, son envoi et la journée de chacun DOIVENT être refusés par le serveur à tout compte hors du Bureau et de la Direction, avec ou sans paramètres.
 - **FR-018**: La page DOIT rester utilisable de 390 à 1440 px : aucun défilement horizontal, cibles de 44 px au téléphone, en-tête, champs et bouton principal communs à l'application, au style des maquettes.
 - **FR-019**: Sans partie « Rendez-vous » remplie ni paramètre, « Nouvelle intervention » DOIT se comporter exactement comme avant cette spécification.
+- **FR-020**: « Nouvelle intervention » DOIT se ranger sur deux colonnes dès 1024 px, l'ordre de lecture du téléphone gardé : à gauche Demandeur, Lieu, Contact sur place, puis Pièces jointes et Facture ; à droite Demande, puis Rendez-vous, sur la hauteur des deux groupes de gauche ; dès 1280 px, la colonne de droite un peu plus large (D-468).
+- **FR-021**: La page DOIT être courte sur tous les écrans : « Facture » repliée sous « Facturer à quelqu'un d'autre » et, au téléphone, « Pièces jointes » repliée, chacune ouverte si elle a une valeur ou une erreur ; au téléphone, Rue et N°, NPA et Localité, Premier et Dernier jour sur une même ligne, les rôles du contact à la suite et les moments sur deux colonnes ; la journée de chacun en mots courts (« En intervention le matin », sans « heure non précisée »), ses rendez-vous du jour sur une ligne où chaque moment n'est dit qu'une fois (« En intervention le matin, l'après-midi ») et deux lignes identiques n'en faisant qu'une, sur « Planifier » aussi ; les aides sur toute la largeur de la carte. Pour tenir la cible (SC-008), aussi : Nom et Téléphone du contact, Étage et désignation du logement sur une ligne ; Type et Téléphone du demandeur côte à côte ; Priorité et Référence du bon côte à côte quand la carte a la place ; liste des intervenants serrée, sur deux colonnes quand elles tiennent (D-468).
+- **FR-022**: « Enregistrer l'intervention » DOIT rester visible, collé en bas de la fenêtre (au-dessus des onglets au téléphone), sans jamais cacher le champ qui a le focus (D-468).
 
 ### Key Entities
 
@@ -165,6 +174,7 @@ Cette spécification n'enregistre aucune donnée nouvelle.
 - **SC-005**: Avec 10 intervenants, la journée de chacun s'affiche en moins d'une seconde après le choix du jour.
 - **SC-006**: Technicien et sous-traitant : 100 % des ouvertures et des envois refusés, rien n'est créé.
 - **SC-007**: À 390, 820, 1180, 1280 et 1440 px, aucune page ne défile de côté et « Enregistrer » est atteignable.
+- **SC-008**: Avec dix intervenants et un jour choisi, « Nouvelle intervention » mesure au plus 2 000 px de haut à 1280 px et au plus 4 000 px à 390 px (mesures de la PR 77 : 3 600 et 6 250 px).
 
 ## Assumptions
 

@@ -15,7 +15,7 @@ Page « Nouvelle intervention ». Sans paramètre : comme avant, la partie « Re
 | `moment` | `matin`, `apres_midi`, `journee`, `heure` | moment choisi | ignorée |
 | `debut`, `fin` | `HH:MM` | heures de début et de fin, avec `moment=heure` seulement | ignorée |
 
-Règles : la première valeur valide d'un paramètre répété compte (sauf `personne`, toutes comptent) ; la partie « Rendez-vous » s'ouvre dès qu'une valeur valide reste ; aucune erreur n'est montrée pour une valeur fausse. Exemple : `/interventions/nouvelle/?jour=2026-12-28&personne=12&moment=matin`.
+Règles : la première valeur valide d'un paramètre répété compte (sauf `personne`, toutes comptent) ; les valeurs valides remplissent la partie « Rendez-vous », toujours ouverte (D-467) ; aucune erreur n'est montrée pour une valeur fausse. Exemple : `/interventions/nouvelle/?jour=2026-12-28&personne=12&moment=matin`.
 
 ## `POST /interventions/nouvelle/`
 
@@ -34,7 +34,7 @@ Champs de la demande et des pièces jointes (inchangés), plus, facultatifs :
 Réponses :
 
 - succès → 302 vers la fiche, avec un message (tableau ci-dessous) puis une alerte par chevauchement et par absence ;
-- erreur → 200, la page avec tout ce qui était saisi (sauf les fichiers, que la page demande de choisir à nouveau), chaque erreur sous son champ, la partie ouverte si l'erreur y est ; rien n'est créé ;
+- erreur → 200, la page avec tout ce qui était saisi (sauf les fichiers, que la page demande de choisir à nouveau), chaque erreur sous son champ, une partie repliée rouverte si elle a une erreur ou une valeur (D-468) ; rien n'est créé ;
 - même jeton une seconde fois, même simultanément (D-465) → 302 vers la fiche de l'intervention déjà créée, même message, rien de plus n'est créé ; jeton d'un autre compte → 200 avec « Ce formulaire a déjà servi : rechargez la page, puis recommencez. ».
 
 | Issue | Message |

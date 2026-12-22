@@ -395,10 +395,13 @@ def _sources(day: date, today: date) -> _DaySources:
     )
 
 
-def _worker_days(sources: _DaySources, day: date, *, reasons: bool) -> list[WorkerDay]:
+def _worker_days(
+    sources: _DaySources, day: date, *, reasons: bool, brief: bool = False
+) -> list[WorkerDay]:
     """L'état de chaque intervenant pour le jour, dans l'ordre des noms (FR-017).
 
-    ``reasons`` : le motif d'une absence, dans la vue du jour seulement (D-053, D-462).
+    ``reasons`` : le motif d'une absence, dans la vue du jour seulement (D-053, D-462) ;
+    ``brief`` : mots courts de la liste des intervenants (D-468).
     """
     works: dict[int, list[DayWork]] = defaultdict(list)
     for assignment in sources.assignments:
@@ -425,6 +428,7 @@ def _worker_days(sources: _DaySources, day: date, *, reasons: bool) -> list[Work
                     closed_label=closed.name(day),
                     sites=sources.on_site[marker.worker.pk],
                     off=limited is not None and limited.closed and not day_hours.closed,
+                    brief=brief,
                 ),
             )
         )
@@ -432,12 +436,13 @@ def _worker_days(sources: _DaySources, day: date, *, reasons: bool) -> list[Work
 
 
 def worker_lines(day: date, *, reasons: bool = False, today: date | None = None) -> dict:
-    """La journée de chaque intervenant (spéc. 023, D-460, D-462) : les lignes de la vue du jour,
-    sans le motif des absences par défaut ; ``{identifiant du compte: [Line]}``."""
+    """La journée de chaque intervenant (spéc. 023, D-460, D-462) : les lignes de la vue du jour
+    en mots courts (« En intervention le matin », lignes identiques réunies, D-468), sans le
+    motif des absences par défaut ; ``{identifiant du compte: [Line]}``."""
     sources = _sources(day, today or planning.today())
     return {
         worker.marker.worker.pk: worker.lines
-        for worker in _worker_days(sources, day, reasons=reasons)
+        for worker in _worker_days(sources, day, reasons=reasons, brief=True)
     }
 
 

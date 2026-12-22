@@ -17,7 +17,8 @@
         <label class="choice"><input type="radio" name="location_kind" value="{{ value }}"{% if picker.kind == value %} checked{% endif %}> {{ label }}</label>
       {% endfor %}
     </fieldset>
-    <div class="field-row">
+    {# Étage et désignation côte à côte, même au téléphone, les champs alignés (D-468). #}
+    <div class="field-row aligned pair">
       <div class="field narrow{% if picker.errors.floor %} has-error{% endif %}">
         <label for="id_floor">Étage</label>
         <input type="text" id="id_floor" name="floor" value="{{ picker.values.floor }}" maxlength="50" autocomplete="off"{% if picker.errors.floor %} aria-invalid="true"{% endif %}{% if picker.building %}

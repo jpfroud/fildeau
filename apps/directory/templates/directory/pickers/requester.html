@@ -17,7 +17,8 @@
       {% include "directory/pickers/errors.html" with errors=picker.errors.name %}
     </div>
     <div id="suggest-{{ p }}" class="suggestions" aria-live="polite"></div>
-    <div class="field-row">
+    {# Type et téléphone côte à côte même au téléphone, l'e-mail dessous (D-468). #}
+    <div class="field-row compact">
       <div class="field{% if picker.errors.kind %} has-error{% endif %}">
         <label for="id_{{ p }}_kind">Type</label>
         <select id="id_{{ p }}_kind" name="{{ p }}_kind"{% if picker.errors.kind %} aria-invalid="true"{% endif %}>

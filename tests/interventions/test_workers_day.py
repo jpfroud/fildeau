@@ -105,6 +105,24 @@ def test_worker_lines_are_the_day_view_without_the_reason(bureau, technicien, te
     assert view[technicien.pk] == _texts(lines[technicien.pk])
 
 
+def test_the_list_says_each_moment_once_in_short_words(bureau, technicien, technicien_b):
+    """Liste plus courte (D-468) : « le matin », jamais « heure non précisée » ; les rendez-vous du
+    jour sur une ligne, chaque moment une fois. La vue du jour (planning) ne change pas."""
+    _hours()
+    for _ in range(2):
+        factories.planned(bureau, [technicien], DAY, "matin")
+    factories.planned(bureau, [technicien_b], DAY, "journee")
+    factories.planned(bureau, [technicien_b], DAY, "heure", start_time=time(8), end_time=time(10))
+    lines = agenda.worker_lines(DAY)
+    assert _texts(lines[technicien.pk])[0] == "En intervention le matin"
+    assert _texts(lines[technicien_b.pk])[0] == "En intervention toute la journée, 08:00–10:00"
+    assert not any(
+        "heure non précisée" in text for found in lines.values() for text in _texts(found)
+    )
+    view = {worker.marker.worker.pk: _texts(worker.lines) for worker in agenda.day(DAY).workers}
+    assert view[technicien.pk][:2] == ["En intervention matin · heure non précisée"] * 2
+
+
 def test_without_hours_nobody_is_said_available(bureau, technicien):
     factories.planned(bureau, [technicien], DAY)
     lines = agenda.worker_lines(DAY)

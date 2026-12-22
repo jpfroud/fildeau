@@ -86,6 +86,13 @@ class Picker:
         """Nature du lieu saisi ; logement par défaut."""
         return self.values.get("kind") or LocationKind.LOGEMENT
 
+    @property
+    def filled(self) -> bool:
+        """Un choix, une valeur saisie ou une erreur : la partie repliée qui le porte s'ouvre
+        (« Facturer à quelqu'un d'autre », spéc. 023, D-468)."""
+        typed = any(str(value).strip() for value in self.values.values())
+        return bool(self.selected or self.errors or typed)
+
 
 def requester_picker(prefix, *, selected=None, values=None, errors=None, oob=False) -> Picker:
     if prefix not in REQUESTER_PREFIXES:

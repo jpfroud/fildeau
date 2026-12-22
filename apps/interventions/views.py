@@ -75,8 +75,8 @@ def create(request):
     form = RequestForm(request.POST or None, initial=RequestForm.INITIAL)
     files = AttachmentForm(request.POST or None, request.FILES or None)
     # Depuis le planning, l'adresse préremplit la partie « Rendez-vous » (FR-013, lot L4b).
-    initial, opened = prefill(request.GET) if request.method == "GET" else ({}, False)
-    meeting = NewAppointmentForm(request.POST or None, initial=initial, opened=opened)
+    initial = prefill(request.GET) if request.method == "GET" else {}
+    meeting = NewAppointmentForm(request.POST or None, initial=initial)
     # Les trois formulaires sont contrôlés : toutes les erreurs s'affichent en une fois.
     if request.method == "POST" and all([form.is_valid(), files.is_valid(), meeting.is_valid()]):
         chosen = meeting.cleaned_data

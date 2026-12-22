@@ -324,3 +324,16 @@
     });
   });
 })();
+
+/* Partie repliée sur un écran étroit seulement (« Pièces jointes » de « Nouvelle intervention »,
+   spéc. 023, D-468) : ouverte dans la page, donc sans script et dès la largeur donnée ; repliée
+   ici en dessous. Une partie qui revient avec une erreur n'a pas data-fold-below. */
+(function () {
+  "use strict";
+
+  Array.prototype.forEach.call(document.querySelectorAll("details[data-fold-below]"), function (part) {
+    if (!window.matchMedia("(min-width: " + part.getAttribute("data-fold-below") + ")").matches) {
+      part.open = false;
+    }
+  });
+})();

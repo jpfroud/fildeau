@@ -1311,7 +1311,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
 @media (pointer: coarse) {
   html .top-search input[type="search"] { min-height: 44px; height: 44px; }
   html .bell, html .account-chip { min-width: 44px; min-height: 44px; height: 44px; }
-  html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented) a,
+  html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented, .filter-links) a,
   html :is(.week-nav .week-other, .today-link, .dash-planning .today-link, .see-all, .site-nav .nav-link),
   html .dash-planning .week-nav a.week-step,
   html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link,
@@ -1616,7 +1616,7 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
    rubrique, champ de recherche à loupe de 40 px, action principale à droite (bouton de 40 px au
    bureau, 46 px au téléphone). Mesures de la maquette à son échelle (1 px = 1,633 px d'image). */
 .list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 0 0 1.1rem; }
-.list-bar .tabs { margin: 0; }
+.list-bar .tabs, .list-bar .filter-links { margin: 0; }
 @media (min-width: 64rem) {
   /* Au bureau, une seule ligne tant que tout tient : la recherche rétrécit d'abord (10 rem au
      plus étroit, son texte d'aide finit alors par des points de suspension, D-200), puis ce qui
@@ -1625,6 +1625,9 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
      (40 px), à la marge intérieure du sélecteur « Semaine / Mois / Aujourd'hui » de la maquette
      s1-13 (0,64 em). */
   .list-bar .tabs { flex: none; }
+  /* Les filtres rétrécissent et passent à la ligne plutôt que de pousser la recherche hors
+     du cadre quand leurs nombres s'allongent (décision 16). */
+  .list-bar .filter-links { flex: 0 1 auto; min-width: 0; }
   .list-bar .tabs a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
   .list-search--bar { min-width: 10rem; }
   .list-bar > .list-search--bar { flex: 1 1 10rem; max-width: 24rem; }
@@ -2061,9 +2064,10 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 .field.narrow { max-width: 13rem; }
 .field-row > .field.grow { flex: 3 1 16rem; }
 form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
-/* Filtres du suivi : une carte compacte, champs alignés par le bas, boutons à droite. */
+/* Filtres du suivi : une carte compacte, libellés alignés par le haut (une aide sous un champ ne
+   décale plus ses voisins), boutons à droite. */
 form.filters { max-width: none; margin: 0 0 1rem; padding: 0.85rem 1.05rem 0.4rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow); }
-form.filters .field-row { align-items: flex-end; }
+form.filters .field-row { align-items: flex-start; }
 form.filters .field { margin-bottom: 0.55rem; }
 form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 /* Téléphone (D-354) : les filtres ouverts prenaient tout l'écran avant la première intervention
@@ -2624,6 +2628,43 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 }
 .today-link { min-height: 44px; background: rgba(1, 12, 21, 0.7); border-color: var(--edge-strong); border-radius: 12px; }
 .segmented a:hover, .today-link:hover { border-color: rgba(34, 211, 245, 0.6); }
+/* Filtres d'une liste (décision 16, D-399) : plus légers que les onglets, ni cadre, ni fond, ni
+   halo ; le filtre choisi en cyan, souligné ; chaque filtre dit son nombre. 44 px au téléphone
+   et au doigt, 32 px au bureau (D-395, D-397). */
+.filter-links { display: flex; flex-wrap: wrap; gap: 0.15rem 0.35rem; max-width: 100%; margin: 0.25rem 0 1rem; }
+.filter-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.filter-links a:hover { color: #e8f1f8; border-bottom-color: var(--edge-strong); }
+.filter-links a[aria-current] { color: var(--cyan); border-bottom-color: var(--cyan); }
+/* Formulaire et ce qui aide à décider (décision 14, D-368) : le solde, le reste à facturer, ce qui est
+   déjà noté ou la journée de la personne se lisent au-dessus du formulaire au téléphone, à sa droite
+   dès 1024 px, jamais dessous. L'aide vient d'abord dans la page (lue avant le formulaire). */
+.form-with-aid { display: grid; gap: 1rem 1.5rem; }
+.form-aid { padding: 0.85rem 1.05rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
+@media (min-width: 64rem) {
+  .form-with-aid:has(> .form-aid) { grid-template-columns: minmax(0, 46rem) minmax(13rem, 20rem); grid-template-areas: "form aid"; align-items: start; }
+  .form-with-aid:has(> .form-aid) > form { grid-area: form; }
+  .form-with-aid > .form-aid { grid-area: aid; position: sticky; top: 1rem; }
+}
+/* Les formulaires de filtres agissent au choix (décision 16, D-399) : avec les scripts, leur bouton
+   « Filtrer » est caché à l'écran ; il reste le bouton par défaut (Entrée dans un champ) et
+   réapparaît quand on y arrive au clavier. Sans script, il reste affiché. */
+@media (scripting: enabled) {
+  .filter-submit:not(:focus-visible) {
+    position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0; margin: 0; padding: 0;
+    border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
 
 /* Planning des équipes (M4, D-130, D-137) : une ligne serrée par intervenant (repère rond et
    nom), une barre bleue par intervention, d'une ligne, en demi-journées ; le jour en cours en
@@ -2876,6 +2917,7 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
    sélecteurs aussi. Après les règles de base, qu'elle remplace à cette largeur. */
 @media (min-width: 64rem) {
   .tabs a, .segmented a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
+  .filter-links a { min-height: 32px; }
   .today-link { min-height: 40px; }
 }
 .planning-card { padding-top: 0.85rem; }
@@ -3094,7 +3136,6 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
 /* Bons reçus (spec 009, F3) : liste en lignes-cartes, pastilles et onglets segmentés des
    autres listes (D-140, D-144) ; seules les mises en page propres aux bons sont ici. */
 .intake-states { flex-wrap: wrap; max-width: 100%; margin: 0.25rem 0 1rem; }
-.intake-states a { min-height: 44px; }
 /* Rubrique « Bons régie / Demandes » : avec l'onglet « Bons reçus », ses quatre onglets, la
    recherche et l'action ne tiennent plus sur une ligne entre 1024 et 1151 px. La recherche
    passe alors dessous ; l'action reste à droite des onglets (aucun défilement horizontal). */
@@ -5672,7 +5713,7 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 .stock-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
 .stock-actions form { margin: 0; }
 .stock-actions .button, .stock-actions button { min-height: 44px; }
-.stock-form-current { margin: 0 0 1rem; }
+.stock-form-current { margin: 0; }
 .stock-move-list { display: grid; gap: 0; margin: 0 0 0.6rem; padding: 0; list-style: none; }
 .stock-move {
   display: grid;
@@ -5829,7 +5870,10 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl th[aria-sort="ascending"] a.tbl-sort::after { content: "▲" / ""; font-size: 0.7em; }
 .tbl th[aria-sort="descending"] a.tbl-sort::after { content: "▼" / ""; font-size: 0.7em; }
 .tbl tfoot td { font-weight: 700; border-top: 1px solid var(--edge-strong); }
-.tbl-filters .tbl-check { display: flex; align-items: flex-end; flex: 0 1 12rem; }
+/* Une case des filtres garde au-dessus d'elle la place d'un libellé, à la même typographie, pour
+   rester au niveau des champs voisins quelle que soit la police. */
+.tbl-filters .tbl-check { display: flex; flex-direction: column; flex: 0 1 12rem; }
+.tbl-filters .tbl-check::before { content: "\200b"; display: block; margin-bottom: 0.35rem; font-weight: 700; }
 .tbl-empty { color: var(--muted); }
 
 /* Statistiques de la Direction (lot F15, US5, research.md R6) : graphiques SVG lisibles sans

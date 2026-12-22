@@ -305,7 +305,10 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | Listes de personnes, photo affichée d'un chantier, étiquette d'une photo, matériel (quantité avant le nom) | Corrigé (D-369) : cases en liste, vignettes, boutons côte à côte, le nom de la pièce d'abord | T-A3, T-A28, B-G17 |
 | Commandes à la taille de la souris sur une tablette couchée | Corrigé (D-395, décision 17) : 44 px pour chaque commande sur un écran tactile, quelle que soit sa largeur | TAB-G10 |
 | Pages « Corriger … », « Statut », « Planifier » : rien ne dit de quelle intervention il s'agit | Corrigé (D-396) : ligne de contexte sous le titre (travail, rue, état ; l'état au bureau seulement) | N-G16 |
-| Onglets de 40, 48 ou 52 px selon la page | Corrigé (D-397) : une seule taille au bureau, celle des listes ; le dessin des filtres suit | N-F9, E-F8 |
+| Onglets de 40, 48 ou 52 px selon la page | Corrigé (D-397) : une seule taille au bureau, celle des listes | N-F9, E-F8 |
+| Filtres d'état dessinés comme des onglets, sans leur nombre | Corrigé (D-399) : liens légers (ni cadre, ni halo), le choisi en cyan et souligné, chacun avec son nombre | Décision 16 |
+| Bouton « Filtrer » des formulaires de filtres | Corrigé (D-399) : un choix met la liste à jour seul, le formulaire reste tel quel ; Entrée dans un champ applique | Décision 16 |
+| Ce qui aide à décider sous le formulaire | Corrigé (D-368) : au-dessus au téléphone, à droite dès 1024 px (`form-with-aid`), d'abord au dépôt | Décision 14 |
 | « Notifications » : titre décalé, liste étroite, heure écrite autrement qu'à l'accueil | Corrigé (D-398) : en-tête commun, pleine largeur, « aujourd'hui – 14:23 » | N-F6 |
 | Champ court (heure, durée) seul sur sa ligne : toute la largeur de la carte | Corrigé (D-368) : 13 rem au plus, comme dans une rangée de champs | N-F7 |
 

@@ -296,6 +296,14 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(fold).to_contain_text("(1)")
     expect(page).to_have_url(re.compile(rf"nature=document&q={token}|q={token}&nature=document"))
     expect(page.locator("#doc-count")).to_have_text("28 documents")
+    # Revue GStack du passage final de L2 : les onglets et la recherche gardent ce choix fait sans
+    # rechargement (la recherche le perdait).
+    expect(page.locator(".doc-views a").nth(1)).to_have_attribute(
+        "href", re.compile("nature=document")
+    )
+    page.get_by_label("Rechercher un document").press("Enter")
+    expect(page).to_have_url(re.compile(r"nature=document"))
+    expect(page.locator("#doc-count")).to_have_text("28 documents")
     page.get_by_role("link", name="Suivante →").click()
     expect(page).to_have_url(re.compile(r"page=2"))
     expect(page).to_have_url(re.compile(r"nature=document"))

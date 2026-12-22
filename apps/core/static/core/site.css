@@ -5546,6 +5546,8 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-filters-clear { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
 .filters-fold > .doc-filters { margin-bottom: 0; }
 .doc-filters-fold { margin-bottom: 0.9rem; }
+/* Zones de la recherche remises à jour après un choix de filtre (D-399) : sans boîte à elles. */
+#doc-search-keep, #doc-search-clear { display: contents; }
 .doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
 .doc-row {

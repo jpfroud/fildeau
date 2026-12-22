@@ -1,10 +1,9 @@
 """Recherche des listes au bureau : le texte d'aide tient entier (D-200).
 
-La largeur d'un texte dépend des polices du poste et la CI n'a pas Segoe UI : la mesure se fait
-au kit du look (Chromium et Segoe UI, comme les postes Windows). Le 18.12.2026, à 1152 px (barre
-des « Demandes » sur une ligne, D-175), la recherche y passait de 242 à 280 px et son texte
-d'aide de 180 px gardait 44 px de marge. Ces tests gardent les trois règles qui lui donnent
-cette place.
+Le 18.12.2026, à 1152 px (barre des « Demandes » sur une ligne, D-175), la recherche passait de
+242 à 280 px et son texte d'aide de 180 px gardait 44 px de marge, mesurés avec Segoe UI. La
+police de l'application (D-450) resserre depuis les textes du bureau : la marge a grandi. Ces
+tests gardent les trois règles qui donnent cette place.
 """
 
 import re
@@ -41,9 +40,9 @@ def test_a_hint_that_still_does_not_fit_ends_with_an_ellipsis():
 
 
 def test_list_bar_tabs_follow_the_mockup_switch():
-    # Sélecteur « Semaine / Mois / Aujourd'hui » de la maquette s1-13 : 0,5 rem de côté pour un
-    # texte de 0,78 rem. À cette proportion, les quatre onglets de la barre des « Demandes »
-    # laissent 38 px de plus à la recherche.
+    # Sélecteur « Semaine / Mois / Aujourd'hui » de la maquette s1-13 : 0,65 rem de côté pour un
+    # texte de 0,875 rem (police du lot L8, D-452). Les onglets de la barre des « Demandes »
+    # gardent cette proportion et laissent sa place à la recherche.
     switch = _rule(".dash-planning .segmented a, .dash-planning .today-link")
     tabs = _rule(".list-bar .tabs a")
     assert abs(_em_padding(tabs) - _em_padding(switch)) < 0.02

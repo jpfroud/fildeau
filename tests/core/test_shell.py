@@ -34,7 +34,7 @@ DIRECTION_LINKS = ("site_settings",)
 # « Employés » mène à la page des employés pour tout le bureau (lot F4, D-180).
 OFFICE_MENU = (
     ("home", "Tableau de bord"),
-    ("intake:inbox", "Bons régie / Demandes"),
+    ("intake:inbox", "Bons régie&nbsp;/ Demandes"),  # la barre oblique jamais seule à la ligne
     ("billing:tracking", "Interventions"),
     ("worksites:list", "Chantiers"),
     ("planning:month", "Planning"),

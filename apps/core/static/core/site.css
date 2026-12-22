@@ -4,9 +4,39 @@
    traînées lumineuses bleu → vert, icônes au trait.
    Contrastes calculés : texte 15 à 18:1, textes secondaires au-dessus de 9:1, boutons et
    pastilles au moins 4,5:1, bordures des champs au moins 3:1 ; focus jaune ; cibles tactiles
-   d'au moins 44 px (FR-051). Polices du système ; aucun style en ligne (CSP style-src 'self') ;
-   icônes et traînées en images SVG data: (img-src data:). Fluidité : ni flou d'arrière-plan,
-   ni halo animé. */
+   d'au moins 44 px (FR-051). Police servie par l'application (font-src 'self', D-450) ; aucun
+   style en ligne (CSP style-src 'self') ; icônes et traînées en images SVG data: (img-src
+   data:). Fluidité : ni flou d'arrière-plan, ni halo animé. */
+
+/* « Fildeau Sans » : la police des maquettes, la même sur tous les appareils (D-450, D-451). Tirée
+   d'Inter (licence : fonts/LICENSE ; recette : scripts/build_fonts.py). Deux fichiers, choisis par
+   « font-stretch » : largeur normale pour le téléphone et les grands titres du bureau, 82 % pour
+   les autres textes du bureau. Graisses 400 à 800 dans chacun. */
+@font-face {
+  font-family: "Fildeau Sans";
+  src: url("fonts/fildeau-sans.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 100%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fildeau Sans";
+  src: url("fonts/fildeau-sans-narrow.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 82%;
+  font-display: swap;
+}
+/* Le temps qu'elle arrive : la police de l'appareil, à la même largeur de texte et aux mêmes
+   hauteurs de ligne, pour que rien ne bouge. Celle de l'iPhone et du Mac a déjà la bonne largeur
+   (mesurée dans Safari) : elle suit telle quelle dans « --font ». */
+@font-face { font-family: "Fildeau Sans Windows"; src: local("Segoe UI"); font-weight: 400 599; font-stretch: 100%; size-adjust: 102.4%; ascent-override: 94.6%; descent-override: 23.6%; line-gap-override: 0%; }
+@font-face { font-family: "Fildeau Sans Windows"; src: local("Segoe UI Semibold"); font-weight: 600 699; font-stretch: 100%; size-adjust: 103.1%; ascent-override: 94%; descent-override: 23.4%; line-gap-override: 0%; }
+@font-face { font-family: "Fildeau Sans Windows"; src: local("Segoe UI Bold"); font-weight: 700 800; font-stretch: 100%; size-adjust: 101.2%; ascent-override: 95.7%; descent-override: 23.8%; line-gap-override: 0%; }
+@font-face { font-family: "Fildeau Sans Windows"; src: local("Segoe UI"); font-weight: 400 599; font-stretch: 82%; size-adjust: 86%; ascent-override: 112.6%; descent-override: 28%; line-gap-override: 0%; }
+@font-face { font-family: "Fildeau Sans Windows"; src: local("Segoe UI Semibold"); font-weight: 600 699; font-stretch: 82%; size-adjust: 87.2%; ascent-override: 111.1%; descent-override: 27.7%; line-gap-override: 0%; }
+@font-face { font-family: "Fildeau Sans Windows"; src: local("Segoe UI Bold"); font-weight: 700 800; font-stretch: 82%; size-adjust: 85.9%; ascent-override: 112.8%; descent-override: 28.1%; line-gap-override: 0%; }
+@font-face { font-family: "Fildeau Sans Android"; src: local("Roboto"), local("Roboto Regular"); font-weight: 400 599; size-adjust: 102.2%; ascent-override: 94.8%; descent-override: 23.6%; line-gap-override: 0%; }
+@font-face { font-family: "Fildeau Sans Android"; src: local("Roboto Bold"), local("Roboto"); font-weight: 600 800; size-adjust: 105%; ascent-override: 92.3%; descent-override: 23%; line-gap-override: 0%; }
 
 :root {
   color-scheme: dark;
@@ -83,8 +113,10 @@
   --row-fill: linear-gradient(180deg, #04131c, #000d15 45%, #010f17) padding-box;
   --row-line: linear-gradient(90deg, rgba(112, 152, 172, 0.24), rgba(146, 184, 200, 0.56) 28%, rgba(200, 226, 235, 0.82) 52%, rgba(140, 194, 208, 0.56) 74%, rgba(112, 152, 172, 0.26));
   --row-light: radial-gradient(0.5rem 40% at 100% 58%, rgba(76, 170, 180, 0.6), rgba(76, 170, 180, 0)) border-box, var(--row-line) border-box;
+  /* Barre du haut du bureau (recherche, cloche, compte) : bord gris clair en haut, bleu-vert en bas. */
+  --bar-light: linear-gradient(#010a11, #010a11) padding-box, linear-gradient(180deg, #b6bcbe, #74838f 45%, #5f95a9) border-box;
   --blue-box: linear-gradient(180deg, #0a4a8a, #06325f);
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Fildeau Sans", "Fildeau Sans Windows", "Fildeau Sans Android", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* Icônes (24 × 24, trait de 2 px, bouts ronds) : la couleur vient de background-color. Celles
      du menu et du tableau de bord remplissent leur carré, dessinées d'après s1-13 (lot L8). Un
@@ -198,9 +230,13 @@ body {
   background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
 }
-/* Bureau (s1-13) : noir entre les cartes, une lueur bleutée sous l'en-tête et au bas de la page. */
+/* Bureau (s1-13) : noir entre les cartes, une lueur bleutée sous l'en-tête et au bas de la page.
+   Textes à la largeur resserrée des maquettes du bureau, avec leurs blancs un peu plus larges ; les
+   grands titres reprennent la largeur normale (h1). */
 @media (min-width: 64rem) {
   body {
+    font-stretch: 82%;
+    word-spacing: 0.08em;
     background-image:
       radial-gradient(58rem 15rem at 58% -4rem, rgba(0, 62, 104, 0.34), transparent 72%),
       radial-gradient(32rem 5rem at 40% 100%, rgba(20, 58, 96, 0.24), transparent 74%),
@@ -771,12 +807,12 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     box-shadow: none;
   }
   .site-nav { gap: 1px; }
-  /* Icônes à la taille de s1-13 (dessins de 23 à 25 px, 31 px pour les personnages, plus larges) ;
-     le texte garde sa place. */
+  /* Icônes à la taille et à la place de s1-13 (dessins de 23 à 25 px, 31 px pour les personnages,
+     plus larges) ; le texte à 72 px du bord de l'écran. */
   .nav-link {
-    gap: 1.05rem;
+    gap: 1.3rem;
     min-height: 38px;
-    padding: 0 0.2rem 0 0.9rem;
+    padding: 0 0.2rem 0 1rem;
     font-size: 0.875rem;
     line-height: 1.15;
     border-radius: 11px;
@@ -875,14 +911,17 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     min-height: 32px;
     height: 32px;
     padding: 0 0.75rem 0 2.35rem;
-    font-size: 0.8125rem;
-    color: var(--text);
-    background: rgba(1, 9, 16, 0.85);
-    border: 1px solid rgba(150, 190, 215, 0.42);
+    font-size: 0.8875rem;
+    font-weight: 450;
+    letter-spacing: -0.013em;
+    word-spacing: 0.08em;
+    color: #ffffff;
+    background: var(--bar-light);
+    border: 1px solid transparent;
     border-radius: 8px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    box-shadow: none;
   }
-  .top-search input[type="search"]::placeholder { color: #d8e4ee; opacity: 1; }
+  .top-search input[type="search"]::placeholder { color: #ffffff; opacity: 1; }
   /* Cloche (M4) : carré sombre bordé, comme la maquette ; ouvre la page des notifications. */
   .bell {
     display: inline-flex;
@@ -890,12 +929,11 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     justify-content: center;
     width: 38px;
     height: 37px;
-    color: #f2f7fb;
+    color: #ffffff;
     text-decoration: none;
-    background: rgba(1, 12, 21, 0.75);
-    border: 1px solid rgba(150, 190, 215, 0.42);
+    background: var(--bar-light);
+    border: 1px solid transparent;
     border-radius: 9px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
   .bell::before { width: 1.35rem; height: 1.35rem; }
   .bell:hover, .account-chip:hover { border-color: rgba(34, 211, 245, 0.6); }
@@ -904,16 +942,26 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
     min-height: 38px;
     height: 38px;
     padding: 0 0.6rem 0 0.25rem;
-    background: rgba(1, 12, 21, 0.75);
-    border: 1px solid rgba(150, 190, 215, 0.42);
+    background: var(--bar-light);
+    border: 1px solid transparent;
     border-radius: 9px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
-  .account-chip .avatar { width: 31px; height: 31px; font-size: 0.8125rem; }
+  /* Disque de s1-13 : bleu vif, plus profond derrière les initiales (contraste 5,3:1 au moins). */
+  .account-chip .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 1.03rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    background: linear-gradient(180deg, #1484fd, #0a49f4 40%, #0650f0 72%, #045ffb) padding-box, linear-gradient(180deg, #54c4ff, #1f8dff) border-box;
+    border-color: transparent;
+  }
   .account-chip::after { display: inline-block; width: 1rem; height: 1rem; margin-left: 0.2rem; }
-  .account-text { display: flex; max-width: 7.6rem; }
-  .account-name { font-size: 0.8125rem; }
-  .account-org { color: #e1eaf2; font-size: 0.75rem; }
+  /* Hauteur de ligne : la place des lettres qui descendent (« p », « g »), que la coupe des noms
+     longs rognait (L8). */
+  .account-text { display: flex; max-width: 7.6rem; line-height: 1.3; }
+  .account-name { font-size: 0.89rem; font-weight: 600; letter-spacing: 0.009em; }
+  .account-org { color: #ffffff; font-size: 0.82rem; }
   .account-name, .account-org { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tabbar { display: none; }
   .content { padding: 1.5rem 1.75rem 3rem; }
@@ -974,7 +1022,7 @@ h1 {
   font-size: 1.375rem;
   line-height: 1.2;
   font-weight: 700;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.017em; /* la largeur de la police d'Apple à cette taille : aucun titre ne passe à la ligne en plus */
   /* Un mot plus long que la place se coupe (D-360), aussi au téléphone, où l'icône et le bouton
      « ‹ » prennent la ligne du titre (D-365) ; à la syllabe quand le navigateur le sait. */
   overflow-wrap: anywhere;
@@ -983,8 +1031,9 @@ h1 {
 h2 { margin: 1.5rem 0 0.75rem; font-size: 1.125rem; line-height: 1.3; font-weight: 700; }
 h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
 .page-date { margin: -0.7rem 0 1.25rem; color: #e6eef5; font-size: 0.95rem; font-weight: 600; }
-/* Bureau : titre de 26 px et date de 16,5 px, alignés sur la barre du haut, en retrait de
-   8 px sur les cartes, comme la maquette du tableau de bord (D-136). */
+/* Bureau : titre de 27,7 px à la largeur normale, lettres serrées, et date de 18 px, alignés sur la
+   barre du haut, en retrait de 8 px sur les cartes, comme la maquette du tableau de bord (D-136,
+   D-452). */
 @media (min-width: 64rem) {
   h1 {
     min-height: 0;
@@ -992,12 +1041,17 @@ h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
     margin: 0 0 1rem 0.45rem;
     display: flex;
     align-items: center;
-    font-size: 1.6rem;
+    color: #ffffff;
+    font-size: 1.73rem;
     font-weight: 700;
+    font-stretch: 100%;
+    letter-spacing: -0.032em;
+    word-spacing: 0.08em;
     overflow-wrap: anywhere;
   }
+  h1:has(+ .page-date) { margin-top: 0.25rem; }
   h2 { font-size: 1.25rem; }
-  .page-date { margin: -0.25rem 0 0.95rem 0.45rem; font-size: 1.03rem; }
+  .page-date { margin: -0.65rem 0 0.7rem 0.6rem; color: #ffffff; font-size: 1.14rem; letter-spacing: 0.016em; }
   /* Sans date dessous, le contenu commence à 78 px du haut, sous la traînée lumineuse, comme
      « Rechercher un employé… » sur la maquette « Employés » (D-140). */
   /* Même hauteur avec ou sans bouton de retour (décision 15, D-365) : le titre au milieu d'une
@@ -1505,7 +1559,12 @@ form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-nu
   border-radius: var(--radius);
   box-shadow: var(--card-shadow);
 }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; }
+/* Chiffres de même largeur là où des heures, des dates ou des montants se suivent en colonne :
+   tableaux, listes, champs. Dans les phrases, les titres et les numéros de téléphone, chiffres
+   ordinaires, comme sur s1-08. */
+table, .activity-meta time, .day-place-when, .doc-recent-when, .doc-row-sub, .visit-num, .when, .ws-row-period,
+input:is([type="date"], [type="datetime-local"], [type="number"], [type="time"]) { font-variant-numeric: tabular-nums; }
 th, td { padding: 0.65rem 0.8rem; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
 thead th {
   background: rgba(13, 35, 51, 0.85);
@@ -1698,11 +1757,11 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 @media (min-width: 64rem) {
   /* Au bureau, une seule ligne (la recherche rétrécit) ; onglets de la hauteur de la
      recherche et du bouton (40 px), à la marge intérieure du sélecteur « Semaine / Mois /
-     Aujourd'hui » de la maquette s1-13 (0,64 em) : la recherche garde la place de son texte
+     Aujourd'hui » de la maquette s1-13 (0,75 em) : la recherche garde la place de son texte
      d'aide (D-200). */
   .list-bar { flex-wrap: nowrap; }
   .list-bar .tabs { flex: none; }
-  .list-bar .tabs a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
+  .list-bar .tabs a { min-height: 32px; padding: 0 0.7rem; font-size: 0.9375rem; }
   .list-search--bar { min-width: 10rem; }
 }
 .list-bar .search { flex: 1 1 22rem; max-width: 40rem; margin: 0; }
@@ -2428,7 +2487,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-planning > h2 { padding-left: 0.4rem; white-space: nowrap; }
   .dash-planning > :not(h2, .week-head) { grid-column: 1 / -1; align-self: start; }
   .dash-planning .week-head { justify-content: flex-end; gap: 0.4rem; }
-  .dash-planning .week-head .week-nav { margin-left: 2rem; }
+  .dash-planning .week-head .week-nav { gap: 0.7rem; margin-left: 1.6rem; }
   /* Le planning garde la place des autres blocs : sa carte a une hauteur tirée de celle de
      l'écran, que le tableau remplit sans l'agrandir (contain: size) ; la colonne de droite
      (urgentes, échéances des chantiers) s'aligne sur elle. S'il a plus de lignes, il défile dans
@@ -2454,8 +2513,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
    24 px, « Semaine du … » en petit, vues et « Aujourd'hui » de 24 px de haut (la cible minimale
    des écrans d'ordinateur, WCAG 2.2) ; au téléphone, les cibles de 44 px restent (D-080). */
 @media (min-width: 64rem) {
-  .dash-planning .week-nav { gap: 0.4rem; }
-  .dash-planning .week-nav .week-title { font-size: 0.78rem; white-space: nowrap; }
+  .dash-planning .week-nav .week-title { white-space: nowrap; }
   .dash-planning .week-nav a.week-step {
     width: 24px;
     min-width: 24px;
@@ -2474,8 +2532,8 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
     border-radius: 8px;
   }
   .dash-planning .segmented { padding: 0; }
-  .dash-planning .segmented a, .dash-planning .today-link { min-height: 24px; padding: 0 0.5rem; font-size: 0.78rem; white-space: nowrap; }
-  .dash-planning .segmented a { border-radius: 8px; }
+  .dash-planning .segmented a, .dash-planning .today-link { min-height: 24px; padding: 0 0.65rem; white-space: nowrap; }
+  .dash-planning .segmented a { min-width: 3.4rem; border-radius: 8px; }
   .dash-planning .today-link { min-height: 26px; padding: 0 0.45rem; }
   /* La vue choisie (s1-13, mesures du lot L8) : éclairée par ses bords, cernée de cyan vif ; elle
      recouvre le bord du cadre. */
@@ -2807,6 +2865,9 @@ table.planning th[scope="row"] .chip {
     width: 1.8rem;
     height: 1.8rem;
     color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
     text-shadow: 0 1px 2px #000000;
     background:
       radial-gradient(circle at 50% 8%, #3a4853, #1d2932 58%, #111a21) padding-box,
@@ -4011,7 +4072,7 @@ button.signature-clear {
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  background: linear-gradient(180deg, #ff3b45, #d0141f);
+  background: linear-gradient(180deg, #f8221c, #e40807 28%, #de0405);
   border-radius: 999px;
   box-shadow: 0 0 0 2px rgba(1, 12, 21, 0.95), 0 0 8px rgba(255, 40, 50, 0.7);
   pointer-events: none;
@@ -6090,25 +6151,29 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
    contour qui la dessine sur le fond sombre. */
 .tbl-bar--hatched { stroke: var(--accent); stroke-width: 1.5; }
 
-/* Textes du menu, des tuiles et du tableau de bord au bureau (s1-13, lot L8), en un seul bloc : le
-   retirer rend les textes d'avant. La police du système reste (D-085, D-142), plus large que celle
-   de la maquette ; à largeur égale, les lettres sont donc un peu plus grandes et resserrées, le
-   trait à peine épaissi, le blanc pur et posé sur une ombre noire. */
+/* Textes du menu, des tuiles et du tableau de bord au bureau (s1-13, lot L8), en un seul bloc.
+   Taille, graisse et espacement : calculés pour donner à chaque texte la hauteur, l'épaisseur et la
+   largeur de celui de la maquette (D-452). Blanc pur, posé sur une ombre noire. */
 @media (min-width: 64rem) {
   .nav-link, .dashboard { text-shadow: 0 0 3px #000000, 0 1px 2px rgba(0, 0, 0, 0.9); }
-  .nav-link { font-size: 0.9375rem; letter-spacing: -0.025em; }
-  .summary .label { color: #ffffff; font-size: 1rem; letter-spacing: -0.03em; -webkit-text-stroke: 0.3px currentColor; }
-  .summary .count { color: #ffffff; font-size: 1.9rem; line-height: 0.95; }
-  .dashboard .card h2 { color: #ffffff; font-size: 1.06rem; letter-spacing: -0.03em; }
-  .dashboard .dash-planning > h2 { font-size: 1.3rem; letter-spacing: -0.025em; }
-  .dash-planning .week-nav .week-title, .dash-planning .segmented a, .dash-planning .today-link { font-size: 0.8rem; letter-spacing: -0.025em; }
-  .dash-planning table.planning thead th { color: #ffffff; font-size: 0.875rem; letter-spacing: -0.02em; }
-  .dash-planning table.planning tbody th[scope="row"] { font-size: 0.9rem; letter-spacing: -0.02em; }
-  .dash-planning a.bar-link { font-size: 0.8125rem; letter-spacing: -0.03em; line-height: 1.4; }
-  .dashboard .see-all { font-weight: 400; letter-spacing: -0.02em; }
-  .dashboard :is(.dash-row-title, .dash-row-sub, .dash-row-when, .ws-deadline-end) { color: #ffffff; font-size: 0.84rem; letter-spacing: -0.03em; -webkit-text-stroke: 0.2px currentColor; }
-  .dashboard .dash-row-sub { font-size: 0.8125rem; }
-  .dashboard :is(.ws-running-name, .ws-running-row .ws-percent) { font-size: 0.9rem; font-weight: 600; letter-spacing: -0.025em; }
-  .dashboard .doc-recent-title { font-size: 0.97rem; letter-spacing: -0.03em; line-height: 1.35; }
-  .dashboard .doc-recent-when { color: #ffffff; font-size: 0.84rem; letter-spacing: -0.025em; -webkit-text-stroke: 0.2px currentColor; }
+  .nav-link { font-size: 1.13rem; font-weight: 450; letter-spacing: -0.02em; }
+  .nav-link[aria-current="page"] { font-weight: 500; }
+  .summary .label { color: #ffffff; font-size: 1.0875rem; font-weight: 500; letter-spacing: -0.01em; }
+  .summary .count { color: #ffffff; font-size: 1.7625rem; font-weight: 700; line-height: 0.95; }
+  .dashboard .card h2 { color: #ffffff; font-size: 1.1rem; font-weight: 650; letter-spacing: 0.01em; }
+  .dashboard .dash-planning > h2 { font-size: 1.365rem; font-weight: 600; font-stretch: 100%; letter-spacing: -0.036em; word-spacing: 0.08em; }
+  .dash-planning .week-nav .week-title { font-size: 0.9rem; font-weight: 400; letter-spacing: -0.044em; }
+  .dash-planning .segmented a, .dash-planning .today-link { font-size: 0.875rem; font-weight: 400; letter-spacing: -0.026em; }
+  .dash-planning table.planning thead th { color: #ffffff; font-size: 0.93rem; font-weight: 450; letter-spacing: -0.01em; }
+  .dash-planning table.planning thead th:first-child { font-size: 0.875rem; letter-spacing: -0.03em; }
+  .dash-planning table.planning tbody th[scope="row"] { font-size: 1.02rem; font-weight: 500; letter-spacing: 0; }
+  .dash-planning a.bar-link { font-size: 0.905rem; font-weight: 450; letter-spacing: -0.04em; line-height: 1.3; }
+  .dashboard .see-all { font-size: 0.885rem; font-weight: 400; letter-spacing: -0.01em; }
+  .dashboard :is(.dash-row-title, .dash-row-sub, .dash-row-when, .ws-deadline-end) { color: #ffffff; font-size: 0.8875rem; font-weight: 420; letter-spacing: -0.034em; }
+  .dashboard :is(.dash-row-when, .ws-deadline-end) { font-size: 0.87rem; font-weight: 400; letter-spacing: -0.018em; }
+  .dashboard .dash-row-sub { font-size: 0.8575rem; font-weight: 400; letter-spacing: -0.012em; }
+  .dashboard :is(.ws-running-name, .ws-running-row .ws-percent) { font-size: 0.945rem; font-weight: 500; letter-spacing: -0.035em; }
+  .dashboard .ws-running-row .ws-percent { letter-spacing: 0; }
+  .dashboard .doc-recent-title { font-size: 1rem; font-weight: 450; letter-spacing: -0.027em; line-height: 1.35; }
+  .dashboard .doc-recent-when { color: #ffffff; font-size: 0.8775rem; font-weight: 400; }
 }

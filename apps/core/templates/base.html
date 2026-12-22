@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
+  {# Police du téléphone chargée tout de suite, en même temps que la feuille (D-450) ; le bureau n'en emploie que les grands titres. #}
+  <link rel="preload" href="{% static 'core/fonts/fildeau-sans.woff2' %}" as="font" type="font/woff2" media="(max-width: 63.99rem)" crossorigin>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
   {# Icône d'onglet (T1, D-154) : la goutte de Fildeau, jamais le logo de l'entreprise (D-029). #}
   <link rel="icon" href="{% static 'core/icons/favicon-32.png' %}" sizes="32x32" type="image/png">
@@ -45,7 +47,7 @@
         <button type="button" class="nav-close" popovertarget="site-nav" popovertargetaction="hide" aria-label="Fermer le menu"><span class="nav-close-icon" aria-hidden="true"></span></button>
         {% if user.is_office %}
           <a class="nav-link i-home" href="{% url 'home' %}"{% if section == "home" %} aria-current="page"{% endif %}>Tableau de bord</a>
-          <a class="nav-link nav-link--two i-clipboard" href="{% url 'intake:inbox' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie / Demandes</span>{% if nav_orders %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_orders }}<span class="visually-hidden"> à traiter)</span></span>{% endif %}</a>
+          <a class="nav-link nav-link--two i-clipboard" href="{% url 'intake:inbox' %}"{% if section == "requests" %} aria-current="page"{% endif %}><span class="nav-text">Bons régie&nbsp;/ Demandes</span>{% if nav_orders %} <span class="nav-badge"><span class="visually-hidden">(</span>{{ nav_orders }}<span class="visually-hidden"> à traiter)</span></span>{% endif %}</a>
           <a class="nav-link i-wrench" href="{% url 'billing:tracking' %}"{% if section == "interventions" %} aria-current="page"{% endif %}><span class="nav-text">Interventions</span>{% if nav_to_reschedule %}<span class="visually-hidden"> ({{ nav_to_reschedule }} à reprogrammer)</span><span class="nav-badge" aria-hidden="true">{{ nav_to_reschedule }}</span>{% endif %}</a>
           <a class="nav-link i-helmet" href="{% url 'worksites:list' %}"{% if section == "chantiers" %} aria-current="page"{% endif %}>Chantiers</a>
           {# Pastille neutre « n à planifier » (D-282, FR-024), absente à 0 : le nombre est lu en description, le lien garde son nom « Planning ». #}

@@ -45,6 +45,7 @@ class NotificationsConfig(AppConfig):
         # Rendez-vous simples (spécification 025, R7) : ajoutée, déplacé ou retiré.
         extensions.register_meeting_listener(meetings.on_meeting_changed)
         extensions.register_urgent_states(urgent.states)
+        extensions.register_field_listener(urgent.on_field_work)
         extensions.register_detail_box(boxes.detail_boxes)
         notify.register(leave.on_leave_event)
         # Absence notée ou retirée au planning (constat R28-11, D-642) : la personne est prévenue.

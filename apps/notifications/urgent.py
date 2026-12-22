@@ -436,6 +436,37 @@ def close_for_planning(intervention, before, after, actor) -> None:
             _close(dispatch, State.CLOSED, actor, now)
 
 
+def on_field_work(intervention, actor) -> None:
+    """Auditeur du terrain (``extensions.field_worked``), dans sa transaction : « Démarrer », des
+    heures notées ou la visite enregistrée par l'intervenant désigné valent « J'ai pris
+    connaissance » (constat R16-4, D-645), avec la même trace et la même notification qu'avec le
+    bouton. Une intervention sortie du planning (terminée) ferme aussitôt ses envois (R5)."""
+    now = timezone.now()
+    for dispatch in UrgentDispatch.objects.select_for_update().filter(
+        intervention=intervention, state__in=OPEN_STATES
+    ):
+        answering = (
+            dispatch.mode == Mode.DESIGNATED
+            and dispatch.state == State.SENT
+            and dispatch.worker_id == actor.pk
+        )
+        if answering:
+            dispatch.state = State.ACKNOWLEDGED
+            dispatch.answered_at = now
+            dispatch.save(update_fields=["state", "answered_at"])
+            services.notify(
+                [dispatch.sent_by_id],
+                Kind.URGENT_ACK,
+                actor=actor,
+                intervention=intervention,
+                dispatch=dispatch,
+                facts=f" par {services.name_of(actor)}",
+            )
+            _journal("urgence.answer", dispatch, actor, State.ACKNOWLEDGED.label)
+        if intervention.status not in planning.PLANNABLE:
+            _close(dispatch, State.CLOSED, actor, now)
+
+
 def close_finished() -> int:
     """Envois encore ouverts d'une intervention sortie du planning sans passer par le bureau
     (terminée par le technicien, par exemple) : fermés par la tâche de la minute (R5)."""

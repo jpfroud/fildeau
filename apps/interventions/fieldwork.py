@@ -312,6 +312,7 @@ def start(intervention, *, actor, token) -> Outcome:
     _journal("assignment.start", current, actor, actor.display_name, new=started)
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
+    extensions.field_worked(current, actor)
     _store_token(current, actor, token)
     return Outcome(changed=True, started_at=assignment.started_at)
 
@@ -520,6 +521,7 @@ def record_hours(
     elif from_timer:
         # Formulaire d'avant le lot F6 (sans champ ``timer``) : son propre démarrage.
         Assignment.objects.filter(intervention=current, worker=actor).update(started_at=None)
+    extensions.field_worked(current, actor)
     _store_token(current, actor, token)
     return Outcome(added=tuple(entries))
 
@@ -1004,6 +1006,7 @@ def _record_visit(intervention, *, actor, token, shown, end, photo) -> Outcome:
             _write_reason(current, actor, end.kind, end.access, end.reason, reason_photo)
         _clear_starts(current)
         _store_visit(current, actor, end, summary, covered)
+        extensions.field_worked(current, actor)
         _store_token(current, actor, token)
     except Exception:
         # Jamais de fichier sans sa ligne : la photo de cet envoi est effacée aussitôt.

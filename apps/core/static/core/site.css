@@ -1443,6 +1443,9 @@ form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-nu
    au lieu de rester à gauche (passage final du lot L2). */
 @media (max-width: 47.99rem) {
   .actions:has(> .cta) > .button.secondary { flex: 1 1 100%; }
+  /* Fiche d'un logement (A-F10, point 16 de f4) : ses boutons de la même largeur, l'un sous
+     l'autre, au lieu d'une largeur chacun. */
+  .dir-actions > .button { flex: 1 1 100%; justify-content: center; }
 }
 
 /* Téléphone et itinéraire : boutons reconnaissables (vert pour appeler). */

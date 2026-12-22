@@ -952,6 +952,17 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
   « Bons reçus » et le « Suivi » sans filtre ; pages au-dessus d'une liste par `at_top` : dès 1024 px
   dès qu'il y a plus d'une page, au téléphone et à la tablette à partir de la page 2 (D-606) ; note
   bexio sous sa rangée dès 1024 px, comme les rangées ; cartes du terrain du lot L8.
+- Réunion avec `s025-rendez-vous` (`d1aad310`, puis le reste `0aa3e4c4` : 024, planning avec
+  les rendez-vous, relecture de f4 et `c0c97c09` du groupe), même branche, commits locaux
+  (22.12.2026). Tranché : le moment d'un rendez-vous suit les règles du moment d'une étape, au nom
+  « Moment » (R-22) ; « À planifier » reste un onglet unique (`/a-planifier/` y renvoie, la barre du
+  planning et l'accueil du téléphone y mènent) ; écrans de look-c gardés tels quels (planning,
+  accueil du téléphone, actions de la fiche d'un lieu) ; « Mon planning » sans flèche, icône du
+  calendrier ; cartes vides de la liste t1 ; décisions D-591 à D-597, D-598, D-599, D-529, D-600.
+  Ensuite : le journal ne redit pas le champ que l'action nomme (« Changement d'état ») ; le bouton
+  « Nouvelle intervention » des fiches du répertoire vient d'un registre fourni par l'app des
+  demandes (essai de frontière de L1.1) ; « Mes heures » montre le travail à côté du numéro et
+  « À valider par la Direction » (liste t1 n° 23, T-A18).
 
 ## Moment des étapes et ouvriers prévenus (22.12.2026, spécification 024, D-492 à D-499) — PR 81 en brouillon
 

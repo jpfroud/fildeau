@@ -2,7 +2,8 @@
 
 Base vide : chaque liste dit d'où viendront ses lignes, le planning sans personne mène à
 « Employés », « Tous les groupes » dit comment en créer un. « Suivi » et les Tableaux sont
-traités ailleurs.
+traités ailleurs. Les guillemets de ces phrases sont insécables : un « ne reste jamais seul en fin
+de ligne (captures de passe-bureau/024).
 """
 
 import pytest
@@ -19,17 +20,20 @@ def test_the_office_lists_say_where_their_lines_come_from(login_client, bureau):
     office = login_client(bureau)
     expected = {
         "billing:to_invoice": "Une intervention arrive ici quand le technicien la termine",
-        "billing:to_reschedule": "quand le technicien la laisse « À poursuivre »",
+        "billing:to_reschedule": "quand le technicien la laisse «&nbsp;À poursuivre&nbsp;»",
         "planning:to_plan": "Chaque nouvelle demande arrive ici",
-        "interventions:list": "Créez la première avec « Nouvelle demande »",
+        "interventions:list": "Créez la première avec «&nbsp;Nouvelle demande&nbsp;»",
+        "worksites:list": "Créez le premier avec «&nbsp;Nouveau chantier&nbsp;»",
     }
     for name, text in expected.items():
         assert text in _page(office, name), name
 
 
-def test_the_week_without_anybody_leads_to_the_employees(login_client, bureau):
-    page = _page(login_client(bureau), "planning:week")
+@pytest.mark.parametrize("name", ["planning:week", "planning:day"])
+def test_the_week_without_anybody_leads_to_the_employees(login_client, bureau, name):
+    page = _page(login_client(bureau), name)
     assert "Aucun intervenant pour le moment" in page
+    assert "qu'il «&nbsp;intervient sur le terrain&nbsp;», dans" in page
     assert f'<a href="{reverse("staff:list")}">Employés</a>' in page
 
 

@@ -60,7 +60,7 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p>Aucun intervenant pour le moment : un compte figure ici quand la Direction indique qu'il « intervient sur le terrain », dans <a href="{% url 'staff:list' %}">Employés</a>.</p>
+      <p>Aucun intervenant pour le moment : un compte figure ici quand la Direction indique qu'il «&nbsp;intervient sur le terrain&nbsp;», dans <a href="{% url 'staff:list' %}">Employés</a>.</p>
     {% endif %}
     <p class="actions"><a class="button secondary" href="{% url 'planning:absences' %}?jour={{ view.day|date:'Y-m-d' }}">Ajouter une absence</a></p>
   </section>

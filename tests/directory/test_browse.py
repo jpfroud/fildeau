@@ -29,7 +29,7 @@ def test_an_empty_directory_says_how_it_fills(office, login_client, direction):
     page = office.get(URL).content.decode()
     assert "Le répertoire est vide" in page and "demandes" in page
     # L'import est à la Direction seule : le Bureau n'est pas envoyé vers une page refusée.
-    where = "« Tableaux », onglet « Import »"
+    where = "«&nbsp;Tableaux&nbsp;», onglet «&nbsp;Import&nbsp;»"
     assert where not in page and "La Direction peut aussi importer" in page
     assert where in login_client(direction).get(URL).content.decode()
     assert "Nom, adresse, entreprise" in page

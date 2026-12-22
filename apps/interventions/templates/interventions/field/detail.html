@@ -164,8 +164,8 @@
       <div class="field-actions">
         {% if timer %}
           <a class="button cta i-check-circle" href="{% url 'field:hours' intervention.number %}?terminer=1">Terminer</a>
-        {% elif intervention.status == "en_cours" or entries %}
-          {# Temps arrêté ou heures saisies, rapport pas encore envoyé (constats R10-1, R10-2) : la suite est la fin du travail et la signature ; « Reprendre le travail » vient en second. #}
+        {% elif intervention.status == "en_cours" or open_hours %}
+          {# Temps arrêté ou heures saisies depuis le dernier rapport signé, rapport pas encore envoyé (constats R10-1, R10-2) : la suite est la fin du travail et la signature ; « Reprendre le travail » vient en second. Les heures d'un passage déjà signé ne comptent pas : à la visite suivante, « Démarrer l'intervention ». #}
           <a class="button cta i-report" href="{% url 'field:visit' intervention.number %}">Terminer et faire signer</a>
           <form class="resume" method="post" action="{% url 'field:start' intervention.number %}" hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 60000}'>
             {% csrf_token %}

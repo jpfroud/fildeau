@@ -9,7 +9,7 @@ terminent encore, un par un. L'heure du serveur est fixée par ``clock``.
 import html
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.interventions import billing, fieldwork, services
-from apps.interventions.models import Assignment, Status, TimeEntry
+from apps.interventions.models import Assignment, ContinueReason, Status, TimeEntry
 from apps.interventions.planning import Appointment
 from tests import factories, field_ends, locks
 
@@ -223,6 +223,50 @@ def test_finish_then_save_leads_to_the_report(clock, tom, planned, technicien):
     response = tom.post(f"{_url('hours', planned)}?terminer=1", data, follow=True)
     assert response.redirect_chain[-1][0] == _url("visit", planned)
     assert "Heures enregistrées. Il reste le rapport à envoyer." in _page(response)
+
+
+def test_the_next_visit_starts_before_it_can_be_signed(clock, tom, planned, bureau, technicien):
+    """Recette R10-1, cas de la deuxième visite : les heures d'un passage déjà signé « À
+    poursuivre » ne comptent pas ; à la nouvelle date, la fiche dit « Démarrer l'intervention »,
+    puis « Terminer et faire signer » dès que de nouvelles heures sont saisies."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    timer = fieldwork.running_timer(planned).reference
+    _finish(tom, planned, timer, [technicien], start_time="10:00", end_time="11:30")
+    field_ends.to_continue_from(
+        planned,
+        lambda: None,
+        actor=technicien,
+        token=uuid.uuid4(),
+        kind=ContinueReason.PIECE_MANQUANTE,
+        reason="Thermostat à commander.",
+    )
+    later = DAY + timedelta(days=2)
+    planned.refresh_from_db()
+    services.plan_intervention(
+        planned,
+        appointment=Appointment(later, later, "matin", None, None),
+        workers=[technicien],
+        version=planned.version,
+        actor=bureau,
+    )
+    clock.set(_moment(later, 8))
+    page = _page(tom.get(_url("detail", planned)))
+    actions = page[page.index('class="field-actions"') :]
+    assert "Démarrer l'intervention" in actions
+    assert "Terminer et faire signer" not in actions
+    fieldwork.record_hours(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=later,
+        workers=[technicien],
+        start_time=time(7),
+        end_time=time(8),
+    )
+    page = _page(tom.get(_url("detail", planned)))
+    actions = page[page.index('class="field-actions"') :]
+    assert actions.index("Terminer et faire signer") < actions.index("Reprendre le travail")
 
 
 def test_a_second_finish_is_refused_and_records_nothing(

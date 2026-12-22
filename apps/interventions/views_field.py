@@ -245,6 +245,9 @@ def detail(request, number):
         "tiles": tiles,
         "file_count": len(files) + len(tiles),
         "entries": entries,
+        # Heures du passage en cours, pas encore dans un rapport signé (recettes R10-1, R10-2) :
+        # à la visite suivante d'une intervention « À poursuivre », on démarre d'abord.
+        "open_hours": any(entry.visit_id is None for entry in entries),
         "material": material,
         "tile_states": _tile_states(intervention, entries, material),
         # Issue et preuve de chaque passage (FR-010) ; jamais l'image de la signature.

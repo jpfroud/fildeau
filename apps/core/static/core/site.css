@@ -796,9 +796,14 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
    son ombre reste courte pour ne pas éteindre le bouton posé au-dessus. L'onglet ouvert se fond
    dans la barre : une lueur bleue derrière l'icône et le texte (s1-08), un trait cyan net sous le
    mot (s1-07) (D-145, D-455). Cachés tant qu'un champ attend le clavier : sur l'iPhone, la barre
-   fixée flotterait au milieu de l'écran, au-dessus du clavier (T-A30). */
+   fixée flotterait au milieu de l'écran, au-dessus du clavier (T-A30). La barre du bouton principal
+   prend alors leur place (R02-3, D-766), sinon elle flotte 85 px trop haut, sur les champs et les
+   propositions. Tout revient 0,3 s après le champ quitté : le doigt posé sur « Enregistrer » le
+   quitte, et le bouton ne doit pas partir sous lui. */
 @media (max-width: 47.99rem) {
-  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) .tabbar { display: none; }
+  .tabbar, .field-actions, .request-actions, .urg-form > .actions { transition: visibility 0s 0.3s, bottom 0s 0.3s !important; }
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) :is(.tabbar, .field-actions, .request-actions, .urg-form > .actions) { bottom: env(safe-area-inset-bottom); transition-delay: 0s !important; }
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) .tabbar { visibility: hidden; }
 }
 .tabbar {
   position: fixed;
@@ -2522,9 +2527,9 @@ a.row-card::after {
    manque de place, et un nom ou un chantier sans coupure possible revient à la ligne. */
 .sub-card .job-title { flex-wrap: wrap; }
 /* Fiche d'un sous-traitant (R-55, D-539) : les gestes à la largeur des cartes, deux par rangée dès qu'ils tiennent. */
-.sub-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; }
+.sub-actions { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; }
 .sub-actions form { margin: 0; }
-.sub-actions :is(.button, button) { justify-content: center; width: 100%; }
+.sub-actions > .button, .sub-actions > details > summary { justify-content: center; width: 100%; }
 /* Un bouton qui déplie prend la hauteur de ses voisins quand leur texte passe sur deux lignes. */
 .sub-actions > details:not([open]) > summary { height: 100%; }
 /* Un encadré de confirmation ouvert (D-392) prend toute la rangée des gestes. */
@@ -2833,13 +2838,9 @@ a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem
 .emp-line-act { justify-self: end; }
 .emp-line > details.remove > summary { display: flex; justify-content: center; width: max-content; margin-left: auto; }
 .emp-line > details.remove[open] { grid-column: 1 / -1; justify-self: stretch; }
-/* L'encadré ouvert : « Retirer » reste à sa place, à droite de la ligne ; l'encadré vient dessous. */
-.emp-line:has(> details.remove[open]) { position: relative; grid-template-columns: minmax(0, 1fr) 5.5rem; row-gap: 0.6rem; }
-.emp-line:has(> details.remove[open]) > .emp-line-text { min-height: 44px; align-content: center; }
-.emp-line > details.remove[open]:not(:only-child) > summary { position: absolute; top: 0.6rem; right: 0.9rem; margin: 0; }
 .emp-line > .button.emp-line-act { padding-inline: 0.7rem; font-size: 0.9375rem; white-space: nowrap; }
 @container (min-width: 40rem) {
-  .emp-line, .emp-line:has(> details.remove[open]) { grid-template-columns: minmax(0, 1fr) 9rem; }
+  .emp-line { grid-template-columns: minmax(0, 1fr) 9rem; }
   .emp-line { min-height: 3.75rem; }
   .emp-line-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.3fr); align-items: center; }
   .emp-lines--own .emp-line-text { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
@@ -3592,6 +3593,9 @@ form.card > :is(h2.card-title, input[type="hidden"]:first-child + p) { margin-to
   background: #0a1a26;
 }
 .suggestion-list li + li { border-top: 1px solid rgba(126, 170, 196, 0.18); }
+/* La première proposition vient au-dessus de la barre du bouton principal (shell.js) ; quand le
+   clavier n'en laisse pas la place, elle passe devant la barre, jamais dessous (R02-3, D-766). */
+.picker:focus-within .suggestion-list > li:first-child { position: relative; z-index: 6; background: #0a1a26; }
 button.suggestion {
   width: 100%;
   justify-content: flex-start;
@@ -6565,6 +6569,11 @@ button.signature-clear {
 .ntf-device-text .hint { margin: 0.15rem 0 0; }
 .ntf-device-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ntf-device-actions form { margin: 0; }
+/* « Retirer » ouvert : les deux boutons restent en place, la question prend toute la carte (D-767). */
+.ntf-device:has(details[open]) { justify-content: flex-start; column-gap: 0.5rem; }
+.ntf-device:has(details[open]) > .ntf-device-text { flex: 1 1 0; }
+.ntf-device:has(details[open]) > .ntf-device-actions { display: contents; }
+@media (max-width: 30rem) { .ntf-device > .ntf-device-text, .ntf-device:has(details[open]) > .ntf-device-text { flex: 1 1 100%; } }
 
 /* État d'une urgence ouverte (FR-023) : le texte dit l'état ; la teinte le double (rouge : sans
    réponse ou refusée ; ambre : en attente ; vert : prise). */
@@ -6753,8 +6762,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .urg-form > .actions { position: sticky; z-index: 5; bottom: calc(4.6rem + env(safe-area-inset-bottom)); margin: 1rem -0.9rem 0; padding: 0.9rem 0.9rem 0.5rem; background: linear-gradient(180deg, transparent, var(--bg) 0.8rem); }
   .urg-form > .actions .urg-send { width: 100%; min-height: 52px; }
   html:has(.urg-form) { scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
-  /* Les onglets se cachent tant qu'un champ attend le clavier : le bouton descend à leur place. */
-  body:has(.urg-form :is(input:not([type="radio"], [type="checkbox"]), textarea, select):focus) .urg-form > .actions { bottom: env(safe-area-inset-bottom); }
 }
 /* N-G1 (D-484, FR-015 de la spéc. 004) : sous le nom, sa journée en mots courts, une ligne par
    rendez-vous ou absence, qui passe à la ligne plutôt que d'être coupée ; « Ne reçoit pas les
@@ -7094,7 +7101,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-steps--office .ws-step-actions:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, auto); }
   .ws-steps--office .ws-step-actions:has(> :nth-child(5)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > :nth-child(-n + 3) { grid-column: span 2; }
-  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > :nth-child(n + 4):not([open]) { grid-column: span 3; }
+  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > :nth-child(n + 4):not([open]),
+  .ws-steps--office .ws-step-actions:has(> :nth-child(5)) > details[open] > summary { grid-column: span 3; }
 }
 .ws-step-photos { list-style: none; display: grid; grid-template-columns: repeat(2, 4.35rem); align-self: start; gap: 0.35rem; margin: 0; padding: 0; }
 @media (max-width: 23rem) {
@@ -9793,7 +9801,6 @@ details.remove > summary.link-button {
 }
 details.remove[open] { flex-basis: 100%; }
 details.remove > form {
-  max-width: 36rem;
   margin: 0;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--danger-text);
@@ -9802,6 +9809,20 @@ details.remove > form {
 }
 details.remove > form > p { margin: 0 0 0.6rem; overflow-wrap: anywhere; }
 details.remove > form .actions { margin: 0; }
+/* Où la question s'ouvre (R32-5, R39-10, D-767) : sous la rangée de son bouton, sur toute la largeur.
+   « details » n'a plus de boîte à lui : son bouton garde sa place, ses voisins aussi. Les congés et
+   les prises au dépôt, qui tenaient déjà leur bouton en place, gardent leur règle. */
+@supports selector(::details-content) {
+  details.remove[open]:not(.emp-leave-do, .take-cancel, .emp-decide > *) {
+    display: contents;
+    & > summary { justify-self: start; margin-bottom: 0; }
+    &::details-content { flex: 1 0 100%; grid-column: 1 / -1; min-width: 0; margin-top: 0.5rem; contain: inline-size; }
+  }
+  /* Un bouton après lui (« Nouvel envoi ») reste sur la rangée : la question vient après tous. */
+  .actions:not(.sub-actions) > details.remove[open]::details-content { order: 1; }
+  .emp-line > details.remove[open] > summary { justify-self: end; }
+  .chat-member-remove[open] > summary { grid-column: -2; }
+}
 .chat-member-remove > summary { min-height: 2.5rem; padding: 0.35rem 0.9rem; font-size: 0.9375rem; white-space: nowrap; }
 .chat-retract .actions { margin: 0; }
 .thumb-remove form > p { margin: 0 0 0.35rem; font-size: 0.85rem; }

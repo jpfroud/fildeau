@@ -49,6 +49,8 @@ WORKSITE_FIELDS = {
     "name": "Nom",
     "requester": "Client",
     "building": "Lieu",
+    "contact_name": "Contact sur place",
+    "contact_phone": "Téléphone du contact",
     "quote_reference": "Référence du devis",
     "quote_amount": "Montant du devis",
     "hours_budget": "Budget d'heures",

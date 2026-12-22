@@ -4082,6 +4082,18 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    coupe pas et déborde à 320 px. */
 .ws-line { display: flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.3; overflow-wrap: anywhere; }
 .ws-line::before { width: 1.15rem; height: 1.15rem; background-color: #c9d6e0; }
+/* Lot L5 (rang 12, D-487) : contact sur place (son mot, puis le nom et le numéro, qui passent à
+   la ligne s'ils ne tiennent pas), puis « Itinéraire » et « Appeler », 44 px de haut, côte à
+   côte tant qu'ils tiennent. */
+.ws-reach { display: grid; gap: 0.5rem; margin-top: 0.7rem; }
+.ws-contact { display: flex; align-items: flex-start; gap: 0.45rem; margin: 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.35; }
+.ws-contact::before { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.05rem; background-color: #c9d6e0; }
+.ws-contact-label { flex: none; color: var(--muted); }
+.ws-contact-who { display: flex; flex-wrap: wrap; gap: 0 0.6rem; min-width: 0; overflow-wrap: anywhere; }
+.ws-contact-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-reach-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ws-reach-actions .button { flex: 0 1 auto; min-height: 44px; padding: 0.3rem 1rem; font-size: 0.95rem; }
+.ws-reach-actions .button::before { width: 1.15rem; height: 1.15rem; }
 /* Libellé puis barre sur une ligne ; la barre passe dessous quand la place manque : à 320 px, avec
    des polices larges (celles de la CI), la barre et son pourcentage ne tenaient plus à côté. */
 .ws-overall { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }

@@ -156,9 +156,11 @@ def _token(form):
 def route_url(intervention, user_agent: str) -> str:
     """Itinéraire : Plans d'Apple sur iPhone et iPad, Google Maps ailleurs (D-035).
 
-    L'adresse ne part chez ce service que si l'intervenant touche le lien.
+    L'adresse ne part chez ce service que si l'intervenant touche le lien. Sert aussi au
+    chantier (lot L5, rang 12, D-487), qui a son immeuble sans lieu.
     """
-    address = str(intervention.location.building)
+    building = getattr(intervention, "building", None) or intervention.location.building
+    address = str(building)
     apple = any(device in user_agent for device in APPLE_DEVICES) or (
         "Macintosh" in user_agent and "Mobile" in user_agent
     )

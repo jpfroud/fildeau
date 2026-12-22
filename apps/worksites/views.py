@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.policies import access_policy
 from apps.directory import services as directory
+from apps.interventions.views_field import route_url
 
 from . import boxes, files, services, sheets, states, usual
 from .access import can_act_on_step, field_documents, worksites_visible_to
@@ -36,6 +37,7 @@ office = access_policy("office")
 everyone = access_policy("authenticated")
 announcer = access_policy("subcontractor")
 USUAL_STEPS_SAVED = "Étapes habituelles enregistrées."
+CONTACT_FIELDS = ("contact_name", "contact_phone")
 USUAL_STEPS_SAME = "Les étapes habituelles n'ont pas changé."
 
 TABS = ("etapes", "photos", "plans", "documents")
@@ -154,6 +156,8 @@ def detail(request, number):
         "sheet": sheet,
         "tab": tab,
         "number": worksite.number,
+        # Itinéraire depuis l'adresse du chantier, par le lien des interventions (rang 12).
+        "route": route_url(worksite, request.headers.get("User-Agent", "")),
         # Encadrés des apps du dessus pour l'onglet affiché : sous les plans et documents, ceux
         # de l'immeuble (lot F8, D-289) ; sous les étapes, le matériel pris au dépôt (lot F9).
         "boxes": boxes.boxes(request, worksite, tab),
@@ -251,6 +255,8 @@ def create(request):
         requester=requester,
         building=building,
         team=data["team"],
+        contact_name=data["contact_name"],
+        contact_phone=data["contact_phone"],
         quote_reference=data["quote_reference"],
         quote_amount=data["quote_amount"],
         hours_budget=data["hours_budget"],
@@ -321,6 +327,9 @@ def edit(request, number):
             hours_budget=data["hours_budget"],
             manager=data["manager"],
             cover=data.get("cover"),
+            # Fiche ouverte avant la mise en ligne (rang 12, D-071) : sans ces champs, le
+            # contact déjà noté reste.
+            **{name: data[name] for name in CONTACT_FIELDS if name in request.POST},
         )
     except ValidationError as error:
         form.add_error(None, error)

@@ -25,6 +25,7 @@ Session autonome (JP injoignable, consigne de la session principale du 19.12.202
 Demandes du client relevées par la relecture de couverture (rangs 10, 12 et 17, 22.12.2026) ; chaque réponse est l'option recommandée par l'agent, consignée dans `docs/project/decisions.md` comme « Proposé (agent, lot L5, 22.12.2026), à valider au premier usage ».
 
 - Q: Où se règlent les étapes habituelles, qui les règle, et que devient une étape cochée sans dates ? → A: dans Paramètres, onglet « Étapes des chantiers », par le bureau (Direction et Bureau ; le Bureau ne voit que cet onglet) ; une étape par ligne, 10 au plus ; tant que la liste n'a jamais été enregistrée, celle du client (« Dépose », « Colonnes et dérivations », « Appareillage ») ; à la création, une étape cochée demande son nom et ses dates, sinon rien n'est créé et la page le dit ligne par ligne (D-485).
+- Q: D'où part l'itinéraire d'un chantier, et qui lit le contact sur place ? → A: de l'adresse du chantier, par le lien des interventions (Plans d'Apple sur iPhone et iPad, Google Maps ailleurs) ; le contact (nom, téléphone, facultatifs) est noté par le bureau et lu par toute l'équipe du chantier, sous-traitants compris, avec « Appeler » ; ni prix ni régie (D-487).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -168,6 +169,23 @@ Le bureau retape à chaque chantier les mêmes étapes : dépose, colonnes et d�
 
 ---
 
+### User Story 9 - Aller au chantier et appeler le contact sur place (Priority: P2)
+
+L'intervenant ouvre la fiche de son chantier : « Itinéraire » ouvre le service de cartes du téléphone sur l'adresse du chantier ; si le bureau a noté un contact sur place, son nom et son numéro sont là, avec « Appeler ».
+
+**Why this priority**: demande du client (rang 12 de la relecture de couverture, 22.12.2026) ; même geste que sur la fiche d'une intervention (s1-08).
+
+**Independent Test**: le bureau note « Camille Exemple, 022 000 00 00 » comme contact d'un chantier ; le technicien de l'équipe ouvre la fiche, voit le contact, « Appeler » compose le numéro, « Itinéraire » mène à l'adresse ; un technicien hors du chantier reçoit 404.
+
+**Acceptance Scenarios**:
+
+1. **Given** un chantier, **When** un membre de l'équipe ou le bureau ouvre sa fiche, **Then** « Itinéraire » mène au service de cartes sur l'adresse du chantier (Plans d'Apple sur iPhone et iPad, Google Maps ailleurs), dans un nouvel onglet.
+2. **Given** « Nouveau chantier » ou la modification d'un chantier, **When** le bureau remplit « Contact sur place » et « Téléphone du contact » (facultatifs), **Then** ils sont enregistrés, et chaque changement passe au journal ; un numéro avec des lettres est refusé.
+3. **Given** un contact avec un numéro, **When** un membre de l'équipe (sous-traitant d'une étape compris) ouvre la fiche, **Then** il lit le nom et le numéro, et « Appeler » compose ce numéro ; sans numéro, aucun bouton ; sans contact, rien n'est montré.
+4. **Given** une fiche ouverte avant la mise en ligne (sans ces champs), **When** le bureau l'envoie, **Then** le contact déjà noté reste.
+
+---
+
 ### Edge Cases
 
 - Chantier sans étape : « En préparation », « Dates à fixer », 0 %, absent du planning ; il ne peut pas être « Terminé ».
@@ -254,6 +272,12 @@ Le bureau retape à chaque chantier les mêmes étapes : dépose, colonnes et d�
 - **FR-080**: « Nouveau chantier » DOIT proposer les étapes habituelles, chacune cochée, avec son nom modifiable, sa date de début et sa date de fin, sur le même écran que la fiche ; chaque étape cochée DOIT être créée avec le chantier, avec l'équipe par défaut choisie ; une étape décochée n'est ni créée ni contrôlée. La modification d'un chantier ne les propose pas.
 - **FR-081**: Une étape cochée sans nom, sans date de début ou de fin, ou dont la fin précède le début, DOIT refuser l'envoi avec un message sous sa ligne ; rien n'est alors créé (ni chantier ni étape), et la saisie revient telle quelle. Dix étapes au plus à la création ; un envoi sans les lignes des étapes (page ouverte avant la mise en ligne, D-071) crée le chantier seul, comme avant.
 - **FR-082**: Le bureau (Direction et Bureau) DOIT régler la liste dans Paramètres, onglet « Étapes des chantiers » : une étape par ligne, 120 caractères et 10 étapes au plus, dans l'ordre du chantier ; tant qu'elle n'a jamais été enregistrée, la liste du client est proposée (« Dépose », « Colonnes et dérivations », « Appareillage ») ; chaque changement passe au journal ; changer la liste ne touche aucune étape déjà créée. Le Bureau ne voit, dans Paramètres, que cet onglet ; le terrain reçoit 403.
+
+**Itinéraire et contact sur place (US9, lot L5, D-487)**
+
+- **FR-083**: La fiche d'un chantier DOIT proposer « Itinéraire », qui ouvre le service de cartes sur l'adresse du chantier avec le lien des interventions (``route_url`` : Plans d'Apple sur iPhone et iPad, Google Maps ailleurs), à toute personne qui ouvre la fiche.
+- **FR-084**: Le bureau DOIT pouvoir noter, à la création et à la modification, un contact sur place facultatif : nom (120 caractères) et téléphone (30 caractères ; chiffres, espaces et « + ( ) - . » seulement) ; chaque changement passe au journal ; un envoi sans ces champs (page d'avant la mise en ligne) ne les change pas.
+- **FR-085**: Toute personne qui ouvre la fiche DOIT lire le contact sur place, et « Appeler » (lien ``tel:``) quand il a un numéro ; le terrain ne le modifie jamais (403).
 
 **Transverse**
 

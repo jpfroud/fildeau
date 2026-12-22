@@ -773,10 +773,17 @@ Demandes relevées par la relecture de couverture (rangs 10, 12 et 17) ; décisi
 ### Étapes habituelles (US8, FR-080 à FR-082, D-485)
 
 - Modèle `UsualSteps` (`apps/worksites/models.py`, migration `0004_usual_steps`, table neuve) : une ligne, identifiant 1 (contrainte), texte d'une étape par ligne, dernier réglage (qui, quand). Pas de ligne : la liste du client, écrite dans le code (`apps/worksites/usual.py`, `DEFAULTS`) ; la migration n'écrit aucune donnée (le contrôle des migrations refuse `RunPython`).
-- `apps/worksites/usual.py` : `labels()`, `clean()` (120 caractères, 10 lignes), `save()` sous verrou de la ligne, au journal (`worksite.usual_steps`, ancienne et nouvelle liste).
+- `apps/worksites/usual.py` : `labels()`, `clean()` (120 caractères, 10 lignes), `save()` sous verrou de la ligne, au journal (`usual_steps.update`, ancienne et nouvelle liste ; pas une action de l'historique d'un chantier).
 - « Nouveau chantier » : un jeu de formulaires (`PlannedSteps`, préfixe `etapes`, 10 au plus, `absolute_max`), une ligne décochée vidée de ses erreurs ; la vue crée le chantier puis `services.add_step` pour chaque ligne cochée, avec l'équipe par défaut, dans la transaction de la requête (`ATOMIC_REQUESTS`). Un envoi sans formulaire de gestion (page d'avant la mise en ligne) : aucune ligne.
 - Paramètres : `/reglages/etapes-des-chantiers/` (`apps/worksites/urls_usual.py`, nom `usual_steps:settings`, politique `office`) ; onglet de `apps/core/sections.py`, les autres onglets de Paramètres marqués `direction` (pages déjà réservées à la Direction) pour que le Bureau ne voie que celui-ci ; seul `core/sections.py` nomme la route (`tests/test_boundaries.py`, `USUAL_STEPS_LINKS`).
 - Essais : `tests/worksites/test_usual_steps.py` (réglage, journal, refus, 403 du terrain, onglets du Bureau, création avec et sans lignes, refus sans dates, tout ou rien, trop de lignes).
+
+### Itinéraire et contact sur place (US9, FR-083 à FR-085, D-487)
+
+- `Worksite.contact_name` et `contact_phone` (migration `0005_worksite_contact` : deux colonnes avec `db_default=""`, que la version en service ignore) ; au journal par `WORKSITE_FIELDS`, nommés dans l'historique (`sheets.FIELD_NAMES`).
+- Formulaire : deux champs facultatifs dans « Lieu » ; le téléphone suit la règle des employés (`PHONE`, chiffres, espaces et « + ( ) - . »). La vue de modification ne passe ces champs au service que s'ils sont dans l'envoi (D-071).
+- Fiche : `route_url` de `apps/interventions/views_field.py` accepte aussi un chantier (son immeuble, sans lieu) ; aucun autre lien d'itinéraire. Le contact est lu par `Sheet.contact_name` et `contact_phone`, pour toute personne qui ouvre la fiche ; « Appeler » est un lien `tel:` sans espaces.
+- Essais : `tests/worksites/test_contact_route.py` (saisie, facultatif, refus d'un numéro avec des lettres, journal, page d'avant la mise en ligne, 403 du terrain, lecture par l'équipe et un sous-traitant d'une étape, sans numéro, sans contact, 404 hors du chantier, itinéraire Google et Apple, intervention inchangée, longueur).
 
 ## GSTACK REVIEW REPORT
 

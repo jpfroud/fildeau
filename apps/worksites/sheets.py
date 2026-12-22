@@ -487,6 +487,9 @@ class Sheet:
     extras_frozen: str = ""  # bureau : le refus écrit d'un chantier facturé (D-331)
     # Où en est le chantier et ce qui suit (lot L5, C-B1), pour tous : jamais de prix.
     outlook: tuple = field(default_factory=tuple)
+    # Contact sur place (lot L5, rang 12, D-487), pour toute l'équipe : ni prix ni régie.
+    contact_name: str = ""
+    contact_phone: str = ""
 
 
 # Action du journal sans libellé à elle : jamais sa clé brute à l'écran (planche f7-6) ; chaque
@@ -503,6 +506,8 @@ FIELD_NAMES = {
     "name": "nom",
     "requester": "client",
     "building": "lieu",
+    "contact_name": "contact sur place",
+    "contact_phone": "téléphone du contact",
     "quote_reference": "référence du devis",
     "quote_amount": "montant du devis",
     "hours_budget": "budget d'heures",
@@ -862,4 +867,6 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             if not user.is_subcontractor
         ],
         extras_frozen=extra_works.INVOICED if office and worksite.is_invoiced else "",
+        contact_name=worksite.contact_name,
+        contact_phone=worksite.contact_phone,
     )

@@ -23,6 +23,8 @@ from apps.interventions.models import MAX_ATTACHMENT_SIZE
 MAX_NAME = 120
 MAX_LABEL = 120
 MAX_REFERENCE = 50
+MAX_CONTACT = 120
+MAX_PHONE = 30
 MAX_OBSERVATION = 2000
 MAX_ANNOUNCE_NOTE = 200
 NUMBER_PATTERN = r"^CH-[0-9]{4}-[0-9]{3,}$"
@@ -85,6 +87,15 @@ class Worksite(models.Model):
     )
     building = models.ForeignKey(
         Building, verbose_name="lieu", on_delete=models.PROTECT, related_name="worksites+"
+    )
+    # Contact sur place, facultatif (lot L5, rang 12, D-487) : lu par toute l'équipe du chantier,
+    # sous-traitants compris ; ni prix ni régie. db_default : la version encore en service, qui
+    # ignore ces colonnes, crée un chantier sans elles (D-071).
+    contact_name = models.CharField(
+        "contact sur place", max_length=MAX_CONTACT, blank=True, default="", db_default=""
+    )
+    contact_phone = models.CharField(
+        "téléphone du contact", max_length=MAX_PHONE, blank=True, default="", db_default=""
     )
     # Réservés au bureau : jamais dans le contexte d'une page du terrain (D-221, D-228).
     quote_reference = models.CharField("référence du devis", max_length=MAX_REFERENCE, blank=True)

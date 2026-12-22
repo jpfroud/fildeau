@@ -36,9 +36,11 @@ from . import services
 from .models import (
     MAX_AMOUNT,
     MAX_ANNOUNCE_NOTE,
+    MAX_CONTACT,
     MAX_LABEL,
     MAX_NAME,
     MAX_OBSERVATION,
+    MAX_PHONE,
     MAX_REFERENCE,
     DocumentKind,
 )
@@ -49,6 +51,9 @@ DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 GROUPING = str.maketrans("", "", "'’ \u00a0\u202f\u2009")
 AMOUNT_PATTERN = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 ORDER_FIRST = "La fin de l'étape ne peut pas précéder son début."
+# Téléphone du contact sur place (rang 12, D-487) : la règle des employés (apps/staff/forms.py).
+PHONE = re.compile(r"[0-9 +().\-]*")
+PHONE_ONLY = "Chiffres, espaces et « + ( ) - . » seulement."
 TOO_MANY = f"Envoyez {MAX_FILES} photos au plus à la fois."
 PRICES_HIDDEN = (
     "Un document qui contient des prix n'est jamais visible par l'équipe : décochez l'une des "
@@ -190,7 +195,7 @@ class PersonField(forms.ModelChoiceField):
 class WorksiteForm(DirectoryChoices, forms.Form):
     """Fiche d'un chantier (FR-002) : création et modification par le bureau."""
 
-    optional_fields = ("hours_budget", "manager")
+    optional_fields = ("contact_name", "contact_phone", "hours_budget", "manager")
 
     REQUESTER_MISSING = "Indiquez le client."
     REQUESTER_KIND_MISSING = "Choisissez le type de client."
@@ -211,6 +216,21 @@ class WorksiteForm(DirectoryChoices, forms.Form):
     number = forms.CharField(required=False, max_length=20)
     postal_code = forms.CharField(required=False, max_length=10)
     city = forms.CharField(required=False, max_length=100)
+    # Contact sur place (lot L5, rang 12, D-487) : facultatif, lu par toute l'équipe.
+    contact_name = forms.CharField(
+        label="Contact sur place",
+        required=False,
+        max_length=MAX_CONTACT,
+        help_text="Concierge, locataire ou responsable du bâtiment. Toute l'équipe du chantier "
+        "le lit, sous-traitants compris : jamais un prix ni le nom de la régie.",
+    )
+    contact_phone = forms.CharField(
+        label="Téléphone du contact",
+        required=False,
+        max_length=MAX_PHONE,
+        widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "off"}),
+        help_text="L'équipe l'appelle depuis la fiche, d'un toucher.",
+    )
     quote_reference = forms.CharField(
         label="Référence du devis (bexio)", required=False, max_length=MAX_REFERENCE
     )
@@ -284,6 +304,8 @@ class WorksiteForm(DirectoryChoices, forms.Form):
             "name": worksite.name,
             "requester_id": worksite.requester_id,
             "building_id": worksite.building_id,
+            "contact_name": worksite.contact_name,
+            "contact_phone": worksite.contact_phone,
             "quote_reference": worksite.quote_reference,
             "quote_amount": worksite.quote_amount,
             "hours_budget": worksite.hours_budget,
@@ -297,6 +319,16 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         if not name:
             raise ValidationError("Indiquez le nom du chantier.")
         return name
+
+    def clean_contact_name(self) -> str:
+        return " ".join(self.cleaned_data["contact_name"].split())
+
+    def clean_contact_phone(self) -> str:
+        """La règle du téléphone des employés (lot F4) : le lien « Appeler » reste un numéro."""
+        phone = " ".join(self.cleaned_data["contact_phone"].split())
+        if not PHONE.fullmatch(phone):
+            raise ValidationError(PHONE_ONLY)
+        return phone
 
     def clean_quote_reference(self) -> str:
         return " ".join(self.cleaned_data.get("quote_reference", "").split())

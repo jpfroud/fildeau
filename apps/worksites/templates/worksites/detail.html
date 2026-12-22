@@ -22,6 +22,16 @@
         <p class="ws-line i-calendar">{{ card.period }}</p>
       </div>
     </div>
+    {# Lot L5 (rang 12, D-487) : itinéraire depuis l'adresse (lien des interventions) et contact sur place, pour toute l'équipe. #}
+    <div class="ws-reach">
+      {% if sheet.contact_name or sheet.contact_phone %}
+        <p class="ws-contact i-user"><span class="ws-contact-label">Contact sur place</span> <span class="ws-contact-who">{% if sheet.contact_name %}<span>{{ sheet.contact_name }}</span>{% endif %}{% if sheet.contact_phone %} <span class="ws-contact-phone">{{ sheet.contact_phone }}</span>{% endif %}</span></p>
+      {% endif %}
+      <div class="ws-reach-actions">
+        <a class="button secondary i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer">Itinéraire<span class="visually-hidden"> vers {{ card.place }} (ouvre le service de cartes)</span></a>
+        {% if sheet.contact_phone %}<a class="button call i-phone" href="tel:{{ sheet.contact_phone|cut:' ' }}">Appeler<span class="visually-hidden"> {{ sheet.contact_name|default:"le contact sur place" }}</span></a>{% endif %}
+      </div>
+    </div>
     {% if office.facts %}
       <dl class="ws-key-facts">
         {% for fact in office.facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}{% if fact.alert %} <span class="ws-key-alert i-alert">{{ fact.alert }}</span>{% endif %}</dd></div>{% endfor %}

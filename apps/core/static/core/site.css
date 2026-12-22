@@ -3284,6 +3284,23 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
    d'état, vide, ne prend pas de place. */
 .actions [data-send-report][hidden] { display: none; }
 .send-report-status:empty { margin: 0; }
+/* Boutons de la fiche du bureau au téléphone (relecture de la PR 77 : cinq boutons sur quatre
+   rangées avant le contenu). En haut, « Statut et facturation » et « Modifier » côte à côte, à
+   largeur égale, l'un sous l'autre s'ils ne tiennent pas ; « Planifier » ou « Reprogrammer »,
+   quand il y est, au-dessus sur toute la largeur. Le journal, le rapport et son envoi vont dans la
+   carte « Rapport », sous le compte rendu : « Envoyer le rapport » sur toute la largeur, puis
+   « Rapport PDF » et « Journal » côte à côte. Sur ordinateur et tablette, la rangée du haut reste
+   entière et la carte est cachée. */
+@media (max-width: 47.99rem) {
+  .sheet-actions > .button { flex: 1 1 8.5rem; }
+  /* Libellés plus courts, dans une carte plus étroite (sa marge) : côte à côte dès 320 px. */
+  .phone-report .actions > .button { flex: 1 1 7rem; }
+  .sheet-actions > .sheet-main, .phone-report .actions > [data-send-report] { flex-basis: 100%; }
+  .sheet-actions > .desk-report, .send-report-status.desk-report { display: none; }
+}
+@media (min-width: 48rem) {
+  .phone-report { display: none; }
+}
 /* Choix de la demande : toute la case du numéro est une cible de 44 px au moins. */
 .intake-pick input[type="radio"] { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 0.75rem 0 0; accent-color: var(--cyan); }
 .intake-pick .row-name label { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-size: 1.05rem; font-weight: 700; cursor: pointer; }
@@ -4812,14 +4829,18 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .ws-to-invoice .dash-row-sub { grid-column: 1 / -1; }
 }
 /* Cartes d'« À facturer » au téléphone (retouche du 22.12.2026) : la date à droite du numéro,
-   « Facturer » à droite de la durée ; deux rangées de moins par carte. */
+   « Facturer » à droite de la durée ; deux rangées de moins par carte. Quand la durée ne lui
+   laisse pas la place (« Aucune heure » à 390 px, que le bouton couvrait), « Facturer » passe à
+   la ligne, à droite (relecture de la PR 77) : une rangée flexible coupe là où le texte entier
+   ne tient plus, ce qu'une grille ne sait pas faire. */
 @media (max-width: 48rem) {
-  table.row-table.invoice-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  table.row-table.invoice-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
   table.row-table.invoice-table tbody td { width: auto; min-width: 0; }
-  table.row-table.invoice-table td:is(.row-work, .row-bill-to) { grid-column: 1 / -1; }
-  table.row-table.invoice-table td.number + td { text-align: right; white-space: nowrap; }
-  /* « Aucune heure » passait sous « Facturer » : la durée va à la ligne, à côté du bouton. */
-  table.row-table.invoice-table td.num { white-space: normal; }
+  table.row-table.invoice-table td.number { flex: 1 1 0; }
+  table.row-table.invoice-table td.number + td { flex: none; text-align: right; white-space: nowrap; }
+  table.row-table.invoice-table td:is(.row-work, .row-bill-to) { flex: 1 1 100%; }
+  table.row-table.invoice-table td.num { flex: 1 1 auto; white-space: normal; }
+  table.row-table.invoice-table td.row-action { flex: none; margin-left: auto; }
 }
 
 /* ---------------------------------------------------------------------------------------- */

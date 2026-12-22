@@ -43,7 +43,7 @@ def test_without_sharing_the_report_is_downloaded_for_a_message(new_context, vie
     with page.expect_download() as started:
         page.get_by_role("button", name="Envoyer le rapport").click()
     assert started.value.suggested_filename == f"rapport-{number}.pdf"
-    expect(page.locator("[data-send-report-status]")).to_have_text(
+    expect(page.locator("[data-send-report-status]:visible")).to_have_text(
         "Rapport téléchargé : joignez-le au message qui s'ouvre."
     )
     _journal(page, number, "par un message")
@@ -57,7 +57,7 @@ def test_with_sharing_the_pdf_is_given_to_the_share(new_context):
     number = _new_request(page, _token())
     _detail(page, number)
     page.get_by_role("button", name="Envoyer le rapport").click()
-    expect(page.locator("[data-send-report-status]")).to_have_text("Rapport partagé.")
+    expect(page.locator("[data-send-report-status]:visible")).to_have_text("Rapport partagé.")
     shared = page.evaluate("window.sharedReport")
     assert shared["name"] == f"rapport-{number}.pdf"
     assert shared["type"] == "application/pdf"
@@ -77,7 +77,7 @@ def test_a_signed_out_page_never_shares_the_login_page(new_context):
     _detail(page, number)
     context.clear_cookies()
     page.get_by_role("button", name="Envoyer le rapport").click()
-    expect(page.locator("[data-send-report-status]")).to_have_text(
+    expect(page.locator("[data-send-report-status]:visible")).to_have_text(
         "Le rapport n'a pas pu être préparé : rechargez la page, puis réessayez."
     )
     assert page.evaluate("window.sharedReport") is None
@@ -93,6 +93,6 @@ def test_a_send_the_journal_did_not_note_is_said(new_context):
     _detail(page, number)
     page.route("**/rapport/envoye/", lambda route: route.fulfill(status=500, body=""))
     page.get_by_role("button", name="Envoyer le rapport").click()
-    expect(page.locator("[data-send-report-status]")).to_have_text(
+    expect(page.locator("[data-send-report-status]:visible")).to_have_text(
         "Rapport partagé. L'envoi n'a pas pu être noté au journal."
     )

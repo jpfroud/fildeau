@@ -110,3 +110,35 @@ def test_without_an_address_the_message_opens_without_a_recipient(office, interv
     requester.save(update_fields=["email"])
     page = office.get(reverse("interventions:detail", args=[intervention.number])).content.decode()
     assert _attribute(page, "data-mailto").startswith("mailto:?subject=")
+
+
+def test_on_the_phone_the_report_buttons_sit_in_their_own_card(office, intervention):
+    """Relecture de la PR 77 : au téléphone, « Envoyer le rapport », « Rapport PDF » et
+    « Journal » vont dans la carte « Rapport », après « Compte rendu » ; en haut, la rangée de
+    l'ordinateur les garde, cachés au téléphone par la feuille de style. Chaque bouton d'envoi
+    nomme sa propre ligne d'état."""
+    number = intervention.number
+    page = office.get(reverse("interventions:detail", args=[number])).content.decode()
+    buttons = re.findall(r"<button [^>]*data-send-report=[^>]*>", page)
+    assert len(buttons) == 2
+    statuses = [re.search(r'data-status="([^"]+)"', button).group(1) for button in buttons]
+    assert statuses == ["envoi-rapport-haut", "envoi-rapport-carte"]
+    for status in statuses:
+        assert re.search(
+            rf'<p class="[^"]*send-report-status[^"]*" id="{status}" role="status"', page
+        )
+    assert "desk-report" in buttons[0] and "desk-report" not in buttons[1]
+    for name in ("data-file", "data-subject", "data-mailto", "data-sent-url"):  # même envoi
+        values = {re.search(rf'{name}="([^"]*)"', button).group(1) for button in buttons}
+        assert len(values) == 1 and values != {""}, name
+    report = page.index('<h2 id="compte-rendu">')
+    card = page.index('<section class="phone-report" aria-labelledby="rapport-actions">')
+    assert report < card
+    inside = page[card : page.index("</section>", card)]
+    order = [
+        inside.index("Envoyer le rapport"),
+        inside.index(f'href="/interventions/{number}/rapport.pdf">Rapport PDF'),
+        inside.index(">Journal</a>"),
+    ]
+    assert order == sorted(order)
+    assert 'name="csrfmiddlewaretoken"' in inside  # noté au journal depuis la carte aussi

@@ -19,7 +19,7 @@ from apps.core.audit import record
 from apps.interventions import absences, meetings
 from apps.interventions import services as planning
 from apps.interventions.access import check_office
-from apps.interventions.appointments import Appointment, AppointmentSlot
+from apps.interventions.appointments import Appointment, AppointmentSlot, long_date
 from apps.interventions.extensions import UrgentState
 from apps.interventions.models import Intervention, Status
 
@@ -235,7 +235,9 @@ def send_designated(
             actor=actor,
             intervention=current,
             dispatch=dispatch,
-            facts=f" : aujourd'hui à {appointment.start_time:%H:%M}",
+            # Le jour écrit, comme les autres lignes de la cloche : « aujourd'hui » serait faux le
+            # lendemain (constat R19-3). L'écran verrouillé ne dit que la sorte et le numéro.
+            facts=f" : {long_date(appointment.start_date, False)}, {appointment.start_time:%H:%M}",
         )
     _journal(
         "urgence.send",

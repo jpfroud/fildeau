@@ -199,7 +199,7 @@ def test_urgent_sent_to_a_worker_then_acknowledged(page: Page, screen: str):
     if screen == "telephone":
         waiting = page.locator(".urg-waiting")
         expect(waiting).to_contain_text(f"À confirmer n° {number}")
-    _open_from_bell(page, f"Urgence n° {number} : aujourd'hui à")
+    _open_from_bell(page, f"Urgence n° {number} : ")
     expect(page.get_by_role("heading", name="Urgence", exact=True)).to_be_visible()
     card = page.locator(".urg-card")
     expect(card).to_contain_text(f"Clé chez le concierge {token}")
@@ -333,7 +333,7 @@ def test_the_bell_changes_in_place_and_urgent_screens_stay_quick(page: Page):
         assert page.evaluate("window.sameDocument === true")
 
         # Écrans de l'urgence en « 4G lente » : accueil, cloche, fiche réduite, fiche.
-        _open_from_bell(page, f"Urgence n° {number} : aujourd'hui à")
+        _open_from_bell(page, f"Urgence n° {number} : ")
         expect(page).to_have_url(re.compile(r"/urgences/\d+/$"))
         screens = [
             f"{BASE_URL}/",

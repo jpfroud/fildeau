@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.interventions import absences, fieldwork
-from apps.interventions.appointments import Appointment, AppointmentSlot
+from apps.interventions.appointments import Appointment, AppointmentSlot, long_date
 from apps.interventions.extensions import UrgentState
 from apps.interventions.models import AbsenceReason, Priority, Status
 from apps.interventions.services import NotPlannableError, StaleVersionError
@@ -155,7 +155,8 @@ def test_designated_send_plans_today_with_that_worker_only(
     assert dispatch.message == "Fuite au 2e"
     assert dispatch.alert_due_at == dispatch.sent_at + timedelta(minutes=10)
     texts = list(Notification.objects.filter(recipient=technicien).values_list("text", flat=True))
-    assert texts == [f"Urgence n° {job.number} : aujourd'hui à 09:05"]
+    # Le jour écrit, jamais « aujourd'hui » (constat R19-3).
+    assert texts == [f"Urgence n° {job.number} : {long_date(today, False)}, 09:05"]
     # L'intervenant remplacé apprend son retrait ; pas d'« Affectation » pour l'urgence.
     assert _kinds(technicien_b) == [Kind.REMOVED]
     assert _kinds(bureau) == []

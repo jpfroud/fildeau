@@ -51,7 +51,7 @@ def _lines(view) -> dict:
 def test_without_canton_nobody_is_available(login_client, bureau, technicien):
     view = agenda.day(ORDINARY)
     assert view.holidays_known is False
-    assert _lines(view) == {"Tom Terrain": ["Rien de planifié"]}
+    assert _lines(view) == {"Tom Terrain": ["Disponibilité inconnue"]}
     page = login_client(bureau).get(reverse("planning:day"), {"jour": ORDINARY.isoformat()})
     assert "Jours fériés pas encore réglés" in page.content.decode()
     month = login_client(bureau).get(reverse("planning:month"), {"mois": "2026-05"})

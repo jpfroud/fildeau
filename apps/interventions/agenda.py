@@ -11,18 +11,37 @@ Les règles de disponibilité sont dans ``availability`` (fonctions pures).
 import re
 from calendar import monthrange
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from itertools import combinations
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils.text import capfirst
 
 from apps.core.working_hours import SHORT_DAYS, absences_tracked, company_hours
 
 from . import closures, meetings, planning, schedules, sites
 from .absences import in_force
-from .appointments import MONTHS, NOON, WEEKDAYS, Appointment, AppointmentSlot, long_date
-from .availability import DayAbsence, DayHours, DaySite, DayWork, Line, lines_for
+from .appointments import (
+    MONTHS,
+    NOON,
+    SHORT,
+    WEEKDAYS,
+    Appointment,
+    AppointmentSlot,
+    long_date,
+)
+from .availability import (
+    UNSPECIFIED,
+    DayAbsence,
+    DayHours,
+    DaySite,
+    DayWork,
+    Line,
+    clash,
+    lines_for,
+)
 from .colors import Marker, markers
 from .models import IN_PLANNING, Assignment, Intervention, Meeting
 
@@ -331,10 +350,19 @@ class Visit:
     simple (``meeting``, spécification 025, FR-008), mêlés dans l'ordre de la vue du jour."""
 
     intervention: Intervention | None
-    when: str
+    when: str  # « Matin » ou « 08:00–10:00 », en gras (TAB-G9)
     people: list[Marker]
     order: tuple
     meeting: Meeting | None = None
+    when_note: str = ""  # « heure non précisée », en petit sous le moment (TAB-G9)
+    # Personnes prises ailleurs en même temps (N-G2) : le rendez-vous et elles en rouge, avec la
+    # phrase écrite, jamais la couleur seule.
+    clashes: frozenset = frozenset()
+
+    @property
+    def clash_names(self) -> str:
+        """Les personnes prises ailleurs à la même heure, dans l'ordre du rendez-vous (N-G2)."""
+        return ", ".join(marker.name for marker in self.people if marker.worker.pk in self.clashes)
 
 
 @dataclass(frozen=True)
@@ -385,6 +413,25 @@ def _work(intervention) -> DayWork:
     return DayWork(intervention.number, appointment.slot, start, end)
 
 
+def _moment(work: DayWork) -> tuple[str, str]:
+    """« Matin » en gras et « heure non précisée » en petit dessous (TAB-G9) ; une heure précise
+    seule ; un rendez-vous simple sans heure n'a que son moment (R6 de la spécification 025)."""
+    if work.precise:
+        return work.when, ""
+    return capfirst(SHORT[work.slot]), "" if work.meeting else UNSPECIFIED
+
+
+def _clashing(taken: dict[int, list[tuple[str, DayWork]]]) -> dict[str, frozenset]:
+    """Par rendez-vous du jour, les personnes prises ailleurs en même temps (N-G2)."""
+    found: dict[str, set[int]] = defaultdict(set)
+    for person, items in taken.items():
+        for (key, work), (other_key, other) in combinations(items, 2):
+            if key != other_key and clash(work, other):
+                found[key].add(person)
+                found[other_key].add(person)
+    return {key: frozenset(people) for key, people in found.items()}
+
+
 def _day_order(work: DayWork) -> tuple:
     """Ordre des rendez-vous du jour (FR-007, R-32 de la relecture sur iPhone) : le matin, ses
     heures précises comprises (« 08:00–10:00 » ne vient plus après chaque « journée »), puis
@@ -431,21 +478,29 @@ def day(day: date, *, today: date | None = None) -> DayView:
 
     grouped: dict[int, tuple[Intervention, list[Marker]]] = {}
     works: dict[int, list[DayWork]] = defaultdict(list)
+    # Les rendez-vous de chaque personne, pour voir qui est pris deux fois en même temps (N-G2).
+    taken: dict[int, list[tuple[str, DayWork]]] = defaultdict(list)
     for assignment in assignments:
         intervention = assignment.intervention
         grouped.setdefault(intervention.pk, (intervention, []))[1].append(
             marks[assignment.worker_id]
         )
         works[assignment.worker_id].append(_work(intervention))
-    visits = []
+        taken[assignment.worker_id].append((f"i{intervention.pk}", _work(intervention)))
+    keyed: list[tuple[str, Visit]] = []
     for intervention, people_of_visit in grouped.values():
         work = _work(intervention)
-        visits.append(
-            Visit(
-                intervention,
-                work.when,
-                _by_name(people_of_visit),
-                _day_order(work),
+        when, note = _moment(work)
+        keyed.append(
+            (
+                f"i{intervention.pk}",
+                Visit(
+                    intervention,
+                    when,
+                    _by_name(people_of_visit),
+                    _day_order(work),
+                    when_note=note,
+                ),
             )
         )
     for meeting in held:
@@ -453,18 +508,26 @@ def day(day: date, *, today: date | None = None) -> DayView:
         start, end = span.minutes()
         url = reverse("planning:meeting", args=[meeting.pk])
         work = DayWork("", span.slot, start, end, meeting.get_kind_display(), url)
-        visits.append(
-            Visit(
-                None,
-                span.when(),
-                _by_name([marks[person.pk] for person in meeting.people.all()]),
-                (*meetings.day_order(meeting)[:3], f"~{meeting.pk:09d}"),
-                meeting,
+        keyed.append(
+            (
+                f"m{meeting.pk}",
+                Visit(
+                    None,
+                    capfirst(span.when()),
+                    _by_name([marks[person.pk] for person in meeting.people.all()]),
+                    (*meetings.day_order(meeting)[:3], f"~{meeting.pk:09d}"),
+                    meeting,
+                ),
             )
         )
         for person in meeting.people.all():
             works[person.pk].append(work)
-    visits.sort(key=lambda visit: visit.order)
+            taken[person.pk].append((f"m{meeting.pk}", work))
+    clashing = _clashing(taken)
+    visits = sorted(
+        (replace(visit, clashes=clashing.get(key, frozenset())) for key, visit in keyed),
+        key=lambda visit: visit.order,
+    )
 
     offs: dict[int, list[DayAbsence]] = defaultdict(list)
     for absence in absences:

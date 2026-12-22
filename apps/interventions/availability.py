@@ -11,13 +11,14 @@ jamais par simple absence de rendez-vous (consigne de JP). Étapes, dans l'ordre
    « Disponible » ce jour-là (FR-021) ;
 2. jour férié observé ou fermeture de l'entreprise (lot F4, ``closures``) : « Fermé · nom »
    s'il n'a aucune ligne (une urgence ce jour-là reste montrée), jamais « Disponible » ;
-   horaires non saisis : « Rien de planifié » s'il n'a aucune ligne ;
+   horaires non saisis : « Disponibilité inconnue » s'il n'a aucune ligne (N-G2) ;
 3. jour fermé : « Hors horaires » s'il n'a aucune ligne ; l'entreprise travaille mais pas lui
    (lot F6, jours de travail des temps partiels, D-268) : « Ne travaille pas » s'il n'a aucune
    ligne ; ``hours`` ne garde que les plages de ses demi-journées travaillées
    (``DayHours.limited``) ;
 4. absences non confirmées, jours fériés pas encore connus (canton non choisi, lot F4), ou
-   intervention sans heure précise : « Rien de planifié » s'il n'a aucune ligne ;
+   intervention sans heure précise : « Disponibilité inconnue » s'il n'a aucune ligne (N-G2 :
+   la journée ne peut pas être calculée ; « Rien de planifié » faisait croire à une journée libre) ;
 Un rendez-vous simple (spécification 025, R6) compte comme une intervention : « En rendez-vous »
 suivi de l'heure ou du moment ; son moment est connu même sans heure (il retire sa demi-journée
 comme une absence) : il n'empêche pas « Disponible » ailleurs ce jour-là.
@@ -46,6 +47,8 @@ NOT_WORKING_KIND = "ts-off"  # classe de la ligne (classes du lot F6 préfixées
 
 UNSPECIFIED = "heure non précisée"
 NOTHING_PLANNED = "Rien de planifié"
+# Journée qui ne peut pas être calculée (horaires non saisis, absences non confirmées) : N-G2.
+UNKNOWN = "Disponibilité inconnue"
 OUT_OF_HOURS = "Hors horaires"
 CLOSED_DAY = "Fermé"
 ON_SITE = "Sur chantier"
@@ -214,13 +217,13 @@ def lines_for(
     if closed_label:
         return lines or [Line(CLOSED, f"{CLOSED_DAY} · {closed_label}")]
     if hours is None:
-        return lines or [Line(NOTHING, NOTHING_PLANNED)]
+        return lines or [Line(NOTHING, UNKNOWN)]
     if off:
         return lines or [Line(NOT_WORKING_KIND, NOT_WORKING)]
     if hours.closed:
         return lines or [Line(CLOSED, OUT_OF_HOURS)]
     if not tracked or not all(work.precise for work in works if not work.meeting):
-        return lines or [Line(NOTHING, NOTHING_PLANNED)]
+        return lines or [Line(NOTHING, UNKNOWN)]
     free = free_ranges(hours, absences, works)
     if free:
         text = "Disponible " + ", ".join(span_label(*span) for span in free)
@@ -228,6 +231,26 @@ def lines_for(
     if works:
         return [*lines, Line(FULL, NO_FREE_RANGE)]
     return lines
+
+
+def _whole(work: DayWork) -> bool:
+    """Le rendez-vous prend tout son créneau : une heure précise, la journée entière, ou un
+    rendez-vous simple, dont le moment compte entier même sans heure (R6 de 025)."""
+    return work.precise or work.slot == AppointmentSlot.JOURNEE or bool(work.meeting)
+
+
+def clash(one: DayWork, other: DayWork) -> bool:
+    """Deux rendez-vous d'une personne en même temps (N-G2) : leurs heures se croisent, ou l'un
+    prend tout le moment où l'autre est prévu. Deux interventions du matin (ou de l'après-midi)
+    sans heure, ou l'une d'elles et une heure précise de ce moment, ne se gênent pas : elles se
+    font l'une après l'autre."""
+    if one.end <= other.start or other.end <= one.start:
+        return False
+    if _whole(one) and _whole(other):
+        return True
+    return (_whole(one) and one.start <= other.start and other.end <= one.end) or (
+        _whole(other) and other.start <= one.start and one.end <= other.end
+    )
 
 
 def free_ranges(

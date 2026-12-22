@@ -225,12 +225,43 @@ def test_day_visits_in_the_order_of_the_week(bureau, technicien, technicien_b):
     morning = factories.planned(bureau, [technicien, technicien_b], DAY, "matin")
     view = agenda.day(DAY)
     assert [visit.intervention for visit in view.visits] == [morning, hours, afternoon]
-    assert [visit.when for visit in view.visits] == [
-        "matin · heure non précisée",
-        "08:00–10:00",
-        "après-midi · heure non précisée",
+    # TAB-G9 : « Matin » en gras, « heure non précisée » en petit dessous.
+    assert [(visit.when, visit.when_note) for visit in view.visits] == [
+        ("Matin", "heure non précisée"),
+        ("08:00–10:00", ""),
+        ("Après-midi", "heure non précisée"),
     ]
     assert [marker.name for marker in view.visits[0].people] == ["Lou Lavabo", "Tom Terrain"]
+
+
+def test_two_appointments_of_one_person_at_the_same_hour_are_both_marked(
+    bureau, technicien, technicien_b
+):
+    """N-G2 : les deux rendez-vous en rouge, pour la personne prise deux fois seulement."""
+    first = factories.planned(
+        bureau, [technicien, technicien_b], DAY, "heure", start_time=time(8), end_time=time(10)
+    )
+    second = factories.planned(
+        bureau, [technicien], DAY, "heure", start_time=time(9), end_time=time(11)
+    )
+    after = factories.planned(
+        bureau, [technicien], DAY, "heure", start_time=time(11), end_time=time(12)
+    )
+    clashes = {visit.intervention: visit.clashes for visit in agenda.day(DAY).visits}
+    assert clashes == {first: {technicien.pk}, second: {technicien.pk}, after: frozenset()}
+
+
+def test_day_page_puts_availability_first_and_writes_the_clash(office, bureau, technicien):
+    """Décision 26 : « Qui est disponible » en haut (à droite dès 80rem, par la feuille de
+    style) ; N-G2 : la phrase écrite sous la rangée, jamais la couleur seule."""
+    for start in (8, 9):
+        factories.planned(
+            bureau, [technicien], DAY, "heure", start_time=time(start), end_time=time(start + 2)
+        )
+    html = office.get(reverse("planning:day"), {"jour": DAY.isoformat()}).content.decode()
+    assert html.index('id="disponibilites"') < html.index('id="rendez-vous"')
+    assert html.count('class="visit--clash"') == 2
+    assert html.count("Tom Terrain : deux rendez-vous à la même heure") == 2
 
 
 def test_day_states_without_hours_never_say_available(bureau, technicien, technicien_b):
@@ -238,8 +269,9 @@ def test_day_states_without_hours_never_say_available(bureau, technicien, techni
     view = agenda.day(DAY)
     assert not view.hours_set and not view.tracked
     lines = {worker.marker.name: [line.text for line in worker.lines] for worker in view.workers}
+    # N-G2 : journée impossible à calculer ; jamais « Rien de planifié », qui la disait libre.
     assert lines == {
-        "Lou Lavabo": ["Rien de planifié"],
+        "Lou Lavabo": ["Disponibilité inconnue"],
         "Tom Terrain": ["En intervention 08:00–10:00"],
     }
 

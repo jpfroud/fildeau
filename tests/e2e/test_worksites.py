@@ -34,6 +34,9 @@ TEAM = ("Démo Technicien", "Démo Technicien 2")
 PHONE = {"width": 390, "height": 844}
 NARROW = {"width": 320, "height": 700}
 WEEKS_SEARCHED = 4
+# Un numéro en bouton, ajouté après le titre.
+PHONE_LINK = """(title) => title.insertAdjacentHTML(
+  "afterend", '<a class="button call" href="tel:+41220000000">Appeler</a>')"""
 # Pire cas des mots longs : le 19.12.2026, un tirage de lettres larges débordait à 320 px en CI
 # (polices du serveur de CI, plus larges qu'en local). Un seul mot de 30 lettres, sans coupure
 # possible : la plus large des majuscules, puis la plus large des minuscules.
@@ -576,3 +579,25 @@ def test_the_usual_steps_open_apart_and_keep_the_new_worksite(page: Page):
     expect(page.get_by_role("heading", name="Nouveau chantier")).to_be_visible()
     expect(name).to_have_value(f"Villa {token}")
     logout(page)
+
+
+def test_the_paper_has_nothing_to_touch(page: Page):
+    """Imprimés, les chantiers, une fiche, le planning et le dépôt n'ont ni bouton, ni lien en
+    bouton, ni champ de recherche (recette du 22.12.2026) ; des filtres, seul celui qui est choisi
+    reste. Un numéro à appeler se lit encore."""
+    token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
+    _login(page, "bureau.demo")
+    number = _create(page, token, f"Villa {token}")
+    touch = "main :is(button, .button, .link-button, input[type=search], .ws-actions a)"
+    for path in ("/chantiers/", f"/chantiers/{number}/", "/planning/", "/depot/"):
+        page.goto(f"{BASE_URL}{path}")
+        expect(page.locator(touch).filter(visible=True).first).to_be_visible()
+        page.emulate_media(media="print")
+        expect(page.locator(touch).filter(visible=True)).to_have_count(0)
+        page.emulate_media(media="screen")
+    page.goto(f"{BASE_URL}/chantiers/")
+    page.emulate_media(media="print")
+    chosen = page.locator(".filter-links a").filter(visible=True)
+    expect(chosen).to_have_text([re.compile("Actifs")])
+    page.locator("main h1").evaluate(PHONE_LINK)
+    expect(page.locator("main a.call")).to_be_visible()

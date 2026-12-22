@@ -42,7 +42,7 @@
   {% for block in blocks %}{{ block }}{% endfor %}
 
   {% if buildings %}
-    <section class="history" aria-labelledby="requester-buildings">
+    <section class="dir-block" aria-labelledby="requester-buildings">
       <h2 id="requester-buildings">Immeubles gérés ({{ buildings|length }})</h2>
       <ul class="row-list">
         {% for building in buildings %}<li><a class="row-card" href="{% url 'directory:building' building.pk %}"><span class="row-card-title">{{ building }}</span></a></li>{% endfor %}

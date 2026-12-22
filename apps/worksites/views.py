@@ -231,9 +231,9 @@ def _created_text(worksite, steps: int) -> str:
 @office
 @require_http_methods(["GET", "POST"])
 def create(request):
-    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation ». Les étapes
-    habituelles cochées sont créées avec lui, avec son équipe par défaut (rang 10, D-485) ; une
-    seule ligne refusée et rien n'est créé."""
+    """Nouveau chantier (FR-002) : numéroté à l'envoi, « En préparation ». Les étapes habituelles
+    qui ont leurs dates sont créées avec lui, avec son équipe par défaut (rang 10, D-485, D-413) ;
+    les autres restent proposées sur la fiche ; une seule ligne refusée et rien n'est créé."""
     title = "Nouveau chantier"
     if request.method != "POST":
         plan = planned_steps(labels=usual.labels())
@@ -262,7 +262,7 @@ def create(request):
         hours_budget=data["hours_budget"],
         manager=data["manager"],
     )
-    rows = plan.chosen() if plan.is_bound else []
+    rows = plan.dated() if plan.is_bound else []
     for row in rows:
         services.add_step(
             worksite,
@@ -390,6 +390,16 @@ def invoice(request, number):
 # Étapes du bureau ---------------------------------------------------------------------------
 
 
+def unused_usual_steps(worksite) -> list[str]:
+    """Étapes habituelles dont aucune étape du chantier ne porte encore le nom (lot L5, D-413) :
+    une étape retirée rend le sien."""
+    used = Step.objects.filter(worksite=worksite, removed_at__isnull=True).values_list(
+        "label", flat=True
+    )
+    taken = {" ".join(label.split()).casefold() for label in used}
+    return [label for label in usual.labels() if label.casefold() not in taken]
+
+
 def _step_page(request, form, worksite, *, step=None):
     return render(
         request,
@@ -403,12 +413,14 @@ def _step_page(request, form, worksite, *, step=None):
 def step_add(request, number):
     """Étape datée (FR-005) ; l'équipe par défaut du chantier est proposée."""
     worksite = visible_worksite(request, number)
+    suggestions = unused_usual_steps(worksite)
     if request.method != "POST":
         # Seuls les membres encore actifs sur le terrain : l'envoi n'accepte qu'eux.
         team = [p for p in worksite.team.all() if p.is_active and p.is_field_worker]
-        form = StepForm(initial={"team": [person.pk for person in team]})
+        initial = {"team": [person.pk for person in team]}
+        form = StepForm(initial=initial, suggestions=suggestions)
         return _step_page(request, form, worksite)
-    form = StepForm(request.POST)
+    form = StepForm(request.POST, suggestions=suggestions)
     if not form.is_valid():
         return _step_page(request, form, worksite)
     try:

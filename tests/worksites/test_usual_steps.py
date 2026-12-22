@@ -2,9 +2,10 @@
 
 La liste se règle dans Paramètres par le bureau (Direction et Bureau) ; au départ, celle du
 client : « Dépose », « Colonnes et dérivations », « Appareillage ». « Nouveau chantier » les
-propose cochées, modifiables, avec leurs dates sur le même écran ; chaque étape cochée est créée
-avec le chantier et son équipe par défaut ; une étape cochée sans dates est refusée, et rien
-n'est créé. Données fictives, horloge figée.
+propose en rangées, nom modifiable et dates sur le même écran (D-413) : une étape qui a ses deux
+dates est créée avec le chantier et son équipe par défaut ; sans date, elle ne l'est pas, sans
+erreur, et « Ajouter une étape » la propose ensuite sur la fiche ; une seule date est refusée
+sous celle qui manque, et rien n'est créé. Données fictives, horloge figée.
 """
 
 import re
@@ -32,7 +33,7 @@ def _clock(monkeypatch):
 
 
 def _create_data(requester, building, *rows, team=()):
-    """Données de « Nouveau chantier » avec ses lignes d'étapes (cochée, nom, début, fin)."""
+    """Données de « Nouveau chantier » avec ses lignes d'étapes (nom, début, fin)."""
     data = {
         "name": "Immeuble des Essais – colonnes",
         "requester_id": requester.pk,
@@ -43,9 +44,7 @@ def _create_data(requester, building, *rows, team=()):
         "etapes-MIN_NUM_FORMS": "0",
         "etapes-MAX_NUM_FORMS": "10",
     }
-    for index, (chosen, label, start, end) in enumerate(rows):
-        if chosen:
-            data[f"etapes-{index}-chosen"] = "on"
+    for index, (label, start, end) in enumerate(rows):
         data[f"etapes-{index}-label"] = label
         data[f"etapes-{index}-start_date"] = start
         data[f"etapes-{index}-end_date"] = end
@@ -131,26 +130,28 @@ def test_the_direction_finds_the_tab_among_the_settings(login_client, direction)
 # « Nouveau chantier » --------------------------------------------------------------------------
 
 
-def test_new_worksite_offers_the_usual_steps_checked(office):
+def test_new_worksite_offers_the_usual_steps_as_rows(office):
     page = office.get(reverse("worksites:create")).content.decode()
+    assert "chosen" not in page and 'type="checkbox" name="etapes' not in page
     for index, label in enumerate(DEFAULTS):
-        assert re.search(rf'name="etapes-{index}-chosen"[^>]*checked', page)
         assert f'name="etapes-{index}-label"' in page and f'value="{label}"' in page
-        assert f'name="etapes-{index}-start_date"' in page
-        assert f'name="etapes-{index}-end_date"' in page
+        assert re.search(rf'name="etapes-{index}-start_date"(?![^>]*value=)', page)
+        assert re.search(rf'name="etapes-{index}-end_date"(?![^>]*value=)', page)
+    hint = "Une étape est créée quand elle a ses dates. Les autres restent proposées sur la fiche."
+    assert hint in page
     assert f'href="{SETTINGS}"' in page
 
 
-def test_new_worksite_creates_the_checked_steps_with_the_default_team(
+def test_new_worksite_creates_the_dated_steps_with_the_default_team(
     office, technicien, technicien_b
 ):
     requester, building = factories.requester(), factories.building()
     data = _create_data(
         requester,
         building,
-        (True, "Dépose des appareils", "2027-01-11", "2027-01-12"),
-        (False, "Colonnes et dérivations", "", ""),
-        (True, "Appareillage", "2027-01-18", "2027-01-22"),
+        ("Dépose des appareils", "2027-01-11", "2027-01-12"),
+        ("Colonnes et dérivations", "", ""),
+        ("Appareillage", "2027-01-18", "2027-01-22"),
         team=[technicien, technicien_b],
     )
     response = office.post(reverse("worksites:create"), data, follow=True)
@@ -168,52 +169,99 @@ def test_new_worksite_creates_the_checked_steps_with_the_default_team(
     assert AuditEntry.objects.filter(action="worksite.step_add").count() == 2
 
 
-def test_a_checked_step_without_dates_creates_nothing(office):
+def test_steps_without_dates_leave_the_worksite_saved(office):
+    """Le bureau crée souvent un chantier avant d'en connaître les dates : les noms seuls ne
+    créent rien et ne bloquent rien (D-413)."""
     requester, building = factories.requester(), factories.building()
-    data = _create_data(
-        requester,
-        building,
-        (True, "Dépose", "2027-01-11", "2027-01-12"),
-        (True, "Colonnes et dérivations", "2027-01-13", ""),
-        (True, "Appareillage", "", ""),
-    )
-    response = office.post(reverse("worksites:create"), data)
-    page = response.content.decode()
-    assert response.status_code == 200
-    assert "Indiquez la date de fin, ou décochez l&#x27;étape." in page
-    assert "Indiquez la date de début, ou décochez l&#x27;étape." in page
-    assert "Le chantier n'est pas enregistré" in page
-    # Ce qui était saisi revient tel quel.
-    assert 'value="2027-01-13"' in page
-    assert not Worksite.objects.exists() and not Step.objects.exists()
-
-
-def test_a_checked_step_needs_a_name_and_dates_in_order(office):
-    requester, building = factories.requester(), factories.building()
-    data = _create_data(
-        requester,
-        building,
-        (True, "   ", "2027-01-11", "2027-01-12"),
-        (True, "Pose", "2027-01-20", "2027-01-19"),
-    )
-    page = office.post(reverse("worksites:create"), data).content.decode()
-    assert "Indiquez le nom de l&#x27;étape, ou décochez-la." in page
-    assert "La fin de l&#x27;étape ne peut pas précéder son début." in page
-    assert not Worksite.objects.exists()
-
-
-def test_an_unchecked_step_is_never_checked(office):
-    """Décochée, la ligne n'est pas lue : un nom vide ou des dates à l'envers ne gênent pas."""
-    requester, building = factories.requester(), factories.building()
-    data = _create_data(requester, building, (False, "", "2027-01-20", "2027-01-19"))
-    response = office.post(reverse("worksites:create"), data)
+    rows = [(label, "", "") for label in DEFAULTS]
+    response = office.post(reverse("worksites:create"), _create_data(requester, building, *rows))
     assert response.status_code == 302
     assert Worksite.objects.count() == 1 and not Step.objects.exists()
 
 
+def test_one_date_alone_is_refused_under_the_missing_one(office):
+    requester, building = factories.requester(), factories.building()
+    data = _create_data(
+        requester,
+        building,
+        ("Dépose", "2027-01-11", "2027-01-12"),
+        ("Colonnes et dérivations", "2027-01-13", ""),
+        ("Appareillage", "", "2027-01-20"),
+    )
+    response = office.post(reverse("worksites:create"), data)
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert "Indiquez la date de fin, ou effacez la date de début." in page
+    assert "Indiquez la date de début, ou effacez la date de fin." in page
+    assert "Le chantier n'est pas enregistré" in page
+    # Ce qui était saisi revient tel quel.
+    assert 'value="2027-01-13"' in page and 'value="2027-01-20"' in page
+    assert not Worksite.objects.exists() and not Step.objects.exists()
+
+
+def test_a_dated_step_needs_a_name_and_dates_in_order(office):
+    requester, building = factories.requester(), factories.building()
+    data = _create_data(
+        requester,
+        building,
+        ("   ", "2027-01-11", "2027-01-12"),
+        ("Pose", "2027-01-20", "2027-01-19"),
+        ("", "", ""),  # sans date : ni nom exigé, ni erreur
+    )
+    page = office.post(reverse("worksites:create"), data).content.decode()
+    assert "Indiquez le nom de l&#x27;étape, ou effacez ses dates." in page
+    assert "La fin de l&#x27;étape ne peut pas précéder son début." in page
+    assert "Indiquez la date" not in page  # la rangée sans date n'est pas contrôlée
+    assert not Worksite.objects.exists()
+
+
+def test_a_page_opened_before_the_change_is_read_by_its_dates(office):
+    """Page ouverte avant la mise en ligne (D-071) : sa case « chosen » est ignorée ; une étape
+    cochée sans dates ne bloque plus, une étape datée est créée."""
+    requester, building = factories.requester(), factories.building()
+    data = _create_data(
+        requester, building, ("Dépose", "2027-01-11", "2027-01-12"), ("Appareillage", "", "")
+    )
+    data.update({"etapes-0-chosen": "on", "etapes-1-chosen": "on"})
+    response = office.post(reverse("worksites:create"), data)
+    assert response.status_code == 302
+    assert list(Step.objects.values_list("label", flat=True)) == ["Dépose"]
+
+
+def test_add_step_proposes_the_usual_names_not_yet_used(office, bureau):
+    worksite = make.worksite(bureau)
+    make.step(worksite, bureau, label="Dépose")
+    removed = make.step(worksite, bureau, label="Appareillage")
+    removed.removed_at = timezone.now()
+    removed.save(update_fields=["removed_at"])
+    page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
+    assert 'list="ws-usual-steps"' in page
+    options = re.findall(r'<option value="([^"]*)"></option>', page)
+    assert options == ["Colonnes et dérivations", "Appareillage"]
+    assert "Étapes habituelles pas encore créées : Colonnes et dérivations · Appareillage." in (
+        page
+    )
+
+
+def test_usual_names_typed_in_the_settings_are_escaped_on_the_add_step_page(office, bureau):
+    usual.save("<b>Pose</b>\nDépose", actor=bureau)
+    worksite = make.worksite(bureau)
+    page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
+    assert "<b>Pose</b>" not in page
+    assert "&lt;b&gt;Pose&lt;/b&gt; · Dépose" in page
+
+
+def test_no_usual_name_left_means_no_list(office, bureau):
+    usual.save("Dépose", actor=bureau)
+    worksite = make.worksite(bureau)
+    make.step(worksite, bureau, label="  dépose ")
+    page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
+    assert "ws-usual-steps" not in page and "Étapes habituelles pas encore créées" not in page
+
+
 def test_more_rows_than_allowed_are_refused(office):
     requester, building = factories.requester(), factories.building()
-    rows = [(True, f"Étape {n}", "2027-01-11", "2027-01-12") for n in range(11)]
+    rows = [(f"Étape {n}", "2027-01-11", "2027-01-12") for n in range(11)]
     response = office.post(reverse("worksites:create"), _create_data(requester, building, *rows))
     assert response.status_code == 200
     assert "10 étapes au plus" in response.content.decode()
@@ -232,7 +280,7 @@ def test_a_page_without_the_step_rows_still_creates_the_worksite(office):
 
 def test_the_field_never_creates_a_worksite_with_steps(field):
     requester, building = factories.requester(), factories.building()
-    data = _create_data(requester, building, (True, "Dépose", "2027-01-11", "2027-01-12"))
+    data = _create_data(requester, building, ("Dépose", "2027-01-11", "2027-01-12"))
     assert field.post(reverse("worksites:create"), data).status_code == 403
     assert not Worksite.objects.exists() and not Step.objects.exists()
 

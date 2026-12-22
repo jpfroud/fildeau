@@ -16,7 +16,7 @@
 
   <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:building_update' building.pk %}">Modifier l'adresse ou la régie</a></div>
 
-  <section class="history" aria-labelledby="building-places">
+  <section class="dir-block" aria-labelledby="building-places">
     <h2 id="building-places">Logements et parties communes ({{ locations|length }})</h2>
     {% if locations %}
       <ul class="row-list">

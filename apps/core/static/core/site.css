@@ -2131,7 +2131,9 @@ dl.details dd { margin: 0; }
 }
 .pagination a:hover, .week-nav a:hover, .tabs a:hover { border-color: rgba(34, 211, 245, 0.6); }
 
-.history { margin-top: 2rem; }
+/* Historique des demandes d'une fiche, et blocs des fiches du répertoire (lot L5, C-G7) : même marge ;
+   seul l'historique porte la classe .history, que les parcours lisent. */
+.history, .dir-block { margin-top: 2rem; }
 
 /* Pièces jointes d'une demande */
 .attachments { list-style: none; padding: 0; margin: 0 0 1rem; }
@@ -5004,10 +5006,9 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 .photo-choice-latest::before { width: 1.8rem; height: 1.8rem; background-color: var(--cyan); }
 .field:has(> fieldset > div.photo-pick) + .field .file-tile { margin-top: -0.25rem; }
 
-/* Lot L5 (rang 10, D-485) : étapes habituelles de « Nouveau chantier », une carte par étape :
-   case et rang, nom, puis début et fin. Les morceaux passent à la ligne quand la place manque
-   (deux colonnes du formulaire dès 1280 px, téléphone), jamais à une largeur fixée au pixel ;
-   une étape cochée est cernée de bleu. */
+/* Lot L5 (rang 10, D-485, D-413) : étapes habituelles de « Nouveau chantier », une carte par
+   étape : nom, puis début et fin. Les morceaux passent à la ligne quand la place manque (deux
+   colonnes du formulaire dès 1280 px, téléphone), jamais à une largeur fixée au pixel. */
 .ws-plan-rows { display: grid; gap: 0.6rem; margin: 0.4rem 0 0.75rem; padding: 0; list-style: none; }
 .ws-plan-row {
   display: flex;
@@ -5019,9 +5020,7 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
   border: 1px solid var(--edge);
   border-radius: 12px;
 }
-.ws-plan-row:has(.ws-plan-check input:checked) { border-color: var(--active-edge); }
 .ws-plan-row .field { min-width: 0; margin-bottom: 0.6rem; }
-.ws-plan-check { flex: 0 0 auto; }
 .ws-plan-label { flex: 1 1 14rem; }
 /* Début et fin côte à côte dès qu'ils tiennent (téléphone compris), l'un sous l'autre sinon. */
 .ws-plan-dates {

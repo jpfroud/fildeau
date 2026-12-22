@@ -17,6 +17,7 @@ from django.db.models import Case, Q, When
 from django.forms.utils import ErrorDict
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from apps.accounts.models import Role
 from apps.core.search import containing
@@ -361,6 +362,10 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         }
 
 
+# Liste des noms proposés au libellé d'une étape (lot L5, D-413).
+SUGGESTIONS_ID = "ws-usual-steps"
+
+
 class StepForm(forms.Form):
     """Étape datée avec son équipe (FR-005) ; l'équipe par défaut est proposée à l'ajout."""
 
@@ -390,9 +395,19 @@ class StepForm(forms.Form):
         widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
     )
 
-    def __init__(self, *args, keep=(), **kwargs):
+    def __init__(self, *args, keep=(), suggestions=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["team"].queryset = step_people(keep)
+        # Étapes habituelles pas encore sur ce chantier (lot L5, D-485, D-413) : proposées dans
+        # la liste du champ et nommées dans son aide (échappées : la liste se tape dans Paramètres).
+        self.suggestions = list(suggestions)
+        if self.suggestions:
+            self.fields["label"].widget.attrs["list"] = SUGGESTIONS_ID
+            self.fields["label"].help_text = format_html(
+                "Étapes habituelles pas encore créées : {}. Choisissez-en une dans la liste, ou "
+                "tapez un autre libellé.",
+                " · ".join(self.suggestions),
+            )
 
     def clean_label(self) -> str:
         label = " ".join(self.cleaned_data["label"].split())
@@ -409,10 +424,11 @@ class StepForm(forms.Form):
 
 
 class PlannedStepForm(forms.Form):
-    """Une étape habituelle de « Nouveau chantier » (lot L5, rang 10, D-485) : cochée, elle est
-    créée avec le chantier et demande son nom et ses dates ; décochée, elle n'est pas lue."""
+    """Une étape habituelle de « Nouveau chantier » (lot L5, rang 10, D-485, D-413) : une rangée,
+    son nom et ses dates. Avec ses deux dates, elle est créée avec le chantier ; sans date, elle
+    ne l'est pas, sans erreur, et reste proposée sur la fiche (le bureau crée souvent un chantier
+    avant d'en connaître les dates) ; une seule date : erreur sous celle qui manque."""
 
-    chosen = forms.BooleanField(label="Étape", required=False)
     label = forms.CharField(label="Nom de l'étape", required=False, max_length=MAX_LABEL)
     start_date = forms.DateField(
         label="Début",
@@ -430,30 +446,32 @@ class PlannedStepForm(forms.Form):
     def __init__(self, *args, number=1, **kwargs):
         super().__init__(*args, **kwargs)
         self.number = number
-        self.fields["chosen"].label = f"Étape {number}"
         # Nom lu par les lecteurs d'écran : la ligne, en plus du mot affiché (WCAG 2.5.3).
         for name, text in (("label", "Nom"), ("start_date", "Début"), ("end_date", "Fin")):
             self.fields[name].widget.attrs["aria-label"] = f"{text} de l'étape {number}"
 
+    def _typed(self, name: str) -> bool:
+        """Quelque chose est tapé dans ce champ de la rangée (même une date invalide)."""
+        return bool(str(self.data.get(self.add_prefix(name), "")).strip())
+
     def full_clean(self):
         super().full_clean()
-        if self.is_bound and not self.cleaned_data.get("chosen"):
-            # Décochée : rien n'est créé, rien n'est contrôlé (une date à moitié tapée comprise).
+        if self.is_bound and not (self._typed("start_date") or self._typed("end_date")):
+            # Sans date : l'étape n'est pas créée et rien n'est contrôlé, pas même son nom.
             self._errors = ErrorDict()
-            self.cleaned_data = {"chosen": False}
+            self.cleaned_data = {"dated": False}
 
     def clean(self):
         cleaned = super().clean()
-        if not cleaned.get("chosen"):
-            return cleaned
+        cleaned["dated"] = True
         cleaned["label"] = " ".join((cleaned.get("label") or "").split())
         if not cleaned["label"]:
-            self.add_error("label", "Indiquez le nom de l'étape, ou décochez-la.")
+            self.add_error("label", "Indiquez le nom de l'étape, ou effacez ses dates.")
         start, end = cleaned.get("start_date"), cleaned.get("end_date")
         if not start and "start_date" not in self.errors:
-            self.add_error("start_date", "Indiquez la date de début, ou décochez l'étape.")
+            self.add_error("start_date", "Indiquez la date de début, ou effacez la date de fin.")
         if not end and "end_date" not in self.errors:
-            self.add_error("end_date", "Indiquez la date de fin, ou décochez l'étape.")
+            self.add_error("end_date", "Indiquez la date de fin, ou effacez la date de début.")
         if start and end and end < start:
             self.add_error("end_date", ORDER_FIRST)
         return cleaned
@@ -470,9 +488,10 @@ class BasePlannedSteps(forms.BaseFormSet):
     def get_form_kwargs(self, index):
         return {**super().get_form_kwargs(index), "number": index + 1}
 
-    def chosen(self) -> list[dict]:
-        """Étapes cochées, dans l'ordre de la page (la fiche les range ensuite par dates)."""
-        return [form.cleaned_data for form in self.forms if form.cleaned_data.get("chosen")]
+    def dated(self) -> list[dict]:
+        """Étapes qui ont leurs dates, dans l'ordre de la page (la fiche les range ensuite par
+        dates)."""
+        return [form.cleaned_data for form in self.forms if form.cleaned_data.get("dated")]
 
 
 PlannedSteps = forms.formset_factory(
@@ -487,10 +506,11 @@ PLANNED_PREFIX = "etapes"
 
 
 def planned_steps(data=None, labels=()):
-    """Lignes d'étapes : vides et cochées pour la page, lues de l'envoi sinon. Un envoi sans ses
-    lignes (page ouverte avant la mise en ligne, D-071) n'en a aucune."""
+    """Lignes d'étapes : leurs noms sans dates pour la page, lues de l'envoi sinon. Un envoi sans
+    ses lignes (page ouverte avant la mise en ligne, D-071) n'en a aucune ; la case « chosen »
+    d'une page plus ancienne est ignorée : seules les dates comptent."""
     if data is None:
-        initial = [{"chosen": True, "label": label} for label in labels]
+        initial = [{"label": label} for label in labels]
         return PlannedSteps(prefix=PLANNED_PREFIX, initial=initial)
     if f"{PLANNED_PREFIX}-TOTAL_FORMS" not in data:
         return PlannedSteps(prefix=PLANNED_PREFIX, initial=[])

@@ -7,9 +7,9 @@
     <h1 class="i-trash"><span>Retirer « {{ document.title|whole_numbers }} » ?</span></h1>
   </div>
   {# Confirmation avant le retrait (D-376) : la ligne et le journal restent, le fichier est effacé. #}
-  <p>{% if tab == "plans" %}Le plan{% else %}Le document{% endif %} n'apparaîtra plus dans le chantier et son fichier sera effacé. Le journal garde la trace du retrait.</p>
-  <form method="post" class="request-form">
+  <form method="post" class="stack card">
     {% csrf_token %}
+    <p>{% if tab == "plans" %}Le plan{% else %}Le document{% endif %} n'apparaîtra plus dans le chantier et son fichier sera effacé. Le journal garde la trace du retrait.</p>
     <div class="actions">
       <button type="submit" class="danger i-trash">Retirer {% if tab == "plans" %}le plan{% else %}le document{% endif %}</button>
       <a class="button secondary" href="{% url 'worksites:detail' number %}?onglet={{ tab }}">Annuler</a>

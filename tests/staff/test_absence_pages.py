@@ -229,17 +229,22 @@ def test_the_queries_do_not_grow_with_the_absences(login_client, direction, tech
 
 
 def test_a_holiday_says_its_day_of_the_week(login_client, direction):
-    """E-F4 : « ven 03.04.2026 Vendredi saint » ; en gris, un jour férié de week-end."""
+    """E-F4 : « ven 03.04.2026 Vendredi saint » ; un jour férié de week-end est en gris, et la page
+    dit pourquoi (D-612). L'année change avec les deux flèches rondes des congés."""
     holidays.save_settings(canton="GE", observed=[], actor=direction)
     page = login_client(direction).get(reverse("staff:holidays"), {"annee": 2026})
     text = page.content.decode()
     row = '<span class="emp-feast{}"><span class="emp-day">{}</span> <span>{}</span></span>'
     assert row.format("", "ven 03.04.2026", "Vendredi saint") in text
-    assert row.format(" emp-feast--weekend", "sam 01.08.2026", "Fête nationale") in text
+    why = 'Fête nationale <span class="emp-feast-why">(tombe un samedi)</span>'
+    assert row.format(" emp-feast--weekend", "sam 01.08.2026", why) in text
+    # Un jour de la semaine n'a rien à expliquer.
+    assert text.count("emp-feast-why") == text.count("emp-feast--weekend") > 0
     assert "Décochez les jours où l'entreprise travaille." in text
-    # Les deux années voisines, sur une seule rangée (I-11).
-    assert text.count('class="button secondary i-chevron-left" href="?annee=2025"') == 1
-    assert text.count('emp-year-next i-chevron-right" href="?annee=2027"') == 1
+    title = '<h2 id="jours-feries" class="week-title">Jours fériés 2026<span class="dot"'
+    assert title in text and "Genève</h2>" in text
+    assert text.count('class="week-step i-chevron-left" href="?annee=2025#jours-feries"') == 1
+    assert text.count('class="week-step i-chevron-right" href="?annee=2027#jours-feries"') == 1
 
 
 def test_a_refused_closure_keeps_its_tab_open(login_client, direction):

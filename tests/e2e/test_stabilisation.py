@@ -233,9 +233,9 @@ def test_to_continue_with_an_access_reason_and_a_photo(new_context, tmp_path):
     _accessible(phone)
     phone.get_by_label("Client absent", exact=True).check()
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    # Sous le champ, et dans le bandeau en lien vers la carte du résultat (R-97).
+    # Sous le titre du groupe refusé (D-609), et dans le bandeau en lien vers la carte (R-97).
     missing = "Choisissez pourquoi l'accès est impossible."
-    reasons = phone.get_by_role("group", name="Pourquoi l'accès est impossible")
+    reasons = phone.get_by_role("radiogroup", name="Pourquoi l'accès est impossible")
     expect(reasons.get_by_text(missing)).to_be_visible()
     link = phone.get_by_role("alert").get_by_role("link", name=missing)
     expect(link).to_have_attribute("href", "#resultat")

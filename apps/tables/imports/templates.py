@@ -17,10 +17,29 @@ from .base import Kind
 
 FORMATS = ("xlsx", "csv")
 EXAMPLE_LINE = "La ligne 2 est un exemple : remplacez-la par vos lignes."
+
+
 # Le nombre de lignes vient de la lecture : le texte ne peut pas la contredire.
-LIMITS = f"Au plus {reading.MAX_ROWS:_} lignes et 5 Mo, un fichier Excel ou CSV.".replace(
-    "_", "\u202f"
-)
+def _limits(rows: int) -> str:
+    return f"Au plus {rows:_} lignes et 5 Mo, un fichier Excel ou CSV.".replace("_", "\u202f")
+
+
+LIMITS = _limits(reading.MAX_ROWS)
+
+
+def limits(kind: Kind) -> str:
+    """Les limites d'un fichier de cette sorte (D-646 : une sorte lourde prend moins de lignes)."""
+    return _limits(kind.max_rows)
+
+
+def form_limits(kinds) -> str:
+    """Sous le formulaire : la limite commune, et celle des sortes qui en prennent moins."""
+    said = ", ".join(
+        f"{kind.max_rows:_} pour « {kind.title} »"
+        for kind in kinds
+        if kind.max_rows < reading.MAX_ROWS
+    ).replace("_", "\u202f")
+    return LIMITS.replace(" lignes et ", f" lignes ({said}) et ") if said else LIMITS
 
 
 def instructions(kind: Kind) -> list[str]:
@@ -29,7 +48,7 @@ def instructions(kind: Kind) -> list[str]:
         EXAMPLE_LINE,
         *kind.notes,
         f"Colonnes obligatoires : {', '.join(kind.required)}.",
-        LIMITS,
+        limits(kind),
     ]
 
 

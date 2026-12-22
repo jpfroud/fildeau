@@ -26,9 +26,11 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core.audit import record
 from apps.core.policies import access_policy
+from apps.core.seen import locked
 from apps.core.templatetags.texts import de
-from apps.interventions import colors
+from apps.interventions import colors, planned
 from apps.interventions.absences import with_reasons
+from apps.interventions.appointments import Appointment
 from apps.interventions.models import Absence, AppointmentSlot, PlanningColor, WorkerColor
 
 from . import balance, documents, holidays, hours, leave, photos, presence, purge, schedules
@@ -151,7 +153,9 @@ def employee_detail(request, pk):
             "state": presence.presence(user, today, at=timezone.localtime()),
             "direction": _is_direction(request),
             "balance": balance.balance(user.pk, today.year),
-            "pending_rows": _rows(pending.select_related("employee").order_by("start_date", "pk")),
+            "pending_rows": _rows(
+                pending.select_related("employee").order_by("start_date", "pk"), office=True
+            ),
             "today": today,
             # Lot F6 (s1-14, FR-036) : carte « Heures – <mois> » et adresse de la fiche des
             # heures, rendues par l'app des heures (aucune sans elle).
@@ -193,8 +197,10 @@ def employee_new(request):
 @require_http_methods(["GET", "POST"])
 def employee_edit(request, pk):
     """Fiche, couleur de planning et photo d'un employé, en un enregistrement (Direction, FR-005,
-    FR-006, D-427). La photo est contrôlée et réduite avant toute écriture, l'ancienne effacée."""
-    user = _staff_user(pk)
+    FR-006, D-427). La photo est contrôlée et réduite avant toute écriture, l'ancienne effacée.
+    Verrouillée pour un envoi, la fiche lue ensuite : une correction n'efface plus celle d'une
+    autre Direction (recette R49-4, D-661)."""
+    user = locked(request, User.objects.staff(), pk=pk)
     employee, color = employee_of(user), _color_of(user)
     form = EmployeeForm(
         request.POST if request.method == "POST" else None,
@@ -355,18 +361,21 @@ def my_document_file(request, document_id):
 
 @dataclass(frozen=True)
 class LeaveRow:
-    """Un congé : ses jours comptés et, tant qu'il attend, ce qu'il restera après (E-G2)."""
+    """Un congé : ses jours comptés, tant qu'il attend ce qu'il restera après (E-G2), et le
+    travail déjà prévu ces jours-là, avant d'accepter et tant qu'il reste à redonner (recette
+    R46-4, D-649)."""
 
     leave: LeaveRequest
     days: object
     after: tuple[balance.YearAfter, ...] = ()
+    busy: tuple[planned.Work, ...] = ()
 
     @property
     def counts(self) -> bool:
         return self.leave.kind == LeaveKind.VACANCES
 
 
-def _rows(requests) -> list[LeaveRow]:
+def _rows(requests, *, office: bool = False) -> list[LeaveRow]:
     """Demandes et leurs jours comptés ; pour des vacances en attente, le solde avant et après
     (D-426). Jours fermés, jours de travail, droits et congés lus une fois pour toute la liste."""
     requests = list(requests)
@@ -385,6 +394,8 @@ def _rows(requests) -> list[LeaveRow]:
         year for item in waiting.values() for year in (item.start_date.year, item.end_date.year)
     ]
     found = balance.balances_by_year({item.employee_id for item in waiting.values()}, years)
+    # Le travail prévu mène à des pages du bureau : jamais sur « Mes congés » (R46-4).
+    busy = _busy(requests) if office else {}
     return [
         LeaveRow(
             item,
@@ -392,9 +403,40 @@ def _rows(requests) -> list[LeaveRow]:
                 item.start_date, item.end_date, item.period, closed, worked.works(item.employee_id)
             ),
             tuple(_after(found, item, closed, worked)) if item.pk in waiting else (),
+            busy.get(item.pk, ()),
         )
         for item in requests
     ]
+
+
+def _busy(requests) -> dict[int, tuple[planned.Work, ...]]:
+    """Travail déjà prévu pendant chaque demande en attente et chaque congé accepté pas encore
+    fini (recette R46-4, D-649) : interventions, rendez-vous et étapes de chantier, lus une fois
+    pour toute la liste, à la demi-journée près."""
+    today = _today()
+    shown = [
+        item
+        for item in requests
+        if item.status == LeaveStatus.PENDING
+        or (item.status == LeaveStatus.ACCEPTED and item.end_date >= today)
+    ]
+    if not shown:
+        return {}
+    found = planned.planned_work(
+        {item.employee_id for item in shown},
+        min(item.start_date for item in shown),
+        max(item.end_date for item in shown),
+    )
+    busy = {}
+    for item in shown:
+        span = Appointment(item.start_date, item.end_date, item.period)
+        works = sorted(
+            (work for entry in found.get(item.employee_id, ()) if (work := entry.during(span))),
+            key=lambda work: work.days[0],
+        )
+        if works:
+            busy[item.pk] = tuple(works)
+    return busy
 
 
 def _after(found, item, closed, worked) -> list[balance.YearAfter]:
@@ -463,7 +505,9 @@ def _entitlement_values(row: LeaveEntitlement | None) -> dict:
 def _entitlement_form(user, year: int, data=None) -> EntitlementForm:
     row = LeaveEntitlement.objects.filter(employee=user, year=year).first()
     initial = {"year": year, "carryover": 0, **_entitlement_values(row)}
-    return EntitlementForm(data, initial=initial)
+    form = EntitlementForm(data, initial=initial)
+    form.latest_url = f"{reverse('staff:employee_leave', args=[user.pk])}?annee={year}"
+    return form
 
 
 def _employee_leave_page(request, user, year: int, *, form=None, status=200):
@@ -483,7 +527,7 @@ def _employee_leave_page(request, user, year: int, *, form=None, status=200):
             "person": user,
             "year": year,
             "balance": balance.balance(user.pk, year),
-            "rows": _rows(requests),
+            "rows": _rows(requests, office=True),
             "direction": direction,
             "entitlement_form": form or (_entitlement_form(user, year) if direction else None),
             "part_time": PART_TIME_RIGHT,
@@ -505,10 +549,11 @@ def employee_leave(request, pk):
 @require_POST
 def entitlement(request, pk):
     """Droit annuel et report d'une année (FR-017), au journal."""
-    user = _staff_user(pk, employee=False)
-    form = EntitlementForm(request.POST)
+    user = locked(request, User.objects.staff(), pk=pk)
+    # Comparé au droit enregistré : celui d'une autre Direction n'est pas effacé (R46-13).
+    year = year_from(request.POST.get("year"))
+    form = _entitlement_form(user, year, request.POST)
     if not form.is_valid():
-        year = year_from(request.POST.get("year"))
         return _employee_leave_page(request, user, year, form=form)
     data = form.cleaned_data
     if leave.save_entitlement(
@@ -662,8 +707,8 @@ def leave_overview(request):
             "direction": direction,
             "year": year,
             "whole_year": whole_year,
-            "pending": _rows(pending),
-            "upcoming": _rows(upcoming),
+            "pending": _rows(pending, office=True),
+            "upcoming": _rows(upcoming, office=True),
             "balances": [(person, balances[person.pk]) for person in people],
             "holidays_known": closed.known,
             "today": today,
@@ -690,6 +735,9 @@ def entitlements(request):
     year = year_from(request.POST.get("year") if posted else request.GET.get("annee"))
     people = list(_active_staff())
     ids = [person.pk for person in people]
+    if posted:
+        # Un second envoi au même instant attend le premier, puis s'y compare (R46-13, D-661).
+        list(User.objects.filter(pk__in=ids).order_by("pk").select_for_update())
     rights = {
         row.employee_id: row
         for row in LeaveEntitlement.objects.filter(year=year, employee_id__in=ids)
@@ -702,6 +750,7 @@ def entitlements(request):
             prefix=f"e{person.pk}",
             initial=_entitlement_values(rights.get(person.pk)),
         )
+        form.latest_url = f"{reverse('staff:entitlements')}?annee={year}"
         lines.append(EntitlementLine(person, form, previous[person.pk]))
     invalid = [line for line in lines if posted and not line.form.is_valid()]
     if posted and not invalid:
@@ -962,8 +1011,9 @@ def closure_remove(request, closure_id):
 @direction_only
 @require_http_methods(["GET", "POST"])
 def schedule(request, pk):
-    """Jours de travail d'une personne à partir d'une date ; l'historique reste, au journal."""
-    user = _employee_user(request, pk)
+    """Jours de travail d'une personne à partir d'une date ; l'historique reste, au journal.
+    Verrouillé pour un envoi : une correction n'efface plus celle d'une autre Direction (R46-13)."""
+    user = locked(request, User.objects.staff(), pk=pk)
     today = _today()
     form = WorkScheduleForm(
         request.POST or None,

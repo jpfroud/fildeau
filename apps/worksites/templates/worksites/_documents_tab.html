@@ -1,16 +1,16 @@
-{% load texts %}{# Onglets « Plans » et « Documents » (FR-040, FR-041) : le terrain ne reçoit que ceux visibles par l'équipe et sans prix ; les cases ne sont écrites que pour le bureau. #}
+{% load texts %}{# Onglets « Plans » et « Documents » (FR-040, FR-041) : le terrain ne reçoit que ceux visibles par l'équipe et sans prix ; les cases ne sont écrites que pour le bureau. Le rond de chaque fichier est celui de la rubrique « Documents » : un dessin et une couleur par sorte, partout (D-615). #}
 <section class="ws-docs-block" aria-labelledby="ws-docs-title">
   <h2 id="ws-docs-title" class="visually-hidden">{% if kind == "plan" %}Plans{% else %}Documents{% endif %}</h2>
   {% if items %}
     <ul class="ws-docs">
       {% for item in items %}
         <li class="ws-doc">
-          <a class="ws-doc-link {% if kind == "plan" %}i-plan{% elif item.is_pdf %}i-file{% else %}i-image{% endif %}" href="{{ item.url }}"><span class="ws-doc-title">{{ item.title }}</span><span class="hint">{{ item.at|date:"d.m.Y" }}{% if item.title != item.original_name %}{% dot %}{{ item.original_name }}{% endif %}</span></a>
+          <a class="ws-doc-link" href="{{ item.url }}"><span class="doc-tile doc-tile--{{ kind }} {% if kind == "plan" %}i-plan{% else %}i-file{% endif %}" aria-hidden="true"></span><span class="ws-doc-title">{{ item.title }}</span><span class="hint">{{ item.at|date:"d.m.Y" }}{% if item.title != item.original_name %}{% dot %}{{ item.original_name }}{% endif %}</span></a>
           {% if office %}
             <p class="ws-doc-flags">
-              {# Mêmes mots que « Documents » (lot L5, C-G2) : « Bureau seulement » et la marque « prix », lue « Contient des prix ». #}
+              {# Mêmes mots que « Documents » (lot L5, C-G2) : « Bureau seulement » et la marque « Prix ». #}
               {% if item.team_visible %}<span class="status status--ok">Montré à l'équipe</span>{% else %}<span class="status status--off">Bureau seulement</span>{% endif %}
-              {% if item.has_prices %}<span class="doc-price-mark"><span class="visually-hidden">Contient des </span>prix</span>{% endif %}
+              {% if item.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}
             </p>
             {% if not sheet.closed %}
               {# Un <div> : un formulaire dans un <p> en sortait, et les boutons passaient l'un sous l'autre. Le retrait passe par une page de confirmation (D-376). #}

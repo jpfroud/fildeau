@@ -123,6 +123,19 @@ def token_problem(token: str, kind: Kind, user, content: bytes) -> str:
     return "" if data.get("sha256") == fingerprint(content) else OTHER_FILE
 
 
+PARTS = {2: "deux", 3: "trois"}
+
+
+def too_long(kind: Kind, count: int) -> str:
+    """Un fichier plus long que sa sorte n'en prend (D-646) : en combien de fichiers le partager."""
+    parts = -(-count // kind.max_rows)
+    return (
+        f"Ce fichier a {count:_} lignes ; « {kind.title} » en prend {kind.max_rows:_} au plus "
+        f"par fichier : partagez-le en {PARTS.get(parts, parts)} fichiers, puis importez-les "
+        "l'un après l'autre."
+    ).replace("_", "\u202f")
+
+
 def check(kind: Kind, name: str, content: bytes) -> Preview:
     """Lecture, contrôle de chaque ligne, doublons du fichier et existence ; rien n'est écrit."""
     preview = Preview(kind)
@@ -131,6 +144,9 @@ def check(kind: Kind, name: str, content: bytes) -> Preview:
         found = reading.match(sheet.headings, kind.declared, kind.required)
     except reading.Unreadable as error:
         preview.file_error = str(error)
+        return preview
+    if len(sheet.rows) > kind.max_rows:
+        preview.file_error = too_long(kind, len(sheet.rows))
         return preview
     preview.stopped = sheet.stopped
     seen: dict[tuple, int] = {}

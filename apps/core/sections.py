@@ -130,6 +130,9 @@ TAB_COUNTS = {
 }
 # Onglets dont le nombre est une alerte (lot F5, D-220) : pastille rouge à côté du nom.
 TAB_ALERTS = frozenset({"billing:to_reschedule"})
+# Mot du nombre d'onglets repliés au téléphone (D-406) : « Horaires … 10 pages » se lisait comme si
+# cette page en avait dix (D-615) ; « pages » pour les autres rubriques.
+COUNTED_AS = {"settings": "réglages"}
 SECTION_NAMES = {
     "requests": "Bons régie / Demandes",
     "interventions": "Interventions",

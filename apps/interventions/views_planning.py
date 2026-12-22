@@ -276,10 +276,7 @@ def absence_remove(request, absence_id):
 def to_plan(request):
     """« À planifier » est l'onglet de « Bons régie / Demandes » (décision 27, D-144) :
     l'ancienne adresse y renvoie, avec sa recherche et sa page."""
-    url = reverse("interventions:list")
-    if request.GET:
-        url = f"{url}?{request.GET.urlencode()}"
-    return redirect(url)
+    return redirect(reverse("interventions:list", query=request.GET))
 
 
 def _report(request, intervention, result) -> None:

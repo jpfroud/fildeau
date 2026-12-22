@@ -2,25 +2,19 @@
 {% load texts %}
 {% block title %}{{ company.name }}{% endblock %}
 {% block content %}
-  {# Fiche d'une entreprise (lot F11, FR-006), en cartes comme la fiche d'un sous-traitant (s1-08) : nom, métier et coordonnées, puis le bloc « Sous-traitants » de l'app du dessus, en rangées comme la liste (s1-16) ; jamais supprimée. #}
+  {# Fiche d'une entreprise (lot F11, FR-006), construite comme celle d'un client ou d'une régie (D-539, D-615) : son nom en titre, « Entreprise » dessous, puis le métier et les coordonnées en cartes, « Modifier », et le bloc « Sous-traitants » de l'app du dessus, en rangées comme la liste (s1-16) ; jamais supprimée. #}
   <div class="page-head">
     <a class="back" href="{% url 'directory:index' %}"><span class="visually-hidden">Retour au Répertoire</span></a>
-    <h1 class="i-clipboard">Entreprise</h1>
+    <h1 class="i-clipboard">{{ company.name }}</h1>
   </div>
+  <p class="page-date requester-kind">Entreprise</p>
 
-  <section class="job-card sub-card" aria-labelledby="company-name">
-    <div class="job-title">
-      <span class="icon-box i-building" aria-hidden="true"></span>
-      <h2 id="company-name">{{ company.name }}</h2>
-    </div>
-  </section>
-
-  {# Cartes par deux dès 768 px (relecture iPad R-123, D-539, décision 13) ; au téléphone, l'une sous l'autre. Ce qui manque est dit avec son lien, comme sur la fiche d'un client ou d'une régie, jamais par « — » (relecture iOS R-109). #}
+  {# Cartes par deux dès 768 px (relecture iPad R-123, D-539, décision 13) ; au téléphone, l'une sous l'autre. Ce qui manque est dit par une phrase, jamais par « — » (relecture iOS R-109) ; « Modifier », juste dessous, le complète. #}
   <div class="sheet-cards">
     <section class="info-card i-helmet" aria-labelledby="company-trade">
       <div class="info-body">
         <h2 id="company-trade" class="info-label">Métier</h2>
-        {% if company.trade %}<p>{{ company.trade }}</p>{% else %}<p>Aucun métier noté. <a href="{% url 'directory:company_update' company.pk %}">L'ajouter</a></p>{% endif %}
+        {% if company.trade %}<p>{{ company.trade }}</p>{% else %}<p>Aucun métier noté.</p>{% endif %}
       </div>
     </section>
 
@@ -32,7 +26,7 @@
           {% if company.email %}<p>E-mail : {{ company.email }}</p>{% endif %}
           {% if company.address %}<p>Adresse : {{ company.address|linebreaksbr }}</p>{% endif %}
         {% else %}
-          <p>Aucune coordonnée. <a href="{% url 'directory:company_update' company.pk %}">Les ajouter</a></p>
+          <p>Aucune coordonnée.</p>
         {% endif %}
       </div>
     </section>
@@ -47,7 +41,7 @@
     {% endif %}
   </div>
 
-  <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:company_update' company.pk %}">Modifier l'entreprise</a></div>
+  <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:company_update' company.pk %}">Modifier</a></div>
 
   {% for block in blocks %}{{ block }}{% endfor %}
 {% endblock %}

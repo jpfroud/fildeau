@@ -261,7 +261,8 @@ def test_clear_the_filters_shows_only_with_a_filter(boss):
     page = boss.get("/tableaux/chantiers/").content.decode()
     assert "Effacer les filtres" not in page and 'class="filter-submit">Filtrer<' in page
     page = pages.as_read(boss.get("/tableaux/chantiers/", {"q": "essai"}).content.decode())
-    assert '· <a href="/tableaux/chantiers/">Effacer les filtres</a>' in page
+    # Aucune ligne : le lien est un bouton de la carte de la liste vide (D-606).
+    assert '<a class="button secondary" href="/tableaux/chantiers/">Effacer les filtres</a>' in page
 
 
 def test_zero_days_reads_today():

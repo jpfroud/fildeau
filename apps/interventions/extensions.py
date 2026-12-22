@@ -49,11 +49,13 @@ ALREADY_DONE = "already-done"
 
 @dataclass(frozen=True)
 class PlanningSnapshot:
-    """Ce que les notifications comparent : statut, rendez-vous et intervenants affectés."""
+    """Ce que les notifications comparent : statut, rendez-vous et intervenants affectés, et le
+    lieu écrit (``place``) quand la demande en change (constat R27-2, D-622) ; vide sinon."""
 
     status: str
     appointment: Appointment
     workers: frozenset = field(default_factory=frozenset)
+    place: str = ""
 
     @classmethod
     def of(cls, intervention, workers: Iterable[int] | None = None) -> PlanningSnapshot:

@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment
-from apps.staff.models import WorkSchedule
+from apps.staff.models import Employee, WorkSchedule
 from apps.timesheets import days, rules
 from apps.timesheets.models import Overtime, WeekValidation
 from tests import factories
@@ -92,12 +92,22 @@ def test_hours_of_a_cancelled_intervention_or_a_removed_worker_still_count(worke
     assert rules.totals(week).total == 1620
 
 
-def test_a_disabled_account_keeps_its_entries_without_base(worker, bureau):
+def test_a_disabled_account_keeps_its_base_days_until_its_last_day(worker, bureau):
+    """Recette R48-1 (D-647) : un compte fermé garde ses journées jusqu'à son dernier jour, le jour
+    même tant que la purge de la nuit n'est pas passée ; après, ses heures saisies seulement."""
     fictitious_week(worker, bureau)
+
+    def totals():
+        week = days.read([worker], WEEK, SUNDAY, now=AFTER_WEEK).week(worker.pk, WEEK)
+        return [day.total for day in week]
+
+    active = totals()
     worker.is_active = False
     worker.save(update_fields=["is_active"])
-    week = days.read([worker], WEEK, SUNDAY, now=AFTER_WEEK).week(worker.pk, WEEK)
-    assert [day.total for day in week[:3]] == [0, 90, 180]
+    assert totals() == active
+    Employee.objects.filter(user=worker).update(inactive_since=WEEK + timedelta(days=1))
+    closed = totals()
+    assert closed[0] == active[0] > 0 and closed[1:3] == [90, 180]
 
 
 def test_before_the_start_date_nothing_is_based(worker):
@@ -105,6 +115,41 @@ def test_before_the_start_date_nothing_is_based(worker):
     week = days.read([worker], WEEK, SUNDAY, now=AFTER_WEEK).week(worker.pk, WEEK)
     assert [day.kind for day in week[:3]] == [rules.BEFORE_START, rules.BEFORE_START, rules.WORK]
     assert [day.total for day in week[:3]] == [0, 0, 480]
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "expected"),
+    [
+        (0, None, ""),
+        (6, None, ""),
+        (7, None, "Avant l'entrée"),
+        (-700, 0, ""),
+        (-700, -1, "Après le départ"),
+        (-700, 30, ""),
+    ],
+    ids=["entrée lundi", "entrée dimanche", "entrée après", "parti lundi", "parti avant", "là"],
+)
+def test_a_week_is_outside_only_when_every_day_is(first, last, expected):
+    """D-611 : du premier au dernier jour de la personne, comptés depuis le lundi de la semaine."""
+    end = None if last is None else WEEK + timedelta(days=last)
+    assert days.Employment(WEEK + timedelta(days=first), end).outside(WEEK) == expected
+
+
+def test_the_time_in_the_company_runs_from_the_entry_to_the_day_before_the_purge(technicien):
+    """Sans date d'entrée, depuis la création du compte ; la purge de la nuit pose la date qui suit
+    le dernier jour (D-423), oubliée dès que le compte est de nouveau actif."""
+    card = Employee.objects.filter(user=technicien)
+    created = timezone.localdate(technicien.date_joined)
+    assert days.employment(technicien) == days.Employment(created)
+    card.update(start_date=WEEK, inactive_since=WEEK + timedelta(days=5))
+    assert days.employment(technicien) == days.Employment(WEEK)
+    technicien.is_active = False
+    assert days.employment(technicien) == days.Employment(WEEK, WEEK + timedelta(days=4))
+    card.update(inactive_since=None)
+    # Purge pas encore passée : fermé aujourd'hui, son dernier jour (recette R48-6, D-647).
+    assert days.employment(technicien) == days.Employment(WEEK, timezone.localdate())
+    technicien.is_active = True
+    assert days.employment(technicien) == days.Employment(WEEK)
 
 
 def test_part_time_and_overtime(worker, direction, bureau):

@@ -144,6 +144,10 @@ class RequestForm(DirectoryChoices, forms.Form):
         # Trois mots courts, à la suite même au téléphone (spéc. 023, D-468).
         widget=forms.RadioSelect(attrs={"class": "radios inline"}),
     )
+    # Concierge de l'immeuble (spéc. 023, FR-025, D-616) : même sélecteur que le contact.
+    concierge_id = forms.IntegerField(required=False, min_value=1)
+    concierge_name = forms.CharField(required=False, max_length=200)
+    concierge_phone = forms.CharField(required=False, max_length=50)
     # Objet facultatif (F1, D-190, FR-001) : le titre de l'intervention partout.
     subject = forms.CharField(
         label="Objet",
@@ -197,6 +201,7 @@ class RequestForm(DirectoryChoices, forms.Form):
         self._clean_requester("requester", required=True)
         self._clean_place()
         self._clean_contact()
+        self._clean_concierge()
         self._clean_requester("invoice", required=False)
         return cleaned
 
@@ -235,11 +240,19 @@ class RequestForm(DirectoryChoices, forms.Form):
         if not normalize.text(data.get("contact_name")):
             data["contact_name"] = ""
 
+    def _clean_concierge(self) -> None:
+        data = self.cleaned_data
+        data["concierge"] = self._existing(Person.objects, "concierge_id", "Ce concierge")
+        if not normalize.text(data.get("concierge_name")):
+            data["concierge_name"] = ""
+
     # Sélecteurs ----------------------------------------------------------------------------
 
     def pickers(self) -> dict:
         """État des sélecteurs pour l'affichage : choisis, saisis, avec leurs erreurs."""
-        building = self._chosen(Building.objects.select_related("managing_agency"), "building_id")
+        building = self._chosen(
+            Building.objects.select_related("managing_agency", "concierge"), "building_id"
+        )
         location = self._chosen(Location.objects.select_related("building"), "location_id")
         if location and building and location.building_id != building.pk:
             location = None
@@ -269,7 +282,26 @@ class RequestForm(DirectoryChoices, forms.Form):
                     id="contact_id", name="contact_name", phone="contact_phone"
                 ),
             ),
+            "concierge": pickers.person_picker(
+                "concierge",
+                selected=self._concierge(building),
+                values={
+                    "name": self._submitted("concierge_name"),
+                    "phone": self._submitted("concierge_phone"),
+                },
+                errors=self._picker_errors(
+                    id="concierge_id", name="concierge_name", phone="concierge_phone"
+                ),
+            ),
         }
+
+    def _concierge(self, building):
+        """Concierge choisi ; à l'ouverture, celui de l'immeuble, sauf si un bon en nomme un
+        (FR-025, SC-009 : noté une fois, montré ensuite sans nouvelle saisie)."""
+        chosen = self._chosen(Person.objects, "concierge_id")
+        if chosen or self.is_bound or self._submitted("concierge_name") or building is None:
+            return chosen
+        return building.concierge
 
 
 class RequestUpdateForm(RequestForm):

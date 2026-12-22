@@ -332,4 +332,4 @@ def test_the_search_lists_only_the_groups_it_found(office):
     short = office.get(reverse("directory:index"), {"q": "z"}).content.decode()
     assert "Tapez au moins deux lettres." in short
     sheet = office.get(reverse("directory:building", args=[building.pk])).content.decode()
-    assert "Modifier l'adresse ou la régie" in sheet and "Corriger" not in sheet
+    assert "Modifier l'immeuble" in sheet and "Corriger" not in sheet

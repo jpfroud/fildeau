@@ -17,7 +17,7 @@
         {% if row.to_validate %}
           <form method="post" action="{% url 'timesheets:validate' row.person.pk %}">
             {% csrf_token %}
-            <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
+            <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}"><input type="hidden" name="total" value="{{ row.totals.total }}">
             <button type="submit" class="button secondary i-check">Valider<span class="visually-hidden"> la semaine {{ row.person.display_name|de }}</span></button>
           </form>
         {% endif %}

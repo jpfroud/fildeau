@@ -68,9 +68,9 @@ def test_appointment_place_and_contact_come_before_the_buttons_and_the_urgency(
     ("status", "plan", "state", "cancel"),
     [
         (Status.A_PLANIFIER, "Planifier", None, True),
-        (Status.PLANIFIEE, "Changer le rendez-vous", "Marquer « Terminée »", True),
-        (Status.EN_COURS, "Changer le rendez-vous", "Marquer « Terminée »", True),
-        (Status.A_POURSUIVRE, "Reprogrammer", "Marquer « Terminée »", True),
+        (Status.PLANIFIEE, "Changer le rendez-vous", "Marquer «&nbsp;Terminée&nbsp;»", True),
+        (Status.EN_COURS, "Changer le rendez-vous", "Marquer «&nbsp;Terminée&nbsp;»", True),
+        (Status.A_POURSUIVRE, "Reprogrammer", "Marquer «&nbsp;Terminée&nbsp;»", True),
         (Status.TERMINEE, None, "Facturer", False),
         (Status.FACTUREE, None, "État et facturation", False),
         (Status.NON_FACTURABLE, None, "État et facturation", False),
@@ -95,8 +95,8 @@ def test_each_button_says_what_it_opens(office, bureau, technicien, status, plan
         assert f'<a class="button sheet-plan" href="{plan_url}">{plan}</a>' in buttons
     else:
         assert "sheet-plan" not in buttons
-    anchor = {"Facturer": "#action-invoice", "Marquer « Terminée »": "#action-complete"}
-    states = {"Facturer", "Marquer « Terminée »", "État et facturation"}
+    anchor = {"Facturer": "#action-invoice", "Marquer «&nbsp;Terminée&nbsp;»": "#action-complete"}
+    states = {"Facturer", "Marquer «&nbsp;Terminée&nbsp;»", "État et facturation"}
     if state:
         style = "button" if state == "Facturer" else "button secondary"
         link = f'<a class="{style}" href="{status_url}{anchor.get(state, "")}">{state}</a>'

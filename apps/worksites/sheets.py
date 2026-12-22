@@ -21,7 +21,7 @@ from . import extras as extra_works
 from . import finance, states
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove
-from .forms import person_name, team_names
+from .forms import ExtraStateForm, person_name, team_names
 from .models import (
     Document,
     DocumentKind,
@@ -230,6 +230,7 @@ class OfficeExtraWorkView(ExtraWorkView):
     excerpt: str = ""
     classify_url: str = ""
     choices: tuple = ()
+    seen: str = ""  # empreinte de l'état lu, envoyée par ses boutons (D-671)
 
     @property
     def tone(self) -> str:
@@ -395,7 +396,6 @@ class DocumentView:
     original_name: str
     kind: str
     url: str
-    is_pdf: bool
     at: datetime
     has_prices: bool = False  # bureau seulement
     team_visible: bool = False  # bureau seulement
@@ -580,11 +580,16 @@ def _day(value: str) -> str:
         return value
 
 
+def _from_to(entry: AuditEntry) -> str:
+    """« avant → après » ; une première valeur se lit seule, une valeur effacée se lit « vide » :
+    jamais un tiret à la place d'un mot (relecture iOS du groupe 3, constat 21, D-615)."""
+    if not entry.old_value:
+        return entry.new_value
+    return f"{entry.old_value} → {entry.new_value or 'vide'}"
+
+
 def _change(entry: AuditEntry) -> str:
-    name = FIELD_NAMES.get(entry.field, entry.field)
-    old = entry.old_value or "—"
-    new = entry.new_value or "—"
-    return f"{name} : {old} → {new}"
+    return f"{FIELD_NAMES.get(entry.field, entry.field)} : {_from_to(entry)}"
 
 
 EXTRA_ACTIONS = ("worksite.extra_add", "worksite.extra_classify", "worksite.extra_remove")
@@ -620,8 +625,7 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         text = f"{STEP_ACTIONS[action]} : {label}"
         if action == "worksite.step_update" and entry.field == "moment":
             # Spec 024, FR-007 : « Moment de l'étape « Dépose » modifié : … → … ».
-            old, new = entry.old_value or "—", entry.new_value or "—"
-            text = f"Moment de l'étape « {label} » modifié : {old} → {new}"
+            text = f"Moment de l'étape « {label} » modifié : {_from_to(entry)}"
         elif action == "worksite.step_update":
             text = f"Étape « {label} », {_change(entry)}"
         if action == "worksite.step_done" and entry.field == "sans_photo":
@@ -638,14 +642,11 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
             else f"Référence de facture effacée ({entry.old_value})"
         ),
         "worksite.photo_add": f"Photo ajoutée : {entry.new_value}",
-        "worksite.photo_remove": f"Photo retirée : {entry.old_value}",
+        "worksite.photo_remove": "Photo retirée",  # jamais le nom du fichier (D-615)
         "worksite.observation_add": "Observation ajoutée",
         "worksite.observation_remove": "Observation retirée",
         "worksite.document_add": f"Document ajouté : {entry.new_value}",
-        "worksite.document_update": (
-            f"Document modifié, {FIELD_NAMES.get(entry.field, entry.field)} : "
-            f"{entry.old_value} → {entry.new_value}"
-        ),
+        "worksite.document_update": f"Document modifié, {_change(entry)}",
         "worksite.document_remove": f"Document retiré : {entry.old_value}",
         "worksite.deposit_add": f"Acompte ajouté : {entry.new_value}",
         "worksite.deposit_remove": f"Acompte retiré : {entry.old_value}",
@@ -752,7 +753,6 @@ def _document_view(worksite: Worksite, document: Document, *, office: bool) -> D
         original_name=document.original_name,
         kind=document.kind,
         url=reverse("worksites:document_file", args=[worksite.number, document.pk]),
-        is_pdf=document.content_type == "application/pdf",
         at=timezone.localtime(document.uploaded_at),
         has_prices=document.has_prices if office else False,
         team_visible=document.team_visible if office else False,
@@ -782,6 +782,7 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
         after_invoice=work.after_invoice,
         excerpt=extra_works.excerpt(work.text),
         classify_url=reverse("worksites:extra_classify", args=[worksite.number, work.pk]),
+        seen=ExtraStateForm(initial={"state": work.state})["seen"].value(),
         choices=tuple(
             ClassChoice(state.value, state.label)
             for state in extra_works.CLASSES

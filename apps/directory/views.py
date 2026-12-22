@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.accounts.models import Company
 from apps.core import back
 from apps.core.policies import access_policy
+from apps.core.seen import locked
 
 from . import history, pickers, search, services
 from .forms import (
@@ -87,7 +88,8 @@ def _page_number(value) -> int | None:
 
 
 def _edit(request, obj, form_class, *, object_type: str):
-    """Correction d'une fiche : enregistrée et journalisée élément par élément."""
+    """Correction d'une fiche, verrouillée par la vue : enregistrée et journalisée élément par
+    élément ; refusée si elle effaçait la correction de quelqu'un d'autre (D-661)."""
     before = services.snapshot(obj, form_class.Meta.fields)
     form = form_class(request.POST or None, instance=obj)
     if request.method == "POST":
@@ -169,7 +171,7 @@ def requester(request, pk):
 @office
 @require_http_methods(["GET", "POST"])
 def requester_update(request, pk):
-    requester = get_object_or_404(Requester, pk=pk)
+    requester = locked(request, Requester.objects.all(), pk=pk)
     form, saved = _edit(request, requester, RequesterForm, object_type="requester")
     if saved:
         return redirect("directory:requester", pk=requester.pk)
@@ -180,7 +182,9 @@ def requester_update(request, pk):
 @require_GET
 @back.remembered("Retour à l'immeuble")
 def building(request, pk):
-    building = get_object_or_404(Building.objects.select_related("managing_agency"), pk=pk)
+    building = get_object_or_404(
+        Building.objects.select_related("managing_agency", "concierge"), pk=pk
+    )
     context = {
         "building": building,
         "locations": search.locations(building),
@@ -193,11 +197,28 @@ def building(request, pk):
 @office
 @require_http_methods(["GET", "POST"])
 def building_update(request, pk):
-    building = get_object_or_404(Building, pk=pk)
-    form, saved = _edit(request, building, BuildingForm, object_type="building")
-    if saved:
-        return redirect("directory:building", pk=building.pk)
-    return render(request, "directory/building_form.html", {"building": building, "form": form})
+    """Adresse et régie, élément par élément au journal, puis le concierge (D-617) ; refusée
+    si elle effaçait la correction de quelqu'un d'autre, concierge compris (D-661)."""
+    building = locked(request, Building.objects.select_related("concierge"), pk=pk)
+    before = services.snapshot(building, BuildingForm.Meta.fields)
+    form = BuildingForm(request.POST or None, instance=building)
+    if request.method == "POST":
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+                changed = services.journal_changes(
+                    building, before, actor=request.user, object_type="building"
+                )
+                moved = services.set_concierge(building, actor=request.user, **form.concierge())
+            if changed or moved:
+                messages.success(request, "Modifications enregistrées.")
+            else:
+                messages.info(request, "Aucune modification.")
+            return redirect("directory:building", pk=building.pk)
+        # La validation a déjà recopié la saisie dans la fiche : la page montre l'enregistré.
+        building.refresh_from_db()
+    context = {"building": building, "form": form, "concierge": form.concierge_picker()}
+    return render(request, "directory/building_form.html", context)
 
 
 @office
@@ -217,7 +238,7 @@ def location(request, pk):
 @office
 @require_http_methods(["GET", "POST"])
 def location_update(request, pk):
-    location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
+    location = locked(request, Location.objects.select_related("building"), pk=pk)
     form, saved = _edit(request, location, LocationForm, object_type="location")
     if saved:
         return redirect("directory:location", pk=location.pk)
@@ -277,14 +298,20 @@ def person(request, pk):
     occupancies = person.occupancies.select_related("location__building").order_by(
         "-start_date", "-pk"
     )
-    return render(request, "directory/person.html", {"person": person, "occupancies": occupancies})
+    context = {
+        "person": person,
+        "occupancies": occupancies,
+        # « Concierge de … » (demande A10, D-616).
+        "concierge_of": person.concierge_of.order_by("street", "number", "pk"),
+    }
+    return render(request, "directory/person.html", context)
 
 
 @office
 @require_http_methods(["GET", "POST"])
 def person_update(request, pk):
     """Correction d'une personne sur sa page (C-G7) : journalisée sans les valeurs."""
-    person = get_object_or_404(Person, pk=pk)
+    person = locked(request, Person.objects.all(), pk=pk)
     form, saved = _edit(request, person, PersonForm, object_type="person")
     if saved:
         return redirect("directory:person", pk=person.pk)
@@ -315,7 +342,7 @@ def company(request, pk):
 def company_update(request, pk):
     """Modification par ``Company.update_from`` : clé du nom recalculée, nom d'une autre
     entreprise refusé avec un message, journal des champs changés."""
-    company = get_object_or_404(Company, pk=pk)
+    company = locked(request, Company.objects.all(), pk=pk)
     form = CompanyForm(request.POST or None, initial=CompanyForm.initial_for(company))
     if request.method == "POST" and form.is_valid():
         try:

@@ -175,14 +175,34 @@ def test_a_company_is_never_deleted_by_these_pages(office, firm):
     assert Company.objects.filter(pk=firm.pk).exists()
 
 
-def test_a_company_without_contact_details_says_so_with_a_link(office, bureau):
+def test_a_company_without_contact_details_says_so(office, bureau):
     """Relecture iOS R-109 (D-539) : ni « Téléphone : — », ni « E-mail : — », ni « Adresse : — »,
-    mais la phrase et le lien de la fiche d'un client ou d'une régie ; le métier manquant aussi."""
+    mais la phrase de la fiche d'un client ou d'une régie ; le métier manquant aussi. Un seul lien
+    les ajoute : « Modifier », juste dessous (D-615)."""
     lonely = factories.company(bureau, name="Peinture Essai", trade="")
     page = text(office.get(record_url(lonely)))
-    assert f'Aucune coordonnée. <a href="{edit_url(lonely)}">Les ajouter</a>' in page
-    assert f'Aucun métier noté. <a href="{edit_url(lonely)}">L\'ajouter</a>' in page
-    assert "—" not in page[page.index('id="company-trade"') : page.index("Modifier l'entreprise")]
+    link = f'<a class="button secondary i-edit" href="{edit_url(lonely)}">Modifier</a>'
+    cards = page[page.index('id="company-trade"') : page.index(link)]
+    assert "<p>Aucune coordonnée.</p>" in cards and "<p>Aucun métier noté.</p>" in cards
+    assert "—" not in cards and "<a " not in cards
+    assert page.count(f'href="{edit_url(lonely)}"') == 1
+
+
+def test_a_company_record_is_built_like_a_client_record(office, firm, bureau):
+    """D-615 : le nom en titre et la sorte dessous, sans carte qui répète le nom, puis les cartes
+    et « Modifier » : la fiche d'un client ou d'une régie et celle d'une entreprise se lisent de la
+    même façon."""
+    agency = factories.requester("Régie Construite")
+    for url, name, kind in (
+        (record_url(firm), firm.name, "Entreprise"),
+        (reverse("directory:requester", args=[agency.pk]), agency.name, "Régie"),
+    ):
+        page = text(office.get(url))
+        heading, date = page.index(f">{name}</h1>"), page.index(f'requester-kind">{kind}</p>')
+        assert (
+            heading < date < page.index('<div class="sheet-cards">') < page.index(">Modifier</a>")
+        )
+        assert f">{name}</h2>" not in page, url
 
 
 def test_the_record_puts_its_cards_side_by_side(office, firm):

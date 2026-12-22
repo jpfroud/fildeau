@@ -8,8 +8,8 @@
     <a class="back" href="{{ origin.back_url }}"><span class="visually-hidden">Retour à {{ origin.back_label }}</span></a>
     <h1 class="page-title i-folder">{% if document %}<span>Modifier « {{ document.title|whole_numbers }} »</span>{% else %}Ajouter un document{% endif %}</h1>
   </div>
-  {# Ajout (FR-004 à FR-007, D-285) : tout ou rien ; un refus garde le formulaire rempli, sauf les fichiers. upload.js additionne les tailles et prévient au-delà de 200 Mo ; le serveur refait chaque contrôle. #}
-  <form method="post" class="request-form doc-form"{% if not document %} enctype="multipart/form-data" data-max-total="{{ max_total }}"{% endif %} novalidate>
+  {# Ajout (FR-004 à FR-007, D-285) : tout ou rien ; un refus garde le formulaire rempli, sauf les fichiers. upload.js additionne les tailles et prévient au-delà de 200 Mo, ou dès qu'un fichier dépasse sa limite (constat R52-1) ; le serveur refait chaque contrôle. #}
+  <form method="post" class="request-form doc-form"{% if not document %} enctype="multipart/form-data" data-max-total="{{ max_total }}" data-max-video="{{ max_video }}" data-max-file="{{ max_file }}"{% endif %} novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>{% if document %}Le document n'est pas modifié{% else %}Rien n'est rangé{% endif %} : corrigez les éléments signalés.</p></div>{% endif %}
     {% if form.fichiers %}
@@ -27,7 +27,7 @@
       <div class="field{% if form.rattachement.errors %} has-error{% endif %}">{{ form.rattachement.as_field_group }}</div>
     {% endif %}
     {# Relecture iOS du groupe 2, R-4 (D-538) : « Rattaché à » ne propose aucun chantier ; dire où ajouter un fichier du chantier. #}
-    {% if not document %}{% if origin.worksite_add_url %}<p class="hint doc-site-hint">Ici, le fichier va sur l'immeuble. Pour le chantier lui-même : <a href="{{ origin.worksite_add_url }}">« Ajouter un document » sur sa fiche</a>.</p>{% else %}<p class="hint doc-site-hint">Un plan ou un document de chantier s'ajoute depuis la fiche du chantier.</p>{% endif %}{% endif %}
+    {% if not document %}{% if origin.worksite_add_url %}<p class="hint doc-site-hint">Ici, le fichier va sur l'immeuble. Pour le chantier lui-même : <a href="{{ origin.worksite_add_url }}">Ajouter au chantier</a>.</p>{% else %}<p class="hint doc-site-hint">Un plan ou un document de chantier s'ajoute depuis la fiche du chantier.</p>{% endif %}{% endif %}
     {# Numéro : seulement avec « Intervention (n°) » (feuille commune, D-368), et toujours avec une erreur. #}
     {% if form.numero %}<div class="field doc-number{% if form.numero.errors %} has-error{% endif %}">{{ form.numero.as_field_group }}</div>{% endif %}
     {# Même ordre que sur un chantier (C-G11) : plan ou document, titre, prix, qui le voit. #}

@@ -157,7 +157,7 @@ def _received(request, pk) -> UrgentDispatch:
     found = (
         UrgentDispatch.objects.filter(pk=pk, recipients=request.user)
         .select_related(
-            "intervention__location__building",
+            "intervention__location__building__concierge",
             "intervention__onsite_contact",
             "worker",
             "sent_by",
@@ -227,6 +227,12 @@ def card(request, pk):
         "slot_spoken": slot_spoken,
         "route": route_url(found.intervention),
         "show_contact": current and found.intervention.onsite_contact_id is not None,
+        # Le concierge de l'immeuble, seulement sans contact sur place (spéc. 023, FR-026).
+        "show_concierge": (
+            current
+            and found.intervention.onsite_contact_id is None
+            and found.intervention.location.building.concierge_id is not None
+        ),
         "answer_form": AnswerForm(),
     }
     return render(request, "notifications/card.html", context)

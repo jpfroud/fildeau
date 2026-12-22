@@ -81,7 +81,11 @@ def test_the_import_page_shows_each_kind_and_its_templates(boss):
         assert kind.title in page
         for fmt in ("xlsx", "csv"):
             assert reverse("tables:import_template", kwargs={"kind": kind.slug, "fmt": fmt}) in page
-    assert templates.LIMITS in page
+    # D-646 : sous le formulaire, la limite plus courte des interventions.
+    assert (
+        "Au plus 5\u202f000 lignes (2\u202f000 pour « Interventions sans bon ») et 5 Mo, "
+        "un fichier Excel ou CSV."
+    ) in page
 
 
 def test_check_shows_each_error_and_no_import_button(boss):

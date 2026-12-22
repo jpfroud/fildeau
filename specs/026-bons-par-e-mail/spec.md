@@ -89,7 +89,7 @@ Le texte d'un e-mail gardé avec un bon sans fichier contient des données perso
 - Un problème très long : proposé coupé à la longueur de la description (5 000 caractères), la coupure dite.
 - Un e-mail en HTML seul : son texte est tiré de la mise en page (tableaux compris), sans jamais exécuter ni charger quoi que ce soit ; ce qui ne se lit pas comme du texte est ignoré.
 - Une réponse qui cite l'ancien message (« > ») ou une signature : le texte cité n'est pas repris dans la description proposée.
-- Un e-mail avec des pièces jointes utilisables : son corps sert aux propositions de chacun de ses bons, mais il n'est pas gardé.
+- Un e-mail avec une seule pièce jointe utilisable : son corps complète les propositions de ce bon, après le texte du PDF, mais il n'est pas gardé (avec plusieurs bons, voir plus bas : aucune proposition tirée du corps, D-447).
 - Un ancien bon sans fichier, reçu avant ce changement : il n'a pas de texte ; « Créer l'intervention » s'ouvre sans description, comme un formulaire vide.
 - Un bon sans fichier « Rattacher à une intervention » : non proposé (il n'y a pas de fichier à joindre) ; « Classer sans suite » reste possible.
 - Un e-mail qui apporte plusieurs bons : son corps ne donne aucune proposition ; chaque bon garde celles de son propre PDF (D-447).

@@ -100,7 +100,7 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 - [X] T029 E2E tests/e2e/test_intake.py à 390 et 1280 px dans la police de la CI
 - [X] T030 Revue GStack du diff (/gstack-review) et corrections
 - [X] T031 Gitleaks sur un clone nu ; aucun nom de client, hôte, adresse ni nom tiré des maquettes dans les lignes ajoutées
-- [ ] T032 Envoi dans la PR 77 (brouillon, sans fusion automatique) ; une lecture de la CI ; une analyse CodeQL complète lancée sur la branche et lue une fois (R10 ; T10)
+- [X] T032 Envoi dans la PR 77 (brouillon, sans fusion automatique) ; une lecture de la CI ; une analyse CodeQL complète lancée sur la branche et lue une fois (R10 ; T10) — fait le 22.12.2026 à d5bdb2c : analyse complète lancée sur la branche, lue une fois ; CodeQL (python, actions), qualité, construction, unitaires et intégration, E2E verts ; seul « security » est rouge, l'alerte connue de Pillow qui attend l'exception de JP.
 
 ## Dependencies & Execution Order
 

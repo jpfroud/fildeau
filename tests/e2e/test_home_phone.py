@@ -47,6 +47,8 @@ def test_each_role_has_its_phone_home_and_the_office_keeps_its_dashboard(new_con
     expect(phone.get_by_role("list", name="Chiffres du bureau")).to_be_visible()
     quick = phone.get_by_role("region", name="Accès rapide")
     expect(quick.get_by_role("link", name="Employés", exact=True)).to_be_visible()
+    # R-138 (décision 10) : « Carte » sur la tuile ; « Géo-localisation » s'y coupait en deux.
+    expect(quick.get_by_role("link", name="Carte", exact=True)).to_be_visible()
     expect(phone.get_by_role("region", name="Dernières activités")).to_be_visible()
     _checked(phone)
     phone.get_by_role("link", name="Nouvelle intervention").click()

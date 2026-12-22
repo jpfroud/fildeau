@@ -61,6 +61,7 @@
       </tbody>
     </table>
   </div>
+  {% if not dashboard %}{% include "interventions/planning/_week_days.html" %}{% endif %}
   {% if not week.has_entries %}<p class="hint">Aucune intervention planifiée cette semaine.</p>{% endif %}
 {% else %}
   <p>Aucun intervenant pour le moment : un compte figure ici quand la Direction indique qu'il « intervient sur le terrain ».</p>

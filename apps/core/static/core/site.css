@@ -2774,6 +2774,10 @@ table.planning td.lane { position: relative; }
   min-width: 0;
   height: 1.5625rem;
   margin: 0 0.2rem;
+}
+/* Le tube bleu d'une intervention : sa barre dans la semaine, sa rangée dans un jour de la semaine
+   au téléphone (R-135). */
+.bar, a.day-item {
   background: linear-gradient(180deg, #0a6ff0 0%, #0a4cc2 22%, #062e84 50%, #0a43b0 78%, #0b62e0 100%);
   border: 1.5px solid #2a9bff;
   border-radius: 6px;
@@ -2781,7 +2785,7 @@ table.planning td.lane { position: relative; }
 }
 /* Urgente : barre rouge et icône d'alerte, jamais la couleur seule ; « Urgent » est lu par les
    lecteurs d'écran et écrit au téléphone. */
-.bar--urgent {
+.bar--urgent, a.day-item--urgent {
   background: linear-gradient(180deg, #e02a36 0%, #b3141f 22%, #6e0a12 50%, #a8121d 78%, #d8222e 100%);
   border-color: #ff5a64;
   box-shadow: 0 0 8px rgba(255, 40, 50, 0.6), inset 0 0 6px rgba(255, 150, 160, 0.3);
@@ -2789,7 +2793,7 @@ table.planning td.lane { position: relative; }
 .bar--urgent .bar-meta { color: #ffe1e3; }
 /* B-G2 : une étape en retard n'est pas une urgence. Sa barre reste verte (un chantier), bordée de rouge,
    avec l'icône d'alerte ; seule une intervention urgente est rouge pleine. */
-.bar.ws-bar--late {
+.bar.ws-bar--late, a.day-item--late {
   background: var(--ws-tube);
   border: 2px solid #ff5a64;
   box-shadow: 0 0 8px rgba(255, 40, 50, 0.55), inset 0 0 6px rgba(170, 255, 120, 0.3);
@@ -2879,7 +2883,9 @@ table.planning.planning--compact th:first-child { width: 8.1rem; padding-right: 
 table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: nowrap; }
 .planning--compact .worker { max-width: 100%; }
 .planning--compact .worker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 48rem) {
+/* Au téléphone, sous 768 px comme les onglets du bas : dès 768 px, la tablette garde la grille
+   (R-111, R-135 ; à 768 px tout juste, la pile s'appliquait encore). */
+@media (max-width: 47.99rem) {
   /* Au téléphone : une carte par intervenant, ses interventions l'une sous l'autre, avec leurs jours. */
   table.planning, table.planning tbody, table.planning tr, table.planning th,
   table.planning td { display: block; width: 100%; }
@@ -2903,6 +2909,44 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
   .bar-meta { position: static; flex: 1 0 100%; width: auto; height: auto; overflow: visible; clip-path: none; color: #d7e9ff; font-size: 0.8rem; font-weight: 400; white-space: normal; }
   .content > .table-wrap:has(table.planning), .card .table-wrap:has(table.planning) { border: 0; background: none; box-shadow: none; }
 }
+/* R-135 (relecture de l'iPhone, B-G2) : au téléphone, la semaine du planning se lit jour par jour,
+   sous un titre par jour (« Aujourd'hui » mis en valeur, « Fermé » écrit) : les interventions par
+   heure, chacune avec le repère et le prénom de ses intervenants, chaque étape de chantier une fois
+   avec toute son équipe, les absents sur une ligne ; les jours passés de la semaine en cours sont
+   repliés. La grille reste dès 768 px (la pile par intervenant ci-dessus ne sert plus qu'au tableau
+   de bord). Toutes les tailles ici. */
+.plan-days { display: none; }
+@media (max-width: 47.99rem) {
+  .planning-card .table-wrap:has(> table.planning:not(.planning--compact)) { display: none; }
+  .plan-days { display: grid; gap: 0.75rem; margin-top: 0.85rem; }
+  .plan-day { overflow: hidden; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
+  .plan-day--today { border-color: rgba(92, 200, 255, 0.7); box-shadow: 0 0 0 1px rgba(92, 200, 255, 0.3), 0 0 18px rgba(0, 140, 255, 0.28); }
+  .plan-day > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.6rem; min-height: 44px; padding: 0.5rem 0.9rem; cursor: pointer; list-style: none; }
+  .plan-day > summary::-webkit-details-marker { display: none; }
+  .plan-day--closed > summary { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.05) 6px 12px); }
+  .plan-day-title { flex: 1 1 0; min-width: 0; margin: 0; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .plan-day-now, .plan-day-closed { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; vertical-align: 0.08em; }
+  .plan-day-now { margin-right: 0.2rem; background: rgba(92, 200, 255, 0.2); color: var(--accent); }
+  .plan-day-closed { margin-left: 0.2rem; border: 1px solid rgba(214, 228, 238, 0.4); color: #d4e0e9; }
+  .plan-day-fold { flex: none; color: #b7c9d6; }
+  .plan-day-fold::before { transition: transform 0.15s ease; }
+  .plan-day[open] .plan-day-fold::before { transform: rotate(90deg); }
+  .plan-day-sum { flex: 1 0 100%; order: 3; color: #b7c9d6; font-size: 0.8125rem; }
+  .day-items { display: grid; gap: 0.5rem; margin: 0; padding: 0 0.9rem 0.75rem; list-style: none; }
+  a.day-item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6rem; row-gap: 0.1rem; align-items: center; min-height: 44px; padding: 0.45rem 0.7rem; border-radius: 9px; color: #f2f8ff; text-decoration: none; }
+  a.day-item::before { grid-row: 1 / span 4; align-self: start; margin-top: 0.15rem; }
+  a.day-item > span { grid-column: 2; min-width: 0; }
+  a.day-item--maintenance { background: linear-gradient(180deg, #8a52f2 0%, #6834c8 22%, #3d1b84 50%, #5c2cb0 78%, #7d47e2 100%); border-color: #b48cff; box-shadow: 0 0 8px rgba(150, 90, 255, 0.65), inset 0 0 6px rgba(200, 170, 255, 0.35); }
+  a.day-item--site:not(.day-item--late) { background: var(--ws-tube); border-color: var(--ws-edge); box-shadow: 0 0 8px var(--ws-glow), inset 0 0 6px rgba(170, 255, 120, 0.3); }
+  .day-item-when { font-size: 0.875rem; font-weight: 700; }
+  .day-item-what { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .day-item-meta { color: #dbe9f7; font-size: 0.8rem; overflow-wrap: anywhere; }
+  .day-people { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.15rem; font-size: 0.875rem; }
+  .day-person { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow-wrap: anywhere; }
+  .day-away { margin: 0; padding: 0 0.9rem 0.75rem; color: #d4e0e9; font-size: 0.875rem; line-height: 1.7; }
+  .day-away-lead { font-weight: 700; }
+  .day-none { margin: 0; padding: 0 0.9rem 0.75rem; }
+}
 /* R-111 (relecture sur le vrai iPad ; décision 13, TAB-B1 ; D-527) : de 768 à 1023 px, la semaine
    garde sa grille ; la colonne des noms se resserre (le repère, le nom dessous) et chaque barre fait
    44 px, au doigt, sur deux lignes : le lieu (la rue sans « Rue de » dans une barre courte, D-362),
@@ -2911,7 +2955,7 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
    barre par les lecteurs d'écran (la suite cachée), sa copie à l'écran ne l'est pas. Seulement dans
    le tableau de la semaine : les barres du jour gardent leur mise en page. */
 .bar-time { display: none; }
-@media (min-width: 48.01rem) and (max-width: 63.99rem) {
+@media (min-width: 48rem) and (max-width: 63.99rem) {
   table.planning th:first-child { width: 5.5rem; padding-right: 0.3rem; padding-left: 0.5rem; }
   table.planning thead th:first-child { font-size: 0.75rem; line-height: 1.15; }
   table.planning tbody .worker { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
@@ -4427,6 +4471,18 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   box-shadow: 0 0 10px rgba(34, 211, 245, 0.6);
 }
 .urg-away { color: #ffd27a; font-weight: 600; }
+/* R-134 (relecture de l'iPhone, B-G14) : « (absent maintenant) » et la journée sous le nom vont à la
+   ligne, jamais coupés ; au téléphone, « Envoyer l'urgence » reste en bas de l'écran, au-dessus des
+   onglets, comme la grande action du terrain : la liste, l'heure, la durée et le message défilent
+   dessous, le bouton se voit dès l'ouverture de la page. */
+.urg-person .person-role { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 47.99rem) {
+  .urg-form > .actions { position: sticky; z-index: 5; bottom: calc(4.6rem + env(safe-area-inset-bottom)); margin: 1rem -0.9rem 0; padding: 0.9rem 0.9rem 0.5rem; background: linear-gradient(180deg, transparent, var(--bg) 0.8rem); }
+  .urg-form > .actions .urg-send { width: 100%; min-height: 52px; }
+  html:has(.urg-form) { scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+  /* Les onglets se cachent tant qu'un champ attend le clavier : le bouton descend à leur place. */
+  body:has(.urg-form :is(input:not([type="radio"], [type="checkbox"]), textarea, select):focus) .urg-form > .actions { bottom: env(safe-area-inset-bottom); }
+}
 /* N-G1 (D-484, FR-015 de la spéc. 004) : sous le nom, sa journée en mots courts, une ligne par
    rendez-vous ou absence, qui passe à la ligne plutôt que d'être coupée ; « Ne reçoit pas les
    notifications » en ambre ; son numéro, au-dessus du bouton radio de la rangée, sur 44 px. */

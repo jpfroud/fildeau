@@ -351,7 +351,10 @@ def test_week_planning_page(office, bureau, technicien, technicien_b):
     shared = factories.planned(bureau, [technicien, technicien_b], MONDAY, "matin")
     page = office.get(reverse("planning:week"), {"semaine": "2026-12-16"}).content.decode()
     assert "Semaine du 14.12.2026 au 20.12.2026" in page
-    assert page.count(f">{shared.number}<") == 2
+    # Une barre par intervenant dans la grille ; au téléphone, une seule ligne au lundi (R-135).
+    grid, days = page.split('<div class="plan-days">')
+    assert grid.count(f">{shared.number}<") == 2
+    assert days.count(f">{shared.number}<") == 1
     assert "Tom Terrain" in page
     assert "Lou Lavabo" in page
     assert "?semaine=2026-12-07" in page

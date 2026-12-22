@@ -419,3 +419,39 @@ def test_other_workers_see_nothing_of_my_steps(login_client, site, bureau, techn
     make.step(site, bureau, start=MONDAY, team=[])
     page = login_client(technicien_b).get(reverse("home")).content.decode()
     assert "ws-job" not in page and _tiles(page)["Chantier"] == "0"
+
+
+def test_a_started_step_that_continues_is_also_coming_with_its_dates(
+    field, site, bureau, technicien
+):
+    """Recette R30-1, R30-2 (D-632) : « À venir » garde le chantier déjà commencé qui continue,
+    à son prochain jour, et chaque étape y écrit ses dates (« 15.12 – 16.12 »), comme
+    « Aujourd'hui » ; même liste au sous-traitant (``site_lists``)."""
+    set_hours()
+    make.step(
+        site,
+        bureau,
+        label="Dépose",
+        start=MONDAY - timedelta(days=7),
+        end=WEDNESDAY,
+        team=[technicien],
+    )
+    make.step(
+        site,
+        bureau,
+        label="Pose",
+        start=NEXT_MONDAY,
+        end=NEXT_MONDAY + timedelta(2),
+        team=[technicien],
+    )
+    for lists in (
+        planning.worker_lists(technicien, today=MONDAY),
+        planning.site_lists(technicien, today=MONDAY),
+    ):
+        assert [card.span.step for card in lists.sites_today] == ["Dépose"]
+        assert [(card.span.step, card.day) for card in lists.coming] == [
+            ("Dépose", TUESDAY),
+            ("Pose", NEXT_MONDAY),
+        ]
+    coming = field.get(reverse("home"), {"vue": "a-venir"}).content.decode()
+    assert "15.12 – 16.12" in coming and "21.12 – 23.12" in coming

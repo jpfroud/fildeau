@@ -1226,7 +1226,8 @@ def with_presences(week: OfficeWeek) -> OfficeWeek:
 @dataclass(frozen=True)
 class SiteCard:
     """Carte verte d'une étape de chantier au terrain (s1-07, FR-023) : « Étape n sur N » et
-    ses segments ; ``day`` : son prochain jour occupé, dans « À venir »."""
+    ses segments ; ``day`` : son prochain jour occupé, dans « À venir », d'où partent ses dates
+    (« 29.12 – 31.12 », recette R30-2)."""
 
     span: sites.SiteSpan
     day: date | None = None
@@ -1541,6 +1542,11 @@ def _with_sites(lists: WorkerLists, found: sites.FieldSites, day: date) -> None:
             continue  # posée sur des jours fermés : fiche, liste et échéances seulement
         if days[0] == day:
             lists.sites_today.append(SiteCard(span))
+            # Déjà commencée, elle continue : aussi dans « À venir », à son prochain jour occupé,
+            # « 24.12 – 28.12 » (recette R30-1, D-632).
+            later = [found_day for found_day in days if found_day > day]
+            if later:
+                coming.append(SiteCard(span, later[0]))
         else:
             coming.append(SiteCard(span, days[0]))
     dated = [((card.day, 0), card) for card in coming]

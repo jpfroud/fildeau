@@ -109,6 +109,8 @@ def test_a_page_opened_before_the_update_still_works(text):
         ("13", "", "Durée fausse."),
         ("1", "7", "Durée fausse."),
         ("²", "30", "Durée fausse."),
+        ("1", "²", "Durée fausse."),
+        ("1", "①", "Durée fausse."),
         ("\x00", "30", WHOLE_HOURS),
     ],
 )

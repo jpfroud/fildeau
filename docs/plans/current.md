@@ -1322,6 +1322,8 @@ sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8
   - Une vue neuve : `tests/test_access_inventory.py`. Une adresse qui ouvre un objet neuf : `tests/two_teams.py`, avec
     cet objet pour chaque équipe.
   - Un fichier reçu : `check_file(…, strip_details=True)` et un cas dans `tests/test_stored_images.py`.
+  - Une page qui corrige une fiche déjà enregistrée : `SeenMixin` et `locked` (`apps/core/seen.py`, D-661),
+    `{{ form.seen }}` dans son gabarit et un cas avec `tests/seen.py` ; une intervention garde sa version.
   - Colonnes d'« À facturer » : le `colspan` de la note les compte (`tests/bexio/test_invoice_notes.py`) ; garder
     `{% invoice_header %}` et `{% invoice_notes %}`.
   - Migrations de `notifications` : `0009_crew_kinds` (spécification 024), `0010_hours_changed` (ici) et

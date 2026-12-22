@@ -11,8 +11,11 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from apps.core.models import AuditEntry
 from apps.directory import search, services
@@ -174,6 +177,35 @@ def test_the_home_sheet_names_today_then_the_next(office, home):
     form = office.get(reverse("directory:occupant", args=[home.pk])).content.decode()
     assert "Occupant actuel : <strong>M. Nouveau Modèle</strong>" in form
     assert "À partir du 01.03.2027 : <strong>Mme Future Modèle</strong>." in form
+
+
+def test_the_building_sheet_says_who_lives_where_today(office, home):
+    """R09-12 : dans un immeuble de vingt logements, vingt pages à ouvrir pour lire un nom."""
+    building = home.building
+    empty = factories.location(building, floor="7", designation="Vide")
+    cellar = factories.location(building, kind="partie_commune", floor="", designation="Cave")
+
+    def rows() -> dict[str, str]:
+        page = office.get(reverse("directory:building", args=[building.pk])).content.decode()
+        block = page[page.index('id="building-places"') :]
+        found = re.findall(r'class="row-card" href="([^"]+)">(.*?)</a>', block)
+        return {href: strip_tags(text) for href, text in found}
+
+    with CaptureQueriesContext(connection) as before:
+        shown = rows()
+    # Le nom d'aujourd'hui, jamais celui qui doit encore arriver.
+    assert shown == {
+        reverse("directory:location", args=[home.pk]): f"{home.place} M. Nouveau Modèle",
+        reverse("directory:location", args=[empty.pk]): empty.place,
+        reverse("directory:location", args=[cellar.pk]): cellar.place,
+    }
+    for number in range(5):
+        other = factories.location(building, floor=str(number + 10))
+        person = factories.person(f"Personne {number}")
+        Occupancy.objects.create(person=person, location=other, start_date=TODAY)
+    with CaptureQueriesContext(connection) as after:
+        assert len(rows()) == 8
+    assert len(after) == len(before)
 
 
 def test_the_person_sheet_does_not_say_since_for_a_day_to_come(office, home):

@@ -14,7 +14,7 @@ class InterventionsConfig(AppConfig):
         from apps.core import search
         from apps.directory import history
 
-        from .history import new_link, place_history, requester_history
+        from .history import new_link, person_history, place_history, requester_history
         from .open_work import assigned, meetings
         from .search import InterventionSearch
 
@@ -22,6 +22,8 @@ class InterventionsConfig(AppConfig):
         history.register(place_history, last=True)
         # Ses interventions sur la fiche d'un demandeur (lot L5, D-490).
         history.register_requester(requester_history)
+        # Et sur celle d'une personne : le contact, ou qui habite le logement (R09-6).
+        history.register_person(person_history)
         # « Nouvelle intervention » préremplie depuis une fiche du répertoire (C-G7, D-597).
         history.register_new_link(new_link)
         # Ce qui est encore au nom d'une personne qui part (lot L6, D-540).

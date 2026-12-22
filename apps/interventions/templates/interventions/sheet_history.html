@@ -1,7 +1,7 @@
 {% load intervention_ui %}
-{# Fiche d'un demandeur du répertoire (lot L5, D-490) : ses interventions, les plus récentes d'abord, dans les rangées de la liste des demandes (M5, D-132) ; les 20 plus récentes, puis « Voir toutes » vers le suivi filtré par son nom, comme l'historique d'un immeuble (I-4). #}
-<section class="history" aria-labelledby="requester-interventions-title">
-  <h2 id="requester-interventions-title">Interventions ({{ total }})</h2>
+{# Les interventions d'une fiche du répertoire : un immeuble ou un lieu (FR-029, CA-9), un client ou une régie (D-490), une personne (R09-6). Dans les rangées de la liste des demandes, une carte par demande au téléphone (lot L5, I-4, C-G8) : les 20 plus récentes, puis « Voir toutes » vers le suivi filtré de même. #}
+<section class="history" aria-labelledby="history-title">
+  <h2 id="history-title">Interventions ({{ total }})</h2>
   {% if interventions %}
     {% if more %}<p class="hint">Les {{ shown }} plus récentes.</p>{% endif %}
     <div class="table-wrap">
@@ -9,7 +9,7 @@
         <thead>
           <tr>
             <th scope="col">Numéro</th>
-            <th scope="col">Lieu</th>
+            {% if show_place %}<th scope="col">Lieu</th>{% endif %}
             <th scope="col">Objet</th>
             <th scope="col">État</th>
           </tr>
@@ -17,9 +17,13 @@
         <tbody>
           {% for intervention in interventions %}
             <tr>
-              <td class="iv-cell">{% include "interventions/_card.html" %}</td>
+              <td class="iv-cell">{% if intervention.at_home %}{% include "interventions/_card.html" with extra="interventions/_at_home.html" %}{% else %}{% include "interventions/_card.html" %}{% endif %}</td>
               <td class="number"><div class="row-lead">{% include "interventions/_row_icon.html" %}<span class="row-name"><a href="{% url 'interventions:detail' intervention.number %}">{{ intervention.number }}</a><span class="hint">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% if intervention.is_maintenance %}{% include "interventions/_kind_pill.html" %} {% endif %}{% if intervention.appointment_start_date %}Rendez-vous le {{ intervention.appointment_start_date|date:"d.m.Y" }}{% else %}Reçue le {{ intervention.created_at|date:"d.m.Y" }}{% endif %}</span></span></div></td>
-              <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span>{% if intervention.location.place %}<span class="hint">{{ intervention.location.place }}</span>{% endif %}</td>
+              {% if show_street %}
+                <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span>{% if intervention.location.place %}<span class="hint">{{ intervention.location.place }}</span>{% endif %}{% if intervention.at_home %}{% include "interventions/_at_home.html" %}{% endif %}</td>
+              {% elif show_place %}
+                <td class="row-place"><span class="row-street">{{ intervention.location.place|default:"—" }}</span></td>
+              {% endif %}
               <td><span class="clamp-2">{{ intervention.title }}</span></td>
               <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% include "interventions/_row_go.html" %}</td>
             </tr>
@@ -27,8 +31,8 @@
         </tbody>
       </table>
     </div>
-    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total }} interventions de ce demandeur</span></a>{% endif %}
+    {% if more %}<a class="see-all" href="{{ tracking_url }}">Voir toutes<span class="visually-hidden"> les {{ total }} interventions de {{ of_what }}</span></a>{% endif %}
   {% else %}
-    <p class="hint">Aucune intervention pour ce demandeur.</p>
+    <p class="hint">Aucune intervention pour {{ of_what }}.</p>
   {% endif %}
 </section>

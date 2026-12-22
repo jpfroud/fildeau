@@ -187,9 +187,14 @@ def building(request, pk):
     building = get_object_or_404(
         Building.objects.select_related("managing_agency", "concierge"), pk=pk
     )
+    places = list(search.locations(building))
+    # Qui habite où, en une lecture pour toute la page (R09-12).
+    occupants = services.current_occupants(places)
+    for place in places:
+        place.occupancy = occupants.get(place.pk)
     context = {
         "building": building,
-        "locations": search.locations(building),
+        "locations": places,
         "history": history.blocks(request, building=building),
         "new_link": history.new_link(building=building),
     }
@@ -306,7 +311,7 @@ def occupant(request, pk):
 @require_http_methods(["GET", "POST"])
 def person(request, pk):
     """Fiche d'une personne en cartes, comme celle d'une régie (C-G7) : coordonnées, remarques,
-    « Modifier » sur sa page, puis ses logements."""
+    « Modifier » sur sa page, puis ses logements et ses interventions (R09-6)."""
     if request.method == "POST":
         # Une page ouverte avant le déploiement envoie encore son formulaire à la fiche (D-071).
         return person_update(request, pk)
@@ -320,6 +325,8 @@ def person(request, pk):
         "today": timezone.localdate(),
         # « Concierge de … » (demande A10, D-616).
         "concierge_of": person.concierge_of.order_by("street", "number", "pk"),
+        "blocks": history.person_blocks(request, person),
+        "new_link": history.new_link(person=person),
     }
     return render(request, "directory/person.html", context)
 

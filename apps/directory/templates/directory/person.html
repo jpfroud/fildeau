@@ -39,7 +39,8 @@
     </section>
   {% endif %}
 
-  <div class="actions"><a class="button secondary i-edit" href="{% url 'directory:person_update' person.pk %}">Modifier</a></div>
+  {# « Nouvelle intervention » chez cette personne, pendant l'appel (C-G7, D-597, R09-6). #}
+  <div class="actions dir-actions">{% if new_link %}<a class="button i-plus" href="{{ new_link }}">Nouvelle intervention</a>{% endif %}<a class="button secondary i-edit" href="{% url 'directory:person_update' person.pk %}">Modifier</a></div>
 
   {% if occupancies %}
     <section class="dir-block" aria-labelledby="person-homes">
@@ -51,6 +52,8 @@
       </ul>
     </section>
   {% endif %}
+
+  {% for block in blocks %}{{ block }}{% endfor %}
 
   <h2>Effacer les coordonnées</h2>
   <p>Le téléphone, l'e-mail et les notes sont effacés ; le nom et les interventions liées restent.</p>

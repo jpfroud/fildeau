@@ -17,7 +17,8 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.core import back
 from apps.core.policies import access_policy
-from apps.directory.models import COMMON_PLACES, Building, Location, Requester
+from apps.directory.models import COMMON_PLACES, Building, Location, Person, Requester
+from apps.directory.search import current_places
 from apps.directory.services import current_occupancy
 
 from . import (
@@ -103,10 +104,11 @@ def intervention_list(request):
     return render(request, "interventions/list.html", context)
 
 
-# Depuis la fiche d'une régie, d'un immeuble ou d'un logement (C-G7, D-597) : la page de saisie
-# reçoit la régie ou l'adresse. Seul un objet trouvé est repris, comme pour le rendez-vous
-# (TM-097) ; le formulaire contrôle chaque choix à l'envoi.
+# Depuis la fiche d'une régie, d'un immeuble, d'un logement (C-G7, D-597) ou d'une personne
+# (R09-6) : la page de saisie reçoit la régie, l'adresse ou le contact. Seul un objet trouvé est
+# repris, comme pour le rendez-vous (TM-097) ; le formulaire contrôle chaque choix à l'envoi.
 SHEET_REQUESTER, SHEET_BUILDING, SHEET_PLACE = "demandeur", "immeuble", "logement"
+SHEET_CONTACT = "contact"  # « personne » est déjà l'intervenant choisi au planning (FR-013)
 
 
 def _sheet_id(query, name: str) -> int | None:
@@ -115,7 +117,7 @@ def _sheet_id(query, name: str) -> int | None:
 
 
 def from_sheet(query) -> dict:
-    """Régie, immeuble, ou logement et son immeuble, d'après l'adresse de la page."""
+    """Régie, immeuble, logement et son immeuble, ou contact, d'après l'adresse de la page."""
     initial: dict = {}
     pk = _sheet_id(query, SHEET_REQUESTER)
     if pk and Requester.objects.filter(pk=pk).exists():
@@ -126,7 +128,24 @@ def from_sheet(query) -> dict:
             initial |= {"location_id": pk, "building_id": building}
     elif (pk := _sheet_id(query, SHEET_BUILDING)) and Building.objects.filter(pk=pk).exists():
         initial["building_id"] = pk
+    elif pk := _sheet_id(query, SHEET_CONTACT):
+        initial |= _from_contact(pk)
     return initial
+
+
+def _from_contact(pk: int) -> dict:
+    """La personne, contact sur place : dans le logement qu'elle habite, ou dans l'immeuble dont
+    elle est le concierge s'il n'y en a qu'un."""
+    person = Person.objects.filter(pk=pk).first()
+    if person is None:
+        return {}
+    if home := current_places([person]).get(pk):
+        return {"contact_id": pk, "location_id": home.pk, "building_id": home.building_id}
+    buildings = list(person.concierge_of.values_list("pk", flat=True)[:2])
+    if not buildings:
+        return {"contact_id": pk}
+    only = {"building_id": buildings[0]} if len(buildings) == 1 else {}
+    return {"contact_id": pk, "contact_role": ContactRole.CONCIERGE, **only}
 
 
 @office

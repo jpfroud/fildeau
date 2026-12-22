@@ -23,10 +23,11 @@ from django.db.models import (
     Count,
     F,
     Q,
+    TextField,
     Value,
     When,
 )
-from django.db.models.functions import Cast, Coalesce, NullIf
+from django.db.models.functions import Cast, Coalesce, Concat, NullIf
 from django.urls import reverse
 from django.utils import timezone
 
@@ -166,11 +167,62 @@ def _aligned(queryset, **columns):
     return aligned.values(*COLUMNS)
 
 
-def _text(queryset, filters: Filters, *, with_label: bool):
+# Ce que la recherche lit aussi autour d'un fichier (lot L5, rang 11, D-486), par sorte :
+# l'adresse de l'immeuble lié (directement, par le lieu, l'intervention ou le chantier), le
+# numéro de l'intervention, le nom et le numéro du chantier. Puis, au bureau seulement, la
+# régie : le client de l'intervention ou du chantier et la gérance de l'immeuble. Le terrain ne
+# lit la régie nulle part : il ne trouve rien par elle, et seulement ce qu'il ouvre déjà (R3).
+ADDRESS = ("street", "number", "postal_code", "city")
+
+
+def _address(path: str) -> tuple[str, ...]:
+    return tuple(f"{path}__{name}" for name in ADDRESS)
+
+
+AROUND = {
+    DOC: (
+        *_address("building"),
+        *_address("location__building"),
+        "intervention__number",
+        *_address("intervention__location__building"),
+    ),
+    ATT: ("intervention__number", *_address("intervention__location__building")),
+    WSDOC: ("worksite__name", "worksite__number", *_address("worksite__building")),
+    WSPHOTO: ("worksite__name", "worksite__number", *_address("worksite__building")),
+}
+REGIE = {
+    DOC: (
+        "building__managing_agency__name",
+        "location__building__managing_agency__name",
+        "intervention__requester__name",
+        "intervention__location__building__managing_agency__name",
+    ),
+    ATT: (
+        "intervention__requester__name",
+        "intervention__location__building__managing_agency__name",
+    ),
+    WSDOC: ("worksite__requester__name", "worksite__building__managing_agency__name"),
+    WSPHOTO: ("worksite__requester__name", "worksite__building__managing_agency__name"),
+}
+
+
+def _joined(names) -> Concat:
+    """Ces colonnes lues comme un seul texte ; un lien absent (aucun immeuble…) est vide."""
+    parts = []
+    for name in names:
+        parts += [Coalesce(F(name), Value(""), output_field=TextField()), Value(" ")]
+    return Concat(*parts[:-1], output_field=TextField())
+
+
+def _text(queryset, filters: Filters, *, user, source: str, with_label: bool):
+    """Chaque mot tapé commence un mot du libellé, du nom du fichier ou de ce qui l'entoure."""
     if not filters.text:
         return queryset
-    expression = search.full_text("label", "original_name") if with_label else F("original_name")
-    return queryset.filter(search.matching(expression, search.words(filters.text)))
+    names = ("label", "original_name") if with_label else ("original_name",)
+    names += AROUND[source]
+    if user.allows("office"):
+        names += REGIE[source]
+    return queryset.filter(search.matching(_joined(names), search.words(filters.text)))
 
 
 def _since(queryset, filters: Filters):
@@ -205,7 +257,7 @@ def _documents(user, filters: Filters):
         found = found.filter(content_type=PDF, is_plan=False)
     elif nature == Nature.BON:
         return None
-    return _text(_since(found, filters), filters, with_label=True)
+    return _text(_since(found, filters), filters, user=user, source=DOC, with_label=True)
 
 
 def _documents_aligned(found):
@@ -253,7 +305,7 @@ def _attachments(user, filters: Filters):
         if filters.nature not in ATTACHMENT_NATURES:
             return None
         found = found.filter(kind=ATTACHMENT_NATURES[filters.nature])
-    return _text(_since(found, filters), filters, with_label=False)
+    return _text(_since(found, filters), filters, user=user, source=ATT, with_label=False)
 
 
 def _attachments_aligned(found):
@@ -303,7 +355,7 @@ def _worksite_documents(user, filters: Filters):
         found = found.filter(kind=WorksiteKind.DOCUMENT)
     elif filters.nature:
         return None
-    return _text(_since(found, filters), filters, with_label=True)
+    return _text(_since(found, filters), filters, user=user, source=WSDOC, with_label=True)
 
 
 def _worksite_documents_aligned(found):
@@ -341,7 +393,7 @@ def _worksite_photos(user, filters: Filters):
     found = WorksitePhoto.objects.filter(
         worksite__in=worksites_visible_to(user), removed_at__isnull=True
     )
-    return _text(_since(found, filters), filters, with_label=False)
+    return _text(_since(found, filters), filters, user=user, source=WSPHOTO, with_label=False)
 
 
 def _worksite_photos_aligned(found):

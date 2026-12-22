@@ -24,6 +24,12 @@ Consigne de la session principale du 19.12.2026 : l'agent applique l'option reco
 - Q: Qui utilise la recherche globale, et que couvre-t-elle dès ce lot ? → A: Le Bureau et la Direction seulement (403 au technicien, D-105). Toutes les rubriques qui existent : interventions, chantiers, documents (toutes les sortes), immeubles, demandeurs, personnes, employés, bons reçus, groupes de discussion (ceux dont on est membre ; tous pour la Direction, sans les messages) ; dix résultats par groupe au plus, « Voir tout » vers la liste filtrée (D-283). Précision de la revue technique : chaque groupe cherche avec la règle de sa liste « Voir tout », pour que le nombre annoncé soit celui de la liste.
 - Q: Le technicien a-t-il une rubrique « Documents » ? → A: Oui, en lecture seule : ses documents seulement, dans son menu ☰ et son « Accès rapide », comme les propositions d'accueil du téléphone (s1-17, s1-21, D-119) ; aucun ajout ni modification ; il ajoute ses photos à ses interventions et à ses chantiers comme aujourd'hui (D-284).
 
+### Session 2026-12-22 (lot L5, demandes du client)
+
+Demandes du client relevées par la relecture de couverture (rangs 11 et 18, 22.12.2026) ; chaque réponse est l'option recommandée par l'agent, consignée dans `docs/project/decisions.md` comme « Proposé (agent, lot L5, 22.12.2026), à valider au premier usage ».
+
+- Q: Que lit la recherche d'un document, en plus de son nom et de son libellé, et que trouve le terrain ? → A: ce qui entoure le fichier : l'adresse de l'immeuble lié (directement, par le lieu, l'intervention ou le chantier), le numéro de l'intervention, le nom et le numéro du chantier ; au bureau seulement, la régie (client de l'intervention ou du chantier, gérance de l'immeuble). Le terrain ne trouve que ce qu'il ouvre déjà, jamais par le nom d'une régie ; le sous-traitant n'a pas la rubrique (D-486).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Ajouter un document et le ranger (Priority: P1)
@@ -60,6 +66,7 @@ Le bureau ouvre « Documents » : tous les fichiers de Fildeau, réunis et class
 3. **Given** une pièce jointe de la V1 dans la liste, **When** il la touche, **Then** il arrive sur la fiche de son intervention, là où elle est rangée ; un document de chantier l'amène à l'onglet du chantier ; un document de la rubrique ouvre sa propre fiche.
 4. **Given** un document retiré, **When** le bureau ouvre la liste ou cherche son nom, **Then** il n'apparaît nulle part.
 5. **Given** plus de documents qu'une page n'en montre, **When** il descend en bas, **Then** il passe à la page suivante sans perdre ses filtres.
+6. **Given** des fichiers rattachés à un immeuble, à un de ses lieux, à une intervention ou à un chantier de cet immeuble, **When** le bureau cherche l'adresse de l'immeuble, le numéro de l'intervention, le nom ou le numéro du chantier, ou le nom de la régie (client ou gérance), **Then** il les trouve, dans la rubrique comme dans la recherche globale (lot L5, FR-029).
 
 ---
 
@@ -98,6 +105,7 @@ Le technicien retrouve, sur la fiche de son intervention ou de son chantier et d
 4. **Given** une vidéo MP4 rangée avec l'immeuble d'un chantier et montrée à l'équipe, **When** un membre de l'équipe du chantier la touche au téléphone (fiche du chantier ou page « Documents »), **Then** elle se lit dans la page, avance et recule sans tout télécharger ; si son téléphone ne sait pas la lire, un lien « Télécharger la vidéo » reste là.
 5. **Given** une intervention retirée à un technicien, **When** il rouvre l'adresse d'un de ses documents, **Then** il reçoit 404 dès le retrait.
 6. **Given** un technicien, **When** il ouvre « Documents » dans son menu, **Then** il voit seulement ses documents, sans bouton d'ajout ni de modification.
+7. **Given** des fichiers autour d'un immeuble où il a une intervention et un chantier, dont un « Contient des prix » et un « Bureau seulement », **When** le technicien cherche l'adresse ou le nom du chantier dans « Documents », **Then** il trouve exactement ce qu'il ouvre déjà, jamais ces deux-là ; **When** il cherche le nom de la régie, **Then** il ne trouve rien. Un sous-traitant, même dans l'équipe d'une étape, n'ouvre pas la rubrique (403) (lot L5, FR-029).
 
 ---
 
@@ -186,6 +194,7 @@ Le bureau corrige le libellé d'un document de la rubrique, le marque comme plan
 - **FR-019**: La recherche DOIT ignorer accents et majuscules ; chaque groupe DOIT chercher avec la règle de sa liste « Voir tout » (D-140), pour que son nombre soit celui de la liste : interventions, numéro et références par un morceau, noms, adresse, objet et description par début de mot ; documents, immeubles, demandeurs et personnes, chaque mot tapé doit commencer un mot cherché, dans n'importe quel ordre ; groupes de discussion, de même dans leur nom ; chantiers et employés, chaque mot tapé est un morceau d'un des champs cherchés ; bons reçus, le texte tapé est un morceau d'un des champs cherchés (précision du 19.12.2026 à l'implémentation : la liste des chantiers de F5 cherche par morceau de mot, et garde sa règle, désormais sans accents). La page du répertoire annonce son nombre quand elle n'en montre qu'une partie (« Les 20 premiers sur N »), et la liste des bons reçus a une vue « Tous », sans onglet, pour le « Voir tout » de son groupe. Il faut au moins deux lettres ou chiffres ; au-delà de 100 caractères, le texte est coupé ; tout caractère est cherché comme du texte.
 - **FR-020**: Chaque rubrique DOIT apporter ses objets à la recherche : interventions (numéro, objet, description, adresse, demandeur, contact ou occupant, références du bon et de la facture), chantiers (numéro, nom, adresse, client), documents (nom et libellé, de toutes les sortes), immeubles (adresse), demandeurs (nom), personnes (nom), employés (prénom, nom, fonction ; identifiant pour la Direction ; comptes actifs seulement pour le Bureau, comme la liste des employés), bons reçus (expéditeur, objet, nom du fichier, propositions de rattachement), groupes de discussion (nom seulement, jamais les messages ni leurs fichiers : ceux dont la personne est membre ; tous pour la Direction, comme « Tous les groupes »). Les listes d'interventions qui cherchent comme le suivi (demandes, suivi, facturation, à planifier) trouvent aussi par l'objet et la description. Une rubrique livrée plus tard y ajoute les siens.
 - **FR-021**: La recherche NE DOIT montrer que ce que la personne peut ouvrir, selon les règles de chaque rubrique.
+- **FR-029** (lot L5, D-486): La recherche des documents (rubrique et recherche globale) DOIT lire aussi ce qui entoure chaque fichier : l'adresse de l'immeuble lié (directement, par le lieu, l'intervention ou le chantier), le numéro de l'intervention, le nom et le numéro du chantier ; et, pour le bureau seulement, le nom de la régie (client de l'intervention ou du chantier, gérance de l'immeuble). Le terrain NE DOIT trouver que ce qu'il ouvre déjà (jamais un document « Contient des prix » ni « Bureau seulement ») et rien par le nom d'une régie ; le sous-traitant n'a pas la rubrique.
 
 **Tableau de bord, menu et look**
 

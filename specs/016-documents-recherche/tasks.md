@@ -143,3 +143,10 @@ Une seule PR pour le lot (consigne), construite tranche par tranche, chaque tran
 
 - [X] T049 Consigner dans `specs/016-documents-recherche/plan.md` l'écart de SC-005 qui ne vient pas de F8 (sur 1280 × 720, avec des données fictives réalistes, le tableau de bord entier dépasse l'écran à cause des blocs des chantiers : « Échéances chantiers » allonge la colonne de droite et « Chantiers en cours » la rangée du bas ; le bloc « Documents récents » reste dans les 215 px de D-138, contrôlé par l'E2E) et le signaler comme suite à donner per SC-005 (partial)
 - [X] T050 [P] Ajouter la colonne du type de fichier (`row_type` : `content_type` de la rubrique, des pièces jointes et des documents de chantier, `image/*` pour les photos de chantier ; icône du bloc « Documents récents ») au tableau « Rangée de la liste réunie » de `specs/016-documents-recherche/data-model.md` per plan: liste réunie, R2 (partial)
+
+## Phase 12: Demandes du client (lot L5, 22.12.2026)
+
+Rangs 11 et 18 de la relecture de couverture des demandes ; décisions D-486 et D-489.
+
+- [X] T051 [US2] [US4] Tests d'abord `tests/documents/test_search_links.py` : recherche par l'adresse de l'immeuble, le numéro de l'intervention, le nom et le numéro du chantier, la régie (client et gérance) au bureau ; le technicien trouve exactement ce qu'il ouvre, jamais un document aux prix ni réservé au bureau, rien par la régie ; un autre technicien rien ; un sous-traitant d'une étape 403 et catalogue vide ; recherche globale per FR-029
+- [X] T052 [US2] [US4] `apps/documents/catalog.py` : `AROUND`, `REGIE`, `_joined`, `_text` par sorte et selon la personne per FR-029, D-486

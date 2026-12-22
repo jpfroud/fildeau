@@ -837,6 +837,16 @@ Suppressed findings: none.
 - **Planches côte à côte** (hors dépôt, `.local/recette-look/planches-f8/`) : 7 planches (tableau de bord et bloc avec s1-13, liste et recherche avec s1-16, fiches et liste au téléphone avec s1-08), regardées et envoyées à JP. Seul écart restant : la hauteur du tableau de bord (relevé de convergence ci-dessus, suite de D-138).
 - **Contrôles locaux** (T046) : suite complète à 4651 verts, 80 ignorés (les E2E, lancés à part), sur `fa05109` (avant le correctif de la revue, dont les tests de la liste et de l'ajout ont été relancés ensuite : 29 verts) ; ruff (lint et format), Bandit (commande de la CI), `manage.py check --fail-level WARNING` et `makemigrations --check` propres sur `06987d3` ; E2E sur `06987d3`, en série dans les polices de la CI (image `fildeau-dev-cifonts`), sur une base neuve : 80 réussis.
 
+## Ajouts du lot L5 (22.12.2026) : demandes du client
+
+Demandes relevées par la relecture de couverture (rangs 11 et 18) ; décisions D-486 et D-489.
+
+### Recherche par ce qui entoure un fichier (FR-029, D-486)
+
+- `apps/documents/catalog.py` : `_text` lit, en plus du libellé et du nom, les colonnes `AROUND` de la sorte du fichier (adresse de l'immeuble lié, numéro de l'intervention, nom et numéro du chantier) et, si la personne est du bureau, `REGIE` (client, gérance). Une seule expression par branche (`_joined` : colonnes réunies, un lien absent vide), avec la règle de correspondance existante (`search.matching`) ; les jointures sont des jointures externes sur les liens facultatifs, sans multiplier les rangées (liens vers un seul objet).
+- Droits inchangés : chaque branche garde son filtre (R3) ; le texte ne fait que restreindre. Le terrain ne lit jamais `REGIE`. La recherche globale (bureau) passe par le même catalogue.
+- Essais : `tests/documents/test_search_links.py` (adresse, lieu, intervention, chantier, régie au bureau ; terrain : exactement ce qu'il ouvre, rien par la régie ; autre technicien ; sous-traitant 403 et catalogue vide ; recherche globale).
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

@@ -783,11 +783,12 @@ def test_end_page_warns_then_finishes(field, planned):
     assert "vous ne pouvez plus la modifier" in detail
 
 
-def test_end_page_names_a_colleague_who_started_without_hours(
+def test_end_page_fills_the_hours_of_a_colleague_who_started(
     field, technicien, technicien_b, planned, today
 ):
-    """« Terminée » efface les démarrages de tous : celui d'un collègue qui n'a pas saisi ses
-    heures est signalé, sans rien empêcher (D-035 ; revue de la PR 11)."""
+    """« Terminée » efface les démarrages de tous (D-035 ; revue de la PR 11). Depuis la recette
+    R10-5, le travail encore en marche donne ses heures au rapport, pour qui n'en a pas encore :
+    le collègue qui a démarré est nommé à la place du rappel ; rien n'est empêché."""
     fieldwork.start(planned, actor=technicien_b, token=uuid.uuid4())
     fieldwork.record_hours(
         planned,
@@ -800,8 +801,10 @@ def test_end_page_names_a_colleague_who_started_without_hours(
     started = Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
     page = _page(field.get(_url("visit", planned)))
     assert (
-        f"Lou Lavabo a démarré à {timezone.localtime(started):%H:%M} sans saisir ses heures" in page
-    )
+        f"Démarré à {timezone.localtime(started):%H:%M} : ces heures partent avec le rapport, "
+        "pour Lou Lavabo"
+    ) in page
+    assert "sans saisir ses heures" not in page
     assert "Vous avez démarré" not in page
     assert _end(field, planned, {"outcome": "terminee"}).status_code == 302
 

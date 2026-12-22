@@ -319,16 +319,63 @@ def _removable_entries(intervention, user):
     return [(entry, user.pk in (entry.entered_by_id, entry.worker_id)) for entry in entries]
 
 
-def _reminder_links(intervention, user) -> list[tuple[str, str]]:
-    """Chaque rappel de la page de fin, avec le lien de la page qui le règle ; on y revient
-    après l'envoi (relecture du Safari d'iPhone, R-101)."""
+def _reminder_pages(intervention) -> dict[str, str]:
     hours = reverse("field:hours", args=[intervention.number])
-    pages = {
+    return {
         "finish": f"{hours}?terminer=1&retour=fin",
         "hours": f"{hours}?retour=fin",
         "report": reverse("field:report", args=[intervention.number]) + "?retour=fin",
     }
-    return [(text, pages[target]) for text, target in fieldwork.end_reminders(intervention, user)]
+
+
+def _reminder_links(intervention, user, *, timed=None) -> list[tuple[str, str]]:
+    """Chaque rappel de la page de fin, avec le lien de la page qui le règle ; on y revient
+    après l'envoi (relecture du Safari d'iPhone, R-101)."""
+    pages = _reminder_pages(intervention)
+    found = fieldwork.end_reminders(intervention, user, timed=timed)
+    return [(text, pages[target]) for text, target in found]
+
+
+def _report_timer(intervention, user, now):
+    """Le travail encore en marche, démarré aujourd'hui : ses heures vont sur le rapport, déjà
+    remplies (recette R10-5). Un démarrage d'un autre jour garde le rappel et « Terminer »."""
+    timer = fieldwork.running_timer(intervention, user)
+    if timer is None or timezone.localtime(timer.started_at).date() != now.date():
+        return None
+    return timer
+
+
+def _report_team(intervention, user) -> list:
+    """Pour qui partent les heures du rapport (recette R10-5) : l'équipe active, celle que
+    « Terminer » propose cochée (D-263), sauf qui a déjà des heures depuis le dernier rapport."""
+    entered = set(
+        intervention.time_entries.filter(removed_at__isnull=True, visit__isnull=True).values_list(
+            "worker_id", flat=True
+        )
+    )
+    team = TimeEntryForm(intervention=intervention, user=user).fields["workers"].queryset
+    return [worker for worker in team if worker.pk not in entered]
+
+
+def _names(people) -> str:
+    """« Noé Exemple », « Noé Exemple et Rose Fictif », « A, B et C »."""
+    names = [person.display_name for person in people]
+    return " et ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def _report_hours(data, now, team) -> dict | None:
+    """Les heures écrites sur le rapport (recette R10-5), pour ``record_visit`` : toute l'équipe
+    active, comme « Terminer » (D-263), le jour du démarrage."""
+    if not data.get("hours_timer"):
+        return None
+    return {
+        "day": now.date(),
+        "workers": team,
+        "start_time": data["hours_start"],
+        "end_time": data["hours_end"],
+        "from_timer": True,
+        "timer": data["hours_timer"],
+    }
 
 
 def _finish_values(timer, now) -> tuple[dict, bool]:
@@ -693,6 +740,11 @@ def visit(request, number):
     intervention = _intervention(request, number)
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
+    now = timezone.localtime()
+    timer = _report_timer(intervention, request.user, now)
+    team = _report_team(intervention, request.user) if timer else []
+    if not team:
+        timer = None  # chacun a déjà ses heures : le démarrage s'efface à l'envoi, comme avant
     form = VisitForm()
     if request.method == "POST":
         form = VisitForm(request.POST, request.FILES or None)
@@ -704,6 +756,7 @@ def visit(request, number):
                     form.reduce,
                     actor=request.user,
                     token=_token(form),
+                    hours=_report_hours(data, now, team),
                     **{field: data[field] for field in VISIT_FIELDS},
                 )
             except fieldwork.FieldLockedError as error:
@@ -723,6 +776,14 @@ def visit(request, number):
     shown = summary.fingerprint()
     if not form.is_bound:
         form.initial["shown"] = shown
+        if timer is not None:
+            # Les heures du travail en marche, à la place du rappel jaune (recette R10-5).
+            values, _too_long = _finish_values(timer, now)
+            form.initial |= {
+                "hours_timer": timer.reference,
+                "hours_start": values.get("start_time"),
+                "hours_end": values.get("end_time"),
+            }
     elif form.data.get("shown") != shown:
         form = _summary_changed(request, shown)
     tiles = {photo.pk: photo for photo in _photos(intervention).filter(pk__in=covered.photos)}
@@ -735,7 +796,13 @@ def visit(request, number):
         "summary": summary,
         "photos": [(photo, photo.uploaded_by_id == request.user.pk) for photo in shown_photos],
         "has_visits": intervention.visits.exists(),
-        "warnings": _reminder_links(intervention, request.user),
+        "report_timer": timer,
+        # Le nom de chacun, sauf quand les heures sont seulement les siennes.
+        "report_team": "" if [w.pk for w in team] == [request.user.pk] else _names(team),
+        "finish_link": _reminder_pages(intervention)["finish"],
+        "warnings": _reminder_links(
+            intervention, request.user, timed=timer.worker if timer else None
+        ),
     }
     return _form_page(request, "interventions/field/visit.html", context)
 

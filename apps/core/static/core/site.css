@@ -9833,6 +9833,11 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 .i-meeting { --icon: var(--i-meeting); }
 /* Barre de la semaine, du tableau de bord et de la vue du jour : ses demi-journées exactes. */
 .bar.meeting-bar, a.day-item--meeting, a.day-item--offer { background: var(--meeting-tube); border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+/* Heures du travail encore en marche sur le rapport (recette R10-5) : début et fin côte à côte. */
+.report-hours { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.report-hours .hint { margin: 0; }
+.report-hours-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.report-hours-pair .field { margin: 0; }
 /* Offres à rendre dans la semaine (recette R26-4) : la teinte des rendez-vous et l'icône du
    document, dans une rangée à elles en tête de la grille et en tête de chaque jour au téléphone. */
 .offers-row .offers-head { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }

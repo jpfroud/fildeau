@@ -269,6 +269,70 @@ def test_the_next_visit_starts_before_it_can_be_signed(clock, tom, planned, bure
     assert actions.index("Terminer et faire signer") < actions.index("Reprendre le travail")
 
 
+def _report(intervention, **data):
+    return {
+        "token": _token(),
+        "shown": field_ends.shown(intervention),
+        "outcome": "terminee",
+        "proof": "absent",
+        **data,
+    }
+
+
+def test_the_report_fills_the_running_hours_and_sends_them(
+    clock, tom, planned, technicien, technicien_b
+):
+    """Recette R10-5 : rapport ouvert pendant que le travail tourne ; le début et la fin sont
+    déjà remplis à la place du rappel jaune ; corrigés, ils partent avec le rapport, pour toute
+    l'équipe active (comme « Terminer », D-263), dans la même opération."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    page = _page(tom.get(_url("visit", planned)))
+    assert 'name="hours_start" value="10:00"' in page
+    assert 'name="hours_end" value="11:30"' in page
+    assert "Démarré à 10:00 : ces heures partent avec le rapport, pour " in page
+    assert "sans saisir vos heures" not in page
+    assert "Aucune heure saisie" not in page
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="11:15")
+    assert tom.post(_url("visit", planned), data).status_code == 302
+    planned.refresh_from_db()
+    assert planned.status == Status.TERMINEE
+    entries = TimeEntry.objects.filter(intervention=planned)
+    assert {(entry.worker_id, entry.start_time, entry.end_time) for entry in entries} == {
+        (technicien.pk, time(10), time(11, 15)),
+        (technicien_b.pk, time(10), time(11, 15)),
+    }
+    assert all(entry.visit_id is not None for entry in entries)
+    assert fieldwork.running_timer(planned) is None
+
+
+@pytest.mark.parametrize(
+    "times", [{"hours_start": "11:00", "hours_end": "10:00"}, {"hours_start": "", "hours_end": ""}]
+)
+def test_refused_report_hours_send_nothing(clock, tom, planned, times):
+    """Recette R10-5 : des heures fausses ou effacées refusent tout l'envoi ; rien n'est
+    enregistré et le travail tourne encore."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    reference = fieldwork.running_timer(planned).reference
+    response = tom.post(_url("visit", planned), _report(planned, hours_timer=reference, **times))
+    assert response.status_code == 200
+    assert not planned.visits.exists()
+    assert not TimeEntry.objects.filter(intervention=planned).exists()
+    assert fieldwork.running_timer(planned) is not None
+
+
+def test_a_start_from_another_day_keeps_the_reminder(clock, tom, planned):
+    """Recette R10-5 : démarré un autre jour, la durée se règle par « Terminer » (lot F6, R4) ;
+    le rapport garde le rappel et son lien."""
+    _start(tom, planned)
+    clock.set(_moment(DAY + timedelta(days=1), 9))
+    page = _page(tom.get(_url("visit", planned)))
+    assert 'name="hours_start"' not in page
+    assert "sans saisir vos heures" in page
+
+
 def test_a_second_finish_is_refused_and_records_nothing(
     clock, tom, lou, planned, technicien, technicien_b
 ):

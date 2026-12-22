@@ -115,7 +115,7 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Tiroir (téléphone) | `#site-nav[popover]`, `.menu-button`, `.nav-close` | même menu, ouvert par le bouton ☰, fermé par la croix, Échap ou un toucher à côté ; sans popover (vieux navigateur), pastilles en ligne |
 | Onglets du téléphone | `.tabbar`, `.tab.i-*` | Accueil, Demandes et Planning (bureau) ou Planning (intervenant), Profil |
 | Menu du compte | `.account-menu`, `.account-chip`, `.avatar`, `.account-panel`, `.account-link` | profil, mot de passe, déconnexion ; nom et entreprise dès 1280 px |
-| Page « Profil » | `.profile-head`, `.avatar--lg`, `.rows--links` | onglet « Profil » du téléphone |
+| Page « Profil », connexion et double authentification (L6) | `.profile-head`, `.avatar--lg`, `.rows--links`, `.profile-card`, `.tf-card`, `.page.signed-out` | onglet « Profil » du téléphone ; les cartes du profil, des appareils et de la double authentification ont la largeur des formulaires (46rem) ; hors connexion, la page est déjà la carte : son formulaire n'en dessine pas une seconde (D-368) ; une adresse e-mail s'écrit avec le filtre `mail_link` (`texts`), qui la coupe avant « @ » |
 | Titre de page | `h1`, `.page-date`, `.page-head` (titre et action), `.back` (retour) | en-tête de page ; traînée lumineuse dessous |
 | Carte | `.card`, `.card-head` (icône, titre, `.see-all`) | toute section ; `section`, `fieldset.section` et `dl.details` sont des cartes |
 | Carré d'icône | `.icon-box.i-*` | devant un titre ou dans une tuile |

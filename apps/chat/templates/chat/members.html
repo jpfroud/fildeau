@@ -23,10 +23,10 @@
   {% endif %}
   <ul class="chat-members">
     {% for item in memberships %}
-      <li class="chat-member{% if not item.user.is_active %} chat-member--off{% endif %}">
+      <li class="chat-member{% if item.ended %} chat-member--off{% endif %}">
         <span class="person-avatar {% person_ring item.user %}" aria-hidden="true">{% person_initials item.user %}</span>
         <span class="chat-member-main">
-          <span class="chat-member-name">{{ item.user.display_name }}{% if item.user.pk == user.pk %} (vous){% endif %}{% if not item.user.is_active %} <span class="chat-tag">compte désactivé</span>{% endif %}</span>
+          <span class="chat-member-name">{{ item.user.display_name }}{% if item.user.pk == user.pk %} (vous){% endif %}{% if item.ended %} <span class="chat-tag">Accès terminé</span>{% endif %}</span>
           <span class="chat-member-role">{% if item.user.is_subcontractor %}Sous-traitant{% dot %}{{ item.user.company.name }}{% if manager %}{% dot %}il entre et sort tout seul{% if member_reason %}, {{ member_reason }}{% endif %}{% endif %}{% else %}{{ item.user.get_role_display }}{% endif %}{% dot %}{% if not item.added_by_id %}a créé le groupe{% elif item.added_by_id == item.user_id %}a rejoint le groupe{% else %}ajouté par {{ item.added_by|short }}{% endif %} le {{ item.added_at|date:"d.m.Y" }}</span>
         </span>
         {% if manager and not item.user.is_subcontractor %}

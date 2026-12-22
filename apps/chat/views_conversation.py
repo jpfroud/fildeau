@@ -82,6 +82,8 @@ def _page(request, membership, reading, *, paged=False, text="", errors=(), stat
         "oldest": reading.messages[0].id if reading.messages else 0,
         "last": reading.last,
         "form": form,
+        # R40-3 : au bureau seul, qui peut retirer cette personne ou prolonger son accès.
+        "gone": display.no_longer_reading(people) if form and request.user.is_office else "",
         "kept": text if form is None and text.strip() else "",
         "errors": list(errors),
         "paged": paged,

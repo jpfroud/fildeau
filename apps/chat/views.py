@@ -124,6 +124,11 @@ def _members_page(request, group, membership, *, status=200, **forms):
     memberships = list(
         group.memberships.select_related("user__company", "added_by").order_by("added_at", "id")
     )
+    # « Accès terminé » (R40-3, D-704) : un compte fermé, pour tous les membres, comme avant ; la
+    # fin d'accès d'un sous-traitant, pour le bureau seul (les autres la verraient sans raison).
+    office = request.user.is_office
+    for item in memberships:
+        item.ended = display.access_ended(item.user) if office else not item.user.is_active
     context = {
         "group": group,
         "membership": membership,

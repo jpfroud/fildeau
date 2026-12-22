@@ -28,6 +28,30 @@ MUTE_LINES = {
 }
 
 
+def access_ended(user) -> bool:
+    """Cette personne n'entre plus dans l'application : compte fermé, ou lendemain de la fin
+    d'accès d'un sous-traitant. La règle de la connexion (``User.allows``), jamais une copie."""
+    return not user.allows("authenticated")
+
+
+def no_longer_reading(people) -> str:
+    """« Carlo C. ne lit plus ce groupe : son accès est terminé. » (R40-3, D-704) : la ligne
+    au-dessus du champ ; deux noms au plus, puis « et n autres »."""
+    names = sorted(
+        (short_name(person) for person in people if access_ended(person)), key=str.casefold
+    )
+    if not names:
+        return ""
+    if len(names) == 1:
+        return f"{names[0]} ne lit plus ce groupe : son accès est terminé."
+    rest = len(names) - SHOWN_NAMES
+    if rest > 0:
+        who = f"{', '.join(names[:SHOWN_NAMES])} et {rest} autre{'s' if rest > 1 else ''}"
+    else:
+        who = " et ".join(names)
+    return f"{who} ne lisent plus ce groupe : leur accès est terminé."
+
+
 def day_label(day, today) -> str:
     """« Aujourd'hui », « Hier », sinon la forme longue « Lundi 14.12.2026 » (D-393)."""
     if day == today:

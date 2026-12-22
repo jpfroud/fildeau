@@ -8305,7 +8305,9 @@ button.chat-head-action { box-shadow: none; }
 .chat-attach::before { width: 1.4rem; height: 1.4rem; }
 .chat-send::before, button.chat-send::before { width: 1.35rem; height: 1.35rem; margin-left: -0.1rem; }
 /* Fichiers choisis, préparation des photos et erreurs : au-dessus du champ. */
-.chat-chosen, .chat-preparing, .chat-errors { flex: 1 1 100%; order: -1; min-width: 0; margin: 0; }
+.chat-gone, .chat-chosen, .chat-preparing, .chat-errors { flex: 1 1 100%; order: -1; min-width: 0; margin: 0; }
+/* R40-3 (D-704) : qui ne lit plus le groupe, en petit au-dessus du champ (au bureau seul). */
+.chat-gone { color: var(--muted); font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
 .chat-chosen[hidden], .chat-preparing[hidden], .chat-errors[hidden] { display: none; }
 /* R53-3 (D-703) : une case de 76 px par fichier choisi, sur une seule rangée qui défile du doigt ;
    une photo en vignette, un PDF ou une vidéo par son nom. La croix répond sur 44 px, son rond n'en

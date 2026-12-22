@@ -157,7 +157,13 @@ def detail(request, number):
     if tab not in TABS:
         tab = "etapes"
     today = timezone.localdate()
-    sheet = sheets.sheet(worksite, request.user, today, field_documents(request.user, worksite))
+    sheet = sheets.sheet(
+        worksite,
+        request.user,
+        today,
+        field_documents(request.user, worksite),
+        history_all=request.GET.get("historique") == "tout",
+    )
     context = {
         "sheet": sheet,
         "tab": tab,

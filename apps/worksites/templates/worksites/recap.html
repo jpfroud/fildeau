@@ -60,7 +60,7 @@
     {% else %}
       <p class="hint">Aucun acompte.</p>
     {% endif %}
-    {% include "worksites/_balance.html" with balance=recap.balance %}
+    {% include "worksites/_balance.html" with balance=recap.balance invoice=recap.invoice %}
     {% if recap.billable %}<p class="fin-recap-extra i-alert">En plus du devis : {% if recap.billable|length == 1 %}1 travail supplémentaire à facturer, listé plus haut.{% else %}{{ recap.billable|length }} travaux supplémentaires à facturer, listés plus haut.{% endif %}</p>{% endif %}
   </section>
   <p class="hint fin-recap-date">Récapitulatif établi le {{ today|date:"d.m.Y" }}.</p>

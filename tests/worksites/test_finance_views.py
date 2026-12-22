@@ -171,6 +171,23 @@ def test_the_recap_link_comes_with_the_end_and_an_invoiced_site_freezes(office, 
     assert reverse("worksites:deposit_remove", args=[site.number, deposit.pk]) not in card
 
 
+def test_an_invoiced_site_writes_its_invoice_instead_of_a_rest(office, site, bureau):
+    """Relecture iOS du groupe 2, R-1 (D-536) : un chantier facturé n'écrit plus de reste à
+    facturer (on croyait qu'une facture restait à faire), mais « Facturé », la référence et la
+    date ; même chose au récapitulatif."""
+    _deposit(site, bureau, "2400")
+    make.finish(make.step(site, bureau), bureau)
+    assert "Reste à facturer sur le devis" in _card(office, site)
+    services.set_invoice(site, "FA-ESSAI-24", actor=bureau)
+    card = _card(office, site)
+    assert "Reste à facturer" not in card
+    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in card
+    assert "<dt>Total des acomptes</dt><dd>CHF 2&#x27;400.00</dd>" in card
+    recap = office.get(reverse("worksites:recap", args=[site.number])).content.decode()
+    assert "Reste à facturer" not in recap
+    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in recap
+
+
 def test_a_cancelled_site_keeps_its_card_frozen(office, site, bureau):
     _deposit(site, bureau, "100")
     services.cancel(site, actor=bureau)

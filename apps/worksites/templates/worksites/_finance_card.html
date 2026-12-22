@@ -17,7 +17,7 @@
     <p class="hint">Aucun acompte.</p>
   {% endif %}
   {% if card.add_url %}<p class="fin-add"><a class="button secondary i-plus" href="{{ card.add_url }}">Ajouter un acompte</a></p>{% endif %}
-  {% include "worksites/_balance.html" with balance=card.balance %}
+  {% include "worksites/_balance.html" with balance=card.balance invoice=card.invoice %}
   {% if card.billable %}<p class="fin-extra-more">En plus du devis : {{ card.billable_text }}, sans prix (à chiffrer dans bexio).</p>{% endif %}
 
   {# Lot L5 (C-G16) : la liste des travaux est dans l'onglet « Étapes » ; ici, seulement ceux qui restent à classer, avec le lien vers eux. #}

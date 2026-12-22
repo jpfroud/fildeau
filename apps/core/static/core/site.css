@@ -4706,6 +4706,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   /* Cartes étroites : moins de marge, pour qu'un mot et son montant tiennent sur une ligne
      (C-G4, TAB-G14). */
   .content .ws-side section.card { padding: 0.9rem 0.95rem; }
+  /* Relecture iOS du groupe 2 (R-98, R-53, D-537) : au terrain, une seule colonne ; ses ajouts,
+     sous les étapes, se partagent une rangée (trois ou quatre tuiles), sans tuile seule étirée. */
+  .ws-main .ws-actions { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .ws-main .ws-action:last-child:nth-child(odd) { grid-column: auto; }
 }
 /* Onglets de la fiche dès 1024 px : l'icône à côté du mot, 44 px de haut (C-F4). Plus étroit,
    « Documents (n) » ne tient pas à côté de son icône dans un quart de la colonne de gauche. */
@@ -4871,6 +4875,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-history { list-style: none; display: grid; gap: 0.35rem; margin: 0; padding: 0; }
 .ws-history li { padding-left: 0.65rem; border-left: 2px solid var(--border); }
 .ws-history-text { overflow-wrap: anywhere; }
+.ws-history-more { margin: 0.6rem 0 0; }
 .ws-reminder { flex-wrap: wrap; }
 
 /* Liste des chantiers au style de la liste de référence (s1-16) : une rangée-lien par chantier

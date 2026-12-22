@@ -12,7 +12,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.worksites import finance, services
+from apps.worksites import extras, finance, services
 from apps.worksites import hours as site_hours
 from apps.worksites.models import Worksite
 from apps.worksites.sheets import done_text
@@ -189,6 +189,47 @@ def test_the_page_has_two_columns_and_the_history_under_the_steps(office, field,
     assert found == sorted(found)
     responsable = reverse("worksites:edit", args=[site.number]) + "#id_manager"
     assert f'<dd><a href="{responsable}">À choisir</a></dd>' in page
+
+
+def test_the_field_adds_right_under_the_steps_in_one_column(field, bureau, technicien):
+    """Relecture iOS du groupe 2, R-98 (D-537) : au terrain, la rangée des ajouts (« Ajouter des
+    photos », « Observation », « Travaux supplémentaires ») vient juste sous les étapes, avant les
+    travaux déjà notés et le dépôt, comme chez le sous-traitant ; une seule colonne, sans colonne
+    de droite vide à la tablette (R-53)."""
+    site = make.worksite(bureau, name="Villa Ajouts", team=[technicien])
+    _three_steps(site, bureau, team=[technicien])
+    extras.add(site, actor=technicien, text="Travail fictif déjà noté")
+    page = field.get(_detail(site)).content.decode()
+    assert '<div class="ws-side">' not in page
+    order = ['id="ws-steps-title"', 'class="ws-actions"', 'id="ws-extras-title"']
+    found = [page.index(marker) for marker in order]
+    assert found == sorted(found)
+    for tab in ("?onglet=photos", "?onglet=plans", "?onglet=documents"):
+        page = field.get(_detail(site) + tab).content.decode()
+        assert page.count('class="ws-actions"') == 1 and '<div class="ws-side">' not in page
+
+
+def _history(page: str) -> str:
+    return page.split('id="ws-history-title"', 1)[1]
+
+
+def test_the_history_shows_ten_lines_then_all_of_them_without_photo_changes(office, bureau):
+    """Relecture iOS du groupe 2, R-11 (D-537, décision 9 du plan du bureau) : l'historique
+    écrit les dix changements les plus récents, puis « Voir tout », qui les écrit tous ; jamais
+    une photo ajoutée ni la photo du chantier qui change avec elle."""
+    site = make.worksite(bureau, name="Villa Historique")
+    make.photo(site, bureau, name="etape-1-1.png")
+    for number in range(12):
+        services.update_worksite(site, actor=bureau, name=f"Villa Historique {number}")
+    line = '<li><span class="ws-history-text">'
+    short = _history(office.get(_detail(site)).content.decode())
+    assert short.count(line) == 10
+    see_all = f'href="?onglet=etapes&amp;historique=tout#ws-history-title">Voir tout</a>'
+    assert see_all in short
+    full = _history(office.get(_detail(site) + "?historique=tout").content.decode())
+    assert full.count(line) == 13 and "Voir tout" not in full
+    for page in (short, full):
+        pages.assert_absent(page, ("Photo ajoutée", "photo du chantier", "etape-1-1"), "historique")
 
 
 def _step_block(page: str, label: str) -> str:

@@ -69,6 +69,22 @@ class Balance:
     excess: Decimal
 
 
+@dataclass(frozen=True)
+class Invoice:
+    """Facture d'un chantier facturé (relecture iOS du groupe 2, R-1, D-536) : sa référence et
+    le jour où elle a été notée, écrits à la place du reste à facturer."""
+
+    reference: str
+    day: date
+
+
+def invoice_of(worksite) -> Invoice | None:
+    """La facture du chantier, ou ``None`` tant qu'il n'est pas facturé."""
+    if not worksite.is_invoiced or worksite.invoiced_at is None:
+        return None
+    return Invoice(worksite.invoice_reference, timezone.localdate(worksite.invoiced_at))
+
+
 def balance(quote: Decimal | None, amounts: Iterable[Decimal]) -> Balance:
     """Reste à facturer sur le devis : jamais négatif, l'excédent des acomptes à part."""
     total = _cents(sum(amounts, ZERO))
@@ -316,6 +332,7 @@ class Recap:
     to_classify: tuple
     deposits: tuple
     balance: Balance
+    invoice: Invoice | None = None
 
     @property
     def after_invoice(self) -> int:
@@ -361,6 +378,7 @@ def recap(worksite) -> Recap:
         to_classify=tuple(grouped[ExtraWorkState.TO_CLASSIFY]),
         deposits=tuple(deposits),
         balance=balance(worksite.quote_amount, (line.amount for line in deposits)),
+        invoice=invoice_of(worksite),
     )
 
 
@@ -566,6 +584,7 @@ class FinanceCard:
     # « Rentabilité à ce jour » avec la réserve avant le montant, sans le pourcentage.
     finished: bool = False
     progress: int = 0
+    invoice: Invoice | None = None
 
     @property
     def profit_reserve(self) -> str:
@@ -639,5 +658,6 @@ def card(
         hours_missing=minutes is None,
         finished=finished,
         progress=progress,
+        invoice=invoice_of(worksite),
         **extra,
     )

@@ -448,6 +448,8 @@ class OfficePanel:
     invoiced: str
     cancelled: str
     history: tuple = field(default_factory=tuple)
+    # Plus de HISTORY_LINES lignes : « Voir tout » (R-11, D-537).
+    history_more: bool = False
     finished: bool = False
     is_cancelled: bool = False
     is_invoiced: bool = False
@@ -635,17 +637,30 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
     return texts.get(action, UNKNOWN_ACTION)
 
 
-def history(worksite: Worksite, steps: dict, works: dict | None = None) -> tuple[HistoryLine, ...]:
-    """Journal du chantier et de ses étapes, le plus récent d'abord (bureau seulement)."""
+# Historique de la fiche (relecture iOS du groupe 2, R-11, D-537 ; décision 9 du plan du
+# bureau) : les dix lignes les plus récentes, puis « Voir tout ».
+HISTORY_LINES = 10
+
+
+def history(
+    worksite: Worksite, steps: dict, works: dict | None = None, *, limit: int | None = None
+) -> tuple[HistoryLine, ...]:
+    """Journal du chantier et de ses étapes, le plus récent d'abord (bureau seulement), sans
+    les photos ajoutées ni la photo du chantier qui change avec elles (R-11, D-537) : le
+    journal les garde, l'onglet « Photos » les montre. ``limit`` : au plus ce nombre de lignes."""
     step_ids = [str(pk) for pk in steps]
     entries = (
         AuditEntry.objects.filter(
             Q(object_type="worksite", object_id=str(worksite.pk))
             | Q(object_type="worksite_step", object_id__in=step_ids)
         )
+        .exclude(action="worksite.photo_add")
+        .exclude(action="worksite.update", field="cover")
         .select_related("actor")
         .order_by("-at", "-id")
     )
+    if limit is not None:
+        entries = entries[:limit]
     return tuple(
         HistoryLine(
             timezone.localtime(entry.at),
@@ -671,10 +686,13 @@ def office_panel(
     works=(),
     direction: bool = False,
     progress: int = 0,
+    history_all: bool = False,
 ) -> OfficePanel:
     """Panneau du bureau ; ``works`` : tous les travaux supplémentaires du chantier, retirés
     compris (l'historique les nomme, la carte compte ceux qui restent)."""
     names = {work.pk: extra_works.excerpt(work.text) for work in works}
+    # Une ligne de plus que celles écrites dit s'il faut « Voir tout ».
+    lines = history(worksite, steps, names, limit=None if history_all else HISTORY_LINES + 1)
     hours = site_hours.of(worksite, timezone.now())
     money = finance.card(
         worksite,
@@ -694,7 +712,8 @@ def office_panel(
         invoice_reference=worksite.invoice_reference,
         invoiced=_when(worksite.invoiced_at, worksite.invoiced_by),
         cancelled=_when(worksite.cancelled_at, worksite.cancelled_by),
-        history=history(worksite, steps, names),
+        history=lines[:HISTORY_LINES] if not history_all else lines,
+        history_more=not history_all and len(lines) > HISTORY_LINES,
         finished=finished,
         is_cancelled=worksite.is_cancelled,
         is_invoiced=worksite.is_invoiced,
@@ -749,9 +768,10 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
     )
 
 
-def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
+def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool = False) -> Sheet:
     """Fiche d'un chantier pour ``user`` ; ``documents`` : ceux qu'il peut ouvrir
-    (``access.field_documents``, le seul choix des documents, revue du plan R4)."""
+    (``access.field_documents``, le seul choix des documents, revue du plan R4) ;
+    ``history_all`` : tout l'historique du bureau (« Voir tout », R-11)."""
     office = user.allows("office")
     row = rows(Worksite.objects.filter(pk=worksite.pk), today).get()
     summary = states.summary(row, today)
@@ -882,6 +902,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
             works=works,
             direction=user.allows("direction"),
             progress=summary.progress,
+            history_all=history_all,
         )
         if office
         else None,

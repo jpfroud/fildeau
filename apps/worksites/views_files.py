@@ -3,7 +3,8 @@
 Ajouter une photo ou une observation : toute personne qui voit le chantier ; retirer : son
 auteur ou le bureau (403 sinon). Plans et documents : le bureau ; le terrain ouvre seulement
 ceux que ``access.field_documents`` lui donne (404 sinon). Fichiers servis par les deux aides
-communes aux pièces jointes (revue du plan, R5), jamais sous /media/.
+communes aux pièces jointes (revue du plan, R5), jamais sous /media/. Un ajout de l'équipe n'est
+enregistré qu'une fois, même renvoyé (jeton d'envoi, D-562).
 """
 
 from django.contrib import messages
@@ -13,6 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
+from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.core.uploads import private_file
 from apps.interventions.photos import thumbnail_response
 
@@ -86,20 +88,24 @@ def photo_add(request, number):
     if not form.is_valid():
         return _page(request, "worksites/photo_form.html", worksite, form)
     step = form.cleaned_data["step"]
+    tab = "photos" if step is None else "etapes"
     try:
-        added = files.add_photos(
-            worksite,
-            files.reduce_all(form.cleaned_data["uploads"]),
-            actor=request.user,
-            step=step,
-        )
+        with recorded_once(request, form):
+            added = files.add_photos(
+                worksite,
+                files.reduce_all(form.cleaned_data["uploads"]),
+                actor=request.user,
+                step=step,
+            )
+    except AlreadyRecordedError:
+        return _already(request, worksite, tab)
     except ValidationError as error:
         form.add_error(None, error)
         return _page(request, "worksites/photo_form.html", worksite, form)
     plural = "s" if len(added) > 1 else ""
     where = f" à l'étape « {step.label} »" if step else ""
     messages.success(request, f"{len(added)} photo{plural} ajoutée{plural}{where}.")
-    return _sent(request, worksite, "photos" if step is None else "etapes")
+    return _sent(request, worksite, tab)
 
 
 def _page(request, template, worksite, form, **extra):
@@ -120,6 +126,12 @@ def _sent(request, worksite, tab: str = "etapes"):
     if request.htmx:
         return HttpResponseClientRedirect(response["Location"])
     return response
+
+
+def _already(request, worksite, tab: str = "etapes"):
+    """Formulaire déjà enregistré (D-040) : dit, puis la même fiche qu'après le premier envoi."""
+    messages.info(request, ALREADY)
+    return _sent(request, worksite, tab)
 
 
 @everyone
@@ -178,13 +190,16 @@ def observation_add(request, number):
         return _page(request, "worksites/observation_form.html", worksite, form)
     data = form.cleaned_data
     try:
-        files.add_observation(
-            worksite,
-            actor=request.user,
-            text=data["text"],
-            step=data["step"],
-            reduced=files.reduce_all(data["uploads"]),
-        )
+        with recorded_once(request, form):
+            files.add_observation(
+                worksite,
+                actor=request.user,
+                text=data["text"],
+                step=data["step"],
+                reduced=files.reduce_all(data["uploads"]),
+            )
+    except AlreadyRecordedError:
+        return _already(request, worksite)
     except ValidationError as error:
         form.add_error(None, error)
         return _page(request, "worksites/observation_form.html", worksite, form)
@@ -280,9 +295,12 @@ def document_send(request, number):
         return _page(request, "worksites/document_send.html", worksite, form)
     data = form.cleaned_data
     try:
-        document = files.add_team_document(
-            worksite, data["file"], actor=request.user, step=data["step"], label=data["label"]
-        )
+        with recorded_once(request, form):
+            document = files.add_team_document(
+                worksite, data["file"], actor=request.user, step=data["step"], label=data["label"]
+            )
+    except AlreadyRecordedError:
+        return _already(request, worksite, "documents")
     except ValidationError as error:
         form.add_error(None, error)
         return _page(request, "worksites/document_send.html", worksite, form)

@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.core.templatetags.texts import de
 from apps.interventions import agenda, planning
 from apps.staff import photos
@@ -285,7 +286,8 @@ def reopen(request, pk):
 
 def overtime_page(request, person, *, action: str, back_url: str, title: str, done):
     """Formulaire des heures supplémentaires, commun au bureau et à « Mes heures » ; ``done``
-    donne l'adresse du retour d'après le lundi de la semaine notée."""
+    donne l'adresse du retour d'après le lundi de la semaine notée. Un double envoi ne note
+    qu'une fois (jeton d'envoi, D-562)."""
     today = timezone.localdate()
     form = OvertimeForm(
         request.POST or None,
@@ -294,7 +296,11 @@ def overtime_page(request, person, *, action: str, back_url: str, title: str, do
     )
     if request.method == "POST" and form.is_valid():
         try:
-            entry = overtime.add(person, actor=request.user, **form.values())
+            with recorded_once(request, form):
+                entry = overtime.add(person, actor=request.user, **form.values())
+        except AlreadyRecordedError:
+            messages.info(request, ALREADY)
+            return redirect(done(planning.monday_of(form.cleaned_data["day"])))
         except ValidationError as error:
             form.add_error(None, error)
         else:

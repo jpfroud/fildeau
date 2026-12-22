@@ -21,6 +21,7 @@ from django.utils.html import format_html
 
 from apps.accounts.models import Role
 from apps.core.search import containing
+from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import swiss_amount
 from apps.directory.models import Building
 from apps.interventions import attachments as attachment_chain
@@ -619,7 +620,7 @@ def _step_field():
     )
 
 
-class PhotoForm(PhotosMixin, forms.Form):
+class PhotoForm(PhotosMixin, OnceForm):
     """Photos d'un chantier ou d'une étape au choix (FR-014) : plusieurs à la fois."""
 
     PHOTOS_REQUIRED = True
@@ -638,7 +639,7 @@ class PhotoForm(PhotosMixin, forms.Form):
         return cleaned
 
 
-class ObservationForm(PhotosMixin, forms.Form):
+class ObservationForm(PhotosMixin, OnceForm):
     """Observation écrite ou dictée, avec des photos facultatives (FR-015) ; jamais notifiée."""
 
     step = _step_field()
@@ -668,7 +669,7 @@ class ObservationForm(PhotosMixin, forms.Form):
         return cleaned
 
 
-class ExtraWorkForm(PhotosMixin, forms.Form):
+class ExtraWorkForm(PhotosMixin, OnceForm):
     """Travail supplémentaire écrit ou dicté (spec 020, FR-001), comme une observation : étape
     et photos facultatives. Jamais d'état ni de montant : le bureau le classe à part."""
 
@@ -801,7 +802,7 @@ def team_steps(worksite, user):
     return worksite.steps.active().in_order().filter(team=user)
 
 
-class TeamDocumentForm(forms.Form):
+class TeamDocumentForm(OnceForm):
     """Document envoyé par l'équipe d'une étape (lot L5, rang 17, D-488, TM-102) : une de ses
     étapes, le fichier, un libellé facultatif. Ni classement, ni prix, ni visibilité : le
     serveur range « Documents », sans prix, montré à l'équipe (``files.add_team_document``)."""

@@ -14,12 +14,13 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_htmx.http import HttpResponseClientRedirect
 
 from apps.core.policies import access_policy
+from apps.core.submissions import AlreadyRecordedError, recorded_once
 
 from . import extras, files, finance, sheets, states
 from .forms import DepositForm, ExtraWorkForm, LabourCostForm
 from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Worksite
 from .views import refused, to_detail, visible_worksite
-from .views_files import _cancelled, _chosen_step, _page, _sent
+from .views_files import _already, _cancelled, _chosen_step, _page, _sent
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
@@ -52,13 +53,16 @@ def extra_add(request, number):
         return _page(request, FORM, worksite, form)
     data = form.cleaned_data
     try:
-        extras.add(
-            worksite,
-            actor=request.user,
-            text=data["text"],
-            step=data["step"],
-            reduced=files.reduce_all(data["uploads"]),
-        )
+        with recorded_once(request, form):
+            extras.add(
+                worksite,
+                actor=request.user,
+                text=data["text"],
+                step=data["step"],
+                reduced=files.reduce_all(data["uploads"]),
+            )
+    except AlreadyRecordedError:
+        return _already(request, worksite)
     except ValidationError as error:
         form.add_error(None, error)
         return _page(request, FORM, worksite, form)

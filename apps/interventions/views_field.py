@@ -24,6 +24,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_htmx.http import HttpResponseClientRedirect, push_url
 
 from apps.core.policies import access_policy
+from apps.core.submissions import ALREADY
 
 from . import attachments, extensions, fieldwork, phrases, planning, visits
 from .access import interventions_assigned_to
@@ -41,7 +42,6 @@ from .views_planning import with_workers
 
 field = access_policy("field")
 
-ALREADY = "Déjà enregistré : cet envoi était bien arrivé."
 NO_CHANGE = "Aucune modification."
 
 

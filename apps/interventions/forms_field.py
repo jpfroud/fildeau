@@ -5,12 +5,13 @@ perdue n'enregistre rien deux fois. Les règles métier sont revérifiées par `
 """
 
 import re
-import uuid
 from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+
+from apps.core.submissions import OnceForm
 
 from . import attachments, photos
 from .fieldwork import (
@@ -43,18 +44,13 @@ DURATION = re.compile(r"(\d{1,2}):([0-5]\d)")
 CENTS = Decimal("0.01")
 
 
-class FieldForm(forms.Form):
-    """Formulaire du terrain : un jeton d'envoi neuf à chaque affichage."""
+class FieldForm(OnceForm):
+    """Formulaire du terrain : un jeton d'envoi neuf à chaque affichage, exigé."""
 
     token = forms.UUIDField(
         widget=forms.HiddenInput,
         error_messages={"required": INCOMPLETE, "invalid": INCOMPLETE},
     )
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not self.is_bound:
-            self.initial.setdefault("token", uuid.uuid4())
 
 
 class StartForm(FieldForm):

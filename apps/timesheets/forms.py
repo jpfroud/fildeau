@@ -7,6 +7,7 @@ fait que lire la saisie.
 
 from django import forms
 
+from apps.core.submissions import OnceForm
 from apps.worksites.models import Worksite
 
 from . import overtime
@@ -20,7 +21,7 @@ class SiteChoice(forms.ModelChoiceField):
         return f"{obj.number} · {obj.name}"
 
 
-class OvertimeForm(forms.Form):
+class OvertimeForm(OnceForm):
     """Heures supplémentaires d'un jour : durée, chantier facultatif, remarque (FR-025)."""
 
     optional_fields = ("worksite",)

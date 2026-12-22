@@ -70,20 +70,45 @@ def index(request):
             "places": search.current_places(people),
             "companies": companies,
             "companies_total": companies_total,
+            # Lot L5 (C-G18) : seuls les groupes trouvés ont leur titre ; les autres tiennent
+            # sur une ligne, dans l'ordre de la page.
+            "empty": ", ".join(
+                name
+                for name, total in (
+                    ("clients et régies", requesters_total),
+                    ("immeubles", buildings_total),
+                    ("personnes", people_total),
+                    ("entreprises sous-traitantes", companies_total),
+                )
+                if not total
+            ),
+            "found": bool(requesters_total or buildings_total or people_total or companies_total),
         }
     return render(request, "directory/index.html", {"query": query, "results": results})
 
 
 @office
-@require_http_methods(["GET", "POST"])
+@require_GET
 def requester(request, pk):
+    """Fiche en cartes (lot L5, C-G7) : type, coordonnées, puis ses interventions et ses
+    chantiers (blocs des apps du dessus, D-490) et ses immeubles ; la correction a sa page."""
+    requester = get_object_or_404(Requester, pk=pk)
+    context = {
+        "requester": requester,
+        "buildings": list(requester.managed_buildings.order_by("normalized_key")),
+        "blocks": history.requester_blocks(request, requester),
+    }
+    return render(request, "directory/requester.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def requester_update(request, pk):
     requester = get_object_or_404(Requester, pk=pk)
     form, saved = _edit(request, requester, RequesterForm, object_type="requester")
     if saved:
         return redirect("directory:requester", pk=requester.pk)
-    buildings = requester.managed_buildings.order_by("normalized_key")
-    context = {"requester": requester, "form": form, "buildings": buildings}
-    return render(request, "directory/requester.html", context)
+    return render(request, "directory/requester_form.html", {"requester": requester, "form": form})
 
 
 @office

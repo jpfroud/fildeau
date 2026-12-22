@@ -5,7 +5,8 @@ Un document est rattaché à l'entreprise (aucun rattachement), à un immeuble, 
 documents et photos d'un chantier restent ceux du lot F5 (D-289). « Bureau seulement » par
 défaut ; « montré à l'équipe » au choix du bureau, jamais s'il contient des prix (formulaire,
 service et contrainte de la base, D-280). Un document retiré garde sa ligne et son journal ;
-son fichier est effacé (FR-008, FR-027).
+son fichier est effacé (FR-008, FR-027). Un tableur (.xlsx ou CSV, lot L5, rang 18, D-489)
+reste au bureau et n'est jamais un plan (service et contraintes de la base).
 """
 
 from django.conf import settings
@@ -16,7 +17,7 @@ from django.utils import timezone
 from apps.directory.models import Building, Location
 from apps.interventions.models import Intervention
 
-from .files import CONTENT_TYPES, IMAGES, VIDEOS
+from .files import CONTENT_TYPES, IMAGES, SPREADSHEETS, VIDEOS
 
 MAX_LABEL = 120
 MAX_NAME = 120
@@ -51,7 +52,8 @@ def _size_valid() -> Q:
 class Document(models.Model):
     file = models.FileField("fichier", max_length=200)
     original_name = models.CharField("nom d'origine", max_length=MAX_NAME)
-    content_type = models.CharField("type", max_length=30)
+    # 100 caractères : le type d'un classeur .xlsx en a 65 (rang 18 ; 30 avant).
+    content_type = models.CharField("type", max_length=100)
     size = models.PositiveIntegerField("taille (octets)")
     sha256 = models.CharField("empreinte SHA-256", max_length=64)
     label = models.CharField("libellé", max_length=MAX_LABEL, blank=True)
@@ -128,6 +130,15 @@ class Document(models.Model):
                 condition=~Q(is_plan=True, content_type__in=sorted(VIDEOS)),
                 name="documents_document_plan_not_video",
             ),
+            # Tableurs (D-489, TM-103) : jamais montrés à l'équipe, jamais un plan.
+            models.CheckConstraint(
+                condition=~Q(team_visible=True, content_type__in=sorted(SPREADSHEETS)),
+                name="documents_document_spreadsheet_office_only",
+            ),
+            models.CheckConstraint(
+                condition=~Q(is_plan=True, content_type__in=sorted(SPREADSHEETS)),
+                name="documents_document_plan_not_spreadsheet",
+            ),
             # Libellé vide, ou sans espace au début ni à la fin et sans retour à la ligne.
             models.CheckConstraint(
                 condition=Q(label="")
@@ -155,6 +166,10 @@ class Document(models.Model):
     @property
     def is_image(self) -> bool:
         return self.content_type in IMAGES
+
+    @property
+    def is_spreadsheet(self) -> bool:
+        return self.content_type in SPREADSHEETS
 
     @property
     def nature(self) -> str:

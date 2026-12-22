@@ -1,7 +1,7 @@
 """Bureau : l'en-tête d'une page tient avec un nom très long (passe bureau et tablette, D-360).
 
 Pire cas fixe saisi par l'interface : une adresse très longue (bouton de retour de la fiche d'un
-lieu et de « Corriger l'immeuble », qui la lit aux lecteurs d'écran), une raison sociale et un
+lieu et de « Modifier l'immeuble », qui la lit aux lecteurs d'écran), une raison sociale et un
 article du dépôt d'un seul mot, un logement au nom d'un seul mot. Du plus petit écran du bureau
 (1024 × 768) à 1366 × 768, tablette en paysage comprise (1180 × 820) : la page ne défile pas de
 côté, le titre ne passe ni sous la cloche ni sous le compte, ni sur le bouton de retour, et il
@@ -150,7 +150,7 @@ def test_long_names_never_break_the_desktop_header(page: Page):
     article = _article(page, token)
     pages = {
         "fiche du lieu": f"{BASE_URL}{location}",
-        "Corriger l'immeuble": f"{BASE_URL}{building}modifier/",
+        "Modifier l'immeuble": f"{BASE_URL}{building}modifier/",
         "fiche du demandeur": f"{BASE_URL}{requester}",
         "Modifier l'article": f"{article}modifier/",
         "Entrée d'un article": f"{article}entree/",

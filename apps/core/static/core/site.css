@@ -1624,6 +1624,8 @@ a.row-card::after {
 }
 a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .row-card-title { font-size: 1.05rem; font-weight: 700; }
+/* Fiche d'un client : une adresse e-mail longue passe à la ligne (lot L5, C-G7). */
+.dir-email { overflow-wrap: anywhere; }
 /* Recherche d'une liste (M5) : grand champ à loupe ; le bouton reste pour le clavier. */
 .list-search { position: relative; max-width: 40rem; margin: 0 0 1.25rem; }
 .list-search::before {
@@ -2199,7 +2201,9 @@ dl.details dd { margin: 0; }
 }
 .pagination a:hover, .week-nav a:hover, .tabs a:hover { border-color: rgba(34, 211, 245, 0.6); }
 
-.history { margin-top: 2rem; }
+/* Historique des demandes d'une fiche, et blocs des fiches du répertoire (lot L5, C-G7) : même marge ;
+   seul l'historique porte la classe .history, que les parcours lisent. */
+.history, .dir-block { margin-top: 2rem; }
 
 /* Pièces jointes d'une demande */
 .attachments { list-style: none; padding: 0; margin: 0 0 1rem; }
@@ -4249,12 +4253,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-step-state .status--ok { --ws-state-icon: var(--i-check); }
 .ws-step-state .status--live { --ws-state-icon: var(--i-play); }
 .ws-step-state .status--off { --ws-state-icon: var(--i-clock); }
+/* Chantier : « En cours » avec la lecture, « En préparation » avec l'horloge, « Terminé » avec
+   la coche, comme l'étape terminée ; tous deux en vert (décision 19, lot L5, C-G15) : l'icône
+   suit l'état, pas la couleur. Le retard garde son alerte. */
+.ws-head .ws-state--running { --ws-state-icon: var(--i-play); }
+.ws-head .ws-state--preparation { --ws-state-icon: var(--i-clock); }
+.ws-head .ws-state--finished { --ws-state-icon: var(--i-check); }
 :is(.ws-head, .ws-step-state) .status--late { --ws-state-icon: var(--i-alert); }
-/* Chantier : « En cours » (vert) avec la lecture, « En préparation » avec l'horloge,
-   « Terminé » (bleu) avec la coche. */
-.ws-head .status--ok { --ws-state-icon: var(--i-play); }
-.ws-head .status--warn { --ws-state-icon: var(--i-clock); }
-.ws-head .status--live { --ws-state-icon: var(--i-check); }
 
 /* Carte du chantier : photo (ou illustration) à gauche, nom, lieu, dates ; avancement dessous. */
 .content section.ws-card { padding: 0.75rem 0.85rem 0.8rem; }
@@ -4278,14 +4283,43 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    coupe pas et déborde à 320 px. */
 .ws-line { display: flex; align-items: center; gap: 0.45rem; margin: 0.2rem 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.3; overflow-wrap: anywhere; }
 .ws-line::before { width: 1.15rem; height: 1.15rem; background-color: #c9d6e0; }
+/* Lot L5 (rang 12, D-487) : contact sur place (son mot, puis le nom et le numéro, qui passent à
+   la ligne s'ils ne tiennent pas), puis « Itinéraire » et « Appeler », 44 px de haut, côte à
+   côte tant qu'ils tiennent. */
+.ws-reach { display: grid; gap: 0.5rem; margin-top: 0.7rem; }
+.ws-contact { display: flex; align-items: flex-start; gap: 0.45rem; margin: 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.35; }
+.ws-contact::before { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.05rem; background-color: #c9d6e0; }
+.ws-contact-label { flex: none; color: var(--muted); }
+.ws-contact-who { display: flex; flex-wrap: wrap; gap: 0 0.6rem; min-width: 0; overflow-wrap: anywhere; }
+.ws-contact-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-reach-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ws-reach-actions .button { flex: 0 1 auto; min-height: 44px; padding: 0.3rem 1rem; font-size: 0.95rem; }
+.ws-reach-actions .button::before { width: 1.15rem; height: 1.15rem; }
 /* Libellé puis barre sur une ligne ; la barre passe dessous quand la place manque : à 320 px, avec
    des polices larges (celles de la CI), la barre et son pourcentage ne tenaient plus à côté. */
 .ws-overall { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
 /* Le libellé se coupe seulement s'il est seul trop large (gros caractères) : la barre passe dessous avant. */
 .ws-overall-label { font-weight: 600; }
 .ws-overall .ws-progress { flex: 1 1 9rem; }
-.ws-late-note { display: flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0 0; color: var(--danger-text); font-weight: 600; }
-.ws-late-note::before { background-color: #ff4b4b; }
+/* Lot L5 (C-B1) : où en est le chantier, sous la barre ; une étape en retard en rouge, avec
+   l'alerte et son mot. */
+.ws-outlook { list-style: none; display: grid; gap: 0.2rem; margin: 0.55rem 0 0; padding: 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.35; }
+/* Mots longs (nom d'étape, libellé) coupés plutôt que de pousser la page de côté. */
+.ws-outlook > li { min-width: 0; overflow-wrap: anywhere; }
+.ws-outlook-late { display: flex; align-items: center; gap: 0.45rem; color: var(--danger-text); font-weight: 600; }
+.ws-outlook-late::before { flex: none; width: 1rem; height: 1rem; background-color: #ff4b4b; }
+/* Trois faits du bureau (C-B1) : devis, reste à facturer, heures, comme l'en-tête de s1-14. */
+.ws-key-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0.75rem 0 0; background: rgba(4, 16, 25, 0.65); border: 1px solid var(--edge); border-radius: 10px; }
+.ws-key-facts > div { min-width: 0; padding: 0.5rem 0.55rem; text-align: center; }
+.ws-key-facts > div + div { border-left: 1px solid var(--edge); }
+.ws-key-facts dt { color: #d4e0e9; font-size: 0.8rem; }
+.ws-key-facts dd { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ws-key-alert { display: flex; justify-content: center; align-items: center; gap: 0.3rem; margin-top: 0.2rem; color: var(--danger-text); font-size: 0.8rem; font-weight: 600; }
+.ws-key-alert::before { flex: none; width: 0.9rem; height: 0.9rem; background-color: #ff4b4b; }
+@media (min-width: 48rem) {
+  .ws-key-facts dt { font-size: 0.875rem; }
+  .ws-key-facts dd { font-size: 1.1rem; }
+}
 
 /* Avancement : barre <progress> vert lime (rouge si une étape est en retard), pourcentage écrit. */
 .ws-progress { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
@@ -4439,6 +4473,28 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 @media (min-width: 64rem) {
   .ws-step-photos { grid-template-columns: repeat(2, 7.5rem); }
 }
+/* Lot L5 (C-G3) : au bureau, dès 768 px, une étape serrée : rang, nom, dates et état sur une
+   ligne, l'équipe dessous, les gestes ensuite ; petites photos (3,2 rem) à droite. Tous les
+   gestes restent (D-276) ; à la souris, des boutons de 36 px (44 px au doigt, décision 17). */
+@media (min-width: 48rem) {
+  .ws-steps--office { gap: 0.5rem; }
+  .ws-steps--office .ws-step { padding: 0.5rem 0.6rem 0.55rem 0.4rem; }
+  .ws-steps--office .ws-step:not(:last-child)::after { top: 2.3rem; bottom: calc(-0.5rem - 1.6rem); }
+  .ws-steps--office .ws-step-body { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.75rem; grid-column: 2; grid-row: 1; min-width: 0; }
+  .ws-steps--office .ws-step-body > * { flex: 0 1 auto; margin: 0; }
+  .ws-steps--office .ws-step-title { display: flex; flex: 1 1 12rem; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+  .ws-steps--office .ws-step-rank { display: inline; font-size: 1rem; }
+  .ws-steps--office .ws-step-label { display: inline; }
+  .ws-steps--office .ws-step-body > :is(.hint, .ws-step-actions, .ws-notes, .ws-announced-note) { flex: 1 1 100%; }
+  .ws-steps--office .ws-step-actions { margin-top: 0.3rem; gap: 0.35rem; }
+  .ws-steps--office .ws-step-actions :is(.button, button) { padding: 0 0.55rem; }
+  .ws-steps--office .ws-step-photos { grid-row: 1; grid-template-columns: repeat(2, 3.2rem); gap: 0.3rem; }
+  .ws-steps--office .ws-thumb { border-radius: 8px; }
+  .ws-steps--office .ws-more { right: 0.15rem; bottom: 0.15rem; padding: 0 0.3rem; font-size: 0.8rem; }
+}
+@media (min-width: 48rem) and (pointer: fine) {
+  .ws-steps--office .ws-step-actions :is(.button, button) { min-height: 2.25rem; }
+}
 
 /* Vignettes : l'image remplit la case, « +n » posé en bas à droite. */
 .ws-thumb { position: relative; display: block; overflow: hidden; background: #0b1a24; border: 1px solid var(--edge); border-radius: 10px; }
@@ -4472,7 +4528,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Actions en bas de la fiche (s1-10) : grandes cases, icône au-dessus du mot ; photos et
    travaux supplémentaires en bleu, observation en vert. */
-.ws-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 0.55rem; margin: 0 0 1rem; }
+.ws-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; margin: 0 0 1rem; }
 .ws-action {
   display: flex;
   flex-direction: column;
@@ -4498,16 +4554,44 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-action--note { background: linear-gradient(180deg, #133a12, #0a230a); border-color: var(--ws-edge); box-shadow: 0 0 10px rgba(120, 230, 50, 0.3); }
 .ws-action--note::before { background-color: var(--lime); }
 .ws-action:hover { border-color: #8cc8ff; }
-/* Bureau (lot F7) : quatre tuiles sur une seule rangée dès 360 px, comme s1-10 (texte et icône
-   plus petits, césure française) ; deux par rangée en dessous. Le terrain garde ses trois tuiles. */
-.ws-actions:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 22.5rem) {
-  .ws-actions:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+/* Lot L5 (I-5, vu dans le vrai Safari d'iPhone) : au téléphone, deux tuiles par rangée, pour
+   qu'aucun mot ne soit coupé (à quatre par rangée, « do-cument » et « supplémen-taires », lot
+   F7) ; une tuile seule sur sa rangée en prend toute la largeur (terrain : trois tuiles). Dès la
+   tablette, une tuile par rangée dans la colonne de droite (plus bas). */
+.ws-action:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* Lot L5 (C-B1, TAB-G8, TAB-G14) : la fiche en deux colonnes dès la tablette (décision 13) ;
+   le chantier, ses onglets et l'historique à gauche, les ajouts et les cartes du bureau à
+   droite. Au téléphone, une seule colonne dans l'ordre de la page (D-229). La dernière rangée
+   prend la hauteur en trop de la colonne de droite : rien ne s'écarte à gauche. */
+.ws-main, .ws-side { min-width: 0; }
+@media (min-width: 48rem) {
+  .ws-layout:has(> .ws-side) { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; grid-template-rows: auto 1fr; column-gap: 1rem; }
+  .ws-layout > .ws-main { grid-column: 1; grid-row: 1; }
+  .ws-layout > .ws-side { grid-column: 2; grid-row: 1 / span 2; }
+  .ws-layout > .ws-history-card { grid-column: 1; grid-row: 2; align-self: start; }
+  /* Ajouts à droite : l'icône à côté du mot, 44 px de haut (C-F4) ; une tuile par rangée, car
+     à deux, « supplémentaires » s'y coupait aussi (I-5). */
+  .ws-side .ws-actions { grid-template-columns: minmax(0, 1fr); gap: 0.45rem; }
+  .ws-side .ws-action { flex-direction: row; justify-content: flex-start; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 0.6rem; font-size: 0.85rem; text-align: left; }
+  .ws-side .ws-action::before { flex: none; width: 1.3rem; height: 1.3rem; }
+  /* Cartes étroites : moins de marge, pour qu'un mot et son montant tiennent sur une ligne
+     (C-G4, TAB-G14). */
+  .content .ws-side section.card { padding: 0.9rem 0.95rem; }
 }
-@media (min-width: 22.5rem) and (max-width: 40rem) {
-  .ws-actions:has(> :nth-child(4)) .ws-action { padding-inline: 0.15rem; font-size: 0.75rem; hyphens: auto; }
-  .ws-actions:has(> :nth-child(4)) .ws-action::before { width: 1.5rem; height: 1.5rem; }
+/* Onglets de la fiche dès 1024 px : l'icône à côté du mot, 44 px de haut (C-F4). Plus étroit,
+   « Documents (n) » ne tient pas à côté de son icône dans un quart de la colonne de gauche. */
+@media (min-width: 64rem) {
+  .ws-tab { flex-direction: row; justify-content: center; gap: 0.45rem; min-height: 2.75rem; padding-block: 0.3rem; }
+  .ws-tab::before { flex: none; width: 1.25rem; height: 1.25rem; }
 }
+@media (min-width: 80rem) {
+  .ws-layout:has(> .ws-side) { grid-template-columns: minmax(0, 1fr) 22rem; column-gap: 1.25rem; }
+}
+/* Cartes du bureau (C-G16) : « Heures » en une ligne, en blanc (C-F15), puis les personnes. */
+.ws-hours-line { margin: 0 0 0.5rem; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ws-hours .fin-budget-bar { margin: 0 0 0.6rem; }
+.ws-people-edit { margin: 0.75rem 0 0; }
 
 /* Travaux supplémentaires de l'onglet « Étapes » (lot F7, research.md R7) : comme les
    observations, filet bleu ; au bureau seulement, pastilles d'état et boutons de classement
@@ -4536,6 +4620,18 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-recap-card h2.card-title { overflow-wrap: anywhere; }
 .fin-recap-card--warn { border-color: rgba(255, 191, 71, 0.55); }
 .fin-recap-ref { margin-left: 0.4rem; overflow-wrap: anywhere; }
+/* Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier. */
+.fin-recap-site-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
+.fin-recap-site-head h2.card-title { flex: 1 1 14rem; margin: 0; }
+.fin-recap-site-head .fin-print { flex: none; }
+/* Lot L5 (C-G4) : acomptes, total et reste sur 28 rem, chaque montant aligné à droite sur le
+   total ; la référence sous sa ligne. Puis le travail en plus du devis, rappelé (C-G14). */
+.fin-recap-card .fin-deposits, .fin-recap-card .fin-balance { max-width: 28rem; }
+.fin-recap-card .fin-deposit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 1rem; }
+.fin-recap-card .fin-deposit-amount { justify-self: end; }
+.fin-recap-card .fin-deposit-ref { grid-column: 1 / -1; }
+.fin-recap-extra { display: flex; align-items: center; gap: 0.45rem; max-width: 28rem; margin: 0.75rem 0 0; color: var(--amber-text); font-weight: 600; }
+.fin-recap-extra::before { flex: none; width: 1rem; height: 1rem; background-color: var(--amber); }
 .fin-works { list-style: none; display: grid; gap: 0.6rem; margin: 0; padding: 0; }
 .fin-work { padding: 0.6rem 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
 .fin-work-text { margin: 0 0 0.2rem; overflow-wrap: anywhere; }
@@ -4557,18 +4653,18 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Carte « Suivi financier » du panneau du bureau (lot F7, FR-014 à FR-018) : devis, acomptes,
    reste, nombres de travaux, budget d'heures ; rentabilité à la Direction seulement. Un état ne
    se lit jamais à la couleur seule : mots et icône l'accompagnent. */
-.fin-card { margin: 1rem 0; padding-top: 0.75rem; border-top: 1px solid var(--edge); }
-.fin-card > .ws-sub { margin-top: 0; }
 .fin-sub { margin: 1rem 0 0.45rem; font-size: 0.95rem; color: var(--label); }
+/* Lot L5 : la réserve de la rentabilité avant le montant (décision 20, C-B2) ; les travaux
+   qui restent à classer, avec leur lien (C-G16). */
+.fin-reserve { margin: 0 0 0.5rem; color: var(--amber-text); font-weight: 600; }
+.fin-to-classify { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin: 0.6rem 0 0; }
+.fin-to-classify a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
+/* Lot L5 (C-G17) : devis, déjà versé et reste au-dessus du montant d'un nouvel acompte. */
+.fin-deposit-context { margin: 0; padding: 0.6rem 0.75rem; color: #e3edf4; font-variant-numeric: tabular-nums; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .fin-quote { border-top: 0; padding-top: 0; margin-bottom: 0.25rem; }
 .fin-quote dd { font-weight: 700; }
 .fin-add { margin: 0 0 0.75rem; }
 .fin-extra-more { margin: 0.6rem 0 0; color: #ffd479; overflow-wrap: anywhere; }
-.fin-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0 0 0.4rem; padding: 0; }
-.fin-counts li { display: inline-flex; align-items: center; gap: 0.4rem; }
-.fin-count { font-weight: 700; font-variant-numeric: tabular-nums; }
-.fin-budget-use { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; margin: 0 0 0.4rem; }
-.fin-budget-percent { font-weight: 700; font-variant-numeric: tabular-nums; }
 .fin-budget-bar {
   display: block;
   width: 100%;
@@ -4652,6 +4748,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Liste des chantiers au style de la liste de référence (s1-16) : une rangée-lien par chantier
    (photo, nom et numéro, lieu, dates, avancement, état). */
 .ws-list-bar { flex-wrap: wrap; }
+/* Lot L5 (C-G5) : la recherche rétrécit comme celle des sous-traitants ; « Nouveau chantier »
+   reste sur la ligne des filtres. */
+.ws-list-bar .list-search--bar { flex: 1 1 14rem; max-width: 24rem; }
+.ws-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .ws-list { list-style: none; display: grid; gap: 0.55rem; margin: 0; padding: 0; }
 .ws-row {
   display: grid;
@@ -4669,28 +4769,46 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 .ws-row:hover { border-color: rgba(34, 211, 245, 0.55); }
 .ws-row .ws-photo { aspect-ratio: 16 / 10; border-radius: 8px; }
-/* Une seule colonne bornée : sans elle, la ligne des dates (client compris, sans retour à la
-   ligne) élargit la colonne à son contenu et la rangée déborde à 320 px. */
-.ws-row-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; min-width: 0; }
-.ws-row-name { overflow: hidden; font-size: 1.02rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.ws-row-sub { overflow: hidden; color: #dbe6ee; font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
+/* Lot L5 (C-G6, TAB-G12, B-G16) : nom et adresse entiers, sur deux lignes au besoin ; dates
+   et client (derrière son icône, bureau seulement, FR-001) sur une ligne quand ils tiennent ;
+   puis l'étape à suivre et, en rouge avec son icône et ses mots, le retard. Le client long
+   est coupé, jamais les dates. */
+.ws-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.9rem; min-width: 0; }
+.ws-row-main > * { flex: 1 1 100%; min-width: 0; }
+.ws-row-name { font-size: 1.02rem; font-weight: 700; overflow-wrap: anywhere; }
+.ws-row-sub { color: #dbe6ee; font-size: 0.85rem; overflow-wrap: anywhere; }
 .ws-row-number { color: var(--muted); font-variant-numeric: tabular-nums; }
-.ws-row-dates { display: flex; align-items: center; gap: 0.35rem; min-width: 0; color: var(--muted); font-size: 0.85rem; }
-.ws-row-dates::before { width: 0.95rem; height: 0.95rem; }
-/* Client (bureau seulement, FR-001) à la suite des dates : coupé avant elles ; au téléphone, sur
-   sa propre ligne, sous les dates (à 320 px, dates et client ne tiennent pas sur une ligne). */
-.ws-row-period { flex: none; }
-.ws-row-client { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row-main > .ws-row-dates { display: flex; flex: none; align-items: center; gap: 0.35rem; max-width: 100%; color: var(--muted); font-size: 0.85rem; }
+/* Jamais coupées, mais à la ligne entre deux mots quand la colonne est plus étroite que la
+   période (320 px, polices de la CI). */
+.ws-row-period { min-width: 0; }
+.ws-row-dates::before, .ws-row-client::before { flex: none; width: 0.95rem; height: 0.95rem; }
+.ws-row-main > .ws-row-client { display: flex; flex: 0 1 auto; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.ws-row-client-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row-focus { color: #e3edf4; font-size: 0.85rem; overflow-wrap: anywhere; }
+.ws-row-main > .ws-row-late { display: flex; align-items: center; gap: 0.35rem; color: var(--danger-text); font-size: 0.85rem; font-weight: 600; }
+.ws-row-late::before { flex: none; width: 0.95rem; height: 0.95rem; background-color: #ff4b4b; }
+/* L'état est dans la case de l'avancement : sa propre colonne dès la tablette ; au téléphone
+   (B-G16), à droite de la barre, ou dessous quand les deux ne tiennent pas (« En préparation »
+   à 360 px). À côté du nom, il laisserait 90 px au nom à 390 px. */
 .ws-row .ws-state { justify-self: start; }
+@media (min-width: 48rem) {
+  .ws-row-progress { display: contents; }
+}
+/* Tablette (TAB-G12) : une barre de 7 rem, le pourcentage dessous ; le texte prend le reste. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .ws-row { grid-template-columns: 5.5rem minmax(0, 1fr) 7rem auto; gap: 0.75rem; }
+  .ws-row .ws-progress { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  .ws-row .ws-progress progress { flex: none; width: 100%; min-width: 0; }
+  .ws-row .ws-percent { text-align: right; }
+}
 @media (max-width: 47.99rem) {
-  .ws-row { grid-template-columns: 4.6rem minmax(0, 1fr); grid-template-areas: "photo main" "photo progress" "state state"; row-gap: 0.4rem; padding-right: 2.2rem; }
+  .ws-row { grid-template-columns: 4.6rem minmax(0, 1fr); grid-template-areas: "photo main" "photo progress"; column-gap: 0.75rem; row-gap: 0.45rem; padding-right: 2.2rem; }
   .ws-row .ws-photo { grid-area: photo; align-self: start; }
   .ws-row-main { grid-area: main; }
-  .ws-row-progress { grid-area: progress; }
-  .ws-row .ws-state { grid-area: state; justify-self: start; }
-  .ws-row-dates { flex-wrap: wrap; row-gap: 0.1rem; }
-  .ws-row-client { flex: 1 0 100%; padding-left: 1.3rem; }
-  .ws-row-dot { display: none; }
+  .ws-row-progress { display: flex; flex-wrap: wrap; grid-area: progress; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; min-width: 0; }
+  .ws-row-progress .ws-progress { flex: 1 1 6rem; }
+  .ws-row .ws-state { flex: none; }
 }
 
 /* Tableau de bord (s1-13) : tuile « Chantiers en cours » au casque vert ; « Chantiers en
@@ -5089,6 +5207,32 @@ div.photo-pick input[type="radio"] { position: absolute; top: 0.45rem; left: 0.4
 div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: cover; border-radius: 8px; }
 .photo-choice-latest::before { width: 1.8rem; height: 1.8rem; background-color: var(--cyan); }
 .field:has(> fieldset > div.photo-pick) + .field .file-tile { margin-top: -0.25rem; }
+
+/* Lot L5 (rang 10, D-485, D-413) : étapes habituelles de « Nouveau chantier », une carte par
+   étape : nom, puis début et fin. Les morceaux passent à la ligne quand la place manque (deux
+   colonnes du formulaire dès 1280 px, téléphone), jamais à une largeur fixée au pixel. */
+.ws-plan-rows { display: grid; gap: 0.6rem; margin: 0.4rem 0 0.75rem; padding: 0; list-style: none; }
+.ws-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 0.75rem;
+  padding: 0.55rem 0.75rem 0;
+  background: rgba(4, 16, 26, 0.6);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.ws-plan-row .field { min-width: 0; margin-bottom: 0.6rem; }
+.ws-plan-label { flex: 1 1 14rem; }
+/* Début et fin côte à côte dès qu'ils tiennent (téléphone compris), l'un sous l'autre sinon. */
+.ws-plan-dates {
+  display: grid;
+  flex: 1 1 17rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0 0.75rem;
+  min-width: 0;
+}
+.ws-plan-settings { margin: 0 0 0.4rem; }
 
 /* Conversation : en-tête en carte (retour, rond, nom et membres, notifications, membres),
    bulles (les siennes à droite, en bleu), zone d'écriture collée en bas de l'écran. */
@@ -5657,10 +5801,13 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-filters-clear { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
 .doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
+/* Colonne de la visibilité de largeur fixe, pastille calée à gauche : la colonne ne bouge pas
+   d'une rangée à l'autre (lot L5, C-F3) ; elle tient « Bureau seulement » et la marque « prix »
+   (C-G2), qui passe dessous si la police est plus large. */
 .doc-row {
   position: relative;
   display: grid;
-  grid-template-columns: 3.05rem minmax(0, 1fr) auto;
+  grid-template-columns: 3.05rem minmax(0, 1fr) 14rem;
   align-items: center;
   column-gap: 1.3rem;
   min-height: 3.3rem;
@@ -5701,17 +5848,21 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-row-main { display: flex; flex-direction: column; min-width: 0; }
 .doc-row-title { overflow: hidden; font-size: 1.15rem; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .doc-row-sub { overflow: hidden; color: #d4e0e9; font-size: 0.875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.doc-row .status { justify-self: end; min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
+.doc-row .status { min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
+.doc-row-flags, .doc-head-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; min-width: 0; }
+.doc-row-flags { justify-self: start; }
+/* Marque « prix » d'un document « Bureau seulement » (lot L5, C-G2) : petite, ambre, mot écrit. */
+.doc-price-mark { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 0.55rem; color: var(--amber-text); font-size: 0.8125rem; font-weight: 600; line-height: 1.2; border: 1px solid currentColor; border-radius: 999px; }
 @media (max-width: 48rem) {
   .doc-row { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
-  .doc-row .status { grid-column: 2; justify-self: start; }
+  .doc-row-flags { grid-column: 2; }
   .doc-row-title, .doc-row-sub { white-space: normal; overflow-wrap: anywhere; }
 }
 /* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
 .doc-head h1 { overflow-wrap: anywhere; }
 .doc-card .job-title { flex-wrap: wrap; }
 .doc-card .job-title h2 { min-width: 0; overflow-wrap: anywhere; }
-.doc-card .job-title .status { margin-left: auto; }
+.doc-card .job-title .doc-head-flags { margin-left: auto; }
 /* Bloc « Documents » des fiches : écarté comme l'historique des demandes, sans en prendre le nom. */
 .doc-box { margin-top: 2rem; }
 .icon-box.doc-box--document { color: #ffc7cb; background: linear-gradient(180deg, #5a1218, #2a070a); border-color: #ff5a64; box-shadow: 0 0 12px rgba(255, 60, 70, 0.4); }

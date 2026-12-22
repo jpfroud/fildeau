@@ -6,6 +6,6 @@
       <span class="doc-row-title"><span class="visually-hidden">{{ row.nature_label }} : </span>{{ row.title }}</span>
       <span class="doc-row-sub">{{ row.target_label }} · {{ row.at|date:"d.m.Y" }}{% if row.author %} · {{ row.author }}{% endif %}</span>
     </span>
-    {% if office %}{% with pill=row.visibility %}<span class="status status--{{ pill.1 }}">{{ pill.0 }}</span>{% endwith %}{% endif %}
+    {% if office %}{% with pill=row.visibility %}<span class="doc-row-flags"><span class="status status--{{ pill.1 }}">{{ pill.0 }}</span>{% if row.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}</span>{% endwith %}{% endif %}
   </a>
 </li>

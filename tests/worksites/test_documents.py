@@ -64,7 +64,7 @@ def test_priced_and_visible_together_is_refused(office, site):
         },
     )
     assert response.status_code == 200
-    assert "jamais visible par l&#x27;équipe" in response.content.decode()
+    assert "jamais montré à l&#x27;équipe" in response.content.decode()
     assert not Document.objects.exists()
 
 
@@ -84,7 +84,7 @@ def test_team_never_reaches_a_priced_or_office_document(field, office, site, bur
         assert office.get(_file_url(site, hidden)).status_code == 200
     assert field.get(_file_url(site, shown)).status_code == 200
     page = office.get(detail, {"onglet": "documents"}).content.decode()
-    assert "Contient des prix" in page and "Bureau seulement" in page
+    assert "doc-price-mark" in page and "Bureau seulement" in page
 
 
 def test_a_priced_document_cannot_be_shared_afterwards(office, site, bureau):

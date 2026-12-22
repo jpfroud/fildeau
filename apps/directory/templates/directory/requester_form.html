@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Modifier {{ requester.name }}{% endblock %}
+{% block content %}
+  {# Correction d'un client ou d'une régie, sur sa page comme l'immeuble et l'entreprise (lot L5, C-G7) : journalisée élément par élément, sans les valeurs des coordonnées. #}
+  <div class="page-head">
+    <a class="back" href="{% url 'directory:requester' requester.pk %}"><span class="visually-hidden">Retour à la fiche {{ requester.name }}</span></a>
+    <h1 class="i-clipboard">Modifier le client ou la régie</h1>
+  </div>
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <button type="submit" class="cta i-check">Enregistrer</button>
+  </form>
+{% endblock %}

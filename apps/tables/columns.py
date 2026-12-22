@@ -40,6 +40,11 @@ class Column:
     kind: str = "text"
     roles: str = "office"
     sortable: bool = True
+    # Lot L5 (décision 20 du plan du bureau) : un montant négatif s'écrit « Perte de CHF … » à
+    # l'écran (le fichier garde le nombre) ; ``note`` : réserve écrite sous le tableau quand la
+    # colonne est montrée.
+    losses: bool = False
+    note: str = ""
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -155,6 +160,13 @@ def money_text(amount: Decimal) -> str:
     return chf_text(amount)
 
 
+def profit_text(amount: Decimal) -> str:
+    """« CHF 5'727.50 », ou « Perte de CHF 1'272.50 » (décision 20, comme la fiche)."""
+    if amount < 0:
+        return f"Perte de {money_text(-amount)}"
+    return money_text(amount)
+
+
 def minutes_text(minutes: int) -> str:
     """« 96 h 30 », « 45 min » ou « 0 h » (même écriture que les heures du lot F6)."""
     return duration_label(minutes) if minutes else "0 h"
@@ -184,6 +196,8 @@ def cell(column: Column, value) -> Cell:
         return Cell(column.kind, ABSENT)
     if isinstance(value, Link):
         return Cell(column.kind, value.text or ABSENT, value.url)
+    if column.losses:
+        return Cell(column.kind, profit_text(value))
     return Cell(column.kind, TEXTS[column.kind](value))
 
 

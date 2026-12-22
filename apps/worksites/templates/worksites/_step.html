@@ -1,4 +1,4 @@
-{# Une étape de la frise (s1-10) : rang, libellé, dates, état en mot ; deux photos et « +n » ; gestes de son équipe, du responsable et du bureau (FR-012, FR-013). Au terrain, comme la maquette, seule l'étape en cours ou en retard a sa rangée de gestes ; une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer », en un mot à côté de son état (photos et observations par les boutons du bas, qui font choisir l'étape). #}
+{# Une étape de la frise (s1-10) : rang, libellé, dates, état en mot ; deux photos et « +n » ; gestes de son équipe, du responsable et du bureau (FR-012, FR-013). Au terrain, comme la maquette, seule l'étape en cours ou en retard a sa rangée de gestes ; une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer », en un mot à côté de son état (photos et observations par les boutons du bas, qui font choisir l'étape). Lot L5 (C-G3) : « Terminer » en vert seulement sur l'étape en cours ou en retard ; au bureau, l'étape tient en une rangée serrée (ws-steps--office). #}
 <li class="ws-step ws-step--{{ step.state }}" id="etape-{{ step.pk }}">
   <span class="ws-step-mark" aria-hidden="true"></span>
   <div class="ws-step-body">
@@ -21,7 +21,7 @@
           {% if step.is_done %}
             <form method="post" action="{% url 'worksites:step_reopen' number step.pk %}">{% csrf_token %}<button type="submit" class="secondary">Rouvrir<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
           {% else %}
-            <form method="post" action="{% url 'worksites:step_done' number step.pk %}">{% csrf_token %}<button type="submit" class="ws-done i-check">Terminer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+            <form method="post" action="{% url 'worksites:step_done' number step.pk %}">{% csrf_token %}<button type="submit" class="{% if step.working %}ws-done i-check{% else %}secondary{% endif %}">Terminer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
           {% endif %}
         {% endif %}
         <a class="button secondary i-camera" href="{% url 'worksites:photo_add' number %}?etape={{ step.pk }}">Photo<span class="visually-hidden"> de l'étape {{ step.position }}</span></a>

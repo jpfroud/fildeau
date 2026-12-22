@@ -167,6 +167,14 @@ Le champ `Notification.kind` (choix `Kind`, `CharField(24)`) reçoit deux valeur
 
 Jamais urgentes. Aucun champ nouveau dans `Notification`.
 
+Lot L6 (22.12.2026, D-543, migration `0010_hours_changed`) : une valeur et un champ facultatif de plus.
+
+| Valeur | Libellé | Cloche | Appareil | Cible |
+|---|---|---|---|---|
+| `hours_changed` | Heures changées par le bureau | le dernier geste et son jour (« Heures du 22.12.2026 corrigées par le bureau »), puis « (et 2 autres changements) » | « Vos heures ont changé » | `my_hours` → `timesheets:mine?semaine=<lundi>` |
+
+`hours_day` (date, facultatif) : le jour dont « Mes heures » ouvre la semaine. `count` compte les changements du jour de calendrier : une ligne par destinataire et par jour, reprise sous le verrou de son compte.
+
 ## Valeurs calculées (jamais stockées, sauf dans le relevé)
 
 ### `DayCount` (`apps/timesheets/rules.py`)

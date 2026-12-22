@@ -335,13 +335,14 @@ def test_my_leave_lights_the_profile_tab(login_client, technicien, name):
 def test_a_missing_entitlement_tells_the_direction_where_to_enter_it(
     login_client, direction, bureau, technicien
 ):
-    """B-G8 (D-394) : la Direction lit « Droit annuel … à saisir », qui mène au formulaire ; le
-    Bureau lit qui le saisit."""
+    """B-G8 (D-394), R-78 (D-548) : la Direction a un bouton, « Saisir le droit annuel … », qui mène
+    au formulaire ; le Bureau lit qui le saisit."""
     url = reverse("staff:detail", args=[technicien.pk])
     leaves = reverse("staff:employee_leave", args=[technicien.pk])
     target = f"{leaves}?annee={date.today().year}#droit"
     page = login_client(direction).get(url).content.decode()
-    assert f'<a href="{target}">Droit annuel' in page and "à saisir</a>" in page
+    button = f'<a class="button secondary emp-wide emp-right-missing i-pen" href="{target}">'
+    assert f"{button}Saisir le droit annuel {date.today().year}</a>" in page
     page = login_client(bureau).get(url).content.decode()
     assert "pas encore saisi par la Direction" in page and target not in page
 
@@ -439,6 +440,27 @@ def test_a_refusal_shows_its_reason_to_the_employee(login_client, direction, tec
     page = mine.content.decode()
     assert "Refusée" in page and "Motif : Semaine de forte demande" in page
     assert reverse("staff:my_leave_cancel", args=[pending.pk]) not in page
+
+
+def test_the_reason_of_a_refusal_is_for_the_person_and_the_direction(
+    login_client, direction, bureau, technicien, pending
+):
+    """Comme la remarque de la demande (FR-009, D-183) : le Bureau voit la réponse, pas le motif."""
+    client = login_client(direction)
+    client.post(
+        reverse("staff:leave_refuse", args=[pending.pk]),
+        {"note": "Semaine de forte demande", "back": "employee"},
+    )
+    year = {"annee": pending.start_date.year}
+    listing = reverse("staff:employee_leave", args=[technicien.pk])
+    office = login_client(bureau)
+    seen = office.get(listing, year).content.decode()
+    assert "Refusée" in seen
+    for url in _office_pages(technicien):
+        page = office.get(url, year).content.decode()
+        assert "Semaine de forte demande" not in page and "Motif :" not in page, url
+        assert "Rendez-vous chez le notaire" not in page, url
+    assert "Motif : Semaine de forte demande" in client.get(listing, year).content.decode()
 
 
 def test_an_unknown_leave_is_not_found(login_client, direction):

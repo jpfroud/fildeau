@@ -57,6 +57,12 @@ def _refused(form, result, kind: str) -> int:
 
 def _codes_left_message(left: int):
     url = reverse("accounts:two_factor_recovery_codes")
+    if not left:
+        return format_html(
+            "Code de secours accepté ; c'était le dernier. "
+            '<a href="{}">Faites-en de nouveaux</a>.',
+            url,
+        )
     if left <= two_factor.RECOVERY_FEW:
         return format_html(
             "Code de secours accepté ; il ne vous en reste que {}. "

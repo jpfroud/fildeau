@@ -158,7 +158,7 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 
 - **FR-009**: Chaque intervenant DOIT recevoir automatiquement une couleur d'une palette de 12 : la première qui n'est pas déjà prise par un intervenant actif, gardée ensuite (stable) ; la même dans le mois, le jour et la semaine. Les couleurs ne se répètent que s'il y a plus d'intervenants que de couleurs.
 - **FR-010**: Une couleur ne DOIT jamais être seule : initiales ou nom toujours à côté. Sur le thème sombre (D-014), le texte d'un repère DOIT atteindre un contraste de 4,5:1 et le repère 3:1 sur son fond ; repères lisibles à l'impression et en mode de contraste élevé ; la politique de sécurité du contenu reste inchangée.
-- **FR-011**: Les initiales DOIVENT être la première lettre du prénom et celle du nom ; si deux personnes affichées ensemble ont les mêmes, elles s'allongent jusqu'à être distinctes ; sans prénom ni nom, le nom du compte sert.
+- **FR-011**: Les initiales DOIVENT être la première lettre du prénom et celle du nom, avec les chiffres du nom ; si deux comptes ont les mêmes, elles s'allongent jusqu'à être distinctes ; sans prénom ni nom, le nom du compte sert. Une personne DOIT garder la même pastille sur toutes les pages qui montrent des collègues : planning, employés, urgence, heures, sous-traitants, discussions (lot L6, 22.12.2026, D-547).
 
 **Absences (US3)**
 

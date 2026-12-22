@@ -15,6 +15,9 @@ LIMITED_LOGIN = (
     "ou depuis un appareil où vous vous êtes déjà connecté."
 )
 SAME_AS_CURRENT = "Le nouveau mot de passe doit être différent de l'actuel."
+# R-72 (D-548) : une ligne au lieu des quatre règles de Django, qui repoussaient la confirmation
+# hors de l'écran ; un refus dit laquelle manque (AUTH_PASSWORD_VALIDATORS).
+RULES_IN_ONE_LINE = "12 caractères au moins, pas un mot de passe courant."
 # Un nom de famille égal à l'identifiant (D-373) : majuscules comprises, « Dupont » reste
 # permis avec l'identifiant « dupont ».
 NAME_IS_USERNAME = (
@@ -58,6 +61,7 @@ class NewPasswordForm(PasswordChangeForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["new_password1"].help_text = RULES_IN_ONE_LINE
         # A-F21 (D-394) : au lieu de « Saisissez le même mot de passe que précédemment… ».
         self.fields["new_password2"].help_text = "Retapez le nouveau mot de passe."
 

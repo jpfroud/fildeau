@@ -375,6 +375,31 @@ def test_profile_shows_the_state(login_client, bureau, enroll):
     assert "Activée" in client.get("/profil/").content.decode()
 
 
+def test_the_button_that_changes_the_phone_says_it_in_three_words(
+    clock, login_client, enroll, bureau
+):
+    """R-73 (D-548) : comme la ligne qui ouvre la page ; sur une seule ligne au téléphone."""
+    enrolled = enroll(bureau)
+    client = login_client(bureau)
+    client.post(REPLACE_URL, {"action": "confirm", "code": enrolled.code()})
+    page = client.get(REPLACE_URL).content.decode()
+    assert '<button type="submit" class="cta i-check">Changer de téléphone</button>' in page
+
+
+def test_no_recovery_code_left_stands_out(login_client, enroll, bureau):
+    """R-74 (D-548) : « 0 sur 10 » se lisait comme une simple information."""
+    enrolled = enroll(bureau)
+    client = login_client(bureau)
+    none_left = '<p class="notice">Plus aucun code de secours&nbsp;: créez-en de nouveaux.</p>'
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert "Codes de secours restants&nbsp;: <strong>10</strong> sur 10." in page
+    assert none_left not in page
+    for code in enrolled.codes:
+        two_factor.check_code(bureau, two_factor.normalize_recovery_code(code), two_factor.RECOVERY)
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert none_left in page and "Codes de secours restants" not in page
+
+
 def test_a_technician_chooses_it_and_cannot_turn_it_off_alone(login_client, technicien, enroll):
     """US5 : facultative, puis comme pour le bureau ; seule la Direction la retire (D-166)."""
     client = login_client(technicien)

@@ -198,6 +198,51 @@ def test_week_days_never_leave_one_alone(page: Page, screen: str):
     assert days["rows"] in (1, 2) and days["last"] >= 3, days
 
 
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+def test_a_wrong_hour_is_explained_below_both_hours(page: Page, screen: str):
+    """R-84 (D-548) : l'erreur d'un horaire prend la largeur des deux heures de sa demi-journée ; à
+    moitié moins, elle tenait sur quatre lignes sous « Début du matin ». Rien n'est enregistré."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/reglages/horaires/")
+    page.locator("#id_morning_start").fill("12:00")
+    page.locator("#id_morning_end").fill("07:30")
+    page.locator("main form button[type=submit]").click()
+    expect(page.locator("#id_morning_end_error")).to_be_visible()
+    start, end = page.evaluate(PAIR, ["morning_start", "morning_end"])
+    error = end["error"]
+    assert abs(start["input"]["top"] - end["input"]["top"]) <= 1, (start, end)
+    assert error["top"] >= end["input"]["bottom"], (start, end)
+    assert abs(error["left"] - start["input"]["left"]) <= 1, (start, end)
+    assert error["right"] >= end["input"]["right"] - 1, (start, end)
+    after, _ = _paired(page, "afternoon_start", "afternoon_end", beside=True)
+    assert after["label"]["top"] >= error["bottom"] + 12, (error, after)
+
+
+@pytest.mark.parametrize("screen", [*PHONES, COMMON_PHONE])
+def test_the_missing_yearly_right_is_a_button_clear_of_the_rest(page: Page, screen: str):
+    """R-78 (D-548) : « Saisir le droit annuel … » à 16 px de ce qui l'entoure, assez haut pour le
+    doigt, et non plus un petit lien collé au bouton suivant."""
+    _login(page, "direction.demo")
+    page.goto(f"{BASE_URL}/employes/")
+    page.locator(".staff-list a", has_text="Démo Technicien").first.click()
+    page.locator(".staff-tiles").get_by_role("link", name="Congés / Vacances").click()
+    page.goto(f"{page.url.split('?')[0]}?annee=2031")  # une année sans droit saisi
+    button = page.get_by_role("link", name="Saisir le droit annuel 2031", exact=True)
+    gaps = button.evaluate(
+        """(el) => {
+          const r = el.getBoundingClientRect();
+          return [
+            r.top - el.previousElementSibling.getBoundingClientRect().bottom,
+            el.nextElementSibling.getBoundingClientRect().top - r.bottom,
+            r.height,
+          ];
+        }"""
+    )
+    assert gaps[0] >= 15.5 and gaps[1] >= 15.5 and gaps[2] >= 44, gaps
+    button.click()
+    expect(page).to_have_url(re.compile(r"annee=2031#droit$"))
+
+
 @pytest.mark.parametrize("screen", PHONES)
 def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
     """D-354 : filtres repliés derrière « Filtrer (n) », n filtres choisis ; la première

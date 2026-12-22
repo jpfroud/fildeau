@@ -92,6 +92,23 @@ def test_the_month_card_counts_the_current_month(clock, worker, bureau, login_cl
     assert '<dd class="ts-plus">+ 3 h</dd>' in page
 
 
+def test_i_can_read_my_other_months(clock, worker, bureau, login_client):
+    """R-86 (D-546) : les mêmes flèches que la fiche du bureau, sur mes seules heures, et sans
+    l'export, qui reste au bureau (FR-033)."""
+    client = login_client(worker)
+    page = _page(client.get(URL, {"semaine": "2026-12-21"}))
+    assert f'href="{URL}?semaine=2026-12-21&mois=2026-11#mois"' in page
+    response = client.get(URL, {"semaine": "2026-12-21", "mois": "2026-11"})
+    page = _page(response)
+    assert "Heures – novembre 2026" in page and "Heures – décembre 2026" not in page
+    assert response.context["week"].monday == date(2026, 12, 21)
+    assert f'href="{URL}?semaine=2026-12-21&mois=2026-10#mois"' in page
+    assert f'href="{URL}?semaine=2026-12-21&mois=2026-12#mois"' in page
+    assert "Exporter" not in page and "mois.xlsx" not in page and "mois.csv" not in page
+    for value in ("abc", "2026-13", "1999-12", "3000-01", ""):
+        assert "Heures – décembre 2026" in _page(client.get(URL, {"mois": value}))
+
+
 def test_the_current_week_is_shown_by_default_and_today_is_marked(clock, worker, login_client):
     response = login_client(worker).get(URL)
     week = response.context["week"]

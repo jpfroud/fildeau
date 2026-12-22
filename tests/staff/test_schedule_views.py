@@ -159,3 +159,5 @@ def test_closed_half_days_read_closed_and_keep_their_value(login_client, directi
     assert 'type="checkbox" name="saturday_morning"' not in page
     assert 'type="checkbox" name="friday_afternoon"' in page
     assert "ne compte que si" not in page
+    # R-80 (D-548) : « Fermé » se comprend seul, la page ne l'explique plus.
+    assert "la page écrit" not in page

@@ -1,4 +1,4 @@
-{% load staff_ui texts %}{# Demandes de congé (F17, E-G2, D-426) : la pastille en haut à droite, la nature sur sa ligne, les jours, ce qu'il restera après, puis les gestes. show_name : nom de l'employé ; show_note : remarque (Direction ou l'employé, FR-009) ; decide : gestes de la Direction ; own : « Annuler » de l'employé ; back : page de retour. #}
+{% load staff_ui texts %}{# Demandes de congé (F17, E-G2, D-426) : la pastille en haut à droite, la nature sur sa ligne, les jours, ce qu'il restera après, puis les gestes. show_name : nom de l'employé ; show_note : remarque et motif du refus (Direction ou l'employé, FR-009, D-183) ; decide : gestes de la Direction ; own : « Annuler » de l'employé ; back : page de retour. #}
 <ul class="emp-leaves">
   {% for row in rows %}
     <li class="emp-leave">
@@ -11,7 +11,7 @@
         <p>{{ row.leave|leave_when }}, <span class="emp-days">{% if row.counts %}{{ row.days|days }} pris sur le solde{% else %}pas pris sur le solde{% endif %}</span></p>
         {% for line in row.after %}<p class="emp-after{% if line.missing %} emp-after--short{% endif %}">{% include "staff/_year_after.html" with direction=decide %}</p>{% endfor %}
         {% if show_note and row.leave.note %}<p class="hint">Remarque : {{ row.leave.note }}</p>{% endif %}
-        {% if row.leave.decision_note %}<p class="hint">Motif : {{ row.leave.decision_note }}</p>{% endif %}
+        {% if show_note and row.leave.decision_note %}<p class="hint">Motif : {{ row.leave.decision_note }}</p>{% endif %}
       </div>
       {% if decide and row.leave.status == "pending" %}
         {# Deux gestes de même largeur ; « Refuser » ouvre le motif, qui ne sert qu'au refus (B-G7). #}

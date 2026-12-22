@@ -2474,6 +2474,11 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 .emp-after--short, .emp-after--short strong { color: var(--amber-text); font-weight: 600; }
 .emp-wide { width: 100%; margin-top: 0.75rem; justify-content: center; }
 .emp-balance + .emp-wide { margin-top: 0.25rem; }
+/* « Saisir le droit annuel » (R-78, D-548) : à 16 px de ce qui l'entoure. */
+.emp-balance:has(+ .emp-right-missing) { margin-bottom: 0; }
+.emp-balance + .emp-right-missing { margin-block: 1rem; }
+.emp-right-missing + * { margin-top: 0; }
+.emp-panels form > .hint:has(+ .field-row) { margin-bottom: 0.75rem; }
 /* Ce qui manque sur la fiche (E-G4) : en clair, souligné quand la Direction peut le compléter. */
 .emp-phone a.emp-missing, .emp-facts a.emp-missing { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.2em; }
 span.emp-missing { color: var(--muted); }
@@ -2486,6 +2491,10 @@ span.emp-missing { color: var(--muted); }
   .emp-facts dd::before { display: none; }
   .emp-phone { white-space: normal; }
 }
+/* Quatre initiales ou plus (« MDub », D-547) restent dans leur cadre. */
+:is(.person-avatar, .emp-portrait) small { font-size: 0.7em; }
+/* Un nom de 30 lettres larges passe à la ligne dans une liste où l'on choisit des personnes. */
+div:is(.chat-pick, .pick-list) label { overflow-wrap: anywhere; }
 /* Liste (B-G15, B-F4) : au téléphone, les quatre tuiles avant la liste et la recherche sur toute la
    largeur ; un nom ou une fonction longs passent à la ligne au lieu d'être coupés. */
 .staff-list :is(.person-title, .person-role) { overflow-wrap: anywhere; white-space: normal; }
@@ -2496,6 +2505,14 @@ span.emp-missing { color: var(--muted); }
 }
 /* Un titre long passe à la ligne à côté du retour, pas sous lui, quand une ligne de contexte suit. */
 .page-head:has(> .back + h1 + .head-context) > h1 { flex-basis: 0; }
+/* Double authentification : l'état et sa date (R-74, D-548) ; au profil, la pastille à 12 px du
+   bord de sa ligne (R-107). */
+.tf-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+.rows .row-link--state { padding-block: 0.75rem; }
+/* « Logo actuel » au-dessus du logo (R-77, D-548), comme le libellé d'un champ. */
+.logo-now { margin: 0 0 1.1rem; }
+.logo-now figcaption { margin-bottom: 0.35rem; color: #e6eef5; font-weight: 700; }
+.logo-now .logo-preview { display: block; }
 /* Double authentification : « Avec un autre appareil » se touche sur 44 px. */
 @media (pointer: coarse) { .tf-qr > summary { margin-block: -0.3rem; padding-block: 0.65rem; } }
 /* Deux cartes de même rang (E-G5, E-G14, D-427) : l'une sous l'autre, côte à côte dès 1024 px. */
@@ -2511,9 +2528,20 @@ span.emp-missing { color: var(--muted); }
 .emp-access dt { flex: 0 0 11.5rem; color: var(--label); }
 .emp-access dd { flex: 1 1 12rem; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .emp-access dd .hint { margin: 0.35rem 0 0; font-weight: 400; }
+.emp-access dd > a { display: inline-block; margin-block: -0.65rem; padding-block: 0.65rem; }
 .emp-access-acts { display: grid; gap: 0.6rem; }
 .emp-access-acts > * { min-width: 0; margin: 0; }
 .emp-access-acts > .button, .emp-access-acts > details > summary, .emp-access-acts > form > button { display: flex; width: 100%; justify-content: center; text-align: center; }
+/* Départ d'un employé (D-540) : ce qui est encore à son nom, une ligne par sorte de choses, dans la
+   confirmation, sur la page d'un compte désactivé et dans la liste. Le conseil sous son nombre. */
+.rows.emp-open { grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 0.45rem 0.75rem; margin: 0 0 0.75rem; }
+.emp-open > li { min-width: 0; }
+.emp-open .row-link { min-height: 3rem; padding-block: 0.55rem; }
+.emp-open .row-label { min-width: 0; overflow-wrap: anywhere; }
+.emp-open .row-label > .hint { display: block; margin: 0.15rem 0 0; text-align: left; }
+.emp-open-card > .emp-open { margin-bottom: 0; }
+.emp-open-group > :last-child { margin-bottom: 0; }
+.emp-open-group > .hint { margin: 0 0 0.6rem; }
 /* Modifier la fiche (E-G10, B-F15) : chaque couleur avec le repère de la personne au planning. */
 div.choice-row.emp-colors { grid-template-columns: repeat(auto-fill, minmax(min(9.25rem, 100%), 1fr)); }
 div.choice-row.emp-colors label { justify-content: flex-start; }
@@ -2559,6 +2587,12 @@ a.emp-line-name:hover { color: var(--cyan); }
   .emp-line-when { flex-flow: row wrap; gap: 0 1rem; }
   .emp-line-when > :first-child { min-width: 13.5rem; }
 }
+/* Une durée en deux petits champs, « h » et « min » (D-545) : la même taille sur tous les écrans. */
+.duration-fields { display: flex; align-items: center; gap: 0.5rem; }
+.duration-fields input[type="text"] { flex: none; width: 4.25rem; text-align: center; }
+.duration-fields label { margin: 0 0.35rem 0 0; font-weight: 600; }
+/* Heures d'une personne : les flèches du mois reviennent sur leur carte (R-14, D-546). */
+.ts-month { scroll-margin-top: 1rem; }
 /* Encadré de confirmation dans une carte étroite (téléphone, ou deux cartes à 820 px) : ses deux
    boutons se partagent la rangée ; trop longs, chacun prend toute la largeur. */
 :is(.emp-leave, .emp-line) details.remove > form { container-type: inline-size; }
@@ -2606,6 +2640,15 @@ a.emp-line-name:hover { color: var(--cyan); }
 .other-days summary::before { width: 0.8rem; height: 0.8rem; }
 .other-days details[open] > summary::before { transform: rotate(90deg); }
 .other-days summary .hours { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Le début et la fin d'une demi-journée (R-84, D-548) : les libellés au même niveau, puis les deux
+   heures, puis leurs erreurs, chacune sur la largeur des deux. Matin et après-midi sur les mêmes
+   rangées : une erreur ou un libellé sur deux lignes ne décale pas l'autre demi-journée. */
+.hour-pair { display: grid; grid-column: span 2; grid-row: span 5; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: subgrid; gap: 0 1rem; }
+.hour-pair::after { content: ""; grid-row: 5; height: 0.6rem; } /* une marge ne compte pas dans Safari */
+.hour-pair > .field { display: contents; }
+.hour-pair label { grid-row: 1; align-self: end; }
+.hour-pair input { grid-row: 2; }
+.hour-pair .errorlist { grid-column: 1 / -1; }
 /* Phrases types (B-G18, D-428) : une ligne chacune. La phrase ouvre sa page ; ses deux flèches de
    44 px restent à la même place, même quand la première ou la dernière n'en a qu'une. */
 .phrase-list { margin: 0; padding: 0; list-style: none; }
@@ -3208,6 +3251,9 @@ dl.details dd { margin: 0; }
 .attachments > li form { margin: 0; }
 .attachments .removed { color: var(--muted); }
 .attachments .name { flex: 1 1 14rem; overflow-wrap: anywhere; font-weight: 600; }
+/* « Corriger » et « Retirer » (heures et matériel au bureau) : au téléphone, côte à côte sous le
+   texte ; à côté de lui, le second passait seul à la ligne. */
+@media (max-width: 47.99rem) { .attachments > li:has(> .button + details.remove) > .name { flex-basis: 100%; } }
 /* Photos du terrain (T026) : la vignette devant le nom, comme sur le rapport (s1-09). */
 .attachments .photo-name { display: flex; align-items: center; gap: 0.75rem; }
 .photo-row-img { flex: none; width: 4.5rem; height: 4.5rem; object-fit: cover; border: 1px solid var(--edge-strong); border-radius: 10px; }

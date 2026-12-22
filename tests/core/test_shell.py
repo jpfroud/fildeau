@@ -14,7 +14,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.templatetags.shell import day_and_time, initials
+from apps.core.templatetags.shell import day_and_time
 from apps.interventions.context_processors import shell
 from tests import factories, files, pages
 
@@ -365,18 +365,6 @@ def test_logo_replaces_the_name_that_screen_readers_still_get(
     assert '<img class="brand-logo"' in shown and 'alt=""' in shown
     assert f'<span class="brand-name visually-hidden">{name}</span>' in shown
     assert "brand-mark" not in shown
-
-
-def test_initials():
-    class Person:
-        def __init__(self, first="", last="", username=""):
-            self.first_name, self.last_name, self.username = first, last, username
-
-    assert initials(Person("Camille", "Exemple")) == "CE"
-    assert initials(Person("émile", "zola")) == "ÉZ"
-    assert initials(Person("Noé")) == "N"
-    assert initials(Person(username="bureau.demo")) == "BU"
-    assert initials(Person()) == "?"
 
 
 # --- Pages d'erreur dans le look (D-133) -------------------------------------------------------

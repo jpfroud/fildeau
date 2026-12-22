@@ -288,6 +288,14 @@ class RefuseForm(forms.Form):
     )
 
 
+# Un congé ne prend que les demi-journées travaillées (D-542) : le droit se compte pareil. Écrit
+# au-dessus du droit d'une personne et de « Droits annuels ».
+PART_TIME_RIGHT = (
+    "Temps partiel\u00a0: comptez en jours de travail de la personne, par exemple 20 pour cinq "
+    "semaines de quatre jours."
+)
+
+
 class EntitlementForm(forms.Form):
     """Droit annuel et report d'une année (Direction, FR-017)."""
 

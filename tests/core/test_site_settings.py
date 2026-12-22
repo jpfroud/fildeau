@@ -72,6 +72,8 @@ def test_name_and_logo_appear_in_the_header(boss, login_client, technicien):
     # « Réglages » montre le logo actuel et propose de le retirer (régression du look, T1).
     settings_page = boss.get(URL).content.decode()
     assert f'src="/reglages/logo/?v={settings_.logo_version}" alt="Logo actuel"' in settings_page
+    # R-77 (D-548) : son libellé au-dessus de lui, comme celui des champs, et non collé à gauche.
+    assert "<figcaption>Logo actuel</figcaption><img " in settings_page
     assert 'name="remove_logo"' in settings_page
 
 

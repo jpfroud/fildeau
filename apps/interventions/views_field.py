@@ -302,7 +302,7 @@ def _finish_values(timer, now) -> tuple[dict, bool]:
     if elapsed > MAX_DAY_MINUTES:
         return values, True
     return values | {
-        "duration": f"{elapsed // 60}:{elapsed % 60:02d}",
+        "duration": elapsed,
         "outside_hours": True,
     }, False
 

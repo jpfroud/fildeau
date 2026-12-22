@@ -798,15 +798,15 @@ def enroll_demo(user, secret: str) -> None:
 
 
 def reset(user, actor) -> None:
-    """Efface la double authentification du compte et ferme ses sessions (D-166).
+    """Efface la double authentification du compte, ferme ses sessions (D-166) et retire ses
+    appareils des notifications (D-541).
 
     ``actor`` vide : commande du serveur. La date limite repart à la connexion suivante.
     """
     with transaction.atomic():
         TwoFactor.objects.filter(user=user).delete()
         RecoveryCode.objects.filter(user=user).delete()
-        user.sessions_revoked_at = timezone.now()
-        user.save(update_fields=["sessions_revoked_at"])
+        user.close_sessions()
         record(
             "account.2fa_reset",
             actor=actor,

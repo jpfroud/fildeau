@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.shell import menu, section_tab
+from tests.e2e.shell import duration_boxes, menu, section_tab, type_duration
 from tests.e2e.test_field import (
     DESKTOP,
     PHONE,
@@ -119,7 +119,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     _login(phone, "technicien.demo")
     _open(phone, first)
     phone.get_by_role("link", name="Saisir des heures", exact=True).click()
-    phone.get_by_label(_label("Ou une durée")).fill("1:30")
+    type_duration(phone, "Ou une durée", "1", "30")
     phone.get_by_role("button", name="Enregistrer les heures").click()
     _message(phone, "Heures enregistrées.")
     phone.get_by_role("link", name="Rapport d'intervention", exact=True).click()
@@ -140,11 +140,13 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     _checked(office, "Corriger les heures")
     office.get_by_role("link", name=re.compile(rf"^Corriger {TECHNICIAN},")).click()
     _checked(office, "Corriger des heures")
-    expect(office.get_by_label(_label("Ou une durée"))).to_have_value("1:30")
-    office.get_by_label(_label("Ou une durée")).fill("2:00")
+    hours, minutes = duration_boxes(office, "Ou une durée")
+    expect(hours).to_have_value("1")
+    expect(minutes).to_have_value("30")
+    type_duration(office, "Ou une durée", "2", "")
     office.get_by_role("button", name="Enregistrer la correction").click()
     _message(office, "Heures corrigées.")
-    expect(office.locator("section[aria-labelledby=saisies] table")).to_contain_text("2 h")
+    expect(office.locator("section[aria-labelledby=saisies] li")).to_contain_text("2 h")
     expect(office.locator("section[aria-labelledby=retirees]")).to_contain_text("1 h 30")
 
     # Il saisit la référence bexio : « Facturée ».
@@ -231,12 +233,12 @@ def test_every_new_office_screen(page: Page, screen: str):
     _checked(page, "Corriger les heures")
     page.get_by_label(TECHNICIAN, exact=True).check()
     page.get_by_label(_label("Jour")).fill(_today())
-    page.get_by_label(_label("Ou une durée")).fill("0:30")
+    type_duration(page, "Ou une durée", "", "30")
     page.get_by_role("button", name="Ajouter les heures").click()
     _message(page, "Heures ajoutées.")
     page.get_by_role("link", name=re.compile(rf"^Corriger {TECHNICIAN},")).click()
     _checked(page, "Corriger des heures")
-    page.get_by_label(_label("Ou une durée")).fill("0:45")
+    type_duration(page, "Ou une durée", "0", "45")
     page.get_by_role("button", name="Enregistrer la correction").click()
     _message(page, "Heures corrigées.")
     page.locator("details.remove summary").first.click()

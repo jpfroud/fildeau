@@ -13,7 +13,7 @@ from datetime import date, timedelta
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.shell import REAL_LETTERS, new_request
+from tests.e2e.shell import REAL_LETTERS, duration_boxes, new_request, type_duration
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -179,7 +179,7 @@ def test_work_already_done_goes_to_invoicing(page: Page, screen: str):
     expect(page.locator("#workers-day-hint")).to_contain_text(_long_day(today))
     page.locator("#workers-day input[name='workers']").first.check()
     page.get_by_label("Toute la journée", exact=True).check()
-    page.get_by_label(_label("Durée comptée")).fill("1 h 30")
+    type_duration(page, "Durée comptée", "1", "30")
     page.get_by_label("Travail déjà fait").check()
     _no_side_scroll(page)
     page.get_by_role("button", name="Enregistrer l'intervention").click()
@@ -260,7 +260,7 @@ def test_the_page_is_short_and_the_button_stays_in_sight(page: Page, screen: str
     # Au clavier, le champ suivant la liste ne passe pas sous le bouton (FR-022).
     page.locator("#workers-day input[name='workers']").last.focus()
     page.keyboard.press("Tab")
-    expect(page.get_by_label(_label("Durée comptée"))).to_be_focused()
+    expect(duration_boxes(page, "Durée comptée")[0]).to_be_focused()
     page.wait_for_function(CLEAR_OF_BUTTON)
     expect(save).to_be_in_viewport()
 

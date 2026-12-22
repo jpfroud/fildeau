@@ -7,6 +7,7 @@ fait que lire la saisie.
 
 from django import forms
 
+from apps.core.durations import DurationField
 from apps.core.templatetags.texts import unbroken
 from apps.worksites.models import Worksite
 
@@ -29,12 +30,7 @@ class OvertimeForm(forms.Form):
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
-    duration = forms.CharField(
-        label="Durée",
-        max_length=12,
-        help_text=unbroken("Par exemple 1 h 30, 1:30 ou 1,5 ; de 5 min à 12 h."),
-        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
-    )
+    duration = DurationField(label="Durée", help_text=unbroken("De 5 min à 12 h, par 5 minutes."))
     worksite = SiteChoice(
         label="Chantier",
         required=False,

@@ -4,7 +4,6 @@ Chacun porte un jeton d'envoi à usage unique (D-040) : un formulaire renvoyé a
 perdue n'enregistre rien deux fois. Les règles métier sont revérifiées par ``fieldwork``.
 """
 
-import re
 import uuid
 from decimal import Decimal, InvalidOperation
 
@@ -12,7 +11,10 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
+from apps.core.durations import DurationField
+
 from . import attachments, photos
+from .counted import parse_minutes
 from .fieldwork import (
     MAX_QUANTITY,
     MAX_REASON,
@@ -39,7 +41,7 @@ UNITS = ("pce", "m", "m²", "kg", "l", "boîte", "rouleau", "lot")
 # JPEG d'abord : l'iPhone convertit ses photos HEIC dans le premier type proposé (D-038).
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
 INCOMPLETE = "Ce formulaire est incomplet : rechargez la page, puis recommencez."
-DURATION = re.compile(r"(\d{1,2}):([0-5]\d)")
+DURATION_RANGE = "Durée : entre 1 minute et 24 heures."
 CENTS = Decimal("0.01")
 
 
@@ -86,12 +88,8 @@ class HoursForm(forms.Form):
     )
     start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
     end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
-    duration = forms.CharField(
-        label="Ou une durée",
-        required=False,
-        max_length=10,
-        help_text="En heures : par exemple 1:30 ou 1,5. Sans début ni fin.",
-        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    duration = DurationField(
+        label="Ou une durée", required=False, help_text="Seulement sans début ni fin."
     )
     # Lot F6 (FR-004, D-260) : une durée seule ne compte en plus de la journée de base que si
     # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
@@ -106,25 +104,9 @@ class HoursForm(forms.Form):
     )
 
     def clean_duration(self) -> int | None:
-        text = self.cleaned_data["duration"].strip().replace(",", ".")
-        if not text:
-            return None
-        if match := DURATION.fullmatch(text):
-            minutes = int(match.group(1)) * 60 + int(match.group(2))
-        else:
-            try:
-                hours = Decimal(text)
-            except InvalidOperation:
-                hours = None
-            if hours is None or not hours.is_finite():
-                raise ValidationError("Durée : en heures, par exemple 1:30 ou 1,5.")
-            # Bornée avant tout calcul : « 1e999999 » ferait déborder le décimal (erreur 500).
-            if not 0 < hours <= MAX_DAY_MINUTES // 60:
-                raise ValidationError("Durée : entre 1 minute et 24 heures.")
-            minutes = int((hours * 60).to_integral_value())
-        if not 1 <= minutes <= MAX_DAY_MINUTES:
-            raise ValidationError("Durée : entre 1 minute et 24 heures.")
-        return minutes
+        return parse_minutes(
+            self.cleaned_data["duration"], maximum=MAX_DAY_MINUTES, step=1, invalid=DURATION_RANGE
+        )
 
     def clean(self):
         cleaned = super().clean()

@@ -34,6 +34,7 @@
             <div class="errors" role="alert"><p>Le droit annuel n'est pas enregistré&nbsp;: corrigez les éléments signalés.</p></div>
           {% endif %}
           {{ entitlement_form.year }}
+          <p class="hint">{{ part_time }}</p>
           <div class="field-row aligned pair">
             <div class="field{% if entitlement_form.days.errors %} has-error{% endif %}">{{ entitlement_form.days.as_field_group }}</div>
             <div class="field{% if entitlement_form.carryover.errors %} has-error{% endif %}">{{ entitlement_form.carryover.as_field_group }}</div>

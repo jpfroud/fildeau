@@ -10,6 +10,8 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.core.normalize import NAME_KEY_LENGTH, name_key
 
+from . import devices
+
 
 class Role(models.TextChoices):
     DIRECTION = "direction", "Direction"
@@ -176,13 +178,20 @@ class User(AbstractUser):
             return self.allows("office_or_field")
         return False
 
+    def close_sessions(self, *changed: str) -> None:
+        """Ferme toute session ouverte de ce compte et retire ses appareils des notifications
+        (téléphone perdu, D-541), en un seul enregistrement avec les champs ``changed``. À
+        appeler dans une transaction."""
+        self.sessions_revoked_at = timezone.now()
+        self.save(update_fields=[*changed, "sessions_revoked_at"])
+        devices.forget(self)
+
     def set_provisional_password(self, password: str) -> None:
         """Mot de passe provisoire donné par le bureau ou la Direction : à changer à la
         connexion suivante ; toute session ouverte est fermée (revue technique R1)."""
         self.set_password(password)
         self.must_change_password = True
-        self.sessions_revoked_at = timezone.now()
-        self.save(update_fields=["password", "must_change_password", "sessions_revoked_at"])
+        self.close_sessions("password", "must_change_password")
 
     @property
     def is_office(self) -> bool:

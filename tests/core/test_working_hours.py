@@ -145,6 +145,15 @@ def test_saving_creates_the_seven_days_and_journals(boss):
     assert "Horaires non renseignés" not in page
 
 
+def test_the_page_says_what_a_change_does_to_past_weeks(boss):
+    """Lot L6 (D-544) : les horaires n'ont pas de date d'effet ; à la première saisie, aucune
+    semaine ne se valide encore, et la phrase n'aiderait personne."""
+    told = "Un changement vaut aussi pour les semaines passées pas encore validées"
+    assert told not in boss.get(URL).content.decode()
+    boss.post(URL, STANDARD)
+    assert f"{told}&nbsp;: validez-les d'abord." in boss.get(URL).content.decode()
+
+
 def test_saving_the_same_values_changes_nothing(boss):
     boss.post(URL, STANDARD)
     response = boss.post(URL, STANDARD)
@@ -290,6 +299,19 @@ def test_the_error_of_the_open_days_is_below_them(boss):
     assert 'class="choices has-error" aria-describedby="days-errors"' in page
     assert page.index('class="day-chip"') < page.index('id="days-errors"')
     assert page.index('id="days-errors"') < page.index('name="morning_start"')
+
+
+def test_the_two_hours_of_a_half_day_stay_together(boss):
+    """R-84 (D-548) : une demi-journée est une paire, début et fin ; l'erreur de l'une se lit sous
+    les deux, sur toute leur largeur (tests/e2e/test_phone_forms.py la mesure)."""
+    page = boss.post(URL, week((0,), ("07:30", "", "", ""))).content.decode()
+    pairs = page.split('<div class="hour-pair">')[1:]
+    assert len(pairs) == 2 + 2 * 7  # les horaires habituels, puis chaque jour
+    names = [re.findall(r'<input type="time" name="([^"]+)"', pair) for pair in pairs]
+    assert names[0] == ["morning_start", "morning_end"]
+    assert names[1] == ["afternoon_start", "afternoon_end"]
+    assert names[-1] == ["6-afternoon_start", "6-afternoon_end"]
+    assert BOTH_MORNING in pairs[0] and BOTH_MORNING not in pairs[1]
 
 
 def test_one_wrong_day_saves_none_of_the_others(boss):

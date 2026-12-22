@@ -215,7 +215,8 @@ def password(request, pk):
         messages.success(
             request,
             "Nouveau mot de passe provisoire enregistré : communiquez-le de vive voix. Ses "
-            "sessions sont fermées ; il le changera à sa prochaine connexion.",
+            "sessions sont fermées et ses appareils retirés des notifications ; il le changera à "
+            "sa prochaine connexion.",
         )
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/password.html", {"person": person, "form": form})
@@ -230,7 +231,7 @@ def two_factor_reset(request, pk):
     services.reset_two_factor(person, actor=request.user)
     messages.success(
         request,
-        "Double authentification réinitialisée : ses sessions sont fermées ; il l'activera "
-        "à nouveau à sa prochaine connexion.",
+        "Double authentification réinitialisée : ses sessions sont fermées et ses appareils "
+        "retirés des notifications ; il l'activera à nouveau à sa prochaine connexion.",
     )
     return redirect("subcontractors:detail", pk=person.pk)

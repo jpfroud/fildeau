@@ -6,7 +6,7 @@
 
 **Status**: Spécifiée et planifiée ; construite sur la branche du lot (état réel : « Suites », en fin de document).
 
-**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423) ; puis les écrans des employés, des congés, des absences, des comptes et de Paramètres (US9, FR-033 à FR-039, D-424 et D-426 à D-429). Les heures : spécification 015.
+**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423) ; puis les écrans des employés, des congés, des absences, des comptes et de Paramètres (US9, FR-033 à FR-039, D-424 et D-426 à D-429) ; enfin le départ d'un employé, le téléphone perdu, les vacances d'un temps partiel et les groupes de discussion d'un compte qui change de rôle (US10, FR-040 à FR-042, D-540 à D-542, D-549). Les heures : spécification 015.
 
 **Input**: Lot F4 du programme (`docs/plans/backlog.md`, section « F4 — Employés, congés et jours fériés ») : fiche de chaque employé, couleur de planning choisie par la Direction, droits annuels, demandes de congé et leur décision, jours fériés du canton choisi et fermetures, solde annuel avec demi-journées et fériés, effacement des absences anciennes selon la durée réglée par la Direction (rien n'est effacé tant qu'elle ne l'a pas fixée, D-075). Besoins B-43 (congés et absences) et B-52 (fiche employé). Écrans : « Employés » (maquette s1-16, la référence), « Fiche détaillée d'un employé » (s1-14, en plus simple), « Profil » (mes congés).
 
@@ -41,6 +41,9 @@ Contrôle des demandes du client (rang 16 du plan) : la maquette s1-14 montre un
 - Q: Comment ajouter un employé ? → A: D'une page : la personne et ce que l'on sait de sa fiche, puis sa connexion ; l'identifiant est proposé d'après le prénom et le nom (« prenom.nom », un nombre s'il est pris) et reste modifiable ; la photo vient ensuite, avec l'accord (D-427).
 - Q: Que faut-il voir avant d'accepter un congé ? → A: Ce qu'il restera après, année par année : « Restant 2027 : 25 jours, 15 après ce congé », en ambre s'il manque des jours. La Direction reste libre d'accepter (D-426).
 - Q: Quand un document est-il effacé ? → A: Tout de suite quand la Direction le retire. Après un départ, avec la durée de conservation que la Direction a choisie (2, 3, 5 ou 10 ans, D-186), comptée depuis la désactivation du compte ; tant qu'aucune durée n'est choisie, rien ne s'efface seul (D-423).
+- Q: Que montrer avant de désactiver un compte ? → A: Ce qui est encore à son nom, avec le nombre et un lien : interventions à venir ou en cours, étapes de chantier, demandes de congé en attente, semaines d'heures pas encore validées. La Direction reste libre de désactiver ; la même liste reste sur la page du compte tant qu'elle n'est pas vide (D-540).
+- Q: Et si la personne a perdu son téléphone ? → A: Fermer ses sessions, lui donner un mot de passe provisoire ou réinitialiser sa double authentification retire aussi ses appareils des notifications, comme la désactivation ; le message le dit. Elle les active de nouveau dans « Profil » (D-541).
+- Q: Combien coûte une semaine de vacances à qui travaille quatre jours ? → A: Quatre jours. Si la personne a des jours de travail réglés (015, FR-030), un congé ne prend que ses demi-journées travaillées, au jour où il tombe ; sans réglage, rien ne change. Le droit annuel se compte donc en jours de travail de la personne, et l'écran où il se saisit le dit (D-542).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -203,6 +206,26 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 
 ---
 
+### User Story 10 - Un employé part, perd son téléphone ou travaille à temps partiel (Priority: P1)
+
+Un employé quitte l'entreprise : la Direction désactive son compte en sachant ce qu'il laisse, le confie à quelqu'un d'autre et valide ses dernières heures. Un employé perd son téléphone : la Direction ferme ses sessions, et ce téléphone n'affiche plus rien. Un employé travaille quatre jours : une semaine de vacances lui en prend quatre.
+
+**Why this priority**: un rendez-vous resté au nom d'une personne partie n'est fait par personne, et ses heures ne se valident plus une fois le compte désactivé ; un téléphone perdu ne doit plus rien recevoir ; un temps partiel perdait un jour de vacances par semaine prise.
+
+**Independent Test**: une personne a deux rendez-vous, une étape, une demande de congé et trois semaines à valider : la confirmation de désactivation donne ces quatre nombres, chacun mène à sa liste. Une fois le compte désactivé, sa page montre la même liste, qui se vide à mesure. Un appareil inscrit aux notifications ne reçoit plus rien dès que la Direction déconnecte le compte.
+
+**Acceptance Scenarios**:
+
+1. **Given** un technicien avec des rendez-vous, une étape de chantier, une demande en attente et des semaines terminées, **When** la Direction ouvre « Désactiver le compte », **Then** la confirmation dit pour chacun combien, avec un lien vers la liste, et « Désactiver le compte » reste possible.
+2. **Given** ce compte désactivé, **When** la Direction ouvre sa page, **Then** « Encore à son nom » est en tête ; **When** le dernier point est réglé, **Then** la carte n'est plus là.
+3. **Given** une personne dont rien n'est au nom, **When** la Direction ouvre « Désactiver le compte », **Then** la confirmation est la phrase habituelle, sans liste vide.
+4. **Given** des semaines pas encore validées, **When** la Direction lit la confirmation, **Then** elle apprend qu'il faut les valider avant ; **Given** le compte désactivé, **Then** la page dit de le réactiver pour les valider (015, FR-013).
+5. **Given** un technicien dont le téléphone est inscrit aux notifications, **When** la Direction le déconnecte, lui donne un mot de passe provisoire, réinitialise sa double authentification ou désactive son compte, **Then** aucun de ses appareils ne reçoit plus rien, le message le dit, et ceux des autres ne changent pas.
+6. **Given** le Bureau ou un technicien, **When** il ouvre une de ces adresses, **Then** il reçoit 403.
+7. **Given** une personne qui travaille du lundi au jeudi et un droit de 20 jours, **When** elle demande une semaine de vacances, **Then** l'aperçu, la demande à décider, sa liste et son solde disent tous 4 jours, et 16 après ce congé ; un collègue sans jours de travail réglés en prend 5.
+
+---
+
 ### Edge Cases
 
 - Demande dont tous les jours sont un week-end, un férié ou une fermeture : acceptée, elle compte 0 jour (le nombre de jours comptés est affiché avant l'envoi de la décision).
@@ -221,6 +244,12 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 - Deux retraits du même document en même temps : le second apprend qu'il était déjà retiré.
 - Fichier disparu du serveur : 404 à l'ouverture ; la Direction peut toujours retirer le document.
 - Nom sans lettre latine : aucun identifiant n'est proposé, la Direction l'écrit.
+- Personne partie depuis longtemps sans que ses semaines aient été validées : les douze plus anciennes sont listées, puis « Et n autres, plus récentes. » ; rien n'est compté après le jour où la purge a vu le compte désactivé, ni avant l'entrée ou la création du compte.
+- Étape terminée ou retirée, chantier annulé, intervention à contrôler ou terminée : plus à son nom, puisqu'il n'y a plus rien à y faire.
+- Son propre compte : aucune liste, il ne se désactive pas.
+- Jours de travail qui changent pendant un congé : chaque jour compte d'après le réglage de ce jour-là ; un réglage enregistré plus tard avec une date passée change aussi les jours pris, comme un jour férié ajouté.
+- Congé d'un après-midi où la personne ne travaille pas, ou jour férié un jour où elle ne travaille pas : 0 jour, rien n'est retiré deux fois.
+- Compte du bureau qui n'intervient pas sur le terrain : aucune semaine d'heures ; ses demandes de congé se voient.
 - Jour férié qui ne tombe pas l'année montrée (report neuchâtelois) : son choix « travaillé » ou non est gardé quand on enregistre cette année-là.
 
 ## Requirements *(mandatory)*
@@ -240,7 +269,7 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 
 - **FR-007**: Tout employé actif DOIT pouvoir demander pour lui-même des « Vacances » ou un « Congé » (premier et dernier jour, moment Journée, Matin ou Après-midi valant chaque jour, remarque de 200 caractères au plus) ; le premier jour NE DOIT pas être passé ; une demande NE DOIT pas chevaucher une autre de ses demandes en attente ou acceptées ; durée de 366 jours au plus.
 - **FR-008**: L'employé DOIT voir ses seules demandes (en attente, acceptées, refusées avec le motif, annulées, retirées) et pouvoir annuler une demande en attente ; une demande d'un autre NE DOIT jamais lui être montrée (404).
-- **FR-009**: La Direction DOIT pouvoir accepter ou refuser (motif facultatif de 200 caractères) une demande en attente, retirer un congé accepté et saisir directement un congé accepté pour un employé ; le Bureau DOIT voir les demandes sans pouvoir décider (403) ; la remarque d'une demande N'EST montrée qu'à la Direction et à l'employé.
+- **FR-009**: La Direction DOIT pouvoir accepter ou refuser (motif facultatif de 200 caractères) une demande en attente, retirer un congé accepté et saisir directement un congé accepté pour un employé ; le Bureau DOIT voir les demandes sans pouvoir décider (403) ; la remarque d'une demande et le motif d'un refus NE SONT montrés qu'à la Direction et à l'employé (D-183).
 - **FR-010**: Accepter la demande d'un intervenant DOIT créer, dans la même transaction, une absence « Congé » du planning (002) aux mêmes jours et moment, avec les alertes des rendez-vous déjà prévus ; si le planning refuse l'absence (chevauchement, compte inactif), la demande DOIT rester en attente avec le message du planning ; retirer le congé DOIT retirer l'absence (si elle est encore là). Tant que le congé est accepté, le planning DOIT refuser de retirer cette absence, avec un message qui renvoie à « Congés / Vacances » (revue : R9).
 - **FR-011**: Une demande DOIT être décidée une seule fois (ligne verrouillée) ; une décision sur une demande déjà décidée DOIT être refusée avec un message, sans rien changer.
 - **FR-012**: Chaque demande, décision, annulation et retrait DOIT être journalisé, sans la remarque ni le motif, et DOIT appeler `notify_leave_decision` après l'enregistrement.
@@ -255,7 +284,7 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 **Solde (US4)**
 
 - **FR-017**: La Direction DOIT pouvoir saisir pour chaque employé et chaque année un droit annuel (0 à 365 jours) et un report (−365 à 365), par demi-journées.
-- **FR-018**: Le solde d'une année DOIT valoir : droit + report − jours pris, où les jours pris comptent les jours du lundi au vendredi des « Vacances » acceptées dans l'année, hors jours fériés observés et fermetures, 1 par jour en Journée et 0,5 en Matin ou Après-midi ; les jours des demandes en attente DOIVENT être montrés à part ; un « Congé » NE DOIT pas compter. Le solde est calculé avec les jours fériés et fermetures actuels, ce que l'écran DOIT dire ; tant que le canton n'est pas choisi, un avis DOIT dire que les jours fériés ne sont pas encore déduits (revue : R11, R12).
+- **FR-018**: Le solde d'une année DOIT valoir : droit + report − jours pris, où les jours pris comptent les jours du lundi au vendredi des « Vacances » acceptées dans l'année, hors jours fériés observés et fermetures, 1 par jour en Journée et 0,5 en Matin ou Après-midi, moins ce qu'un temps partiel ne travaille pas (FR-042) ; les jours des demandes en attente DOIVENT être montrés à part ; un « Congé » NE DOIT pas compter. Le solde est calculé avec les jours fériés et fermetures actuels, ce que l'écran DOIT dire ; tant que le canton n'est pas choisi, un avis DOIT dire que les jours fériés ne sont pas encore déduits (revue : R11, R12).
 
 **Conservation (US5)**
 
@@ -285,6 +314,15 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 - **FR-037**: Une absence DOIT pouvoir s'ajouter depuis la page de la personne, déjà choisie, avec retour à cette page. Pour l'absence d'un congé accepté, l'écran DOIT mener au congé au lieu de proposer un retrait refusé (FR-010). Toute autre absence DOIT pouvoir se retirer de cette page, quel que soit son âge ; la liste du planning, limitée à 30 jours (002, FR-015), DOIT dire où sont les plus anciennes.
 - **FR-038**: Une fois un canton choisi, le système DOIT refuser de le remettre à vide ; le choix d'un jour férié que l'année montrée n'a pas DOIT être gardé. Chaque jour férié DOIT être montré avec son jour de la semaine.
 - **FR-039**: La durée de conservation (FR-019) DOIT se choisir dans Paramètres, onglet « Conservation », Direction seule.
+
+**Départ et téléphone perdu (US10, lot L6)**
+
+- **FR-040**: Avant de désactiver un compte, la confirmation DOIT montrer ce qui est encore au nom de la personne, avec le nombre et un lien vers la liste : interventions à venir ou en cours (« À planifier », « Planifiée », « En cours », « À poursuivre »), étapes de chantier gardées et pas terminées d'un chantier non annulé, demandes de congé en attente, semaines d'heures commencées et pas encore validées, groupes de discussion dont elle est membre (012, FR-031). La désactivation DOIT rester possible. La même liste DOIT rester sur la page du compte désactivé tant qu'elle n'est pas vide. Direction seule ; le nombre de lectures NE DOIT pas dépendre de ce que la personne laisse.
+- **FR-041**: Fermer les sessions d'un compte, lui donner un mot de passe provisoire, réinitialiser sa double authentification ou le désactiver DOIT retirer dans le même enregistrement tous ses appareils des notifications, et l'écran DOIT le dire, avant et après. La même règle DOIT valoir pour un sous-traitant (018).
+
+**Vacances d'un temps partiel (US10, lot L6)**
+
+- **FR-042**: Si la personne a des jours de travail réglés (015, FR-030), un congé DOIT ne compter que ses demi-journées travaillées, du lundi au vendredi, d'après le réglage en vigueur chaque jour ; sans réglage, le calcul de FR-018 NE DOIT pas changer. Le même calcul DOIT servir partout : aperçu du formulaire, demande à décider, listes, solde. Là où le droit annuel se saisit, l'écran DOIT dire : « Temps partiel : comptez en jours de travail de la personne, par exemple 20 pour cinq semaines de quatre jours. »
 
 **Commun**
 
@@ -318,12 +356,13 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 - **SC-009**: Pour chaque adresse des documents d'un employé, un essai négatif par rôle : Bureau, autre technicien, intervenant du bureau, sous-traitant, personne non connectée ; aucun n'apprend le nom, le nombre ni le contenu (tests).
 - **SC-010**: Le nom d'un document d'employé n'est trouvé par aucune recherche ni aucune liste de documents de l'application, et n'est écrit dans aucune ligne du journal (tests).
 - **SC-011**: Aucune saisie n'est perdue par une erreur sur « Ajouter un employé », « Modifier la fiche », « Droits annuels » ni « Jours fériés » : tout reste écrit, sauf un mot de passe et un fichier (tests).
+- **SC-013**: Aucune des cinq sortes de choses laissées par une personne partie n'est oubliée à l'écran, et chaque lien de la liste s'ouvre encore une fois le compte désactivé (tests) ; un téléphone perdu ne reçoit plus aucune notification après l'un des quatre gestes (tests, SC-004 de la spécification 004 gardé).
 - **SC-012**: Chaque écran du lot tient sans défilement de côté à 320 px avec un mot de 30 lettres larges, et se lit sans défaut d'accessibilité grave au téléphone et au bureau (E2E).
 
 ## Assumptions
 
 - Les jours fériés retenus sont les jours fériés officiels (assimilés au dimanche) de chaque canton ; un jour usuel non officiel (2 janvier, 26 décembre dans certains cantons) s'ajoute comme fermeture.
-- La semaine de travail personnelle est du lundi au vendredi pour le solde, quels que soient les horaires de l'entreprise (un samedi ouvert reste hors solde).
+- La semaine de travail personnelle est du lundi au vendredi pour le solde, quels que soient les horaires de l'entreprise (un samedi ouvert reste hors solde) ; les jours de travail d'un temps partiel n'y retirent que des demi-journées, sans jamais y ajouter un samedi (D-542).
 - Les notifications (F2) et les heures (F6) ne sont pas dans ce lot ; les documents de l'employé sont venus avec le lot L6 (US8).
 - Un document d'employé n'a ni libellé ni date d'échéance : la sorte, le nom du fichier et la date d'ajout suffisent à le retrouver ; une échéance (permis, certificat) serait une demande de plus (D-422).
 - La personne concernée n'est pas prévenue d'un ajout ou d'un retrait : la Direction le lui dit (aucune notification dans ce lot).

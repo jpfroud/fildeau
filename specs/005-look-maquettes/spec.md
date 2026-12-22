@@ -381,6 +381,7 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 | Flèche d'une liste posée sur la fin du texte (R-2) | Corrigé (D-409) : sa place est gardée sur toutes les rangées | — |
 | Ordre des filtres, « Annuler », « (facultatif) », textes des tuiles de fichiers, journal, barre du bas du bureau, cibles et champs sur un iPad (I-23, R-48, R-63, R-69 à R-71, R-75, R-95, R-104, R-105, R-114, R-129, R-130) | Corrigé (D-409) | — |
 | Troisième échéance de l'accueil coupée ; blanc peu lisible sur le rouge (I-18, I-19) | Corrigé (D-454, D-409) | — |
+| « Corriger les heures » : « Corriger » et « Retirer » hors du cadre au téléphone, l'un sur l'autre à l'ordinateur | Corrigé : la même liste que « Corriger le matériel », une ligne par saisie, les deux gestes côte à côte | Signalé par le lot L6 |
 
 ## Suites
 

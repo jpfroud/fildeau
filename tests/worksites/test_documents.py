@@ -116,7 +116,8 @@ def test_removed_document_is_gone_for_everyone(office, field, site, bureau):
 
 def test_removing_a_plan_or_a_document_asks_first(office, site, bureau):
     """Le retrait efface le fichier : un toucher ouvre d'abord une page de confirmation (D-376),
-    et « Modifier » et « Retirer » restent côte à côte, dans un même bloc."""
+    dans une carte comme les autres, « Annuler » sous le bouton rouge (D-614) ; « Modifier » et
+    « Retirer » restent côte à côte, dans un même bloc."""
     plan = _add(site, bureau, "schema.pdf", kind=DocumentKind.PLAN, visible=True)
     url = reverse("worksites:document_remove", args=[site.number, plan.pk])
     detail = reverse("worksites:detail", args=[site.number])
@@ -127,7 +128,7 @@ def test_removing_a_plan_or_a_document_asks_first(office, site, bureau):
     page = office.get(url).content.decode()
     assert f"Retirer « {plan.title} » ?" in page
     assert "Le plan n'apparaîtra plus dans le chantier et son fichier sera effacé." in page
-    assert '<form method="post" class="request-form">' in page and "Retirer le plan" in page
+    assert '<form method="post" class="stack card">' in page and "Retirer le plan" in page
     assert f'href="{detail}?onglet=plans">Annuler' in page
     plan.refresh_from_db()
     assert plan.removed_at is None

@@ -815,22 +815,34 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
 - **Vérifié** : essais hors E2E (7 742) verts après six attentes de dates mises à jour ; captures avant et après, iPhone simulé (WebKit, 390 et 320 px) et bureau (1280 et 1024 px), données fictives : aucun débordement après deux pastilles raccourcies (double authentification au profil : la date seule ; présence : « En intervention » gardée, lot L4b). Le balayage du lot L2 (`bureau-finitions`, `cb53005`) est fusionné dans la branche sur demande de la session principale : la structure (en-tête, champ et bouton communs) vient du balayage, les mots, les dates et les confirmations de L1. Revue GStack : un constat critique corrigé (essai E2E des positions des véhicules), deux informatifs (copie de la clé refusée : un message ; « de Hélène » : laissé). Gitleaks : aucune fuite. Suite complète et E2E : CI de la PR.
 - **Mise en ligne** : PR en brouillon, sans fusion automatique : `affichage-groupe` n'a pas de contrôle obligatoire et la PR 72 doit rester telle quelle. Les autres lots fusionnent le commit de L1 dans leur branche, puis la session principale assemble le groupe ; la fusion attend l'accord de JP pour l'exception Pillow. Aucune migration, aucune étape sur le serveur.
 
-## Deuxième groupe d'affichage (22.12.2026, session look-c) — en cours
+## Deuxième groupe d'affichage (22.12.2026, session look-c) — PR en brouillon
 
-- Branche locale `affichage-groupe-2` (copie `fildeau-groupe-2`) depuis `affichage-groupe` (`ab29343`, PR 72, qui
-  attend l'accord de JP sur Pillow). Ordre des fusions : L1 (`fbfd6ad`, fait en `5f9b932`), L3 (`1ba3af7`, D-404
-  compris), L5 (`15dce88`), puis L2 en dernier (commit final annoncé par t2, après `873ba06`).
-- Conflits : la structure vient du lot de l'écran ; les mots, dates, montants et confirmations de L1 ; les composants
-  communs (en-tête, champ, boutons) de L2.
-- Ensuite : essais des pages en conflit sur le PC, revue GStack limitée aux conflits résolus et à D-404, Gitleaks,
-  PR en brouillon vers `affichage-groupe` sans fusion automatique ; puis la série iPhone (quatre rôles et l'iPad,
-  outil `tests/ios/`, branche `ios-safari/…`) et le numéro du run à la session principale.
-- En attendant L2 : lot L4b sur la branche locale `l4b-planning` (copie `fildeau-l4b`, depuis `telephone-technicien`
+- Branche `affichage-groupe-2` (copie `fildeau-groupe-2`) depuis `affichage-groupe` (`ab29343`, PR 72, qui attend
+  l'accord de JP sur Pillow) ; PR en brouillon vers `affichage-groupe`, sans fusion automatique. Le lot de l'aspect
+  (`look-lumiere`) en part : jamais d'histoire réécrite sur cette branche, seulement des commits ajoutés.
+- Fusions : L1 (`fbfd6ad`, en `5f9b932`), L3 (`1ba3af7`, D-404 compris, en `02f48ad`, sans conflit), L5 (`15dce88`,
+  en `82fa5fc`), L2 (`34de965`, son commit final, en `cb93404`).
+- Conflits, réglés par la consigne (structure du lot de l'écran ; mots et confirmations de L1 ; en-tête, champs et
+  formulaires de L2 ; contenu des fiches et des chantiers de L5) : `route_url` (immeuble du chantier de L5, Google
+  Maps partout de L3, D-480 ; spécification 011 et essais suivis) ; `site.css` (les deux blocs) ;
+  `directory/index.html` (barre commune de L2, mots « Client ou régie » de L5) ; `directory/requester.html` (fiche en
+  cartes de L5 ; sa page de correction reçoit « Annuler », règle de L2) ; `billing/tracking.html` (formulaire de L2
+  qui agit au choix, champs cachés de L5 pour l'immeuble ou le lieu) ; `worksites/views.py` (nombre de chantiers de
+  L5, nombre de chaque filtre de L2). Deux essais suivent les pages réunies (`f438821`).
+- Contrôles : 1 934 essais des applications en conflit (répertoire, chantiers, socle, facturation, confirmations,
+  frontières), puis 159 après l'alignement ; 52 E2E des pages en conflit (facturation, chantiers, formulaires,
+  recherche, listes du bureau, en-tête, tablette du terrain) dans les polices de la CI ; ruff, Bandit, Gitleaks
+  (aucune fuite) ; revue GStack limitée aux conflits et à D-404 : aucun point (contrat vérifié sur un extrait fidèle
+  de la transcription, trop grosse pour l'outil).
+- Série Safari d'iOS : branche `ios-safari/groupe-2-ipad` (iPhone 17 Pro Max et iPad Air 11 pouces, 820 × 1180,
+  quatre rôles chacun ; option ajoutée au workflow) ; captures relues par la session principale.
+- Lot L4b en parallèle, branche locale `l4b-planning` (copie `fildeau-l4b`, depuis `telephone-technicien`
   `e3d08b9`) : confirmation de « Retirer la proposition » (`b3eb918`) ; « Fermé » seul au téléphone, étape en retard
   distincte d'une urgence, noms en 700 (`6ac577a`) ; rang 3 du plan des manques (`4855c84`, `d5b1fb3`, `d3ee67a` :
   « Nouvelle intervention » sur la semaine, le mois et le jour, et depuis une case vide avec le jour, la personne et
-  le moment). Prochain : rang 13 (absents à la semaine et au tableau de bord), puis le rang 15 et les relevés du lot ;
-  la spécification 002 et D-481 à D-484 restent à écrire.
+  le moment) ; rang 13 (`f14541a`, `2228feb` : absences en barres pointillées « Congé » ou « Absent », jamais le
+  motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
+  rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
 
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 

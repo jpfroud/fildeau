@@ -2,8 +2,8 @@
 <{{ heading }} id="aujourdhui">Aujourd'hui</{{ heading }}>
 {% if field_lists.today or field_lists.sites_today %}
   <ul class="field-list">
-    {% for card in field_lists.sites_today %}{% include "interventions/field/_site_card.html" %}{% endfor %}
-    {% for entry in field_lists.today %}{% include "interventions/field/_entry.html" %}{% endfor %}
+    {# Étapes et interventions du jour dans l'ordre de la journée (spec 024, R7). #}
+    {% for item in field_lists.day %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
   </ul>
 {% else %}
   <p>Rien de prévu aujourd'hui.</p>

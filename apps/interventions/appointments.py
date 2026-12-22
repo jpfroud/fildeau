@@ -235,6 +235,13 @@ class StepMoment:
             return bool(day_hours.afternoon)
         return True
 
+    def minutes(self) -> tuple[int, int]:
+        """Partie de chaque jour comptée comme celle d'un rendez-vous (`Appointment.minutes`) :
+        clé de l'ordre de la journée du terrain (R7)."""
+        if self.precise:
+            return _minutes(self.start_time), _minutes(self.end_time)
+        return SLOT_MINUTES[self.slot]
+
     @property
     def when(self) -> str:
         """« Matin », « Après-midi », « 10:00–15:30 » ; rien pour toute la journée."""

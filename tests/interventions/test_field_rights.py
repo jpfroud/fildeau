@@ -7,6 +7,7 @@ est vérifié côté serveur, quelles que soient les adresses ou les valeurs env
 
 import io
 import uuid
+from datetime import UTC, date, datetime
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -16,7 +17,9 @@ from PIL import Image
 
 from apps.interventions import fieldwork, photos
 from apps.interventions.models import MaterialLine, TimeEntry
+from apps.worksites import services as worksite_services
 from tests import factories, pages
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
@@ -234,3 +237,40 @@ def test_planning_pages_show_no_billing(login_client, technicien, mine):
     factories.force_status(mine, "facturee")
     for url in (reverse("field:planning"), reverse("field:week"), "/"):
         pages.assert_absent(client.get(url).content.decode(), HIDDEN, url)
+
+
+@pytest.fixture
+def monday(monkeypatch):
+    """Lundi 21 décembre 2026, 10 h à Genève : dates et heures fixes, objets créés compris."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 21, 9, 0, tzinfo=UTC))
+    return date(2026, 12, 21)
+
+
+def test_a_part_day_step_shows_no_price_billing_nor_agency_to_the_field(
+    monday, login_client, bureau, technicien
+):
+    """Spec 024 (FR-021) : une étape du matin sur l'accueil et la semaine du technicien, avec son
+    moment, sans prix, sans facturation, sans le nom du client ou de sa régie."""
+    day = monday
+    site = make.worksite(bureau, name="Villa Matinale")
+    worksite_services.add_step(
+        site,
+        actor=bureau,
+        label="Dépose matinale",
+        start_date=day,
+        end_date=day,
+        team=[technicien],
+        slot="matin",
+    )
+    client = login_client(technicien)
+    for url in (reverse("home"), reverse("field:week")):
+        page = client.get(url).content.decode()
+        assert "Dépose matinale" in page and "· Matin" in page
+        for hidden in (
+            make.CLIENT,
+            make.QUOTE_REFERENCE,
+            "CHF",
+            "facturer",
+            *make.QUOTE_AMOUNT_TEXTS,
+        ):
+            assert hidden not in page, (url, hidden)

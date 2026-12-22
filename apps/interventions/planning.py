@@ -254,6 +254,18 @@ def _order(entry: Entry) -> tuple:
     return entry.order
 
 
+def day_order(item) -> tuple:
+    """Ordre de la journée du terrain (spec 024, R7) : la clé des rendez-vous (début, fin,
+    numéro) pour une étape comme pour un dépannage ; une étape « Toute la journée » en tête ; à
+    clé égale, l'étape avant le dépannage."""
+    if isinstance(item, SiteCard):
+        moment = item.span.moment
+        start, end = (-1, -1) if moment.all_day else moment.minutes()
+        return (start, end, 0, item.span.number, item.span.position)
+    start, end, number = item.order
+    return (start, end, 1, number, 0)
+
+
 def slot_label(intervention, *, today: date | None = None) -> str:
     """Créneau d'une fiche du terrain : « 08:00–10:00 » le jour même, sinon avec ses jours."""
     appointment = Appointment.of(intervention)
@@ -581,6 +593,11 @@ class Day:
     # Étapes de chantier qui occupent ce jour (lot F5, D-271), avant les interventions.
     sites: list[SiteCard] = field(default_factory=list)
 
+    @property
+    def items(self) -> list:
+        """Ses étapes et ses interventions en une liste, dans l'ordre de la journée (R7)."""
+        return sorted([*self.sites, *self.entries], key=day_order)
+
 
 @dataclass
 class WorkerWeek:
@@ -660,6 +677,12 @@ class WorkerLists:
     # « À venir » : étapes (par leur prochain jour occupé) et interventions, dans l'ordre des
     # dates, une étape avant une intervention du même jour ; UPCOMING au plus.
     coming: list = field(default_factory=list)
+
+    @property
+    def day(self) -> list:
+        """Aujourd'hui : ses étapes et ses interventions en une liste, dans l'ordre de la
+        journée (spec 024, R7)."""
+        return sorted([*self.sites_today, *self.today], key=day_order)
 
     @property
     def site_count(self) -> int:

@@ -19,6 +19,7 @@ from django.urls import resolve, reverse
 from apps.interventions import planning
 from apps.subcontractors.models import WorksiteGroup
 from apps.subcontractors.scope import OPEN_TO_SUBCONTRACTORS
+from apps.worksites import services as worksite_services
 from tests import factories
 from tests.worksites import make
 
@@ -201,3 +202,25 @@ def test_his_profile_shows_his_company_and_access_end(client, subcontractor, fir
         assert absent not in page
     for name in ("accounts:password_change", "accounts:two_factor", "notifications:devices"):
         assert f'href="{reverse(name)}"' in page
+
+
+def test_his_steps_of_the_day_follow_the_order_of_the_day_with_their_moment(
+    day, client, bureau, technicien, subcontractor
+):
+    """Spec 024 (R7, FR-012) : à l'accueil du sous-traitant, ses seules étapes du jour, dans
+    l'ordre de la journée (« Toute la journée » d'abord), leur moment écrit."""
+    site = make.worksite(bureau, name="Villa Deux")
+    worksite_services.add_step(
+        site,
+        actor=bureau,
+        label="Faïence tardive",
+        start_date=day,
+        end_date=day,
+        team=[subcontractor],
+        slot="apres_midi",
+    )
+    make.step(site, bureau, label="Chape du jour", start=day, end=day, team=[subcontractor])
+    make.step(site, bureau, label="Étape voisine", start=day, end=day, team=[technicien])
+    page = home(client)
+    assert page.index("Chape du jour") < page.index("Faïence tardive")
+    assert "· Après-midi" in page and "Étape voisine" not in page

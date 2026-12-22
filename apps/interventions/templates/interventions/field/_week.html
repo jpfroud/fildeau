@@ -8,8 +8,8 @@
 {% for day in field_week.days %}
   <{{ day_heading }} class="day">{{ day.day|long_day|capfirst }}</{{ day_heading }}>
   <ul class="field-list">
-    {% for card in day.sites %}{% include "interventions/field/_site_card.html" %}{% endfor %}
-    {% for entry in day.entries %}{% include "interventions/field/_entry.html" %}{% endfor %}
+    {# Étapes et interventions du jour dans l'ordre de la journée (spec 024, R7). #}
+    {% for item in day.items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
   </ul>
 {% empty %}
   <p>Aucune intervention prévue cette semaine.</p>

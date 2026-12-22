@@ -107,12 +107,12 @@ description: "Tâches de la spécification 024 : moment des étapes de chantier 
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T026 [P] [US3] Dans `tests/interventions/test_home_phone.py` et `tests/interventions/test_field_screens.py` : ordre de la journée (clé des rendez-vous, « Toute la journée » en tête, étape avant dépannage à égalité, R7), « Matin » et « 10:00–15:30 » écrits (FR-012) ; dans `tests/interventions/test_field_rights.py` : ni prix, ni facturation, ni régie avec une étape partielle (FR-021) ; dans `tests/subcontractors/test_home.py` : ses étapes seulement, avec le moment
+- [X] T026 [P] [US3] Dans `tests/interventions/test_home_phone.py` et `tests/interventions/test_field_screens.py` : ordre de la journée (clé des rendez-vous, « Toute la journée » en tête, étape avant dépannage à égalité, R7), « Matin » et « 10:00–15:30 » écrits (FR-012) ; dans `tests/interventions/test_field_rights.py` : ni prix, ni facturation, ni régie avec une étape partielle (FR-021) ; dans `tests/subcontractors/test_home.py` : ses étapes seulement, avec le moment — Fait : ordre du jour (accueil et semaine) et égalité étape avant dépannage dans `tests/interventions/test_home_phone.py` (la semaine y est lue par `worker_week`, plutôt que dans `test_field_screens.py`) ; FR-021 avec une étape du matin dans `test_field_rights.py` ; sous-traitant dans `tests/subcontractors/test_home.py`.
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Fondre cartes d'étape et dépannages du jour en une liste triée dans `_with_sites`, `site_lists` et `SiteCard` de `apps/interventions/planning.py` (R7)
-- [ ] T028 [US3] Écrire le moment dans `apps/interventions/templates/interventions/field/_lists.html`, `_home_phone.html`, `_site_card.html` et `apps/subcontractors/templates/subcontractors/home.html`
+- [X] T027 [US3] Fondre cartes d'étape et dépannages du jour en une liste triée dans `_with_sites`, `site_lists` et `SiteCard` de `apps/interventions/planning.py` (R7) — Fait : `day_order` (clé des rendez-vous ; « Toute la journée » en tête ; à égalité, l'étape d'abord), `WorkerLists.day` et `Day.items` ; `StepMoment.minutes()` dans `appointments.py`.
+- [X] T028 [US3] Écrire le moment dans `apps/interventions/templates/interventions/field/_lists.html`, `_home_phone.html`, `_site_card.html` et `apps/subcontractors/templates/subcontractors/home.html` — Fait : listes du jour fondues (`field_lists.day`, `day.items`, `lists.day`) et « · Matin », « · 10:00–15:30 » sur la carte d'une étape (`ws-job-moment`), rien pour la journée.
 
 **Checkpoint**: le terrain voit l'heure de son chantier, dans l'ordre de sa journée.
 

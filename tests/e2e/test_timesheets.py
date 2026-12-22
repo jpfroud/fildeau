@@ -463,7 +463,11 @@ def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
         # La Direction la rouvre : l'historique garde les deux gestes ; « Valider » revient.
         boss.reload()
         boss.get_by_role("button", name="Rouvrir la semaine").click()
-        _message(boss, f"Semaine de {TECHNICIAN} rouverte : ses heures se corrigent de nouveau.")
+        _message(
+            boss,
+            f"Semaine de {TECHNICIAN} rouverte : ses heures se corrigent de nouveau. La personne "
+            "est prévenue.",
+        )
         expect(history).to_contain_text(re.compile(validated))
         expect(history).to_contain_text(
             re.compile(rf"Rouverte le \d\d\.\d\d\.\d{{4}} à \d\d:\d\d par {DIRECTION}")

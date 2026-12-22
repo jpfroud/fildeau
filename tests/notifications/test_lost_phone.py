@@ -1,7 +1,6 @@
 """Téléphone perdu (lot L6, D-541, TM-111) : fermer les sessions d'un compte, lui donner un mot de
 passe provisoire, réinitialiser sa double authentification ou le désactiver retire aussi ses
-appareils des notifications. Sinon, le téléphone perdu lirait encore le type et le numéro des
-urgences sur son écran verrouillé."""
+appareils des notifications : le téléphone perdu ne reçoit plus rien."""
 
 import html
 

@@ -6,7 +6,7 @@
 
 **Status**: Spécifiée et planifiée ; construite sur la branche du lot (état réel : « Suites », en fin de document).
 
-**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423) ; puis les écrans des employés, des congés, des absences, des comptes et de Paramètres (US9, FR-033 à FR-039, D-424 et D-426 à D-429) ; enfin le départ d'un employé, le téléphone perdu et les vacances d'un temps partiel (US10, FR-040 à FR-042, D-540 à D-542). Les heures : spécification 015.
+**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423) ; puis les écrans des employés, des congés, des absences, des comptes et de Paramètres (US9, FR-033 à FR-039, D-424 et D-426 à D-429) ; enfin le départ d'un employé, le téléphone perdu, les vacances d'un temps partiel et les groupes de discussion d'un compte qui change de rôle (US10, FR-040 à FR-042, D-540 à D-542, D-549). Les heures : spécification 015.
 
 **Input**: Lot F4 du programme (`docs/plans/backlog.md`, section « F4 — Employés, congés et jours fériés ») : fiche de chaque employé, couleur de planning choisie par la Direction, droits annuels, demandes de congé et leur décision, jours fériés du canton choisi et fermetures, solde annuel avec demi-journées et fériés, effacement des absences anciennes selon la durée réglée par la Direction (rien n'est effacé tant qu'elle ne l'a pas fixée, D-075). Besoins B-43 (congés et absences) et B-52 (fiche employé). Écrans : « Employés » (maquette s1-16, la référence), « Fiche détaillée d'un employé » (s1-14, en plus simple), « Profil » (mes congés).
 
@@ -210,7 +210,7 @@ La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un c
 
 Un employé quitte l'entreprise : la Direction désactive son compte en sachant ce qu'il laisse, le confie à quelqu'un d'autre et valide ses dernières heures. Un employé perd son téléphone : la Direction ferme ses sessions, et ce téléphone n'affiche plus rien. Un employé travaille quatre jours : une semaine de vacances lui en prend quatre.
 
-**Why this priority**: un rendez-vous resté au nom d'une personne partie n'est fait par personne, et ses heures ne se valident plus une fois le compte désactivé ; un téléphone perdu affichait encore les urgences ; un temps partiel perdait un jour de vacances par semaine prise.
+**Why this priority**: un rendez-vous resté au nom d'une personne partie n'est fait par personne, et ses heures ne se valident plus une fois le compte désactivé ; un téléphone perdu ne doit plus rien recevoir ; un temps partiel perdait un jour de vacances par semaine prise.
 
 **Independent Test**: une personne a deux rendez-vous, une étape, une demande de congé et trois semaines à valider : la confirmation de désactivation donne ces quatre nombres, chacun mène à sa liste. Une fois le compte désactivé, sa page montre la même liste, qui se vide à mesure. Un appareil inscrit aux notifications ne reçoit plus rien dès que la Direction déconnecte le compte.
 
@@ -356,7 +356,7 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 - **SC-009**: Pour chaque adresse des documents d'un employé, un essai négatif par rôle : Bureau, autre technicien, intervenant du bureau, sous-traitant, personne non connectée ; aucun n'apprend le nom, le nombre ni le contenu (tests).
 - **SC-010**: Le nom d'un document d'employé n'est trouvé par aucune recherche ni aucune liste de documents de l'application, et n'est écrit dans aucune ligne du journal (tests).
 - **SC-011**: Aucune saisie n'est perdue par une erreur sur « Ajouter un employé », « Modifier la fiche », « Droits annuels » ni « Jours fériés » : tout reste écrit, sauf un mot de passe et un fichier (tests).
-- **SC-013**: Aucune des quatre sortes de choses laissées par une personne partie n'est oubliée à l'écran, et chaque lien de la liste s'ouvre encore une fois le compte désactivé (tests) ; un téléphone perdu ne reçoit plus aucune notification après l'un des quatre gestes (tests, SC-004 de la spécification 004 gardé).
+- **SC-013**: Aucune des cinq sortes de choses laissées par une personne partie n'est oubliée à l'écran, et chaque lien de la liste s'ouvre encore une fois le compte désactivé (tests) ; un téléphone perdu ne reçoit plus aucune notification après l'un des quatre gestes (tests, SC-004 de la spécification 004 gardé).
 - **SC-012**: Chaque écran du lot tient sans défilement de côté à 320 px avec un mot de 30 lettres larges, et se lit sans défaut d'accessibilité grave au téléphone et au bureau (E2E).
 
 ## Assumptions

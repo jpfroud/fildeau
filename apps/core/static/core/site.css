@@ -1987,6 +1987,8 @@ span.emp-missing { color: var(--muted); }
 }
 /* Quatre initiales ou plus (« MDub », D-547) restent dans leur cadre. */
 :is(.person-avatar, .emp-portrait) small { font-size: 0.7em; }
+/* Un nom de 30 lettres larges passe à la ligne dans une liste où l'on choisit des personnes. */
+div:is(.chat-pick, .pick-list) label { overflow-wrap: anywhere; }
 /* Liste (B-G15, B-F4) : au téléphone, les quatre tuiles avant la liste et la recherche sur toute la
    largeur ; un nom ou une fonction longs passent à la ligne au lieu d'être coupés. */
 .staff-list :is(.person-title, .person-role) { overflow-wrap: anywhere; white-space: normal; }

@@ -80,6 +80,13 @@ def test_an_employee_is_added_completed_and_deactivated(page: Page, screen: str)
     expect(page.locator(".emp-job")).to_have_text("Monteuse")
     _checked(page)
 
+    # Son nom tient aussi dans une liste où l'on choisit des personnes.
+    card = page.url
+    page.goto(f"{BASE_URL}/discussions/nouveau/")
+    expect(page.locator(".chat-pick label", has_text=name)).to_be_visible()
+    _checked(page)
+    page.goto(card)
+
     # La fiche et la photo, d'un seul enregistrement : sans l'accord, rien n'est perdu.
     page.get_by_role("link", name="Modifier la fiche").click()
     page.get_by_label(_label("Fonction (facultatif)")).fill("Cheffe d'équipe")

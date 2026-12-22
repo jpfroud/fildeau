@@ -57,7 +57,7 @@ jobs:
           || '["iPhone 17 Pro Max"]')) }}
         role: >-
           ${{ fromJSON(inputs.roles || (contains(github.ref_name, 'preuve') && '["tous"]'
-          || '["direction.demo", "bureau.demo", "technicien.demo"]')) }}
+          || '["direction.demo", "bureau.demo", "technicien.demo", "soustraitant.demo"]')) }}
     env:
       FILDEAU_DB_HOST: 127.0.0.1
       FILDEAU_DB_NAME: fildeau_ios
@@ -114,6 +114,11 @@ jobs:
           echo "::add-mask::${demo_password}"
           echo "FILDEAU_DEMO_PASSWORD=${demo_password}" >> "$GITHUB_ENV"
           export FILDEAU_DEMO_PASSWORD="${demo_password}"
+          # Second facteur du sous-traitant fictif (D-307) : secret tiré au hasard, masqué.
+          totp_secret="$(python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode())')"
+          echo "::add-mask::${totp_secret}"
+          echo "FILDEAU_DEMO_TOTP_SOUSTRAITANT=${totp_secret}" >> "$GITHUB_ENV"
+          export FILDEAU_DEMO_TOTP_SOUSTRAITANT="${totp_secret}"
           export DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
           export FILDEAU_STATIC_ROOT="$RUNNER_TEMP/static"
           export FILDEAU_MEDIA_ROOT="$RUNNER_TEMP/media"
@@ -128,6 +133,7 @@ jobs:
               seed_demo_worksites seed_demo_fleet; do
             uv run python manage.py "$seed"
           done
+          uv run python tests/ios/safari.py seed-subcontractor
           uv run python tests/ios/safari.py logo
           uv run python manage.py collectstatic --noinput -v 0
           uv run gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --daemon \
@@ -143,7 +149,7 @@ jobs:
         id: simulator
         timeout-minutes: 15
         run: uv run python tests/ios/safari.py device "$IOS_DEVICE"
-      - name: Pages dans Safari (mesures et trois captures par page)
+      - name: Pages dans Safari (mesures ; captures du haut, du titre, du milieu et du bas)
         # Branche « parcours » : les parcours seulement.
         if: ${{ !contains(github.ref_name, 'parcours') }}
         timeout-minutes: 90

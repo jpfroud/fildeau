@@ -57,9 +57,17 @@
     var current = null;
     var pointer = null;
 
+    // « Signer ici » et la corbeille (T-E16) : l'invitation jusqu'au premier trait, la corbeille
+    // ensuite.
+    function mark() {
+      zone.classList.toggle("is-signed", strokes.length > 0);
+    }
+
     function save() {
       input.value = strokes.length ? JSON.stringify(strokes) : "";
+      mark();
     }
+    mark();
 
     function scale() {
       return canvas.width / WIDTH;
@@ -144,6 +152,7 @@
       current = [at(event)];
       strokes.push(current);
       points += 1;
+      mark();
       chooseSignature();
       style();
       dot(current[0]);

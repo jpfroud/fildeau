@@ -136,6 +136,12 @@ class _Match:
         ("site_settings", "settings"),
         ("field:planning", "planning"),
         ("field:detail", "home"),
+        # T-A21 : sa double authentification sous « Profil » ; la remise à zéro du compte d'un
+        # autre ne bouge pas.
+        ("accounts:two_factor", "profile"),
+        ("accounts:two_factor_replace", "profile"),
+        ("accounts:two_factor_recovery_codes", "profile"),
+        ("accounts:two_factor_reset", "employees"),
         ("inconnue", ""),
     ],
 )

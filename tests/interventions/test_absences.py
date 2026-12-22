@@ -393,10 +393,19 @@ def test_planning_page_shows_the_absence_alert(office, bureau, technicien):
 # Écrans du terrain (FR-021, SC-005) --------------------------------------------------------------
 
 
-def test_field_screens_never_show_absences(login_client, bureau, technicien):
+def test_field_screens_show_only_his_own_absences_in_his_week(
+    login_client, bureau, technicien, technicien_b
+):
+    """L'accueil et « Mon planning » ne parlent d'aucune absence ; « Ma semaine » dit le
+    motif neutre de ses propres jours d'absence, comme « Mes heures » (D-401) ; jamais ceux
+    d'un autre."""
     factories.planned(bureau, [technicien], DAY)
     add(technicien, bureau, DAY, period="apres_midi", reason="formation")
+    add(technicien_b, bureau, DAY + timedelta(days=1), reason="conge")
     client = login_client(technicien)
-    for url in ("/", reverse("field:planning"), reverse("field:week") + "?semaine=2026-12-14"):
+    for url in ("/", reverse("field:planning")):
         page = client.get(url).content.decode().lower()
         assert "absen" not in page and "formation" not in page and "congé" not in page, url
+    week = client.get(reverse("field:week") + "?semaine=2026-12-14").content.decode()
+    assert '<p class="day-note">Formation l&#x27;après-midi</p>' in week
+    assert "congé" not in week.lower() and "absen" not in week.lower()

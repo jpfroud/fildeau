@@ -332,7 +332,7 @@ def test_one_common_timer_for_two(new_context):
 
     # Pour les deux, et le chronomètre est arrêté.
     _open(first, number)
-    expect(first.locator("#heures + ul")).to_contain_text("15 min")
+    expect(first.locator("#etat-heures")).to_have_text("30 min")  # 15 min chacun (T-E3)
     expect(first.locator(".job-note", has_text="Démarrée")).to_have_count(0)
     _no_office_word(first)
     office.reload()

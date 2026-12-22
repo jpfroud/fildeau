@@ -237,21 +237,30 @@ def test_technician_home_has_no_office_block(login_client, bureau, technicien):
 def test_add_photos_leads_to_each_intervention_in_progress(
     login_client, bureau, technicien, technicien_b
 ):
+    """FR-040 : « Ajouter des photos » dans la carte de chaque intervention en cours, comme
+    « Démarrer » dans la sienne (T-E1, D-359) ; plus rien entre les tuiles et la liste."""
     started = factories.planned(bureau, [technicien], planning.today(), "matin")
     factories.force_status(started, Status.EN_COURS)
     factories.planned(bureau, [technicien], planning.today(), "apres_midi")  # pas démarrée
+    past = factories.planned(bureau, [technicien], planning.today() - timedelta(days=3))
+    factories.force_status(past, Status.EN_COURS)  # rendez-vous passé, toujours en cours
     elsewhere = factories.planned(bureau, [technicien_b], planning.today(), "matin")
     factories.force_status(elsewhere, Status.EN_COURS)  # en cours, mais pas la sienne
     client = login_client(technicien)
-    actions = _block(_home(client), r'<div class="home-actions">.*?</div>')
-    photos = reverse("field:photos", args=[started.number])
-    assert _hrefs(actions) == [photos]
-    assert "Ajouter des photos" in actions
-    assert client.get(photos).status_code == 200
-    # Plus rien en cours : plus de bouton.
-    factories.force_status(started, Status.TERMINEE)
     page = _home(client)
-    assert "Ajouter des photos" not in page and "home-actions" not in page
+    cards = re.findall(r'<li class="job[^"]*">.*?</li>', page, flags=re.S)
+    with_photos = [card for card in cards if "Ajouter des photos" in card]
+    jobs = (started, past)
+    assert [_hrefs(card)[-1] for card in with_photos] == [
+        reverse("field:photos", args=[job.number]) for job in jobs
+    ]
+    assert all(job.number in card for job, card in zip(jobs, with_photos, strict=True))
+    assert "home-actions" not in page
+    assert client.get(reverse("field:photos", args=[started.number])).status_code == 200
+    # Plus rien en cours : plus de bouton.
+    for job in jobs:
+        factories.force_status(job, Status.TERMINEE)
+    assert "Ajouter des photos" not in _home(client)
 
 
 def test_office_worker_who_intervenes_sees_his_day_and_photos(login_client, make_user, bureau):

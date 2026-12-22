@@ -19,7 +19,7 @@ Vocabulaire repris de la V1 : « intervenant » = tout compte affecté à une in
 Réponses par défaut : l'option recommandée est appliquée sans attendre JP (consigne du 11.12.2026, rappelée le 12.12.2026 : ne pas bloquer). Chacune est à revoir avec lui ou le client.
 
 - Q: Quand Fildeau peut-il afficher « Disponible » pour un intervenant ? → A: Seulement si les horaires de ce jour de la semaine sont saisis, que la Direction a coché dans « Réglages » que les absences de l'équipe sont tenues dans Fildeau, et que l'intervenant n'a ce jour-là aucune intervention sans heure précise ; les plages affichées sont les horaires moins les interventions et les absences. Sinon : « Rien de planifié », et la page dit pourquoi.
-- Q: Que voit un technicien des absences ? → A: Rien, pas même les siennes : les pages des absences lui sont refusées et ses écrans n'en parlent pas ; le bureau le prévient.
+- Q: Que voit un technicien des absences ? → A: Rien, pas même les siennes : les pages des absences lui sont refusées et ses écrans n'en parlent pas ; le bureau le prévient. Révisé le 22.12.2026 (D-401) : « Ma semaine » montre ses propres jours d'absence par leur seul motif neutre, comme « Mes heures » (spécification 015) ; jamais ceux d'un autre ; l'accueil et « Mon planning » n'en parlent toujours pas.
 - Q: Comment corrige-t-on une absence mal saisie ? → A: On la retire, puis on la saisit de nouveau ; pas de modification sur place. Le journal garde l'ajout et le retrait.
 - Q: Que montre la vue du jour pour un intervenant qui a à la fois une absence et des interventions ? → A: Toutes ses lignes, dans l'ordre : absences, puis interventions ; ensuite, s'il ne reste rien d'autre à dire, une seule ligne parmi « Disponible » (avec ses plages), « Rien de planifié » ou « Hors horaires ». Quand les horaires et les absences sont connus mais qu'aucune plage ne reste, la ligne dit « Aucune plage libre ».
 - Q: Peut-on saisir une absence pour des jours passés ? → A: Oui, pour corriger l'historique, sans alerte particulière ; seules les dates de 2000 à 2100 sont admises.
@@ -107,11 +107,11 @@ La Direction saisit les horaires de l'entreprise dans « Réglages » : elle coc
 
 ### User Story 5 - Droits : le technicien ne voit rien de plus (Priority: P1)
 
-Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning » tel qu'il est : il ne voit ni le mois ni le jour du bureau, ni les absences (pas même les siennes), ni les horaires ; jamais de prix ni de facturation.
+Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning » tel qu'il est : il ne voit ni le mois ni le jour du bureau, ni les absences (pas même les siennes, sauf ses jours d'absence dans « Ma semaine » depuis D-401), ni les horaires ; jamais de prix ni de facturation.
 
 **Why this priority**: règle de la V1 et de la constitution (droits vérifiés côté serveur, tests négatifs) ; les absences sont des données personnelles d'employés.
 
-**Independent Test**: un compte technicien reçoit 403 sur chaque nouvelle adresse, en lecture et en écriture ; ses écrans ne contiennent aucun mot d'absence ni de facturation.
+**Independent Test**: un compte technicien reçoit 403 sur chaque nouvelle adresse, en lecture et en écriture ; ses écrans ne contiennent aucun mot de facturation, ni d'absence hors de « Ma semaine », où seuls ses propres jours d'absence paraissent (D-401).
 
 **Acceptance Scenarios**:
 
@@ -177,7 +177,7 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 
 **Droits, semaine, qualité (US5)**
 
-- **FR-021**: Le mois, le jour et les absences DOIVENT être refusés (accès refusé) à tout compte hors du bureau, en lecture comme en écriture, et les horaires à tout compte hors de la Direction ; le contrôle est fait par le serveur, pas par l'interface, et couvert par des tests négatifs. Les écrans du terrain ne montrent aucune absence ; aucune nouvelle vue ne montre de prix ni de donnée de facturation.
+- **FR-021**: Le mois, le jour et les absences DOIVENT être refusés (accès refusé) à tout compte hors du bureau, en lecture comme en écriture, et les horaires à tout compte hors de la Direction ; le contrôle est fait par le serveur, pas par l'interface, et couvert par des tests négatifs. Les écrans du terrain ne montrent aucune absence, sauf ses propres jours d'absence dans « Ma semaine », par leur seul motif neutre (D-401, 22.12.2026) ; aucune nouvelle vue ne montre de prix ni de donnée de facturation.
 - **FR-022**: La vue de la semaine DOIT rester, avec la couleur et le nom de chaque intervenant en tête de sa ligne.
 - **FR-023**: Les pages DOIVENT rester utilisables au téléphone (aucun défilement horizontal, cibles de 44 px) et aussi rapides avec 10 intervenants qu'avec un seul (SC-002).
 - **FR-024**: Une adresse avec un mois ou un jour invalide DOIT afficher le mois ou le jour en cours, sans erreur.
@@ -197,7 +197,7 @@ Les nouvelles vues sont celles du bureau. Le technicien garde « Mon planning »
 - **SC-002**: Le mois et le jour s'affichent en moins de 2 s dans le profil « 4G lente » de la V1 (D-042), avec 10 intervenants et 300 interventions dans le mois.
 - **SC-003**: 100 % des repères de personne portent des initiales ou un nom ; chaque couleur de la palette atteint 4,5:1 pour son texte et 3:1 sur son fond (contrôle automatique) ; aucune violation d'accessibilité détectée sur les nouveaux écrans.
 - **SC-004**: Aucun « Disponible » quand les horaires du jour ou la confirmation des absences manquent, ni un jour où l'intervenant a une intervention sans heure précise (tests automatiques).
-- **SC-005**: Le technicien reçoit 403 sur 100 % des nouvelles adresses, en lecture et en écriture ; ses écrans ne contiennent aucune absence ni aucun prix.
+- **SC-005**: Le technicien reçoit 403 sur 100 % des nouvelles adresses, en lecture et en écriture ; ses écrans ne contiennent aucune absence (hors ses propres jours d'absence dans « Ma semaine », D-401) ni aucun prix.
 - **SC-006**: Saisir une absence demande au plus cinq champs et prend moins d'une minute.
 
 ## Assumptions

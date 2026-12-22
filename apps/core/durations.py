@@ -68,6 +68,7 @@ class DurationField(forms.CharField):
             return super().to_python(f"{minutes} min")
         if not hours.isdigit():
             raise ValidationError(WHOLE_HOURS)
-        if minutes.isdigit() and (len(minutes) > 2 or int(minutes) > 59):
+        # « ² » est un chiffre pour ``isdigit``, pas pour ``int``.
+        if minutes.isdecimal() and (len(minutes) > 2 or int(minutes) > 59):
             raise ValidationError(MINUTES_RANGE)
         return super().to_python(f"{hours}:{minutes.zfill(2)}")

@@ -8,6 +8,7 @@ au hasard par le workflow et n'est jamais écrit.
 
     safari.py device "iPhone 17 Pro Max"   simulateur prêt (français, barre d'état fixe)
     safari.py logo                         logo et nom d'entreprise fictifs, sur une ligne
+    safari.py seed-subcontractor           sous-traitant fictif, second facteur, deux étapes
     safari.py run --out DOSSIER            inventaire, puis chaque page dans Safari
 
 Les parcours avec de vrais gestes (menu, clavier, sélecteurs, erreurs) : parcours.py.
@@ -15,8 +16,10 @@ Les parcours avec de vrais gestes (menu, clavier, sélecteurs, erreurs) : parcou
 « run » : chaque rôle se connecte et suit les liens (une adresse par route et par jeu de
 paramètres). Safari ouvre ensuite http://localhost:8080, un relais vers gunicorn qui ajoute à
 chaque page la sonde probe.js (même origine : la CSP l'accepte) et retire « Secure » des cookies
-(http://localhost). La sonde mesure la page dans le moteur d'iOS et demande trois captures de
-l'écran (haut, titre juste sous la barre d'état, bas), prises par ``xcrun simctl io``.
+(http://localhost). La sonde mesure la page dans le moteur d'iOS et demande des captures de
+l'écran (haut, titre juste sous la barre d'état, milieu écran par écran, bas), prises par
+``xcrun simctl io``. Avant la première page, Safari défile une page longue : sa bulle d'aide
+(« Afficher les signets… ») se ferme et ne couvre plus le bas des captures.
 """
 
 import argparse
@@ -42,11 +45,20 @@ PROBE = HERE / "probe.js"
 APP = ("127.0.0.1", 8000)
 PORT = 8080
 ORIGIN = f"http://localhost:{PORT}"
-ROLES = ("direction.demo", "bureau.demo", "technicien.demo")
+ROLES = ("direction.demo", "bureau.demo", "technicien.demo", "soustraitant.demo")
+# Sous-traitant fictif (lot F11) : second facteur dès la première connexion (D-307), secret
+# tiré au hasard par le workflow et masqué, jamais écrit ; codes calculés ici.
+SUBCONTRACTOR = "soustraitant.demo"
+TOTP_VARIABLES = {SUBCONTRACTOR: "FILDEAU_DEMO_TOTP_SOUSTRAITANT"}
 SKIP = ("/static/", "/media/", "/deconnexion", "/__ios/")
 MAX_FETCH = 500
 MAX_PAGES = 170
 STALL = 45  # secondes sans nouvelle de la sonde : la page suivante
+# Premier démarrage de Safari dans un simulateur neuf : plus de 45 s avant son premier message.
+START = 240
+LOGIN_TRIES = 3  # une connexion sans réponse est refaite : elle porte toutes les pages du rôle
+ENOUGH = 0.9  # part des pages à mesurer en dessous de laquelle le contrôle échoue
+RESUME = "/__ios/resume"
 TOKEN = re.compile(r'name="csrfmiddlewaretoken" value="([^"]+)"')
 TAG = b'<script src="/__ios/probe.js" defer></script>'
 # En-têtes propres à une connexion, jamais relayés ; sans Accept-Encoding, gunicorn répond en
@@ -73,7 +85,9 @@ FIRST = (
     "billing:tracking",
     "planning:day",
 )
-SHOTS = {"haut": "haut", "titre": "titre", "bas": "bas"}
+# Captures d'une page : le haut, le titre sous la barre d'état, le milieu écran par écran
+# (« milieu-1 » à « milieu-8 »), le bas.
+SHOT_NAME = re.compile(r"haut|titre|bas|milieu-[1-8]")
 CHECKS = (
     "spill",
     "misaligned",
@@ -226,6 +240,63 @@ def logo() -> None:
     print(f"logo fictif : {image.width}×{image.height}")
 
 
+def seed_subcontractor() -> None:
+    """Sous-traitant fictif (lot F11) : entreprise, compte, second facteur, deux étapes.
+
+    Mêmes règles que le bureau : rôle « Sous-traitant », fin d'accès dans 60 jours, ajouté par
+    bureau.demo à l'équipe de la première étape en cours ou à venir de deux chantiers (le groupe
+    du chantier suit). Mot de passe des comptes fictifs ; secret du second facteur donné par le
+    workflow, jamais écrit.
+    """
+    setup_django()
+    from datetime import timedelta
+
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+    from django.utils import timezone
+
+    from apps.accounts import two_factor
+    from apps.accounts.models import Company, Role, User
+    from apps.subcontractors.services import open_steps
+    from apps.worksites.services import update_step
+
+    secret = two_factor.demo_secret(os.environ.get(TOTP_VARIABLES[SUBCONTRACTOR], ""))
+    if secret is None:
+        raise SystemExit(f"{TOTP_VARIABLES[SUBCONTRACTOR]} : secret en base 32 attendu")
+    office = User.objects.get(username="bureau.demo")
+    today = timezone.localdate()
+    firm = Company.objects.for_name("Exemple Carrelage SA", "Carrelage", actor=office)
+    person, _ = User.objects.get_or_create(
+        username=SUBCONTRACTOR,
+        defaults={
+            "role": Role.SOUS_TRAITANT,
+            "first_name": "Démo",
+            "last_name": "Sous-traitant",
+            "company": firm,
+            "access_ends_on": today + timedelta(days=60),
+        },
+    )
+    person.must_change_password = False
+    person.is_active = True
+    person.set_password(os.environ["FILDEAU_DEMO_PASSWORD"])
+    person.save()
+    two_factor.enroll_demo(person, secret)
+    added, seen = 0, set()
+    steps = open_steps().filter(end_date__gte=today, done_at__isnull=True)
+    for step in steps.order_by("start_date", "pk"):
+        if added >= 2 or step.worksite_id in seen:
+            continue
+        seen.add(step.worksite_id)
+        try:
+            # Hors d'une requête, personne n'ouvre la transaction que le verrou du chantier exige.
+            with transaction.atomic():
+                update_step(step, actor=office, team=[*step.team.all(), person])
+        except ValidationError:
+            continue  # chantier facturé : ses étapes ne changent plus (D-224)
+        added += 1
+    print(f"{SUBCONTRACTOR} : {added} étapes, second facteur actif")
+
+
 # ---------------------------------------------------------------- inventaire
 
 
@@ -287,6 +358,43 @@ class Links(HTMLParser):
             self.title += data
 
 
+_PERIODS: dict[str, int] = {}
+
+
+def totp_code(username: str) -> str | None:
+    """Code à 6 chiffres d'un compte fictif à second facteur, sinon ``None``.
+
+    Le serveur refuse une période déjà acceptée et accepte la suivante (VALID_WINDOW = 1) :
+    une seconde connexion dans la même période prend la suivante, ou attend.
+    """
+    secret = os.environ.get(TOTP_VARIABLES.get(username, ""), "")
+    if not secret:
+        return None
+    import pyotp
+
+    period = int(time.time() // 30)
+    last = _PERIODS.get(username, -1)
+    if period <= last:
+        period = last + 1
+        if period > int(time.time() // 30) + 1:
+            time.sleep(30 - time.time() % 30 + 1)
+            period = int(time.time() // 30)
+    _PERIODS[username] = period
+    return pyotp.TOTP(secret).at(period * 30)
+
+
+def _post_form(client: Client, target: str, values: dict) -> tuple[int, dict]:
+    _, _, _, page = client.get(target)
+    found = TOKEN.search(page.decode("utf-8", "replace"))
+    if not found:
+        raise SystemExit(f"formulaire sans jeton ({target})")
+    body = urlencode({"csrfmiddlewaretoken": found.group(1), **values})
+    status, headers, _ = client.send(
+        "POST", target, body, {"Content-Type": "application/x-www-form-urlencoded"}
+    )
+    return status, headers
+
+
 def sign_in(client: Client, username: str, password: str) -> str:
     _, _, _, page = client.get("/connexion/")
     found = TOKEN.search(page.decode("utf-8", "replace"))
@@ -305,7 +413,16 @@ def sign_in(client: Client, username: str, password: str) -> str:
     )
     if status != 302:
         raise SystemExit(f"connexion refusée pour {username} ({status})")
-    return urlsplit(headers["location"]).path
+    where = urlsplit(headers["location"]).path
+    if where.startswith("/connexion/code/"):
+        code = totp_code(username)
+        if code is None:
+            raise SystemExit(f"second facteur demandé pour {username}, sans secret fictif")
+        status, headers = _post_form(client, "/connexion/code/", {"code": code})
+        if status != 302:
+            raise SystemExit(f"code refusé pour {username} ({status})")
+        where = urlsplit(headers["location"]).path
+    return where
 
 
 def crawl(role: str, password: str) -> list[dict]:
@@ -378,7 +495,8 @@ class Run:
         self.lock = threading.Lock()
         self.fresh = False  # session retirée des requêtes jusqu'à la prochaine connexion
         self.finished = threading.Event()
-        self.beat = time.monotonic()
+        self.beat = self.started = time.monotonic()
+        self.heard = False  # la sonde a déjà parlé
         self.stalls = 0
         self.environments: dict[str, dict] = {}
         self.reported = 0
@@ -389,6 +507,17 @@ class Run:
     def advance(self) -> None:
         self.index += 1
 
+    def hear(self) -> None:
+        """La sonde a parlé (verrou déjà pris) : le compte à rebours repart."""
+        self.beat = time.monotonic()
+        if not self.heard:
+            self.heard = True
+            print(f"première réponse de Safari : {self.beat - self.started:.0f} s", flush=True)
+
+    def silent(self) -> bool:
+        """La sonde se tait trop longtemps ; le premier démarrage a sa propre limite."""
+        return time.monotonic() - self.beat > (STALL if self.heard else START)
+
     def skip_role(self, role: str, reason: str) -> None:
         while (task := self.current()) is not None and task["role"] == role:
             task.setdefault("state", "failed")
@@ -397,7 +526,7 @@ class Run:
 
     def step(self, payload: dict) -> dict:
         with self.lock:
-            self.beat = time.monotonic()
+            self.hear()
             parts = urlsplit(payload.get("href", ""))
             here = parts.path + (f"?{parts.query}" if parts.query else "")
             for _ in range(len(self.tasks) + 2):
@@ -412,15 +541,22 @@ class Run:
 
     def decide(self, task: dict, here: str, payload: dict) -> dict | None:
         state = task.get("state")
+        # La page de reprise n'est jamais mesurée : elle renvoie à la page en cours, même deux fois.
+        resumed = here == RESUME and state == "going"
         if task["kind"] == "login":
-            if state is None:
+            if state is None or resumed:
                 task["state"] = "going"
                 self.fresh = True
                 return {"do": "go", "url": "/connexion/"}
             if state == "going" and here.startswith("/connexion/") and not payload.get("error"):
                 task["state"] = "sent"
                 return {"do": "login", "username": task["role"], "password": self.password}
-            if state == "sent" and not here.startswith("/connexion/"):
+            if state == "sent" and here.startswith("/connexion/code/"):
+                code = totp_code(task["role"])
+                if code is not None and not payload.get("error"):
+                    task["state"] = "code"
+                    return {"do": "code", "code": code}
+            if state in ("sent", "code") and not here.startswith("/connexion/"):
                 task["state"] = "done"
                 self.advance()
                 return None
@@ -429,7 +565,7 @@ class Run:
             self.advance()
             self.skip_role(task["role"], "connexion impossible")
             return None
-        if state is None:
+        if state is None or resumed:
             task["state"] = "going"
             return {"do": "go", "url": task["url"]}
         if state == "going":
@@ -447,7 +583,7 @@ class Run:
 
     def report(self, payload: dict) -> dict:
         with self.lock:
-            self.beat = time.monotonic()
+            self.hear()
             self.stalls = 0
             task = next((task for task in self.tasks if task["id"] == payload.get("id")), None)
             if task is None or task.get("state") != "measuring":
@@ -469,27 +605,41 @@ class Run:
             return {"ok": True}
 
     def shot(self, payload: dict) -> dict:
+        if payload.get("id") == "echauffement":
+            # Après l'échauffement (bulle d'aide de Safari fermée) : la preuve à l'écran.
+            with self.lock:
+                self.hear()
+            screenshot(self.udid, self.out / "captures" / "000-apres-echauffement.jpg")
+            with self.lock:
+                self.beat = time.monotonic()
+            return {"ok": True}
         with self.lock:
-            self.beat = time.monotonic()
+            self.hear()
             task = next((task for task in self.tasks if task["id"] == payload.get("id")), None)
         if task is None:
             return {"ok": False}
-        name = SHOTS.get(str(payload.get("name")), "ecran")
+        name = str(payload.get("name"))
+        name = name if SHOT_NAME.fullmatch(name) else "ecran"
         screenshot(self.udid, self.out / "captures" / f"{task['slug']}-{name}.jpg")
         with self.lock:
             self.beat = time.monotonic()
         return {"ok": True}
 
     def stalled(self) -> None:
-        """Rien depuis STALL secondes : la tâche en cours échoue, Safari reprend à la suivante."""
+        """Silence trop long : la page échoue et Safari reprend à la suivante ; une connexion, qui
+        porte toutes les pages du rôle, est refaite avant d'être abandonnée."""
         with self.lock:
             task = self.current()
             if task is not None:
-                task["state"] = "failed"
-                task["error"] = task.get("error") or "délai dépassé"
-                self.advance()
-                if task["kind"] == "login":
-                    self.skip_role(task["role"], "connexion impossible")
+                task["tries"] = task.get("tries", 0) + 1
+                if task["kind"] == "login" and task["tries"] < LOGIN_TRIES:
+                    task.pop("state", None)
+                else:
+                    task["state"] = "failed"
+                    task["error"] = task.get("error") or "délai dépassé"
+                    self.advance()
+                    if task["kind"] == "login":
+                        self.skip_role(task["role"], "connexion impossible")
             self.stalls += 1
             self.beat = time.monotonic()
 
@@ -546,11 +696,13 @@ class Relay(BaseHTTPRequestHandler):
         if path == "/__ios/probe.js":
             self.reply(200, PROBE.read_bytes(), "text/javascript; charset=utf-8")
             return
-        if path == "/__ios/resume":
+        if path == RESUME:
             page = (
                 b"<!doctype html><html lang=fr><meta charset=utf-8>"
                 b"<meta name=viewport content='width=device-width, initial-scale=1'>"
-                b"<title>Reprise</title>" + TAG + b"<p>Reprise du parcours</p></html>"
+                b"<title>Reprise</title>" + TAG + b"<p>Reprise du parcours</p>"
+                # Page longue : la sonde la fait défiler une fois (bulle d'aide de Safari).
+                b"<div style='height:250vh'></div><p>Fin</p></html>"
             )
             self.reply(200, page, "text/html; charset=utf-8")
             return
@@ -675,7 +827,8 @@ def run(out: Path) -> None:
         json.dumps(inventory, ensure_ascii=False, indent=1), encoding="utf-8"
     )
     tasks = plan(inventory, only)
-    print(f"{sum(task['kind'] == 'visit' for task in tasks)} pages à mesurer dans Safari")
+    visits = sum(task["kind"] == "visit" for task in tasks)
+    print(f"{visits} pages à mesurer dans Safari", flush=True)
     state = Run(tasks, udid, out, password)
     servers = serve(state)
     # Premier lancement de Safari : un écran pour le journal, puis le parcours.
@@ -685,13 +838,15 @@ def run(out: Path) -> None:
     )  # fmt: skip
     time.sleep(6)
     screenshot(udid, out / "captures" / "000-safari-au-lancement.jpg")
-    xcrun("simctl", "openurl", udid, f"{ORIGIN}/__ios/resume")
+    xcrun("simctl", "openurl", udid, f"{ORIGIN}{RESUME}")
+    state.beat = time.monotonic()
+    print(f"Safari ouvert sur la page de reprise : {state.beat - state.started:.0f} s", flush=True)
     deadline = time.monotonic() + float(os.environ.get("IOS_MINUTES", "50")) * 60
     while not state.finished.wait(5):
         if time.monotonic() > deadline:
             print("durée maximale atteinte", flush=True)
             break
-        if time.monotonic() - state.beat > STALL:
+        if state.silent():
             task = state.current()
             print(f"sans nouvelle de Safari : {task and task.get('id')}", flush=True)
             screenshot(udid, out / "captures" / f"zz-bloque-{int(time.time())}.jpg")
@@ -699,11 +854,18 @@ def run(out: Path) -> None:
                 print("Safari ne répond plus : arrêt", flush=True)
                 break
             state.stalled()
-            xcrun("simctl", "openurl", udid, f"{ORIGIN}/__ios/resume", check=False)
+            if state.current() is None:
+                break
+            xcrun("simctl", "openurl", udid, f"{ORIGIN}{RESUME}", check=False)
     for server in servers:
         server.shutdown()
     state.save()
     summarize(state, out)
+    visits = [task for task in state.tasks if task["kind"] == "visit"]
+    missing = sum(task.get("state") != "reported" for task in visits)
+    if not visits or missing > len(visits) * (1 - ENOUGH):
+        # Une course qui n'a presque rien mesuré ne doit jamais passer pour réussie.
+        raise SystemExit(f"contrôle incomplet : {missing} pages sans mesure sur {len(visits)}")
 
 
 def summarize(state: Run, out: Path) -> None:
@@ -775,12 +937,15 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("device").add_argument("name")
     sub.add_parser("logo")
+    sub.add_parser("seed-subcontractor")
     sub.add_parser("run").add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "device":
         device(args.name)
     elif args.command == "logo":
         logo()
+    elif args.command == "seed-subcontractor":
+        seed_subcontractor()
     else:
         run(args.out)
 

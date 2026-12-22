@@ -82,7 +82,30 @@ SCENES = {
         ("accounts:create", ("clavier", "liste", "erreurs")),
         ("subcontractors:create", ("clavier", "date", "erreurs")),
     ],
+    "soustraitant.demo": [
+        ("subcontractors:home", ("menu", "bas")),
+        ("worksites:detail", ("haut", "bas")),
+        ("worksites:photo_add", ("haut", "erreurs")),
+        ("worksites:observation_add", ("clavier", "erreurs")),
+        ("chat:conversation", ("clavier",)),
+        ("notifications:list", ("haut",)),
+    ],
 }
+
+# Code du second facteur (sous-traitant fictif), envoyé comme le mot de passe.
+CODE = """
+const [code, done] = arguments;
+const form = document.querySelector('form input[name=code]')?.form;
+if (!form) { done('champ du code absent'); return; }
+const data = new FormData(form);
+data.set('code', code);
+fetch(form.getAttribute('action') || location.pathname, {
+  method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin', redirect: 'follow',
+}).then((response) => {
+  const url = new URL(response.redirected ? response.url : location.href);
+  done(url.pathname + url.search);
+}, (failure) => done(String(failure)));
+"""
 
 LOGIN = """
 const [username, password, done] = arguments;
@@ -403,6 +426,13 @@ class Journey:
             print(f"connexion impossible pour {role} : {where}", flush=True)
             return False
         driver.go(str(where))
+        if str(where).startswith("/connexion/code/"):
+            code = safari.totp_code(role)
+            where = driver.script(CODE, code, asynchronous=True) if code else "secret absent"
+            if not str(where).startswith("/") or str(where).startswith("/connexion/"):
+                print(f"second facteur refusé pour {role} : {where}", flush=True)
+                return False
+            driver.go(str(where))
         return True
 
 
@@ -427,6 +457,9 @@ def main() -> None:
         for role in roles
         if role in SCENES
     }
+    if not pages_of:
+        print("aucun geste prévu pour : " + ", ".join(roles), flush=True)
+        return
     state = safari.Run([], udid, out, password)
     servers = safari.serve(state)
     driver = Driver(udid)
@@ -468,6 +501,10 @@ def main() -> None:
             server.shutdown()
         driver.quit()
     summarize(journey.records, out)
+    # Un rôle sans un seul relevé après sa connexion ne doit jamais passer pour contrôlé.
+    seen = {record["role"] for record in journey.records if record["scene"] != "connexion"}
+    if missing := [role for role in pages_of if role not in seen]:
+        raise SystemExit("contrôle incomplet : aucun geste relevé pour " + ", ".join(missing))
 
 
 def summarize(records: list[dict], out: Path) -> None:

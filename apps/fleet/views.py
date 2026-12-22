@@ -363,6 +363,7 @@ def _reception_page(request, form, status=200):
     context = {
         "settings": current,
         "secret": tracking.secret_set(),
+        "unarmed": services.UNARMED,
         "form": form,
         "last": last,
     }

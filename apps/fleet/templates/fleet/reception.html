@@ -15,7 +15,7 @@
   <section class="card reception-card" aria-labelledby="reception-cles">
     <h2 id="reception-cles" class="card-title">Ce qu'il faut pour recevoir les positions</h2>
     <dl class="details reception-details">
-      <dt>Code du fournisseur des traceurs</dt><dd>{% if secret %}en place{% else %}pas encore en place : demandez à la personne qui gère Fildeau{% endif %}</dd>
+      <dt>Fournisseur des traceurs</dt><dd>{% if secret %}branché{% else %}pas encore branché{% endif %}</dd>
       <dt>Activation dans Fildeau</dt><dd>{% if settings.reception_on %}activée{% else %}coupée{% endif %}</dd>
       <dt>Employés informés par écrit le</dt><dd>{{ settings.informed_on|date:"d.m.Y"|default:"pas encore" }}</dd>
       <dt>Dernière position reçue</dt><dd>{% if last %}{{ last.vehicle.name }} ({{ last.vehicle.plate }}), le {{ last.received_at|date:"d.m.Y à H:i" }}{% else %}aucune{% endif %}</dd>
@@ -37,7 +37,7 @@
       </form>
     </section>
   {% else %}
-    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-    <p class="reception-blocked">Pas encore activable : le code du fournisseur des traceurs n'est pas en place. Demandez à la personne qui gère Fildeau.</p>
+    {# V-G15 (D-439) : la phrase de la Direction, sur la page même (elle ne sortait qu'au refus). #}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% else %}<p class="reception-blocked">{{ unarmed }}</p>{% endif %}
   {% endif %}
 {% endblock %}

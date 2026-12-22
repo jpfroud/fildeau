@@ -300,3 +300,18 @@ h1.vehicle-heading { overflow-wrap: anywhere; }
 @media (forced-colors: active) {
   .summary .vehicle-tile--soon, .summary .vehicle-tile--overdue { border: 2px solid CanvasText; }
 }
+
+/* A-F15 : la flèche des autres listes sur chaque lieu du jour : toucher la rangée ouvre sa fiche.
+   À la fin du fichier : la marge de droite passe devant celles des formes étroites. */
+.day-place-list .day-place { padding-right: 2.9rem; }
+.day-place::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.55rem;
+  width: 2rem;
+  height: 2rem;
+  margin-top: -1rem;
+  background: var(--chevron) center / contain no-repeat;
+  pointer-events: none;
+}

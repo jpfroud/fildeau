@@ -336,3 +336,23 @@ def test_a_retired_vehicle_has_no_quick_action(login_client, bureau):
     assert client.get(reverse("fleet:inspection_done", args=[gone.pk])).status_code == 404
     page = _page(client, "fleet:vehicle", gone.pk)
     assert "Expertise passée" not in page and "vehicle-date--late" not in page
+
+
+def test_an_empty_list_is_a_card_with_its_next_step(login_client, bureau):
+    """B-F13 : une carte, l'icône des véhicules, une phrase, puis l'action suivante."""
+    client = login_client(bureau)
+    card = '<div class="card empty-state"><span class="row-icon i-van" aria-hidden="true"></span>'
+    add = reverse("fleet:vehicle_add")
+    every = reverse("fleet:vehicles")
+    assert (
+        f"{card}<p>Aucun véhicule au parc pour l'instant.</p>"
+        f'<a class="button secondary" href="{add}">Ajouter un véhicule</a></div>'
+    ) in _page(client)
+    assert (
+        f"{card}<p>Aucune échéance dépassée.</p>"
+        f'<a class="button secondary" href="{every}">Tous les véhicules</a></div>'
+    ) in _page(client, echeances="depassees")
+    assert (
+        f"{card}<p>Aucun véhicule retiré du parc.</p>"
+        f'<a class="button secondary" href="{every}">Voir les véhicules du parc</a></div>'
+    ) in _page(client, retires="1")

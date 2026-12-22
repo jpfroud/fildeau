@@ -20,7 +20,8 @@
         {% for row in rows %}{% include "fleet/_vehicle_row.html" %}{% endfor %}
       </ul>
     {% else %}
-      <p>Aucun véhicule retiré du parc.</p>
+      {# Liste vide (B-F13) : une carte, l'icône des véhicules, une phrase, puis l'action suivante. #}
+      <div class="card empty-state"><span class="row-icon i-van" aria-hidden="true"></span><p>Aucun véhicule retiré du parc.</p><a class="button secondary" href="{% url 'fleet:vehicles' %}">Voir les véhicules du parc</a></div>
     {% endif %}
   {% else %}
     {% if check_late %}<div class="notice" role="status"><p>Les rappels des échéances ne partent peut-être plus : le dernier contrôle date de plus d'un jour. Signalez-le à la personne qui gère Fildeau.</p></div>{% endif %}
@@ -40,9 +41,9 @@
         {% for row in rows %}{% include "fleet/_vehicle_row.html" %}{% endfor %}
       </ul>
     {% elif chosen %}
-      <p>{{ chosen_empty }}</p>
+      <div class="card empty-state"><span class="row-icon i-van" aria-hidden="true"></span><p>{{ chosen_empty }}</p><a class="button secondary" href="{% url 'fleet:vehicles' %}">Tous les véhicules</a></div>
     {% else %}
-      <p>Aucun véhicule au parc. Ajoutez le premier avec « Ajouter un véhicule ».</p>
+      <div class="card empty-state"><span class="row-icon i-van" aria-hidden="true"></span><p>Aucun véhicule au parc pour l'instant.</p><a class="button secondary" href="{% url 'fleet:vehicle_add' %}">Ajouter un véhicule</a></div>
     {% endif %}
     {% if retired_count %}<p class="vehicle-retired-link"><a href="?retires=1">Véhicules retirés ({{ retired_count }})</a></p>{% endif %}
     {% if direction %}<p class="vehicle-retired-link"><a href="{% url 'fleet:reception' %}">Positions des véhicules</a> · {% if receiving %}réception activée{% else %}réception coupée{% endif %}</p>{% endif %}

@@ -9,8 +9,10 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.core.models import AuditEntry
+from apps.fleet import services
 from apps.fleet.models import FleetSettings, Position, Vehicle
 
 pytestmark = pytest.mark.django_db
@@ -39,16 +41,18 @@ def _page(client) -> str:
 def test_without_the_secret_the_page_says_absent_and_offers_no_activation(login_client, direction):
     """A-G19 (D-394) : l'état et l'action en mots simples, sans « secret » ni « runbook »."""
     page = _page(login_client(direction))
-    assert "pas encore en place : demandez à la personne qui gère Fildeau" in page
+    assert "<dt>Fournisseur des traceurs</dt><dd>pas encore branché</dd>" in page
     assert "Réception coupée" in page
     assert 'action="/geolocalisation/positions/activer/"' not in page
-    assert "Pas encore activable" in page
+    # V-G15 (D-439) : la phrase décidée, sur la page même, sans mot d'informaticien.
+    assert f'<p class="reception-blocked">{escape(services.UNARMED)}</p>' in page
+    assert "Pas encore activable" not in page and "code du fournisseur" not in page
     assert "runbook" not in page and "Les deux clés" not in page
 
 
 def test_with_the_secret_the_page_says_set_but_never_shows_it(login_client, direction, secret):
     page = _page(login_client(direction))
-    assert "<dd>en place</dd>" in page and BEARER not in page
+    assert "<dd>branché</dd>" in page and BEARER not in page
     assert 'action="/geolocalisation/positions/activer/"' in page
     assert "Réception coupée" in page
 

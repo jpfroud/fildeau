@@ -329,6 +329,19 @@ def test_the_day_map_shows_each_place_and_its_marker(page: Page, screen: str):
     expect(counted).to_contain_text("sur la carte")
     expect(counted).to_contain_text("sans position")
     expect(page.get_by_text(FAILED)).to_be_hidden()
+    # A-F15 : la flèche des autres listes sur chaque lieu, à droite, sans rien recouvrir.
+    for place in day:
+        arrow = page.locator(f"#{place['id']}").evaluate(
+            """(row) => {
+              const after = getComputedStyle(row, '::after');
+              const side = row.querySelector('.day-place-side').getBoundingClientRect();
+              const box = row.getBoundingClientRect();
+              const width = parseFloat(after.width);
+              const right = box.right - parseFloat(after.right);
+              return {image: after.backgroundImage, clear: side.right <= right - width + 1};
+            }"""
+        )
+        assert arrow["image"].startswith("url(") and arrow["clear"], (place["id"], arrow)
 
     page.locator(f"#{placed[1]['id']}").get_by_role("button", name="Sur la carte").click()
     popup = page.locator(".leaflet-popup-content")

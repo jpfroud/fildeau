@@ -2149,6 +2149,8 @@ a.row-card::after {
 }
 @media (hover: hover) { a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); } }
 .row-card-title { font-size: 1.05rem; font-weight: 700; }
+/* Un nom d'un seul mot très long passe à la ligne : la page ne glisse jamais sur le côté. */
+.row-card-title, .row-list .row-name .hint { overflow-wrap: anywhere; }
 /* Fiche d'un client : une adresse e-mail longue passe à la ligne (lot L5, C-G7). */
 .dir-email { overflow-wrap: anywhere; }
 /* Recherche d'une liste (M5) : grand champ à loupe ; le bouton reste pour le clavier. */
@@ -7748,7 +7750,6 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .search-group-name { overflow-wrap: anywhere; }
 .search-count { color: var(--muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
 .search-group .row-list { margin-bottom: 0; }
-.search-group .row-card-title, .search-group .row-name .hint { overflow-wrap: anywhere; }
 /* Rangées de la hauteur de s1-16 (53 px, comme la rubrique « Documents ») : le détail colle au
    titre ; une rangée s'allonge seulement si le titre ou le détail passe sur deux lignes. */
 .search-group .row-list { gap: 0.35rem; }

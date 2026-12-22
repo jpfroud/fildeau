@@ -279,3 +279,33 @@ def test_one_filter_function_for_the_page_and_the_export(office, world):
         assert len(cells) == len(tracking.COLUMNS)
         for cell in cells:
             assert escape(str(cell).split("\n")[0]) in page
+
+
+# Téléphone (D-354) : filtres repliés derrière « Filtrer (n) », n filtres choisis.
+
+
+def test_active_filters_count_what_was_chosen():
+    assert tracking.active_filters({}) == 0
+    assert tracking.active_filters({"etat": tracking.TO_PROCESS, "q": "  "}) == 0
+    assert tracking.active_filters({"etat": "toutes", "adresse": " Rue "}) == 2
+    assert tracking.active_filters({"priorite": "inconnue"}) == 1  # invalide, mais choisi
+    assert tracking.active_filters({"page": "2", "autre": "x"}) == 0  # hors des filtres
+
+
+def test_filter_button_tells_how_many_filters_are_chosen(office, world):
+    page = office.get(URL).content.decode()
+    assert '<details class="filters-fold">' in page
+    assert ">Filtrer</summary>" in page
+
+    page = office.get(URL, {"etat": "toutes", "adresse": "Rue"}).content.decode()
+    assert '<span aria-hidden="true"> (2)</span>' in page
+    assert '<span class="visually-hidden"> : 2 filtres choisis</span>' in page
+
+    page = office.get(URL, {"adresse": "Rue"}).content.decode()
+    assert '<span class="visually-hidden"> : 1 filtre choisi</span>' in page
+
+
+def test_filters_open_when_one_is_invalid(office, world):
+    page = office.get(URL, {"priorite": "inconnue"}).content.decode()
+    assert '<details class="filters-fold" open>' in page
+    assert "corrigez le filtre signalé" in page

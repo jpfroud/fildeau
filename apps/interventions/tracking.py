@@ -172,20 +172,34 @@ def row(intervention) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class Tracking:
-    """Filtres lus, et la liste ; aucune liste si un filtre est invalide (D-050)."""
+    """Filtres lus, et la liste ; aucune liste si un filtre est invalide (D-050). ``active`` :
+    nombre de filtres choisis, sur le bouton « Filtrer » du téléphone (D-354)."""
 
     form: TrackingForm
     interventions: object = None
     hides_closed: bool = False
+    active: int = 0
+
+
+def active_filters(params) -> int:
+    """Filtres remplis dans l'adresse ; l'état par défaut (« À traiter ») ne compte pas."""
+    count = 0
+    for name in TrackingForm.base_fields:
+        value = (params.get(name) or "").strip()
+        if value and not (name == "etat" and value == TO_PROCESS):
+            count += 1
+    return count
 
 
 def tracked(params, *, queryset) -> Tracking:
     form = TrackingForm(params)
+    active = active_filters(params)
     if not form.is_valid():
-        return Tracking(form)
+        return Tracking(form, active=active)
     state = form.cleaned_data.get("etat") or TO_PROCESS
     return Tracking(
         form,
         filter_interventions(queryset, form.cleaned_data),
         hides_closed=state == TO_PROCESS,
+        active=active,
     )

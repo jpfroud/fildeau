@@ -12,7 +12,7 @@ from django.utils.html import escape
 from apps.core.models import AuditEntry
 from apps.worksites import extras, files, services, sheets
 from apps.worksites.models import Document, DocumentKind, ExtraWork, Step, Worksite
-from tests import factories
+from tests import factories, pages
 from tests import files as test_files
 from tests.worksites import make
 
@@ -289,22 +289,64 @@ def test_technician_posts_to_office_forms_change_nothing(login_client, bureau, t
 
 
 def test_office_rows_show_the_client(office, bureau):
+    """Le client derrière son icône de personne et son mot pour les lecteurs d'écran (B-G16)."""
     make.worksite(bureau, name="Villa Client")
     page = office.get(reverse("worksites:list")).content.decode()
-    client = (
-        '<span class="ws-row-dot" aria-hidden="true">·</span>'
-        '<span class="visually-hidden">Client :</span>'
+    assert (
+        '<span class="ws-row-client i-user"><span class="visually-hidden">Client :</span> '
+        f'<span class="ws-row-client-name">{make.CLIENT}</span></span>'
+    ) in page
+
+
+def test_the_list_counts_its_worksites_and_names_the_active_filter(office, bureau):
+    """C-G5 et C-G6 : « Actifs » (décision 23) et le total au-dessus de la liste."""
+    make.worksite(bureau, name="Villa Une")
+    page = office.get(reverse("worksites:list")).content.decode()
+    assert '<a href="?etat=actifs" aria-current="page">Actifs</a>' in page
+    assert '<p class="ws-count" id="ws-count">1 chantier</p>' in page
+    make.worksite(bureau, name="Villa Deux")
+    page = office.get(reverse("worksites:list")).content.decode()
+    assert '<p class="ws-count" id="ws-count">2 chantiers</p>' in page
+
+
+def test_each_row_names_the_step_to_follow(office, field, bureau, technicien, monkeypatch):
+    """C-G6 : l'étape à suivre, son rang et sa fin (ou son début) ; pour tous, sans prix."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 15, 9, 0, tzinfo=UTC))
+    running = make.worksite(bureau, name="Villa Suit", team=[technicien])
+    first = make.step(
+        running, bureau, label="Dépose", start=date(2026, 12, 7), end=date(2026, 12, 11)
     )
-    assert f'<span class="ws-row-client">{client} {make.CLIENT}</span>' in page
+    make.finish(first, bureau)
+    make.step(
+        running,
+        bureau,
+        label="Colonnes",
+        start=date(2026, 12, 14),
+        end=date(2026, 12, 24),
+        team=[technicien],
+    )
+    coming = make.worksite(bureau, name="Villa Prochaine")
+    make.step(coming, bureau, label="Chape", start=date(2026, 12, 21), end=date(2026, 12, 23))
+    page = office.get(reverse("worksites:list")).content.decode()
+    assert '<span class="ws-row-focus">Étape 2 sur 2 : Colonnes, jusqu&#x27;au 24.12</span>' in page
+    assert '<span class="ws-row-focus">Étape 1 sur 1 : Chape, dès le 21.12</span>' in page
+    assert "ws-row-late" not in page
+    mine = field.get(reverse("worksites:list")).content.decode()
+    assert '<span class="ws-row-focus">Étape 2 sur 2 : Colonnes, jusqu&#x27;au 24.12</span>' in mine
+    pages.assert_absent(mine, ("CHF", "Devis", "facturer", "Facture"))
 
 
 def test_a_late_worksite_says_so_on_the_list_and_the_sheet(office, bureau, monkeypatch):
-    """Lot L5 (C-B1) : la fiche nomme l'étape en retard, sa fin prévue et le retard en jours."""
+    """Lot L5 (C-B1, C-G6) : la liste et la fiche nomment l'étape en retard, sa fin prévue et
+    le retard en jours."""
     monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 15, 9, 0, tzinfo=UTC))
     site = make.worksite(bureau, name="Villa Retard")
     make.step(site, bureau, label="Colonnes", start=date(2026, 12, 7), end=date(2026, 12, 11))
     page = office.get(reverse("worksites:list")).content.decode()
     assert '<span class="status status--late ws-state">En retard</span>' in page
+    assert '<span class="ws-row-focus">Étape 1 sur 1 : Colonnes</span>' in page
+    late = "Fin prévue le 11.12, 4 jours de retard"
+    assert f'<span class="ws-row-late i-alert">{late}</span>' in page
     sheet = office.get(_detail(site)).content.decode()
     assert '<span class="status status--late ws-state">En retard</span>' in sheet
     late = "En retard : Colonnes, fin prévue le 11.12.2026 (4 jours de retard)."

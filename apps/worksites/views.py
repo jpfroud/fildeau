@@ -38,6 +38,8 @@ STATE_ORDER = {
     states.INVOICED: 3,
     states.CANCELLED: 4,
 }
+# Chantiers dont la liste écrit l'étape à suivre (lot L5, C-G6).
+ACTIVE = frozenset({states.PREPARATION, states.RUNNING})
 
 
 def visible_worksite(request, number):
@@ -102,9 +104,13 @@ def worksite_list(request):
     if query:
         queryset = queryset.filter(search_filter(query, with_client=is_office))
     wanted = states.FILTERS[chosen][1]
-    cards = [sheets.card(row, today, office=is_office) for row in sheets.rows(queryset, today)]
+    found = list(sheets.rows(queryset, today))
+    cards = [sheets.card(row, today, office=is_office) for row in found]
+    kept = [(row, item) for row, item in zip(found, cards, strict=True) if item.state in wanted]
+    # Étape à suivre de chaque chantier actif, en une requête (lot L5, C-G6).
+    focus = sheets.focus([row for row, item in kept if item.state in ACTIVE], today)
     shown = sorted(
-        (item for item in cards if item.state in wanted),
+        (sheets.with_focus(item, focus.get(item.number)) for _, item in kept),
         key=lambda item: _list_order(item, today),
     )
     return render(
@@ -112,6 +118,7 @@ def worksite_list(request):
         "worksites/list.html",
         {
             "cards": shown,
+            "count_label": sheets.count_text(len(shown)),
             "filters": [(name, states.FILTERS[name][0]) for name in names],
             "chosen": chosen,
             "query": query,

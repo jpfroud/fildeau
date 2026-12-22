@@ -4397,6 +4397,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Liste des chantiers au style de la liste de référence (s1-16) : une rangée-lien par chantier
    (photo, nom et numéro, lieu, dates, avancement, état). */
 .ws-list-bar { flex-wrap: wrap; }
+/* Lot L5 (C-G5) : la recherche rétrécit comme celle des sous-traitants ; « Nouveau chantier »
+   reste sur la ligne des filtres. */
+.ws-list-bar .list-search--bar { flex: 1 1 14rem; max-width: 24rem; }
+.ws-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .ws-list { list-style: none; display: grid; gap: 0.55rem; margin: 0; padding: 0; }
 .ws-row {
   display: grid;
@@ -4414,28 +4418,43 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 }
 .ws-row:hover { border-color: rgba(34, 211, 245, 0.55); }
 .ws-row .ws-photo { aspect-ratio: 16 / 10; border-radius: 8px; }
-/* Une seule colonne bornée : sans elle, la ligne des dates (client compris, sans retour à la
-   ligne) élargit la colonne à son contenu et la rangée déborde à 320 px. */
-.ws-row-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; min-width: 0; }
-.ws-row-name { overflow: hidden; font-size: 1.02rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.ws-row-sub { overflow: hidden; color: #dbe6ee; font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
+/* Lot L5 (C-G6, TAB-G12, B-G16) : nom et adresse entiers, sur deux lignes au besoin ; dates
+   et client (derrière son icône, bureau seulement, FR-001) sur une ligne quand ils tiennent ;
+   puis l'étape à suivre et, en rouge avec son icône et ses mots, le retard. Le client long
+   est coupé, jamais les dates. */
+.ws-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.9rem; min-width: 0; }
+.ws-row-main > * { flex: 1 1 100%; min-width: 0; }
+.ws-row-name { font-size: 1.02rem; font-weight: 700; overflow-wrap: anywhere; }
+.ws-row-sub { color: #dbe6ee; font-size: 0.85rem; overflow-wrap: anywhere; }
 .ws-row-number { color: var(--muted); font-variant-numeric: tabular-nums; }
-.ws-row-dates { display: flex; align-items: center; gap: 0.35rem; min-width: 0; color: var(--muted); font-size: 0.85rem; }
-.ws-row-dates::before { width: 0.95rem; height: 0.95rem; }
-/* Client (bureau seulement, FR-001) à la suite des dates : coupé avant elles ; au téléphone, sur
-   sa propre ligne, sous les dates (à 320 px, dates et client ne tiennent pas sur une ligne). */
-.ws-row-period { flex: none; }
-.ws-row-client { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row-main > .ws-row-dates { display: flex; flex: none; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.ws-row-dates::before, .ws-row-client::before { flex: none; width: 0.95rem; height: 0.95rem; }
+.ws-row-main > .ws-row-client { display: flex; flex: 0 1 auto; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.ws-row-client-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row-focus { color: #e3edf4; font-size: 0.85rem; overflow-wrap: anywhere; }
+.ws-row-main > .ws-row-late { display: flex; align-items: center; gap: 0.35rem; color: var(--danger-text); font-size: 0.85rem; font-weight: 600; }
+.ws-row-late::before { flex: none; width: 0.95rem; height: 0.95rem; background-color: #ff4b4b; }
+/* L'état est dans la case de l'avancement : sa propre colonne dès la tablette ; au téléphone
+   (B-G16), à droite de la barre, ou dessous quand les deux ne tiennent pas (« En préparation »
+   à 360 px). À côté du nom, il laisserait 90 px au nom à 390 px. */
 .ws-row .ws-state { justify-self: start; }
+@media (min-width: 48rem) {
+  .ws-row-progress { display: contents; }
+}
+/* Tablette (TAB-G12) : une barre de 7 rem, le pourcentage dessous ; le texte prend le reste. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .ws-row { grid-template-columns: 5.5rem minmax(0, 1fr) 7rem auto; gap: 0.75rem; }
+  .ws-row .ws-progress { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  .ws-row .ws-progress progress { flex: none; width: 100%; min-width: 0; }
+  .ws-row .ws-percent { text-align: right; }
+}
 @media (max-width: 47.99rem) {
-  .ws-row { grid-template-columns: 4.6rem minmax(0, 1fr); grid-template-areas: "photo main" "photo progress" "state state"; row-gap: 0.4rem; padding-right: 2.2rem; }
+  .ws-row { grid-template-columns: 4.6rem minmax(0, 1fr); grid-template-areas: "photo main" "photo progress"; column-gap: 0.75rem; row-gap: 0.45rem; padding-right: 2.2rem; }
   .ws-row .ws-photo { grid-area: photo; align-self: start; }
   .ws-row-main { grid-area: main; }
-  .ws-row-progress { grid-area: progress; }
-  .ws-row .ws-state { grid-area: state; justify-self: start; }
-  .ws-row-dates { flex-wrap: wrap; row-gap: 0.1rem; }
-  .ws-row-client { flex: 1 0 100%; padding-left: 1.3rem; }
-  .ws-row-dot { display: none; }
+  .ws-row-progress { display: flex; flex-wrap: wrap; grid-area: progress; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; min-width: 0; }
+  .ws-row-progress .ws-progress { flex: 1 1 6rem; }
+  .ws-row .ws-state { flex: none; }
 }
 
 /* Tableau de bord (s1-13) : tuile « Chantiers en cours » au casque vert ; « Chantiers en

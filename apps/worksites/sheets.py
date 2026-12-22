@@ -7,7 +7,7 @@ ne peut donc pas montrer un prix ou la facturation par erreur : ils ne sont pas 
 contexte (research.md R3).
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -106,6 +106,9 @@ class Card:
     last_day: date | None = None
     first_day: date | None = None
     client: str = ""  # bureau seulement (D-221)
+    # Étape à suivre et son retard, sur la liste (lot L5, C-G6) : ni prix ni facturation.
+    focus: str = ""
+    focus_late: str = ""
 
     @property
     def period(self) -> str:
@@ -354,17 +357,27 @@ def focus(worksites, today: date) -> dict[str, Focus]:
         if not open_:
             continue
         step = min(open_, key=lambda item: (item.end_date, item.start_date, item.pk))
-        rank = ordered.index(step) + 1
-        text = f"Étape {rank} sur {len(ordered)} : {step.label}, jusqu'au {step.end_date:%d.%m}"
-        if step.start_date > today:
-            text = f"Étape {rank} sur {len(ordered)} : {step.label}, dès le {step.start_date:%d.%m}"
-        late_text = ""
-        if step.end_date < today:
-            late_text = (
-                f"Fin prévue le {step.end_date:%d.%m}, {late_days((today - step.end_date).days)}"
-            )
-        result[number] = Focus(text, late_text)
+        name = f"Étape {ordered.index(step) + 1} sur {len(ordered)} : {step.label}"
+        if step.end_date < today:  # la date est dans la ligne du retard, pas deux fois
+            late = late_days((today - step.end_date).days)
+            result[number] = Focus(name, f"Fin prévue le {step.end_date:%d.%m}, {late}")
+        elif step.start_date > today:
+            result[number] = Focus(f"{name}, dès le {step.start_date:%d.%m}")
+        else:
+            result[number] = Focus(f"{name}, jusqu'au {step.end_date:%d.%m}")
     return result
+
+
+def with_focus(item: Card, found: Focus | None) -> Card:
+    """La carte de la liste avec son étape à suivre, s'il y en a une."""
+    if found is None:
+        return item
+    return replace(item, focus=found.text, focus_late=found.late_text)
+
+
+def count_text(count: int) -> str:
+    """« 1 chantier », « 12 chantiers » : le total au-dessus de la liste (C-G6)."""
+    return f"{count} chantier{'s' if count > 1 else ''}"
 
 
 @dataclass(frozen=True)

@@ -905,6 +905,8 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   « Pas encore fixé » (fiche et PDF), « Enregistrer le rendez-vous » (N-F12, n° 17) ; « Planifier » :
   la description sur trois lignes au plus (N-G1, n° 19) ; « Date passée » dans l'historique d'un
   client ou d'une régie au bureau (D-440, n° 21).
+  « À reprogrammer » et « À facturer » vides : la carte de l'écran vide (icône, phrase de D-535,
+  « Ouvrir le planning » ou « Voir le suivi » ; style de la branche du look, B-F13, n° 18).
 
 ## Lot L4a : interventions du bureau (22.12.2026, spécification 023, D-440 à D-449, D-460 à D-466) — en cours
 

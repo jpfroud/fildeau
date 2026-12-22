@@ -28,6 +28,10 @@ ROW_NUMBER = re.compile(
 )
 
 
+# Écran vide en carte, comme partout (B-F13, D-535 ; liste t1 n° 18).
+EMPTY_CARD = '<div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true">'
+
+
 @pytest.fixture
 def office(login_client, bureau):
     return login_client(bureau)
@@ -123,6 +127,9 @@ def test_to_invoice_shows_bill_to_and_hours_total(office, bureau, technicien, te
 def test_to_invoice_empty(office):
     page = office.get(reverse("billing:to_invoice")).content.decode()
     assert "Aucune intervention à facturer." in page
+    # La carte de l'écran vide, avec l'action suivante (B-F13, D-535 ; liste t1 n° 18).
+    assert EMPTY_CARD in page
+    assert f'href="{reverse("billing:tracking")}">Voir le suivi</a></div>' in page
 
 
 def test_to_invoice_has_pages(office, bureau, technicien, monkeypatch):
@@ -188,6 +195,8 @@ def test_to_reschedule_shows_reason_appointment_workers_and_action(
 def test_to_reschedule_empty(office):
     page = office.get(reverse("billing:to_reschedule")).content.decode()
     assert "Aucune intervention à reprogrammer." in page
+    assert EMPTY_CARD in page
+    assert f'href="{reverse("planning:month")}">Ouvrir le planning</a></div>' in page
 
 
 # Accueil et navigation ----------------------------------------------------------------------

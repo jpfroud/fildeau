@@ -48,6 +48,7 @@
   {% elif search %}
     <p>Aucune intervention à facturer ne correspond à « {{ search }} ».</p>
   {% else %}
-    <p>Aucune intervention à facturer.</p>
+    {# Écran vide en carte, comme partout (B-F13, liste t1 n° 18) : la phrase de D-535 et l'action suivante ; le style est celui de la branche du look. #}
+    <div class="card empty-state"><span class="row-icon i-wrench" aria-hidden="true"></span><p>Aucune intervention à facturer. Une intervention arrive ici quand le technicien la termine ; un chantier, quand toutes ses étapes sont terminées.</p><a class="button secondary" href="{% url 'billing:tracking' %}">Voir le suivi</a></div>
   {% endif %}
 {% endblock %}

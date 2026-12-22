@@ -1,0 +1,242 @@
+---
+
+description: "Tâches de la spécification 024 : moment des étapes de chantier et ouvriers prévenus"
+---
+
+# Tasks: Moment des étapes de chantier et ouvriers prévenus
+
+**Input**: Documents de conception de `specs/024-horaires-chantiers/`
+
+**Prerequisites**: [plan.md](plan.md) (avec sa revue technique GStack, RV0 à RV9, tâches T1 à T8 de la revue et « Ordre avec le lot L5 »), [spec.md](spec.md), [research.md](research.md) (R1 à R12), [data-model.md](data-model.md), [contracts/ui.md](contracts/ui.md), [contracts/crew-notify.md](contracts/crew-notify.md), [quickstart.md](quickstart.md)
+
+**Tests**: demandés (tests d'abord). Chaque histoire écrit ses essais avant son code ; sur le poste, seulement les essais touchés ([quickstart.md](quickstart.md)) ; la suite complète est celle de la CI. Aucun essai ne dépend de la date du jour : dates et heures fixées, celles des objets créés comprises.
+
+**Organization**: tâches groupées par histoire (US1, US2, US3 et US5 en P1, US4 en P2), chacune livrable et vérifiable seule.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]** : peut se faire en parallèle (fichiers différents, aucune dépendance en cours)
+- **[Story]** : histoire servie (US1 à US5)
+- Chemins depuis la racine du dépôt
+
+## Phase 1: Setup (mise en place)
+
+**Purpose**: champs, migrations et sortes nouvelles ; ajouts seulement (FR-023, D-071).
+
+- [ ] T001 Lire les migrations de `main` (`git log origin/main -- apps/worksites/migrations apps/notifications/migrations`) : si le lot L5 est fusionné, numéroter après sa `0006` ; noter les numéros retenus pour `apps/worksites/migrations/00NN_step_moment.py` et `apps/notifications/migrations/00NN_crew_kinds.py` ; réserver un port du kit dans `.local/recette-look/` (hors dépôt ; pas 8807, pris par F13) (plan « Ordre avec le lot L5 », RV4)
+- [ ] T002 Ajouter `Step.slot`, `Step.start_time` et `Step.end_time` (data-model.md, Step.slot, Step.start_time, Step.end_time) et les contraintes `worksites_step_slot_known` et `worksites_step_slot_times` (data-model.md, Step : contraintes) dans `apps/worksites/models.py`, puis la migration `apps/worksites/migrations/00NN_step_moment.py` (`AddField` × 3, `db_default` « journee » pour `slot`, `AddConstraint` × 2)
+- [ ] T003 [P] Ajouter les cinq sortes `crew_added`, `crew_removed`, `crew_moved`, `site_cancelled`, `site_restored` (data-model.md, Notification.kind) à `apps/notifications/models.py` (`Kind`, `KINDS` : textes de l'appareil, cible la fiche du chantier) et la migration `apps/notifications/migrations/00NN_crew_kinds.py` (choix du champ seulement)
+- [ ] T004 Étendre `tests/test_migration_safety.py` aux deux migrations : ajouts seulement ; une étape créée sans les colonnes nouvelles vaut « journee » ; `makemigrations --check` sans changement
+
+---
+
+## Phase 2: Foundational (fondations, bloquantes)
+
+**Purpose**: règle unique du moment et registre des étapes enrichi, avant toute histoire.
+
+**⚠️ CRITICAL**: aucune histoire avant la fin de cette phase.
+
+- [ ] T005 [P] Essais d'abord : dans `tests/interventions/test_planning_views.py`, les messages du créneau d'un rendez-vous restent mot pour mot ; dans `tests/interventions/test_step_moment_planning.py`, `slot_errors` (« Choisissez un moment. », heures manquantes, fin avant début, heures sans « Heures précises ») et `StepMoment` : `window` (séparation à la fin de la plage du matin, sinon au début de l'après-midi, sinon à midi), `occupies`, `when`, `in_a_sentence` (R2, R3, R4)
+- [ ] T006 Extraire `appointments.slot_errors(slot, start_time, end_time, missing=...)` de `Appointment.validate` dans `apps/interventions/appointments.py` ; `Appointment.validate` l'appelle, ses messages ne changent pas (R2)
+- [ ] T007 Écrire `StepMoment` (data-model.md, StepMoment : slot, start_time, end_time, all_day, window, occupies, when, in_a_sentence) dans `apps/interventions/appointments.py`, à côté des créneaux ; mots tirés de `SHORT`, `IN_A_SENTENCE` et de l'écriture des heures des rendez-vous ; horaires reçus en valeurs (RV5, RV8, R3)
+- [ ] T008 Écrire `opening(first, last)` dans `apps/interventions/planning.py` : jours ouverts et demi-journées ouvertes par jour de la semaine, d'une seule lecture des horaires ; `open_days` s'appuie dessus (R4, RV8)
+- [ ] T009 Ajouter `SiteSpan.moment` (data-model.md, SiteSpan.moment ; défaut « Toute la journée ») dans `apps/interventions/sites.py` ; `apps/worksites/provider.py` le remplit depuis l'étape déjà lue ; `tests/worksites/test_provider.py` garde ses nombres de requêtes
+- [ ] T010 Contrat « Toute la journée » (RV7, FR-004, SC-003) : lancer sans en changer une valeur les essais existants du planning (`tests/interventions/test_week.py`, `test_planning_sites.py`, `test_availability.py`, `test_agenda.py`), de l'avertissement (`test_planning_sites.py`), des heures (`tests/timesheets/test_sites.py`, `test_sites_many.py`, `test_days.py`) et des notifications (`tests/notifications/`) ; chaque histoire ajoute ensuite le cas « Toute la journée » de sa règle
+
+**Checkpoint**: règle du moment, lecture unique des horaires et registre prêts ; essais existants verts.
+
+---
+
+## Phase 3: User Story 1 - Le bureau met une étape le matin, l'après-midi ou à des heures précises (Priority: P1) 🎯 MVP
+
+**Goal**: la Direction et le Bureau règlent le moment d'une étape ; le terrain ne le peut pas ; l'historique le garde.
+
+**Independent Test**: régler « Matin » puis « Heures précises » sur une étape, lire la frise et l'historique ; un envoi d'un technicien ou d'un sous-traitant est refusé sans rien changer.
+
+### Tests for User Story 1 ⚠️
+
+- [ ] T011 [P] [US1] Dans `tests/worksites/test_steps.py` : valeurs et défaut (data-model.md, Step.slot), heures exigées seulement avec « Heures précises » (data-model.md, Step.start_time, Step.end_time), contraintes en base, `add_step` sans moment → « journee » ; journal `worksite.step_add` et `worksite.step_update` avec le moment en toutes lettres (FR-001, FR-007)
+- [ ] T012 [P] [US1] Dans `tests/worksites/test_office_gestures.py` : ajout et modification par la Direction et le Bureau, erreurs sous le champ sans perdre la saisie (FR-006), aide des jours passés pour une étape commencée (FR-002), historique « Moment de l'étape « … » modifié » (FR-007) ; dans `tests/worksites/test_views_field.py` : technicien et sous-traitant refusés (403) sans rien changer, « Fin annoncée » qui ignore des champs du moment ajoutés à la main (FR-003, FR-021)
+
+### Implementation for User Story 1
+
+- [ ] T013 [US1] Ajouter « Moment » (boutons radio, « Toute la journée » coché par défaut) et « Heure de début », « Heure de fin » à `StepForm` dans `apps/worksites/forms.py`, validés par `slot_errors` (data-model.md, Step.slot, Step.start_time, Step.end_time) ; `Step.clean` dans `apps/worksites/models.py` l'appelle aussi
+- [ ] T014 [US1] Passer le moment dans `add_step` (moment par défaut « journee ») et `update_step` de `apps/worksites/services.py` ; écrire le moment au journal (« Gros œuvre (14.12 – 18.12.2026, le matin) » ; champ `moment` de `step_update`)
+- [ ] T015 [US1] Écrire l'historique « Moment de l'étape « … » modifié : toute la journée → le matin » dans `apps/worksites/sheets.py` (`FIELD_NAMES` et texte de l'entrée)
+- [ ] T016 [US1] Mettre à jour les gabarits de `apps/worksites/templates/worksites/` : formulaire d'étape (aide sous « Moment » et sous les heures, aide des jours passés) et frise de la fiche (« 14.12 – 18.12.2026 · Matin ») (contracts/ui.md, FR-013) ; classes `stp-` dans `apps/core/static/core/site.css`, sans réglage au pixel
+- [ ] T017 [US1] Tâche conditionnelle, faite par le lot fusionné en second (RV4) : moment par ligne dans `PlannedStepForm` (`apps/worksites/forms.py`, liste déroulante, « Toute la journée » par défaut) et passage à `add_step` dans `create` (`apps/worksites/views.py`) ; un envoi sans ces champs crée des étapes « Toute la journée » ; essai de « Nouveau chantier » de L5 étendu
+
+**Checkpoint**: le moment se règle et se lit sur la fiche ; terrain refusé.
+
+---
+
+## Phase 4: User Story 2 - Le planning du bureau montre la partie du jour occupée et ce qui reste libre (Priority: P1)
+
+**Goal**: jours occupés selon le moment, demi-barres de largeur exacte, jour et mois avec le moment, « Disponible » l'après-midi, avertissement de D-275 qui suit le moment.
+
+**Independent Test**: une étape « Matin » : demi-barres le matin de la semaine, après-midi libre ; vue du jour « Sur chantier le matin » puis « Disponible » ; planifier un dépannage l'après-midi sans avertissement.
+
+### Tests for User Story 2 ⚠️
+
+- [ ] T018 [P] [US2] Dans `tests/interventions/test_step_moment_planning.py` : jours occupés (FR-008 : matin seul, après-midi seul, aucun horaire, jour fermé) ; demi-barres de la semaine : début et largeur exacts, jamais allongées dans l'après-midi libre (RV1), heures précises qui passent la séparation, flèches sur la première et la dernière barre, libellé abrégé et infobulle entière (FR-009) ; cas « Toute la journée » égal à aujourd'hui
+- [ ] T019 [P] [US2] Dans `tests/interventions/test_availability.py` : lignes « Sur chantier le matin : … » et « Sur chantier 10:00–15:30 : … » dans l'ordre de la journée, « Disponible » l'après-midi dans les cas de SC-002, retour anticipé seulement pour « Toute la journée » (data-model.md, DaySite.moment ; FR-011) ; dans `tests/interventions/test_agenda.py` : mois « (matin) » (FR-010)
+- [ ] T020 [P] [US2] Dans `tests/interventions/test_planning_sites.py` : avertissement de D-275 seulement les jours où le moment de l'étape chevauche le créneau du rendez-vous, avec le moment dans le texte (FR-024, contracts/ui.md)
+
+### Implementation for User Story 2
+
+- [ ] T021 [US2] Faire suivre le moment à `site_days` (R4) et à `_bars` (une barre par jour occupé, sur les moitiés couvertes, largeur exacte : pas d'allongement pour le libellé, RV1, R5) dans `apps/interventions/planning.py`
+- [ ] T022 [US2] Ajouter `DaySite.moment` et sa fenêtre (data-model.md, DaySite.moment) dans `apps/interventions/availability.py` ; `lines_for` (ordre, texte du moment, retour anticipé limité à « Toute la journée ») ; `free_ranges` retire la fenêtre (R6)
+- [ ] T023 [US2] Écrire le moment au jour et au mois dans `apps/interventions/agenda.py` (FR-010)
+- [ ] T024 [US2] Faire suivre le moment à `_site_alerts` dans `apps/interventions/absences.py` (chevauchement par `StepMoment.window` et le créneau du rendez-vous ; texte « (étape « … », le matin) ») (FR-024)
+- [ ] T025 [US2] Mettre à jour les gabarits de la semaine, du jour et du mois dans `apps/interventions/templates/interventions/` (demi-barres, heures écrites, infobulle) ; classes `stp-` dans `apps/core/static/core/site.css`
+
+**Checkpoint**: le planning du bureau montre ce qui reste libre ; avertissement juste.
+
+---
+
+## Phase 5: User Story 3 - Le technicien et le sous-traitant voient l'heure de leur chantier (Priority: P1)
+
+**Goal**: accueil et planning du terrain avec le moment, dans l'ordre de la journée, sans prix, facturation ni régie.
+
+**Independent Test**: un technicien avec une étape de 13:30 et un dépannage de 8:00 voit le dépannage d'abord ; le sous-traitant voit ses étapes seulement.
+
+### Tests for User Story 3 ⚠️
+
+- [ ] T026 [P] [US3] Dans `tests/interventions/test_home_phone.py` et `tests/interventions/test_field_screens.py` : ordre de la journée (clé des rendez-vous, « Toute la journée » en tête, étape avant dépannage à égalité, R7), « Matin » et « 10:00–15:30 » écrits (FR-012) ; dans `tests/interventions/test_field_rights.py` : ni prix, ni facturation, ni régie avec une étape partielle (FR-021) ; dans `tests/subcontractors/test_home.py` : ses étapes seulement, avec le moment
+
+### Implementation for User Story 3
+
+- [ ] T027 [US3] Fondre cartes d'étape et dépannages du jour en une liste triée dans `_with_sites`, `site_lists` et `SiteCard` de `apps/interventions/planning.py` (R7)
+- [ ] T028 [US3] Écrire le moment dans `apps/interventions/templates/interventions/field/_lists.html`, `_home_phone.html`, `_site_card.html` et `apps/subcontractors/templates/subcontractors/home.html`
+
+**Checkpoint**: le terrain voit l'heure de son chantier, dans l'ordre de sa journée.
+
+---
+
+## Phase 6: User Story 5 - L'ouvrier est prévenu des changements de ses chantiers (Priority: P1)
+
+**Goal**: un seul message par personne et par enregistrement, du type le plus fort, sans nom ni rue ni prix, vers la fiche seulement si elle est visible.
+
+**Independent Test**: retirer une personne d'une étape et l'ajouter à une autre du même chantier en un enregistrement : un seul message « Retrait d'une étape, chantier n° … » qui dit les deux changements ; rien pour l'auteur.
+
+### Tests for User Story 5 ⚠️
+
+- [ ] T029 [P] [US5] Dans `tests/worksites/test_crew_notify.py` : `record` imbriqué, service seul, sortie sur erreur ; point de sauvegarde défait : aucun message (RV2) ; ordre relevés puis envoi ; regroupement et type le plus fort (FR-016 ; data-model.md, CrewChange.kind, CrewChange.facts) ; étape terminée, passée avant et après, auteur : rien (FR-017) ; étape remise dans l'avenir : message ; auditeur qui lève : erreur journalisée par son type, enregistrement validé ; essai qui lit la liste des services qui envoient `team_changed` dans `tests/subcontractors/test_signals.py` et exige leurs relevés (RV3)
+- [ ] T030 [P] [US5] Dans `tests/notifications/test_crews.py` : textes de l'appareil et de la cloche (FR-018, D-095) ; place comptée à 199, 200 et 201 caractères, repli sur le nombre d'étapes (RV6) ; aucun nom, rue, régie ni montant sur toutes les sortes (SC-005) ; sous-traitants admis pour ces cinq sortes seulement, compte désactivé et accès fermé écartés (FR-015, FR-020) ; lien vers la fiche seulement si elle est visible, ligne de la liste sans nom ni rue (FR-019, D-495)
+- [ ] T031 [P] [US5] Dans `tests/test_boundaries.py` : porte `WORKSITE_DOORS = ("apps.worksites.notify",)` ; `apps/notifications` n'importe de `worksites` que cette porte
+
+### Implementation for User Story 5
+
+- [ ] T032 [US5] Écrire la porte `apps/worksites/notify.py` selon contracts/crew-notify.md : `register`, `record(actor)` (variable de contexte, imbriqué), `watch(step)`, `added(step)`, `worksite_cancelled`, `worksite_restored` ; relevés confiés à `transaction.on_commit` et gardant leur enregistrement ; envoi groupé confié en dernier (data-model.md, CrewChange.person_id, CrewChange.worksite, CrewChange.kind, CrewChange.facts) ; court schéma en commentaire de l'ordre des appels (RV2, RV3, R9, R10)
+- [ ] T033 [US5] Faire les relevés dans `apps/worksites/services.py` : `add_step` (`added`), `update_step` et `remove_step` (`watch`), `cancel` et `restore` (étapes actives), sous le verrou existant
+- [ ] T034 [US5] Ouvrir l'enregistrement autour des gestes à plusieurs services dans `apps/worksites/views.py` (« Nouveau chantier » et ses étapes proposées une fois réunis avec L5, T017)
+- [ ] T035 [US5] Écrire l'auditeur `apps/notifications/crews.py` (un `notify` par personne, faits bornés avant l'appel, RV6, R11) et l'inscrire dans `apps/notifications/apps.py` ; dans `apps/notifications/services.py`, admettre les sous-traitants pour les cinq sortes et ne pas ajouter nom et rue à leurs lignes dans `rows()`
+
+**Checkpoint**: messages d'équipe justes, regroupés et sans fuite.
+
+---
+
+## Phase 7: User Story 4 - Les heures du chantier suivent le moment de l'étape (Priority: P2)
+
+**Goal**: la part de la journée donnée à un chantier suit le moment de l'étape (D-264, D-498), semaines validées comprises.
+
+**Independent Test**: un ouvrier sur une étape « Matin » d'un chantier et une étape « Après-midi » d'un autre, journée de base 7:30–12:00 et 13:00–16:30 : 4 h 30 et 3 h 30.
+
+### Tests for User Story 4 ⚠️
+
+- [ ] T036 [P] [US4] Dans `tests/timesheets/test_sites_moment.py` : 4 h 30 et 3 h 30 (US4) ; personne du matin seulement sur une étape « Après-midi » : rien ; deux étapes qui se chevauchent : parts égales ; intervention de l'après-midi sans effet sur le matin ; durées sans heure au prorata ; semaine validée : total inchangé, répartition selon `live.free` ; sans plage libre : parts égales ; « Toute la journée » égal à aujourd'hui (RV7) ; nombre de requêtes inchangé (RV8)
+
+### Implementation for User Story 4
+
+- [ ] T037 [US4] Calculer `DayCount.free` (data-model.md, DayCount.free) dans `count_day` de `apps/timesheets/rules.py`
+- [ ] T038 [US4] Répartir selon D-498 dans `apps/timesheets/sites.py` (morceaux libres découpés aux fenêtres des moments, prorata, parts égales entre chantiers d'un même morceau, horaires lus par la feuille) ; court schéma en commentaire (R8, RV8)
+
+**Checkpoint**: heures des chantiers justes selon le moment.
+
+---
+
+## Phase 8: Polish & Cross-Cutting Concerns (finitions)
+
+- [ ] T039 [P] Écrire le parcours E2E `tests/e2e/test_step_moment.py` (bureau règle « Matin » → semaine → jour « Disponible » → accueil du technicien → cloche) et adapter les libellés de `tests/e2e/test_worksites.py`
+- [ ] T040 Relancer les essais à nombre de requêtes fixe sans changer les nombres : `tests/worksites/test_provider.py`, `tests/timesheets/test_days.py`, `tests/interventions/test_team_day.py`, `test_field_actions.py`, `test_search.py`, `test_colors.py`
+- [ ] T041 Look au kit (port réservé en T001) : planches du formulaire d'étape, de la semaine, du jour, de l'accueil du technicien et de la cloche, à côté des maquettes s1-07 et s1-13 ; iPhone simulé (workflow « iOS Safari ») à 390 px
+- [ ] T042 Pire cas à 320 px dans les polices de la CI, puis 390, 820, 1180, 1280 et 1440 px (SC-006) : correction par la mise en page seulement, jamais au pixel
+- [ ] T043 Documentation : statut de D-497 à D-499 dans `docs/project/decisions.md`, TM-104 dans `docs/security/threat-model.md`, contrôles dans `docs/security/controls.md`, porte `WORKSITE_DOORS` dans `docs/architecture/overview.md`, rangs 4 et 5 dans `docs/plans/backlog.md`, état réel dans `docs/plans/current.md`
+- [ ] T044 `/speckit-converge`, ruff, Bandit, `makemigrations --check`, essais touchés de quickstart.md, Gitleaks
+- [ ] T045 Revue GStack (`/gstack-review`) et QA (`/gstack-qa`) au kit
+- [ ] T046 CI de la PR (suite complète), CodeQL complet sur la branche (`gh workflow run ci.yml --ref 024-horaires-chantiers`), puis livraison D-078 : branche à jour avec `main`, `gh pr merge --auto --merge`
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)** : aucune dépendance ; T001 d'abord.
+- **Foundational (Phase 2)** : après la phase 1 ; bloque toutes les histoires.
+- **US1 (Phase 3)** : après la phase 2.
+- **US2 (Phase 4)** et **US3 (Phase 5)** : après la phase 2 ; elles lisent le moment par le registre (T009) et se vérifient avec des étapes créées par `add_step` (T014 utile, pas bloquante pour les essais unitaires).
+- **US5 (Phase 6)** : après US1 (T014 : `add_step` et `update_step` portent le moment, que les messages disent).
+- **US4 (Phase 7)** : après la phase 2 ; indépendante des autres histoires.
+- **Polish (Phase 8)** : après les histoires voulues.
+
+### Within Each User Story
+
+- Essais d'abord, en échec avant le code.
+- Modèle et règle, puis services, puis vues et gabarits.
+- Commit local à chaque histoire.
+
+### Parallel Opportunities
+
+- T003 avec T002 (fichiers différents) ; T005 avec T006 à T009 une fois les essais écrits.
+- Essais marqués [P] d'une même histoire ensemble.
+- US2, US3 et US4 en parallèle après la phase 2 (`planning.py` partagé entre US2 et US3 : les faire l'une après l'autre si un seul développeur).
+- Le poste est à 100 % : en pratique une seule session, dans l'ordre des phases.
+
+---
+
+## Parallel Example: User Story 2
+
+```bash
+# Essais de l'histoire 2 ensemble :
+Task: "Jours occupés et demi-barres dans tests/interventions/test_step_moment_planning.py"
+Task: "Disponibilité et mois dans tests/interventions/test_availability.py et test_agenda.py"
+Task: "Avertissement de D-275 dans tests/interventions/test_planning_sites.py"
+```
+
+## Parallel Example: User Story 5
+
+```bash
+Task: "Porte et regroupement dans tests/worksites/test_crew_notify.py"
+Task: "Textes, place et destinataires dans tests/notifications/test_crews.py"
+Task: "Frontière WORKSITE_DOORS dans tests/test_boundaries.py"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Phases 1 et 2.
+2. Phase 3 (US1) : le moment se règle et se lit sur la fiche.
+3. **Arrêt et vérification** : essais de US1, contrat « Toute la journée » (T010).
+
+### Incremental Delivery
+
+1. Fondations → US1 (MVP) → US2 (planning du bureau) → US3 (terrain) → US5 (messages) → US4 (heures).
+2. Chaque histoire ajoute sa valeur sans casser les précédentes ; une seule PR pour le lot (livraison D-078 en T046).
+
+### Ordre avec le lot L5
+
+- Aucune attente : le lot part de `main` (plan « Ordre avec le lot L5 »).
+- T001 fixe les numéros de migration ; T017 et la part « Nouveau chantier » de T034 reviennent au lot fusionné en second.
+
+---
+
+## Notes
+
+- [P] = fichiers différents, aucune dépendance.
+- Chaque tâche cite son exigence ou sa décision (FR, SC, R, RV) ; les champs contraints citent data-model.md.
+- Données fictives seulement ; aucun nom du client ni détail du serveur.
+- Cocher chaque tâche faite ; commit local à chaque tranche.

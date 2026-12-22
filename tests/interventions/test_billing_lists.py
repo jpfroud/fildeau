@@ -55,7 +55,8 @@ def _hours(intervention, worker, **values):
 
 def test_to_invoice_titles_its_interventions_like_the_worksites(office, bureau, technicien):
     """Relecture de l'iPhone (R-136) : « Interventions terminées (n) » au-dessus des cartes ; la
-    carte dit la durée, et « Facture à » seulement pour un autre destinataire que le demandeur."""
+    carte dit la durée à facturer comme la colonne du bureau (D-443), et « Facture à » seulement
+    pour un autre destinataire que le demandeur ; « aucune heure » en orange."""
     own = _at(bureau, technicien, Status.TERMINEE)
     other = _at(
         bureau, technicien, Status.TERMINEE, invoice_recipient=factories.requester("Tiers payeur")
@@ -63,7 +64,9 @@ def test_to_invoice_titles_its_interventions_like_the_worksites(office, bureau, 
     _hours(own, technicien, duration_minutes=90)
     page = office.get(reverse("billing:to_invoice")).content.decode()
     assert "Interventions terminées (2)</h2>" in page
-    assert page.count("Facture à Tiers payeur") == 1 and "Durée : " in page
+    assert page.count("Facture à Tiers payeur") == 1
+    assert "<span>Durée à facturer : 1 h 30</span>" in page
+    assert '<span>Durée à facturer : <span class="ts-overrun">aucune heure</span></span>' in page
     assert other.number in page
 
 

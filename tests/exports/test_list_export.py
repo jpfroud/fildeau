@@ -27,11 +27,16 @@ pytestmark = pytest.mark.django_db
 TRACKING = "/suivi/"
 XLSX = "/exports/liste.xlsx"
 CSV = "/exports/liste.csv"
-COUNT = re.compile(r'<p role="status"><strong>(\d+) intervention')
+COUNT = re.compile(r'role="status"><strong>(\d+) intervention')
+
+
+def _card_cell(attrs) -> bool:
+    return "iv-cell" in (dict(attrs).get("class") or "")
 
 
 class _Table(HTMLParser):
-    """Cellules du tableau de la vue de suivi, telles qu'affichées (sans le badge « Urgent »)."""
+    """Cellules du tableau de la vue de suivi, telles qu'affichées (sans le badge « Urgent » ni la
+    carte des petits écrans, décision 13)."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -45,7 +50,7 @@ class _Table(HTMLParser):
             self._body = True
         elif self._body and tag == "tr":
             self._row = []
-        elif self._row is not None and tag == "td":
+        elif self._row is not None and tag == "td" and not _card_cell(attrs):
             self._cell = []
         elif self._cell is not None and tag == "br":
             self._cell.append("\n")

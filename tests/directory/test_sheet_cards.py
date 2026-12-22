@@ -1,8 +1,8 @@
 """Fiches du répertoire en cartes (lot L5, relecture C-G7).
 
 La fiche d'un client ou d'une régie : une carte d'en-tête (type), ses coordonnées (ou « Aucune
-coordonnée » et un lien pour les ajouter), « Modifier » vers une page à part, puis ses
-interventions, ses chantiers et ses immeubles en rangées. La fiche d'un immeuble : sa régie
+coordonnée »), « Modifier » vers une page à part, qui les ajoute, puis ses interventions, ses
+chantiers et ses immeubles en rangées. La fiche d'un immeuble : sa régie
 dans une carte, ses lieux en rangées. La fiche d'un lieu : ses occupants dans une carte. Le
 répertoire reste au bureau. Données fictives, horloge figée.
 """
@@ -60,11 +60,13 @@ def test_the_requester_sheet_shows_its_kind_and_contact_details_in_cards(office)
     assert reverse("directory:requester_update", args=[regie.pk]) in page
 
 
-def test_a_requester_without_contact_details_says_so_with_a_link(office):
+def test_a_requester_without_contact_details_says_so(office):
+    """Un seul lien pour les ajouter : « Modifier », juste dessous (D-615)."""
     regie = factories.requester(name="Exemple Gérance SA")
     page = _page(office, "requester", regie.pk)
-    assert "Aucune coordonnée." in page
+    assert "<p>Aucune coordonnée.</p>" in page
     assert "Téléphone :" not in page
+    assert page.count(f'href="{reverse("directory:requester_update", args=[regie.pk])}"') == 1
 
 
 def test_the_requester_is_corrected_on_its_own_page(office):

@@ -2,10 +2,10 @@
 D-540).
 
 Une semaine ne se valide plus une fois le compte désactivé, et ses journées de base ne comptent
-plus (spec 015, FR-013 et cas limites) : la confirmation le dit avant. Les semaines comptent
-depuis l'entrée en fonction, jamais avant la création du compte (personne n'a à valider onze ans
-de semaines d'un employé déjà là avant Fildeau), jusqu'à la semaine en cours ou à celle de la
-désactivation.
+plus (spec 015, FR-013 et cas limites) : la confirmation le dit avant. Les semaines vont de la
+création du compte (personne n'a à valider onze ans de semaines d'un employé déjà là avant
+Fildeau) à la semaine en cours ; celles d'avant l'entrée ou d'après le départ ne sont pas à
+valider, comme dans les pages des heures (``days.Employment.outside``, D-611).
 """
 
 from datetime import timedelta
@@ -15,30 +15,14 @@ from django.utils import timezone
 
 from apps.accounts.open_work import Group, Item
 from apps.interventions.planning import monday_of
-from apps.staff.models import Employee
 
+from . import days
 from .guard import week_span
 from .models import WeekValidation
 
 # Au-delà, le nombre suffit : la plus ancienne se règle d'abord.
 SHOWN = 12
 WEEK = timedelta(days=7)
-
-
-def _bounds(account, today):
-    """Lundis de la première et de la dernière semaine à valider.
-
-    ``inactive_since`` : posé par la purge de la nuit qui suit la désactivation (D-423), donc le
-    dernier jour du compte est la veille ; pas encore posé, il vient d'être désactivé."""
-    started, inactive_since = Employee.objects.filter(user=account).values_list(
-        "start_date", "inactive_since"
-    ).first() or (None, None)
-    joined = timezone.localdate(account.date_joined)
-    first = max(started, joined) if started else joined
-    last = today
-    if not account.is_active and inactive_since:
-        last = min(today, inactive_since - timedelta(days=1))
-    return monday_of(first), monday_of(last)
 
 
 def _advice(account, mondays, today) -> str:
@@ -61,7 +45,8 @@ def weeks(account) -> Group | None:
     if not account.is_field_worker:
         return None
     today = timezone.localdate()
-    first, last = _bounds(account, today)
+    first, last = monday_of(timezone.localdate(account.date_joined)), monday_of(today)
+    employment = days.employment(account)
     validated = set(
         WeekValidation.objects.filter(
             worker=account, monday__gte=first, monday__lte=last, reopened_at__isnull=True
@@ -71,7 +56,7 @@ def weeks(account) -> Group | None:
     mondays = [
         monday
         for monday in (first + number * WEEK for number in range(max(count, 0)))
-        if monday not in validated
+        if monday not in validated and not employment.outside(monday)
     ]
     if not mondays:
         return None

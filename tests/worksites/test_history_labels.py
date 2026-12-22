@@ -89,6 +89,29 @@ def test_the_history_reads_a_deposit_added_then_removed(request, login_client, b
     pages.assert_absent(history, ("worksite.", "deposit"), "historique")
 
 
+def test_a_removed_photo_is_told_without_the_name_of_its_file():
+    """Constat 21 des captures iPhone (D-615) : le nom d'un fichier n'apprend rien à la personne
+    qui lit l'historique ; la date et l'auteur, sur leur ligne, suffisent."""
+    entry = _entry("worksite.photo_remove")
+    entry.old_value, entry.new_value = "IMG_0001.jpg", ""
+    assert sheets.history_text(entry, steps={}) == "Photo retirée"
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "read"),
+    [
+        ("", "120", "budget d'heures : 120"),
+        ("80", "120", "budget d'heures : 80 → 120"),
+        ("80", "", "budget d'heures : 80 → vide"),
+    ],
+)
+def test_a_changed_value_is_told_in_words(before, after, read):
+    """Constat 21 des captures iPhone (D-615) : jamais « — → 120 »."""
+    entry = _entry("worksite.update")
+    entry.field, entry.old_value, entry.new_value = "hours_budget", before, after
+    assert sheets.history_text(entry, steps={}).endswith(read)
+
+
 def test_a_document_shown_to_the_team_says_so_in_the_history(office, bureau):
     """C-G2, point 23 de f4 dans « décidé contre fait » : « Montré à l'équipe » partout, aussi
     dans l'historique (il disait « visible par l'équipe »)."""

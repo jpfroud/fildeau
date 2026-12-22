@@ -2,7 +2,7 @@
 {% load texts %}
 {% block title %}Chantier {{ sheet.card.number }}{% endblock %}
 {% block content %}
-  {# Fiche d'un chantier : plan de la maquette s1-10 dessiné comme la fiche de référence s1-08 (C2, D-229) ; même fiche au bureau et au téléphone (FR-011). Le bureau a en plus ses cartes (trois faits du haut, suivi financier, heures, client et équipe, facture, historique) : elles ne sont jamais dans le contexte d'une page du terrain (D-221). Lot L5 (C-B1, TAB-G8) : dès la tablette, deux colonnes, le chantier et ses étapes à gauche, les ajouts et les cartes du bureau à droite. #}
+  {# Fiche d'un chantier : plan de la maquette s1-10 dessiné comme la fiche de référence s1-08 (C2, D-229) ; même fiche au bureau et au téléphone (FR-011). Le bureau a en plus ses cartes (trois faits du haut, suivi financier, heures, client et équipe, facture, historique) : elles ne sont jamais dans le contexte d'une page du terrain (D-221). Lot L5 (C-B1), D-610 : dès 1024 px, deux colonnes, le chantier et ses étapes à gauche, les ajouts et les cartes du bureau à droite ; plus étroit, tout sur une colonne. #}
   {% with card=sheet.card office=sheet.office %}
   <div class="page-head field-head ws-head">
     <a class="back" href="{% url 'worksites:list' %}"><span class="visually-hidden">Retour aux chantiers</span></a>
@@ -58,15 +58,15 @@
 
   {% if tab == "photos" %}
     {% include "worksites/_photos_tab.html" %}
-    {% if not office %}{% include "worksites/_actions.html" %}{% endif %}
+    {% include "worksites/_actions.html" %}
     {% for box in boxes %}{{ box }}{% endfor %}
   {% elif tab == "plans" %}
     {% include "worksites/_documents_tab.html" with items=sheet.plans kind="plan" empty="Aucun plan." %}
-    {% if not office %}{% include "worksites/_actions.html" %}{% endif %}
+    {% include "worksites/_actions.html" %}
     {% for box in boxes %}{{ box }}{% endfor %}
   {% elif tab == "documents" %}
     {% include "worksites/_documents_tab.html" with items=sheet.documents kind="document" empty="Aucun document." %}
-    {% if not office %}{% include "worksites/_actions.html" %}{% endif %}
+    {% include "worksites/_actions.html" %}
     {# Lot F8 (D-289) : les documents de l'immeuble du chantier, rangés dans la rubrique. #}
     {% for box in boxes %}{{ box }}{% endfor %}
   {% else %}
@@ -80,7 +80,7 @@
         <p class="hint">Aucune étape pour l'instant.{% if office and not sheet.frozen %} Ajoutez la première avec « Ajouter une étape ».{% endif %}</p>
       {% endif %}
       {% if office and not sheet.frozen %}<p class="ws-add-step"><a class="button secondary i-plus" href="{% url 'worksites:step_add' number %}">Ajouter une étape</a></p>{% endif %}
-      {% if not office %}{% include "worksites/_actions.html" %}{% endif %}
+      {% include "worksites/_actions.html" %}
       {% if sheet.observations %}
         <h3 class="ws-sub">Observations du chantier</h3>
         <ul class="ws-notes">{% for note in sheet.observations %}{% include "worksites/_observation.html" %}{% endfor %}</ul>
@@ -92,7 +92,7 @@
   {% endif %}
   </div>
 
-  {# Au bureau seulement, la colonne de droite : les ajouts, puis ses cartes (décision 13). Au terrain, les ajouts sont dans la page, sous les étapes (R-98, D-537) : aucune colonne vide à la tablette (R-53). #}
+  {# Les cartes du bureau. Les ajouts sont sous les étapes ou le contenu de l'onglet, pour tous (R-98, D-537, D-610) ; dès 1024 px, le bureau les a en tête de sa colonne de droite (décision 13). Une seule des deux rangées est affichée (feuille commune) : l'ordre lu est toujours celui de l'écran. #}
   {% if office %}
     <div class="ws-side">
       {% include "worksites/_actions.html" %}

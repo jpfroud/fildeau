@@ -294,12 +294,14 @@ def test_a_day_in_error_is_shown_open(boss):
     assert '<summary class="i-chevron-right">Dimanche<span' in page
 
 
-def test_the_error_of_the_open_days_is_below_them(boss):
-    """Comme partout (D-364) : le groupe, puis son erreur dessous, reliée à lui."""
+def test_the_error_of_the_open_days_is_under_their_title(boss):
+    """Comme tout choix groupé (D-609) : le titre, son erreur juste dessous, reliée au groupe, puis
+    les jours."""
     page = boss.post(URL, week()).content.decode()
     assert 'class="choices has-error" aria-describedby="days-errors"' in page
-    assert page.index('class="day-chip"') < page.index('id="days-errors"')
-    assert page.index('id="days-errors"') < page.index('name="morning_start"')
+    order = ["<legend>Jours ouverts</legend>", 'id="days-errors"', 'class="day-chip"']
+    found = [page.index(marker) for marker in order]
+    assert found == sorted(found)
 
 
 def test_the_two_hours_of_a_half_day_stay_together(boss):

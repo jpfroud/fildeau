@@ -29,12 +29,12 @@
     <section class="info-card i-phone" aria-labelledby="sub-contact">
       <div class="info-body">
         <h2 id="sub-contact" class="info-label">Coordonnées</h2>
-        {# Seulement les lignes remplies ; sans aucune, la phrase et le lien de la fiche d'un client ou d'une régie (relecture iOS R-109, D-539). #}
+        {# Seulement les lignes remplies ; sans aucune, la phrase de la fiche d'un client ou d'une régie (relecture iOS R-109, D-539) : « Modifier », plus bas, les ajoute (D-615). #}
         {% if person.phone or person.email %}
           {% if person.phone %}<p>Téléphone : {{ person.phone|phone_link }}</p>{% endif %}
           {% if person.email %}<p>E-mail : {{ person.email }}</p>{% endif %}
         {% else %}
-          <p>Aucune coordonnée. <a href="{% url 'subcontractors:edit' person.pk %}">Les ajouter</a></p>
+          <p>Aucune coordonnée.</p>
         {% endif %}
       </div>
     </section>
@@ -70,7 +70,7 @@
   </div>
 
   {# Gestes du bureau (FR-003, FR-012) : « Mettre fin à l'accès » tant qu'il court ; une nouvelle date (« Modifier ») le rétablit. #}
-  {# Quatre gestes à la largeur des cartes (relecture iOS R-55, D-539). Réinitialiser et mettre fin demandent d'abord (décision 11, D-392) : l'encadré dit ce qui part. #}
+  {# Quatre gestes à la largeur des cartes (relecture iOS R-55, D-539). Réinitialiser et mettre fin demandent d'abord (décision 11, D-392) : l'encadré dit ce qui part. Couper l'accès est rouge, comme « Désactiver le compte » d'un employé (D-614). #}
   <div class="actions sub-actions">
     <a class="button secondary i-edit" href="{% url 'subcontractors:edit' person.pk %}">Modifier</a>
     <a class="button secondary i-lock" href="{% url 'subcontractors:password' person.pk %}">Nouveau mot de passe provisoire</a>
@@ -84,7 +84,7 @@
     </details>
     {% if is_open %}
       <details class="remove">
-        <summary class="button secondary">Mettre fin à l'accès</summary>
+        <summary class="button danger">Mettre fin à l'accès</summary>
         <form method="post" action="{% url 'subcontractors:end_access' person.pk %}">
           {% csrf_token %}
           <p>Mettre fin à l'accès {{ person.display_name|de }} ? Ses sessions sont fermées tout de suite et la connexion lui est refusée ; une nouvelle date de fin, dans «&nbsp;Modifier&nbsp;», la rétablit.</p>

@@ -112,6 +112,40 @@ def test_many_requests_take_fixed_reads(login_client, direction, make_user):
     assert reads() == before
 
 
+def test_my_leave_names_what_it_lists(login_client, technicien, direction, monday):
+    """Constat 6 des captures iPad (D-612) : une demande en attente reste montrée quelle que soit
+    l'année ouverte ; le titre le dit, avec les mots de la page de la Direction."""
+    leave.request_leave(leave_data(monday), actor=technicien)
+    other = monday.year + 1
+    page = _text(login_client(technicien).get(reverse("staff:my_leave"), {"annee": other}))
+    assert f"Demandes en attente et congés {other}" in page and "Mes demandes et congés" not in page
+    assert f"Le {monday:%d.%m.%Y}" in page
+    url = reverse("staff:employee_leave", args=[technicien.pk])
+    seen = _text(login_client(direction).get(url, {"annee": other}))
+    assert f"Demandes en attente et congés {other}" in seen
+    LeaveRequest.objects.all().delete()
+    page = _text(login_client(technicien).get(reverse("staff:my_leave"), {"annee": other}))
+    assert f"Aucune demande en attente, aucun congé en {other}." in page
+
+
+def test_the_overview_has_a_single_choice_of_year(login_client, direction, bureau):
+    """Constat 12 des captures iPhone (D-612) : avec les congés de toute l'année, le choix d'année
+    de leur carte change aussi les soldes ; deux choix du même réglage n'avaient pas le même
+    effet. Avec les congés des deux prochains mois, celui des soldes."""
+    for user in (direction, bureau):
+        client = login_client(user)
+        year = {"annee": 2027, "conges": "annee"}
+        page = client.get(reverse("staff:leave"), year).content.decode()
+        assert page.count('class="week-step ') == 2
+        for shown in (2026, 2028):
+            assert f'href="?annee={shown}&conges=annee#a-venir"' in page
+        assert '<h2 id="soldes" class="week-title">Soldes 2027</h2>' in page
+        page = client.get(reverse("staff:leave"), {"annee": 2027}).content.decode()
+        assert page.count('class="week-step ') == 2
+        for shown in (2026, 2028):
+            assert f'href="?annee={shown}#soldes"' in page
+
+
 # Saisir un congé, la personne d'abord ------------------------------------------------------------
 
 

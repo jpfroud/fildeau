@@ -364,14 +364,18 @@ class EntitlementLineForm(EntitlementForm):
 
 
 def _holiday_label(day, name: str) -> str:
-    """« ven 03.04.2026  Vendredi saint » (E-F4, D-428) : le jour de la semaine d'abord ; en gris,
-    un jour férié de week-end, qui ne change rien à la semaine de travail."""
+    """« ven 03.04.2026  Vendredi saint » (E-F4, D-428) : le jour de la semaine d'abord. Un jour
+    férié de week-end ne change rien à la semaine de travail : en gris, et la page dit pourquoi,
+    « (tombe un samedi) » (D-612)."""
+    weekend = day.weekday() >= SATURDAY
+    why = format_html(' <span class="emp-feast-why">(tombe un {})</span>', DAY_NAMES[day.weekday()])
     return format_html(
-        '<span class="emp-feast{}"><span class="emp-day">{} {}</span> <span>{}</span></span>',
-        " emp-feast--weekend" if day.weekday() >= SATURDAY else "",
+        '<span class="emp-feast{}"><span class="emp-day">{} {}</span> <span>{}{}</span></span>',
+        " emp-feast--weekend" if weekend else "",
         SHORT_DAYS[day.weekday()],
         f"{day:%d.%m.%Y}",
         name,
+        why if weekend else "",
     )
 
 

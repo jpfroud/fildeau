@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment
-from apps.staff.models import WorkSchedule
+from apps.staff.models import Employee, WorkSchedule
 from apps.timesheets import days, rules
 from apps.timesheets.models import Overtime, WeekValidation
 from tests import factories
@@ -105,6 +105,38 @@ def test_before_the_start_date_nothing_is_based(worker):
     week = days.read([worker], WEEK, SUNDAY, now=AFTER_WEEK).week(worker.pk, WEEK)
     assert [day.kind for day in week[:3]] == [rules.BEFORE_START, rules.BEFORE_START, rules.WORK]
     assert [day.total for day in week[:3]] == [0, 0, 480]
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "expected"),
+    [
+        (0, None, ""),
+        (6, None, ""),
+        (7, None, "Avant l'entrée"),
+        (-700, 0, ""),
+        (-700, -1, "Après le départ"),
+        (-700, 30, ""),
+    ],
+    ids=["entrée lundi", "entrée dimanche", "entrée après", "parti lundi", "parti avant", "là"],
+)
+def test_a_week_is_outside_only_when_every_day_is(first, last, expected):
+    """D-611 : du premier au dernier jour de la personne, comptés depuis le lundi de la semaine."""
+    end = None if last is None else WEEK + timedelta(days=last)
+    assert days.Employment(WEEK + timedelta(days=first), end).outside(WEEK) == expected
+
+
+def test_the_time_in_the_company_runs_from_the_entry_to_the_day_before_the_purge(technicien):
+    """Sans date d'entrée, depuis la création du compte ; la purge de la nuit pose la date qui suit
+    le dernier jour (D-423), oubliée dès que le compte est de nouveau actif."""
+    card = Employee.objects.filter(user=technicien)
+    created = timezone.localdate(technicien.date_joined)
+    assert days.employment(technicien) == days.Employment(created)
+    card.update(start_date=WEEK, inactive_since=WEEK + timedelta(days=5))
+    assert days.employment(technicien) == days.Employment(WEEK)
+    technicien.is_active = False
+    assert days.employment(technicien) == days.Employment(WEEK, WEEK + timedelta(days=4))
+    card.update(inactive_since=None)
+    assert days.employment(technicien) == days.Employment(WEEK)
 
 
 def test_part_time_and_overtime(worker, direction, bureau):

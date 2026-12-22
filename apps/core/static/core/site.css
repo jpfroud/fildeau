@@ -6573,7 +6573,10 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl-import-counts { margin: 1rem 0; }
 
 /* Tuiles des statistiques (planche T046) : icônes en couleur comme celles du tableau de bord
-   (`docs-tile`), tirées des icônes i-* (trait cyan au lieu du masque noir). */
+   (`docs-tile`), tirées des icônes i-* (trait cyan au lieu du masque noir). Le mois au-dessus,
+   une fois ; l'unité d'un délai après son nombre, plus petite (relecture du 22.12.2026). */
+.tbl-tiles-month { margin: 0 0 0.6rem; font-size: 1.0625rem; }
+.summary .count-unit { font-size: 1.05rem; font-weight: 600; }
 .summary .tbl-tile--requested { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='5' width='15' height='16' rx='2.5'/%3E%3Cpath d='M9 3.5h6v3H9z'/%3E%3Cpath d='M8.5 11.5h7M8.5 15.5h4.5'/%3E%3C/svg%3E"); }
 .summary .tbl-tile--finished { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.5 2.5L16 9.5'/%3E%3C/svg%3E"); }
 .summary .tbl-tile--start { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }

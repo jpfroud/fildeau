@@ -91,6 +91,12 @@ def _text(series: Series, value) -> str:
     return ABSENT if value is None else series.text(value)
 
 
+def _bar_text(series: Series, value) -> str:
+    """Valeur au-dessus d'une barre verticale : rien sur une barre vide, zéro ou sans valeur
+    (relecture du 22.12.2026) ; le tableau des chiffres les donne toutes."""
+    return "" if value is None or float(value) == 0 else series.text(value)
+
+
 def columns(uid: str, title: str, description: str, labels: Sequence[str], series) -> Chart:
     """Barres verticales, un groupe par mois ; la seconde série en hachures."""
     top, bottom, side = 22, 26, 8
@@ -115,7 +121,7 @@ def columns(uid: str, title: str, description: str, labels: Sequence[str], serie
                     round(height, 1),
                     rank == 1,
                     False,
-                    _text(item, value),
+                    _bar_text(item, value),
                     round(x + width / 2 - 1, 1),
                     round(y - 4, 1),
                     "middle",
@@ -140,7 +146,7 @@ def columns(uid: str, title: str, description: str, labels: Sequence[str], serie
         tuple(ticks),
         zero,
         legend,
-        phone(uid, title, description, labels, series),
+        phone(uid, title, description, labels, series, blank_empty=True),
     )
 
 
@@ -198,12 +204,16 @@ def rows(uid: str, title: str, description: str, labels: Sequence[str], series: 
     )
 
 
-def phone(uid: str, title: str, description: str, labels: Sequence[str], series) -> Chart:
+def phone(
+    uid: str, title: str, description: str, labels: Sequence[str], series, *, blank_empty=False
+) -> Chart:
     """Variante du téléphone (R-15) : par libellé (mois, personne, chantier), une ligne de texte
     puis une barre par série, la seconde en hachures. Chaque valeur s'écrit au bout de sa ligne, à
     droite, sans jamais toucher une barre ; le libellé commence juste après l'axe zéro, qu'il ne
-    croise jamais. Une valeur négative part à gauche de l'axe."""
-    texts = [_text(item, value) for item in series for value in item.values]
+    croise jamais. Une valeur négative part à gauche de l'axe. ``blank_empty`` : rien au bout
+    d'une barre vide, comme au-dessus des barres verticales."""
+    text = _bar_text if blank_empty else _text
+    texts = [text(item, value) for item in series for value in item.values]
     values = min(200, round(max((len(text) for text in texts), default=1) * PHONE_CHAR) + 10)
     head, bar, gap, after, top, left = 20, 14, 5, 10, 4, 2
     row = head + bar * len(series) + gap * (len(series) - 1) + after
@@ -236,7 +246,7 @@ def phone(uid: str, title: str, description: str, labels: Sequence[str], series)
                     bar,
                     rank == 1,
                     number < 0,
-                    _text(item, value),
+                    text(item, value),
                     PHONE_WIDTH - 1,
                     y + 12,
                     "end",

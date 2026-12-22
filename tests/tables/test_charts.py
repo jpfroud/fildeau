@@ -36,8 +36,9 @@ def test_columns_are_drawn_to_scale_from_the_zero_axis():
     assert third.y == pytest.approx(22)  # haut de la zone de dessin (F14)
     assert first.y + first.height == third.y + third.height == pytest.approx(zero_y)
     assert third.height / first.height == pytest.approx(8 / 5)
-    assert (second.hatched, second.height, second.text) == (True, 0, "0")
-    assert (fourth.height, fourth.text) == (0, "—")  # rien à compter : aucune barre, un tiret
+    # Relecture du 22.12.2026 : rien d'écrit au-dessus d'une barre vide, zéro ou sans valeur.
+    assert (second.hatched, second.height, second.text) == (True, 0, "")
+    assert (fourth.height, fourth.text) == (0, "")
     assert chart.legend == (("Demandées", False), ("Terminées", True))
 
 

@@ -239,6 +239,7 @@ class Tile:
     count: str
     label: str
     icon: str  # classe de l'icône de la tuile (tbl-tile--…, comme les tuiles du tableau de bord)
+    unit: str = ""  # après le nombre, plus petit : « jours », ou « le jour même » seul
 
 
 @dataclass(frozen=True)
@@ -254,11 +255,15 @@ def _delay_text(delay: Delay) -> str:
     return charts.ABSENT if delay.median is None else days_text(delay.median)
 
 
-def _counted(delay: Delay) -> str:
-    """« (12 interventions) » après le mois d'un délai (G11) ; rien sans intervention."""
-    if not delay.count:
-        return ""
-    return f" ({delay.count} intervention{'s' if delay.count > 1 else ''})"
+def _delay_tile(delay: Delay, label: str, icon: str) -> Tile:
+    """Tuile d'un délai avec son unité (relecture du 22.12.2026) : « le jour même », « 1 jour »,
+    « 2,5 jours » ; « — » sans intervention comptée. Le mois est écrit une fois, au-dessus."""
+    if delay.median is None:
+        return Tile(charts.ABSENT, label, icon)
+    if delay.median == 0:
+        return Tile("", label, icon, "le jour même")
+    unit = "jour" if delay.median < 2 else "jours"
+    return Tile(floatformat(delay.median, -1), label, icon, unit)
 
 
 # Sans aucun délai sur la période, une phrase à la place d'un graphique vide (G11).
@@ -406,21 +411,12 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
     first, last = months[0].first, months[-1].first
     span = f"de {MONTHS[first.month - 1]} {first.year} à {MONTHS[last.month - 1]} {last.year}"
     latest = months[-1]
+    # Relecture du 22.12.2026 : le mois une fois, au-dessus des tuiles ; des titres courts.
     tiles = [
-        Tile(str(latest.requested), f"Demandes – {latest.label}", "tbl-tile--requested"),
-        Tile(str(latest.finished), f"Terminées – {latest.label}", "tbl-tile--finished"),
-        Tile(
-            _delay_text(latest.start_delay),
-            f"Attente avant le début du travail, en général – {latest.label}"
-            f"{_counted(latest.start_delay)}",
-            "tbl-tile--start",
-        ),
-        Tile(
-            _delay_text(latest.end_delay),
-            f"Attente jusqu'à la fin du travail, en général – {latest.label}"
-            f"{_counted(latest.end_delay)}",
-            "tbl-tile--end",
-        ),
+        Tile(str(latest.requested), "Demandes", "tbl-tile--requested"),
+        Tile(str(latest.finished), "Terminées", "tbl-tile--finished"),
+        _delay_tile(latest.start_delay, "Délai avant le début", "tbl-tile--start"),
+        _delay_tile(latest.end_delay, "Délai jusqu'à la fin", "tbl-tile--end"),
     ]
     counts, delays = _interventions_cards(months, span)
     # « Rentabilité », le plus attendu, en deuxième (F14).
@@ -430,4 +426,10 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
         delays,
         _hours_card(hours_by_person(chosen, now), span),
     ]
-    return {"period": chosen, "periods": choices(today), "tiles": tiles, "cards": cards}
+    return {
+        "period": chosen,
+        "periods": choices(today),
+        "month": latest.label,
+        "tiles": tiles,
+        "cards": cards,
+    }

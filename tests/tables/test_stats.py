@@ -205,23 +205,29 @@ def test_the_current_year_stops_at_the_current_month():
 
 
 def test_delays_are_said_in_plain_words(bureau, direction):
-    """G11 et R-15 : « Attente avant le début du travail, en général – Novembre 2026
-    (2 interventions) » et non une
-    médiane ; deux colonnes de nombres aux titres distincts ; une phrase au lieu d'un graphique
-    vide."""
+    """G11, R-15 et relecture du 22.12.2026 : le mois une fois au-dessus des tuiles, des titres
+    courts (« Délai jusqu'à la fin ») et une valeur avec son unité, jamais « médiane » ; deux
+    colonnes de nombres aux titres distincts ; une phrase au lieu d'un graphique vide."""
     for day in (2, 3):
         request = _request(bureau, _at(2026, 11, day))
         _journal(request, stats.STATUS, _at(2026, 11, day + 2), "Terminée")
     chosen = stats.period("2026", TODAY)
     found = stats.page(direction, chosen, TODAY, timezone.now())
-    end = found["tiles"][3]
-    assert end.label.startswith("Attente jusqu'à la fin du travail, en général – ")
-    assert "médiane" not in " ".join(tile.label for tile in found["tiles"])
+    assert found["month"] == "Décembre 2026"
+    labels = [tile.label for tile in found["tiles"]]
+    assert labels == ["Demandes", "Terminées", "Délai avant le début", "Délai jusqu'à la fin"]
+    assert "médiane" not in " ".join(labels)
     delays = next(card for card in found["cards"] if card.title == "Délais par mois")
     assert delays.figures.headers[2:5:2] == ("Interventions démarrées", "Interventions terminées")
-    november = stats.Delay(Decimal("2.0"), 2)
-    assert stats._counted(november) == " (2 interventions)"
-    assert stats._counted(stats.Delay(None, 0)) == ""
+    for median, count, unit in (
+        ("0.0", "", "le jour même"),
+        ("1.0", "1", "jour"),
+        ("1.5", "1,5", "jour"),
+        ("2.5", "2,5", "jours"),
+    ):
+        tile = stats._delay_tile(stats.Delay(Decimal(median), 2), "Délai", "tbl-tile--end")
+        assert (tile.count, tile.unit) == (count, unit), median
+    assert stats._delay_tile(stats.Delay(None, 0), "Délai", "x").count == "—"
     empty = stats.page(direction, stats.period("2025", TODAY), TODAY, timezone.now())
     assert next(card for card in empty["cards"] if card.title == "Délais par mois").note == (
         stats.NO_DELAY

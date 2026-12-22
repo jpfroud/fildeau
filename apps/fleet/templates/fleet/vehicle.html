@@ -14,14 +14,16 @@
   {# Actions sur la ligne de l'état, comme un article ou un entretien (F4). #}
   <div class="actions">
     {% if vehicle.retired_at %}
-      <details class="remove">
-        <summary>Remettre au parc</summary>
+      {# Recette R54-3 : « Modifier » reste (une plaque reprise se corrige avant la remise au parc), et la remise au parc n'est pas un geste dangereux : pas de rouge. #}
+      <details class="restore">
+        <summary class="button secondary">Remettre au parc</summary>
         <form method="post" action="{% url 'fleet:vehicle_restore' vehicle.pk %}">
           {% csrf_token %}
           <p>Le véhicule revient dans la liste, les tuiles et les alertes d'échéance.</p>
           <div class="actions"><button type="submit" class="cta i-check">Confirmer la remise au parc</button>{% include "core/_cancel.html" %}</div>
         </form>
       </details>
+      <a class="button secondary" href="{% url 'fleet:vehicle_edit' vehicle.pk %}">Modifier</a>
     {% else %}
       {% if due_now.service %}<a class="button i-check" href="{% url 'fleet:service_done' vehicle.pk %}">Service fait</a>{% endif %}
       {% if due_now.inspection %}<a class="button i-check" href="{% url 'fleet:inspection_done' vehicle.pk %}">Expertise passée</a>{% endif %}

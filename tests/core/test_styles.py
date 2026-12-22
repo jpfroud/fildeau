@@ -17,6 +17,10 @@ SHEETS = sorted(
 )
 
 
+def _site_css() -> str:
+    return (APPS / "core" / "static" / "core" / "site.css").read_text(encoding="utf-8")
+
+
 def _without_comments(css: str) -> str:
     return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
 
@@ -69,3 +73,33 @@ def test_an_opening_arrow_has_one_size(sheet):
         for rule in drawn
         if "var(--chevron-size)" not in rule and "contain" not in rule
     ] == []
+
+
+# Mots écrits par la feuille de style qui ne servent qu'à l'écran.
+SCREEN_WORDS = (
+    ".tbl-export-more > summary::after",
+    ".tbl-filters .tbl-check::before",
+    ".picked-item--refused::after",  # une photo refusée, avant l'envoi (D-682)
+)
+
+
+def test_the_paper_drops_the_icons_and_keeps_the_words():
+    """À l'impression, la place d'une icône part avec elle (R38-8) : une seule règle, pour toutes
+    les pages. Un pseudo-élément qui écrit un mot (« · », le nom d'une colonne) y échappe."""
+    css = _without_comments(_site_css())
+    printed = css[css.index("@media print {\n  :root {") :]
+    [kept] = re.findall(
+        r":not\(([^)]*)\)::before, :not\(\1\)::after { content: none !important; }", printed
+    )
+    kept = [name.strip() for name in kept.split(",")]
+    lost = []
+    for selectors, body in re.findall(r"([^{}]+){([^{}]*)}", css):
+        written = re.search(r"(?<![-\w])content:\s*([^;!]+)", body)
+        if not written or written.group(1).strip() in ('""', "none", "normal"):
+            continue
+        for selector in " ".join(selectors.split()).split(", "):
+            subject = selector.split("::")[0].split(" ")[-1]
+            names = re.findall(r"^[a-z]+|\.[\w-]+", subject)
+            if "::" in selector and not set(names) & set(kept) and selector not in SCREEN_WORDS:
+                lost.append(selector)
+    assert lost == []

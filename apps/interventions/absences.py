@@ -270,11 +270,17 @@ def remove_absence(absence_id: int, *, actor, tell=False) -> bool:
     return True
 
 
+def ended_before(cutoff: date):
+    """Absences (retirées ou non) dont le dernier jour est avant ``cutoff`` : ce que la
+    conservation efface, et ce que sa page annonce avant (D-711)."""
+    return Absence.objects.filter(end_date__lt=cutoff)
+
+
 def purge_ended_before(cutoff: date) -> int:
-    """Efface les absences (retirées ou non) dont le dernier jour est avant ``cutoff`` ; rend
-    leur nombre. Seulement pour la conservation choisie par la Direction (D-075, D-186) :
-    l'appelant tient sa propre transaction et note le nombre au journal."""
-    _, deleted = Absence.objects.filter(end_date__lt=cutoff).delete()
+    """Efface les absences finies avant ``cutoff`` ; rend leur nombre. Seulement pour la
+    conservation choisie par la Direction (D-075, D-186) : l'appelant tient sa propre
+    transaction et note le nombre au journal."""
+    _, deleted = ended_before(cutoff).delete()
     return deleted.get(Absence._meta.label, 0)
 
 

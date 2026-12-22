@@ -26,13 +26,47 @@
     return form ? form.querySelector("[data-" + name + "]") : null;
   }
 
+  /* Un seul message à la fois (liste C2, R10-10) : « Pas de réseau » ou un refus fait partir la
+     confirmation d'avant, une réponse enregistrée l'erreur d'avant. */
+  function dropConfirmations() {
+    document.querySelectorAll("ul.messages li.message.success, ul.messages li.message.info").forEach(function (item) {
+      var list = item.parentNode;
+      list.removeChild(item);
+      if (!list.querySelector("li")) {
+        var holder = list.parentNode && list.parentNode.getAttribute("role") === "status" ? list.parentNode : list;
+        holder.parentNode.removeChild(holder);
+      }
+    });
+  }
+
   function show(event, text) {
     var target = slot(formOf(event), "send-error");
     if (target) {
+      dropConfirmations();
       target.textContent = text;
       target.hidden = false;
     }
   }
+
+  document.addEventListener("htmx:afterSwap", function (event) {
+    var detail = event.detail || {};
+    var verb = detail.requestConfig ? String(detail.requestConfig.verb || "").toLowerCase() : "";
+    if (!verb || verb === "get") {
+      return;
+    }
+    var target = detail.target || event.target;
+    if (target && target.querySelector && target.querySelector('[aria-invalid="true"], .errorlist li')) {
+      dropConfirmations();
+      return;
+    }
+    document.querySelectorAll("[data-send-error]").forEach(function (box) {
+      box.hidden = true;
+      box.textContent = "";
+    });
+    document.querySelectorAll(".send-check").forEach(function (note) {
+      note.parentNode.removeChild(note);
+    });
+  });
 
   document.addEventListener("htmx:beforeRequest", function (event) {
     var form = formOf(event);
@@ -61,7 +95,8 @@
     if (status === 413) {
       text = MESSAGES.tooLarge;
     } else if (status === 403 || status === 404) {
-      text = MESSAGES.gone;
+      var form = formOf(event);
+      text = (form && form.getAttribute("data-gone")) || MESSAGES.gone; // sa propre phrase (chantier)
     }
     show(event, text);
   });
@@ -239,9 +274,13 @@
     if (form) {
       setPreparing(form, 1);
     }
+    var adds = input.hasAttribute("data-adds");
     reducedAll(Array.prototype.slice.call(input.files)).then(function (files) {
-      // Choix changé entre-temps : seul le dernier compte.
-      if (input.getAttribute("data-reduce-run") === run) {
+      if (adds) {
+        // Photos montrées avant l'envoi (core/photo_pick.js) : chaque choix s'ajoute aux autres.
+        input.dispatchEvent(new CustomEvent("photos:ready", { bubbles: true, detail: { files: files } }));
+      } else if (input.getAttribute("data-reduce-run") === run) {
+        // Choix changé entre-temps : seul le dernier compte.
         replaceFiles(input, files);
       }
     }).finally(function () {

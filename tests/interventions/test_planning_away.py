@@ -95,10 +95,11 @@ def test_the_week_and_the_dashboard_show_absences_without_their_reason(
     bars = AWAY_BAR.findall(response.content.decode())
     assert len(bars) == 2, bars
     leave, other = bars
-    assert 'class="bar away-bar at-1 span-4"' in leave
+    # Sous 1024 px, ses jours entiers (recette R24-8, D-634).
+    assert 'class="bar away-bar at-1 span-4 dat-1 dsp-4"' in leave
     assert '<span class="bar-place">Congé</span>' in leave
     assert "du lundi 14.12 au mardi 15.12, journée" in leave
-    assert 'class="bar away-bar at-5 span-1"' in other
+    assert 'class="bar away-bar at-5 span-1 dat-5 dsp-2"' in other
     assert '<span class="bar-place">Absent</span>' in other and "mercredi 16.12, matin" in other
     for bar in bars:
         assert "<a " not in bar and "ormation" not in bar and "utre" not in bar

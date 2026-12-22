@@ -9,7 +9,7 @@
     <h1 class="i-wrench">Envoyer en urgence</h1>
   </div>
   <p class="detail-title">{{ intervention.title }}</p>
-  <p>{{ intervention.location.building }}<br><span class="hint">{{ intervention.location.place }}</span></p>
+  <p>{{ intervention.location.building }}{% if intervention.location.place %}<br><span class="hint">{{ intervention.location.place }}</span>{% endif %}</p>
   {% if replaces %}
     <p class="notice">Cette intervention a déjà une urgence en cours ({{ replaces.get_state_display|lower }})&nbsp;: ce nouvel envoi la remplace.</p>
   {% endif %}
@@ -28,8 +28,8 @@
         {% for radio in form.mode %}<span class="urg-switch-item">{{ radio.tag }}<label for="{{ radio.id_for_label }}">{{ radio.choice_label }}{% if radio.data.value == "team" %}<span class="visually-hidden"> : le premier qui répond la prend</span>{% endif %}</label></span>{% endfor %}
       </div>
       <p class="hint urg-for-designated">L'intervention est planifiée aujourd'hui avec ce seul intervenant, de l'heure de début jusqu'à la fin de la durée estimée&nbsp;; elle devient «&nbsp;Planifiée&nbsp;».</p>
-      <p class="hint urg-for-team">Elle part vers chaque intervenant actif qui n'est pas absent maintenant&nbsp;: le premier qui répond la prend. Son rendez-vous et ses intervenants ne changent qu'à ce moment-là.</p>
-      {% if team_unreached %}<p class="hint urg-for-team urg-nopush">{{ team_unreached }}</p>{% endif %}
+      {% if form.team_allowed %}<p class="hint urg-for-team">Elle part vers chaque intervenant actif qui n'est pas absent maintenant&nbsp;: le premier qui répond la prend. Son rendez-vous et ses intervenants ne changent qu'à ce moment-là.</p>{% else %}<p class="hint">Déjà planifiée, elle ne se propose pas à l'équipe&nbsp;: elle part vers la seule personne choisie ici.</p>{% endif %}
+      {% if form.team_allowed and team_unreached %}<p class="hint urg-for-team urg-nopush">{{ team_unreached }}</p>{% endif %}
     </fieldset>
     {# N-G8 (look-c n° 6) : dès 1280 px, les personnes à gauche, l'heure, la durée et le message à droite. #}
     <div class="urg-columns">

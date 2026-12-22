@@ -17,6 +17,7 @@ urlpatterns = [
     path(f"{OFFICE}<int:pk>/modifier/", views.edit, name="edit"),
     path(f"{OFFICE}<int:pk>/fin-acces/", views.end_access, name="end_access"),
     path(f"{OFFICE}<int:pk>/mot-de-passe/", views.password, name="password"),
+    path(f"{OFFICE}<int:pk>/debloquer/", views.unlock, name="unlock"),
     path(
         f"{OFFICE}<int:pk>/double-authentification/",
         views.two_factor_reset,

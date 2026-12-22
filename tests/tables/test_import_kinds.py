@@ -580,12 +580,12 @@ def test_interventions_are_created_closed_at_an_unspecified_place(direction):
     assert (invoiced.appointment_start_date, invoiced.appointment_end_date) == (DAY, DAY)
     assert invoiced.appointment_slot == AppointmentSlot.JOURNEE
     assert not invoiced.assignments.exists()
-    # Immeuble repris, ou créé géré par la régie ; « Lieu non précisé » une fois par immeuble.
+    # Immeuble repris, ou créé géré par la régie ; l'adresse seule, une fois par immeuble (D-737).
     assert invoiced.location == completed.location
     assert invoiced.location.building == kept
     assert new_place.location.building.managing_agency == client
-    assert Location.objects.filter(designation="Lieu non précisé").count() == 2
-    assert invoiced.location.place == "Partie commune : Lieu non précisé"
+    assert Location.objects.unspecified().count() == Location.objects.count() == 2
+    assert (invoiced.location.place, str(invoiced.location)) == ("", str(kept))
     imported = AuditEntry.objects.filter(action="intervention.import")
     assert sorted(imported.values_list("object_id", flat=True)) == sorted(
         str(made.pk) for made in (invoiced, completed, new_place)

@@ -51,7 +51,7 @@ def test_each_error_is_tied_to_its_field(office):
         "street": "",
         "postal_code": "",
         "city": "",
-        "floor": "",
+        "floor": "x" * 60,
         "designation": "",
         "contact_phone": "x" * 60,
         "start_date": "2026-03-10",

@@ -99,7 +99,7 @@ def test_the_pages_are_also_above_the_list(office, bureau):
     assert "interventions/billing/_pages.html" in [used.name for used in response.templates]
     page = response.content.decode()
     top = page.index('aria-label="Pages, en haut de la liste"')
-    assert top < page.index('class="doc-list"') < page.index('aria-label="Pages"')
+    assert top < page.index('<ul class="doc-list') < page.index('aria-label="Pages"')
     assert page.count("Page 1 sur 2") == 2
     one = office.get(URL, {"nature": "plan", "q": "plan-07"}).content.decode()
     assert "en haut de la liste" not in one and "Page 1 sur" not in one
@@ -116,13 +116,13 @@ def test_our_company_is_named_as_ours(office, bureau):
     assert "Notre entreprise</label>" in form
 
 
-def test_each_row_leads_to_its_place(office, bureau, mine):
+def test_each_row_opens_its_file(office, bureau, mine):
     attachment = add_attachment(
         mine, test_files.pdf("schema.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau
     )
     page = office.get(URL).content.decode()
     assert attachment.original_name in page
-    assert reverse("interventions:detail", args=[mine.number]) + "#pieces-jointes" in page
+    assert f'href="{reverse("documents:attachment", args=[attachment.pk])}"' in page
 
 
 def test_a_trapped_title_stays_text(office, bureau):
@@ -139,7 +139,10 @@ def test_empty_states(office, field):
     shown = field.get(URL).content.decode()
     assert "Aucun document ne vous est montré" in shown and add not in shown
     filtered = office.get(URL, {"nature": "video"}).content.decode()
+    # R52-6 : la même carte quand les filtres ne donnent rien, avec de quoi en sortir.
+    assert '<div class="card empty-state">' in filtered
     assert "Aucun fichier ne correspond à ces filtres." in filtered
+    assert '<a class="button secondary" href="?">Tout afficher</a></div>' in filtered
 
 
 def test_the_lists_fold_behind_filter_with_their_count(office, bureau):

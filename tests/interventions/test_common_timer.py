@@ -9,16 +9,16 @@ terminent encore, un par un. L'heure du serveur est fixée par ``clock``.
 import html
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.models import AuditEntry
+from apps.core.models import AuditEntry, WorkingDay
 from apps.interventions import billing, fieldwork, services
-from apps.interventions.models import Assignment, Status, TimeEntry
+from apps.interventions.models import Assignment, ContinueReason, Status, TimeEntry
 from apps.interventions.planning import Appointment
 from tests import factories, field_ends, locks
 
@@ -195,13 +195,233 @@ def test_finish_offers_the_same_hours_to_the_whole_active_team(
         (technicien, 90),
     ]
     assert fieldwork.running_timer(planned) is None
-    # Temps arrêté, rapport pas encore envoyé : la grande action est le rapport, « Reprendre »
-    # vient en second (constat R10-2) ; « Ajouter des heures » reste à chacun (FR-023).
+    # Temps arrêté, rapport pas encore envoyé : la grande action est la fin du travail et la
+    # signature, « Reprendre le travail » vient en second (constats R10-1, R10-2) ; « Ajouter
+    # des heures » reste à chacun (FR-023).
     page = _page(tom.get(_url("detail", planned)))
     actions = page[page.index('class="field-actions"') :]
     assert 'class="button cta i-report"' in actions
-    assert actions.index("Rapport d'intervention") < actions.index("Reprendre")
+    assert actions.index("Terminer et faire signer") < actions.index("Reprendre le travail")
     assert "Démarrer l'intervention" not in page
+
+
+def test_finish_then_save_leads_to_the_report(clock, tom, planned, technicien):
+    """Recette R10-1 : « Terminer » puis « Enregistrer les heures » mène au rapport, avec « Heures
+    enregistrées. Il reste le rapport à envoyer. » ; sans « Terminer », la fiche comme avant."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    timer = fieldwork.running_timer(planned)
+    data = {
+        "token": _token(),
+        "day": DAY.isoformat(),
+        "from_timer": "1",
+        "timer": timer.reference,
+        "workers": [technicien.pk],
+        "start_time": "10:00",
+        "end_time": "11:30",
+    }
+    response = tom.post(f"{_url('hours', planned)}?terminer=1", data, follow=True)
+    assert response.redirect_chain[-1][0] == _url("visit", planned)
+    assert "Heures enregistrées. Il reste le rapport à envoyer." in _page(response)
+
+
+def test_the_next_visit_starts_before_it_can_be_signed(clock, tom, planned, bureau, technicien):
+    """Recette R10-1, cas de la deuxième visite : les heures d'un passage déjà signé « À
+    poursuivre » ne comptent pas ; à la nouvelle date, la fiche dit « Démarrer l'intervention »,
+    puis « Terminer et faire signer » dès que de nouvelles heures sont saisies."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    timer = fieldwork.running_timer(planned).reference
+    _finish(tom, planned, timer, [technicien], start_time="10:00", end_time="11:30")
+    field_ends.to_continue_from(
+        planned,
+        lambda: None,
+        actor=technicien,
+        token=uuid.uuid4(),
+        kind=ContinueReason.PIECE_MANQUANTE,
+        reason="Thermostat à commander.",
+    )
+    later = DAY + timedelta(days=2)
+    planned.refresh_from_db()
+    services.plan_intervention(
+        planned,
+        appointment=Appointment(later, later, "matin", None, None),
+        workers=[technicien],
+        version=planned.version,
+        actor=bureau,
+    )
+    clock.set(_moment(later, 8))
+    page = _page(tom.get(_url("detail", planned)))
+    actions = page[page.index('class="field-actions"') :]
+    assert "Démarrer l'intervention" in actions
+    assert "Terminer et faire signer" not in actions
+    fieldwork.record_hours(
+        planned,
+        actor=technicien,
+        token=uuid.uuid4(),
+        day=later,
+        workers=[technicien],
+        start_time=time(7),
+        end_time=time(8),
+    )
+    page = _page(tom.get(_url("detail", planned)))
+    actions = page[page.index('class="field-actions"') :]
+    assert actions.index("Terminer et faire signer") < actions.index("Reprendre le travail")
+
+
+def _report(intervention, **data):
+    return {
+        "token": _token(),
+        "shown": field_ends.shown(intervention),
+        "outcome": "terminee",
+        "proof": "absent",
+        **data,
+    }
+
+
+def test_the_report_fills_the_running_hours_and_sends_them(
+    clock, tom, planned, technicien, technicien_b
+):
+    """Recette R10-5 : rapport ouvert pendant que le travail tourne ; le début et la fin sont
+    déjà remplis à la place du rappel jaune ; corrigés, ils partent avec le rapport, pour toute
+    l'équipe active (comme « Terminer », D-263), dans la même opération."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    page = _page(tom.get(_url("visit", planned)))
+    assert 'name="hours_start" value="10:00"' in page
+    assert 'name="hours_end" value="11:30"' in page
+    assert "Démarré à 10:00 : ces heures partent avec le rapport, pour " in page
+    assert "sans saisir vos heures" not in page
+    assert "Aucune heure saisie" not in page
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="11:15")
+    assert tom.post(_url("visit", planned), data).status_code == 302
+    planned.refresh_from_db()
+    assert planned.status == Status.TERMINEE
+    entries = TimeEntry.objects.filter(intervention=planned)
+    assert {(entry.worker_id, entry.start_time, entry.end_time) for entry in entries} == {
+        (technicien.pk, time(10), time(11, 15)),
+        (technicien_b.pk, time(10), time(11, 15)),
+    }
+    assert all(entry.visit_id is not None for entry in entries)
+    assert fieldwork.running_timer(planned) is None
+
+
+def test_a_report_sent_after_midnight_keeps_the_hours_of_the_start_day(
+    clock, tom, planned, technicien, technicien_b
+):
+    """Relecture de R10-5 : rapport ouvert à 23:55 et envoyé après minuit ; les heures montrées
+    partent au jour du démarrage, jamais « Choisissez au moins un intervenant. »."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 23, 55))
+    assert 'name="hours_end" value="23:55"' in _page(tom.get(_url("visit", planned)))
+    reference = fieldwork.running_timer(planned).reference
+    clock.set(_moment(DAY + timedelta(days=1), 0, 5))
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="23:55")
+    response = tom.post(_url("visit", planned), data)
+    assert response.status_code == 302, _page(response)
+    entries = TimeEntry.objects.filter(intervention=planned)
+    assert {(e.worker_id, e.day, e.start_time, e.end_time) for e in entries} == {
+        (technicien.pk, DAY, time(10), time(23, 55)),
+        (technicien_b.pk, DAY, time(10), time(23, 55)),
+    }
+    assert fieldwork.running_timer(planned) is None
+
+
+def test_a_report_showing_a_stopped_start_comes_back_unsaved(clock, tom, lou, planned):
+    """Relecture de R10-5 : le démarrage montré par le rapport a été arrêté par un collègue ;
+    rien n'est enregistré, la page revient avec le rappel, sans « Choisissez au moins un
+    intervenant. »."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    reference = fieldwork.running_timer(planned).reference
+    assert lou.post(_url("stop", planned), {"timer": reference}).status_code == 302
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="11:30")
+    response = tom.post(_url("visit", planned), data)
+    page = _page(response)
+    assert response.status_code == 200
+    assert "Choisissez au moins un intervenant" not in page
+    assert "Le récapitulatif a changé" in page
+    assert 'name="hours_timer" value=""' in page or 'name="hours_timer"' not in page
+    planned.refresh_from_db()
+    assert planned.status == Status.EN_COURS
+    assert not planned.visits.exists() and not TimeEntry.objects.filter(intervention=planned)
+
+
+def test_the_report_removes_the_lunch_break_when_ticked(clock, tom, planned, technicien):
+    """Recette R10-6 sur le rapport : la plage contient toute la pause de midi de l'entreprise ;
+    « Retirer la pause » cochée, deux lignes d'heures pour chacun."""
+    WorkingDay.objects.update_or_create(
+        weekday=DAY.weekday(),
+        defaults={
+            "morning_start": time(7, 30),
+            "morning_end": time(12),
+            "afternoon_start": time(13),
+            "afternoon_end": time(17),
+        },
+    )
+    _start(tom, planned)
+    clock.set(_moment(DAY, 14, 30))
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(
+        planned, hours_timer=reference, hours_start="10:00", hours_end="14:30", hours_break="on"
+    )
+    assert tom.post(_url("visit", planned), data).status_code == 302
+    mine = TimeEntry.objects.filter(intervention=planned, worker=technicien).order_by("start_time")
+    assert [(e.start_time, e.end_time) for e in mine] == [
+        (time(10), time(12)),
+        (time(13), time(14, 30)),
+    ]
+
+
+def test_the_report_keeps_a_noon_to_one_job_whole(clock, tom, planned, technicien):
+    """Relecture de R10-6 sur le rapport : une urgence de 12:00 à 13:00 pile garde son heure,
+    même « Retirer la pause » envoyée cochée."""
+    WorkingDay.objects.update_or_create(
+        weekday=DAY.weekday(),
+        defaults={
+            "morning_start": time(7, 30),
+            "morning_end": time(12),
+            "afternoon_start": time(13),
+            "afternoon_end": time(17),
+        },
+    )
+    clock.set(_moment(DAY, 12))
+    _start(tom, planned)
+    clock.set(_moment(DAY, 13))
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(
+        planned, hours_timer=reference, hours_start="12:00", hours_end="13:00", hours_break="on"
+    )
+    assert tom.post(_url("visit", planned), data).status_code == 302
+    mine = TimeEntry.objects.filter(intervention=planned, worker=technicien)
+    assert [(e.start_time, e.end_time) for e in mine] == [(time(12), time(13))]
+
+
+@pytest.mark.parametrize(
+    "times", [{"hours_start": "11:00", "hours_end": "10:00"}, {"hours_start": "", "hours_end": ""}]
+)
+def test_refused_report_hours_send_nothing(clock, tom, planned, times):
+    """Recette R10-5 : des heures fausses ou effacées refusent tout l'envoi ; rien n'est
+    enregistré et le travail tourne encore."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    reference = fieldwork.running_timer(planned).reference
+    response = tom.post(_url("visit", planned), _report(planned, hours_timer=reference, **times))
+    assert response.status_code == 200
+    assert not planned.visits.exists()
+    assert not TimeEntry.objects.filter(intervention=planned).exists()
+    assert fieldwork.running_timer(planned) is not None
+
+
+def test_a_start_from_another_day_keeps_the_reminder(clock, tom, planned):
+    """Recette R10-5 : démarré un autre jour, la durée se règle par « Terminer » (lot F6, R4) ;
+    le rapport garde le rappel et son lien."""
+    _start(tom, planned)
+    clock.set(_moment(DAY + timedelta(days=1), 9))
+    page = _page(tom.get(_url("visit", planned)))
+    assert 'name="hours_start"' not in page
+    assert "sans saisir vos heures" in page
 
 
 def test_a_second_finish_is_refused_and_records_nothing(
@@ -432,8 +652,9 @@ def test_a_removed_starter_takes_the_timer_away(clock, bureau, tom, lou, planned
     )
     assert fieldwork.running_timer(planned) is None
     page = _page(lou.get(_url("detail", planned)))
-    # Commencée, sans temps qui tourne : le rapport d'abord, « Reprendre » ensuite (R10-2).
-    assert "Reprendre" in page
+    # Commencée, sans temps qui tourne : le rapport d'abord, « Reprendre le travail » ensuite
+    # (constats R10-1, R10-2).
+    assert "Reprendre le travail" in page
     assert "Démarrée par" not in page
 
 

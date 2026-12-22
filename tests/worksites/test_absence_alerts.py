@@ -42,7 +42,7 @@ def test_the_absence_warning_cites_the_worksite_steps(direction, technicien, tec
     assert len(steps) == 1 and f"« {step.label} » du chantier {site.number}" in steps[0]
     assert later.label not in " ".join(added.alerts)
     (work,) = planned.site_steps(technicien, start, start + timedelta(days=3))
-    assert work.days == (start, start + timedelta(days=1)) and str(site.pk) in work.url
+    assert work.days == (start, start + timedelta(days=1)) and work.url.endswith(f"/{site.number}/")
 
 
 def _page(response) -> str:

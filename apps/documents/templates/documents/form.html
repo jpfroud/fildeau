@@ -26,10 +26,10 @@
     {% else %}
       <div class="field{% if form.rattachement.errors %} has-error{% endif %}">{{ form.rattachement.as_field_group }}</div>
     {% endif %}
-    {# Relecture iOS du groupe 2, R-4 (D-538) : « Rattaché à » ne propose aucun chantier ; dire où ajouter un fichier du chantier. #}
-    {% if not document %}{% if origin.worksite_add_url %}<p class="hint doc-site-hint">Ici, le fichier va sur l'immeuble. Pour le chantier lui-même : <a href="{{ origin.worksite_add_url }}">Ajouter au chantier</a>.</p>{% else %}<p class="hint doc-site-hint">Un plan ou un document de chantier s'ajoute depuis la fiche du chantier.</p>{% endif %}{% endif %}
-    {# Numéro : seulement avec « Intervention (n°) » (feuille commune, D-368), et toujours avec une erreur. #}
-    {% if form.numero %}<div class="field doc-number{% if form.numero.errors %} has-error{% endif %}">{{ form.numero.as_field_group }}</div>{% endif %}
+    {# Depuis un chantier (R-4, D-538) : le fichier va sur l'immeuble ; dire où l'ajouter au chantier. #}
+    {% if origin.worksite_add_url %}<p class="hint doc-site-hint">Ici, le fichier va sur l'immeuble. Pour le chantier lui-même : <a href="{{ origin.worksite_add_url }}">Ajouter au chantier</a>.</p>{% endif %}
+    {# En tapant (R52-2, D-692) : seulement avec ce rond (feuille commune, D-368), et toujours avec une erreur. #}
+    {% if form.recherche %}{% with picker=form.picker %}<div class="doc-place{% if picker.errors %} has-error{% endif %}">{% include "documents/_place.html" %}</div>{% endwith %}{% endif %}
     {# Même ordre que sur un chantier (C-G11) : plan ou document, titre, prix, qui le voit. #}
     {% if form.plan %}<div class="field check{% if form.plan.errors %} has-error{% endif %}">{{ form.plan.as_field_group }}</div>{% endif %}
     <div class="field{% if form.libelle.errors %} has-error{% endif %}">{{ form.libelle.as_field_group }}</div>
@@ -41,4 +41,5 @@
     </div>
   </form>
   {% if not document %}<script src="{% static 'documents/upload.js' %}" defer></script>{% endif %}
+  {% if form.recherche %}<script src="{% static 'documents/place.js' %}" defer></script>{% endif %}
 </div>{% endblock %}

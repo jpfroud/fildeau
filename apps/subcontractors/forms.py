@@ -17,6 +17,7 @@ from apps.accounts.forms import (
 )
 from apps.accounts.models import COMPANY_NAME_EMPTY, Company, User, normalize_username
 from apps.core.normalize import name_key
+from apps.directory.forms import PhoneField
 
 from .services import CompanyChoice, latest_access_end
 
@@ -50,7 +51,7 @@ class SubcontractorForm(forms.Form):
     nom = forms.CharField(
         label="Nom de famille", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
     )
-    telephone = forms.CharField(label="Téléphone", max_length=30, required=False)
+    telephone = PhoneField(label="Téléphone", max_length=30, required=False)
     # 254 : la colonne du compte (le validateur de Django admet 320 caractères).
     email = forms.EmailField(label="E-mail", max_length=254, required=False)
     entreprise_choix = forms.ChoiceField(

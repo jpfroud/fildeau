@@ -171,8 +171,9 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     # Visible dans la vue de suivi, filtrée par état et par référence.
     _interventions(office)
     office.get_by_label(_label("État")).select_option("facturee")
-    office.get_by_label(_label("Rechercher")).fill(reference)
-    office.get_by_label(_label("Rechercher")).press("Enter")  # le choix agit seul (D-399)
+    search = office.get_by_label("Rechercher une intervention")  # la barre de la liste (V8)
+    search.fill(reference)
+    search.press("Enter")  # le choix agit seul (D-399)
     expect(office.get_by_role("status")).to_contain_text("1 intervention")
     expect(office.locator("tbody tr")).to_have_count(1)
     expect(_row(office, first)).to_contain_text("Facturée")
@@ -291,7 +292,9 @@ def test_every_new_office_screen(page: Page, screen: str):
     page.get_by_role("link", name="Annuler l'intervention", exact=True).click()
     _checked(page, "État et facturation")
     page.get_by_role("button", name="Annuler l'intervention").click()
-    expect(page.get_by_text("Indiquez le motif.")).to_be_visible()
+    # Sous le champ, et en lien dans le message du haut (liste C2, R26-1).
+    expect(page.locator(".errorlist").get_by_text("Indiquez le motif.")).to_be_visible()
+    expect(page.get_by_role("alert").get_by_role("link", name="Indiquez le motif.")).to_be_visible()
     _accessible(page)
     _detail(page, number)
     page.get_by_role("link", name="Journal", exact=True).click()

@@ -57,12 +57,12 @@
   <p class="doc-count" id="doc-count">{{ count_label }}</p>
   {% if page.rows %}
     {% include "interventions/billing/_pages.html" with query=page_query at_top=True %}
-    <ul class="doc-list" aria-describedby="doc-count">
+    <ul class="doc-list{% if office %} doc-list--flags{% endif %}" aria-describedby="doc-count">
       {% for row in page.rows %}{% include "documents/_row.html" with row=row office=office %}{% endfor %}
     </ul>
     {% include "interventions/billing/_pages.html" with query=page_query %}
   {% elif filters.any %}
-    <p>Aucun fichier ne correspond à ces filtres. <a href="{{ clear_url }}">Tout afficher</a></p>
+    <div class="card empty-state"><span class="row-icon i-folder" aria-hidden="true"></span><p>Aucun fichier ne correspond à ces filtres.</p><a class="button secondary" href="{{ clear_url }}">Tout afficher</a></div>
   {% elif office %}
     {# Liste vide en carte, le bouton dedans (D-535, point 11 de f4 ; style : branche du look). #}
     <div class="card empty-state"><span class="row-icon i-folder" aria-hidden="true"></span><p>Aucun document rangé pour l'instant.</p><a class="button secondary" href="{% url 'documents:add' %}">Ajouter un document</a></div>

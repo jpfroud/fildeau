@@ -14,6 +14,7 @@ from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.http import QueryDict
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.interventions import billing, creation, extensions, forms_planning, planning, services
@@ -323,7 +324,7 @@ def test_saving_work_already_done_says_where_it_went(office, technicien, geneva_
         f"Travail déjà fait : les heures de {technicien.display_name} ne sont pas ajoutées à sa "
         "semaine."
     ) in page
-    assert f'href="/interventions/{job.number}/heures/">Ajouter ses heures</a>' in page
+    assert f'href="/interventions/{job.number}/heures/?fait=1">Ajouter ses heures</a>' in page
 
 
 def test_the_hours_prompt_speaks_of_each_worker_and_leaves_with_hours(
@@ -351,6 +352,53 @@ def test_the_hours_prompt_speaks_of_each_worker_and_leaves_with_hours(
         entered_by=technicien,
     )
     assert "Travail déjà fait : les heures" not in office.get(response.url).content.decode()
+
+
+def _checked(page, worker) -> bool:
+    return bool(re.search(rf'name="worker" value="{worker.pk}"[^>]*checked', page))
+
+
+def test_hours_of_work_already_done_are_prefilled_and_accepted(
+    office, technicien, technicien_b, geneva_today
+):
+    """Recettes R18-1 et R18-2 : le jour du travail déjà fait devient la réception ; « Ajouter
+    leurs heures » met le formulaire en tête, jour, début, fin et première personne remplis ;
+    les heures de ce jour passé sont acceptées, puis la personne suivante est proposée."""
+    _post(
+        office,
+        start_date="2026-12-21",
+        slot="heure",
+        start_time="19:00",
+        end_time="21:00",
+        workers=[technicien.pk, technicien_b.pk],
+        already_done="on",
+    )
+    job = Intervention.objects.get(description=PHONE_CALL["description"])
+    received = timezone.localtime(job.created_at)
+    assert (received.date(), received.time()) == (date(2026, 12, 21), time(19))
+    url = f"/interventions/{job.number}/heures/"
+    first, second = sorted([technicien, technicien_b], key=planning.name_order)
+    page = office.get(f"{url}?fait=1").content.decode()
+    assert (
+        page.index('id="ajouter"') < page.index('id="saisies"') < page.index('id="duree-comptee"')
+    )
+    assert 'name="day" value="2026-12-21"' in page
+    assert 'name="start_time" value="19:00"' in page
+    assert 'name="end_time" value="21:00"' in page
+    assert _checked(page, first) and not _checked(page, second)
+    hours = {"day": "2026-12-21", "start_time": "19:00", "end_time": "21:00"}
+    job.refresh_from_db()
+    added = office.post(f"{url}?fait=1", {"version": job.version, "worker": first.pk, **hours})
+    assert added.status_code == 302 and added.url == f"{url}?fait=1"
+    page = office.get(added.url).content.decode()
+    assert _checked(page, second) and not _checked(page, first)
+    job.refresh_from_db()
+    last = office.post(f"{url}?fait=1", {"version": job.version, "worker": second.pk, **hours})
+    assert last.status_code == 302 and last.url == url
+    assert TimeEntry.objects.filter(intervention=job, day=date(2026, 12, 21)).count() == 2
+    # Les heures saisies : la liste reprend sa place en tête, le formulaire en bas.
+    page = office.get(url).content.decode()
+    assert page.index('id="saisies"') < page.index('id="ajouter"')
 
 
 # Vues : « Nouvelle intervention » passe toujours par create_and_plan (US1, T011, R3) -----------
@@ -429,9 +477,9 @@ def test_a_page_opened_before_the_update_still_saves(office):
 def test_a_damaged_token_is_refused_without_saving(office):
     response = _post(office, token="pas-un-jeton")
     assert response.status_code == 200
-    assert "Ce formulaire est incomplet : rechargez la page, puis recommencez." in (
-        response.content.decode()
-    )
+    page = response.content.decode()
+    assert "Ce formulaire est incomplet : recommencez depuis sa dernière version." in page
+    assert '<a href="">Ouvrir la dernière version</a>' in page
     assert not Intervention.objects.filter(description=PHONE_CALL["description"]).exists()
 
 
@@ -448,9 +496,8 @@ def test_a_page_sent_by_another_account_is_refused(login_client, bureau, directi
     login_client(bureau).post(URL, {**PHONE_CALL, "token": token})
     response = login_client(direction).post(URL, {**PHONE_CALL, "token": token})
     assert response.status_code == 200
-    assert "Ce formulaire a déjà servi : rechargez la page, puis recommencez." in (
-        response.content.decode().replace("&#x27;", "'")
-    )
+    assert creation.FORM_USED in response.content.decode()
+    assert creation.FORM_USED.endswith('<a href="">Ouvrir la dernière version</a>')
 
 
 # Préremplissage depuis l'adresse (US4, T025, FR-013, contrat avec le lot L4b) ---------------
@@ -564,7 +611,7 @@ def test_without_parameters_the_part_is_open_and_empty(office):
 def test_the_page_is_three_groups_with_the_button_last(office):
     page = office.get(URL).content.decode()
     groups = ("request-who", "request-what", "request-more")
-    order = [page.index(f'<div class="{name}">') for name in groups]
+    order = [page.index(f'<div class="{name}"') for name in groups]
     assert order == sorted(order)
     assert page.index('<div class="actions request-actions">') > order[-1]
     assert page.index('<fieldset class="section demand">') < page.index(APPOINTMENT)

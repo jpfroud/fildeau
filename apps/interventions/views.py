@@ -20,7 +20,7 @@ from apps.core.policies import access_policy
 from apps.directory.models import COMMON_PLACES, Building, Location, Requester
 from apps.directory.services import current_occupancy
 
-from . import attachments, creation, extensions, fieldwork, services, tracking, visits
+from . import attachments, creation, extensions, fieldwork, planning, services, tracking, visits
 from .access import interventions_visible_to, worker_note
 from .counted import billable
 from .forms import AttachmentForm, LaterWorkOrderForm, RequestForm, RequestUpdateForm
@@ -257,6 +257,18 @@ def _hours_prompt(request, intervention):
     return {"names": names, "several": len(workers) > 1}
 
 
+def _nobody_to_call(request, intervention) -> bool:
+    """Ni contact sur place ni concierge : le technicien ne saura pas chez qui il va (R05-6, D-735).
+    Dit sur la fiche tant que le travail reste à faire, et une fois, à l'enregistrement, pour un
+    travail déjà fait ; jamais pour un entretien, créé par son échéance."""
+    if intervention.onsite_contact_id or intervention.location.building.concierge_id:
+        return False
+    if intervention.is_maintenance:
+        return False
+    just_done = request.GET.get("fait") == "1" and intervention.status == Status.TERMINEE
+    return intervention.status in PLANNABLE or just_done
+
+
 def detail_page(request, intervention, *, add_form=None):
     """Fiche d'une demande, avec ses pièces jointes et le formulaire d'ajout."""
     location, contact = intervention.location, intervention.onsite_contact
@@ -272,6 +284,7 @@ def detail_page(request, intervention, *, add_form=None):
         "intervention": intervention,
         "occupancy": occupancy,
         "other_occupant": other_occupant,
+        "nobody_to_call": _nobody_to_call(request, intervention),
         "attachments": intervention.attachments.select_related("uploaded_by", "removed_by"),
         "add_form": add_form or LaterWorkOrderForm(),
         "workers": [
@@ -281,6 +294,8 @@ def detail_page(request, intervention, *, add_form=None):
             )
         ],
         "plannable": intervention.status in PLANNABLE,
+        # Intervenant absent pendant le rendez-vous (recette R46-3, D-626) : dit sous son nom.
+        "away_workers": planning.away_from(intervention),
         "hours_prompt": _hours_prompt(request, intervention),
         # Spec 004 : encadré « Urgence » (état, renvoi, retrait, « Envoyer en urgence »).
         "detail_boxes": extensions.detail_boxes(request, intervention),

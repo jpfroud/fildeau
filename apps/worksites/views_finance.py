@@ -10,17 +10,25 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 from django_htmx.http import HttpResponseClientRedirect
 
 from apps.core.policies import access_policy
 from apps.core.submissions import AlreadyRecordedError, recorded_once
 
 from . import extras, files, finance, sheets, states
+from . import hours as site_hours
 from .forms import DepositForm, ExtraStateForm, ExtraWorkForm, InvoiceForm, LabourCostForm
-from .models import Deposit, ExtraWork, ExtraWorkState, LabourCost, Worksite
-from .views import corrected_worksite, refused, to_detail, visible_worksite
-from .views_files import _already, _cancelled, _chosen_step, _page, _sent
+from .models import Deposit, ExtraWork, LabourCost, Worksite
+from .views import (
+    corrected_worksite,
+    refused,
+    save_invoice,
+    to_detail,
+    told_stale,
+    visible_worksite,
+)
+from .views_files import _already, _page, _sent, accepted, not_open, proposed_step, shut
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
@@ -42,14 +50,14 @@ def extra_add(request, number):
     """Travail écrit ou dicté, étape et photos facultatives (FR-001) ; « À classer » ; aucune
     notification (D-330). Retour à l'onglet « Étapes »."""
     worksite = visible_worksite(request, number)
-    if _cancelled(request, worksite):
-        return to_detail(worksite)
+    reason = shut(request, worksite)
     if request.method != "POST":
-        step = _chosen_step(worksite, request.GET.get("etape"))
-        form = ExtraWorkForm(worksite=worksite, initial={"step": step.pk if step else None})
+        if reason:
+            return not_open(request, worksite, reason)
+        form = ExtraWorkForm(worksite=worksite, initial={"step": proposed_step(request, worksite)})
         return _page(request, FORM, worksite, form)
     form = ExtraWorkForm(request.POST, request.FILES, worksite=worksite)
-    if not form.is_valid():
+    if not accepted(form, reason):
         return _page(request, FORM, worksite, form)
     data = form.cleaned_data
     try:
@@ -64,20 +72,20 @@ def extra_add(request, number):
     except AlreadyRecordedError:
         return _already(request, worksite)
     except ValidationError as error:
-        form.add_error(None, error)
+        form.refuse(error)
         return _page(request, FORM, worksite, form)
     messages.success(request, "Travail supplémentaire enregistré.")
     return _sent(request, worksite)
 
 
-def _classified_meanwhile(request, work) -> bool:
+def _classified_meanwhile(request, worksite, work) -> bool:
     """Quelqu'un a classé ce travail depuis que cette fiche du bureau est ouverte : sa décision
     est dite, rien ne la remplace sans avoir été lue (D-671). Jamais au terrain, qui n'apprend
     pas l'état d'un travail (D-330)."""
-    form = ExtraStateForm(request.POST, initial={"state": work.state})
+    form = ExtraStateForm(request.POST, initial={"state": extras.reading(worksite, work)})
     if form.is_valid():
         return False
-    state = work.get_state_display()
+    state = extras.label(worksite, work)
     messages.error(
         request,
         f"Quelqu'un vient de classer ce travail « {state} » : rien n'est changé. Vérifiez, puis "
@@ -89,20 +97,23 @@ def _classified_meanwhile(request, work) -> bool:
 @office
 @require_POST
 def extra_classify(request, number, work_id):
-    """« À facturer » ou « Non facturable » (FR-004) ; même état : rien n'est écrit."""
+    """« À facturer », « Non facturable » ou, sur un chantier facturé, « Compris dans la facture »
+    (FR-004, D-673) ; même décision : rien n'est écrit."""
     worksite = corrected_worksite(request, number)
     work = _work(worksite, work_id)
-    state = request.POST.get("state", "")
-    if state not in extras.CLASSES:
-        messages.error(request, "Choisissez « À facturer » ou « Non facturable ».")
+    choice = request.POST.get("state", "")
+    if choice not in extras.GESTURES:
+        messages.error(request, "Choisissez « Classer à facturer » ou « Classer non facturable ».")
         return to_detail(worksite)
-    if _classified_meanwhile(request, work):
+    if _classified_meanwhile(request, worksite, work):
         return to_detail(worksite)
     try:
-        if extras.classify(work, state, actor=request.user):
-            label = ExtraWorkState(state).label
+        if extras.classify(work, choice, actor=request.user):
+            work.refresh_from_db()
             messages.success(
-                request, f"Travail « {extras.excerpt(work.text)} » classé « {label} »."
+                request,
+                f"Travail « {extras.excerpt(work.text)} » classé "
+                f"« {extras.label(worksite, work)} ».",
             )
     except ValidationError as error:
         refused(request, error)
@@ -116,7 +127,7 @@ def extra_remove(request, number, work_id):
     chantier n'est ni annulé ni facturé ; 403 pour une autre personne ; ses photos restent."""
     worksite = corrected_worksite(request, number)
     work = _work(worksite, work_id)
-    if request.user.allows("office") and _classified_meanwhile(request, work):
+    if request.user.allows("office") and _classified_meanwhile(request, worksite, work):
         return to_detail(worksite)
     try:
         if extras.remove(work, actor=request.user):
@@ -129,26 +140,44 @@ def extra_remove(request, number, work_id):
 
 
 @office
-@require_GET
+@require_http_methods(["GET", "POST"])
 def recap(request, number):
-    """Récapitulatif d'un chantier « Terminé » ou « Facturé » (FR-008, D-331), imprimable ;
-    sinon retour à la fiche avec un message. Jamais la rentabilité, même pour la Direction."""
-    worksite = visible_worksite(request, number)
+    """Récapitulatif d'un chantier « Terminé » ou « Facturé » (FR-008, D-331, D-676), imprimable :
+    ce qu'il faut pour facturer sans rouvrir la fiche ; sinon retour à la fiche avec un message.
+    Jamais la rentabilité, même pour la Direction. Sa référence de facture s'y enregistre ;
+    refusée, l'erreur reste sous le champ (R38-3, D-677)."""
+    worksite = corrected_worksite(request, number)
     today = timezone.localdate()
     row = sheets.rows(Worksite.objects.filter(pk=worksite.pk), today).get()
     summary = states.summary(row, today)
     if summary.state not in (states.FINISHED, states.INVOICED):
         messages.error(request, finance.RECAP_LATER)
         return to_detail(worksite)
+    form = InvoiceForm(initial=InvoiceForm.initial_for(worksite))
+    if request.method == "POST":
+        form = save_invoice(request, worksite)
+        if form is None:
+            return to_detail(worksite)
+        if told_stale(request, worksite, form):
+            return redirect("worksites:recap", number=worksite.number)
+    hours = site_hours.of(worksite, timezone.now())
+    budget = finance.budget_line(worksite, hours)
     context = {
         "card": sheets.card(row, today, office=True),
         "quote": worksite.quote_amount,
+        "quote_reference": worksite.quote_reference,
+        "steps": sheets.recap_steps(worksite),
+        "hours": hours,
+        "hours_line": finance.hours_line(hours, budget),
+        "budget": budget,
+        "can_complete": request.user.allows("direction"),
         "invoice_reference": worksite.invoice_reference,
         "recap": finance.recap(worksite),
         "today": today,
         # La suite (C-G14) : la référence de la facture à la fin, comme sur la fiche (FR-061).
         "number": worksite.number,
-        "invoice_form": InvoiceForm(initial=InvoiceForm.initial_for(worksite)),
+        "invoice_form": form,
+        "invoice_url": request.path,
         "is_invoiced": worksite.is_invoiced,
         "invoiced": sheets.invoiced_text(worksite),
     }

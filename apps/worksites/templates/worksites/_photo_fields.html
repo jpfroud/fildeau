@@ -1,0 +1,11 @@
+{% comment %}Photos d'un chantier avant l'envoi (D-682) : appareil et galerie côte à côte, deux tuiles d'une rangée
+(D-367) ; avec une souris, la galerie seule (C-F8). Dessous, les photos choisies en petit, chacune avec
+« Retirer », écrites par core/photo_pick.js. HTMX garde les deux champs et cette liste quand la page revient
+avec un refus (hx-preserve) ; sans script, le navigateur ne le peut pas, et la page le dit.{% endcomment %}
+<div class="file-pair"{% if form.refused_photos %} data-refused-photos="{{ form.refused_photos|join:"," }}"{% endif %}>
+  <div class="field touch-only{% if form.camera.errors %} has-error{% endif %}">{{ form.camera.as_field_group }}</div>
+  <div class="field{% if form.gallery.errors %} has-error{% endif %}">{{ form.gallery.as_field_group }}</div>
+</div>
+<div id="photos-choisies" class="picked" data-picked hx-preserve="true"></div>
+{% if form.is_bound %}<noscript><p>Choisissez de nouveau vos photos&nbsp;: elles ne sont pas gardées.</p></noscript>{% endif %}
+<p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>

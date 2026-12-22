@@ -261,15 +261,16 @@ def test_two_appointments_of_one_person_at_the_same_hour_are_both_marked(
     assert clashes == {first: {technicien.pk}, second: {technicien.pk}, after: frozenset()}
 
 
-def test_day_page_puts_availability_first_and_writes_the_clash(office, bureau, technicien):
-    """Décision 26 : « Qui est disponible » en haut (à droite dès 80rem, par la feuille de
-    style) ; N-G2 : la phrase écrite sous la rangée, jamais la couleur seule."""
+def test_day_page_puts_the_list_first_and_writes_the_clash(office, bureau, technicien):
+    """Recette R24-2 (D-636, change la décision 26) : la liste du jour d'abord, « Qui est
+    disponible » après (à droite dès 80rem, par la feuille de style) ; N-G2 : la phrase écrite
+    sous la rangée, jamais la couleur seule."""
     for start in (8, 9):
         factories.planned(
             bureau, [technicien], DAY, "heure", start_time=time(start), end_time=time(start + 2)
         )
     html = office.get(reverse("planning:day"), {"jour": DAY.isoformat()}).content.decode()
-    assert html.index('id="disponibilites"') < html.index('id="rendez-vous"')
+    assert html.index('id="rendez-vous"') < html.index('id="disponibilites"')
     assert html.count('class="visit--clash"') == 2
     assert html.count("Tom Terrain : deux rendez-vous à la même heure") == 2
 

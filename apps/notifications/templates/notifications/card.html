@@ -19,7 +19,7 @@
       <section class="job-card" aria-labelledby="urg-objet">
         <div class="job-title">
           <span class="icon-box i-wrench" aria-hidden="true"></span>
-          <h2 id="urg-objet">{{ intervention.title|default:intervention.location.place }}</h2>
+          <h2 id="urg-objet">{{ intervention.title|default:intervention.location.building.street_line }}</h2>
         </div>
         <div class="job-meta">
           <span class="badge urgent i-alert-circle">Urgent</span>
@@ -30,7 +30,7 @@
           {% endif %}
         </div>
         <p class="job-note">{% if dispatch.mode == "team" %}Proposée à l'équipe{% else %}Envoyée{% endif %} par {{ dispatch.sent_by.display_name }} à {{ dispatch.sent_at|time:"H:i" }}{% if not slot_label %}{% dot %}durée estimée {{ duration }}{% endif %}</p>
-        <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span> <span class="route-go">Itinéraire<span class="visually-hidden"> (ouvre le service de cartes)</span></span></a>
+        <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span>{% if intervention.location.place %} <span class="route-place">{{ intervention.location.place }}</span>{% endif %}</span> <span class="route-go">Itinéraire<span class="visually-hidden"> (ouvre le service de cartes)</span></span></a>
       </section>
 
       {# Le contact, seulement pour qui voit déjà la fiche (l'urgence lui est envoyée ou il l'a prise) ; jamais pour une proposition encore ouverte (FR-026). #}

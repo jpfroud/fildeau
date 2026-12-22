@@ -58,7 +58,7 @@
                 <summary class="button secondary">Retirer<span class="visually-hidden"> {{ device.name }}</span></summary>
                 <form method="post" action="{% url 'notifications:remove' device.pk %}">
                   {% csrf_token %}
-                  <p>Retirer « {{ device.name }} » ? Il ne recevra plus de notifications ; il faudra les réactiver depuis cet appareil.</p>
+                  <p>Retirer «&nbsp;{{ device.name }}&nbsp;»&nbsp;? Il ne recevra plus de notifications ; il faudra les réactiver depuis cet appareil.</p>
                   <div class="actions"><button type="submit" class="danger">Retirer l'appareil<span class="visually-hidden"> {{ device.name }}</span></button>{% include "core/_cancel.html" %}</div>
                 </form>
               </details>

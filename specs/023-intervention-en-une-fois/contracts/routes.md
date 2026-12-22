@@ -29,6 +29,7 @@ Champs de la demande et des pièces jointes (inchangés), plus, facultatifs :
 | `workers` | identifiants, répétables | comptes actifs du terrain |
 | `counted_h`, `counted_min` | « 2 » et « 30 », ou « 2,5 » dans les heures seules | durée comptée, déplacement compris (D-262), en deux cases (D-545) ; `counted` seul (page ouverte avant la mise en ligne) est encore lu |
 | `already_done` | case | « Travail déjà fait » |
+| `contact_is_requester` | case | « C'est le demandeur » (D-735) : le contact sur place est le demandeur, choisi ou écrit ; `contact_id`, `contact_name` et `contact_phone` ne comptent plus. Absente : le contact est celui de ces trois champs, comme avant. Même champ dans la modification et dans « Créer l'intervention » d'un bon |
 | `token` | UUID | jeton d'envoi, mis par la page ; absent (page ouverte avant une mise en ligne) : un jeton neuf, sans protection du double envoi pour cet envoi (D-466) ; abîmé : refusé |
 
 Réponses :

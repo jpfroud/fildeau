@@ -34,8 +34,10 @@ def _mine(markers, person) -> list:
 
 
 def only_week(week, person) -> None:
-    """La semaine (``planning.OfficeWeek``) réduite à la ligne de la personne."""
+    """La semaine (``planning.OfficeWeek``) réduite à la ligne de la personne ; les offres à
+    rendre, qui n'ont personne, n'y sont pas (recette R26-4)."""
     week.rows = [row for row in week.rows if row.worker.pk == person.pk]
+    week.offers = {}
 
 
 def only_month(month, person) -> None:

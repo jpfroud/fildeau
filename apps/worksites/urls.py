@@ -28,6 +28,7 @@ urlpatterns = [
     path(f"{ONE}/photos/ajouter/", views_files.photo_add, name="photo_add"),
     path(f"{ONE}/photos/<int:photo_id>/retirer/", views_files.photo_remove, name="photo_remove"),
     path(f"{ONE}/photos/<int:photo_id>/", views_files.photo, name="photo"),
+    path(f"{ONE}/photos/<int:photo_id>/voir/", views_files.photo_open, name="photo_open"),
     path(f"{ONE}/photos/<int:photo_id>/vignette/", views_files.photo_thumb, name="photo_thumb"),
     path(f"{ONE}/observations/nouvelle/", views_files.observation_add, name="observation_add"),
     path(

@@ -6,12 +6,14 @@ un chantier hors des listes de la personne ne se préchoisit pas (GET) et se ref
 message (POST), sans dire s'il existe : jamais une page 404 (contracts/routes.md).
 """
 
+from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 from django_htmx.http import HttpResponseClientRedirect, push_url
 
@@ -19,10 +21,12 @@ from apps.core.policies import access_policy
 from apps.interventions import fieldwork
 from apps.interventions.access import interventions_assigned_to
 from apps.interventions.forms_field import TOO_LARGE
+from apps.interventions.models import Intervention
 from apps.worksites.access import worksites_visible_to
+from apps.worksites.models import Worksite
 
 from . import display, queries, services
-from .forms import FOR_INTERVENTION, FOR_WORKSITE, NOTHING, TakeForm
+from .forms import FOR_INTERVENTION, FOR_WORKSITE, NOTHING, NOTHING_LABEL, TakeForm
 from .models import Article
 
 field = access_policy("field")
@@ -46,15 +50,63 @@ def _number(value) -> int | None:
         return None
 
 
-def _preselected(request, interventions, worksites) -> str:
+@dataclass(frozen=True)
+class Choice:
+    """Un travail proposé dans « Pour » (FR-010) ; ``facts`` le distingue des autres."""
+
+    title: str
+    facts: tuple[str, ...]
+    today: bool
+    job: Intervention | None = None
+    site: Worksite | None = None
+
+
+def _choices(actor) -> dict[str, Choice]:
+    """Les travaux de la personne, par valeur du champ, ceux du jour d'abord (D-688) : les
+    interventions, puis les chantiers ; et de même pour les autres."""
+    today = timezone.localdate()
+    found = {
+        f"{FOR_INTERVENTION}-{job.number}": Choice(
+            title=job.title or job.number,
+            facts=(
+                job.location.building.street_line,
+                job.number,
+                *([job.appointment.label] if job.appointment else []),
+            ),
+            today=job.appointment.covers(today),
+            job=job,
+        )
+        for job in queries.open_interventions(actor)
+    }
+    found |= {
+        f"{FOR_WORKSITE}-{site.number}": Choice(
+            title=site.name,
+            facts=("Chantier", site.building.street_line),
+            today=site.is_today,
+            site=site,
+        )
+        for site in queries.open_worksites(actor)
+    }
+    return dict(sorted(found.items(), key=lambda item: not item[1].today))
+
+
+def _groups(choices: dict[str, Choice]) -> list[tuple[str, list[tuple[str, Choice]]]]:
+    """La liste en deux groupes nommés, « Aujourd'hui » et « Autres travaux » ; sans travail du
+    jour, ou sans autre travail, un seul groupe sans nom."""
+    now = [item for item in choices.items() if item[1].today]
+    others = [item for item in choices.items() if not item[1].today]
+    if now and others:
+        return [("Aujourd'hui", now), ("Autres travaux", others)]
+    return [("", now or others)]
+
+
+def _preselected(request, choices) -> str:
     """« Pour » préchoisi par l'adresse, seulement s'il est dans les listes de la personne ;
     sinon rien n'est préchoisi, sans erreur ni information (contracts/routes.md)."""
-    number = request.GET.get("intervention", "")
-    if number and any(job.number == number for job in interventions):
-        return f"{FOR_INTERVENTION}-{number}"
-    number = request.GET.get("chantier", "")
-    if number and any(site.number == number for site in worksites):
-        return f"{FOR_WORKSITE}-{number}"
+    for kind in (FOR_INTERVENTION, FOR_WORKSITE):
+        value = f"{kind}-{request.GET.get(kind, '')}"
+        if value in choices:
+            return value
     return ""
 
 
@@ -130,7 +182,7 @@ def _refused(form, error: ValidationError) -> None:
 
 def taken_text(movement) -> str:
     """« C'est noté : 2 pce Joint 40 mm, pour l'intervention 2026-0012. »"""
-    what = f"{display.quantity_text(-movement.quantity)} {movement.unit} {movement.article.name}"
+    what = f"{display.amount_text(-movement.quantity, movement.unit)} {movement.article.name}"
     if movement.intervention_id:
         return f"C'est noté : {what}, pour l'intervention {movement.intervention.number}."
     if movement.worksite_id:
@@ -145,10 +197,9 @@ def take(request):
     (FR-008 à FR-013, SC-002)."""
     actor = request.user
     if request.method == "GET" and request.htmx and request.htmx.target == RESULTS_TARGET:
-        keep = {key: request.GET.get(key, "") for key in ("intervention", "chantier")}
+        keep = {kind: request.GET.get(kind, "") for kind in (FOR_INTERVENTION, FOR_WORKSITE)}
         return render(request, "stock/_results.html", _results(request, keep))
-    interventions = list(queries.open_interventions(actor))
-    worksites = queries.open_worksites(actor)
+    choices = _choices(actor)
     article = None
     if request.method == "POST":
         form = TakeForm(request.POST)
@@ -182,7 +233,7 @@ def take(request):
             article = Article.objects.select_related("family").filter(pk=chosen).first()
         pour = request.POST.get("pour", "")
     else:
-        pour = _preselected(request, interventions, worksites)
+        pour = _preselected(request, choices)
         chosen = _number(request.GET.get("article"))
         if chosen is not None:
             article = (
@@ -193,24 +244,23 @@ def take(request):
         form = None
         if article is not None:
             form = TakeForm(initial={"article": article.pk, "unit": article.unit, "pour": pour})
+    if article is not None:
+        form.show(article.unit)
     # Retour et préchoix gardés seulement pour une cible des listes de la personne.
-    offered = {f"{FOR_INTERVENTION}-{job.number}" for job in interventions}
-    offered |= {f"{FOR_WORKSITE}-{site.number}" for site in worksites}
-    known = pour if pour in offered else ""
+    target = choices.get(pour)
+    known = pour if target else ""
     keep = _keep(known)
     back_url, back_label = _back(known)
-    # Pour quoi l'on prend, sous le titre (T-A2) : la même cible, prise dans ces listes.
-    target_job = next((j for j in interventions if known == f"{FOR_INTERVENTION}-{j.number}"), None)
-    target_site = next((s for s in worksites if known == f"{FOR_WORKSITE}-{s.number}"), None)
     context = {
-        "target_job": target_job,
-        "target_site": target_site,
+        "target": target,
         "form": form,
         "article": article,
         "pour": pour,
-        "interventions": interventions,
-        "worksites": worksites,
+        # Pour quoi l'on prend, sur une ligne (D-688) ; vide : la liste est ouverte.
+        "pour_title": target.title if target else NOTHING_LABEL if pour == NOTHING else "",
+        "groups": _groups(choices),
         "nothing": NOTHING,
+        "nothing_label": NOTHING_LABEL,
         "takes": queries.todays_takes(actor),
         "back_url": back_url,
         "back_label": back_label,
@@ -226,8 +276,9 @@ def take(request):
 @field
 @require_POST
 def take_cancel(request, pk):
-    """« Annuler » de « Mes prises du jour » (FR-016) : 404 seulement pour la prise d'une autre
-    personne ; chaque refus (de la V1 ou du dépôt) devient un message, rien ne change."""
+    """« Annuler la prise » de « Mes prises du jour » (FR-016) : 404 seulement pour la prise d'une
+    autre personne ; chaque refus (de la V1 ou du dépôt) devient un message, rien ne change. La
+    page reste sur le travail d'où l'on vient, pour prendre le bon article (D-688)."""
     try:
         cancel = services.cancel_take(pk, actor=request.user)
     except ValidationError as error:
@@ -237,9 +288,9 @@ def take_cancel(request, pk):
         else:
             messages.error(request, message)
     else:
-        what = f"{display.quantity_text(cancel.quantity)} {cancel.unit} {cancel.article.name}"
-        messages.success(request, f"Prise annulée : {what} revient au dépôt.")
-    url = reverse("stock:take")
+        what = f"{display.amount_text(cancel.quantity, cancel.unit)} {cancel.article.name}"
+        messages.success(request, f"Prise annulée : {what}, de retour au dépôt.")
+    url = _url(**{kind: request.POST.get(kind, "") for kind in (FOR_INTERVENTION, FOR_WORKSITE)})
     if request.htmx:
         return HttpResponseClientRedirect(url)
     return redirect(url)

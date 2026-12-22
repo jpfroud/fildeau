@@ -78,10 +78,12 @@ def start_missing(user) -> bool:
 @dataclass(frozen=True)
 class Employment:
     """Le temps d'une personne dans l'entreprise : du premier jour compté (``first``) au dernier
-    d'un compte désactivé (``last``, vide sinon)."""
+    d'un compte désactivé (``last``, vide sinon). ``dated`` : sa date d'entrée est notée ; sinon
+    ``first`` est le jour de la création du compte."""
 
     first: date
     last: date | None = None
+    dated: bool = field(default=True, compare=False)
 
     def outside(self, monday: date) -> str:
         """« Avant l'entrée » ou « Après le départ » : la semaine entière est hors de ce temps, et
@@ -112,7 +114,8 @@ def _employment(
         last = (
             inactive_since - timedelta(days=1) if inactive_since else today or timezone.localdate()
         )
-    return Employment(start_date or timezone.localdate(user.date_joined), last)
+    first = start_date or timezone.localdate(user.date_joined)
+    return Employment(first, last, dated=start_date is not None)
 
 
 def employment(user) -> Employment:

@@ -37,6 +37,17 @@ def _page(request, slug: str):
         total = columns.display_rows([listing.total(reading.rows)], reading.columns)[0]
     query = columns.query_without_page(request.GET)
     form = listing.form.shown(reading.filters)
+    filtered = any(request.GET.get(name, "").strip() for name in form.fields)
+    shown = columns.display_rows(page.object_list, reading.columns)
+    count = listing.count_text(page.paginator.count)
+    empty = "" if page.paginator.count else listing.empty_text(request.user, timezone.localdate())
+    everything = None
+    if listing.overall is not None and not filtered:
+        # Recette R55-4 (D-658) : la vue de l'actif dit le nombre de tout, et y mène.
+        everything = {"count": listing.overall(request.user), "url": f"?{listing.show_all}"}
+        count = listing.count_text(page.paginator.count, listing.active_noun)
+        if not page.paginator.count and everything["count"]:
+            empty = f"Aucun {listing.active_noun[0]} pour l'instant."
     return render(
         request,
         "tables/table.html",
@@ -46,7 +57,8 @@ def _page(request, slug: str):
             "listing": listing,
             "form": form,
             # Un filtre ou une recherche choisis (G7) : « Effacer les filtres » s'affiche.
-            "filtered": any(request.GET.get(name, "").strip() for name in form.fields),
+            "filtered": filtered,
+            "everything": everything,
             # R-17 : le nombre de filtres appliqués, sur « Filtrer » au téléphone.
             "active": sum(
                 1
@@ -55,16 +67,18 @@ def _page(request, slug: str):
                 and reading.filters.get(name) != field.initial
             ),
             "ordering": reading.ordering,
-            "heads": columns.heads(reading.columns, reading.ordering, request.GET),
-            "rows": columns.display_rows(page.object_list, reading.columns),
+            "heads": columns.with_widths(
+                columns.heads(reading.columns, reading.ordering, request.GET),
+                shown,
+                listing.table.frozen,
+            ),
+            "rows": shown,
             "total": total,
             # Réserves des colonnes montrées, sous le tableau (lot L5, décision 20).
             "notes": [column.note for column in reading.columns if column.note],
             "page": page,
-            "count": listing.count_text(page.paginator.count),
-            "empty": ""
-            if page.paginator.count
-            else listing.empty_text(request.user, timezone.localdate()),
+            "count": count,
+            "empty": empty,
             "query": query,
             "export_query": f"?{query}" if query else "",
         },
@@ -132,5 +146,5 @@ def export(request, table: str, extension: str):
         return redirect(f"{url}?{query}" if query else url)
     data = exporting.content(listing, reading, extension)
     exporting.journal(listing, reading, extension, request.user)
-    name = exporting.filename(listing, extension, timezone.localdate())
+    name = exporting.filename(listing, extension, timezone.localdate(), reading.filters)
     return exporting.download(data, extension, name)

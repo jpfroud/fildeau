@@ -7,6 +7,7 @@ from django.db.models.functions import Length, Mod
 from django.db.models.lookups import Exact, GreaterThan, LessThanOrEqual
 from django.utils import timezone
 
+from apps.core.durations import duration_label
 from apps.core.uploads import EXTENSIONS, MEGABYTE
 from apps.directory.models import Location, Person, Requester
 
@@ -685,14 +686,6 @@ class TimeEntry(models.Model):
         return f"{long_date(self.day)}, {self.hours_label}"
 
 
-def duration_label(minutes: int) -> str:
-    """« 2 h », « 2 h 30 » ou « 45 min »."""
-    hours, rest = divmod(minutes, 60)
-    if not hours:
-        return f"{rest} min"
-    return f"{hours} h {rest:02d}" if rest else f"{hours} h"
-
-
 class MaterialLine(models.Model):
     """Matériel utilisé (FR-038, D-037) : quantité, unité et libellé, jamais de prix."""
 
@@ -1167,6 +1160,9 @@ def continue_reason_text(kind: str, access: str, reason: str) -> str:
 class VisitOutcome(models.TextChoices):
     TERMINEE = "terminee", "Intervention terminée"
     A_POURSUIVRE = "a_poursuivre", "À poursuivre"
+    # Travail prévu sur plusieurs jours, avant le dernier (recette R14-1, D-756) : le passage est
+    # enregistré, l'intervention reste planifiée aux jours restants, sans motif.
+    CONTINUE = "continue", "Continue comme prévu"
 
 
 class VisitProof(models.TextChoices):
@@ -1251,11 +1247,12 @@ class Visit(AppendOnlyModel):
                 condition=Q(continue_access__in=["", *ContinueAccess.values]),
                 name="interventions_visit_continue_access_valid",
             ),
-            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151).
+            # Le motif accompagne « À poursuivre », et lui seulement (D-035, D-151) ; « Continue
+            # comme prévu » n'en a pas (recette R14-1, D-756).
             models.CheckConstraint(
                 condition=(Q(outcome=VisitOutcome.A_POURSUIVRE) & ~Q(continue_reason_kind=""))
                 | (
-                    Q(outcome=VisitOutcome.TERMINEE)
+                    Q(outcome__in=[VisitOutcome.TERMINEE, VisitOutcome.CONTINUE])
                     & Q(continue_reason_kind="", continue_access="", continue_reason="")
                 ),
                 name="interventions_visit_reason_with_continue",

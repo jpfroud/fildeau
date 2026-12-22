@@ -41,6 +41,8 @@ everyone = access_policy("authenticated")
 announcer = access_policy("subcontractor")
 USUAL_STEPS_SAVED = "Étapes habituelles enregistrées."
 CONTACT_FIELDS = ("contact_name", "contact_phone")
+# Champs absents de certaines pages : ce qui n'est pas envoyé reste tel quel.
+SENT_ONLY = (*CONTACT_FIELDS, *services.FROZEN_FIELDS)
 USUAL_STEPS_SAME = "Les étapes habituelles n'ont pas changé."
 
 TABS = ("etapes", "photos", "plans", "documents")
@@ -132,7 +134,7 @@ def worksite_list(request):
     query = " ".join(request.GET.get("q", "").split())[:100]
     queryset = worksites_visible_to(request.user)
     if query:
-        queryset = queryset.filter(search_filter(query, with_client=is_office))
+        queryset = queryset.filter(search_filter(query, office=is_office))
     wanted = states.FILTERS[chosen][1]
     found = list(sheets.rows(queryset, today))
     cards = [sheets.card(row, today, office=is_office) for row in found]
@@ -143,18 +145,23 @@ def worksite_list(request):
         (sheets.with_focus(item, focus.get(item.number)) for _, item in kept),
         key=lambda item: _list_order(item, today),
     )
+    # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
+    filters = [
+        (name, label, sum(item.state in wanted_by for item in cards))
+        for name in names
+        for label, wanted_by in [states.FILTERS[name]]
+    ]
     return render(
         request,
         "worksites/list.html",
         {
             "cards": shown,
             "count_label": sheets.count_text(len(shown)),
-            # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
-            "filters": [
-                (name, label, sum(item.state in wanted_by for item in cards))
-                for name in names
-                for label, wanted_by in [states.FILTERS[name]]
-            ],
+            "filters": filters,
+            # Cherché dans « Actifs », trouvé ailleurs (un chantier facturé, par exemple) : la page
+            # le dit et y mène (R38-11).
+            "chosen_label": states.FILTERS[chosen][0],
+            "elsewhere": sheets.count_text(len(cards)) if query and cards and not shown else "",
             "chosen": chosen,
             "query": query,
             "is_office": is_office,
@@ -205,6 +212,10 @@ def _form_page(request, form, *, worksite=None, title, plan=None, blocks=()):
             "form": form,
             "pickers": form.pickers(),
             "number": worksite and worksite.number,
+            # Facturé : son devis et son budget se lisent, avec la phrase qui dit comment les
+            # rouvrir (R38-2, D-674).
+            "settled": worksite if worksite and worksite.is_invoiced else None,
+            "settled_text": services.SHEET_FROZEN,
             "title": title,
             "plan": plan,
             # Les libellés des étapes sont lus par l'équipe (spec 024, FR-015, revue M2).
@@ -374,14 +385,11 @@ def edit(request, number):
             name=data["name"],
             requester=requester,
             building=building,
-            quote_reference=data["quote_reference"],
-            quote_amount=data["quote_amount"],
-            hours_budget=data["hours_budget"],
             manager=data["manager"],
             cover=data.get("cover"),
-            # Fiche ouverte avant la mise en ligne (rang 12, D-071) : sans ces champs, le
-            # contact déjà noté reste.
-            **{name: data[name] for name in CONTACT_FIELDS if name in request.POST},
+            # Le contact manque à une fiche ouverte avant la mise en ligne (rang 12, D-071), le
+            # devis et le budget à celle d'un chantier facturé (D-674) : ils restent.
+            **{name: data[name] for name in SENT_ONLY if name in request.POST},
         )
     except ValidationError as error:
         form.add_error(None, error)
@@ -430,26 +438,48 @@ def _invoiced_meanwhile(worksite, data) -> str:
 @office
 @require_POST
 def invoice(request, number):
-    """Référence de facture d'un chantier terminé : saisie, corrigée ou effacée (FR-061)."""
+    """Référence de facture d'un chantier terminé, depuis sa fiche : saisie, corrigée ou effacée
+    (FR-061). Refusée : la fiche, avec le message en haut ; le récapitulatif la prend aussi, et
+    garde l'erreur sous son champ (``views_finance.recap``)."""
     worksite = corrected_worksite(request, number)
+    form = save_invoice(request, worksite)
+    if form is not None and not told_stale(request, worksite, form):
+        refused(request, ValidationError(sum(form.errors.values(), [])))
+    return to_detail(worksite)
+
+
+def save_invoice(request, worksite) -> InvoiceForm | None:
+    """Enregistre la référence envoyée et le dit ; sinon rend le formulaire, avec ses erreurs. Une
+    référence déjà prise par un autre chantier est enregistrée, et dite (R38-6, D-677)."""
     form = InvoiceForm(request.POST, initial=InvoiceForm.initial_for(worksite))
     if not form.is_valid():
-        if is_stale(form):
-            messages.error(request, _invoiced_meanwhile(worksite, request.POST))
-        else:
-            refused(request, ValidationError(form.errors["invoice_reference"]))
-        return to_detail(worksite)
+        return form
     reference = form.cleaned_data["invoice_reference"]
     try:
         changed = services.set_invoice(worksite, reference, actor=request.user)
     except ValidationError as error:
-        refused(request, error)
-        return to_detail(worksite)
-    if changed and reference:
-        messages.success(request, f"Chantier {worksite.number} facturé ({reference}).")
-    elif changed:
+        form.add_error(None, error)
+        return form
+    if not changed:
+        return None
+    if not reference:
         messages.success(request, f"Référence de facture effacée : {worksite.number} à facturer.")
-    return to_detail(worksite)
+        return None
+    text = f"Chantier {worksite.number} facturé ({reference})."
+    if others := services.same_invoice(worksite, reference):
+        listed = " et ".join(filter(None, [", ".join(others[:-1]), others[-1]]))
+        messages.warning(request, f"{text} Cette référence est déjà celle de {listed}.")
+    else:
+        messages.success(request, text)
+    return None
+
+
+def told_stale(request, worksite, form) -> bool:
+    """La référence a changé depuis que la page est ouverte : dit, rien n'est remplacé (D-671)."""
+    if not is_stale(form):
+        return False
+    messages.error(request, _invoiced_meanwhile(worksite, request.POST))
+    return True
 
 
 # Étapes du bureau ---------------------------------------------------------------------------

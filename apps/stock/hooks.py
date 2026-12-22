@@ -9,7 +9,6 @@ lignes, quel que soit le nombre de prises.
 
 from urllib.parse import urlencode
 
-from django.db.models import Exists, OuterRef
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -21,6 +20,7 @@ from apps.worksites.models import Worksite
 
 from . import services
 from .models import Kind, Movement
+from .queries import undone
 
 TAKE_LABEL = "J'ai pris au dépôt"
 # Encadré de la fiche d'un chantier (FR-028) : les dix dernières prises non annulées.
@@ -38,10 +38,9 @@ def take_action(request, intervention) -> list[FieldAction]:
 
 def sheet_takes(worksite):
     """Prises non annulées rattachées à ce chantier, les plus récentes d'abord."""
-    cancelled = Movement.objects.filter(cancels=OuterRef("pk"))
     return (
         Movement.objects.filter(worksite=worksite, kind=Kind.TAKE)
-        .filter(~Exists(cancelled))
+        .exclude(undone())
         .order_by("-created_at", "-pk")
     )
 

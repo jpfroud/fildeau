@@ -8,6 +8,12 @@ planning lit comme avant.
 Les sept lignes sont créées au premier enregistrement, jamais à la lecture : tant qu'elles
 n'existent pas, les horaires ne sont pas renseignés et le planning n'affiche jamais
 « Disponible ». Rien n'est prérempli ni inventé. Chaque modification est journalisée.
+
+La page et son message disent le total (« 8 h par jour, 41 h par semaine »), et une journée de plus
+de 12 h est refusée : les horaires font la journée de base de chacun, et une faute de frappe
+(« 23:59 » au lieu de « 16:30 ») changeait toutes les semaines pas encore validées (recette R57-2,
+D-714). Le calcul des heures a son propre plafond, pour des horaires enregistrés avant
+(``apps/timesheets/rules.py``).
 """
 
 from collections import Counter
@@ -17,7 +23,9 @@ from django import forms
 from django.db import transaction
 
 from .audit import record
+from .durations import duration_label
 from .models import SiteSettings, WorkingDay
+from .seen import SeenMixin
 
 DAYS = ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
 CHIPS = ("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
@@ -30,11 +38,13 @@ LABELS = {
     "afternoon_end": "Fin de l'après-midi",
 }
 CLOSED = (None, None, None, None)
+LONGEST_DAY = 12 * 60  # en minutes, sans la pause
 NO_DAY = "Cochez au moins un jour ouvert."
 NO_USUAL = "Indiquez les horaires habituels : une plage le matin, l'après-midi, ou les deux."
 CLOSED_DAY = "Ce jour n'est pas coché : cochez-le dans « Jours ouverts », ou videz ses horaires."
 END_AFTER_START = "La fin doit suivre le début."
 AFTERNOON_AFTER_MORNING = "L'après-midi commence après la fin du matin."
+TOO_LONG = "{length} {when}, {most} au plus\u00a0: vérifiez les heures."
 NOT_SET = "non renseignés"
 # À droite de chaque jour (E-F5, D-428) : ce qu'il suit quand il n'a pas ses propres horaires.
 USUAL_DAY = "Horaires habituels"
@@ -66,6 +76,34 @@ def compact(days) -> str:
     )
 
 
+def _hours_of(day) -> tuple:
+    return tuple(getattr(day, part) for part in PARTS)
+
+
+def day_minutes(hours) -> int:
+    """Minutes ouvertes d'un jour, d'après ses quatre heures : la pause ne compte pas."""
+    return sum(
+        (end.hour - start.hour) * 60 + end.minute - start.minute
+        for start, end in _pairs(hours)
+        if start and end
+    )
+
+
+def _length(minutes: int) -> str:
+    """« 8 h 30 », jamais coupé au bout d'une ligne."""
+    return duration_label(minutes).replace(" ", "\u00a0")
+
+
+def total_text(days) -> str:
+    """« 8 h par jour, 41 h par semaine » : la journée la plus fréquente (à égalité, la première
+    de la semaine) et la semaine entière ; vide sans jour ouvert."""
+    lengths = [minutes for day in days if (minutes := day_minutes(_hours_of(day)))]
+    if not lengths:
+        return ""
+    usual, _ = Counter(lengths).most_common(1)[0]
+    return f"{_length(usual)} par jour, {_length(sum(lengths))} par semaine"
+
+
 def initial_values() -> dict:
     """Le formulaire tiré des sept jours enregistrés.
 
@@ -74,7 +112,7 @@ def initial_values() -> dict:
     les leurs. Enregistrer la page telle qu'elle s'affiche ne change donc rien.
     """
     initial = {"absences_tracked": absences_tracked()}
-    hours = {day.weekday: tuple(getattr(day, part) for part in PARTS) for day in company_hours()}
+    hours = {day.weekday: _hours_of(day) for day in company_hours()}
     open_days = [weekday for weekday in sorted(hours) if any(hours[weekday])]
     if not open_days:
         return initial
@@ -114,7 +152,7 @@ def _shown(field) -> str:
     return (value or "").strip()
 
 
-class WorkingHoursForm(forms.Form):
+class WorkingHoursForm(SeenMixin, forms.Form):
     """Jours ouverts, horaires habituels, autres horaires d'un jour, confirmation des absences."""
 
     days = forms.TypedMultipleChoiceField(
@@ -204,6 +242,22 @@ class WorkingHoursForm(forms.Form):
             valid = False
         return values if valid else None
 
+    def _refuse_long_days(self, week: list[tuple], own_hours: list[bool]) -> None:
+        """Une journée de plus de 12 h : l'erreur est sous sa dernière heure, une seule fois pour
+        les horaires habituels."""
+        usual_seen = False
+        for weekday, hours in enumerate(week):
+            minutes = day_minutes(hours)
+            if minutes <= LONGEST_DAY or (usual_seen and not own_hours[weekday]):
+                continue
+            last = "afternoon_end" if hours[3] else "morning_end"
+            if own_hours[weekday]:
+                name, when = f"{weekday}-{last}", f"le {DAYS[weekday].lower()}"
+            else:
+                name, when, usual_seen = last, "par jour", True
+            text = TOO_LONG.format(length=_length(minutes), when=when, most=_length(LONGEST_DAY))
+            self.add_error(name, text)
+
     def clean(self):
         cleaned = super().clean()
         usual = self._checked_ranges(PARTS)
@@ -233,24 +287,32 @@ class WorkingHoursForm(forms.Form):
         if needs_usual and usual is not None and not any(usual):
             self.add_error("morning_start", NO_USUAL)
         if not self.errors:
+            own_hours = [any(other) for other in others]
             cleaned["week"] = [
-                (others[weekday] if any(others[weekday]) else usual)
+                (others[weekday] if own_hours[weekday] else usual)
                 if weekday in open_days
                 else CLOSED
                 for weekday in range(7)
             ]
+            self._refuse_long_days(cleaned["week"], own_hours)
         return cleaned
 
 
 @transaction.atomic
+def lock_settings() -> SiteSettings:
+    """La ligne des réglages, créée au besoin, verrouillée jusqu'à la fin de la transaction : deux
+    enregistrements simultanés passent l'un après l'autre (D-661)."""
+    SiteSettings.objects.get_or_create(pk=1, defaults={"company_name": ""})
+    return SiteSettings.objects.select_for_update().get(pk=1)
+
+
 def save_working_hours(data: dict, *, actor) -> bool:
     """Enregistre les sept jours et la confirmation ; vrai si quelque chose a changé.
 
     ``data["week"]`` donne, du lundi au dimanche, les quatre heures de chaque jour (aucune : jour
     fermé). La ligne des réglages, verrouillée, sérialise deux enregistrements simultanés.
     """
-    SiteSettings.objects.get_or_create(pk=1, defaults={"company_name": ""})
-    current = SiteSettings.objects.select_for_update().get(pk=1)
+    current = lock_settings()
     changed = False
     before = company_hours()
     wanted = [

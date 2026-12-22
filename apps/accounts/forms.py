@@ -5,8 +5,11 @@ from itertools import chain, count
 from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
+from django.utils import timezone
+from django.utils.formats import time_format
 
 from apps.core.audit import record
+from apps.core.seen import SeenMixin
 
 from . import limits, two_factor, waiting
 from .models import (
@@ -20,8 +23,8 @@ from .models import (
 
 INVALID_LOGIN = "Identifiant ou mot de passe incorrect."
 LIMITED_LOGIN = (
-    "Trop d'essais de connexion. Pour votre sécurité, réessayez dans 15 minutes, "
-    "ou depuis un appareil où vous vous êtes déjà connecté."
+    "Trop d'essais de connexion. Pour votre sécurité, la connexion est bloquée 15\u00a0minutes, "
+    "jusqu'à\u00a0{}, sauf depuis un appareil où vous vous êtes déjà connecté."
 )
 SAME_AS_CURRENT = "Le nouveau mot de passe doit être différent de l'actuel."
 # R-72 (D-548) : une ligne au lieu des quatre règles de Django, qui repoussaient la confirmation
@@ -73,8 +76,10 @@ class LoginForm(AuthenticationForm):
             raise forms.ValidationError(refusal, code=REFUSED_CODE)
 
     def get_invalid_login_error(self):
-        if limits.was_limited(self.request):
-            return forms.ValidationError(LIMITED_LOGIN, code="limited")
+        until = limits.limited_until(self.request)
+        if until is not None:
+            text = LIMITED_LOGIN.format(time_format(timezone.localtime(until), "H:i"))
+            return forms.ValidationError(text, code="limited")
         return super().get_invalid_login_error()
 
 
@@ -254,7 +259,10 @@ class AccountCreateForm(forms.ModelForm):
         return user
 
 
-class AccountUpdateForm(forms.ModelForm):
+class AccountUpdateForm(SeenMixin, forms.ModelForm):
+    """« Compte et accès » : une correction n'efface plus celle qu'une autre Direction vient
+    d'enregistrer, ni ne rend un rôle retiré (recette R48-7, D-661)."""
+
     class Meta:
         model = User
         fields = ["first_name", "last_name", "role", "is_field_worker"]

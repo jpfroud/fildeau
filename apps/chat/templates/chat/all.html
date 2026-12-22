@@ -18,6 +18,8 @@
             <span class="chat-avatar" aria-hidden="true">{{ row.group.name|group_initials }}</span>
             <span class="chat-row-main">
               <span class="chat-row-name">{{ row.group.name|group_title }}{% if not row.group.is_active %} <span class="chat-tag">Archivé</span>{% endif %}{% if not row.joined %} <span class="chat-tag">Pas membre</span>{% endif %}</span>
+              {# R-6 (revue GStack) : le numéro du chantier sous son nom, comme dans « Mes groupes » ; deux chantiers du même nom restent distincts. #}
+              {% with number=row.group.name|group_number %}{% if number %}<span class="chat-row-number">{{ number }}</span>{% endif %}{% endwith %}
               <span class="chat-row-preview">{{ row.members|length }} membre{{ row.members|length|pluralize }} : {{ row.members|join:", " }}</span>
             </span>
             <span class="chat-row-side">

@@ -46,6 +46,16 @@ def test_the_list_and_the_conversation_put_the_name_before_the_number(client, bu
     assert '<span class="chat-number">CH-2026-003</span>' in page
 
 
+def test_all_groups_keep_the_number_under_the_name(client, direction, bureau):
+    """Revue GStack de R-6 : dans « Tous les groupes », deux chantiers du même nom restent
+    distincts par leur numéro, sous le nom comme dans « Mes groupes »."""
+    factories.chat_group(bureau, name=SITE)
+    client.force_login(direction)
+    page = client.get(reverse("chat:all")).content.decode()
+    assert '<span class="chat-row-name">Résidence des Tilleuls' in page
+    assert '<span class="chat-row-number">CH-2026-003</span>' in page
+
+
 def test_an_empty_list_never_says_there_is_no_group_at_all(client, direction, bureau):
     """R-5 : la Direction qui n'est dans aucun groupe est renvoyée à « Tous les groupes »."""
     factories.chat_group(bureau, name="Secrétariat")

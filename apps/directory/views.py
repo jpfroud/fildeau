@@ -161,6 +161,7 @@ def requester(request, pk):
         "requester": requester,
         "buildings": list(requester.managed_buildings.order_by("normalized_key")),
         "blocks": history.requester_blocks(request, requester),
+        "new_link": history.new_link(requester=requester),
     }
     return render(request, "directory/requester.html", context)
 
@@ -184,6 +185,7 @@ def building(request, pk):
         "building": building,
         "locations": search.locations(building),
         "history": history.blocks(request, building=building),
+        "new_link": history.new_link(building=building),
     }
     return render(request, "directory/building.html", context)
 
@@ -207,6 +209,7 @@ def location(request, pk):
         "location": location,
         "occupancies": location.occupancies.select_related("person").order_by("-start_date", "-pk"),
         "history": history.blocks(request, location=location),
+        "new_link": history.new_link(location=location),
     }
     return render(request, "directory/location.html", context)
 

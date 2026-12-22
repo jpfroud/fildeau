@@ -33,7 +33,7 @@
   {% endif %}
 
   {# « Nouvelle intervention » pour ce client ou cette régie, pendant l'appel (C-G7, D-597). #}
-  <div class="actions"><a class="button i-plus" href="{% url 'interventions:create' %}?demandeur={{ requester.pk }}">Nouvelle intervention</a><a class="button secondary i-edit" href="{% url 'directory:requester_update' requester.pk %}">Modifier</a></div>
+  <div class="actions">{% if new_link %}<a class="button i-plus" href="{{ new_link }}">Nouvelle intervention</a>{% endif %}<a class="button secondary i-edit" href="{% url 'directory:requester_update' requester.pk %}">Modifier</a></div>
 
   {% for block in blocks %}{{ block }}{% endfor %}
 

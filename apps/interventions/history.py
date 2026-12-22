@@ -33,6 +33,15 @@ def _latest(found, filters: dict) -> dict:
     }
 
 
+def new_link(*, requester=None, building=None, location=None) -> str:
+    """« Nouvelle intervention » préremplie depuis une fiche du répertoire (C-G7, D-597) : le lieu,
+    sinon l'immeuble, sinon le client ou la régie."""
+    for key, target in (("logement", location), ("immeuble", building), ("demandeur", requester)):
+        if target is not None:
+            return f"{reverse('interventions:create')}?{urlencode({key: target.pk})}"
+    return ""
+
+
 def place_history(request, *, building=None, location=None) -> SafeString:
     """Les demandes d'un lieu, ou de tous les lieux d'un immeuble ; « Voir toutes » : le suivi
     filtré exactement sur ce lieu ou cet immeuble (lot L5, I-4)."""

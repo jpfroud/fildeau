@@ -60,6 +60,12 @@ def test_without_a_search_the_first_of_each_kind_then_see_all(office, bureau):
     assert "Immeubles (1)" not in full
 
 
+def test_seeing_all_of_an_empty_kind_shows_the_whole_directory(office):
+    factories.building(street="Rue Exemple", number="3")
+    page = office.get(URL, {"tout": "clients"}).content.decode()
+    assert "Le répertoire est vide" not in page and "Immeubles (1)" in page
+
+
 def test_the_field_never_opens_the_directory(field):
     assert field.get(URL).status_code == 403
     assert field.get(URL, {"tout": "clients"}).status_code == 403

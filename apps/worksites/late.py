@@ -113,11 +113,13 @@ def register_announced(listener: Callable) -> Callable:
     return listener
 
 
-def announced(step: Step, *, actor) -> None:
+def announced(step: Step, *, actor, previous: date | None = None) -> None:
     """Appelée par ``services.announce_end``, dans sa transaction : si la fin annoncée dépasse
     la fin prévue, chaque auditeur reçoit ``Announced``. Une fin à la date prévue ou avant ne
-    prévient personne."""
-    if step.announced_end is None or step.announced_end <= step.end_date:
+    prévient personne ; ``previous`` (la fin annoncée d'avant) non plus quand seule la remarque
+    change (revue GStack du lot, D-539) : la Direction a déjà ces deux dates."""
+    end = step.announced_end
+    if end is None or end <= step.end_date or end == previous:
         return
     siblings = (
         Step.objects.active()
@@ -125,6 +127,6 @@ def announced(step: Step, *, actor) -> None:
         .only("pk", "worksite_id", "start_date", "end_date", "removed_at")
     )
     position = states.positions(siblings)[step.pk][0]
-    found = Announced(step.worksite, position, step.end_date, step.announced_end)
+    found = Announced(step.worksite, position, step.end_date, end)
     for listener in _announced_listeners:
         listener(found, actor)

@@ -241,6 +241,7 @@ Le bureau range un tableau Excel (tarifs d'un fournisseur, relevé de compteurs)
 - **FR-026**: L'ajout, chaque modification (avant et après) et le retrait d'un document de la rubrique DOIVENT passer au journal, sans le contenu du fichier. La consultation et le téléchargement n'y passent pas, comme pour les pièces jointes de la V1.
 - **FR-027**: Un document de la rubrique DOIT être gardé tant que le bureau ne le retire pas (aucun effacement automatique), comme les pièces jointes de la V1 et les fichiers des chantiers.
 - **FR-028**: La taille d'un envoi DOIT rester sous la limite que le serveur accepte déjà, pour qu'aucun réglage du serveur ne change ; l'espace disque et les sauvegardes DOIVENT rester suivis par la surveillance existante (alerte à 85 % du disque, T3), et le runbook DOIT dire ce que les vidéos y ajoutent, et que les fichiers sont servis sans compression ni transformation par le serveur frontal (une plage d'octets doit rester exacte, D-286).
+- **FR-029**: Les photos de chantier DOIVENT avoir leur vignette et un titre clair (« Photo de l'étape « … » » ou « Photo du chantier ») dans « Documents » ; les deux boutons d'ajout de l'onglet « Documents » d'un chantier DOIVENT nommer leur place (« Ajouter à l'immeuble », « Ajouter un document ») ; l'aide de la visibilité DOIT tenir en une phrase selon le rattachement ; « Titre » et « Sinon, le nom du fichier sert de titre. » partout *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-538, D-539).
 
 ### Key Entities *(include if feature involves data)*
 

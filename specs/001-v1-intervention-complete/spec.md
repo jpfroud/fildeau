@@ -254,6 +254,8 @@ Le bureau exporte une liste filtrée (à facturer, période, demandeur) en fichi
 - **FR-051**: L'interface DOIT respecter un contraste suffisant (niveau AA) et des cibles tactiles d'au moins 44 pixels sur téléphone.
 - **FR-052**: La Direction DOIT pouvoir régler le nom et le logo de l'entreprise affichés en tête de l'application et dans les rapports (D-006, D-014).
 - **FR-053**: Les coordonnées d'une personne (occupant, contact) DOIVENT pouvoir être corrigées ou effacées par le bureau, avec journalisation, sans supprimer les interventions liées.
+- **FR-054**: Sans recherche, le répertoire DOIT montrer les dix premiers de chaque sorte (clients et régies, immeubles, personnes, entreprises sous-traitantes) par ordre alphabétique, leur nombre et « Voir tout » (pages de cinquante) ; vide, il DOIT dire qu'il se remplit avec les demandes et, pour la Direction, par l'import des fichiers Excel *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-533).
+- **FR-055**: Les fiches du répertoire DOIVENT nommer « Interventions (n) » la liste des demandes d'un immeuble, d'un lieu ou d'un demandeur, écrire « Rendez-vous le … » pour une demande qui a un rendez-vous (sinon « Reçue le … »), montrer le type d'un demandeur en petite ligne sous son nom, et placer rue et n°, puis NPA et localité, sur une rangée chacun dans le formulaire d'un immeuble *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-539).
 
 ### Key Entities *(include if feature involves data)*
 

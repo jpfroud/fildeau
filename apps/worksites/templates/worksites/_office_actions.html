@@ -1,0 +1,15 @@
+{# « Annuler » ou « Réactiver le chantier » (bureau) : tout en bas de la fiche, à l'écart, après l'historique (relecture iOS R-41, D-539). #}
+<div class="ws-office-actions">
+  {% if office.is_cancelled %}
+    <form method="post" action="{% url 'worksites:restore' number %}">{% csrf_token %}<button type="submit" class="cta i-check">Réactiver le chantier</button></form>
+  {% elif not office.is_invoiced %}
+    <details class="remove">
+      <summary class="button secondary">Annuler le chantier</summary>
+      <form method="post" action="{% url 'worksites:cancel' number %}">
+        {% csrf_token %}
+        <p>Annuler ce chantier ? Il disparaît aussitôt chez l'équipe. Rien n'est effacé : vous pourrez le réactiver.</p>
+        <div class="actions"><button type="submit" class="danger">Annuler le chantier</button>{% include "core/_cancel.html" with cancel_label="Garder le chantier" %}</div>
+      </form>
+    </details>
+  {% endif %}
+</div>

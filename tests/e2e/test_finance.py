@@ -49,7 +49,7 @@ pytestmark = pytest.mark.e2e
 OFFICE_ONLY = (
     "À facturer",
     "Non facturable",
-    "À classer",
+    "À décider",
     "Noté après la facture",
     "Acompte",
     "Budget",
@@ -188,8 +188,8 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     _deposit(page, sheet, "3'000.50", f"AC-{token}")
     card = page.locator("#suivi-financier")
     expect(card).to_contain_text(f"réf. AC-{token}")
-    expect(card).to_contain_text(re.compile(r"Total des acomptes\s*CHF 3'000\.50"))
-    expect(card).to_contain_text(re.compile(r"Reste à facturer sur le devis\s*CHF 41'999\.50"))
+    expect(card).to_contain_text(re.compile(r"Acomptes\s*CHF 3'000\.50"))
+    expect(card).to_contain_text(re.compile(r"Reste à facturer\s*CHF 41'999\.50"))
     expect(card).to_contain_text("En plus du devis : 1 travail supplémentaire à facturer")
     expect(card).not_to_contain_text("Rentabilité")
     _budget(page, sheet, "80")
@@ -205,7 +205,7 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     page.goto(f"{BASE_URL}{sheet}")
     profit = page.locator(".fin-profit")
     expect(profit).to_contain_text("Rentabilité")
-    expect(profit).to_contain_text("Main-d'œuvre à CHF 65.00 de l'heure")
+    expect(profit).to_contain_text("Main-d'œuvre CHF 65.00 de l'heure")
     # Décision 20 (lot L5, C-B2) : chantier en cours, la réserve avant le montant.
     expect(profit).to_contain_text("Rentabilité à ce jour")
     expect(profit).to_contain_text("Sans le matériel ni les heures à venir.")

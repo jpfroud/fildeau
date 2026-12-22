@@ -246,6 +246,7 @@ Le répertoire gagne les entreprises : une fiche par entreprise extérieure (nom
 **Look**
 
 - **FR-030**: Les pages du sous-traitant au téléphone DOIVENT être quasi identiques aux maquettes : accueil comme s1-07, fiche comme s1-08 (et s1-10 pour le chantier) ; les pages du bureau (liste et fiche des sous-traitants, entreprises) comme les listes de s1-16 ; tout écart est justifié (WCAG AA, règle de sécurité ou forme des données réelles). Cibles tactiles de 44 px au téléphone (FR-025 du look) ; aucun défilement de côté à 320 px.
+- **FR-031**: Une fin annoncée qui dépasse la fin prévue de l'étape DOIT prévenir la Direction comme un retard (cloche et appareil) : numéro du chantier, rang de l'étape et les deux dates, jamais un nom, une adresse, une remarque ou un prix ; une fin à la date prévue ou avant ne prévient personne, ni la même date annoncée de nouveau avec une autre remarque *(lot « premiers pas » et relecture iOS, 22.12.2026)* (D-534).
 
 ### Key Entities *(include if feature involves data)*
 

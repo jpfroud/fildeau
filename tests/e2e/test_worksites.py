@@ -191,7 +191,7 @@ def _create(page: Page, token: str, name: str) -> str:
 def _add_step(page: Page, label: str, start: date, end: date) -> None:
     page.get_by_role("link", name="Ajouter une étape").click()
     expect(page.get_by_role("heading", name="Nouvelle étape")).to_be_visible()
-    page.get_by_label(_label("Libellé de l'étape")).fill(label)
+    page.get_by_label(_label("Nom de l'étape")).fill(label)
     page.get_by_label(_label("Début")).fill(start.isoformat())
     page.get_by_label(_label("Fin")).fill(end.isoformat())
     for member in TEAM:
@@ -368,7 +368,7 @@ def _links(page: Page, path: str, selector: str) -> list[str]:
 
 def _observe(page: Page, sheet: str, text: str) -> None:
     page.goto(f"{BASE_URL}{sheet}observations/nouvelle/")
-    page.get_by_label(_label("Votre remarque")).fill(text)
+    page.get_by_label(_label("Votre observation")).fill(text)
     page.get_by_role("button", name="Enregistrer l'observation").click()
     expect(page.get_by_text("Observation enregistrée.")).to_be_visible()
 
@@ -388,7 +388,7 @@ def _document(page: Page, sheet: str, word: str) -> None:
     page.get_by_label(_label("Fichier (PDF ou image)")).set_input_files(
         files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
     )
-    page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {word}")
+    page.get_by_label(_label("Titre (facultatif)")).fill(f"Plan {word}")
     page.get_by_label("Montré à l'équipe").check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_text(f"« Plan {word} » ajouté.")).to_be_visible()

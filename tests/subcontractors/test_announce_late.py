@@ -34,7 +34,11 @@ def steps(site, bureau, subcontractor):
     first = make.step(site, bureau, label="Démolition", start=today(), end=today())
     planned = today() + timedelta(days=5)
     his = make.step(
-        site, bureau, label="Carrelage", start=today() + timedelta(days=1), end=planned,
+        site,
+        bureau,
+        label="Carrelage",
+        start=today() + timedelta(days=1),
+        end=planned,
         team=[subcontractor],
     )
     return first, his
@@ -63,6 +67,18 @@ def test_an_end_on_or_before_the_planned_one_warns_nobody(steps, subcontractor, 
     worksite_services.announce_end(his, actor=subcontractor, end=his.end_date)
     worksite_services.announce_end(his, actor=subcontractor, end=his.end_date - timedelta(days=1))
     assert not Notification.objects.filter(kind=Kind.WORKSITE_LATE).exists()
+
+
+def test_changing_only_the_remark_does_not_warn_again(steps, subcontractor, direction):
+    """Revue GStack du lot (D-539) : la même fin avec une autre remarque ne prévient pas la
+    Direction une deuxième fois ; une autre date au-delà de la fin prévue, si."""
+    _, his = steps
+    late = his.end_date + timedelta(days=3)
+    worksite_services.announce_end(his, actor=subcontractor, end=late, note="Livraison")
+    worksite_services.announce_end(his, actor=subcontractor, end=late, note="Livraison lundi")
+    assert Notification.objects.filter(kind=Kind.WORKSITE_LATE).count() == 1
+    worksite_services.announce_end(his, actor=subcontractor, end=late + timedelta(days=1))
+    assert Notification.objects.filter(kind=Kind.WORKSITE_LATE).count() == 2
 
 
 def test_the_step_shows_the_gap_to_its_planned_end(

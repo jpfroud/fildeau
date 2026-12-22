@@ -116,7 +116,7 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
         assert card["width"] <= 46 * 16 + 1, card  # 46 rem, carte comprise
 
     # « (facultatif) » invariable après le libellé (D-364).
-    optional = page.locator("main form label", has_text="Libellé").locator(".optional")
+    optional = page.locator("main form label", has_text="Titre").locator(".optional")
     expect(optional).to_have_text("(facultatif)")
 
     # Case à cocher à gauche de son texte, sur la même ligne.

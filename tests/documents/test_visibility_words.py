@@ -21,8 +21,8 @@ pytestmark = pytest.mark.django_db
 MARK = '<span class="doc-price-mark"><span class="visually-hidden">Contient des </span>prix</span>'
 # Aide et pastilles écrites dans le gabarit : l'apostrophe reste telle quelle.
 WHO_SEES = (
-    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; sinon, ceux qui "
-    "travaillent sur cette intervention ou à cette adresse."
+    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; pour une intervention, ceux "
+    "qui y travaillent."
 )
 
 
@@ -51,6 +51,14 @@ def test_the_sheet_of_a_priced_document_has_the_mark(office, bureau):
 def test_the_add_form_says_who_will_see_the_document(office):
     page = office.get(reverse("documents:add")).content.decode()
     assert WHO_SEES in page
+
+
+def test_from_a_worksite_the_help_speaks_of_the_address_only(office, bureau):
+    """Le fichier va sur l'immeuble : une phrase, sans parler d'intervention (R-64)."""
+    site = make.worksite(bureau, name="Villa Une")
+    page = office.get(reverse("documents:add"), {"chantier": site.number}).content.decode()
+    assert "Montré à l'équipe : les techniciens qui travaillent à cette adresse." in page
+    assert WHO_SEES not in page and "intervention" not in page.split("Visibilité")[1][:400]
 
 
 def test_the_field_sees_neither_pill_nor_mark(field, bureau, technicien):

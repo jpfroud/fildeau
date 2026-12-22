@@ -8,8 +8,9 @@
     <form method="post" action="{% url 'worksites:invoice' number %}" class="ws-invoice">
       {% csrf_token %}
       <div class="field">{{ invoice_form.invoice_reference.as_field_group }}</div>
-      <p class="hint">{% if office.is_invoiced %}Facturé {{ office.invoiced }}. Effacée, la référence remet le chantier dans « À facturer ».{% else %}Terminé : il reste dans « À facturer » jusqu'à la saisie de sa référence.{% endif %}</p>
-      <button type="submit" class="cta i-check">Enregistrer la référence</button>
+      <p class="hint">{% if office.is_invoiced %}Facturé {{ office.invoiced }}. Si vous effacez la référence, le chantier revient dans «&nbsp;À facturer&nbsp;».{% else %}Terminé : il reste dans «&nbsp;À facturer&nbsp;» jusqu'à la saisie de sa référence.{% endif %}</p>
+      {# « Enregistrer » suffit sous ce champ ; le nom complet reste pour les lecteurs d'écran (relecture iOS R-126). #}
+      <button type="submit" class="cta i-check">Enregistrer<span class="visually-hidden"> la référence</span></button>
     </form>
   </section>
 {% endif %}
@@ -51,18 +52,3 @@
   </dl>
   {% if not office.is_cancelled %}<p class="ws-people-edit"><a class="button secondary i-edit" href="{% url 'worksites:edit' number %}">Modifier la fiche</a></p>{% endif %}
 </section>
-
-<div class="ws-office-actions">
-  {% if office.is_cancelled %}
-    <form method="post" action="{% url 'worksites:restore' number %}">{% csrf_token %}<button type="submit" class="cta i-check">Réactiver le chantier</button></form>
-  {% elif not office.is_invoiced %}
-    <details class="remove">
-      <summary class="button secondary">Annuler le chantier</summary>
-      <form method="post" action="{% url 'worksites:cancel' number %}">
-        {% csrf_token %}
-        <p>Annuler ce chantier ? Il disparaît aussitôt chez l'équipe. Rien n'est effacé : vous pourrez le réactiver.</p>
-        <div class="actions"><button type="submit" class="danger">Annuler le chantier</button>{% include "core/_cancel.html" with cancel_label="Garder le chantier" %}</div>
-      </form>
-    </details>
-  {% endif %}
-</div>

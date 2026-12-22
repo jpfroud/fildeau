@@ -279,7 +279,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         required=False,
         queryset=get_user_model().objects.none(),
         widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
-        help_text="Elle est proposée pour chaque nouvelle étape, qui peut en changer.",
+        help_text="Proposée à chaque nouvelle étape ; vous pouvez la changer.",  # R-45
     )
     # Tuile de la maquette s1-09 (D-367) : « Photo du chantier » à la création, « Ajouter une
     # autre photo » ensuite, sous les vignettes de « Photo affichée » (B-G17).
@@ -387,9 +387,9 @@ class StepForm(forms.Form):
     proposée à l'ajout."""
 
     label = forms.CharField(
-        label="Libellé de l'étape",
+        label="Nom de l'étape",  # comme « Nouveau chantier » (R-51)
         max_length=MAX_LABEL,
-        error_messages={"required": "Indiquez le libellé de l'étape."},
+        error_messages={"required": "Indiquez le nom de l'étape."},
         help_text=f"Par exemple « Dépose des appareils sanitaires ». {TEAM_READS}",
     )
     start_date = forms.DateField(
@@ -457,7 +457,7 @@ class StepForm(forms.Form):
     def clean_label(self) -> str:
         label = " ".join(self.cleaned_data["label"].split())
         if not label:
-            raise ValidationError("Indiquez le libellé de l'étape.")
+            raise ValidationError("Indiquez le nom de l'étape.")
         return label
 
     def clean(self):
@@ -632,12 +632,16 @@ class AnnounceForm(forms.Form):
 
     optional_fields = ("remarque",)
 
-    fin = forms.DateField(label="Fin prévue de vos travaux", widget=DATE_INPUT)
+    # Aides sous leur champ (R-52).
+    fin = forms.DateField(
+        label="Fin prévue de vos travaux", widget=DATE_INPUT, help_text="Dans l'année qui vient."
+    )
     remarque = forms.CharField(
         label="Remarque",
         required=False,
         max_length=MAX_ANNOUNCE_NOTE,
         widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="200 caractères au plus.",
     )
 
     def clean_fin(self):
@@ -732,7 +736,7 @@ class ObservationForm(PhotosMixin, forms.Form):
 
     step = _step_field()
     text = forms.CharField(
-        label="Votre remarque",
+        label="Votre observation",  # « Observation » partout (R-49)
         max_length=MAX_OBSERVATION,
         widget=forms.Textarea(attrs={"rows": 5}),
         error_messages={"required": "Écrivez l'observation."},
@@ -849,10 +853,10 @@ class DocumentForm(forms.Form):
         widget=forms.RadioSelect(attrs={"class": "radios"}),
     )
     label = forms.CharField(
-        label="Libellé",
+        label="Titre",  # une seule règle, « Titre » (R-65)
         required=False,
         max_length=MAX_LABEL,
-        help_text="Sans libellé, on affiche le nom du fichier.",
+        help_text="Sinon, le nom du fichier sert de titre.",
     )
     has_prices = forms.BooleanField(label="Contient des prix", required=False)
     # « Montré à l'équipe », comme dans « Documents » (lot L5, C-G2).
@@ -912,10 +916,10 @@ class TeamDocumentForm(forms.Form):
         widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
     )
     label = forms.CharField(
-        label="Libellé",
+        label="Titre",  # une seule règle, « Titre » (R-65)
         required=False,
         max_length=MAX_LABEL,
-        help_text="À défaut, le nom du fichier.",
+        help_text="Sinon, le nom du fichier sert de titre.",
     )
 
     def __init__(self, *args, worksite, user, **kwargs):

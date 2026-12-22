@@ -88,10 +88,10 @@ def test_a_finished_site_serves_its_recap_to_the_office(office, site, step, bure
     page = office.get(_recap_url(site)).content.decode()
     assert "Récapitulatif du chantier" in page and "Villa du Récapitulatif" in page
     assert "Travaux supplémentaires à facturer (1)" in page and "Vanne fictive" in page
-    assert "Encore à classer (1)" in page and "Siphon fictif" in page
-    assert "Non facturables (0)" in page
+    assert "Encore à décider (1)" in page and "Siphon fictif" in page
+    assert "Non facturables" not in page  # pas de carte vide (R-50)
     assert "CHF 3&#x27;000.00" in page and "réf. AC-1" in page
-    assert "Reste à facturer sur le devis" in page and "CHF 9&#x27;000.00" in page
+    assert "<dt>Reste à facturer</dt>" in page and "CHF 9&#x27;000.00" in page
     assert make.CLIENT in page
     billable = page[page.index("fin-recap-billable") : page.index("fin-recap-to-classify")]
     assert "Siphon fictif" not in billable
@@ -182,7 +182,7 @@ def test_print_sits_beside_the_name_and_the_extra_work_is_recalled(
     assert 'id="fin-recap-site"' in head and "data-print>Imprimer</button>" in head
     line = "En plus du devis : 1 travail supplémentaire à facturer, listé plus haut."
     assert f'<p class="fin-recap-extra i-alert">{line}</p>' in page
-    assert page.index("Reste à facturer sur le devis") < page.index(line)
+    assert page.index("<dt>Reste à facturer</dt>") < page.index(line)
     _work(site, technicien, "Robinet fictif", BILLABLE, by=bureau)
     page = office.get(_recap_url(site)).content.decode()
     assert "En plus du devis : 2 travaux supplémentaires à facturer, listés plus haut." in page

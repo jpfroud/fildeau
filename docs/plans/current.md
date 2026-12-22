@@ -879,6 +879,17 @@ Rangs 4 et 5 de la relecture des demandes du client (constats C3 et C6). Branche
   - revue GStack non convergée (3 passes) : une nouvelle revue avant la fusion ;
   - fusion avec le groupe (L5, puis 024) : décision de la session principale et de JP (exception Pillow).
 
+## Premiers pas et relecture iOS (22.12.2026, branche de la spécification 024, D-532 à D-539)
+
+Lot demandé par la session principale après la spécification 024, sur la même branche, en commits à part (le dernier commit de la 024 reste `324b771`).
+
+- **Fusion du deuxième groupe d'affichage** (`fa4a0fd`, D-531) : l'ordre de la journée du terrain réunit D-359 (bouton vert en tête) et la 024 (heure réelle du moment).
+- **Corrections gênantes de la relecture iOS** : R-1 (chantier facturé : « Facturé », la référence et la date, D-536), R-98 et R-11 (ajouts du terrain sous les étapes, historique en dix lignes, D-537), R-4, R-7 et R-8 (documents, D-538), R-19 (accueil du sous-traitant, D-539).
+- **Premiers pas** : « À faire pour démarrer » en haut du tableau de bord de la Direction (V16, D-532, sans migration) ; répertoire parcourable sans rien taper (V15, R-9, D-533) ; fin annoncée après la fin prévue : la Direction prévenue comme pour un retard, l'écart sur l'étape (V7, D-534) ; écrans vides de la partie 5.3, planning sans personne vers « Employés », spécifications 018 et 024 accordées (D-535).
+- **Petits points R-38 à R-65** (D-539) : faits, sauf R-62 en partie, R-53 (bureau) à reprendre avec la décision 13, R-54 écarté (contredit D-276). R-42 change le libellé d'un choix : migration `worksites/0008_extra_state_words` sans instruction SQL, compatible avec la version en service.
+- **Revue GStack du lot (22.12.2026, en ligne, base `fa4a0fd`)** : 3 défauts, corrigés avec leur essai : l'essai R-59 posait un rendez-vous sans créneau (contrainte `appointment_complete`, échec observé) ; la même fin annoncée de nouveau avec une autre remarque prévenait la Direction une deuxième fois ; R-57 cachait « Ou nouvelle entreprise » quand l'erreur « pas les deux » demandait de le vider (E2E rouge, puis vert). Aussi : « Libellé » → « Titre » dans deux E2E (documents, chantiers), et le répertoire parcouru par une sorte vide montre tout le répertoire. Garde-fous des essais : aucun affaibli (changements de mots seulement, assertions négatives réécrites).
+- **Reste** : E2E ciblés (en cours), Gitleaks, push sur la PR 81 (brouillon, sans fusion automatique ; sa base `l5-chantiers` montre aussi les commits du groupe 2 : la repointer est une décision de la session principale).
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

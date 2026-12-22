@@ -59,8 +59,12 @@ def _browse(request) -> dict:
     sorte (``tout``), page par page ; vide, rien de plus (la page dit comment il se remplit)."""
     found = _browsed()
     kind = BROWSE.get(request.GET.get("tout", ""))
+    page = None
     if kind is not None:
         page = Paginator(found[kind], BROWSE_PAGE).get_page(_page_number(request.GET.get("page")))
+    # Une sorte vide (« ?tout=clients » sans client) montre tout le répertoire : jamais
+    # « Le répertoire est vide » quand d'autres sortes ont des fiches.
+    if page is not None and page.paginator.count:
         rows = list(page.object_list)
         context = {kind: rows, f"{kind}_total": page.paginator.count, "browse_page": page}
         context["browse"] = request.GET["tout"]

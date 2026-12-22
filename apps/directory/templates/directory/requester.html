@@ -7,13 +7,8 @@
     <a class="back" href="{% url 'directory:index' %}"><span class="visually-hidden">Retour au répertoire</span></a>
     <h1 class="i-clipboard">{{ requester.name }}</h1>
   </div>
-
-  <section class="job-card sub-card" aria-labelledby="requester-kind">
-    <div class="job-title">
-      <span class="icon-box i-clipboard" aria-hidden="true"></span>
-      <h2 id="requester-kind">{{ requester.get_kind_display }}</h2>
-    </div>
-  </section>
+  {# Le type en petite ligne sous le nom, sans grande carte (relecture iOS R-61, D-539). #}
+  <p class="page-date requester-kind">{{ requester.get_kind_display }}</p>
 
   <section class="info-card i-phone" aria-labelledby="requester-contact">
     <div class="info-body">

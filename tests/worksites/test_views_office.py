@@ -416,7 +416,7 @@ def test_the_office_reads_states_and_classifies(office, bureau, technicien):
     site = make.worksite(bureau, team=[technicien])
     work = extras.add(site, actor=technicien, text=EXTRA_TEXT)
     block = _extras_block(office.get(_detail(site)).content.decode())
-    assert '<span class="status status--warn">À classer</span>' in block
+    assert '<span class="status status--warn">À décider</span>' in block
     excerpt = escape(extras.excerpt(EXTRA_TEXT))
     for label in ("À facturer", "Non facturable"):
         name = (
@@ -466,7 +466,7 @@ def test_the_history_reads_each_gesture_on_a_work(office, bureau, technicien):
     page = office.get(_detail(site)).content.decode()
     text = escape(EXTRA_TEXT)
     assert f"Travail supplémentaire noté : {text}" in page
-    assert f"Travail supplémentaire « {text} » classé : À classer → À facturer" in page
+    assert f"Travail supplémentaire « {text} » classé : À décider → À facturer" in page
     assert f"Travail supplémentaire « {text} » classé : À facturer → Non facturable" in page
     assert f"Travail supplémentaire retiré : {text}" in page
     assert ExtraWork.objects.get().removed_at is not None

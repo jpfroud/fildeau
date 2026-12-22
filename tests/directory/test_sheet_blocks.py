@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from apps.directory import history
 from apps.interventions import history as intervention_history
+from apps.interventions.appointments import AppointmentSlot
 from apps.interventions.models import Intervention
 from apps.worksites import services as worksite_services
 from apps.worksites.models import Worksite
@@ -122,11 +123,19 @@ def test_a_building_sheet_shows_its_latest_requests_then_all_of_them(office, bur
     ]
     _received(made)
     block = _history(_building_page(office, building))
-    assert "Historique des demandes (3)" in block and "Les 2 plus récentes." in block
+    assert "Interventions (3)" in block and "Les 2 plus récentes." in block
     assert block.index(made[2].number) < block.index(made[1].number)
     assert made[0].number not in block
     assert '<table class="row-table">' in block and '<th scope="col">Lieu</th>' in block
     assert "Partie commune : Cave" in block and "Reçue le 15.12.2026" in block
+    # Une demande planifiée dit la date de son rendez-vous (R-59, D-539).
+    day = date(2026, 12, 18)
+    Intervention.objects.filter(pk=made[2].pk).update(
+        appointment_start_date=day,
+        appointment_end_date=day,
+        appointment_slot=AppointmentSlot.JOURNEE,
+    )
+    assert "Rendez-vous le 18.12.2026" in _history(_building_page(office, building))
     url = f"{reverse('billing:tracking')}?etat=toutes&amp;immeuble={building.pk}"
     assert (
         f'<a class="see-all" href="{url}">Voir toutes<span class="visually-hidden"> les 3 '
@@ -139,7 +148,7 @@ def test_a_place_sheet_links_to_its_own_requests(office, bureau, monkeypatch):
     location = factories.location(designation="21")
     _received([factories.intervention(bureau, location_=location) for _ in range(2)])
     block = _history(_place_page(office, location))
-    assert "Historique des demandes (2)" in block
+    assert "Interventions (2)" in block
     assert '<th scope="col">Lieu</th>' not in block
     assert f"?etat=toutes&amp;lieu={location.pk}" in block and "de ce lieu" in block
 
@@ -148,10 +157,10 @@ def test_a_short_history_shows_everything_without_link(office, bureau):
     location = factories.location()
     factories.intervention(bureau, location_=location)
     block = _history(_place_page(office, location))
-    assert "Historique des demandes (1)" in block
+    assert "Interventions (1)" in block
     assert "Voir toutes" not in block and "plus récentes" not in block
     empty = _history(_place_page(office, factories.location()))
-    assert "Historique des demandes (0)" in empty and "Aucune demande pour ce lieu." in empty
+    assert "Interventions (0)" in empty and "Aucune demande pour ce lieu." in empty
 
 
 def test_the_building_sheet_lists_its_worksites_with_their_state(office, bureau):

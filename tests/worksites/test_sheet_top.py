@@ -242,7 +242,7 @@ def test_the_history_shows_ten_lines_then_all_of_them_without_photo_changes(offi
     line = '<li><span class="ws-history-text">'
     short = _history(office.get(_detail(site)).content.decode())
     assert short.count(line) == 10
-    see_all = f'href="?onglet=etapes&amp;historique=tout#ws-history-title">Voir tout</a>'
+    see_all = 'href="?onglet=etapes&amp;historique=tout#ws-history-title">Voir tout</a>'
     assert see_all in short
     full = _history(office.get(_detail(site) + "?historique=tout").content.decode())
     assert full.count(line) == 13 and "Voir tout" not in full

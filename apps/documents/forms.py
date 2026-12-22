@@ -19,9 +19,16 @@ OFFICE_ONLY = "bureau"
 TEAM = "equipe"
 VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
 # Qui verra un document montré à l'équipe (lot L5, C-G2, FR-034 ; règles de ``access``).
+# Une phrase selon le rattachement possible (R-64) : la rubrique (« Entreprise » ou
+# « Intervention (n°) »), une adresse (immeuble, lieu), une intervention et son adresse.
 WHO_SEES = (
-    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; sinon, ceux qui travaillent "
-    "sur cette intervention ou à cette adresse."
+    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; pour une intervention, ceux "
+    "qui y travaillent."
+)
+WHO_SEES_PLACE = "Montré à l'équipe : les techniciens qui travaillent à cette adresse."
+WHO_SEES_JOB = (
+    "Montré à l'équipe : les techniciens de cette intervention ; sur l'immeuble ou le lieu, "
+    "ceux qui travaillent à cette adresse."
 )
 FILES_HINT = (
     "De 1 à 10 fichiers, 200 Mo au plus en tout : PDF ou image JPEG, PNG ou WebP de 20 Mo au "
@@ -50,7 +57,7 @@ class DocumentForm(forms.Form):
         widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
     )
     libelle = forms.CharField(
-        label="Libellé",
+        label="Titre",  # une seule règle, « Titre » (R-65)
         required=False,
         max_length=MAX_LABEL,
         help_text="Sinon, le nom du fichier sert de titre.",
@@ -85,6 +92,9 @@ class DocumentForm(forms.Form):
         self.fields["rattachement"].initial = self.initial.get("rattachement", choices[0][0])
         if not rubric:
             del self.fields["numero"]
+        if self.places:
+            jobs = any(isinstance(place, Intervention) for place in self.places.values())
+            self.fields["visibilite"].help_text = WHO_SEES_JOB if jobs else WHO_SEES_PLACE
 
     def clean(self):
         cleaned = super().clean()

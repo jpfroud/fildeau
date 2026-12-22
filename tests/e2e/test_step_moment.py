@@ -72,7 +72,7 @@ HOURS_SHOWN = """(link) => {
 def _add_step(page: Page, first, label: str, moment: str, times=None) -> None:
     page.get_by_role("link", name="Ajouter une étape").click()
     expect(page.get_by_role("heading", name="Nouvelle étape")).to_be_visible()
-    page.get_by_label(_label("Libellé de l'étape")).fill(label)
+    page.get_by_label(_label("Nom de l'étape")).fill(label)
     page.get_by_label(_label("Début")).fill(first.isoformat())
     page.get_by_label(_label("Fin")).fill((first + timedelta(days=4)).isoformat())
     page.get_by_label(moment, exact=True).check()

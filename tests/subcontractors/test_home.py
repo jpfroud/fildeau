@@ -95,7 +95,8 @@ def test_greeting_figures_and_today(client, subcontractor, steps):
     assert re.search(r'<span class="count">1</span> <span class="label">Chantier</span>', page)
     # Relecture iOS du groupe 2, R-19 (D-539) : ce que le chiffre compte, et deux tuiles sur
     # toute la largeur, en haut comme dans « Accès rapide ».
-    assert re.search(r'<span class="count">1</span> <span class="label">Étape en retard</span>', page)
+    late = r'<span class="count">1</span> <span class="label">Étape en retard</span>'
+    assert re.search(late, page)
     assert "Pas terminées" not in page
     assert '<ul class="mini-tiles mini-tiles--fit"' in page
     assert '<ul class="quick-grid quick-grid--fit">' in page

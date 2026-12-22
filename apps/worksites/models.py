@@ -423,7 +423,8 @@ class Observation(models.Model):
 class ExtraWorkState(models.TextChoices):
     """États d'un travail supplémentaire (spec 020) : jamais montrés au terrain (FR-003)."""
 
-    TO_CLASSIFY = "to_classify", "À classer"
+    # « À décider » partout (relecture iOS R-42, D-539) : à facturer ou non ?
+    TO_CLASSIFY = "to_classify", "À décider"
     BILLABLE = "billable", "À facturer"
     NOT_BILLABLE = "not_billable", "Non facturable"
 

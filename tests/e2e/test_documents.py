@@ -148,7 +148,7 @@ def _add(page: Page, files: list, *, number="", label="", team=False, prices=Fal
         page.get_by_label(_label("Numéro de l'intervention")).fill(number)
     page.get_by_label(_label("Fichiers")).set_input_files(files=files)
     if label:
-        page.get_by_label(_label("Libellé (facultatif)")).fill(label)
+        page.get_by_label(_label("Titre (facultatif)")).fill(label)
     if team:
         page.get_by_label("Montré à l'équipe", exact=True).check()
     if prices:
@@ -328,7 +328,8 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     # Une rangée de chaque sorte mène à sa place.
     page.get_by_label("Rechercher un document").fill(f"photo-{token}")
     page.get_by_label("Rechercher un document").press("Enter")
-    _rows(page, f"photo-{token}").click()
+    # Trouvée par le nom de son fichier, titrée par son étape (relecture iOS R-7, D-538).
+    _rows(page, f"Photo de l'étape « {step} »").click()
     expect(page).to_have_url(re.compile(rf"/chantiers/{site}/\?onglet=photos$"))
     for text, place in (
         (f"Plan {token}", rf"/chantiers/{site}/\?onglet=plans$"),
@@ -514,7 +515,7 @@ def test_long_words_never_scroll_sideways(page: Page, new_context):
     page.goto(f"{BASE_URL}/documents/ajouter/")
     page.get_by_label("Intervention (n°)", exact=True).check()
     page.get_by_label(_label("Numéro de l'intervention")).fill(WIDE[:20])
-    page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {WIDE}")
+    page.get_by_label(_label("Titre (facultatif)")).fill(f"Plan {WIDE}")
     page.get_by_label(_label("Fichiers")).set_input_files(files=[_pdf(f"{WIDE}.pdf")])
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(

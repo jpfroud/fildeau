@@ -523,6 +523,7 @@ def announce_end(step: Step, *, actor, end: date, note: str = "") -> bool:
         new_value=f"{end.isoformat()} {note}".strip(),
     )
     signals.end_announced.send(sender=Step, step=current, actor=actor)
-    # Au-delà de la fin prévue, la Direction est prévenue comme pour un retard (V7, D-534).
-    late.announced(current, actor=actor)
+    # Au-delà de la fin prévue, la Direction est prévenue comme pour un retard (V7, D-534) ; pas
+    # une deuxième fois pour la même date avec une autre remarque.
+    late.announced(current, actor=actor, previous=old)
     return True

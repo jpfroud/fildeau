@@ -14,7 +14,7 @@
     <h3 class="ws-sub fin-late-title">Notés après la facture ({{ late|length }})</h3>
     <ul class="dash-rows">
       {% for item in late %}
-        <li><a class="dash-row" href="{{ item.url }}"><span class="dash-row-text"><span class="dash-row-title">{{ item.name }}</span> <span class="dash-row-sub">{{ item.number }} · {{ item.text }}</span></span><span class="status status--warn">À classer</span></a></li>
+        <li><a class="dash-row" href="{{ item.url }}"><span class="dash-row-text"><span class="dash-row-title">{{ item.name }}</span> <span class="dash-row-sub">{{ item.number }} · {{ item.text }}</span></span><span class="status status--warn">À décider</span></a></li>
       {% endfor %}
     </ul>
   {% endif %}{% endwith %}

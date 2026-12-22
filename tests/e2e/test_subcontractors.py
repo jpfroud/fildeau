@@ -104,6 +104,21 @@ def _add_subcontractor(
     return urlsplit(page.url).path
 
 
+def _both_companies_stay_visible(page: Page, company: str) -> None:
+    """Revue GStack du lot (R-57, D-539) : l'entreprise du répertoire choisie cache « Ou nouvelle
+    entreprise » ; remplies toutes deux, l'erreur les montre toutes deux, pour vider la seconde."""
+    page.goto(f"{BASE_URL}/chantiers/sous-traitants/")
+    page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
+    typed = page.get_by_label(_label("Ou nouvelle entreprise"))
+    typed.fill("Autre entreprise fictive")
+    page.get_by_label(_label("Entreprise du répertoire")).select_option(label=company)
+    expect(typed).to_be_hidden()
+    page.get_by_role("button", name="Ajouter le sous-traitant").click()
+    expect(page.get_by_text("(pas les deux)")).to_be_visible()
+    expect(typed).to_be_visible()
+    expect(typed).to_have_value("Autre entreprise fictive")
+
+
 def _create_worksite(page: Page, token: str, name: str) -> str:
     page.goto(f"{BASE_URL}/chantiers/nouveau/")
     expect(page.get_by_role("heading", name="Nouveau chantier")).to_be_visible()
@@ -122,7 +137,7 @@ def _create_worksite(page: Page, token: str, name: str) -> str:
 def _add_step(page: Page, number: str, label: str, team: list[str]) -> None:
     """Étape d'aujourd'hui à dans deux semaines : visible un jour ouvré, quel que soit le jour."""
     page.goto(f"{BASE_URL}/chantiers/{number}/etapes/nouvelle/")
-    page.get_by_label(_label("Libellé de l'étape")).fill(label)
+    page.get_by_label(_label("Nom de l'étape")).fill(label)
     page.get_by_label(_label("Début")).fill(_today().isoformat())
     page.get_by_label(_label("Fin")).fill((_today() + timedelta(days=14)).isoformat())
     for member in team:
@@ -192,6 +207,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
         office, first, last, username, provisional, company=company, trade="Carrelage"
     )
     _accessible(office)
+    _both_companies_stay_visible(office, company)
     other = f"Lou Essai{token}"
     _add_subcontractor(
         office, "Lou", f"Essai{token}", f"st.lou.{token}", provisional, company=company
@@ -264,7 +280,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     phone.get_by_role("button", name="Envoyer les photos").click()
     expect(phone.get_by_text(f"1 photo ajoutée à l'étape « Carrelage {token} ».")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}observations/nouvelle/")
-    phone.get_by_label(_label("Votre remarque")).fill(f"Joints secs {token}")
+    phone.get_by_label(_label("Votre observation")).fill(f"Joints secs {token}")
     phone.get_by_role("button", name="Enregistrer l'observation").click()
     expect(phone.get_by_text("Observation enregistrée.")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}")

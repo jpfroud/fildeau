@@ -91,9 +91,11 @@ def _add_subcontractor(
     page.get_by_label(_label("Nom de famille")).fill(last)
     page.get_by_label(_label("Identifiant")).fill(username)
     if trade:
-        page.get_by_label(_label("Ou nouvelle entreprise")).fill(company)
+        page.get_by_label("Nouvelle entreprise", exact=True).check()
+        page.get_by_label(_label("Nom de la nouvelle entreprise")).fill(company)
         page.get_by_label(_label("Métier de la nouvelle entreprise")).fill(trade)
     else:
+        page.get_by_label("Déjà dans le répertoire", exact=True).check()
         page.get_by_label(_label("Entreprise du répertoire")).select_option(label=company)
     page.get_by_label(_label("Fin d'accès")).fill((_today() + timedelta(days=60)).isoformat())
     page.get_by_label(_label("Mot de passe provisoire")).fill(provisional)
@@ -104,19 +106,24 @@ def _add_subcontractor(
     return urlsplit(page.url).path
 
 
-def _both_companies_stay_visible(page: Page, company: str) -> None:
-    """Revue GStack du lot (R-57, D-539) : l'entreprise du répertoire choisie cache « Ou nouvelle
-    entreprise » ; remplies toutes deux, l'erreur les montre toutes deux, pour vider la seconde."""
+def _one_company_at_a_time(page: Page, company: str) -> None:
+    """C-F11 (point 7 de f4, après R-57 et D-539) : deux ronds dans la carte « Entreprise » ; le
+    rond coché montre sa partie, l'autre se cache et le serveur ne la lit pas."""
     page.goto(f"{BASE_URL}/chantiers/sous-traitants/")
     page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
-    typed = page.get_by_label(_label("Ou nouvelle entreprise"))
-    typed.fill("Autre entreprise fictive")
-    page.get_by_label(_label("Entreprise du répertoire")).select_option(label=company)
+    listed = page.get_by_label(_label("Entreprise du répertoire"))
+    typed = page.get_by_label(_label("Nom de la nouvelle entreprise"))
+    expect(page.get_by_label("Déjà dans le répertoire", exact=True)).to_be_checked()
+    expect(listed).to_be_visible()
     expect(typed).to_be_hidden()
-    page.get_by_role("button", name="Ajouter le sous-traitant").click()
-    expect(page.get_by_text("(pas les deux)")).to_be_visible()
+    listed.select_option(label=company)
+    page.get_by_label("Nouvelle entreprise", exact=True).check()
     expect(typed).to_be_visible()
-    expect(typed).to_have_value("Autre entreprise fictive")
+    expect(listed).to_be_hidden()
+    typed.fill("Autre entreprise fictive")
+    page.get_by_label("Déjà dans le répertoire", exact=True).check()
+    expect(typed).to_be_hidden()
+    expect(listed).to_have_value(re.compile(r"\d+"))
 
 
 def _create_worksite(page: Page, token: str, name: str) -> str:
@@ -207,7 +214,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
         office, first, last, username, provisional, company=company, trade="Carrelage"
     )
     _accessible(office)
-    _both_companies_stay_visible(office, company)
+    _one_company_at_a_time(office, company)
     other = f"Lou Essai{token}"
     _add_subcontractor(
         office, "Lou", f"Essai{token}", f"st.lou.{token}", provisional, company=company

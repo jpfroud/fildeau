@@ -1812,10 +1812,12 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .sub-actions :is(.button, button) { justify-content: center; width: 100%; }
 /* Un encadré de confirmation ouvert (D-392) prend toute la rangée des gestes. */
 .sub-actions details.remove[open] { grid-column: 1 / -1; }
-/* « Ou nouvelle entreprise » et son métier seulement sans entreprise choisie (R-57, D-539). Une
-   erreur, même posée sur l'entreprise (« pas les deux »), montre tous les champs : celui à vider
-   ne se cache jamais (revue GStack du lot). */
-.sub-form:not(:has(.has-error)):has(#id_entreprise option:not([value=""]):checked) .field:is(:has(#id_nouvelle_entreprise), :has(#id_metier)) { display: none; }
+/* « Entreprise » d'un sous-traitant (C-F11, avant R-57 et D-539) : le rond coché montre sa
+   partie, l'entreprise du répertoire ou le nom et le métier d'une nouvelle ; le serveur ne lit
+   que celle-là, et une erreur tombe toujours sur la partie montrée. Sans rond coché (page
+   d'avant le déploiement), tout reste visible. */
+.sub-form:has(#id_entreprise_choix_0:checked) .field-row:has(#id_nouvelle_entreprise),
+.sub-form:has(#id_entreprise_choix_1:checked) .field:has(#id_entreprise) { display: none; }
 .requester-kind { margin-top: -0.25rem; }
 .sub-card .job-title h2 { flex: 1 1 8rem; overflow-wrap: anywhere; }
 .sub-steps { display: grid; gap: 0.6rem; margin: 0.3rem 0 0; padding: 0; list-style: none; }

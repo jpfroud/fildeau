@@ -253,6 +253,76 @@ def test_a_company_is_required_once(office, firm, changes):
     assert not User.objects.filter(username="alex.essai").exists()
 
 
+def _cards(page: str) -> dict[str, str]:
+    """Titre de chaque carte du formulaire, et son contenu."""
+    found = re.findall(
+        r'<section class="card sub-form-card"[^>]*>\s*<h2[^>]*>([^<]+)</h2>(.*?)</section>',
+        page,
+        re.S,
+    )
+    return dict(found)
+
+
+def test_the_form_has_three_cards_person_company_access(office, firm, subcontractor):
+    """C-F11, point 7 de f4 dans « décidé contre fait » : onze champs sans groupes ; on
+    remplissait les deux entreprises et c'était refusé. Trois cartes ; dans « Entreprise »,
+    deux ronds disent laquelle compte (le CSS cache l'autre)."""
+    cards = _cards(office.get(CREATE).content.decode())
+    assert list(cards) == ["Personne", "Entreprise", "Accès"]
+    for title, names in (
+        ("Personne", ["prenom", "nom", "identifiant", "telephone", "email"]),
+        ("Entreprise", ["entreprise_choix", "entreprise", "nouvelle_entreprise", "metier"]),
+        ("Accès", ["fin_acces", "mot_de_passe1", "mot_de_passe2"]),
+    ):
+        for name in names:
+            assert f'name="{name}"' in cards[title], (title, name)
+    company = cards["Entreprise"]
+    assert "Déjà dans le répertoire" in company and "Nouvelle entreprise" in company
+    assert re.search(r'<input[^>]*value="repertoire"[^>]*checked', company)
+    cards = _cards(office.get(edit(subcontractor)).content.decode())
+    assert list(cards) == ["Personne", "Entreprise", "Accès"]
+    assert 'name="identifiant"' not in cards["Personne"]
+
+
+def test_without_any_company_the_new_one_is_chosen(office):
+    company = _cards(office.get(CREATE).content.decode())["Entreprise"]
+    assert re.search(r'<input[^>]*value="nouvelle"[^>]*checked', company)
+
+
+def test_the_chosen_round_decides_and_the_other_part_is_ignored(office, firm):
+    both = {"entreprise": str(firm.pk), "nouvelle_entreprise": "Autre Essai", "metier": "Chauffage"}
+    response = office.post(CREATE, form_data(entreprise_choix="repertoire", **both))
+    assert response.status_code == 302
+    assert User.objects.get(username="alex.essai").company == firm
+    assert not Company.objects.filter(name="Autre Essai").exists()
+    data = form_data(identifiant="sam.essai", entreprise_choix="nouvelle", **both)
+    assert office.post(CREATE, data).status_code == 302
+    assert User.objects.get(username="sam.essai").company.name == "Autre Essai"
+
+
+@pytest.mark.parametrize(
+    ("changes", "field", "message"),
+    [
+        (
+            {"entreprise_choix": "repertoire"},
+            "entreprise",
+            "Choisissez l'entreprise dans la liste.",
+        ),
+        (
+            {"entreprise_choix": "nouvelle", "nouvelle_entreprise": "  "},
+            "nouvelle_entreprise",
+            "Tapez le nom de la nouvelle entreprise.",
+        ),
+    ],
+    ids=["répertoire vide", "nom vide"],
+)
+def test_the_chosen_part_must_be_filled(office, firm, changes, field, message):
+    response = office.post(CREATE, form_data(**changes))
+    assert response.status_code == 200
+    assert message.replace("'", "&#x27;") in response.content.decode()
+    assert not User.objects.filter(username="alex.essai").exists()
+
+
 @pytest.mark.parametrize("value", ["", "pas-une-date", "yesterday", "beyond"])
 def test_the_access_end_rule_is_said(office, firm, value):
     typed = {"yesterday": day(-1).isoformat(), "beyond": day(367).isoformat()}.get(value, value)
@@ -494,11 +564,11 @@ def test_the_form_pairs_names_contacts_and_passwords(office, subcontractor):
     ):
         assert pair in rows, rows
     for name in SubcontractorCreateForm.base_fields:
-        assert page.count(f'name="{name}"') == 1, name
+        assert page.count(f'name="{name}"') == (2 if name == "entreprise_choix" else 1), name
     page = office.get(edit(subcontractor)).content.decode()
     assert ["prenom", "nom"] in field_rows(page) and ["telephone", "email"] in field_rows(page)
     for name in SubcontractorForm.base_fields:
-        assert page.count(f'name="{name}"') == 1, name
+        assert page.count(f'name="{name}"') == (2 if name == "entreprise_choix" else 1), name
 
 
 def test_ending_access_and_resetting_two_factor_ask_first(office, firm, ended):

@@ -336,13 +336,17 @@ def _reminder_links(intervention, user, *, timed=None) -> list[tuple[str, str]]:
     return [(text, pages[target]) for text, target in found]
 
 
-def _report_timer(intervention, user, now):
+def _report_timer(intervention, user, now, posted=""):
     """Le travail encore en marche, démarré aujourd'hui : ses heures vont sur le rapport, déjà
-    remplies (recette R10-5). Un démarrage d'un autre jour garde le rappel et « Terminer »."""
+    remplies (recette R10-5). Un démarrage d'un autre jour garde le rappel et « Terminer », sauf
+    pour le rapport ouvert avant minuit et envoyé après (``posted`` : le démarrage qu'il montrait) :
+    ses heures partent au jour du démarrage."""
     timer = fieldwork.running_timer(intervention, user)
-    if timer is None or timezone.localtime(timer.started_at).date() != now.date():
+    if timer is None:
         return None
-    return timer
+    if timezone.localtime(timer.started_at).date() == now.date() or posted == timer.reference:
+        return timer
+    return None
 
 
 def _report_team(intervention, user) -> list:
@@ -363,13 +367,13 @@ def _names(people) -> str:
     return " et ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
-def _report_hours(data, now, team) -> dict | None:
+def _report_hours(data, timer, team) -> dict | None:
     """Les heures écrites sur le rapport (recette R10-5), pour ``record_visit`` : toute l'équipe
-    active, comme « Terminer » (D-263), le jour du démarrage."""
-    if not data.get("hours_timer"):
+    active, comme « Terminer » (D-263), le jour du démarrage (après minuit aussi)."""
+    if not data.get("hours_timer") or timer is None:
         return None
     return {
-        "day": now.date(),
+        "day": timezone.localtime(timer.started_at).date(),
         "workers": team,
         "start_time": data["hours_start"],
         "end_time": data["hours_end"],
@@ -742,14 +746,20 @@ def visit(request, number):
     if request.method == "GET" and not intervention.is_field_open:
         return _closed(request, intervention)
     now = timezone.localtime()
-    timer = _report_timer(intervention, request.user, now)
+    posted = request.POST.get("hours_timer", "") if request.method == "POST" else ""
+    timer = _report_timer(intervention, request.user, now, posted)
     team = _report_team(intervention, request.user) if timer else []
     if not team:
         timer = None  # chacun a déjà ses heures : le démarrage s'efface à l'envoi, comme avant
     form = VisitForm()
     if request.method == "POST":
         form = VisitForm(request.POST, request.FILES or None)
-        if form.is_valid():
+        if posted and (timer is None or posted != timer.reference):
+            # Heures d'un démarrage qui n'est plus celui en marche (arrêté, ou repris, par un
+            # collègue) : rien n'est enregistré, la page revient avec l'état du moment, sans
+            # « Choisissez au moins un intervenant. » (relecture de R10-5).
+            form = _summary_changed(request, request.POST.get("shown", ""), timer=timer, now=now)
+        elif form.is_valid():
             data = form.cleaned_data
             try:
                 outcome = fieldwork.record_visit(
@@ -757,7 +767,7 @@ def visit(request, number):
                     form.reduce,
                     actor=request.user,
                     token=_token(form),
-                    hours=_report_hours(data, now, team),
+                    hours=_report_hours(data, timer, team),
                     **{field: data[field] for field in VISIT_FIELDS},
                 )
             except fieldwork.FieldLockedError as error:
@@ -786,7 +796,7 @@ def visit(request, number):
                 "hours_end": values.get("end_time"),
             }
     elif form.data.get("shown") != shown:
-        form = _summary_changed(request, shown)
+        form = _summary_changed(request, shown, timer=timer, now=now)
     tiles = {photo.pk: photo for photo in _photos(intervention).filter(pk__in=covered.photos)}
     # Comme la page des photos : on ne retire que les siennes (corbeille sur la vignette, C2).
     shown_photos = [tiles[pk] for pk in covered.photos if pk in tiles]
@@ -821,11 +831,19 @@ VISIT_FIELDS = (
 )
 
 
-def _summary_changed(request, shown):
+def _summary_changed(request, shown, *, timer=None, now=None):
     """Récapitulatif changé depuis l'affichage (D-193) : les saisies restent, la signature
-    tracée est effacée et le formulaire porte l'empreinte du nouveau récapitulatif."""
+    tracée est effacée et le formulaire porte l'empreinte du nouveau récapitulatif. Les heures
+    du travail en marche suivent le démarrage du moment (``timer``, recette R10-5) : un autre
+    démarrage propose ses propres heures ; plus rien en marche, le rappel revient."""
     data = request.POST.copy()
     data["shown"], data["strokes"] = shown, ""
+    reference = timer.reference if timer is not None else ""
+    if data.get("hours_timer", "") != reference:
+        data["hours_timer"] = reference
+        values = _finish_values(timer, now)[0] if timer is not None else {}
+        for name, field in (("hours_start", "start_time"), ("hours_end", "end_time")):
+            data[name] = f"{values[field]:%H:%M}" if values.get(field) else ""
     form = VisitForm(data, request.FILES or None)
     form.add_error(None, fieldwork.SummaryChangedError())
     return form

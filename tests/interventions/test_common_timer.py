@@ -307,6 +307,47 @@ def test_the_report_fills_the_running_hours_and_sends_them(
     assert fieldwork.running_timer(planned) is None
 
 
+def test_a_report_sent_after_midnight_keeps_the_hours_of_the_start_day(
+    clock, tom, planned, technicien, technicien_b
+):
+    """Relecture de R10-5 : rapport ouvert à 23:55 et envoyé après minuit ; les heures montrées
+    partent au jour du démarrage, jamais « Choisissez au moins un intervenant. »."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 23, 55))
+    assert 'name="hours_end" value="23:55"' in _page(tom.get(_url("visit", planned)))
+    reference = fieldwork.running_timer(planned).reference
+    clock.set(_moment(DAY + timedelta(days=1), 0, 5))
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="23:55")
+    response = tom.post(_url("visit", planned), data)
+    assert response.status_code == 302, _page(response)
+    entries = TimeEntry.objects.filter(intervention=planned)
+    assert {(e.worker_id, e.day, e.start_time, e.end_time) for e in entries} == {
+        (technicien.pk, DAY, time(10), time(23, 55)),
+        (technicien_b.pk, DAY, time(10), time(23, 55)),
+    }
+    assert fieldwork.running_timer(planned) is None
+
+
+def test_a_report_showing_a_stopped_start_comes_back_unsaved(clock, tom, lou, planned):
+    """Relecture de R10-5 : le démarrage montré par le rapport a été arrêté par un collègue ;
+    rien n'est enregistré, la page revient avec le rappel, sans « Choisissez au moins un
+    intervenant. »."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    reference = fieldwork.running_timer(planned).reference
+    assert lou.post(_url("stop", planned), {"timer": reference}).status_code == 302
+    data = _report(planned, hours_timer=reference, hours_start="10:00", hours_end="11:30")
+    response = tom.post(_url("visit", planned), data)
+    page = _page(response)
+    assert response.status_code == 200
+    assert "Choisissez au moins un intervenant" not in page
+    assert "Le récapitulatif a changé" in page
+    assert 'name="hours_timer" value=""' in page or 'name="hours_timer"' not in page
+    planned.refresh_from_db()
+    assert planned.status == Status.EN_COURS
+    assert not planned.visits.exists() and not TimeEntry.objects.filter(intervention=planned)
+
+
 def test_the_report_removes_the_lunch_break_when_ticked(clock, tom, planned, technicien):
     """Recette R10-6 sur le rapport : la plage contient toute la pause de midi de l'entreprise ;
     « Retirer la pause » cochée, deux lignes d'heures pour chacun."""

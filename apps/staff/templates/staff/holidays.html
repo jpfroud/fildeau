@@ -5,7 +5,9 @@
   <h1 class="page-title i-gear">Paramètres</h1>
   {# Onglet de la rubrique « Paramètres » du menu (D-144) ; spec 010, FR-013 et FR-014. #}
   <div class="list-bar">{% section_tabs %}</div>
-  <p class="hint">Le planning marque ces jours « Fermé » et ne les compte pas dans les vacances. Vérifiez la liste de votre canton ; ajoutez en fermeture un jour férié communal ou une demi-journée. Le report au lendemain d'un jour férié genevois qui tombe un dimanche (loi genevoise, art. 1 al. 2, pour les entreprises non soumises à la loi sur le travail) n'est pas appliqué : ajoutez-le en fermeture au besoin.</p>
+  <p class="hint">Ces jours sont fermés au planning et ne comptent pas dans les vacances.</p>
+  {# A-F21 (D-394) : la règle d'abord ; les cas particuliers, repliés. #}
+  <details class="hint-more"><summary>Jours fériés communaux, demi-journées, report du dimanche</summary><p class="hint">Vérifiez la liste de votre canton ; ajoutez en fermeture un jour férié communal ou une demi-journée. Le report au lendemain d'un jour férié genevois qui tombe un dimanche (loi genevoise, art. 1 al. 2, pour les entreprises non soumises à la loi sur le travail) n'est pas appliqué : ajoutez-le en fermeture au besoin.</p></details>
   {% if not canton %}<p class="notice">Canton pas encore choisi : aucun jour férié n'est connu, et le planning n'affiche « Disponible » pour personne.</p>{% endif %}
   <section aria-labelledby="jours-feries">
     <div class="card-head">
@@ -35,10 +37,14 @@
         {% for closure in closures %}
           <li>
             <p><strong>{{ closure.label }}</strong> · {% if closure.start_date == closure.end_date %}le {{ closure.start_date|date:"d.m.Y" }}{% else %}du {{ closure.start_date|date:"d.m.Y" }} au {{ closure.end_date|date:"d.m.Y" }}{% endif %}</p>
-            <form method="post" action="{% url 'staff:closure_remove' closure.pk %}">
-              {% csrf_token %}
-              <button type="submit" class="secondary">Retirer<span class="visually-hidden"> la fermeture « {{ closure.label }} »</span></button>
-            </form>
+            <details class="remove">
+              <summary class="button secondary">Retirer<span class="visually-hidden"> la fermeture « {{ closure.label }} »</span></summary>
+              <form method="post" action="{% url 'staff:closure_remove' closure.pk %}">
+                {% csrf_token %}
+                <p>Retirer la fermeture « {{ closure.label }} » ? Ces jours redeviennent des jours de travail.</p>
+                <div class="actions"><button type="submit" class="danger">Retirer la fermeture<span class="visually-hidden"> « {{ closure.label }} »</span></button>{% include "core/_cancel.html" %}</div>
+              </form>
+            </details>
           </li>
         {% endfor %}
       </ul>

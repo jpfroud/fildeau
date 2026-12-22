@@ -199,7 +199,7 @@ def test_a_long_report_runs_over_pages_with_the_footer_on_each():
     for number, page in enumerate(reader.pages, start=1):
         footer = page.extract_text()
         assert f"page {number} sur {total}" in footer
-        assert "Demande 2026-0042" in footer
+        assert "Intervention 2026-0042" in footer
         assert "Rapport établi le 16.12.2026 à 10:05" in footer
 
 
@@ -253,7 +253,7 @@ def test_reports_made_at_the_same_time_stay_apart():
     with ThreadPoolExecutor(max_workers=3) as pool:
         made = list(pool.map(lambda number: pdf.render(report(number=number)), numbers))
     for number, data in zip(numbers, made, strict=True):
-        assert f"Demande {number}" in text(read(data))
+        assert f"Intervention {number}" in text(read(data))
 
 
 # Bon de travail signé (F1, FR-016, FR-026, FR-027 ; revue T7) ---------------------------------

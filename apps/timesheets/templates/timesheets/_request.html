@@ -16,7 +16,8 @@
           <summary>Retirer<span class="visually-hidden"> la demande du {{ row.day }}</span></summary>
           <form method="post" action="{{ row.withdraw_url }}">
             {% csrf_token %}
-            <button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> de la demande du {{ row.day }}</span></button>
+            <p>Retirer la demande du {{ row.day }} ?</p>
+            <div class="actions"><button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> de la demande du {{ row.day }}</span></button>{% include "core/_cancel.html" %}</div>
           </form>
         </details>
       {% endif %}

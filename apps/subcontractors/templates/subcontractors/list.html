@@ -28,6 +28,6 @@
   {% elif query %}
     <p>Aucun sous-traitant ne correspond à « {{ query }} ».</p>
   {% else %}
-    <p>Aucun sous-traitant dans ce filtre.{% if chosen == "actifs" %} Ajoutez le premier avec « Ajouter un sous-traitant ».{% endif %}</p>
+    <p>Aucun sous-traitant à afficher.{% if chosen == "actifs" %} Ajoutez le premier avec « Ajouter un sous-traitant ».{% endif %}</p>
   {% endif %}
 {% endblock %}

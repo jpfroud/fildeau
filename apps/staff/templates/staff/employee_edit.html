@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Modifier la fiche de {{ person.display_name }}{% endblock %}
+{% load texts %}
+{% block title %}Modifier la fiche {{ person.display_name|de }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche de {{ person.display_name }}</span></a>
+    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
     <h1 class="i-users">Modifier la fiche</h1>
   </div>
   <p>{{ person.display_name }} · {{ person.get_role_display }}{% if not person.is_active %} · <span class="status status--off">Désactivé</span>{% endif %}</p>
@@ -27,7 +28,7 @@
   <section aria-labelledby="photo">
     <h2 id="photo">Photo</h2>
     {% if photo_url %}
-      <p class="emp-photo-current"><img class="emp-photo-preview" src="{{ photo_url }}" alt="Photo actuelle de {{ person.display_name }}" width="512" height="512"></p>
+      <p class="emp-photo-current"><img class="emp-photo-preview" src="{{ photo_url }}" alt="Photo actuelle {{ person.display_name|de }}" width="512" height="512"></p>
     {% else %}
       <p class="hint">Pas de photo : les initiales la remplacent.</p>
     {% endif %}
@@ -42,10 +43,14 @@
       <div class="actions"><button type="submit" class="cta {% if photo_url %}i-check{% else %}i-plus{% endif %}">{% if photo_url %}Remplacer la photo{% else %}Ajouter la photo{% endif %}</button></div>
     </form>
     {% if photo_url %}
-      <form method="post" action="{% url 'staff:photo_remove' person.pk %}">
-        {% csrf_token %}
-        <button type="submit" class="secondary">Retirer la photo</button>
-      </form>
+      <details class="remove">
+        <summary class="button secondary">Retirer la photo</summary>
+        <form method="post" action="{% url 'staff:photo_remove' person.pk %}">
+          {% csrf_token %}
+          <p>Retirer la photo {{ person.display_name|de }} ? Elle sera effacée pour de bon.</p>
+          <div class="actions"><button type="submit" class="danger">Retirer la photo</button>{% include "core/_cancel.html" %}</div>
+        </form>
+      </details>
     {% endif %}
   </section>
 {% endblock %}

@@ -28,7 +28,7 @@
         <p class="recap-address i-pin">{{ summary.address }}</p>
         {% if summary.place %}<p class="recap-address">{{ summary.place }}</p>{% endif %}
         {# Suit l'issue choisie plus bas, sans script (site.css). #}
-        <p class="outcome-line"><span class="outcome-none">Issue à choisir plus bas</span><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>
+        <p class="outcome-line"><span class="outcome-none">Résultat à choisir plus bas</span><span class="outcome-terminee">Travaux terminés</span><span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>
       </div>
       <p class="duration"><span class="duration-label i-clock">Durée</span> <strong class="duration-value">{{ summary.total }}</strong></p>
     </section>
@@ -50,7 +50,7 @@
     </section>
 
     <section class="report-card" aria-labelledby="travaux">
-      <h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>
+      <h2 id="travaux" class="card-title i-edit">Compte rendu</h2>
       <div class="report-row">
         <div class="report-box">{% if summary.report %}{{ summary.report|linebreaksbr }}{% else %}<span class="hint">Pas encore de compte rendu.</span>{% endif %}</div>
         <a class="report-edit i-pen" href="{% url 'field:report' intervention.number %}?retour=fin"><span class="visually-hidden">Modifier le compte rendu</span></a>

@@ -20,12 +20,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.templatetags.texts import period_text
 from apps.interventions import absences
 from apps.interventions.models import AbsenceReason
 
 from . import notify
 from .employees import check_direction
-from .models import LeaveEntitlement, LeaveRequest, LeaveStatus
+from .models import KIND_LABELS, LeaveEntitlement, LeaveRequest, LeaveStatus
 
 MAX_DAYS = 366
 ALREADY_DECIDED = "Cette demande est déjà décidée : rien n'a changé."
@@ -58,10 +59,8 @@ def describe(leave: LeaveRequest) -> str:
 
 
 def when(leave: LeaveRequest) -> str:
-    """« du 21.12.2026 au 03.01.2027 » ou « le 21.12.2026 »."""
-    if leave.start_date == leave.end_date:
-        return f"le {leave.start_date:%d.%m.%Y}"
-    return f"du {leave.start_date:%d.%m.%Y} au {leave.end_date:%d.%m.%Y}"
+    """« du 21.12.2026 au 03.01.2027 » ou « le 21.12.2026 » (D-393)."""
+    return period_text(leave.start_date, leave.end_date)
 
 
 def is_field(user) -> bool:
@@ -300,6 +299,14 @@ def save_entitlement(employee, year: int, days, carryover, *, actor) -> bool:
         new_value=f"{days}/{carryover}",
     )
     return True
+
+
+def absence_labels(absences) -> dict[int, str]:
+    """« Vacances » ou « Congé spécial » pour l'absence d'un congé accepté (E-B1, D-394)."""
+    rows = LeaveRequest.objects.filter(
+        absence_id__in=[absence.pk for absence in absences], status=LeaveStatus.ACCEPTED
+    ).values_list("absence_id", "kind")
+    return {absence_id: KIND_LABELS[kind] for absence_id, kind in rows}
 
 
 def removal_guard(absence) -> None:

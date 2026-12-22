@@ -164,7 +164,7 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
     ("address", "title"),
     [
         ("/documents/ajouter/", "Ajouter un document"),  # lien « ← Documents » avant
-        ("/interventions/nouvelle/", "Nouvelle demande"),  # sans retour avant
+        ("/interventions/nouvelle/", "Nouvelle intervention"),  # sans retour avant
         ("/comptes/nouveau/", "Ajouter un employé"),  # sans retour avant
     ],
 )
@@ -210,7 +210,7 @@ def test_appointment_hours_only_with_precise_hours(page: Page, screen: str):
     _login(page, "bureau.demo")
     number = _new_request(page, _token())
     page.goto(f"{BASE_URL}/interventions/{number}/planifier/")
-    expect(page.get_by_role("heading", name=f"Planifier la demande {number}")).to_be_visible()
+    expect(page.get_by_role("heading", name=f"Planifier l'intervention {number}")).to_be_visible()
     start = page.get_by_label("Début", exact=True)
     page.get_by_label("Matin", exact=True).check()
     expect(start).to_be_hidden()

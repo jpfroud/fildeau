@@ -170,7 +170,7 @@ class ReceptionForm(forms.Form):
     l'information écrite des employés et la confirmation du règlement, exigées."""
 
     informed_on = forms.DateField(
-        label="Information écrite des employés le",
+        label="Employés informés par écrit le",
         widget=_date_input(),
         help_text="Date à laquelle chaque employé a reçu l'information écrite (runbook).",
         error_messages={

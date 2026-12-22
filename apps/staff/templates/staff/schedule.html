@@ -1,13 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Jours de travail de {{ person.display_name }}{% endblock %}
+{% load texts %}
+{% block title %}Jours de travail {{ person.display_name|de }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Jours de travail (lot F6, FR-030, D-268) : la Direction coche les demi-journées travaillées à partir d'une date ; la journée de base, le planning du jour et « Employés » les suivent ; l'historique reste, au journal. #}
   <div class="page-head">
-    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche de {{ person.display_name }}</span></a>
+    <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
     <h1 class="page-title i-calendar">Jours de travail</h1>
   </div>
-  <p>{{ person.display_name }} : cochez les demi-journées où {{ person.first_name|default:person.display_name }} travaille. Une demi-journée cochée ne compte que si l'entreprise a une plage ce jour-là.</p>
+  <p>{{ person.display_name }} : cochez les demi-journées où {{ person.first_name|default:person.display_name }} travaille. Quand l'entreprise est fermée, la page écrit « Fermé ».</p>
   <section class="card ts-schedule-form">
     <form method="post" action="{% url 'staff:schedule' person.pk %}" class="request-form" novalidate>
       {% csrf_token %}
@@ -18,11 +19,17 @@
         <table class="ts-halves-table">
           <thead><tr><th scope="col">Jour</th><th scope="col">Matin</th><th scope="col">Après-midi</th></tr></thead>
           <tbody>
-            {% for name, morning, afternoon in form.rows %}
+            {% for name, halves in form.rows %}
               <tr>
                 <th scope="row">{{ name }}</th>
-                <td><label class="ts-half"><input type="checkbox" name="{{ morning.html_name }}" id="{{ morning.id_for_label }}"{% if morning.value %} checked{% endif %}><span class="visually-hidden">{{ morning.label }}</span></label></td>
-                <td><label class="ts-half"><input type="checkbox" name="{{ afternoon.html_name }}" id="{{ afternoon.id_for_label }}"{% if afternoon.value %} checked{% endif %}><span class="visually-hidden">{{ afternoon.label }}</span></label></td>
+                {% for half, closed in halves %}
+                  {% if closed %}
+                    {# B-G11 (D-394) : entreprise fermée ; la valeur enregistrée reste. #}
+                    <td class="ts-half-closed">Fermé<span class="visually-hidden"> : {{ half.label }}</span>{% if half.value %}<input type="hidden" name="{{ half.html_name }}" value="on">{% endif %}</td>
+                  {% else %}
+                    <td><label class="ts-half"><input type="checkbox" name="{{ half.html_name }}" id="{{ half.id_for_label }}"{% if half.value %} checked{% endif %}><span class="visually-hidden">{{ half.label }}</span></label></td>
+                  {% endif %}
+                {% endfor %}
               </tr>
             {% endfor %}
           </tbody>

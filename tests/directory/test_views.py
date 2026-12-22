@@ -148,7 +148,7 @@ def test_person_details_can_be_erased(office):
 def test_requester_correction_journal_hides_contact_details(office):
     requester = factories.requester(phone="000 000 00 00")
     response = office.post(
-        reverse("directory:requester", args=[requester.pk]),
+        reverse("directory:requester_update", args=[requester.pk]),
         {
             "kind": "regie",
             "name": "Régie Fictive et Associés SA",
@@ -236,7 +236,7 @@ def test_common_part_keeps_its_place(office):
 def test_unchanged_record_writes_no_journal(office):
     requester = factories.requester(phone="000 000 00 00")
     response = office.post(
-        reverse("directory:requester", args=[requester.pk]),
+        reverse("directory:requester_update", args=[requester.pk]),
         {
             "kind": requester.kind,
             "name": requester.name,
@@ -254,12 +254,12 @@ def test_unchanged_record_writes_no_journal(office):
 def test_refused_correction_shows_the_saved_name(office):
     requester = factories.requester(name="Régie Enregistrée")
     response = office.post(
-        reverse("directory:requester", args=[requester.pk]),
+        reverse("directory:requester_update", args=[requester.pk]),
         {"kind": requester.kind, "name": "Nom Pas Enregistré", "email": "pas-une-adresse"},
     )
     page = response.content.decode()
     assert response.status_code == 200
-    assert '<h1 class="i-clipboard">Régie Enregistrée</h1>' in page
+    assert "Retour à la fiche Régie Enregistrée" in page  # la fiche garde l'enregistré
     assert 'value="Nom Pas Enregistré"' in page  # la saisie reste à corriger
 
 

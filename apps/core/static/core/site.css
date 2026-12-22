@@ -1599,6 +1599,8 @@ a.row-card::after {
 }
 a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .row-card-title { font-size: 1.05rem; font-weight: 700; }
+/* Fiche d'un client : une adresse e-mail longue passe à la ligne (lot L5, C-G7). */
+.dir-email { overflow-wrap: anywhere; }
 /* Recherche d'une liste (M5) : grand champ à loupe ; le bouton reste pour le clavier. */
 .list-search { position: relative; max-width: 40rem; margin: 0 0 1.25rem; }
 .list-search::before {

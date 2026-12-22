@@ -88,21 +88,27 @@ def index(request):
 
 
 @office
-@require_http_methods(["GET", "POST"])
+@require_GET
 def requester(request, pk):
+    """Fiche en cartes (lot L5, C-G7) : type, coordonnées, puis ses interventions et ses
+    chantiers (blocs des apps du dessus, D-490) et ses immeubles ; la correction a sa page."""
+    requester = get_object_or_404(Requester, pk=pk)
+    context = {
+        "requester": requester,
+        "buildings": list(requester.managed_buildings.order_by("normalized_key")),
+        "blocks": history.requester_blocks(request, requester),
+    }
+    return render(request, "directory/requester.html", context)
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def requester_update(request, pk):
     requester = get_object_or_404(Requester, pk=pk)
     form, saved = _edit(request, requester, RequesterForm, object_type="requester")
     if saved:
         return redirect("directory:requester", pk=requester.pk)
-    buildings = requester.managed_buildings.order_by("normalized_key")
-    context = {
-        "requester": requester,
-        "form": form,
-        "buildings": buildings,
-        # Ses interventions (lot L5, D-490), par l'app des interventions.
-        "blocks": history.requester_blocks(request, requester),
-    }
-    return render(request, "directory/requester.html", context)
+    return render(request, "directory/requester_form.html", {"requester": requester, "form": form})
 
 
 @office

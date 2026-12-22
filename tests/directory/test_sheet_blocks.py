@@ -132,3 +132,6 @@ def test_the_blocks_come_from_the_apps_above():
     """Le répertoire ne connaît que son registre : les blocs viennent de leurs apps."""
     assert intervention_history.requester_history in history._requester_providers
     assert any(provider.__module__ == "apps.worksites.places" for provider in history._providers)
+    assert any(
+        provider.__module__ == "apps.worksites.places" for provider in history._requester_providers
+    )

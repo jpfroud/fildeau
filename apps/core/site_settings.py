@@ -52,7 +52,9 @@ class SiteSettingsForm(forms.Form):
         cleaned = super().clean()
         if logo := cleaned.get("logo"):
             try:
-                checked = check_file(logo, max_size=MAX_LOGO_SIZE, images_only=True)
+                checked = check_file(
+                    logo, max_size=MAX_LOGO_SIZE, images_only=True, strip_details=True
+                )
                 if _pixels(logo) > MAX_LOGO_PIXELS:
                     raise forms.ValidationError(LOGO_TOO_LARGE)
                 cleaned["checked_logo"] = checked

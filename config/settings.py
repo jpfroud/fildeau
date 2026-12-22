@@ -119,6 +119,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     # HEAD traité comme GET, contenu retiré en dernier (T1, D-152) : le premier de la liste.
     "apps.core.middleware.HeadAsGetMiddleware",
+    # Au-dessus de tout ce qui peut répondre sans avoir lu l'envoi (D-550).
+    "apps.core.middleware.UnreadBodyMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
@@ -127,6 +129,10 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     # request.htmx : les formulaires du terrain répondent par HX-Redirect (D-040).
     "django_htmx.middleware.HtmxMiddleware",
+    # Avant tout ce qui lit l'adresse : un caractère nul n'y a pas sa place (D-558).
+    "apps.core.middleware.PlainAddressMiddleware",
+    # Avant CsrfViewMiddleware, qui lit l'envoi entier : sans compte, il n'est pas lu (D-550).
+    "apps.accounts.middleware.AnonymousSubmissionMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",

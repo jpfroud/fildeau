@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
-from apps.core.policies import access_policy, public_view
+from apps.core.policies import access_policy, public_view, reads_anonymous_body
 
 from . import qr, two_factor
 from .forms import ConfirmCodeForm, LoginCodeForm, LoginRecoveryForm, TotpCodeForm
@@ -79,7 +79,7 @@ def _login_step(request, kind: str):
     try:
         user, expired = two_factor.pending_user(request)
     except two_factor.AccessEnded as ended:
-        messages.error(request, ended.user.access_ended_message())
+        messages.error(request, ended.user.refusal())
         return redirect("accounts:login")
     if user is None:
         if expired:
@@ -104,6 +104,7 @@ def _login_step(request, kind: str):
     return render(request, template, {"form": form}, status=status)
 
 
+@reads_anonymous_body
 @public_view
 @sensitive_post_parameters("code")
 @never_cache
@@ -112,6 +113,7 @@ def login_code(request):
     return _login_step(request, two_factor.TOTP)
 
 
+@reads_anonymous_body
 @public_view
 @sensitive_post_parameters("code")
 @never_cache

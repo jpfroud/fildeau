@@ -18,6 +18,7 @@
   </form>
 
   <h2>Sécurité</h2>
+  {% include "accounts/_provisional.html" with person=account only %}
   {# Double authentification (lot T2, D-166) : état, dernière réinitialisation, réinitialisation. #}
   <p>Double authentification : <span class="status {{ two_factor_state.css }}">{{ two_factor_state.label|capfirst }}</span></p>
   {% if two_factor_state.kind == "active" %}

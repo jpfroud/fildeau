@@ -26,10 +26,25 @@ def _kept(page: Page):
     return page.get_by_role("status").filter(has_text=KEPT)
 
 
-def _stored(page: Page) -> int:
-    return page.evaluate(
-        "Object.keys(sessionStorage).filter((key) => key.startsWith('fildeau-saisie:')).length"
-    )
+class _Stored(int):
+    """Nombre de saisies gardées ; leurs clés et leur état « envoyé » en cas d'échec."""
+
+    def __new__(cls, page: Page):
+        kept = page.evaluate(
+            """() => Object.keys(sessionStorage).filter((key) => key.startsWith('fildeau-saisie:'))
+                .map((key) => key.split('#').slice(-2).join('#') + ' sent='
+                    + JSON.parse(sessionStorage.getItem(key)).sent)"""
+        )
+        made = super().__new__(cls, len(kept))
+        made.kept = kept
+        return made
+
+    def __repr__(self) -> str:
+        return f"{int(self)} {self.kept}"
+
+
+def _stored(page: Page) -> _Stored:
+    return _Stored(page)
 
 
 def test_the_report_comes_back_and_goes_once_saved(new_context):

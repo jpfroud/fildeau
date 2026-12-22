@@ -83,6 +83,23 @@ def test_a_signed_out_page_never_shares_the_login_page(new_context):
     assert page.evaluate("window.sharedReport") is None
 
 
+def test_a_cut_journal_request_is_not_called_a_failure(new_context):
+    """R20-4 : sans partage, la note part avant le message ; coupée en chemin, aucun faux avis."""
+    context = new_context(viewport=PHONE)
+    context.add_init_script(WITHOUT_SHARE)
+    page = context.new_page()
+    _login(page, "bureau.demo")
+    number = _new_request(page, _token())
+    _detail(page, number)
+    page.route("**/rapport/envoye/", lambda route: route.abort())
+    with page.expect_request("**/rapport/envoye/") as noted:
+        page.get_by_role("button", name="Envoyer le rapport").click()
+    assert noted.value.method == "POST"
+    expect(page.locator("[data-send-report-status]:visible")).to_have_text(
+        "Rapport téléchargé : joignez-le au message qui s'ouvre."
+    )
+
+
 def test_a_send_the_journal_did_not_note_is_said(new_context):
     """Revue GStack (I1) : le partage fait, la note au journal refusée ; la page le dit."""
     context = new_context(viewport=PHONE)

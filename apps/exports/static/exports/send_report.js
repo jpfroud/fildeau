@@ -38,16 +38,19 @@
       if (token) {
         data.append("csrfmiddlewaretoken", token.value);
       }
+      // R20-4 : la note survit à la page qui passe au message (keepalive) ; seule une vraie
+      // réponse d'erreur dit « pas noté » (une requête coupée en chemin ne dit rien de sûr).
       return fetch(button.dataset.sentUrl, {
         method: "POST",
         body: data,
         credentials: "same-origin",
+        keepalive: true,
       }).then(
         function (response) {
           return response.status === 204;
         },
         function () {
-          return false;
+          return null;
         }
       );
     }
@@ -96,11 +99,12 @@
         .then(function (file) {
           ready = file;
           save(file);
+          var noting = note("message");
           open(button.dataset.mailto);
-          return note("message");
+          return noting;
         })
         .then(function (noted) {
-          say("Rapport téléchargé : joignez-le au message qui s'ouvre." + (noted ? "" : UNNOTED));
+          say("Rapport téléchargé : joignez-le au message qui s'ouvre." + (noted === false ? UNNOTED : ""));
         });
     }
 
@@ -116,7 +120,7 @@
           return note("partage");
         })
         .then(function (noted) {
-          say("Rapport partagé." + (noted ? "" : UNNOTED));
+          say("Rapport partagé." + (noted === false ? UNNOTED : ""));
         });
     }
 

@@ -146,7 +146,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     type_duration(office, "Ou une durée", "2", "")
     office.get_by_role("button", name="Enregistrer la correction").click()
     _message(office, "Heures corrigées.")
-    expect(office.locator("section[aria-labelledby=saisies] li")).to_contain_text("2 h")
+    expect(office.locator("section[aria-labelledby=saisies] ul")).to_contain_text("2 h")
     expect(office.locator("section[aria-labelledby=retirees]")).to_contain_text("1 h 30")
 
     # Il saisit la référence bexio : « Facturée ».

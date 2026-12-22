@@ -16,7 +16,7 @@
         </thead>
         <tbody role="rowgroup">
           {% for row in rows %}
-            <tr role="row"><td role="cell">{{ row.at|date:"d.m.Y à H:i" }}</td><td role="cell">{{ row.who }}</td><td role="cell">{{ row.action }}</td><td role="cell">{{ row.field }}</td><td role="cell">{{ row.old|linebreaksbr }}</td><td role="cell">{{ row.new|linebreaksbr }}</td></tr>
+            <tr role="row"><td role="cell">{{ row.at|date:"d.m.Y à H:i" }}</td><td role="cell">{{ row.who }}</td><td role="cell">{{ row.action }}</td><td role="cell">{{ row.field }}</td><td role="cell">{{ row.old|linebreaksbr }}</td><td role="cell">{{ row.new|linebreaksbr }}{% if row.prints %}<details class="journal-prints"><summary>Empreintes</summary><ul>{% for value in row.prints %}<li>{{ value }}</li>{% endfor %}</ul></details>{% endif %}</td></tr>
           {% endfor %}
         </tbody>
       </table>

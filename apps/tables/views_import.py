@@ -66,7 +66,8 @@ def _render(request, form, *, preview=None, error="", waiting=0):
         "preview": preview,
         "error": error,
         "cards": _cards(),
-        "limits": templates.LIMITS,
+        # D-646 : la limite des sortes qui prennent moins de lignes, dite sous le formulaire.
+        "limits": templates.form_limits(flow.KINDS.values()),
         "stopped_text": STOPPED,
         "choose_again": CHOOSE_AGAIN,
     }

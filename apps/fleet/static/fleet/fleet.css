@@ -329,6 +329,6 @@ h1.vehicle-heading { overflow-wrap: anywhere; }
   width: 2rem;
   height: 2rem;
   margin-top: -1rem;
-  background: var(--chevron) center / contain no-repeat;
+  background: var(--chevron) center / var(--chevron-size) no-repeat;
   pointer-events: none;
 }

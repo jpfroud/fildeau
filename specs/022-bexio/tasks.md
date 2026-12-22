@@ -393,27 +393,30 @@
   - au téléphone (375 × 812), avec axe ;
   - pire cas fixe à 320 px dans les polices de la CI (noms de 30 lettres) ;
   - aucune régression dans `tests/e2e/test_shell_overlaps.py`.
-- [ ] T050 Look :
+- [X] T050 Look :
   - planches côte à côte des écrans du lot avec les écrans voisins du bureau (kit 8807, `planches-f13`) ;
   - vu sur l'iPhone simulé (workflow « iOS Safari » de la passe mobile, notes `passe-mobile/`) ;
   - corrections.
+  - fait le 22.12.2026 : planches au kit (8807) ; iPhone simulé, run 50968421477 sur la branche jetable `ios-safari/f13-bexio` (iPhone 17 Pro Max, iOS 26.5, comptes `bureau.demo` et `direction.demo`) : 23 pages mesurées, aucun débordement, aucun décalage, aucun orphelin ; constats « aide trop près du champ suivant » (moins de 3 px) du gabarit de formulaire commun d'avant le balayage de t2, aussi sur des pages hors du lot, et un champ de recherche commun à moins de 16 px sur « À facturer », déjà sur `main` : rien de propre au lot. Les captures (artefact du run) n'ont pas été téléchargées.
 - [X] T051 [P] Documentation :
   - `docs/project/decisions.md` : D-385 à D-389 ;
   - `docs/security/threat-model.md` : TM-090 à TM-094 ;
   - `docs/security/controls.md`, `docs/architecture/overview.md`, `docs/plans/backlog.md` (F13) ;
   - `docs/operations/runbook.md`, page « bexio : activation » pour JP (FR-071) : ce qu'il vérifie, enregistre et pose, dans l'ordre et sans aucun secret ; contrôles H-01 à H-12 ; retour arrière ;
   - hypothèses à contrôler à l'activation (FR-072, `research.md`).
-- [ ] T052 Convergence et contrôles complets :
+- [X] T052 Convergence et contrôles complets :
   - `/speckit-converge` d'abord (cycle de la constitution), puis les tâches qu'il ajoute ;
   - ruff, Bandit (commande complète de la CI), `makemigrations --check` ;
   - suite complète avec une couverture d'au moins 85 % ; E2E ; Gitleaks ;
   - `docs/plans/current.md` à jour.
   - fait le 22.12.2026 : `/speckit-converge` (T055, T056) ; ruff, Bandit (commande de la CI), `makemigrations --check` (aucun changement) ; essais de `tests/bexio`, des sauvegardes, des frontières, de l'inventaire des accès et de la sûreté des migrations ; E2E complet au kit (116 réussis ; les 2 de bexio réussis après R1) ; Gitleaks. Reste : la suite complète avec la couverture, dans la CI de la PR (le poste est à 100 %).
-- [ ] T053 Revue et QA :
+  - CI complète de la PR 76 (run 50974830492) : 2 échecs sur 8053, corrigés : `invoice_by_system` n'était pas classée dans la garde des signaux de `services.py` (classée muette) ; une réponse imbriquée sur 100 000 niveaux se décodait sur la machine de la CI (pile plus grande que celle du kit) : l'imbrication est désormais comptée avant le décodage (`too_deep`, 32 niveaux au plus), la même sur toute machine. CodeQL : aucune alerte ouverte.
+  - suite complète de la CI : couverture 96 % ; E2E réussis ; les 2 essais corrigés relancés au kit avec `tests/bexio` (270 réussis) et la garde des signaux.
+- [X] T053 Revue et QA :
   - revue GStack du diff (`/gstack-review`) et corrections ;
   - revue de sécurité dédiée et indépendante (agent `enterprise-security-reviewer`, en lecture seule) : autorisation et retour, jetons, adresses fixes, droits, journaux et messages (constitution, « Cycle de développement » : droits, secrets, exposition réseau) ;
   - QA au kit (port 8807) et sur l'iPhone simulé (`quickstart.md`, « Dans le navigateur »).
-  - fait le 22.12.2026 : revue GStack propre ; revue de sécurité dédiée, constats C1 à C8 corrigés et H1 devenu H-13 (`plan.md`, « Revue de sécurité dédiée ») ; revue GStack de ces corrections, constats R1 et R2 corrigés ; QA au kit ; reste l'iPhone simulé.
+  - fait le 22.12.2026 : revue GStack propre ; revue de sécurité dédiée, constats C1 à C8 corrigés et H1 devenu H-13 (`plan.md`, « Revue de sécurité dédiée ») ; revue GStack de ces corrections, constats R1 et R2 corrigés ; QA au kit ; iPhone simulé fait (T050).
 - [ ] T054 Livraison D-078 :
   - fusion de `origin/main` par un commit de fusion, puis Gitleaks ;
   - envoi, PR, `gh workflow run ci.yml --ref f13-bexio`, CodeQL lu et corrigé, puis `gh pr merge --auto --merge` ;

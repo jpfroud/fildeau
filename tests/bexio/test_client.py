@@ -230,6 +230,20 @@ def test_a_deeply_nested_answer_is_unreadable(monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("body", "deep"),
+    [
+        (b"[" * 32 + b"]" * 32, False),
+        (b"[" * 33 + b"]" * 33, True),
+        (b'{"a": "' + b"[" * 100 + b'"}', False),  # dans une chaîne
+        (b'{"a": "\\"' + b"[" * 40 + b'"}', False),  # après un guillemet échappé
+    ],
+)
+def test_the_depth_is_counted_outside_the_strings(body, deep):
+    """Imbrication comptée avant le décodage, la même sur toute machine (C6)."""
+    assert client.too_deep(body) is deep
+
+
+@pytest.mark.parametrize(
     "raised",
     [
         ValueError("Invalid header value b'Bearer canari'"),

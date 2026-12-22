@@ -35,6 +35,11 @@ REVOKE_PATH = "/realms/bexio/protocol/openid-connect/revoke"
 CALL_SECONDS = 10
 GESTURE_SECONDS = 15
 MAX_BODY = 1024 * 1024
+# Imbrication admise d'une réponse (revue de sécurité C6) : bexio rend des listes d'objets peu
+# profondes ; au-delà, illisible, que la pile de la machine suffise ou non à la lire.
+MAX_DEPTH = 32
+QUOTE, BACKSLASH = ord('"'), ord("\\")
+OPENING, CLOSING = frozenset(b"[{"), frozenset(b"]}")
 PAUSE_DEFAULT = 60
 PAUSE_MAX = 3600
 USER_AGENT = "Fildeau"
@@ -285,11 +290,37 @@ def request(
         raise BexioError(Problem.UNREADABLE, status=reply.status)
     if not reply.body.strip():
         return Response(reply.status, reply.headers, None)
+    if too_deep(reply.body):
+        raise BexioError(Problem.UNREADABLE, status=reply.status)
     try:
         data = json.loads(reply.body)
     except ValueError, RecursionError:
         raise BexioError(Problem.UNREADABLE, status=reply.status) from None
     return Response(reply.status, reply.headers, data)
+
+
+def too_deep(body: bytes) -> bool:
+    """Réponse imbriquée sur plus de ``MAX_DEPTH`` niveaux (tableaux et objets), lue octet par
+    octet hors des chaînes : refusée avant le décodage, sur toute machine (C6)."""
+    depth = 0
+    inside = escaped = False
+    for byte in body:
+        if inside:
+            if escaped:
+                escaped = False
+            elif byte == BACKSLASH:
+                escaped = True
+            elif byte == QUOTE:
+                inside = False
+        elif byte == QUOTE:
+            inside = True
+        elif byte in OPENING:
+            depth += 1
+            if depth > MAX_DEPTH:
+                return True
+        elif byte in CLOSING:
+            depth -= 1
+    return False
 
 
 def read_id(row) -> int | None:
@@ -328,6 +359,8 @@ def bexio_status(value) -> int | None:
 
 
 def _oauth_error(reply: Reply) -> str:
+    if too_deep(reply.body):
+        return ""
     try:
         data = json.loads(reply.body)
     except ValueError, RecursionError:

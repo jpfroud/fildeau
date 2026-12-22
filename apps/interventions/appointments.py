@@ -140,17 +140,19 @@ class Appointment:
             return f"{self.start_time:%H:%M}{dash}{self.end_time:%H:%M}"
         return SHORT[self.slot]
 
-    def label(self) -> str:
-        """Rendez-vous en toutes lettres, tel qu'il est montré et journalisé."""
+    def label(self, year: bool = True) -> str:
+        """Rendez-vous en toutes lettres, tel qu'il est montré et journalisé ; sans l'année pour
+        une notification (relecture du Safari d'iPhone, R-106)."""
         if not self:
             return ""
         if self.slot == AppointmentSlot.HEURE:
             part = f"de {self.start_time:%H:%M} à {self.end_time:%H:%M}"
         else:
             part = IN_A_SENTENCE[self.slot]
+        start, end = long_date(self.start_date, year), long_date(self.end_date, year)
         if self.end_date == self.start_date:
-            return f"{long_date(self.start_date)}, {part}"
-        return f"du {long_date(self.start_date)} au {long_date(self.end_date)}, {part} chaque jour"
+            return f"{start}, {part}"
+        return f"du {start} au {end}, {part} chaque jour"
 
 
 def overlapping_days(first: Appointment, second: Appointment) -> list[date]:

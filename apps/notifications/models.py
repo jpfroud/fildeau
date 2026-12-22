@@ -96,8 +96,12 @@ class KindInfo:
 
 
 KINDS = {
+    # « Nouvelle intervention » plutôt qu'« Affectation », mot d'administration ; le numéro reste,
+    # demandé dans la liste par FR-003 de la spéc. 004 (relecture du Safari d'iPhone, R-106).
     Kind.ASSIGNED: KindInfo(
-        "Affectation n° {number}{facts}", "Affectation n° {number}", TO_INTERVENTION
+        "Nouvelle intervention n° {number}{facts}",
+        "Nouvelle intervention n° {number}",
+        TO_INTERVENTION,
     ),
     Kind.REMOVED: KindInfo(
         "Retiré de l'intervention n° {number}", "Retrait n° {number}", TO_INTERVENTION

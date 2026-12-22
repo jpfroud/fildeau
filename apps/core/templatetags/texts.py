@@ -88,9 +88,11 @@ def de(name) -> str:
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 
 
-def long_date(day) -> str:
-    """« lundi 14.12.2026 » : jour de la semaine en français, quelle que soit la langue active."""
-    return f"{WEEKDAYS[day.weekday()]} {day:%d.%m.%Y}"
+def long_date(day, year: bool = True) -> str:
+    """« lundi 14.12.2026 » : jour de la semaine en français, quelle que soit la langue active ;
+    sans l'année, « lundi 14.12 »."""
+    name = WEEKDAYS[day.weekday()]
+    return f"{name} {day:%d.%m.%Y}" if year else f"{name} {day:%d.%m}"
 
 
 def period_text(start, end) -> str:

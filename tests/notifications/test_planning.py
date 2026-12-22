@@ -42,7 +42,7 @@ def _apply(job, action, actor, **extra):
 
 def test_assigned_workers_get_the_appointment(bureau, technicien, technicien_b, open_request):
     job = _plan(open_request, [technicien, technicien_b], MONDAY, bureau)
-    expected = f"Affectation n° {job.number} : lundi 21.12.2026, le matin"
+    expected = f"Nouvelle intervention n° {job.number} : lundi 21.12, le matin"
     assert _texts(technicien) == [expected]
     assert _texts(technicien_b) == [expected]
     assert _texts(bureau) == []
@@ -57,9 +57,9 @@ def test_removed_moved_and_added_each_get_one_message(
     _plan(job, [technicien, third], MONDAY + timedelta(days=1), bureau, "apres_midi")
     assert _texts(technicien_b) == [f"Retiré de l'intervention n° {job.number}"]
     assert _texts(technicien) == [
-        f"Intervention n° {job.number} déplacée : mardi 22.12.2026, l'après-midi"
+        f"Intervention n° {job.number} déplacée : mardi 22.12, l'après-midi"
     ]
-    assert _texts(third) == [f"Affectation n° {job.number} : mardi 22.12.2026, l'après-midi"]
+    assert _texts(third) == [f"Nouvelle intervention n° {job.number} : mardi 22.12, l'après-midi"]
 
 
 def test_hours_moved_the_same_day_count_as_a_move(bureau, technicien, open_request):
@@ -151,7 +151,7 @@ def test_reopened_and_moved_together():
     after = _snapshot(Status.EN_COURS, MONDAY + timedelta(days=7), workers=(1,))
     kind, facts = planning.changes(before, after)[1]
     assert kind == Kind.REOPENED
-    assert facts == " et déplacée : lundi 28.12.2026, le matin"
+    assert facts == " et déplacée : lundi 28.12, le matin"
 
 
 def test_a_listener_error_cancels_the_planning(bureau, technicien, open_request):

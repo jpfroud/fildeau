@@ -24,7 +24,7 @@ def _pages(bureau, technicien):
     return [
         # La correction d'un client ou d'une régie a sa page depuis le lot L5 (C-G7).
         reverse("directory:requester_update", args=[factories.requester().pk]),
-        reverse("directory:person", args=[factories.person().pk]),
+        reverse("directory:person_update", args=[factories.person().pk]),  # C-G7, point 12
         reverse("directory:building_update", args=[logement.building.pk]),
         reverse("directory:location_update", args=[logement.pk]),
         reverse("directory:occupant", args=[logement.pk]),

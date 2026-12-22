@@ -261,15 +261,27 @@ def occupant(request, pk):
 @office
 @require_http_methods(["GET", "POST"])
 def person(request, pk):
+    """Fiche d'une personne en cartes, comme celle d'une régie (C-G7) : coordonnées, remarques,
+    « Modifier » sur sa page, puis ses logements."""
+    if request.method == "POST":
+        # Une page ouverte avant le déploiement envoie encore son formulaire à la fiche (D-071).
+        return person_update(request, pk)
+    person = get_object_or_404(Person, pk=pk)
+    occupancies = person.occupancies.select_related("location__building").order_by(
+        "-start_date", "-pk"
+    )
+    return render(request, "directory/person.html", {"person": person, "occupancies": occupancies})
+
+
+@office
+@require_http_methods(["GET", "POST"])
+def person_update(request, pk):
+    """Correction d'une personne sur sa page (C-G7) : journalisée sans les valeurs."""
     person = get_object_or_404(Person, pk=pk)
     form, saved = _edit(request, person, PersonForm, object_type="person")
     if saved:
         return redirect("directory:person", pk=person.pk)
-    occupancies = person.occupancies.select_related("location__building").order_by(
-        "-start_date", "-pk"
-    )
-    context = {"person": person, "form": form, "occupancies": occupancies}
-    return render(request, "directory/person.html", context)
+    return render(request, "directory/person_form.html", {"person": person, "form": form})
 
 
 @office

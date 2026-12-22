@@ -15,8 +15,8 @@
   <nav class="filter-links stock-filters" aria-label="Filtrer les articles">
     {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
-  {# « À racheter » est la liste des achats : elle s'imprime telle quelle (G3). #}
-  {% if filter == "a-racheter" and groups %}<p class="stock-print"><button type="button" class="secondary" data-print>Imprimer la liste</button></p>{% endif %}
+  {# « À racheter » est la liste des achats : elle s'imprime (G3), sur une feuille faite pour le papier (D-691). #}
+  {% if sheet %}<p class="stock-print"><button type="button" class="secondary" data-print>Imprimer la liste</button></p>{% include "stock/_shopping_list.html" %}{% endif %}
   {% if groups %}
     {% include "interventions/billing/_pages.html" with at_top=True %}
     {% for family, items in groups %}

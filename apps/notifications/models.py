@@ -266,7 +266,7 @@ DIRECTION_KINDS = frozenset(
 )
 # Types regroupés en une ligne non lue par personne (nombre + 1) : chaque élément alerte
 # l'appareil, étiquette ``fildeau-<id>-<nombre>`` (spec 012, research.md R4 ; spec 017, revue R5).
-GROUPED = frozenset({Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN})
+GROUPED = frozenset({Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN, Kind.STOCK_LOW})
 # Type que cette version ne connaît pas : une notification écrite par une version suivante,
 # lue après un retour arrière (D-270). Son texte enregistré se lit ; aucun lien, jamais
 # urgente, rien vers les appareils.
@@ -358,6 +358,10 @@ class Notification(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="+",
+    )
+    # Dépôt (D-686) : les prises que la ligne annonce ; celle qu'on annule s'y lit comme annulée.
+    stock_takes = models.ManyToManyField(
+        "stock.Movement", verbose_name="prises annoncées", blank=True, related_name="+"
     )
     # Géolocalisation (lot F12) : le véhicule d'une alerte d'échéance, ouvert depuis la cloche ;
     # nommé par sa chaîne, sans import (tests/test_boundaries.py).

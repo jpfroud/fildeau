@@ -243,13 +243,17 @@ def test_the_events_leave_after_the_commit_only(
     heard = []
     with notify.use(taken=[heard.append], low=[heard.append]):
         with django_capture_on_commit_callbacks() as callbacks:
-            take(technicien, article, "1")
+            movement = take(technicien, article, "1").movement
             assert heard == []
         for callback in callbacks:
             callback()
     assert heard == [
-        notify.Taken(actor_id=technicien.pk, text="1 pce Joint d'essai 40 mm (Tom T.)"),
-        notify.Low(article_id=article.pk, text="À racheter : Joint d'essai 40 mm, 5 pce"),
+        notify.Taken(
+            take_id=movement.pk,
+            actor_id=technicien.pk,
+            text="1 pce Joint d'essai 40 mm (Tom T.)",
+        ),
+        notify.Low(article_id=article.pk),
     ]
 
 
@@ -273,11 +277,11 @@ def test_a_refused_take_sends_nothing(technicien, item, django_capture_on_commit
 @pytest.mark.parametrize(
     ("before", "threshold", "taken", "alert"),
     [
-        ("6", "5", "1", "À racheter : Joint, 5 pce"),
-        ("6", "5", "8", "À racheter : Joint, \u22122 pce"),
+        ("6", "5", "1", "À racheter : Joint, il en reste 5 (seuil 5)"),
+        ("6", "5", "8", "À racheter : Joint, stock à \u22122 pce (seuil 5)"),
         ("5", "5", "1", None),
         ("4", "5", "6", None),
-        ("1", "0", "1", "À racheter : Joint, 0 pce"),
+        ("1", "0", "1", "À racheter : Joint, il n'en reste plus (seuil 0)"),
         ("1", None, "2", "Stock négatif : Joint, \u22121 pce"),
         ("0", None, "1", "Stock négatif : Joint, \u22121 pce"),
         ("-1", None, "1", None),
@@ -294,7 +298,7 @@ def test_the_alert_rule_of_fr_024(
     heard = []
     with notify.use(low=[heard.append]), django_capture_on_commit_callbacks(execute=True):
         take(technicien, article, taken)
-    assert [event.text for event in heard] == ([alert] if alert else [])
+    assert [notify.alert(event.article_id).text for event in heard] == ([alert] if alert else [])
 
 
 def test_the_line_takes_the_whole_article_name(technicien, bureau, job):

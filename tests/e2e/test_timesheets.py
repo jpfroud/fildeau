@@ -15,11 +15,12 @@
 
 Même serveur et mêmes comptes fictifs que tests/e2e/test_planning.py. Ce fichier passe après
 tests/e2e/test_planning_month.py, qui saisit les horaires de l'entreprise : les parcours d'avant
-gardent un serveur sans horaires ; seul, il les saisit lui-même, avec les mêmes valeurs. Le
-canton et la date d'entrée de l'intervenant, que la validation demande (les comptes fictifs sont
-créés le jour du passage), ne valent que le temps de ce test, puis reviennent comme avant : les
-autres parcours gardent leurs règles (comme tests/e2e/test_leave.py). Chaque passage invente ses
-propres demandes ; les heures sont saisies en durée, pour ne jamais chevaucher celles d'un
+gardent un serveur sans horaires ; seul, il les saisit lui-même, avec les mêmes valeurs. La
+validation demande aussi un canton et la date d'entrée de l'intervenant (les comptes fictifs sont
+créés le jour du passage). Le canton choisi ne s'efface plus (I-11, D-428) : il reste, avec tous
+ses jours fériés décochés, donc aucun jour fermé ; la date d'entrée revient comme avant. Les
+autres parcours gardent ainsi leurs règles (comme tests/e2e/test_leave.py). Chaque passage invente
+ses propres demandes ; les heures sont saisies en durée, pour ne jamais chevaucher celles d'un
 passage précédent (D-036). Les totaux exacts d'une semaine fictive (chantier, urgence de jour,
 urgence de nuit, congé, férié) sont vérifiés par tests/timesheets/test_rules.py.
 """
@@ -149,7 +150,7 @@ def _download(page: Page, link: str, folder) -> tuple[str, bytes]:
 def _row(page: Page, name: str) -> Locator:
     """La rangée de ``name`` dans la semaine de tous (« Démo Technicien 2 » n'y répond pas)."""
     title = page.locator(".person-title", has_text=re.compile(rf"^{re.escape(name)}$"))
-    return page.locator("ul.ts-people a.person").filter(has=title)
+    return page.locator(".ts-people a.ts-person").filter(has=title)
 
 
 def _week_of_all(page: Page) -> None:
@@ -173,7 +174,7 @@ def _person_pk(page: Page, name: str) -> int:
 def test_the_office_reads_the_week_a_sheet_and_exports_the_month(page: Page, screen: str, tmp_path):
     _login(page, "bureau.demo")
     _week_of_all(page)
-    people = page.locator("ul.ts-people")
+    people = page.locator(".ts-people")
     expect(people).to_contain_text(TECHNICIAN)
     expect(people).to_contain_text(COLLEAGUE)
     # Le bureau lit les semaines, la Direction les valide (FR-012).
@@ -191,7 +192,7 @@ def test_the_office_reads_the_week_a_sheet_and_exports_the_month(page: Page, scr
     _checked(page)
 
     # L'export du mois (FR-033) : de vraies dates, des heures en nombres, puis le total.
-    name, content = _download(page, "Exporter en tableur (.xlsx)", tmp_path)
+    name, content = _download(page, "Exporter vers Excel", tmp_path)
     assert re.fullmatch(r"heures-\d{4}-\d{2}\.xlsx", name), name
     sheet = load_workbook(io.BytesIO(content)).active
     rows = list(sheet.iter_rows(values_only=True))
@@ -234,7 +235,7 @@ def test_the_technician_notes_hours_and_asks_for_a_correction(new_context):
     phone.set_viewport_size(PHONE)
     phone.get_by_label(_label("Jour")).fill(today.isoformat())
     phone.get_by_label(_label("Durée")).fill("0:15")
-    phone.get_by_label(_label("Remarque")).fill(note)
+    phone.get_by_label(_label("Remarque (facultatif)")).fill(note)
     phone.get_by_role("button", name="Noter les heures").click()
     _message(phone, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
     expect(phone.locator(".ts-overtime-list")).to_contain_text(note)
@@ -368,24 +369,31 @@ def _ensure_company_hours(page: Page) -> None:
     expect(page.get_by_text(re.compile("^Horaires enregistrés\\.$"))).to_be_visible()
 
 
-def _set_canton(page: Page, value: str) -> str:
-    """Choisit le canton (« » : pas encore choisi) ; rend celui d'avant."""
+def _ensure_canton(page: Page) -> None:
+    """Un canton, s'il manque : il ne s'effacera plus (I-11). Ses jours fériés, tous décochés,
+    restent donc des jours de travail au planning des autres parcours."""
     section_tab(page, "Paramètres", "Jours fériés", "Paramètres")
     field = page.get_by_label(_label("Canton"))
-    before = field.input_value()
-    if before != value:
-        field.select_option(value)
-        page.get_by_role("button", name="Enregistrer", exact=True).click()
-        expect(
-            page.get_by_text("Canton enregistré : vérifiez la liste de ses jours fériés.")
-        ).to_be_visible()
-    return before
+    if field.input_value():
+        return
+    field.select_option("GE")
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(
+        page.get_by_text("Canton enregistré : vérifiez la liste de ses jours fériés.")
+    ).to_be_visible()
+    closed = page.get_by_role("group", name="Jours fériés où l'entreprise est fermée")
+    days = closed.get_by_role("checkbox").all()
+    assert days
+    for day in days:
+        day.uncheck()
+    page.get_by_role("button", name="Enregistrer", exact=True).click()
+    expect(page.get_by_text("Jours fériés enregistrés.")).to_be_visible()
 
 
 def _set_start(page: Page, pk: int, value: str) -> str:
     """Entrée en fonction d'un employé (« » : vide) ; rend celle d'avant."""
     page.goto(f"{BASE_URL}/employes/{pk}/modifier/")
-    field = page.get_by_label(_label("Entrée en fonction"))
+    field = page.get_by_label(_label("Entrée en fonction (facultatif)"))
     before = field.input_value()
     if before != value:
         field.fill(value)
@@ -396,10 +404,10 @@ def _set_start(page: Page, pk: int, value: str) -> str:
 
 @contextmanager
 def _ready_to_validate(page: Page, pk: int, monday: date):
-    """Horaires, canton et date d'entrée de l'intervenant que la validation demande ; le canton
-    et la date d'entrée reviennent ensuite comme avant, même après un échec."""
+    """Horaires, canton et date d'entrée de l'intervenant que la validation demande ; la date
+    d'entrée revient ensuite comme avant, même après un échec."""
     _ensure_company_hours(page)
-    canton = _set_canton(page, "GE")
+    _ensure_canton(page)
     start = ""
     try:
         start = _set_start(page, pk, OLD_START.isoformat())
@@ -407,7 +415,6 @@ def _ready_to_validate(page: Page, pk: int, monday: date):
         yield
     finally:
         _set_start(page, pk, start)
-        _set_canton(page, canton)
 
 
 def test_a_validated_week_is_locked_until_the_direction_reopens_it(new_context):
@@ -528,7 +535,7 @@ def test_the_other_hours_screens_at_both_sizes(new_context):
     note = f"{WIDE} {_token()}"
     boss.get_by_label(_label("Jour")).fill(today.isoformat())
     boss.get_by_label(_label("Durée")).fill("0:15")
-    boss.get_by_label(_label("Remarque")).fill(note)
+    boss.get_by_label(_label("Remarque (facultatif)")).fill(note)
     boss.get_by_role("button", name="Noter les heures").click()
     _message(boss, f"Heures supplémentaires notées : 15 min le {today:%d.%m.%Y}.")
     expect(boss.locator(".ts-overtime-list > li", has_text=note)).to_be_visible()

@@ -84,6 +84,17 @@ def test_voluntary_change_also_refuses_the_current_password(technicien, login_cl
     assert "doit être différent" in response.content.decode()
 
 
+def test_a_chosen_change_can_be_left_a_forced_one_cannot(technicien, make_user, login_client):
+    """D-368 : « Annuler » ramène au profil, comme le retour de l'en-tête ; avec un mot de passe
+    provisoire, aucune autre page ne s'ouvre : ni l'un ni l'autre."""
+    cancel = '<a class="button secondary" href="/profil/">Annuler</a>'
+    page = login_client(technicien).get("/mot-de-passe/").content.decode()
+    assert page.index("Enregistrer le mot de passe") < page.index(cancel)
+    user = make_user("nouveau.tech", role="technicien", must_change_password=True)
+    forced = login_client(user).get("/mot-de-passe/").content.decode()
+    assert "Annuler" not in forced and 'class="back"' not in forced
+
+
 def test_changing_password_keeps_the_current_session(technicien, login_client):
     client = login_client(technicien)
     assert _change(client, PASSWORD, NEW_PASSWORD).status_code == 302

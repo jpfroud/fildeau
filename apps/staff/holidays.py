@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.core.audit import record
@@ -20,6 +21,7 @@ from .employees import check_direction
 from .models import YEARS, Closure, StaffSettings
 
 THURSDAY, SUNDAY = 3, 6
+CHOOSE_CANTON = "Choisissez un canton."
 
 
 def easter(year: int) -> date:
@@ -430,22 +432,32 @@ def closure_days(start: date, end: date, closures=None) -> dict[date, str]:
 
 
 @transaction.atomic
-def save_settings(*, canton: str, observed: list[str], actor) -> str:
+def save_settings(
+    *, canton: str, observed: list[str], actor, shown: list[str] | None = None
+) -> str:
     """Canton et jours fériés travaillés (FR-013, FR-014), au journal.
 
     Canton changé : les cases envoyées étaient celles de l'ancien canton, elles sont ignorées ;
-    les jours travaillés que le nouveau canton a aussi gardent leur choix. Rend « canton »,
-    « jours » ou « » (rien n'a changé)."""
+    les jours travaillés que le nouveau canton a aussi gardent leur choix. ``shown`` : codes que
+    la page montrait (tous par défaut) ; un jour férié absent de l'année montrée (Neuchâtel) garde
+    aussi le sien. Rend « canton », « jours » ou « » (rien n'a changé). Un canton choisi se
+    change, il ne s'efface pas (I-11) : sans lui, aucun jour férié n'est connu ; ValidationError
+    sur le champ, rien ne change."""
     check_direction(actor)
     if canton and canton not in CANTONS:
         raise ValueError(canton)
     row, _ = StaffSettings.objects.select_for_update().get_or_create(pk=1)
+    if row.canton and not canton:
+        raise ValidationError({"canton": CHOOSE_CANTON})
     codes = [holiday.code for holiday in canton_holidays(canton)]
     old_canton, old_worked = row.canton, list(row.worked_holidays or ())
     if canton != old_canton:
-        worked = [code for code in codes if code in old_worked]
-    else:
-        worked = [code for code in codes if code not in set(observed)]
+        shown = []
+    elif shown is None:
+        shown = codes
+    worked = [
+        code for code in codes if (code not in observed if code in shown else code in old_worked)
+    ]
     if canton == old_canton and worked == old_worked:
         return ""
     row.canton, row.worked_holidays = canton, worked

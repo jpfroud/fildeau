@@ -6,19 +6,25 @@
   <div class="page-head">
     <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
     <h1 class="page-title i-aid">Absences</h1>
+    {% include "core/_head_context.html" with work=person.display_name %}
   </div>
-  <h2>{{ person.display_name }}</h2>
-  {% if absences %}
-    <ul class="appointments">
-      {% for absence in absences %}
-        <li><p>{{ absence.span.label }} · {{ absence.get_reason_display }}{% if absence.end_date < today %} · <span class="hint">passée</span>{% endif %}</p></li>
-      {% endfor %}
-    </ul>
-  {% elif person.is_field_worker %}
-    <p class="hint">Aucune absence au planning.</p>
+  {% if person.is_field_worker or absences %}
+    {# E-G7 (D-429) : l'absence s'ajoute et se retire d'ici ; après, on revient sur cette page. #}
+    {% if person.is_active and person.is_field_worker %}<div class="list-bar"><a class="button i-plus" href="{% url 'planning:absences' %}?intervenant={{ person.pk }}">Ajouter une absence</a></div>{% endif %}
+    <section aria-labelledby="absences">
+      <h2 id="absences" class="ts-card-title i-aid">Absences au planning</h2>
+      {% if absences %}
+        {% include "interventions/planning/_absence_lines.html" with back="employee" %}
+        {% include "interventions/billing/_pages.html" %}
+      {% else %}
+        <p class="hint">Aucune absence au planning.</p>
+      {% endif %}
+      <p class="hint">Un congé accepté s'inscrit ici tout seul.</p>
+    </section>
   {% else %}
-    <p class="hint">{{ person.display_name }} n'intervient pas sur le terrain : ses absences ne figurent pas au planning. Ses congés sont dans « Congés / Vacances ».</p>
+    <section aria-label="Absences">
+      <p>{{ person.display_name }} n'intervient pas sur le terrain&nbsp;: ses absences ne figurent pas au planning.</p>
+      <a class="button secondary i-plane" href="{% url 'staff:employee_leave' person.pk %}">Congés / Vacances</a>
+    </section>
   {% endif %}
-  <p class="hint">Les absences se saisissent et se retirent dans le planning ; un congé accepté s'y inscrit tout seul.</p>
-  <div class="actions"><a class="button secondary i-aid" href="{% url 'planning:absences' %}">Absences du planning</a></div>
 {% endblock %}

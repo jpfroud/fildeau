@@ -34,6 +34,8 @@ class Tab:
     # Politique de la page de l'onglet (lot F15, D-345) : un onglet que le rôle ne peut pas ouvrir
     # n'est pas montré (« Statistiques » et « Import » des tableaux, Direction seulement).
     policy: str = "office"
+    # Autres vues qui montrent la même page (une saisie refusée) : l'onglet y reste allumé.
+    also: tuple[str, ...] = ()
 
 
 # Onglets des rubriques (D-144) : les écrans sortis du menu restent à un clic, dans leur rubrique.
@@ -63,7 +65,9 @@ TABS = {
     "settings": (
         Tab("site_settings", "Entreprise", policy="direction"),
         Tab("working_hours", "Horaires", policy="direction"),
-        Tab("staff:holidays", "Jours fériés", policy="direction"),
+        Tab("staff:holidays", "Jours fériés", policy="direction", also=("staff:closure_add",)),
+        # Lot L6 (D-428) : la conservation des données des employés
+        Tab("staff:retention", "Conservation", policy="direction"),
         Tab("phrases:list", "Phrases types", policy="direction"),  # F1 (D-196)
         Tab("intake:mailbox", "Bons régie", policy="direction"),
         # F2 : délai d'alerte des urgences
@@ -142,9 +146,13 @@ EXACT = {
     "staff:my_leave": "profile",
     "staff:my_leave_new": "profile",
     "staff:my_leave_cancel": "profile",
+    # Lot L6 : « Mes documents » aussi ; ceux d'un employé restent dans « Employés » (PREFIXES).
+    "staff:my_documents": "profile",
+    "staff:my_document_file": "profile",
     "staff:holidays": "settings",
     "staff:closure_add": "settings",
     "staff:closure_remove": "settings",
+    "staff:retention": "settings",
     # Lot F2 (spec 004) : appareils dans « Profil », délai d'alerte dans Paramètres ; l'envoi
     # d'une urgence part de la fiche d'une intervention, sa fiche réduite de l'accueil.
     "notifications:devices": "profile",

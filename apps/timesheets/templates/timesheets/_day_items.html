@@ -1,0 +1,8 @@
+{% load texts %}{# Ce qu'un jour contient (FR-009) : ses interventions, dont le numéro mène à leurs heures au bureau (E-G3), ses heures notées à la main, ce qui est hors des heures de travail et le surplus. #}
+{% if day.items %}
+  <ul class="ts-items">
+    {% for item in day.items %}<li>{% if item.url %}<a class="ts-item-number" href="{{ item.url }}"><span class="visually-hidden">Intervention </span>{{ item.number }}</a> {% elif item.number %}<span class="ts-item-number">{{ item.number }}</span> {% endif %}<span class="ts-item-text">{{ item.text|unbroken }}</span></li>{% endfor %}
+  </ul>
+{% endif %}
+{% if day.count.outside %}<p class="hint ts-day-line">Dont {{ day.outside_text|unbroken }} hors des heures de travail</p>{% endif %}
+{% if day.count.surplus %}<p class="ts-surplus">Au-delà de 16&nbsp;h&nbsp;: {{ day.surplus_text|unbroken }}, non compté</p>{% endif %}

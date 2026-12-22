@@ -1,0 +1,6 @@
+{% load texts %}{# Ce qui est compté un jour (E-G3, décision 14) : à côté d'une demande de correction, de sa réponse ou d'un formulaire d'heures ; la même écriture que la semaine. #}
+<div class="ts-counted">
+  <p class="ts-counted-head"><span>{{ title|default:"Compté ce jour-là" }}</span> <strong>{{ day.count.total_text }}</strong></p>
+  <p class="hint ts-day-line">{{ day.count.label }}{% if day.count.kind == "work" and not day.future %} · journée de base {{ day.base_text|unbroken }}{% endif %}{% if day.extra_text %} · <span class="ts-plus">{{ day.extra_text|unbroken }}</span> d'heures supplémentaires{% endif %}</p>
+  {% include "timesheets/_day_items.html" %}
+</div>

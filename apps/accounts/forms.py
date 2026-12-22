@@ -1,3 +1,7 @@
+import re
+import unicodedata
+from itertools import chain, count
+
 from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
@@ -103,6 +107,38 @@ def is_username(last_name, username) -> bool:
     return bool(last_name) and last_name == username
 
 
+def _plain(name: str) -> str:
+    """« Élodie Müller » en lettres d'identifiant : « elodie-muller »."""
+    letters = (
+        letter
+        for letter in unicodedata.normalize("NFD", name).lower()
+        if not unicodedata.combining(letter)
+    )
+    return re.sub(r"[^a-z0-9]+", "-", "".join(letters)).strip("-")
+
+
+def propose_username(first_name: str, last_name: str) -> str:
+    """Identifiant proposé (E-G11, D-427) : « prenom.nom », suivi d'un numéro si un compte le porte
+    déjà ; vide quand les noms n'ont aucune lettre latine. La page « Ajouter un employé » propose
+    le même pendant la saisie (staff/new_employee.js)."""
+    base = ".".join(filter(None, (_plain(first_name), _plain(last_name))))[:140]
+    if not base:
+        return ""
+    taken = set(User.objects.filter(username__startswith=base).values_list("username", flat=True))
+    candidates = chain([base], (f"{base}{number}" for number in count(2)))
+    return next(name for name in candidates if name not in taken)
+
+
+def require_names(form) -> None:
+    """Prénom et nom obligatoires (D-427) : sans eux, l'identifiant se lirait partout."""
+    for name, missing in (
+        ("first_name", "Indiquez le prénom."),
+        ("last_name", "Indiquez le nom de famille."),
+    ):
+        form.fields[name].required = True
+        form.fields[name].error_messages["required"] = missing
+
+
 class AccountCreateForm(forms.ModelForm):
     class Meta:
         model = User
@@ -183,6 +219,7 @@ class AccountUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        require_names(self)
         self.fields["role"].choices = STAFF_ROLE_CHOICES
         if editor is not None and editor.pk == self.instance.pk:
             # La Direction ne peut pas retirer son propre rôle.
@@ -216,7 +253,7 @@ class TotpCodeForm(forms.Form):
         label="Code à 6 chiffres",
         max_length=20,
         widget=_code_input(inputmode="numeric", autocomplete="one-time-code"),
-        help_text="L'application en affiche un nouveau toutes les 30 secondes.",
+        help_text="L'application en affiche un nouveau toutes les 30\u00a0secondes.",
     )
 
     def clean_code(self):
@@ -243,7 +280,7 @@ class RecoveryCodeForm(forms.Form):
 
 class _RememberMixin(forms.Form):
     remember = forms.BooleanField(
-        label="Se souvenir de cet appareil pendant 30 jours",
+        label="Se souvenir de cet appareil pendant 30\u00a0jours",
         required=False,
         help_text="Seulement sur un appareil personnel, jamais sur un ordinateur partagé.",
     )

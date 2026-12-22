@@ -2,16 +2,14 @@
 {% block title %}{% if direct %}Saisir un congé{% else %}Nouvelle demande de congé{% endif %}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
+  {# La Direction ne s'envoie pas une demande à elle-même : son congé est accepté tout de suite (E-F9, D-394). #}
   <div class="page-head">
     <a class="back" href="{% url 'staff:my_leave' %}"><span class="visually-hidden">Retour à Mes congés</span></a>
-    <h1 class="i-user">{% if direct %}Saisir un congé{% else %}Nouvelle demande de congé{% endif %}</h1>
+    <h1 class="page-title i-plane">{% if direct %}Saisir un congé{% else %}Nouvelle demande de congé{% endif %}</h1>
   </div>
   {% if direct %}
-    {# E-F9 (D-394) : la Direction ne s'envoie pas une demande à elle-même. #}
-    <p class="hint">Le congé est accepté tout de suite ; des vacances sont déduites de votre solde.</p>
-    {% include "staff/_leave_form.html" with submit="Enregistrer le congé" submit_icon="i-check" %}
+    {% include "staff/_leave_form.html" with submit="Enregistrer le congé" submit_icon="i-check" direction=True %}
   {% else %}
-    <p class="hint">La Direction accepte ou refuse la demande ; vous pouvez l'annuler tant qu'elle attend.</p>
     {% include "staff/_leave_form.html" with submit="Envoyer la demande" submit_icon="i-send" %}
   {% endif %}
 {% endblock %}

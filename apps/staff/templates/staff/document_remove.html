@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load texts %}
+{% block title %}Retirer un document {{ person.display_name|de }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:documents' person.pk %}"><span class="visually-hidden">Retour aux documents {{ person.display_name|de }}</span></a>
+    <h1 class="page-title i-trash">Retirer ce document ?</h1>
+    {% include "core/_head_context.html" with work=person.display_name %}
+  </div>
+  {# Confirmation avant un effacement sans retour (FR-031). #}
+  <form method="post" class="stack card">
+    {% csrf_token %}
+    <p class="emp-doc-named"><strong>{{ document.get_kind_display }}</strong> · {{ document.original_name }} · ajouté le {{ document.uploaded_at|date:"d.m.Y" }}</p>
+    <p>Le fichier sera effacé tout de suite, pour la Direction comme pour {{ person.display_name }}. Il ne pourra pas être récupéré.</p>
+    <div class="actions">
+      <button type="submit" class="danger">Retirer le document</button>
+      <a class="button secondary" href="{% url 'staff:documents' person.pk %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

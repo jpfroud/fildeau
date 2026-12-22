@@ -6,13 +6,17 @@ lecture ; chaque modification est journalisée.
 
 import io
 import re
+from datetime import timedelta
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
+from apps.accounts import two_factor
+from apps.accounts.models import TwoFactor
 from apps.core.models import AuditEntry, SiteSettings
 from tests import files
 
@@ -69,6 +73,29 @@ def test_name_and_logo_appear_in_the_header(boss, login_client, technicien):
     settings_page = boss.get(URL).content.decode()
     assert f'src="/reglages/logo/?v={settings_.logo_version}" alt="Logo actuel"' in settings_page
     assert 'name="remove_logo"' in settings_page
+
+
+def test_the_header_keeps_its_logo_while_the_account_only_reaches_one_page(
+    boss, login_client, make_user
+):
+    """Mot de passe provisoire (première page d'un nouvel employé) ou délai de la double
+    authentification dépassé : la page imposée porte le même en-tête que les autres. Son logo
+    était renvoyé vers elle, et l'image cassée ; toutes les autres adresses le sont toujours."""
+    boss.post(URL, {"company_name": "Entreprise Fictive SA", "logo": files.image("logo.png")})
+    newcomer = login_client(make_user("nouveau", role="technicien", must_change_password=True))
+    user, deadline = make_user("retard"), timezone.now() - timedelta(minutes=1)
+    TwoFactor.objects.create(user=user, deadline=deadline)
+    late = login_client(user)
+    session = late.session
+    two_factor.mark_deadline(session, deadline)
+    session.save()
+    for client, only in ((newcomer, "password_change"), (late, "two_factor")):
+        page = reverse(f"accounts:{only}")
+        assert client.get(reverse("home")).url == page
+        assert client.get(reverse("staff:list")).url == page
+        assert 'src="/reglages/logo/?v=' in client.get(page).content.decode()
+        logo = client.get(reverse("site_logo"))
+        assert logo.status_code == 200 and logo["Content-Type"] == "image/png"
 
 
 def test_login_page_shows_neither_name_nor_logo(boss, client):

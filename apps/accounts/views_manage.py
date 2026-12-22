@@ -2,7 +2,7 @@
 
 Depuis le lot F4 (D-180), la liste des comptes est la page « Employés » (``staff:list``) ;
 chaque compte garde ici sa page « Compte et accès » (rôle, mot de passe, sessions, double
-authentification, désactivation).
+authentification, désactivation). Un compte se crée avec sa fiche (``staff:new``, D-427).
 """
 
 from django.contrib import messages
@@ -14,7 +14,7 @@ from apps.core.audit import record
 from apps.core.policies import access_policy
 
 from . import two_factor
-from .forms import AccountCreateForm, AccountUpdateForm, ProvisionalPasswordForm
+from .forms import AccountUpdateForm, ProvisionalPasswordForm
 from .models import User
 
 direction_only = access_policy("direction")
@@ -35,24 +35,9 @@ def account_list(request):
 @direction_only
 @require_http_methods(["GET", "POST"])
 def account_create(request):
-    form = AccountCreateForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        account = form.save()
-        record(
-            "account.create",
-            actor=request.user,
-            object_type="account",
-            object_id=account.pk,
-            new_value=f"{account.username} ({account.get_role_display()})",
-        )
-        messages.success(
-            request,
-            f"Compte « {account.username} » créé. Communiquez le mot de passe provisoire de vive "
-            "voix : il devra être changé à la première connexion.",
-        )
-        # Sa fiche d'employé est créée avec le compte (lot F4) : on la complète ensuite.
-        return redirect("staff:detail", pk=account.pk)
-    return render(request, "accounts/account_create.html", {"form": form})
+    """Ancienne adresse d'« Ajouter un employé » (D-427), qui remplit aussi sa fiche. Un envoi
+    parti d'une page ouverte avant la mise à jour la suit avec sa saisie (307, D-071)."""
+    return redirect("staff:new", preserve_request=request.method == "POST")
 
 
 @direction_only
@@ -75,6 +60,10 @@ def account_detail(request, pk):
             )
         messages.success(request, "Compte enregistré.")
         return redirect("accounts:detail", pk=account.pk)
+    if form.is_bound:
+        # Saisie refusée : elle est écrite dans l'objet du formulaire. L'en-tête et la carte
+        # « Connexion et sécurité » montrent le compte enregistré.
+        account = _account(pk)
     return render(
         request,
         "accounts/account_detail.html",

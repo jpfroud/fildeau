@@ -5,8 +5,6 @@ dépassement, ni prix. Une personne qui n'intervient pas sur le terrain : 403 (p
 ``field``).
 """
 
-from datetime import date
-
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
@@ -36,7 +34,7 @@ def mine(request):
     jours de travail."""
     now = timezone.localtime()
     monday = planning.week_from(request.GET.get("semaine"), today=now.date())
-    week = pages.person_week(request.user, monday, now=now)
+    week = pages.person_week(request.user, monday, viewer=request.user, now=now)
     user = request.user
     # Heures supplémentaires (US4) : il retire celles qu'il a notées lui-même.
     rows = pages.overtime_rows(
@@ -91,24 +89,15 @@ def my_overtime_remove(request, pk):
     return redirect(_mine_url(planning.monday_of(entry.day)))
 
 
-def _asked_day(value, today):
-    """Le jour de ``?jour=`` s'il est valable et passé, sinon aujourd'hui."""
-    try:
-        day = date.fromisoformat(value or "")
-    except ValueError:
-        return today
-    return day if day.year in planning.YEARS and day <= today else today
-
-
 @access_policy("field")
 @require_http_methods(["GET", "POST"])
 def my_request_new(request):
     """Il demande une correction pour un de ses jours (FR-028), même dans une semaine validée ;
     la Direction est notifiée."""
-    today = timezone.localdate()
-    form = CorrectionForm(
-        request.POST or None, initial={"day": _asked_day(request.GET.get("jour"), today)}
-    )
+    now = timezone.localtime()
+    form = CorrectionForm(request.POST or None)
+    day = views.form_day(request, form, now.date())
+    form.initial["day"] = day
     if request.method == "POST" and form.is_valid():
         try:
             item = corrections.create(
@@ -122,7 +111,11 @@ def my_request_new(request):
                 f"Demande de correction du {item.day:%d.%m.%Y} envoyée à la Direction.",
             )
             return redirect(_mine_url(planning.monday_of(item.day)))
-    return render(request, "timesheets/request_form.html", {"form": form})
+    context = {
+        "form": form,
+        "counted": pages.day_view(request.user, day, viewer=request.user, now=now),
+    }
+    return render(request, "timesheets/request_form.html", context)
 
 
 @access_policy("field")

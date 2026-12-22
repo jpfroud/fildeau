@@ -125,6 +125,7 @@ def login_recovery(request):
 
 def _setup_page(request, form, *, replace: bool):
     setup = two_factor.start_setup(request, request.user)
+    state = two_factor.state(request.user)
     return render(
         request,
         "accounts/two_factor_setup.html",
@@ -133,7 +134,10 @@ def _setup_page(request, form, *, replace: bool):
             "setup": setup,
             "qr": qr.svg(setup.uri, QR_TITLE),
             "replace": replace,
-            "state": two_factor.state(request.user),
+            "state": state,
+            # Aucune autre page ne s'ouvre avant l'activation (``TwoFactorPolicyMiddleware``).
+            "locked": not state.active
+            and (request.user.is_subcontractor or state.kind == "overdue"),
         },
     )
 

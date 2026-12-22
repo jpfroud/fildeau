@@ -137,7 +137,7 @@ def test_employees_page_shows_who_is_away_today(login_client, direction, technic
     )
     page = login_client(direction).get(reverse("staff:list")).content.decode()
     assert "<h1" in page and ">Employés</h1>" in page
-    assert 'status status--warn">En congé<' in _row(page, technicien.display_name)
+    assert 'status status--warn">En congé aujourd&#x27;hui<' in _row(page, technicien.display_name)
     assert 'status status--ok">En poste<' in _row(page, technicien_b.display_name)
     for name in ("planning:month", "timesheets:week", "staff:leave", "planning:absences"):
         assert f'href="{reverse(name)}"' in page, name
@@ -155,7 +155,7 @@ def test_leave_wins_over_another_absence_the_same_day(login_client, direction, t
             created_by=direction,
         )
     page = login_client(direction).get(reverse("staff:list")).content.decode()
-    assert 'status status--warn">En congé<' in _row(page, technicien.display_name)
+    assert 'status status--warn">En congé cet après-midi<' in _row(page, technicien.display_name)
 
 
 def test_a_disabled_account_says_so(login_client, direction, technicien):

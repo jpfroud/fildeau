@@ -11,18 +11,30 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.utils.html import format_html
 
-from apps.core.working_hours import company_hours
+from apps.accounts.forms import AccountCreateForm, propose_username, require_names
+from apps.core.working_hours import SHORT_DAYS, company_hours
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
+from apps.interventions.colors import initials
 from apps.interventions.models import ABSENCE_PERIODS, PlanningColor
 
 from . import holidays, leave, schedules
-from .models import ACTIVITY_RATES, KIND_LABELS, RETENTION_YEARS, YEARS, LeaveKind
+from .models import (
+    ACTIVITY_RATES,
+    KIND_LABELS,
+    RETENTION_YEARS,
+    YEARS,
+    DocumentKind,
+    LeaveKind,
+)
 
 PHOTO_TYPES = "image/jpeg,image/png,image/webp"
+DOCUMENT_TYPES = f"application/pdf,.pdf,{PHOTO_TYPES}"
 PHONE = re.compile(r"[0-9 +().\-]*")
 HALF_STEP = Decimal("0.5")
+SATURDAY = 5
 
 
 def _date_input():
@@ -40,8 +52,10 @@ PHONE_HELP = (
 )
 
 
-class EmployeeForm(forms.Form):
-    """Fiche d'un employé et couleur de planning d'un intervenant (Direction, FR-005)."""
+class CardFields(forms.Form):
+    """Champs de la fiche, les mêmes en ajoutant un employé et en modifiant sa fiche (D-427)."""
+
+    optional_fields = ("job_title", "work_phone", "work_email", "start_date")
 
     job_title = forms.CharField(label="Fonction", max_length=60, required=False)
     work_phone = forms.CharField(
@@ -51,28 +65,17 @@ class EmployeeForm(forms.Form):
         widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "off"}),
         help_text=PHONE_HELP,
     )
-    start_date = forms.DateField(label="Entrée en fonction", required=False, widget=_date_input())
-    activity_rate = forms.TypedChoiceField(
-        label="Taux d'activité",
-        coerce=int,
-        choices=[(rate, f"{rate} %") for rate in reversed(ACTIVITY_RATES)],
-        initial=100,
+    work_email = forms.EmailField(
+        label="E-mail professionnel",
+        max_length=254,
+        required=False,
+        widget=forms.EmailInput(attrs={"autocomplete": "off"}),
+        help_text="Vu par la Direction et le Bureau.",
+        error_messages={
+            "invalid": "Écrivez une adresse e-mail valide, par exemple nom@example.com."
+        },
     )
-
-    def __init__(self, *args, field_worker: bool = False, color: str = "", **kwargs):
-        super().__init__(*args, **kwargs)
-        if field_worker:
-            choices = list(PlanningColor.choices)
-            if not color:
-                choices.insert(0, ("", "Automatique (pas encore choisie)"))
-            self.fields["color"] = forms.ChoiceField(
-                label="Couleur au planning",
-                choices=choices,
-                required=False,
-                initial=color,
-                help_text="Au planning, la couleur s'affiche avec les initiales. Une couleur "
-                "déjà prise reste possible : la page vous le signale.",
-            )
+    start_date = forms.DateField(label="Entrée en fonction", required=False, widget=_date_input())
 
     def clean_work_phone(self):
         phone = " ".join(self.cleaned_data["work_phone"].split())
@@ -84,24 +87,119 @@ class EmployeeForm(forms.Form):
         return " ".join(self.cleaned_data["job_title"].split())
 
 
-class PhotoForm(forms.Form):
-    """Photo de la fiche : seulement avec l'accord de la personne (FR-006)."""
+def _color_choices(person, *, chosen: bool) -> list[tuple[str, str]]:
+    """Chaque couleur avec le repère de la personne tel qu'au planning (B-F15), et son nom ;
+    « Automatique » tant qu'aucune n'est choisie."""
+    mark = initials([person])[person.pk]
+    choices = [
+        (
+            color,
+            format_html(
+                '<span class="chip chip--{}" aria-hidden="true">{}</span> {}', color, mark, name
+            ),
+        )
+        for color, name in PlanningColor.choices
+    ]
+    return choices if chosen else [("", "Automatique"), *choices]
 
+
+class EmployeeForm(CardFields):
+    """« Modifier la fiche » (Direction, FR-005) : la fiche, la couleur de planning d'un intervenant
+    et la photo, avec l'accord de la personne (FR-006) ; un seul enregistrement (E-G10, D-427)."""
+
+    optional_fields = (*CardFields.optional_fields, "photo")
+
+    activity_rate = forms.TypedChoiceField(
+        label="Taux d'activité",
+        coerce=int,
+        choices=[(rate, f"{rate} %") for rate in reversed(ACTIVITY_RATES)],
+        initial=100,
+    )
     photo = forms.FileField(
         label="Photo",
+        required=False,
         widget=forms.FileInput(attrs={"accept": PHOTO_TYPES}),
         help_text="JPEG, PNG ou WebP, 20 Mo au plus.",
     )
     consent = forms.BooleanField(
-        label="La personne a donné son accord pour cette photo",
-        required=True,
-        error_messages={"required": "Cochez l'accord de la personne : sans lui, pas de photo."},
+        label="La personne a donné son accord pour cette photo", required=False
     )
+
+    def __init__(self, *args, person, color: str = "", has_photo: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if has_photo:
+            self.fields["photo"].label = "Nouvelle photo"
+            self.fields["remove_photo"] = forms.BooleanField(
+                label="Retirer la photo actuelle",
+                required=False,
+                help_text="Elle sera effacée pour de bon.",
+            )
+        if person.is_field_worker:
+            self.fields["color"] = forms.ChoiceField(
+                label="Couleur au planning",
+                choices=_color_choices(person, chosen=bool(color)),
+                required=False,
+                initial=color,
+                widget=forms.RadioSelect(attrs={"class": "choice-row emp-colors"}),
+                help_text="Une couleur déjà prise reste possible : la page vous le signale.",
+            )
 
     def clean_photo(self):
         uploaded = self.cleaned_data["photo"]
-        field_photos.check(uploaded)  # en-tête seulement : rien n'est décodé ici
+        if uploaded:
+            field_photos.check(uploaded)  # en-tête seulement : rien n'est décodé ici
         return uploaded
+
+    def clean(self):
+        cleaned = super().clean()
+        sent = self.files.get("photo")
+        if sent and not cleaned.get("consent"):
+            self.add_error("consent", "Cochez l'accord de la personne : sans lui, pas de photo.")
+        elif cleaned.get("consent") and not sent:
+            # Après une erreur, l'accord reste coché mais le navigateur a oublié la photo : sans
+            # ce rappel, la fiche s'enregistrerait sans elle.
+            self.add_error("photo", "Choisissez la photo, ou décochez l'accord de la personne.")
+        return cleaned
+
+
+class NewEmployeeForm(AccountCreateForm, CardFields):
+    """« Ajouter un employé » : la personne et sa connexion, d'une page (E-G11, D-427)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        require_names(self)
+        self.fields["role"].help_text = "Vous pourrez le changer ensuite."
+        username = self.fields["username"]
+        username.required = False
+        username.help_text = "Proposé d'après le prénom et le nom ; vous pouvez le changer."
+        # Proposé pendant la saisie (staff/new_employee.js) ; laissé vide, le serveur le propose.
+        username.widget.attrs["data-username-from"] = "id_first_name id_last_name"
+
+    def clean(self):
+        cleaned = self.cleaned_data
+        names = cleaned.get("first_name"), cleaned.get("last_name")
+        if all(names) and not cleaned.get("username") and "username" not in self.errors:
+            cleaned["username"] = propose_username(*names)
+            if not cleaned["username"]:
+                self.add_error("username", "Indiquez l'identifiant, par exemple prenom.nom.")
+        return super().clean()
+
+
+class DocumentForm(forms.Form):
+    """Ajouter un document à un employé (Direction, FR-027) : sa sorte et son fichier."""
+
+    kind = forms.ChoiceField(
+        label="Sorte",
+        choices=DocumentKind.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        error_messages={"required": "Choisissez la sorte du document."},
+    )
+    file = forms.FileField(
+        label="Fichier",
+        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+        help_text="PDF, JPEG, PNG ou WebP, 20 Mo au plus.",
+        error_messages={"required": "Choisissez un fichier."},
+    )
 
 
 class LeaveForm(forms.Form):
@@ -113,7 +211,7 @@ class LeaveForm(forms.Form):
         label="Type",
         choices=list(KIND_LABELS.items()),
         initial=LeaveKind.VACANCES,
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
         help_text="Seules les vacances sont déduites du solde. Les congés spéciaux "
         "(déménagement, naissance…) ne le sont pas.",
     )
@@ -122,13 +220,13 @@ class LeaveForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Laissez vide pour un seul jour.",
+        help_text="Vide : un seul jour.",
     )
     period = forms.ChoiceField(
         label="Moment",
         choices=ABSENCE_PERIODS,
         initial=ABSENCE_PERIODS[0][0],
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
         help_text="Le même moment pour chaque jour.",
     )
     note = forms.CharField(
@@ -161,6 +259,25 @@ class LeaveForm(forms.Form):
         return cleaned
 
 
+class StaffChoice(forms.ModelChoiceField):
+    """Une personne, par son nom."""
+
+    def label_from_instance(self, obj) -> str:
+        return obj.display_name
+
+
+class LeaveForForm(LeaveForm):
+    """« Saisir un congé » depuis « Congés / Vacances » (E-G8, D-426) : d'abord la personne."""
+
+    field_order = ("employee",)
+
+    employee = StaffChoice(label="Employé", queryset=None, empty_label="Choisir une personne")
+
+    def __init__(self, *args, people, **kwargs):
+        super().__init__(*args, own=False, **kwargs)
+        self.fields["employee"].queryset = people
+
+
 class RefuseForm(forms.Form):
     optional_fields = ("note",)
     note = forms.CharField(
@@ -184,14 +301,14 @@ class EntitlementForm(forms.Form):
         widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
     )
     carryover = forms.DecimalField(
-        label="Report de l'année précédente (jours)",
+        label="Report (jours)",
         min_value=-365,
         max_value=365,
         max_digits=4,
         decimal_places=1,
         initial=0,
         widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
-        help_text="Négatif si des jours ont été pris d'avance.",
+        help_text="De l'année précédente\u00a0; négatif si pris d'avance.",
     )
 
     def clean(self):
@@ -202,6 +319,52 @@ class EntitlementForm(forms.Form):
             except ValidationError as error:
                 self.add_error(name, error.message_dict[name])
         return cleaned
+
+
+class EntitlementLineForm(EntitlementForm):
+    """Une ligne de « Droits annuels » (E-G8, D-426) : vide, elle reste à saisir. Les valeurs
+    lues à l'ouverture repartent avec la page (``show_hidden_initial``) : seules les lignes que
+    la personne a changées sont enregistrées, jamais une valeur qu'un autre vient de corriger."""
+
+    year = None
+    days = forms.DecimalField(
+        label="Droit",
+        required=False,
+        min_value=0,
+        max_value=365,
+        max_digits=4,
+        decimal_places=1,
+        show_hidden_initial=True,
+        widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
+    )
+    carryover = forms.DecimalField(
+        label="Report",
+        required=False,
+        min_value=-365,
+        max_value=365,
+        max_digits=4,
+        decimal_places=1,
+        show_hidden_initial=True,
+        widget=forms.NumberInput(attrs={"step": "0.5", "inputmode": "decimal"}),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.has_changed() and cleaned.get("days") is None and "days" not in self.errors:
+            self.add_error("days", "Écrivez le droit annuel (0 s'il n'y en a pas).")
+        return cleaned
+
+
+def _holiday_label(day, name: str) -> str:
+    """« ven 03.04.2026  Vendredi saint » (E-F4, D-428) : le jour de la semaine d'abord ; en gris,
+    un jour férié de week-end, qui ne change rien à la semaine de travail."""
+    return format_html(
+        '<span class="emp-feast{}"><span class="emp-day">{} {}</span> <span>{}</span></span>',
+        " emp-feast--weekend" if day.weekday() >= SATURDAY else "",
+        SHORT_DAYS[day.weekday()],
+        f"{day:%d.%m.%Y}",
+        name,
+    )
 
 
 class HolidaySettingsForm(forms.Form):
@@ -215,15 +378,15 @@ class HolidaySettingsForm(forms.Form):
     observed = forms.MultipleChoiceField(
         label="Jours fériés où l'entreprise est fermée",
         required=False,
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
-        help_text="Décochez un jour que l'entreprise travaille.",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "emp-holidays"}),
+        help_text="Décochez les jours où l'entreprise travaille.",
     )
 
     def __init__(self, *args, canton: str = "", year: int | None = None, **kwargs):
         super().__init__(*args, **kwargs)
         year = year or timezone.localdate().year
         self.fields["observed"].choices = [
-            (holiday.code, f"{holiday.name} ({day:%d.%m.%Y})")
+            (holiday.code, _holiday_label(day, holiday.name))
             for day, holiday in holidays.year_list(canton, year)
         ]
 
@@ -234,7 +397,7 @@ class ClosureForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Laissez vide pour un seul jour.",
+        help_text="Vide : un seul jour.",
     )
     label = forms.CharField(
         label="Libellé", max_length=60, help_text="Par exemple « Fermeture de fin d'année »."
@@ -256,13 +419,17 @@ class ClosureForm(forms.Form):
 
 
 class RetentionForm(forms.Form):
+    """Durée de conservation (FR-019, FR-032) : absences et congés comptés depuis leur dernier
+    jour, documents d'un employé depuis la désactivation de son compte."""
+
     retention_years = forms.TypedChoiceField(
-        label="Durée de conservation des absences et des congés",
+        label="Durée de conservation",
         coerce=int,
         empty_value=None,
         required=False,
-        choices=[("", "Pas encore choisie : rien n'est effacé")]
-        + [(years, f"{years} ans après le dernier jour") for years in RETENTION_YEARS],
+        choices=[("", "Pas encore choisie")]
+        + [(years, f"{years} ans") for years in RETENTION_YEARS],
+        help_text="Tant qu'aucune durée n'est choisie, rien n'est effacé.",
     )
 
 

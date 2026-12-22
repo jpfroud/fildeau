@@ -276,9 +276,9 @@ def test_the_absences_page_names_an_accepted_leave(direction, technicien, monday
         actor=direction,
     ).absence
     page = login_client(direction).get(reverse("planning:absences")).content.decode()
-    assert "· Vacances</p>" in page and "· Congé spécial</p>" in page
-    assert "· Congé (pas déduit des vacances)</p>" in page
-    assert page.count("Se retire avec le congé, dans « Congés / Vacances ».") == 2
+    for reason in ("Vacances", "Congé spécial", "Congé (pas déduit des vacances)"):
+        assert f'<span class="emp-line-note">{reason}</span>' in page
+    assert page.count(">Voir le congé<") == 2
     assert reverse("planning:absence_remove", args=[noted.pk]) in page
     for item in (holiday, special):
         item.refresh_from_db()

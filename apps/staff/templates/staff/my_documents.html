@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Mes documents{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
+    <h1 class="page-title i-file">Mes documents</h1>
+  </div>
+  {# Documents de la personne seule, en lecture (lot L6, FR-028). #}
+  <p class="hint emp-docs-who">Vus seulement par vous et par la Direction, qui les range ici.</p>
+  {% if documents %}
+    <ul class="doc-list">
+      {% for document in documents %}
+        {% url 'staff:my_document_file' document.pk as file_url %}
+        {% include "staff/_document_row.html" with url=file_url %}
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Aucun document pour le moment : contrat, permis, attestations et certificats de formation paraîtront ici.</p>
+  {% endif %}
+{% endblock %}

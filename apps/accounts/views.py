@@ -44,10 +44,13 @@ class LimitedLoginView(LoginView):
             return self.render_to_response(self.get_context_data(form=form), status=403)
         response = super().form_valid(form)
         limits.remember_device(self.request, response, user)
-        two_factor.mark_deadline(self.request.session, step.deadline)
+        # Mot de passe provisoire : son changement passe d'abord, le rappel suit (spec 008) ; sur
+        # la page imposée, son lien ne mènerait nulle part.
+        remind = not user.must_change_password
+        two_factor.mark_deadline(self.request.session, step.deadline, reminded=remind)
         # Le rappel du délai, pas pour une date limite déjà passée (sous-traitant, D-307) : sa
         # première page est l'activation, qui dit pourquoi.
-        if step.deadline is not None and timezone.now() < step.deadline:
+        if remind and step.deadline is not None and timezone.now() < step.deadline:
             messages.warning(self.request, two_factor.reminder_text(step.deadline))
         return response
 

@@ -64,7 +64,7 @@ L'ancien ordre « après V1 » (D-064 : signature, urgences, import des e-mails,
 | B-43 Absences, demandes des ouvriers, jours fériés et fermetures | [F94] [F96] [F209] [E] | Fait (F4) ; notification des demandes et des décisions : fait (F2) | F4 |
 | B-50 Chantiers en étapes, photos, documents sans prix, travaux supplémentaires, acomptes, rentabilité, retards | [F98]–[F152] [E] | En partie (F5 : étapes, photos, plans et documents sans prix, retards, « À facturer ») ; travaux supplémentaires, acomptes, budget d'heures et rentabilité écrits et testés sur la branche du lot F7, pas encore livrés | F5, F7 |
 | B-51 Répertoire régie, immeuble, logement ; anciens locataires | [F40] [F42] | Fait (L1) | — |
-| B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures faites (F6), documents plus tard | F4 |
+| B-52 Employés : fiches, congés, vacances | [F204] [F209] | Fait (F4) ; heures faites (F6) ; e-mail professionnel, date de fin d'un congé et documents faits (L6, 22.12.2026) | F4, L6 |
 | B-53 Géolocalisation (véhicules) | [F218] [E] | À faire ; position en temps réel à activer par JP | F12 |
 | B-54 Groupes de discussion avec notifications | [F220] [F227] [E] | Fait (F10) | F10 |
 | B-55 Tableaux, fichiers Excel | [F222] [F227] [E] | En partie (L5 : suivi et export) ; F15 codé (spécification 021), livré par sa PR | F15 |

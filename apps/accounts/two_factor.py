@@ -209,7 +209,7 @@ class State:
             "active": "activée",
             "overdue": "délai dépassé",
             "not_asked": "pas encore demandée",
-        }.get(self.kind, "facultative")
+        }.get(self.kind, "pas activée (facultative)")
 
     @property
     def css(self) -> str:
@@ -430,20 +430,20 @@ def local_datetime(value: datetime) -> str:
 def reminder_text(deadline: datetime):
     """Rappel du délai, avec le lien vers l'activation (connexion et rappel quotidien)."""
     return format_html(
-        "Activez la double authentification avant le {} : après cette date, la connexion "
+        "Activez la double authentification avant le {}&nbsp;: après cette date, la connexion "
         'sera refusée sans elle. <a href="{}">L\'activer maintenant</a>',
         local_datetime(deadline),
         reverse("accounts:two_factor"),
     )
 
 
-def mark_deadline(session, deadline: datetime | None) -> None:
-    """Repère posé à la connexion : la date limite (rappel du jour déjà fait par la connexion),
-    ou ``None`` quand rien n'est à demander. Sans repère, la session est réglée à sa première
-    requête (``_settle``)."""
+def mark_deadline(session, deadline: datetime | None, *, reminded: bool = True) -> None:
+    """Repère posé à la connexion : la date limite (rappel du jour fait par la connexion, sinon
+    ``reminded=False`` : une page suivante le fera), ou ``None`` quand rien n'est à demander.
+    Sans repère, la session est réglée à sa première requête (``_settle``)."""
     session[_SESSION_DEADLINE] = {
         "deadline": deadline.timestamp() if deadline is not None else None,
-        "reminded": timezone.localdate().isoformat() if deadline is not None else "",
+        "reminded": timezone.localdate().isoformat() if deadline and reminded else "",
     }
 
 

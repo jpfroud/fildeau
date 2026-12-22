@@ -343,23 +343,35 @@ EXPORT_BUTTONS = {
 # nomment les routes de ``staff``. Un renommage casserait ces pages : ce test le montre.
 LOWER_APPS = ("core", "accounts", "directory", "interventions")
 STAFF_LINKS = {
-    "accounts/templates/accounts/account_create.html": ["staff:list"],
     "accounts/templates/accounts/account_detail.html": ["staff:detail"],
-    "accounts/templates/accounts/profile.html": ["staff:my_leave"],
-    "accounts/views_manage.py": ["staff:detail", "staff:list"],
+    "accounts/templates/accounts/profile.html": ["staff:my_documents", "staff:my_leave"],
+    "accounts/views_manage.py": ["staff:list", "staff:new"],
     "core/sections.py": [
         "staff:closure_add",
         "staff:closure_remove",
         "staff:holidays",
         "staff:list",  # « Employés » de l'« Accès rapide » du téléphone (D-119), comme le menu
+        "staff:my_document_file",
+        "staff:my_documents",
         "staff:my_leave",
         "staff:my_leave_cancel",
         "staff:my_leave_new",
+        "staff:retention",
     ],
     "core/templates/base.html": ["staff:list"],
     "interventions/templates/interventions/planning/_holidays_notice.html": ["staff:holidays"],
+    # Absences (E-G7, D-429) : le nom ouvre la fiche, « Voir le congé » mène au congé accepté ;
+    # venu de la fiche, on y revient.
+    "interventions/templates/interventions/planning/_absence_lines.html": [
+        "staff:detail",
+        "staff:employee_leave",
+    ],
     # E-B1 (D-394) : « Des vacances ? Saisissez-les dans « Congés / Vacances » ».
-    "interventions/templates/interventions/planning/absences.html": ["staff:leave"],
+    "interventions/templates/interventions/planning/absences.html": [
+        "staff:employee_absences",
+        "staff:leave",
+    ],
+    "interventions/views_planning.py": ["staff:employee_absences"],
 }
 
 # Liens des autres apps vers les notifications (spec 004) : la cloche du menu, le lien du

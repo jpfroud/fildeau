@@ -27,7 +27,7 @@ Invariants : `secret` vide ⇔ `confirmed_at` vide (contrainte de la base) ; `fa
 | À activer avant le … | rôle du bureau, pas d'application, `deadline` dans le futur |
 | Délai dépassé | rôle du bureau, pas d'application, `deadline` passée |
 | Pas encore demandée | rôle du bureau, pas d'application, pas de `deadline` (pas de connexion depuis la mise en ligne ou la réinitialisation) |
-| Facultative | technicien sans application |
+| Pas activée (facultative) | technicien sans application |
 
 ## RecoveryCode (`accounts_recoverycode`)
 

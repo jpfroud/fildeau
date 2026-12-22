@@ -1,0 +1,144 @@
+"""Documents d'un employé : contrat, permis, attestation, certificat de formation (lot L6,
+spec 010, US8, FR-027 à FR-032, D-422, D-423).
+
+Deux lecteurs seulement, contrôlés à chaque adresse : la Direction (elle ajoute, ouvre et
+retire) et la personne elle-même (elle ouvre les siens). Le Bureau n'en sait rien, pas même le
+nombre. Jamais un document de santé : aucune sorte ne lui correspond et la page le dit.
+
+Contrôle du fichier et enregistrement communs de l'application (``core.uploads``) : type reconnu
+sur le contenu, nom aléatoire, adresse protégée, sans cache. Ajout, ouverture et retrait au
+journal, avec la sorte et l'employé, jamais le nom du fichier.
+"""
+
+import logging
+from datetime import date
+
+from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
+from django.db import transaction
+from django.http import FileResponse
+
+from apps.core.audit import record
+from apps.core.uploads import check_file, generated_name, private_file, save_upload
+
+from .employees import check_direction
+from .models import DOCUMENT_MAX_SIZE, DocumentKind, Employee, EmployeeDocument
+
+FOLDER = "staff-documents"
+NO_HEALTH = "Pas de certificat médical ni de document de santé."
+UNKNOWN_KIND = "Choisissez une sorte de document de la liste."
+
+logger = logging.getLogger(__name__)
+
+
+def of(user):
+    """Documents de cette personne, le plus récent d'abord. L'appelant a contrôlé les droits :
+    page de la Direction, ou page de la personne elle-même."""
+    return EmployeeDocument.objects.filter(employee=user).select_related("uploaded_by")
+
+
+def _journal(action: str, document: EmployeeDocument, actor) -> None:
+    """Qui, quand, de quel employé, quelle sorte (FR-030) ; jamais le nom du fichier."""
+    record(
+        f"employee_document.{action}",
+        actor=actor,
+        object_type="employee_document",
+        object_id=document.pk,
+        new_value=f"employee={document.employee_id} kind={document.kind}",
+    )
+
+
+def add(user, *, kind: str, uploaded, actor) -> EmployeeDocument:
+    """Range un document de cette personne (Direction, FR-027). Tous les contrôles avant la
+    moindre écriture ; le fichier est effacé si sa ligne ne s'enregistre pas."""
+    check_direction(actor)
+    if kind not in DocumentKind.values:
+        raise ValidationError(UNKNOWN_KIND)
+    checked = check_file(uploaded, max_size=DOCUMENT_MAX_SIZE)
+    name = save_upload(generated_name(FOLDER, checked), uploaded)
+    try:
+        with transaction.atomic():
+            # La fiche porte la date de départ dont dépend la conservation (FR-032).
+            Employee.objects.get_or_create(user=user)
+            document = EmployeeDocument.objects.create(
+                employee=user,
+                kind=kind,
+                file=name,
+                original_name=checked.original_name,
+                content_type=checked.content_type,
+                size=checked.size,
+                sha256=checked.sha256,
+                uploaded_by=actor,
+            )
+            _journal("add", document, actor)
+    except Exception:
+        default_storage.delete(name)
+        raise
+    return document
+
+
+def opened(document: EmployeeDocument, *, actor) -> FileResponse:
+    """Le fichier, sans cache (FR-029), et son ouverture au journal ; 404 s'il a disparu."""
+    response = private_file(
+        document.file, content_type=document.content_type, filename=document.original_name
+    )
+    _journal("open", document, actor)
+    return response
+
+
+@transaction.atomic
+def remove(user, document_id: int, *, actor) -> bool:
+    """Efface la ligne, puis le fichier une fois le retrait enregistré (FR-031) ; faux si le
+    document n'existe plus (deux retraits en même temps : un seul passe)."""
+    check_direction(actor)
+    document = (
+        EmployeeDocument.objects.select_for_update().filter(pk=document_id, employee=user).first()
+    )
+    if document is None:
+        return False
+    _journal("remove", document, actor)
+    _delete([document])
+    return True
+
+
+def _delete(documents: list[EmployeeDocument]) -> None:
+    names = [document.file.name for document in documents]
+    EmployeeDocument.objects.filter(pk__in=[document.pk for document in documents]).delete()
+    for name in names:
+        transaction.on_commit(lambda name=name: erase(name), robust=True)
+
+
+def erase(name: str) -> bool:
+    """Efface un fichier retiré ; un échec est noté pour l'exploitation (le nom enregistré est
+    aléatoire : il ne dit rien du document)."""
+    try:
+        default_storage.delete(name)
+    except OSError:
+        logger.warning("Document d'employé retiré, fichier non effacé : %s", name, exc_info=True)
+        return False
+    return True
+
+
+def mark_departures(today: date) -> None:
+    """Tient ``Employee.inactive_since`` à jour, chaque nuit : la date du premier passage qui
+    voit le compte désactivé ; vide dès qu'il est de nouveau actif."""
+    Employee.objects.filter(user__is_active=False, inactive_since__isnull=True).update(
+        inactive_since=today
+    )
+    Employee.objects.filter(user__is_active=True, inactive_since__isnull=False).update(
+        inactive_since=None
+    )
+
+
+def purge_departed(limit: date) -> int:
+    """Efface les documents d'un compte désactivé avant ``limit`` et ajoutés avant elle
+    (FR-032, D-423) ; rend leur nombre. L'appelant tient la transaction et le journal."""
+    documents = list(
+        EmployeeDocument.objects.select_for_update(of=("self",)).filter(
+            employee__is_active=False,
+            employee__employee__inactive_since__lt=limit,
+            uploaded_at__date__lt=limit,
+        )
+    )
+    _delete(documents)
+    return len(documents)

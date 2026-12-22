@@ -12,13 +12,36 @@ from apps.core.templatetags.texts import (
     chf_text,
     de,
     long_date,
+    mail_link,
     period_text,
     phone_link,
     tel_href,
+    unbroken,
 )
 from tests import factories
 
 FORMAT_DETECTION = '<meta name="format-detection" content="telephone=no">'
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("8 h", "8~h"),
+        ("1 h 30, par Bea Bureau : 5 m de tube", "1~h~30, par Bea Bureau~: 5 m de tube"),
+        ("Au-delà de 16 h : 45 min", "Au-delà de 16~h~: 45~min"),
+        ("Fermé « fin d'année » ?", "Fermé «~fin d'année~»~?"),
+        ("3 hommes, 2 minutes, 12 30", "3 hommes, 2 minutes, 12 30"),
+        (None, ""),
+    ],
+)
+def test_a_duration_is_never_cut_at_the_end_of_a_line(text, shown):
+    """D-425 : « 1 h 30 » et « : » restent d'un bloc ; le reste passe à la ligne comme avant."""
+    assert unbroken(text) == shown.replace("~", "\u00a0")
+
+
+def test_the_unbroken_text_is_still_escaped():
+    page = Template("{% load texts %}{{ note|unbroken }}").render(Context({"note": "<b> 1 h"}))
+    assert page == "&lt;b&gt; 1\u00a0h"
 
 
 @pytest.mark.parametrize(
@@ -47,6 +70,17 @@ def test_a_phone_number_is_a_link_shown_as_written():
 
 
 @pytest.mark.django_db
+def test_an_email_is_a_link_that_only_breaks_before_the_at_sign():
+    """D-420 : dans une colonne étroite, « tom.terrain » puis « @exemple.test », jamais au milieu
+    d'un mot ; l'adresse envoyée au logiciel de courrier reste entière."""
+    assert mail_link(" tom+pro@exemple.test ") == (
+        '<a href="mailto:tom%2Bpro@exemple.test">tom+pro<wbr>@exemple.test</a>'
+    )
+    assert mail_link("") == mail_link(None) == mail_link("sans arobase") == ""
+    page = Template("{% load texts %}{{ address|mail_link }}")
+    assert "&lt;b&gt;<wbr>@exemple.test" in page.render(Context({"address": "<b>@exemple.test"}))
+
+
 def test_the_iphone_no_longer_guesses_phone_numbers(client, login_client, bureau):
     """Sans cette balise, Safari prenait « 2026-0145 » pour un numéro à appeler (A-G1, T-E4)."""
     assert FORMAT_DETECTION in client.get(reverse("accounts:login")).content.decode()

@@ -141,7 +141,7 @@ def test_no_status_bar_cover_at_the_desk(page: Page):
 @pytest.mark.parametrize(
     ("role", "path", "selector", "scrolls"),
     [
-        # Huit onglets des réglages : une rangée qui défile, « Coût horaire » (le dernier) en vue.
+        # Neuf onglets des réglages : une rangée qui défile, « Coût horaire » (le dernier) en vue.
         ("direction.demo", "/reglages/cout-horaire/", "nav.section-tabs", True),
         ("bureau.demo", "/suivi/", "nav.section-tabs", False),
         ("bureau.demo", "/planning/", ".planning-bar > nav.tabs", None),

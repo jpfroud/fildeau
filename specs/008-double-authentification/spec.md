@@ -45,7 +45,7 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 2. **Given** la page « Double authentification » d'un compte sans application, **When** elle s'affiche, **Then** elle montre un code QR produit par le serveur, la clé en clair à recopier, un lien « Ajouter à l'application » et un champ pour le code ; recharger la page garde le même code QR.
 3. **Given** le code QR affiché, **When** la personne saisit le code juste de son application, **Then** la double authentification est active, 10 codes de secours s'affichent une seule fois, et l'activation est au journal ; **When** le code est faux, **Then** rien n'est activé et un message dit quoi vérifier (l'heure du téléphone).
 4. **Given** un compte Bureau sans application dont la date limite est passée, **When** son mot de passe juste est saisi, **Then** la connexion est refusée avec « demandez à la direction de rouvrir l'accès », et le refus est au journal.
-5. **Given** une session ouverte pendant le délai, **When** la date limite passe, **Then** toute page renvoie vers l'activation (seules l'activation, le changement de mot de passe et la déconnexion restent permises), jusqu'à l'activation.
+5. **Given** une session ouverte pendant le délai, **When** la date limite passe, **Then** toute page renvoie vers l'activation (seules l'activation, le changement de mot de passe et la déconnexion restent permises ; le logo de l'en-tête s'affiche), jusqu'à l'activation.
 
 ---
 
@@ -152,7 +152,7 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 
 - **FR-001**: La double authentification DOIT être obligatoire pour les comptes Direction et Bureau, et facultative pour les comptes Technicien.
 - **FR-002**: À la première connexion par mot de passe réussie d'un compte du bureau sans application (depuis la mise en ligne ou depuis une réinitialisation), ou à la première requête d'une session ouverte avant la mise en ligne (converge), le système DOIT fixer une date limite à 7 jours, la noter au journal et ouvrir la session.
-- **FR-003**: Pendant le délai, le système DOIT afficher un rappel à la connexion puis au plus une fois par jour, avec la date limite, où activer (« Profil ») et la conséquence ; jamais dans une réponse partielle.
+- **FR-003**: Pendant le délai, le système DOIT afficher un rappel à la connexion (après le changement d'un mot de passe provisoire, qui passe d'abord) puis au plus une fois par jour, avec la date limite, où activer (« Profil ») et la conséquence ; jamais dans une réponse partielle.
 - **FR-004**: Passé la date limite, une connexion par mot de passe d'un compte du bureau sans application DOIT être refusée (aucune session ouverte), avec un message qui renvoie vers la Direction, et le refus DOIT être journalisé.
 - **FR-005**: Une session ouverte pendant le délai et toujours active à la date limite DOIT ne plus donner accès qu'à l'activation, au changement de mot de passe et à la déconnexion, jusqu'à l'activation.
 

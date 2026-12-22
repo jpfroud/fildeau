@@ -30,7 +30,7 @@ CHRISTMAS = WEEK + timedelta(days=4)
 
 def _page(response) -> str:
     assert response.status_code == 200, response.status_code
-    return html.unescape(response.content.decode())
+    return html.unescape(response.content.decode()).replace("\xa0", " ")
 
 
 def _after(client, response) -> str:
@@ -162,9 +162,15 @@ def test_a_removed_step_or_a_cancelled_worksite_is_not_offered(clock, bureau, wo
     assert overtime.site_choices(worker, AFTER_WEEK.date()) == []
 
 
-def test_the_form_offers_the_persons_recent_worksites(clock, login_client, worker, site):
+def test_the_form_offers_the_persons_recent_worksites(clock, login_client, bureau, worker, site):
     page = _page(login_client(worker).get(reverse("timesheets:my_overtime_add")))
     assert f"{site.number} · Villa des Heures" in page
+    assert "Un chantier où vous travaillez ce jour-là." in page
+    # Au bureau, l'aide parle de la personne, pas de celle qui note.
+    page = _page(login_client(bureau).get(reverse("timesheets:overtime_add", args=[worker.pk])))
+    assert f"{site.number} · Villa des Heures" in page
+    assert "Un chantier où la personne travaille ce jour-là." in page
+    assert "vous travaillez" not in page
 
 
 def test_a_worksite_sent_outside_the_choices_is_refused(

@@ -7,9 +7,12 @@ import html
 from datetime import date, timedelta
 
 import pytest
+from django.urls import reverse
 
+from apps.interventions.models import Assignment
 from apps.staff.models import WorkSchedule
 from apps.timesheets.models import Overtime
+from tests import factories
 from tests.timesheets.conftest import OFFICE_ONLY, WEEK, at, entered, fictitious_week
 
 pytestmark = pytest.mark.django_db
@@ -18,7 +21,7 @@ URL = "/profil/heures/"
 
 
 def _page(response) -> str:
-    return html.unescape(response.content.decode())
+    return html.unescape(response.content.decode()).replace("\xa0", " ")
 
 
 def test_my_week_shows_each_day_its_items_and_the_totals(clock, worker, bureau, login_client):
@@ -30,24 +33,53 @@ def test_my_week_shows_each_day_its_items_and_the_totals(clock, worker, bureau, 
     assert [day.count.total for day in week.days] == [480, 480, 660, 0, 0, 0, 0]
     page = _page(response)
     assert "Semaine du </span>21 au 27 décembre 2026" in page
-    assert '<span class="ts-cell-day" aria-hidden="true">Lun</span>' in page  # B-F12 (D-393)
-    for text in ("Travail", "Congé", "Férié · Noël", "Non travaillé", "Journée de base : 8 h"):
+    for text in ("Lundi 21.12", "Travail", "Congé", "Férié · Noël", "Non travaillé"):
         assert text in page
     assert job.number in page and "10:00–11:30" in page and "20:00–23:00" in page
     assert "Dont 3 h hors des heures de travail" in page
-    assert "Total de la semaine" in page and "<dd>27 h</dd>" in page
-    assert "<dt>Heures supplémentaires</dt>" in page and "<dd>3 h</dd>" in page
+    total = page[page.index("Total de la semaine") :]
+    assert '<span class="ts-label" aria-hidden="true">Base </span>24 h</td>' in total
+    assert 'ts-day-extra ts-plus">+ 3 h<' in total
+    assert 'ts-day-total">27 h</td>' in total
     assert "À valider" in page
     assert "?semaine=2026-12-14" in page and "?semaine=2026-12-28" in page
 
 
-def test_the_grid_has_seven_short_cells_with_their_full_name(clock, worker, bureau, login_client):
+def test_the_week_is_one_table_of_seven_days(clock, worker, bureau, login_client):
+    """E-G9, D-425 : la semaine ne se lit qu'une fois, dans un tableau à en-têtes (FR-037) ; un
+    jour sans heure porte « — », et « Demander une correction » suit chaque jour passé."""
     fictitious_week(worker, bureau)
     page = _page(login_client(worker).get(URL, {"semaine": "2026-12-21"}))
-    assert page.count('<a class="ts-cell') == 7
-    assert '<span class="visually-hidden">jeudi 24.12.2026 : </span>' in page
-    assert '<span class="ts-cell-value">Congé</span>' in page
-    assert '<span class="ts-cell-value">Férié</span>' in page
+    table = page[page.index('<table class="ts-days ts-days--ask"') : page.index("</table>")]
+    for header in ("Jour", "Nature", "Journée de base", "Interventions", "Total"):
+        assert f">{header}</th>" in table
+    assert table.count('<tr id="j-') == 7
+    assert '<th scope="row" role="rowheader" class="ts-day-name">Jeudi 24.12</th>' in table
+    assert table.count('ts-day-total">—</td>') == 4
+    assert table.count("Demander une correction<span") == 7
+    assert 'href="/profil/heures/correction/?jour=2026-12-24"' in table
+    assert "ts-cell" not in page
+
+
+def test_an_intervention_leads_to_my_own_sheet_while_i_can_see_it(
+    clock, worker, worker_b, bureau, login_client
+):
+    """E-G3, D-425 : le numéro mène à sa fiche de terrain, jamais à une page du bureau ; il
+    devient un simple texte quand l'intervention passe à quelqu'un d'autre."""
+    job = fictitious_week(worker, bureau)
+    factories.force_status(job, "terminee")
+    mine = Assignment.objects.create(intervention=job, worker=worker, assigned_by=bureau)
+    client = login_client(worker)
+    page = _page(client.get(URL, {"semaine": "2026-12-21"}))
+    sheet = reverse("field:detail", args=[job.number])
+    assert f'<a class="ts-item-number" href="{sheet}">' in page
+    assert f"/interventions/{job.number}/" not in page
+    assert client.get(sheet).status_code == 200
+    mine.worker = worker_b
+    mine.save(update_fields=["worker"])
+    page = _page(client.get(URL, {"semaine": "2026-12-21"}))
+    assert f'<span class="ts-item-number">{job.number}</span>' in page
+    assert sheet not in page
 
 
 def test_the_month_card_counts_the_current_month(clock, worker, bureau, login_client):
@@ -68,7 +100,9 @@ def test_the_current_week_is_shown_by_default_and_today_is_marked(clock, worker,
     today = week.days[1]
     assert today.today and today.count.base == 30
     assert all(day.future for day in week.days[2:])
-    assert 'aria-current="date"' in response.content.decode()
+    page = _page(response)
+    assert page.count('aria-current="date"') == 1
+    assert page.count("Demander une correction<span") == 2  # lundi et aujourd'hui, pas après
 
 
 def test_an_invalid_week_falls_back_to_the_current_week(clock, worker, login_client):

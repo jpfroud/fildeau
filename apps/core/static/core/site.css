@@ -1151,6 +1151,8 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   box-shadow: var(--card-shadow);
 }
 .signed-out form.stack button[type="submit"] { width: 100%; }
+.page.signed-out .content > h1 { margin-left: 0; }
+.signed-out .content > :last-child { margin-bottom: 0; }
 @media (max-width: 34rem) {
   .signed-out .content { margin: 1rem 0.9rem; padding: 1.25rem; }
 }
@@ -1453,8 +1455,9 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
 }
 /* Un formulaire de page dans une carte, un seul cadre à la fois (D-368) : le formulaire posé sur le
    fond devient la carte ; celui qui a déjà ses cadres (rubriques, cartes) ou qui est lui-même dans
-   un cadre reste sans bord. La règle vaut pour les pages à venir. */
-.content form:is(.request-form, .stack, .ws-form):not(.card, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) {
+   un cadre reste sans bord ; de même à la connexion, dont la page est déjà la carte. La règle vaut
+   pour les pages à venir. */
+.content form:is(.request-form, .stack, .ws-form):not(.card, .signed-out *, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) {
   margin: 0 0 1rem;
   padding: 1rem 1.05rem;
   background: var(--card);
@@ -1463,7 +1466,7 @@ form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
   box-shadow: var(--card-shadow);
 }
 @media (min-width: 64rem) {
-  .content form:is(.request-form, .stack, .ws-form):not(.card, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) { padding: 1.1rem 1.25rem; }
+  .content form:is(.request-form, .stack, .ws-form):not(.card, .signed-out *, :has(fieldset.section, div.section, .card, section, dl.details), :is(.card, section, dl.details, fieldset.section, div.section, dialog) *) { padding: 1.1rem 1.25rem; }
 }
 
 .field { margin-bottom: 1.1rem; }
@@ -2261,12 +2264,17 @@ table.planning th[scope="row"] .hint,
 .emp-avatar--photo { overflow: hidden; padding: 0; }
 .emp-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* En-tête de la fiche (s1-14) : portrait, nom, fonction et téléphone, pastille, puis le cadre
-   « Taux d'activité · Entrée en fonction ». */
+   « Taux d'activité · Entrée en fonction ». Un nom ou une fonction longs passent à la ligne ; sous
+   1024 px, le cadre passe dessous sur toute la largeur et laisse la place au nom et à l'e-mail. */
 .emp-head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 1rem 1.3rem;
+}
+@media (max-width: 63.99rem) {
+  .emp-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .emp-head .emp-facts { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .emp-portrait {
   display: inline-flex;
@@ -2283,8 +2291,8 @@ table.planning th[scope="row"] .hint,
   border-radius: 12px;
 }
 .emp-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.content .emp-identity h2 { overflow: hidden; margin: 0 0 0.1rem; font-size: 1.55rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.emp-job { overflow: hidden; margin: 0 0 0.3rem; color: #d4e0e9; font-size: 1.05rem; text-overflow: ellipsis; white-space: nowrap; }
+.content .emp-identity h2 { margin: 0 0 0.1rem; font-size: 1.55rem; line-height: 1.2; overflow-wrap: anywhere; }
+.emp-job { margin: 0 0 0.3rem; color: #d4e0e9; font-size: 1.05rem; overflow-wrap: anywhere; }
 .emp-phone { display: inline-flex; align-items: center; gap: 0.55rem; margin: 0; font-size: 1rem; white-space: nowrap; }
 .emp-phone a { color: var(--text); text-decoration: none; }
 .emp-state { margin: 0; }
@@ -2305,15 +2313,20 @@ table.planning th[scope="row"] .hint,
   html :is(.emp-facts, .emp-balance) { background: var(--row-fill), var(--row-light); border-color: transparent; }
   html :is(.emp-facts > div + div, .emp-balance-cell + .emp-balance-cell) { border-left-color: rgba(126, 170, 196, 0.36); }
 }
-/* Fiche : cartes « Congés / Vacances » et « Demandes en attente » sous les tuiles (colonne de
-   droite de s1-14). */
-.emp-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
-.emp-panels > .card { margin: 0; }
-.emp-panels .card-head h2 { font-size: 1.15rem; }
-.emp-panels .see-all { white-space: nowrap; }
-.emp-photo-current { margin: 0 0 0.75rem; }
+/* Fiche et pages des congés (E-G4, E-F6, D-424) : les cartes de la colonne de droite de s1-14. Au
+   téléphone, l'une sous l'autre dans l'ordre de la page ; dès 768 px, la première et la troisième à
+   gauche, « emp-side » à droite. */
+.emp-panels, .emp-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.emp-panels { margin-top: 1rem; }
+.content .emp-panels > *, .content .emp-side > * { min-width: 0; margin: 0; }
+.emp-links { display: grid; gap: 0.6rem; }
+@media (min-width: 48rem) {
+  .emp-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; }
+  .emp-panels > .emp-side { grid-column: 2; grid-row: 1 / span 2; }
+  .emp-panels > :nth-child(3) { grid-column: 1; grid-row: 2; }
+}
 .emp-photo-preview { display: block; width: 8rem; height: 8rem; object-fit: cover; border: 1px solid var(--edge); border-radius: 12px; }
-/* Solde (s1-14, carte « Congés / Vacances ») : trois cases, « Pris » en ambre, « Restant » en cyan. */
+/* Solde (s1-14, carte « Congés / Vacances ») : trois cases, « Pris » en vert, « Restant » en cyan. */
 .emp-balance {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2326,18 +2339,36 @@ table.planning th[scope="row"] .hint,
 .emp-balance-cell + .emp-balance-cell { border-left: 1px solid var(--edge); }
 .emp-balance-label { color: #d4e0e9; font-size: 0.875rem; }
 .emp-balance strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
-.emp-taken { color: var(--amber-text); }
+.emp-taken { color: var(--green-text); }
 .emp-left { color: var(--cyan); }
-/* Demandes de congé : une carte par demande, l'état à droite. */
+/* Demandes de congé (B-F17, D-426) : une carte par demande, l'état toujours en haut à droite, puis
+   la nature, les jours et ce qu'il restera ; un seul geste (« Retirer ») se met à droite du texte
+   quand la place suffit, et passe dessous sinon. */
 .emp-leaves { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.emp-leave { padding: 0.75rem 0.9rem; background: rgba(4, 16, 25, 0.55); border: 1px solid var(--edge); border-radius: 10px; }
-.emp-leave p { margin: 0.2rem 0; }
-.emp-leave .actions { margin: 0.6rem 0 0.1rem; }
-.emp-leave-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.emp-leave-kind { display: inline-flex; align-items: center; gap: 0.45rem; }
-.emp-leave-kind::before { color: var(--cyan); }
-.emp-refuse { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.emp-refuse input { flex: 1 1 12rem; min-width: 0; }
+.emp-leave { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 0.9rem; padding: 0.7rem 0.9rem; background: rgba(4, 16, 25, 0.55); border: 1px solid var(--edge); border-radius: 10px; }
+.emp-leave p { margin: 0.2rem 0; overflow-wrap: anywhere; }
+.emp-leave .emp-leave-head { flex: 1 0 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; margin-top: 0; }
+.emp-leave-name { min-width: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.3; }
+.emp-leave-head .status { flex: none; }
+.emp-leave-text { flex: 1 1 13rem; min-width: 0; }
+.emp-leave-kind { display: flex; align-items: center; gap: 0.45rem; }
+.emp-leave-kind::before { flex: none; width: 1.15rem; height: 1.15rem; background-color: var(--cyan); }
+.emp-leave-do { flex: none; margin: 0.35rem 0 0; }
+/* « Annuler la demande », plus long, laisse d'abord au texte sa largeur. */
+.emp-leave:has(> .emp-leave-do:not(.emp-leave-short)) > .emp-leave-text { flex-basis: 22rem; }
+/* L'encadré ouvert : « Retirer » reste à sa place, à droite du texte ; l'encadré vient dessous. */
+.emp-leave:has(> .emp-leave-short[open]) > .emp-leave-text { flex: 0 1 calc(100% - 6.25rem); display: grid; align-content: end; min-height: calc(44px + 0.35rem); }
+.emp-leave-short[open] { position: relative; margin-top: 0.6rem; }
+.emp-leave-short[open] > summary { position: absolute; right: 0; bottom: calc(100% + 0.6rem); margin: 0; }
+/* « Accepter » (vert, comme la coche de s1-14) et « Refuser » : deux gestes de même largeur (B-G7).
+   Ouvert, le motif du refus prend toute la carte sous les deux boutons, qui ne bougent pas. */
+.emp-decide { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.6rem; max-width: 28rem; margin-top: 0.6rem; }
+.emp-decide > form { z-index: 1; grid-area: 1 / 1; align-self: start; }
+.emp-decide > details.remove { grid-area: 1 / 1 / auto / -1; }
+.emp-decide > details.remove > summary { display: flex; justify-content: center; width: calc(50% - 0.3rem); margin-left: auto; }
+.emp-accept { width: 100%; min-height: 44px; padding-block: 0; color: #ffffff; background: var(--green-fill); border-color: rgba(52, 226, 74, 0.8); box-shadow: 0 0 10px rgba(52, 226, 74, 0.35); }
+.emp-accept::before { background-color: var(--green-text); }
+.emp-accept:hover { box-shadow: 0 0 16px rgba(52, 226, 74, 0.55); }
 .emp-cell-label { display: none; }
 /* Planning : jour férié ou fermeture en tête de colonne de la semaine (« Fermé », nom au survol
    et pour le lecteur d'écran), et nom du jour férié coupé proprement dans le mois. */
@@ -2350,12 +2381,293 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 .emp-holiday { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 @media (max-width: 48rem) {
   .emp-head { grid-template-columns: auto minmax(0, 1fr); }
-  .emp-portrait { width: 4.6rem; height: 4.2rem; font-size: 1.5rem; }
+  .emp-portrait { align-self: start; width: 4.6rem; height: 4.2rem; font-size: 1.5rem; }
   .content .emp-identity h2 { font-size: 1.35rem; }
-  .emp-panels { grid-template-columns: minmax(0, 1fr); }
-  .emp-state, .emp-facts { grid-column: 1 / -1; }
-  .emp-facts { justify-self: start; }
-  table.emp-balances .emp-cell-label { display: inline; color: var(--muted); }
+  .emp-state { grid-column: 1 / -1; }
+}
+
+/* ---- Lot L6 : employés, heures, congés, comptes et paramètres (22.12.2026) ---- */
+/* E-mail professionnel sous le téléphone (s1-14, D-420) : l'enveloppe et le lien pour écrire ; une
+   adresse longue passe à la ligne au lieu de faire défiler la page. */
+.i-mail { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.5'/%3E%3Cpath d='m4 7.5 8 6 8-6'/%3E%3C/svg%3E"); }
+.emp-email { display: flex; align-items: center; gap: 0.55rem; margin: 0.15rem 0 0; font-size: 1rem; }
+@media (pointer: coarse) {
+  /* Au doigt : téléphone et e-mail se touchent sur 44 px. */
+  .emp-phone, .emp-email { margin: 0; }
+  .emp-phone a { display: inline-flex; align-items: center; min-height: 44px; }
+  .emp-email a { display: inline-block; padding-block: 0.65rem; }
+}
+.emp-email a { min-width: 0; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
+.emp-email a:hover { text-decoration: underline; }
+/* « En congé jusqu'au 24.12 » (FR-026, D-421) : la colonne de la pastille prend la place libre à sa
+   droite ; son bord gauche ne bouge pas (72 % de la rangée, s1-16). Trop étroite, elle passe à la
+   ligne dans la pastille. */
+.person .status { max-width: 100%; white-space: normal; }
+@media (min-width: 48.01rem) {
+  .staff-list .person { grid-template-columns: 3.05rem minmax(0, 1fr) 14.6rem; padding-right: 2.5rem; }
+}
+/* Tableau de bord : la même phrase, en petit sous le nom de qui n'est pas là aujourd'hui. */
+.worker-away { display: block; margin-top: 0.15rem; color: var(--amber-text); font-size: 0.75rem; font-weight: 600; line-height: 1.25; white-space: normal; }
+/* Cinquième tuile de la fiche, « Documents » (Direction, D-422) : une ligne de cinq ; au téléphone,
+   sous les quatre autres, sur toute la largeur. */
+.staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.staff-tiles:has(> :nth-child(5)) > .staff-tile { justify-content: flex-start; }
+@media (max-width: 48rem) {
+  .staff-tiles:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .staff-tiles > :nth-child(5):last-child { grid-column: 1 / -1; }
+}
+/* Documents d'un employé (US8) : la liste, et l'ajout à sa droite dès 1024 px. */
+.emp-docs-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; align-items: start; }
+.emp-docs-page form.stack { max-width: none; }
+.emp-docs-who { margin: 0 0 0.75rem; }
+.emp-doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.emp-doc:not(:has(> .button)) { grid-template-columns: minmax(0, 1fr); }
+.emp-doc .doc-row { min-height: 4.4rem; padding-block: 0.4rem; }
+@media (max-width: 48rem) {
+  /* Au téléphone, la rangée garde la largeur : « Retirer » n'est plus que sa corbeille de 44 px,
+     son nom reste lu par les lecteurs d'écran. */
+  .emp-doc-remove { width: 44px; min-width: 44px; padding: 0; justify-content: center; gap: 0; }
+  .emp-doc-remove-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.emp-no-health { margin: 0; font-weight: 600; }
+.emp-doc-named { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+@media (min-width: 64rem) {
+  .emp-docs-page { grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 1fr); }
+}
+/* Congés / Vacances (D-426) : ce qu'il restera après un congé (E-G2), en ambre si des jours manquent. */
+.emp-after { color: #d4e0e9; }
+.emp-after strong { display: inline-block; color: var(--cyan); }
+.emp-after--short, .emp-after--short strong { color: var(--amber-text); font-weight: 600; }
+.emp-wide { width: 100%; margin-top: 0.75rem; justify-content: center; }
+.emp-balance + .emp-wide { margin-top: 0.25rem; }
+/* Ce qui manque sur la fiche (E-G4) : en clair, souligné quand la Direction peut le compléter. */
+.emp-phone a.emp-missing, .emp-facts a.emp-missing { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.2em; }
+span.emp-missing { color: var(--muted); }
+.emp-facts a.emp-missing { margin-block: -0.7rem; padding-block: 0.7rem; }
+.emp-phone .emp-missing { white-space: normal; }
+.emp-facts .emp-missing { font-size: 1rem; font-weight: 600; }
+/* Aux plus petits téléphones (320 px), la date garde sa place : sans l'icône, marges réduites. */
+@media (max-width: 22.5rem) {
+  .emp-facts > div { padding-inline: 0.35rem; }
+  .emp-facts dd::before { display: none; }
+  .emp-phone { white-space: normal; }
+}
+/* Liste (B-G15, B-F4) : au téléphone, les quatre tuiles avant la liste et la recherche sur toute la
+   largeur ; un nom ou une fonction longs passent à la ligne au lieu d'être coupés. */
+.staff-list :is(.person-title, .person-role) { overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 48rem) {
+  .emp-list-bar > .list-search--bar { flex: 1 1 100%; }
+  .emp-list-page { display: flex; flex-direction: column; }
+  .emp-list-page > .staff-tiles { order: -1; margin: 0 0 1rem; }
+}
+@media (pointer: coarse) { .emp-list-bar input[type="search"] { min-height: 44px; } }
+/* Un titre long passe à la ligne à côté du retour, pas sous lui, quand une ligne de contexte suit. */
+.page-head:has(> .back + h1 + .head-context) > h1 { flex-basis: 0; }
+/* Double authentification : « Avec un autre appareil » se touche sur 44 px. */
+@media (pointer: coarse) { .tf-qr > summary { margin-block: -0.3rem; padding-block: 0.65rem; } }
+/* Deux cartes de même rang (E-G5, E-G14, D-427) : l'une sous l'autre, côte à côte dès 1024 px. */
+.emp-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1rem; align-items: start; max-width: 46rem; }
+.content .emp-two > * { min-width: 0; margin: 0 0 1rem; }
+.emp-two > form > .actions:last-child { margin-bottom: 0; }
+.emp-intro { margin: 0 0 1rem; }
+@media (min-width: 64rem) { .emp-two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; } }
+/* Compte et accès (E-G5) : chaque information sous son mot, puis les gestes, de la même largeur. */
+.emp-access { margin: 0 0 1rem; }
+.emp-access > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
+.emp-access > div:first-child { padding-top: 0; }
+.emp-access dt { flex: 0 0 11.5rem; color: var(--label); }
+.emp-access dd { flex: 1 1 12rem; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.emp-access dd .hint { margin: 0.35rem 0 0; font-weight: 400; }
+.emp-access-acts { display: grid; gap: 0.6rem; }
+.emp-access-acts > * { min-width: 0; margin: 0; }
+.emp-access-acts > .button, .emp-access-acts > details > summary, .emp-access-acts > form > button { display: flex; width: 100%; justify-content: center; text-align: center; }
+/* Modifier la fiche (E-G10, B-F15) : chaque couleur avec le repère de la personne au planning. */
+div.choice-row.emp-colors { grid-template-columns: repeat(auto-fill, minmax(min(9.25rem, 100%), 1fr)); }
+div.choice-row.emp-colors label { justify-content: flex-start; }
+.emp-colors .chip { flex: none; }
+/* La photo actuelle, et « Retirer » à côté d'elle. */
+.emp-photo-now { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin: 0 0 1.1rem; }
+.emp-photo-now > .field { flex: 1 1 12rem; margin: 0; }
+.emp-account-link { margin: 1rem 0 0; }
+/* Jours de travail (B-F10) : le jour et ses cases sur la même ligne, « Jour » au-dessus des jours. */
+.ts-halves-table :is(th, td) { vertical-align: middle; }
+.ts-halves-table thead th:first-child { text-align: left; }
+/* Absences et fermetures (E-G6, D-429) : une ligne chacune, le geste à droite ; au téléphone, ses
+   mots l'un sous l'autre. La grille « appointments » reste aux rendez-vous du planning du jour. */
+.emp-lines { container-type: inline-size; margin: 0 0 0.75rem; padding: 0; background: rgba(1, 12, 21, 0.55); border: 1px solid var(--edge); border-radius: 12px; list-style: none; }
+.emp-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.9rem; padding: 0.6rem 0.9rem; }
+.emp-line + .emp-line { border-top: 1px solid rgba(126, 170, 196, 0.16); }
+.emp-line-text { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; margin: 0; overflow-wrap: anywhere; }
+.emp-line-text > *, .emp-line-when > :first-child { flex: 1 1 100%; min-width: 0; }
+.emp-line-text > .emp-line-note { flex: 0 1 auto; }
+.emp-line-name { justify-self: start; font-weight: 700; }
+a.emp-line-name { flex: 0 1 auto; margin-block: -0.65rem; padding-block: 0.65rem; color: var(--text); text-decoration: none; }
+a.emp-line-name:hover { color: var(--cyan); }
+.emp-line-when { display: contents; }
+:is(.emp-line-moment, .emp-line-note), .emp-line--past .emp-line-text { color: var(--muted); }
+.emp-line-act { justify-self: end; }
+.emp-line > details.remove > summary { display: flex; justify-content: center; width: max-content; margin-left: auto; }
+.emp-line > details.remove[open] { grid-column: 1 / -1; justify-self: stretch; }
+/* L'encadré ouvert : « Retirer » reste à sa place, à droite de la ligne ; l'encadré vient dessous. */
+.emp-line:has(> details.remove[open]) { position: relative; grid-template-columns: minmax(0, 1fr) 5.5rem; row-gap: 0.6rem; }
+.emp-line:has(> details.remove[open]) > .emp-line-text { min-height: 44px; align-content: center; }
+.emp-line > details.remove[open]:not(:only-child) > summary { position: absolute; top: 0.6rem; right: 0.9rem; margin: 0; }
+.emp-line > .button.emp-line-act { padding-inline: 0.7rem; font-size: 0.9375rem; white-space: nowrap; }
+@container (min-width: 40rem) {
+  .emp-line, .emp-line:has(> details.remove[open]) { grid-template-columns: minmax(0, 1fr) 9rem; }
+  .emp-line { min-height: 3.75rem; }
+  .emp-line-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.3fr); align-items: center; }
+  .emp-lines--own .emp-line-text { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .emp-line-when { display: flex; flex-direction: column; }
+  .emp-line-when > :first-child { flex: none; }
+}
+@container (min-width: 58rem) {
+  .emp-line-text { grid-template-columns: minmax(0, 1fr) 22.5rem minmax(0, 1.35fr); }
+  .emp-line-when { flex-flow: row wrap; gap: 0 1rem; }
+  .emp-line-when > :first-child { min-width: 13.5rem; }
+}
+/* Encadré de confirmation dans une carte étroite (téléphone, ou deux cartes à 820 px) : ses deux
+   boutons se partagent la rangée ; trop longs, chacun prend toute la largeur. */
+:is(.emp-leave, .emp-line) details.remove > form { container-type: inline-size; }
+@container (max-width: 22rem) {
+  :is(.emp-leave, .emp-line) details.remove .actions { gap: 0.6rem; }
+  :is(.emp-leave, .emp-line) details.remove .actions > * { flex: 1 1 auto; padding-inline: 0.7rem; }
+}
+/* Jours fériés (E-F4, D-428) : sur une à trois colonnes, la date alignée puis le nom ; en gris, un
+   jour férié de week-end. Les deux années voisines restent sur une seule rangée (I-11). */
+.emp-years-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.9rem; }
+.content .emp-years-head > h2 { margin: 0; }
+.emp-years { display: flex; flex: none; gap: 0.6rem; }
+.emp-years > .button { min-height: 44px; padding: 0 0.9rem 0 0.6rem; gap: 0.3rem; font-variant-numeric: tabular-nums; }
+.emp-years > .emp-year-next { flex-direction: row-reverse; padding: 0 0.6rem 0 0.9rem; }
+.emp-canton { max-width: 24rem; }
+.emp-holidays { columns: 3 17rem; column-gap: 1.25rem; }
+.emp-holidays > div { break-inside: avoid; }
+.emp-holidays label { display: flex; align-items: center; gap: 0.7rem; min-height: 2.6rem; font-weight: 400; cursor: pointer; }
+.emp-holidays input { flex: none; margin: 0; }
+.emp-feast { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 0 0.5rem; }
+.emp-day { font-variant-numeric: tabular-nums; }
+.emp-feast--weekend { color: var(--muted); }
+@media (min-width: 64rem) { .emp-short-form { max-width: 46rem; } }
+.emp-short-form > :first-child { margin-top: 0; }
+/* Ce qui se déplie (jours fériés, code QR) : le chevron des autres pages, pas le triangle du
+   navigateur. */
+:is(.hint-more, .tf-qr) > summary { display: flex; align-items: center; gap: 0.45rem; width: fit-content; list-style: none; }
+:is(.hint-more, .tf-qr) > summary::-webkit-details-marker { display: none; }
+:is(.hint-more, .tf-qr) > summary::before { width: 0.8rem; height: 0.8rem; }
+:is(.hint-more, .tf-qr)[open] > summary::before { transform: rotate(90deg); }
+@media (pointer: coarse) {
+  .emp-holidays label { min-height: 44px; }
+  .hint-more > summary { padding-block: 0.7rem; }
+}
+/* Pages de « Paramètres » : la phrase d'introduction s'écarte de la carte. */
+.page-title.i-gear ~ p.hint:not(:has(+ .hint-more)) { margin-bottom: 0.9rem; }
+.fin-cost-changes, .phrase-card { max-width: 46rem; }
+/* Profil, appareils et double authentification : la largeur de lecture des formulaires, la même
+   pour toutes leurs cartes. */
+.profile-card, .tf-card, :is(p, .notice):has(~ .tf-card), .page-head ~ .ntf-activate, .ntf-activate + section { max-width: 46rem; }
+/* Au téléphone, neuf onglets défilent de côté : une lueur au bord dit qu'il en reste. Un fond de la
+   couleur de la barre, qui défile avec les onglets, la cache au bout de la course. */
+@media (max-width: 47.99rem) {
+  .list-bar > .section-tabs {
+    background:
+      linear-gradient(90deg, #020d17 60%, rgba(2, 13, 23, 0)) left / 2.2rem 100% no-repeat local,
+      linear-gradient(270deg, #020d17 60%, rgba(2, 13, 23, 0)) right / 2.2rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(34, 211, 245, 0.55), rgba(34, 211, 245, 0)) left / 0.9rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(34, 211, 245, 0.55), rgba(34, 211, 245, 0)) right 1px top 0 / 0.9rem 100% no-repeat scroll,
+      #020d17;
+  }
+}
+/* Horaires de l'entreprise (E-F5, D-428) : à droite de chaque jour, ce qu'il suit. */
+.other-days > .hint { margin-bottom: 0.75rem; }
+.other-days summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; list-style: none; }
+.other-days summary::-webkit-details-marker { display: none; }
+.other-days summary::before { width: 0.8rem; height: 0.8rem; }
+.other-days details[open] > summary::before { transform: rotate(90deg); }
+.other-days summary .hours { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Phrases types (B-G18, D-428) : une ligne chacune. La phrase ouvre sa page ; ses deux flèches de
+   44 px restent à la même place, même quand la première ou la dernière n'en a qu'une. */
+.phrase-list { margin: 0; padding: 0; list-style: none; }
+.phrase-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); scroll-margin-top: 1rem; }
+.phrase-list > li:last-child { border-bottom: 0; }
+.phrase-open { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; min-height: 44px; color: var(--text); text-decoration: none; }
+.phrase-text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.is-inactive .phrase-text { color: var(--muted); }
+.phrase-edit { color: var(--cyan); font-size: 0.9375rem; font-weight: 600; }
+.phrase-open:hover .phrase-edit { text-decoration: underline; }
+.phrase-moves { display: grid; grid-template-columns: 44px 44px; gap: 0.4rem; }
+.phrase-moves form { margin: 0; }
+.phrase-down { grid-column: 2; }
+button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.phrase-move::before { width: 1rem; height: 1rem; transform: rotate(-90deg); }
+.phrase-move--down::before { transform: rotate(90deg); }
+/* « ‹ Soldes 2026 › » en titre de carte : ses flèches de 44 px ne décalent pas le titre de celui de
+   la carte voisine. */
+.content section > .emp-year-head { justify-content: space-between; margin: -0.55rem 0 0.2rem -0.45rem; }
+.emp-year-head .week-nav .week-title { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.emp-days { display: inline-block; }
+/* Le solde à côté du formulaire : les jours choisis, puis une ligne par année. */
+.emp-aid { max-width: 46rem; }
+.emp-aid p { margin: 0.2rem 0; overflow-wrap: anywhere; }
+.emp-aid-years { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.emp-aid-years > li + li { padding-top: 0.5rem; border-top: 1px solid var(--edge); }
+.emp-aid .emp-aid-chosen { margin-bottom: 0.6rem; }
+/* Soldes de l'année (B-G7) et droits annuels (E-G8) : une personne par ligne. Au téléphone, le nom
+   puis ses chiffres en colonnes, chacun sous son mot ; dès que la carte a la place, un tableau aux
+   nombres alignés à droite. Les rôles ARIA du gabarit gardent le tableau aux lecteurs d'écran. */
+.emp-balances-card, .emp-rights-card { container-type: inline-size; }
+:is(.emp-balances, .emp-rights) :is(th, td) { min-width: 0; padding: 0; color: inherit; font-size: inherit; font-weight: inherit; letter-spacing: normal; line-height: 1.35; text-align: left; text-transform: none; vertical-align: middle; background: none; border: 0; }
+:is(.emp-balances, .emp-rights) tbody tr:hover > * { background: none; }
+:is(.emp-balances, .emp-rights), :is(.emp-balances, .emp-rights) > tbody { display: block; margin: 0; }
+:is(.emp-balances, .emp-rights) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(.emp-balances, .emp-rights) > tbody > tr { position: relative; display: grid; gap: 0.15rem 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--edge); }
+:is(.emp-balances, .emp-rights) .emp-who { grid-column: 1 / -1; font-weight: 700; overflow-wrap: anywhere; }
+:is(.emp-balances, .emp-rights) .emp-cell-label { display: block; color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+/* Au téléphone, la flèche est à côté du nom : les quatre nombres gardent toute la largeur, et « 27,5
+   jours » tient sur une ligne. */
+.emp-balances > tbody > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0.4rem; }
+.emp-balances > tbody .emp-who { padding-right: 1.6rem; }
+.emp-balances .emp-num { font-variant-numeric: tabular-nums; }
+.emp-balances .emp-left { color: var(--cyan); font-weight: 700; }
+/* La rangée entière ouvre les congés de la personne ; le lien garde son seul arrêt au clavier. */
+.emp-balances .emp-who a { min-height: 0; color: var(--text); font-weight: 700; text-decoration: none; }
+.emp-balances .emp-who a::after { content: ""; position: absolute; inset: 0; background: var(--chevron) right 0.45rem / 1.5rem no-repeat; border-radius: 8px; }
+.emp-balances > tbody > tr:hover { background: rgba(34, 211, 245, 0.06); }
+.emp-balances > tbody > tr:hover .emp-who a { color: var(--cyan); }
+.emp-balances .emp-who a:focus-visible { outline: none; }
+.emp-balances .emp-who a:focus-visible::after { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.emp-rights > tbody > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.35rem; padding: 0.7rem 0; }
+.emp-rights-card > .hint { margin-bottom: 0.6rem; }
+.emp-rights .emp-who { grid-column: 1; }
+.emp-rights .emp-num { grid-column: 2; text-align: right; }
+.emp-rights > tbody .emp-num { color: var(--muted); font-size: 0.9rem; }
+.emp-rights .emp-num .emp-cell-label { display: inline; font-size: inherit; }
+.emp-rights .emp-right label { display: block; margin-bottom: 0.2rem; color: var(--muted); font-size: 0.875rem; }
+.emp-rights .emp-right input { width: 100%; font-variant-numeric: tabular-nums; }
+.emp-rights-form > .errors { margin-top: 0.75rem; }
+.emp-rights-form .actions { margin-top: 1rem; }
+@container (min-width: 40rem) {
+  :is(.emp-balances, .emp-rights) > thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  :is(.emp-balances, .emp-rights) > :is(thead, tbody) > tr { align-items: center; column-gap: 1rem; padding: 0.3rem 0; }
+  :is(.emp-balances, .emp-rights) > thead th { color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+  :is(.emp-balances, .emp-rights) .emp-who { grid-column: 1; }
+  :is(.emp-balances, .emp-rights) .emp-num { text-align: right; }
+  :is(.emp-balances, .emp-rights) .emp-cell-label { display: none; }
+  .emp-balances > :is(thead, tbody) > tr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 6.5rem) 1.6rem; column-gap: 1rem; min-height: 2.75rem; }
+  .emp-balances > tbody .emp-who { padding-right: 0; }
+  .emp-balances .emp-who a::after { background-position: right center; }
+  .emp-rights > :is(thead, tbody) > tr { display: grid; grid-template-columns: minmax(0, 1fr) 7rem repeat(2, 8.5rem); }
+  .emp-rights > thead th { white-space: nowrap; }
+  .emp-rights > tbody .emp-num { color: var(--text); font-size: inherit; }
+  .emp-rights .emp-num .emp-cell-label { display: none; }
+  .emp-rights > tbody > tr:has(.errorlist) { align-items: start; }
+  .emp-rights > tbody > tr:has(.errorlist) > :is(.emp-who, .emp-num) { padding-top: 0.75rem; }
+  /* Le mot de la colonne est dans l'en-tête ; l'étiquette reste lue par les lecteurs d'écran. */
+  .emp-rights .emp-right label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container (min-width: 60rem) {
+  .emp-balances > :is(thead, tbody) > tr { grid-template-columns: minmax(0, 1fr) repeat(4, 8.5rem) 1.6rem; }
+  .emp-rights > :is(thead, tbody) > tr { grid-template-columns: minmax(0, 24rem) 8rem repeat(2, 9rem); column-gap: 1.5rem; }
 }
 @media (max-width: 48rem) {
   /* Au téléphone : une carte par ligne, ses cellules l'une sous l'autre. */
@@ -2536,9 +2848,10 @@ div.radios label { vertical-align: top; }
 @media (max-width: 47.99rem) {
   .radios:has(> :nth-child(3)) { display: flex; flex-direction: column; align-items: flex-start; }
 }
-/* « Nouvelle intervention » plus courte (spéc. 023, D-468) : les trois rôles du contact à la
-   suite, même au téléphone ; les quatre créneaux en colonnes égales, deux au téléphone, les
-   quatre sur une ligne quand la carte a la place. */
+/* Choix courts à la suite, même au téléphone (D-429, D-468) : les trois rôles du contact, le motif
+   d'une absence ; un choix ne passe à la ligne que s'il ne tient pas. « Nouvelle intervention » :
+   les quatre créneaux en colonnes égales, deux au téléphone, les quatre sur une ligne quand la
+   carte a la place. */
 .radios.inline { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; column-gap: 1rem; }
 .radios.inline > div { margin-right: 0; }
 .radios.two-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); column-gap: 1rem; }
@@ -2602,20 +2915,30 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
    Deux colonnes dès qu'elles tiennent, une seule sinon ; jamais de hauteur fixée. */
 .field-row.aligned { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); column-gap: 1rem; }
 .field-row.aligned.slot-times { grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); max-width: 27rem; }
-.field-row.aligned > .field { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.field-row.aligned > .field { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; min-width: 0; }
 /* L'écart avant le champ suivant vient de la rangée : la marge d'un champ en sous-grille se perd
    quand sa rangée d'erreurs est vide (« Créneau » collé à l'aide du premier jour, D-468). */
 .field-row.aligned { margin-bottom: 1.1rem; }
 .field-row.aligned > .field { margin-bottom: 0; }
 .field-row.aligned > .field > label { align-self: end; }
-/* Deux champs courts sur une ligne, même au téléphone (spéc. 023, D-468) : Rue et N°, NPA et
-   Localité, Premier et Dernier jour. Le champ court garde la place de sa valeur, l'autre prend le
-   reste ; aucun ne dépasse la carte. */
+/* Deux champs courts sur une ligne, même au téléphone (spéc. 023, D-429, D-468) : Rue et N°, NPA
+   et Localité, Premier et Dernier jour, Droit annuel et Report. Le champ court garde la place de sa
+   valeur, l'autre prend le reste ; aucun ne dépasse la carte. */
 .field-row.pair { flex-wrap: nowrap; }
 .field-row.pair > .field { min-width: 0; }
 .field-row.pair > .field.narrow { flex: 0 1 6.5rem; }
 .field-row.pair > .field.grow { flex: 1 1 0; }
 .field-row.aligned.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Deux dates : à 320 px, où leur valeur serait coupée, l'une sous l'autre. Sur iPhone, l'icône du
+   calendrier prend moins de place : « 21 déc. 2026 » y mesure 92 px (simulateur), « 24 sept. 2026 »
+   environ 98, et la demi-largeur en laissait 90 à 375 px (D-429). */
+@media (max-width: 22rem) {
+  .field-row.aligned.pair:has(input[type="date"]) { display: block; }
+  .field-row.aligned.pair:has(input[type="date"]) > .field:first-child { margin-bottom: 1.1rem; }
+}
+@supports (-webkit-touch-callout: none) {
+  .field-row.pair input[type="date"] { padding-inline: 0.7rem 2rem; background-position: right 0.6rem center; background-size: 1.05rem; }
+}
 /* Champs courts d'une rangée : deux par ligne au téléphone (type et téléphone du demandeur) ; le
    champ large (l'e-mail) seul sur sa ligne, à toutes les tailles (D-468). */
 .field-row.compact > .field { flex-basis: 8rem; min-width: 0; }
@@ -4424,13 +4747,6 @@ form.htmx-request .sending { display: block; }
 .visit-signature img { display: block; width: 100%; max-width: 20rem; height: auto; border-radius: 0.5rem; background: #ffffff; }
 .visit-summary summary { min-height: 44px; cursor: pointer; font-weight: 600; }
 .badge.after-visit { font-size: 0.8rem; }
-/* Phrases types (F1, Paramètres) : une ligne par phrase, ses actions à la suite. */
-.phrase-list { margin: 0; padding: 0; list-style: none; }
-.phrase-list > li { display: grid; gap: 0.4rem; padding: 0.6rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
-.phrase-list > li.is-inactive .phrase-text { color: var(--muted); }
-.phrase-text { margin: 0; overflow-wrap: anywhere; }
-.phrase-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.phrase-actions form { margin: 0; }
 /* Compte rendu au téléphone (F1) : rappel de la dictée, phrases en un toucher. */
 /* Compte rendu (T-A5) : « Dicter », un vrai bouton (le libellé du texte, qui y met le curseur et ouvre
    le clavier), avec sa seule consigne à côté ; le libellé du champ, que le titre de la page répète,
@@ -6563,118 +6879,264 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 }
 
 /* ---------------------------------------------------------------------------------------- */
-/* Heures (lot F6, spec 015, research.md R10) : pas de maquette pour « Mes heures », la      */
-/* semaine de tous ni la fiche des heures ; style s1-16 (pastilles d'état) et C2 (cartes à   */
-/* titre et icône). Chaque enfant de flex ou de grille garde min-width: 0 ; noms, libellés   */
-/* et remarques passent à la ligne (pire cas fixe de 320 px, FR-037).                        */
+/* Heures (lot F6, spec 015, research.md R10 ; mise en page revue par le lot L6, D-425) : pas de */
+/* maquette pour « Mes heures », la semaine de tous ni la fiche des heures ; style s1-16         */
+/* (pastilles d'état) et C2 (cartes à titre et icône). Chaque enfant de flex ou de grille garde  */
+/* min-width: 0 ; noms, libellés et remarques passent à la ligne (pire cas fixe de 320 px).      */
 /* ---------------------------------------------------------------------------------------- */
 
-.ts-week-head { justify-content: space-between; margin-bottom: 0.5rem; }
+.ts-week-head { justify-content: space-between; margin-bottom: 0.6rem; }
 .ts-week-head .week-nav { min-width: 0; }
-.ts-week-head .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
+/* La première flèche ronde s'aligne sur le bord des autres textes de la carte. */
+.ts-week-head > .week-nav, .ts-month > .week-head > .week-nav { margin-left: -0.4rem; }
+.ts-week-head .week-title, .ts-month .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
+/* L'état de la semaine et, à côté, le geste qui le change (E-G9). */
+.ts-week-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.9rem; min-width: 0; }
 .ts-state-detail { margin: 0 0 0.75rem; overflow-wrap: anywhere; }
 .ts-card-title { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.75rem; font-size: 1.1rem; overflow-wrap: anywhere; }
 .ts-card-title::before { width: 1.35rem; height: 1.35rem; background-color: var(--cyan); }
+.ts-plus, :is(.ts-people, .ts-days) .ts-plus { color: var(--green-text); }
 
-/* Grille des sept jours : sept cases égales, libellé court (« Lu », « 8 h », « Férié »). */
-.ts-grid { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; margin: 0 0 0.9rem; padding: 0; }
-.ts-grid > li { display: flex; min-width: 0; }
-.ts-cell {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.15rem;
+/* Deux tableaux, « semaine de tous » et « semaine d'une personne ». Au téléphone, leurs lignes
+   deviennent des cartes ; dès que la carte a la place (sa propre largeur, pas celle de l'écran),
+   les colonnes s'alignent d'une ligne à l'autre (« subgrid » ; colonnes fixes là où il manque).
+   Les rôles ARIA du gabarit gardent le tableau aux lecteurs d'écran. */
+.ts-everyone, .ts-week, .ts-requests { container-type: inline-size; }
+.ts-everyone, .ts-week { position: relative; }
+:is(.ts-people, .ts-days) :is(th, td) {
   min-width: 0;
-  min-height: 3.4rem;
-  padding: 0.35rem 0.1rem;
-  color: var(--muted);
-  text-align: center;
-  text-decoration: none;
-  background: rgba(1, 12, 21, 0.55);
-  border: 1px solid var(--edge);
-  border-radius: 10px;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  line-height: 1.35;
+  text-transform: none;
+  background: none;
+  border: 0;
 }
-.ts-cell:hover { border-color: rgba(34, 211, 245, 0.6); }
-.ts-cell.has-hours { color: var(--text); }
-.ts-cell.is-today { border-color: var(--active-edge); box-shadow: 0 0 8px rgba(0, 150, 255, 0.35); }
-.ts-cell-day { font-size: 0.72rem; font-weight: 600; color: var(--label); }
-.ts-cell-value { max-width: 100%; font-size: 0.78rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+:is(.ts-people, .ts-days) tbody tr:hover > * { background: none; }
+:is(.ts-people, .ts-days) td a { display: inline; min-height: 0; }
+:is(.ts-people, .ts-days) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(.ts-people, .ts-days) thead th { color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+:is(.ts-people, .ts-days), :is(.ts-people, .ts-days) > :is(tbody, tfoot) { display: block; }
 
-/* Totaux de la semaine et chiffres du mois. */
-.ts-totals, .ts-month-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0 0 1rem; }
-.ts-totals > div, .ts-month-figures > div { min-width: 0; padding: 0.55rem 0.75rem; background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 10px; }
-.ts-totals dt, .ts-month-figures dt { color: var(--label); font-size: 0.85rem; font-weight: 600; overflow-wrap: anywhere; }
-.ts-totals dd, .ts-month-figures dd { margin: 0.2rem 0 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ts-month-figures dd.ts-plus { color: var(--green-text); }
-.ts-month-figures { margin-bottom: 0; }
-/* Carte « Heures – <mois> » de la fiche d'un employé, comme s1-14 : une ligne par chiffre,
-   libellé à gauche, valeur à droite ; le titre garde sa ligne, « Voir tout » passe dessous s'il le faut. */
-.ts-month-card .card-head { flex-wrap: wrap; row-gap: 0; }
-.ts-month-card .see-all { margin-left: auto; }
-.ts-month-rows { display: block; }
-.ts-month-rows > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.75rem; padding: 0.6rem 0.25rem; background: none; border: 0; border-top: 1px solid var(--edge); border-radius: 0; }
-.ts-month-rows dt { color: var(--text); font-size: 1rem; font-weight: 400; }
-.ts-month-rows dd { margin: 0; }
-
-/* Jours en détail. */
-.ts-days { list-style: none; display: grid; gap: 0.5rem; margin: 0; padding: 0; }
-.ts-day { min-width: 0; padding: 0.65rem 0.8rem; background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 12px; scroll-margin-top: 5rem; }
-.ts-day.is-today { border-color: var(--active-edge); }
-.ts-day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-.ts-day-name { min-width: 0; margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
-.ts-day-total { flex: none; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ts-day-kind { margin: 0.15rem 0 0; color: #d4e0e9; overflow-wrap: anywhere; }
-.ts-day-line { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
-.ts-items { list-style: none; display: grid; gap: 0.2rem; margin: 0.4rem 0 0; padding: 0; }
-.ts-items > li { min-width: 0; overflow-wrap: anywhere; }
-.ts-item-number { color: var(--cyan); font-weight: 600; font-variant-numeric: tabular-nums; }
-.ts-surplus { margin: 0.3rem 0 0; color: var(--amber-text); font-weight: 600; overflow-wrap: anywhere; }
-
-/* Jours de travail. */
-.ts-schedule-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; }
-.ts-schedule-list > li { display: flex; flex-wrap: wrap; gap: 0 0.5rem; min-width: 0; }
-.ts-schedule-day { min-width: 6.5rem; color: var(--label); font-weight: 600; }
-.ts-schedule-text { min-width: 0; overflow-wrap: anywhere; }
-
-/* Semaine de tous (s1-16) : la rangée-lien des employés, puis les sept jours et les gestes. */
+/* Semaine de tous : une carte par personne ; le nom, son total et « Valider » (ou l'état) sur la
+   première ligne, ses sept jours dessous. */
+.ts-people { margin: 0.5rem 0 0; }
+.ts-row {
+  margin: 0 0 0.55rem;
+  padding: 0.5rem 0.7rem 0.6rem;
+  background: linear-gradient(180deg, rgba(17, 38, 54, 0.96), rgba(9, 26, 38, 0.96));
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.ts-row > tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 0.45rem; }
+.ts-row > .ts-row-note { display: block; margin-top: 0.45rem; }
+.ts-row-note p { margin: 0.15rem 0 0; }
+.ts-row .ts-who { grid-row: 1; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.7rem; padding-right: 7.7rem; }
+.ts-person { display: flex; align-items: center; gap: 0.7rem; min-width: 0; max-width: 100%; min-height: 3.05rem; color: var(--text); text-decoration: none; }
+.ts-person .person-avatar { flex: none; }
+.ts-person .person-title { white-space: normal; overflow-wrap: anywhere; }
+.ts-person .person-role { white-space: normal; overflow-wrap: anywhere; }
+.ts-person:hover .person-title { color: var(--cyan); text-decoration: underline; }
+.ts-asks { display: inline-flex; align-items: center; min-height: 44px; margin: -0.55rem 0 -0.35rem 3.75rem; text-decoration: none; }
+.ts-asks:hover .badge { border-color: var(--amber-text); text-decoration: underline; }
+.ts-row :is(.ts-state, .ts-do) { grid-row: 1; grid-column: 1 / -1; display: flex; align-items: center; justify-self: end; align-self: start; min-height: 3.05rem; }
+.ts-row--waits .ts-state, .ts-row:not(.ts-row--waits) .ts-do, :is(.ts-total, .ts-extra) { display: none; }
+.ts-do form { margin: 0; }
+.ts-do .button { min-height: 44px; padding: 0 0.95rem; white-space: nowrap; }
+.ts-row .ts-strip-day { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.35rem 0 0; color: var(--muted); font-size: 0.8125rem; border-top: 1px solid var(--edge); }
+.ts-row .ts-strip-day.has-hours { color: var(--text); }
+.ts-row .ts-strip-day.is-today { border-top-color: var(--active-edge); }
+.ts-strip-name { color: var(--label); font-weight: 600; }
+.ts-strip-value { max-width: 100%; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* « Valider la semaine pour tous » : après la liste, puis une page de confirmation (D-377). */
 .ts-validate-all { margin: 0.9rem 0 0; }
+.ts-confirm .notice a { white-space: nowrap; }
+.ts-request-link .badge { margin-left: 0.3rem; }
+.badge.ts-waiting { color: var(--amber-text); background: var(--amber-fill); border: 1px solid rgba(245, 196, 0, 0.8); }
 .ts-refusal { margin: 0 0 0.6rem; color: var(--amber-text); overflow-wrap: anywhere; }
 .ts-differs { overflow-wrap: anywhere; }
-.ts-people { display: grid; gap: 0.75rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
-.ts-row { display: grid; gap: 0.4rem; min-width: 0; }
-.ts-row .person { padding-right: 2.6rem; grid-template-columns: 3.05rem minmax(0, 1fr) auto; }
-.ts-row .person-role { white-space: normal; overflow-wrap: anywhere; }
-.ts-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; margin: 0; padding: 0 0 0 0.25rem; list-style: none; }
-.ts-strip-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
-  min-width: 0;
-  padding: 0.25rem 0.1rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-  text-align: center;
-  background: rgba(1, 12, 21, 0.45);
-  border: 1px solid var(--edge);
-  border-radius: 8px;
+@container (max-width: 18.99rem) {
+  /* Très étroit (320 px) : le geste passe sous le nom, qui garde toute la largeur. */
+  .ts-row .ts-who { padding-right: 0; }
+  .ts-row { padding-inline: 0.4rem; }
+  .ts-row .ts-strip-day { font-size: 0.75rem; }
+  .ts-row :is(.ts-state, .ts-do) { grid-row: 2; justify-self: start; min-height: 0; }
 }
-.ts-strip-day.has-hours { color: var(--text); }
-.ts-strip-name { color: var(--label); font-weight: 600; }
-.ts-strip-value { max-width: 100%; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ts-row-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; padding-left: 0.25rem; }
-.ts-row-foot > * { min-width: 0; margin: 0; }
+@container (min-width: 40rem) {
+  .ts-people > thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .ts-people { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, minmax(3rem, auto)) auto; column-gap: 0.4rem; }
+  .ts-people > :is(thead, tbody), .ts-people > :is(thead, tbody) > tr {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) repeat(7, 3.1rem) 7.6rem;
+    grid-template-columns: subgrid;
+    column-gap: 0.4rem;
+    align-items: center;
+  }
+  .ts-people > thead > tr { padding: 0 0.75rem 0.35rem; }
+  .ts-people .ts-num { text-align: right; }
+  .ts-people thead .is-today { color: var(--cyan); }
+  .ts-row { margin-bottom: 0.4rem; padding: 0.2rem 0.75rem; border-radius: 10px; }
+  .ts-row > .ts-row-note { margin: 0 0 0.3rem; }
+  .ts-row-note > td { grid-column: 1 / -1; }
+  .ts-row .ts-who { grid-column: 1; padding-right: 0; }
+  .ts-row .ts-strip-day { display: block; padding: 0; font-size: 0.9375rem; border: 0; }
+  .ts-row .ts-strip-day.is-today { color: var(--cyan); }
+  .ts-strip-name { display: none; }
+  .ts-people :is(.ts-state, .ts-do) { grid-row: 1; grid-column: 9; justify-self: end; align-self: center; }
+  .ts-people > thead > tr > .ts-do { display: none; }
+  .ts-row :is(.ts-state, .ts-do) { min-height: 0; padding-left: 0.5rem; }
+}
+@container (min-width: 60rem) {
+  /* Au bureau : le total, les heures supplémentaires, l'état et « Valider » ont leur colonne. */
+  .ts-people { grid-template-columns: minmax(0, 1fr) repeat(7, minmax(3rem, auto)) repeat(3, auto); column-gap: 0.75rem; }
+  .ts-people--valid { grid-template-columns: minmax(0, 1fr) repeat(7, minmax(3rem, auto)) repeat(4, auto); }
+  .ts-people > :is(thead, tbody), .ts-people > :is(thead, tbody) > tr {
+    grid-template-columns: minmax(0, 1fr) repeat(7, 3.1rem) 3.6rem 3.6rem 6.9rem 6.9rem;
+    grid-template-columns: subgrid;
+    column-gap: 0.75rem;
+  }
+  .ts-people :is(.ts-total, .ts-extra) { display: block; }
+  .ts-people > thead > tr > .ts-do, .ts-row--waits .ts-state, .ts-row:not(.ts-row--waits) .ts-do { display: flex; }
+  .ts-people .ts-state { grid-column: 11; justify-self: start; }
+  .ts-people .ts-do { grid-column: 12; }
+  .ts-row :is(.ts-state, .ts-do) { padding-left: 0; }
+  .ts-row .ts-total { font-size: 1.05rem; font-weight: 700; }
+  .ts-row .ts-extra:not(.ts-plus) { color: var(--muted); }
+  .ts-row .ts-extra.ts-plus { font-weight: 700; }
+  .ts-row .ts-state .status { min-height: 1.65rem; padding: 0 0.7rem; font-size: 0.85rem; }
+  .ts-person .person-role { display: none; }
+  .ts-person { min-height: 2.75rem; }
+  .ts-person .person-avatar { width: 2.6rem; height: 2.6rem; font-size: 0.95rem; }
+  .ts-person .person-title { font-size: 1.05rem; }
+}
+@media (pointer: fine) {
+  .ts-week-state .button { min-height: 2.5rem; }
+  .ts-do .button { min-height: 2.25rem; }
+  .ts-asks { min-height: 24px; margin: 0.1rem 0 0.25rem 3.75rem; }
+}
+@container (min-width: 60rem) {
+  /* La demande reste sous le nom, pas sous le portrait, comme sur les autres tailles. */
+  .ts-row .ts-who { display: grid; justify-items: start; }
+  .ts-asks { margin-left: 3.3rem; }
+}
+@media (pointer: fine) {
+  @container (min-width: 60rem) {
+    /* À la souris, le nom et sa demande tiennent dans la hauteur du portrait : des lignes égales. */
+    .ts-person:has(+ .ts-asks) { min-height: 0; align-items: flex-start; }
+    .ts-person:has(+ .ts-asks) .person-avatar { margin-bottom: -1.5rem; }
+    .ts-asks { margin: 0.1rem 0 0 3.3rem; }
+  }
+}
 
-/* Fiche des heures : validation, historique, mois choisi. */
-.ts-validation form { margin: 0.25rem 0 0.75rem; }
-.ts-history-title { margin: 0.75rem 0 0.35rem; font-size: 1rem; }
-.ts-history { display: grid; gap: 0.2rem; margin: 0; padding-left: 1.1rem; }
-.ts-history > li { overflow-wrap: anywhere; }
+/* Semaine d'une personne : sept lignes et leur total. Au téléphone, le jour et son total, puis sa
+   nature, sa journée de base et ses heures supplémentaires, puis ce qu'il contient. */
+.ts-days { margin: 0; }
+.ts-day { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; column-gap: 0.4rem; padding: 0.5rem 0; border-top: 1px solid var(--edge); scroll-margin-top: 5rem; }
+.ts-days > tbody > .ts-day:first-child { border-top: 0; }
+.ts-days .ts-day-name { grid-column: 1 / 3; font-weight: 700; overflow-wrap: anywhere; }
+.ts-day-name .hint { font-weight: 400; }
+:is(.ts-day-name, .ts-day-kind) .hint { white-space: nowrap; }
+.ts-day.is-today .ts-day-name { color: var(--cyan); }
+.ts-days .ts-day-total { grid-row: 1; grid-column: 3; font-size: 1.05rem; font-weight: 700; text-align: right; white-space: nowrap; }
+.ts-day-kind, .ts-day-base { grid-row: 2; }
+.ts-days .ts-day-kind { color: #d4e0e9; overflow-wrap: anywhere; }
+.ts-days .ts-day-base { color: var(--muted); white-space: nowrap; }
+.ts-days .ts-day-extra { grid-row: 2; grid-column: 3; text-align: right; white-space: nowrap; }
+.ts-day-extra.ts-plus { font-weight: 700; }
+.ts-day-items, .ts-day-ask { grid-column: 1 / -1; }
+.ts-day--sum { padding-bottom: 0; border-top-color: var(--edge-strong); }
+.ts-day--sum .ts-day-kind { display: none; }
+.ts-day--sum .ts-day-base { grid-column: 1 / 3; }
+.ts-days .ts-day--sum .ts-day-total { font-size: 1.15rem; }
+.ts-day-line { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+/* Sur tablette, « Suppl. » en tête de colonne, comme dans « Heures » : la nature d'un jour à venir
+   tient alors sur sa ligne (TAB-G5). Le nom entier reste lu par les lecteurs d'écran. */
+.ts-head-short { display: none; }
+@container (min-width: 40rem) and (max-width: 59.99rem) {
+  .ts-head-short { display: inline; }
+  .ts-head-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.ts-items { list-style: none; display: grid; gap: 0.15rem; margin: 0.2rem 0 0; padding: 0; }
+.ts-items > li { min-width: 0; overflow-wrap: anywhere; }
+.ts-item-number { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ts-day-request { font-size: 0.9375rem; }
+.ts-surplus { margin: 0.2rem 0 0; color: var(--amber-text); font-weight: 600; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  /* Au doigt, 44 px sans écarter les lignes : la cible déborde sur la marge, pas la mise en page. */
+  .ts-day-request, a.ts-item-number, .ts-days td :is(.ts-day-request, a.ts-item-number) { display: inline-block; margin-block: -0.75rem; padding-block: 0.75rem; }
+  .ts-request-actions > a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@container (min-width: 40rem) {
+  .ts-label { display: none; }
+  .ts-days > thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .ts-days { display: grid; grid-template-columns: max-content minmax(min-content, 9.8rem) minmax(min-content, 4.5rem) minmax(10rem, 1fr) minmax(min-content, 4.8rem) auto; column-gap: 0.85rem; }
+  .ts-days .ts-day-name .hint { display: block; }
+  .ts-day-name .ts-dot { display: none; }
+  .ts-days > :is(thead, tbody, tfoot), .ts-days > :is(thead, tbody, tfoot) > tr {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 7.8rem 9.8rem 4.5rem minmax(0, 1fr) 4.8rem 4rem;
+    grid-template-columns: subgrid;
+    column-gap: 0.85rem;
+  }
+  .ts-days > thead > tr { align-items: end; padding: 0 0.5rem 0.4rem; }
+  .ts-days > thead .ts-day-ask { display: none; }
+  .ts-days .ts-num { text-align: right; }
+  .ts-days .ts-day { align-items: baseline; padding: 0.55rem 0.5rem; }
+  .ts-days > tbody > .ts-day:first-child { border-top: 1px solid var(--edge); }
+  .ts-days .ts-day.is-today { background: rgba(0, 120, 255, 0.12); }
+  .ts-days .ts-day > * { grid-row: 1; grid-column: auto; }
+  .ts-days .ts-day > .ts-day-ask { grid-row: 2; grid-column: 2 / -1; }
+  .ts-days .ts-day-base { color: var(--text); }
+  .ts-days .ts-items { margin-top: 0; }
+  .ts-days .ts-day--sum > .ts-day-name { grid-column: 1 / 3; }
+  .ts-days .ts-day--sum > * { font-weight: 700; }
+}
+@container (min-width: 60rem) {
+  .ts-days { grid-template-columns: max-content fit-content(14rem) auto minmax(12rem, 1fr) auto auto; column-gap: 1.5rem; }
+  .ts-days--ask { grid-template-columns: max-content fit-content(9rem) minmax(min-content, 4.5rem) minmax(10rem, 1fr) minmax(min-content, 6.8rem) auto max-content; column-gap: 1.1rem; }
+  .ts-days > :is(thead, tbody, tfoot), .ts-days > :is(thead, tbody, tfoot) > tr { column-gap: 1.5rem; }
+  .ts-days--ask > :is(thead, tbody, tfoot), .ts-days--ask > :is(thead, tbody, tfoot) > tr {
+    grid-template-columns: 7.8rem 8rem 4.5rem minmax(0, 1fr) 6.8rem 4rem 11.5rem;
+    grid-template-columns: subgrid;
+    column-gap: 1.1rem;
+  }
+  .ts-days > thead .ts-day-ask { display: block; }
+  .ts-days .ts-day > .ts-day-ask { grid-row: 1; grid-column: auto; text-align: right; white-space: nowrap; }
+}
+
+/* Dès 768 px, les autres cartes de la fiche des heures et de « Mes heures » vont par deux
+   (décision 13, TAB-G5) ; chaque colonne empile les siennes. */
+.ts-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1rem; align-items: start; }
+.ts-column { min-width: 0; }
+@media (min-width: 48rem) {
+  .ts-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Chiffres d'un mois (s1-14) : une ligne par chiffre, libellé à gauche, valeur à droite. */
+.ts-month-figures { margin: 0; }
+.ts-month-rows > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.75rem; padding: 0.6rem 0.25rem; border-top: 1px solid var(--edge); }
+.ts-month-rows dt { min-width: 0; overflow-wrap: anywhere; }
+.ts-month-rows dd { margin: 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ts-month-card .card-head { flex-wrap: wrap; row-gap: 0; }
+.ts-month-card .see-all { margin-left: auto; }
+.ts-month .week-head { margin-bottom: 0.4rem; }
+.ts-month-export { margin: 0.75rem 0 0; }
 .ts-month-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.75rem; }
 .ts-month-head .ts-card-title { min-width: 0; margin: 0; }
+
+/* Jours de travail : le jour au-dessus de son texte, partout (E-F7). */
+.ts-schedule-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem 1rem; margin: 0; padding: 0; }
+.ts-schedule-list > li { min-width: 0; }
+.ts-schedule-list .ts-schedule-day { display: block; }
+.ts-schedule-day { color: var(--label); font-weight: 600; }
+.ts-schedule-text { min-width: 0; overflow-wrap: anywhere; }
+.ts-history { display: grid; gap: 0.2rem; margin: 0; padding-left: 1.1rem; }
+.ts-history > li { overflow-wrap: anywhere; }
 /* Jours de travail (US6) : quatorze cases en tableau, l'historique en lignes ; au planning du
    jour, « Ne travaille pas » en gris comme « Fermé ». */
 .ts-halves { margin: 0 0 1.1rem; padding: 0; border: 0; min-width: 0; }
@@ -6698,9 +7160,6 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-site-value { font-weight: 700; white-space: nowrap; }
 
 /* Demandes de correction (US5) : une carte par demande, l'état écrit dans sa pastille. */
-.ts-request-link { margin: 0 0 1rem; }
-.ts-request-link .row-link { flex-wrap: wrap; row-gap: 0.25rem; overflow-wrap: anywhere; }
-.badge.ts-waiting { color: var(--amber-text); background: var(--amber-fill); border: 1px solid rgba(245, 196, 0, 0.8); }
 .ts-request-list { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
 .ts-request { min-width: 0; padding: 0.7rem 0.85rem; background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 12px; }
 .ts-request-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.75rem; }
@@ -6708,11 +7167,34 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-request-line { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
 .ts-request-message, .ts-request-answer { margin: 0.4rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .ts-request-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.55rem; }
-.ts-day-request { font-size: 0.9rem; }
+/* Ce qui est compté le jour demandé (E-G3, D-429) : sous le message, à sa droite quand la carte a la
+   place ; à côté d'un formulaire, sans cadre dans la carte de l'aide. */
+.ts-counted { min-width: 0; margin-top: 0.55rem; padding: 0.5rem 0.75rem; background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 10px; }
+.ts-counted-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin: 0; font-weight: 600; }
+.ts-counted-head strong { flex: none; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.ts-aid { max-width: 46rem; }
+.ts-aid :is(.ts-request, .ts-counted) { padding: 0; background: none; border: 0; border-radius: 0; }
+.ts-aid > .ts-counted { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--edge); }
+.ts-aid .ts-card-title { margin-bottom: 0.5rem; }
+.ts-aid-actions { margin-top: 0.75rem; }
+.ts-aid-actions .button { width: 100%; }
+.ts-aid-actions .hint { margin: 0.5rem 0 0; }
+.ts-aid-actions form { margin-top: 0.5rem; }
+@container (max-width: 27.99rem) {
+  /* « Répondre » : l'action de la carte, sur toute sa largeur au téléphone (B-F19). */
+  .ts-request-reply { flex: 1 1 100%; }
+}
+@container (min-width: 40rem) {
+  .ts-request:has(> .ts-counted) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem); grid-template-rows: auto auto auto 1fr; column-gap: 1.25rem; }
+  .ts-request > * { grid-column: 1; }
+  .ts-request > .ts-request-head { grid-column: 1 / -1; }
+  .ts-request > .ts-counted { grid-column: 2; grid-row: 2 / span 3; align-self: start; }
+}
 
 /* Heures supplémentaires notées de la semaine (US4). */
 .ts-overtime-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.ts-overtime-list > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.35rem 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--edge); }
+.ts-overtime-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--edge); }
+.ts-overtime-list > li > :only-child, .ts-overtime-list > li > details[open] { grid-column: 1 / -1; }
 .ts-overtime-list > li:first-child { border-top: 0; }
 .ts-overtime-text { min-width: 0; overflow-wrap: anywhere; }
 /* Durée comptée, heures facturables et dépassement : au bureau seulement (FR-019, FR-020). */
@@ -6727,19 +7209,11 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-timer p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 48rem) {
-  .ts-row .person { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
-  .ts-row .person .status { grid-column: 2; }
   /* « À facturer » au téléphone : l'en-tête des colonnes est masqué, chaque chiffre dit le sien. */
   table.row-table td.ts-labelled::before { content: attr(data-label) " : "; color: var(--muted); }
 }
-@media (min-width: 64rem) {
-  .ts-cell { min-height: 3.8rem; }
-  .ts-cell-day { font-size: 0.8rem; }
-  .ts-cell-value { font-size: 0.95rem; }
-  .ts-strip-day { font-size: 0.85rem; }
-}
 @media (forced-colors: active) {
-  .ts-cell, .ts-day, .ts-totals > div, .ts-month-figures > div, .ts-strip-day, .ts-request { border: 1px solid CanvasText; }
+  .ts-row, .ts-strip-day, .ts-request, .ts-counted { border: 1px solid CanvasText; }
 }
 
 /* ---------------------------------------------------------------------------------------- */

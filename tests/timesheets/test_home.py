@@ -120,6 +120,8 @@ def test_no_card_for_a_person_without_hours(clock, bureau, technicien):
 def test_the_employee_page_shows_the_card_and_its_tile(clock, worker, direction, login_client):
     page = login_client(direction).get(f"/employes/{worker.pk}/").content.decode()
     assert "Heures – décembre 2026" in page
-    assert '<dd class="ts-plus">0 h</dd>' in page
+    # Aucune heure supplémentaire : pas de vert, ce n'est pas une nouvelle (E-F3).
+    assert "<dt>Heures supplémentaires</dt><dd>0 h</dd>" in page
     assert f'<a class="staff-tile i-clock" href="/heures/{worker.pk}/">Heures</a>' in page
-    assert f'<a class="see-all" href="/heures/{worker.pk}/">Voir tout' in page
+    # La tuile suffit : plus de « Voir tout » vers la même page (E-G4, D-424).
+    assert "Voir tout" not in page

@@ -79,6 +79,12 @@ def as_posted(initial: dict) -> dict:
     return data
 
 
+def day_states(page) -> list[str]:
+    """Le texte à droite de chaque jour de « Jours aux horaires différents »."""
+    summaries = re.findall(r"<summary[^>]*>(.*?)</summary>", page)
+    return [(re.findall(r'class="hours">(.*?)</span>', text) or [""])[0] for text in summaries]
+
+
 def test_route_name():
     assert reverse("working_hours") == URL
 
@@ -100,6 +106,7 @@ def test_nothing_is_prefilled_nor_read_into_existence(boss):
     assert page.count('type="time"') == 4 + 28
     assert re.search(r'type="time" name="[\w-]+" value=', page) is None
     assert page.count("<details>") == 7 and "<details open>" not in page
+    assert day_states(page) == [""] * 7  # ni « Fermé » ni « habituels » tant que rien n'est choisi
     assert "Horaires non renseignés" in page
     assert not WorkingDay.objects.exists() and not SiteSettings.objects.exists()
     assert company_hours() == [] and absences_tracked() is False
@@ -131,7 +138,8 @@ def test_saving_creates_the_seven_days_and_journals(boss):
     assert 'name="morning_start" value="07:30"' in page
     assert 'name="afternoon_end" value="17:00"' in page
     assert 'name="5-morning_start" value="08:00"' in page
-    assert "<summary>Samedi<span" in page and " : 08:00–12:00</span>" in page
+    # À droite de chaque jour, ce qu'il suit (E-F5, D-428).
+    assert day_states(page) == ["Horaires habituels"] * 5 + ["08:00–12:00", "Fermé"]
     assert page.count("<details open>") == 1
     assert 'name="0-morning_start" value=' not in page
     assert "Horaires non renseignés" not in page
@@ -260,10 +268,28 @@ def test_wrong_hours_save_nothing(boss, data, error):
     assert journal() == []
 
 
+def test_the_state_of_a_day_follows_what_was_sent(boss):
+    """Une page refusée montre la saisie : un jour décoché est « Fermé », un jour incomplet
+    n'annonce rien, un numéro de jour inventé ne casse pas la page."""
+    data = STANDARD | {"days": ["0", "2", "٣x"], "5-morning_end": "", "afternoon_end": ""}
+    page = boss.post(URL, data).content.decode()
+    assert "Les horaires ne sont pas enregistrés" in page
+    usual, closed = "Horaires habituels", "Fermé"
+    assert day_states(page) == [usual, closed, usual, closed, closed, "", closed]
+
+
 def test_a_day_in_error_is_shown_open(boss):
     page = boss.post(URL, week((0,), WEEKDAY, d6=SATURDAY)).content.decode()
     assert page.count("<details open>") == 1
-    assert "<summary>Dimanche<span" in page
+    assert '<summary class="i-chevron-right">Dimanche<span' in page
+
+
+def test_the_error_of_the_open_days_is_below_them(boss):
+    """Comme partout (D-364) : le groupe, puis son erreur dessous, reliée à lui."""
+    page = boss.post(URL, week()).content.decode()
+    assert 'class="choices has-error" aria-describedby="days-errors"' in page
+    assert page.index('class="day-chip"') < page.index('id="days-errors"')
+    assert page.index('id="days-errors"') < page.index('name="morning_start"')
 
 
 def test_one_wrong_day_saves_none_of_the_others(boss):

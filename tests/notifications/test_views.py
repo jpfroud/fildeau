@@ -415,7 +415,7 @@ def test_the_form_says_who_is_away_now(login_client, bureau, technicien, open_re
     worker_id = re.search(rf'value="{technicien.pk}" id="(id_worker_\d+)"', page).group(1)
     assert f'aria-labelledby="{worker_id}_nom {worker_id}_absent"' in page
     assert f'<span class="urg-away" id="{worker_id}_absent">(absent maintenant)</span>' in page
-    assert ">Absent</span>" in page
+    assert ">Absent aujourd&#x27;hui</span>" in page  # la pastille dit jusqu'à quand (D-421)
 
 
 def test_a_finished_request_is_no_longer_sent(login_client, bureau, open_request):

@@ -129,6 +129,8 @@ def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
     assert number["x"] + number["width"] <= button["x"]
     card = page.locator("table.row-table tbody tr").first.bounding_box()
     assert card["y"] - (button["y"] + button["height"]) < 30
+    # Les pages du haut sont pour le bureau (liste t1 n° 12) : ici, seulement sous la liste.
+    expect(page.get_by_role("navigation", name="Pages, en haut de la liste")).to_be_hidden()
     toggle.click()
     expect(page.get_by_label("État")).to_be_visible()
 
@@ -188,6 +190,11 @@ def test_tracking_filters_hold_on_one_line_at_the_desk(page: Page):
     (N-F10) ; un choix agit seul et le pli reste ouvert, le bouton dit combien de ses filtres."""
     _login(page, "bureau.demo")
     page.goto(f"{BASE_URL}/suivi/")
+    # Plus d'une page : les pages aussi au-dessus du tableau, avant sa première ligne (n° 12).
+    top = page.get_by_role("navigation", name="Pages, en haut de la liste")
+    expect(top).to_be_visible()
+    head = page.locator("table.row-table thead").bounding_box()
+    assert top.bounding_box()["y"] + top.bounding_box()["height"] <= head["y"]
     more = page.get_by_role("button", name="Plus de filtres")
     expect(more).to_have_attribute("aria-expanded", "false")
     expect(page.get_by_label("Priorité")).to_be_hidden()

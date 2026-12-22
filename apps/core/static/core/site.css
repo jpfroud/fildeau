@@ -2624,8 +2624,11 @@ dl.details dd { margin: 0; }
   margin: 1rem 0;
 }
 .week-nav { justify-content: space-between; margin-top: 0; }
-/* Les pages une seconde fois au-dessus d'une longue liste (liste t1 n° 12) : collées à la liste. */
-.pagination--top { margin: 0 0 0.6rem; }
+/* Les pages une seconde fois au-dessus d'une longue liste (liste t1 n° 12), collées à la liste, au
+   bureau seulement : au téléphone et à la tablette, une seule ligne entre les onglets et la première
+   carte (décision 27, D-593) ; les pages restent sous la liste. */
+.pagination--top { display: none; margin: 0 0 0.6rem; }
+@media (min-width: 64rem) { .pagination--top { display: flex; } }
 .pagination a, .week-nav a, .tabs a {
   display: inline-flex;
   align-items: center;

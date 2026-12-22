@@ -12,6 +12,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.interventions.models import WorkerColor
@@ -115,7 +116,8 @@ def test_the_direction_decides_from_the_card(login_client, direction, technicien
     client = login_client(direction)
     detail = reverse("staff:detail", args=[technicien.pk])
     page = client.get(detail).content.decode()
-    assert f"Congés / Vacances {pending.start_date.year}" in page and "Solde annuel" in page
+    # Le solde de l'année en cours (spec 010) : fin décembre, la demande tombe l'année suivante.
+    assert f"Congés / Vacances {timezone.localdate().year}" in page and "Solde annuel" in page
     assert "Demandes en attente (1)" in page and "Rendez-vous chez le notaire" in page
     assert '<input type="hidden" name="back" value="detail">' in page
     accept = reverse("staff:leave_accept", args=[pending.pk])

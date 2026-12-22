@@ -4,15 +4,10 @@
 {% block top_search %}{% endblock %}
 {% block content %}
   <h1 class="page-title i-helmet">Chantiers</h1>
-  {# Onglet « Sous-traitants » de la rubrique « Chantiers » (FR-007, D-304), au style des listes de s1-16 comme la liste des chantiers : onglets de la rubrique, puis filtres en pastilles, recherche et « Ajouter un sous-traitant » ; une rangée par personne (initiales, nom, entreprise et métier, chantiers et double authentification, fin d'accès en mots, chevron). #}
-  <div class="list-bar">{% section_tabs %}</div>
-  <div class="list-bar ws-list-bar sub-list-bar">
-    <nav class="filter-links ws-filters" aria-label="Filtrer les sous-traitants">
-      {% for name, label, count in filters %}
-        <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>
-      {% endfor %}
-    </nav>
-    <form method="get" role="search" class="list-search list-search--bar i-search">
+  {# Onglet « Sous-traitants » de la rubrique « Chantiers » (FR-007, D-304), au style des listes de s1-16 comme la liste des chantiers : onglets de la rubrique, recherche et « Ajouter un sous-traitant », puis filtres (R-48, D-409) ; une rangée par personne (initiales, nom, entreprise et métier, chantiers et double authentification, fin d'accès en mots, chevron). #}
+  <div class="list-bar">
+    {% section_tabs %}
+    <form method="get" role="search" class="list-search list-search--bar list-search--long i-search">
       <input type="hidden" name="etat" value="{{ chosen }}">
       <label class="visually-hidden" for="id_q">Rechercher un sous-traitant</label>
       <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Rechercher un sous-traitant…">
@@ -20,6 +15,9 @@
     </form>
     <a class="button i-plus" href="{% url 'subcontractors:create' %}">Ajouter un sous-traitant</a>
   </div>
+  <nav class="filter-links" aria-label="Filtrer les sous-traitants">
+    {% for name, label, count in filters %}<a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
+  </nav>
   {% if rows %}
     <ul class="staff-list">
       {% for row in rows %}{% include "subcontractors/_row.html" %}{% endfor %}

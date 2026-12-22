@@ -39,14 +39,14 @@ Mesures (bureau : M4 et M5 ; téléphone : M1 et M2) et jetons retenus (`:root` 
 | Grosse pilule du téléphone (M1, M2) | bleu vif, bord cyan | `.cta`, texte blanc 4,8:1 au point le plus clair |
 | Rubrique active | bord cyan à éclats blancs, bleu nuit au centre | au bureau `.nav-link[aria-current]` ; tiroir du téléphone `#053f7c` → `#02264d` |
 | Cyan des icônes et tuiles | `#00ecff` | `--cyan: #08e2fa` ; téléphone `#22d3f5` (12,1 puis 9,9:1) |
-| Pastille rouge (nombre) | `#f80c11` | menu du bureau `#de0405`, ailleurs `--red: #d81f2a` ; chiffre blanc 5,1:1 |
+| Pastille rouge (nombre) | `#f80c11` | menu du bureau `#de0405` ; ailleurs (cloche, onglets, accès rapide, discussions) `--count-disc`, `#f8221c` → `#de0405` ; chiffre blanc 4,6:1 au moins |
 | État vert (« Terminée », « En poste ») | point `#01f309` | fond `#021b05`, bord `#93d40c` → `#4cc41c`, texte `#b6f83e` (14,2:1) ; au bureau `#f4fbe0`, point `#12ec18` |
 | État bleu (« À réaliser ») | `#0dc5ee` | fond `#01263d`, bord `#10aacb` → `#22eaff`, texte `--sky-text` (9,3 puis 10:1) |
 | État « En cours » | bleu vif, texte blanc | fond `#002033`, bord `#c6f8fd` → `#14e4fb` |
 | État jaune | `#f7c403` | fond `#1c1603`, bord `#dcb90c` → `#b28404`, texte `#ffe96a` (14,7:1) |
 | État rouge | — | fond `#210608`, bord `#ff6c62` → `#da2a30`, texte `#ff8a85` (8,4:1) |
 | Vert « Appeler » | `#94f702` | texte `#8cf205` sur vert très sombre (10,3:1), bord `#86c40c` → `#a4e808` |
-| Pastille d'utilisateur | `#025af9` | `--avatar: #0b63f6`, initiales blanches 5,1:1 |
+| Pastille d'utilisateur | `#025af9` | `#1484fd` → `#0a49f4` → `#045ffb`, la même dans l'en-tête et sur « Profil » ; initiales blanches 5,2:1 au moins |
 | Barre « dépannage » du planning | bleu nuit au centre, bleu vif aux bords | `--bar-core`, `--bar-rim`, `--bar-near` ; texte blanc 13,9:1 au centre |
 | Barre « chantier » du planning | vert sombre au centre, vert vif aux bords | les mêmes, aux couleurs de `.ws-bar` |
 | Focus clavier | — | `--focus: #ffbf47` (11,7:1), visible sur tous les fonds |

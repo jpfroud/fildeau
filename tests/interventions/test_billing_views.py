@@ -265,6 +265,7 @@ def test_office_hours_page(office, planned, entry, technicien_b):
 def test_office_hours_correction_page(office, planned, entry):
     page = _page(office.get(_url("hours_correct", planned, entry.pk)))
     assert 'value="2026-12-14"' in page and 'value="08:00"' in page
+    assert f'<a class="button secondary" href="{_url("hours", planned)}">Annuler</a>' in page
     response = office.post(
         _url("hours_correct", planned, entry.pk),
         {

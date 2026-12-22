@@ -195,9 +195,9 @@ class DocumentForm(forms.Form):
         error_messages={"required": "Choisissez la sorte du document."},
     )
     file = forms.FileField(
-        label="Fichier",
+        label="Choisir un fichier",
         widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
-        help_text="PDF, JPEG, PNG ou WebP, 20 Mo au plus.",
+        help_text="PDF ou image, 20 Mo au plus.",
         error_messages={"required": "Choisissez un fichier."},
     )
 

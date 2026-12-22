@@ -85,6 +85,9 @@ def test_pdf_bon_becomes_a_prefilled_request(office, regie, media):
     assert 'value="Rue des Essais"' in page and 'value="1000"' in page
     assert "Bon de travail : <strong>bon.pdf</strong>" in page
     assert 'name="work_order_file"' not in page
+    # « Annuler » ramène au bon, comme le retour de l'en-tête (R-70).
+    detail_url = reverse("intake:detail", args=[order.pk])
+    assert f'<a class="button secondary" href="{detail_url}">Annuler</a>' in page
 
     data = PHONE_CALL | {
         "requester_id": str(regie.pk),
@@ -253,6 +256,8 @@ def test_attach_proposes_the_same_building_first(office, deposit, bureau):
     same = factories.intervention(bureau, location_=factories.location(building))
     page = office.get(reverse("intake:attach", args=[order.pk])).content.decode()
     assert page.index(same.number) < page.index(elsewhere.number)
+    detail_url = reverse("intake:detail", args=[order.pk])
+    assert f'<a class="button secondary" href="{detail_url}">Annuler</a>' in page  # R-70
     response = office.post(
         reverse("intake:attach", args=[order.pk]),
         {"demande": same.number, "work_order_ref": "BT-99"},

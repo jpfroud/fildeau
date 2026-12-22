@@ -198,7 +198,10 @@ class PersonField(forms.ModelChoiceField):
 class WorksiteForm(DirectoryChoices, forms.Form):
     """Fiche d'un chantier (FR-002) : création et modification par le bureau."""
 
-    optional_fields = ("contact_name", "contact_phone", "hours_budget", "manager")
+    optional_fields = (
+        *("contact_name", "contact_phone", "quote_reference", "quote_amount", "hours_budget"),
+        *("manager", "team", "cover_upload"),
+    )
 
     REQUESTER_MISSING = "Indiquez le client."
     REQUESTER_KIND_MISSING = "Choisissez le type de client."
@@ -368,6 +371,8 @@ SUGGESTIONS_ID = "ws-usual-steps"
 
 class StepForm(forms.Form):
     """Étape datée avec son équipe (FR-005) ; l'équipe par défaut est proposée à l'ajout."""
+
+    optional_fields = ("team",)
 
     label = forms.CharField(
         label="Libellé de l'étape",
@@ -784,13 +789,15 @@ class DocumentForm(forms.Form):
 
 
 DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+DOCUMENT_HINT = "PDF ou image, 20 Mo au plus."
 
 
 class DocumentAddForm(DocumentForm):
     file = forms.FileField(
-        label="Fichier (PDF ou image)",
+        label="Choisir un fichier",
+        help_text=DOCUMENT_HINT,
         error_messages={"required": "Choisissez le fichier."},
-        widget=forms.ClearableFileInput(attrs={"accept": DOCUMENT_TYPES}),
+        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
     )
 
     field_order = ["file", "kind", "label", "has_prices", "team_visible"]
@@ -818,7 +825,8 @@ class TeamDocumentForm(forms.Form):
         },
     )
     file = forms.FileField(
-        label="Fichier (PDF ou image)",
+        label="Choisir un fichier",
+        help_text=DOCUMENT_HINT,
         error_messages={"required": "Choisissez le fichier."},
         widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
     )

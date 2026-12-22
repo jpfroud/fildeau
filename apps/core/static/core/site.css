@@ -86,11 +86,12 @@
   --amber-fill: #2a1f04;
   --amber-text: #ffd85a;
   --warning: #f5c400;
-  --red: #d81f2a;
+  /* Rond rouge d'un nombre (menu, onglets, cloche, accès rapide, discussions) : éclairé par le
+     haut, assez sombre derrière le chiffre blanc (4,5 pour 1 au moins, I-19). */
+  --count-disc: linear-gradient(180deg, #f8221c, #e40807 28%, #de0405);
   --danger: #d81f2a;
   --danger-text: #ff8a85;
   --danger-soft: rgba(255, 70, 70, 0.13);
-  --avatar: #0b63f6;
   --focus: #ffbf47;
   --radius: 14px;
   --radius-sm: 10px;
@@ -635,7 +636,7 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   margin-left: auto;
   padding: 0 0.4rem;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, #ff5a5a, var(--red) 62%);
+  background: var(--count-disc);
   color: #ffffff;
   font-size: 0.8rem;
   font-weight: 700;
@@ -722,8 +723,9 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   width: 2.6rem;
   height: 2.6rem;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, #2f8cff, var(--avatar) 55%, #0846b8);
-  border: 1px solid #5aa9ff;
+  /* Disque de s1-13 : bleu vif, plus profond derrière les initiales (contraste 5,2:1 au moins). */
+  background: linear-gradient(180deg, #1484fd, #0a49f4 40%, #0650f0 72%, #045ffb) padding-box, linear-gradient(180deg, #54c4ff, #1f8dff) border-box;
+  border: 1px solid transparent;
   color: #ffffff;
   font-size: 0.95rem;
   font-weight: 700;
@@ -767,11 +769,13 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
 .logout::before { width: 1.1rem; height: 1.1rem; }
 
 /* Onglets du téléphone : Accueil, Planning, Chantiers, Profil pour le terrain (s1-08, s1-09).
-   Barre opaque : la page ne se devine pas dessous ; son bord du haut est arrondi, éclairé de cyan
-   par endroits, et son ombre reste courte pour ne pas éteindre le bouton posé au-dessus. L'onglet
-   ouvert se fond dans la barre : une lueur bleue derrière l'icône et le texte, un trait cyan en bas
-   (D-145, D-455). Cachés tant qu'un champ attend le clavier : sur l'iPhone, la barre fixée
-   flotterait au milieu de l'écran, au-dessus du clavier (T-A30). */
+   Barre opaque, d'un seul fond jusqu'au bas de l'écran, marge basse de l'iPhone comprise ; elle le
+   dépasse d'un pixel, sinon la page se devinait sur une ligne quand la hauteur de l'écran n'est
+   pas un nombre entier de pixels. Son bord du haut est arrondi, éclairé de cyan par endroits, et
+   son ombre reste courte pour ne pas éteindre le bouton posé au-dessus. L'onglet ouvert se fond
+   dans la barre : une lueur bleue derrière l'icône et le texte (s1-08), un trait cyan net sous le
+   mot (s1-07) (D-145, D-455). Cachés tant qu'un champ attend le clavier : sur l'iPhone, la barre
+   fixée flotterait au milieu de l'écran, au-dessus du clavier (T-A30). */
 @media (max-width: 47.99rem) {
   body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"]), textarea, select):focus) .tabbar { display: none; }
 }
@@ -780,11 +784,11 @@ h2:is(#heures, #materiel, #documents, #pieces-jointes, #compte-rendu, #semaine, 
   z-index: 15;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: -1px;
   display: flex;
   justify-content: space-around;
   gap: 0.25rem;
-  padding: 0 0.6rem calc(0.4rem + env(safe-area-inset-bottom));
+  padding: 0 0.6rem calc(0.4rem + 1px + env(safe-area-inset-bottom));
   background:
     linear-gradient(180deg, #0b1a25 0, #08141c 1.1rem, #060f16 2.8rem, #050c12 100%) padding-box,
     linear-gradient(90deg, #44505c 0, #6c8598 9%, #95f2fc 13%, #5a7f96 17%, #2aa2cc 25%, #21597e 30%, #6dc9e7 40%, #67afd2 50%, #5b8baa 60%, #3b627b 70%, #2d3f4a 80%, #324350 90%, #497391 100%) border-box;
@@ -811,7 +815,7 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   gap: 0.25rem;
   max-width: 7.5rem;
   min-height: calc(60px + 0.4rem);
-  padding-top: 0.4rem;
+  padding-bottom: 0.1rem;
   color: #eef5fb;
   font-size: 0.8125rem;
   font-weight: 500;
@@ -825,8 +829,9 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   font-weight: 650;
   text-shadow: 0 0 9px rgba(0, 140, 255, 0.85);
   background:
-    linear-gradient(90deg, rgba(3, 121, 178, 0) 4%, #0279b2 22%, #3ae0f7 50%, #0179b2 78%, rgba(3, 121, 178, 0) 96%) 0 100% / 100% 1px no-repeat,
-    radial-gradient(1.7rem 1.35rem at 50% 1.5rem, rgba(0, 124, 220, 0.34), rgba(0, 124, 220, 0)),
+    linear-gradient(90deg, #12b6e6, #34e6fb 50%, #12b6e6) 50% calc(100% - 4px) / 3.3rem 2.5px no-repeat,
+    linear-gradient(90deg, rgba(3, 121, 178, 0) 8%, rgba(3, 121, 178, 0.6) 50%, rgba(3, 121, 178, 0) 92%) 0 100% / 100% 1px no-repeat,
+    radial-gradient(1.7rem 1.35rem at 50% 1.25rem, rgba(0, 124, 220, 0.34), rgba(0, 124, 220, 0)),
     radial-gradient(48% 0.75rem at 50% 100%, rgba(0, 124, 220, 0.72), rgba(0, 124, 220, 0)),
     linear-gradient(180deg, rgba(2, 41, 68, 0) 48%, rgba(2, 44, 76, 0.9)),
     linear-gradient(180deg, #243440 0, #15222b 0.6rem, #0c1720 1.4rem, #08141c 100%);
@@ -1089,15 +1094,12 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
     border: 1px solid transparent;
     border-radius: 9px;
   }
-  /* Disque de s1-13 : bleu vif, plus profond derrière les initiales (contraste 5,3:1 au moins). */
   .account-chip .avatar {
     width: 32px;
     height: 32px;
     font-size: 1.03rem;
     font-weight: 600;
     letter-spacing: -0.02em;
-    background: linear-gradient(180deg, #1484fd, #0a49f4 40%, #0650f0 72%, #045ffb) padding-box, linear-gradient(180deg, #54c4ff, #1f8dff) border-box;
-    border-color: transparent;
   }
   .account-chip::after { display: inline-block; width: 1rem; height: 1rem; margin-left: 0.2rem; }
   /* Hauteur de ligne : la place des lettres qui descendent (« p », « g »), que la coupe des noms
@@ -1657,10 +1659,14 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
 .button::before, button::before { width: 1.2rem; height: 1.2rem; }
 /* Écran tactile, quelle que soit sa largeur (décision 17 du plan du bureau ; FR-025, D-208) : 44 px
    pour chaque commande. Une tablette couchée prend la mise en page du bureau, mais se touche du
-   doigt (TAB-G10) ; la souris garde les commandes compactes du bureau. « html » devant chaque
-   sélecteur : la règle passe avant celles des rubriques, plus bas dans la feuille. */
+   doigt (TAB-G10) ; la souris garde les commandes compactes du bureau. Recherches écrites à 16 px :
+   au-dessous, Safari agrandit la page quand on touche le champ, et elle reste agrandie (D-355, I-23).
+   « html » devant chaque sélecteur : la règle passe avant celles des rubriques, plus bas dans la
+   feuille. Liens et flèches : D-357, plus bas. */
 @media (pointer: coarse) {
-  html .top-search input[type="search"] { min-height: 44px; height: 44px; }
+  html :is(.top-search, .list-search) input[type="search"] { min-height: 44px; font-size: 1rem; }
+  html .top-search input[type="search"] { height: 44px; }
+  html .list-search-clear, html :is(.list-bar, .chat-bar, .chat-all-actions) :is(.button, button) { min-height: 44px; }
   html .bell, html .account-chip { min-width: 44px; min-height: 44px; height: 44px; }
   html :is(.tabs, .list-bar .tabs, .pagination, .week-nav, .segmented, .dash-planning .segmented, .filter-links) a,
   html :is(.week-nav .week-other, .today-link, .dash-planning .today-link, .see-all, .site-nav .nav-link),
@@ -1669,6 +1675,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   html .site-nav:has(> a.nav-link:nth-of-type(12)) .nav-link[aria-current="page"] { min-height: 44px; }
   html .dash-planning .week-nav a.week-step { min-width: 44px; }
   html table.row-table :is(td.number, .row-name) a { display: inline-flex; align-items: center; min-height: 44px; }
+  html .dash-rows .dash-row { min-height: 44px; }
 }
 /* Bouton secondaire (s1-14, « Modifier le profil », D-459) : presque noir, bord gris clair en haut,
    plus sourd en bas. */
@@ -1843,11 +1850,12 @@ table.totals { max-width: 24rem; margin-top: 0.75rem; }
 table.totals caption { text-align: left; font-weight: 700; padding: 0.25rem 0; }
 table.journal td { vertical-align: top; overflow-wrap: anywhere; min-width: 6rem; }
 
-/* Journal au téléphone (défaut I-1, vu dans Safari d'iPhone) : un changement par bloc, la date,
-   l'heure et la personne en haut, puis l'action, puis « avant → après », sans colonne étroite
-   qui coupe les mots. Les rôles ARIA du gabarit gardent le tableau aux lecteurs d'écran ; les
-   en-têtes restent pour eux seuls. Un mot n'est coupé que s'il est plus long que la ligne. */
-@media (max-width: 47.99rem) {
+/* Journal au téléphone et sur tablette (défauts I-1 et R-114, vus dans Safari d'iPhone et d'iPad) :
+   un changement par bloc, la date, l'heure et la personne en haut, puis l'action, puis « avant →
+   après », sans colonne étroite qui coupe les mots. Les rôles ARIA du gabarit gardent le tableau
+   aux lecteurs d'écran ; les en-têtes restent pour eux seuls. Un mot n'est coupé que s'il est plus
+   long que la ligne. */
+@media (max-width: 63.99rem) {
   table.journal, table.journal tbody { display: block; }
   table.journal thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   table.journal tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.3rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
@@ -2077,7 +2085,9 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 /* Fiche d'un client : une adresse e-mail longue passe à la ligne (lot L5, C-G7). */
 .dir-email { overflow-wrap: anywhere; }
 /* Recherche d'une liste (M5) : grand champ à loupe ; le bouton reste pour le clavier. */
-.list-search { position: relative; max-width: 40rem; margin: 0 0 1.25rem; }
+.list-search { position: relative; margin: 0 0 1.25rem; }
+/* Page « Recherche » : le champ s'arrête à 40 rem, l'aide prend toute la largeur (R-130). */
+.list-search:not(.list-search--bar) > input[type="search"] { max-width: 40rem; }
 .list-search::before {
   position: absolute;
   left: 0.95rem;
@@ -2091,9 +2101,10 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .list-search input[type="search"] { min-height: 2.8rem; padding-left: 2.8rem; background: rgba(1, 10, 18, 0.75); border-color: var(--edge-strong); border-radius: 12px; }
 /* Barre au-dessus d'une liste, comme sur la maquette « Employés » (M5, D-140) : onglets de la
    rubrique, champ de recherche à loupe de 40 px, action principale à droite (bouton de 40 px au
-   bureau, 46 px au téléphone). Mesures de la maquette à son échelle (1 px = 1,633 px d'image). */
+   bureau, 46 px au téléphone) ; les filtres viennent toujours dessous (R-48, D-409). Mesures de la
+   maquette à son échelle (1 px = 1,633 px d'image). */
 .list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 0 0 1.1rem; }
-.list-bar .tabs, .list-bar .filter-links { margin: 0; }
+.list-bar .tabs { margin: 0; }
 @media (min-width: 64rem) {
   /* Au bureau, une seule ligne tant que tout tient : la recherche rétrécit d'abord (10 rem au
      plus étroit, son texte d'aide finit alors par des points de suspension, D-200), puis ce qui
@@ -2102,9 +2113,6 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
      (40 px), à la marge intérieure du sélecteur « Semaine / Mois / Aujourd'hui » de la maquette
      s1-13 (0,75 em). */
   .list-bar .tabs { flex: none; }
-  /* Les filtres rétrécissent et passent à la ligne plutôt que de pousser la recherche hors
-     du cadre quand leurs nombres s'allongent (décision 16). */
-  .list-bar .filter-links { flex: 0 1 auto; min-width: 0; }
   .list-bar .tabs a { min-height: 32px; padding: 0 0.7rem; font-size: 0.9375rem; }
   .list-search--bar { min-width: 10rem; }
   .list-bar > .list-search--bar { flex: 1 1 10rem; max-width: 24rem; }
@@ -2126,6 +2134,13 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   box-shadow: inset 0 1px 0 rgba(200, 235, 255, 0.08);
 }
 .list-search--bar input[type="search"]::placeholder { color: #c3d0da; opacity: 1; }
+/* Tablette : jusqu'à trois onglets, la recherche rétrécit et l'action reste sur la même ligne, tant
+   que le texte d'aide s'y lit en entier (« Rechercher un chantier… », R-75) ; sinon l'action passe
+   dessous. Avec plus d'onglets, la recherche garde sa ligne avec l'action. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .list-bar:not(:has(> .section-tabs > :nth-child(4))) > .list-search--bar { flex: 1 1 var(--search-text, 15rem); max-width: 24rem; }
+  .list-search--long { --search-text: 17rem; }
+}
 /* Texte d'aide entier (D-200) : Chrome garde la place de sa croix d'effacement, même invisible ;
    tant que le texte d'aide s'affiche, elle n'existe pas (elle revient dès la frappe). S'il ne
    tenait toujours pas, points de suspension, comme la recherche du haut. */
@@ -2264,10 +2279,6 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .sub-steps li { min-width: 0; overflow-wrap: anywhere; }
 .sub-step-dates { display: block; color: #d4e0e9; font-size: 0.875rem; }
 .sub-company { margin-top: 1.5rem; }
-/* Barre de la liste des sous-traitants (FR-007) : filtres, recherche et « Ajouter un
-   sous-traitant » sur une ligne comme la barre de s1-16 dès que la place suffit (la recherche
-   prend le reste) ; le bouton passe à la ligne au lieu de déborder. */
-.sub-list-bar .list-search--bar { flex: 1 1 14rem; }
 /* Noms venus du lot F11 (FR-029) : un sous-traitant ou son entreprise sans coupure possible
    revient à la ligne dans l'équipe d'une étape, aux plannings de la semaine et du jour et dans
    la légende du mois, au lieu de faire défiler la page de côté à 320 px. */
@@ -2480,7 +2491,6 @@ span.emp-missing { color: var(--muted); }
   .emp-list-page { display: flex; flex-direction: column; }
   .emp-list-page > .staff-tiles { order: -1; margin: 0 0 1rem; }
 }
-@media (pointer: coarse) { .emp-list-bar input[type="search"] { min-height: 44px; } }
 /* Un titre long passe à la ligne à côté du retour, pas sous lui, quand une ligne de contexte suit. */
 .page-head:has(> .back + h1 + .head-context) > h1 { flex-basis: 0; }
 /* Double authentification : « Avec un autre appareil » se touche sur 44 px. */
@@ -2954,10 +2964,15 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 @supports (-webkit-touch-callout: none) {
   .field-row.pair input[type="date"] { padding-inline: 0.7rem 2rem; background-position: right 0.6rem center; background-size: 1.05rem; }
 }
-/* Champs courts d'une rangée : deux par ligne au téléphone (type et téléphone du demandeur) ; le
-   champ large (l'e-mail) seul sur sa ligne, à toutes les tailles (D-468). */
-.field-row.compact > .field { flex-basis: 8rem; min-width: 0; }
-.field-row.compact > .field.wide { flex-basis: 100%; }
+/* Champs courts d'une rangée : deux par ligne au téléphone (type et téléphone du demandeur), alignés
+   même quand « (facultatif) » passe à la ligne (R-69) ; le champ large (l'e-mail) seul sur sa ligne,
+   à toutes les tailles (D-468). À 320 px, un champ par ligne : un numéro y serait coupé. */
+.field-row.aligned.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field-row.aligned.compact > .field.wide { grid-column: 1 / -1; margin-top: 1.1rem; }
+@media (max-width: 22rem) {
+  .field-row.aligned.compact { display: block; }
+  .field-row.aligned.compact > .field + .field { margin-top: 1.1rem; }
+}
 /* Un nom et son téléphone : le téléphone garde 11,5 rem (« +41 79 123 45 67 ») ; sur un écran
    plus étroit qu'un téléphone courant, il passe sous le nom (D-468). */
 .field-row.pair:has(> .field.tel) { flex-wrap: wrap; }
@@ -3077,8 +3092,8 @@ dl.details dd { margin: 0; }
 .plain-list li { margin: 0.25rem 0; }
 .plain-list .removed { color: var(--muted); }
 
-/* Téléphone : cibles d'au moins 44 px au doigt (D-357). Relevé du vrai Safari d'iOS du
-   21.12.2026 : numéros et flèches des listes à 32 et 36 px, cases d'une équipe à 30 px, choix
+/* Téléphone, et tout écran tactile (I-23) : cibles d'au moins 44 px au doigt (D-357). Relevé du vrai
+   Safari d'iOS du 21.12.2026 : numéros et flèches des listes à 32 et 36 px, cases d'une équipe à 30 px, choix
    segmentés à 38 px, flèches du mois des heures à 26 px, liens des jours du relevé d'heures à
    18 px. Un lien dans le texte gagne une marge intérieure en haut et en bas : la zone touchée
    grandit, la ligne ne bouge pas (cette marge ne compte pas dans la hauteur d'une ligne). Un lien
@@ -3086,13 +3101,13 @@ dl.details dd { margin: 0; }
    maquette ne doit pas bouger. Les liens « ← Retour » deviennent le bouton carré de l'en-tête de
    page, à toutes les tailles (lot L2) : la règle du lien seul d'un paragraphe est sans poids
    (:where), le style propre de ce bouton l'emporte. */
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (pointer: coarse) {
   :where(main > p > a:only-child:not(.button), main section > p > a:only-child:not(.button),
     main fieldset > p > a:only-child:not(.button), .doc-page > p > a:only-child:not(.button)) {
     padding-block: calc((44px - 1.1em) / 2);
   }
   main h1 > a:not(.button), .head-number a,
-  .ts-item-number a, a.ts-day-request, .ts-row-foot .hint a, .ntf-devices-hint a {
+  .ts-item-number a, a.ts-day-request, .ts-row-foot .hint a, .ntf-devices-hint a, .chat-subtitle a, .chosen-item a.tel {
     padding-block: calc((44px - 1.1em) / 2);
   }
   /* Liens d'une fiche, parfois l'un sous l'autre (immeuble puis logement d'une demande, téléphone
@@ -3124,6 +3139,10 @@ dl.details dd { margin: 0; }
     min-height: 44px;
     margin-block: -9px;
   }
+}
+/* Fiche en deux colonnes : le libellé reste à la hauteur du texte de son lien de 44 px. */
+@media (min-width: 30.01rem) and (max-width: 47.99rem), (min-width: 48rem) and (pointer: coarse) {
+  dl.details dt:has(+ dd > a:first-child:not(.button)) { padding-top: calc(22px - 0.6rem); }
 }
 
 .search { max-width: 36rem; }
@@ -3339,14 +3358,11 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-tiles { grid-area: tiles; }
   .dash-planning { grid-area: planning; }
   .dash-side { grid-area: side; display: flex; flex-direction: column; gap: 0.6rem; }
-  .dash-side > .dash-soon { flex: 1 1 auto; }
-  /* La colonne de droite prend la hauteur du planning sans jamais l'agrandir (contain: size,
-     D-207) : deux urgentes, puis les échéances jusqu'au bas de la carte, comme s1-13. Si leurs
-     lignes n'y tenaient pas (texte agrandi), elles défileraient dans leur carte ; la page, elle,
-     ne grandit pas pour elles (D-138). */
-  .dash-side { contain: size; }
-  .dash-side > .ws-deadlines { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
-  .dash-side .ws-deadline-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  /* La colonne de droite prend la hauteur du planning (D-207) : deux urgentes, puis les échéances
+     jusqu'au bas de la carte, comme s1-13. Quand une urgente prend deux lignes (« Mercredi 18.11 –
+     après-midi » à côté de « Sans réponse »), elle le dépasse d'autant et la page défile : aucune
+     échéance n'est coupée (I-18, comme les lignes du planning, D-454). */
+  .dash-side > :is(.dash-soon, .ws-deadlines) { flex: 1 0 auto; }
   /* « Voir tout » à 24 px de haut (la cible minimale des écrans d'ordinateur, WCAG 2.2), réduit à
      son chevron dans les deux cartes de droite : l'en-tête garde la hauteur de son titre. */
   .dashboard .see-all { min-height: 1.5rem; }
@@ -3913,7 +3929,7 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 /* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
 .bar-short { display: none; }
 /* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : l'adresse garde la
-   place. La nature s'efface d'abord, puis la rue perd son type de voie et son article (« Lausanne
+   place. La nature s'efface d'abord, puis la rue perd son type de voie et son article (« Exemple
    42 ») : le numéro ne se coupe jamais. Cachés à l'écran seulement : la nature et la rue entière
    restent lues par les lecteurs d'écran et dans l'infobulle (lot F14, G7, D-362). Seuils mesurés
    avec « Fildeau Sans » resserrée (D-452) : une rue de 20 caractères tient dans 9,75 rem, et avec
@@ -4401,6 +4417,17 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
   background: linear-gradient(180deg, transparent, var(--bg) 0.75rem);
 }
 .request-actions > .cta { flex: 1 1 12rem; min-height: 48px; }
+/* Dans cette barre collée, « Annuler » reste à droite du bouton même au téléphone : une deuxième
+   rangée cacherait un champ de plus (R-70). Sous 438 px, « Enregistrer » seul : la suite du
+   libellé passerait à la ligne ; elle reste pour les lecteurs d'écran. */
+@media (max-width: 47.99rem) {
+  .request-actions { flex-wrap: nowrap; }
+  .request-actions > .cta { flex: 1 1 0; min-width: 0; }
+  .request-actions:has(> .cta) > .button.secondary { flex: none; min-height: 48px; }
+}
+@media (max-width: 27.37rem) {
+  .request-actions .label-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 @media (min-width: 64rem) {
   .request-actions { bottom: 0; margin: 0; padding: 0.75rem 0 1rem; }
   .request-actions > .cta { flex: 0 1 auto; }
@@ -4493,6 +4520,8 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 /* La rue comme la maquette, puis le lieu exact (logement, étage) : il faut trouver la porte. */
 .route-text { display: flex; flex-direction: column; min-width: 0; }
 .route-place { color: var(--muted); font-size: 0.85rem; line-height: 1.3; }
+/* Ce que la ligne ouvre, devant son chevron : le même mot que le bouton d'un chantier (R-105). */
+.route-go { flex: none; margin-left: auto; color: var(--cyan); font-size: 0.8125rem; font-weight: 600; }
 .route-row::after {
   content: "";
   position: absolute;
@@ -4512,9 +4541,9 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .content h2.info-label { margin: 0; color: var(--label); font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
 .info-card .button.call { flex: none; min-height: 44px; padding: 0.3rem 1rem; font-size: 0.95rem; }
 .info-card .button.call::before { width: 1.15rem; height: 1.15rem; }
-/* Téléphone (D-357) : le lien seul d'une carte, sous son libellé (la régie d'un immeuble, l'immeuble
+/* Au doigt (D-357) : le lien seul d'une carte, sous son libellé (la régie d'un immeuble, l'immeuble
    d'un logement), touché sur 44 px par sa marge intérieure ; la carte ne grandit pas. */
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (pointer: coarse) {
   .info-body > .info-label + p:last-child > a:only-child:not(.button) { padding-block: calc((44px - 1.1em) / 2); }
 }
 /* Documents et photos en tuiles (M1, M2) ; « Ajouter une photo » en contour. */
@@ -4778,7 +4807,12 @@ form.htmx-request .sending { display: block; }
    reste pour les lecteurs d'écran. */
 /* Sans phrases types, le formulaire du compte rendu devient une carte (D-368) : la barre collée en bas
    y prend le fond de la carte, et reste dans son cadre. */
-.content form.request-form:not(:has(fieldset.section)) > .field-actions { margin-inline: 0; background: linear-gradient(180deg, transparent, var(--card-low) 0.8rem); }
+.content form.request-form:not(:has(fieldset.section)) > .field-actions { margin-inline: 0; padding-inline: 0; background: linear-gradient(180deg, transparent, var(--card-low) 0.8rem); }
+/* « Annuler » suit la barre collée (R-70), de toute la largeur au téléphone comme ailleurs. */
+.field-leave { margin: 0.35rem 0 0; }
+@media (max-width: 47.99rem) {
+  .field-leave > .button { flex: 1 1 100%; }
+}
 .dictation { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0.25rem 0 0.75rem; }
 .dictation .button { cursor: pointer; }
 .dictation .hint { margin: 0; }
@@ -4992,7 +5026,7 @@ a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration:
   .quick-grid:has(> :nth-child(5):last-child) > :nth-child(n + 4) { grid-column: span 3; }
 }
 @media (hover: hover) { .quick-link:hover { border-color: rgba(34, 211, 245, 0.5); } }
-.quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: #e3303a; border-radius: 999px; }
+.quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: var(--count-disc); border-radius: 999px; }
 @media (min-width: 40rem) {
   .quick-grid { gap: 0.75rem; }
   .quick-link { font-size: 0.85rem; }
@@ -5264,7 +5298,7 @@ button.signature-clear {
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  background: linear-gradient(180deg, #f8221c, #e40807 28%, #de0405);
+  background: var(--count-disc);
   border-radius: 999px;
   box-shadow: 0 0 0 2px rgba(1, 12, 21, 0.95), 0 0 8px rgba(255, 40, 50, 0.7);
   pointer-events: none;
@@ -6092,12 +6126,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Liste des chantiers au style de la liste de référence (s1-16) : une rangée-lien par chantier
    (photo, nom et numéro, lieu, dates, avancement, état). */
-.ws-list-bar { flex-wrap: wrap; }
-/* Lot L5 (C-G5) : la recherche rétrécit comme celle des sous-traitants ; « Nouveau chantier »
-   reste sur la ligne des filtres. Au téléphone, elle va jusqu'au bord des cartes (I-10). */
-@media (min-width: 48rem) {
-  .ws-list-bar .list-search--bar { flex: 1 1 14rem; max-width: 24rem; }
-}
 .ws-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .ws-list { list-style: none; display: grid; gap: 0.55rem; margin: 0; padding: 0; }
 .ws-row {
@@ -6206,8 +6234,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-running-row .ws-percent { font-size: 0.875rem; line-height: 1.3; }
 /* Une ligne serrée par échéance (s1-13) : casque vert, « Chantier nom – étape », date à droite ;
    en retard : trait et casque rouges, « En retard » écrit devant la date. Un seul cadre, un trait
-   de lumière entre les lignes ; 27 px par ligne (D-207 : trois tiennent sous les urgentes, à côté
-   du planning), 32 quand la carte a la place. */
+   de lumière entre les lignes ; 32 px par ligne (D-207 : trois tiennent sous les urgentes, à côté
+   du planning), 44 au doigt. */
 .ws-deadline-rows { grid-auto-rows: minmax(max-content, 2rem); gap: 0; background: var(--row-fill), var(--row-light); border: 1.6px solid transparent; border-radius: 10px; }
 .dash-row.ws-deadline { gap: 0.5rem; height: 100%; min-height: 1.7rem; padding: 0 0.35rem 0 0.4rem; background: var(--row-mark) left / 4px 100% no-repeat; border: 0; border-radius: 0; }
 .ws-deadline-rows > li + li { border-top: 1px solid transparent; border-image: var(--row-line) 1; }
@@ -6509,7 +6537,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   color: #ffffff;
   font-size: 0.8rem;
   font-weight: 700;
-  background: radial-gradient(circle at 35% 30%, #ff5a5a, var(--red) 62%);
+  background: var(--count-disc);
   border-radius: 999px;
   box-shadow: 0 0 8px rgba(255, 40, 40, 0.55);
 }

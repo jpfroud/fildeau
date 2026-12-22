@@ -23,7 +23,7 @@
       <datalist id="unites">{% for unit in units %}<option value="{{ unit }}">{% endfor %}</datalist>
       <datalist id="libelles">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
       {% include "interventions/field/_send.html" %}
-      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button></div>
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button> {% include "interventions/field/_cancel.html" %}</div>
     </form>
     </div>
     <section class="entry-noted" aria-labelledby="lignes">

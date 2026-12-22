@@ -38,7 +38,7 @@
         <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
       </div>
       {% include "interventions/billing/_datalists.html" %}
-      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button></div>
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button> <a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a></div>
     </form>
   </section>
 

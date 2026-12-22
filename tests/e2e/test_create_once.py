@@ -159,6 +159,10 @@ def test_entered_and_planned_in_one_send(page: Page, screen: str):
         page.goto(f"{BASE_URL}/interventions/{number}/journal/")
         erased = page.locator("table.journal tbody td:nth-child(5):not(:empty) + td:empty").first
         assert "(vide)" in erased.evaluate("cell => getComputedStyle(cell, '::before').content")
+        # Sur tablette aussi, un changement par bloc : plus de colonne étroite qui coupait
+        # « Intervenan / t » (R-114).
+        page.set_viewport_size({"width": 1023, "height": 768})
+        assert when.bounding_box()["y"] < action.bounding_box()["y"] < after.bounding_box()["y"]
     _no_side_scroll(page)
 
 

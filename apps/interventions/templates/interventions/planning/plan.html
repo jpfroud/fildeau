@@ -30,6 +30,6 @@
     {% else %}
       <p class="hint">Une date et au moins un intervenant : l'intervention devient « Planifiée ». Sinon, elle reste « À planifier ».</p>
     {% endif %}
-    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le planning</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le planning</button> <a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a></div>
   </form>
 {% endblock %}

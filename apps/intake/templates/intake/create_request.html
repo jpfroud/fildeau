@@ -8,6 +8,7 @@
       <a href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">Ouvrir le bon<span class="visually-hidden"> (nouvel onglet)</span></a></p>
   </div>
 {% endblock %}
+{% block cancel_link %}<a class="button secondary" href="{% url 'intake:detail' order.pk %}">Annuler</a>{% endblock %}
 {% block work_order_field %}
   <p class="field">Bon de travail : <strong>{{ order.original_name|default:order.title }}</strong> <span class="hint">· joint à l'intervention à l'enregistrement, non visible par le technicien</span></p>
 {% endblock %}

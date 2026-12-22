@@ -270,7 +270,7 @@ class Cell(list):
 
 
 # Type de voie et article qu'une barre étroite du planning n'écrit pas (G7, D-362) : « Rue de
-# Lausanne 42 » devient « Lausanne 42 ». Formes entières et abréviations courantes à Genève.
+# l'Exemple 42 » devient « Exemple 42 ». Formes entières et abréviations courantes à Genève.
 _ROAD = re.compile(
     r"^(?:rue|ruelle|route|chemin|avenue|boulevard|place|quai|rampe|impasse|allée|promenade|"
     r"passage|sentier|esplanade|square|cours|clos|cité|pont|parc|port|voie|"
@@ -312,7 +312,7 @@ class Bar:
 
     @property
     def label(self) -> str:
-        """« Dépannage – Rue de Lausanne 42 » : la nature, puis la rue (M4) ; pour une étape,
+        """« Dépannage – Rue de l'Exemple 42 » : la nature, puis la rue (M4) ; pour une étape,
         « Chantier Villa Les Pins – Gros œuvre » (FR-020)."""
         if self.site:
             return self.site.title
@@ -320,7 +320,7 @@ class Bar:
 
     @property
     def short_place(self) -> str:
-        """« Lausanne 42 » : ce qu'écrit une barre trop courte pour la rue entière, où « Rue de »
+        """« Exemple 42 » : ce qu'écrit une barre trop courte pour la rue entière, où « Rue de l' »
         prenait la place du nom (G7, D-362, D-452) ; le libellé entier reste lu et dans
         l'infobulle."""
         return short_street(self.place)

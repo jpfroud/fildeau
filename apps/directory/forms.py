@@ -19,6 +19,8 @@ def clean_postal_code(value: str) -> str:
 
 
 class RequesterForm(forms.ModelForm):
+    optional_fields = ("phone", "email", "address", "notes")
+
     class Meta:
         model = Requester
         fields = ["kind", "name", "phone", "email", "address", "notes"]
@@ -34,6 +36,8 @@ class RequesterForm(forms.ModelForm):
 
 
 class BuildingForm(forms.ModelForm):
+    optional_fields = ("number", "managing_agency")
+
     class Meta:
         model = Building
         fields = ["street", "number", "postal_code", "city", "managing_agency"]
@@ -100,6 +104,8 @@ class LocationForm(forms.ModelForm):
 
 
 class PersonForm(forms.ModelForm):
+    optional_fields = ("phone", "email", "notes")
+
     class Meta:
         model = Person
         fields = ["name", "phone", "email", "notes"]
@@ -109,6 +115,8 @@ class PersonForm(forms.ModelForm):
 
 class OccupantForm(forms.Form):
     """Nouvel occupant d'un logement : l'occupation en cours est close à sa date d'entrée."""
+
+    optional_fields = ("phone",)
 
     person = forms.ModelChoiceField(
         queryset=Person.objects.all(), required=False, widget=forms.HiddenInput
@@ -140,6 +148,8 @@ class OccupantForm(forms.Form):
 class CompanyForm(forms.Form):
     """Fiche d'une entreprise (lot F11, FR-006) ; enregistrée par ``Company.update_from``, qui
     refuse le nom d'une autre entreprise (même clé, D-305)."""
+
+    optional_fields = ("metier", "telephone", "email", "adresse", "remarques")
 
     FIELDS = {
         "nom": "name",

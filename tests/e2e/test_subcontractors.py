@@ -92,7 +92,7 @@ def _add_subcontractor(
     page.get_by_label(_label("Identifiant")).fill(username)
     if trade:
         page.get_by_label(_label("Ou nouvelle entreprise")).fill(company)
-        page.get_by_label(_label("Métier de la nouvelle entreprise")).fill(trade)
+        page.get_by_label(_label("Métier de la nouvelle entreprise (facultatif)")).fill(trade)
     else:
         page.get_by_label(_label("Entreprise du répertoire")).select_option(label=company)
     page.get_by_label(_label("Fin d'accès")).fill((_today() + timedelta(days=60)).isoformat())

@@ -135,7 +135,7 @@ def test_one_field_template_tile_and_card(page: Page, screen: str):
     # La tuile (D-367) : le champ du navigateur reste dedans, invisible ; elle dit le choix ; son
     # libellé ne porte que le nom du champ, comme celui de tout champ (D-364).
     tile = page.locator("main .file-tile")
-    expect(tile.locator("label.file-tile-label")).to_have_text("Fichiers")
+    expect(tile.locator("label.file-tile-label")).to_have_text("Choisir des fichiers")
     expect(tile).to_be_visible()
     tile_box = tile.bounding_box()
     assert tile_box and tile_box["height"] >= 90, tile_box

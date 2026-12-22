@@ -101,8 +101,8 @@
     {# Bouton toujours visible, collé en bas de la fenêtre, au-dessus des onglets au téléphone (s1-09, D-468). #}
     <div class="actions request-actions">
       {# « Enregistrer » pour une modification, « Annuler » à sa droite (règle commune du lot L2). #}
-      <button type="submit" class="cta i-check">{% if intervention %}Enregistrer{% else %}Enregistrer l'intervention{% endif %}</button>
-      {% if intervention %}<a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a>{% endif %}
+      <button type="submit" class="cta i-check">{% if intervention %}Enregistrer{% else %}<span>Enregistrer<span class="label-more"> l'intervention</span></span>{% endif %}</button>
+      {% block cancel_link %}<a class="button secondary" href="{% if intervention %}{% url 'interventions:detail' intervention.number %}{% else %}{% url 'interventions:list' %}{% endif %}">Annuler</a>{% endblock %}
     </div>
   </form>
 {% endblock %}

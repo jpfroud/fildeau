@@ -8,7 +8,7 @@ from apps.interventions.planning import Bar, short_street
 @pytest.mark.parametrize(
     ("line", "short"),
     [
-        ("Rue de Lausanne 42", "Lausanne 42"),
+        ("Rue de Modèleville 42", "Modèleville 42"),
         ("Rue du Rhône 12", "Rhône 12"),
         ("Rue des Fontaines 3", "Fontaines 3"),
         ("Rue de l'Exemple 12", "Exemple 12"),

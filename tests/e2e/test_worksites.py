@@ -161,8 +161,8 @@ def _create(page: Page, token: str, name: str) -> str:
     page.get_by_label(_label("N°")).fill("3")
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
-    page.get_by_label(_label("Référence du devis (bexio)")).fill(f"DEV-{token}")
-    page.get_by_label(_label("Montant du devis (CHF)")).fill("45000")
+    page.get_by_label(_label("Référence du devis (bexio) (facultatif)")).fill(f"DEV-{token}")
+    page.get_by_label(_label("Montant du devis (CHF) (facultatif)")).fill("45000")
     for member in TEAM:
         page.get_by_label(member, exact=True).check()
     _accessible(page)
@@ -368,7 +368,7 @@ def _photo(page: Page, sheet: str, step: str) -> None:
 
 def _document(page: Page, sheet: str, word: str) -> None:
     page.goto(f"{BASE_URL}{sheet}documents/ajouter/?nature=plan")
-    page.get_by_label(_label("Fichier (PDF ou image)")).set_input_files(
+    page.get_by_label(_label("Choisir un fichier")).set_input_files(
         files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
     )
     page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {word}")

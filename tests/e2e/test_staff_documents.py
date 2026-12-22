@@ -86,7 +86,7 @@ def test_a_contract_is_filed_read_by_its_owner_and_removed(page: Page, screen: s
     tiles.get_by_role("link", name="Documents", exact=True).click()
     expect(page.get_by_role("heading", name="Documents", exact=True)).to_be_visible()
     page.get_by_label("Contrat", exact=True).check()
-    page.get_by_label(_label("Fichier")).set_input_files(
+    page.get_by_label(_label("Choisir un fichier")).set_input_files(
         files=[{"name": file_name, "mimeType": "application/pdf", "buffer": PDF}]
     )
     # La phrase est juste au-dessus du bouton : on la lit avant d'envoyer.

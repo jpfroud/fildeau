@@ -36,7 +36,7 @@
       {% if timer and intervention.is_field_open %}<p class="job-note">Démarrée{% if timer.worker.pk != user.pk %} par {{ timer.worker.display_name }}{% endif %} {{ timer.label }}.</p>{% endif %}
       {# Seul, l'intervenant n'est pas nommé (la maquette ne montre personne) ; à plusieurs, ses collègues le sont. #}
       {% if others %}<p class="job-people i-users">Avec {{ others|join:", " }}</p>{% endif %}
-      <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span><span class="visually-hidden"> : itinéraire (ouvre le service de cartes)</span></a>
+      <a class="route-row i-pin" href="{{ route }}" target="_blank" rel="noopener noreferrer"><span class="route-text"><span>{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span> <span class="route-place">{{ intervention.location.place }}</span></span> <span class="route-go">Itinéraire<span class="visually-hidden"> (ouvre le service de cartes)</span></span></a>
     </section>
 
     <section class="info-card i-user" aria-labelledby="contact">

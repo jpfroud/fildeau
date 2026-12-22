@@ -157,6 +157,8 @@ def test_the_page_records_the_announce_and_the_record_shows_it(
 ):
     page = text(subcontractor_client.get(announce_url(site, his_step)))
     assert "Carrelage" in page and 'name="fin"' in page and 'name="remarque"' in page
+    record = reverse("worksites:detail", args=[site.number])
+    assert f'<a class="button secondary" href="{record}">Annuler</a>' in page  # R-70
     end = today() + timedelta(days=5)
     response = subcontractor_client.post(
         announce_url(site, his_step), {"fin": end.isoformat(), "remarque": "Joints"}

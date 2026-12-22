@@ -9,7 +9,7 @@
   {# Recherche et résultats en rangées, au style de la maquette « Employés » (M5, D-132) : la barre commune des listes, envoyée par la touche Entrée (C-F13), puis icône ronde, nom en gras, détail, chevron. Lot L5 (C-G18) : seuls les groupes trouvés, avec leur nombre ; les autres sur une ligne ; « Clients et régies » (décision 23). #}
   <div class="list-bar">
     {% section_tabs %}
-    {% include "core/_list_search.html" with label="Rechercher un client ou une régie, une adresse, une personne ou une entreprise" placeholder="Client ou régie, adresse, personne ou entreprise…" search=query hint_id="hint-q" %}
+    {% include "core/_list_search.html" with label="Rechercher un client ou une régie, une adresse, une personne ou une entreprise" placeholder="Client, régie, adresse, personne…" search=query hint_id="hint-q" %}
   </div>
   <p id="hint-q" class="hint">Tapez le début des mots ; les accents et les majuscules ne comptent pas.</p>
 

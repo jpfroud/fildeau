@@ -197,6 +197,37 @@ def test_current_section_is_marked(login_client, bureau):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("names", "tab"),
+    [
+        (
+            (
+                "intake:inbox",
+                "interventions:list",
+                "planning:to_plan",
+                "maintenance:list",
+                "directory:index",
+            ),
+            "interventions:list",
+        ),
+        (
+            ("planning:month", "planning:week", "planning:day", "planning:absences"),
+            "planning:month",
+        ),
+        (("billing:tracking", "worksites:list", "documents:list"), None),
+    ],
+)
+def test_the_bottom_tab_of_the_office_follows_its_section(login_client, bureau, names, tab):
+    """R-129 : « Demandes » s'allume sur toute sa rubrique, comme le menu (D-145) ; une rubrique
+    sans onglet n'en allume aucun."""
+    client = login_client(bureau)
+    for name in names:
+        tabs = _tabbar(client.get(reverse(name)).content.decode())
+        marked = re.findall(r'<a class="tab [^"]+" href="([^"]+)" aria-current="page"', tabs)
+        assert marked == ([reverse(tab)] if tab else []), name
+
+
+@pytest.mark.django_db
 def test_menu_badge_counts_orders_to_process(login_client, bureau):
     """Pastille du menu : bons à traiter (FR-028, spec 009) ; les traités ne comptent pas."""
     client = login_client(bureau)

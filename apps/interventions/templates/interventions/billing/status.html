@@ -48,4 +48,6 @@
   {% empty %}
     {% if not reschedule %}<p>Aucun changement de statut n'est possible ici.</p>{% endif %}
   {% endfor %}
+  {# Une seule sortie pour toutes les actions de la page ; pas « Annuler », qui est ici un changement de statut (R-70). #}
+  {% if forms or reschedule %}<div class="actions"><a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Garder ce statut</a></div>{% endif %}
 {% endblock %}

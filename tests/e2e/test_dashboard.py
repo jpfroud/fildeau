@@ -82,7 +82,7 @@ MEASURE = """() => {
     rows: box('.dash-planning tbody').bottom,
     hidden: frame.scrollHeight - frame.clientHeight,
     side: [box('.dash-side').top, box('.dash-side').bottom],
-    deadlines: [deadlines.scrollHeight, deadlines.clientHeight],
+    deadlines: deadlines.lastElementChild.getBoundingClientRect().bottom,
     title: title.getBoundingClientRect().height,
     count: count.getBoundingClientRect().right,
     chevron: box('.dash-urgent .dash-see-all').left,
@@ -91,6 +91,15 @@ MEASURE = """() => {
       return [r.width, r.height];
     }),
   };
+}"""
+# Urgente envoyée, sans réponse : le rendez-vous le plus long à côté de la pastille la plus longue.
+LONGEST_URGENT = """(list) => {
+  for (const row of list.querySelectorAll('.dash-row--urgent')) {
+    row.querySelector('.dash-row-sub').textContent = 'Mercredi 30.12 – après-midi';
+    const badge = row.querySelector('.badge');
+    badge.className = 'badge urg-badge urg-badge--late';
+    badge.textContent = 'Sans réponse';
+  }
 }"""
 # Sur papier : les éléments visibles dont le texte n'est pas noir, ou garde son ombre.
 NOT_BLACK = """() => [...document.querySelectorAll('main *')].filter((el) => {
@@ -226,7 +235,7 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     assert sizes["rows"] <= sizes["planning"][1] and sizes["hidden"] <= 1, sizes
     # La colonne de droite a la hauteur du planning et montre ses trois échéances en entier.
     assert sizes["side"] == pytest.approx(sizes["planning"], abs=1), sizes
-    assert sizes["deadlines"][0] <= sizes["deadlines"][1] + 1, sizes
+    assert sizes["deadlines"] <= sizes["side"][1], sizes
     # Le titre des urgentes tient sur une ligne, son nombre entier avant le chevron (D-207).
     assert sizes["title"] <= 28, sizes
     assert sizes["count"] <= sizes["chevron"] + 0.5, sizes
@@ -234,6 +243,13 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     assert sizes["targets"], sizes
     for width, height in sizes["targets"]:
         assert width >= 24 and height >= 24, sizes
+    # Le rendez-vous et l'état les plus longs prennent deux lignes : la colonne et la carte du
+    # planning grandissent d'autant, aucune échéance n'est coupée (I-18, D-454).
+    desk.locator(".dash-urgent ul.dash-rows").evaluate(LONGEST_URGENT)
+    longer = page.evaluate(MEASURE)
+    assert longer["side"][1] > sizes["side"][1], longer
+    assert longer["deadlines"] <= longer["side"][1], longer
+    assert longer["side"] == pytest.approx(longer["planning"], abs=1), longer
     # Plus d'employés : la carte grandit et la page défile, aucune ligne coupée ni cachée (D-454).
     planning.evaluate(FILL_PLANNING, 2 * PLANNING_ROWS)
     sizes = page.evaluate(MEASURE)

@@ -26,7 +26,7 @@
       <div class="field photo-label-choice{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
       <p class="hint">10 photos au plus à la fois, 20 Mo au plus chacune. Elles sont réduites avant d'être enregistrées.</p>
       {% include "interventions/field/_send.html" %}
-      <div class="actions"><button type="submit" class="cta i-send">Envoyer les photos</button></div>
+      <div class="actions"><button type="submit" class="cta i-send">Envoyer les photos</button> {% include "interventions/field/_cancel.html" %}</div>
     </form>
     </div>
     <section class="entry-noted" aria-labelledby="photos-envoyees">

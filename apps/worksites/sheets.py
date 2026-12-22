@@ -394,7 +394,6 @@ class DocumentView:
     original_name: str
     kind: str
     url: str
-    is_pdf: bool
     at: datetime
     has_prices: bool = False  # bureau seulement
     team_visible: bool = False  # bureau seulement
@@ -752,7 +751,6 @@ def _document_view(worksite: Worksite, document: Document, *, office: bool) -> D
         original_name=document.original_name,
         kind=document.kind,
         url=reverse("worksites:document_file", args=[worksite.number, document.pk]),
-        is_pdf=document.content_type == "application/pdf",
         at=timezone.localtime(document.uploaded_at),
         has_prices=document.has_prices if office else False,
         team_visible=document.team_visible if office else False,

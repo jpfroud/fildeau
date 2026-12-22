@@ -3219,6 +3219,8 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 .filters-fold > summary { list-style: none; }
 .filters-fold > summary::-webkit-details-marker { display: none; }
 .filters-fold[open] > summary { margin-bottom: 0.6rem; }
+/* Aucun choix fait : le nombre, vide, ne garde pas sa place ; « Filtrer » reste au milieu (D-615). */
+.filters-fold > summary > :empty { display: none; }
 .filters-fold > form.filters { margin-bottom: 0; }
 @media (min-width: 48rem) {
   @supports selector(::details-content) {
@@ -6449,18 +6451,17 @@ p > .fin-recap-link { padding-inline: 0; }
   color: var(--text);
   text-decoration: none;
 }
-.ws-doc-link::before { grid-row: 1 / span 2; width: 1.6rem; height: 1.6rem; background-color: var(--cyan); }
+.ws-doc-link > .doc-tile { grid-row: 1 / span 2; }
 .ws-doc-link .hint { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
 .ws-doc-link::after { content: ""; grid-column: 3; grid-row: 1 / span 2; width: var(--chevron-size); height: var(--chevron-size); background: var(--chevron) center / contain no-repeat; }
 .ws-doc-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 @media (min-width: 48rem) {
   .ws-doc-link { grid-template-columns: auto minmax(0, 1fr) auto auto; }
-  .ws-doc-link::before { grid-row: auto; }
+  .ws-doc-link > .doc-tile { grid-row: auto; }
   .ws-doc-link .hint { grid-column: 3; text-align: right; }
   .ws-doc-link::after { grid-column: 4; grid-row: auto; }
 }
-.ws-doc-flags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0; }
-.ws-doc-flags .status { min-height: 1.5rem; padding: 0 0.6rem; font-size: 0.78rem; }
+.ws-doc-flags { display: flex; flex-wrap: wrap; gap: 0.35rem 0.45rem; margin: 0.35rem 0 0; }
 .ws-doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.45rem 0 0; }
 
 /* Panneau du bureau : client, devis, responsable, équipe en deux colonnes ; référence de facture. */
@@ -7868,7 +7869,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
 /* Colonne de la visibilité de largeur fixe, pastille calée à gauche : la colonne ne bouge pas
-   d'une rangée à l'autre (lot L5, C-F3) ; elle tient « Bureau seulement » et la marque « prix »
+   d'une rangée à l'autre (lot L5, C-F3) ; elle tient « Bureau seulement » et la marque « Prix »
    (C-G2), qui passe dessous si la police est plus large. */
 .doc-row {
   position: relative;
@@ -7902,7 +7903,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-list { container-type: inline-size; }
 .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr) 14rem; }
 @container (max-width: 52rem) {
-  .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; }
+  .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding-block: 0.55rem; }
   .doc-row--flags .doc-row-flags { grid-column: 2; }
 }
 /* Vignette d'une photo (R-7) : le rond de la nature, rempli par l'image. */
@@ -7923,21 +7924,20 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-tile--photo::before { background-color: #5cc8ff; }
 .doc-tile--bon::before { background-color: var(--amber); }
 .doc-row-main { display: flex; flex-direction: column; min-width: 0; }
-.doc-row-title { overflow: hidden; font-size: 1.15rem; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+/* Un titre long prend deux lignes, pas plus (passage final du lot L2) ; la ligne du dessous (rattachement,
+   date, auteur) est toujours entière, à toutes les tailles d'écran (D-615) : jamais coupée par « … ». */
+.doc-row-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1.15rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 /* Le lieu en blanc sous le titre, à toutes les tailles (A-F17, point 15 de f4). */
-.doc-row-sub { overflow: hidden; color: #ffffff; font-size: 0.875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.doc-row .status { min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
+.doc-row-sub { color: #ffffff; font-size: 0.875rem; line-height: 1.3; overflow-wrap: anywhere; }
+:is(.doc-row, .ws-doc) .status { min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
 .doc-row-flags, .doc-head-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; min-width: 0; }
 .doc-row-flags { justify-self: start; }
-/* Marque « prix » d'un document « Bureau seulement » (lot L5, C-G2) : petite, ambre, mot écrit. */
-/* Même taille que la pastille « Bureau seulement » (R-62, D-539) : des rangées d'une même hauteur. */
+/* Marque « Prix » d'un document « Bureau seulement » (lot L5, C-G2) : ambre, mot écrit, à la taille
+   de la pastille « Bureau seulement », partout (R-62, D-539, D-615). */
 .doc-price-mark { display: inline-flex; align-items: center; min-height: 1.9rem; padding: 0 0.8rem; color: var(--amber-text); font-size: 0.9375rem; font-weight: 600; line-height: 1.2; border: 1px solid currentColor; border-radius: 999px; }
 @media (max-width: 48rem) {
   .doc-row, .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
   .doc-row-flags { grid-column: 2; }
-  .doc-row-title, .doc-row-sub { white-space: normal; overflow-wrap: anywhere; }
-  /* Un nom de fichier long s'arrête à deux lignes (passage final du lot L2). */
-  .doc-row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
 /* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
 .doc-head h1 { overflow-wrap: anywhere; }

@@ -93,6 +93,9 @@ class Table:
     nothing: str = ""
     # Page de travail du même nom (G9) : nom d'adresse et texte du lien sous le tableau.
     related: tuple[str, str] | None = None
+    # Une liste : une carte par ligne jusqu'à 1023 px (R-16, décision 13, R-113). Un tableau de
+    # chiffres (« Heures par mois ») reste un tableau, sa première colonne fixe.
+    cards: bool = True
 
     def __post_init__(self):
         default = next((column for column in self.columns if column.key == self.sort), None)

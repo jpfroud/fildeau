@@ -1,7 +1,7 @@
 {% extends "tables/base.html" %}
 {% block table %}
   {# Un tableau du bureau (lot F15, FR-009, FR-010) : filtres et recherche dans l'adresse, nombre de lignes filtrées, tableau trié par ses titres, pages de 50 lignes, exports de toute la liste filtrée. #}
-  {# Téléphone (R-17, comme D-354) : filtres repliés derrière « Filtrer », avec le nombre de filtres appliqués (une valeur invalide est remplacée, jamais signalée). Au bureau, toujours affichés (site.css). #}
+  {# Téléphone et tablette, jusqu'à 1023 px (R-17, D-354, décision 13, R-113 : la règle commune des listes) : filtres repliés derrière « Filtrer », avec le nombre de filtres appliqués (une valeur invalide est remplacée, jamais signalée). Dès 1024 px, toujours affichés (site.css). #}
   <details class="filters-fold">
   <summary class="button secondary">Filtrer<span id="filters-active">{% if active %}<span aria-hidden="true"> ({{ active }})</span><span class="visually-hidden"> : {{ active }} filtre{{ active|pluralize }} choisi{{ active|pluralize }}</span>{% endif %}</span></summary>
   <form method="get" action="{{ request.path }}" class="request-form filters tbl-filters" novalidate hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#tbl-results" hx-select="#tbl-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#filters-active">
@@ -19,8 +19,14 @@
     {# « Effacer les filtres » seulement s'il y en a un (G7), dans la région mise à jour au choix. #}
     {# F12 : une seule phrase quand rien ne correspond, au lieu de « 0 entretien » et d'une phrase. #}
     <p role="status">{% if page.paginator.count %}<strong>{{ count }}</strong>{% else %}{{ empty }}{% endif %}{% if filtered %} · <a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>
-    {% if page.paginator.count %}
-      {# F13 : Excel en clair ; le CSV, pour un autre logiciel, dans un menu. #}
+  </div>
+  {% if page.paginator.count %}
+    {% include "tables/_table.html" %}
+    {% for note in notes %}<p class="hint tbl-note">{{ note }}</p>{% endfor %}
+    {% if table.related %}<p class="tbl-related"><a href="{% url table.related.0 %}">{{ table.related.1 }}</a></p>{% endif %}
+    {% include "interventions/billing/_pages.html" %}
+    {# Exports sous la liste, avec leur phrase d'aide (relecture de l'iPad, R-113 : comme le Suivi). F13 : Excel en clair ; le CSV, pour un autre logiciel, dans un menu. #}
+    <div class="list-exports">
       <div class="actions tbl-exports">
         <a class="button secondary" href="{% url 'tables:export' table.slug 'xlsx' %}{{ export_query }}">Exporter vers Excel</a>
         <details class="tbl-export-more">
@@ -28,14 +34,8 @@
           <div class="tbl-export-menu"><a href="{% url 'tables:export' table.slug 'csv' %}{{ export_query }}">Fichier CSV, pour un autre logiciel</a></div>
         </details>
       </div>
-    {% endif %}
-  </div>
-  {% if page.paginator.count %}
-    {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}
-    {% include "tables/_table.html" %}
-    {% for note in notes %}<p class="hint tbl-note">{{ note }}</p>{% endfor %}
-    {% if table.related %}<p class="tbl-related"><a href="{% url table.related.0 %}">{{ table.related.1 }}</a></p>{% endif %}
-    {% include "interventions/billing/_pages.html" %}
+      {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ count }}), pas seulement cette page.</p>{% endif %}
+    </div>
   {% endif %}
   </div>
 {% endblock %}

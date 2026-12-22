@@ -6435,7 +6435,10 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl :is(th, td) { padding-inline: 0.6rem; }
 .tbl td.tbl-text, .tbl td.tbl-link { overflow-wrap: break-word; }
 .tbl td.tbl-nowrap { white-space: nowrap; }
-@media (min-width: 48rem) {
+/* Un tableau de chiffres (« Heures par mois ») reste un tableau à toute taille, sa première
+   colonne fixe ; une liste l'est dès 1024 px, en cartes en dessous (décision 13, R-113). */
+.tbl:not(.tbl-cards) :is(th, td):first-child { position: sticky; z-index: 1; left: 0; background-color: var(--surface-2); box-shadow: inset -1px 0 0 var(--edge); }
+@media (min-width: 64rem) {
   .tbl :is(th, td).tbl-wide { min-width: 12rem; }
   .tbl :is(th, td):first-child { position: sticky; z-index: 1; left: 0; background-color: var(--surface-2); box-shadow: inset -1px 0 0 var(--edge); }
 }
@@ -6447,8 +6450,8 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 }
 .tbl-related { margin: 0.75rem 0 0; }
 /* F12 : un chiffre aligné à droite ne se colle pas au texte de la colonne suivante. */
-/* Au bureau seulement : au téléphone, une ligne est une carte (R-16). */
-@media (min-width: 48rem) {
+/* Dès 1024 px : en dessous, une ligne d'une liste est une carte (R-16, décision 13, R-113). */
+@media (min-width: 64rem) {
   .tbl :is(th, td):is(.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days) + :is(th, td):not(.tbl-money, .tbl-profit, .tbl-int, .tbl-minutes, .tbl-days) { padding-left: 2rem; }
 }
 /* F13 : « Autre format » ouvre un petit menu sous lui, par-dessus la liste. */
@@ -6471,11 +6474,13 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 /* R-87 : sous 64 rem, le lien garde sa cible de 44 px, mais son texte en haut, au niveau du reste
    de la rangée (il était 9 à 10 px plus bas). */
 .tbl td a { align-items: flex-start; }
-/* R-16 (vrai Safari d'iPhone : trois colonnes visibles sur huit, 8 000 px) : au téléphone, une
-   carte par ligne ; le nom ou le numéro en titre, puis chaque valeur précédée du titre de sa
-   colonne, à la suite ; une valeur absente omise. Les titres de colonne (le tri) restent au
-   bureau. */
-@media (max-width: 47.99rem) {
+/* R-16 (vrai Safari d'iPhone : trois colonnes visibles sur huit, 8 000 px) : une carte par ligne
+   d'une liste ; le nom ou le numéro en titre, puis chaque valeur précédée du titre de sa colonne,
+   à la suite ; une valeur absente omise. Les titres de colonne (le tri) restent au bureau.
+   Jusqu'à 1023 px, téléphone et tablette, la limite commune des listes (décision 13 ; relecture
+   de l'iPad, R-113 : à 820 px, l'adresse prenait six ou sept lignes et « Intervenant » était
+   coupé au bord). */
+@media (max-width: 63.99rem) {
   .tbl-frame:has(> .tbl-cards) { overflow: visible; border: 0; background: none; box-shadow: none; }
   .tbl-cards, .tbl-cards :is(tbody, tfoot) { display: block; width: 100%; }
   .tbl-cards thead { display: none; }

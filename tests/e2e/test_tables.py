@@ -49,6 +49,9 @@ VIEWPORTS = [
     pytest.param(
         "telephone", marks=pytest.mark.browser_context_args(viewport={"width": 375, "height": 812})
     ),
+    pytest.param(
+        "tablette", marks=pytest.mark.browser_context_args(viewport={"width": 820, "height": 1180})
+    ),
     pytest.param("bureau", marks=pytest.mark.browser_context_args(viewport=DESK)),
 ]
 OFFICE_TABS = ["Chantiers", "Sans bon reçu", "Heures par mois", "À facturer", "Entretiens à venir"]
@@ -86,6 +89,9 @@ FRAME_SCROLLS += "['auto', 'scroll'].includes(getComputedStyle(f).overflowX); })
 ROWS_ARE_CARDS = "(() => { const r = document.querySelector('.tbl-cards tbody tr'); return !!r "
 ROWS_ARE_CARDS += "&& getComputedStyle(r).display === 'flex' "
 ROWS_ARE_CARDS += "&& !!r.querySelector('td[data-label]'); })()"
+# « Heures par mois », un tableau de chiffres : sa première colonne reste en vue (R-113).
+FIRST_COLUMN_FIXED = "(() => { const c = document.querySelector('.tbl tbody td'); return !!c "
+FIRST_COLUMN_FIXED += "&& getComputedStyle(c).position === 'sticky'; })()"
 
 
 def _tab(page: Page, name: str):
@@ -273,7 +279,7 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
     # G10 : l'état dans sa pastille, de la couleur de la fiche (vert pour « Terminée »).
     expect(found.first.locator(".status.status--ok")).to_have_text("Terminée")
     expect(found.first).to_contain_text("Lieu non précisé")
-    if screen != "telephone":
+    if screen == "bureau":  # un tableau dès 1024 px ; en dessous, des cartes (R-113)
         # G6 : au bureau, le numéro (un lien) est sur la ligne du reste de la rangée.
         tops = found.first.evaluate(TEXT_TOPS)
         assert abs(tops[0] - tops[1]) <= 4, tops
@@ -295,8 +301,21 @@ def test_tables_screens_are_accessible_and_fit(page: Page, screen):
     _login(page, "bureau.demo")
     for path in OFFICE_PATHS:
         _screen_ok(page, path, screen)
-        if screen == "telephone" and page.locator(".tbl-cards tbody tr").count():
+        # Décision 13 et R-113 : jusqu'à 1023 px, une liste en cartes, les filtres derrière
+        # « Filtrer » ; dès 1024 px, le tableau et les filtres ouverts. Les exports sous la liste.
+        folded = screen != "bureau"
+        expect(page.locator(".filters-fold > summary")).to_be_visible(visible=folded)
+        expect(page.locator("form.tbl-filters")).to_be_visible(visible=not folded)
+        if not page.locator(".tbl tbody tr").count():
+            continue
+        if path == "/tableaux/heures/":
+            assert not page.locator(".tbl-cards").count(), path
+            assert page.evaluate(FIRST_COLUMN_FIXED), path
+        elif folded:
             assert page.evaluate(ROWS_ARE_CARDS), path
+        table = page.locator(".tbl-frame").bounding_box()
+        exports = page.locator(".list-exports").bounding_box()
+        assert table and exports and exports["y"] >= table["y"] + table["height"], path
     logout(page)
     _login(page, "direction.demo")
     for path in DIRECTION_PATHS:

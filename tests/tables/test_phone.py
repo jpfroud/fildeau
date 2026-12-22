@@ -9,14 +9,22 @@ import pytest
 from django.urls import reverse
 
 from apps.tables import columns
-from apps.tables.sources import no_order
+from apps.tables.sources import hours, maintenance, no_order, to_invoice, worksites
 
 pytestmark = pytest.mark.django_db
 
 
+def test_lists_are_cards_and_the_hours_stay_a_table():
+    """Relecture de l'iPad (décision 13, R-113) : une liste a une carte par ligne jusqu'à
+    1023 px ; « Heures par mois », un tableau de chiffres, reste un tableau à toute taille."""
+    lists = (worksites.TABLE, no_order.TABLE, to_invoice.TABLE, maintenance.TABLE)
+    assert all(table.cards for table in lists)
+    assert not hours.TABLE.cards
+
+
 def test_each_cell_carries_the_title_of_its_column(office, team_hours):
     page = office.get(reverse("tables:hours"), {"mois": "2026-11"}).content.decode()
-    assert '<table class="tbl tbl-cards">' in page
+    assert '<table class="tbl">' in page  # « Heures par mois » : un tableau, pas des cartes
     heads = re.findall(r'<th scope="col"[^>]*>(?:<a [^>]*>)?([^<]+)<', page)
     labels = re.findall(r'<td class="[^"]*" data-label="([^"]*)">', page)
     assert heads and labels[: len(heads)] == heads

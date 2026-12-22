@@ -1382,8 +1382,17 @@ def urgent_days(first: date, last: date, *, worker=None) -> dict[date, list]:
     return days
 
 
+# « Interventions du jour » : à faire ou en cours d'abord, puis la visite du jour finie (N-G5).
+LEFT_FIRST = Case(
+    When(status__in=BUSY, then=Value(0)), default=Value(1), output_field=IntegerField()
+)
+
+
 def today_interventions(interventions, *, today: date | None = None) -> list[DashLine]:
-    """Interventions du jour au planning, terminées comprises, dans l'ordre des rendez-vous."""
+    """Interventions du jour au planning : en cours et à venir d'abord, puis celles dont la
+    visite du jour est finie (terminées, à poursuivre), chacune dans l'ordre des rendez-vous
+    (N-G5, décision 30 de la recette finale : à 16 h, les cinq du matin, finies, remplissaient
+    le bloc)."""
     day = today or _current_day()
     found = (
         interventions.filter(
@@ -1392,8 +1401,8 @@ def today_interventions(interventions, *, today: date | None = None) -> list[Das
             appointment_end_date__gte=day,
         )
         .select_related("location__building")
-        .annotate(start_minute=START_MINUTE)
-        .order_by("start_minute", "number")[:TODAY_ROWS]
+        .annotate(start_minute=START_MINUTE, done_today=LEFT_FIRST)
+        .order_by("done_today", "start_minute", "number")[:TODAY_ROWS]
     )
     return [DashLine(i, moment(i, day), Appointment.of(i).when(), day_tone(i)) for i in found]
 

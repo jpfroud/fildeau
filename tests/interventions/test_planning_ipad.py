@@ -77,6 +77,7 @@ def test_the_office_home_has_urgent_and_today_cards_for_the_tablet(office, burea
     assert "Interventions urgentes&nbsp;(3)</h2>" in urgent
     assert urgent.count('class="dash-row dash-row--urgent') == planning.URGENT_ROWS
     assert ">Voir tout<span" in urgent  # le mot écrit, pas le seul chevron du tableau de bord
+    assert f'href="{reverse("billing:tracking")}?priorite=urgent"' in urgent  # décision 27
     today = columns[columns.index('<section class="card home-today"') :]
     today = today[: today.index("</section>")]
     assert 'aria-labelledby="du-jour-tablette"' in today

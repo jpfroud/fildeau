@@ -37,7 +37,7 @@
           {# Deux lignes au plus, comme s1-13 (D-207) ; « Voir tout » réduit à son chevron dans l'en-tête quand il y en a plus : la carte garde la hauteur de deux lignes, à côté du planning (D-138). #}
           <div class="card-head">
             <h2 id="urgentes" class="card-title i-alert dash-title"><span class="dash-title-words">Interventions urgentes</span>&nbsp;({{ summary.urgentes }})</h2>
-            {% if summary.urgentes > urgent|length %}<a class="see-all dash-see-all" href="{% url 'interventions:list' %}"><span class="visually-hidden">Voir tout : les demandes, urgentes d'abord</span></a>{% endif %}
+            {% if summary.urgentes > urgent|length %}<a class="see-all dash-see-all" href="{% url 'billing:tracking' %}?priorite=urgent"><span class="visually-hidden">Voir tout : les interventions urgentes</span></a>{% endif %}
           </div>
           {# Rang de chaque ligne : la description en bref et la rue, le rendez-vous ; le numéro pour les lecteurs d'écran. La pastille dit « Urgent », ou l'état de l'urgence envoyée en bref (en entier pour les lecteurs d'écran et dans l'infobulle). #}
           {% if urgent %}

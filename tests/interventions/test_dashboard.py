@@ -239,10 +239,11 @@ def test_urgent_card_shows_at_most_two_lines(bureau):
 
 def test_urgent_card_links_to_all_of_them_from_its_head_only_when_some_are_hidden(office, bureau):
     """« Voir tout » des urgentes (D-207) : le chevron dans l'en-tête de la carte, à côté du
-    titre et de son nombre, seulement s'il y a plus d'urgentes que de lignes."""
+    titre et de son nombre, seulement s'il y a plus d'urgentes que de lignes ; il mène au suivi
+    des urgentes (décision 27 de la recette finale, look-c n° 4)."""
     see_all = (
-        f'<a class="see-all dash-see-all" href="{reverse("interventions:list")}">'
-        '<span class="visually-hidden">Voir tout : les demandes, urgentes d\'abord</span></a>'
+        f'<a class="see-all dash-see-all" href="{reverse("billing:tracking")}?priorite=urgent">'
+        '<span class="visually-hidden">Voir tout : les interventions urgentes</span></a>'
     )
     for _ in range(planning.URGENT_ROWS):
         factories.intervention(bureau, priority=Priority.URGENT)
@@ -259,18 +260,39 @@ def test_urgent_card_links_to_all_of_them_from_its_head_only_when_some_are_hidde
     assert card.count('class="dash-row dash-row--urgent') == planning.URGENT_ROWS
 
 
-def test_today_card_lists_the_day_in_time_order_with_a_state(bureau, technicien):
+def test_today_card_lists_what_is_left_first_in_time_order_with_a_state(bureau, technicien):
+    """N-G5 (décision 30) : en cours et à venir d'abord, puis la visite du jour finie
+    (terminée, à poursuivre), chacun dans l'ordre des heures."""
     afternoon = factories.planned(bureau, [technicien], MONDAY, "apres_midi")
     morning = factories.planned(bureau, [technicien], MONDAY, "matin")
     finished = factories.planned(
         bureau, [technicien], MONDAY, "heure", start_time=time(7), end_time=time(8)
     )
     factories.force_status(finished, Status.TERMINEE)
+    later = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(9), end_time=time(10)
+    )
+    factories.force_status(later, Status.A_POURSUIVRE)
     urgent = factories.planned(bureau, [technicien], MONDAY, "apres_midi", priority=Priority.URGENT)
     factories.planned(bureau, [technicien], MONDAY + timedelta(days=1))
     lines = planning.today_interventions(Intervention.objects.all(), today=MONDAY)
-    assert [line.intervention for line in lines] == [morning, finished, afternoon, urgent]
-    assert [line.tone for line in lines] == ["todo", "done", "todo", "urgent"]
+    assert [line.intervention for line in lines] == [morning, afternoon, urgent, finished, later]
+    assert [line.tone for line in lines] == ["todo", "todo", "urgent", "done", "later"]
+
+
+def test_today_card_keeps_the_afternoon_when_the_morning_is_done(bureau, technicien):
+    """À 16 h, les cinq interventions finies du matin ne prennent plus le bloc (N-G5)."""
+    for hour in range(7, 7 + planning.TODAY_ROWS):
+        done = factories.planned(
+            bureau, [technicien], MONDAY, "heure", start_time=time(hour), end_time=time(hour + 1)
+        )
+        factories.force_status(done, Status.TERMINEE)
+    left = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(16), end_time=time(17)
+    )
+    lines = planning.today_interventions(Intervention.objects.all(), today=MONDAY)
+    assert lines[0].intervention == left
+    assert len(lines) == planning.TODAY_ROWS
 
 
 def test_day_tone_of_each_state(bureau, technicien):

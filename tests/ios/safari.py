@@ -838,9 +838,13 @@ def run(out: Path) -> None:
     )  # fmt: skip
     time.sleep(6)
     screenshot(udid, out / "captures" / "000-safari-au-lancement.jpg")
-    xcrun("simctl", "openurl", udid, f"{ORIGIN}{RESUME}")
+    # Un échec du simulateur ici n'arrête rien : la boucle ci-dessous renvoie l'adresse, et une
+    # course qui n'a presque rien mesuré échoue toujours à la fin.
+    opened = xcrun("simctl", "openurl", udid, f"{ORIGIN}{RESUME}", check=False)
     state.beat = time.monotonic()
-    print(f"Safari ouvert sur la page de reprise : {state.beat - state.started:.0f} s", flush=True)
+    result = "ouvert" if opened.returncode == 0 else f"pas ouvert (code {opened.returncode})"
+    waited = state.beat - state.started
+    print(f"Safari {result} sur la page de reprise : {waited:.0f} s", flush=True)
     deadline = time.monotonic() + float(os.environ.get("IOS_MINUTES", "50")) * 60
     while not state.finished.wait(5):
         if time.monotonic() > deadline:

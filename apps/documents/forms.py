@@ -18,6 +18,11 @@ from .services import PRICES_STAY_IN_OFFICE
 OFFICE_ONLY = "bureau"
 TEAM = "equipe"
 VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
+# Qui verra un document montré à l'équipe (lot L5, C-G2, FR-034 ; règles de ``access``).
+WHO_SEES = (
+    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; sinon, ceux qui travaillent "
+    "sur cette intervention ou à cette adresse."
+)
 FILES_HINT = (
     "De 1 à 10 fichiers, 200 Mo au plus en tout : PDF ou image JPEG, PNG ou WebP de 20 Mo au "
     "plus, vidéo MP4 ou MOV de 50 Mo au plus, tableur Excel (.xlsx) ou CSV de 20 Mo au plus, "
@@ -58,6 +63,7 @@ class DocumentForm(forms.Form):
         choices=VISIBILITY,
         initial=OFFICE_ONLY,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text=WHO_SEES,
     )
     prix = forms.BooleanField(
         label="Contient des prix",

@@ -372,7 +372,7 @@ def _document(page: Page, sheet: str, word: str) -> None:
         files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
     )
     page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {word}")
-    page.get_by_label("Visible par l'équipe").check()
+    page.get_by_label("Montré à l'équipe").check()
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.get_by_text(f"« Plan {word} » ajouté.")).to_be_visible()
 

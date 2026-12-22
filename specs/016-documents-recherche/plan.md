@@ -847,6 +847,12 @@ Demandes relevées par la relecture de couverture (rangs 11 et 18) ; décisions 
 - Droits inchangés : chaque branche garde son filtre (R3) ; le texte ne fait que restreindre. Le terrain ne lit jamais `REGIE`. La recherche globale (bureau) passe par le même catalogue.
 - Essais : `tests/documents/test_search_links.py` (adresse, lieu, intervention, chantier, régie au bureau ; terrain : exactement ce qu'il ouvre, rien par la régie ; autre technicien ; sous-traitant 403 et catalogue vide ; recherche globale).
 
+### Mots de la visibilité (FR-034, relecture C-G2 et C-F3)
+
+- `catalog.visibility` : un document à prix rend « Bureau seulement » ; la marque « prix » (`documents/_price_mark.html`, texte caché « Contient des ») est écrite à côté par `_row.html` et `detail.html`, et en ligne par l'onglet des chantiers (qui n'inclut pas les gabarits de « Documents »).
+- `forms.WHO_SEES` en aide du champ « Visibilité » (ajout et modification) ; chantiers : case « Montré à l'équipe », aide « L'équipe du chantier le voit au téléphone. », messages et historique avec le même mot (le message de la contrainte de la base reste, pour éviter une migration : jamais lu dans un parcours normal).
+- `site.css` (partie « Documents ») : colonne de visibilité de 12 rem calée à gauche (C-F3), `.doc-row-flags`, `.doc-head-flags`, `.doc-price-mark`. Essais : `tests/documents/test_visibility_words.py`.
+
 ### Tableurs au bureau (US8, FR-030 à FR-033, D-489, TM-103)
 
 - `files.py` : `XLSX` et `CSV` dans `CONTENT_TYPES` (20 Mo, « tableur »), `SPREADSHEETS` ; le sélecteur de fichiers les propose (jamais .xls, .xlsm, .xlsb).

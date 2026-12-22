@@ -5601,10 +5601,13 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-filters-clear { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
 .doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
+/* Colonne de la visibilité de largeur fixe, pastille calée à gauche : la colonne ne bouge pas
+   d'une rangée à l'autre (lot L5, C-F3) ; elle tient « Bureau seulement » et la marque « prix »
+   (C-G2), qui passe dessous si la police est plus large. */
 .doc-row {
   position: relative;
   display: grid;
-  grid-template-columns: 3.05rem minmax(0, 1fr) auto;
+  grid-template-columns: 3.05rem minmax(0, 1fr) 14rem;
   align-items: center;
   column-gap: 1.3rem;
   min-height: 3.3rem;
@@ -5645,17 +5648,21 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-row-main { display: flex; flex-direction: column; min-width: 0; }
 .doc-row-title { overflow: hidden; font-size: 1.15rem; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .doc-row-sub { overflow: hidden; color: #d4e0e9; font-size: 0.875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.doc-row .status { justify-self: end; min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
+.doc-row .status { min-height: 1.9rem; padding: 0 0.95rem 0 0.8rem; font-size: 0.9375rem; font-weight: 600; }
+.doc-row-flags, .doc-head-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; min-width: 0; }
+.doc-row-flags { justify-self: start; }
+/* Marque « prix » d'un document « Bureau seulement » (lot L5, C-G2) : petite, ambre, mot écrit. */
+.doc-price-mark { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 0.55rem; color: var(--amber-text); font-size: 0.8125rem; font-weight: 600; line-height: 1.2; border: 1px solid currentColor; border-radius: 999px; }
 @media (max-width: 48rem) {
   .doc-row { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
-  .doc-row .status { grid-column: 2; justify-self: start; }
+  .doc-row-flags { grid-column: 2; }
   .doc-row-title, .doc-row-sub { white-space: normal; overflow-wrap: anywhere; }
 }
 /* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
 .doc-head h1 { overflow-wrap: anywhere; }
 .doc-card .job-title { flex-wrap: wrap; }
 .doc-card .job-title h2 { min-width: 0; overflow-wrap: anywhere; }
-.doc-card .job-title .status { margin-left: auto; }
+.doc-card .job-title .doc-head-flags { margin-left: auto; }
 /* Bloc « Documents » des fiches : écarté comme l'historique des demandes, sans en prendre le nom. */
 .doc-box { margin-top: 2rem; }
 .icon-box.doc-box--document { color: #ffc7cb; background: linear-gradient(180deg, #5a1218, #2a070a); border-color: #ff5a64; box-shadow: 0 0 12px rgba(255, 60, 70, 0.4); }

@@ -53,7 +53,7 @@ def _post(client, site, step, upload=None, **extra):
 def test_the_step_team_adds_a_document(field, bureau, technicien, site, step):
     page = field.get(_send(site)).content.decode()
     assert "Colonnes" in page and 'type="file"' in page
-    assert "Contient des prix" not in page and "Visible par l" not in page
+    assert "Contient des prix" not in page and "Montré à l" not in page
     response = _post(field, site, step)
     assert response.status_code == 302
     assert response["Location"].endswith("?onglet=documents")

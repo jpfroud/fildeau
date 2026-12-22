@@ -57,7 +57,7 @@ PHONE = re.compile(r"[0-9 +().\-]*")
 PHONE_ONLY = "Chiffres, espaces et « + ( ) - . » seulement."
 TOO_MANY = f"Envoyez {MAX_FILES} photos au plus à la fois."
 PRICES_HIDDEN = (
-    "Un document qui contient des prix n'est jamais visible par l'équipe : décochez l'une des "
+    "Un document qui contient des prix n'est jamais montré à l'équipe : décochez l'une des "
     "deux cases."
 )
 
@@ -745,10 +745,11 @@ class DocumentForm(forms.Form):
         help_text="À défaut, le nom du fichier.",
     )
     has_prices = forms.BooleanField(label="Contient des prix", required=False)
+    # « Montré à l'équipe », comme dans « Documents » (lot L5, C-G2).
     team_visible = forms.BooleanField(
-        label="Visible par l'équipe",
+        label="Montré à l'équipe",
         required=False,
-        help_text="Les intervenants du chantier le voient au téléphone.",
+        help_text="L'équipe du chantier le voit au téléphone.",
     )
 
     def clean_label(self) -> str:

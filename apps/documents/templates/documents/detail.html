@@ -11,7 +11,7 @@
     <div class="job-title">
       <span class="icon-box doc-box--{{ document.nature }} {{ icon }}" aria-hidden="true"></span>
       <h2 id="doc-title">{{ document.title }}</h2>
-      {% if office %}<span class="status status--{{ visibility.1 }}">{{ visibility.0 }}</span>{% endif %}
+      {% if office %}<span class="doc-head-flags"><span class="status status--{{ visibility.1 }}">{{ visibility.0 }}</span>{% if document.has_prices %}{% include "documents/_price_mark.html" %}{% endif %}</span>{% endif %}
     </div>
   </section>
 

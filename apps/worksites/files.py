@@ -204,9 +204,7 @@ def add_document(
     (formulaire, ici et contrainte de la base). Avec ``step`` : l'envoi d'un membre de son
     équipe (``add_team_document``), contrôlé sous le verrou du chantier."""
     if has_prices and team_visible:
-        raise ValidationError(
-            "Un document qui contient des prix n'est jamais visible par l'équipe."
-        )
+        raise ValidationError("Un document qui contient des prix n'est jamais montré à l'équipe.")
     checked = attachment_chain.check(uploaded)
     name = save_upload(generated_name(DOCUMENTS, checked), uploaded)
     try:
@@ -264,7 +262,7 @@ DOCUMENT_FIELDS = {
     "kind": "Classement",
     "label": "Libellé",
     "has_prices": "Contient des prix",
-    "team_visible": "Visible par l'équipe",
+    "team_visible": "Montré à l'équipe",
 }
 YES_NO = {True: "oui", False: "non"}
 

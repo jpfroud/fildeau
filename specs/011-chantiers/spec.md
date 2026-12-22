@@ -113,8 +113,8 @@ Le bureau range les plans et documents du chantier (plan sanitaire, fiches techn
 
 **Acceptance Scenarios**:
 
-1. **Given** le Bureau, **When** il ajoute un document en cochant « Contient des prix » et « Visible par l'équipe », **Then** l'enregistrement est refusé avec un message clair.
-2. **Given** un plan « Visible par l'équipe », **When** le technicien ouvre l'onglet « Plans », **Then** il le voit et peut l'ouvrir.
+1. **Given** le Bureau, **When** il ajoute un document en cochant « Contient des prix » et « Montré à l'équipe », **Then** l'enregistrement est refusé avec un message clair.
+2. **Given** un plan « Montré à l'équipe », **When** le technicien ouvre l'onglet « Plans », **Then** il le voit et peut l'ouvrir.
 3. **Given** un document « avec prix » ou non choisi, **When** le technicien ouvre son adresse directe, **Then** il reçoit 404.
 4. **Given** n'importe quelle page ou réponse servie à un technicien, **When** on la lit, **Then** elle ne contient ni le montant ni la référence du devis, ni « À facturer », ni « Facturé ».
 
@@ -288,7 +288,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 
 **Plans et documents (US5)**
 
-- **FR-040**: Le bureau DOIT pouvoir ajouter des plans et des documents (PDF ou images, mêmes formats et limites que les pièces jointes), les classer « Plan » ou « Document », les marquer « Contient des prix » et choisir « Visible par l'équipe » ; un document avec prix NE DOIT jamais être visible par l'équipe (refus du formulaire et contrôle du serveur).
+- **FR-040**: Le bureau DOIT pouvoir ajouter des plans et des documents (PDF ou images, mêmes formats et limites que les pièces jointes), les classer « Plan » ou « Document », les marquer « Contient des prix » et choisir « Montré à l'équipe » (le mot de « Documents », lot L5, C-G2 ; un document à prix s'y lit « Bureau seulement » avec la marque « prix ») ; un document avec prix NE DOIT jamais être montré à l'équipe (refus du formulaire et contrôle du serveur).
 - **FR-041**: Un technicien NE DOIT voir que les plans et documents visibles par l'équipe et sans prix ; tout autre fichier lui répond 404, même par son adresse directe ; aucune page, fichier ou notification qui lui est servi ne contient le montant ou la référence du devis, le nom ou le libellé d'un document qu'il ne peut pas ouvrir, l'état de facturation, ni le journal (infobulles et compteurs compris).
 - **FR-042**: Le bureau DOIT pouvoir changer ces choix et retirer un plan ou un document, au journal.
 

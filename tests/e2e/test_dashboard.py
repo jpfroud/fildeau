@@ -141,9 +141,9 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     expect(labels).to_have_count(2)
     for height in labels.evaluate_all("(all) => all.map((l) => l.getBoundingClientRect().height)"):
         assert height >= 44, height
-    team = page.get_by_label("Visible par l'équipe")
+    team = page.get_by_label("Montré à l'équipe")
     before = team.is_checked()
-    labels.filter(has_text="Visible par l'équipe").click()
+    labels.filter(has_text="Montré à l'équipe").click()
     assert team.is_checked() != before
     _accessible(page)
     page.set_viewport_size(NARROW)

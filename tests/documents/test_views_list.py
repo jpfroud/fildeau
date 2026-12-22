@@ -31,7 +31,7 @@ def test_the_office_sees_every_document_with_its_pill_and_the_add_button(office,
     assert response.status_code == 200
     assert reverse("documents:add") in page
     assert "Plan de la chaufferie" in page and "Devis signé" in page
-    assert "Montré à l&#x27;équipe" in page and "Contient des prix" in page
+    assert "Montré à l&#x27;équipe" in page and "doc-price-mark" in page
     assert reverse("documents:detail", args=[shown.pk]) in page
     assert reverse("documents:detail", args=[prices.pk]) in page
     assert "2 documents" in page

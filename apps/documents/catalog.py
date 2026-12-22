@@ -429,10 +429,9 @@ BRANCHES = (
 
 
 def visibility(*, team_visible: bool, has_prices: bool) -> tuple[str, str]:
-    """Pastille du bureau (FR-002) : libellé et ton."""
-    if has_prices:
-        return "Contient des prix", "warn"
-    if team_visible:
+    """Pastille du bureau (FR-002) : libellé et ton. Un document à prix reste « Bureau
+    seulement » : la marque « prix » s'écrit à côté (lot L5, C-G2, FR-034)."""
+    if team_visible and not has_prices:
         return "Montré à l'équipe", "ok"
     return "Bureau seulement", "off"
 

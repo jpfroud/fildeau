@@ -97,11 +97,17 @@ CANTON_REFUSAL = Refusal(
 
 
 def common_refusals(
-    monday: date, today: date, *, hours_set: bool, holidays_known: bool
+    monday: date,
+    today: date,
+    *,
+    hours_set: bool,
+    holidays_known: bool,
+    employment: days.Employment | None = None,
 ) -> list[Refusal]:
-    """Ce qui empêche de valider cette semaine pour tout le monde."""
+    """Ce qui empêche de valider cette semaine pour tout le monde ; avec ``employment``, pour cette
+    personne (la dernière semaine d'un compte fermé se valide dès son départ, D-647)."""
     found = []
-    if not finished(monday, today):
+    if not (employment.finished(monday, today) if employment else finished(monday, today)):
         found.append(_ongoing(monday))
     if not hours_set:
         found.append(HOURS_REFUSAL)
@@ -145,7 +151,7 @@ def person_refusals(people, monday: date) -> dict[int, Refusal]:
     """Ce qui empêche de valider la semaine de chacune de ces personnes (une requête)."""
     found: dict[int, Refusal] = {}
     for person in people:
-        if not days.tracked(person):
+        if not days.may_validate(person, monday):
             found[person.pk] = _account_refusal(person)
     running = fieldwork.running_starts(
         [person.pk for person in people if person.pk not in found],
@@ -174,18 +180,25 @@ def validate(person_ids, monday: date, *, actor, now: datetime | None = None) ->
     people = sorted(accounts, key=name_order)
     sunday = monday + timedelta(days=6)
     sheet = days.read(people, monday, sunday, now=now)
-    common = _sheet_refusals(monday, sheet)
-    if common:
-        return [Outcome(person, False, common[0]) for person in people]
     refusals = person_refusals(people, monday)
     outcomes = []
     for person in people:
+        if outside := sheet.employments[person.pk].outside(monday):
+            outcomes.append(Outcome(person, False, _not_due_refusal(person, outside)))
+            continue
+        common = common_refusals(
+            monday,
+            sheet.today,
+            hours_set=sheet.hours_set,
+            holidays_known=sheet.holidays_known,
+            employment=sheet.employments[person.pk],
+        )
+        if common:
+            outcomes.append(Outcome(person, False, common[0]))
+            continue
         if sheet.validation(person.pk, monday) is not None:
             already = f"La semaine {de(person.display_name)} est déjà validée."
             outcomes.append(Outcome(person, False, Refusal(ALREADY, already)))
-            continue
-        if outside := sheet.employments[person.pk].outside(monday):
-            outcomes.append(Outcome(person, False, _not_due_refusal(person, outside)))
             continue
         if person.pk in refusals:
             outcomes.append(Outcome(person, False, refusals[person.pk]))
@@ -221,7 +234,7 @@ def reopen(person_id: int, monday: date, *, actor, now: datetime | None = None) 
     if not accounts:
         return Refusal(NOT_VALIDATED, "Cette personne n'existe plus.")
     person = accounts[0]
-    if not days.tracked(person):
+    if not days.may_validate(person, monday):
         return _account_refusal(person)
     validation = WeekValidation.objects.filter(
         worker=person, monday=monday, reopened_at__isnull=True

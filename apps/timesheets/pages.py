@@ -72,7 +72,7 @@ def week_state(
         return WeekState(outside, OUTSIDE, due=False)
     if monday > today:
         return WeekState(*FUTURE)
-    if monday + timedelta(days=6) >= today:
+    if not employment.finished(monday, today):
         return WeekState(*ONGOING)
     return WeekState(*(TO_VALIDATE_MINE if mine else TO_VALIDATE))
 

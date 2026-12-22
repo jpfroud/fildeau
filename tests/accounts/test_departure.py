@@ -19,6 +19,7 @@ from apps.timesheets.models import WeekValidation
 from apps.worksites import services as worksites
 from apps.worksites.models import Worksite
 from tests import factories
+from tests.timesheets.conftest import hours_entry
 from tests.worksites import make as sites
 
 pytestmark = pytest.mark.django_db
@@ -269,8 +270,8 @@ def test_weeks_run_from_the_account_to_the_current_one(direction, leaving):
     person = reverse("timesheets:person", args=[leaving.pk])
     assert group.items[0].url == f"{person}?semaine=2026-12-07"
     assert group.advice == (
-        "À valider avant : une fois le compte désactivé, leurs journées de base ne comptent plus. "
-        "Celle en cours se valide dès le lundi 28.12.2026."
+        "Elles se valident aussi après le départ : ses journées de base comptent jusqu'à son "
+        "dernier jour. Celle en cours se valide dès le lundi 28.12.2026, ou dès son départ."
     )
 
 
@@ -280,8 +281,8 @@ def test_a_validated_week_leaves_the_list_and_a_reopened_one_comes_back(directio
     group = _groups(leaving)["heures"]
     assert (group.count, group.label) == (1, "semaine d'heures pas encore validée")
     assert group.advice == (
-        "À valider avant : une fois le compte désactivé, ses journées de base ne comptent plus. "
-        "Celle en cours se valide dès le lundi 28.12.2026."
+        "Elle se valide aussi après le départ : ses journées de base comptent jusqu'à son "
+        "dernier jour. Celle en cours se valide dès le lundi 28.12.2026, ou dès son départ."
     )
     first.reopened_at, first.reopened_by = timezone.now(), direction
     first.save()
@@ -339,7 +340,7 @@ def test_many_weeks_are_counted_and_the_oldest_shown(leaving):
 
 def test_a_deactivated_account_counts_until_its_last_day(leaving):
     """Désactivé la semaine passée (noté par la purge de la nuit suivante) : les semaines d'après
-    ne sont pas à valider, et seule une réactivation permet de valider les autres (FR-013)."""
+    ne sont pas à valider, les autres se valident sans rouvrir le compte (recette R48, D-647)."""
     leaving.is_active = False
     leaving.save(update_fields=["is_active"])
     assert _groups(leaving)["heures"].count == 3  # désactivé aujourd'hui, purge pas encore passée
@@ -349,7 +350,20 @@ def test_a_deactivated_account_counts_until_its_last_day(leaving):
         "Semaine du 07 au 13.12.2026",
         "Semaine du 14 au 20.12.2026",
     ]
-    assert group.advice == "Réactivez le compte pour les valider."
+    assert group.advice == (
+        "Elles se valident sans rouvrir le compte : ses journées de base comptent jusqu'à son "
+        "dernier jour, le 18.12.2026."
+    )
+
+
+def test_weeks_with_hours_before_the_account_count_from_the_entry(direction, leaving):
+    """Recette R48-2 (D-647) : aussi les semaines d'avant la création du compte où la personne a des
+    heures, depuis son entrée en fonction ; pas celles où elle n'a rien."""
+    Employee.objects.filter(user=leaving).update(start_date=date(2024, 8, 12))
+    hours_entry(factories.intervention(direction), leaving, date(2026, 11, 30), minutes=90)
+    group = _groups(leaving)["heures"]
+    assert group.count == 4
+    assert group.items[0].url.endswith("?semaine=2026-11-30")
 
 
 def test_an_account_that_never_goes_on_site_has_no_weeks(direction, bureau):
@@ -396,7 +410,7 @@ def test_the_confirmation_shows_the_numbers_and_links(
     ):
         assert f'href="{listing}#{anchor}"' in box
         assert f"<strong>{count}</strong> {label}" in box
-    assert "À valider avant" in box
+    assert "aussi après le départ" in box
     # Un compte actif n'affiche cette liste que là : la page ne parle pas de départ.
     assert page.count("Encore à son nom") == 1
     assert box.count('type="submit"') == 1  # désactiver reste possible
@@ -422,7 +436,7 @@ def test_deactivating_stays_possible_and_the_list_stays_until_empty(
     card = page[page.index('<div class="page-head">') : page.index('<div class="emp-two">')]
     assert "Encore à son nom" in card
     assert "<strong>2</strong> interventions à venir ou en cours" in card
-    assert "Réactivez le compte pour les valider." in card
+    assert "Elles se valident sans rouvrir le compte" in card.replace("&#x27;", "'")
     # Chaque point réglé quitte la liste ; vide, elle disparaît de la page du compte.
     for name in ("late", "coming"):
         factories.force_status(made[name], "terminee")

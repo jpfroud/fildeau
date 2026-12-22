@@ -48,6 +48,28 @@ def tracked(user) -> bool:
     return user.allows("field")
 
 
+def counts(user, employed: Employment, day: date) -> bool:
+    """Ses journées comptent ce jour-là : une personne suivie ; un compte fermé qui intervenait sur
+    le terrain, jusqu'à son dernier jour, à l'écran, au mois, à l'export et dans « Tableaux »
+    (recette R48-1, D-647)."""
+    if user.is_active:
+        return tracked(user)
+    return (
+        user.is_field_worker
+        and not user.is_subcontractor
+        and employed.last is not None
+        and day <= employed.last
+    )
+
+
+def may_validate(user, monday: date) -> bool:
+    """Ses heures de cette semaine se valident ou se rouvrent : une personne suivie, ou un compte
+    fermé qui intervenait et qui était encore là cette semaine, sans le rouvrir (D-647)."""
+    if user.is_active:
+        return tracked(user)
+    return counts(user, employment(user), monday)
+
+
 def start_missing(user) -> bool:
     """Sans « Entrée en fonction », les heures comptent dès la création du compte (B-G10)."""
     return not Employee.objects.filter(user=user, start_date__isnull=False).exists()
@@ -70,14 +92,26 @@ class Employment:
             return AFTER_LEAVING_LABEL
         return ""
 
+    def finished(self, monday: date, today: date) -> bool:
+        """La semaine se valide : son dimanche est passé, ou elle contient le dernier jour d'un
+        compte fermé (recette R48-6 : la dernière se valide dès le départ, D-647)."""
+        if monday + timedelta(days=6) < today:
+            return True
+        return self.last is not None and monday <= self.last <= today
 
-def _employment(user, start_date: date | None, inactive_since: date | None) -> Employment:
+
+def _employment(
+    user, start_date: date | None, inactive_since: date | None, today: date | None = None
+) -> Employment:
     """Premier jour compté : l'entrée en fonction, sinon la création du compte. ``inactive_since``
     est posé par la purge de la nuit qui suit la désactivation (D-423) : le dernier jour est la
     veille ; pas encore posé, le compte vient d'être désactivé."""
     last = None
-    if not user.is_active and inactive_since:
-        last = inactive_since - timedelta(days=1)
+    if not user.is_active:
+        # Purge de la nuit pas encore passée : le compte a été fermé aujourd'hui (recette R48-6).
+        last = (
+            inactive_since - timedelta(days=1) if inactive_since else today or timezone.localdate()
+        )
     return Employment(start_date or timezone.localdate(user.date_joined), last)
 
 
@@ -289,9 +323,8 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
 
     now_minutes = now.hour * 60 + now.minute
     for user in users:
-        employed = _employment(user, *cards.get(user.pk, (None, None)))
+        employed = _employment(user, *cards.get(user.pk, (None, None)), today=today)
         sheet.employments[user.pk] = employed
-        is_tracked = tracked(user)
         day = start
         while day <= end:
             key = (user.pk, day)
@@ -305,7 +338,7 @@ def read(users, start: date, end: date, *, now: datetime | None = None) -> Sheet
                 absence=absence,
                 absence_label=absence_label,
                 before_start=day < employed.first,
-                tracked=is_tracked,
+                tracked=counts(user, employed, day),
                 entries=tuple(entries.get(key, ())),
                 overtime=overtime.get(key, 0),
                 overtime_items=tuple(overtime_items.get(key, ())),

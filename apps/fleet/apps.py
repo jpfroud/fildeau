@@ -14,11 +14,15 @@ class FleetConfig(AppConfig):
     def ready(self):
         # La recherche de l'en-tête lit les véhicules sans importer cette app : elle s'y inscrit
         # au démarrage, en dernier groupe (FR-019).
+        from apps.accounts import open_work
         from apps.core import search
 
+        from .open_work import vehicles
         from .search import VehicleSearch
 
         search.register("vehicules", VehicleSearch())
+        # Véhicules encore au nom d'une personne qui part (lot L6, D-540).
+        open_work.register(open_work.VEHICLES, vehicles)
 
     def purge_expired(self) -> str:
         """Crochet de l'effacement de la nuit (apps/core/management/commands/purge_expired.py,

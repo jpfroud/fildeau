@@ -14,13 +14,15 @@ class WorksitesConfig(AppConfig):
         from apps.core import search
         from apps.interventions import sites
 
-        from .open_work import steps
+        from .open_work import default_teams, managed, steps
         from .provider import PROVIDER
         from .search import WorksiteSearch
 
         sites.register(PROVIDER)
         # Groupe « Chantiers » de la recherche globale (lot F8, R6).
         search.register("chantiers", WorksiteSearch())
-        # Étapes encore au nom d'une personne qui part (lot L6, D-540).
+        # Étapes et chantiers encore au nom d'une personne qui part (lot L6, D-540).
         open_work.register(open_work.STEPS, steps)
+        open_work.register(open_work.MANAGED, managed)
+        open_work.register(open_work.TEAMS, default_teams)
         # Les encadrés de la fiche (``boxes``) sont inscrits par les apps du dessus (lot F8).

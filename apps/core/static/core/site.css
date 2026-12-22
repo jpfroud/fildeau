@@ -3454,7 +3454,7 @@ form.filters .filter-grid .field > label { align-self: end; }
   .filter-grid .f-adresse { grid-area: 6 / 3 / span 4 / 5; }
   /* L'aide de la recherche sur une ligne, sous toute la rangée (liste t1, V7). */
   form.filters { container-type: inline-size; }
-  .filter-grid .f-q .helptext { width: 100cqw; }
+  .filter-grid .f-q .helptext { width: 100cqw; max-width: none; }
   @media (scripting: enabled) {
     .filter-grid > .more-toggle { display: inline-flex; grid-area: 2 / 5; align-self: center; white-space: nowrap; }
     .filter-grid > .more-filters:not(.is-open) > .field { display: none; }

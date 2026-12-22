@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ location.place }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'directory:building' location.building.pk %}">← {{ location.building }}</a></p>
-  <h1>{{ location.place }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'directory:building' location.building.pk %}"><span class="visually-hidden">Retour à l'immeuble {{ location.building }}</span></a>
+    <h1 class="i-clipboard">{{ location.place }}</h1>
+  </div>
   <p>{{ location.building }}</p>
   <div class="actions">
     <a class="button secondary i-edit" href="{% url 'directory:location_update' location.pk %}">Modifier l'étage ou la désignation</a>

@@ -111,7 +111,7 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     # matin à part (FR-016, retour de JP du 14.12.2026), et confirme les absences ; un second
     # passage retrouve les mêmes valeurs, d'où « Aucune modification. ».
     _login(page, "direction.demo")
-    section_tab(page, "Paramètres", "Horaires", "Horaires de l'entreprise")
+    section_tab(page, "Paramètres", "Horaires", "Paramètres")
     for day in ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"):
         page.get_by_role("checkbox", name=day, exact=True).check()
     usual = page.get_by_role("group", name="Horaires habituels")

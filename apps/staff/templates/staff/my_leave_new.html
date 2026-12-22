@@ -4,8 +4,8 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'staff:my_leave' %}"><span class="visually-hidden">Retour à Mes congés</span></a>
-    <h1>Nouvelle demande</h1>
+    <h1 class="i-user">Nouvelle demande</h1>
   </div>
   <p class="hint">La Direction accepte ou refuse la demande ; vous pouvez l'annuler tant qu'elle attend.</p>
-  {% include "staff/_leave_form.html" with submit="Envoyer la demande" %}
+  {% include "staff/_leave_form.html" with submit="Envoyer la demande" submit_icon="i-send" %}
 {% endblock %}

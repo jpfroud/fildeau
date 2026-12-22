@@ -37,7 +37,7 @@
         <input type="hidden" name="action" value="add">
         {% if add_form.fields.members.queryset.exists %}
           {% include "core/form.html" with form=add_form %}
-          <div class="actions"><button type="submit" class="button i-plus">Ajouter</button></div>
+          <div class="actions"><button type="submit" class="cta i-plus">Ajouter</button></div>
         {% else %}
           <p class="hint">Tous les comptes actifs font déjà partie du groupe.</p>
         {% endif %}

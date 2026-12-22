@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Acompte{% endblock %}
 {% block content %}
-  <p><a href="{% url 'worksites:detail' number %}#suivi-financier">← Chantier {{ number }} · {{ name }}</a></p>
-  <h1>Ajouter un acompte</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'worksites:detail' number %}#suivi-financier"><span class="visually-hidden">Retour au chantier {{ name }}, {{ number }}</span></a>
+    <h1 class="i-helmet">Ajouter un acompte</h1>
+  </div>
   {# Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse (« 12'500.50 »), date proposée aujourd'hui, référence bexio en simple texte, sans appel à bexio (lot F13). Bureau seulement. #}
   {# Lot L5 (C-G17) : devis, déjà versé et reste au-dessus du montant, pour ne pas revenir à la fiche. #}
   <form method="post" class="stack ws-form" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button">

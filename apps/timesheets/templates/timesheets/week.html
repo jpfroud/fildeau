@@ -22,7 +22,7 @@
         <form class="ts-validate-all" method="post" action="{% url 'timesheets:validate_all' %}">
           {% csrf_token %}
           <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
-          <button type="submit" class="button i-check">Valider la semaine pour tous ({{ week.to_validate }})</button>
+          <button type="submit" class="cta i-check">Valider la semaine pour tous ({{ week.to_validate }})</button>
         </form>
       {% endif %}
     </div>

@@ -1,12 +1,12 @@
 """Bureau : l'en-tête d'une page tient avec un nom très long (passe bureau et tablette, D-360).
 
-Pire cas fixe saisi par l'interface : une adresse très longue (lien de retour « ← adresse » de
-la fiche d'un lieu et de « Modifier l'immeuble »), une raison sociale et un article du dépôt
-d'un seul mot, un logement au nom d'un seul mot. Du plus petit écran du bureau (1024 × 768) à
-1366 × 768, tablette en paysage comprise (1180 × 820) : la page ne défile pas de côté, le titre
-ne passe ni sous la cloche ni sous le compte, ni sur le lien de retour, et il garde une largeur
-lisible (jamais une colonne de lettres). Les pages des véhicules ont le même en-tête que les
-autres : lien de retour à gauche du titre, sur sa ligne (D-143).
+Pire cas fixe saisi par l'interface : une adresse très longue (bouton de retour de la fiche d'un
+lieu et de « Modifier l'immeuble », qui la lit aux lecteurs d'écran), une raison sociale et un
+article du dépôt d'un seul mot, un logement au nom d'un seul mot. Du plus petit écran du bureau
+(1024 × 768) à 1366 × 768, tablette en paysage comprise (1180 × 820) : la page ne défile pas de
+côté, le titre ne passe ni sous la cloche ni sous le compte, ni sur le bouton de retour, et il
+garde une largeur lisible (jamais une colonne de lettres). Les pages des véhicules ont le même
+en-tête que les autres : bouton carré « ‹ » à gauche du titre, sur sa ligne (D-143, D-365).
 
 Boîtes lues dans le navigateur, avec les polices de la CI (plus larges que celles du poste).
 Même serveur et mêmes comptes fictifs que tests/e2e/test_access.py.
@@ -44,9 +44,7 @@ HEADER = """() => {
     return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width};
   };
   const h1 = document.querySelector('main h1');
-  const before = h1.previousElementSibling;
-  const back = before && before.tagName === 'P' && before.children.length === 1
-    && before.firstElementChild.tagName === 'A' ? before.firstElementChild : null;
+  const back = document.querySelector('main .page-head > a.back');
   const lines = [];
   const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
@@ -101,7 +99,7 @@ def _check_header(page: Page, where: str) -> None:
     assert m["title"]["width"] >= READABLE, f"titre trop étroit — {note}"
     for line in m["lines"]:
         assert not _meet(line, m["topbar"]), f"titre sous la cloche ou le compte — {note}"
-        assert not _meet(line, m["back"]), f"titre sur le lien de retour — {note}"
+        assert not _meet(line, m["back"]), f"titre sur le bouton de retour — {note}"
         assert line["right"] <= m["viewport"], f"titre hors de l'écran — {note}"
 
 
@@ -140,14 +138,15 @@ def _article(page: Page, token: str) -> str:
 
 
 def test_long_names_never_break_the_desktop_header(page: Page):
-    """G1 et G2 du relevé : lien de retour long et titre d'un seul mot, du bureau à la tablette."""
+    """G1 et G2 du relevé : retour vers une adresse longue et titre d'un seul mot, du bureau à la
+    tablette."""
     token = _token()
     _login(page, "direction.demo")
     request = _request(page, token)
     location = page.locator("main a[href*='/repertoire/lieux/']").first.get_attribute("href")
     requester = page.locator("main a[href*='/repertoire/demandeurs/']").first.get_attribute("href")
     page.goto(f"{BASE_URL}{location}")
-    building = page.locator("main > p:first-child > a").get_attribute("href")
+    building = page.locator("main .page-head > a.back").get_attribute("href")
     article = _article(page, token)
     pages = {
         "fiche du lieu": f"{BASE_URL}{location}",
@@ -164,18 +163,18 @@ def test_long_names_never_break_the_desktop_header(page: Page):
             response = page.goto(url)
             assert response is not None and response.ok, f"{name} ne s'ouvre pas : {url}"
             _check_header(page, f"{name} à {width} × {height}")
-    # Le lien de retour garde le nom entier (lu par les lecteurs d'écran), même coupé à l'écran.
+    # Le bouton de retour garde le nom entier, lu par les lecteurs d'écran.
     page.goto(f"{BASE_URL}{location}")
-    back = page.locator("main > p:first-child > a")
+    back = page.locator("main .page-head > a.back")
     expect(back).to_contain_text(f"{STREET}-{token}")
     expect(back).to_contain_text(CITY)
 
 
 def _check_beside(page: Page, where: str) -> None:
-    """Le lien de retour est à gauche du titre, sur sa ligne, puis l'en-tête tient."""
+    """Le bouton de retour est à gauche du titre, sur sa ligne, puis l'en-tête tient."""
     m = page.evaluate(HEADER)
-    assert m["back"], f"{where} : pas de lien de retour — {m}"
-    assert m["back"]["right"] <= m["title"]["left"], f"{where} : lien au-dessus du titre — {m}"
+    assert m["back"], f"{where} : pas de bouton de retour — {m}"
+    assert m["back"]["right"] <= m["title"]["left"], f"{where} : bouton au-dessus du titre — {m}"
     height = m["title"]["bottom"] - m["title"]["top"]
     assert abs(m["back"]["top"] - m["title"]["top"]) < height, f"{where} : {m}"
     _check_header(page, f"{where} à 1280 × 800")
@@ -183,7 +182,7 @@ def _check_beside(page: Page, where: str) -> None:
 
 @pytest.mark.browser_context_args(viewport={"width": 1280, "height": 800})
 def test_vehicle_pages_have_the_common_header(page: Page):
-    """F5 du relevé : « ← Véhicules » à gauche du titre, sur sa ligne, comme partout (D-143) :
+    """F5 du relevé : le retour à gauche du titre, sur sa ligne, comme partout (D-143, D-365) :
     ajout, fiche d'un véhicule, positions des véhicules."""
     digits = str(100000 + secrets.randbelow(900000))
     # Véhicule ordinaire, avec sa prochaine expertise : le serveur des essais est partagé, et la
@@ -197,7 +196,7 @@ def test_vehicle_pages_have_the_common_header(page: Page):
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Plaque")).fill(f"GE {digits}")
     expertise = date.today() + timedelta(days=200)
-    page.get_by_label(_label("Prochaine expertise")).fill(expertise.isoformat())
+    page.get_by_label(_label("Prochaine expertise (facultatif)")).fill(expertise.isoformat())
     page.get_by_role("button", name="Ajouter le véhicule").click()
     expect(page.get_by_text("Véhicule ajouté.")).to_be_visible()
     # Sans le message de l'enregistrement, qui passe avant le lien de retour.

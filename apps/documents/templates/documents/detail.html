@@ -4,7 +4,7 @@
   {# Fiche d'un document en cartes C2 comme la fiche de dépannage (s1-08) : la nature en titre de page comme « Dépannage », le nom dans la grande carte avec l'icône et la visibilité, puis le rattachement, l'ajout, le fichier et l'aperçu ; « Télécharger » toujours ; « Modifier » et « Retirer » au bureau. Une vidéo se lit sur place et se télécharge toujours (R5). #}
   <div class="page-head doc-head">
     <a class="back" href="{% url 'documents:list' %}"><span class="visually-hidden">Retour aux documents</span></a>
-    <h1>{{ nature_label }}</h1>
+    <h1 class="i-folder">{{ nature_label }}</h1>
   </div>
 
   <section class="job-card doc-card" aria-labelledby="doc-title">

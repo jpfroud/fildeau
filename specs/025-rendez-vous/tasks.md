@@ -71,7 +71,7 @@ quickstart 1.
 - [X] T028 E2E `tests/e2e/test_meetings.py` : noter puis voir à 440 et 320 px (pire cas fixe, polices de la CI), 820 et 1 440 px ; aucun défilement horizontal, cibles de 44 px ; droits du technicien
 - [X] T029 Données fictives du kit (une séance, une visite, une offre), sans rien de réel — changé à la réalisation (research.md R14) : par le script du kit, hors du dépôt, et non par `seed_demo_planning`, que la CI lance avant tous les E2E (des rendez-vous dans la semaine en cours changeraient les essais des autres écrans selon le jour) ; l'E2E note et retire les siens
 - [X] T030 Documents : D-529 si un choix de produit le demande (`docs/project/decisions.md`), menaces TM-100 et TM-101 (`docs/security/threat-model.md`), contrôles, `docs/plans/current.md`
-- [ ] T031 Captures avant et après à 390, 820, 1 180, 1 280 et 1 440 px, regardées une à une (hors dépôt)
+- [X] T031 Captures avant et après à 390, 820, 1 180, 1 280 et 1 440 px, regardées une à une (hors dépôt)
 - [X] T032 Contrôles : ruff, Bandit (commande de la CI), unitaires des applications touchées, E2E des écrans touchés, Gitleaks sur la branche
 - [ ] T033 Revue GStack en ligne depuis `b326fd2` (les quatre points de l4b et la spécification 025), corrections
 - [ ] T034 PR en brouillon vers `affichage-groupe-2`, sans fusion automatique (D-078 : pas ici) ; la PR liste les conflits attendus avec L4a (constat 5) et l'union des sortes de notification à la fusion du groupe (constat 4)

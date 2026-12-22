@@ -21,9 +21,9 @@ Migration `worksites/00NN_step_moment` (numéro suivant le dernier de `main` au 
 
 Journal : `worksite.step_add` écrit le moment avec les dates quand ce n'est pas « Toute la journée » (« Gros œuvre (14.12 – 18.12.2026, le matin) ») ; `worksite.step_update` reçoit le champ `moment` (ancien et nouveau en toutes lettres : « toute la journée », « le matin », « l'après-midi », « de 10:00 à 15:30 »). Historique de la fiche : « Moment de l'étape « … » modifié : toute la journée → le matin ».
 
-## StepMoment (`apps/interventions/sites.py`, valeur, sans table)
+## StepMoment (`apps/interventions/appointments.py`, valeur, sans table)
 
-Le moment d'une étape tel que le planning le lit, sans importer `worksites` :
+Le moment d'une étape tel que le planning le lit, sans importer `worksites`, à côté du vocabulaire des créneaux dont il tire ses mots (`SHORT`, `IN_A_SENTENCE`, heures écrites comme `Appointment.when()`) ; les horaires lui arrivent en valeurs (revue technique, RV5, RV8) :
 
 | Élément | Sens |
 |---|---|

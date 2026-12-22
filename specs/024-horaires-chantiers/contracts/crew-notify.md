@@ -10,12 +10,17 @@ register(listener) -> listener
 
 record(actor)  (gestionnaire de contexte)
     ouvre un enregistrement ; imbriqué, rejoint celui du dessus ; à la sortie sans erreur,
-    calcule les changements et les confie à transaction.on_commit ; à la sortie sur erreur, rien.
+    confie en dernier l'envoi groupé à transaction.on_commit ; à la sortie sur erreur, rien.
 
-relevés appelés par les services (sous le verrou du chantier) :
-    step_before(step) / step_after(step)    # ajout, modification, retrait d'une étape
+relevés faits par les services (sous le verrou du chantier) :
+    watch(step)    (gestionnaire de contexte) # modification ou retrait : avant à l'entrée, après à la sortie
+    added(step)                               # étape créée (rien avant)
     worksite_cancelled(worksite) / worksite_restored(worksite)
+    chaque relevé est confié à transaction.on_commit dans la transaction du service :
+    un point de sauvegarde défait l'emporte avec lui ; il garde l'enregistrement qu'il vise.
 ```
+
+À la validation, Django lance les appels dans l'ordre de leur inscription : les relevés d'abord, l'envoi groupé ensuite. Tout service qui envoie `team_changed` fait aussi ses relevés : un essai dérive la liste de ces services de celle de `tests/subcontractors/test_signals.py` (revue technique, RV2, RV3).
 
 Un service appelé hors d'un enregistrement en ouvre un pour lui seul. Les vues qui font plusieurs gestes pour un seul envoi l'ouvrent autour de ces gestes : « Nouveau chantier » (le chantier et ses étapes proposées).
 

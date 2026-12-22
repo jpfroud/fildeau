@@ -10,6 +10,9 @@ import re
 from playwright.sync_api import Locator, Page, expect
 
 DRAWER_BELOW_PX = 1024  # 64rem : en dessous, menu en tiroir et onglets en bas (site.css)
+# À évaluer dans la page avant de mesurer une largeur de texte : sans écran, Chromium arrondit
+# chaque lettre au pixel entier et élargit les textes de 5 à 11 %, ce qu'aucun appareil ne fait.
+REAL_LETTERS = "document.documentElement.style.textRendering = 'geometricPrecision'"
 
 
 def _phone(page: Page) -> bool:

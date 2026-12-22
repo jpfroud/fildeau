@@ -12,6 +12,7 @@ import os
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.shell import REAL_LETTERS
 from tests.e2e.test_planning import BASE_URL, DEMO_PASSWORD, _login
 
 pytestmark = pytest.mark.e2e
@@ -68,6 +69,16 @@ TABS = """(selector) => {
     scrolls: nav.scrollWidth > nav.clientWidth + 1,
     page: doc.scrollWidth - doc.clientWidth,
   };
+}"""
+# Les onglets d'« Interventions » avec des nombres de deux chiffres, écrits comme le serveur.
+COUNTS = """() => {
+  const [, again, invoice] = document.querySelectorAll('nav.section-tabs a');
+  for (const extra of again.querySelectorAll('span')) extra.remove();
+  const badge = document.createElement('span');
+  badge.className = 'nav-badge';
+  badge.textContent = '12';
+  again.append(badge);
+  invoice.textContent = 'À facturer (12)';
 }"""
 
 
@@ -152,3 +163,18 @@ def test_tab_bar_spans_the_content_on_one_row(
     assert tabs["page"] <= 0, tabs
     if scrolls is not None and screen == "440":
         assert tabs["scrolls"] is scrolls, tabs
+
+
+@pytest.mark.parametrize("width", [390, 360])
+def test_intervention_tabs_fit_with_their_counts(page: Page, width: int):
+    """I-17 : « Suivi », « À reprogrammer 12 » et « À facturer (12) » tiennent sans défiler, sur un
+    téléphone de 390 px comme sur un petit de 360 px."""
+    page.set_viewport_size({"width": width, "height": 844})
+    _login(page, "bureau.demo")
+    page.goto(f"{BASE_URL}/suivi/")
+    page.evaluate(COUNTS)
+    page.evaluate("document.fonts.ready")
+    page.evaluate(REAL_LETTERS)
+    tabs = page.evaluate(TABS, "nav.section-tabs")
+    assert tabs["scrolls"] is False and tabs["rows"] == 1, tabs
+    assert tabs["lowest"] >= 44 and tabs["page"] <= 0, tabs

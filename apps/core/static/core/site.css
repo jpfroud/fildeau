@@ -3487,12 +3487,17 @@ table.planning.planning--compact thead th { font-size: 0.8125rem; white-space: n
     flex: 1 0 0;
     min-width: max-content;
     min-height: 44px;
-    padding: 0 0.75rem;
+    /* Marges serrées : « Suivi », « À reprogrammer 1 » et « À facturer (3) » tiennent à 390 px sans
+       défiler (I-17) ; quand il reste de la place, les onglets se la partagent. */
+    padding: 0 0.5rem;
     font-size: 0.95rem;
     justify-content: center;
     white-space: nowrap;
   }
   .list-bar > .tabs, .planning-bar > .tabs { flex: 1 1 100%; min-width: 0; }
+}
+@media (max-width: 23.99rem) {
+  .tabs a { padding: 0 0.25rem; }
 }
 /* Une seule taille d'onglets au bureau (décision 16, N-F9) : partout celle des listes, un
    groupe de 40 px (liens de 32 px dans le cadre de 3 px), les vues du planning et les

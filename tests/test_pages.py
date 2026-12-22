@@ -26,6 +26,11 @@ CARRIERS = {
         f'<p><code class="secret-key">{TOTP_VALUE}</code></p>'
         f'<a href="otpauth://totp/Fildeau:tom?secret={TOTP_VALUE}&amp;issuer=Fildeau">Ajouter</a>'
     ),
+    "double authentification par groupes": (
+        '<code class="secret-key" id="tf-key">'
+        + " ".join(TOTP_VALUE[i : i + 4] for i in range(0, len(TOTP_VALUE), 4))
+        + "</code>"
+    ),
     "notifications": f'<section class="card" id="ntf-activate" data-key="{PUSH_VALUE}">',
 }
 

@@ -307,7 +307,7 @@ def test_a_rule_from_the_place_to_the_planning(page: Page, screen: str):
     page.goto(f"{BASE_URL}{rule}")
     page.get_by_role("button", name="Reprendre").click()
     expect(page.get_by_text(re.compile("^Entretien repris"))).to_be_visible()
-    page.get_by_role("link", name="Arrêter", exact=True).click()
+    page.get_by_role("link", name="Arrêter définitivement", exact=True).click()
     expect(page.get_by_role("heading", name="Arrêter l'entretien")).to_be_visible()
     _accessible(page)
     page.get_by_role("button", name="Arrêter définitivement").click()

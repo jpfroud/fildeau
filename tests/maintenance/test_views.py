@@ -418,3 +418,17 @@ def test_a_rule_moves_to_a_new_address(login_client, bureau, rule, today):
         "Rue des Bains",
         "Chaufferie",
     )
+
+
+def test_the_rule_sheet_reads_once_and_marks_the_final_gesture(login_client, bureau, rule):
+    """F10 : le rythme une fois, « Demandeur » en lien, une deuxième carte titrée,
+    « Arrêter définitivement » en contour rouge, une icône de calendrier."""
+    office = login_client(bureau)
+    page = office.get(reverse("maintenance:detail", args=[rule.pk])).content.decode()
+    requester = reverse("directory:requester", args=[rule.requester.pk])
+    assert f'<a href="{requester}">{rule.requester.name}</a>' in page
+    assert '<h2 id="entretien-details" class="card-title">Entretien</h2>' in page
+    assert 'class="button danger-outline"' in page and ">Arrêter définitivement</a>" in page
+    assert 'class="page-title i-calendar rule-heading"' in page
+    status = page[page.index('<p class="detail-status">') :]
+    assert "<dt>Rythme</dt>" in page and "· enregistré le" in status.split("</p>")[0]

@@ -64,3 +64,12 @@ def test_the_workers_are_listed_by_name(bureau, make_user):
     late = make_user("tech.zoe", role="technicien", first_name="Zoé", last_name="Zinc")
     early = make_user("tech.abel", role="technicien", first_name="Abel", last_name="Acier")
     assert list(RuleForm(today=TODAY).fields["usual_workers"].queryset) == [early, late]
+
+
+def test_the_usual_workers_come_in_first_name_order(rule, make_user):
+    """F9 : on lit le prénom d'abord, comme les membres d'un groupe."""
+    make_user("tech.zoe", role="technicien", first_name="Zoé", last_name="Abel")
+    make_user("tech.alix", role="technicien", first_name="Alix", last_name="Zed")
+    form = RuleForm(rule=rule, today=TODAY)
+    names = [worker.first_name for worker in form.fields["usual_workers"].queryset]
+    assert names.index("Alix") < names.index("Zoé")

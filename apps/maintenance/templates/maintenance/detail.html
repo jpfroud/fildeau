@@ -5,10 +5,10 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'maintenance:list' %}"><span class="visually-hidden">Retour aux entretiens</span></a>
-    <h1 class="page-title i-refresh rule-heading">{{ rule.subject }}</h1>
+    <h1 class="page-title i-calendar rule-heading">{{ rule.subject }}</h1>
   </div>
   {# Fiche d'un entretien (FR-002, FR-015) : état écrit en toutes lettres, rythme, prochaines échéances avec le jour de création de leur demande, demandes créées et journal. #}
-  <p class="detail-status"><span class="status status--{{ row.status.tone }}">{{ row.status.label }}</span> · {{ row.rhythm }} · enregistré le {{ rule.created_at|date:"d.m.Y" }} par {{ rule.created_by.display_name }}</p>
+  <p class="detail-status"><span class="status status--{{ row.status.tone }}">{{ row.status.label }}</span> · enregistré le {{ rule.created_at|date:"d.m.Y" }} par {{ rule.created_by.display_name }}</p>
   {% if rule.state != "stopped" %}
     <div class="actions">
       <a class="button" href="{% url 'maintenance:edit' rule.pk %}">Modifier</a>
@@ -17,7 +17,8 @@
       {% else %}
         <form method="post" action="{% url 'maintenance:resume' rule.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ rule.version }}"><button type="submit" class="secondary">Reprendre</button></form>
       {% endif %}
-      <a class="button secondary" href="{% url 'maintenance:stop' rule.pk %}">Arrêter</a>
+      {# F10 : le geste définitif se distingue de « Suspendre » (sa page de confirmation suit). #}
+      <a class="button danger-outline" href="{% url 'maintenance:stop' rule.pk %}">Arrêter définitivement</a>
     </div>
   {% endif %}
   {% if row.status.tone == "late" %}
@@ -41,11 +42,13 @@
     {% endif %}
   </section>
 
-  <dl class="details">
+  <section class="card" aria-labelledby="entretien-details">
+  <h2 id="entretien-details" class="card-title">Entretien</h2>
+  <dl class="details rule-details">
     <dt>Lieu</dt>
     <dd><a href="{% url 'directory:location' rule.location.pk %}">{{ rule.location.place }}</a><span class="hint"> · {{ rule.location.building }}</span></dd>
     <dt>Demandeur</dt>
-    <dd>{{ rule.requester.name }}</dd>
+    <dd><a href="{% url 'directory:requester' rule.requester.pk %}">{{ rule.requester.name }}</a></dd>
     <dt>Rythme</dt>
     <dd>{{ row.rhythm }}</dd>
     <dt>Délai d'avance</dt>
@@ -57,6 +60,7 @@
     <dt>Description</dt>
     <dd>{{ rule.description|linebreaksbr }}</dd>
   </dl>
+  </section>
 
   <section class="card" aria-labelledby="demandes-creees">
     <h2 id="demandes-creees" class="card-title">Demandes créées</h2>

@@ -3369,6 +3369,12 @@ details.remove summary {
   cursor: pointer;
 }
 details.remove[open] summary { margin-bottom: 0.5rem; }
+/* Geste qui ne se rattrape pas, menant à sa page de confirmation (F10) : contour rouge, comme
+   « Retirer du parc ». */
+.button.danger-outline { color: var(--danger-text); background: none; border-color: var(--danger-text); box-shadow: none; }
+.button.danger-outline:hover { background: rgba(216, 31, 42, 0.12); }
+/* Fiche d'un entretien (F10) : la liste des détails dans sa carte titrée, sans second cadre. */
+.card > dl.rule-details { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 /* Envoi en cours (classe ajoutée par HTMX) et échec de l'envoi (core/field.js, D-040). */
 .sending { display: none; color: var(--muted); margin: 0.5rem 0; }
 form.htmx-request .sending { display: block; }
@@ -5452,7 +5458,11 @@ h1 > .job-kind--maintenance { margin-left: 0.6rem; vertical-align: middle; }
 .bar--maintenance:hover { border-color: #d8c4ff; box-shadow: 0 0 14px rgba(150, 90, 255, 0.85), inset 0 0 6px rgba(200, 170, 255, 0.35); }
 /* Rangées de la liste au style « Employés » (s1-16) : pastille d'icône, objet, lieu, rythme et
    prochaine échéance sur deux lignes, état assez large pour « Demande en retard ». */
-.rule-row { grid-template-columns: 3.05rem minmax(0, 1fr) max-content; padding-right: 3rem; }
+/* F6 : l'état dans une colonne de largeur fixe, comme le dépôt et les véhicules, et 0,5 rem en
+   haut et en bas de chaque rangée. */
+.rule-row { grid-template-columns: 3.05rem minmax(0, 1fr) 12rem; padding-top: 0.5rem; padding-bottom: 0.5rem; padding-right: 3rem; }
+.rule-row > .status { justify-self: start; }
+.rule-hint { margin-bottom: 0.75rem; }
 .rule-row .person-name { gap: 0.05rem; }
 .rule-icon { color: #9fe6ff; }
 .rule-icon::before { width: 1.45rem; height: 1.45rem; }

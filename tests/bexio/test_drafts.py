@@ -81,9 +81,13 @@ def test_the_draft_has_the_right_lines_and_contact_and_no_price_from_fildeau(
     linked, bexio_fake, login_client, bureau, done
 ):
     contact = relate(done.bill_to, bexio_fake, linked, bureau)
-    response = login_client(bureau).post(url(done))
+    client = login_client(bureau)
+    response = client.post(url(done))
     assert response.status_code == 302
-    assert response["Location"].startswith(reverse("billing:to_invoice"))
+    assert response["Location"] == f"{reverse('billing:to_invoice')}#i-{done.number}"
+    # Le retour mène à la ligne : sa note porte l'ancre (QA du kit, 22.12.2026).
+    page = client.get(response["Location"]).content.decode()
+    assert f'id="i-{done.number}"' in page and "par Basile Bureau" in page
     body = bexio_fake.seen("/2.0/kb_invoice", "POST")[0].json
     assert body["contact_id"] == contact["id"] and body["user_id"] == 3
     assert body["api_reference"] == f"fildeau-i{done.pk}-1"

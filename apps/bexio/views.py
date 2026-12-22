@@ -299,6 +299,7 @@ def contact_create(request, pk):
         return back
     if request.method != "POST":
         form = ContactCreateForm(initial=contacts.prefill(requester))
+        form.offer_confirm(None)
         return render(request, "bexio/contact_create.html", {"requester": requester, "form": form})
     form = ContactCreateForm(request.POST)
     homonyms = []
@@ -315,6 +316,7 @@ def contact_create(request, pk):
                 return redirect("directory:requester", pk=requester.pk)
         except BexioError as error:
             form.add_error(None, f"Rien n'a été créé. {error.message}")
+    form.offer_confirm(homonyms)
     context = {"requester": requester, "form": form, "homonyms": homonyms}
     return render(request, "bexio/contact_create.html", context)
 

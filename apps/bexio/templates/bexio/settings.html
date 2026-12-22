@@ -6,7 +6,7 @@
   <div class="list-bar">{% section_tabs %}</div>
   {# Onglet « bexio » (spec 022, US1, D-386) : la Direction seulement ; présent avec les secrets du serveur. #}
   <section class="card stack bx-connection" aria-labelledby="bx-connection">
-    <div class="card-head"><h2 class="card-title i-link" id="bx-connection">Compte bexio de l'entreprise</h2></div>
+    <div class="card-head"><h2 class="card-title i-building" id="bx-connection">Compte bexio de l'entreprise</h2></div>
     {% if connection and connection.state == "connected" %}
       <p class="bx-state bx-ok"><strong>Relié à {{ connection.company_name|default:"bexio" }}</strong></p>
       <dl class="bx-facts">

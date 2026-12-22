@@ -32,3 +32,8 @@ class ContactCreateForm(forms.Form):
         label="Créer quand même : aucun de ces contacts n'est le bon",
         required=False,
     )
+
+    def offer_confirm(self, homonyms) -> None:
+        """« Créer quand même » seulement sous des homonymes montrés (QA du kit, 22.12.2026)."""
+        if not homonyms:
+            del self.fields["confirm"]

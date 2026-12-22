@@ -1,6 +1,6 @@
 {# Encadré « Contact bexio » de la fiche d'un demandeur (spec 022, US3) : sans connexion utilisable, le lien déjà là reste visible, sans action (US1, scénario 4). #}
 <section class="card stack bx-requester" aria-labelledby="bx-requester">
-  <h2 class="card-title i-link" id="bx-requester">Contact bexio</h2>
+  <h2 class="card-title i-user" id="bx-requester">Contact bexio</h2>
   {% if link %}
     <p><strong>{{ link.contact_name|default:"Contact" }}</strong> <span class="hint">n° {{ link.contact_nr|default:link.contact_id }} · relié le {{ link.linked_at|date:"d.m.Y" }}</span></p>
     {% if usable %}

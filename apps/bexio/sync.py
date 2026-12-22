@@ -352,8 +352,12 @@ def _used_by_worksite(number: str, own_pk) -> bool:
 
 
 def last_sync_is_old(connection) -> bool:
-    """Avertissement « Dernière relecture il y a plus d'un jour » (R9), compte relié seulement."""
+    """Avertissement « Dernière relecture il y a plus d'un jour » (R9), compte relié seulement.
+
+    Sans relecture encore, le jour se compte depuis la connexion : rien juste après « Relier
+    bexio », l'avertissement vient si la première nuit n'aboutit pas.
+    """
     if connection is None or connection.state != ConnectionState.CONNECTED:
         return False
-    last = connection.last_sync_at
-    return last is None or timezone.now() - last > STALE_SYNC
+    last = connection.last_sync_at or connection.connected_at
+    return timezone.now() - last > STALE_SYNC

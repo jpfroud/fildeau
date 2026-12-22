@@ -1,7 +1,7 @@
 {# En-tête bexio d'« À facturer » (spec 022, FR-024, US4, R9) : dernière relecture et « Relire bexio maintenant », connexion à renouveler, objets sortis de la liste à vérifier dans bexio. #}
 <section class="card stack bx-header" aria-labelledby="bx-header">
   <div class="bx-header-row">
-    <h2 class="card-title i-link" id="bx-header">bexio</h2>
+    <h2 class="card-title i-refresh" id="bx-header">bexio</h2>
     {% if usable %}
       <form method="post" action="{% url 'bexio:refresh' %}" class="bx-refresh">
         <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">

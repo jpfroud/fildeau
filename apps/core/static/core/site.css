@@ -5412,9 +5412,15 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
    brouillon, notes d'« À facturer » et de la carte « Suivi financier », devis acceptés de
    « Nouveau chantier ». Classes bx- seulement ; les cartes, boutons, champs et avis restent
    ceux du socle. Tout nom, numéro ou texte venu de bexio passe à la ligne (pire cas à 320 px). */
-.bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; margin-top: 0.35rem; font-size: 0.875rem; overflow-wrap: anywhere; min-width: 0; }
+.bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; margin-top: 0.35rem; font-size: 0.875rem; overflow-wrap: break-word; min-width: 0; }
+/* Coupée entre les mots : `anywhere` laissait un tableau réduire la colonne à une lettre (QA du
+   kit, 22.12.2026). L'ancre du retour de « Préparer » garde la ligne visible sous l'en-tête. */
+.bx-note[id] { scroll-margin-top: 6rem; }
+/* Largeur d'un formulaire simple (décision 14 de la passe bureau : 46rem), dans l'onglet, les pages
+   de bexio et les blocs posés dans « Nouveau chantier » et la fiche d'un demandeur. */
+.bx-connection, .bx-article, .bx-page, .bx-quotes, .bx-requester { max-width: 46rem; }
 .bx-draft { color: var(--sky-text); }
-.bx-flag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--amber-fill); color: var(--amber-text); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.bx-flag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--amber-fill); color: var(--amber-text); font-size: 0.8125rem; overflow-wrap: break-word; }
 .bx-link { color: var(--accent); font-weight: 600; }
 .bx-header-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
 .bx-header-row .card-title { margin: 0; }

@@ -91,10 +91,12 @@ def test_creation_is_prefilled_checks_homonyms_then_creates_and_links(
     client = login_client(bureau)
     form = client.get(f"/bexio/demandeurs/{requester.pk}/contact/nouveau/").content.decode()
     assert 'value="Exemple Gérance SA"' in form and "contact@example.com" in form
+    assert "Créer quand même" not in form  # pas de case tant qu'aucun homonyme n'est montré
     values = {"person": "False", "name": "Exemple Gérance SA", "mail": "contact@example.com"}
     page = client.post(f"/bexio/demandeurs/{requester.pk}/contact/nouveau/", values)
     assert page.status_code == 200
     assert "Déjà dans bexio sous ce nom" in page.content.decode()
+    assert "Créer quand même" in page.content.decode()
     assert not bexio_fake.seen("/2.0/contact", "POST")
     response = client.post(
         f"/bexio/demandeurs/{requester.pk}/contact/nouveau/", values | {"confirm": "on"}

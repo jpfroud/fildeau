@@ -273,3 +273,25 @@ def test_the_button_reads_bexio_now(linked, bexio_fake, bureau, login_client, te
     item.refresh_from_db()
     assert item.status == Status.FACTUREE
     assert login_client(technicien).post(reverse("bexio:refresh")).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("connected_ago", "synced_ago", "old"),
+    [
+        (timedelta(minutes=5), None, False),  # relié à l'instant : aucune nuit encore passée
+        (timedelta(hours=23), None, False),
+        (timedelta(days=2), None, True),  # relié depuis deux jours, jamais relu
+        (timedelta(days=9), timedelta(hours=2), False),
+        (timedelta(days=9), timedelta(days=2), True),
+    ],
+)
+def test_the_stale_warning_counts_from_the_link_until_a_first_reading(
+    linked, connected_ago, synced_ago, old
+):
+    """Juste après « Relier bexio », pas d'avertissement « plus d'un jour » (QA du kit)."""
+    now = timezone.now()
+    Connection.objects.update(
+        connected_at=now - connected_ago,
+        last_sync_at=None if synced_ago is None else now - synced_ago,
+    )
+    assert sync.last_sync_is_old(Connection.objects.get()) is old

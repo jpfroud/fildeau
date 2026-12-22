@@ -6053,9 +6053,9 @@ h2.day, h3.day { margin: 1rem 0 0.75rem; font-size: 1.1rem; }
   .entry-columns > .entry-noted { margin-top: 0; }
   /* « Annuler » à droite du bouton principal (D-409, D-614), dans une carte d'une demi-largeur : un
      bouton un peu plus serré, plutôt que « Annuler » seul dessous. */
-  .entry-main .actions { flex-wrap: nowrap; gap: 0.6rem; }
-  .entry-main .actions > .cta { flex: 0 1 auto; gap: 0.4rem; min-width: 0; padding-inline: 0.8rem; font-size: 1rem; }
-  .entry-main .actions > .button.secondary { flex: none; padding-inline: 0.9rem; }
+  :is(.entry-main, .take-main) .actions { flex-wrap: nowrap; gap: 0.6rem; }
+  :is(.entry-main, .take-main) .actions > .cta { flex: 0 1 auto; gap: 0.4rem; min-width: 0; padding-inline: 0.8rem; font-size: 1rem; }
+  :is(.entry-main, .take-main) .actions > .button.secondary { flex: none; padding-inline: 0.9rem; }
   .entry-noted > h2:first-child { margin-top: 0; }
   /* Photos : les deux tuiles côte à côte (D-367) prennent les trois cinquièmes, « Prendre une
      photo » et « Aucune photo choisie » tiennent sur une ligne ; la liste des photos envoyées
@@ -9217,8 +9217,25 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Stock après l'ajout ou la correction, écrit pendant la saisie (F8). */
 .stock-form-after { margin: 0.5rem 0 0; color: var(--text); font-weight: 600; }
 .stock-form-after:empty { display: none; }
+/* « Imprimer la liste » (D-691) : une feuille faite pour le papier, seule ; une ligne par article,
+   son nom sur toute la place qui reste, l'en-tête répété d'une page à l'autre. Les autres listes du
+   dépôt s'impriment sans champ ni bouton, le nom à la place de l'icône. */
+@media screen { .stock-sheet { display: none; } }
 @media print {
-  .stock-print, .stock-filters, .stock-row .stock-icon { display: none; }
+  .content:has(> .stock-sheet) > :not(.stock-sheet), .stock-print, .stock-filters, .stock-row .stock-icon, .stock-row::after { display: none; }
+  .content:has(.stock-list, .stock-move-table) > .list-bar { display: none; }
+  .stock-row { grid-template-columns: minmax(0, 1fr) max-content 9.2rem; padding-right: 1rem; }
+  .stock-row .status { grid-column: 3; }
+  .content > section.stock-sheet { margin: 0; padding: 0; border: 0; }
+  .stock-sheet > h2 { margin: 0; font-size: 1.6rem; }
+  .stock-sheet > p { margin: 0.2rem 0 1rem; }
+  /* Deux pixels de moins que la feuille : son bord droit s'imprime en entier. */
+  .stock-sheet table { width: calc(100% - 2px); border-collapse: collapse; }
+  .stock-sheet tr > :is(th, td), .stock-sheet tbody tr:last-child > * { padding: 0.4rem 0.6rem; border: 1px solid; text-align: left; vertical-align: top; white-space: nowrap; }
+  .stock-sheet tr > :is(th[scope="row"], th[scope="rowgroup"]) { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .stock-sheet th[scope="rowgroup"] { font-size: 0.9rem; font-weight: 400; }
+  .stock-sheet tr { break-inside: avoid; }
+  .stock-sheet tr:has(> th[scope="rowgroup"]) { break-after: avoid; }
 }
 /* Familles : la rangée n'est pas un lien (pas de chevron) ; « Renommer » et « Retirer » au bout. */
 /* Ajout d'une famille sur la ligne des onglets, avant la liste (F7) : champ et bouton alignés en bas. */
@@ -9281,6 +9298,10 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 }
 .stock-move-number { white-space: nowrap; }
 .stock-move-note { display: block; color: var(--muted); font-size: 0.875rem; font-style: italic; overflow-wrap: break-word; }
+/* Prise annulée (D-686) : l'article et la quantité barrés, la ligne en retrait ; la pastille
+   « Prise annulée » et la note le disent aussi en toutes lettres. */
+.stock-move--undone :is(.stock-move-article > a, .stock-move-qty, .stock-move-after) { color: var(--muted); }
+.stock-move--undone s { text-decoration-thickness: 2px; }
 .stock-move-scope { margin: 0 0 0.75rem; }
 /* Téléphone et tablette, jusqu'à 1023 px (relecture du 22.12.2026 ; même limite que les listes
    en cartes, décision 13 et R-113) : une carte par mouvement au lieu d'un tableau qui défile dans
@@ -9399,14 +9420,34 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
   overflow-wrap: anywhere;
 }
 @media (hover: hover) { .take-family:hover { box-shadow: 0 0 14px rgba(0, 170, 255, 0.55), var(--tile-glow); } }
-.content section.take-chosen { padding: 1rem 1rem 0.85rem; }
+/* Article choisi (D-688) : l'icône, le nom et sa place, puis ce qu'il en reste et « Changer
+   d'article » sur une ligne ; la quantité et « Enregistrer la prise » tiennent sous le pouce. */
+.content section.take-chosen {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  padding: 0.9rem 1rem 0.5rem;
+}
+.take-chosen-text { grid-column: 2 / -1; min-width: 0; }
 .take-chosen .take-name { margin: 0; font-size: 1.375rem; line-height: 1.2; overflow-wrap: anywhere; }
-.take-chosen .take-meta { margin: 0.6rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
-.take-chosen .take-stock { margin: 0.45rem 0 0.2rem; font-size: 1.1rem; font-weight: 700; }
-.take-change { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
-.take-unit { color: var(--muted); font-weight: 400; }
-fieldset.take-for { margin: 0; padding: 0; border: 0; }
-fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
+.take-chosen .take-meta { margin: 0.2rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.take-chosen .take-stock { grid-column: 1 / 3; align-self: baseline; margin: 0; font-size: 1.1rem; font-weight: 700; }
+.take-change { display: inline-flex; align-items: center; align-self: baseline; min-height: 44px; font-weight: 600; }
+/* Pour quoi l'on prend (D-688) : une ligne de 44 px, « Pour : … · Changer » ; ouverte, la liste
+   des travaux, « Pour » en titre. */
+details.take-for { margin: 0 0 1.1rem; }
+.take-for > summary { min-height: 44px; padding: 0.65rem 0; line-height: 1.5; list-style: none; cursor: pointer; }
+.take-for > summary::-webkit-details-marker { display: none; }
+.take-for[open] > summary { font-weight: 700; }
+.take-for[open] .take-for-now { display: none; }
+.take-for.has-error > summary { color: var(--danger-text); }
+.take-for-now strong { overflow-wrap: anywhere; }
+.take-for-change { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; white-space: nowrap; }
+.take-for > fieldset { margin: 0; padding: 0; border: 0; }
+.take-for > fieldset > .errorlist { margin: 0 0 0.6rem; }
+.take-group { margin: 0.9rem 0 0.4rem; color: var(--label); font-size: 0.9375rem; font-weight: 700; }
+legend + .take-group { margin-top: 0; }
 .take-choice {
   display: flex;
   align-items: center;
@@ -9424,24 +9465,31 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .take-choice-text { display: flex; flex-direction: column; min-width: 0; }
 .take-choice-title { font-weight: 700; overflow-wrap: anywhere; }
 .take-choice-meta { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.take-choice-meta > span:not(.dot) { display: inline-block; max-width: 100%; }
 .content section.take-today { margin-top: 1.2rem; }
 .take-list { margin: 0; padding: 0; list-style: none; }
-/* Une prise du jour : quoi, puis pour quoi et l'heure ; « Annuler » à droite des deux lignes,
-   même à 320 px (les noms passent à la ligne). */
-.take-done {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.2rem 0.9rem;
-  padding: 0.65rem 0;
-  border-bottom: 1px solid rgba(126, 170, 196, 0.16);
+/* Une prise du jour : quoi, puis pour quoi et l'heure ; « Annuler la prise » dessous, ou à droite
+   dans une carte large. Sa question s'ouvre sous la prise, sur toute la largeur : ni le texte ni
+   le bouton ne bougent (D-688). */
+.take-list { container-type: inline-size; }
+.take-done { position: relative; display: grid; gap: 0.5rem 0.9rem; padding: 0.75rem 0; border-bottom: 1px solid rgba(126, 170, 196, 0.16); }
+.take-done:first-child { padding-top: 0; }
+.take-done:last-child { padding-bottom: 0; border-bottom: 0; }
+.take-done-text { display: grid; align-content: center; gap: 0.2rem; min-width: 0; }
+.take-what { font-weight: 700; overflow-wrap: anywhere; }
+.take-target { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.take-note { color: var(--muted); font-size: 0.875rem; }
+.take-cancel > form { container-type: inline-size; }
+.take-cancel .nobr { white-space: nowrap; }
+@container (max-width: 22rem) { .take-cancel .actions > * { flex: 1 1 auto; padding-inline: 0.7rem; } }
+@container (min-width: 30rem) {
+  .take-done:has(> .take-cancel) { grid-template-columns: minmax(0, 1fr) 10.75rem; align-items: start; }
+  .take-done:has(> .take-cancel) > .take-done-text { min-height: 44px; }
+  .take-done > .take-cancel > summary { display: flex; justify-content: center; width: 10.75rem; margin: 0; }
+  .take-cancel[open] { grid-column: 1 / -1; }
+  .take-done > .take-cancel[open] > summary { position: absolute; top: 0.75rem; right: 0; }
+  .take-done:first-child > .take-cancel[open] > summary { top: 0; }
 }
-.take-done:last-child { border-bottom: 0; }
-.take-what { grid-column: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
-.take-target { grid-column: 1; min-width: 0; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-.take-cancel { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
-.take-cancel button { min-height: 44px; }
-.take-note { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; }
 .take-empty { margin: 0; color: var(--muted); }
 .stock-settings { max-width: var(--form-width); }
 @media (max-width: 48rem) {

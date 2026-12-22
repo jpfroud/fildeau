@@ -8,6 +8,7 @@
     pour chaque entretien qui en a une ──────────────────────────────────────────────┐
       try ─ atomic : verrou de la ligne de l'entretien seule (of=self)              │
       │              relire l'entretien et ses échéances servies, recalculer        │
+      │              l'occupant du jour ou le concierge, contact des demandes       │
       │              pour chaque échéance due (50 au plus) : create_intervention,   │
       │              journal « intervention.maintenance », échéance servie          │
       │              version + 1 (un écran ouvert avant le passage est périmé)      │
@@ -60,16 +61,19 @@ class Summary:
         return f"RESULT maintenance created={created} deferred={self.deferred} errors={self.errors}"
 
 
-def _create(rule, due: date):
-    """Une demande d'entretien, par le service de la V1 (R4), et son échéance servie (R3)."""
+def _create(rule, due: date, contact: services.SiteContact):
+    """Une demande d'entretien, par le service de la V1 (R4), et son échéance servie (R3) ; le nom
+    de l'auteur de l'entretien reste sur l'entretien, jamais sur la demande (R08-4, D-779)."""
     intervention = create_intervention(
         actor=rule.created_by,
+        by_system=True,
         requester=rule.requester,
         location=rule.location,
         subject=rule.subject,
         description=rule.description,
         kind=Kind.ENTRETIEN,
         due_date=due,
+        **contact.fields(),
     )
     # Journal de la demande : « Créée par l'entretien périodique », avec son échéance (D-253).
     record(
@@ -120,9 +124,10 @@ def _serve(pk, first: date, today: date, summary: Summary) -> None:
             dues = schedule.pending(
                 schedule.Rhythm.of(rule), rule.counts_from, services.served_dates(rule), today
             )
+            contact = services.site_contact(rule.location, today) if dues else None
             created = []
             for current in dues[:MAX_PER_RULE]:
-                created.append(_create(rule, current))
+                created.append(_create(rule, current, contact))
             if created:
                 MaintenanceRule.objects.filter(pk=pk).update(version=F("version") + 1)
     except Exception as error:  # cet entretien seulement : les autres continuent

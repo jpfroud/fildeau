@@ -63,6 +63,12 @@ def overdue_label(intervention) -> str:
 
 
 @register.filter
+def is_late_visit(intervention) -> bool:
+    """Entretien encore à planifier dont l'échéance est passée (R08-10, D-780)."""
+    return overdue.is_late_visit(intervention)
+
+
+@register.filter
 def urgent_of(states, intervention):
     """État de l'urgence ouverte d'une intervention (spec 004, FR-023), lu dans le
     dictionnaire de la page (``extensions.urgent_states``) ; ``None`` sans urgence ouverte."""

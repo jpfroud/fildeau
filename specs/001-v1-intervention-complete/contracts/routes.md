@@ -30,7 +30,7 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
-| `/interventions/` | GET | office | « Demandes » : badge « Urgent », urgentes d'abord puis les plus anciennes (FR-030) |
+| `/interventions/` | GET | office | « Demandes » : badge « Urgent », urgentes d'abord, puis les entretiens en retard, puis les plus anciennes (FR-030, D-780) |
 | `/interventions/nouvelle/` | GET, POST | office | Saisie sur un seul écran ; éléments inconnus créés à l'enregistrement (FR-021, FR-024) |
 | `/interventions/<numéro>/` | GET | office | Fiche de la demande et de ses pièces jointes |
 | `/interventions/<numéro>/modifier/` | GET, POST | office | Correction de la demande, journalisée ; refus d'une modification simultanée (FR-047) |
@@ -38,7 +38,7 @@ Toutes les actions de `/comptes/…` écrivent une entrée de journal. Les formu
 | `/pieces-jointes/<id>/` | GET | office (depuis L2 : `office_or_field`, voir L2) | Fichier servi après contrôle ; retiré → 404 (FR-027) |
 | `/pieces-jointes/<id>/visibilite/` | POST | office | Case « visible par le technicien », journalisée (D-020) |
 | `/pieces-jointes/<id>/retirer/` | GET, POST | office | Confirmation, puis retrait journalisé (FR-028) |
-| `/repertoire/` | GET | office | Recherche dans les demandeurs, immeubles et personnes |
+| `/repertoire/` | GET | office | Recherche dans les demandeurs, immeubles, personnes et entreprises, par un nom, une adresse ou un numéro de téléphone (D-781) |
 | `/repertoire/demandeurs/<id>/` | GET | office | Fiche d'un client ou d'une régie en cartes : coordonnées, interventions, chantiers, immeubles gérés (lot L5, D-490, C-G7) |
 | `/repertoire/demandeurs/<id>/modifier/` | GET, POST | office | Correction d'un client ou d'une régie, journalisée élément par élément (lot L5, C-G7) |
 | `/repertoire/immeubles/<id>/` | GET | office | Fiche, logements et parties communes, historique (FR-029) |
@@ -63,7 +63,7 @@ Un intervenant est un compte qui « intervient sur le terrain » (technicien, ou
 |---|---|---|---|
 | `/` | GET | authenticated | Bureau et Direction : résumé (à planifier, urgentes, aujourd'hui, à reprogrammer, à facturer ; ces deux derniers sans lien avant L4) puis planning de la semaine (D-034). Intervenant du terrain qui n'est pas du bureau : « Mon planning ». Autre compte : accueil simple |
 | `/planning/` | GET | office | Planning de la semaine par intervenant, du lundi au dimanche ; `?semaine=AAAA-MM-JJ` (un jour quelconque de la semaine ; valeur invalide → semaine courante) ; semaines précédente et suivante (FR-032) |
-| `/a-planifier/` | GET | office | Interventions « À planifier » : urgentes d'abord, puis les plus anciennes ; pages de 50 ; planification partielle affichée (US3-5) |
+| `/a-planifier/` | GET | office | Interventions « À planifier » : urgentes d'abord, puis les entretiens en retard, puis les plus anciennes ; pages de 50 ; planification partielle affichée (US3-5) |
 | `/interventions/<numéro>/planifier/` | GET, POST | office | Rendez-vous (jours, créneau ou heures) et intervenants ; « Planifiée » dès qu'il y a une date et un intervenant, « À planifier » sinon ; journalisé ; modification simultanée refusée (FR-047) ; chevauchement signalé sans bloquer (FR-033) ; seulement « À planifier » ou « Planifiée » en L2 (D-032) |
 | `/mes-interventions/` | GET | field | « Mon planning » : ses interventions planifiées de la semaine, jour par jour ; `?semaine=` comme le planning (US3-3) |
 | `/mes-interventions/<numéro>/` | GET | field (affecté, intervention planifiée) | Fiche en lecture seule : rendez-vous, adresse et lieu, contact sur place, description, collègues affectés, pièces jointes visibles ; ni demandeur, ni facture, ni référence du bon (D-031) |

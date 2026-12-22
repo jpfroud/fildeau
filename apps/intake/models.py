@@ -301,6 +301,11 @@ class ReceivedOrder(models.Model):
         jointe, dont le texte tient lieu de bon ; jamais une ligne dont une pièce a été écartée."""
         return self.has_file or self.problem == Problem.NO_ATTACHMENT
 
+    @classmethod
+    def erased(cls) -> dict:
+        """Valeur vide de chaque champ de ``PERSONAL_FIELDS`` (son défaut)."""
+        return {name: cls._meta.get_field(name).get_default() for name in cls.PERSONAL_FIELDS}
+
     @property
     def is_pdf(self) -> bool:
         return self.content_type == "application/pdf"

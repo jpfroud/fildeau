@@ -102,15 +102,18 @@ def inbox(request):
     state = request.GET.get("etat") or TO_PROCESS
     if state not in STATES and state != ALL:
         state = TO_PROCESS
+    # La liste ne montre ni le texte de l'e-mail ni le problème proposé : ils restent en base
+    # (revue technique R3).
+    listed = _orders().defer("message_text", "proposed_problem")
     if state == ALL:
         # Tous les bons, les plus récents d'abord : la liste du « Voir tout » de la recherche
         # globale (lot F8), sans onglet à elle.
-        orders = _orders().with_duplicates().order_by("-received_at", "-pk")
+        orders = listed.with_duplicates().order_by("-received_at", "-pk")
     elif state == TO_PROCESS:
-        orders = _orders().filter(status__in=STATES[state][1]).with_duplicates()
+        orders = listed.filter(status__in=STATES[state][1]).with_duplicates()
         orders = orders.order_by("received_at", "pk")
     else:
-        orders = _orders().filter(status__in=STATES[state][1]).with_duplicates()
+        orders = listed.filter(status__in=STATES[state][1]).with_duplicates()
         orders = orders.order_by("-processed_at", "-pk")
     # Même règle que le groupe « Bons reçus » de la recherche globale (lot F8, R5).
     search = (request.GET.get("q") or "").strip()[:100]

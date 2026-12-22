@@ -440,6 +440,23 @@ def test_a_line_turned_into_an_intervention_cannot_be_detached(office, bureau):
     assert response.status_code == 302 and line.status == OrderStatus.DEMANDE
 
 
+def test_technician_never_sees_the_text_of_an_email(login_client, technicien):
+    """FR-015 : 403 sur la fiche, la création, le rattachement et le fichier ; rien du texte."""
+    line = _line(key="w")
+    client = login_client(technicien)
+    for name in ("intake:detail", "intake:create_request", "intake:attach", "intake:file"):
+        response = client.get(reverse(name, args=[line.pk]))
+        assert response.status_code == 403, name
+        assert b"porte du garage" not in response.content
+
+
+def test_the_inbox_does_not_load_the_text(office):
+    """R3 : la liste ne charge ni le texte de l'e-mail ni le problème proposé."""
+    _line(key="l")
+    page = office.get(reverse("intake:inbox")).context["page"]
+    assert {"message_text", "proposed_problem"} <= page.object_list[0].get_deferred_fields()
+
+
 def test_processed_bon_is_never_changed_again(office, deposit, bureau):
     order = deposit()
     services.dismiss(order, "Publicité", actor=bureau)

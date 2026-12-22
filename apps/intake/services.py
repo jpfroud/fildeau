@@ -220,14 +220,20 @@ def _require_creatable(order: ReceivedOrder) -> None:
 
 
 def _close(order: ReceivedOrder, status: str, *, actor, intervention=None, reason="") -> None:
+    """Bon traité. Devenu une intervention ou rattaché, il perd le texte de l'e-mail et les
+    propositions qui nomment une personne (D-446, R3) : l'intervention les porte désormais.
+    Classé sans suite, il les garde jusqu'à la purge (« Remettre à traiter »)."""
     order.status = status
     order.processed_at = timezone.now()
     order.processed_by = actor
     order.intervention = intervention
     order.dismiss_reason = reason
-    order.save(
-        update_fields=["status", "processed_at", "processed_by", "intervention", "dismiss_reason"]
-    )
+    fields = ["status", "processed_at", "processed_by", "intervention", "dismiss_reason"]
+    if status in (OrderStatus.DEMANDE, OrderStatus.RATTACHE):
+        for name, value in ReceivedOrder.erased().items():
+            setattr(order, name, value)
+        fields += ReceivedOrder.PERSONAL_FIELDS
+    order.save(update_fields=fields)
 
 
 def remember_sender(order: ReceivedOrder, requester) -> None:
@@ -443,9 +449,21 @@ def _orphans(now: datetime) -> list[str]:
     return [path for path in candidates if path not in named]
 
 
+def _empty_processed() -> int:
+    """Bons traités qui gardent un texte ou une proposition personnelle (traités par la
+    version d'avant pendant une mise en ligne, D-071) : vidés ; seul leur nombre est dit."""
+    erased = ReceivedOrder.erased()
+    return (
+        ReceivedOrder.objects.filter(status__in=(OrderStatus.DEMANDE, OrderStatus.RATTACHE))
+        .exclude(**erased)
+        .update(**erased)
+    )
+
+
 def purge(now: datetime | None = None) -> str:
     """Purge de nuit (D-177) : bons sans suite classés depuis plus de 90 jours (ligne, puis
-    fichier après la transaction) et fichiers restés sans ligne."""
+    fichier après la transaction), fichiers restés sans ligne, et texte et propositions
+    personnelles restés sur un bon traité (spéc. 026, R3)."""
     now = now or timezone.now()
     with transaction.atomic():
         rows = list(
@@ -458,12 +476,14 @@ def purge(now: datetime | None = None) -> str:
         if count:
             record("bon.purge", object_type=OBJECT_TYPE, new_value=count)
             transaction.on_commit(lambda: [default_storage.delete(name) for name in files])
+        emptied = _empty_processed()
     orphans = _orphans(now)
     for path in orphans:
         default_storage.delete(path)
-    if not count and not orphans:
+    if not count and not orphans and not emptied:
         return ""
     return (
         f"Bons reçus : {count} bon(s) sans suite de plus de 90 jours effacé(s) ; "
-        f"{len(orphans)} fichier(s) sans ligne effacé(s)."
+        f"{len(orphans)} fichier(s) sans ligne effacé(s) ; "
+        f"{emptied} bon(s) traité(s) vidé(s) de leur texte et de leurs propositions."
     )

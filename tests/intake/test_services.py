@@ -320,6 +320,87 @@ def test_the_text_of_a_line_without_attachment_is_kept_clean_and_cut():
     assert (short.message_text, short.message_cut) == ("Fuite au salon.", False)
 
 
+# Effacement au traitement (spéc. 026, US3, D-446, revue technique R3).
+
+FILLED = {
+    "message_text": "Texte de l'e-mail",
+    "message_cut": True,
+    "proposed_contact_name": "M. Paul Fictif",
+    "proposed_contact_role": "occupant",
+    "proposed_contact_phone": "079 000 00 03",
+    "proposed_problem": "Fuite au salon.",
+    "contact_read_from": "email",
+    "phone_read_from": "email",
+    "problem_read_from": "email",
+    "proposed_floor": "2e",
+    "floor_read_from": "email",
+}
+
+
+def _filled(order):
+    """Texte et propositions personnelles, comme une ligne lue dans un e-mail en garde."""
+    ReceivedOrder.objects.filter(pk=order.pk).update(**FILLED)
+    order.refresh_from_db()
+    return order
+
+
+def _erased(order) -> bool:
+    order.refresh_from_db()
+    return all(getattr(order, name) == value for name, value in ReceivedOrder.erased().items())
+
+
+def test_processing_erases_the_text_and_the_personal_proposals(deposit, bureau):
+    """Création et rattachement vident la liste ``PERSONAL_FIELDS`` ; l'étage, qui ne nomme
+    personne, reste ; « Classer sans suite » et « Remettre à traiter » n'y touchent pas."""
+    created = _filled(deposit())
+    services.create_request(created, _request_data(), actor=bureau)
+    assert _erased(created) and created.proposed_floor == "2e"
+    attached = _filled(deposit())
+    services.attach(attached, factories.intervention(bureau), actor=bureau)
+    assert _erased(attached)
+    line = _filled(_line(Problem.NO_ATTACHMENT, "e", "Fuite au salon."))
+    services.create_request(line, _request_data(), actor=bureau)
+    assert _erased(line)
+    kept = _filled(deposit())
+    services.dismiss(kept, "Publicité", actor=bureau)
+    services.restore(kept, actor=bureau)
+    kept.refresh_from_db()
+    assert {name: getattr(kept, name) for name in FILLED} == FILLED
+
+
+def test_the_purge_empties_what_a_processed_bon_still_keeps(
+    deposit, bureau, django_capture_on_commit_callbacks
+):
+    """D-071 : un bon traité par la version d'avant garde son texte ; la purge de nuit le vide
+    et le compte, sans rien dire du contenu ; un bon à traiter garde tout."""
+    processed = deposit()
+    services.create_request(processed, _request_data(), actor=bureau)
+    _filled(processed)
+    waiting = _filled(deposit())
+    with django_capture_on_commit_callbacks(execute=True):
+        message = services.purge()
+    assert _erased(processed) and not _erased(waiting)
+    assert "1 bon(s) traité(s) vidé(s) de leur texte et de leurs propositions" in message
+    assert not [value for value in FILLED.values() if str(value) in message]
+    assert services.purge() == ""
+
+
+def test_the_journal_never_keeps_the_text_nor_a_proposal(
+    bureau, django_capture_on_commit_callbacks
+):
+    """FR-013 : réception, notification, création : ni texte ni proposition au journal."""
+    body = "Locataire : M. Marqueur Fictif, tél. 079 000 00 77\nProblème : panne-marqueur."
+    with django_capture_on_commit_callbacks(execute=True):
+        line = _line(Problem.NO_ATTACHMENT, "j", body)
+        services.announce([line])
+    assert line.proposed_contact_name == "M. Marqueur Fictif"
+    services.create_request(line, _request_data(), actor=bureau)
+    journal = " ".join(str(value) for row in AuditEntry.objects.values_list() for value in row)
+    assert [
+        marker for marker in ("Marqueur", "079 000 00 77", "panne-marqueur") if marker in journal
+    ] == []
+
+
 def test_dismissed_bons_are_erased_after_90_days(
     deposit, bureau, media, django_capture_on_commit_callbacks
 ):

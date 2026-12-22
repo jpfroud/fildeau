@@ -83,11 +83,11 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 
 ### Tests for User Story 3
 
-- [ ] T023 [P] [US3] Essais dans tests/intake/test_services.py : effacement de `ReceivedOrder.PERSONAL_FIELDS` à la création et au rattachement, purge des restes avec un compte sans contenu, classement sans suite et remise qui gardent tout, journal sans texte ni proposition (FR-013) ; 403 technicien sur fiche, création, rattachement et fichier dans tests/intake/test_views.py
+- [X] T023 [P] [US3] Essais dans tests/intake/test_services.py : effacement de `ReceivedOrder.PERSONAL_FIELDS` à la création et au rattachement, purge des restes avec un compte sans contenu, classement sans suite et remise qui gardent tout, journal sans texte ni proposition (FR-013) ; 403 technicien sur fiche, création, rattachement et fichier dans tests/intake/test_views.py
 
 ### Implementation for User Story 3
 
-- [ ] T024 [US3] Vider `ReceivedOrder.PERSONAL_FIELDS` dans `services._close` vers « Demande créée » et « Rattaché », et dans `services.purge` (apps/intake/services.py) ; `defer` du texte et du problème dans la liste de apps/intake/views.py (R3 ; T5)
+- [X] T024 [US3] Vider `ReceivedOrder.PERSONAL_FIELDS` dans `services._close` vers « Demande créée » et « Rattaché », et dans `services.purge` (apps/intake/services.py) ; `defer` du texte et du problème dans la liste de apps/intake/views.py (R3 ; T5)
 
 **Checkpoint**: les trois histoires essayées.
 

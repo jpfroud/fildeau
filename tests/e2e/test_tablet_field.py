@@ -232,7 +232,9 @@ def test_tabs_light_their_section_and_step_aside_while_typing(new_context):
     expect(tabbar).to_be_visible()
 
 
-CYAN, YELLOW, NOTHING = "rgb(34, 211, 245)", "rgb(255, 191, 71)", "rgba(0, 0, 0, 0)"
+# Le cyan de la charte, plus vif au bureau (dès 1024 px).
+CYAN = {390: "rgb(34, 211, 245)", 820: "rgb(34, 211, 245)", 1280: "rgb(8, 226, 250)"}
+YELLOW, NOTHING = "rgb(255, 191, 71)", "rgba(0, 0, 0, 0)"
 FOCUS = """() => {
   const style = getComputedStyle(document.activeElement);
   return {border: style.borderTopColor, outline: style.outlineColor, caret: style.caretColor};
@@ -243,13 +245,13 @@ def test_the_active_field_lights_cyan_and_a_button_keeps_the_keyboard_frame(new_
     """T-A29 (D-403), constat 46 (D-613) : le champ actif a son bord cyan à toutes les tailles,
     sans le cadre jaune du clavier, que l'on prenait pour une erreur ; un bouton ou un lien
     parcouru au clavier garde ce cadre. Curseur cyan, visible sur le noir."""
-    for width in (390, 820, 1280):
+    for width, cyan in CYAN.items():
         page = new_context(viewport={"width": width, "height": 844}).new_page()
         _login(page, "technicien.demo")
         page.goto(f"{BASE_URL}/mot-de-passe/")
         page.locator("main input[type=password]").last.focus()
         found = page.evaluate(FOCUS)
-        assert found == {"border": CYAN, "outline": NOTHING, "caret": CYAN}, width
+        assert found == {"border": cyan, "outline": NOTHING, "caret": cyan}, width
         page.keyboard.press("Tab")
         assert page.evaluate("document.activeElement.matches('main :is(button, a)')"), width
         assert page.evaluate(FOCUS)["outline"] == YELLOW, width

@@ -189,7 +189,7 @@ def test_a_refused_choice_is_seen_and_read_with_its_group(page: Page):
     form.locator("button.cta").click()
     group = page.get_by_role("radiogroup", name="Sorte")
     expect(group).to_have_attribute("aria-invalid", "true")
-    expect(group).to_have_accessible_description(re.compile("Ce champ est obligatoire"))
+    expect(group).to_have_accessible_description("Choisissez la sorte du document.")
     title, message = group.locator("legend"), group.locator(".errorlist")
     expect(message).to_be_in_viewport(ratio=1)
     assert message.evaluate(UNCOVERED)

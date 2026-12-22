@@ -159,7 +159,7 @@ def members(request, pk):
             messages.success(request, "Membres ajoutés." if len(added) > 1 else "Membre ajouté.")
         elif action == "remove":
             user_id = request.POST.get("user", "")
-            if not user_id.isdecimal():
+            if not user_id.isdecimal() or len(user_id) > 18:  # aucun identifiant n'est plus long
                 return HttpResponseBadRequest()  # formulaire trafiqué : ni nombre, ni erreur 500
             person = get_object_or_404(get_user_model(), pk=user_id)
             services.remove_member(group, actor=request.user, user=person)

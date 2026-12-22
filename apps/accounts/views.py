@@ -7,11 +7,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.core.audit import record
-from apps.core.policies import access_policy, public_view
+from apps.core.policies import access_policy, public_view, reads_anonymous_body
 
 from . import limits, two_factor
 from .forms import LoginForm, NewPasswordForm
-from .models import ACCESS_ENDED_CODE
+from .models import REFUSED_CODE
 
 REFUSED_WITHOUT_TWO_FACTOR = (
     "Connexion refusée : la double authentification n'a pas été activée dans les 7 jours. "
@@ -26,7 +26,8 @@ class LimitedLoginView(LoginView):
     appareil reconnu), refus après la date limite d'un compte du bureau sans application,
     sinon session ouverte, avec le rappel du délai (``two_factor``, D-162) ; un sous-traitant
     sans application n'est jamais refusé : sa session est limitée à l'activation (lot F11,
-    D-307). Mot de passe juste d'un sous-traitant dont l'accès a pris fin : 403 (D-303).
+    D-307). Mot de passe juste d'un compte qui n'entre plus : 403, avec la raison (accès d'un
+    sous-traitant terminé, D-303 ; mot de passe provisoire trop ancien, D-556).
     """
 
     template_name = "accounts/login.html"
@@ -58,13 +59,13 @@ class LimitedLoginView(LoginView):
         response = super().form_invalid(form)
         if limits.was_limited(self.request):
             response.status_code = 429
-        elif form.has_error(NON_FIELD_ERRORS, ACCESS_ENDED_CODE):
-            # Fin d'accès d'un sous-traitant, après un mot de passe juste (lot F11, D-303).
+        elif form.has_error(NON_FIELD_ERRORS, REFUSED_CODE):
+            # Compte qui n'entre plus, après un mot de passe juste (D-303, D-556).
             response.status_code = 403
         return response
 
 
-login_view = public_view(LimitedLoginView.as_view())
+login_view = reads_anonymous_body(public_view(LimitedLoginView.as_view()))
 
 logout_view = access_policy("authenticated")(LogoutView.as_view())
 
@@ -81,6 +82,8 @@ def profile(request):
 @access_policy("authenticated")
 @require_http_methods(["GET", "POST"])
 def password_change(request):
+    """Nouveau mot de passe, après l'actuel ; 429 pendant l'attente de trop d'essais faux
+    (D-555)."""
     user = request.user
     forced = user.must_change_password
     form = NewPasswordForm(user, request.POST or None)
@@ -92,4 +95,9 @@ def password_change(request):
         record("account.password_change", actor=user, object_type="account", object_id=user.pk)
         messages.success(request, "Votre mot de passe a été modifié.")
         return redirect("home")
-    return render(request, "accounts/password_change.html", {"form": form, "forced": forced})
+    return render(
+        request,
+        "accounts/password_change.html",
+        {"form": form, "forced": forced},
+        status=200 if form.retry_at is None else 429,
+    )

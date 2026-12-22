@@ -126,8 +126,10 @@
      la lumière en quatre points, celui du bas deux fois moins, le coin de gauche est presque blanc.
      « --cell-light » : les mêmes traits pour une cellule de tableau ; ils commencent et finissent par
      la même couleur, la rangée n'a donc pas de coupure ; « --list-left » et « --list-right » en
-     bordent les deux bouts. Au téléphone, une rangée est une carte. */
+     bordent les deux bouts. « --list-low » : la couleur du bas d'une rangée, pour la ligne qui la
+     prolonge. Au téléphone, une rangée est une carte. */
   --list-fill: linear-gradient(180deg, #0e2838 0, #0d2432 10%, #0b202d 24%, #091c29 42%, #061620 78%, #071722 100%) padding-box;
+  --list-low: #071722;
   --list-corner: radial-gradient(1.6rem 1.1rem at 0.25rem 0.25rem, rgba(226, 236, 242, 0.95), rgba(226, 236, 242, 0)) border-box;
   --list-left: linear-gradient(180deg, #8f9ba5, #64757f 22%, #6a7a84 45%, #4f6c7e 65%, #2f4a5e 82%, #1c3546);
   --list-right: linear-gradient(180deg, #152c3b, #172d3c 50%, #1a303f);
@@ -272,6 +274,7 @@
     --list: var(--card);
     --list-edge: var(--edge);
     --list-fill: linear-gradient(180deg, #131c22 0, #0f181d 2rem, var(--card-low) 100%) padding-box;
+    --list-low: var(--card-low);
     --list-corner: linear-gradient(transparent, transparent);
     --cell-light:
       linear-gradient(90deg, #0a1218, #64767f 46%, #0a1218) 0 0 / 100% 2px no-repeat border-box,
@@ -1679,6 +1682,11 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   html table.row-table :is(td.number, .row-name) a { display: inline-flex; align-items: center; min-height: 44px; }
   html .dash-rows .dash-row { min-height: 44px; }
 }
+/* Tablette : la flèche d'une rangée, large de 44 px au doigt (I-23), tient dans sa marge ; à sa place
+   ordinaire, elle couvrirait la fin du texte. */
+@media (pointer: coarse) and (min-width: 48rem) {
+  html a.row-go { right: 0.1rem; }
+}
 /* Bouton secondaire (s1-14, « Modifier le profil », D-459) : presque noir, bord gris clair en haut,
    plus sourd en bas. */
 .button.secondary, button.secondary {
@@ -1978,6 +1986,11 @@ table.row-table.invoice-table th.num { white-space: normal; }
 }
 @media (min-width: 48.01rem) and (max-width: 71.99rem) {
   table.row-table .col-opt { display: none; }
+}
+/* Au téléphone, les rangées sont des cartes : une rue longue y passe à la ligne, au lieu de
+   dépasser de sa carte et de faire glisser toute la liste. */
+@media (max-width: 48rem) {
+  .row-street { white-space: normal; overflow-wrap: anywhere; text-wrap-style: pretty; }
 }
 /* Rue longue (passe bureau et tablette, D-361) : dès 769 px, elle passe à la ligne au lieu
    d'élargir la colonne « Lieu » de toutes les rangées et de pousser la fin de la liste (bouton
@@ -6421,6 +6434,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
     .section-menu::details-content { display: block; content-visibility: visible; }
   }
 }
+/* « bexio » fait onze pages : sur une tablette étroite, des marges un peu plus courtes les gardent
+   sur deux rangées ; sinon, « bexio » en prend une troisième pour elle seule. */
+@media (min-width: 48rem) and (max-width: 50rem) {
+  .section-menu > .tabs a { padding: 0 0.8rem; }
+}
 /* « Chantiers terminés » et « Travaux ajoutés après la facture » au téléphone (retouche du
    22.12.2026) : le nom entier et sa pastille sur la première rangée, le détail dessous sur toute
    la largeur, au lieu d'un texte serré à côté de la pastille. */
@@ -8056,3 +8074,118 @@ details.remove > form .actions { margin: 0; }
 /* A-F21 (D-394) : les cas particuliers d'une règle, repliés sous elle. */
 details.hint-more { margin: 0 0 0.75rem; }
 details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
+
+/* bexio (lot F13, spec 022) : onglet de Paramètres, contact d'un demandeur, préparation d'un
+   brouillon, notes d'« À facturer » et de la carte « Suivi financier », devis acceptés de
+   « Nouveau chantier ». En-têtes, cartes, champs, choix, recherches, boutons, pastilles et
+   confirmations sont ceux du modèle commun (D-364 à D-369, D-392, D-405 à D-409) ; les classes bx-
+   n'ajoutent que ce qu'il n'a pas. Tout texte venu de bexio passe à la ligne (pire cas à 320 px). */
+/* Largeur d'un formulaire (« --form-width ») dans l'onglet et les pages de bexio ; les devis
+   acceptés ont celle du formulaire « Nouveau chantier » dessous, qui passe à deux colonnes dès
+   1280 px. */
+.bx-connection, .bx-article, .bx-page, .bx-quotes { max-width: var(--form-width); }
+@media (min-width: 80rem) { .bx-quotes { max-width: 93rem; } }
+/* Faits dans une carte : la liste d'une fiche, sans second cadre dans le premier. */
+dl.details.bx-facts { padding: 0; background: none; border: 0; box-shadow: none; }
+dl.details.bx-facts:not(:last-child) { margin-bottom: 1rem; }
+.bx-page > .hint { margin-bottom: 0.9rem; }
+.bx-lines { margin: 0; overflow-wrap: anywhere; }
+.bx-lines > li:first-child { margin-top: 0; }
+.bx-report { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 0; }
+.bx-report .hint { flex: 1 1 15rem; margin: 0; }
+.bx-article .list-search--bar:not(:last-child) { margin-bottom: 1rem; }
+/* Contacts et articles trouvés : un par ligne, avec tout ce qui les distingue. */
+div.bx-picks { grid-template-columns: minmax(0, 1fr); }
+div.bx-picks label > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+div.bx-picks .hint { display: block; margin: 0.1rem 0 0; }
+div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem; }
+/* Titre et pastille d'état d'une carte : le titre se plie d'abord ; la pastille ne passe dessous que
+   si elle ne tient plus à côté (« À renouveler » sortait de l'écran à 320 px). */
+:is(.bx-header, .bx-connection, .bx-article, .bx-requester) .card-head { flex-wrap: wrap; }
+:is(.bx-connection, .bx-article, .bx-requester) .card-head h2 { flex: 1 1 0; }
+.bx-problems .dash-row-sub { overflow-wrap: anywhere; }
+/* Le numéro de la facture passe entier à la ligne, pas « RE- / 00115 » (D-408). */
+.bx-whole { display: inline-block; }
+/* Brouillon et signaux d'une ligne d'« À facturer ». L'ancre du retour de « Préparer » garde la
+   ligne visible sous l'en-tête. */
+.bx-note { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; font-size: 0.875rem; overflow-wrap: anywhere; min-width: 0; }
+.bx-note[id] { scroll-margin-top: 10rem; }
+.fin-line > .bx-note:has(.bx-draft, .bx-flag) { flex: 1 1 100%; padding: 0 0.75rem 0.4rem; }
+.bx-draft { color: var(--sky-text); }
+.bx-flag { padding: 0.15rem 0.6rem; border-radius: 0.85rem; background: var(--amber-fill); color: var(--amber-text); font-size: 0.8125rem; }
+.bx-link { display: inline-flex; align-items: center; min-height: 1.75rem; color: var(--accent); font-weight: 600; }
+/* Une ligne sous sa rangée, dans le même cadre et sur toute sa largeur : dans la dernière colonne,
+   la note serrait les noms et la rangée prenait dix lignes. La rangée n'a plus de trait en bas ; sa
+   ligne prolonge son fond (« --list-low ») et ses deux bords, et finit par le trait du bas. */
+@media (min-width: 48.01rem) {
+  table.row-table tr:has(+ tr.row-below) > td { border-bottom: 0; }
+  table.row-table tr:has(+ tr.row-below) > td:first-child { border-bottom-left-radius: 0; }
+  table.row-table tr:has(+ tr.row-below) > td:last-child { border-bottom-right-radius: 0; }
+  table.row-table tbody tr.row-below { background: none; }
+  table.row-table tbody tr.row-below > td {
+    position: relative;
+    padding: 0 0.8rem 0.6rem;
+    background:
+      linear-gradient(var(--list-low), var(--list-low)) padding-box,
+      var(--list-left) 0 100% / var(--radius) 2000% no-repeat border-box,
+      var(--list-right) 100% 100% / var(--radius) 2000% no-repeat border-box,
+      var(--cell-light);
+    border: 1px solid var(--list-edge);
+    border-top: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  /* L'espace entre deux rangées, rempli entre une rangée et sa ligne ; un pixel de plus de chaque
+     côté, sinon un filet noir les sépare quand Windows est réglé à 125 ou 150 %. */
+  table.row-table tr.row-below > td::before {
+    content: "";
+    position: absolute;
+    right: -1px;
+    bottom: calc(100% - 1px);
+    left: -1px;
+    height: calc(0.55rem + 2px);
+    background:
+      linear-gradient(var(--list-low), var(--list-low)) padding-box,
+      var(--list-left) 0 100% / 1px 2000% no-repeat border-box,
+      var(--list-right) 100% 100% / 1px 2000% no-repeat border-box;
+    border: solid var(--list-edge);
+    border-width: 0 1px;
+  }
+  /* À la souris, la rangée et sa ligne s'éclairent ensemble, d'où que vienne le pointeur. */
+  table.row-table tbody tr:has(+ tr.row-below:hover) > td { background: linear-gradient(180deg, rgba(20, 47, 67, 0.98), rgba(11, 31, 45, 0.98)); border-color: rgba(34, 211, 245, 0.4); }
+  table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td,
+  table.row-table tbody :is(tr:hover + tr.row-below, tr.row-below:hover) > td::before { background: rgb(11, 31, 45); border-color: rgba(34, 211, 245, 0.4); }
+}
+@media (max-width: 48rem) {
+  table.row-table tbody tr:has(+ tr.row-below) { margin-bottom: 0; padding-bottom: 0.2rem; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
+  /* Un pixel l'une sur l'autre, sans l'ombre de la seconde sur la première : sinon, un filet noir
+     les sépare. */
+  table.row-table tbody tr.row-below {
+    margin-top: -1px;
+    padding-top: 0;
+    background: linear-gradient(var(--card-low), var(--card-low)) padding-box, var(--card-light);
+    border-top: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+    clip-path: inset(0 -1.25rem -1.25rem);
+  }
+}
+/* « Chantiers terminés » : un nom long passe à la ligne au lieu d'être coupé, au bureau aussi. */
+.ws-to-invoice .dash-row-title { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+.bx-quote-list { display: grid; gap: 0; margin: 0.7rem 0 0; padding: 0; list-style: none; }
+.bx-quote { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 1rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid var(--edge); overflow-wrap: anywhere; }
+.bx-quote:first-child { border-top: 0; padding-top: 0; }
+.bx-quote > .hint { grid-column: 1; margin: 0; }
+.bx-use { grid-column: 2; grid-row: 1 / span 2; }
+/* Acomptes : ce que bexio en dit sous chacun ; un filet entre deux acomptes, sinon on ne sait plus
+   à qui est la note. */
+.bx-deposit { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 0.2rem 0.5rem; align-items: baseline; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.bx-when { font-size: 0.8125rem; }
+.fin-deposits:has(.bx-deposit) { gap: 0; }
+.fin-deposits:has(.bx-deposit) > .fin-deposit { padding: 0.45rem 0; }
+.fin-deposits:has(.bx-deposit) > .fin-deposit + .fin-deposit { border-top: 1px solid var(--edge); }
+@media (max-width: 40rem) {
+  .bx-quote { grid-template-columns: minmax(0, 1fr); }
+  .bx-use { grid-column: 1; grid-row: auto; justify-self: start; }
+}
+@media (pointer: coarse) {
+  .bx-link { min-height: 2.75rem; }
+}

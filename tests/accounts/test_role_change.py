@@ -17,9 +17,15 @@ from tests import factories
 
 pytestmark = pytest.mark.django_db
 
+SAVED = "Compte enregistré. "
+# Le Bureau s'utilise après une nouvelle connexion, même en quittant la Direction (D-551).
+SAVED_AND_CLOSED = (
+    "Compte enregistré et sessions fermées. La personne doit se reconnecter pour utiliser son "
+    "nouveau rôle. "
+)
 WARNING = (
-    "Compte enregistré. Camille Rey reste membre de ses groupes de discussion et lit encore leurs "
-    "messages : retirez ce compte de ceux qui ne le concernent plus."
+    "Camille Rey reste membre de ses groupes de discussion et lit encore leurs messages : retirez "
+    "ce compte de ceux qui ne le concernent plus."
 )
 
 
@@ -56,11 +62,15 @@ def _archived(group, actor):
 
 
 @pytest.mark.parametrize(
-    ("before", "after"),
-    [("bureau", "technicien"), ("direction", "technicien"), ("direction", "bureau")],
+    ("before", "after", "saved"),
+    [
+        ("bureau", "technicien", SAVED),
+        ("direction", "technicien", SAVED),
+        ("direction", "bureau", SAVED_AND_CLOSED),
+    ],
 )
 def test_the_direction_reads_the_groups_as_soon_as_the_role_is_saved(
-    direction, bureau, technicien, person, login_client, before, after
+    direction, bureau, technicien, person, login_client, before, after, saved
 ):
     person.role = before
     person.save(update_fields=["role"])
@@ -70,7 +80,7 @@ def test_the_direction_reads_the_groups_as_soon_as_the_role_is_saved(
     response = _save(login_client(direction), person, after)
     assert response.redirect_chain == [(_listing(person), 302)]
     page = _text(response)
-    assert WARNING in page
+    assert saved + WARNING in page
     assert "2 groupes de discussion" in page
     for group in (office, team):
         assert group.name in page
@@ -82,17 +92,23 @@ def test_the_direction_reads_the_groups_as_soon_as_the_role_is_saved(
 
 
 @pytest.mark.parametrize(
-    ("before", "after"),
-    [("technicien", "bureau"), ("bureau", "direction"), ("technicien", "technicien")],
+    ("before", "after", "saved"),
+    [
+        ("technicien", "bureau", SAVED_AND_CLOSED),
+        ("bureau", "direction", SAVED_AND_CLOSED),
+        ("technicien", "technicien", SAVED),
+    ],
 )
-def test_a_role_that_loses_nothing_says_nothing(direction, person, login_client, before, after):
+def test_a_role_that_loses_nothing_says_nothing(
+    direction, person, login_client, before, after, saved
+):
     person.role = before
     person.save(update_fields=["role"])
     factories.chat_group(direction, person, name="Bureau et Direction")
     response = _save(login_client(direction), person, after, first_name="Camille-Anne")
     assert response.redirect_chain == [(f"/comptes/{person.pk}/", 302)]
     page = _text(response)
-    assert "Compte enregistré." in page
+    assert saved.strip() in page
     assert "reste membre" not in page
 
 

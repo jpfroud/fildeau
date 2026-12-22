@@ -6,6 +6,7 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 
+from apps.core.submissions import OnceForm
 from apps.interventions.forms_field import INCOMPLETE, NOT_A_NUMBER, FieldForm, parse_quantity
 
 from . import services
@@ -193,7 +194,7 @@ class _MovementForm(forms.Form):
         self.fields["quantity"].label = f"{self.quantity_label} ({unit})" if unit else ""
 
 
-class EntryForm(_MovementForm):
+class EntryForm(OnceForm, _MovementForm):
     """Entrée (FR-022) : plus grande que 0."""
 
     optional_fields = ("note",)

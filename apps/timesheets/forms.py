@@ -8,6 +8,7 @@ fait que lire la saisie.
 from django import forms
 
 from apps.core.durations import DurationField
+from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import unbroken
 from apps.worksites.models import Worksite
 
@@ -22,7 +23,7 @@ class SiteChoice(forms.ModelChoiceField):
         return f"{obj.number} · {obj.name}"
 
 
-class OvertimeForm(forms.Form):
+class OvertimeForm(OnceForm):
     """Heures supplémentaires d'un jour : durée, chantier facultatif, remarque (FR-025)."""
 
     optional_fields = ("worksite", "note")
@@ -67,7 +68,7 @@ class OvertimeForm(forms.Form):
 
 
 class CorrectionForm(forms.Form):
-    """Demande de correction d'un de ses jours (FR-028) : rappel, pas de détail médical."""
+    """Demande de correction d'un de ses jours (FR-028) : rappel, aucune raison de santé."""
 
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -77,8 +78,8 @@ class CorrectionForm(forms.Form):
         max_length=MAX_MESSAGE,
         widget=forms.Textarea(attrs={"rows": 4}),
         help_text=unbroken(
-            f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de détail médical : "
-            "« absent » ou « malade » suffit."
+            f"{MAX_MESSAGE} caractères au plus. N'écrivez jamais de raison de santé : "
+            "« absent » suffit."
         ),
     )
 

@@ -52,7 +52,7 @@ Méthodes et filtres (aucune colonne) :
 - `allows(policy)` : faux pour toute politique quand `access_open` est faux ; politique nouvelle `subcontractor` (sous-traitant dont l'accès court) ; politique nouvelle `worksite` (bureau, terrain, ou sous-traitant dont l'accès court) ;
 - `User.objects.reachable(today)` : comptes actifs, sans les sous-traitants dont l'accès est terminé (notifications) ;
 - `User.objects.staff()` : tous les comptes sauf les sous-traitants ; sert « Employés » et son groupe de la recherche globale, « Congés », les fiches d'employé et de compte (404 pour un sous-traitant), le signal des employés et le choix du responsable d'un chantier (revue technique R6) ;
-- `set_provisional_password(password)` : mot de passe, `must_change_password` vrai, `sessions_revoked_at` à maintenant ; l'enregistrement de `account_password_reset`, devenu méthode du compte (revue technique R1).
+- `set_provisional_password(password)` : mot de passe, `must_change_password` vrai, `provisional_since` et `sessions_revoked_at` à maintenant, attente du mot de passe actuel levée (D-555, D-556) ; l'enregistrement de `account_password_reset`, devenu méthode du compte (revue technique R1).
 
 ### Cycle de vie d'un compte sous-traitant
 

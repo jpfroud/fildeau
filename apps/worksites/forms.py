@@ -21,8 +21,9 @@ from django.utils.html import format_html
 
 from apps.accounts.models import Role
 from apps.core.search import containing
+from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import dotted, swiss_amount
-from apps.directory.models import Building
+from apps.directory.models import Building, Requester
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
 from apps.interventions.attachments import MAX_FILES
@@ -227,7 +228,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         label="Contact sur place",
         required=False,
         max_length=MAX_CONTACT,
-        help_text="Concierge, locataire ou responsable du bâtiment. Lu par toute l'équipe, "
+        help_text="Concierge ou responsable sur place. Visible par l'équipe du chantier, "
         "sous-traitants compris : ni prix ni nom de régie.",
     )
     # « Téléphone » seul, à côté de « Contact sur place » : les deux champs restent alignés.
@@ -304,6 +305,35 @@ class WorksiteForm(DirectoryChoices, forms.Form):
             )
             self.fields["cover_upload"].label = "Ajouter une autre photo"
             self.order_fields([*self.fields])
+
+    # Valeurs de départ de « Nouveau chantier » (spec 022, R1, R10) : nom de l'adresse → champ.
+    START = {
+        "nom": "name",
+        "devis": "quote_reference",
+        "montant": "quote_amount",
+        "client": "requester_id",
+    }
+
+    @classmethod
+    def start_values(cls, query) -> dict:
+        """Valeurs de départ lues dans l'adresse : chacune passe par son champ, une valeur
+        invalide est ignorée ; rien n'est enregistré (la page reste un formulaire vide)."""
+        fields = cls().fields
+        found = {}
+        for key, name in cls.START.items():
+            raw = str(query.get(key, "")).strip()
+            if not raw:
+                continue
+            try:
+                value = fields[name].clean(raw)
+            except ValidationError:
+                continue
+            if isinstance(value, str):
+                value = " ".join(value.split())
+            if name == "requester_id" and not Requester.objects.filter(pk=value).exists():
+                continue
+            found[name] = value
+        return found
 
     @staticmethod
     def initial_for(worksite) -> dict:
@@ -624,7 +654,7 @@ def _step_field():
     )
 
 
-class PhotoForm(PhotosMixin, forms.Form):
+class PhotoForm(PhotosMixin, OnceForm):
     """Photos d'un chantier ou d'une étape au choix (FR-014) : plusieurs à la fois."""
 
     PHOTOS_REQUIRED = True
@@ -643,7 +673,7 @@ class PhotoForm(PhotosMixin, forms.Form):
         return cleaned
 
 
-class ObservationForm(PhotosMixin, forms.Form):
+class ObservationForm(PhotosMixin, OnceForm):
     """Observation écrite ou dictée, avec des photos facultatives (FR-015) ; jamais notifiée."""
 
     step = _step_field()
@@ -673,7 +703,7 @@ class ObservationForm(PhotosMixin, forms.Form):
         return cleaned
 
 
-class ExtraWorkForm(PhotosMixin, forms.Form):
+class ExtraWorkForm(PhotosMixin, OnceForm):
     """Travail supplémentaire écrit ou dicté (spec 020, FR-001), comme une observation : étape
     et photos facultatives. Jamais d'état ni de montant : le bureau le classe à part."""
 
@@ -808,7 +838,7 @@ def team_steps(worksite, user):
     return worksite.steps.active().in_order().filter(team=user)
 
 
-class TeamDocumentForm(forms.Form):
+class TeamDocumentForm(OnceForm):
     """Document envoyé par l'équipe d'une étape (lot L5, rang 17, D-488, TM-102) : une de ses
     étapes, le fichier, un libellé facultatif. Ni classement, ni prix, ni visibilité : le
     serveur range « Documents », sans prix, montré à l'équipe (``files.add_team_document``)."""

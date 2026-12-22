@@ -12,6 +12,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.interventions.models import WorkerColor
@@ -124,7 +125,8 @@ def test_the_direction_decides_from_the_card(login_client, direction, technicien
     client = login_client(direction)
     detail = reverse("staff:detail", args=[technicien.pk])
     page = client.get(detail).content.decode()
-    assert f"Congés / Vacances {pending.start_date.year}" in page and "Solde annuel" in page
+    # Le solde de l'année en cours (spec 010) : fin décembre, la demande tombe l'année suivante.
+    assert f"Congés / Vacances {timezone.localdate().year}" in page and "Solde annuel" in page
     assert "Demandes en attente (1)" in page and "Rendez-vous chez le notaire" in page
     assert '<input type="hidden" name="back" value="detail">' in page
     accept = reverse("staff:leave_accept", args=[pending.pk])
@@ -442,25 +444,31 @@ def test_a_refusal_shows_its_reason_to_the_employee(login_client, direction, tec
     assert reverse("staff:my_leave_cancel", args=[pending.pk]) not in page
 
 
-def test_the_reason_of_a_refusal_is_for_the_person_and_the_direction(
-    login_client, direction, bureau, technicien, pending
+def test_only_the_employee_and_the_direction_read_a_refusal_reason(
+    login_client, bureau, direction, technicien, pending
 ):
-    """Comme la remarque de la demande (FR-009, D-183) : le Bureau voit la réponse, pas le motif."""
-    client = login_client(direction)
-    client.post(
+    """D-183, FR-009, D-560 : le motif suit la règle de la remarque sur toutes les pages des
+    congés ; le Bureau y lit la demande et son état, sans l'un ni l'autre."""
+    head = login_client(direction)
+    head.post(
         reverse("staff:leave_refuse", args=[pending.pk]),
         {"note": "Semaine de forte demande", "back": "employee"},
     )
     year = {"annee": pending.start_date.year}
-    listing = reverse("staff:employee_leave", args=[technicien.pk])
+    listed = reverse("staff:employee_leave", args=[technicien.pk])
     office = login_client(bureau)
-    seen = office.get(listing, year).content.decode()
-    assert "Refusée" in seen
     for url in _office_pages(technicien):
         page = office.get(url, year).content.decode()
         assert "Semaine de forte demande" not in page and "Motif :" not in page, url
         assert "Rendez-vous chez le notaire" not in page, url
-    assert "Motif : Semaine de forte demande" in client.get(listing, year).content.decode()
+    assert "Refusée" in office.get(listed, year).content.decode()
+    for client, url in (
+        (head, listed),
+        (login_client(technicien), reverse("staff:my_leave")),
+    ):
+        page = client.get(url, year).content.decode()
+        assert "Motif : Semaine de forte demande" in page, url
+        assert "Remarque : Rendez-vous chez le notaire" in page, url
 
 
 def test_an_unknown_leave_is_not_found(login_client, direction):

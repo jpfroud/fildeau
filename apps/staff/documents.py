@@ -6,8 +6,9 @@ retire) et la personne elle-même (elle ouvre les siens). Le Bureau n'en sait ri
 nombre. Jamais un document de santé : aucune sorte ne lui correspond et la page le dit.
 
 Contrôle du fichier et enregistrement communs de l'application (``core.uploads``) : type reconnu
-sur le contenu, nom aléatoire, adresse protégée, sans cache. Ajout, ouverture et retrait au
-journal, avec la sorte et l'employé, jamais le nom du fichier.
+sur le contenu, image sans la position ni les informations du téléphone (D-554), nom aléatoire,
+adresse protégée, sans cache. Ajout, ouverture et retrait au journal, avec la sorte et l'employé,
+jamais le nom du fichier.
 """
 
 import logging
@@ -54,7 +55,7 @@ def add(user, *, kind: str, uploaded, actor) -> EmployeeDocument:
     check_direction(actor)
     if kind not in DocumentKind.values:
         raise ValidationError(UNKNOWN_KIND)
-    checked = check_file(uploaded, max_size=DOCUMENT_MAX_SIZE)
+    checked = check_file(uploaded, max_size=DOCUMENT_MAX_SIZE, strip_details=True)
     name = save_upload(generated_name(FOLDER, checked), uploaded)
     try:
         with transaction.atomic():

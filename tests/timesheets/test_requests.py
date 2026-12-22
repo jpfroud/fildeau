@@ -60,7 +60,8 @@ def test_a_person_asks_for_one_of_her_days(clock, login_client, worker, worker_b
     url = reverse("timesheets:my_request_new")
     page = _page(client.get(url, {"jour": TUESDAY.isoformat()}))
     assert f'value="{TUESDAY:%Y-%m-%d}"' in page
-    assert "N'écrivez jamais de détail médical" in page
+    assert "N'écrivez jamais de raison de santé : « absent » suffit." in page
+    assert "malade" not in page  # D-564 : l'aide ne donne pas l'exemple d'une raison de santé
     response = client.post(
         url, {"day": TUESDAY.isoformat(), "message": MESSAGE, "worker": worker_b.pk}
     )

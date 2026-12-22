@@ -5,7 +5,7 @@ Choix techniques du lot, faits sans attendre (consigne de la session principale 
 ## R1. Rafraîchissement : requêtes courtes toutes les 15 s
 
 - **Decision** : `chat.js` relit la conversation toutes les 15 s **seulement si la page est visible** (`document.visibilityState`), et aussitôt quand elle le redevient, par `fetch` vers `chat:poll` ; la vue est passive (`accounts.sessions.passive_view`) : elle ne prolonge pas la session et ne fait pas le rappel du jour de la double authentification (R17 de F2). `redirect: "manual"` : une session terminée arrête le rafraîchissement au lieu d'insérer la page de connexion (R7 de F2).
-- **Rationale** : D-107 demande « environ 15 s » ; gunicorn tourne en fils (`gthread`, 12 fils en tout) : une connexion tenue ouverte par page occuperait un fil chacune. Une requête vide coûte quelques centaines d'octets et une lecture indexée. La CSP reste `script-src 'self'` : ni `eval` ni script en ligne.
+- **Rationale** : D-107 demande « environ 15 s » ; gunicorn tourne en fils (`gthread`, 24 fils en tout depuis D-550) : une connexion tenue ouverte par page occuperait un fil chacune. Une requête vide coûte quelques centaines d'octets et une lecture indexée. La CSP reste `script-src 'self'` : ni `eval` ni script en ligne.
 - **Alternatives** : HTMX `hx-trigger="every 15s"` (relit aussi une page cachée ; le filtre `[document.visibilityState…]` demande `eval`, refusé par la CSP) ; Server-Sent Events (un fil de gunicorn tenu par page ouverte) ; WebSocket (Channels, Redis et un serveur ASGI : nouvelle infrastructure, contre le principe II).
 
 ## R2. Ordre des messages et aucun oubli : verrou de la ligne du groupe

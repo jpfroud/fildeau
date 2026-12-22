@@ -2,19 +2,21 @@
 
 Chaque route déclare une politique ; un test échoue si une route n'en a pas. Refus : page « Accès refusé » (403) pour un utilisateur connecté, redirection vers la connexion sinon. Politiques : `public` (sans connexion), `authenticated`, `office` (Direction ou Bureau), `direction`, `field` (intervenant, et seulement pour ses interventions), `office_or_field` (Direction, Bureau ou intervenant, avec un contrôle par objet : depuis L2, pour les pièces jointes).
 
+Envoi sans connexion (D-550) : refusé d'après l'adresse et la session, sans être lu. Redirection vers la connexion, qui ramène à la page du formulaire (`HX-Redirect` pour HTMX) ; 405 pour une page publique sans formulaire. Seules lisent un envoi sans compte les pages de connexion (64 000 octets au plus, sinon 413) et la réception des traceurs (spécification 019).
+
 ## L0
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|
-| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (15 min) avec message dédié ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) |
+| `/connexion/` | GET, POST | public | Formulaire identifiant + mot de passe ; message générique en cas d'échec ; blocage après 5 échecs (15 min) avec message dédié ; au-delà de 10 échecs par compte ou de 30 par adresse, refus 429 avec message dédié, sauf depuis un appareil déjà connu (cookie `fildeau_appareil`, signé, chemin `/connexion/`) ; bon mot de passe d'un compte qui n'entre plus (mot de passe provisoire de plus de 30 jours, D-556) : 403 avec la raison |
 | `/deconnexion/` | POST | authenticated | Ferme la session, retour à la connexion |
-| `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai |
+| `/mot-de-passe/` | GET, POST | authenticated | Changement de mot de passe ; imposé tant que `must_change_password` est vrai ; après 5 essais faux du mot de passe actuel, 429 avec l'heure de reprise (D-555) |
 | `/` | GET | authenticated | Accueil selon le rôle (L0 : page d'accueil simple avec nom et rôle ; depuis L2 : résumé et planning pour le bureau, « Mon planning » pour un intervenant ; voir L2) |
 | `/comptes/` | GET | direction | Liste des comptes (nom, rôle, terrain, actif, dernière connexion) |
 | `/comptes/nouveau/` | GET, POST | direction | Création avec mot de passe provisoire ; depuis D-427, renvoie vers `/employes/nouveau/` |
-| `/comptes/<id>/` | GET, POST | direction | Modifier rôle, nom, « intervient sur le terrain » |
+| `/comptes/<id>/` | GET, POST | direction | Modifier rôle, nom, « intervient sur le terrain » ; rôle Bureau ou Direction donné : sessions fermées (D-551) ; dit jusqu'à quand vaut un mot de passe provisoire (D-556) |
 | `/comptes/<id>/desactiver/`, `/comptes/<id>/reactiver/` | POST | direction | Une Direction ne peut pas se désactiver elle-même ; ce qui reste au nom de la personne est montré avant (010, FR-040) |
-| `/comptes/<id>/mot-de-passe/` | GET, POST | direction | GET : formulaire. POST : mot de passe provisoire, `must_change_password` vrai, sessions fermées, appareils retirés des notifications (010, FR-041) |
+| `/comptes/<id>/mot-de-passe/` | GET, POST | direction | GET : formulaire. POST : mot de passe provisoire valable 30 jours, `must_change_password` vrai, sessions fermées, attente du mot de passe actuel levée, appareils retirés des notifications (010, FR-041) |
 | `/comptes/<id>/fermer-sessions/` | POST | direction | Pose `sessions_revoked_at` : toute session ouverte avant est refusée (revue D6) ; appareils retirés des notifications (010, FR-041) |
 | `/healthz` | GET | public | Voir `health.md` |
 | `/static/…` | GET | public | Fichiers statiques (whitenoise) |
@@ -70,7 +72,7 @@ Les autres routes des pièces jointes (`visibilite/`, `retirer/`) et toutes cell
 
 ## L3 (détaillé le 12.12.2026)
 
-Toutes les nouvelles routes sont `field` : l'intervenant affecté, sur une intervention planifiée ; sinon 404, sans dire si elle existe (403 pour un compte qui n'intervient pas sur le terrain). Une écriture exige en plus une intervention « Planifiée » ou « En cours » : sinon, message et rien n'est modifié (FR-041, D-035). Formulaires : jeton CSRF et jeton d'envoi à usage unique (D-040) ; envoyés par HTMX, ils reçoivent en cas de succès une redirection par l'en-tête `HX-Redirect` ; sans JavaScript, une redirection classique.
+Toutes les nouvelles routes sont `field` : l'intervenant affecté, sur une intervention planifiée ; sinon 404, sans dire si elle existe (403 pour un compte qui n'intervient pas sur le terrain). Une écriture exige en plus une intervention « Planifiée » ou « En cours » : sinon, message et rien n'est modifié (FR-041, D-035). Formulaires : jeton CSRF et jeton d'envoi à usage unique (D-040) ; envoyés par HTMX, ils reçoivent en cas de succès une redirection par l'en-tête `HX-Redirect` ; sans JavaScript, une redirection classique. Jeton déjà reçu : la même redirection, avec « Déjà enregistré » et quoi faire si la saisie avait changé (D-566).
 
 | Route | Méthodes | Politique | Comportement |
 |---|---|---|---|

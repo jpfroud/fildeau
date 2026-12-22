@@ -190,7 +190,7 @@
   - auditeur `apps/notifications/hours.py`, inscrit dans `apps/notifications/apps.py` ; `TIMESHEET_DOORS`.
 - [x] T033 [US5] Vues des demandes (`apps/timesheets/views.py`, `views_mine.py`) :
   - `timesheets:requests` et `request_answer` dans `apps/timesheets/views.py` ; `my_request_new` et `my_request_withdraw` dans `apps/timesheets/views_mine.py` ;
-  - gabarits `requests.html`, `request_form.html` (rappel : pas de détail médical), `answer_form.html` ;
+  - gabarits `requests.html`, `request_form.html` (rappel : aucune raison de santé), `answer_form.html` ;
   - demandes et réponses dans `mine.html` ; pastilles dans `week.html` et `person.html` ;
   - inventaire `tests/test_access_inventory.py`.
 

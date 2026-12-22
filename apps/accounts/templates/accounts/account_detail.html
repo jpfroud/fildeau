@@ -30,6 +30,7 @@
       <h2 id="securite" class="card-title i-lock">Connexion et sécurité</h2>
       <dl class="emp-access">
         <div><dt>Identifiant</dt><dd>{{ account.username }}</dd></div>
+        {% if account.provisional_until %}<div><dt>Mot de passe provisoire</dt><dd>{% include "accounts/_provisional.html" with person=account only %}</dd></div>{% endif %}
         {# Plus dans la liste « Employés », qui suit la maquette s1-16 (D-201). #}
         <div><dt>Dernière connexion</dt><dd>{% if account.last_login %}le {{ account.last_login|date:"d.m.Y à H:i" }}{% else %}aucune{% endif %}</dd></div>
         {# Les groupes qu'il lit (D-549) ; un compte désactivé les a dans « Encore à son nom ». #}

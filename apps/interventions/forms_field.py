@@ -4,7 +4,6 @@ Chacun porte un jeton d'envoi à usage unique (D-040) : un formulaire renvoyé a
 perdue n'enregistre rien deux fois. Les règles métier sont revérifiées par ``fieldwork``.
 """
 
-import uuid
 from decimal import Decimal, InvalidOperation
 
 from django import forms
@@ -12,6 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from apps.core.durations import DurationField
+from apps.core.submissions import OnceForm
 
 from . import attachments, photos
 from .counted import parse_minutes
@@ -45,18 +45,13 @@ DURATION_RANGE = "Durée : entre 1 minute et 24 heures."
 CENTS = Decimal("0.01")
 
 
-class FieldForm(forms.Form):
-    """Formulaire du terrain : un jeton d'envoi neuf à chaque affichage."""
+class FieldForm(OnceForm):
+    """Formulaire du terrain : un jeton d'envoi neuf à chaque affichage, exigé."""
 
     token = forms.UUIDField(
         widget=forms.HiddenInput,
         error_messages={"required": INCOMPLETE, "invalid": INCOMPLETE},
     )
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not self.is_bound:
-            self.initial.setdefault("token", uuid.uuid4())
 
 
 class StartForm(FieldForm):

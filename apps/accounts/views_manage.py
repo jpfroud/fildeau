@@ -7,6 +7,7 @@ authentification, désactivation). Un compte se crée avec sa fiche (``staff:new
 
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.audit import record
@@ -14,14 +15,20 @@ from apps.core.policies import access_policy
 
 from . import open_work, roles, two_factor
 from .forms import AccountUpdateForm, ProvisionalPasswordForm
-from .models import User
+from .models import OFFICE_ROLES, User
 
 direction_only = access_policy("direction")
+SAVED = "Compte enregistré."
+# Rôle du bureau donné (D-551) : la personne se reconnecte pour s'en servir.
+SAVED_AND_CLOSED = (
+    "Compte enregistré et sessions fermées. La personne doit se reconnecter pour utiliser son "
+    "nouveau rôle."
+)
 # Compte qui quitte le Bureau ou la Direction (D-549) : dit dès le nouveau rôle enregistré,
-# au-dessus de la liste de ses groupes.
+# au-dessus de la liste de ses groupes. De la Direction au Bureau, les deux se disent.
 STILL_READS = (
-    "Compte enregistré. {name} reste membre de ses groupes de discussion et lit encore leurs "
-    "messages : retirez ce compte de ceux qui ne le concernent plus."
+    "{name} reste membre de ses groupes de discussion et lit encore leurs messages : retirez ce "
+    "compte de ceux qui ne le concernent plus."
 )
 
 
@@ -52,6 +59,11 @@ def account_detail(request, pk):
     before = {name: getattr(account, name) for name in AccountUpdateForm.Meta.fields}
     form = AccountUpdateForm(request.POST or None, instance=account, editor=request.user)
     if request.method == "POST" and form.is_valid():
+        # Un rôle du bureau s'utilise après une nouvelle connexion, qui suit les règles du
+        # bureau (double authentification, D-551).
+        new_office_role = "role" in form.changed_data and account.role in OFFICE_ROLES
+        if new_office_role:
+            account.sessions_revoked_at = timezone.now()
         form.save()
         for name in form.changed_data:
             record(
@@ -63,11 +75,13 @@ def account_detail(request, pk):
                 old_value=before[name],
                 new_value=getattr(account, name),
             )
+        saved = SAVED_AND_CLOSED if new_office_role else SAVED
         lost = "role" in form.changed_data and roles.changed(account, before["role"])
         if lost and account.is_active and any(group.reads for group in open_work.of(account)):
-            messages.warning(request, STILL_READS.format(name=account.display_name))
+            still_reads = STILL_READS.format(name=account.display_name)
+            messages.warning(request, f"{saved} {still_reads}")
             return redirect("accounts:open_work", pk=account.pk)
-        messages.success(request, "Compte enregistré.")
+        messages.success(request, saved)
         return redirect("accounts:detail", pk=account.pk)
     if form.is_bound:
         # Saisie refusée : elle est écrite dans l'objet du formulaire. L'en-tête et la carte

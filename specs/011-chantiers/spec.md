@@ -182,7 +182,7 @@ L'intervenant ouvre la fiche de son chantier : « Itinéraire » ouvre le servic
 **Acceptance Scenarios**:
 
 1. **Given** un chantier, **When** un membre de l'équipe ou le bureau ouvre sa fiche, **Then** « Itinéraire » mène au service de cartes sur l'adresse du chantier (Google Maps partout, iPhone et iPad compris : D-480, qui remplace le choix d'Apple Plans sur iPhone), dans un nouvel onglet.
-2. **Given** « Nouveau chantier » ou la modification d'un chantier, **When** le bureau remplit « Contact sur place » et son « Téléphone » (facultatifs), **Then** ils sont enregistrés, et chaque changement passe au journal ; un numéro avec des lettres est refusé.
+2. **Given** « Nouveau chantier » ou la modification d'un chantier, **When** le bureau remplit « Contact sur place » et son « Téléphone » (facultatifs), **Then** ils sont enregistrés, et chaque changement passe au journal ; un numéro avec des lettres est refusé ; l'aide du champ demande un concierge ou un responsable et dit que toute l'équipe le lit, sous-traitants compris (D-563).
 3. **Given** un contact avec un numéro, **When** un membre de l'équipe (sous-traitant d'une étape compris) ouvre la fiche, **Then** il lit le nom et le numéro, et « Appeler » compose ce numéro ; sans numéro, aucun bouton ; sans contact, rien n'est montré.
 4. **Given** une fiche ouverte avant la mise en ligne (sans ces champs), **When** le bureau l'envoie, **Then** le contact déjà noté reste.
 
@@ -242,6 +242,8 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 - Étape retirée : seulement par le bureau, et seulement sans photo ni observation (non retirées) et non terminée ; sinon elle reste.
 - Dates d'une étape : la fin ne précède jamais le début ; une étape d'un seul jour est permise.
 - Envoi de photos ou de documents trop gros, d'un format refusé ou abîmé : message clair, rien n'est enregistré.
+- Photos, observation ou document de l'équipe envoyés deux fois par le même formulaire (réponse perdue, double appui) : enregistrés une seule fois ; le second envoi mène à la même page, qui montre ce qui est enregistré, avec « Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque chose depuis, vérifiez ici et ajoutez ce qui manque. » (D-562, D-566).
+- Retour en arrière sur un formulaire déjà envoyé : un formulaire neuf ; une nouvelle saisie est enregistrée (D-566).
 - Retard : une étape dont la date de fin est un vendredi est « En retard » dès le samedi ; la notification part le lundi à partir de 7 h (premier jour ouvré), sauf si l'étape a été terminée entre-temps. Tant que la Direction n'a pas choisi le canton, seuls les jours fermés par les horaires de l'entreprise (le samedi et le dimanche par défaut) comptent pour ce contrôle.
 - Retard de plusieurs étapes d'un même chantier découvert au même contrôle : un seul message, qui donne les numéros des étapes.
 - Étape terminée à temps puis rouverte après sa date de fin : elle est en retard, et la Direction est notifiée une fois (ce retard n'avait jamais été signalé).
@@ -291,7 +293,7 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 
 **Plans et documents (US5)**
 
-- **FR-040**: Le bureau DOIT pouvoir ajouter des plans et des documents (PDF ou images, mêmes formats et limites que les pièces jointes), les classer « Plan » ou « Document », les marquer « Contient des prix » et choisir « Montré à l'équipe » (le mot de « Documents », lot L5, C-G2 ; un document à prix s'y lit « Bureau seulement » avec la marque « prix ») ; un document avec prix NE DOIT jamais être montré à l'équipe (refus du formulaire et contrôle du serveur).
+- **FR-040**: Le bureau DOIT pouvoir ajouter des plans et des documents (PDF ou images, mêmes formats et limites que les pièces jointes ; une image est enregistrée sans la position ni les informations du téléphone, D-554), les classer « Plan » ou « Document », les marquer « Contient des prix » et choisir « Montré à l'équipe » (le mot de « Documents », lot L5, C-G2 ; un document à prix s'y lit « Bureau seulement » avec la marque « prix ») ; un document avec prix NE DOIT jamais être montré à l'équipe (refus du formulaire et contrôle du serveur).
 - **FR-041**: Un technicien NE DOIT voir que les plans et documents visibles par l'équipe et sans prix ; tout autre fichier lui répond 404, même par son adresse directe ; aucune page, fichier ou notification qui lui est servi ne contient le montant ou la référence du devis, le nom ou le libellé d'un document qu'il ne peut pas ouvrir, l'état de facturation, ni le journal (infobulles et compteurs compris).
 - **FR-042**: Le bureau DOIT pouvoir changer ces choix et retirer un plan ou un document, au journal.
 
@@ -317,13 +319,13 @@ Le bureau ouvre la fiche d'une régie : il voit ses interventions, les plus réc
 **Itinéraire et contact sur place (US9, lot L5, D-487)**
 
 - **FR-083**: La fiche d'un chantier DOIT proposer « Itinéraire », qui ouvre le service de cartes sur l'adresse du chantier avec le lien des interventions (``route_url`` : Google Maps partout, iPhone et iPad compris, D-480), à toute personne qui ouvre la fiche.
-- **FR-084**: Le bureau DOIT pouvoir noter, à la création et à la modification, un contact sur place facultatif : nom (120 caractères) et téléphone (30 caractères ; chiffres, espaces et « + ( ) - . » seulement) ; chaque changement passe au journal ; un envoi sans ces champs (page d'avant la mise en ligne) ne les change pas.
+- **FR-084**: Le bureau DOIT pouvoir noter, à la création et à la modification, un contact sur place facultatif : nom (120 caractères) et téléphone (30 caractères ; chiffres, espaces et « + ( ) - . » seulement) ; chaque changement passe au journal ; un envoi sans ces champs (page d'avant la mise en ligne) ne les change pas. L'aide du champ DOIT dire qui noter (concierge ou responsable, jamais un occupant) et qui le lit (l'équipe du chantier, sous-traitants compris) (D-563).
 - **FR-085**: Toute personne qui ouvre la fiche DOIT lire le contact sur place, et « Appeler » (lien ``tel:``) quand il a un numéro ; le terrain ne le modifie jamais (403).
 
 **Document ajouté par l'équipe (US10, lot L5, D-488, TM-102)**
 
 - **FR-086**: Un membre de l'équipe d'une étape non retirée (technicien ou sous-traitant) DOIT pouvoir ajouter un document au chantier depuis la tuile « Ajouter un document » de la fiche, en choisissant une de ses étapes ; tout autre intervenant reçoit 403 (404 hors du chantier), et le bureau est mené à son propre formulaire.
-- **FR-087**: Le document DOIT passer par la chaîne des documents du bureau (PDF ou image JPEG, PNG ou WebP reconnus sur leur contenu, 20 Mo au plus, nom généré) ; il DOIT être rangé dans « Documents », lié à l'étape, montré à l'équipe et jamais « Contient des prix », quelles que soient les valeurs envoyées ; il passe au journal du chantier avec son auteur.
+- **FR-087**: Le document DOIT passer par la chaîne des documents du bureau (PDF ou image JPEG, PNG ou WebP reconnus sur leur contenu, 20 Mo au plus, nom généré, image enregistrée sans la position ni les informations du téléphone, D-554) ; il DOIT être rangé dans « Documents », lié à l'étape, montré à l'équipe et jamais « Contient des prix », quelles que soient les valeurs envoyées ; il passe au journal du chantier avec son auteur.
 - **FR-088**: Le serveur DOIT relire, sous le verrou du chantier, l'étape (de ce chantier, non retirée), l'équipe de l'étape et l'état du chantier : rien sur un chantier annulé ou facturé, ni, pour un sous-traitant, terminé ; le message du terrain ne dit jamais la facturation.
 - **FR-089**: Le bureau DOIT pouvoir cacher, marquer « Contient des prix », reclasser ou retirer un document envoyé par l'équipe (FR-042) ; l'équipe ne le voit alors plus (liste et adresse directe).
 

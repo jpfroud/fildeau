@@ -135,8 +135,8 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 - Même code deux fois, ou deux onglets qui envoient le même code : un seul passe (pas déjà utilisé, mise à jour atomique).
 - Compte désactivé, mot de passe réinitialisé ou double authentification réinitialisée entre le mot de passe et le code : la connexion n'aboutit pas, il faut recommencer.
 - Adresse de retour (`next`) vers un autre site : ignorée, la personne arrive sur l'accueil.
-- Rôle changé de Technicien à Bureau : la date limite commence à la connexion suivante ; de Bureau à Technicien : l'application active reste demandée.
-- Mot de passe provisoire à changer : le changement passe d'abord ; le message de rappel suit.
+- Rôle changé pour Bureau ou Direction : les sessions du compte sont fermées, la fiche le dit, et la date limite commence à la connexion suivante, sauf si elle est déjà fixée (D-551) ; de Bureau à Technicien : la session reste ouverte sans les droits du bureau, et l'application active reste demandée.
+- Mot de passe provisoire à changer : le changement passe d'abord ; le message de rappel suit. Pas changé dans les 30 jours : la connexion est refusée, même avec un code juste en attente, et la page dit d'en demander un nouveau (D-556).
 - Poste partagé au bureau : la case « appareil reconnu » n'est pas cochée par défaut ; le cookie distingue les comptes (5 au plus).
 - Dernier compte Direction bloqué (téléphone et codes perdus, délai dépassé) : commande de secours sur le serveur (runbook).
 - Clé secrète Django changée sans garder l'ancienne : les secrets deviennent illisibles ; chaque compte doit être réinitialisé (procédure du runbook pour l'éviter).
@@ -166,8 +166,8 @@ La liste des rôles ne propose plus « --------- » : « Technicien » est chois
 
 - **FR-009**: Pour un compte dont l'application est active, un mot de passe juste NE DOIT PAS ouvrir la session : le système DOIT demander le code, sur une page publique liée à cette connexion en attente (10 minutes au plus).
 - **FR-010**: Le code DOIT être accepté pour la période en cours et les périodes voisines (±30 s), jamais deux fois pour le même compte (période déjà utilisée refusée), avec une vérification atomique.
-- **FR-011**: Au code juste, le système DOIT ouvrir la session (nouvelle clé de session), conduire vers l'adresse demandée si elle est sur le site, et revérifier entre-temps que le compte est actif et que son mot de passe n'a pas changé.
-- **FR-012**: Limites : après 5 codes faux de suite pour un compte (codes de secours compris, tous appareils et adresses confondus), tout essai DOIT être refusé sans examen pendant 15 minutes après le dernier code faux, puis le double à chaque nouveau code faux, 24 heures au plus ; un code juste ou une réinitialisation remet le compteur à zéro ; réponses en 429 avec l'heure de reprise ; refus et codes faux journalisés. Les limites du mot de passe restent inchangées.
+- **FR-011**: Au code juste, le système DOIT ouvrir la session (nouvelle clé de session), conduire vers l'adresse demandée si elle est sur le site, et revérifier entre-temps que le compte est actif, que son mot de passe n'a pas changé et qu'il entre encore (fin d'accès, D-303 ; mot de passe provisoire de plus de 30 jours, D-556).
+- **FR-012**: Limites : après 5 codes faux de suite pour un compte (codes de secours compris, tous appareils et adresses confondus), tout essai DOIT être refusé sans examen pendant 15 minutes après le dernier code faux, puis le double à chaque nouveau code faux, 24 heures au plus ; un code juste ou une réinitialisation remet le compteur à zéro ; réponses en 429 avec l'heure de reprise ; refus et codes faux journalisés. Les limites du mot de passe à la connexion restent inchangées ; le mot de passe actuel, demandé pour le changer, suit la même attente que les codes, avec un compteur à part (D-555).
 - **FR-013**: Une case « Ne plus demander de code sur cet appareil pendant 30 jours », non cochée par défaut, DOIT permettre à ce navigateur de sauter le code pour ce compte pendant 30 jours, par un cookie signé, `HttpOnly`, `Secure`, limité aux pages de connexion ; il NE DOIT plus valoir après une nouvelle application, une réinitialisation, une fermeture des sessions ou une désactivation du compte, et une connexion par ce moyen DOIT être journalisée.
 
 **Codes de secours**

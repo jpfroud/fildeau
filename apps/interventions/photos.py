@@ -28,9 +28,9 @@ from django.core.cache import caches
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.http import Http404, HttpResponse
-from PIL import Image, ImageOps
+from PIL import Image
 
-from apps.core.uploads import IMAGES, CheckedFile, check_file
+from apps.core.uploads import IMAGES, CheckedFile, check_file, image_type
 
 from .models import MAX_ATTACHMENT_SIZE
 
@@ -66,6 +66,18 @@ JPEG_MODES = ("RGB", "L")
 FRAME_MARKERS = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
 PROGRESSIVE_MARKERS = frozenset({0xC2, 0xC6, 0xCA, 0xCE})
 START_OF_SCAN = 0xDA
+# Orientation de l'appareil (EXIF, ou son équivalent XMP, que Pillow lit au même endroit) et
+# mouvement qui redresse l'image ; 1, ou toute autre valeur : déjà droite.
+ORIENTATION = 0x0112
+UPRIGHT = {
+    2: Image.Transpose.FLIP_LEFT_RIGHT,
+    3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_270,
+    7: Image.Transpose.TRANSVERSE,
+    8: Image.Transpose.ROTATE_90,
+}
 # Un seul décodage à la fois dans le conteneur : les fils d'un processus attendent leur tour
 # (sémaphore), les processus se le passent par un verrou de fichier dans /tmp. La mémoire du
 # décodage ne dépend plus du nombre de processus ni d'envois simultanés.
@@ -87,6 +99,13 @@ class ReducedPhoto:
 
     def as_file(self) -> ContentFile:
         return ContentFile(self.content, name=self.checked.original_name)
+
+
+def _upright(image: Image.Image) -> Image.Image:
+    """Image redressée selon l'orientation notée par l'appareil. Seule cette valeur est lue : les
+    autres informations du fichier, parfois abîmées, ne changent rien au résultat (D-552)."""
+    turn = UPRIGHT.get(image.getexif().get(ORIENTATION))
+    return image if turn is None else image.transpose(turn)
 
 
 def _transparent(image: Image.Image) -> bool:
@@ -182,7 +201,7 @@ def _check_header(image: Image.Image, stream, name: str) -> None:
     """Refus d'après l'en-tête seul : rien n'est décodé (revue de sécurité de L6, M1, et revue
     de la PR 14)."""
     pixels = image.width * image.height
-    if image.format != "JPEG":
+    if image_type(image) != JPEG:
         if pixels > _png_or_webp_limit(image):
             raise ValidationError(
                 f"La photo « {name} » est trop grande : envoyez-la en JPEG, ou en plus petit."
@@ -273,8 +292,7 @@ def reduce(
                 # Réduite d'abord, tournée ensuite : le cadre est carré, le résultat est le
                 # même, et seule l'image réduite est copiée.
                 image.thumbnail((longest_side, longest_side), Image.Resampling.LANCZOS)
-                upright = ImageOps.exif_transpose(image)
-                flat = _on_white(upright)
+                flat = _on_white(_upright(image))
                 # Nouvelle image sans les informations de l'originale (EXIF, GPS, XMP…).
                 flat.info = {}
                 options = {"icc_profile": profile} if profile else {}

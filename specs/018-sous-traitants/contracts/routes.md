@@ -36,8 +36,8 @@ Toute route absente de ce tableau répond **403** au sous-traitant connecté, en
 | `subcontractors:home`, `site_logo` | aucun objet |
 | `worksites:list` | aucun objet (liste limitée à ses chantiers) |
 | `worksites:detail`, `photo_add`, `observation_add` | chantier `number` parmi les siens |
-| `worksites:photo`, `photo_thumb`, `photo_remove` | photo `photo_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur pour le retrait) |
-| `worksites:observation_remove` | observation `observation_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur) |
+| `worksites:photo`, `photo_thumb`, `photo_remove` | photo `photo_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur pour le retrait ; chantier terminé ou facturé : message, rien n'est retiré, D-561) |
+| `worksites:observation_remove` | observation `observation_id` du chantier `number`, parmi les siens (la vue vérifie l'auteur ; chantier terminé ou facturé : message, rien n'est retiré, D-561) |
 | `worksites:document_file` | document `document_id` du chantier `number`, parmi les siens, non retiré, montré à l'équipe et sans prix |
 | `worksites:step_announce` | étape `step_id` du chantier `number`, non retirée, dont il est dans l'équipe |
 | `worksites:document_send` | chantier `number` parmi les siens, avec une étape non retirée dont il est dans l'équipe (403 sinon) ; chantier terminé : message, rien n'est ajouté (lot L5, rang 17, D-488) |
@@ -50,7 +50,7 @@ Toute route absente de ce tableau répond **403** au sous-traitant connecté, en
 
 Refusées en particulier (403) : `search`, toutes les routes `interventions`, `attachments`, planning, facturation, `documents`, `directory`, `staff`, `exports`, `intake`, `maintenance`, réglages et pages « bientôt » ; `chat:all`, `create`, `join`, `archive`, `reactivate` ; `worksites:create`, `edit`, `cancel`, `restore`, `invoice`, `step_add`, `step_edit`, `step_remove`, `step_done`, `step_reopen`, `document_add`, `document_edit`, `document_remove` ; les routes `accounts` de la Direction ; `notifications:dispatch`, `card`, `resend`, `withdraw`, `answer`, `take`, `settings` ; les routes du bureau de `subcontractors`.
 
-Ordre des contrôles pour un sous-traitant : session (fin d'accès : session fermée) → connexion requise → mot de passe provisoire → double authentification → liste fermée → vue (règle de l'objet) → réponse 404 changée en 403.
+Ordre des contrôles pour un sous-traitant : session (fin d'accès, ou mot de passe provisoire de plus de 30 jours (D-556) : session fermée) → connexion requise → mot de passe provisoire → double authentification → liste fermée → vue (règle de l'objet) → réponse 404 changée en 403.
 
 ## Formulaires
 

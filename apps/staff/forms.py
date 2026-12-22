@@ -442,9 +442,9 @@ class RetentionForm(forms.Form):
 
 
 def year_from(value, *, today: date | None = None) -> int:
-    """Année demandée (``?annee=AAAA``), sinon l'année en cours."""
+    """Année demandée (``?annee=AAAA``, chiffres de 0 à 9), sinon l'année en cours."""
     today = today or timezone.localdate()
-    if isinstance(value, str) and value.isdigit() and len(value) == 4:
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) == 4:
         year = int(value)
         if YEARS[0] <= year <= YEARS[1]:
             return year

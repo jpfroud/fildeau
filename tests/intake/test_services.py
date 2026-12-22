@@ -422,14 +422,19 @@ def test_dismissed_bons_are_erased_after_90_days(
 
 
 def test_purge_removes_orphan_files_only_after_two_days(deposit, media):
+    import os
+
     kept = deposit()
-    orphan = media / "bons-recus" / "2026" / "orphelin.pdf"
+    # À côté du bon déposé : son dossier porte l'année du jour (« bons-recus/2027 » en 2027).
+    orphan = (media / kept.file.name).parent / "orphelin.pdf"
     orphan.write_bytes(samples.bon_pdf())
+    # Date du fichier prise sur l'horloge de l'application : celle du disque peut différer
+    # (essais à une date avancée, où seule l'horloge du processus est décalée).
+    now = timezone.now().timestamp()
+    os.utime(orphan, (now, now))
     services.purge()
     assert orphan.exists()  # trop récent : peut-être en cours d'enregistrement
     old = (timezone.now() - services.ORPHAN_AGE - timedelta(hours=1)).timestamp()
-    import os
-
     os.utime(orphan, (old, old))
     os.utime(media / kept.file.name, (old, old))
     services.purge()

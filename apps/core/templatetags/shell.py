@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 from django import template
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
@@ -45,6 +46,8 @@ def section_tabs(context) -> dict:
     opened = ""
     for tab in TABS[section]:
         if not user.allows(tab.policy):
+            continue
+        if tab.setting and not getattr(settings, tab.setting, False):
             continue
         count = context.get(TAB_COUNTS.get(tab.view, ""))
         current = match.view_name in (tab.view, *tab.also)

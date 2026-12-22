@@ -104,6 +104,15 @@ def test_a_subcontractor_too(bureau, login_client):
     assert not Device.objects.filter(pk=phone.device.pk).exists()
 
 
+def test_a_new_office_role_keeps_the_notifications(direction, technicien, login_client):
+    """Un rôle du bureau ferme les sessions (D-551), mais la personne a toujours son téléphone."""
+    phone = Phone(technicien)
+    data = {"first_name": "Tom", "last_name": "Terrain", "role": "bureau"}
+    page = login_client(direction).post(f"/comptes/{technicien.pk}/", data, follow=True)
+    assert "Compte enregistré et sessions fermées." in html.unescape(page.content.decode())
+    assert Device.objects.filter(pk=phone.device.pk).exists()
+
+
 def test_one_registry_for_the_devices(technicien, technicien_b):
     """Les comptes n'importent pas les notifications (tests/test_boundaries.py) : elles
     s'inscrivent au démarrage, et le nombre retiré revient."""

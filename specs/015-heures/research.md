@@ -258,7 +258,7 @@ Il n'est appelé que par les vues du bureau : la fiche (`detail_page`), la page 
 
 **Demandes** (`apps/timesheets/corrections.py`).
 
-- Créer : jour ≤ aujourd'hui, message de 1 à 500 caractères ; une seule en attente par jour (index unique partiel, relu comme « déjà en attente ») ; au plus cinq demandes envoyées par personne et par jour, retirées comprises. Le formulaire rappelle de ne pas écrire de détail médical.
+- Créer : jour ≤ aujourd'hui, message de 1 à 500 caractères ; une seule en attente par jour (index unique partiel, relu comme « déjà en attente ») ; au plus cinq demandes envoyées par personne et par jour, retirées comprises. Le formulaire rappelle de n'écrire aucune raison de santé (D-564).
 - Retirer : par la personne, si elle est en attente.
 - Répondre : par la Direction, 0 à 500 caractères, si elle est en attente → « Traitée ».
 - Journal `hours_request.add`, `.withdraw`, `.answer` : le jour et l'état, jamais le message ni la réponse.

@@ -251,7 +251,11 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(phone.get_by_label(_label("Article"))).to_have_value(f"Vanne {token}")
     phone.unroute_all()
     phone.get_by_role("button", name="Ajouter le matériel").click()
-    _message(phone, "Déjà enregistré : cet envoi était bien arrivé.")
+    _message(
+        phone,
+        "Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque "
+        "chose depuis, ouvrez « Matériel », vérifiez et ajoutez ce qui manque.",
+    )
     expect(phone.locator("#etat-materiel")).to_have_text("1 ligne")
 
     _menu(phone, "Compte rendu", "Compte rendu")

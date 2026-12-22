@@ -34,7 +34,11 @@ class Tab:
     # Politique de la page de l'onglet (lot F15, D-345) : un onglet que le rôle ne peut pas ouvrir
     # n'est pas montré (« Statistiques » et « Import » des tableaux, Direction seulement).
     policy: str = "office"
-    # Autres vues qui montrent la même page (une saisie refusée) : l'onglet y reste allumé.
+    # Réglage qui doit être vrai pour montrer l'onglet (lot F13, revue RV7) : « bexio » n'existe
+    # qu'avec ses secrets posés (BEXIO_ENABLED).
+    setting: str = ""
+    # Autres vues qui montrent la même page (une saisie refusée, la recherche d'un article de
+    # bexio) : l'onglet y reste allumé.
     also: tuple[str, ...] = ()
 
 
@@ -76,6 +80,14 @@ TABS = {
         # F7 (D-334) : rentabilité des chantiers
         Tab("hourly_cost:settings", "Coût horaire", policy="direction"),
         Tab("usual_steps:settings", "Étapes des chantiers"),
+        # F13 (D-386) ; la recherche d'un article rouvre le même onglet
+        Tab(
+            "bexio:settings",
+            "bexio",
+            policy="direction",
+            setting="BEXIO_ENABLED",
+            also=("bexio:articles",),
+        ),
     ),
     # Lot F9 (spec 017) : la liste des articles, les familles et les mouvements du dépôt.
     "depot": (
@@ -162,6 +174,12 @@ EXACT = {
     "hourly_cost:settings": "settings",
     # Lot L5 (rang 10, D-485) : les étapes habituelles de « Nouveau chantier ».
     "usual_steps:settings": "settings",
+    # Lot F13 (spec 022) : l'onglet « bexio » de Paramètres (Direction), présent avec ses secrets,
+    # et sa recherche d'article ; la préparation d'un brouillon s'ouvre depuis « À facturer ».
+    "bexio:settings": "settings",
+    "bexio:articles": "settings",
+    "bexio:intervention_draft": "interventions",
+    "bexio:worksite_draft": "interventions",
     "notifications:card": "home",
     # Lot F6 (spec 015) : « Mes heures » et ses gestes sont dans « Profil » ; les pages des
     # heures du bureau sont dans « Employés » (PREFIXES).
@@ -179,6 +197,8 @@ EXACT = {
 PREFIXES = (
     ("phrases:", "settings"),
     ("directory:", "requests"),
+    # Lot F13 (spec 022) : le contact bexio d'un demandeur, ouvert depuis sa fiche.
+    ("bexio:contact_", "requests"),
     ("intake:", "requests"),
     # Lot F14 (spec 014) : la liste, la fiche, la saisie et chaque geste d'un entretien.
     ("maintenance:", "requests"),

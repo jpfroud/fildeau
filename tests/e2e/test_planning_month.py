@@ -174,10 +174,10 @@ def test_month_day_absences_and_hours(page: Page, screen: str):
     expect(page.locator("table.planning")).to_contain_text(WORKER)
     _tab(page, "Absences")
     # Encadré de confirmation (D-392) : « Annuler » le referme sans rien retirer, puis on confirme.
-    remove = page.locator("summary", has_text=f"l'absence de {WORKER}")
-    confirm = page.get_by_role("button", name=re.compile(rf"^Retirer l'absence de {WORKER}"))
+    remove = page.locator("summary", has_text=f"l'absence d'{WORKER}")
+    confirm = page.get_by_role("button", name=re.compile(rf"^Retirer l'absence d'{WORKER}"))
     remove.click()
-    expect(page.locator("details.remove[open] p")).to_contain_text(f"Retirer l'absence de {WORKER}")
+    expect(page.locator("details.remove[open] p")).to_contain_text(f"Retirer l'absence d'{WORKER}")
     page.locator("details.remove[open]").get_by_role("link", name="Annuler").click()
     expect(page.locator("details.remove[open]")).to_have_count(0)
     expect(remove).to_be_focused()  # refermé par le script, sans recharger la page

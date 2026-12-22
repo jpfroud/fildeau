@@ -168,7 +168,7 @@ def test_a_search_in_the_active_ones_leads_to_the_worksite_found_elsewhere(offic
     assert 'href="?etat=tous&amp;q=RE-2027-0031"' in page
     assert "1 chantier" in page
     nothing = office.get(LIST, {"q": "RE-2027-9999"}).content.decode()
-    assert "?etat=tous&amp;q=RE-2027-9999\">Voir" not in nothing
+    assert '?etat=tous&amp;q=RE-2027-9999">Voir' not in nothing
     assert "Aucun chantier ne correspond à «&nbsp;RE-2027-9999&nbsp;»." in nothing
 
 

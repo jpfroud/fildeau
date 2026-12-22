@@ -94,6 +94,9 @@
   --focus: #ffbf47;
   --radius: 14px;
   --radius-sm: 10px;
+  /* Largeur d'une carte de formulaire ou de lecture : 46 rem au bureau (D-368) ; toute la page sous
+     1024 px, comme l'en-tête et les listes (I-24). */
+  --form-width: 46rem;
   --shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
   /* Lumière des cartes (s1-13, mesures du lot L8), sans filtre ni animation. Le fond : presque
      noir, un reflet en haut qui s'éteint en une trentaine de pixels. Le bord : une couche du fond,
@@ -237,6 +240,7 @@
    par-dessus. « --frame » : le cadre clair des réponses et de la signature. */
 @media (max-width: 63.99rem) {
   :root {
+    --form-width: none;
     --bg: #03070a;
     --bg-low: #050b10;
     --surface: #10191f;
@@ -1231,7 +1235,7 @@ h1[class*="i-"]::before { flex: none; width: 1.6em; height: 1.6em; background-co
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: 0.4rem 1.25rem;
-  max-width: 46rem;
+  max-width: var(--form-width);
   padding: 1.5rem 1.6rem;
 }
 .soon-icon {
@@ -1411,10 +1415,11 @@ div.errors ul:empty { display: none; }
 /* Formulaires                                                                                */
 /* ---------------------------------------------------------------------------------------- */
 
-/* Largeur d'un formulaire d'une seule partie, carte comprise : 46 rem partout (décision 14 du plan
-   du bureau, D-368), celle de « Nouvelle intervention ». Champs courts pour une date, une heure, une
-   durée, un nombre ou un code : leur valeur tient dans 13 rem. */
-form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: 46rem; }
+/* Largeur d'un formulaire d'une seule partie, carte comprise : 46 rem au bureau (décision 14 du plan
+   du bureau, D-368), celle de « Nouvelle intervention » ; toute la page en dessous (« --form-width »).
+   Champs courts pour une date, une heure, une durée, un nombre ou un code : leur valeur tient dans
+   13 rem. */
+form:is(.stack, .request-form, .ws-form, .settings-form) { max-width: var(--form-width); }
 .field :is(input[type="date"], input[type="time"], input[type="month"], input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]) { max-width: 13rem; }
 /* Formulaire de plusieurs parties (décision 14, D-368 ; N-G8) : dès 1280 px, ses cartes se rangent
    sur deux colonnes de même hauteur, dans l'ordre de lecture (la première colonne d'abord) ;
@@ -1677,7 +1682,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
 .button.secondary.i-plus::before, button.secondary.i-plus::before { background-color: var(--cyan); }
 .button.secondary.i-plus:hover, button.secondary.i-plus:hover { border-color: transparent; box-shadow: 0 0 16px rgba(0, 140, 220, 0.8), inset 0 0 0.6rem rgba(0, 90, 180, 0.8); }
 /* Supprimer, refuser (s1-14, croix des demandes en attente) : rouge sombre, bord rouge vif. */
-.button.danger, button.danger {
+.button.danger, button.danger, .emp-decide > details.remove > summary {
   color: #ffffff;
   background:
     linear-gradient(180deg, #8b040c 0, #840205 24%, #750000 48%, #660102 74%, #650002 100%) padding-box,
@@ -1685,9 +1690,9 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   border: 1px solid transparent;
   box-shadow: none;
 }
-.button.danger:hover, button.danger:hover { box-shadow: 0 0 14px rgba(255, 40, 40, 0.55); }
+:is(.button.danger, button.danger, .emp-decide > details.remove > summary):hover { box-shadow: 0 0 14px rgba(255, 40, 40, 0.55); }
 /* Accepter, terminer (s1-14, coche des demandes en attente) : vert sombre, bord vert vif, halo. */
-.ws-done, button.i-check-circle:not(.cta) {
+.ws-done, .emp-accept, button.i-check-circle:not(.cta) {
   color: #ffffff;
   background:
     linear-gradient(180deg, #0e7003 0, #086001 18%, #054b00 40%, #045201 62%, #035501 84%, #004401 100%) padding-box,
@@ -1695,7 +1700,7 @@ input:-webkit-autofill:focus, select:-webkit-autofill:focus, textarea:-webkit-au
   border: 1px solid transparent;
   box-shadow: 0 0 9px rgba(10, 150, 10, 0.45);
 }
-.ws-done:hover, button.i-check-circle:not(.cta):hover { box-shadow: 0 0 16px rgba(60, 200, 20, 0.6); }
+.ws-done:hover, .emp-accept:hover, button.i-check-circle:not(.cta):hover { box-shadow: 0 0 16px rgba(60, 200, 20, 0.6); }
 /* « Appeler » : pilule vert sombre à contour lumineux, deux éclats sur le bord du bas (s1-08) ; même
    dessin pour les numéros des fiches (« .details »). */
 .button.call, .details a.button[href^="tel:"] {
@@ -1774,7 +1779,8 @@ button:disabled { opacity: 0.6; cursor: progress; }
    intervention seulement. */
 form:not(:has(input[name="slot"][value="heure"]:checked)) .slot-times:not(:has(.has-error)) { display: none; }
 form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-number:not(.has-error) { display: none; }
-@media (min-width: 48rem) {
+/* Au bureau, une tuile de 26 rem suffit ; en dessous, elle a la largeur de sa carte (R-76). */
+@media (min-width: 64rem) {
   .file-tile, .field .file-tile { max-width: 26rem; }
 }
 
@@ -2308,9 +2314,10 @@ table.planning th[scope="row"] .hint,
 .emp-facts > div + div { border-left: 1px solid var(--edge); }
 .emp-facts dt { color: #d4e0e9; font-size: 0.875rem; }
 .emp-facts dd { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0; font-size: 1.1rem; font-weight: 700; }
-/* Au bureau, ces cadres et celui du solde ont la lumière des rangées d'une carte (s1-13, s1-14). */
+/* Au bureau, les cadres posés dans une carte (la fiche, le solde, les congés, les absences, les
+   demandes de correction) ont la lumière de ses rangées (s1-13, s1-14). */
 @media (min-width: 64rem) {
-  html :is(.emp-facts, .emp-balance) { background: var(--row-fill), var(--row-light); border-color: transparent; }
+  html :is(.emp-facts, .emp-balance, .emp-leave, .emp-lines, .ts-request, .ts-counted) { background: var(--row-fill), var(--row-light); border-color: transparent; }
   html :is(.emp-facts > div + div, .emp-balance-cell + .emp-balance-cell) { border-left-color: rgba(126, 170, 196, 0.36); }
 }
 /* Fiche et pages des congés (E-G4, E-F6, D-424) : les cartes de la colonne de droite de s1-14. Au
@@ -2360,15 +2367,14 @@ table.planning th[scope="row"] .hint,
 .emp-leave:has(> .emp-leave-short[open]) > .emp-leave-text { flex: 0 1 calc(100% - 6.25rem); display: grid; align-content: end; min-height: calc(44px + 0.35rem); }
 .emp-leave-short[open] { position: relative; margin-top: 0.6rem; }
 .emp-leave-short[open] > summary { position: absolute; right: 0; bottom: calc(100% + 0.6rem); margin: 0; }
-/* « Accepter » (vert, comme la coche de s1-14) et « Refuser » : deux gestes de même largeur (B-G7).
-   Ouvert, le motif du refus prend toute la carte sous les deux boutons, qui ne bougent pas. */
+/* « Accepter » et « Refuser », le vert et le rouge des demandes de s1-14 (avec les boutons, plus
+   haut) : deux gestes de même largeur (B-G7). Ouvert, le motif du refus prend toute la carte sous
+   les deux boutons, qui ne bougent pas. */
 .emp-decide { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.6rem; max-width: 28rem; margin-top: 0.6rem; }
 .emp-decide > form { z-index: 1; grid-area: 1 / 1; align-self: start; }
 .emp-decide > details.remove { grid-area: 1 / 1 / auto / -1; }
 .emp-decide > details.remove > summary { display: flex; justify-content: center; width: calc(50% - 0.3rem); margin-left: auto; }
-.emp-accept { width: 100%; min-height: 44px; padding-block: 0; color: #ffffff; background: var(--green-fill); border-color: rgba(52, 226, 74, 0.8); box-shadow: 0 0 10px rgba(52, 226, 74, 0.35); }
-.emp-accept::before { background-color: var(--green-text); }
-.emp-accept:hover { box-shadow: 0 0 16px rgba(52, 226, 74, 0.55); }
+.emp-accept { width: 100%; min-height: 44px; padding-block: 0; }
 .emp-cell-label { display: none; }
 /* Planning : jour férié ou fermeture en tête de colonne de la semaine (« Fermé », nom au survol
    et pour le lecteur d'écran), et nom du jour férié coupé proprement dans le mois. */
@@ -2422,7 +2428,8 @@ table.planning.planning--compact thead th.emp-closed { white-space: normal; }
 .emp-docs-who { margin: 0 0 0.75rem; }
 .emp-doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
 .emp-doc:not(:has(> .button)) { grid-template-columns: minmax(0, 1fr); }
-.emp-doc .doc-row { min-height: 4.4rem; padding-block: 0.4rem; }
+/* Sans la colonne de la visibilité de la rubrique « Documents » : ces documents n'en ont pas. */
+.emp-doc .doc-row { grid-template-columns: 3.05rem minmax(0, 1fr); min-height: 4.4rem; padding-block: 0.4rem; }
 @media (max-width: 48rem) {
   /* Au téléphone, la rangée garde la largeur : « Retirer » n'est plus que sa corbeille de 44 px,
      son nom reste lu par les lecteurs d'écran. */
@@ -2466,7 +2473,7 @@ span.emp-missing { color: var(--muted); }
 /* Double authentification : « Avec un autre appareil » se touche sur 44 px. */
 @media (pointer: coarse) { .tf-qr > summary { margin-block: -0.3rem; padding-block: 0.65rem; } }
 /* Deux cartes de même rang (E-G5, E-G14, D-427) : l'une sous l'autre, côte à côte dès 1024 px. */
-.emp-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1rem; align-items: start; max-width: 46rem; }
+.emp-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1rem; align-items: start; max-width: var(--form-width); }
 .content .emp-two > * { min-width: 0; margin: 0 0 1rem; }
 .emp-two > form > .actions:last-child { margin-bottom: 0; }
 .emp-intro { margin: 0 0 1rem; }
@@ -2562,10 +2569,10 @@ a.emp-line-name:hover { color: var(--cyan); }
 }
 /* Pages de « Paramètres » : la phrase d'introduction s'écarte de la carte. */
 .page-title.i-gear ~ p.hint:not(:has(+ .hint-more)) { margin-bottom: 0.9rem; }
-.fin-cost-changes, .phrase-card { max-width: 46rem; }
-/* Profil, appareils et double authentification : la largeur de lecture des formulaires, la même
-   pour toutes leurs cartes. */
-.profile-card, .tf-card, :is(p, .notice):has(~ .tf-card), .page-head ~ .ntf-activate, .ntf-activate + section { max-width: 46rem; }
+.fin-cost-changes, .phrase-card { max-width: var(--form-width); }
+/* Profil, notifications et double authentification : la largeur de lecture des formulaires, la même
+   pour toutes leurs cartes (TAB-F6, R-76). */
+.profile-card, .tf-card, :is(p, .notice):has(~ .tf-card), .ntf-alone, .ntf-activate, .ntf-activate + section { max-width: var(--form-width); }
 /* Au téléphone, neuf onglets défilent de côté : une lueur au bord dit qu'il en reste. Un fond de la
    couleur de la barre, qui défile avec les onglets, la cache au bout de la course. */
 @media (max-width: 47.99rem) {
@@ -2607,7 +2614,7 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
 .emp-year-head .week-nav .week-title { margin: 0; font-size: 1.1rem; font-weight: 700; }
 .emp-days { display: inline-block; }
 /* Le solde à côté du formulaire : les jours choisis, puis une ligne par année. */
-.emp-aid { max-width: 46rem; }
+.emp-aid { max-width: var(--form-width); }
 .emp-aid p { margin: 0.2rem 0; overflow-wrap: anywhere; }
 .emp-aid-years { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .emp-aid-years > li + li { padding-top: 0.5rem; border-top: 1px solid var(--edge); }
@@ -2725,8 +2732,9 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
 }
 /* Pastille d'état (s1-08, s1-10, s1-16) : presque noire au milieu, éclairée par le haut et par le
    bas, bord vif et halo court (D-456). Chaque teinte ne donne que ses couleurs ; l'état d'une
-   urgence (« .urg-state ») a le même dessin. */
-.status, .urg-state {
+   urgence (« .urg-state ») et le nombre des demandes de correction (« .ts-waiting ») ont le même
+   dessin. */
+.status, .urg-state, .ts-waiting {
   --glow: 0, 128, 214;
   --status-fill: #01263d;
   --status-top: #10aacb;
@@ -2760,7 +2768,7 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
   box-shadow: 0 0 6px currentColor;
 }
 .status--ok, .urg-state--ok { --glow: 34, 124, 10; --status-fill: #021b05; --status-top: #93d40c; --status-low: #4cc41c; color: #b6f83e; }
-.status--warn, .urg-state--wait { --glow: 122, 88, 6; --status-fill: #1c1603; --status-top: #dcb90c; --status-low: #b28404; color: #ffe96a; }
+.status--warn, .urg-state--wait, .ts-waiting { --glow: 122, 88, 6; --status-fill: #1c1603; --status-top: #dcb90c; --status-low: #b28404; color: #ffe96a; }
 .status--warn::before, .urg-state--wait::before { background: #fdc501; }
 .status--late, .urg-state--late, .urg-state--refused { --glow: 168, 24, 28; --status-fill: #210608; --status-top: #ff6c62; --status-low: #da2a30; color: var(--danger-text); }
 .status--late::before, .urg-state--late::before, .urg-state--refused::before { background: #ff4b4b; }
@@ -2826,7 +2834,8 @@ details.fold > .file-pair > .field { margin-bottom: 0.6rem; }
   /* Bord lumineux des autres cartes du bureau : bordure transparente. */
   details.fold { padding-inline: 1.25rem; border: 1.5px solid transparent; }
 }
-.field fieldset, fieldset.choices { border: 0; padding: 0; margin: 0 0 1rem; }
+.field fieldset, fieldset.choices { border: 0; padding: 0; margin: 0; }
+fieldset.choices { margin-bottom: 1rem; }
 .field legend, fieldset.choices > legend { font-weight: 700; margin-bottom: 0.25rem; padding: 0; }
 .radios > div, .choice { display: inline-flex; margin-right: 1.25rem; }
 .radios label, .choice {
@@ -2837,6 +2846,8 @@ details.fold > .file-pair > .field { margin-bottom: 0.6rem; }
   font-weight: 400;
   cursor: pointer;
 }
+/* Pas la marge d'un libellé posé au-dessus de son champ : les rangées de choix se touchent (D-405). */
+.field .radios label { margin-bottom: 0; }
 input[type="radio"] { width: 1.25rem; height: 1.25rem; margin: 0; }
 /* Les choix se suivent dès qu'ils tiennent : la marge du dernier ne compte pas (« Intervention
    terminée » et « À poursuivre » prenaient deux rangées à 390 px, D-455). */
@@ -2956,6 +2967,19 @@ form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 .picker > .field-row + p.hint { margin: -0.7rem 0 1rem; }
 fieldset.appointment > p.hint { margin-bottom: 0.9rem; }
 .field-row.aligned.pair:has(> .field.narrow:first-child) { grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); }
+/* Le premier et le dernier élément d'une carte n'ajoutent pas leur marge (D-405) : l'espace du bas
+   égale celui du haut, que la carte finisse par un champ, une rangée de champs, des cases, un texte
+   d'aide ou un bouton, posé dans la carte ou dans le formulaire ou le bloc qui la termine. Les champs
+   d'une rangée gardent leur marge pour le retour à la ligne : la rangée la reprend. Des cases rondes
+   gardent leurs 44 px sous le doigt : elles débordent sur la marge. « :where » : un composant qui règle
+   sa propre marge, plus bas dans la feuille, l'emporte. */
+:where(.card, fieldset.section, div.section) > :first-child { margin-top: 0; }
+:where(.card, .content section, fieldset.section, div.section, details.fold, dl.details, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > :last-child,
+:where(.card, .content section, fieldset.section, div.section, details.fold) > :where(form, div:not(.field-row, .day-hours)):where(:last-child) > :last-child,
+:where(.card, .content section, fieldset.section, div.section, details.fold) > :where(form, div:not(.field-row, .day-hours)):where(:last-child) > :where(div:not(.field-row, .day-hours)):where(:last-child) > :last-child { margin-bottom: 0; }
+:where(.card, .content section, fieldset.section, div.section, details.fold, :where(.card, .content section, fieldset.section, div.section, details.fold) > :is(form, div):last-child, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > :is(.field-row:not(.aligned), .day-hours):last-child { margin-bottom: -1.1rem; }
+:where(.card, .content section, fieldset.section, div.section, details.fold, :where(.card, .content section, fieldset.section, div.section, details.fold) > :is(form, div):last-child, .content form:is(.request-form, .stack, .ws-form):not(:has(fieldset.section, div.section, .card, section, dl.details))) > .field-row.aligned:last-child { margin-bottom: 0; }
+:where(.card, .content section, fieldset.section, div.section, details.fold) > .field:last-child > fieldset > .radios:last-child { margin-bottom: -0.6rem; }
 /* Filtres du suivi : une carte compacte, libellés alignés par le haut (une aide sous un champ ne
    décale plus ses voisins), boutons à droite. */
 form.filters { max-width: none; margin: 0 0 1rem; padding: 0.85rem 1.05rem 0.4rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--card-shadow); }
@@ -2993,7 +3017,7 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 .notice-card p:last-child { margin-bottom: 0.15rem; }
 /* Formulaires simples du bureau (comptes, mot de passe, réglages) : en carte, comme la
    nouvelle demande (D-133). */
-.signed-in form.stack.card { max-width: 46rem; }
+.signed-in form.stack.card { max-width: var(--form-width); }
 form.card > h2.card-title { margin-top: 0; }
 
 .picker.chosen {
@@ -3001,8 +3025,8 @@ form.card > h2.card-title { margin-top: 0; }
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
 }
+.picker.chosen:not(:last-child) { margin-bottom: 1rem; }
 .chosen-item { min-width: 0; margin: 0; flex: 1 1 16rem; overflow-wrap: anywhere; }
 
 .suggestions:empty { display: none; }
@@ -3041,7 +3065,7 @@ dl.details dt {
 dl.details dd { margin: 0; }
 @media (max-width: 30rem) {
   dl.details { grid-template-columns: 1fr; gap: 0.1rem; }
-  dl.details dd { margin-bottom: 0.75rem; }
+  dl.details dd:not(:last-child) { margin-bottom: 0.75rem; }
 }
 .details .button { margin-top: 0.5rem; }
 
@@ -3603,8 +3627,6 @@ h2.card-title.i-alert::before { width: 1.5rem; height: 1.5rem; background-color:
 /* Nom et entreprise sans coupure possible (lot F11, FR-030) : retour à la ligne dans la colonne. */
 .profile-head > div { min-width: 0; overflow-wrap: anywhere; }
 .profile-logout { margin: 0.5rem 0 0; }
-/* Cinq rubriques courtes : la carte à la largeur de lecture, chaque flèche près de son mot (TAB-F6). */
-.content > .profile-card { max-width: 46rem; }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Planning                                                                                   */
@@ -4276,9 +4298,8 @@ table.intake-table td.number { min-width: 14rem; white-space: normal; }
 table.intake-table .row-name a { overflow-wrap: anywhere; }
 table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .intake-title { overflow-wrap: anywhere; }
-.intake-form, .intake-mailbox { max-width: 46rem; }
+.intake-form, .intake-mailbox, .intake-file, dl.intake-facts { max-width: var(--form-width); }
 .intake-form .actions, .intake-mailbox .actions { margin-top: 1rem; }
-.intake-file, dl.intake-facts { max-width: 46rem; }
 /* « Rattacher » (décision 25 du plan commun, D-441) : le bon reste sous les yeux pendant le
    choix, au-dessus de la liste, puis à sa droite et fixe au défilement dès 1280 px. Plus tôt,
    la colonne du bon prendrait la place dont la liste a besoin pour ne jamais couper la fin de
@@ -5097,8 +5118,9 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 .hour-rows { list-style: none; display: grid; gap: 0.3rem; margin: 0; padding: 0; font-size: 0.9375rem; }
 .hour-rows > li { padding: 0.45rem 0.75rem; background: rgba(1, 10, 18, 0.45); border-radius: 10px; text-wrap: balance; }
 .hour-rows.visit-totals { margin-top: 0.4rem; }
-/* Issue et preuve : pas de marge sous le dernier champ visible de la carte (T026). */
-.visit-outcome > .field, .visit-outcome > .field > fieldset, .proof-signature > .field:last-child, .visit-proof > .proof-remark { margin-bottom: 0; }
+/* Issue et preuve : ce qui suit le dernier champ visible est caché, la règle commune des cartes (D-405)
+   ne le voit pas comme le dernier (T026). */
+.visit-outcome > .field, .proof-signature > .field { margin-bottom: 0; }
 .visit-outcome .continue-fields { margin-top: 1rem; }
 /* Téléphone tendu au client pour signer (TM-019, D-194) : dès « Le client signe », ni menu, ni
    cloche, ni onglets, ni retour, ni bouton de modification, et le logo ne mène plus à l'accueil ;
@@ -5266,17 +5288,15 @@ button.signature-clear {
 .ntf-text { color: #dbe6ee; font-size: 0.9rem; overflow-wrap: anywhere; }
 .ntf-about { color: #dbe6ee; font-size: 0.875rem; overflow-wrap: anywhere; }
 .ntf-time { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.ntf-alone { max-width: 48rem; }
 .ntf-alone p { margin: 0.3rem 0; }
 .ntf-devices-hint { margin-top: 1rem; }
 
 /* Appareils : l'activation de l'appareil qu'on tient (un seul état visible à la fois), puis
    la liste des appareils avec « Essayer » et « Retirer ». */
-.ntf-activate { max-width: 44rem; }
 .ntf-activate [hidden] { display: none; }
 .ntf-steps { margin: 0.4rem 0 0.2rem; padding-left: 1.4rem; }
 .ntf-steps li + li { margin-top: 0.35rem; }
-.ntf-devices { display: grid; gap: 0.6rem; max-width: 44rem; margin: 0.5rem 0; padding: 0; list-style: none; }
+.ntf-devices { display: grid; gap: 0.6rem; margin: 0.5rem 0; padding: 0; list-style: none; }
 .ntf-device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
 .ntf-device-text { min-width: 0; }
 .ntf-device-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
@@ -5332,7 +5352,8 @@ table.month .month-urgent {
 table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; background-color: #ffffff; }
 
 /* Encadré « Urgence » des fiches (bureau et terrain) : trait rouge, comme les cartes urgentes. */
-.urg-box { max-width: 48rem; margin: 1rem 0; border-left: 4px solid #ff4b55; }
+.urg-box { margin: 1rem 0; border-left: 4px solid #ff4b55; }
+@media (min-width: 64rem) { .urg-box { max-width: 48rem; } }
 .urg-box .card-head { flex-wrap: wrap; gap: 0.5rem; }
 .urg-box p { margin: 0.4rem 0; }
 .urg-box .actions { margin: 0.75rem 0 0.25rem; }
@@ -5413,7 +5434,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   border: 1px solid rgba(52, 226, 74, 0.6);
   border-radius: var(--radius-sm);
 }
-.urg-delay { max-width: 44rem; }
 /* Un nombre de minutes : un champ court, comme les heures. */
 .urg-delay input[type="number"] { max-width: 10rem; }
 
@@ -6544,7 +6564,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* « Nouveau groupe » et « Ajouter des membres » : une case par personne, la case cochée
    cernée de bleu. Même liste partout où l'on choisit des personnes (pick-list : intervenants du
    planning, des heures et des entretiens, équipe d'un chantier ou d'une étape, D-369). */
-.chat-form { max-width: 46rem; }
+.chat-form { max-width: var(--form-width); }
 div:is(.chat-pick, .pick-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem; margin: 0.25rem 0 0; }
 div:is(.chat-pick, .pick-list) label {
   display: flex;
@@ -6887,8 +6907,8 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 
 .ts-week-head { justify-content: space-between; margin-bottom: 0.6rem; }
 .ts-week-head .week-nav { min-width: 0; }
-/* La première flèche ronde s'aligne sur le bord des autres textes de la carte. */
-.ts-week-head > .week-nav, .ts-month > .week-head > .week-nav { margin-left: -0.4rem; }
+/* Les flèches rondes s'alignent sur les bords des autres textes de la carte. */
+.ts-week-head > .week-nav, .ts-month > .week-head > .week-nav { margin-inline: -0.4rem; }
 .ts-week-head .week-title, .ts-month .week-title { min-width: 0; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
 /* L'état de la semaine et, à côté, le geste qui le change (E-G9). */
 .ts-week-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.9rem; min-width: 0; }
@@ -6927,11 +6947,12 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-row {
   margin: 0 0 0.55rem;
   padding: 0.5rem 0.7rem 0.6rem;
-  background: linear-gradient(180deg, rgba(17, 38, 54, 0.96), rgba(9, 26, 38, 0.96));
-  border: 1px solid var(--edge);
-  border-radius: 12px;
+  background: var(--list);
+  border: 1px solid var(--list-edge);
+  border-radius: var(--radius);
 }
 .ts-row > tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 0.45rem; }
+.ts-people > .ts-row:last-child { margin-bottom: 0; }
 .ts-row > .ts-row-note { display: block; margin-top: 0.45rem; }
 .ts-row-note p { margin: 0.15rem 0 0; }
 .ts-row .ts-who { grid-row: 1; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.7rem; padding-right: 7.7rem; }
@@ -6950,12 +6971,12 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-row .ts-strip-day.has-hours { color: var(--text); }
 .ts-row .ts-strip-day.is-today { border-top-color: var(--active-edge); }
 .ts-strip-name { color: var(--label); font-weight: 600; }
-.ts-strip-value { max-width: 100%; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Au téléphone, lettres un peu serrées : « 30 min » et « 1 h 30 » côte à côte ne se touchent pas. */
+.ts-strip-value { max-width: 100%; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 /* « Valider la semaine pour tous » : après la liste, puis une page de confirmation (D-377). */
 .ts-validate-all { margin: 0.9rem 0 0; }
 .ts-confirm .notice a { white-space: nowrap; }
 .ts-request-link .badge { margin-left: 0.3rem; }
-.badge.ts-waiting { color: var(--amber-text); background: var(--amber-fill); border: 1px solid rgba(245, 196, 0, 0.8); }
 .ts-refusal { margin: 0 0 0.6rem; color: var(--amber-text); overflow-wrap: anywhere; }
 .ts-differs { overflow-wrap: anywhere; }
 @container (max-width: 18.99rem) {
@@ -6979,11 +7000,12 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .ts-people > thead > tr { padding: 0 0.75rem 0.35rem; }
   .ts-people .ts-num { text-align: right; }
   .ts-people thead .is-today { color: var(--cyan); }
-  .ts-row { margin-bottom: 0.4rem; padding: 0.2rem 0.75rem; border-radius: 10px; }
+  .ts-row { margin-bottom: 0.4rem; padding: 0.2rem 0.75rem; }
   .ts-row > .ts-row-note { margin: 0 0 0.3rem; }
   .ts-row-note > td { grid-column: 1 / -1; }
   .ts-row .ts-who { grid-column: 1; padding-right: 0; }
   .ts-row .ts-strip-day { display: block; padding: 0; font-size: 0.9375rem; border: 0; }
+  .ts-strip-value { letter-spacing: normal; }
   .ts-row .ts-strip-day.is-today { color: var(--cyan); }
   .ts-strip-name { display: none; }
   .ts-people :is(.ts-state, .ts-do) { grid-row: 1; grid-column: 9; justify-self: end; align-self: center; }
@@ -7172,7 +7194,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-counted { min-width: 0; margin-top: 0.55rem; padding: 0.5rem 0.75rem; background: rgba(1, 12, 21, 0.45); border: 1px solid var(--edge); border-radius: 10px; }
 .ts-counted-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin: 0; font-weight: 600; }
 .ts-counted-head strong { flex: none; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.ts-aid { max-width: 46rem; }
+.ts-aid { max-width: var(--form-width); }
 .ts-aid :is(.ts-request, .ts-counted) { padding: 0; background: none; border: 0; border-radius: 0; }
 .ts-aid > .ts-counted { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--edge); }
 .ts-aid .ts-card-title { margin-bottom: 0.5rem; }
@@ -7669,7 +7691,7 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .take-cancel button { min-height: 44px; }
 .take-note { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; }
 .take-empty { margin: 0; color: var(--muted); }
-.stock-settings { max-width: 46rem; }
+.stock-settings { max-width: var(--form-width); }
 @media (max-width: 48rem) {
   .stock-row { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
   .stock-row .stock-qty, .stock-row .status { grid-column: 2; justify-self: start; }

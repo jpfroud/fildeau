@@ -18,8 +18,13 @@
   if (!input || !total || !button || !limit) {
     return;
   }
-  function megabytes(bytes) {
-    return (bytes / (1024 * 1024)).toLocaleString("fr-CH", { maximumFractionDigits: 1 });
+  // « 340 Ko », « 2,4 Mo » : comme le filtre file_size des pages (R52-7, D-697).
+  function fileSize(bytes) {
+    var kilobytes = Math.max(Math.round(bytes / 1024), 1);
+    if (kilobytes < 1000) {
+      return kilobytes + "\u00a0Ko";
+    }
+    return (bytes / (1024 * 1024)).toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + "\u00a0Mo";
   }
   // Un fichier dont le navigateur ne dit pas le type garde la limite la plus haute : le
   // serveur, qui lit le fichier, tranche.
@@ -29,7 +34,7 @@
     if (!most || file.size <= most) {
       return "";
     }
-    return (video ? "La vidéo « " : "Le fichier « ") + file.name + " » dépasse " + megabytes(most) + " Mo.";
+    return (video ? "La vidéo « " : "Le fichier « ") + file.name + " » dépasse " + fileSize(most) + ".";
   }
   function update() {
     var sum = 0;
@@ -44,7 +49,7 @@
       return;
     }
     var count = input.files.length;
-    var chosen = count + (count > 1 ? " fichiers choisis, " : " fichier choisi, ") + megabytes(sum) + " Mo";
+    var chosen = count + (count > 1 ? " fichiers choisis, " : " fichier choisi, ") + fileSize(sum);
     if (heavy) {
       total.textContent = chosen + ". " + heavy;
       total.classList.add("upload-total--over");

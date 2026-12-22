@@ -44,9 +44,9 @@
     {% if devices %}
       <ul class="ntf-devices">
         {% for device in devices %}
-          <li class="card ntf-device">
+          <li class="card ntf-device" data-endpoint="{{ device.endpoint_digest }}">
             <div class="ntf-device-text">
-              <p class="ntf-device-name">{{ device.name }}</p>
+              <p class="ntf-device-name">{{ device.name }}<span class="ntf-this" data-this hidden>{% dot %}Cet appareil</span></p>
               <p class="hint">Activé le {{ device.activated_at|date:"d.m.Y à H:i" }}{% if device.failing %}{% dot %}le dernier envoi n'est pas arrivé{% endif %}</p>
             </div>
             <div class="ntf-device-actions">
@@ -58,7 +58,7 @@
                 <summary class="button secondary">Retirer<span class="visually-hidden"> {{ device.name }}</span></summary>
                 <form method="post" action="{% url 'notifications:remove' device.pk %}">
                   {% csrf_token %}
-                  <p>Retirer « {{ device.name }} » ? Il ne recevra plus de notifications ; il faudra les réactiver depuis cet appareil.</p>
+                  <p>Retirer «&nbsp;{{ device.name }}&nbsp;»&nbsp;? Il ne recevra plus de notifications ; il faudra les réactiver depuis cet appareil.</p>
                   <div class="actions"><button type="submit" class="danger">Retirer l'appareil<span class="visually-hidden"> {{ device.name }}</span></button>{% include "core/_cancel.html" %}</div>
                 </form>
               </details>

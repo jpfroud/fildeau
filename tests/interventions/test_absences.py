@@ -176,9 +176,9 @@ def test_planning_an_absent_worker_gives_an_alert(bureau, technicien, technicien
         version=item.version,
         actor=bureau,
     )
+    # Le motif (« formation ») ne sort pas d'« Absences » (constat R05-3, D-771).
     assert result.absences == [
-        "Attention : absence de Tom Terrain (formation) "
-        "du lundi 14.12.2026 au mardi 15.12.2026 (après-midi)."
+        "Attention : absence de Tom Terrain du lundi 14.12.2026 au mardi 15.12.2026 (après-midi)."
     ]
 
 
@@ -395,7 +395,8 @@ def test_planning_page_shows_the_absence_alert(office, bureau, technicien):
     )
     assert response.status_code == 302
     page = office.get(response.url).content.decode()
-    assert "Attention : absence de Tom Terrain (autre) le lundi 14.12.2026 (journée)." in page
+    # Sans le motif (constat R05-3, D-771).
+    assert "Attention : absence de Tom Terrain le lundi 14.12.2026 (journée)." in page
 
 
 # Écrans du terrain (FR-021, SC-005) --------------------------------------------------------------

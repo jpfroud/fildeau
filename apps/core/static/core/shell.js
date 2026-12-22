@@ -6,6 +6,8 @@
    sans ce fichier, on le trouve en faisant défiler la barre.
    Encadré de confirmation (D-392) : « Annuler » ([data-close]) referme l'encadré, ou Échap ; sans
    ce fichier, le lien recharge la page, encadré fermé.
+   Ce qui s'ouvre sous un bouton ou sous un champ vient à l'écran (D-766, D-767) ; sans ce fichier,
+   on fait défiler la page.
    Bouton qui remplit un champ ([data-fill], étapes habituelles d'une nouvelle étape, relecture
    iOS R-139) : le nom écrit sur le bouton passe dans le champ ; sans ce fichier, on le tape. */
 (function () {
@@ -66,6 +68,47 @@
     box.querySelector("summary").focus();
   }, true);
 
+  // Recette R02-3, R32-5, R39-10 : « box » vient à l'écran, au-dessus du clavier, des onglets et de la
+  // barre du bouton principal ; la page défile juste ce qu'il faut, « kept » reste en vue. Une barre
+  // posée à sa place dans la page, plus haut que « box », ne cache rien.
+  function bringUp(box, kept) {
+    var view = window.visualViewport;
+    var top = view ? view.offsetTop : 0;
+    var floor = view ? top + view.height : window.innerHeight;
+    var bottom = box.getBoundingClientRect().bottom;
+    document.querySelectorAll(".tabbar, .field-actions, .request-actions, .urg-form > .actions").forEach(function (bar) {
+      var place = bar.getBoundingClientRect();
+      var after = box.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING;
+      if (after && place.height && place.top < bottom && getComputedStyle(bar).visibility !== "hidden") {
+        floor = Math.min(floor, place.top);
+      }
+    });
+    var lid = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    var hidden = bottom + 12 - floor;
+    var room = kept.getBoundingClientRect().top - top - Math.max(lid, 12);
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (hidden > 0 && room > 0) {
+      window.scrollBy({ top: Math.min(hidden, room), behavior: calm ? "auto" : "smooth" });
+    }
+  }
+
+  // Phase de capture : « toggle » ne remonte pas jusqu'au document.
+  document.addEventListener("toggle", function (event) {
+    var form = event.target.open && event.target.querySelector(":scope > form");
+    if (form && form.querySelector("[data-close]")) {
+      bringUp(form, form);
+    }
+  }, true);
+
+  document.addEventListener("htmx:afterSettle", function (event) {
+    var list = event.target;
+    var field = document.activeElement;
+    var picker = field && field.closest(".picker");
+    if (picker && list.matches(".suggestions") && picker.contains(list) && list.firstElementChild) {
+      bringUp(list.querySelector("li") || list, field);
+    }
+  });
+
   document.addEventListener("click", function (event) {
     var button = event.target.closest && event.target.closest("[data-fill]");
     var field = button && document.getElementById(button.getAttribute("data-fill"));
@@ -107,6 +150,29 @@
   // Contenu remplacé par HTMX (navigation renforcée, morceaux de page) : mêmes onglets en vue.
   document.addEventListener("htmx:load", function (event) {
     showCurrentTabs(event.target);
+  });
+
+  // Moment d'un rendez-vous (recette R25-6, D-627) : « Toute la journée », « Matin » ou
+  // « Après-midi » vident et désactivent les heures, cachées : elles ne sont plus envoyées ;
+  // « Heures précises » les rend. Sans script, le serveur ignore ces heures cachées.
+  function syncSlotTimes(form) {
+    var chosen = form.querySelector('input[name="slot"]:checked');
+    if (!chosen) {
+      return;
+    }
+    var precise = chosen.value === "heure";
+    form.querySelectorAll('.slot-times input[name="start_time"], .slot-times input[name="end_time"]').forEach(function (field) {
+      if (!precise) {
+        field.value = "";
+      }
+      field.disabled = !precise;
+    });
+  }
+  document.addEventListener("change", function (event) {
+    var target = event.target;
+    if (target.name === "slot" && target.form && target.form.querySelector(".slot-times")) {
+      syncSlotTimes(target.form);
+    }
   });
 
   document.addEventListener("keydown", function (event) {

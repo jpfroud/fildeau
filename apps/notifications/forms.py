@@ -7,6 +7,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
+from apps.core.seen import SeenMixin
 from apps.interventions import workday
 from apps.interventions.models import duration_label
 from apps.staff import photos, presence
@@ -21,7 +22,7 @@ from .models import (
     Device,
     Mode,
 )
-from .urgent import away_now, round_down
+from .urgent import TEAM_STATUSES, away_now, round_down
 
 WORKER_NEEDED = "Choisissez l'intervenant qui reçoit l'urgence."
 # Les deux moitiés du contrôle segmenté (D-204) ; la page dit ce que fait chacune.
@@ -59,6 +60,11 @@ class WorkerField(forms.ModelChoiceField):
     def label_from_instance(self, worker):
         note = " (absent maintenant)" if worker.pk in self.away else ""
         return f"{worker.display_name}{note}"
+
+
+TEAM_REFUSED = (
+    "Déjà planifiée, elle ne se propose pas à l'équipe : choisissez la personne qui la fera."
+)
 
 
 class DispatchForm(forms.Form):
@@ -119,6 +125,13 @@ class DispatchForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.now = now
         self.today = now.date()
+        # Déjà planifiée : une seule personne, jamais l'équipe (spec 004, FR-014 ; recette R28-9,
+        # D-631) ; l'écran le dit en une phrase, et un envoi « équipe » forgé est refusé ici.
+        self.team_allowed = intervention.status in TEAM_STATUSES
+        if not self.team_allowed:
+            mode = self.fields["mode"]
+            mode.choices = [(Mode.DESIGNATED, MODE_LABELS[Mode.DESIGNATED])]
+            mode.error_messages["invalid_choice"] = TEAM_REFUSED
         away = away_now(now)
         people = get_user_model().objects.filter(is_active=True, is_field_worker=True)
         field = self.fields["worker"]
@@ -183,7 +196,7 @@ class AnswerForm(forms.Form):
     )
 
 
-class AlertDelayForm(forms.Form):
+class AlertDelayForm(SeenMixin, forms.Form):
     """Délai d'alerte au bureau (FR-021, D-219), réglé par la Direction."""
 
     alert_delay = forms.IntegerField(

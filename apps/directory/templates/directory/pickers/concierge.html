@@ -22,7 +22,7 @@
         {% include "directory/pickers/errors.html" with errors=picker.errors.phone error_for="concierge_phone" %}
       </div>
     </div>
-    <p id="hint-concierge" class="hint">Choisissez une personne du répertoire ou écrivez son nom.</p>
+    {# Lue avec le champ ; à l'écran, la page dit déjà ce qu'il advient du nom (page courte, SC-008). #}<p id="hint-concierge" class="visually-hidden">Choisissez une personne du répertoire ou écrivez son nom.</p>
     <div id="suggest-concierge" class="suggestions" aria-live="polite"></div>
   {% endif %}
 </div>

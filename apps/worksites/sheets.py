@@ -22,6 +22,7 @@ from . import finance, states
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove
 from .forms import ExtraStateForm, person_name, team_names
+from .gallery import WITHOUT_STEP
 from .models import (
     Document,
     DocumentKind,
@@ -48,11 +49,13 @@ STATE_TONES = {
 }
 STEP_TONES = {states.DONE: "ok", states.CURRENT: "live", states.TODO: "off", states.LATE: "late"}
 # Pastilles des travaux supplémentaires, au bureau seulement (lot F7) : toujours avec leur mot.
-# « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, qui précise la décision 19).
+# « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, qui précise la décision 19) ;
+# « Compris dans la facture … » neutre, comme « Facturé » (R38-4, D-673).
 EXTRA_TONES = {
     ExtraWorkState.TO_CLASSIFY: "warn",
     ExtraWorkState.BILLABLE: "due",
     ExtraWorkState.NOT_BILLABLE: "off",
+    extra_works.INCLUDED: "off",
 }
 STEP_ICONS = {
     states.DONE: "i-check",
@@ -176,7 +179,7 @@ def photo_view(worksite: Worksite, photo: Photo, user, steps: dict, *, shut: boo
     return PhotoView(
         pk=photo.pk,
         name=photo.original_name,
-        url=reverse("worksites:photo", args=[number, photo.pk]),
+        url=reverse("worksites:photo_open", args=[number, photo.pk]),
         thumb_url=reverse("worksites:photo_thumb", args=[number, photo.pk]),
         step_label=step.label if step else "",
         author=author_name(photo.uploaded_by),
@@ -184,6 +187,25 @@ def photo_view(worksite: Worksite, photo: Photo, user, steps: dict, *, shut: boo
         can_remove=can_remove(user, photo) and not shut,
         remove_url=reverse("worksites:photo_remove", args=[number, photo.pk]),
     )
+
+
+@dataclass(frozen=True)
+class PhotoGroup:
+    """Photos d'une étape dans l'onglet « Photos » (R33-4, D-680), le nom de l'étape en titre."""
+
+    title: str
+    photos: tuple
+
+
+def photo_groups(steps, by_step: dict, photos) -> list[PhotoGroup]:
+    """Photos par étape, dans l'ordre du chantier (``steps``), chacune la plus récente d'abord ;
+    « Sans étape » à la fin (même ordre que ``gallery.tab_order``)."""
+    groups = [
+        PhotoGroup(step.label, tuple(by_step[step.pk])) for step in steps if step.pk in by_step
+    ]
+    placed = {photo.pk for group in groups for photo in group.photos}
+    rest = tuple(photo for photo in photos if photo.pk not in placed)
+    return [*groups, PhotoGroup(WITHOUT_STEP, rest)] if rest else groups
 
 
 @dataclass(frozen=True)
@@ -221,12 +243,14 @@ class ClassChoice:
 
 @dataclass(frozen=True)
 class OfficeExtraWorkView(ExtraWorkView):
-    """Réservée au bureau (D-330, D-331) : l'état écrit, « Noté après la facture » et les
-    boutons de classement. Jamais construite pour une page du terrain."""
+    """Réservée au bureau (D-330, D-331, D-673) : l'état écrit, « Compris dans la facture … »
+    compris, « Noté après la facture » et les boutons de classement. Jamais construite pour une
+    page du terrain."""
 
     state: str = ""
     state_label: str = ""
-    after_invoice: bool = False
+    reference: str = ""  # de la facture qui le comprend
+    note: str = ""
     excerpt: str = ""
     classify_url: str = ""
     choices: tuple = ()
@@ -285,6 +309,35 @@ class StepView:
     @property
     def icon(self) -> str:
         return STEP_ICONS[self.state]
+
+
+@dataclass(frozen=True)
+class RecapStep:
+    """Une étape du récapitulatif (R38-1, D-676) : son nom, ses dates prévues et le jour où elle
+    a été terminée."""
+
+    position: int
+    label: str
+    dates: str
+    span: str
+    moment: str
+    done: str
+
+
+def recap_steps(worksite: Worksite) -> tuple[RecapStep, ...]:
+    """Étapes gardées d'un chantier terminé, dans l'ordre du chantier (une requête)."""
+    steps = states.ordered(Step.objects.filter(worksite=worksite))
+    return tuple(
+        RecapStep(
+            position=position,
+            label=step.label,
+            dates=states.step_dates(step.start_date, step.end_date),
+            span=states.step_span(step.start_date, step.end_date),
+            moment=step_moment(step),
+            done=done_on(step),
+        )
+        for position, step in enumerate(steps, start=1)
+    )
 
 
 @dataclass(frozen=True)
@@ -389,16 +442,25 @@ def count_text(count: int) -> str:
     return f"{count} chantier{'s' if count > 1 else ''}"
 
 
+# Le dessin de chaque sorte de fichier : celui de la rubrique « Documents » (D-615).
+FILE_ICONS = {"plan": "i-plan", "video": "i-video", "photo": "i-image", "document": "i-file"}
+
+
 @dataclass(frozen=True)
 class DocumentView:
     pk: int
     title: str
     original_name: str
     kind: str
+    look: str
     url: str
     at: datetime
     has_prices: bool = False  # bureau seulement
     team_visible: bool = False  # bureau seulement
+
+    @property
+    def icon(self) -> str:
+        return FILE_ICONS[self.look]
 
 
 @dataclass(frozen=True)
@@ -466,15 +528,14 @@ class OfficePanel:
     facts: tuple = field(default_factory=tuple)
     # Le nom du client mène à sa fiche, comme le demandeur d'une intervention (R-140, D-539).
     client_id: int | None = None
+    # La Direction complète la fiche d'une personne dont des jours manquent (R37-1, D-675).
+    can_complete: bool = False
 
     @property
     def hours_line(self) -> str:
         """« 45 h 21 sur 120 h (38 %) », ou « 45 h 21 » sans budget (lot L5, C-G16) : une seule
         ligne d'heures, au-dessus des personnes."""
-        budget = self.finance.budget if self.finance else None
-        if budget is not None and budget.use is not None:
-            return f"{budget.done} sur {budget.planned} ({budget.use.percent} %)"
-        return self.hours.total if self.hours else ""
+        return finance.hours_line(self.hours, self.finance.budget if self.finance else None)
 
 
 @dataclass
@@ -483,7 +544,7 @@ class Sheet:
 
     card: Card
     steps: list
-    photos: list
+    photo_groups: list
     observations: list  # celles du chantier, sans étape
     plans: list
     documents: list
@@ -494,7 +555,7 @@ class Sheet:
     # Travaux supplémentaires (lot F7), du plus récent au plus ancien : vues du terrain
     # (``ExtraWorkView``) ou du bureau (``OfficeExtraWorkView``) selon la personne.
     extras: list = field(default_factory=list)
-    extras_frozen: str = ""  # bureau : le refus écrit d'un chantier facturé (D-331)
+    extras_frozen: str = ""  # bureau : pourquoi des travaux ne changent plus (D-673)
     # Où en est le chantier et ce qui suit (lot L5, C-B1), pour tous : jamais de prix.
     outlook: tuple = field(default_factory=tuple)
     # Contact sur place (lot L5, rang 12, D-487), pour toute l'équipe : ni prix ni régie.
@@ -543,6 +604,13 @@ def step_moment(step: Step) -> str:
     pas au téléphone (revue GStack, design)."""
     moment = step.moment
     return "" if moment.all_day else moment.when
+
+
+def done_on(step: Step) -> str:
+    """« Terminée le 26.01.2027 » ; vide tant qu'elle ne l'est pas."""
+    if step.done_at is None:
+        return ""
+    return f"Terminée le {timezone.localtime(step.done_at):%d.%m.%Y}"
 
 
 def announced_text(step: Step) -> str:
@@ -743,6 +811,7 @@ def office_panel(
         hours=hours,
         finance=money,
         facts=key_facts(worksite, money, hours),
+        can_complete=direction,
     )
 
 
@@ -752,6 +821,7 @@ def _document_view(worksite: Worksite, document: Document, *, office: bool) -> D
         title=document.title,
         original_name=document.original_name,
         kind=document.kind,
+        look=document.look,
         url=reverse("worksites:document_file", args=[worksite.number, document.pk]),
         at=timezone.localtime(document.uploaded_at),
         has_prices=document.has_prices if office else False,
@@ -774,19 +844,19 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
     }
     if not office:
         return ExtraWorkView(**common)
-    open_ = not (worksite.is_cancelled or worksite.is_invoiced)
+    state = extra_works.reading(worksite, work)
     return OfficeExtraWorkView(
         **common,
-        state=work.state,
-        state_label=work.get_state_display(),
-        after_invoice=work.after_invoice,
+        state=state,
+        state_label=extra_works.LABELS[state],
+        reference=worksite.invoice_reference if state == extra_works.INCLUDED else "",
+        note=extra_works.note(worksite, work),
         excerpt=extra_works.excerpt(work.text),
         classify_url=reverse("worksites:extra_classify", args=[worksite.number, work.pk]),
-        seen=ExtraStateForm(initial={"state": work.state})["seen"].value(),
+        seen=ExtraStateForm(initial={"state": state})["seen"].value(),
         choices=tuple(
-            ClassChoice(state.value, state.label)
-            for state in extra_works.CLASSES
-            if open_ and state != work.state
+            ClassChoice(choice, extra_works.GESTURES[choice])
+            for choice in extra_works.choices(worksite, work)
         ),
     )
 
@@ -917,7 +987,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
     return Sheet(
         card=card(row, today, office=office),
         steps=step_views,
-        photos=photo_views,
+        photo_groups=photo_groups(active, by_step, photo_views),
         observations=list(notes.get(None, ())),
         plans=[item for item in shown_documents if item.kind == DocumentKind.PLAN],
         documents=[item for item in shown_documents if item.kind == DocumentKind.DOCUMENT],
@@ -943,7 +1013,9 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
             for work in current_works
             if not user.is_subcontractor
         ],
-        extras_frozen=extra_works.INVOICED if office and worksite.is_invoiced else "",
+        extras_frozen=extra_works.INVOICED
+        if office and any(extra_works.settled(worksite, work) for work in current_works)
+        else "",
         can_send_document=can_send_document,
         contact_name=worksite.contact_name,
         contact_phone=worksite.contact_phone,

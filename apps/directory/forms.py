@@ -21,12 +21,21 @@ def clean_postal_code(value: str) -> str:
     return value
 
 
+class PhoneField(forms.CharField):
+    """Le champ de téléphone de tous les formulaires : la règle de ``normalize.phone`` (R56-10,
+    D-732), avant le contrôle de la longueur."""
+
+    def to_python(self, value):
+        return normalize.phone(super().to_python(value))
+
+
 class RequesterForm(SeenMixin, forms.ModelForm):
     optional_fields = ("phone", "email", "address", "notes")
 
     class Meta:
         model = Requester
         fields = ["kind", "name", "phone", "email", "address", "notes"]
+        field_classes = {"phone": PhoneField}
         # « Remarques », comme la fiche d'une entreprise (relecture iPad R-128, D-539).
         labels = {
             "kind": "Type",
@@ -49,7 +58,7 @@ class BuildingForm(SeenMixin, forms.ModelForm):
     # Concierge de l'immeuble (demande A10, D-617) : choisi ou écrit, comme le contact sur place.
     concierge_id = forms.CharField(required=False, label="Concierge")
     concierge_name = forms.CharField(required=False, max_length=200)
-    concierge_phone = forms.CharField(required=False, max_length=50)
+    concierge_phone = PhoneField(required=False, max_length=50)
 
     class Meta:
         model = Building
@@ -156,6 +165,7 @@ class PersonForm(SeenMixin, forms.ModelForm):
     class Meta:
         model = Person
         fields = ["name", "phone", "email", "notes"]
+        field_classes = {"phone": PhoneField}
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
         error_messages = {"name": {"required": "Indiquez le nom."}}
 
@@ -169,7 +179,7 @@ class OccupantForm(forms.Form):
         queryset=Person.objects.all(), required=False, widget=forms.HiddenInput
     )
     name = forms.CharField(label="Nom", max_length=200, required=False)
-    phone = forms.CharField(label="Téléphone", max_length=50, required=False)
+    phone = PhoneField(label="Téléphone", max_length=50, required=False)
     start_date = forms.DateField(
         label="Date d'entrée",
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -209,7 +219,7 @@ class CompanyForm(SeenMixin, forms.Form):
 
     nom = forms.CharField(label="Nom", max_length=120)
     metier = forms.CharField(label="Métier", max_length=80, required=False)
-    telephone = forms.CharField(label="Téléphone", max_length=30, required=False)
+    telephone = PhoneField(label="Téléphone", max_length=30, required=False)
     # 254 : la colonne de l'entreprise (le validateur de Django admet 320 caractères).
     email = forms.EmailField(label="E-mail", max_length=254, required=False)
     # Sur plusieurs lignes, comme l'adresse d'un client ou d'une régie (relecture iPad R-128).

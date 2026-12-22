@@ -183,7 +183,7 @@ La rubrique a sa ligne « Géolocalisation » dans le menu, avec l'icône de rep
 - **FR-014**: Une plaque et un identifiant de traceur DOIVENT être uniques parmi les véhicules du parc (la plaque d'un véhicule retiré peut être reprise) ; la plaque suit le format suisse (code du canton, puis numéro), enregistrée en majuscules.
 - **FR-015**: Chaque véhicule DOIT porter un état d'échéances, en mots : « Échéance dépassée », « Échéance proche » (30 jours ou moins), « À jour » ou « Aucune échéance saisie » ; la liste DOIT montrer la plus proche des deux échéances et sa date.
 - **FR-016**: L'onglet « Véhicules » DOIT montrer des tuiles : nombre de véhicules du parc, échéances proches, échéances dépassées.
-- **FR-017**: Retirer un véhicule du parc NE DOIT RIEN effacer : il quitte la liste, les tuiles et les alertes, et reste au journal ; il peut être remis au parc.
+- **FR-017**: Retirer un véhicule du parc NE DOIT RIEN effacer : il quitte la liste, les tuiles et les alertes, et reste au journal ; il peut être remis au parc. La fiche d'un véhicule retiré garde « Modifier » ; « Remettre au parc » y est un bouton ordinaire, confirmé, pas rouge ; une remise refusée parce que sa plaque (ou son traceur, pour la Direction) est reprise par un véhicule du parc porte le lien vers la case à corriger (recette R54-3, D-660).
 - **FR-018**: Chaque ajout, modification, retrait et remise au parc DOIT passer au journal, avec l'avant et l'après des champs changés.
 - **FR-019**: La recherche de l'en-tête DOIT trouver, pour le Bureau et la Direction seulement, un véhicule du parc par son nom ou sa plaque, dans un groupe « Véhicules ».
 

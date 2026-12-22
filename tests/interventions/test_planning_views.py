@@ -128,10 +128,6 @@ def test_hours_slot_from_the_form(office, bureau, technicien):
             {"slot": "heure", "start_time": "10:00", "end_time": "09:00"},
             "L&#x27;heure de fin doit suivre l&#x27;heure de début.",
         ),
-        (
-            {"slot": "matin", "start_time": "08:00", "end_time": "09:00"},
-            "Ces heures ne servent qu&#x27;avec « Heures précises »",
-        ),
         ({"end_date": "2026-12-13"}, "Le dernier jour ne peut pas précéder le premier."),
         ({"end_date": "2027-01-30"}, "31 jours au plus"),
         ({"start_date": "", "end_date": "2026-12-15"}, "Indiquez le premier jour"),
@@ -150,6 +146,25 @@ def test_invalid_appointment_is_explained_in_french(office, bureau, technicien, 
     request_.refresh_from_db()
     assert request_.status == Status.A_PLANIFIER
     assert not request_.assignments.exists()
+
+
+def test_hours_hidden_by_the_moment_are_dropped_not_refused(office, bureau, technicien):
+    """Recette R25-6 (D-627) : « Matin » choisi après des heures, l'écran les a vidées ; une page
+    sans script les envoie encore : le serveur les ignore au lieu de refuser des heures cachées."""
+    request_ = factories.intervention(bureau)
+    response = _post(
+        office,
+        request_,
+        workers=[technicien.pk],
+        slot="matin",
+        start_time="08:00",
+        end_time="09:00",
+    )
+    assert response.status_code == 302
+    request_.refresh_from_db()
+    assert request_.status == Status.PLANIFIEE
+    assert request_.appointment_slot == "matin"
+    assert (request_.start_time, request_.end_time) == (None, None)
 
 
 def test_a_one_day_appointment_leaves_the_last_day_empty(bureau, technicien):
@@ -416,7 +431,7 @@ def test_office_home_shows_the_summary_before_the_week(office, bureau, technicie
     # Tableau de bord (M4, D-131 ; s1-13, D-220) : quatre tuiles ; les urgentes ont leur carte.
     for label in ("Interventions du jour", "Chantiers en cours", "À planifier", "À facturer"):
         assert label in page, label
-    assert "Interventions urgentes</span>&nbsp;(0)</h2>" in page
+    assert "Interventions urgentes&nbsp;(0)</span></h2>" in page
     assert f'href="{reverse("interventions:list")}"' in page
     assert f'href="{reverse("billing:to_invoice")}"' in page
 

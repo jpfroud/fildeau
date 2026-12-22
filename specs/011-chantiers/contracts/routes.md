@@ -10,7 +10,7 @@ Application `worksites` (`app_name = "worksites"`), incluse dans `config/urls.py
 | GET, POST | `/chantiers/<number>/modifier/` | `worksites:edit` | office | nom, client, lieu, devis, responsable, équipe par défaut, photo du chantier |
 | POST | `/chantiers/<number>/annuler/` | `worksites:cancel` | office | refusé (message) s'il est facturé |
 | POST | `/chantiers/<number>/reactiver/` | `worksites:restore` | office | chantier annulé seulement |
-| POST | `/chantiers/<number>/facture/` | `worksites:invoice` | office | saisit, corrige ou efface la référence de facture d'un chantier terminé |
+| POST | `/chantiers/<number>/facture/` | `worksites:invoice` | office | saisit, corrige ou efface la référence de facture d'un chantier terminé ; vide alors que rien n'est noté : refusée (message) ; déjà prise par un autre chantier : enregistrée et dite (D-677) |
 | GET, POST | `/chantiers/<number>/etapes/nouvelle/` | `worksites:step_add` | office | libellé, dates, équipe (l'équipe par défaut proposée) ; refusé s'il est facturé |
 | GET, POST | `/chantiers/<number>/etapes/<id>/modifier/` | `worksites:step_edit` | office | libellé, dates, équipe ; refusé s'il est facturé |
 | POST | `/chantiers/<number>/etapes/<id>/retirer/` | `worksites:step_remove` | office | seulement une étape non terminée, sans photo ni observation |
@@ -26,7 +26,7 @@ Application `worksites` (`app_name = "worksites"`), incluse dans `config/urls.py
 | GET, POST | `/chantiers/<number>/documents/envoyer/` | `worksites:document_send` | authenticated + objet | lot L5, rang 17 (D-488) : membre de l'équipe d'une étape non retirée (sinon 403 ; hors du chantier 404) ; une de ses étapes, le fichier, un libellé ; rangé dans « Documents », montré à l'équipe, sans prix, quelles que soient les valeurs envoyées ; chantier facturé ou, pour un sous-traitant, terminé : message, rien n'est ajouté ; le bureau est mené à `document_add` |
 | GET, POST | `/chantiers/<number>/documents/<id>/modifier/` | `worksites:document_edit` | office | libellé, nature, les deux cases |
 | POST | `/chantiers/<number>/documents/<id>/retirer/` | `worksites:document_remove` | office | retrait doux, fichier effacé après la validation |
-| GET | `/chantiers/<number>/documents/<id>/fichier/` | `worksites:document_file` | office_or_field + objet | bureau : tous ; terrain : seulement visibles par l'équipe et sans prix, sinon 404 |
+| GET, HEAD | `/chantiers/<number>/documents/<id>/fichier/` | `worksites:document_file` | office_or_field + objet | bureau : tous ; terrain : seulement visibles par l'équipe et sans prix, sinon 404 ; réponse par plages comme `documents:file` (vidéo sur l'iPhone), toujours en téléchargement pour un tableur (D-694) |
 | GET, POST | `/reglages/etapes-des-chantiers/` | `usual_steps:settings` | office | lot L5, rang 10 (D-485) : les étapes habituelles proposées à « Nouveau chantier », une par ligne, 10 au plus |
 
 ## Adresses existantes touchées

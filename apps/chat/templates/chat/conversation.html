@@ -4,7 +4,7 @@
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Conversation d'un groupe (spec 012, FR-007 à FR-012) : en-tête (retour, nom, membres, notifications), bulles (les siennes à droite), séparateurs de jour, zone d'écriture collée en bas. Sans script : formulaires et liens classiques ; avec chat.js : envoi sans rechargement et rafraîchissement d'environ 15 s (D-236). #}
-  <div class="chat"{% if live %} data-chat data-poll="{% url 'chat:poll' group.pk %}" data-older="{% url 'chat:older' group.pk %}" data-away="{% url 'chat:away' group.pk %}" data-last="{{ last }}" data-oldest="{{ oldest }}"{% if read is not None %} data-read="{{ read }}"{% endif %}{% endif %}>
+  <div class="chat"{% if live %} data-chat data-poll="{% url 'chat:poll' group.pk %}" data-older="{% url 'chat:older' group.pk %}" data-away="{% url 'chat:away' group.pk %}" data-last="{{ last }}" data-oldest="{{ oldest }}" data-draft="{{ user.pk }}-{{ group.pk }}"{% if read is not None %} data-read="{{ read }}"{% endif %}{% endif %}>
     {# Au bureau, un fond plein, large comme la colonne, derrière l'en-tête et la barre du haut : aucune bulle ne passe à côté ni au-dessus (R53-4, D-707) ; au téléphone, sans boîte à lui. #}
     <div class="chat-top" data-page-head>
     <div class="chat-head">
@@ -20,7 +20,7 @@
         {% if number or not group.is_active %}<span class="chat-head-dot">{% dot %}</span>{% endif %}
         <a class="chat-head-action" href="{% url 'chat:members' group.pk %}">{{ people }} membre{{ people|pluralize }}</a>
         <span class="chat-head-dot">{% dot %}</span>
-        <form method="post" action="{% url 'chat:mute' group.pk %}" class="chat-mute" data-mute>
+        <form method="post" action="{% url 'chat:mute' group.pk %}" class="chat-mute" data-mute data-own-send>
           {% csrf_token %}
           <input type="hidden" name="muted" value="{{ membership.muted|yesno:'0,1' }}">
           <button type="submit" class="chat-head-action">{{ mute_button }}<span class="visually-hidden"> de ce groupe</span></button>
@@ -40,7 +40,7 @@
     </section>
     <p class="visually-hidden" role="status" data-chat-status></p>
     {% if form and not paged %}
-      <form class="chat-compose" method="post" action="{% url 'chat:send' group.pk %}" enctype="multipart/form-data" novalidate data-compose>
+      <form class="chat-compose" method="post" action="{% url 'chat:send' group.pk %}" enctype="multipart/form-data" novalidate data-compose data-own-send>
         {% csrf_token %}
         {{ form.token }}{{ form.apres }}
         {% if gone %}<p class="chat-gone">{{ gone }}</p>{% endif %}

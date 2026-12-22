@@ -4,39 +4,47 @@ Droits d'abord, à chaque requête : une personne qui ne peut pas ouvrir un docu
 (D-280) ; un rôle sans accès à la page reçoit 403.
 """
 
+import re
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
-from apps.core import ranges
+from apps.core import back, office_files, ranges, video
 from apps.core.policies import access_policy
 from apps.directory.models import Building, Location
+from apps.interventions.access import interventions_visible_to
+from apps.interventions.converters import NumberConverter
 from apps.interventions.models import Intervention
 from apps.worksites.access import worksites_visible_to
+from apps.worksites.converters import WorksiteNumberConverter
+from apps.worksites.files import CANCELLED
 
-from . import catalog, services, targets
+from . import catalog, services, sheets, targets
 from .access import documents_visible_to
-from .files import DOCUMENT_MAX_SIZE, MAX_TOTAL_SIZE, VIDEO_MAX_SIZE
 from .forms import AddForm, EditForm
 from .models import Document
 
 office = access_policy("office")
 everyone = access_policy("authenticated")
 files_policy = access_policy("office_or_field")
+BACK_LABEL = "Retour aux documents"
 
 # Message du service → champ du formulaire qui le montre ; les autres vont aux fichiers (ajout)
 # ou en tête du formulaire (modification).
 _FIELD_OF = {
     services.LABEL_FOR_ONE: "libelle",
     services.LABEL_TOO_LONG: "libelle",
-    services.VIDEO_NOT_PLAN: "plan",
-    services.SPREADSHEET_NOT_PLAN: "plan",
-    services.SPREADSHEET_OFFICE_ONLY: "visibilite",
+    office_files.VIDEO_NOT_PLAN: "plan",
+    office_files.SPREADSHEET_NOT_PLAN: "plan",
+    office_files.SPREADSHEET_OFFICE_ONLY: "visibilite",
     services.PRICES_STAY_IN_OFFICE: "prix",
     services.TARGET_GONE: "rattachement",
+    CANCELLED: "recherche",
 }
 
 
@@ -100,14 +108,24 @@ def _origin(request) -> _Origin:
     return _Origin()
 
 
+def _sent(data):
+    """D-071 : une page ouverte avant D-692 envoie « Intervention (n°) » et son numéro ; ils se
+    lisent comme le texte tapé d'aujourd'hui, et rien n'est refusé."""
+    if data.get("rattachement") != targets.OLD_NUMBER:
+        return data
+    data = data.copy()
+    data["rattachement"], data["recherche"] = targets.SEARCH, data.get("numero", "")
+    return data
+
+
 def _form_page(request, form, origin: _Origin, document=None):
     context = {
         "form": form,
         "origin": origin,
         "document": document,
-        "max_total": MAX_TOTAL_SIZE,
-        "max_video": VIDEO_MAX_SIZE,
-        "max_file": DOCUMENT_MAX_SIZE,
+        "max_total": video.MAX_TOTAL_SIZE,
+        "max_video": video.VIDEO_MAX_SIZE,
+        "max_file": office_files.DOCUMENT_MAX_SIZE,
     }
     return render(request, "documents/form.html", context)
 
@@ -121,8 +139,8 @@ def add(request):
     elle échoue (comme les photos du terrain, D-065)."""
     origin = _origin(request)
     if request.method != "POST":
-        return _form_page(request, AddForm(places=origin.places), origin)
-    form = AddForm(request.POST, request.FILES, places=origin.places)
+        return _form_page(request, AddForm(user=request.user, places=origin.places), origin)
+    form = AddForm(_sent(request.POST), request.FILES, user=request.user, places=origin.places)
     if not form.is_valid():
         return _form_page(request, form, origin)
     data = form.cleaned_data
@@ -151,6 +169,7 @@ def _page_number(value) -> int:
 
 @everyone
 @require_GET
+@back.remembered(BACK_LABEL)
 def documents(request):
     """La rubrique (FR-009 à FR-011) : documents rangés ou tous les fichiers, filtres et pages
     dans l'adresse ; chaque personne n'y trouve que ce qu'elle peut ouvrir (R3)."""
@@ -200,38 +219,76 @@ def _visible(user, pk):
     )
 
 
-def _target_link(user, document) -> str:
-    """Page du rattachement que cette personne peut ouvrir (vide sinon)."""
-    target = document.target
-    if user.allows("office"):
-        return targets.url(target)
-    if isinstance(target, Intervention):
-        return reverse("field:detail", args=[target.number])
-    return ""
+def _number(request, name: str, converter) -> str:
+    """Numéro donné par l'adresse de la page ; vide s'il n'en a pas la forme."""
+    value = request.GET.get(name, "")
+    return value if re.fullmatch(converter.regex, value) else ""
+
+
+def _came_from(request) -> tuple[str, str]:
+    """« ‹ » de la fiche. L'intervention ou le chantier que nomme l'adresse, si cette personne
+    l'ouvre : le document était sur sa fiche. Sinon la page d'où l'on vient, telle qu'on l'a
+    laissée (la liste avec ses filtres, la recherche, l'immeuble, l'accueil)."""
+    user = request.user
+    number = _number(request, "intervention", NumberConverter)
+    if number and interventions_visible_to(user).filter(number=number).exists():
+        page = "interventions:detail" if user.allows("office") else "field:detail"
+        return reverse(page, args=[number]), f"Retour à l'intervention {number}"
+    number = _number(request, "chantier", WorksiteNumberConverter)
+    if number and worksites_visible_to(user).filter(number=number).exists():
+        place = reverse("worksites:detail", args=[number]) + "?onglet=documents"
+        return place, f"Retour au chantier {number}"
+    return back.back_to(request, reverse("documents:list"), BACK_LABEL)
+
+
+def _sheet(request, source: str, pk: int):
+    """Fiche d'un fichier en cartes C2 (s1-08) : nature, rattachement, ajout, fichier, aperçu ;
+    gestes du bureau. Le fichier que cette personne trouve dans la liste ; 404 sinon (D-280)."""
+    row = catalog.one(request.user, source, pk)
+    if row is None:
+        raise Http404
+    office = request.user.allows("office")
+    back_url, back_label = _came_from(request)
+    context = {
+        "file": row,
+        "links": sheets.links(row, office=office),
+        "office": office,
+        "back_url": back_url,
+        "back_label": back_label,
+    }
+    return render(request, "documents/detail.html", context)
 
 
 @everyone
 @require_GET
 def detail(request, pk):
-    """Fiche d'un document en cartes C2 (s1-08) : nature, rattachement, ajout, fichier,
-    aperçu ; gestes du bureau."""
-    document = _visible(request.user, pk)
-    file_url = reverse("documents:file", args=[document.pk])
-    context = {
-        "document": document,
-        "nature_label": catalog.LABELS[document.nature],
-        "icon": catalog.ICONS[document.nature],
-        "target_label": targets.label(document.target),
-        "target_url": _target_link(request.user, document),
-        "office": request.user.allows("office"),
-        "visibility": catalog.visibility(
-            team_visible=document.team_visible, has_prices=document.has_prices
-        ),
-        "author": document.uploaded_by.display_name,
-        "file_url": file_url,
-        "download_url": f"{file_url}?telecharger=1",
-    }
-    return render(request, "documents/detail.html", context)
+    """Document de la rubrique."""
+    return _sheet(request, catalog.DOC, pk)
+
+
+# Les trois autres sortes de la liste (R52-5, D-696) : la même fiche, avec les droits de
+# l'intervention ou du chantier qui garde le fichier.
+
+
+@everyone
+@require_GET
+def attachment(request, pk):
+    """Pièce jointe d'une intervention."""
+    return _sheet(request, catalog.ATT, pk)
+
+
+@everyone
+@require_GET
+def worksite_document(request, pk):
+    """Plan ou document d'un chantier."""
+    return _sheet(request, catalog.WSDOC, pk)
+
+
+@everyone
+@require_GET
+def worksite_photo(request, pk):
+    """Photo d'un chantier."""
+    return _sheet(request, catalog.WSPHOTO, pk)
 
 
 @files_policy
@@ -258,8 +315,9 @@ def edit(request, pk):
         back_url=reverse("documents:detail", args=[document.pk]), back_label=document.title
     )
     if request.method != "POST":
-        return _form_page(request, EditForm(document=document), origin, document)
-    form = EditForm(request.POST, document=document)
+        form = EditForm(user=request.user, document=document)
+        return _form_page(request, form, origin, document)
+    form = EditForm(_sent(request.POST), user=request.user, document=document)
     if form.is_valid():
         data = form.cleaned_data
         try:

@@ -14,9 +14,11 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import locked_row
 from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.worksites.models import Worksite
 
@@ -78,6 +80,10 @@ def _form(
 # Liste --------------------------------------------------------------------------------------
 
 
+def _by_family(articles) -> list[tuple[Family, list[Article]]]:
+    return [(family, list(items)) for family, items in groupby(articles, attrgetter("family"))]
+
+
 @office
 @require_GET
 def index(request):
@@ -108,10 +114,13 @@ def index(request):
         )
         for name, label in queries.FILTERS
     ]
-    groups = [(family, list(items)) for family, items in groupby(page.rows, attrgetter("family"))]
+    # « À racheter » s'imprime (G3) : la feuille porte toute la liste, pas la page affichée (D-691).
+    printed = page.total and key == "a-racheter"
     context = {
         "page": page,
-        "groups": groups,
+        "groups": _by_family(page.rows),
+        "sheet": _by_family(queries.shopping_list(search, shown)) if printed else [],
+        "today": timezone.localdate(),
         "filters": filters,
         "filter": key,
         "search": search,
@@ -427,7 +436,7 @@ def movements(request):
     # G14 : recherche d'un article (nom, famille ou emplacement), gardée par les filtres.
     text = (request.GET.get("q") or "").strip()[:100]
     page = queries.movements(kind, worksite, _number(request.GET.get("page")), text)
-    counts = queries.movement_counts(worksite, text)
+    counts = page.counts
     searched = text or None
     filters = [
         (
@@ -471,7 +480,7 @@ def movements(request):
 @require_http_methods(["GET", "POST"])
 def stock_settings(request):
     """Paramètres › Dépôt (FR-023, D-293) : « Prévenir la Direction à chaque prise »."""
-    current = StockSettings.load()
+    current = locked_row(request, StockSettings)
     data = request.POST if request.method == "POST" else None
     form = forms.SettingsForm(data, initial={"notify_each_take": current.notify_each_take})
     if form.is_bound and form.is_valid():

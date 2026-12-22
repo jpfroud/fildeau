@@ -7,6 +7,7 @@
     </div>
     {% if dispatch %}
       <p>{% if dispatch.mode == "team" %}Proposée à {{ box.context.recipients }} intervenant{{ box.context.recipients|pluralize }}{% else %}Envoyée à {{ dispatch.worker.display_name }}{% endif %} par {{ dispatch.sent_by.display_name }}, le {{ dispatch.sent_at|date:"d.m.Y à H:i" }}{% if dispatch.resent_at %} ; renvoyée à {{ dispatch.resent_at|time:"H:i" }}{% endif %}.</p>
+      {% if box.context.unreached %}<p class="urg-nopush">{{ box.context.unreached }}</p>{% endif %}
       {% if dispatch.message %}<p class="urg-message"><span class="visually-hidden">Message : </span>{{ dispatch.message }}</p>{% endif %}
       {% if dispatch.state == "declined" and dispatch.answer_reason %}<p>Raison donnée : {{ dispatch.answer_reason }}</p>{% endif %}
       <div class="actions">
@@ -30,7 +31,7 @@
         {% if box.context.can_send %}<a class="button secondary" href="{% url 'notifications:dispatch' item.number %}">Nouvel envoi</a>{% endif %}
       </div>
     {% else %}
-      <p class="hint">Envoyez-la à un intervenant choisi, planifiée aujourd'hui, ou proposez-la à l'équipe : le premier qui répond la prend.</p>
+      {% if item.status == "planifiee" %}<p class="hint">Envoyez-la à un intervenant choisi, planifiée aujourd'hui ; déjà planifiée, elle ne se propose pas à l'équipe.</p>{% else %}<p class="hint">Envoyez-la à un intervenant choisi, planifiée aujourd'hui, ou proposez-la à l'équipe : le premier qui répond la prend.</p>{% endif %}
       <div class="actions"><a class="button {% if item.is_urgent %}urg-send{% else %}secondary{% endif %}" href="{% url 'notifications:dispatch' item.number %}">Envoyer en urgence</a></div>
     {% endif %}
   </section>

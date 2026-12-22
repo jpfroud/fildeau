@@ -26,7 +26,17 @@ class DocumentSearch:
         hits = [
             Hit(
                 row.title,
-                f"{row.nature_label} · {row.target_label} · {timezone.localtime(row.at):%d.%m.%Y}",
+                " · ".join(
+                    filter(
+                        None,
+                        (
+                            row.nature_label,
+                            row.target_label,
+                            row.street,
+                            f"{timezone.localtime(row.at):%d.%m.%Y}",
+                        ),
+                    )
+                ),
                 row.url,
                 row.icon,
             )

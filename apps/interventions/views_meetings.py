@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.seen import sentences
 from apps.core.submissions import AlreadyRecordedError, already, recorded_once
 from apps.directory.pickers import parse_id
 
@@ -187,7 +188,7 @@ def meeting_handed(request, meeting_id):
     except Meeting.DoesNotExist as error:
         raise Http404 from error
     except ValidationError as error:
-        messages.error(request, " ".join(error.messages))
+        messages.error(request, sentences(error.messages))
     else:
         messages.success(request, "Offre rendue." if handed == "1" else "Offre pas encore rendue.")
     return redirect("planning:meeting", meeting_id=meeting_id)

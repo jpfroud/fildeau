@@ -53,7 +53,9 @@ def test_account_pages_are_refused_to_other_roles(request, login_client, path, r
     assert "Accès refusé" in response.content.decode()
 
 
-@pytest.mark.parametrize("action", ["desactiver", "reactiver", "mot-de-passe", "fermer-sessions"])
+@pytest.mark.parametrize(
+    "action", ["desactiver", "reactiver", "mot-de-passe", "fermer-sessions", "debloquer"]
+)
 def test_account_actions_are_refused_to_the_office(bureau, technicien, login_client, action):
     response = login_client(bureau).post(f"/comptes/{technicien.pk}/{action}/")
     assert response.status_code == 403
@@ -191,7 +193,7 @@ def test_office_cannot_create_an_account(bureau, login_client):
     ("overrides", "message"),
     [
         ({"username": "TECHNICIEN.test"}, "Cet identifiant existe déjà."),
-        ({"password2": "Autre-Vanne-2026!"}, "ne sont pas identiques"),
+        ({"password2": "Autre-Vanne-2026!"}, "Les deux mots de passe ne sont pas les mêmes."),
         ({"password1": "court", "password2": "court"}, "trop court"),
         ({"role": "patron"}, "Sélectionnez un choix valide"),
     ],
@@ -330,6 +332,21 @@ def test_weak_reset_password_is_refused(direction, technicien, login_client):
     assert response.status_code == 200
     technicien.refresh_from_db()
     assert technicien.check_password(PASSWORD)
+
+
+@pytest.mark.parametrize("opened", ["reset", "create"])
+def test_a_provisional_password_tells_each_error_under_its_field(
+    direction, technicien, login_client, opened
+):
+    """R58-7 : les deux erreurs en une fois, comme « Changer mon mot de passe »."""
+    client, typed = login_client(direction), {"password1": "court", "password2": "autre"}
+    if opened == "reset":
+        response = client.post(f"/comptes/{technicien.pk}/mot-de-passe/", typed)
+    else:
+        response = _create(client, **typed)
+    errors = response.context["form"].errors
+    assert "trop court" in errors["password1"][0]
+    assert errors["password2"] == ["Les deux mots de passe ne sont pas les mêmes."]
 
 
 def test_close_sessions(direction, technicien, login_client):

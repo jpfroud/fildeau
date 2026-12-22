@@ -19,10 +19,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
-from apps.core.search import containing
+from apps.core import office_files
+from apps.core.search import containing, full_text, matching, words
 from apps.core.seen import SeenMixin
 from apps.core.submissions import OnceForm
 from apps.core.templatetags.texts import swiss_amount
+from apps.directory.forms import PhoneField
 from apps.directory.models import Building, Requester
 from apps.interventions import attachments as attachment_chain
 from apps.interventions import photos as photo_chain
@@ -47,7 +49,6 @@ from .models import (
     MAX_PHONE,
     MAX_REFERENCE,
     DocumentKind,
-    ExtraWorkState,
 )
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -252,7 +253,7 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
     requester_id = forms.IntegerField(label="Client", required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_phone = PhoneField(required=False, max_length=50)
     requester_email = forms.EmailField(required=False)
     building_id = forms.IntegerField(label="Lieu", required=False, min_value=1)
     street = forms.CharField(required=False, max_length=200)
@@ -268,7 +269,7 @@ class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
         "sous-traitants compris : ni prix ni nom de régie.",
     )
     # « Téléphone » seul, à côté de « Contact sur place » : les deux champs restent alignés.
-    contact_phone = forms.CharField(
+    contact_phone = PhoneField(
         label="Téléphone",
         required=False,
         max_length=MAX_PHONE,
@@ -696,6 +697,9 @@ class UsualStepsForm(SeenMixin, forms.Form):
     )
 
 
+REFERENCE_NEEDED = "Écrivez la référence de la facture."
+
+
 class InvoiceForm(SeenMixin, forms.Form):
     """Référence de facture bexio d'un chantier terminé (FR-061) ; vide : effacée."""
 
@@ -706,6 +710,14 @@ class InvoiceForm(SeenMixin, forms.Form):
     @staticmethod
     def initial_for(worksite) -> dict:
         return {"invoice_reference": worksite.invoice_reference}
+
+    def clean_invoice_reference(self) -> str:
+        """Vide, elle efface la référence d'un chantier facturé ; sinon rien n'est à enregistrer,
+        et c'est dit sous le champ (R38-3, D-677)."""
+        reference = self.cleaned_data["invoice_reference"]
+        if not reference and not self.initial.get("invoice_reference"):
+            raise ValidationError(REFERENCE_NEEDED)
+        return reference
 
 
 class AnnounceForm(SeenMixin, forms.Form):
@@ -737,45 +749,67 @@ class StepChoiceField(forms.ModelChoiceField):
         return obj.label
 
 
+PHOTO_NEEDED = "Choisissez au moins une photo."
+OBSERVATION_NEEDED = "Écrivez l'observation."
+WORK_NEEDED = "Décrivez le travail."
+
+
 class PhotosMixin:
     """Photos de l'appareil photo (une à la fois) ou de la galerie (plusieurs), comme celles
     d'une intervention (D-038) : contrôlées ici d'après leur contenu et leur en-tête, jamais
-    décodées avant l'enregistrement (``files.add_photos``, D-065)."""
+    décodées avant l'enregistrement (``files.add_photos``, D-065).
 
-    PHOTOS_REQUIRED = False
+    La page montre les photos choisies avant l'envoi et les garde quand le serveur le refuse
+    (core/photo_pick.js, D-682) : chaque refus est sous son champ, et ``refused_photos`` dit
+    lesquelles (leur rang dans l'envoi, l'appareil photo avant la galerie)."""
+
+    photo_needed = ""  # le message quand l'envoi doit avoir au moins une photo
+    refused_photos: tuple[int, ...] = ()
 
     def _clean_photos(self, cleaned) -> None:
         uploads = [("camera", cleaned["camera"])] if cleaned.get("camera") else []
         uploads += [("gallery", uploaded) for uploaded in cleaned.get("gallery") or []]
         cleaned["uploads"] = [uploaded for _, uploaded in uploads]
         if not uploads:
-            if self.PHOTOS_REQUIRED and not self.errors:
-                raise ValidationError("Choisissez au moins une photo.")
+            if self.photo_needed and not {"camera", "gallery"} & self.errors.keys():
+                self.add_error("gallery", self.photo_needed)
             return
         if len(uploads) > MAX_FILES:
-            raise ValidationError(TOO_MANY)
-        for name, uploaded in uploads:
+            self.add_error("gallery", TOO_MANY)
+            return
+        for rank, (name, uploaded) in enumerate(uploads, 1):
             try:
                 photo_chain.check(uploaded)
             except ValidationError as error:
+                self.refused_photos += (rank,)
                 self.add_error(name, error)
+
+    def refuse(self, error: ValidationError) -> None:
+        """Refus dit à l'enregistrement : sous les photos quand l'une d'elles est en cause
+        (``files.RefusedPhoto``), sinon en tête du formulaire."""
+        rank = getattr(error, "rank", None)
+        if rank is None:
+            self.add_error(None, error)
+            return
+        self.refused_photos = (rank,)
+        self.add_error("gallery", error)
+
+
+# ``hx-preserve`` : quand la page revient avec un refus, HTMX y garde le champ et ses fichiers.
+_PHOTOS = {"accept": PHOTO_TYPES, "data-reduce": "", "hx-preserve": "true"}
 
 
 def _camera(label):
     return forms.FileField(
         label=label,
         required=False,
-        widget=forms.FileInput(
-            attrs={"accept": PHOTO_TYPES, "capture": "environment", "data-reduce": ""}
-        ),
+        widget=forms.FileInput(attrs={**_PHOTOS, "capture": "environment"}),
     )
 
 
 def _gallery(label):
     return MultipleFileField(
-        label=label,
-        required=False,
-        widget=MultipleFileInput(attrs={"accept": PHOTO_TYPES, "data-reduce": ""}),
+        label=label, required=False, widget=MultipleFileInput(attrs=dict(_PHOTOS))
     )
 
 
@@ -788,6 +822,17 @@ def steps_for(worksite, user=None):
     return steps
 
 
+def current_step(worksite, user):
+    """Étape où cette personne travaille : commencée, pas terminée, elle dans son équipe ; s'il y
+    en a plusieurs, la dernière commencée. Le bureau, d'aucune équipe : celle du chantier."""
+    started = worksite.steps.active().filter(
+        done_at__isnull=True, start_date__lte=timezone.localdate()
+    )
+    started = started.order_by("-start_date", "-end_date", "-pk")
+    mine = started.filter(team=user).first()
+    return mine or (started.first() if user.allows("office") else None)
+
+
 def _step_field():
     return StepChoiceField(
         label="Étape", required=False, queryset=None, empty_label="Le chantier (sans étape)"
@@ -797,7 +842,7 @@ def _step_field():
 class PhotoForm(PhotosMixin, OnceForm):
     """Photos d'un chantier ou d'une étape au choix (FR-014) : plusieurs à la fois."""
 
-    PHOTOS_REQUIRED = True
+    photo_needed = PHOTO_NEEDED
 
     step = _step_field()
     camera = _camera("Prendre une photo")
@@ -820,8 +865,9 @@ class ObservationForm(PhotosMixin, OnceForm):
     text = forms.CharField(
         label="Votre observation",  # « Observation » partout (R-49)
         max_length=MAX_OBSERVATION,
-        widget=forms.Textarea(attrs={"rows": 5}),
-        error_messages={"required": "Écrivez l'observation."},
+        # ``data-needed`` : ce que la page dit déjà avant l'envoi (core/photo_pick.js).
+        widget=forms.Textarea(attrs={"rows": 5, "data-needed": OBSERVATION_NEEDED}),
+        error_messages={"required": OBSERVATION_NEEDED},
         help_text="Le micro du clavier permet de la dicter.",
     )
     camera = _camera("Prendre une photo")
@@ -834,7 +880,7 @@ class ObservationForm(PhotosMixin, OnceForm):
     def clean_text(self) -> str:
         text = self.cleaned_data["text"].strip()
         if not text:
-            raise ValidationError("Écrivez l'observation.")
+            raise ValidationError(OBSERVATION_NEEDED)
         return text
 
     def clean(self):
@@ -851,8 +897,8 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
     text = forms.CharField(
         label="Description du travail",
         max_length=MAX_OBSERVATION,
-        widget=forms.Textarea(attrs={"rows": 5}),
-        error_messages={"required": "Décrivez le travail."},
+        widget=forms.Textarea(attrs={"rows": 5, "data-needed": WORK_NEEDED}),
+        error_messages={"required": WORK_NEEDED},
         help_text="Le micro du clavier permet de la dicter.",
     )
     camera = _camera("Prendre une photo")
@@ -865,7 +911,7 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
     def clean_text(self) -> str:
         text = self.cleaned_data["text"].strip()
         if not text:
-            raise ValidationError("Décrivez le travail.")
+            raise ValidationError(WORK_NEEDED)
         return text
 
     def clean(self):
@@ -875,10 +921,11 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
 
 
 class ExtraStateForm(SeenMixin, forms.Form):
-    """L'état d'un travail tel que le bureau l'a lu sur la fiche (D-671) : classé entre-temps par
-    quelqu'un d'autre, le travail n'est ni reclassé ni retiré sans le dire."""
+    """L'état d'un travail tel que le bureau l'a lu sur la fiche (D-671), « Compris dans la
+    facture » compris (``extras.reading``) : classé entre-temps par quelqu'un d'autre, le travail
+    n'est ni reclassé ni retiré sans le dire. Le geste demandé est contrôlé par la vue."""
 
-    state = forms.ChoiceField(required=False, choices=ExtraWorkState.choices)
+    state = forms.CharField(required=False)
 
 
 class LabourCostForm(SeenMixin, forms.Form):
@@ -941,10 +988,11 @@ class DepositForm(SeenMixin, forms.Form):
 OFFICE_ONLY = "bureau"
 TEAM = "equipe"
 VISIBILITY = [(OFFICE_ONLY, "Bureau seulement"), (TEAM, "Montré à l'équipe")]
-DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
-# Sous la tuile d'un fichier, du bureau comme de l'équipe : les formats en une ligne ; le nombre
-# de fichiers et les autres limites sont dits par le message de refus (D-409).
-DOCUMENT_HINT = "PDF ou image, 20 Mo au plus."
+# Envoi de l'équipe d'une étape (D-488) ; le bureau ajoute les fichiers de la rubrique
+# « Documents » (``office_files``, D-694). Sous la tuile : les formats en une ligne ; le nombre de
+# fichiers et les autres limites sont dits par le message de refus (D-409).
+TEAM_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
+TEAM_HINT = "PDF ou image, 20 Mo au plus."
 
 
 class DocumentForm(SeenMixin, forms.Form):
@@ -975,6 +1023,16 @@ class DocumentForm(SeenMixin, forms.Form):
         help_text="Montré à l'équipe : l'équipe du chantier le voit au téléphone.",
     )
 
+    def __init__(self, *args, document=None, **kwargs):
+        """``document`` : celui qu'on corrige ; la page n'offre que ce que son fichier permet,
+        comme la rubrique (D-489, D-694)."""
+        super().__init__(*args, **kwargs)
+        if document is not None and (document.is_video or document.is_spreadsheet):
+            del self.fields["is_plan"]
+        if document is not None and document.is_spreadsheet:
+            self.fields["visibility"].choices = VISIBILITY[:1]
+            self.fields["visibility"].help_text = "Un tableur n'est jamais montré à l'équipe."
+
     @staticmethod
     def initial_for(document) -> dict:
         return {
@@ -997,7 +1055,7 @@ class DocumentForm(SeenMixin, forms.Form):
         """Les champs du document, dans les mots du modèle (service ``files``)."""
         data = self.cleaned_data
         return {
-            "kind": DocumentKind.PLAN if data["is_plan"] else DocumentKind.DOCUMENT,
+            "kind": DocumentKind.PLAN if data.get("is_plan") else DocumentKind.DOCUMENT,
             "label": data["label"],
             "has_prices": data["has_prices"],
             "team_visible": data["visibility"] == TEAM,
@@ -1009,9 +1067,9 @@ class DocumentAddForm(DocumentForm):
     # D-409).
     uploads = MultipleFileField(
         label="Choisir des fichiers",
-        help_text=DOCUMENT_HINT,
+        help_text=office_files.HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
-        widget=MultipleFileInput(attrs={"accept": DOCUMENT_TYPES}),
+        widget=MultipleFileInput(attrs={"accept": office_files.ACCEPT}),
     )
 
     field_order = ["uploads", "is_plan", "label", "has_prices", "visibility"]
@@ -1054,9 +1112,9 @@ class TeamDocumentForm(OnceForm):
     )
     file = forms.FileField(
         label="Choisir un fichier",
-        help_text=DOCUMENT_HINT,
+        help_text=TEAM_HINT,
         error_messages={"required": "Choisissez le fichier."},
-        widget=forms.FileInput(attrs={"accept": DOCUMENT_TYPES}),
+        widget=forms.FileInput(attrs={"accept": TEAM_TYPES}),
     )
     label = forms.CharField(
         label="Titre",  # une seule règle, « Titre » (R-65)
@@ -1070,8 +1128,8 @@ class TeamDocumentForm(OnceForm):
         self.fields["step"].queryset = team_steps(worksite, user)
 
     def clean_file(self):
-        """La chaîne des documents du bureau (20 Mo, type reconnu sur le contenu), refaite
-        par le service : un refus s'écrit sous le champ."""
+        """PDF ou image, 20 Mo au plus, type reconnu sur le contenu ; refait par le service : un
+        refus s'écrit sous le champ."""
         uploaded = self.cleaned_data["file"]
         attachment_chain.check(uploaded)
         return uploaded
@@ -1085,20 +1143,26 @@ def team_names(users) -> str:
     return ", ".join(person_name(person) for person in sorted(users, key=written_order))
 
 
-def search_filter(text: str, *, with_client: bool) -> Q:
-    """Recherche de la liste (FR-001), mot à mot : nom, numéro, rue, localité, et le client
-    pour le bureau ; le terrain ne lit pas le client, il ne cherche pas par lui (D-221).
-    Accents et majuscules ignorés (lot F8, R7) : la règle du groupe « Chantiers » de la
-    recherche globale, qui mène à cette liste."""
+# Ce que lit la recherche d'un chantier (R36-1, R38-11, D-678) : un morceau de ces textes, ou le
+# début du numéro de rue ou du NPA. Le client, le devis et la facture : au bureau seulement (D-221).
+_SEARCHED = ("name", "number", "building__street", "building__city")
+_SEARCHED_BY_THE_OFFICE = ("requester__name", "quote_reference", "invoice_reference")
+_SEARCHED_FROM_THE_START = ("building__number", "building__postal_code")
+_TYPED = re.compile(r"[^\s,;()\"'’«»]+")
+
+
+def search_filter(text: str, *, office: bool) -> Q:
+    """Recherche de la liste (FR-001), mot à mot, dans n'importe quel ordre : nom, numéro, rue et
+    son numéro, NPA, localité ; pour le bureau, aussi le client, le numéro du devis et la
+    référence de facture. Le terrain ne les lit pas : il ne trouve rien par eux (D-221). Accents
+    et majuscules ignorés (lot F8, R7) : la règle du groupe « Chantiers » de la recherche globale,
+    qui mène à cette liste, et des chantiers de « Tableaux »."""
+    typed = _TYPED.findall(text)
+    if not typed:
+        return Q(pk__in=[])
+    read = full_text(*_SEARCHED, *(_SEARCHED_BY_THE_OFFICE if office else ()))
+    numbers = full_text(*_SEARCHED_FROM_THE_START)
     query = Q()
-    for word in text.split():
-        found = (
-            containing("name", word)
-            | containing("number", word)
-            | containing("building__street", word)
-            | containing("building__city", word)
-        )
-        if with_client:
-            found |= containing("requester__name", word)
-        query &= found
+    for word in typed:
+        query &= containing(read, word) | matching(numbers, words(word))
     return query

@@ -136,7 +136,9 @@ LABELS = [
     "Dépannage – Boulevard du Vieux-Pont 118",
 ]
 BAR_SIZES = """(labels) => {
-  const bar = document.querySelector('td.lane .bar:not(.ws-bar, .bar--before, .bar--after)');
+  // Une barre d'une ligne : une barre étroite écrit sur deux lignes, plus petit (D-633).
+  const bar = document.querySelector(
+    'td.lane .bar:not(.ws-bar, .bar--before, .bar--after, .bar--tight)');
   bar.style.gridColumn = '1 / -1';  // large : l'icône et le libellé entier se voient
   const link = bar.querySelector('a.bar-link');
   const place = bar.querySelector('.bar-place');
@@ -164,19 +166,27 @@ MANY_URGENT = """() => {
   const head = document.querySelector('.dash-urgent .card-head');
   if (!head.querySelector('.dash-see-all'))
     head.insertAdjacentHTML('beforeend', '<a class="see-all dash-see-all" href="/"></a>');
-  const count = head.querySelector('h2').lastChild;
-  count.data = count.data.replace(/[0-9]+/, '12');
+  const words = head.querySelector('.dash-title-words').firstChild;
+  words.data = words.data.replace(/[0-9]+/, '12');
 }"""
-# Titres de cartes coupés ; écart de hauteur entre les vues du planning et « Aujourd'hui ».
+# Titres de cartes : leurs lignes, et ceux dont un mot sort de sa place (coupé, ou sur le lien d'à
+# côté) ; écart de hauteur entre les vues du planning et « Aujourd'hui ».
 CARD_TITLES = """() => {
   const middle = (selector) => {
     const box = document.querySelector('.dash-planning ' + selector).getBoundingClientRect();
     return box.top + box.height / 2;
   };
+  const text = (words) => {
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    return range;
+  };
+  const titles = [...document.querySelectorAll('.home-desk .dash-title-words')];
   return {
-    cut: [...document.querySelectorAll('.dash-title-words')]
-      .filter((words) => words.scrollWidth > words.clientWidth + 1)
-      .map((words) => words.textContent),
+    lines: titles.map((words) =>
+      new Set([...text(words).getClientRects()].map((line) => Math.round(line.top))).size),
+    cut: titles.filter((words) => text(words).getBoundingClientRect().right
+      > words.getBoundingClientRect().right + 1).map((words) => words.textContent),
     apart: Math.abs(middle('.segmented') - middle('.today-link')),
   };
 }"""
@@ -232,6 +242,9 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(
     _document(page, f"/chantiers/{number}/", token)
 
     page.goto(f"{BASE_URL}/")
+    # Celles du navigateur d'essai, plus larges, mettent le titre des urgentes sur deux lignes
+    # (D-730) : la page ne tient dans 1280 × 720 qu'avec les lettres d'un vrai écran.
+    page.evaluate(REAL_LETTERS)
     desk = page.locator(".home-desk")
     expect(desk.locator(".dash-urgent .dash-see-all")).to_be_attached()
     heading = re.compile(r"^Interventions urgentes \(\d+\)$")
@@ -329,19 +342,26 @@ def test_the_planning_counts_the_true_width_of_a_label(page: Page, path: str, la
 
 @pytest.mark.browser_context_args(viewport=DESK_720)
 def test_card_titles_are_whole_on_a_landscape_tablet(page: Page):
-    """D-452 : de 1024 à 1280 px, aucun titre de carte ne finit par « … », même au-delà de deux
-    urgentes ; les vues du planning et « Aujourd'hui » passent à la ligne ensemble."""
+    """D-452 et D-730 (P43-1) : de 1024 à 1280 px, aucun titre de carte n'est coupé, même au-delà
+    de deux urgentes. Avec les lettres d'un vrai écran, ils tiennent sur une ligne, sauf celui des
+    urgentes à côté de son chevron ; plus larges, sur deux au plus. Les vues du planning et
+    « Aujourd'hui » passent à la ligne ensemble."""
     _login(page, "direction.demo")
-    page.goto(f"{BASE_URL}/")
-    page.evaluate("document.fonts.ready")
-    page.evaluate(REAL_LETTERS)
-    for many in (False, True):
-        if many:
-            page.evaluate(MANY_URGENT)
-        for width in (1024, 1080, 1133, 1180, 1263, 1264, 1280):
-            page.set_viewport_size({"width": width, "height": 810})
-            titles = page.evaluate(CARD_TITLES)
-            assert titles["cut"] == [] and titles["apart"] <= 1, (width, many, titles)
+    for letters in (None, REAL_LETTERS):
+        page.goto(f"{BASE_URL}/")
+        page.evaluate("document.fonts.ready")
+        if letters:
+            page.evaluate(letters)
+        for many in (False, True):
+            if many:
+                page.evaluate(MANY_URGENT)
+            for width in (1024, 1080, 1133, 1180, 1263, 1264, 1280):
+                page.set_viewport_size({"width": width, "height": 810})
+                titles = page.evaluate(CARD_TITLES)
+                where = (width, bool(letters), many, titles)
+                assert titles["cut"] == [] and titles["apart"] <= 1, where
+                urgent, *others = titles["lines"]
+                assert urgent <= 2 and max(others) <= (1 if letters else 2), where
 
 
 @pytest.mark.browser_context_args(viewport=DESK_720)

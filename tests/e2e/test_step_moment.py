@@ -2,8 +2,8 @@
 
 Le bureau crée un chantier et une étape « Matin » pour les deux techniciens de démonstration ;
 la semaine du bureau montre la barre de l'étape, le jour dit le technicien « Disponible »
-l'après-midi ; le technicien lit le moment dans sa semaine et le message dans sa cloche, sans
-le nom ni la rue du chantier (D-495). Données fictives, jours cherchés dès le lundi suivant
+l'après-midi ; le technicien lit le moment dans sa semaine et le message dans sa cloche, avec
+le nom et la rue du chantier (D-625). Données fictives, jours cherchés dès le lundi suivant
 (une fermeture de l'entreprise n'est jamais occupée, D-271).
 """
 
@@ -75,6 +75,37 @@ HOURS_SHOWN = """(link) => {
   return '';
 }"""
 
+# Rallonge d'une demi-barre (recette R25-1, D-633) : ni cadre, ni fond, ni ombre sur la barre ;
+# la vraie durée seule est dessinée (``::before``) ; un point de la rallonge touche la demi-journée
+# libre en dessous, un point de la vraie durée touche la barre.
+EXTENSION = """(bars) => bars.map((bar) => {
+  bar.scrollIntoView({block: 'center', inline: 'center'});
+  const style = getComputedStyle(bar);
+  const real = parseFloat(getComputedStyle(bar, '::before').width);
+  const box = bar.getBoundingClientRect();
+  const y = box.top + box.height / 2;
+  const at = (x) => {
+    const hit = document.elementFromPoint(x, y);
+    if (!hit) return 'rien';
+    return bar.contains(hit) ? 'barre' : (hit.title || hit.className || hit.tagName);
+  };
+  return {
+    frame: style.borderTopWidth,
+    painted: style.backgroundSize.split(',').some((size) => size.trim() !== '0px 0px'),
+    shadow: style.boxShadow,
+    real, whole: box.width,
+    hitReal: at(box.left + real / 2),
+    hitExtension: at(box.left + real + (box.width - real) / 2),
+  };
+})"""
+
+# Au doigt (recette R24-11, D-635) : une barre fait au moins 40 px de haut, 6 px entre deux lignes.
+COARSE = """(bars) => bars.map((bar) => ({
+  coarse: matchMedia('(pointer: coarse)').matches,
+  height: bar.getBoundingClientRect().height,
+  gap: parseFloat(getComputedStyle(bar.parentElement).rowGap),
+}))"""
+
 
 def _add_step(page: Page, first, label: str, moment: str, times=None) -> None:
     page.get_by_role("link", name="Ajouter une étape").click()
@@ -130,6 +161,15 @@ def test_a_morning_step_from_the_office_to_the_technician(page: Page, new_contex
     _ensure_company_hours(boss)
     _ensure_canton(boss)
     _office_then_technician(page, token, name, first)
+    # Au doigt, sur un grand écran tactile : des barres à la taille du doigt (R24-11, D-635).
+    touch = new_context(viewport=DESKTOP, has_touch=True).new_page()
+    _login(touch, "bureau.demo")
+    _bars_week(touch, first, re.compile(re.escape(f"{name} – {STEP}")))
+    sizes = touch.locator(".planning li.ws-bar").filter(has_text=f"{name} – {STEP}")
+    sizes = sizes.evaluate_all(COARSE)
+    assert sizes and all(
+        size["coarse"] and size["height"] >= 40 and size["gap"] >= 6 for size in sizes
+    ), sizes[:3]
 
 
 def _office_then_technician(page: Page, token: str, name: str, first) -> None:
@@ -149,6 +189,15 @@ def _office_then_technician(page: Page, token: str, name: str, first) -> None:
         texts = bars.evaluate_all(FIRST_SHOWN)
         assert texts and all(text.startswith(name) for text in texts), (size, texts[:3])
     page.set_viewport_size(shown)
+    # La rallonge sans cadre ni fond (R25-1, D-633) : l'après-midi libre reste à portée du clic.
+    extended = page.locator(".planning li.ws-bar.bar--extended")
+    found = extended.filter(has_text=f"{name} – {STEP}").evaluate_all(EXTENSION)
+    assert found, "aucune demi-barre rallongée pour son nom"
+    for bar in found:
+        assert (bar["frame"], bar["painted"], bar["shadow"]) == ("0px", False, "none"), bar
+        assert bar["real"] < bar["whole"] - 8 and bar["hitReal"] == "barre", bar
+        # Sous le texte qui déborde, une demi-journée libre : sa case « Nouvelle intervention ».
+        assert bar["hitExtension"].startswith("Nouvelle intervention : "), bar
     _free_afternoon(page, first, number)
 
     # Technicien : le moment dans sa semaine (US3), le message dans sa cloche (US5).
@@ -167,8 +216,10 @@ def _office_then_technician(page: Page, token: str, name: str, first) -> None:
     page.goto(f"{BASE_URL}/notifications/")
     row = page.locator(".ntf-item", has_text=f"Ajout à une étape, chantier n° {number}").first
     expect(row).to_contain_text(STEP)
-    expect(row).not_to_contain_text(name)
-    expect(row).not_to_contain_text(f"Chemin {token}")
+    # La cloche dit de quel chantier il s'agit (D-625) ; l'écran verrouillé, jamais
+    # (tests/notifications/test_crews.py).
+    expect(row).to_contain_text(name)
+    expect(row).to_contain_text(f"Chemin {token}")
     _accessible(page)
 
 
@@ -177,14 +228,12 @@ def test_precise_hours_stay_whole_on_a_narrow_office_bar(page: Page, new_context
     Found by /qa on 2026-12-22
     Report: .local/qa/run-20261222T100200Z/qa-report-localhost-8807-2026-12-22.md
 
-    Une barre d'un jour d'une étape « Heures précises » écrit ses heures en entier quand elles
-    tiennent dans la barre (contracts/ui.md : des heures précises restent écrites) : le nom du
-    chantier, après elles, prend seul les points de suspension, et l'icône leur cède la place.
-    À 1180 × 820 (tablette en paysage), la semaine compte six jours (samedi des horaires de
-    l'E2E) : avant la correction, la police de la CI les coupait de 18 px. À 1024 px et six
-    jours, la barre est trop étroite pour elles dans cette police : elle les coupe alors à leur
-    tour, par des points de suspension (limite notée au rapport de QA). Cinq jours d'heures, une
-    barre par jour : une fermeture de l'entreprise n'en retire qu'une."""
+    Recette R23-11 (D-634) : le chantier d'abord, ses heures ensuite, et des jours qui se suivent
+    où les heures prennent le matin et l'après-midi font une seule barre. Les cinq jours d'une
+    étape « Heures précises » de 10:00 à 15:30 font donc une barre large où le nom et les heures
+    se lisent en entier, à 1180 × 820 (tablette en paysage, six jours avec le samedi des horaires
+    de l'E2E) ; avant, une barre par jour n'y gardait que les heures. Une fermeture de
+    l'entreprise coupe la barre en deux, chacune avec son nom et ses heures."""
     boss = new_context(viewport=DESKTOP).new_page()
     _login(boss, "direction.demo")
     _ensure_company_hours(boss)
@@ -201,3 +250,8 @@ def test_precise_hours_stay_whole_on_a_narrow_office_bar(page: Page, new_context
     shown = bars.evaluate_all(f"(links) => links.map({HOURS_SHOWN})")
     cut = [problem for problem in shown if problem]
     assert not cut, f"heures précises coupées à 1180 × 820 : {cut[:3]}"
+    # Le chantier d'abord, ses heures ensuite ; une barre large dit aussi « Chantier ».
+    texts = [text.removeprefix("Chantier ") for text in bars.evaluate_all(FIRST_SHOWN)]
+    assert texts and all(
+        text.startswith(name) and text.endswith("10:00–15:30") for text in texts
+    ), texts[:3]

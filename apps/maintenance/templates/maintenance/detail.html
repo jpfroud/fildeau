@@ -46,7 +46,7 @@
   <h2 id="entretien-details" class="card-title">Entretien</h2>
   <dl class="details rule-details">
     <dt>Lieu</dt>
-    <dd><a href="{% url 'directory:location' rule.location.pk %}">{{ rule.location.place }}</a><span class="hint">{% dot %}{{ rule.location.building }}</span></dd>
+    <dd>{% if rule.location.place %}<a href="{% url 'directory:location' rule.location.pk %}">{{ rule.location.place }}</a><span class="hint">{% dot %}{{ rule.location.building }}</span>{% else %}<a href="{% url 'directory:building' rule.location.building.pk %}">{{ rule.location.building }}</a>{% endif %}</dd>
     <dt>Demandeur</dt>
     <dd><a href="{% url 'directory:requester' rule.requester.pk %}">{{ rule.requester.name }}</a></dd>
     <dt>Rythme</dt>

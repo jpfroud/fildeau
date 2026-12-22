@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 
 from apps.core import video
 from apps.core.uploads import MEGABYTE, UNKNOWN_TYPE, check_file
-from apps.documents.files import MOV, MP4
+from apps.core.video import MOV, MP4
 from tests import files as test_files
 from tests import videos
 

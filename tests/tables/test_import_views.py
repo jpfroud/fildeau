@@ -117,6 +117,42 @@ def test_the_htmx_check_answers_with_the_preview_zone_only(boss):
     assert escape(views_text("choose")) not in page  # le fichier reste choisi
 
 
+NO_FILE = "Choisissez un fichier."
+HTMX = {"HX-Request": "true"}
+
+
+@pytest.mark.parametrize("route", ["tables:import_check", "tables:import_run"])
+def test_a_check_without_a_file_answers_under_its_field(boss, route):
+    """Constat P43-4 : « Vérifier » sans fichier répondait par un morceau de page vide."""
+    page = boss.post(reverse(route), {"sorte": "articles"}, headers=HTMX).content.decode()
+    assert "<html" not in page and page.count(NO_FILE) == 1
+    # La tuile du fichier revient seule, à sa place, bordée de rouge et sous le clavier.
+    field = page.split('<div class="field has-error" id="champ-fichier" hx-swap-oob="true">')[1]
+    tile, message = field.split('class="errorlist"')
+    assert 'type="file"' in tile and 'aria-invalid="true"' in tile and " autofocus" in tile
+    assert NO_FILE in message and not Article.objects.exists()
+
+
+def test_without_script_the_whole_page_says_which_file_is_missing(boss):
+    page = boss.post(reverse("tables:import_check"), {"sorte": "articles"}).content.decode()
+    assert "<html" in page and page.count(NO_FILE) == 1 and "hx-swap-oob" not in page
+    assert '<div class="field has-error" id="champ-fichier">' in page
+    assert '<option value="articles" selected>' in page  # la sorte choisie reste
+
+
+def test_an_empty_file_is_said_empty(boss):
+    data = {"sorte": "articles", "fichier": files.upload(b"", "articles.csv")}
+    page = boss.post(reverse("tables:import_check"), data, headers=HTMX).content.decode()
+    assert "Ce fichier est vide." in page and 'id="champ-fichier"' in page
+
+
+def test_an_unknown_kind_of_file_is_refused_in_words(boss):
+    """Jamais proposé par la page : seulement une adresse ou un envoi fabriqué."""
+    data = {"sorte": "factures", "fichier": _articles(*ROWS)}
+    page = boss.post(reverse("tables:import_check"), data, headers=HTMX).content.decode()
+    assert "Choisissez la sorte de fichier." in page and 'name="jeton"' not in page
+
+
 SITE = {
     "Nom du chantier": "Villa Exemple",
     "Type de client": "Particulier",

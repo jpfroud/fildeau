@@ -41,7 +41,7 @@ def test_the_edit_page_proposes_the_target_its_parents_and_the_rubric(office, bu
         f"lieu-{location.pk}",
         f"immeuble-{location.building_id}",
         "entreprise",
-        "intervention",
+        "recherche",
     ]
     assert form["rattachement"].value() == f"intervention-{mine.pk}"
     assert form["libelle"].value() == "Schéma"
@@ -72,7 +72,7 @@ def test_moving_to_another_intervention_by_its_number(office, bureau, mine):
     document = factories.document(bureau, intervention=mine)
     office.post(
         reverse("documents:edit", args=[document.pk]),
-        {"rattachement": "intervention", "numero": other.number, "visibilite": "bureau"},
+        {"rattachement": "recherche", "recherche": other.number, "visibilite": "bureau"},
     )
     document.refresh_from_db()
     assert document.intervention == other

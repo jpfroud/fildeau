@@ -18,7 +18,7 @@ from apps.core import back
 from apps.core.policies import access_policy
 from apps.core.seen import locked
 
-from . import history, pickers, search, services
+from . import history, normalize, pickers, search, services
 from .forms import (
     BuildingForm,
     CompanyForm,
@@ -125,6 +125,8 @@ def index(request):
             "persons": people,
             "persons_total": people_total,
             "places": search.current_places(people),
+            # Un numéro tapé (R09-8) : chaque ligne montre le sien, tel qu'il est enregistré.
+            "by_phone": bool(normalize.phone_parts(query)),
             "companies": companies,
             "companies_total": companies_total,
             # Lot L5 (C-G18) : seuls les groupes trouvés ont leur titre ; les autres tiennent
@@ -226,9 +228,17 @@ def building_update(request, pk):
 @back.remembered("Retour au lieu")
 def location(request, pk):
     location = get_object_or_404(Location.objects.select_related("building"), pk=pk)
+    if location.is_unspecified:  # l'adresse seule : sa fiche est celle de l'immeuble (D-737)
+        return redirect("directory:building", pk=location.building_id)
+    today = timezone.localdate()
+    entered = location.occupancies.entered(today).select_related("person")
+    announced = location.occupancies.upcoming(today).select_related("person")
     context = {
         "location": location,
-        "occupancies": location.occupancies.select_related("person").order_by("-start_date", "-pk"),
+        # Le jour les range (D-777) : qui habite là, qui y a habité, puis qui est annoncé.
+        "occupancies": entered.order_by("-start_date", "-pk"),
+        "occupancy": services.current_occupancy(location, today) if location.is_logement else None,
+        "announced": announced.order_by("start_date", "pk"),
         "history": history.blocks(request, location=location),
         "new_link": history.new_link(location=location),
     }
@@ -239,6 +249,8 @@ def location(request, pk):
 @require_http_methods(["GET", "POST"])
 def location_update(request, pk):
     location = locked(request, Location.objects.select_related("building"), pk=pk)
+    if location.is_unspecified and request.method == "GET":
+        return redirect("directory:building", pk=location.building_id)
     form, saved = _edit(request, location, LocationForm, object_type="location")
     if saved:
         return redirect("directory:location", pk=location.pk)
@@ -281,8 +293,12 @@ def occupant(request, pk):
             messages.success(request, f"Occupant enregistré : {person.name}.")
             return redirect("directory:location", pk=location.pk)
     # « occupancy », pas « current » : base.html nomme déjà « current » la vue affichée (menu).
-    occupancy = services.current_occupancy(location)
-    context = {"location": location, "form": form, "occupancy": occupancy}
+    context = {
+        "location": location,
+        "form": form,
+        "occupancy": services.current_occupancy(location),
+        "announced": services.next_occupancy(location),
+    }
     return render(request, "directory/occupant_form.html", context)
 
 
@@ -301,6 +317,7 @@ def person(request, pk):
     context = {
         "person": person,
         "occupancies": occupancies,
+        "today": timezone.localdate(),
         # « Concierge de … » (demande A10, D-616).
         "concierge_of": person.concierge_of.order_by("street", "number", "pk"),
     }

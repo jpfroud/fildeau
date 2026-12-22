@@ -345,6 +345,7 @@ def test_the_search_offers_to_add_an_address_or_a_place(login_client, bureau, pl
         reverse("maintenance:create"), {"nouvelle": "1", "adresse": "Rue des Bains 12"}
     ).content.decode()
     assert 'id="picker-building"' in form and 'id="picker-location"' in form
+    assert '<div hidden><div id="picker-concierge"></div></div>' in form  # rendu avec l'immeuble
     assert 'name="street" value="Rue des Bains"' in form
     assert 'name="number" value="12"' in form
     assert '<input type="hidden" name="nouvelle" value="1">' in form

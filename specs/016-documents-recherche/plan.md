@@ -70,7 +70,7 @@ Liens par nom de route : seuls le menu (`core/templates/base.html`) et les rubri
 
 `update(document, *, actor, **changes)` : verrou de la ligne, contrôles identiques (rattachement existant, prix et équipe), journal avant et après par champ. `remove(document, *, actor)` : verrou de la ligne ; déjà retiré → rien (message « Ce document était déjà retiré ») ; sinon `removed_at` et `removed_by`, journal, fichier effacé après la validation (`transaction.on_commit`).
 
-Rattachement (formulaire) : depuis la rubrique, « Entreprise » ou « Intervention (n°) » ; depuis une fiche, l'objet et ses parents (une intervention : elle-même, son lieu, son immeuble ; un lieu : lui-même, son immeuble ; un immeuble : lui-même ; un chantier : son immeuble, D-289) ; la modification propose les mêmes choix à partir du rattachement actuel, plus « Entreprise ». Un numéro inconnu est refusé avec un message, le reste du formulaire est gardé.
+Rattachement (formulaire) : depuis la rubrique, « Notre entreprise » ou « Intervention, chantier ou immeuble », trouvé en tapant (D-692 ; `places.py`, `views_suggest.py`) ; depuis une fiche, l'objet et ses parents (une intervention : elle-même, son lieu, son immeuble ; un lieu : lui-même, son immeuble ; un immeuble : lui-même ; un chantier : son immeuble, D-289) ; la modification propose les mêmes choix à partir du rattachement actuel, plus « Entreprise ». Un numéro inconnu est refusé avec un message, le reste du formulaire est gardé.
 
 ### Liste réunie (`apps/documents/catalog.py`, R2, D-281)
 

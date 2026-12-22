@@ -94,6 +94,7 @@ def test_the_token_names_the_kind_the_account_and_the_file(direction, bureau, mo
         "user": direction.pk,
         "sha256": flow.fingerprint(content),
         "new": 1,
+        "filled": 0,
     }
     assert flow.token_problem(token, articles.KIND, direction, content) == ""
     assert flow.token_problem("", articles.KIND, direction, content) == flow.NOT_VERIFIED
@@ -117,7 +118,8 @@ def _import(content, user):
 
 
 def test_the_import_creates_everything_and_says_so(direction):
-    done = _import(_file(_row("Mitigeur", "4"), _row("Vanne", "2,5")), direction)
+    tube = ("Robinetterie", "Tube", "m", "2,5", "", "")
+    done = _import(_file(_row("Mitigeur", "4"), tube), direction)
     assert done.summary == "2 articles créés, 0 déjà présents"
     entry = AuditEntry.objects.get(action="import.done")
     assert (entry.object_type, entry.object_id, entry.new_value) == (
@@ -192,6 +194,18 @@ def test_the_summary_agrees_with_each_kind():
     assert flow.summary(flow.KINDS["interventions"], 2, 1) == (
         "2 interventions créées, 1 déjà présente"
     )
+    assert flow.summary(flow.KINDS["repertoire"], 1, 3, 2) == (
+        "1 ligne du répertoire créée, 3 déjà présentes, 2 fiches complétées par leur adresse"
+    )
+
+
+def test_a_preview_made_before_the_update_still_imports(direction):
+    """Mise en ligne sans coupure (D-071) : le jeton d'un aperçu affiché juste avant ne parle pas
+    des fiches complétées ; il vaut encore."""
+    content = _file(_row("Mitigeur"))
+    data = {"kind": "articles", "user": direction.pk, "sha256": flow.fingerprint(content), "new": 1}
+    token = signing.dumps(data, salt=flow.SALT)
+    assert flow.run(articles.KIND, "a.csv", content, direction, token).created == 1
 
 
 JOB_HEAD = (

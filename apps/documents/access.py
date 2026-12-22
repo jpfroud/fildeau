@@ -15,10 +15,10 @@ de bord. Une personne qui ne peut pas ouvrir un document reçoit 404.
 
 from django.db.models import Exists, OuterRef, Q
 
+from apps.core.office_files import SPREADSHEETS
 from apps.interventions.access import interventions_assigned_to
 from apps.worksites.access import worksites_visible_to
 
-from .files import SPREADSHEETS
 from .models import Document
 
 

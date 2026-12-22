@@ -12,6 +12,8 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from apps.core.models import AuditEntry
+from apps.interventions import services
+from apps.interventions.appointments import AppointmentSlot
 from apps.tables import stats
 from apps.tables.sources import hours as month_hours
 from apps.worksites import finance
@@ -121,28 +123,115 @@ def test_delays_are_medians_in_tenths_of_a_day_with_their_count(bureau, directio
 
 
 @pytest.mark.parametrize("count", [3, 30])
-def test_imported_interventions_are_neither_requested_nor_timed(
+def test_imported_interventions_count_in_the_month_of_their_work_never_in_the_delays(
     bureau, direction, count, django_assert_num_queries
 ):
-    """D-477 : une intervention importée (journal « Importée ») n'est ni demandée, ni terminée,
-    ni dans les délais, même remise à facturer après l'import (« Facturée » puis « Terminée ») ;
-    les autres comptent comme avant ; une requête de plus, quel que soit leur nombre."""
+    """Recette R56-2 (D-656, remplace D-477) : des interventions sans bon de novembre, importées
+    en décembre, comptent en novembre, demandées et terminées (« Facturée » comprise), même
+    remises à facturer après l'import ; jamais dans les délais, faute de jour de demande connu ;
+    quatre lectures, quel que soit leur nombre."""
     created = _at(2026, 11, 2)
     followed = _request(bureau, created)
     _journal(followed, stats.STARTED, created + timedelta(hours=24))
     _journal(followed, stats.STATUS, created + timedelta(hours=48), "Terminée")
-    for _ in range(count):
-        imported = _request(bureau, created)
-        _journal(imported, stats.IMPORTED, _at(2026, 12, 1))
-        _journal(imported, stats.STATUS, _at(2026, 12, 3), "Terminée")  # remise à facturer
+    client, place = factories.requester(), factories.location()
+    for rank in range(count):
+        imported = services.create_closed_intervention(
+            actor=bureau,
+            requester=client,
+            location=place,
+            description="Travail repris d'un fichier.",
+            day=date(2026, 11, 5 + rank % 20),
+            invoice_ref=factories.INVOICE_REF if rank == 0 else "",
+        )
+    _journal(imported, stats.STATUS, _at(2026, 12, 3), "Terminée")  # remise à facturer
     with django_assert_num_queries(4):
         months = stats.interventions(direction, stats.period("", TODAY))
     november = next(month for month in months if month.first == date(2026, 11, 1))
     december = next(month for month in months if month.first == date(2026, 12, 1))
-    assert (november.requested, november.finished) == (1, 1)
+    assert (november.requested, november.finished) == (1 + count, 1 + count)
     assert (december.requested, december.finished) == (0, 0)
     assert november.start_delay == stats.Delay(Decimal("1.0"), 1)
     assert november.end_delay == stats.Delay(Decimal("2.0"), 1)
+
+
+def _done_on(job, first, last=None):
+    type(job).objects.filter(pk=job.pk).update(
+        appointment_start_date=first,
+        appointment_end_date=last or first,
+        appointment_slot=AppointmentSlot.JOURNEE,
+    )
+
+
+def test_work_noted_afterwards_counts_in_the_month_it_was_done(bureau, direction):
+    """Recette R56-3 (D-656) : deux travaux faits le 12.11 et le 15.10, saisis le 18.12 avec un
+    rendez-vous passé et « Terminée » aussitôt (« Travail déjà fait »), comptent en novembre et en
+    octobre, demandés et terminés, et n'entrent pas dans les délais (« le jour même » faux). Une
+    intervention suivie, fermée au bureau après son rendez-vous, compte le jour du rendez-vous ;
+    ses délais restent ceux de D-342."""
+    noted = _at(2026, 12, 18, 10)
+    for day in (date(2026, 11, 12), date(2026, 10, 15)):
+        job = _request(bureau, noted)
+        _done_on(job, day)
+        _journal(job, stats.STATUS, noted + timedelta(seconds=1), "Terminée")
+    followed = _request(bureau, _at(2026, 11, 2))
+    _done_on(followed, date(2026, 11, 3), date(2026, 11, 4))
+    _journal(followed, stats.STARTED, _at(2026, 11, 3))
+    _journal(followed, stats.STATUS, _at(2026, 12, 1, 9), "Terminée")
+    found = {m.first: m for m in stats.interventions(direction, stats.period("", TODAY))}
+    october, november, december = (found[date(2026, month, 1)] for month in (10, 11, 12))
+    assert (october.requested, october.finished) == (1, 1)
+    assert (november.requested, november.finished) == (2, 2)
+    assert (december.requested, december.finished) == (0, 0)
+    assert october.end_delay == december.end_delay == stats.Delay(None, 0)
+    assert november.start_delay == stats.Delay(Decimal("1.0"), 1)
+    assert november.end_delay == stats.Delay(Decimal("29.0"), 1)
+    later = stats.interventions(direction, stats.period("2025", TODAY))
+    assert sum(month.requested + month.finished for month in later) == 0
+
+
+def test_the_delays_say_what_they_leave_out(bureau, direction):
+    """R56-3 : la carte des délais dit sous son graphique ce qu'elle ne compte pas, et aussi
+    quand aucun délai n'est encore à montrer."""
+    chosen = stats.period("", TODAY)
+    empty = stats.page(direction, chosen, TODAY, make.HOURS_NOW)
+    job = _request(bureau, _at(2026, 11, 2))
+    _journal(job, stats.STARTED, _at(2026, 11, 3))
+    shown = stats.page(direction, chosen, TODAY, make.HOURS_NOW)
+    for page in (empty, shown):
+        delays = next(card for card in page["cards"] if card.title == "Délais par mois")
+        assert delays.reserve == stats.NOT_TIMED
+
+
+def test_the_tiles_and_tables_give_the_whole_chosen_year(bureau, direction, boss):
+    """Recette R55-6 (D-657) : « Année 2025 » : les tuiles disent l'année entière (sommes, délais
+    médians de toutes ses interventions, pas la médiane des mois) sous « Janvier à décembre
+    2025 », et chaque tableau des chiffres finit par sa ligne de toute la période."""
+    for month, count in ((3, 2), (12, 1)):
+        for _ in range(count):
+            job = _request(bureau, _at(2025, month, 3))
+            _journal(job, stats.STARTED, _at(2025, month, 4))
+            _journal(job, stats.STATUS, _at(2025, month, 6), "Terminée")
+    late = _request(bureau, _at(2025, 6, 2))
+    _journal(late, stats.STARTED, _at(2025, 6, 12))
+    shown = stats.page(direction, stats.period("2025", TODAY), TODAY, make.HOURS_NOW)
+    assert shown["month"] == "Année 2025"
+    tiles = {tile.label: (tile.count, tile.unit) for tile in shown["tiles"]}
+    assert (tiles["Demandes"][0], tiles["Terminées"][0]) == ("4", "3")
+    assert tiles["Délai avant le début"] == ("1", "jour")  # 1, 1, 1 et 10 jours
+    assert tiles["Délai jusqu'à la fin"] == ("3", "jours")
+    counts, delays = (
+        next(card for card in shown["cards"] if card.title == title)
+        for title in ("Interventions par mois", "Délais par mois")
+    )
+    assert counts.figures.total == ("Total", "4", "3")
+    assert delays.figures.total == ("Toute la période", "1 jour", "4", "3 jours", "3")
+    html = boss.get(reverse("tables:stats"), {"periode": "2025"}).content.decode()
+    assert '<tfoot><tr><th scope="row">Total</th><td class="tbl-int">4</td>' in html
+    assert ">Année 2025<" in html
+    assert stats.count_text(2891) == "2'891"
+    assert stats.span_title(date(2026, 4, 1), date(2027, 3, 1)) == "Avril 2026 à mars 2027"
+    assert stats.span_title(date(2025, 1, 1), date(2025, 6, 1)) == "Janvier à juin 2025"
 
 
 def test_hours_by_person_equal_the_monthly_table(bureau, technicien, technicien_b, team_hours):
@@ -233,7 +322,7 @@ def test_delays_are_said_in_plain_words(bureau, direction):
         _journal(request, stats.STATUS, _at(2026, 11, day + 2), "Terminée")
     chosen = stats.period("2026", TODAY)
     found = stats.page(direction, chosen, TODAY, timezone.now())
-    assert found["month"] == "Décembre 2026"
+    assert found["month"] == "Année 2026"  # recette R55-6 (D-657) : le titre dit la période
     labels = [tile.label for tile in found["tiles"]]
     assert labels == ["Demandes", "Terminées", "Délai avant le début", "Délai jusqu'à la fin"]
     assert "médiane" not in " ".join(labels)

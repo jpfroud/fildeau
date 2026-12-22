@@ -193,7 +193,8 @@ def test_work_already_done_goes_to_invoicing(page: Page, screen: str):
     ).to_be_visible()
     assert page.url.endswith("?fait=1")
     page.get_by_role("link", name="Ajouter ses heures").click()
-    expect(page).to_have_url(re.compile(rf"/interventions/{number}/heures/$"))
+    # Le formulaire en tête, déjà rempli (recette R18-2).
+    expect(page).to_have_url(re.compile(rf"/interventions/{number}/heures/\?fait=1$"))
 
 
 # Page plus courte (relecture de la PR 77, SC-008, FR-020 à FR-022, D-468) ----------------------
@@ -256,6 +257,9 @@ def test_the_page_is_short_and_the_button_stays_in_sight(page: Page, screen: str
         appointment = page.locator("fieldset.appointment").bounding_box()
         assert demand["x"] >= requester["x"] + requester["width"]
         assert appointment["x"] == demand["x"] and appointment["y"] > demand["y"]
+    # Chaque champ de l'adresse garde sa place sous « Lieu », même quand « Son adresse » est vide.
+    for name in ("Rue", "N°", "NPA", "Localité"):
+        assert page.get_by_label(_label(name)).bounding_box()["width"] >= 80, name
     page.evaluate(TEN_WORKERS)
     height = page.evaluate("document.documentElement.scrollHeight")
     assert height <= most, f"la page fait {height} px"

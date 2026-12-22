@@ -56,7 +56,7 @@ sinon ────────────────────────�
 
 Transitions : la fin de la dernière étape rend le chantier « Terminé » (il entre dans « À facturer ») ; une réouverture ou une nouvelle étape le rend « En cours » ; la référence de facture le rend « Facturé » ; effacée, il redevient « Terminé » ; l'annulation (refusée s'il est facturé) le sort de tout sauf de la liste « Annulés » ; la réactivation le rend tel qu'il était.
 
-Gestes refusés sur un chantier facturé (D-224) : ajouter, modifier, retirer une étape ; terminer ou rouvrir une étape. Gestes refusés sur un chantier annulé : tous, sauf la réactivation (bureau).
+Gestes refusés sur un chantier facturé (D-224) : ajouter, modifier, retirer une étape ; terminer ou rouvrir une étape ; changer le numéro ou le montant du devis, ou le budget d'heures (D-674). Gestes refusés sur un chantier annulé : tous, sauf la réactivation (bureau).
 
 ## Step (étape)
 
@@ -120,8 +120,8 @@ Contrainte : l'étape et l'observation, si elles sont remplies, appartiennent au
 | `worksite` | → `Worksite` (PROTECT), `documents` | |
 | `kind` | choix « plan » ou « document » | onglet Plans ou Documents |
 | `label` | texte (120), vide permis | à défaut, le nom du fichier |
-| `file` | fichier (`chantiers/documents/…`) | PDF ou image (formats et 20 Mo des pièces jointes) |
-| `original_name`, `content_type`, `size` | | comme les pièces jointes |
+| `file` | fichier (`chantiers/documents/…`) | les fichiers de la rubrique « Documents » (`apps/core/office_files.py`, D-694) |
+| `original_name`, `content_type`, `size` | | comme la rubrique ; contraintes : type connu, taille selon le type, jamais un plan pour une vidéo ou un tableur, un tableur jamais montré à l'équipe |
 | `has_prices` | booléen | « Contient des prix » |
 | `team_visible` | booléen | « Visible par l'équipe » ; contrainte de la base : jamais avec `has_prices` |
 | `uploaded_at`, `uploaded_by` | date et heure, → compte (PROTECT) | |

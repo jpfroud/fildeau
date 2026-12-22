@@ -1,4 +1,4 @@
-"""Travaux supplémentaires d'un chantier (spec 020, US1 et US2 ; D-330, D-331).
+"""Travaux supplémentaires d'un chantier (spec 020, US1 et US2 ; D-330, D-331, D-673).
 
 Vie d'un travail supplémentaire :
 
@@ -8,10 +8,12 @@ Vie d'un travail supplémentaire :
                                 │  └──── classer ──────┘  │
                                 └──classer──▶ Non facturable ──classer──┘
  classement : bureau seulement, reclassable tant que le chantier n'est pas facturé
- retirer (doux) : l'auteur tant que « À classer », le bureau tant que le chantier n'est ni
-                  annulé ni facturé ; ses photos restent photos du chantier (R1)
- chantier facturé : plus de classement ni de retrait ; un travail noté alors porte
-                    « Noté après la facture » (after_invoice)
+ retirer (doux) : l'auteur tant que « À classer », le bureau tant que rien n'est figé (chantier
+                  ni annulé ni facturé) ; ses photos restent photos du chantier (R1)
+ chantier facturé (D-673) : ce qui a été classé avant la facture est figé avec elle ; « À
+                  facturer » se lit alors « Compris dans la facture … ». Le reste (pas encore
+                  classé, noté ou classé après elle : ``after_invoice``) se classe ou se retire
+                  encore, en un geste, et peut être dit « Compris dans la facture »
 ```
 
 Un travail ne se modifie jamais (D-330) : on le retire, puis on le note de nouveau. Chaque
@@ -33,13 +35,23 @@ from .models import ExtraWork, ExtraWorkState, Step, Worksite
 
 CANCELLED = "Ce chantier est annulé : réactivez-le d'abord."
 INVOICED = (
-    "Ce chantier est facturé : ses travaux supplémentaires ne changent plus. Effacez d'abord "
-    "la référence de facture pour les classer ou les retirer, puis saisissez-la de nouveau."
+    "Chantier facturé : les travaux classés avant la facture ne changent plus. Effacez d'abord "
+    "la référence de facture pour en corriger un, puis remettez-la : sa date est gardée."
 )
+NO_INVOICE = "Ce chantier n'est pas encore facturé : aucune facture ne comprend ce travail."
 # Au terrain, le refus ne dit ni l'état ni la facturation (D-330, FR-006).
 NO_LONGER_REMOVABLE = "Ce travail ne peut plus être retiré : demandez au bureau."
 GONE = "Ce travail supplémentaire a été retiré."
-CLASSES = (ExtraWorkState.BILLABLE, ExtraWorkState.NOT_BILLABLE)
+# « Compris dans la facture » : un geste du bureau et ce qu'il lit, jamais un état en base.
+INCLUDED = "included"
+LABELS = {**dict(ExtraWorkState.choices), INCLUDED: "Compris dans la facture"}
+AFTER_INVOICE = "Noté après la facture"
+# Les gestes du bureau, avec un verbe : un bouton ne se lit pas comme un état (R35-3).
+GESTURES = {
+    ExtraWorkState.BILLABLE.value: "Classer à facturer",
+    ExtraWorkState.NOT_BILLABLE.value: "Classer non facturable",
+    INCLUDED: LABELS[INCLUDED],
+}
 EXCERPT = 80
 
 
@@ -53,13 +65,56 @@ def excerpt(text: str) -> str:
     return flat if len(flat) <= EXCERPT else f"{flat[: EXCERPT - 1].rstrip()}…"
 
 
+def reading(worksite: Worksite, work: ExtraWork) -> str:
+    """Ce que le bureau lit d'un travail : son état, ou ``INCLUDED`` quand la facture du chantier
+    le comprend (D-673)."""
+    billable = work.state == ExtraWorkState.BILLABLE
+    if billable and worksite.is_invoiced and not work.after_invoice:
+        return INCLUDED
+    return work.state
+
+
+def label(worksite: Worksite, work: ExtraWork) -> str:
+    """« À facturer », « Compris dans la facture RE-2027-0031 »… : l'écran et le journal."""
+    state = reading(worksite, work)
+    return f"{LABELS[state]} {worksite.invoice_reference}" if state == INCLUDED else LABELS[state]
+
+
+def note(worksite: Worksite, work: ExtraWork) -> str:
+    """« Noté après la facture », tant que la facture ne le comprend pas."""
+    if not work.after_invoice:
+        return ""
+    if worksite.is_invoiced and work.created_at < worksite.invoiced_at:
+        return ""  # noté avant elle, décidé après
+    return AFTER_INVOICE
+
+
+def settled(worksite: Worksite, work: ExtraWork) -> bool:
+    """Figé avec la facture : elle est venue après sa décision (D-673)."""
+    if not worksite.is_invoiced or work.after_invoice:
+        return False
+    return work.classified_at is not None and work.classified_at <= worksite.invoiced_at
+
+
+def choices(worksite: Worksite, work: ExtraWork) -> tuple[str, ...]:
+    """Gestes de classement montrés au bureau : ceux que ``classify`` accepterait."""
+    if worksite.is_cancelled or settled(worksite, work):
+        return ()
+    now = reading(worksite, work)
+    return tuple(
+        choice
+        for choice in GESTURES
+        if choice != now and (choice != INCLUDED or worksite.is_invoiced)
+    )
+
+
 def removable(worksite: Worksite, work: ExtraWork, user) -> bool:
     """« Retirer » montré seulement quand ``remove`` le permettrait (même règle, sans verrou) :
-    le bureau tant que le chantier n'est ni annulé ni facturé, l'auteur tant que « À classer »."""
+    le bureau tant que rien ne le fige, l'auteur tant que « À classer »."""
     if work.removed_at is not None or worksite.is_cancelled:
         return False
     if user.allows("office"):
-        return not worksite.is_invoiced
+        return not settled(worksite, work)
     return work.author_id == user.pk and work.state == ExtraWorkState.TO_CLASSIFY
 
 
@@ -94,24 +149,30 @@ def add(worksite: Worksite, *, actor, text: str, step: Step | None = None, reduc
 
 
 @transaction.atomic
-def classify(work: ExtraWork, state: str, *, actor) -> bool:
-    """« À facturer » ou « Non facturable », par le bureau (la vue le vérifie) ; refusé sur un
-    chantier annulé ou facturé, ou pour un travail retiré ; même état : rien n'est écrit."""
-    if state not in CLASSES:
-        raise ValueError(state)
+def classify(work: ExtraWork, choice: str, *, actor) -> bool:
+    """« À facturer », « Non facturable » ou, sur un chantier facturé, « Compris dans la facture »,
+    par le bureau (la vue le vérifie) ; refusé sur un chantier annulé, pour un travail retiré ou
+    figé avec la facture ; même décision : rien n'est écrit."""
+    if choice not in GESTURES:
+        raise ValueError(choice)
     current = _locked(work.worksite)
     locked = ExtraWork.objects.select_for_update().get(pk=work.pk)
     if locked.removed_at is not None:
         raise ValidationError(GONE)
     if current.is_cancelled:
         raise ValidationError(CANCELLED)
-    if current.is_invoiced:
+    if settled(current, locked):
         raise ValidationError(INVOICED)
-    if locked.state == state:
+    if choice == INCLUDED and not current.is_invoiced:
+        raise ValidationError(NO_INVOICE)
+    if reading(current, locked) == choice:
         return False
-    before = locked.get_state_display()
-    locked.state, locked.classified_at, locked.classified_by = state, timezone.now(), actor
-    locked.save(update_fields=["state", "classified_at", "classified_by"])
+    before = label(current, locked)
+    locked.state = ExtraWorkState.BILLABLE if choice == INCLUDED else choice
+    if current.is_invoiced:
+        locked.after_invoice = choice != INCLUDED
+    locked.classified_at, locked.classified_by = timezone.now(), actor
+    locked.save(update_fields=["state", "after_invoice", "classified_at", "classified_by"])
     record(
         "worksite.extra_classify",
         actor=actor,
@@ -119,7 +180,7 @@ def classify(work: ExtraWork, state: str, *, actor) -> bool:
         object_id=current.pk,
         field=journal_field(locked),
         old_value=before,
-        new_value=locked.get_state_display(),
+        new_value=label(current, locked),
     )
     return True
 
@@ -127,8 +188,9 @@ def classify(work: ExtraWork, state: str, *, actor) -> bool:
 @transaction.atomic
 def remove(work: ExtraWork, *, actor) -> bool:
     """Retrait doux (D-330) : son auteur tant qu'il est « À classer » ; le bureau tant que le
-    chantier n'est ni annulé ni facturé. Déjà retiré : rien ne change. Ses photos restent
-    photos du chantier ; aucun fichier n'est effacé (revue technique, R1)."""
+    chantier n'est pas annulé et que la facture ne l'a pas figé (D-673). Déjà retiré : rien ne
+    change. Ses photos restent photos du chantier ; aucun fichier n'est effacé (revue technique,
+    R1)."""
     office = actor.allows("office")
     current = _locked(work.worksite)
     locked = ExtraWork.objects.select_for_update().get(pk=work.pk)
@@ -138,7 +200,7 @@ def remove(work: ExtraWork, *, actor) -> bool:
         return False
     if current.is_cancelled:
         raise ValidationError(CANCELLED)
-    if office and current.is_invoiced:
+    if office and settled(current, locked):
         raise ValidationError(INVOICED)
     if not office and locked.state != ExtraWorkState.TO_CLASSIFY:
         raise ValidationError(NO_LONGER_REMOVABLE)

@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.accounts import lockout
 from apps.accounts.forms import ProvisionalPasswordForm
 from apps.accounts.models import Company, User
 from apps.core import sections
@@ -157,6 +158,7 @@ def detail(request, pk):
             "access": access,
             "tone": tone,
             "is_open": person.access_open(today),
+            "blocked_until": services.blocked_until(person, today),
             "two_factor": labels.two_factor(person),
             "steps": steps,
         },
@@ -220,6 +222,18 @@ def password(request, pk):
         )
         return redirect("subcontractors:detail", pk=person.pk)
     return render(request, "subcontractors/password.html", {"person": person, "form": form})
+
+
+@access_policy("office")
+@require_POST
+def unlock(request, pk):
+    """« Débloquer » (D-713) : après trop de mots de passe faux, il réessaie tout de suite."""
+    person = _subcontractor(pk)
+    if services.unlock(person, actor=request.user):
+        messages.success(request, lockout.RELEASED)
+    else:
+        messages.info(request, lockout.NOT_BLOCKED)
+    return redirect("subcontractors:detail", pk=person.pk)
 
 
 @access_policy("office")

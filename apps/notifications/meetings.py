@@ -5,10 +5,11 @@ enregistrement d'un rendez-vous, avec ses jours, son moment et ses personnes ava
 
 - Ajoutée → « Rendez-vous : <jour et moment> » ; retirée de la liste, ou rendez-vous retiré →
   « Rendez-vous retiré : <jour et moment d'avant> » ; restée, jour, heure ou lieu changés →
-  « Rendez-vous déplacé : <nouveau jour et moment> » (lieu : D-600).
-- Le texte gardé dit le jour et le moment, jamais le titre, le lieu ni un prix : le titre et le
-  lieu du moment, le nouveau donc, se lisent à l'affichage, pour qui voit encore le rendez-vous
-  (``services.rows``).
+  « Rendez-vous déplacé : <nouveau jour et moment> » et « nouveau lieu » s'il change (lieu :
+  D-600 ; constat R26-5).
+- Le texte gardé dit le jour et le moment, jamais le titre, le lieu ni un prix. Le titre et le
+  lieu connus à l'envoi sont gardés à part pour la cloche (D-625) : qui est ôté garde ceux
+  d'avant, sans lien (TM-100) ; jamais vers l'appareil.
 - Un rendez-vous passé ne notifie plus ; une offre n'a personne : elle ne notifie personne ;
   l'auteur du geste non plus (règle de ``services.notify``).
 """
@@ -21,6 +22,15 @@ from .models import Kind
 
 def _facts(span) -> str:
     return f" : {span.label()}"
+
+
+def _moved(before, after) -> str:
+    """Ce qui change : le nouveau jour et moment, « nouveau lieu », ou les deux (constat R26-5,
+    D-625)."""
+    parts = [after.span.label()] if after.span != before.span else []
+    if after.place != before.place:
+        parts.append("nouveau lieu")
+    return " : " + ", ".join(parts)
 
 
 def _upcoming(span, today) -> bool:
@@ -38,7 +48,7 @@ def changes(before, after, today) -> dict[int, tuple[str, str]]:
             found[pk] = (Kind.MEETING_ADDED, _facts(after.span))
         if after.span != before.span or after.place != before.place:
             for pk in after.people & before.people:
-                found[pk] = (Kind.MEETING_MOVED, _facts(after.span))
+                found[pk] = (Kind.MEETING_MOVED, _moved(before, after))
     return found
 
 
@@ -47,4 +57,13 @@ def on_meeting_changed(meeting, before, after, actor) -> None:
     for pk, kind in changes(before, after, timezone.localdate()).items():
         groups.setdefault(kind, []).append(pk)
     for (kind, facts), people in sorted(groups.items()):
-        services.notify(people, kind, actor=actor, meeting=meeting, facts=facts)
+        # Ôtée du rendez-vous, la personne garde le titre et le lieu d'avant (D-625, TM-100).
+        known = before if kind == Kind.MEETING_REMOVED else after
+        services.notify(
+            people,
+            kind,
+            actor=actor,
+            meeting=meeting,
+            facts=facts,
+            known=(known.title, known.place),
+        )

@@ -56,6 +56,7 @@ def test_another_group_its_messages_and_files_are_refused(
         ("chat:members", [other_group.pk], {}),
         ("chat:file", [item.pk], {}),
         ("chat:thumb", [item.pk], {}),
+        ("chat:photo_open", [item.pk], {}),
         ("chat:conversation", [other_group.pk + 1000], {}),
     ]
     for name, args, params in reads:

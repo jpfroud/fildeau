@@ -1,4 +1,4 @@
-{% load texts %}{# Une étape de la frise (s1-10) : rang, libellé, dates, état en mot ; deux photos et « +n » ; gestes de son équipe, du responsable et du bureau (FR-012, FR-013). Au terrain, comme la maquette, seule l'étape en cours ou en retard a sa rangée de gestes ; une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer », en un mot à côté de son état (photos et observations par les boutons du bas, qui font choisir l'étape). Lot L5 (C-G3) : « Terminer » en vert seulement sur l'étape en cours ou en retard ; au bureau, l'étape tient en une rangée serrée (ws-steps--office). #}
+{% load texts %}{# Une étape de la frise (s1-10) : rang, libellé, dates, état en mot ; deux photos et « +n », qui s'ouvrent avec toutes celles de l'étape (R33-3) ; gestes de son équipe, du responsable et du bureau (FR-012, FR-013). Au terrain, comme la maquette, seule l'étape en cours ou en retard a sa rangée de gestes ; une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer », en un mot à côté de son état (photos et observations par les boutons du bas, qui font choisir l'étape). Lot L5 (C-G3) : « Terminer » en vert seulement sur l'étape en cours ou en retard ; au bureau, l'étape tient en une rangée serrée (ws-steps--office). #}
 <li class="ws-step ws-step--{{ step.state }}" id="etape-{{ step.pk }}">
   <span class="ws-step-mark" aria-hidden="true"></span>
   <div class="ws-step-body">
@@ -54,7 +54,7 @@
   {% if step.photos %}
     <ul class="ws-step-photos" aria-label="Photos de l'étape {{ step.position }}">
       {% for photo in step.photos %}
-        <li><a class="ws-thumb" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async">{% if forloop.last and step.more %}<span class="ws-more">+{{ step.more }}<span class="visually-hidden"> autres photos</span></span>{% endif %}</a></li>
+        <li><a class="ws-thumb" href="{{ photo.url }}?dans=etape"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async">{% if forloop.last and step.more %}<span class="ws-more">+{{ step.more }}<span class="visually-hidden"> autres photos</span></span>{% endif %}</a></li>
       {% endfor %}
     </ul>
   {% endif %}

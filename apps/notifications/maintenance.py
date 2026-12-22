@@ -14,10 +14,12 @@ from .models import Kind
 
 
 def due_text(interventions) -> str:
-    """« Entretien à planifier : Détartrage du chauffe-eau », « 3 entretiens à planifier »."""
+    """« Entretien à planifier avant le 10.01.2027 », « 3 entretiens à planifier, le premier avant
+    le 10.01.2027 » : la cloche écrit déjà l'objet d'une seule demande en titre (R08-5, D-779)."""
+    first = min(intervention.due_date for intervention in interventions)
     if len(interventions) == 1:
-        return f"Entretien à planifier : {interventions[0].subject}"
-    return f"{len(interventions)} entretiens à planifier"
+        return f"Entretien à planifier avant le {first:%d.%m.%Y}"
+    return f"{len(interventions)} entretiens à planifier, le premier avant le {first:%d.%m.%Y}"
 
 
 def failed_text(rules) -> str:

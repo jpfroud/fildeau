@@ -39,6 +39,7 @@ LINKED = (
     "(la fiche de l'employé)."
 )
 TOO_LONG = f"Une demande couvre {MAX_DAYS} jours au plus : faites-en deux."
+CLOSURE_TOO_LONG = f"Une fermeture couvre {MAX_DAYS}\u00a0jours au plus\u00a0: faites-en deux."
 END_BEFORE_START = "Le dernier jour ne peut pas précéder le premier."
 
 
@@ -85,13 +86,16 @@ def is_field(user) -> bool:
     return bool(user.is_field_worker)
 
 
-def check_dates(start_date: date, end_date: date, *, today: date | None = None) -> None:
-    """Dates d'une demande ; ``today`` donné : le premier jour ne doit pas être passé."""
+def check_dates(
+    start_date: date, end_date: date, *, today: date | None = None, too_long: str = TOO_LONG
+) -> None:
+    """Dates d'une demande, ou d'une fermeture (``too_long`` dit laquelle) ; ``today`` donné : le
+    premier jour ne doit pas être passé."""
     errors = {}
     if end_date < start_date:
         errors["end_date"] = END_BEFORE_START
     elif (end_date - start_date).days + 1 > MAX_DAYS:
-        errors["end_date"] = TOO_LONG
+        errors["end_date"] = too_long
     if today is not None and start_date < today:
         errors["start_date"] = PAST
     if errors:
@@ -270,15 +274,17 @@ def cancel(leave_id: int, *, actor) -> LeaveRequest:
 
 
 @transaction.atomic
-def withdraw(leave_id: int, *, actor) -> LeaveRequest:
-    """Retire un congé accepté (FR-009) ; son absence quitte le planning si elle y est encore.
+def withdraw(leave_id: int, *, actor, note: str = "") -> LeaveRequest:
+    """Retire un congé accepté (FR-009) ; son absence quitte le planning si elle y est encore. Un
+    motif facultatif, lu par la personne comme celui d'un refus, jamais au journal (constat
+    R46-6, D-641).
 
     L'état change d'abord : la garde du planning laisse alors retirer l'absence."""
     check_direction(actor)
     leave = _locked(leave_id)
     if leave.status != LeaveStatus.ACCEPTED:
         raise ValidationError(NOT_ACCEPTED)
-    _decide(leave, LeaveStatus.WITHDRAWN, actor=actor)
+    _decide(leave, LeaveStatus.WITHDRAWN, actor=actor, note=note.strip()[:200])
     if leave.absence_id:
         absences.remove_absence(leave.absence_id, actor=actor)
     record(

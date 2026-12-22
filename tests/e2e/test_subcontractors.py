@@ -264,7 +264,7 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
     phone.get_by_role("button", name="Envoyer les photos").click()
     expect(phone.get_by_text(f"1 photo ajoutée à l'étape « Carrelage {token} ».")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}observations/nouvelle/")
-    phone.get_by_label(_label("Observation / Remarque")).fill(f"Joints secs {token}")
+    phone.get_by_label(_label("Votre remarque")).fill(f"Joints secs {token}")
     phone.get_by_role("button", name="Enregistrer l'observation").click()
     expect(phone.get_by_text("Observation enregistrée.")).to_be_visible()
     phone.goto(f"{BASE_URL}{site}")

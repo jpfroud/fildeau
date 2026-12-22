@@ -95,5 +95,6 @@ def test_saved_amount_shown_again_reads_back():
         amount = _field(required=False, min_value=Decimal("0"))
 
     form = AmountForm(initial={"amount": Decimal("48763.20")})
-    assert 'value="48763.20"' in str(form["amount"])
+    assert 'value="48&#x27;763.20"' in str(form["amount"])  # D-391 : comme à l'écran
     assert AmountForm({"amount": "48763.20"}).is_valid()
+    assert AmountForm({"amount": "48'763.20"}).is_valid()  # la valeur réaffichée se relit

@@ -23,7 +23,7 @@
           </span>
           <span class="stock-family-actions">
             <a class="button secondary" href="{% url 'stock:family_rename' family.pk %}">Renommer<span class="visually-hidden"> {{ family.name }}</span></a>
-            {% if not family.articles_total %}<form method="post" action="{% url 'stock:family_remove' family.pk %}">{% csrf_token %}<button type="submit" class="secondary">Retirer<span class="visually-hidden"> {{ family.name }}</span></button></form>{% endif %}
+            {% if not family.articles_total %}<details class="remove"><summary class="button secondary">Retirer<span class="visually-hidden"> {{ family.name }}</span></summary><form method="post" action="{% url 'stock:family_remove' family.pk %}">{% csrf_token %}<p>Retirer la famille « {{ family.name }} » ? Elle ne contient aucun article.</p><div class="actions"><button type="submit" class="danger">Retirer la famille<span class="visually-hidden"> {{ family.name }}</span></button>{% include "core/_cancel.html" %}</div></form></details>{% endif %}
           </span>
         </li>
       {% endfor %}

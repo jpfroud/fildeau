@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load intervention_ui %}
+{% load intervention_ui texts %}
 {% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {# Fiche du technicien comme la maquette de la fiche de dépannage (s1-08, D-148) : la nature en titre, l'objet court sur la carte, la rue puis le lieu exact ; le contact, la description, les photos en vignettes ; la grande action en bas. Le numéro est lu avec le titre et montré en petit, pour en parler au bureau. #}
@@ -42,12 +42,12 @@
       <div class="info-body">
         <h2 id="contact" class="info-label">{% if intervention.onsite_contact_role == "occupant" or intervention.onsite_contact_role == "concierge" %}Contact {{ intervention.get_onsite_contact_role_display|lower }}{% else %}Contact sur place{% endif %}</h2>
         {% if intervention.onsite_contact %}
-          <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone }}{% endif %}</p>
+          <p>{{ intervention.onsite_contact.name }}{% if intervention.onsite_contact.phone %}<br>{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</p>
         {% else %}
           <p>Aucun</p>
         {% endif %}
       </div>
-      {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="tel:{{ intervention.onsite_contact.phone|cut:' ' }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
+      {% if intervention.onsite_contact.phone %}<a class="button call i-phone" href="{{ intervention.onsite_contact.phone|tel_href }}">Appeler<span class="visually-hidden"> {{ intervention.onsite_contact.name }}</span></a>{% endif %}
     </section>
 
     <section class="info-card i-file" aria-labelledby="description">

@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {# Un numéro (« 2026-0145 ») n'est pas un téléphone : les vrais sont des liens « tel: » (D-378). #}
+  <meta name="format-detection" content="telephone=no">
   <title>{% block title %}Fildeau{% endblock %} · Fildeau</title>
   <link rel="stylesheet" href="{% static 'core/site.css' %}">
   {# Icône d'onglet (T1, D-154) : la goutte de Fildeau, jamais le logo de l'entreprise (D-029). #}

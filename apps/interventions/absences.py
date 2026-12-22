@@ -21,6 +21,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.templatetags.texts import de
 
 from . import closures, planning, sites
 from .access import check_office
@@ -41,6 +42,37 @@ def register_removal_guard(guard: RemovalGuard) -> RemovalGuard:
     if guard not in _removal_guards:
         _removal_guards.append(guard)
     return guard
+
+
+# Vacances et absences (E-B1, décision 21, D-394) : seules les vacances acceptées sont déduites du
+# solde (D-184, D-202) ; l'écran le dit. Un « Congé » noté ici n'est pas déduit ; l'absence d'un
+# congé accepté se lit « Vacances » ou « Congé spécial », mot donné par l'app des employés.
+CONGE_NOT_COUNTED = "Congé (pas déduit des vacances)"
+LeaveLabels = Callable[[list], dict]
+_leave_labels: list[LeaveLabels] = []
+
+
+def register_leave_labels(reader: LeaveLabels) -> LeaveLabels:
+    """Appelée au démarrage par l'app des employés (une seule fois par fonction)."""
+    if reader not in _leave_labels:
+        _leave_labels.append(reader)
+    return reader
+
+
+def with_reasons(rows) -> list[Absence]:
+    """Absences de la page « Absences », chacune avec ``reason_label`` et ``from_leave``."""
+    rows = list(rows)
+    from_leave: dict[int, str] = {}
+    for reader in _leave_labels:
+        from_leave.update(reader(rows))
+    for absence in rows:
+        absence.from_leave = absence.pk in from_leave
+        absence.reason_label = from_leave.get(absence.pk) or (
+            CONGE_NOT_COUNTED
+            if absence.reason == AbsenceReason.CONGE
+            else absence.get_reason_display()
+        )
+    return rows
 
 
 def describe(absence: Absence) -> str:
@@ -130,7 +162,7 @@ def add_absence(*, worker, start_date, end_date, period, reason, actor) -> Added
     for other in in_force(start_date, end_date).filter(worker=worker):
         if overlapping_days(span, other.span()):
             raise ValidationError(
-                f"Une absence de {worker.display_name} couvre déjà ces jours : retirez-la d'abord."
+                f"Une absence {de(worker.display_name)} couvre déjà ces jours : retirez-la d'abord."
             )
     absence.save()
     record(
@@ -162,7 +194,7 @@ def _work_alerts(absence: Absence) -> list[str]:
         days = overlapping_days(span, appointment)
         if days:
             alerts.append(
-                f"Attention : {absence.worker.display_name} a la demande "
+                f"Attention : {absence.worker.display_name} a l'intervention "
                 f"{assignment.intervention.number} {_days(days)} ({appointment.when()})."
             )
     return alerts
@@ -257,7 +289,7 @@ def planning_alerts(intervention) -> list[str]:
         if days:
             # Tournure neutre : « absence de X », juste pour une intervenante comme un intervenant.
             alerts.append(
-                f"Attention : absence de {absence.worker.display_name} "
+                f"Attention : absence {de(absence.worker.display_name)} "
                 f"({absence.get_reason_display().lower()}) {_days(days)} "
                 f"({SHORT[absence.period]})."
             )

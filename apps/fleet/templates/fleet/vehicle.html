@@ -28,7 +28,7 @@
         <form method="post" action="{% url 'fleet:vehicle_restore' vehicle.pk %}">
           {% csrf_token %}
           <p>Le véhicule revient dans la liste, les tuiles et les alertes d'échéance.</p>
-          <button type="submit" class="cta i-check">Confirmer la remise au parc</button>
+          <div class="actions"><button type="submit" class="cta i-check">Confirmer la remise au parc</button>{% include "core/_cancel.html" %}</div>
         </form>
       </details>
     {% else %}
@@ -38,7 +38,7 @@
         <form method="post" action="{% url 'fleet:vehicle_retire' vehicle.pk %}">
           {% csrf_token %}
           <p>Rien n'est effacé : le véhicule quitte la liste, les tuiles et les alertes d'échéance, reste au journal et peut être remis au parc.</p>
-          <button type="submit" class="danger">Confirmer le retrait du parc</button>
+          <div class="actions"><button type="submit" class="danger">Confirmer le retrait du parc</button>{% include "core/_cancel.html" %}</div>
         </form>
       </details>
     {% endif %}

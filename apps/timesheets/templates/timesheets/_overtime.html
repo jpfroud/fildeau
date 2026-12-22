@@ -1,7 +1,7 @@
 {# Heures supplémentaires notées de la semaine (US4, FR-025, FR-026) : l'auteur se lit toujours (FR-009) ; « Retirer » quand il est permis, jamais dans une semaine validée. #}
 <section class="card ts-overtime" aria-labelledby="ts-overtime-title">
   <div class="ts-month-head">
-    <h2 id="ts-overtime-title" class="ts-card-title i-plus">Heures supplémentaires notées</h2>
+    <h2 id="ts-overtime-title" class="ts-card-title i-plus">Heures supplémentaires notées à la main</h2>
     <a class="see-all" href="{{ add_url }}">Noter<span class="visually-hidden"> des heures supplémentaires</span></a>
   </div>
   {% if rows %}
@@ -14,7 +14,8 @@
               <summary>Retirer<span class="visually-hidden"> {{ row.text }}</span></summary>
               <form method="post" action="{{ row.remove_url }}">
                 {% csrf_token %}
-                <button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> {{ row.text }}</span></button>
+                <p>Retirer {{ row.text }} ?</p>
+                <div class="actions"><button type="submit" class="danger">Confirmer le retrait<span class="visually-hidden"> {{ row.text }}</span></button>{% include "core/_cancel.html" %}</div>
               </form>
             </details>
           {% endif %}
@@ -22,6 +23,6 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="hint">Aucune heure supplémentaire notée cette semaine.</p>
+    <p class="hint">Aucune heure notée à la main cette semaine.</p>
   {% endif %}
 </section>

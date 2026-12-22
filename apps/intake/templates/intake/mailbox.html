@@ -15,7 +15,7 @@
       <h3>Pour l'activer</h3>
       <ol class="intake-steps">
         <li>Créer une adresse e-mail réservée aux bons chez le fournisseur de messagerie de l'entreprise (par exemple « bons@ » suivi du domaine de l'entreprise).</li>
-        <li>La personne qui gère Fildeau enregistre cette adresse et son mot de passe sur le serveur, avec la commande « fildeau intake-setup » du guide d'exploitation. Le mot de passe ne passe jamais par l'application, un e-mail ou un message.</li>
+        <li>Demander à la personne qui gère Fildeau d'enregistrer cette adresse et son mot de passe sur le serveur. Ne jamais envoyer ce mot de passe par l'application, un e-mail ou un message.</li>
         <li>Demander aux régies d'envoyer leurs bons à cette adresse, ou les y faire suivre depuis la boîte habituelle.</li>
       </ol>
       <p class="hint">Fildeau relève la boîte toutes les 5 minutes, sans rien y effacer ni marquer comme lu. Il garde les pièces jointes, l'expéditeur, l'objet et la date, jamais le texte des e-mails. Une boîte Microsoft 365 qui refuse la connexion par mot de passe demande une autorisation à préparer à part.</p>
@@ -34,7 +34,7 @@
         <dt>Bons reçus par e-mail</dt>
         <dd>{{ received }} sur les 30 derniers jours</dd>
       </dl>
-      <p class="hint">Relève toutes les 5 minutes, sans rien effacer ni marquer comme lu dans la boîte. Pour l'arrêter ou changer le mot de passe : commandes « fildeau intake-off » et « fildeau intake-setup » du guide d'exploitation.</p>
+      <p class="hint">Relève toutes les 5 minutes, sans rien effacer ni marquer comme lu dans la boîte. Pour l'arrêter ou changer le mot de passe : demandez à la personne qui gère Fildeau.</p>
     {% endif %}
   </div>
 {% endblock %}

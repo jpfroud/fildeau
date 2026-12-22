@@ -1,5 +1,6 @@
 """Réinitialisation par la Direction ou par la commande du serveur ; état dans les comptes (US6)."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -131,4 +132,8 @@ def test_account_states_are_on_the_account_page_not_in_the_list(
     assert len(many) == len(few)
     assert "double authentification" not in content
     assert "Activée" in client.get(f"/comptes/{users[1].pk}/").content.decode()
-    assert "À activer avant le" in client.get(f"/comptes/{users[0].pk}/").content.decode()
+    # A-F11 (D-393) : la pastille dit la date, qui tient au téléphone ; la fiche, le moment
+    # « 28.12.2026 à 23:15 », comme le rappel de la connexion.
+    page = client.get(f"/comptes/{users[0].pk}/").content.decode()
+    assert re.search(r">À activer avant le \d{2}\.\d{2}\.\d{4}</span>", page)
+    assert re.search(r"Date limite : \d{2}\.\d{2}\.\d{4} à \d{2}:\d{2}\.", page)

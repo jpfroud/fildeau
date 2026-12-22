@@ -39,7 +39,7 @@ class OvertimeForm(forms.Form):
         required=False,
         queryset=Worksite.objects.none(),
         empty_label="Aucun",
-        help_text="Un chantier dont une étape vous compte ce jour-là.",
+        help_text="Un chantier où vous travaillez ce jour-là.",
     )
     note = forms.CharField(
         label="Remarque",

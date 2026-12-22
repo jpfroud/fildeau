@@ -5,9 +5,10 @@ l'échappent ; seul le texte d'un message passe par ``text.linkify`` (FR-010).""
 from datetime import timedelta
 
 from django.db.models import F, Max
-from django.utils import dateformat, timezone
+from django.utils import timezone
 from django.utils.text import Truncator, capfirst
 
+from apps.core.templatetags.texts import long_date
 from apps.interventions.colors import initials, short_name
 
 from .models import Event, Message
@@ -16,12 +17,12 @@ PREVIEW_LENGTH = 70
 
 
 def day_label(day, today) -> str:
-    """« Aujourd'hui », « Hier », « Lundi 14 décembre » (et l'année si elle n'est pas en cours)."""
+    """« Aujourd'hui », « Hier », sinon la forme longue « Lundi 14.12.2026 » (D-393)."""
     if day == today:
         return "Aujourd'hui"
     if day == today - timedelta(days=1):
         return "Hier"
-    return capfirst(dateformat.format(day, "l j F" if day.year == today.year else "l j F Y"))
+    return capfirst(long_date(day))
 
 
 def event_text(message) -> str:

@@ -16,6 +16,7 @@ from django.db import models
 from django.db.models import Count, F, Max, Min, Q
 from django.utils import timezone
 
+from apps.core.templatetags.texts import chf_text
 from apps.core.uploads import EXTENSIONS
 from apps.directory.models import Building, Requester
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
@@ -540,7 +541,7 @@ class LabourCost(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"CHF {self.hourly_rate} de l'heure"
+        return f"{chf_text(self.hourly_rate)} de l'heure"
 
 
 class Photo(models.Model):

@@ -13,8 +13,9 @@ aucune app ne l'importe ; des groupes, elle ne lit que le point d'appel et
 ``member_group_names`` (CHAT_DOORS) ; des bons reçus, que leur point d'appel (INTAKE_DOORS,
 D-239). Exceptions, par le nom des routes seulement : les boutons d'export de la vue de
 suivi et de la fiche d'une intervention nomment les trois routes d'``exports`` (L5) ; le menu,
-les rubriques, les pages d'un compte, le profil et l'avis du planning mènent aux pages des
-employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les rubriques mènent aux
+les rubriques, les pages d'un compte, le profil, l'avis du planning et sa page « Absences »
+mènent aux pages des employés (lot F4, STAFF_LINKS) ; la cloche du menu, le profil et les
+rubriques mènent aux
 notifications (NOTIFICATION_LINKS) ; le menu et les rubriques mènent à la liste des chantiers
 (WORKSITE_LINKS) ; le menu, les rubriques et la tuile de l'accueil du téléphone mènent aux
 groupes (CHAT_LINKS) ; le menu et les rubriques mènent à la rubrique « Documents »
@@ -357,6 +358,8 @@ STAFF_LINKS = {
     ],
     "core/templates/base.html": ["staff:list"],
     "interventions/templates/interventions/planning/_holidays_notice.html": ["staff:holidays"],
+    # E-B1 (D-394) : « Des vacances ? Saisissez-les dans « Congés / Vacances » ».
+    "interventions/templates/interventions/planning/absences.html": ["staff:leave"],
 }
 
 # Liens des autres apps vers les notifications (spec 004) : la cloche du menu, le lien du

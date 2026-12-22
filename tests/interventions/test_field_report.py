@@ -131,7 +131,7 @@ def test_report_reads_like_the_mockup(field, technicien, mine):
     page = _page(field, _url("visit", mine))
     assert f'<h1 class="i-report">{REPORT_TITLE}</h1>' in page
     assert f'<p class="recap-title">{SUBJECT}</p>' in page
-    assert "Travaux effectués" in page
+    assert "Compte rendu" in page
     assert "Joint changé." in page
     assert f'<a class="report-edit i-pen" href="{_url("report", mine)}?retour=fin">' in page
     material = _url("material", mine)
@@ -221,6 +221,7 @@ def test_dictation_goes_through_the_phone_keyboard(field, mine):
     page = _page(field, _url("report", mine))
     assert re.search(r'<label for="id_text" class="button secondary i-mic">Dicter</label>', page)
     assert page.count("micro du clavier") == 1
+    assert "micro du clavier du téléphone" not in page  # TAB-F9 (L1) : aussi la tablette
     bar = page.index('<div class="field-actions">')
     assert bar < page.index("Enregistrer le compte rendu") < page.index("</form>", bar)
 

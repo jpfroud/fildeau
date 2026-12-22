@@ -14,10 +14,12 @@ from datetime import date, time, timedelta
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from apps.core.templatetags.texts import WEEKDAYS as WEEKDAYS  # D-393 : un seul endroit
+from apps.core.templatetags.texts import long_date as long_date
+
 MAX_DAYS = 31
 NOON = 12 * 60
 END_OF_DAY = 24 * 60
-WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 MONTHS = (
     "janvier",
     "février",
@@ -58,11 +60,6 @@ SLOT_MINUTES = {
     AppointmentSlot.APRES_MIDI: (NOON, END_OF_DAY),
     AppointmentSlot.JOURNEE: (0, END_OF_DAY),
 }
-
-
-def long_date(day: date) -> str:
-    """« lundi 14.12.2026 » : jour de la semaine en français, quelle que soit la langue active."""
-    return f"{WEEKDAYS[day.weekday()]} {day:%d.%m.%Y}"
 
 
 def _minutes(moment: time) -> int:

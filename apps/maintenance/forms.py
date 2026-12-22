@@ -124,14 +124,15 @@ class RuleForm(DirectoryChoices, forms.Form):
         error_messages={"invalid": "Indiquez une date, par exemple 31.12.2030."},
     )
     lead_days = forms.IntegerField(
-        label="Délai d'avance (jours)",
+        # R-94 : la question que se pose le bureau, plutôt que « Délai d'avance ».
+        label="Créer la demande combien de jours avant ?",
         min_value=0,
         max_value=MAX_LEAD_DAYS,
         initial=DEFAULT_LEAD_DAYS,
         widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
         help_text="La demande est créée ce nombre de jours avant l'échéance.",
         error_messages={
-            "required": "Indiquez le délai d'avance.",
+            "required": "Indiquez combien de jours avant l'échéance créer la demande.",
             "invalid": "Indiquez un nombre entier.",
             "min_value": f"Indiquez un délai de 0 à {MAX_LEAD_DAYS} jours.",
             "max_value": f"Indiquez un délai de 0 à {MAX_LEAD_DAYS} jours.",

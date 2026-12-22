@@ -73,3 +73,12 @@ def test_the_usual_workers_come_in_first_name_order(rule, make_user):
     form = RuleForm(rule=rule, today=TODAY)
     names = [worker.first_name for worker in form.fields["usual_workers"].queryset]
     assert names.index("Alix") < names.index("Zoé")
+
+
+def test_the_lead_days_are_asked_in_plain_words():
+    """Relecture du vrai Safari d'iPhone (R-94) : une question, pas « Délai d'avance (jours) »."""
+    field = RuleForm.base_fields["lead_days"]
+    assert field.label == "Créer la demande combien de jours avant ?"
+    assert field.error_messages["required"] == (
+        "Indiquez combien de jours avant l'échéance créer la demande."
+    )

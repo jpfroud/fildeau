@@ -51,7 +51,7 @@
     <dd><a href="{% url 'directory:requester' rule.requester.pk %}">{{ rule.requester.name }}</a></dd>
     <dt>Rythme</dt>
     <dd>{{ row.rhythm }}</dd>
-    <dt>Délai d'avance</dt>
+    <dt>Demande créée</dt>
     <dd>{{ rule.lead_days }} jour{{ rule.lead_days|pluralize }} avant l'échéance</dd>
     <dt>Fin</dt>
     <dd>{{ rule.ends_on|date:"d.m.Y"|default:"Aucune" }}</dd>

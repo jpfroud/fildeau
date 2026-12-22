@@ -4,6 +4,8 @@ import re
 
 from django import forms
 
+from apps.core.seen import SeenMixin
+
 from . import normalize, services
 from .models import Building, Location, LocationKind, Person, Requester, RequesterKind
 
@@ -18,7 +20,7 @@ def clean_postal_code(value: str) -> str:
     return value
 
 
-class RequesterForm(forms.ModelForm):
+class RequesterForm(SeenMixin, forms.ModelForm):
     optional_fields = ("phone", "email", "address", "notes")
 
     class Meta:
@@ -41,7 +43,7 @@ class RequesterForm(forms.ModelForm):
         }
 
 
-class BuildingForm(forms.ModelForm):
+class BuildingForm(SeenMixin, forms.ModelForm):
     optional_fields = ("number", "managing_agency")
 
     class Meta:
@@ -75,7 +77,7 @@ class BuildingForm(forms.ModelForm):
         return cleaned
 
 
-class LocationForm(forms.ModelForm):
+class LocationForm(SeenMixin, forms.ModelForm):
     class Meta:
         model = Location
         fields = ["floor", "designation"]
@@ -109,7 +111,7 @@ class LocationForm(forms.ModelForm):
         return cleaned
 
 
-class PersonForm(forms.ModelForm):
+class PersonForm(SeenMixin, forms.ModelForm):
     optional_fields = ("phone", "email", "notes")
 
     class Meta:
@@ -151,7 +153,7 @@ class OccupantForm(forms.Form):
         return cleaned
 
 
-class CompanyForm(forms.Form):
+class CompanyForm(SeenMixin, forms.Form):
     """Fiche d'une entreprise (lot F11, FR-006) ; enregistrée par ``Company.update_from``, qui
     refuse le nom d'une autre entreprise (même clé, D-305)."""
 

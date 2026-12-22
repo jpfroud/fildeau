@@ -55,14 +55,19 @@ def content(listing, reading, extension: str) -> bytes:
         rows.extend(columns.file_rows([listing.total(reading.rows)], reading.columns))
     if extension == "xlsx":
         title = listing.table.title
+        sheet = listing.period(reading.filters)[1] if listing.period is not None else title
         return build(
-            labels, rows, sheet_title=title[:31], title=title, widths=widths(reading.columns)
+            labels, rows, sheet_title=sheet[:31], title=title, widths=widths(reading.columns)
         )
     return build(labels, rows)
 
 
-def filename(listing, extension: str, day: date) -> str:
-    """« chantiers-AAAA-MM-JJ.xlsx » : le tableau et le jour, jamais un filtre ni un nom."""
+def filename(listing, extension: str, day: date, filters: dict | None = None) -> str:
+    """« chantiers-AAAA-MM-JJ.xlsx » : le tableau et le jour, jamais un filtre ni un nom. Un
+    tableau d'une période la nomme à la place du jour : « heures-2026-12-equipe.xlsx » (R44-11,
+    D-654) ; un mois n'est pas une donnée personnelle."""
+    if listing.period is not None and filters is not None:
+        return f"{listing.table.slug}-{listing.period(filters)[0]}.{extension}"
     return f"{listing.table.slug}-{day:%Y-%m-%d}.{extension}"
 
 

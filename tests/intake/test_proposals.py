@@ -410,6 +410,15 @@ def test_two_qualified_numbers_on_one_line_stay_apart(first):
 
 
 @pytest.mark.django_db
+def test_a_name_stops_at_the_word_of_another_role():
+    """« Locataire : … Concierge : …, tél. » sur une ligne, en deux colonnes (n° 4)."""
+    text = f"Locataire : {samples.TENANT}    Concierge : {CONCIERGE}, {CONCIERGE_PHONE}"
+    proposal = proposals.propose(text, "")
+    assert (proposal.contact_name, proposal.phone) == (samples.TENANT, "")
+    assert _concierge(proposal) == (CONCIERGE, CONCIERGE_PHONE, ReadFrom.PDF)
+
+
+@pytest.mark.django_db
 def test_on_one_line_each_keeps_its_own_number():
     text = (
         f"Locataire : {samples.TENANT}, tél. {samples.TENANT_PHONE}, "

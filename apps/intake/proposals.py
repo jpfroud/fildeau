@@ -321,6 +321,10 @@ EMPTY_WORDS = frozenset({
     "aucun", "aucune", "nc", "non", "pas", "sans", "personne", "merci", "bonjour", "cf",
 })  # fmt: skip
 PHONE_WORDS = frozenset({"tel", "telephone", "natel", "mobile", "portable"})
+# Mots d'un rôle : un nom s'arrête avant eux, comme avant un mot du téléphone (deux colonnes sur
+# une même ligne, « Locataire : … Concierge : … » ; revue de recette-corrections, n° 4).
+ROLE_WORDS = frozenset({"concierge", "locataire", "occupant", "occupante", "contact"})
+_NAME_BREAK = PHONE_WORDS | ROLE_WORDS
 
 _PHONE = re.compile(
     r"(?<![\d+])(?:"
@@ -408,7 +412,7 @@ def _name_after(line: str, folded: str, end: int, chez: bool) -> tuple[str, int]
     taken: list[tuple[int, int]] = []
     for index, token in enumerate(tokens):
         word = token.group(0)
-        if fold(word).rstrip(".") in PHONE_WORDS:
+        if fold(word).rstrip(".") in _NAME_BREAK:
             break
         sentence_end = word.endswith(".") and len(word) > 2
         word = word[:-1] if sentence_end else word

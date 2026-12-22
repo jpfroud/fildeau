@@ -6,14 +6,17 @@ la partie du jour qu'un moment couvre suit les horaires de l'entreprise, reçus 
 fictives ; aucune date du jour : un lundi fixe, des heures fixes.
 """
 
+import re
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.models import WorkingDay
-from apps.interventions import closures, planning
+from apps.core.models import SiteSettings, WorkingDay
+from apps.interventions import agenda, closures, planning
+from apps.interventions.absences import planning_alerts
 from apps.interventions.appointments import (
     Appointment,
     AppointmentSlot,
@@ -21,6 +24,9 @@ from apps.interventions.appointments import (
     slot_errors,
 )
 from apps.interventions.availability import DayHours
+from apps.worksites import services as worksite_services
+from tests import factories
+from tests.worksites import make
 
 MONDAY = date(2026, 12, 14)
 SATURDAY = MONDAY + timedelta(days=5)
@@ -227,3 +233,209 @@ def test_the_opening_gives_the_days_and_the_hours_of_each_weekday(django_assert_
     assert found.hours_of(MONDAY) == FULL
     assert found.hours_of(SATURDAY) == DayHours((8 * 60, 12 * 60), None)
     assert planning.open_days(MONDAY, SUNDAY) == found.days
+
+
+# Jours occupés selon le moment (FR-008, R4) -------------------------------------------------
+
+THURSDAY_BEFORE = MONDAY - timedelta(days=4)
+TUESDAY_AFTER = MONDAY + timedelta(days=8)
+WEEK = [MONDAY + timedelta(days=n) for n in range(6)]  # lundi à samedi
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("moment", "expected"),
+    [
+        (StepMoment(MATIN), WEEK),  # le samedi a un matin
+        (StepMoment(APRES_MIDI), WEEK[:5]),  # le samedi n'a pas d'après-midi
+        (StepMoment(), WEEK),
+        (PRECISE, WEEK),
+    ],
+)
+def test_the_days_a_moment_occupies_follow_the_company_hours(moment, expected):
+    _set_hours()
+    found = planning.opening(MONDAY, SUNDAY)
+    assert found.site_days(MONDAY, SUNDAY, moment) == expected
+    with closures.use(lambda start, end: closures.ClosedDays({WEEK[1]: "Fermeture"})):
+        closed = planning.opening(MONDAY, SUNDAY)
+    assert WEEK[1] not in closed.site_days(MONDAY, SUNDAY, moment)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("moment", [StepMoment(MATIN), StepMoment(APRES_MIDI), PRECISE])
+def test_without_company_hours_a_moment_occupies_monday_to_friday(moment):
+    found = planning.opening(MONDAY, SUNDAY)
+    assert found.site_days(MONDAY, SUNDAY, moment) == WEEK[:5]
+
+
+# Barres de la semaine à la demi-journée (FR-009, R5, revue technique RV1) ---------------------
+
+
+@pytest.fixture
+def site(bureau, technicien):
+    return make.worksite(bureau, name="Villa des Essais", team=[technicien])
+
+
+def _step(site, actor, worker, slot, start, end=None, times=(None, None), label="Gros œuvre"):
+    return worksite_services.add_step(
+        site,
+        actor=actor,
+        label=label,
+        start_date=start,
+        end_date=end or start,
+        team=[worker],
+        slot=slot,
+        start_time=times[0],
+        end_time=times[1],
+    )
+
+
+def _bars(worker):
+    week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
+    row = next(row for row in week.rows if row.worker == worker)
+    return [(bar.start, bar.span, bar.before, bar.after) for bar in row.bars if bar.site]
+
+
+@pytest.mark.django_db
+def test_a_morning_step_is_a_half_bar_each_morning(site, bureau, technicien):
+    _step(site, bureau, technicien, MATIN, MONDAY, MONDAY + timedelta(days=2))
+    # Lundi, mardi et mercredi matin, une demi-journée chacun : jamais allongée dans l'après-midi
+    # libre pour écrire son libellé (RV1).
+    assert _bars(technicien) == [(1, 1, False, False), (3, 1, False, False), (5, 1, False, False)]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("slot", "times", "expected"),
+    [
+        (APRES_MIDI, (None, None), [(2, 1, False, False)]),
+        (HEURE, (time(10), time(15, 30)), [(1, 2, False, False)]),  # passe la séparation
+        (HEURE, (time(13, 30), time(15)), [(2, 1, False, False)]),
+        (HEURE, (time(8), time(12)), [(1, 1, False, False)]),  # finit à la séparation
+    ],
+)
+def test_a_partial_step_covers_the_halves_it_touches(
+    site, bureau, technicien, slot, times, expected
+):
+    _set_hours()
+    _step(site, bureau, technicien, slot, MONDAY, times=times)
+    assert _bars(technicien) == expected
+
+
+@pytest.mark.django_db
+def test_the_arrows_stay_on_the_first_and_the_last_half_bar(site, bureau, technicien):
+    _step(site, bureau, technicien, MATIN, THURSDAY_BEFORE, TUESDAY_AFTER)
+    bars = _bars(technicien)
+    assert [bar[:2] for bar in bars] == [(1, 1), (3, 1), (5, 1), (7, 1), (9, 1)]
+    assert [bar[2:] for bar in bars] == [
+        (True, False),
+        (False, False),
+        (False, False),
+        (False, False),
+        (False, True),
+    ]
+
+
+@pytest.mark.django_db
+def test_a_whole_day_step_is_still_one_bar(site, bureau, technicien):
+    _step(site, bureau, technicien, JOURNEE, MONDAY, MONDAY + timedelta(days=2))
+    [(start, span, before, after)] = _bars(technicien)
+    assert (start, before, after) == (1, False, False)
+    assert span >= 6
+
+
+@pytest.mark.django_db
+def test_the_week_page_writes_the_moment_and_keeps_it_whole_in_the_tooltip(
+    login_client, site, bureau, technicien
+):
+    _step(site, bureau, technicien, HEURE, MONDAY, times=(time(10), time(15, 30)))
+    page = login_client(bureau).get(reverse("planning:week")).content.decode()
+    assert re.search(r'<li class="bar ws-bar at-1 span-2">', page)
+    assert f'title="Chantier Villa des Essais – Gros œuvre · 10:00–15:30 · {site.number} ·' in (
+        page
+    )
+    assert '<span class="stp-when">10:00–15:30</span>' in page
+
+
+# Jour, mois et avertissement de D-275 (FR-010, FR-011, FR-024, R6) ---------------------------
+
+TUESDAY = MONDAY + timedelta(days=1)
+
+
+def _track_absences():
+    SiteSettings.objects.update_or_create(
+        pk=1, defaults={"company_name": "", "absences_tracked": True}
+    )
+
+
+def _lines_of(view, name):
+    [worker] = [worker for worker in view.workers if worker.marker.name == name]
+    return [line.text for line in worker.lines]
+
+
+@pytest.mark.django_db
+def test_the_day_writes_the_moment_and_frees_the_afternoon(site, bureau, technicien):
+    _set_hours()
+    _track_absences()
+    _step(site, bureau, technicien, MATIN, MONDAY)
+    assert _lines_of(agenda.day(MONDAY), "Tom Terrain") == [
+        "Sur chantier le matin : Villa des Essais – Gros œuvre",
+        "Disponible 13:00–16:30",
+    ]
+
+
+@pytest.mark.django_db
+def test_an_afternoon_step_leaves_a_morning_only_day_free(site, bureau, technicien):
+    _set_hours()
+    _track_absences()
+    _step(site, bureau, technicien, APRES_MIDI, SATURDAY)
+    assert _lines_of(agenda.day(SATURDAY), "Tom Terrain") == ["Disponible 08:00–12:00"]
+
+
+@pytest.mark.django_db
+def test_the_month_says_the_moment_beside_the_name(site, bureau, technicien):
+    _step(site, bureau, technicien, MATIN, MONDAY, TUESDAY)
+    _step(site, bureau, technicien, HEURE, TUESDAY, times=(time(14), time(16)), label="Dépose")
+    month = agenda.month(date(2026, 12, 1), today=MONDAY)
+    cells = {cell.day: cell for week in month.weeks for cell in week}
+    assert "sur chantier : Tom Terrain (matin)" in cells[MONDAY].sentence
+    assert "sur chantier : Tom Terrain (matin, 14:00–16:00)" in cells[TUESDAY].sentence
+
+
+def _site_alerts(intervention):
+    return [alert for alert in planning_alerts(intervention) if "sur le chantier" in alert]
+
+
+@pytest.mark.django_db
+def test_the_alert_follows_the_moment_of_the_step(site, bureau, technicien):
+    _set_hours()
+    _step(site, bureau, technicien, MATIN, MONDAY, MONDAY + timedelta(days=2), label="Colonnes")
+    afternoon = factories.planned(bureau, [technicien], TUESDAY, "apres_midi")
+    late = factories.planned(
+        bureau, [technicien], TUESDAY, "heure", start_time=time(13), end_time=time(14)
+    )
+    assert _site_alerts(afternoon) == []
+    assert _site_alerts(late) == []
+    for slot, times in (
+        ("matin", (None, None)),
+        ("journee", (None, None)),
+        ("heure", (time(11), time(13))),
+    ):
+        morning = factories.planned(
+            bureau, [technicien], TUESDAY, slot, start_time=times[0], end_time=times[1]
+        )
+        assert _site_alerts(morning) == [
+            f"Attention : Tom Terrain est sur le chantier {site.number} Villa des Essais "
+            "(étape « Colonnes », le matin) le mardi 15.12.2026."
+        ], slot
+
+
+@pytest.mark.django_db
+def test_a_whole_day_step_still_warns_for_any_appointment(site, bureau, technicien):
+    _set_hours()
+    _step(site, bureau, technicien, JOURNEE, TUESDAY, label="Colonnes")
+    afternoon = factories.planned(bureau, [technicien], TUESDAY, "apres_midi")
+    assert _site_alerts(afternoon) == [
+        f"Attention : Tom Terrain est sur le chantier {site.number} Villa des Essais "
+        "(étape « Colonnes ») le mardi 15.12.2026."
+    ]

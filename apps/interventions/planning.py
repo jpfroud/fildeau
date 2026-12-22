@@ -25,6 +25,7 @@ from .appointments import (
     AppointmentSlot,
     long_date,
     overlapping_days,
+    split,
 )
 from .availability import DayHours
 from .colors import markers
@@ -147,11 +148,13 @@ class Opening:
         return [day for day in days if moment.occupies(self.hours_of(day))]
 
 
-def opening(first: date, last: date) -> Opening:
+def opening(first: date, last: date, closed: frozenset[date] | None = None) -> Opening:
     """Jours ouvrés d'une période et horaires de la semaine, lus une fois par page : horaires de
-    l'entreprise, puis jours fériés et fermetures (``closures``, lot F4)."""
+    l'entreprise, puis jours fériés et fermetures (``closures``, lot F4), sauf s'ils sont déjà
+    lus (``closed``)."""
     hours = _weekday_hours(company_hours())
-    closed = closures.closed_days(first, last).days
+    if closed is None:
+        closed = closures.closed_days(first, last).days
     return Opening(working_days(first, last, _opened(hours), closed), hours)
 
 
@@ -328,16 +331,20 @@ def label_halves(label: str, days: int, lane_px: int) -> int:
 
 
 def _bars(
-    cells: list[Cell], shown: list[date], lane_px: int, spans=(), occupied=frozenset()
+    cells: list[Cell], shown: list[date], lane_px: int, spans=(), occupied: Opening | None = None
 ) -> list[Bar]:
     """Barres d'une ligne. Une barre s'allonge seulement dans la place libre, jusqu'à la barre
     suivante ou au bout de la semaine : seules des interventions qui se croisent vraiment
     passent l'une sous l'autre, et la ligne reste serrée (M4). Faute de place, le libellé
     s'abrège (la rue seule, puis « … ») ; il reste entier dans l'infobulle.
 
-    ``spans`` : étapes de chantier de la ligne (lot F5) ; chacune va, continue, de son premier
-    à son dernier jour occupé montré (``occupied`` : jours ouvrés de la semaine, D-271), placée
-    avec les interventions pour que les libellés tiennent compte de toutes."""
+    ``spans`` : étapes de chantier de la ligne (lot F5) ; « Toute la journée » va, continue, de
+    son premier à son dernier jour occupé montré (``occupied`` : jours ouvrés et horaires de la
+    semaine, D-271) ; une étape d'une partie du jour (spec 024, R5) a une barre par jour occupé,
+    sur les seules moitiés que couvre son moment, de largeur exacte (revue technique RV1 : jamais
+    allongée dans la demi-journée libre), les flèches sur la première et la dernière. Toutes sont
+    placées avec les interventions pour que les libellés tiennent compte de toutes."""
+    occupied = occupied or Opening(frozenset())
     columns = {day: index for index, day in enumerate(shown)}
     found: dict[int, list] = {}
     for cell in cells:
@@ -356,22 +363,34 @@ def _bars(
         start = 2 * first + (1 if begin >= NOON and not before else 0)
         end = 2 * last + (0 if finish <= NOON and not after else 1)
         place = entry.intervention.location.building.street_line
-        placed.append(
-            (entry, None, start, end, before, after, f"{entry.intervention.kind_label} – {place}")
-        )
+        label = f"{entry.intervention.kind_label} – {place}"
+        placed.append((entry, None, start, end, before, after, label, True))
     for span in spans:
-        days = [day for day in site_days(span.start, span.end, occupied) if day in columns]
+        days = [
+            day for day in occupied.site_days(span.start, span.end, span.moment) if day in columns
+        ]
         if not days:
             continue
         # Flèches : l'étape a commencé avant la semaine montrée, ou continue après.
         before, after = span.start < shown[0], span.end > shown[-1]
-        start, end = 2 * columns[days[0]], 2 * columns[days[-1]] + 1
-        placed.append((None, span, start, end, before, after, span.title))
-    starts = [start for _, _, start, _, _, _, _ in placed]
+        if span.moment.all_day:
+            start, end = 2 * columns[days[0]], 2 * columns[days[-1]] + 1
+            placed.append((None, span, start, end, before, after, span.title, True))
+            continue
+        last = len(days) - 1
+        for index, day in enumerate(days):
+            hours = occupied.hours_of(day)
+            begin, finish = span.moment.window(hours)
+            middle = split(hours)
+            start = 2 * columns[day] + (1 if begin >= middle else 0)
+            end = 2 * columns[day] + (0 if finish <= middle else 1)
+            first_bar, last_bar = before and index == 0, after and index == last
+            placed.append((None, span, start, end, first_bar, last_bar, span.title, False))
+    starts = [start for _, _, start, _, _, _, _, _ in placed]
     bars = []
-    for entry, span, start, end, before, after, label in placed:
+    for entry, span, start, end, before, after, label, stretch in placed:
         room = min((other for other in starts if other > end), default=halves) - start
-        wanted = label_halves(label, len(shown), lane_px)
+        wanted = label_halves(label, len(shown), lane_px) if stretch else 0
         width = max(end - start + 1, min(wanted, room))
         place = entry.intervention.location.building.street_line if entry else span.place
         bars.append(Bar(entry, start + 1, width, before, after, place, site=span))
@@ -504,12 +523,14 @@ def office_week(
         for cell in cells[worker.pk]:
             cell.sort(key=_order)
         week.rows.append(Row(worker=worker, cells=cells[worker.pk], marker=marks[worker.pk]))
-    opened = open_weekdays()
+    # Horaires de la semaine, lus une fois (spec 024, RV8) : jours ouverts et moitiés du jour.
+    hours = _weekday_hours(company_hours())
+    opened = _opened(hours)
     busy = {cell.day for row in week.rows for cell in row.cells if cell}
     week.shown = [day for day in week.days if day.weekday() in opened or day in busy]
     closed = closures.closed_days(week.days[0], week.days[-1])
     week.holidays, week.holidays_known = closed.days, closed.known
-    occupied = working_days(week.days[0], week.days[-1], opened, closed.days)
+    occupied = Opening(working_days(week.days[0], week.days[-1], opened, closed.days), hours)
     for row in week.rows:
         mine = spans.get(row.worker.pk, ())
         row.bars = _bars(row.cells, week.shown, lane_px, mine, occupied)

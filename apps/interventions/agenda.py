@@ -116,6 +116,18 @@ def _occupied(start: date, end: date, hours: dict, closed: closures.ClosedDays) 
     return planning.working_days(start, end, opened, closed.days)
 
 
+def _moments_text(moments, day_hours) -> str:
+    """« matin », « matin, 14:00–16:00 » : les moments des étapes d'une personne ce jour-là, dans
+    l'ordre de la journée (spec 024, FR-010) ; rien si l'une d'elles l'occupe toute la journée."""
+    if not moments or any(moment.all_day for moment in moments):
+        return ""
+    words: list[str] = []
+    for moment in sorted(moments, key=lambda moment: moment.window(day_hours)):
+        if moment.short not in words:
+            words.append(moment.short)
+    return ", ".join(words)
+
+
 # Mois ---------------------------------------------------------------------------------------
 
 
@@ -153,6 +165,8 @@ class MonthDay:
     holiday: str = ""
     # Sur chantier ce jour (lot F5, FR-022), sans intervention ce jour-là.
     on_site: list[Marker] = field(default_factory=list)
+    # Moments des étapes d'une partie du jour (spec 024, FR-010), par personne : « matin ».
+    on_site_when: dict[int, str] = field(default_factory=dict)
 
     @property
     def chips(self) -> list[Chip]:
@@ -164,6 +178,11 @@ class MonthDay:
     @property
     def more(self) -> int:
         return max(0, len(self.busy) + len(self.on_site) + len(self.absent) - MAX_CHIPS)
+
+    def on_site_name(self, marker: Marker) -> str:
+        """« Tom Terrain (matin) » ; le nom seul pour une étape de toute la journée."""
+        when = self.on_site_when.get(marker.worker.pk, "")
+        return f"{marker.name} ({when})" if when else marker.name
 
     @property
     def sentence(self) -> str:
@@ -177,7 +196,7 @@ class MonthDay:
         if self.busy:
             details.append("en intervention : " + ", ".join(m.name for m in self.busy))
         if self.on_site:
-            details.append("sur chantier : " + ", ".join(m.name for m in self.on_site))
+            details.append("sur chantier : " + ", ".join(map(self.on_site_name, self.on_site)))
         if self.absent:
             label = "absences : " if len(self.absent) > 1 else "absence : "
             details.append(label + ", ".join(m.name for m in self.absent))
@@ -242,13 +261,16 @@ def month(first: date, *, today: date | None = None) -> Month:
     hours = _hours()
     closed = closures.closed_days(start, end)
     on_site = {day: set() for day in days}
+    # Moments des étapes d'une partie du jour (spec 024, FR-010) : par jour et par personne.
+    moments: dict[tuple[date, int], list] = defaultdict(list)
     found = sites.provider().spans(start, end, today=today)
     if found:
-        occupied = _occupied(start, end, hours, closed)
+        occupied = planning.Opening(_occupied(start, end, hours, closed), hours)
         for span in found:
             people.setdefault(span.worker_id, span.worker)
-            for day in planning.site_days(span.start, span.end, occupied):
+            for day in occupied.site_days(span.start, span.end, span.moment):
                 on_site[day].add(span.worker_id)
+                moments[day, span.worker_id].append(span.moment)
     marks = markers(people.values())
     weeks = [
         [
@@ -261,6 +283,10 @@ def month(first: date, *, today: date | None = None) -> Month:
                 # Un seul repère par personne : en intervention, sinon sur chantier, sinon
                 # absent (absent une demi-journée et occupé le même jour : le repère plein).
                 on_site=_by_name(marks[pk] for pk in on_site[day] - busy[day]),
+                on_site_when={
+                    pk: _moments_text(moments[day, pk], hours.get(day.weekday()) if hours else None)
+                    for pk in on_site[day] - busy[day]
+                },
                 absent=_by_name(marks[pk] for pk in absent[day] - busy[day] - on_site[day]),
                 holiday=closed.name(day),
             )
@@ -360,8 +386,14 @@ def day(day: date, *, today: date | None = None) -> DayView:
         people.setdefault(item.worker_id, item.worker)
     on_site: dict[int, list[DaySite]] = defaultdict(list)
     for span in spans:
+        # Moment de l'étape (spec 024, R4, R6) : un jour sans la moitié qu'il couvre (un samedi
+        # sans après-midi) n'est pas occupé ; sa fenêtre suit les horaires de l'entreprise.
+        if not span.moment.occupies(day_hours):
+            continue
         people.setdefault(span.worker_id, span.worker)
-        on_site[span.worker_id].append(DaySite(span.label, span.number, span.url))
+        on_site[span.worker_id].append(
+            DaySite.of(span.label, span.number, span.url, span.moment, day_hours)
+        )
     marks = markers(people.values())
     # Jours de travail des temps partiels (lot F6, D-268) : une lecture pour tous ; « Disponible »
     # seulement dans les plages de leurs demi-journées travaillées (DayHours.limited, R3).

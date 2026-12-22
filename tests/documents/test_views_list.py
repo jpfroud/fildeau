@@ -109,3 +109,19 @@ def test_empty_states(office, field):
     assert "Aucun document ne vous est montré" in field.get(URL).content.decode()
     filtered = office.get(URL, {"nature": "video"}).content.decode()
     assert "Aucun fichier ne correspond à ces filtres." in filtered
+
+
+def test_the_lists_fold_behind_filter_with_their_count(office, bureau):
+    """Passage final du lot L2 : au téléphone, les trois listes et « Tout afficher » sont rangés
+    sous « Filtrer (n) », n listes choisies (le pli est caché au bureau par site.css) ; un choix
+    met aussi à jour le nombre (hx-select-oob)."""
+    page = office.get(URL).content.decode()
+    fold = page.index('<details class="filters-fold doc-filters-fold">')
+    form = page.index('<form method="get" class="doc-filters"', fold)
+    assert fold < page.index('<summary class="button secondary">Filtrer', fold) < form
+    assert form < page.index('<span id="doc-clear">', form) < page.index("</details>", form)
+    assert '<span id="filters-active"></span>' in page
+    assert 'hx-select-oob="#doc-clear,#filters-active"' in page
+    chosen = office.get(URL, {"nature": "plan", "periode": "7j", "q": "plan"}).content.decode()
+    assert '<span aria-hidden="true"> (2)</span>' in chosen
+    assert "2 filtres choisis" in chosen

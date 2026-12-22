@@ -1412,6 +1412,11 @@ form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-nu
 
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
 .actions form { margin: 0; }
+/* Au téléphone, le bouton principal prend toute la largeur (D-366) ; « Annuler », dessous, aussi,
+   au lieu de rester à gauche (passage final du lot L2). */
+@media (max-width: 47.99rem) {
+  .actions:has(> .cta) > .button.secondary { flex: 1 1 100%; }
+}
 
 /* Téléphone et itinéraire : boutons reconnaissables (vert pour appeler). */
 .details a.button { --icon: var(--i-pin); }
@@ -1671,6 +1676,9 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 @media (max-width: 47.99rem) {
   .list-search--bar input[type="search"] { min-height: 44px; font-size: 1rem; }
   .list-search-clear { min-height: 44px; }
+  /* Une ligne à elle, jusqu'au bord droit des cartes (I-10 : elle s'arrêtait à 24 rem, avant le
+     bord, sur Documents et Chantiers). */
+  .list-search--bar { flex: 1 1 100%; }
 }
 @media (min-width: 64rem) {
   .list-bar > .button { min-height: 2.5rem; padding: 0.35rem 1.05rem; font-size: 0.9375rem; font-weight: 600; border-color: #5cc4ff; border-radius: 10px; box-shadow: 0 0 18px rgba(0, 140, 255, 0.85), 0 0 4px rgba(120, 205, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
@@ -2063,11 +2071,8 @@ a.emp-line-name:hover { color: var(--cyan); }
   .emp-holidays label { min-height: 44px; }
   .hint-more > summary { padding-block: 0.7rem; }
 }
-/* Pages de « Paramètres » : la phrase d'introduction s'écarte de la carte ; un champ court seul sur
-   sa ligne garde sa largeur, son libellé et son aide prennent celle de la carte. */
+/* Pages de « Paramètres » : la phrase d'introduction s'écarte de la carte. */
 .page-title.i-gear ~ p.hint:not(:has(+ .hint-more)) { margin-bottom: 0.9rem; }
-:is(form.card.stack, .form-with-aid > form) > .field.narrow { max-width: none; }
-:is(form.card.stack, .form-with-aid > form) > .field.narrow :is(input, select) { max-width: 13rem; }
 .fin-cost-changes { max-width: 46rem; }
 /* Profil et appareils : la largeur de lecture des formulaires, la même pour toutes leurs cartes. */
 .profile-card, .page-head ~ .ntf-activate, .ntf-activate + section { max-width: 46rem; }
@@ -2324,6 +2329,14 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 /* Champ court (heure, durée, nombre) seul sur sa ligne : la même largeur que dans une rangée de
    champs, jamais toute la carte (N-F7, D-368). */
 .field.narrow { max-width: 13rem; }
+/* Aide d'un champ court (passage final du lot L2 : « Durée » des heures supplémentaires, « Durée
+   comptée ») : le champ reste court, son aide prend la largeur de la carte, ou ce qui reste de la
+   rangée quand il la termine (au moins 16 rem, sinon il passe dessous), au lieu de se plier en
+   trois ou quatre lignes à la largeur du champ. Les filtres gardent leurs champs. */
+form:not(.filters) .field.narrow:has(> .helptext) { max-width: none; }
+form:not(.filters) .field.narrow:has(> .helptext) > :is(input, select) { max-width: 13rem; }
+form:not(.filters) .field-row > .field.narrow:last-child:has(> .helptext) { flex: 1 1 16rem; }
+form:not(.filters) .field-row > .field.narrow:last-child:has(> .helptext) > :is(input:not([type="date"]), select) { max-width: 8rem; }
 .field-row > .field.grow { flex: 3 1 16rem; }
 form.filters .field-row > .field.narrow { flex: 1 1 9rem; }
 /* Filtres du suivi : une carte compacte, libellés alignés par le haut (une aide sous un champ ne
@@ -3832,9 +3845,10 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
    tableau de bord de la maquette (s1-13), seul et inchangé. Le technicien n'a que le premier. */
 .home-phone { display: none; }
 @media (max-width: 63.99rem) {
-  /* Le message d'un enregistrement (mot de passe changé, rappel) suit le titre du tableau de bord
-     (D-365) : il reste lu au téléphone, seul de ce bloc (revue du lot L2). */
-  .home-desk > :not([role="status"]) { display: none; }
+  /* Le message d'un enregistrement (mot de passe changé, rappel) suit le titre de chaque accueil
+     (D-365) : au téléphone, celui de l'accueil du téléphone, sous « Bonjour » et la date (passage
+     final du lot L2, messages_place.PHONE_HEAD). */
+  .home-desk { display: none; }
   .home-phone { display: block; }
 }
 /* Tuiles du bureau : des liens, comme celles du tableau de bord ; « dont N urgentes » en rouge. */
@@ -5791,8 +5805,6 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 .ts-aid-actions .button { width: 100%; }
 .ts-aid-actions .hint { margin: 0.5rem 0 0; }
 .ts-aid-actions form { margin-top: 0.5rem; }
-/* « Jour » et « Durée » côte à côte dès la tablette (TAB-F5) : le champ garde sa petite largeur. */
-.ts-duration input { max-width: 13rem; }
 @container (max-width: 27.99rem) {
   /* « Répondre » : l'action de la carte, sur toute sa largeur au téléphone (B-F19). */
   .ts-request-reply { flex: 1 1 100%; }
@@ -5965,6 +5977,8 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-filter select { min-height: 44px; width: auto; max-width: 100%; }
 .doc-filters button { min-height: 44px; }
 .doc-filters-clear { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
+.filters-fold > .doc-filters { margin-bottom: 0; }
+.doc-filters-fold { margin-bottom: 0.9rem; }
 .doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
 .doc-row {
@@ -6016,6 +6030,8 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   .doc-row { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
   .doc-row .status { grid-column: 2; justify-self: start; }
   .doc-row-title, .doc-row-sub { white-space: normal; overflow-wrap: anywhere; }
+  /* Un nom de fichier long s'arrête à deux lignes (passage final du lot L2). */
+  .doc-row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
 /* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
 .doc-head h1 { overflow-wrap: anywhere; }

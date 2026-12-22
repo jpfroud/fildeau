@@ -10,6 +10,7 @@ from django.utils.safestring import mark_safe
 
 from apps.core.messages_place import WINDOW, insert_after_head
 from tests import factories
+from tests.conftest import PASSWORD
 
 BLOCK = '<div role="status">M</div>'
 
@@ -46,6 +47,35 @@ def test_inside_a_wrapper_and_across_lines():
     )
     out = insert_after_head(html, BLOCK)
     assert out.index("    <h1>Doc</h1>\n  </div>") < out.index(BLOCK) < out.index("<form>")
+
+
+def test_the_office_home_repeats_the_message_under_its_phone_greeting():
+    """Accueil du bureau : le message suit « Tableau de bord » et sa date, et encore « Bonjour » et
+    la date de l'accueil du téléphone, même loin après le tableau de bord ; chaque copie est
+    montrée à sa largeur (site.css)."""
+    html = (
+        '<div class="home-desk"><h1>Tableau de bord</h1><p class="page-date">Lundi</p>'
+        '<div class="dashboard">' + "x" * WINDOW + "</div></div>"
+        '<div class="home-phone"><h1 class="hello" data-phone-head>Bonjour</h1>'
+        '<p class="page-date">Lundi</p><ul class="mini-tiles"></ul></div>'
+    )
+    out = insert_after_head(html, BLOCK)
+    first = out.index(BLOCK)
+    second = out.index(BLOCK, first + 1)
+    assert out.index("page-date") < first < out.index("dashboard")
+    assert out.index("data-phone-head") < out.rindex("page-date") < second < out.index("mini-tiles")
+    assert out.count(BLOCK) == 2
+
+
+def test_the_field_home_has_its_message_once_under_its_greeting():
+    """Accueil du technicien : un seul en-tête, celui du téléphone ; un seul message."""
+    html = (
+        '<h1 class="hello" data-phone-head>Bonjour</h1><p class="page-date">Lundi</p>'
+        '<ul class="mini-tiles"></ul><p>data-phone-head cité dans un texte</p>'
+    )
+    out = insert_after_head(html, BLOCK)
+    assert out.count(BLOCK) == 1
+    assert out.index("page-date") < out.index(BLOCK) < out.index("mini-tiles")
 
 
 def test_without_a_head_the_messages_come_first():
@@ -112,3 +142,29 @@ def test_a_group_message_comes_after_the_whole_head(login_client, bureau):
         < content.index('class="messages"')
         < content.index('class="chat-thread"')
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("who", "copies"), [("bureau", 2), ("technicien", 1)])
+def test_the_home_message_follows_hello_and_the_date(request, login_client, who, copies):
+    """Passage final du lot L2 : après un enregistrement qui ramène à l'accueil (mot de passe
+    changé), le message suit « Bonjour » et la date de l'accueil du téléphone, pour le bureau comme
+    pour le technicien ; le bureau le lit aussi sous « Tableau de bord » sur grand écran (une copie
+    par largeur, l'autre cachée par site.css)."""
+    user = request.getfixturevalue(who)
+    client = login_client(user)
+    new = "Nouveau-Siphon-2027!"
+    data = {"old_password": PASSWORD, "new_password1": new, "new_password2": new}
+    assert client.post("/mot-de-passe/", data).url == "/"
+    page = client.get("/").content.decode()
+    status = '<div role="status"><ul class="messages">'
+    assert page.count(status) == copies
+    assert page.count("Votre mot de passe a été modifié.") == copies
+    hello = page.index("data-phone-head")
+    date = page.index('class="page-date"', hello)
+    phone = page.index(status, hello)
+    assert date < phone and page.index("</p>", date) < phone
+    assert phone < page.index('class="mini-tiles"', hello)
+    if copies == 2:
+        desk = page.index(status)
+        assert page.index("Tableau de bord</h1>") < desk < page.index('class="dashboard"')

@@ -282,8 +282,18 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(page.get_by_text("Page 2 sur 2")).to_be_visible()
     _screen_ok(page, screen)
 
+    # Téléphone (passage final du lot L2) : les trois listes repliées derrière « Filtrer » ; le
+    # premier document dans le premier écran. Au bureau, toujours affichées.
+    fold = page.locator("details.doc-filters-fold > summary")
+    if screen == "telephone":
+        expect(page.locator("form.doc-filters")).to_be_hidden()
+        assert page.locator("a.doc-row").first.bounding_box()["y"] < page.viewport_size["height"]
+        fold.click()
+    else:
+        expect(fold).to_be_hidden()
     # Le choix agit seul (D-399) et garde la recherche ; passer de page garde les deux.
     page.get_by_label("Nature").select_option(label="Documents")
+    expect(fold).to_contain_text("(1)")
     expect(page).to_have_url(re.compile(rf"nature=document&q={token}|q={token}&nature=document"))
     expect(page.locator("#doc-count")).to_have_text("28 documents")
     page.get_by_role("link", name="Suivante →").click()
@@ -294,7 +304,11 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(page.get_by_label("Nature")).to_have_value("document")
     expect(page.get_by_label("Rechercher un document")).to_have_value(token)
 
-    # « Tous les fichiers » : la photo du chantier en plus ; la recherche reste.
+    # « Tous les fichiers » : la photo du chantier en plus ; la recherche reste. Au téléphone, la
+    # page 2 s'ouvre pli fermé, « Filtrer (1) » dit le choix ; « Tout afficher » est dans le pli.
+    if screen == "telephone":
+        expect(fold).to_contain_text("(1)")
+        fold.click()
     page.get_by_role("link", name="Tout afficher").click()
     page.get_by_label("Rechercher un document").fill(token)
     page.get_by_label("Rechercher un document").press("Enter")

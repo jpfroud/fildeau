@@ -23,7 +23,10 @@
     </form>
     {% if office %}<a class="button i-plus" href="{% url 'documents:add' %}">Ajouter un document</a>{% endif %}
   </div>
-  <form method="get" class="doc-filters" aria-label="Filtres de la liste" hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#doc-results" hx-select="#doc-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#doc-clear">
+  {# Téléphone (passage final du lot L2, comme « Suivi », D-354) : les trois listes repliées derrière « Filtrer (n) », n listes choisies ; le premier document reste à l'écran. Au bureau, toujours affichées (site.css). #}
+  <details class="filters-fold doc-filters-fold">
+  <summary class="button secondary">Filtrer<span id="filters-active">{% if filters.active %}<span aria-hidden="true"> ({{ filters.active }})</span><span class="visually-hidden"> : {{ filters.active }} filtre{{ filters.active|pluralize }} choisi{{ filters.active|pluralize }}</span>{% endif %}</span></summary>
+  <form method="get" class="doc-filters" aria-label="Filtres de la liste" hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#doc-results" hx-select="#doc-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#doc-clear,#filters-active">
     {% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}
     {% if filters.text %}<input type="hidden" name="q" value="{{ filters.text }}">{% endif %}
     <div class="doc-filter">
@@ -50,6 +53,7 @@
     <button type="submit" class="secondary filter-submit">Filtrer</button>
     <span id="doc-clear">{% if filters.any %}<a class="doc-filters-clear" href="{{ clear_url }}">Tout afficher</a>{% endif %}</span>
   </form>
+  </details>
   {# Décision 16 (D-399) : un choix met à jour cette région et le lien « Tout afficher ». #}
   <div id="doc-results">
   <p class="doc-count" id="doc-count">{{ count_label }}</p>

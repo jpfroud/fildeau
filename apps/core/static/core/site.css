@@ -1,7 +1,7 @@
 /* Fildeau : look « Noir Premium », quasi identique aux maquettes du client
-   (docs/design/look-noir-premium.md ; D-079 à D-086). Fond bleu nuit presque noir, cartes
-   translucides à bordure fine, bleu électrique pour l'action, vert néon pour réussir et appeler,
-   traînées lumineuses bleu → vert, icônes au trait.
+   (docs/design/look-noir-premium.md ; D-079 à D-086, D-450 à D-459). Fond et cartes presque
+   noirs, bords qui accrochent la lumière, bleu électrique pour l'action, vert néon pour réussir et
+   appeler, traînées lumineuses bleu → vert, icônes au trait.
    Contrastes calculés : texte 15 à 18:1, textes secondaires au-dessus de 9:1, boutons et
    pastilles au moins 4,5:1, bordures des champs au moins 3:1 ; focus jaune ; cibles tactiles
    d'au moins 44 px (FR-051). Police servie par l'application (font-src 'self', D-450) ; aucun
@@ -2701,7 +2701,7 @@ dl.details dd { margin: 0; }
 /* Tableau de bord du bureau (M4, D-131, D-138) : sur un écran de 1280 × 720, comme la
    maquette. Les tuiles ; le planning des équipes (745 parts) à côté des urgentes et des
    échéances (278 parts) ; en bas, interventions du jour, chantiers en cours, documents récents.
-   Le planning défile dans sa carte quand il a plus de lignes que la place n'en donne. */
+   Le planning montre toujours toutes ses lignes (D-454). */
 .dashboard { display: grid; gap: 1rem; }
 .dashboard > *, .dash-bottom > *, .dash-side > * { min-width: 0; margin: 0; }
 .content .dashboard section { margin: 0; }

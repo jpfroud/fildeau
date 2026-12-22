@@ -102,7 +102,7 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Texte du logo du client, mention « 24 / 24 » | Sans objet : c'est l'image téléversée dans « Réglages » | Zone du logo fixe (180,8 × 107 px à 1280 × 720, 180,8 × 70,4 px à 1024 × 576) : un logo large reste entier, dans ses proportions, et le menu ne bouge pas (logos fictifs de 2 : 1 à 11,6 : 1, vérifié le 18.12.2026) |
 | Titre de « Employés » plus grand sur sa maquette (30 px contre 26 px) | Gardé | Une seule taille pour toutes les pages (D-136) |
 | Point rouge de la cloche | Gardé sans point | Aucune notification n'existe encore (D-144) |
-| Police plus large que celle des maquettes | Gardé | D-085, D-142 |
+| Police plus large que celle des maquettes | Corrigé le 22.12.2026 (D-450 à D-452) : police servie par l'application, voir la partie H | D-085, D-142 jusque-là |
 
 **Tableau de bord**
 
@@ -113,7 +113,7 @@ Demande de JP du 18.12.2026 : « Pas juste inspiré, mais quasi identique aux ma
 | Échéances, chantiers en cours, documents récents | Cadres marqués « Bientôt », sans ligne | Rien de factice (D-086, D-144) |
 | Barres longues « type – adresse », bleues | Corrigé (D-137) | Vert des chantiers avec F5 |
 | Mois et jour (aucune maquette) : repères pastel et cartes | Corrigé : même barre que la semaine. Au mois, la couleur de la personne passe dans le rond des initiales ; au jour, une rangée par rendez-vous (heure, barre, état, intervenants) | Même composant partout (D-137) |
-| Photos des personnes, point de présence | Initiales, pas de point | L'application n'a ni photo ni présence |
+| Photos des personnes, point de présence | Initiales ; point vert depuis le 22.12.2026 (D-453), quand la personne est en poste ou en intervention | La présence est connue depuis le lot F4 (D-181) |
 
 **Listes** (Demandes, À planifier, À reprogrammer, À facturer, Suivi, Répertoire)
 
@@ -234,7 +234,7 @@ Signalé à la convergence de F8 et repris par la session principale : avec les 
 
 | Écart | État | Pourquoi |
 |---|---|---|
-| La page défilait (886 px de haut pour 720) | Corrigé (D-207) : tout tient sur 720 px, chaque bloc rempli à son nombre de lignes le plus grand ; le planning défile dans sa carte | D-138 |
+| La page défilait (886 px de haut pour 720) | Corrigé (D-207) : tout tient sur 720 px, chaque bloc rempli à son nombre de lignes le plus grand ; le planning défile dans sa carte (depuis le 22.12.2026, il montre six employés en entier et grandit au-delà, D-454) | D-138 |
 | Quatre urgentes au plus, « Voir tout » sous la liste | Deux, comme la maquette, « Voir tout » en chevron dans l'en-tête (D-207) | — |
 | Cinq échéances en rangées de 36 px | Trois en rangées de 27 px, comme la maquette (D-207) | — |
 | Chantiers en cours en rangées de 64 px | Rangées de 46 px, photo de 64 px de large, comme la maquette (D-207) | — |
@@ -308,6 +308,40 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | Onglets de 40, 48 ou 52 px selon la page | Corrigé (D-397) : une seule taille au bureau, celle des listes ; le dessin des filtres suit | N-F9, E-F8 |
 | « Notifications » : titre décalé, liste étroite, heure écrite autrement qu'à l'accueil | Corrigé (D-398) : en-tête commun, pleine largeur, « aujourd'hui – 14:23 » | N-F6 |
 | Champ court (heure, durée) seul sur sa ligne : toute la largeur de la carte | Corrigé (D-368) : 13 rem au plus, comme dans une rangée de champs | N-F7 |
+
+## Partie H : lumière et police (lot L8, 22.12.2026)
+
+Demande de la session principale : à côté de sa maquette, le tableau de bord avait la bonne mise en page, mais ni les noirs, ni les bords lumineux, ni les icônes, ni les lettres. Même méthode que les parties C et C2 : maquette mesurée, capture à la même échelle, planches côte à côte hors Git ; ici, couleurs et épaisseurs relevées au pixel, zone par zone. Mise en page inchangée ; décisions D-450 à D-459.
+
+**Partout**
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Police de l'appareil, plus large que celle des maquettes et différente d'un appareil à l'autre | Corrigé (D-450, D-451) : « Fildeau Sans », tirée d'Inter, servie par l'application ; largeur normale au téléphone et pour les grands titres, 82 % pour les textes du bureau | — |
+| Fonds trop clairs et trop bleus, bords unis | Corrigé (D-453, D-455, D-459) : presque noirs, éclairés par des bords qui s'allument et s'éteignent | — |
+| Un bouton bleu ordinaire pour ajouter, supprimer et accepter | Corrigé (D-459) : une lumière par sorte, d'après s1-14 et s1-16 | — |
+
+**Bureau** (s1-13, s1-16, s1-14)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Tuiles, barres, rubrique ouverte et onglet du jour pleins de couleur | Corrigé (D-453) : sombres au centre, éclairés par leurs bords | — |
+| Icônes du menu et des tuiles un tiers plus petites | Corrigé (D-453) : dessins et tailles de s1-13 | — |
+| Disques pastel des intervenants, sans point vert | Corrigé (D-453) : disque noir à anneau de leur couleur, point vert quand c'est vrai | — |
+| Sixième ligne du planning coupée à 1280 × 720 | Corrigé (D-454) : six employés en entier ; au-delà, la carte grandit | — |
+| Traînée derrière la ligne de contexte (« Planifier ») | Corrigé (D-458) : elle part après le texte, ou s'éteint | — |
+| Titre « Employés » plus grand sur s1-16 (32 px contre 28 px) | Gardé | Une seule taille pour toutes les pages ; s1-13 prime (D-136) |
+| « Groupes de discussion » sur deux lignes dans le menu | Gardé | Rubrique absente de s1-13 ; à la taille de ses textes, elle ne tient pas sur une ligne |
+
+**Téléphone et tablette** (s1-07 à s1-10)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Traînée fine, bouton principal terne, bords des cartes éteints, rubrique ouverte trop marquée | Corrigé (D-455) | — |
+| Goutte d'un logo large contre la loupe | Corrigé (D-455) : 12 px à 320, 390 et 440 px, le logo toujours au milieu | Relevé dans le vrai Safari d'iOS (I-12) |
+| Pastilles d'état, carré d'icône, bande des cartes, nature du travail en aplats | Corrigé (D-456, D-457) | — |
+| Chantier : onglet ouvert, étape en cours, ronds, fil et tuiles d'ajout loin de s1-10 | Corrigé (D-457) | — |
+| Boutons « ‹ », cloche et « Appeler » plus grands que sur s1-08 ; ronds des étapes plus grands que sur s1-10 | Gardé | Cibles de 44 px (FR-051) ; mise en page de D-229 |
 
 ## Suites
 

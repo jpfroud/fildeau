@@ -246,12 +246,12 @@ jobs:
           uv run pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
       - name: Analyse statique de sécurité (Bandit)
         # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py,
-        # deploy_probe.py, codeql_threshold.py et trivy_exceptions.py) sont exclus comme pour
-        # ruff et vérifiés par les contrôles du socle.
+        # deploy_probe.py, codeql_threshold.py, trivy_exceptions.py et build_fonts.py) sont exclus
+        # comme pour ruff et vérifiés par les contrôles du socle.
         run: >-
           uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py
           scripts/deploy_probe.py scripts/codeql_threshold.py scripts/trivy_exceptions.py
-          deploy/bin -q
+          scripts/build_fonts.py deploy/bin -q
       - name: Secrets dans tout l'historique (Gitleaks)
         run: |
           docker run --rm -v "$PWD:/repo" \

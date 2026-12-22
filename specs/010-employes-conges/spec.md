@@ -6,6 +6,8 @@
 
 **Status**: Spécifiée et planifiée ; construite sur la branche du lot (état réel : « Suites », en fin de document).
 
+**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423).
+
 **Input**: Lot F4 du programme (`docs/plans/backlog.md`, section « F4 — Employés, congés et jours fériés ») : fiche de chaque employé, couleur de planning choisie par la Direction, droits annuels, demandes de congé et leur décision, jours fériés du canton choisi et fermetures, solde annuel avec demi-journées et fériés, effacement des absences anciennes selon la durée réglée par la Direction (rien n'est effacé tant qu'elle ne l'a pas fixée, D-075). Besoins B-43 (congés et absences) et B-52 (fiche employé). Écrans : « Employés » (maquette s1-16, la référence), « Fiche détaillée d'un employé » (s1-14, en plus simple), « Profil » (mes congés).
 
 Contexte : depuis 002, le bureau saisit les absences des intervenants dans le planning ; depuis C1, la page « Employés » (liste des comptes, style s1-16) existe pour la Direction à l'adresse des comptes ; « Employés » et « Congés » étaient des pages « Bientôt » pour le Bureau (D-144). Décisions de ce lot : D-180 à D-189 (`docs/project/decisions.md`), qui complètent D-073, D-075, D-098, D-099 et D-100. Vocabulaire : « employé » = toute personne qui a un compte (Direction, Bureau, Technicien) ; « intervenant » = un employé qui apparaît au planning (technicien ou compte coché « intervenant ») ; « congé » au sens large = une demande de type « Vacances » ou « Congé ».
@@ -27,6 +29,16 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 - Q: Quels écrans ? → A: La liste « Employés » quasi identique à s1-16 (recherche, ajout, une ligne par employé avec photo ou initiales, fonction et état, tuiles Planning, Heures, Congés / Vacances, Absences ; « Heures » mène à la page « Bientôt » jusqu'à F6). La fiche d'un employé d'après s1-14, en plus simple (le client l'a jugée trop chargée) : un en-tête (photo, nom, fonction, téléphone, état, taux d'activité, entrée en fonction) puis des tuiles, une page par tuile. « Congés / Vacances » : les demandes à décider, les congés à venir et les soldes de l'année (D-187).
 - Q: Et les notifications ? → A: Elles arrivent avec F2. Un seul point d'appel documenté, `apps.staff.notify.notify_leave_decision`, appelé après l'enregistrement de chaque demande, décision, annulation ou retrait ; il ne fait rien d'ici là. Aucun système de notification dans ce lot (D-188).
 - Q: « Mes congés » sur le téléphone ? → A: Les pages et leurs tests sont prêts dans ce lot (`/profil/conges/`) ; le lien dans « Profil » et la finition au téléphone viennent après la fusion de la partie C2 du look, sur signal de la session parente (D-189).
+
+### Session 2026-12-22 (lot L6)
+
+Contrôle des demandes du client (rang 16 du plan) : la maquette s1-14 montre un e-mail sous le téléphone, « Congé (jusqu'au …) » dans la liste et un onglet « Documents » ; l'application n'avait aucun des trois. Même consigne : option recommandée appliquée, décision « à valider au premier usage ».
+
+- Q: Quel e-mail, vu par qui ? → A: Un e-mail professionnel facultatif sur la fiche, saisi par la Direction, montré à la Direction et au Bureau avec un lien pour écrire. L'application n'y envoie rien ; l'adresse n'est jamais écrite au journal (D-420).
+- Q: Comment dire la fin d'un congé ? → A: « En congé jusqu'au 24.12 », dernier jour compris, partout où l'état du jour paraît. Le dernier jour : « En congé aujourd'hui » ; une demi-journée : « En congé ce matin » ou « En congé cet après-midi » ; deux congés qui se suivent n'en font qu'un. « Absent » reçoit la même date, pour la même question (D-421).
+- Q: Quels documents, et pour qui ? → A: Quatre sortes : contrat, permis, attestation, certificat de formation. La Direction ajoute, ouvre et retire ; la personne ouvre les siens depuis « Profil », sans rien changer. Personne d'autre ne sait même qu'ils existent, le Bureau non plus (D-422).
+- Q: Et les certificats médicaux ? → A: Jamais dans l'application : « Pas de certificat médical ni de document de santé. » est écrit au-dessus du bouton d'ajout, et aucune sorte ne leur correspond (D-422).
+- Q: Quand un document est-il effacé ? → A: Tout de suite quand la Direction le retire. Après un départ, avec la durée de conservation que la Direction a choisie (2, 3, 5 ou 10 ans, D-186), comptée depuis la désactivation du compte ; tant qu'aucune durée n'est choisie, rien ne s'efface seul (D-423).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -131,6 +143,45 @@ Au téléphone, un employé ouvre « Mes congés » depuis « Profil », voit so
 
 ---
 
+### User Story 7 - Écrire à un employé et savoir quand il revient (Priority: P1)
+
+Le Bureau ouvre « Employés » : sous chaque nom, l'état du jour dit aussi jusqu'à quand la personne est en congé. Sur la fiche, il touche l'e-mail professionnel pour écrire.
+
+**Why this priority**: demandé par la maquette s1-14 ; « En congé » sans date oblige à ouvrir le planning pour répondre « il revient quand ? ».
+
+**Independent Test**: un congé accepté du lundi au vendredi ; le lundi, la liste, la fiche, le tableau de bord et l'envoi d'une urgence disent « En congé jusqu'au » et la date du vendredi ; le vendredi, « En congé aujourd'hui ». La fiche avec un e-mail porte un lien `mailto:`.
+
+**Acceptance Scenarios**:
+
+1. **Given** un congé accepté jusqu'au 24 décembre, **When** le Bureau ouvre « Employés » le 22, **Then** il lit « En congé jusqu'au 24.12 » ; le 24, « En congé aujourd'hui » ; le 25, plus rien sur ce congé.
+2. **Given** un congé du matin seulement, **When** le Bureau lit l'état du jour, **Then** il lit « En congé ce matin ».
+3. **Given** des vacances jusqu'au vendredi, puis un congé spécial dès le lundi suivant jusqu'au mercredi, **When** on lit l'état pendant la première semaine, **Then** la date est celle du mercredi.
+4. **Given** la Direction sur « Modifier la fiche », **When** elle saisit une adresse mal écrite, **Then** rien n'est enregistré et le champ dit pourquoi ; **When** l'adresse est juste, **Then** la fiche la montre sous le téléphone avec un lien pour écrire, et le journal note le changement sans l'adresse.
+5. **Given** un technicien, **When** il ouvre une fiche, **Then** il reçoit 403 : il ne lit l'e-mail de personne.
+
+---
+
+### User Story 8 - Les documents d'un employé (Priority: P1)
+
+La Direction range le contrat, le permis, une attestation ou un certificat de formation sur la fiche d'un employé. L'employé retrouve les siens dans « Profil », « Mes documents », et les ouvre. Personne d'autre ne les voit.
+
+**Why this priority**: onglet « Documents » de la maquette s1-14, promis « plus tard » par le lot F4 ; ce sont les fichiers les plus personnels de l'application, donc les droits passent avant l'écran.
+
+**Independent Test**: la Direction ajoute un contrat à un technicien ; il l'ouvre depuis « Profil » ; le Bureau, un autre technicien, un intervenant du bureau, un sous-traitant et une personne non connectée ne trouvent ni la page, ni le nombre, ni le nom, ni le fichier, par aucune adresse ni par la recherche.
+
+**Acceptance Scenarios**:
+
+1. **Given** la Direction sur la page « Documents » d'un employé, **When** elle choisit « Contrat » et un PDF, **Then** le document est dans la liste avec sa sorte, son nom, sa date et son auteur, et le journal note l'ajout sans le nom du fichier.
+2. **Given** un fichier qui n'est ni un PDF ni une image, trop lourd, ou dont le nom ne correspond pas au contenu, **When** la Direction l'envoie, **Then** rien n'est enregistré et le champ dit pourquoi.
+3. **Given** un employé connecté, **When** il ouvre « Profil », « Mes documents », **Then** il voit ses documents seulement, les ouvre, et ne trouve aucun bouton pour ajouter ou retirer ; chaque ouverture est au journal.
+4. **Given** le Bureau, **When** il ouvre la fiche d'un employé qui a des documents, **Then** il ne voit ni tuile, ni nombre ; l'adresse de la page et celle du fichier répondent 403.
+5. **Given** un technicien, **When** il ouvre l'adresse du document d'un autre par la sienne (`/profil/documents/<n>/`), **Then** il reçoit 404, comme pour un numéro qui n'existe pas.
+6. **Given** un document retiré par la Direction après confirmation, **When** on ouvre son ancienne adresse, **Then** elle répond 404, et le fichier n'existe plus sur le serveur.
+7. **Given** une recherche générale du nom du fichier par la Direction, **When** les résultats paraissent, **Then** aucun ne vient de ces documents ; « Documents » et « Documents récents » ne les montrent pas non plus.
+8. **Given** une durée de conservation de 2 ans et un compte désactivé depuis plus de 2 ans, **When** la purge de la nuit passe, **Then** ses documents sont effacés, avec leur nombre au journal ; sans durée choisie, ils restent.
+
+---
+
 ### Edge Cases
 
 - Demande dont tous les jours sont un week-end, un férié ou une fermeture : acceptée, elle compte 0 jour (le nombre de jours comptés est affiché avant l'envoi de la décision).
@@ -142,6 +193,12 @@ Au téléphone, un employé ouvre « Mes congés » depuis « Profil », voit so
 - Fermeture ajoutée après des congés acceptés : ses jours ne comptent plus dans les congés pris.
 - Envoi double d'une demande : la seconde chevauche la première et est refusée.
 - Une demande d'un compte du bureau qui n'est pas intervenant : acceptée, elle compte dans le solde, sans absence au planning (il n'y figure pas).
+- Congé de plus de six mois : l'année est écrite (« En congé jusqu'au 24.12.2027 »), sinon la date se lirait comme celle de cette semaine.
+- Deux demi-journées de congé le même jour (deux demandes) : c'est un jour entier.
+- Compte réactivé : le compte à rebours de l'effacement des documents repart de zéro à la prochaine désactivation.
+- Document ajouté après le départ (attestation de travail) : gardé au moins toute la durée choisie depuis son ajout.
+- Deux retraits du même document en même temps : le second apprend qu'il était déjà retiré.
+- Fichier disparu du serveur : 404 à l'ouverture ; la Direction peut toujours retirer le document.
 
 ## Requirements *(mandatory)*
 
@@ -182,6 +239,20 @@ Au téléphone, un employé ouvre « Mes congés » depuis « Profil », voit so
 - **FR-019**: La Direction DOIT pouvoir choisir la durée de conservation (2, 3, 5 ou 10 ans) ; sans choix, rien NE DOIT être effacé.
 - **FR-020**: La purge de chaque nuit DOIT effacer les demandes de congé, les absences du planning (retirées ou non) dont le dernier jour est plus ancien que la durée, et les droits annuels des années terminées depuis plus longtemps ; elle DOIT noter les nombres au journal, sans autre donnée.
 
+**E-mail et date de retour (US7, lot L6)**
+
+- **FR-025**: La fiche DOIT pouvoir porter un e-mail professionnel facultatif, saisi par la Direction seule et contrôlé (forme d'une adresse) ; elle DOIT le montrer sous le téléphone, à la Direction et au Bureau, avec un lien pour écrire. Aucun technicien ni sous-traitant NE DOIT le voir. Le journal DOIT noter le changement sans la valeur ; l'application NE DOIT rien envoyer à cette adresse.
+- **FR-026**: L'état du jour d'une personne en congé ou absente DOIT dire jusqu'à quand : « En congé jusqu'au 24.12 » (dernier jour compris, année écrite au-delà de six mois), « En congé aujourd'hui » le dernier jour, « En congé ce matin » ou « En congé cet après-midi » pour une demi-journée ; de même « Absent … ». Deux périodes du même état qui se suivent, un week-end entre elles compris, DOIVENT n'en faire qu'une. Le texte DOIT être le même partout où l'état du jour paraît : liste « Employés », fiche, tableau de bord, envoi d'une urgence. Le nombre de lectures NE DOIT pas dépendre du nombre d'employés.
+
+**Documents d'un employé (US8, lot L6)**
+
+- **FR-027**: La Direction DOIT pouvoir ajouter à la fiche d'un employé des documents de quatre sortes (contrat, permis, attestation, certificat de formation), les ouvrir, et les retirer après une confirmation. Un fichier DOIT être un PDF ou une image JPEG, PNG ou WebP de 20 Mo au plus, reconnu sur son contenu et enregistré sous un nom aléatoire, avec les contrôles communs de l'application. La phrase « Pas de certificat médical ni de document de santé. » DOIT être écrite au-dessus du bouton d'ajout.
+- **FR-028**: Seules la Direction et la personne elle-même DOIVENT voir ces documents, contrôlé par le serveur à chaque adresse. La personne DOIT trouver les siens, et eux seuls, dans « Profil », « Mes documents », en lecture. Tout autre compte (Bureau, autre technicien, intervenant du bureau, sous-traitant) et toute personne non connectée NE DOIVENT en apprendre ni la liste, ni le nombre, ni le nom, ni le contenu : 403 sur les pages de la Direction, 404 sur le document d'un autre, page de connexion sinon.
+- **FR-029**: Ces documents NE DOIVENT jamais paraître dans la recherche générale, dans la rubrique « Documents » (tous les fichiers compris) ni dans « Documents récents ». Un fichier DOIT être servi par une adresse protégée, sans mise en cache, avec le type reconnu à l'envoi.
+- **FR-030**: Chaque ajout, ouverture et retrait DOIT être noté au journal avec son auteur, l'employé concerné et la sorte du document ; le nom du fichier NE DOIT jamais y être écrit.
+- **FR-031**: Retirer un document DOIT effacer sa ligne tout de suite et son fichier dès l'enregistrement du retrait ; un effacement de fichier manqué DOIT être signalé dans les journaux techniques. Les copies chiffrées des sauvegardes gardent le fichier jusqu'à leur rotation (politique de données).
+- **FR-032**: Avec une durée de conservation choisie (FR-019), la purge de la nuit DOIT effacer les documents d'un compte désactivé depuis plus longtemps que cette durée, et ajoutés depuis plus longtemps qu'elle ; elle DOIT noter leur nombre au journal, sans autre donnée. Sans durée choisie, ou si le compte est actif, elle NE DOIT rien effacer. L'écran où la durée se choisit DOIT dire qu'elle vaut aussi pour ces documents.
+
 **Commun**
 
 - **FR-021**: Toutes les nouvelles adresses DOIVENT déclarer leur politique d'accès (Direction, bureau, ou connecté pour « Mes congés » et la photo avec contrôle de l'objet) ; un technicien NE DOIT jamais voir la page d'un autre employé, une demande d'un autre, ni aucun prix.
@@ -191,7 +262,8 @@ Au téléphone, un employé ouvre « Mes congés » depuis « Profil », voit so
 
 ### Key Entities
 
-- **Fiche d'employé** (`Employee`) : une par compte ; fonction, téléphone professionnel, date d'entrée, taux d'activité, photo (nom du fichier enregistré).
+- **Fiche d'employé** (`Employee`) : une par compte ; fonction, téléphone et e-mail professionnels, date d'entrée, taux d'activité, photo (nom du fichier enregistré), date depuis laquelle la purge voit le compte désactivé.
+- **Document d'un employé** (`EmployeeDocument`) : employé, sorte (contrat, permis, attestation, certificat de formation), fichier, nom d'origine, type, taille, empreinte, auteur et date de l'ajout.
 - **Réglages des employés** (`StaffSettings`, une seule ligne) : canton, jours fériés travaillés, durée de conservation.
 - **Fermeture** (`Closure`) : premier et dernier jour, libellé, auteur.
 - **Droit annuel** (`LeaveEntitlement`) : employé, année, droit, report.
@@ -209,12 +281,17 @@ Au téléphone, un employé ouvre « Mes congés » depuis « Profil », voit so
 - **SC-005**: Un jour férié observé ou une fermeture n'est jamais « Disponible » au planning (jour, mois, semaine), et sans canton personne n'est « Disponible » (tests).
 - **SC-006**: La migration crée exactement une fiche par compte existant et ne change aucune autre table (test d'empreinte).
 - **SC-007**: La liste « Employés » est quasi identique à s1-16 et la fiche suit s1-14 simplifiée (planches côte à côte).
+- **SC-008**: Le Bureau répond « il revient le … » depuis la liste, sans ouvrir une autre page : la date est juste pour un congé simple, une demi-journée, deux congés qui se suivent et le dernier jour (tests).
+- **SC-009**: Pour chaque adresse des documents d'un employé, un essai négatif par rôle : Bureau, autre technicien, intervenant du bureau, sous-traitant, personne non connectée ; aucun n'apprend le nom, le nombre ni le contenu (tests).
+- **SC-010**: Le nom d'un document d'employé n'est trouvé par aucune recherche ni aucune liste de documents de l'application, et n'est écrit dans aucune ligne du journal (tests).
 
 ## Assumptions
 
 - Les jours fériés retenus sont les jours fériés officiels (assimilés au dimanche) de chaque canton ; un jour usuel non officiel (2 janvier, 26 décembre dans certains cantons) s'ajoute comme fermeture.
 - La semaine de travail personnelle est du lundi au vendredi pour le solde, quels que soient les horaires de l'entreprise (un samedi ouvert reste hors solde).
-- Les notifications (F2), les heures (F6) et les documents de l'employé ne sont pas dans ce lot.
+- Les notifications (F2) et les heures (F6) ne sont pas dans ce lot ; les documents de l'employé sont venus avec le lot L6 (US8).
+- Un document d'employé n'a ni libellé ni date d'échéance : la sorte, le nom du fichier et la date d'ajout suffisent à le retrouver ; une échéance (permis, certificat) serait une demande de plus (D-422).
+- La personne concernée n'est pas prévenue d'un ajout ou d'un retrait : la Direction le lui dit (aucune notification dans ce lot).
 - Tout compte de l'application est un employé (fiche, état, solde) ; un compte technique se désactive. Un employé sans compte n'existe pas dans ce lot (revue : R17).
 - Le journal garde ses lignes (absences et congés : dates, type, moment) selon sa propre règle de conservation, même après la purge : risque résiduel écrit dans D-186 et le modèle de menaces ; la durée du journal reste une décision du client (revue : R5, R16).
 

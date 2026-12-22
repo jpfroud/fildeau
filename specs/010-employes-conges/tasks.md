@@ -80,3 +80,15 @@ Les tâches ci-dessus restent ; la revue y ajoute ces exigences (origine : plan.
 - [x] T035 [T025] Risque résiduel du journal (absences et `leave.*`) dans D-186 et le modèle de menaces (R5, R16) ; suites au backlog : lien Profil après C2 (R19), durée du journal (R20), alerte de purge dans T3 (R21)
 - [x] T036 [T002] `STAFF_LINKS` dans `tests/test_boundaries.py` (R18)
 - [x] T037 [T024] Après les planches : fiche avec les cartes « Congés / Vacances » (solde) et « Demandes en attente » (décision sur place, retour à la fiche) de la colonne de droite de s1-14, recherche des employés dans la barre du haut ; en-tête sur une ligne par information ; autres pages des employés sans la recherche générale (D-143) ; titre « Paramètres » sur la page des jours fériés ; onglet « Profil » allumé sur « Mes congés » au téléphone ; tests
+
+## Phase 10: Lot L6 - ce qui manque à la fiche (22.12.2026 ; US7, US8)
+
+- [ ] T038 [US7] Migration additive `staff/0003` : `Employee.work_email`, `Employee.inactive_since`, `EmployeeDocument` et ses contraintes ; contrôle de compatibilité des migrations
+- [ ] T039 [US7] E-mail professionnel : formulaire de la fiche, journal sans la valeur, lien pour écrire sous le téléphone ; tests (Direction seule l'écrit, Bureau le lit, un technicien reçoit 403, adresse échappée)
+- [ ] T040 [US7] `staff.presence` : « jusqu'au », « aujourd'hui », « ce matin », « cet après-midi », suites de congés, année ; mêmes textes à la liste, à la fiche, au tableau de bord et à l'envoi d'une urgence ; tests des dates limites et du nombre de lectures
+- [ ] T041 [US8] `apps/staff/documents.py` (ajout, ouverture, retrait ; contrôles et enregistrement de `apps.core.uploads`) et ses tests : tout ou rien, faux types, taille, journal sans nom
+- [ ] T042 [US8] Pages « Documents » de la fiche (Direction) et « Mes documents » (Profil) ; phrase sur les documents de santé ; retrait confirmé
+- [ ] T043 [US8] Essais négatifs de droits, un par rôle et par adresse ; jamais dans la recherche, « Documents » ni « Documents récents »
+- [ ] T044 [US8] Conservation : `inactive_since` tenue par la purge, effacement des documents au-delà de la durée, texte du réglage ; tests
+- [ ] T045 Politique de données, modèle de menaces (TM-105 et suivantes), contrôles, runbook, décisions D-420 à D-423, guide du look
+- [ ] T046 E2E : ajouter, ouvrir et retirer un document ; l'employé le retrouve dans « Profil » ; pages sans défilement de côté (320 px) et sans défaut axe

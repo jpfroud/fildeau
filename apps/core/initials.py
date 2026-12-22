@@ -57,8 +57,7 @@ def _short_names(person) -> list[str]:
     if not word:
         return [f"{first} {digits}"]
     word = word[:1].upper() + word[1:]
-    # Une seule lettre en moins (« Martine. ») n'est pas plus court que le nom entier.
-    cut = [word[:size].rstrip(" -'’") + "." for size in range(1, max(len(word) - 1, 2))]
+    cut = [word[:size].rstrip(" -'’") + "." for size in range(1, max(len(word), 2))]
     found = [" ".join(filter(None, (first, name, digits))) for name in [*cut, word]]
     return list(dict.fromkeys(found))
 
@@ -107,4 +106,11 @@ def distinct_short_names(people) -> dict[int, str]:
     """Noms courts distincts parmi ces personnes (D-768) : « Jean D. » seul, « Jean Du. » et
     « Jean Dr. » à deux ; sans prénom ou sans nom, l'autre, sinon le nom du compte. Homonymes :
     « Léa R. 1 », « Léa R. 2 », dans l'ordre de leurs pastilles."""
-    return _distinct(people, _short_names, "{} {}")
+    people = list(people)
+    shown = _distinct(people, _short_names, "{} {}")
+    for person in people:
+        names = _short_names(person)
+        # Une seule lettre en moins (« Martine. ») n'est pas plus court que le nom entier.
+        if len(names) > 2 and shown[person.pk] == names[-2]:
+            shown[person.pk] = names[-1]
+    return shown

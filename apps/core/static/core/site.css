@@ -4109,6 +4109,8 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 /* Lot L5 (C-B1) : où en est le chantier, sous la barre ; une étape en retard en rouge, avec
    l'alerte et son mot. */
 .ws-outlook { list-style: none; display: grid; gap: 0.2rem; margin: 0.55rem 0 0; padding: 0; color: #e3edf4; font-size: 0.9rem; line-height: 1.35; }
+/* Mots longs (nom d'étape, libellé) coupés plutôt que de pousser la page de côté. */
+.ws-outlook > li { min-width: 0; overflow-wrap: anywhere; }
 .ws-outlook-late { display: flex; align-items: center; gap: 0.45rem; color: var(--danger-text); font-weight: 600; }
 .ws-outlook-late::before { flex: none; width: 1rem; height: 1rem; background-color: #ff4b4b; }
 /* Trois faits du bureau (C-B1) : devis, reste à facturer, heures, comme l'en-tête de s1-14. */
@@ -4581,7 +4583,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-row-name { font-size: 1.02rem; font-weight: 700; overflow-wrap: anywhere; }
 .ws-row-sub { color: #dbe6ee; font-size: 0.85rem; overflow-wrap: anywhere; }
 .ws-row-number { color: var(--muted); font-variant-numeric: tabular-nums; }
-.ws-row-main > .ws-row-dates { display: flex; flex: none; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.ws-row-main > .ws-row-dates { display: flex; flex: none; align-items: center; gap: 0.35rem; max-width: 100%; color: var(--muted); font-size: 0.85rem; }
+/* Jamais coupées, mais à la ligne entre deux mots quand la colonne est plus étroite que la
+   période (320 px, polices de la CI). */
+.ws-row-period { min-width: 0; }
 .ws-row-dates::before, .ws-row-client::before { flex: none; width: 0.95rem; height: 0.95rem; }
 .ws-row-main > .ws-row-client { display: flex; flex: 0 1 auto; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.85rem; }
 .ws-row-client-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

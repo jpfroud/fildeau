@@ -128,6 +128,18 @@ def _compose(page: Page):
     return page.get_by_label(_label("Message"))
 
 
+def _read_by_the_technician(browser: Browser, url: str, name: str) -> None:
+    """Le technicien ouvre le groupe, qui ne lui laisse aucun non-lu : les essais E2E partagent
+    la base de démonstration, et les suivants lisent son menu (« Groupes de discussion »)."""
+    with _browser(browser, "technicien.demo") as reader:
+        reader.goto(url)
+        expect(reader.get_by_role("heading", name=name, exact=True)).to_be_visible()
+        reader.goto(f"{BASE_URL}/discussions/")
+        row = reader.locator("main a.chat-row", has_text=name)
+        expect(row).to_be_visible()
+        expect(row.locator(".chat-badge")).to_have_count(0)
+
+
 def _send(page: Page, text: str) -> None:
     """Un message en deux gestes (SC-004) : l'écrire, puis « Envoyer »."""
     _compose(page).fill(text)
@@ -388,6 +400,7 @@ def test_a_short_conversation_rests_the_field_on_the_tabs_without_scrolling(page
     assert geometry["newest"] <= geometry["field"] + 1, geometry
     assert abs(geometry["gap"]) <= 1, geometry
     _no_csp_violation(page)
+    _read_by_the_technician(page.context.browser, url, name)
 
 
 def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
@@ -410,6 +423,7 @@ def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
             page.get_by_role("button", name="Couper les notifications de ce groupe")
         ).to_be_visible()
         _no_csp_violation(page)
+    _read_by_the_technician(browser, url, name)
 
 
 def test_group_screens_fit_from_320_to_1440_px_and_pass_axe(browser: Browser):

@@ -338,6 +338,30 @@ def test_the_search_offers_to_add_an_address_or_a_place(login_client, bureau, pl
     assert form.index('value="month"') < form.index('value="day"')
 
 
+@pytest.mark.parametrize(
+    ("typed", "street", "number"),
+    [
+        ("Rue des Bains 12a", "Rue des Bains", "12a"),
+        ("Rue des Bains 12 a", "Rue des Bains", "12 a"),
+        ("Route 66 3", "Route 66", "3"),
+        ("Rue des Bains", "Rue des Bains", ""),
+        ("12", "12", ""),
+        ("a" + " " * 98 + "b", "a" + " " * 98 + "b", ""),  # revue CodeQL : rien de lent
+    ],
+)
+def test_the_typed_address_gives_the_street_and_its_number(
+    login_client, bureau, typed, street, number
+):
+    """« Ajouter cette adresse » (D-431) : le numéro, avec ou sans sa lettre, vient de la fin."""
+    form = (
+        login_client(bureau)
+        .get(reverse("maintenance:create"), {"nouvelle": "1", "adresse": typed})
+        .content.decode()
+    )
+    assert f'name="street" value="{street}"' in form
+    assert f'name="number" value="{number}"' in form
+
+
 def test_a_rule_at_a_new_address_creates_its_building_and_place_once(
     login_client, bureau, agency, today
 ):

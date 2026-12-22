@@ -33,7 +33,9 @@ DEFAULT_FILTER = "actifs"
 # Recherche du lieu sur la page de saisie : quelques immeubles, leurs lieux connus (T014).
 PLACES_SHOWN = 8
 # « Ajouter cette adresse » (D-431) : « Rue des Bains 12 » tapé devient la rue et le numéro.
-STREET_AND_NUMBER = re.compile(r"(.+?)\s+(\d+\s?[A-Za-z]?)")
+# Un numéro seul est lu, pas l'adresse entière : pas de retour en arrière quadratique
+# (CodeQL, py/polynomial-redos).
+HOUSE_NUMBER = re.compile(r"\d+\s?[A-Za-z]?")
 # Fiche : les demandes créées les plus récentes (un entretien hebdomadaire en crée 52 par an).
 REQUESTS_SHOWN = 50
 
@@ -94,8 +96,12 @@ def _typed_address(request) -> dict:
     if building is not None:
         return {"building_id": building.pk}
     typed = request.GET.get("adresse", "").strip()[:100]
-    found = STREET_AND_NUMBER.fullmatch(typed)
-    return {"street": found[1], "number": found[2]} if found else {"street": typed}
+    words = typed.split()
+    for size in (2, 1):  # « 12 a » d'abord, puis « 12a » ou « 12 »
+        number = " ".join(words[-size:])
+        if len(words) > size and HOUSE_NUMBER.fullmatch(number):
+            return {"street": " ".join(words[:-size]), "number": number}
+    return {"street": typed}
 
 
 def _page(request, form, *, rule=None, location=None):

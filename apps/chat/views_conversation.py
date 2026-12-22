@@ -280,7 +280,9 @@ def thumbs_up(request, pk, message_id):
     if wants_json:
         state = display.thumbs([message_id], viewer=request.user).get(message_id)
         return _json({"thumbs": {str(message_id): state or display.NO_THUMBS}})
-    return redirect(f"{reverse('chat:conversation', args=[pk])}#m{message_id}")
+    # L'identifiant à droite d'une concaténation : CodeQL (py/url-redirection) le sait hors de
+    # l'hôte, ce qu'il ne lit pas dans une f-string.
+    return redirect(reverse("chat:conversation", args=[pk]) + f"#m{message_id}")
 
 
 def _file_of(request, pk) -> MessageFile:

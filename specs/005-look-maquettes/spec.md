@@ -275,10 +275,10 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 
 | Écart | État | Pourquoi |
 |---|---|---|
-| Lien de retour au nom long (adresse, chantier, article du dépôt) : titre sous la cloche ou en colonne de lettres, page qui défile de côté (fiche d'un lieu à 1024 px : 227 px, 507 px avec les polices de la CI) | Corrigé (D-360) : lien de retour de 18 rem au plus, coupé par des points de suspension ; titre de 12 rem au moins | D-143 |
+| Lien de retour au nom long (adresse, chantier, article du dépôt) : titre sous la cloche ou en colonne de lettres, page qui défile de côté (fiche d'un lieu à 1024 px : 227 px, 507 px avec les polices de la CI) | Corrigé (D-360), puis remplacé par le bouton carré de D-365 (lot L2) : lien de retour de 18 rem au plus, coupé par des points de suspension ; titre de 12 rem au moins | D-143 |
 | Titre d'un seul mot très long (raison sociale, article) : sous la cloche, page qui défile de côté (46 px à 1024 px) | Corrigé (D-360) : le mot se coupe dans le titre | — |
 | Pages des véhicules : lien de retour souligné au-dessus du titre, recherche générale affichée | Corrigé (D-360) : en-tête commun des fiches | D-143 |
-| Juste après un enregistrement, le message passe avant le lien de retour : ancienne disposition (lien souligné sur sa ligne, titre dessous, recherche générale) jusqu'à la page suivante | Relevé pendant la correction, à corriger avec les finitions | La place du message et du titre se décide sur des captures |
+| Juste après un enregistrement, le message passe avant le lien de retour : ancienne disposition (lien souligné sur sa ligne, titre dessous, recherche générale) jusqu'à la page suivante | Corrigé (D-365) : le retour est dans l'en-tête, la recherche générale reste cachée même avec un message avant le titre | La place du message reste à trancher sur captures (E-G12, F8) |
 
 **Listes et planning** (`tests/e2e/test_desktop_lists.py`)
 
@@ -290,6 +290,38 @@ Demande de JP du 21.12.2026 : une passe sur la version de bureau, qu'il n'avait 
 | « Tableaux » à 1024 px : les sept onglets dépassent la page (112 px avec les polices de la CI) | Corrigé (D-361) : ils passent sur deux lignes | Trouvé pendant la correction (G9) |
 | Planning (semaine, tableau de bord) : une barre étroite montre « Rue du Pla… », ou « R.. » au tableau de bord à 1024 px | Corrigé (D-362) : la rue sans son type de voie ni son article ; sous 90 px, plus d'icône, sauf l'alerte d'une urgence ou d'un chantier en retard | s1-13 |
 | Planning du jour à 1024 px : pastille d'initiales réduite à « F… » quand le nom passe sur deux lignes | Corrigé (D-362) : la pastille garde sa taille, le nom passe à la ligne | — |
+
+**Socle des formulaires et de l'en-tête, lot L2** (`tests/e2e/test_forms_frame.py`, `tests/e2e/test_desktop_titles.py` ; décisions 14 et 15 du plan commun du bureau et de la tablette)
+
+| Écart | État | Pourquoi |
+|---|---|---|
+| Trois façons de revenir (bouton carré, lien « ← … » dans 49 gabarits, aucun retour sur sept pages) ; titres sans icône ou à deux tailles d'icône ; titre plus haut sans retour qu'avec | Corrigé (D-365) : un seul en-tête partout, bouton « ‹ » de 44 px dont le texte caché dit où il mène, icône de la rubrique, une seule taille d'icône (1,6 fois le titre, environ 2,6 rem au bureau), même hauteur avec ou sans retour | A-G9, B-G5, T-A6, E-G13, V-F1 |
+| Le titre d'une page à onglets est tantôt la rubrique, tantôt l'onglet | Corrigé (D-365) : le nom de la rubrique du menu, l'onglet ouvert dit le reste | V-F2 |
+| Recherche générale présente ou absente sans raison sur les fiches | Corrigé (D-365) : jamais sur une page avec « ‹ » ni sur une page qui a sa propre recherche | C-F7, E-F10 |
+| Libellés avec deux-points, aide au-dessus ou collée au champ, erreurs avant le champ ; « (facultatif) » absent | Corrigé (D-364) : un seul gabarit de champ (libellé, champ, aide, erreur), « (facultatif) » après le libellé d'un champ facultatif | D-353 |
+| Boutons principaux de trois dessins | Corrigé (D-366) : bouton principal à icône, pleine largeur au téléphone, largeur naturelle au bureau | C-F9 |
+| Champ de fichier du navigateur (« Parcourir… ») | Corrigé (D-367) : tuile des photos et des fichiers comme s1-09, état choisi écrit dessous | s1-09 |
+| Formulaires sans cadre ou dans deux cadres ; cartes et champs de quatre largeurs ; moitié droite vide au bureau ; champs inutiles affichés | Corrigé (D-368) : une carte, 46 rem pour un formulaire d'une partie, deux colonnes de parties dès 1280 px, champs courts pour date, heure, durée, nombre et code ; heures d'un rendez-vous seulement avec « Heures précises », numéro seulement pour « Intervention (n°) » | E-G14, N-F7, V-G17, TAB-F5 |
+| Listes de personnes, photo affichée d'un chantier, étiquette d'une photo, matériel (quantité avant le nom) | Corrigé (D-369) : cases en liste, vignettes, boutons côte à côte, le nom de la pièce d'abord | T-A3, T-A28, B-G17 |
+| Commandes à la taille de la souris sur une tablette couchée | Corrigé (D-395, décision 17) : 44 px pour chaque commande sur un écran tactile, quelle que soit sa largeur | TAB-G10 |
+| Pages « Corriger … », « Statut », « Planifier » : rien ne dit de quelle intervention il s'agit | Corrigé (D-396) : ligne de contexte sous le titre (travail, rue, état ; l'état au bureau seulement) | N-G16 |
+| Onglets de 40, 48 ou 52 px selon la page | Corrigé (D-397) : une seule taille au bureau, celle des listes | N-F9, E-F8 |
+| Filtres d'état dessinés comme des onglets, sans leur nombre | Corrigé (D-399) : liens légers (ni cadre, ni halo), le choisi en cyan et souligné, chacun avec son nombre | Décision 16 |
+| Bouton « Filtrer » des formulaires de filtres | Corrigé (D-399) : un choix met la liste à jour seul, le formulaire reste tel quel ; Entrée dans un champ applique | Décision 16 |
+| Ce qui aide à décider sous le formulaire | Corrigé (D-368) : au-dessus au téléphone, à droite dès 1024 px (`form-with-aid`), d'abord au dépôt | Décision 14 |
+| « Annuler » absent d'un formulaire sur deux ; quatre textes pour « Enregistrer » ; formulaire du véhicule dans un cadre de toute la largeur | Corrigé (D-368) : « Annuler » à droite du bouton principal, « Enregistrer » pour une modification, un seul cadre de 46 rem | C-F9, V-G17 |
+| Message après un enregistrement avant l'en-tête, à côté de la barre du haut | Corrigé (D-365) : juste après l'en-tête, sur toute la largeur ; lien d'un message gardé, après tout l'en-tête d'une conversation, lu au téléphone sur l'accueil du bureau (revue du lot L2) | defauts.md F8, G12 |
+| Titre long coupé au milieu d'un mot court (« Pe-tit ») | Corrigé (D-365) : coupure à la syllabe pour un mot de 12 lettres au moins | Balayage L2 |
+| Carré d'icône et pastille collés au bas de la carte d'en-tête (document, entreprise, sous-traitant) ; icône collée aux titres d'un chantier | Corrigé : même marge en bas qu'en haut ; icône centrée à 8 px du mot | C-F1, C-F2 |
+| Recherche du répertoire avec un bouton « Rechercher » | Corrigé : la barre de recherche commune des listes, envoyée par Entrée | C-F13 |
+| Heures du profil : carte plus large que son formulaire, date et durée l'une sous l'autre | Corrigé (D-368) : le formulaire est la carte, date et durée côte à côte | TAB-F5 |
+| Urgence : le numéro au bord de la page, loin des cartes | Corrigé (D-365) : l'en-tête a la largeur des cartes | TAB-F10 |
+| Deux titres de cartes côte à côte décalés de 10 px quand l'une a « Voir tout » (fiche d'un employé) | Corrigé (D-365) : le lien ne grandit plus l'en-tête de sa carte | TAB-F13 (DP037) |
+| Cases à cocher de deux tailles sur un même formulaire (24 et 21 px) | Corrigé (D-364) : 24 px partout | TAB-F13 (TP et TL025) |
+| Titre plus bas sans bouton de retour, icône du titre de deux tailles, titre des notifications et carte d'un chantier décalés | Déjà corrigé par le balayage L2 ; mesuré : titre au milieu à 28 px, contenu à 78 px, une seule icône de 1,6 fois le titre | E-G13, TAB-F13 (TL007, TL013) |
+| Onglets de deux tailles (Absences contre Paramètres) | Déjà corrigé (D-397) ; mesuré : 40 px, texte de 15 px | E-F8 |
+| « Notifications » : titre décalé, liste étroite, heure écrite autrement qu'à l'accueil | Corrigé (D-398) : en-tête commun, pleine largeur, « aujourd'hui – 14:23 » | N-F6 |
+| Champ court (heure, durée) seul sur sa ligne : toute la largeur de la carte | Corrigé (D-368) : 13 rem au plus, comme dans une rangée de champs | N-F7 |
 
 ## Suites
 

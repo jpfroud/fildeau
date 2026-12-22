@@ -22,6 +22,8 @@ DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
 NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
 DETAIL = re.compile(r"/bons/\d+/$")
+# Onglet « Bons reçus » ouvert, avec son nombre s'il y en a un (spec 009, D-175).
+INBOX_TAB = re.compile(r"^Bons reçus( \(\d+\))?$")
 
 pytestmark = pytest.mark.e2e
 
@@ -62,7 +64,8 @@ def _accessible(page: Page) -> None:
 def _inbox(page: Page) -> None:
     """« Bons régie / Demandes » du menu : la liste des bons reçus (spec 009, D-144)."""
     menu(page).get_by_role("link", name="Bons régie / Demandes").click()
-    expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Bons régie / Demandes", exact=True)).to_be_visible()
+    expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text(INBOX_TAB)
 
 
 def _deposit(page: Page, name: str, mime: str, content: bytes) -> None:
@@ -150,7 +153,7 @@ def test_phone_photo_arrives_without_extraction(page: Page):
     page.get_by_role("link", name="Classer sans suite").click()
     page.get_by_label(re.compile("^Motif")).fill("Essai du passage au téléphone")
     page.get_by_role("button", name="Classer sans suite").click()
-    expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
+    expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text(INBOX_TAB)
     expect(page.get_by_text(f"« photo-{token}.jpg » classé sans suite.")).to_be_visible()
     expect(page.locator("main table").get_by_text(f"photo-{token}.jpg")).to_have_count(0)
     assert _no_horizontal_scroll(page)

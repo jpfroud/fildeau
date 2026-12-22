@@ -1,4 +1,4 @@
-{# Formulaire d'une demande de congé (Mes congés, saisie directe de la Direction). #}
+{# Formulaire d'une demande de congé (Mes congés, saisie directe de la Direction) : « submit » et son icône « submit_icon ». #}
 <form method="post" class="request-form" novalidate>
   {% csrf_token %}
   {% if form.non_field_errors %}
@@ -13,5 +13,5 @@
   </div>
   <div class="field{% if form.period.errors %} has-error{% endif %}">{{ form.period.as_field_group }}</div>
   <div class="field{% if form.note.errors %} has-error{% endif %}">{{ form.note.as_field_group }}</div>
-  <div class="actions"><button type="submit">{{ submit }}</button></div>
+  <div class="actions"><button type="submit" class="cta {{ submit_icon|default:'i-check' }}">{{ submit }}</button></div>
 </form>

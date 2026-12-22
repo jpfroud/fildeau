@@ -10,17 +10,17 @@
     <div class="field-row">
       <div class="field grow{% if picker.errors.name %} has-error{% endif %}">
         <label for="id_contact_name">Nom</label>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.name %}
         <input type="text" id="id_contact_name" name="contact_name" value="{{ picker.values.name }}" maxlength="200" autocomplete="off" aria-describedby="hint-contact"
           hx-get="{% url 'directory:suggest' 'personnes' %}" hx-include="#picker-location input[name='location_id']" hx-trigger="input changed delay:300ms" hx-target="#suggest-contact" hx-sync="this:replace">
+        <div id="hint-contact" class="helptext">Les occupants du lieu choisi sont proposés en premier.</div>
+        {% include "directory/pickers/errors.html" with errors=picker.errors.name %}
       </div>
       <div class="field{% if picker.errors.phone %} has-error{% endif %}">
         <label for="id_contact_phone">Téléphone</label>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.phone %}
         <input type="tel" id="id_contact_phone" name="contact_phone" value="{{ picker.values.phone }}" maxlength="50" autocomplete="off">
+        {% include "directory/pickers/errors.html" with errors=picker.errors.phone %}
       </div>
     </div>
-    <p id="hint-contact" class="hint">Facultatif. Les occupants du lieu choisi sont proposés en premier.</p>
     <div id="suggest-contact" class="suggestions" aria-live="polite"></div>
   {% endif %}
 </div>

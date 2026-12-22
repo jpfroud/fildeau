@@ -82,7 +82,7 @@ def test_fiche_reads_like_the_mockup(field, mine):
     page = _page(field, _url("detail", mine))
     number = mine.number
     assert (
-        f'<h1><span aria-hidden="true">Dépannage</span>'
+        f'<h1 class="i-wrench"><span aria-hidden="true">Dépannage</span>'
         f'<span class="visually-hidden">Dépannage, intervention {number}</span></h1>'
     ) in page
     assert f'<span class="head-number" aria-hidden="true">{number}</span>' in page

@@ -2,8 +2,9 @@
 {% block title %}Récapitulatif {{ card.number }}{% endblock %}
 {% block content %}
   {# Récapitulatif de fin de chantier (spec 020, FR-008, D-331) : chantier, travaux supplémentaires groupés par état du plus ancien au plus récent, acomptes, total et reste à facturer. Bureau seulement ; jamais la rentabilité, même pour la Direction (TM-081). Imprimé par la feuille commune : « Imprimer » ou l'impression du navigateur. #}
-  <p class="fin-recap-back"><a href="{% url 'worksites:detail' card.number %}">← Chantier {{ card.number }} · {{ card.name }}</a></p>
   <div class="page-head fin-recap-head">
+    {# « fin-recap-back » : le retour ne s'imprime pas (feuille commune). #}
+    <a class="back fin-recap-back" href="{% url 'worksites:detail' card.number %}"><span class="visually-hidden">Retour au chantier {{ card.name }}, {{ card.number }}</span></a>
     <h1 class="page-title i-file">Récapitulatif du chantier</h1>
     <button type="button" class="secondary fin-print" data-print>Imprimer</button>
   </div>

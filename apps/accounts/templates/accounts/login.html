@@ -6,7 +6,7 @@
     {% csrf_token %}
     {% include "core/form.html" %}
     <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit">Se connecter</button>
+    <button type="submit" class="cta i-check">Se connecter</button>
   </form>
   <p class="who">Mot de passe oublié : demandez à la direction de le réinitialiser.</p>
 {% endblock %}

@@ -107,10 +107,13 @@ def _beyond(page: Page, scope: str) -> list[str]:
 
 
 def _small_targets(page: Page, scope: str = "main") -> list[str]:
-    """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille."""
+    """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille. Un bouton caché à
+    l'écran (« Filtrer » des filtres qui agissent au choix, D-399) n'est pas une cible : il ne
+    reparaît qu'au clavier."""
     return page.locator(scope).first.evaluate(
         """(scope, selector) => [...scope.querySelectorAll(selector)]
           .filter((element) => element.getClientRects().length)
+          .filter((element) => getComputedStyle(element).clipPath !== "inset(50%)")
           .map((element) => [element, element.getBoundingClientRect()])
           .filter(([, box]) => box.width < 44 || box.height < 44)
           .map(([element, box]) => {
@@ -279,9 +282,8 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(page.get_by_text("Page 2 sur 2")).to_be_visible()
     _screen_ok(page, screen)
 
-    # Filtrer garde la recherche ; passer de page garde les deux.
+    # Le choix agit seul (D-399) et garde la recherche ; passer de page garde les deux.
     page.get_by_label("Nature").select_option(label="Documents")
-    page.get_by_role("button", name="Filtrer").click()
     expect(page).to_have_url(re.compile(rf"nature=document&q={token}|q={token}&nature=document"))
     expect(page.locator("#doc-count")).to_have_text("28 documents")
     page.get_by_role("link", name="Suivante →").click()

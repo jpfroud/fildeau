@@ -123,7 +123,7 @@ def _csp_errors(page: Page) -> list[str]:
 def _family(page: Page, name: str) -> None:
     """Onglet « Familles » de la rubrique « Dépôt » : la famille est ajoutée sur la même page."""
     page.goto(f"{BASE_URL}/depot/familles/")
-    expect(page.get_by_role("heading", name="Familles", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Dépôt", exact=True)).to_be_visible()
     page.get_by_label(_label("Nom de la famille")).fill(name)
     page.get_by_role("button", name="Ajouter la famille").click()
     expect(page.get_by_text(f"Famille « {name} » ajoutée.")).to_be_visible()
@@ -138,8 +138,8 @@ def _article(page: Page, family: str, name: str, *, start: str, threshold: str, 
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Unité")).fill("pce")
     page.get_by_label(_label("Stock de départ")).fill(start)
-    page.get_by_label(_label("Seuil d'alerte")).fill(threshold)
-    page.get_by_label(_label("Emplacement")).fill(place)
+    page.get_by_label(_label("Seuil d'alerte (facultatif)")).fill(threshold)
+    page.get_by_label(_label("Emplacement (facultatif)")).fill(place)
     page.get_by_role("button", name="Enregistrer l'article").click()
     expect(page).to_have_url(ARTICLE)
     expect(page.get_by_text("Article enregistré.")).to_be_visible()
@@ -180,6 +180,14 @@ def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
     _accessible(page)
 
     page.get_by_role("link", name="Entrée", exact=True).click()
+    # Décision 14 (D-368) : le stock actuel à droite du formulaire dès 1024 px, au-dessus sinon.
+    aid = page.locator(".form-aid").bounding_box()
+    form = page.locator("form.stock-form").bounding_box()
+    assert aid and form
+    if page.viewport_size["width"] >= 1024:
+        assert aid["x"] >= form["x"] + form["width"], (aid, form)
+    else:
+        assert aid["y"] + aid["height"] <= form["y"], (aid, form)
     page.get_by_label(_label("Quantité livrée (pce)")).fill("5")
     _accessible(page)
     page.get_by_role("button", name="Enregistrer l'entrée").click()
@@ -217,7 +225,9 @@ def test_the_office_keeps_the_depot(page: Page, new_context, screen: str):
 
     # Mouvements : la prise du technicien, du plus récent au plus ancien.
     tabs.get_by_role("link", name="Mouvements").click()
-    page.locator("nav.stock-filters").get_by_role("link", name="Prises", exact=True).click()
+    # Chaque filtre dit son nombre (décision 16).
+    takes = re.compile(r"^Prises \(\d+\)$")
+    page.locator("nav.stock-filters").get_by_role("link", name=takes).click()
     move = page.locator("main .stock-move", has_text=name).first
     expect(move).to_contain_text("Prise")
     expect(move).to_contain_text("9 pce")

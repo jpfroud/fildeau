@@ -34,13 +34,13 @@
       {% csrf_token %}
       <div class="field">{{ invoice_form.invoice_reference.as_field_group }}</div>
       <p class="hint">{% if office.is_invoiced %}Facturé {{ office.invoiced }}. Effacée, la référence remet le chantier dans « À facturer ».{% else %}Terminé : il reste dans « À facturer » jusqu'à la saisie de sa référence.{% endif %}</p>
-      <button type="submit">Enregistrer la référence</button>
+      <button type="submit" class="cta i-check">Enregistrer la référence</button>
     </form>
   {% endif %}
 
   <div class="ws-office-actions">
     {% if office.is_cancelled %}
-      <form method="post" action="{% url 'worksites:restore' number %}">{% csrf_token %}<button type="submit">Réactiver le chantier</button></form>
+      <form method="post" action="{% url 'worksites:restore' number %}">{% csrf_token %}<button type="submit" class="cta i-check">Réactiver le chantier</button></form>
     {% elif not office.is_invoiced %}
       <form method="post" action="{% url 'worksites:cancel' number %}">{% csrf_token %}<button type="submit" class="secondary">Annuler le chantier</button></form>
     {% endif %}

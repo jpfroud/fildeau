@@ -3,7 +3,7 @@
 {% block title %}Bons reçus{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <h1 class="page-title i-clipboard">Bons reçus</h1>
+  <h1 class="page-title i-clipboard">Bons régie / Demandes</h1>
   {# Bons des régies reçus par e-mail ou déposés (spec 009, D-097) : onglets de la rubrique, #}
   {# recherche et « Déposer un bon » en tête, comme les autres listes (M5, D-140, D-144). #}
   <div class="list-bar">
@@ -23,7 +23,7 @@
     </div>
   {% endif %}
   {# « Tous » (lot F8) n'a pas d'onglet : c'est la liste du « Voir tout » de la recherche globale. #}
-  <nav class="segmented intake-states" aria-label="État des bons">
+  <nav class="filter-links intake-states" aria-label="État des bons">
     {% for key, label, count, selected in filters %}<a href="?{% if key != 'a-traiter' %}etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if page.object_list %}

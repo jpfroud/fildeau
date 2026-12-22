@@ -2,18 +2,18 @@
 {% load static %}
 {% block title %}{% if vehicle %}Modifier le véhicule{% else %}Nouveau véhicule{% endif %}{% endblock %}
 {% block content %}
-  <p class="vehicle-back">{% if vehicle %}<a href="{% url 'fleet:vehicle' vehicle.pk %}">← {{ vehicle.name }}</a>{% else %}<a href="{% url 'fleet:vehicles' %}">← Véhicules</a>{% endif %}</p>
-  <h1 class="page-title i-van vehicle-heading">{% if vehicle %}Modifier le véhicule{% else %}Nouveau véhicule{% endif %}</h1>
+  <div class="page-head">
+    {% if vehicle %}<a class="back" href="{% url 'fleet:vehicle' vehicle.pk %}"><span class="visually-hidden">Retour au véhicule {{ vehicle.name }}</span></a>{% else %}<a class="back" href="{% url 'fleet:vehicles' %}"><span class="visually-hidden">Retour aux véhicules</span></a>{% endif %}
+    <h1 class="page-title i-van vehicle-heading">{% if vehicle %}Modifier le véhicule{% else %}Nouveau véhicule{% endif %}</h1>
+  </div>
   <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
-  {# Saisie d'un véhicule (FR-013, FR-014) : un seul formulaire ; l'identifiant du traceur n'y est que pour la Direction. #}
-  <section class="card">
-    <form method="post" class="request-form vehicle-form" novalidate>
-      {% csrf_token %}
-      {% include "core/form.html" %}
-      <div class="actions">
-        <button type="submit">{% if vehicle %}Enregistrer{% else %}Ajouter le véhicule{% endif %}</button>
-        <a class="button secondary" href="{% if vehicle %}{% url 'fleet:vehicle' vehicle.pk %}{% else %}{% url 'fleet:vehicles' %}{% endif %}">Annuler</a>
-      </div>
-    </form>
-  </section>
+  {# Saisie d'un véhicule (FR-013, FR-014) : un seul formulaire, qui est sa propre carte (D-368) ; l'identifiant du traceur n'y est que pour la Direction. #}
+  <form method="post" class="request-form vehicle-form" novalidate>
+    {% csrf_token %}
+    {% include "core/form.html" %}
+    <div class="actions">
+      <button type="submit" class="cta {% if vehicle %}i-check{% else %}i-plus{% endif %}">{% if vehicle %}Enregistrer{% else %}Ajouter le véhicule{% endif %}</button>
+      <a class="button secondary" href="{% if vehicle %}{% url 'fleet:vehicle' vehicle.pk %}{% else %}{% url 'fleet:vehicles' %}{% endif %}">Annuler</a>
+    </div>
+  </form>
 {% endblock %}

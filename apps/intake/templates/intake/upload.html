@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Déposer un bon{% endblock %}
 {% block content %}
-  <p><a href="{% url 'intake:inbox' %}">← Bons reçus</a></p>
-  <h1 class="page-title i-file">Déposer un bon</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'intake:inbox' %}"><span class="visually-hidden">Retour aux bons reçus</span></a>
+    <h1 class="page-title i-file">Déposer un bon</h1>
+  </div>
   {# Dépôt au bureau ou au téléphone, sans la boîte des bons (FR-001, FR-027). #}
   <form method="post" enctype="multipart/form-data" class="card intake-form" novalidate>
     {% csrf_token %}
@@ -12,6 +14,6 @@
     {% endif %}
     <div class="field{% if form.bons.errors %} has-error{% endif %}">{{ form.bons.as_field_group }}</div>
     <p class="hint">Chaque fichier devient un bon à traiter. Le texte d'un PDF est lu pour proposer la régie, l'adresse et la référence du bon ; une photo n'est pas lue.</p>
-    <div class="actions"><button type="submit">Déposer</button></div>
+    <div class="actions"><button type="submit" class="cta i-send">Déposer</button></div>
   </form>
 {% endblock %}

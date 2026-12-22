@@ -2,8 +2,11 @@
 {% load intervention_ui %}
 {% block title %}Statut et facturation · Demande {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/billing/_back.html" %}
-  <h1>Statut et facturation</h1>
+  <div class="page-head">
+    {% include "interventions/billing/_back.html" %}
+    <h1 class="i-wrench">Statut et facturation</h1>
+    {% include "interventions/_head_context.html" %}
+  </div>
   <dl class="details">
     <dt>Statut</dt>
     <dd><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></dd>
@@ -39,7 +42,7 @@
         {{ form.version }}
         {% if form.reference %}<div class="field{% if form.reference.errors %} has-error{% endif %}">{{ form.reference.as_field_group }}</div>{% endif %}
         {% if form.reason %}<div class="field{% if form.reason.errors %} has-error{% endif %}">{{ form.reason.as_field_group }}</div>{% endif %}
-        <div class="actions"><button type="submit" name="action" value="{{ form.transition.action }}"{% if form.transition.action == "cancel" %} class="danger"{% elif form.transition.needs %}{% else %} class="secondary"{% endif %}>{{ form.transition.label }}</button></div>
+        <div class="actions"><button type="submit" name="action" value="{{ form.transition.action }}"{% if form.transition.action == "cancel" %} class="danger"{% elif form.transition.needs %} class="cta i-check"{% else %} class="secondary"{% endif %}>{{ form.transition.label }}</button></div>
       </form>
     </section>
   {% empty %}

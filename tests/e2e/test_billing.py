@@ -43,6 +43,7 @@ pytestmark = pytest.mark.e2e
 # Lien « Interventions » du menu, avec sa pastille rouge quand des demandes sont à reprogrammer
 # (D-220, lot F5) : « Interventions (2 à reprogrammer) » pour un lecteur d'écran.
 INTERVENTIONS = re.compile(r"^Interventions( \(\d+ à reprogrammer\))?$")
+INTERVENTION_TABS = ("Suivi", "À reprogrammer", "À facturer")
 # Lien de la fiche du bureau vers « Corriger les heures », page qui règle aussi la durée comptée
 # depuis le lot F6 (FR-018).
 HOURS_LINK = "Corriger les heures et la durée comptée"
@@ -57,7 +58,14 @@ def _token() -> str:
 
 
 def _checked(page: Page, heading: str) -> None:
-    """Écran affiché, lisible au téléphone comme au bureau, sans violation grave d'axe."""
+    """Écran affiché, lisible au téléphone comme au bureau, sans violation grave d'axe. Un
+    onglet de la rubrique « Interventions » a pour titre la rubrique, et l'onglet ouvert porte
+    le nom de l'écran (D-365)."""
+    if heading in INTERVENTION_TABS:
+        tab = re.compile(rf"^{re.escape(heading)}( \(\d+\))?$")
+        current = page.locator("nav.section-tabs").get_by_role("link", name=tab)
+        expect(current).to_have_attribute("aria-current", "page")
+        heading = "Interventions"
     expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
     assert _no_horizontal_scroll(page)
     _accessible(page)
@@ -154,7 +162,7 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     _interventions(office)
     office.get_by_label(_label("État")).select_option("facturee")
     office.get_by_label(_label("Rechercher")).fill(reference)
-    office.get_by_role("button", name="Filtrer").click()
+    office.get_by_label(_label("Rechercher")).press("Enter")  # le choix agit seul (D-399)
     expect(office.get_by_role("status")).to_contain_text("1 intervention")
     expect(office.locator("tbody tr")).to_have_count(1)
     expect(_row(office, first)).to_contain_text("Facturée")

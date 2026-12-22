@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ building.street_line }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'directory:index' %}">← Répertoire</a></p>
-  <h1>{{ building }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'directory:index' %}"><span class="visually-hidden">Retour au répertoire</span></a>
+    <h1 class="i-clipboard">{{ building }}</h1>
+  </div>
   <p>Régie :
     {% if building.managing_agency %}<a href="{% url 'directory:requester' building.managing_agency.pk %}">{{ building.managing_agency }}</a>{% else %}aucune{% endif %}
   </p>

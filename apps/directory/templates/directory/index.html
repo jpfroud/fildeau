@@ -4,18 +4,15 @@
 {# Le répertoire a sa propre recherche : pas de recherche générale dans la barre du haut (D-140). #}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <h1 class="page-title i-clipboard">Répertoire</h1>
+  <h1 class="page-title i-clipboard">Bons régie / Demandes</h1>
   {# Onglet de la rubrique « Bons régie / Demandes » du menu (D-144). #}
-  <div class="list-bar">{% section_tabs %}</div>
-  {# Recherche et résultats en rangées, au style de la maquette « Employés » (M5, D-132) : icône ronde, nom en gras, détail, chevron. #}
-  <form method="get" role="search" class="search list-search i-search">
-    <label class="visually-hidden" for="id_q">Rechercher un demandeur, une adresse, une personne ou une entreprise</label>
-    <div class="search-row">
-      <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Demandeur, adresse, personne ou entreprise…" aria-describedby="hint-q">
-      <button type="submit">Rechercher</button>
-    </div>
-    <p id="hint-q" class="hint">Les premières lettres des mots suffisent, sans accents ni majuscules.</p>
-  </form>
+  {# Recherche et résultats en rangées, au style de la maquette « Employés » (M5, D-132) : la barre #}
+  {# commune des listes, envoyée par la touche Entrée (C-F13), puis icône ronde, nom en gras, détail, chevron. #}
+  <div class="list-bar">
+    {% section_tabs %}
+    {% include "core/_list_search.html" with label="Rechercher un demandeur, une adresse, une personne ou une entreprise" placeholder="Demandeur, adresse, personne ou entreprise…" search=query hint_id="hint-q" %}
+  </div>
+  <p id="hint-q" class="hint">Les premières lettres des mots suffisent, sans accents ni majuscules.</p>
 
   {% if results %}
     <h2>Demandeurs</h2>

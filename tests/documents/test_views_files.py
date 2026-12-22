@@ -156,7 +156,7 @@ def test_the_page_is_titled_by_the_nature_and_the_card_by_the_name(office, burea
         bureau, name="essai.mp4", content=videos.mp4(), content_type="video/mp4"
     )
     page = office.get(reverse("documents:detail", args=[document.pk])).content.decode()
-    assert "<h1>Vidéo</h1>" in page
+    assert '<h1 class="i-folder">Vidéo</h1>' in page
     assert '<h2 id="doc-title">essai.mp4</h2>' in page
     assert "<title>essai.mp4" in page
 

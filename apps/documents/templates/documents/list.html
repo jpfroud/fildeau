@@ -2,7 +2,11 @@
 {% block title %}Documents{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <h1 class="page-title i-folder">Documents</h1>
+  <div class="page-head">
+    {# Terrain : retour à l'accueil, comme ses autres pages ; le bureau y arrive par son menu. #}
+    {% if not user.is_office %}<a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>{% endif %}
+    <h1 class="page-title i-folder">Documents</h1>
+  </div>
   {# Rubrique « Documents » au style de la liste de référence (s1-16, D-281) : vues en onglets, recherche à loupe et « Ajouter un document » (bureau) en tête ; filtres en listes déroulantes ; une rangée par fichier (icône de sa nature, titre, rattachement, date et auteur, pastille de visibilité au bureau, chevron) ; pages « Précédent / Suivant ». Le terrain n'y trouve que ce qu'on lui montre (R3). #}
   <div class="list-bar doc-list-bar">
     <nav class="tabs doc-views" aria-label="Vue de la liste">
@@ -19,7 +23,7 @@
     </form>
     {% if office %}<a class="button i-plus" href="{% url 'documents:add' %}">Ajouter un document</a>{% endif %}
   </div>
-  <form method="get" class="doc-filters" aria-label="Filtres de la liste">
+  <form method="get" class="doc-filters" aria-label="Filtres de la liste" hx-get="{{ request.path }}" hx-trigger="change, submit" hx-target="#doc-results" hx-select="#doc-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#doc-clear">
     {% if filters.view != "documents" %}<input type="hidden" name="vue" value="{{ filters.view }}">{% endif %}
     {% if filters.text %}<input type="hidden" name="q" value="{{ filters.text }}">{% endif %}
     <div class="doc-filter">
@@ -43,9 +47,11 @@
         {% for value, label in periods %}<option value="{{ value }}"{% if value == filters.period %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </div>
-    <button type="submit" class="secondary">Filtrer</button>
-    {% if filters.any %}<a class="doc-filters-clear" href="{{ clear_url }}">Tout afficher</a>{% endif %}
+    <button type="submit" class="secondary filter-submit">Filtrer</button>
+    <span id="doc-clear">{% if filters.any %}<a class="doc-filters-clear" href="{{ clear_url }}">Tout afficher</a>{% endif %}</span>
   </form>
+  {# Décision 16 (D-399) : un choix met à jour cette région et le lien « Tout afficher ». #}
+  <div id="doc-results">
   <p class="doc-count" id="doc-count">{{ count_label }}</p>
   {% if page.rows %}
     <ul class="doc-list" aria-describedby="doc-count">
@@ -65,4 +71,5 @@
   {% else %}
     <p>Aucun document ne vous est montré pour l'instant.</p>
   {% endif %}
+  </div>
 {% endblock %}

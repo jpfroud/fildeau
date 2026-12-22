@@ -4,11 +4,11 @@
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Tous les mouvements (FR-020) : du plus récent au plus ancien, filtres par type et par chantier, 50 par page. Aucun prix (FR-027). #}
-  <h1 class="page-title i-box stock-title">Mouvements{% if worksite %} du chantier {{ worksite.name }}{% endif %}</h1>
+  <h1 class="page-title i-box stock-title">Dépôt</h1>
   <div class="list-bar">{% section_tabs %}</div>
-  {% if worksite %}<p class="hint">Seuls les mouvements rattachés à ce chantier. <a href="{{ all_url }}">Voir tous les mouvements</a></p>{% endif %}
-  <nav class="segmented stock-filters" aria-label="Type de mouvement">
-    {% for label, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  {% if worksite %}<p class="hint">Seuls les mouvements du chantier {{ worksite.name }}. <a href="{{ all_url }}">Voir tous les mouvements</a></p>{% endif %}
+  <nav class="filter-links stock-filters" aria-label="Type de mouvement">
+    {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if page.rows %}
     <ul class="stock-move-list">

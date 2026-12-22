@@ -295,7 +295,8 @@ def test_active_filters_count_what_was_chosen():
 def test_filter_button_tells_how_many_filters_are_chosen(office, world):
     page = office.get(URL).content.decode()
     assert '<details class="filters-fold">' in page
-    assert ">Filtrer</summary>" in page
+    # Le nombre suit la liste quand un choix agit seul (D-399).
+    assert '>Filtrer<span id="filters-active"></span></summary>' in page
 
     page = office.get(URL, {"etat": "toutes", "adresse": "Rue"}).content.decode()
     assert '<span aria-hidden="true"> (2)</span>' in page

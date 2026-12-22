@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from apps.chat import services as chat
 from apps.chat.models import Group, Membership, Message
+from apps.chat.templatetags.chat import split_name
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -35,8 +36,12 @@ def test_his_list_shows_only_the_groups_of_his_worksites(
     subcontractor_client, his_group, other_group
 ):
     page = subcontractor_client.get(reverse("chat:groups")).content.decode()
-    assert his_group.name in page
-    assert other_group.name not in page
+    # R-6 : le nom du chantier d'abord, son numéro à part ; chacun cherché seul.
+    his_title, his_number = split_name(his_group.name)
+    assert his_number and his_title in page and his_number in page
+    other_title, other_number = split_name(other_group.name)
+    assert other_title not in page
+    assert not other_number or other_number not in page
 
 
 def test_another_group_its_messages_and_files_are_refused(

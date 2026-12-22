@@ -1069,6 +1069,15 @@ div.section {
 .content section > :first-child { margin-top: 0; }
 .content section > :last-child { margin-bottom: 0; }
 .content section section { box-shadow: none; }
+/* Fiche d'une demande, dès 768 px (relecture de l'iPad, R-115) : « Heures », « Matériel » et
+   « Compte rendu » côte à côte, de même largeur et de même hauteur ; « Heures » prend toute la
+   rangée quand il montre le tableau des heures saisies, et les deux autres se partagent la
+   suivante. Au téléphone, l'une sous l'autre, comme avant. */
+@media (min-width: 48rem) {
+  .sheet-trio { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0 0 1rem; }
+  .content .sheet-trio > section { flex: 1 1 14rem; min-width: 0; margin: 0; }
+  .content .sheet-trio > section:has(.table-wrap) { flex-basis: 100%; }
+}
 /* Résumé et listes du terrain : leurs éléments sont déjà des cartes. */
 .content section:has(> .summary),
 .content section:has(.field-list),
@@ -1428,6 +1437,9 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .file-tile-status { color: var(--muted); font-size: 0.9rem; font-weight: 400; overflow-wrap: anywhere; }
 .has-error .file-tile { border-color: var(--danger-text); }
 .file-current { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
+/* « Document à ranger », lien de la même rangée que les tuiles de fichiers (R-25). */
+a.file-tile { text-decoration: none; }
+a.file-tile > .file-tile-label { color: inherit; }
 
 /* Champs utiles pour un seul choix (D-368) : cachés tant que ce choix n'est pas coché, au lieu de
    se demander s'il faut les remplir ; le serveur ignore leur valeur sinon. Heures d'un rendez-vous
@@ -1536,20 +1548,22 @@ table.row-table td.row-who { min-width: 9.5rem; }
 table.row-table td.row-action { width: 1%; text-align: right; }
 /* Écran de moins de 1280 px : l'état et le chevron restent toujours visibles (D-149). La date
    sous l'état passe à la ligne ; sous 1152 px, la colonne secondaire marquée (le demandeur des
-   « Demandes ») s'efface : elle reste sur la fiche. Au téléphone, les rangées sont des cartes. */
-@media (min-width: 48.01rem) and (max-width: 79.99rem) {
+   « Demandes ») s'efface : elle reste sur la fiche. Jusqu'à 1023 px (téléphone et tablette,
+   décision 13 ; relecture de l'iPad, R-113), les rangées sont des cartes. */
+@media (min-width: 64rem) and (max-width: 79.99rem) {
   table.row-table td.row-end .hint { white-space: normal; }
 }
-@media (min-width: 48.01rem) and (max-width: 71.99rem) {
+@media (min-width: 64rem) and (max-width: 71.99rem) {
   table.row-table .col-opt { display: none; }
 }
-/* Rue longue (passe bureau et tablette, D-361) : dès 769 px, elle passe à la ligne au lieu
+/* Rue longue (passe bureau et tablette, D-361) : dès 1024 px (en dessous, les rangées sont des
+   cartes, R-113), elle passe à la ligne au lieu
    d'élargir la colonne « Lieu » de toutes les rangées et de pousser la fin de la liste (bouton
    « Planifier », état, chevron) hors de l'écran. La colonne garde 11,5 rem, la place d'une rue
    courante sur une ligne (9 rem sous 1152 px) ; aucun minimum dans le cadre du choix de
    « Rattacher à une demande » (46 rem), ni sous 1152 px dans une liste de six colonnes ou plus
    (« À facturer »). */
-@media (min-width: 48.01rem) {
+@media (min-width: 64rem) {
   .row-street { white-space: normal; }
   /* Jamais un numéro seul sur sa ligne (« Chemin des / Tests 3 », pas « Chemin des Tests / 3 »)
      là où le navigateur sait éviter un dernier mot isolé. */
@@ -1565,15 +1579,15 @@ table.row-table td.row-action { width: 1%; text-align: right; }
   table.row-table td.row-place { min-width: auto; }
   .intake-pick .row-street { display: inline; width: auto; max-width: none; }
 }
-/* De 769 à 1279 px, une liste de sept colonnes ou plus (« Suivi », « À facturer ») resserre les
+/* De 1024 à 1279 px, une liste de sept colonnes ou plus (« Suivi », « À facturer ») resserre les
    marges de ses cellules et cache l'icône ronde, décorative : elle tient sans défiler (D-361). */
-@media (min-width: 48.01rem) and (max-width: 79.99rem) {
+@media (min-width: 64rem) and (max-width: 79.99rem) {
   table.row-table:has(> thead th:nth-child(7)) :is(th, td) { padding-right: 0.55rem; padding-left: 0.55rem; }
   table.row-table:has(> thead th:nth-child(7)) .row-icon { display: none; }
 }
-/* De 769 à 1151 px (D-361) : dans une liste avec un lieu, la pastille « Urgent » passe au-dessus
+/* De 1024 à 1151 px (D-361) : dans une liste avec un lieu, la pastille « Urgent » passe au-dessus
    de la date de réception, qui reste d'un bloc. */
-@media (min-width: 48.01rem) and (max-width: 71.99rem) {
+@media (min-width: 64rem) and (max-width: 71.99rem) {
   table.row-table:has(td.row-place) td.number .hint > .badge { display: flex; width: fit-content; margin: 0.1rem 0; }
   table.row-table td.row-place { min-width: 9rem; }
   table.row-table:has(> thead th:nth-child(6)) td.row-place, .intake-pick table.row-table td.row-place { min-width: auto; }
@@ -1922,8 +1936,10 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
   .emp-facts { justify-self: start; }
   table.emp-balances .emp-cell-label { display: inline; color: var(--muted); }
 }
-@media (max-width: 48rem) {
-  /* Au téléphone : une carte par ligne, ses cellules l'une sous l'autre. */
+@media (max-width: 63.99rem) {
+  /* Au téléphone et sur tablette, jusqu'à 1023 px (décision 13 ; relecture de l'iPad, R-113 : à
+     820 px, l'adresse prenait cinq ou six lignes dans une colonne de 110 px) : une carte par
+     ligne, ses cellules l'une sous l'autre. */
   table.row-table, table.row-table tbody, table.row-table tr, table.row-table td { display: block; width: 100%; }
   table.row-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   table.row-table { margin: 0; border-spacing: 0; }
@@ -1940,6 +1956,12 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
   table.row-table tbody tr:hover > * { background: none; }
   table.row-table td.row-end { position: static; padding-right: 3rem; }
   a.row-go { top: 50%; right: 0.4rem; }
+}
+/* Rangées en cartes sur tablette (R-113) : cibles de 44 px au doigt, comme au téléphone (D-357). */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  table.row-table td.number a, table.row-table .row-name a { min-height: 44px; margin-block: -6px; }
+  table.row-table .button { min-height: 44px; }
+  a.row-go { width: 44px; min-height: 44px; margin-top: -22px; }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -2103,10 +2125,26 @@ form.filters .actions { justify-content: flex-end; margin: 0.15rem 0 0.45rem; }
 .filters-fold > summary::-webkit-details-marker { display: none; }
 .filters-fold[open] > summary { margin-bottom: 0.6rem; }
 .filters-fold > form.filters { margin-bottom: 0; }
-@media (min-width: 48rem) {
+/* Jusqu'à 1023 px (téléphone et tablette, décision 13, R-113), les filtres restent derrière
+   « Filtrer » ; dès 1024 px, ils sont ouverts. */
+@media (min-width: 64rem) {
   @supports selector(::details-content) {
     .filters-fold > summary { display: none; }
     .filters-fold::details-content { display: block; content-visibility: visible; }
+  }
+}
+/* Filtres choisis du Suivi (relecture du Safari d'iPhone, R-20) : un par ligne, le filtre et sa
+   valeur, puis « Retirer » (46 px) ; la valeur longue passe à la ligne, le bouton reste. Au
+   bureau, les champs sont ouverts sous les yeux : seul le filtre venu d'une fiche (« Voir
+   toutes », lot L5), qui n'a pas de champ, reste écrit. */
+.shown-filters { list-style: none; display: grid; gap: 0.4rem; padding: 0; margin: 0 0 0.9rem; }
+.shown-filters > li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.2rem 0.2rem 0.2rem 0.85rem; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius); }
+.shown-filters > li > span { min-width: 0; overflow-wrap: anywhere; }
+.shown-filters > li > .button { flex: none; }
+@media (min-width: 64rem) {
+  @supports selector(::details-content) {
+    .shown-filters > li:not(.shown-filter--place) { display: none; }
+    .shown-filters:not(:has(> li.shown-filter--place)) { display: none; }
   }
 }
 /* Compte, exports et ordre d'une liste sur une ligne. */
@@ -2174,6 +2212,13 @@ dl.details dd { margin: 0; }
 
 .plain-list { padding-left: 1.25rem; }
 .plain-list li { margin: 0.25rem 0; }
+/* Rapport du technicien (relecture du Safari d'iPhone, R-97, R-101) : chaque faute du bandeau
+   et chaque rappel mènent à leur carte ou à leur page, des cibles de 44 px ; la carte visée
+   ne se cache pas sous l'en-tête. */
+.errors a.error-link { color: inherit; }
+:is(.errors a.error-link, .end-reminders .plain-list a) { display: inline-flex; align-items: center; min-height: 44px; }
+.visit-form :is(.visit-outcome, .visit-proof) { scroll-margin-top: 5.5rem; }
+.end-reminders-title { margin: 0.25rem 0; font-weight: 700; }
 .plain-list .removed { color: var(--muted); }
 
 /* Téléphone : cibles d'au moins 44 px au doigt (D-357). Relevé du vrai Safari d'iOS du
@@ -2195,8 +2240,12 @@ dl.details dd { margin: 0; }
     padding-block: calc((44px - 1.1em) / 2);
   }
   /* Liens d'une fiche, parfois l'un sous l'autre (immeuble puis logement d'une demande) : chacun
-     sa ligne de 44 px, sinon la marge de l'un couvrirait le bas du texte de l'autre. */
-  dl.details dd > a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; }
+     sa ligne de 44 px, sinon la marge de l'un couvrirait le bas du texte de l'autre. Les numéros
+     du demandeur et du contact, dans la ligne pâle qui suit leur nom, aussi (ils faisaient
+     16 px, relevé par l'E2E des cibles du téléphone). */
+  dl.details dd > a:not(.button), dl.details dd > .hint > a.tel {
+    display: inline-flex; align-items: center; min-height: 44px;
+  }
   .checks > div > label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
   /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
@@ -3260,9 +3309,9 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 @media (min-width: 48.01rem) {
   fieldset.intake-pick { min-width: 0; }
 }
-@media (max-width: 48rem) {
+@media (max-width: 63.99rem) {
   table.intake-table td.number { min-width: 0; }
-  /* Carte au téléphone : un objet d'e-mail long passe à la ligne avant le chevron. */
+  /* Carte au téléphone et sur tablette (R-113) : un objet d'e-mail long passe à la ligne avant le chevron. */
   table.intake-table tbody td, table.intake-table tbody td:first-child { padding-right: 3rem; }
   .intake-pick tr:has(input:checked) { border-color: var(--active-edge); }
 }
@@ -3439,10 +3488,21 @@ h2#documents::before { width: 1.3rem; height: 1.3rem; }
 .media-name { display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .media-tile--add { background: rgba(1, 10, 18, 0.4); border-style: solid; }
 .media-tile--add::before { background-color: var(--text); }
+/* Fiche du technicien sans contact ni photo (relecture du Safari d'iPhone, R-99) : une ligne
+   chacune, pour que la première rangée de tuiles tienne à l'écran dès l'arrivée ; la maquette
+   s1-08 quand ils y sont. « Ajouter une photo » se touche sur 44 px sans grandir la carte. */
+.content section.info-card--line { padding-block: 0.55rem; }
+.info-card--line .info-value { color: var(--text); font-weight: 400; }
+.content section.media-card--line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding-block: 0.55rem; }
+.media-card--line h2#documents { margin: 0; }
+.media-add { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; margin-block: calc((44px - 1.5rem) / -2); color: var(--cyan); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
+.media-add::before { width: 1.25rem; height: 1.25rem; background-color: var(--cyan); }
 /* Tuiles des saisies du terrain (icône cyan et libellé, comme les tuiles d'accès de M5). */
 .field-menu {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Toutes les tuiles de la hauteur de la plus haute (relecture du Safari d'iPhone, R-100). */
+  grid-auto-rows: 1fr;
   gap: 0.6rem;
   margin: 1rem 0;
 }
@@ -3548,26 +3608,30 @@ form.htmx-request .sending { display: block; }
   mask: linear-gradient(90deg, transparent, #000 65%);
   pointer-events: none;
 }
-/* Le dessin remplit la hauteur de la carte, à gauche de la colonne du chevron, qui reste nette
-   (T-E10, s1-07) ; sans chevron (carte au bouton « Démarrer »), il garde le bord. */
+/* Le dessin estompé garde sa taille, à gauche de la colonne du chevron, qui reste nette (T-E10,
+   s1-07). Il est transparent sous le texte, qui s'arrête à 5,5 rem du bord (3,1 rem de marge) :
+   il n'apparaît qu'ensuite, et plus rien n'écrit dessus (relecture du Safari d'iPhone, R-28 ;
+   le titre, la rue et le créneau passaient sur lui). Sans chevron (carte au bouton
+   « Démarrer »), il garde le coin du haut. */
 .field-list > li.job:not(.has-action)::before {
   right: 2.25rem;
   width: 6.6rem;
   background-position: right center;
   background-size: auto 76%;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 80%);
-  mask: linear-gradient(90deg, transparent, #000 80%);
+  -webkit-mask: linear-gradient(90deg, transparent 3.35rem, #000 5.3rem);
+  mask: linear-gradient(90deg, transparent 3.35rem, #000 5.3rem);
 }
 .field-list > li.job.is-urgent { border-left-color: #ff4b55; box-shadow: var(--card-shadow), -3px 0 12px rgba(255, 60, 70, 0.3); }
 @media (hover: hover) { .field-list > li.job:hover { border-color: rgba(34, 211, 245, 0.5); } }
 @media (hover: hover) { .field-list > li.job.is-urgent:hover { border-left-color: #ff4b55; } }
-.job-link { position: relative; display: grid; gap: 0.15rem; color: var(--text); text-decoration: none; }
+.job-link { position: relative; display: grid; gap: 0.15rem; padding-right: 3.1rem; color: var(--text); text-decoration: none; }
 .job-link::after { content: ""; position: absolute; inset: -0.45rem -2.4rem -0.5rem -0.9rem; }
 .has-action .job-link::after { right: -0.9rem; bottom: -0.45rem; }
-/* Le créneau et l'objet s'arrêtent au bord du dessin (rien n'écrit dessus) : trop long, le créneau
-   passe à la ligne entre les mots, jamais au milieu des heures. */
-.job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.45rem; min-width: 0; margin-right: 3.1rem; }
-.has-action .job-top, .has-action .job-subject { margin-right: 4.6rem; }
+/* Tout le texte s'arrête au bord du dessin (rien n'écrit dessus) : le créneau, l'objet, la rue et
+   les pastilles (relecture du Safari d'iPhone, R-28 ; seuls les deux premiers le faisaient).
+   Trop long, le créneau passe à la ligne entre les mots, jamais au milieu des heures. */
+.job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.45rem; min-width: 0; }
+.has-action .job-link { padding-right: 4.6rem; }
 .job-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 0; margin-top: 0.15rem; }
 .job-tags .badge, .job-tags .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.72rem; line-height: 1.3; }
 .job-tags .status { gap: 0.35rem; }
@@ -3601,7 +3665,7 @@ form.htmx-request .sending { display: block; }
 .job-when { display: inline-flex; align-items: center; gap: 0.3rem; min-width: 0; color: #eef5fb; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .job-time { white-space: nowrap; }
 .job-when::before { width: 0.95rem; height: 0.95rem; }
-.job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; margin-right: 3.1rem; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
+.job-subject { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
 .job-addr { display: flex; align-items: center; gap: 0.35rem; color: #dbe6ee; font-size: 0.85rem; }
 .job-addr::before { flex: none; width: 0.95rem; height: 0.95rem; }
 .job-start, .job-photo { position: relative; z-index: 1; margin: 0.45rem 0 0; }
@@ -3711,6 +3775,10 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
   .entry-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
   .entry-columns > .entry-noted { margin-top: 0; }
   .entry-noted > h2:first-child { margin-top: 0; }
+  /* Photos : les deux tuiles côte à côte (D-367) prennent les trois cinquièmes, « Prendre une
+     photo » et « Aucune photo choisie » tiennent sur une ligne ; la liste des photos envoyées
+     garde ses vignettes à droite (relecture du Safari d'iPhone, R-27). */
+  .entry-columns--photos { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 /* « Ma semaine » (T-A7, T-A20, D-401) : la barre de « Mes heures » (flèches rondes de 44 px,
    « Semaine du … »), puis chaque jour ouvré ; un jour sans travail dit pourquoi, en rangée pâle.
@@ -4192,7 +4260,8 @@ table.month .month-urgent {
 table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; background-color: #ffffff; }
 
 /* Encadré « Urgence » des fiches (bureau et terrain) : trait rouge, comme les cartes urgentes. */
-.urg-box { max-width: 48rem; margin: 1rem 0; border-left: 4px solid #ff4b55; }
+.urg-box { margin: 1rem 0; border-left: 4px solid #ff4b55; }
+@media (min-width: 64rem) { .urg-box { max-width: 48rem; } }
 .urg-box .card-head { flex-wrap: wrap; gap: 0.5rem; }
 .urg-box p { margin: 0.4rem 0; }
 .urg-box .actions { margin: 0.75rem 0 0.25rem; }
@@ -5805,7 +5874,10 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
 @media (max-width: 48rem) {
   .ts-row .person { grid-template-columns: 3.05rem minmax(0, 1fr); padding-right: 2.6rem; }
   .ts-row .person .status { grid-column: 2; }
-  /* « À facturer » au téléphone : l'en-tête des colonnes est masqué, chaque chiffre dit le sien. */
+}
+@media (max-width: 63.99rem) {
+  /* « À facturer » en cartes (téléphone et tablette, R-113) : l'en-tête des colonnes est masqué,
+     chaque chiffre dit le sien. */
   table.row-table td.ts-labelled::before { content: attr(data-label) " : "; color: var(--muted); }
 }
 @media (min-width: 64rem) {

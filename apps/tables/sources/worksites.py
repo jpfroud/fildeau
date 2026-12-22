@@ -42,7 +42,7 @@ TABLE = Table(
         Column("client", "Client"),
         Column("place", "Lieu", wide=True),
         Column("manager", "Responsable"),
-        Column("state", "État"),
+        Column("state", "Statut"),
         Column("progress", "Avancement"),
         Column("due", "Échéance", "date"),
         Column("late", "Retard", "days", tone="late"),
@@ -72,7 +72,7 @@ STATES = [
 
 class Filters(FilterForm):
     search_help = "Numéro, nom, client ou lieu."
-    etat = choice("État", STATES)
+    etat = choice("Statut", STATES)
     responsable = choice("Responsable", [("", "Tous")])
     retard = forms.BooleanField(label="En retard", required=False)
     reste = forms.BooleanField(label="Reste à facturer", required=False)

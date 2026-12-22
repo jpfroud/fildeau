@@ -107,7 +107,7 @@ class Appointment:
                 f"Un rendez-vous couvre {MAX_DAYS} jours au plus : planifiez la suite à part."
             )
         if self.slot not in AppointmentSlot.values:
-            errors["slot"] = "Choisissez un créneau."
+            errors["slot"] = "Choisissez un moment."  # « Moment » partout (R-22)
         elif self.slot == AppointmentSlot.HEURE:
             if self.start_time is None or self.end_time is None:
                 errors["start_time"] = "Indiquez l'heure de début et l'heure de fin."
@@ -116,7 +116,7 @@ class Appointment:
         elif self.start_time is not None or self.end_time is not None:
             errors["start_time"] = (
                 "Ces heures ne servent qu'avec « Heures précises » : "
-                "effacez-les ou choisissez ce créneau."
+                "effacez-les ou choisissez ce moment."
             )
         if errors:
             raise ValidationError(errors)
@@ -140,17 +140,19 @@ class Appointment:
             return f"{self.start_time:%H:%M}{dash}{self.end_time:%H:%M}"
         return SHORT[self.slot]
 
-    def label(self) -> str:
-        """Rendez-vous en toutes lettres, tel qu'il est montré et journalisé."""
+    def label(self, year: bool = True) -> str:
+        """Rendez-vous en toutes lettres, tel qu'il est montré et journalisé ; sans l'année pour
+        une notification (relecture du Safari d'iPhone, R-106)."""
         if not self:
             return ""
         if self.slot == AppointmentSlot.HEURE:
             part = f"de {self.start_time:%H:%M} à {self.end_time:%H:%M}"
         else:
             part = IN_A_SENTENCE[self.slot]
+        start, end = long_date(self.start_date, year), long_date(self.end_date, year)
         if self.end_date == self.start_date:
-            return f"{long_date(self.start_date)}, {part}"
-        return f"du {long_date(self.start_date)} au {long_date(self.end_date)}, {part} chaque jour"
+            return f"{start}, {part}"
+        return f"du {start} au {end}, {part} chaque jour"
 
 
 def overlapping_days(first: Appointment, second: Appointment) -> list[date]:

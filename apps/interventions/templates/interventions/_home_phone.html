@@ -78,7 +78,7 @@
           {% if field_lists.late %}
             <p class="hint">Rendez-vous passés&nbsp;: terminez-les, ou mettez-les «&nbsp;À&nbsp;poursuivre&nbsp;».</p>
             <ul class="field-list">
-              {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True %}{% endfor %}
+              {% for entry in field_lists.late %}{% include "interventions/field/_entry.html" with show_days=True late=True %}{% endfor %}
             </ul>
           {% endif %}
         </div>

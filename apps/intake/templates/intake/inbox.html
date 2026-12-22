@@ -23,7 +23,7 @@
     </div>
   {% endif %}
   {# « Tous » (lot F8) n'a pas d'onglet : c'est la liste du « Voir tout » de la recherche globale. #}
-  <nav class="filter-links intake-states" aria-label="État des bons">
+  <nav class="filter-links intake-states" aria-label="Statut des bons">
     {% for key, label, count, selected in filters %}<a href="?{% if key != 'a-traiter' %}etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>
   {% if page.object_list %}
@@ -35,7 +35,7 @@
             <th scope="col">Bon</th>
             <th scope="col">Provenance</th>
             <th scope="col">{% if state == "a-traiter" %}Proposé{% elif state == "tous" %}Proposé ou suite donnée{% else %}Suite donnée{% endif %}</th>
-            <th scope="col">État</th>
+            <th scope="col">Statut</th>
           </tr>
         </thead>
         <tbody>

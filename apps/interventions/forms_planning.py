@@ -34,7 +34,8 @@ class PlanForm(forms.Form):
         label="Premier jour",
         required=False,
         widget=_date_input(),
-        help_text="Vide : la demande n'a pas de rendez-vous.",
+        # Une phrase qui dit quoi faire (relecture du Safari d'iPhone, R-21).
+        help_text="Laissez vide si rien n'est fixé.",
     )
     end_date = forms.DateField(
         label="Dernier jour",
@@ -42,12 +43,14 @@ class PlanForm(forms.Form):
         widget=_date_input(),
         help_text="Laissez vide pour un seul jour.",
     )
+    # « Moment », comme pour une absence ou un congé : un seul mot pour la même question
+    # (relecture du Safari d'iPhone, R-22).
     slot = forms.ChoiceField(
-        label="Créneau",
+        label="Moment",
         required=False,
         choices=AppointmentSlot.choices,
         widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Le même créneau pour chaque jour du rendez-vous.",
+        help_text="Le même moment pour chaque jour du rendez-vous.",
     )
     start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
     end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())

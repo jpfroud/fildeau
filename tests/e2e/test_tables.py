@@ -285,7 +285,7 @@ def test_direction_imports_interventions_without_an_order(page: Page, screen):
         expect(billed.filter(has_text=f"F-{token}-{n}")).to_have_count(1)
     if screen == "telephone":
         assert page.evaluate(ROWS_ARE_CARDS)
-        expect(found.first.locator('td[data-label="État"]')).to_have_text("Terminée")
+        expect(found.first.locator('td[data-label="Statut"]')).to_have_text("Terminée")
     _fits(page, back)
     assert errors == []
 

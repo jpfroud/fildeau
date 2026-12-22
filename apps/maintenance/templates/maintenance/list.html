@@ -10,7 +10,7 @@
   <div class="list-bar">{% section_tabs %}</div>
   {# TAB-F8 (D-439) : le bouton sur la rangée des états, jamais seul sur une rangée de plus. #}
   <div class="list-bar">
-    <nav class="filter-links rule-states" aria-label="État des entretiens">
+    <nav class="filter-links rule-states" aria-label="Statut des entretiens">
       {% for key, label, count, selected in filters %}<a href="{% url 'maintenance:list' %}{% if key != 'actifs' %}?etat={{ key }}{% endif %}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
     </nav>
     <a class="button i-plus" href="{% url 'maintenance:create' %}">Nouvel entretien</a>

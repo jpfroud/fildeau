@@ -74,6 +74,12 @@ def test_plan_form_offers_active_field_workers_only(
     assert "Ali Ancien" not in page
     assert 'name="version"' in page
     assert "Chasse qui coule sans arrêt." in page
+    # R-21 : la rue une seule fois, dans l'en-tête ; le lieu dans l'immeuble dessous ; une aide
+    # qui dit quoi faire.
+    building = request_.location.building
+    assert page.count(building.street_line) == 1 and str(building) not in page
+    assert f'<p class="hint">{request_.location.place}</p>' in page
+    assert "Laissez vide si rien n'est fixé." in page
 
 
 def test_planning_on_two_workers_from_the_form(office, bureau, technicien, technicien_b):
@@ -113,7 +119,7 @@ def test_hours_slot_from_the_form(office, bureau, technicien):
 @pytest.mark.parametrize(
     ("data", "error"),
     [
-        ({"slot": ""}, "Choisissez un créneau."),
+        ({"slot": ""}, "Choisissez un moment."),
         ({"slot": "heure"}, "Indiquez l&#x27;heure de début et l&#x27;heure de fin."),
         (
             {"slot": "heure", "start_time": "10:00", "end_time": "09:00"},

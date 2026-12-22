@@ -6,8 +6,8 @@
     <h1 class="i-camera">Photos</h1>
     {# Pour quelle intervention l'on saisit, sous le titre (T-A2). #}{% include "interventions/_head_context.html" %}
   </div>
-  {# Tablette, dès 768 px (TAB-G7) : saisir à gauche, ce qui est déjà noté à droite ; au téléphone, l'un sous l'autre. #}
-  <div class="entry-columns">
+  {# Tablette, dès 768 px (TAB-G7) : saisir à gauche, ce qui est déjà noté à droite ; au téléphone, l'un sous l'autre. La colonne des tuiles est la plus large (R-27). #}
+  <div class="entry-columns entry-columns--photos">
     <div class="entry-main">
     {# Envoi plus long que les autres saisies : jusqu'à 10 photos sur un réseau faible. #}
     <form method="post" action="{% url 'field:photos' intervention.number %}" enctype="multipart/form-data" class="stack" novalidate hx-boost="true" hx-push-url="false" hx-disabled-elt="find button" hx-request='{"timeout": 600000}'>

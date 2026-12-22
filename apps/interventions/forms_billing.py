@@ -89,11 +89,15 @@ class OfficeHoursForm(VersionForm, HoursForm):
 
     def __init__(self, *args, workers, **kwargs):
         super().__init__(*args, **kwargs)
+        ids = [worker.pk for worker in workers]
         self.fields["worker"].queryset = (
             get_user_model()
-            .objects.filter(pk__in=[worker.pk for worker in workers])
+            .objects.filter(pk__in=ids)
             .order_by("last_name", "first_name", "username")
         )
+        # Un seul intervenant possible : coché d'office (relecture du Safari d'iPhone, R-24).
+        if len(ids) == 1:
+            self.fields["worker"].initial = ids[0]
 
 
 class OfficeHoursCorrectionForm(VersionForm, HoursForm):

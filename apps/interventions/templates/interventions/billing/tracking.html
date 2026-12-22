@@ -6,7 +6,7 @@
   <h1 class="page-title i-wrench">Interventions</h1>
   <div class="list-bar">{% section_tabs %}</div>
   {% with form=tracking.form %}
-    {# Téléphone (D-354) : filtres repliés derrière « Filtrer », avec le nombre de filtres choisis ; ouverts si l'un est invalide. Au bureau, toujours affichés (site.css). #}
+    {# Téléphone et tablette, jusqu'à 1023 px (D-354, décision 13, R-113) : filtres repliés derrière « Filtrer », avec le nombre de filtres choisis ; ouverts si l'un est invalide. Dès 1024 px, toujours affichés (site.css). #}
     <details class="filters-fold"{% if form.errors %} open{% endif %}>
     <summary class="button secondary">Filtrer<span id="filters-active">{% if tracking.active %}<span aria-hidden="true"> ({{ tracking.active }})</span><span class="visually-hidden"> : {{ tracking.active }} filtre{{ tracking.active|pluralize }} choisi{{ tracking.active|pluralize }}</span>{% endif %}</span></summary>
     <form method="get" action="{% url 'billing:tracking' %}" class="request-form filters" novalidate hx-get="{% url 'billing:tracking' %}" hx-trigger="change, submit" hx-target="#tracking-results" hx-select="#tracking-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-select-oob="#filters-active">
@@ -37,22 +37,18 @@
     <div class="errors" role="alert"><p>Aucune liste n'est affichée : corrigez le filtre signalé.</p>{% for field in tracking.form.hidden_fields %}{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}{% endfor %}<ul>{% for field in tracking.form.visible_fields %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a> : {{ error }}</li>{% endfor %}{% endfor %}{% for error in tracking.form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
   {% endif %}
   {% if listed %}
-    {# Lot L5 (I-4) : « Voir toutes » de la fiche d'un immeuble ou d'un lieu ; écrit hors du pli du téléphone. #}
-    {% if tracking.place %}<p class="tracking-place">{{ tracking.place_label }} : <strong>{{ tracking.place }}</strong> · <a href="{% url 'billing:tracking' %}{% if elsewhere %}?{{ elsewhere }}{% endif %}">Retirer ce filtre</a></p>{% endif %}
+    {# Relecture du Safari d'iPhone (R-20) : chaque filtre choisi sur sa ligne, hors du pli du téléphone, avec « Retirer » (44 px) ; « Voir toutes » d'une fiche (lot L5, I-4) en est un. Au bureau, les champs sont ouverts : seul celui d'une fiche reste écrit (site.css). #}
+    {% if tracking.shown %}
+      <ul class="shown-filters" aria-label="Filtres choisis">
+        {% for filter in tracking.shown %}
+          <li{% if filter.hidden %} class="shown-filter--place"{% endif %}><span>{{ filter.label }} : <strong>{{ filter.value }}</strong></span> <a class="button secondary" href="{% url 'billing:tracking' %}{% if filter.without %}?{{ filter.without }}{% endif %}">Retirer<span class="visually-hidden"> le filtre {{ filter.label }}</span></a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
     <div class="list-head">
-      <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez l'état « Toutes » pour les voir.{% endif %}</p>
-      {% if rows %}
-        {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : #}
-        {# le serveur demande le téléchargement ; une session terminée mène à la connexion. #}
-        <div class="actions">
-          <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}">Exporter en tableur (.xlsx)</a>
-          <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}">Exporter en CSV</a>
-        </div>
-      {% endif %}
+      <p role="status"><strong>{{ page.paginator.count }} intervention{{ page.paginator.count|pluralize }}</strong>{% if tracking.hides_closed %} · Facturée, Non facturable et Annulée sont masquées : choisissez le statut « Toutes » pour les voir.{% endif %}</p>
     </div>
     {% if rows %}
-      <p class="hint">Pour Excel, préférez le tableur (.xlsx) : il garde chaque valeur telle quelle. Le CSV est un format brut, pour d'autres logiciels.</p>
-      {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ page.paginator.count }} interventions), pas seulement cette page.</p>{% endif %}
       <p class="hint">La plus récente d'abord (premier jour du rendez-vous, sinon jour de réception).</p>
       <div class="table-wrap">
         <table class="row-table">
@@ -75,6 +71,15 @@
         </table>
       </div>
       {% include "interventions/billing/_pages.html" %}
+      {# Exports de L5 (D-053) : toute la liste filtrée, pas seulement cette page. Liens ordinaires : le serveur demande le téléchargement ; une session terminée mène à la connexion. Relecture de l'iPad (R-113) : sous la liste, avec leurs phrases d'aide, pour que la liste se voie dès l'arrivée. #}
+      <div class="list-exports">
+        <div class="actions">
+          <a class="button secondary" href="{% url 'exports:list_xlsx' %}{% if query %}?{{ query }}{% endif %}">Exporter en tableur (.xlsx)</a>
+          <a class="button secondary" href="{% url 'exports:list_csv' %}{% if query %}?{{ query }}{% endif %}">Exporter en CSV</a>
+        </div>
+        <p class="hint">Pour Excel, préférez le tableur (.xlsx) : il garde chaque valeur telle quelle. Le CSV est un format brut, pour d'autres logiciels.</p>
+        {% if page.paginator.num_pages > 1 %}<p class="hint">Le fichier contient toute la liste filtrée ({{ page.paginator.count }} interventions), pas seulement cette page.</p>{% endif %}
+      </div>
     {% else %}
       <p>Aucune intervention ne correspond à ces filtres.</p>
     {% endif %}

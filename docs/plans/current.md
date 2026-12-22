@@ -843,6 +843,27 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   le moment) ; rang 13 (`f14541a`, `2228feb` : absences en barres pointillées « Congé » ou « Absent », jamais le
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
+- Relecture du vrai Safari d'iPhone et d'iPad (groupe 2, `6527134`), écrans de L4a : branche `l4a-ios` (copie
+  `fildeau-l4a-ios`) depuis `affichage-groupe-2` (`db43d97`), PR en brouillon vers `affichage-groupe-2`, sans
+  fusion automatique. Faits : R-97 (le bandeau d'un rapport refusé nomme ce qui manque, avec un lien vers la
+  carte), R-31 et R-101 (rappels « À compléter avant d'envoyer » en liens vers la page qui les règle), R-99 et
+  R-100 (fiche du technicien : contact absent et fichiers vides sur une ligne, tuiles de même hauteur), R-106
+  (« Nouvelle intervention n° … : mardi 22.12, … » ; le numéro reste, FR-003 de la spécification 004), R-20 à
+  R-28, R-102, R-103. Non fait : R-30 (deux colonnes du technicien sur tablette, D-400). La saisie d'une durée
+  (R-96) reste à L6. Fusion d'essai avec `l4a-interventions` (PR 77) : 12 conflits dans 11 fichiers, dont deux
+  nouveaux : `forms_planning.py` (garder « Moment » et les deux colonnes de D-468) et `billing/status.html`
+  (garder la page sans la carte « Statut » et l'échéance `_overdue.html` sous l'en-tête) ; les autres
+  étaient déjà là entre les deux groupes. Garder les deux côtés.
+- Relecture du vrai iPad du bureau (820 px), même branche `l4a-ios` (22.12.2026) : R-113, de 768 à 1023 px, les
+  listes du bureau en rangées sont des cartes, comme au téléphone, et leurs filtres restent derrière « Filtrer »
+  (limite commune relevée de 48 à 64 rem, décision 13 du plan du bureau, D-361 et D-354 précisées) ; les deux
+  exports du Suivi et leurs phrases d'aide passent sous la liste. R-115, fiche d'une demande dès 768 px :
+  « Heures », « Matériel » et « Compte rendu » côte à côte, de même largeur (« Heures » sur toute la rangée avec
+  son tableau) ; « Urgence » de la largeur des autres cartes jusqu'à 1023 px (même règle que L8). R-116 :
+  « Statut » au lieu de « État » dans les listes et les filtres (demande de la session principale, qui
+  remplace le mot « État » de la décision 27 du plan du bureau). Fusion : le bloc « À facturer » de
+  `l4a-interventions` (`invoice-table`, `max-width: 48rem`) passe à `63.99rem`, et la carte « Rapport » de la
+  fiche se place après la `</div>` de `sheet-trio`.
 ## Lot L7 : tableaux, import, dépôt et groupes (22.12.2026, D-430 à D-439, D-470 à D-479, D-510 à D-519) — PR en brouillon
 
 Demandé par la session principale d'après le plan des manques de la recette finale et les relectures de JP (hors dépôt). Branche `l7-depot-tableaux`, depuis `affichage-groupe` (`ab29343`), avec les commits de L1 et L2 fusionnés, une seule PR vers `affichage-groupe`.

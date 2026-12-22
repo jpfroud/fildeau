@@ -121,11 +121,20 @@ def test_tracking_filters_folded_behind_a_button(page: Page, screen: str):
         first = page.locator("table.row-table tbody tr").first
         assert first.bounding_box()["y"] < page.viewport_size["height"]
     toggle.click()
-    expect(page.get_by_label("État")).to_be_visible()
+    expect(page.get_by_label("Statut")).to_be_visible()
 
     page.goto(f"{BASE_URL}/suivi/?etat=toutes&adresse=Exemple")
     expect(toggle).to_contain_text("Filtrer (2)")
     expect(page.locator("form.filters")).to_be_hidden()
+    # Relecture du Safari d'iPhone (R-20) : les deux filtres écrits hors du pli, chacun avec
+    # « Retirer » (44 px au moins), qui garde l'autre.
+    shown = page.locator("ul.shown-filters > li")
+    expect(shown).to_have_text([re.compile("^Statut : Toutes"), re.compile("^Adresse : Exemple")])
+    for button in shown.get_by_role("link", name=re.compile("^Retirer")).all():
+        assert button.bounding_box()["height"] >= 44
+    shown.nth(1).get_by_role("link", name=re.compile("^Retirer")).click()
+    expect(page).to_have_url(f"{BASE_URL}/suivi/?etat=toutes")
+    expect(toggle).to_contain_text("Filtrer (1)")
 
     page.goto(f"{BASE_URL}/suivi/?priorite=inconnue")
     expect(page.locator("form.filters")).to_be_visible()
@@ -137,9 +146,11 @@ def test_tracking_filters_always_open_at_the_desk(page: Page):
     _login(page, "bureau.demo")
     page.goto(f"{BASE_URL}/suivi/")
     expect(page.locator("details.filters-fold > summary")).to_be_hidden()
-    expect(page.get_by_label("État")).to_be_visible()
+    expect(page.get_by_label("Statut")).to_be_visible()
     # Décision 16 (D-399) : les filtres agissent au choix, sans bouton « Filtrer » à l'écran.
     assert page.get_by_role("button", name="Filtrer").bounding_box()["width"] <= 1
-    page.get_by_label("État").select_option("toutes")
+    page.get_by_label("Statut").select_option("toutes")
     expect(page).to_have_url(re.compile("etat=toutes"))
     expect(page.get_by_role("status")).to_contain_text("intervention")
+    # R-20 : au bureau, les champs ouverts disent déjà les filtres ; leur liste ne les redit pas.
+    expect(page.locator("ul.shown-filters")).to_be_hidden()

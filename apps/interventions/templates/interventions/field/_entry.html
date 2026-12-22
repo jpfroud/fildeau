@@ -1,7 +1,7 @@
 {% load intervention_ui %}
 {# Carte d'une intervention du terrain, comme l'accueil du téléphone (s1-07, D-146) : nature et créneau (« 08:00 – 09:30 », T-E13) ; objet court ; rue et ville ; les pastilles utiles (urgente, en cours, terminée) sur une dernière ligne, comme « Étape 2 sur 3 » de la maquette ; le dessin estompé à droite. Toute la carte mène à la fiche ; le numéro est lu, pas montré. À l'accueil, la prochaine à démarrer porte le bouton vert, et chaque intervention en cours « Ajouter des photos » (T-E1, D-359). #}
 {% with job=entry.intervention %}
-<li class="job{% if job.is_urgent %} is-urgent{% elif job.is_maintenance %} is-maintenance{% endif %}{% if start_form and job.number == start_number or job.number in photo_numbers %} has-action{% endif %}">
+<li class="job{% if job.is_urgent %} is-urgent{% elif job.is_maintenance %} is-maintenance{% endif %}{% if start_form and job.number == start_number or late or job.number in photo_numbers %} has-action{% endif %}">
   <a class="job-link" href="{% url 'field:detail' job.number %}">
     <span class="job-top"><span class="job-kind{% if job.is_maintenance %} job-kind--maintenance{% endif %}"><span>{{ job.kind_label }}</span></span> <span class="job-when i-clock"><span>{% if show_days %}{{ entry.days|capfirst }} · <span class="job-time">{{ entry.card_when }}</span>{% else %}<span class="job-time">{{ entry.card_when|capfirst }}</span>{% endif %}</span></span></span>
     <span class="job-subject">{{ job.title|default:job.number }}<span class="visually-hidden">, intervention {{ job.number }}</span></span>
@@ -15,6 +15,9 @@
       {% include "interventions/field/_send.html" %}
       <button type="submit" class="go i-play">Démarrer l'intervention<span class="visually-hidden"> : {{ job.title|default:job.number }}</span></button>
     </form>
+  {% elif late %}
+    {# Rendez-vous passé : « Terminer », la même carte à l'accueil et dans « Mon planning » (relecture du Safari d'iPhone, R-26). #}
+    <p class="job-photo"><a class="button secondary i-check-circle" href="{% url 'field:visit' job.number %}">Terminer<span class="visually-hidden"> : {{ job.title|default:job.number }}</span></a></p>
   {% elif job.number in photo_numbers %}
     <p class="job-photo"><a class="button secondary i-camera" href="{% url 'field:photos' job.number %}">Ajouter des photos<span class="visually-hidden"> : {{ job.title|default:job.number }}</span></a></p>
   {% endif %}

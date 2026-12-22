@@ -4791,6 +4791,14 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .chat-msg { max-width: min(80%, 34rem); }
   html:has(.chat-compose) { scroll-padding-bottom: 7rem; }
 }
+/* Au bureau, la barre du haut flotte à droite. Une boîte flexible ne passe pas sous un flottant :
+   toute la conversation se rangeait à côté de la barre (535 px sur 800 à 1024 px, saisie de
+   404 px). Seul l'en-tête reste à côté de la barre ; les messages et la saisie reprennent toute la
+   colonne, 56 rem au plus (G5, D-363). */
+@media (min-width: 64rem) {
+  .chat { display: block; }
+  .chat > .chat-head ~ * { clear: right; }
+}
 @media (forced-colors: active) {
   .chat-badge, .chat-bubble, .chat-row, .chat-tag { border: 1px solid CanvasText; }
 }

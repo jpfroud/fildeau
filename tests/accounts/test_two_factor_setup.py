@@ -398,7 +398,7 @@ def test_on_a_phone_the_account_is_added_to_the_app_first(login_client, technici
     assert ">Ajouter à mon application</a>" in content
     assert f'<code class="secret-key" id="tf-key">{key}</code>' in content
     assert 'data-copy="tf-key" hidden>Copier la clé</button>' in content
-    assert "<summary>Avec un autre appareil : code QR</summary>" in content
+    assert ">Avec un autre appareil&nbsp;: code QR</summary>" in content
     assert content.count("<svg") == 1  # un seul code QR, donc un seul titre « qr-title »
     assert "Sur ce téléphone même" not in content
 

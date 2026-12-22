@@ -2068,15 +2068,22 @@ a.emp-line-name:hover { color: var(--cyan); }
 .emp-feast--weekend { color: var(--muted); }
 @media (min-width: 64rem) { .emp-short-form { max-width: 46rem; } }
 .emp-short-form > :first-child { margin-top: 0; }
+/* Ce qui se déplie (jours fériés, code QR) : le chevron des autres pages, pas le triangle du
+   navigateur. */
+:is(.hint-more, .tf-qr) > summary { display: flex; align-items: center; gap: 0.45rem; width: fit-content; list-style: none; }
+:is(.hint-more, .tf-qr) > summary::-webkit-details-marker { display: none; }
+:is(.hint-more, .tf-qr) > summary::before { width: 0.8rem; height: 0.8rem; }
+:is(.hint-more, .tf-qr)[open] > summary::before { transform: rotate(90deg); }
 @media (pointer: coarse) {
   .emp-holidays label { min-height: 44px; }
   .hint-more > summary { padding-block: 0.7rem; }
 }
 /* Pages de « Paramètres » : la phrase d'introduction s'écarte de la carte. */
 .page-title.i-gear ~ p.hint:not(:has(+ .hint-more)) { margin-bottom: 0.9rem; }
-.fin-cost-changes { max-width: 46rem; }
-/* Profil et appareils : la largeur de lecture des formulaires, la même pour toutes leurs cartes. */
-.profile-card, .page-head ~ .ntf-activate, .ntf-activate + section { max-width: 46rem; }
+.fin-cost-changes, .phrase-card { max-width: 46rem; }
+/* Profil, appareils et double authentification : la largeur de lecture des formulaires, la même
+   pour toutes leurs cartes. */
+.profile-card, .tf-card, :is(p, .notice):has(~ .tf-card), .page-head ~ .ntf-activate, .ntf-activate + section { max-width: 46rem; }
 /* Au téléphone, neuf onglets défilent de côté : une lueur au bord dit qu'il en reste. Un fond de la
    couleur de la barre, qui défile avec les onglets, la cache au bout de la course. */
 @media (max-width: 47.99rem) {

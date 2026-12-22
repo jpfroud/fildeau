@@ -15,7 +15,7 @@
     <div class="actions"><button type="submit" class="cta i-plus">Ajouter la phrase</button></div>
   </form>
 
-  <section aria-labelledby="phrases">
+  <section class="phrase-card" aria-labelledby="phrases">
     <h2 id="phrases">Phrases ({{ active_count }} active{{ active_count|pluralize }} sur {{ max_active }} au plus)</h2>
     {% if phrases %}
       {# Une ligne par phrase (B-G18, D-428) : la phrase ouvre sa page, où elle se modifie et se désactive ; deux flèches changent sa place. #}

@@ -1568,6 +1568,9 @@ div.errors ul.refused-links { margin: 0; padding: 0; list-style: none; }
    téléphone au grand écran (A-F5, B-F9, D-607) ; deux phrases qui se suivent restent ensemble. « :where » :
    une rubrique règle encore le sien. */
 .hint { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0; }
+/* « Reprogrammer » (recette R12-2) : l'ancien rendez-vous au-dessus des jours vides. */
+.hint.previous-appointment { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; color: var(--text); overflow-wrap: anywhere; }
+.previous-appointment::before { flex: none; width: 1rem; height: 1rem; background-color: var(--cyan); }
 p.hint:where(:has(+ :not(p, .hint-more, .button))) { margin-bottom: 0.9rem; }
 /* Au bureau, 70 à 80 caractères par ligne au plus (D-F1, D-607), sans laisser un mot seul sur la
    dernière ; au téléphone et sur une tablette tenue droite, toute la largeur (R-130). */

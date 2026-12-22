@@ -27,6 +27,7 @@
       {% else %}
         <p class="hint">Aucune heure pour l'instant.</p>
       {% endif %}
+      {% include "worksites/_left_out.html" with hours=office.hours can_complete=office.can_complete only %}
       <p class="hint">Heures jusqu'à maintenant. Chaque journée de l'équipe se partage entre ses chantiers du jour ; les heures supplémentaires notées pour ce chantier s'y ajoutent.</p>
     {% endif %}
   </section>

@@ -470,6 +470,8 @@ class OfficePanel:
     facts: tuple = field(default_factory=tuple)
     # Le nom du client mène à sa fiche, comme le demandeur d'une intervention (R-140, D-539).
     client_id: int | None = None
+    # La Direction complète la fiche d'une personne dont des jours manquent (R37-1, D-675).
+    can_complete: bool = False
 
     @property
     def hours_line(self) -> str:
@@ -747,6 +749,7 @@ def office_panel(
         hours=hours,
         finance=money,
         facts=key_facts(worksite, money, hours),
+        can_complete=direction,
     )
 
 

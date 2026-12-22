@@ -35,12 +35,14 @@ def _frozen(monkeypatch):
 class FixedHours:
     """Fournisseur des heures du lot F6 pour les tests : un total fixe, ou rien."""
 
-    def __init__(self, minutes):
-        self.minutes = minutes
+    def __init__(self, minutes, *left_out):
+        self.minutes, self.left_out = minutes, left_out
 
     def of(self, worksite, now):
         total = finance.hours_label(self.minutes) if self.minutes is not None else "—"
-        return site_hours.WorksiteHours(total=total, minutes=self.minutes)
+        return site_hours.WorksiteHours(
+            total=total, minutes=self.minutes, left_out=tuple(self.left_out)
+        )
 
 
 @pytest.fixture
@@ -385,3 +387,30 @@ def test_the_sheet_reads_a_fixed_number_of_queries(
             created_by=bureau,
         )
     assert count() == small
+
+
+# Des jours laissés de côté (R37-1, D-675) ---------------------------------------------------
+
+LEFT_OUT = "Les jours de Tom Terrain avant le 22.12.2026 ne sont pas comptés"
+
+
+def test_days_left_out_are_told_next_to_the_hours_and_the_profit(
+    login_client, direction, office, field, site, technicien
+):
+    """« Heures » et « Rentabilité » disent de qui des jours manquent : la Direction complète la
+    fiche, le bureau sait à qui le demander ; jamais au terrain."""
+    boss = login_client(direction)
+    site.team.add(technicien)
+    left = site_hours.LeftOut("Tom Terrain", date(2026, 12, 22), "/employes/7/modifier/")
+    finance.set_rate(Decimal("65"), actor=site.created_by)
+    with site_hours.use(FixedHours(960, left)):
+        for text in (_hours(boss, site), _card(boss, site)):
+            assert LEFT_OUT in text
+            assert '<a href="/employes/7/modifier/">Compléter sa fiche</a>' in text
+        assert LEFT_OUT in _hours(office, site)
+        assert "À compléter par la Direction." in _hours(office, site)
+        assert "Compléter sa fiche" not in _hours(office, site)
+        assert LEFT_OUT not in _card(office, site)  # pas de rentabilité pour le Bureau
+        assert "ne sont pas comptés" not in field.get(_detail(site)).content.decode()
+    with site_hours.use(FixedHours(960)):
+        assert "ne sont pas comptés" not in _hours(boss, site)

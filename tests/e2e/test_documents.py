@@ -107,10 +107,13 @@ def _beyond(page: Page, scope: str) -> list[str]:
 
 
 def _small_targets(page: Page, scope: str = "main") -> list[str]:
-    """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille."""
+    """Cibles visibles de moins de 44 × 44 px dans ``scope``, avec leur taille. Un bouton caché à
+    l'écran (« Filtrer » des filtres qui agissent au choix, D-399) n'est pas une cible : il ne
+    reparaît qu'au clavier."""
     return page.locator(scope).first.evaluate(
         """(scope, selector) => [...scope.querySelectorAll(selector)]
           .filter((element) => element.getClientRects().length)
+          .filter((element) => getComputedStyle(element).clipPath !== "inset(50%)")
           .map((element) => [element, element.getBoundingClientRect()])
           .filter(([, box]) => box.width < 44 || box.height < 44)
           .map(([element, box]) => {

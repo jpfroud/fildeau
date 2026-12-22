@@ -902,6 +902,9 @@ h1 {
      « ‹ » prennent la ligne du titre (D-365) ; à la syllabe quand le navigateur le sait. */
   overflow-wrap: anywhere;
   hyphens: auto;
+  /* Seul un mot d'au moins 12 lettres se coupe à la syllabe, 5 lettres au moins de chaque côté : un
+     nom court passe à la ligne entier (« Petit-Saconnex », pas « Pe-tit »). */
+  hyphenate-limit-chars: 12 5 5;
 }
 h2 { margin: 1.5rem 0 0.75rem; font-size: 1.125rem; line-height: 1.3; font-weight: 700; }
 h3 { margin: 1.1rem 0 0.5rem; font-size: 1.03rem; font-weight: 700; }
@@ -1062,6 +1065,13 @@ div.section {
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
 .card-head h2 { margin: 0; }
 .see-all { display: inline-flex; align-items: center; gap: 0.2rem; min-height: 44px; color: var(--cyan); font-weight: 600; text-decoration: none; }
+/* Un lien « Voir tout » ne grandit pas l'en-tête de sa carte (TAB-F13) : sa cible de 44 px
+   déborde dans la marge, et deux cartes côte à côte, avec ou sans lien, gardent leur titre à la
+   même hauteur. Le téléphone, où les cartes s'empilent, et l'accueil, qui a ses propres liens,
+   ne changent pas. */
+@media (min-width: 48.01rem) {
+  .card-head > .see-all:not(.dashboard .see-all) { margin-block: -0.625rem; }
+}
 .see-all::after {
   content: "";
   width: 1rem;
@@ -2011,6 +2021,8 @@ div.choice-row input[type="radio"] { flex: none; width: 1rem; height: 1rem; }
 .field-row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .field-row > .field { flex: 1 1 12rem; }
 .field-row > .field.narrow { flex: 0 1 8rem; }
+/* Une date dans une rangée garde la place de sa valeur et de son calendrier (TAB-F5). */
+.field-row > .field.narrow:has(input[type="date"]) { flex: 0 1 13rem; }
 /* Champ court (heure, durée, nombre) seul sur sa ligne : la même largeur que dans une rangée de
    champs, jamais toute la carte (N-F7, D-368). */
 .field.narrow { max-width: 13rem; }
@@ -3192,6 +3204,9 @@ table.intake-table td.row-end .hint { margin-top: 0.3rem; }
 .job-title h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.375rem; line-height: 1.2; }
 /* Mesures de la fiche de la maquette (s1-08, D-148) : pastilles de 30 px, texte de 15 px. */
 .content section.job-card { padding: 1.1rem 1rem 0.15rem; }
+/* Carte d'en-tête sans ligne d'adresse (document, entreprise, sous-traitant ; C-F1) : la même
+   marge en bas qu'en haut, le carré d'icône et la pastille ne touchent plus le bord. */
+.content section.job-card:is(.doc-card, .sub-card) { padding-bottom: 1.1rem; }
 .job-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.65rem 0 0; }
 .slot {
   display: inline-flex;
@@ -3987,6 +4002,12 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    l'intervention », « Je ne peux pas » en second et la fiche en lien. */
 .urg-title { margin: 0; }
 .urg-card { max-width: 40rem; }
+/* L'en-tête de l'urgence a la largeur de ses cartes (TAB-F10) : le numéro s'aligne sur leur bord
+   droit au lieu de celui de la page. */
+.content > .page-head:has(+ .urg-card, + .urg-closed-card) { max-width: 40rem; }
+/* Au bureau, l'en-tête est en retrait de 0,45 rem (D-136) : il finit au même bord que la carte. */
+@media (min-width: 64rem) { .content > .page-head:has(+ .urg-card, + .urg-closed-card) { max-width: 39.55rem; } }
+.urg-closed-card { max-width: 40rem; }
 .urg-card > section { margin-bottom: 0.65rem; }
 .job-meta .badge.urgent { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 1.85rem; padding: 0 0.85rem 0 0.7rem; font-size: 0.9375rem; letter-spacing: 0; }
 .job-meta .badge.urgent::before { width: 1.1rem; height: 1.1rem; }
@@ -4293,6 +4314,10 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Observations : texte, auteur et moment, petites vignettes. */
 .ws-sub { margin: 1rem 0 0.5rem; font-size: 1.05rem; }
+/* Titre à icône (« Heures jusqu'à maintenant », « Suivi financier » ; C-F2) : l'icône centrée sur
+   le texte, à 8 px du mot, comme les titres de carte. */
+.ws-sub[class*="i-"] { display: flex; align-items: center; gap: 0.5rem; }
+.ws-sub[class*="i-"]::before { flex: none; }
 .ws-notes { list-style: none; display: grid; gap: 0.5rem; margin: 0.6rem 0 0; padding: 0; }
 .ws-note { padding: 0.6rem 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-left: 3px solid var(--lime); border-radius: var(--radius-sm); }
 .ws-note-text { margin: 0 0 0.2rem; overflow-wrap: anywhere; }
@@ -4900,7 +4925,8 @@ div:is(.chat-pick, .pick-list) label {
 }
 div:is(.chat-pick, .pick-list) label:hover { border-color: rgba(34, 211, 245, 0.45); }
 div:is(.chat-pick, .pick-list) label:has(input:checked) { background: rgba(10, 70, 130, 0.35); border-color: var(--active-edge); }
-div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 1.3rem; height: 1.3rem; margin: 0; }
+/* Même case que la case seule d'un formulaire (« En dehors des heures de travail », TAB-F13). */
+div:is(.chat-pick, .pick-list) :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; }
 
 /* Photo affichée d'un chantier (B-G17, D-369) : une vignette par photo, la choisie cernée de
    bleu, « La plus récente » d'abord ; « Ajouter une autre photo » suit, en tuile. */

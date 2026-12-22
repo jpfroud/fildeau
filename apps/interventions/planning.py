@@ -175,6 +175,18 @@ def open_days(first: date, last: date) -> frozenset[date]:
     return opening(first, last).days
 
 
+def next_planned_day(intervention, today: date) -> date | None:
+    """Jour où continue un travail prévu sur plusieurs jours (recette R14-1) : le premier jour
+    ouvré après ``today`` jusqu'au dernier jour du rendez-vous ; None le dernier jour, sans
+    rendez-vous, ou sans jour ouvré restant (fériés et fermetures compris)."""
+    start = intervention.appointment_start_date
+    end = intervention.appointment_end_date or start
+    if start is None or end <= today:
+        return None
+    days = open_days(max(start, today + timedelta(days=1)), end)
+    return min(days) if days else None
+
+
 def working_day(day: date) -> bool:
     """Jour d'ouverture de l'entreprise, hors jour férié observé et fermeture (D-223). Déplacée
     des notifications par le lot F12 (revue D5), même corps : retards des chantiers, alertes des

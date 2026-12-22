@@ -56,7 +56,7 @@ from .models import (
     VisitProof,
     VisitSignature,
 )
-from .planning import name_order, today
+from .planning import name_order, next_planned_day, today
 from .text import squeeze
 
 MAX_QUANTITY = Decimal("9999999.99")
@@ -74,6 +74,9 @@ ACCESS_REQUIRED = "Choisissez pourquoi l'accès est impossible."
 ACCESS_OTHER_REQUIRED = "Précisez pourquoi l'accès est impossible."
 OTHER_REQUIRED = "Précisez le motif."
 # Passage signé (F1, FR-007, FR-013, FR-016).
+NO_NEXT_DAY = (
+    "Ce travail n'a plus de jour prévu : choisissez « Intervention terminée » ou « À poursuivre »."
+)
 OUTCOME_REQUIRED = "Choisissez le résultat : « Intervention terminée » ou « À poursuivre »."
 PROOF_REQUIRED = "Faites signer le client, ou choisissez « Client absent » ou « Refus de signer »."
 NAME_REQUIRED = "Écrivez le nom de la personne qui signe."
@@ -1002,7 +1005,7 @@ def _checked_end(outcome, kind, access, reason, proof, signer_name, remark, stro
     problems.update(proof_errors)
     if problems:
         raise ValidationError({field: [message] for field, message in problems.items()})
-    if outcome == VisitOutcome.TERMINEE:
+    if outcome in (VisitOutcome.TERMINEE, VisitOutcome.CONTINUE):
         return VisitEnd(outcome, checked)
     return VisitEnd(outcome, checked, kind=kind, access=access, reason=reason)
 
@@ -1069,6 +1072,13 @@ def _record_visit(intervention, *, actor, token, shown, end, photo, hours=None) 
     try:
         if end.outcome == VisitOutcome.TERMINEE:
             _set_status(current, Status.TERMINEE, actor)
+        elif end.outcome == VisitOutcome.CONTINUE:
+            # Recette R14-1 (D-756) : passage enregistré, l'intervention reste planifiée aux
+            # jours restants, pour l'ouvrier comme pour le bureau ; refusé le dernier jour.
+            if next_planned_day(current, today()) is None:
+                raise ValidationError({"outcome": [NO_NEXT_DAY]})
+            if current.status != Status.PLANIFIEE:
+                _set_status(current, Status.PLANIFIEE, actor)
         else:
             reason_photo = added[0] if added else None
             _write_reason(current, actor, end.kind, end.access, end.reason, reason_photo)

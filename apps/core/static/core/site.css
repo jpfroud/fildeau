@@ -5536,8 +5536,10 @@ details.fold > .message-text { max-height: 16rem; overflow-y: auto; }
 /* Temps arrêté, rapport à faire (constat R10-2) : « Reprendre » sous le rapport, plus discret,
    à la hauteur du doigt. */
 .field-actions .resume { margin-top: 0.5rem; }
-.field-actions .resume button { min-height: var(--touch); font-size: 1rem; }
-.field-actions .resume button::before { width: 1.15rem; height: 1.15rem; }
+.field-actions .resume :is(button, .button) { min-height: var(--touch); font-size: 1rem; }
+.field-actions .resume :is(button, .button)::before { width: 1.15rem; height: 1.15rem; }
+/* Travail de plusieurs jours (recette R14-1) : « Terminer et faire signer » en second, un lien. */
+.field-actions p.resume { margin-bottom: 0; }
 @media (min-width: 64rem) {
   /* La bande prend toute sa largeur ; seul le bouton est limité (TAB-G1) : une bande plus étroite
      que la page laissait voir, à sa droite, ce qui défilait dessous. */
@@ -6389,11 +6391,12 @@ h2.card-title::before { width: 1.5rem; height: 1.5rem; background-color: var(--c
 /* Ligne d'issue du récapitulatif : rien tant qu'aucune issue n'est choisie (D-404) ; sans `:has`,
    jamais montrée. */
 .outcome-line { display: none; margin: 0.45rem 0 0; color: var(--sky-text); font-weight: 700; }
-.outcome-line > .outcome-terminee, .outcome-line > .outcome-a_poursuivre { display: none; }
+.outcome-line > .outcome-terminee, .outcome-line > .outcome-a_poursuivre, .outcome-line > .outcome-continue { display: none; }
 @supports selector(:has(*)) {
   .visit-page:has(input[name="outcome"]:checked) .outcome-line { display: block; }
   .visit-page:has(input[name="outcome"][value="terminee"]:checked) .outcome-line > .outcome-terminee,
-  .visit-page:has(input[name="outcome"][value="a_poursuivre"]:checked) .outcome-line > .outcome-a_poursuivre { display: inline; }
+  .visit-page:has(input[name="outcome"][value="a_poursuivre"]:checked) .outcome-line > .outcome-a_poursuivre,
+  .visit-page:has(input[name="outcome"][value="continue"]:checked) .outcome-line > .outcome-continue { display: inline; }
   .visit-form:not(:has(input[name="outcome"][value="a_poursuivre"]:checked)) .continue-fields { display: none; }
   .visit-form:has(input[name="proof"][value="absent"]:checked, input[name="proof"][value="refus"]:checked) .proof-signature { display: none; }
   .visit-form:not(:has(input[name="proof"][value="absent"]:checked, input[name="proof"][value="refus"]:checked)) .proof-remark { display: none; }

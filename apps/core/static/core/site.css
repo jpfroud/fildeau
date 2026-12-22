@@ -9063,6 +9063,10 @@ h1#stock-article-name, h1.stock-title { overflow-wrap: anywhere; }
 }
 .stock-move-number { white-space: nowrap; }
 .stock-move-note { display: block; color: var(--muted); font-size: 0.875rem; font-style: italic; overflow-wrap: break-word; }
+/* Prise annulée (D-686) : l'article et la quantité barrés, la ligne en retrait ; la pastille
+   « Prise annulée » et la note le disent aussi en toutes lettres. */
+.stock-move--undone :is(.stock-move-article > a, .stock-move-qty, .stock-move-after) { color: var(--muted); }
+.stock-move--undone s { text-decoration-thickness: 2px; }
 .stock-move-scope { margin: 0 0 0.75rem; }
 /* Téléphone et tablette, jusqu'à 1023 px (relecture du 22.12.2026 ; même limite que les listes
    en cartes, décision 13 et R-113) : une carte par mouvement au lieu d'un tableau qui défile dans

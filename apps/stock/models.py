@@ -210,6 +210,10 @@ class Movement(models.Model):
         db_index=False,  # couvert par stock_movement_cancels_unique
     )
 
+    # « Prise annulée » qui a rendu cette prise au stock, posée par les listes (``queries``) ;
+    # jamais enregistrée : la donnée est ``cancels``, sur l'annulation.
+    cancellation = None
+
     class Meta:
         verbose_name = "mouvement"
         verbose_name_plural = "mouvements"
@@ -299,6 +303,12 @@ class Movement(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} {self.quantity} {self.unit}"
+
+    @property
+    def about(self) -> Movement:
+        """La prise dont une annulation parle : elle porte le chantier ou l'intervention, que
+        l'annulation ne répète pas (contrainte ``stock_movement_take_fields``) ; sinon lui-même."""
+        return self.cancels if self.cancels_id else self
 
 
 class StockSettings(models.Model):

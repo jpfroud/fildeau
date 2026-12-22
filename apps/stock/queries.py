@@ -172,13 +172,15 @@ def list_filter(key: str) -> Q:
 
 @dataclass(frozen=True)
 class Page:
-    """Une page de rangées et ses voisines ; ``counts`` : nombre de chaque filtre (liste)."""
+    """Une page de rangées et ses voisines ; ``counts`` : nombre de chaque filtre (liste) ;
+    ``kept`` : mouvements qui comptent, sans les prises annulées (fiche d'un article, D-686)."""
 
     rows: list
     total: int = 0
     number: int = 1
     pages: int = 1
     counts: dict | None = None
+    kept: int = 0
 
     @property
     def has_previous(self) -> bool:
@@ -241,34 +243,70 @@ def office_list(
     return Page(rows, total, number, pages, counts)
 
 
+# Lecture des mouvements (D-686) ---------------------------------------------------------------
+#
+# Une prise annulée reste dans la liste, barrée, avec « annulée le … par … » ; elle ne compte dans
+# aucun total. Son annulation parle d'elle : même chantier, même intervention. Le stock, lui, est
+# toujours la somme de tous les mouvements.
+
+# Ce qu'une ligne montre d'un mouvement, et de la prise qu'une annulation vise.
+_SHOWN = (
+    "article",
+    "actor",
+    "intervention",
+    "worksite",
+    "cancels__intervention",
+    "cancels__worksite",
+)
+
+
+def _undone() -> Exists:
+    """La prise a été annulée."""
+    return Exists(Movement.objects.filter(cancels=OuterRef("pk")))
+
+
+def _read(found, rows: slice) -> list[Movement]:
+    """Une page de mouvements, du plus récent au plus ancien ; chaque prise annulée porte son
+    annulation (``cancellation`` : quand, par qui). Deux lectures, quel que soit leur nombre."""
+    moves = list(found.select_related(*_SHOWN).order_by("-created_at", "-pk")[rows])
+    cancellations = {
+        cancel.cancels_id: cancel
+        for cancel in Movement.objects.filter(
+            cancels__in=[move.pk for move in moves]
+        ).select_related("actor")
+    }
+    for move in moves:
+        move.cancellation = cancellations.get(move.pk)
+    return moves
+
+
 # Fiche d'un article (décision 9) : les dix derniers mouvements, les autres derrière « Voir tout ».
 LATEST = 10
+
+
+def _article_totals(article: Article) -> tuple[int, int]:
+    """Lignes de l'historique d'un article, et combien comptent (sans les prises annulées)."""
+    found = Movement.objects.filter(article=article).aggregate(
+        rows=Count("pk"), kept=Count("pk", filter=~_undone())
+    )
+    return found["rows"], found["kept"]
 
 
 def latest_article_movements(article: Article) -> Page:
     """Les dix derniers mouvements d'un article et leur nombre (fiche, décision 9) ; le même
     nombre de lectures quel que soit l'historique."""
-    found = Movement.objects.filter(article=article)
-    rows = list(
-        found.select_related("actor", "intervention", "worksite").order_by("-created_at", "-pk")[
-            :LATEST
-        ]
-    )
-    return Page(rows, found.count())
+    moves = _read(Movement.objects.filter(article=article), slice(0, LATEST))
+    total, kept = _article_totals(article)
+    return Page(moves, total, kept=kept)
 
 
 def article_movements(article: Article, number: int = 1) -> Page:
     """Mouvements d'un article, du plus récent au plus ancien, par pages (« Voir tout » de la
     fiche, FR-020)."""
-    found = Movement.objects.filter(article=article)
-    total = found.count()
+    total, kept = _article_totals(article)
     number, pages = _bounds(total, number)
-    rows = list(
-        found.select_related("actor", "intervention", "worksite").order_by("-created_at", "-pk")[
-            _slice(number)
-        ]
-    )
-    return Page(rows, total, number, pages)
+    moves = _read(Movement.objects.filter(article=article), _slice(number))
+    return Page(moves, total, number, pages, kept=kept)
 
 
 def families_with_counts() -> list[Family]:
@@ -294,10 +332,11 @@ MOVEMENT_TYPES = (
 
 
 def _moved(worksite=None, text: str = ""):
-    """Mouvements d'un chantier et des articles cherchés (G14 : nom, famille ou emplacement)."""
+    """Mouvements d'un chantier et des articles cherchés (G14 : nom, famille ou emplacement) ;
+    l'annulation d'une prise du chantier est au chantier, comme elle (D-686)."""
     found = Movement.objects.all()
     if worksite is not None:
-        found = found.filter(worksite=worksite)
+        found = found.filter(Q(worksite=worksite) | Q(cancels__worksite=worksite))
     if text.split():
         found = found.filter(article__in=searched(Article.objects.all(), text))
     return found
@@ -311,15 +350,11 @@ def movements(kind: str = "", worksite=None, number: int = 1, text: str = "") ->
         found = found.filter(kind=kind)
     total = found.count()
     number, pages = _bounds(total, number)
-    rows = list(
-        found.select_related("article", "actor", "intervention", "worksite").order_by(
-            "-created_at", "-pk"
-        )[_slice(number)]
-    )
-    return Page(rows, total, number, pages)
+    return Page(_read(found, _slice(number)), total, number, pages)
 
 
 def movement_counts(worksite=None, text: str = "") -> dict[str, int]:
-    """Nombre de mouvements de chaque type, pour les filtres (décision 16) : une lecture."""
+    """Nombre de mouvements de chaque type, pour les filtres (décision 16) : une lecture. Une
+    prise annulée ne compte pas, comme sur la fiche du chantier (D-686)."""
     found = _moved(worksite, text)
-    return dict(found.order_by().values_list("kind").annotate(total=Count("pk")))
+    return dict(found.order_by().values_list("kind").annotate(total=Count("pk", filter=~_undone())))

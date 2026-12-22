@@ -9459,6 +9459,45 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
   .tbl :is(th, td):first-child { position: static; background: none; box-shadow: none; }
 }
 .tbl-related { margin: 0.75rem 0 0; }
+/* Recette R55-7, R37-6, R55-1, R55-9 (D-786) : à l'ordinateur, un tableau se lit comme un
+   tableur. Son cadre prend la hauteur de la fenêtre et défile à l'intérieur : les titres des
+   colonnes restent en haut, le numéro (et le nom) à gauche, la barre de glissement en bas du
+   cadre. Au bord droit, une ombre cache d'un seul coup la colonne coupée, et « Glissez le
+   tableau : 8 colonnes de plus » le dit au-dessus (tables/frame.js). Après un tri, l'adresse
+   mène au titre trié (#col-…), entier dans le cadre. Une colonne de texte est assez large pour
+   que le plus long texte de la page y tienne en deux lignes (tbl-w…, columns.text_widths). */
+p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
+/* Recette R55-8 : « Trier par » dans « Filtrer » sous 1024 px ; au-delà, les titres trient. */
+@media (min-width: 64rem) {
+  .tbl-filters .tbl-sort-field { display: none; }
+}
+@media (min-width: 64rem) {
+  .tbl-view { position: relative; --tbl-first: 14rem; }
+  .tbl-view > .tbl-frame { max-height: calc(100dvh - 1.5rem); overflow: auto; }
+  .tbl thead th { position: sticky; top: 0; z-index: 2; background: linear-gradient(rgba(13, 35, 51, 0.85), rgba(13, 35, 51, 0.85)), var(--surface-2); scroll-margin: 0.75rem 3.5rem 0.75rem 0; }
+  .tbl thead th:first-child, .tbl thead th.tbl-frozen { z-index: 3; }
+  .tbl :is(th, td).tbl-frozen { position: sticky; left: 0; background-color: var(--surface-2); }
+  .tbl td.tbl-frozen { z-index: 1; }
+  .tbl :is(th, td).tbl-frozen-1 { width: var(--tbl-first); min-width: var(--tbl-first); overflow-wrap: anywhere; box-shadow: none; }
+  .tbl :is(th, td).tbl-frozen-2 { left: var(--tbl-first); box-shadow: inset -1px 0 0 var(--edge); }
+  .tbl-view::after { content: ""; position: absolute; z-index: 4; top: 0; right: var(--tbl-bar, 0px); bottom: 1rem; width: max(3rem, var(--tbl-cut, 0px)); background: linear-gradient(to right, rgba(1, 6, 11, 0), var(--bg) 0.75rem); pointer-events: none; visibility: hidden; }
+  .tbl-view.tbl-view--more::after { visibility: visible; }
+  .tbl th.tbl-w8 { min-width: 8rem; }
+  .tbl th.tbl-w10 { min-width: 10rem; }
+  .tbl th.tbl-w12 { min-width: 12rem; }
+  .tbl th.tbl-w14 { min-width: 14rem; }
+  .tbl th.tbl-w16 { min-width: 16rem; }
+  .tbl th.tbl-w18 { min-width: 18rem; }
+  .tbl th.tbl-w20 { min-width: 20rem; }
+}
+@media (min-width: 90rem) {
+  .tbl-view { --tbl-first: 16rem; }
+}
+@media print {
+  .tbl-view > .tbl-frame { max-height: none; overflow: visible; }
+  .tbl thead th, .tbl :is(th, td).tbl-frozen { position: static; }
+  .tbl-view::after, .tbl-more { display: none; }
+}
 /* F12 : un chiffre aligné à droite ne se colle pas au texte de la colonne suivante. */
 /* Dès 1024 px : en dessous, une ligne d'une liste est une carte (R-16, décision 13, R-113). */
 @media (min-width: 64rem) {

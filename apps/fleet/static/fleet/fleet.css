@@ -332,3 +332,9 @@ h1.vehicle-heading { overflow-wrap: anywhere; }
   background: var(--chevron) center / var(--chevron-size) no-repeat;
   pointer-events: none;
 }
+
+/* Recette R54-3 : la remise au parc se confirme comme un retrait, sans son rouge (bouton
+   ordinaire, « button secondary ») ; ouverte, sa confirmation passe sous le bouton. */
+details.restore > summary { list-style: none; }
+details.restore > summary::-webkit-details-marker { display: none; }
+details.restore[open] > summary { margin-bottom: 0.5rem; }

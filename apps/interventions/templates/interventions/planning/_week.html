@@ -34,8 +34,8 @@
             <th scope="row"><span class="worker"><span class="offers-head i-file">Offres à rendre</span></span></th>
             <td class="lane days-{{ week.shown|length }}{% if week.today_column %} today-{{ week.today_column }}{% endif %}" colspan="{{ week.shown|length }}">
               <ul class="bars">
-                {% for start, column, offer in offer_bars %}
-                  <li class="bar meeting-bar offer-bar at-{{ start }} span-2 dat-{{ column }} dsp-1 bar--tight"><a class="bar-link i-file" href="{% url 'planning:meeting' offer.pk %}" title="Offre à rendre – {{ offer.title }}{% if offer.is_handed %} · Rendue{% endif %}"><span class="bar-place"><span class="bar-kind">{% if offer.is_handed %}Rendue{% else %}À rendre{% endif %}<span class="bar-dash"> – </span></span><span class="bar-site">{{ offer.title }}</span></span></a></li>
+                {% for start, offer in offer_bars %}
+                  <li class="bar meeting-bar offer-bar at-{{ start }} span-2 dat-{{ start }} dsp-2 bar--tight"><a class="bar-link i-file" href="{% url 'planning:meeting' offer.pk %}" title="Offre à rendre – {{ offer.title }}{% if offer.is_handed %} · Rendue{% endif %}"><span class="bar-place"><span class="bar-kind">{% if offer.is_handed %}Rendue{% else %}À rendre{% endif %}<span class="bar-dash"> – </span></span><span class="bar-site">{{ offer.title }}</span></span></a></li>
                 {% endfor %}
               </ul>
             </td>

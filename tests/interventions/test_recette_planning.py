@@ -13,6 +13,7 @@
 import re
 from datetime import date, datetime, time, timedelta
 from html import unescape
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
@@ -33,6 +34,7 @@ pytestmark = pytest.mark.django_db
 TODAY = date(2026, 12, 13)  # un dimanche
 MONDAY = date(2026, 12, 14)
 TUESDAY, WEDNESDAY = MONDAY + timedelta(days=1), MONDAY + timedelta(days=2)
+SITE_CSS = Path(__file__).parents[2] / "apps/core/static/core/site.css"
 
 
 @pytest.fixture(autouse=True)
@@ -399,15 +401,20 @@ def test_the_week_shows_the_offers_to_hand_in(hours, login_client, bureau, techn
         note="",
     ).meeting
     week = planning.office_week(MONDAY, today=MONDAY, lane_px=planning.WEEK_LANE_PX)
-    assert [(start, column, found) for start, column, found in week.offer_bars] == [(5, 3, offer)]
+    assert week.offer_bars == [(5, offer)]
     by_day = {shown.day: shown for shown in week.by_day}
     assert by_day[WEDNESDAY].offers == (offer,)
     assert by_day[WEDNESDAY].summary.startswith("1 offre à rendre")
     page = login_client(bureau).get(reverse("planning:week"), {"semaine": MONDAY.isoformat()})
     page = unescape(page.content.decode())
     assert '<tr class="offers-row">' in page
-    assert 'class="bar meeting-bar offer-bar at-5 span-2 dat-3 dsp-1 bar--tight"' in page
+    assert 'class="bar meeting-bar offer-bar at-5 span-2 dat-5 dsp-2 bar--tight"' in page
     assert "Offre à rendre – Rénovation Exemple" in page
+    # Au bureau comme sur tablette, chaque barre a sa place dans la feuille de style : une classe sans
+    # règle la remettait au lundi.
+    places = set(re.findall(r"\b(?:at|span|dat|dsp)-\d+\b", page))
+    styles = SITE_CSS.read_text(encoding="utf-8")
+    assert places and {place for place in places if f".{place} {{" not in styles} == set()
     query = {"semaine": MONDAY.isoformat(), planning_person.PARAM: technicien.pk}
     mine = login_client(bureau).get(reverse("planning:week"), query)
     assert "Rénovation Exemple" not in mine.content.decode()

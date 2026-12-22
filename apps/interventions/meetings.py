@@ -336,7 +336,9 @@ def _snapshot(meeting: Meeting, people) -> extensions.MeetingSnapshot:
     if meeting.is_offer:
         return extensions.MeetingSnapshot()
     people_ids = frozenset(person.pk for person in people)
-    return extensions.MeetingSnapshot(meeting.span(), people_ids, meeting.place)
+    return extensions.MeetingSnapshot(
+        meeting.span(), people_ids, meeting.place, title=meeting.title
+    )
 
 
 def _ids(people) -> str:

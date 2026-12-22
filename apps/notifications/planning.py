@@ -32,6 +32,11 @@ def _facts(appointment) -> str:
     return f" : {appointment.label(year=False)}" if appointment else " : date à fixer"
 
 
+def _was(appointment) -> str:
+    """Le rendez-vous que la personne connaissait, pour un retrait ou une annulation (D-625)."""
+    return f" : {appointment.label(year=False)}" if appointment else ""
+
+
 def changes(before, after, cause: str = "") -> dict[int, tuple[str, str]]:
     """Type et précisions de la notification de chaque intervenant concerné.
 
@@ -40,7 +45,7 @@ def changes(before, after, cause: str = "") -> dict[int, tuple[str, str]]:
     if cause == ALREADY_DONE:
         return {}
     found: dict[int, tuple[str, str]] = dict.fromkeys(
-        before.workers - after.workers, (Kind.REMOVED, "")
+        before.workers - after.workers, (Kind.REMOVED, _was(before.appointment))
     )
     if cause == URGENT:
         return found
@@ -48,7 +53,7 @@ def changes(before, after, cause: str = "") -> dict[int, tuple[str, str]]:
         found[pk] = (Kind.ASSIGNED, _facts(after.appointment))
     moved = after.appointment != before.appointment
     if after.status == Status.ANNULEE and before.status != Status.ANNULEE:
-        kept = (Kind.CANCELLED, "")
+        kept = (Kind.CANCELLED, _was(before.appointment))
     elif after.status == Status.A_PLANIFIER and before.status not in PLANNABLE:
         return found  # réactivée : dans la journée de personne (D-623)
     elif before.status == Status.A_PLANIFIER and after.status in FIELD_OPEN:

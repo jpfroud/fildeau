@@ -7,17 +7,26 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.intake import services
 from apps.intake.models import (
     MailboxProblem,
     MailboxState,
     OrderStatus,
+    Problem,
+    ReadFrom,
     Reading,
     ReceivedOrder,
     Source,
 )
-from apps.interventions.models import Attachment, AttachmentKind, Intervention
+from apps.intake.views import initial_for
+from apps.interventions.models import (
+    Attachment,
+    AttachmentKind,
+    ContactRole,
+    Intervention,
+)
 from tests import factories, files
 from tests.interventions.test_create import PHONE_CALL
 
@@ -116,6 +125,66 @@ def test_create_request_with_errors_keeps_the_bon(office, deposit):
     assert "L'intervention n'est pas enregistrée" in response.content.decode()
     order.refresh_from_db()
     assert order.status == OrderStatus.A_TRAITER and order.has_file
+
+
+def test_the_four_proposals_show_on_the_bon_and_prefill_the_request(office, deposit):
+    """Spéc. 026 (US1) : contact, téléphone, étage et problème lus dans le PDF, avec leur
+    provenance sur la fiche, préremplis dans « Créer l'intervention »."""
+    order = deposit(samples.full_pdf())
+    detail = office.get(reverse("intake:detail", args=[order.pk])).content.decode()
+    for label in ("Contact sur place", "Téléphone du contact", "Étage", "Problème"):
+        assert f"<dt>{label}</dt>" in detail
+    assert samples.TENANT in detail and samples.TENANT_PHONE in detail
+    assert escape(samples.PROBLEM) in detail
+    assert detail.count("· lu dans le PDF") == 4
+    page = office.get(reverse("intake:create_request", args=[order.pk])).content.decode()
+    assert f'value="{samples.TENANT}"' in page
+    assert f'value="{samples.TENANT_PHONE}"' in page
+    assert f'value="{samples.FLOOR}"' in page
+    assert escape(samples.PROBLEM) in page
+
+
+def test_initial_for_fills_the_contact_the_floor_and_the_description():
+    """data-model.md « Formulaire prérempli » : rôle lu, sinon « Occupant » ; description : le
+    problème lu, sinon, pour un bon sans fichier, la partie du message de son texte."""
+    order = ReceivedOrder(
+        proposed_contact_name="M. Jean Fictif",
+        proposed_contact_role=ContactRole.CONCIERGE,
+        proposed_contact_phone="079 000 00 08",
+        proposed_floor="sous-sol",
+        proposed_problem="Brûleur en panne.",
+    )
+    initial = initial_for(order)
+    assert initial["contact_name"] == "M. Jean Fictif"
+    assert initial["contact_role"] == ContactRole.CONCIERGE
+    assert initial["contact_phone"] == "079 000 00 08"
+    assert initial["floor"] == "sous-sol"
+    assert initial["description"] == "Brûleur en panne."
+    line = ReceivedOrder(
+        problem=Problem.NO_ATTACHMENT,
+        proposed_contact_name="Mme Rose Fictif",
+        message_text="Bonjour,\nLa porte du garage reste bloquée.\nCordialement,\nLa régie",
+    )
+    initial = initial_for(line)
+    assert initial["contact_role"] == ContactRole.OCCUPANT
+    assert initial["description"] == "Bonjour,\nLa porte du garage reste bloquée."
+    assert "floor" not in initial and "contact_phone" not in initial
+    assert "description" not in initial_for(ReceivedOrder())
+
+
+def test_the_provenance_of_the_body_is_said_on_the_bon(office):
+    """Un e-mail sans pièce jointe : propositions « lu dans l'e-mail » ; rien de lu : « Aucun »,
+    et la description reprendra le texte de l'e-mail."""
+    line = services.store_problem(
+        Problem.NO_ATTACHMENT,
+        envelope=services.Envelope(message_key="t" * 64),
+        body="Contact sur place : M. Paul Fictif, 079 000 00 03",
+    )
+    assert line.contact_read_from == ReadFrom.EMAIL and not line.proposed_problem
+    detail = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
+    assert "M. Paul Fictif" in detail and "079 000 00 03" in detail
+    assert detail.count(escape("· lu dans l'e-mail")) == 2
+    assert "Aucun : la description reprendra le texte de l" in detail
 
 
 def test_photo_arrives_without_extraction(office):

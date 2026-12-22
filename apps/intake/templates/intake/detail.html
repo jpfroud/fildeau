@@ -81,6 +81,15 @@
       <dd>{% if order.proposed_building %}<a href="{% url 'directory:building' order.proposed_building.pk %}">{{ order.proposed_building }}</a> <span class="hint">· immeuble déjà connu</span>{% elif order.proposed_address %}{{ order.proposed_address }} <span class="hint">· nouvel immeuble</span>{% else %}Aucune{% endif %}</dd>
       <dt>Référence du bon</dt>
       <dd>{{ order.proposed_reference|default:"Aucune" }}</dd>
+      {# Lus dans le PDF ou dans l'e-mail (spéc. 026, D-444) : de simples propositions. #}
+      <dt>Contact sur place</dt>
+      <dd>{% if order.proposed_contact_name %}{{ order.proposed_contact_name }} <span class="hint">{% if order.proposed_contact_role %}· {{ order.get_proposed_contact_role_display|lower }} {% endif %}· {{ order.get_contact_read_from_display }}</span>{% else %}Aucun{% endif %}</dd>
+      <dt>Téléphone du contact</dt>
+      <dd>{% if order.proposed_contact_phone %}{{ order.proposed_contact_phone }} <span class="hint">· {{ order.get_phone_read_from_display }}</span>{% else %}Aucun{% endif %}</dd>
+      <dt>Étage</dt>
+      <dd>{% if order.proposed_floor %}{{ order.proposed_floor }} <span class="hint">· {{ order.get_floor_read_from_display }}</span>{% else %}Aucun{% endif %}</dd>
+      <dt>Problème</dt>
+      <dd>{% if order.proposed_problem %}<span class="message-text">{{ order.proposed_problem }}</span> <span class="hint">· {{ order.get_problem_read_from_display }}</span>{% elif order.message_text %}Aucun : la description reprendra le texte de l'e-mail{% else %}Aucun{% endif %}</dd>
     {% endif %}
     {% if order.status == "sans_suite" %}
       <dt>Motif</dt>

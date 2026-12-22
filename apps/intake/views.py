@@ -24,6 +24,7 @@ from apps.interventions.forms import RequestForm
 from apps.interventions.views import request_form_page
 
 from . import services
+from .body import KEPT, message_part
 from .forms import AttachForm, DismissForm, OtherDocumentsForm, UploadForm
 from .models import (
     MAILBOX_DOWN,
@@ -228,7 +229,9 @@ def created_message(number: str, others: int) -> str:
 
 
 def initial_for(order: ReceivedOrder) -> dict:
-    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence."""
+    """Formulaire de la V1 prérempli : régie, immeuble connu ou adresse lue, référence ; contact
+    sur place, son rôle (« Occupant » s'il n'est pas lu), son téléphone, l'étage et la
+    description (spéc. 026, data-model.md « Formulaire prérempli »)."""
     initial = dict(RequestForm.INITIAL)
     if order.proposed_requester_id:
         initial["requester_id"] = order.proposed_requester_id
@@ -243,6 +246,18 @@ def initial_for(order: ReceivedOrder) -> dict:
         }
     if order.proposed_reference:
         initial["work_order_ref"] = order.proposed_reference
+    description = order.proposed_problem
+    if not description and not order.has_file and order.message_text:
+        description = message_part(order.message_text)[:KEPT]
+    for name, value in (
+        ("contact_name", order.proposed_contact_name),
+        ("contact_role", order.proposed_contact_role),
+        ("contact_phone", order.proposed_contact_phone),
+        ("floor", order.proposed_floor),
+        ("description", description),
+    ):
+        if value:
+            initial[name] = value
     return initial
 
 

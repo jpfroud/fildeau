@@ -14,7 +14,9 @@ from apps.core.models import AuditEntry
 from apps.intake import services
 from apps.intake.models import (
     OrderStatus,
+    Problem,
     ProposedFrom,
+    ReadFrom,
     Reading,
     ReceivedOrder,
     SenderMemory,
@@ -60,6 +62,46 @@ def test_photo_is_received_without_extraction(deposit):
     assert order.reading == Reading.NONE
     assert order.content_type == "image/jpeg"
     assert not order.proposed_reference and order.proposed_requester is None
+
+
+def test_a_pdf_with_text_proposes_the_four_informations(deposit):
+    """Spéc. 026 (US1) : contact, téléphone, étage et problème lus dans le PDF déposé."""
+    order = deposit(samples.full_pdf())
+    assert order.proposed_contact_name == samples.TENANT
+    assert order.proposed_contact_role == "occupant"
+    assert order.proposed_contact_phone == samples.TENANT_PHONE
+    assert order.proposed_floor == samples.FLOOR
+    assert order.proposed_problem == samples.PROBLEM
+    assert {
+        order.contact_read_from,
+        order.phone_read_from,
+        order.floor_read_from,
+        order.problem_read_from,
+    } == {ReadFrom.PDF}
+    assert order.message_text == ""
+
+
+def test_a_scanned_pdf_or_a_photo_gets_nothing_read(deposit):
+    """SC-006 : aucune lecture d'image ; un dépôt n'a pas de corps d'e-mail."""
+    for order in (deposit(samples.text_pdf()), deposit(samples.photo(), "bon.jpg", "image/jpeg")):
+        assert (order.proposed_contact_name, order.proposed_problem, order.message_text) == (
+            "",
+            "",
+            "",
+        )
+
+
+def test_the_body_goes_with_one_bon_only():
+    """R20 : un corps passé avec plus d'un bon est une erreur de programmation, rien n'est
+    écrit ; une ligne dont une pièce a été écartée ne garde jamais de texte (D-449)."""
+    prepared = [services.prepare(upload(samples.bon_pdf(f"BT-{n}"))) for n in (1, 2)]
+    with pytest.raises(ValueError):
+        services.store(prepared, source=Source.EMAIL, body="Locataire : M. Paul Fictif")
+    with pytest.raises(ValueError):
+        services.store_problem(
+            Problem.HEIC, envelope=services.Envelope(message_key="h" * 64), body="Texte"
+        )
+    assert not ReceivedOrder.objects.exists()
 
 
 def test_photo_keeps_the_hash_of_what_was_received(deposit):

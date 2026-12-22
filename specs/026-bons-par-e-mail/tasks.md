@@ -17,20 +17,20 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Relever l'état de départ : suite `tests/intake/` verte une fois dans le conteneur jetable du lot, avant tout changement (aucun fichier modifié)
-- [ ] T002 [P] Étendre le corpus fictif dans tests/intake/samples.py : PDF texte avec les quatre informations, deux locataires, téléphone de la régie seul, « sous-sol », autre langue, réponse avec message cité et signature, e-mail HTML seul, `text/vcard` et `text/calendar` en ligne, e-mail sans pièce jointe, photo HEIC (noms, numéros et adresses fictifs)
+- [X] T001 Relever l'état de départ : suite `tests/intake/` verte une fois dans le conteneur jetable du lot, avant tout changement (aucun fichier modifié)
+- [X] T002 [P] Étendre le corpus fictif dans tests/intake/samples.py : PDF texte avec les quatre informations, deux locataires, téléphone de la régie seul, « sous-sol », autre langue, réponse avec message cité et signature, e-mail HTML seul, `text/vcard` et `text/calendar` en ligne, e-mail sans pièce jointe, photo HEIC (noms, numéros et adresses fictifs)
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
 **Purpose**: le module du corps, les colonnes et la migration, dont dépendent les trois histoires.
 
-- [ ] T003 [P] Essais de `body.leaves` (ex-`mailbox._leaves`, 200 parties, `(partie, related, alternative)`) et de `body.is_file_part`, plus `body_of` limité à `text/plain` et `text/html` (un `.txt` joint, `text/vcard`, `text/calendar` hors du texte ; transfert HTML derrière un mot en texte brut dedans) dans tests/intake/test_body.py (R1, R15 ; T1)
-- [ ] T004 [P] Essais de `body.visible` (Cc sauf retour à la ligne et tabulation → espace ; Cf, Co, Cs, Cn retirés), de `body.clean` (coupure à une fin de ligne, drapeau `coupé`, citations et signature retirées) et de `body.KEPT` égal à `RequestForm.base_fields["description"].max_length` dans tests/intake/test_body.py (R5, R11 ; T3)
-- [ ] T005 [P] Essais de `body.html_text` : coupe à 500 000 caractères, un seul `feed()` puis `close()`, exception → `""`, quatre entrées pathologiques de 500 000 caractères (commentaire non fermé, suites de « < », références de caractère non finies, balises imbriquées) chacune sous 5 s mesurées par `time.perf_counter()` dans tests/intake/test_body.py (R4, R14 ; T2)
-- [ ] T006 Écrire apps/intake/body.py (`KEPT`, `leaves`, `is_file_part`, `visible`, `clean`, `html_text`, `message_part`, `body_of`) selon research.md R1 à R3, sans dépendance nouvelle, motifs bornés (CodeQL py/polynomial-redos)
-- [ ] T007 Faire utiliser `body.leaves`, `body.is_file_part` et `body.visible` par apps/intake/mailbox.py (`attachments_of`, `clean` = `visible` puis espaces regroupés et coupure) ; essais existants de tests/intake/test_mailbox.py verts sans changement (R1, R11)
-- [ ] T008 Ajouter à `ReceivedOrder` dans apps/intake/models.py les champs de data-model.md `ReceivedOrder.proposed_contact_name`, `ReceivedOrder.proposed_contact_role`, `ReceivedOrder.proposed_contact_phone`, `ReceivedOrder.proposed_floor`, `ReceivedOrder.proposed_problem`, `ReceivedOrder.contact_read_from`, `ReceivedOrder.phone_read_from`, `ReceivedOrder.floor_read_from`, `ReceivedOrder.problem_read_from`, `ReceivedOrder.message_text`, `ReceivedOrder.message_cut`, la classe de choix `ReadFrom` (data-model.md), `ReceivedOrder.PERSONAL_FIELDS` (R3) et `ReceivedOrder.can_create` (fichier présent, ou ligne `Problem.NO_ATTACHMENT` ; D-449, R12)
-- [ ] T009 Écrire apps/intake/migrations/0002_message_text.py (AddField avec `db_default` pour chaque colonne de T008, D-071) ; vérifier `makemigrations --check` et `pending_migrations` (code 0, aucune migration incompatible)
+- [X] T003 [P] Essais de `body.leaves` (ex-`mailbox._leaves`, 200 parties, `(partie, related, alternative)`) et de `body.is_file_part`, plus `body_of` limité à `text/plain` et `text/html` (un `.txt` joint, `text/vcard`, `text/calendar` hors du texte ; transfert HTML derrière un mot en texte brut dedans) dans tests/intake/test_body.py (R1, R15 ; T1)
+- [X] T004 [P] Essais de `body.visible` (Cc sauf retour à la ligne et tabulation → espace ; Cf, Co, Cs, Cn retirés), de `body.clean` (coupure à une fin de ligne, drapeau `coupé`, citations et signature retirées) et de `body.KEPT` égal à `RequestForm.base_fields["description"].max_length` dans tests/intake/test_body.py (R5, R11 ; T3)
+- [X] T005 [P] Essais de `body.html_text` : coupe à 500 000 caractères, un seul `feed()` puis `close()`, exception → `""`, quatre entrées pathologiques de 500 000 caractères (commentaire non fermé, suites de « < », références de caractère non finies, balises imbriquées) chacune sous 5 s mesurées par `time.perf_counter()` dans tests/intake/test_body.py (R4, R14 ; T2)
+- [X] T006 Écrire apps/intake/body.py (`KEPT`, `leaves`, `is_file_part`, `visible`, `clean`, `html_text`, `message_part`, `body_of`) selon research.md R1 à R3, sans dépendance nouvelle, motifs bornés (CodeQL py/polynomial-redos)
+- [X] T007 Faire utiliser `body.leaves`, `body.is_file_part` et `body.visible` par apps/intake/mailbox.py (`attachments_of`, `clean` = `visible` puis espaces regroupés et coupure) ; essais existants de tests/intake/test_mailbox.py verts sans changement (R1, R11)
+- [X] T008 Ajouter à `ReceivedOrder` dans apps/intake/models.py les champs de data-model.md `ReceivedOrder.proposed_contact_name`, `ReceivedOrder.proposed_contact_role`, `ReceivedOrder.proposed_contact_phone`, `ReceivedOrder.proposed_floor`, `ReceivedOrder.proposed_problem`, `ReceivedOrder.contact_read_from`, `ReceivedOrder.phone_read_from`, `ReceivedOrder.floor_read_from`, `ReceivedOrder.problem_read_from`, `ReceivedOrder.message_text`, `ReceivedOrder.message_cut`, la classe de choix `ReadFrom` (data-model.md), `ReceivedOrder.PERSONAL_FIELDS` (R3) et `ReceivedOrder.can_create` (fichier présent, ou ligne `Problem.NO_ATTACHMENT` ; D-449, R12)
+- [X] T009 Écrire apps/intake/migrations/0002_message_text.py (AddField avec `db_default` pour chaque colonne de T008, D-071) ; vérifier `makemigrations --check` et `pending_migrations` (code 0, aucune migration incompatible)
 
 **Checkpoint**: corps lu, colonnes présentes, essais existants verts.
 
@@ -42,16 +42,16 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 
 ### Tests for User Story 1
 
-- [ ] T010 [P] [US1] Essais des lecteurs selon contracts/reading.md dans tests/intake/test_proposals.py : contact, rôle, téléphone, étage, problème, provenance PDF puis e-mail ; deux locataires, numéro de la régie seul, « sous-sol », autre langue → rien (SC-001, SC-002, SC-006)
-- [ ] T011 [P] [US1] Essais de la relève dans tests/intake/test_mailbox.py et tests/intake/test_services.py : un bon avec fichier → corps lu pour les propositions ; deux PDF, PDF + HEIC, plus de 10 pièces → aucun corps ; `services.store` lève `ValueError` avec `body` et plus d'un bon (R2, R8, R20 ; T4)
-- [ ] T012 [P] [US1] Essais de `initial_for` et de la fiche dans tests/intake/test_views.py : contact, rôle (défaut « Occupant »), téléphone, étage, description préremplis selon data-model.md « Formulaire prérempli » ; propositions avec provenance sur la fiche
+- [X] T010 [P] [US1] Essais des lecteurs selon contracts/reading.md dans tests/intake/test_proposals.py : contact, rôle, téléphone, étage, problème, provenance PDF puis e-mail ; deux locataires, numéro de la régie seul, « sous-sol », autre langue → rien (SC-001, SC-002, SC-006)
+- [X] T011 [P] [US1] Essais de la relève dans tests/intake/test_mailbox.py et tests/intake/test_services.py : un bon avec fichier → corps lu pour les propositions ; deux PDF, PDF + HEIC, plus de 10 pièces → aucun corps ; `services.store` lève `ValueError` avec `body` et plus d'un bon (R2, R8, R20 ; T4)
+- [X] T012 [P] [US1] Essais de `initial_for` et de la fiche dans tests/intake/test_views.py : contact, rôle (défaut « Occupant »), téléphone, étage, description préremplis selon data-model.md « Formulaire prérempli » ; propositions avec provenance sur la fiche
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] Écrire les lecteurs dans apps/intake/proposals.py (`propose(text, sender="", body="")`, PDF d'abord puis corps, motifs bornés) et remplir `ReceivedOrder.proposed_contact_name`, `ReceivedOrder.proposed_contact_role`, `ReceivedOrder.proposed_contact_phone`, `ReceivedOrder.proposed_floor`, `ReceivedOrder.proposed_problem` et leurs provenances `ReceivedOrder.contact_read_from`, `ReceivedOrder.phone_read_from`, `ReceivedOrder.floor_read_from`, `ReceivedOrder.problem_read_from` (data-model.md)
-- [ ] T014 [US1] Faire voyager le corps : `Received.body` et `Received.reads_body` dans apps/intake/mailbox.py (corps tiré avant le calcul du temps laissé), `body=` nommé dans `services.store` et `services.store_problem` d'apps/intake/services.py, refus `ValueError` (R2, R20)
-- [ ] T015 [US1] Préremplir par `initial_for` dans apps/intake/views.py et montrer les propositions (« Contact sur place », « Téléphone du contact », « Étage », « Problème », provenance) dans apps/intake/templates/intake/detail.html selon contracts/pages.md
-- [ ] T016 [US1] E2E dans tests/e2e/test_intake.py : PDF fictif déposé → quatre propositions « lu dans le PDF » → « Créer l'intervention » prérempli, à 390 et 1280 px
+- [X] T013 [US1] Écrire les lecteurs dans apps/intake/proposals.py (`propose(text, sender="", body="")`, PDF d'abord puis corps, motifs bornés) et remplir `ReceivedOrder.proposed_contact_name`, `ReceivedOrder.proposed_contact_role`, `ReceivedOrder.proposed_contact_phone`, `ReceivedOrder.proposed_floor`, `ReceivedOrder.proposed_problem` et leurs provenances `ReceivedOrder.contact_read_from`, `ReceivedOrder.phone_read_from`, `ReceivedOrder.floor_read_from`, `ReceivedOrder.problem_read_from` (data-model.md)
+- [X] T014 [US1] Faire voyager le corps : `Received.body` et `Received.reads_body` dans apps/intake/mailbox.py (corps tiré avant le calcul du temps laissé), `body=` nommé dans `services.store` et `services.store_problem` d'apps/intake/services.py, refus `ValueError` (R2, R20)
+- [X] T015 [US1] Préremplir par `initial_for` dans apps/intake/views.py et montrer les propositions (« Contact sur place », « Téléphone du contact », « Étage », « Problème », provenance) dans apps/intake/templates/intake/detail.html selon contracts/pages.md
+- [X] T016 [US1] E2E dans tests/e2e/test_intake.py : PDF fictif déposé → quatre propositions « lu dans le PDF » → « Créer l'intervention » prérempli, à 390 et 1280 px
 
 **Checkpoint**: US1 essayée seule (PDF et e-mail d'un seul bon).
 
@@ -170,3 +170,16 @@ Aucun défaut critique ; 16 exigences sur 16 et les 7 critères à construire on
 
 Les mentions de « toute ligne sans fichier » et de `need_file=False` dans les décisions R7 et R12 de plan.md restent comme trace de la revue : R12 les remplace.
 
+## Implémentation (/speckit-implement, 22.12.2026)
+
+Choix faits en codant, sans question (consigne d'autonomie de JP du 18.12.2026) ; « Proposé (agent, rang 2), à valider au premier usage » :
+
+- `body.py` porte aussi `one_line`, `unescaped` et `filename` : la relève les reprend (`mailbox.clean` = `body.one_line`, R11), un seul endroit pour chaque règle.
+- Le nom du contact est proposé tel qu'il est écrit, civilité comprise (« Mme Anne Exemple ») ; deux noms sont le même quand les mots de l'un sont tous dans l'autre (« Mme Exemple », « Mme Anne Exemple ») ; plus de cinq noms différents : doute, rien.
+- Une valeur douteuse du PDF (deux noms ou deux étages différents) n'est pas complétée par le corps : le doute reste un doute (FR-003).
+- Un téléphone sans contact nommé est pris au premier groupe de mots qui le qualifie (contact sur place, puis locataire, puis concierge).
+- `lines_of` retire les caractères invisibles (`body.visible`) pour tous les lecteurs, ceux de la spéc. 009 compris (TM-016).
+- Le corps d'un e-mail qui n'apporte qu'un bon sert aussi aux propositions de la spéc. 009 (régie lue, référence, adresse) quand le PDF ne les écrit pas, par exemple pour un bon photo.
+- Un téléphone de plus de 50 caractères n'est pas coupé : rien n'est proposé (`Proposal.fields`).
+- `Received.body` n'apparaît pas dans la représentation de l'objet (`repr=False`) : le texte ne peut pas sortir dans un journal d'erreur.
+- `store_problem` lit les propositions dans le texte gardé (nettoyé, 5 000 caractères) : ce que le bureau voit et ce qui est proposé viennent du même texte.

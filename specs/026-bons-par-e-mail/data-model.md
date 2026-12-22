@@ -44,7 +44,7 @@ Effacement : `services.create_request` et `services.attach`, dans leur transacti
 - Jamais copiés dans le journal (`AuditEntry`), les notifications, les exports ou les messages d'erreur ; jamais servis à un technicien (vues `@office`, 403).
 - `message_text` n'est affiché qu'échappé, en texte (`white-space: pre-wrap`) : aucun lien actif, aucune image, aucun HTML.
 
-## Formulaire préremplie (`intake.views.initial_for`)
+## Formulaire prérempli (`intake.views.initial_for`)
 
 | Champ du formulaire (`RequestForm`) | Source |
 |---|---|

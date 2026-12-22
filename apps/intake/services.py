@@ -24,7 +24,8 @@ from apps.interventions import services as interventions
 from apps.interventions.models import MAX_ATTACHMENT_SIZE, Attachment, AttachmentKind
 
 from . import notify, proposals, reading
-from .models import FOLDER, OrderStatus, Reading, ReceivedOrder, SenderMemory, Source
+from .body import clean
+from .models import FOLDER, OrderStatus, Problem, Reading, ReceivedOrder, SenderMemory, Source
 
 RETENTION = timedelta(days=90)
 # Fichier écrit sans ligne (processus tué entre les deux) : effacé après ce délai (R5).
@@ -99,8 +100,8 @@ def prepare(
     return Prepared(photo.as_file(), photo.checked, checked.sha256)
 
 
-def _create(item: Prepared, name: str, *, source, actor, envelope) -> ReceivedOrder:
-    proposal = proposals.propose(item.text, envelope.sender)
+def _create(item: Prepared, name: str, *, source, actor, envelope, body="") -> ReceivedOrder:
+    proposal = proposals.propose(item.text, envelope.sender, body=body)
     order = ReceivedOrder.objects.create(
         source=source,
         file=name,
@@ -134,20 +135,23 @@ def announce(orders: list[ReceivedOrder], actor=None) -> None:
 
 
 def store(
-    prepared: list[Prepared], *, source, actor=None, envelope=NO_ENVELOPE
+    prepared: list[Prepared], *, source, actor=None, envelope=NO_ENVELOPE, body=""
 ) -> list[ReceivedOrder]:
     """Fichiers écrits sous un nom tiré au hasard, puis lignes et journal en une transaction.
 
     Un échec (dont un e-mail déjà reçu : contrainte unique, FR-006) efface les fichiers écrits.
     La réception (le dépôt, ou toute la relève) prévient le bureau ensuite : ``announce``.
+    ``body`` : corps de l'e-mail, pour les propositions d'un bon seul (D-447) ; jamais gardé.
     """
+    if body and len(prepared) != 1:
+        raise ValueError("Le corps d'un e-mail ne sert qu'à un e-mail qui n'apporte qu'un bon.")
     written: list[str] = []
     try:
         for item in prepared:
             written.append(save_upload(generated_name(FOLDER, item.checked), item.content))
         with transaction.atomic():
             return [
-                _create(item, name, source=source, actor=actor, envelope=envelope)
+                _create(item, name, source=source, actor=actor, envelope=envelope, body=body)
                 for item, name in zip(prepared, written, strict=True)
             ]
     except BaseException:
@@ -156,14 +160,23 @@ def store(
         raise
 
 
-def store_problem(problem: str, *, envelope: Envelope) -> ReceivedOrder:
-    """E-mail sans pièce jointe utilisable : une ligne à traiter sans fichier (FR-005)."""
+def store_problem(problem: str, *, envelope: Envelope, body: str = "") -> ReceivedOrder:
+    """E-mail sans pièce jointe utilisable : une ligne à traiter sans fichier (FR-005).
+
+    Pour un e-mail sans aucune pièce jointe (D-445, D-449), ``body`` est son corps : le texte
+    gardé pour le bureau (nettoyé, 5 000 caractères au plus) et ses propositions, lues dans ce
+    texte gardé, que le bureau voit. Une autre raison n'a jamais de texte."""
+    if body and problem != Problem.NO_ATTACHMENT:
+        raise ValueError("Seul un e-mail sans pièce jointe garde son texte (D-449).")
+    text, cut = clean(body) if body else ("", False)
     with transaction.atomic():
         order = ReceivedOrder.objects.create(
             source=Source.EMAIL,
             problem=problem,
+            message_text=text,
+            message_cut=cut,
             **envelope.fields(),
-            **proposals.propose("", envelope.sender).fields(),
+            **proposals.propose("", envelope.sender, body=text).fields(),
         )
         record(
             "bon.receive",

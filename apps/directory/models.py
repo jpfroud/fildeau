@@ -246,8 +246,33 @@ class Person(models.Model):
         super().save(*args, **kwargs)
 
 
+class OccupancyQuerySet(models.QuerySet):
+    """Qui habite là, un jour donné : les dates seules le disent (constat R09-2, D-777).
+
+        22.12.2026                 01.03.2027
+        ── M. Nouveau ─────────────┤                 sorti le 01.03 : le 28.02 encore, le 01.03 non
+                                   ├── Mme Future ──▶  entrée le 01.03 : le 28.02 pas encore
+
+    Aucune autre lecture : une occupation sans date de sortie peut commencer dans trois mois
+    (``tests/directory/test_occupant_of_the_day.py`` le vérifie dans tout le code)."""
+
+    def on(self, day):
+        """Entré ce jour-là au plus tard, pas encore sorti."""
+        still_there = Q(end_date__isnull=True) | Q(end_date__gt=day)
+        return self.filter(still_there, start_date__lte=day)
+
+    def entered(self, day):
+        """Occupants du jour et anciens occupants."""
+        return self.filter(start_date__lte=day)
+
+    def upcoming(self, day):
+        """Occupants annoncés, entrés plus tard."""
+        return self.filter(start_date__gt=day)
+
+
 class Occupancy(models.Model):
-    """Occupation d'un logement ; au plus une en cours par logement (D-024)."""
+    """Occupation d'un logement ; au plus une sans date de sortie par logement (D-024). Le jour de
+    la sortie est celui où le suivant entre."""
 
     location = models.ForeignKey(
         Location, verbose_name="logement", on_delete=models.PROTECT, related_name="occupancies"
@@ -257,6 +282,8 @@ class Occupancy(models.Model):
     )
     start_date = models.DateField("entrée")
     end_date = models.DateField("sortie", null=True, blank=True)
+
+    objects = OccupancyQuerySet.as_manager()
 
     class Meta:
         verbose_name = "occupation"

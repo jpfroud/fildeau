@@ -61,7 +61,7 @@ Normalisation (D-023, `apps/directory/normalize.py`) : minuscules, sans accents,
 
 ### directory.Occupancy (occupation)
 
-`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle de l'occupant actuel (D-024).
+`location` (FK, `kind = logement`), `person` (FK), `start_date`, `end_date` (nullable, postérieure ou égale à l'entrée). Invariant : au plus une occupation sans date de fin par logement (contrainte en base) ; l'enregistrement d'un nouvel occupant clôt l'occupation courante à sa date d'entrée, qui ne peut pas précéder celle du dernier entré (D-024). « Qui habite là » se lit toujours pour un jour (`OccupancyQuerySet.on`, `services.current_occupants`) : entrée au plus tard ce jour-là, sortie après ; le jour de la sortie est celui où le suivant entre. Un occupant annoncé garde sa date quand un autre entre avant lui (D-777).
 
 ### interventions.Intervention
 

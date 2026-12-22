@@ -127,6 +127,7 @@ class DayWork:
     end: int  # minutes couvertes ; tout le créneau quand l'heure n'est pas précisée
     meeting: str = ""
     url: str = ""
+    running: bool = False  # intervention « En cours » : la personne y est, quelle que soit l'heure
 
     @property
     def precise(self) -> bool:
@@ -218,12 +219,16 @@ def _work_line(work: DayWork) -> Line:
 
 def _works_line(works: list[DayWork]) -> Line:
     """Les rendez-vous du jour en une ligne courte (liste des intervenants, D-468) : « En
-    intervention le matin, l'après-midi », chaque moment une seule fois."""
+    intervention le matin, l'après-midi », chaque moment une seule fois ; les rendez-vous simples
+    sur la leur, « En rendez-vous … » (FR-009 de la spécification 025 ; relecture de f4)."""
     moments: list[str] = []
     for work in works:
         if work.brief not in moments:
             moments.append(work.brief)
-    return Line(INTERVENTION, "En intervention " + ", ".join(moments), works[0].number)
+    first = works[0]
+    if first.meeting:
+        return Line(MEETING, "En rendez-vous " + ", ".join(moments), first.meeting, first.url)
+    return Line(INTERVENTION, "En intervention " + ", ".join(moments), first.number)
 
 
 def _once(lines: list[Line]) -> list[Line]:
@@ -292,9 +297,12 @@ def _day_lines(*, absences, works, hours, tracked, note, closed_label, sites, of
     # Ordre de la journée (spec 024, FR-011) : étapes et interventions mêlées par leur début ;
     # à début égal, l'étape d'abord. Une étape « Toute la journée » en tête, comme à l'accueil du
     # terrain et sur la carte du jour (revue GStack, passe 3). En mots courts (D-468), les
-    # rendez-vous du jour font une seule ligne, à la place du premier.
+    # interventions du jour font une seule ligne, à la place de la première ; les rendez-vous
+    # simples une autre (FR-009 de la spécification 025).
     if brief and works:
-        work_lines = [(works[0], _works_line(works))]
+        jobs = [work for work in works if not work.meeting]
+        met = [work for work in works if work.meeting]
+        work_lines = [(group[0], _works_line(group)) for group in (jobs, met) if group]
     else:
         work_lines = [(work, _work_line(work)) for work in works]
     day = [((*_site_key(site), site.number, site.title), _site_line(site)) for site in sites]

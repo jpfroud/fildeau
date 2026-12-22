@@ -43,7 +43,7 @@ from .availability import (
     lines_for,
 )
 from .colors import Marker, markers
-from .models import IN_PLANNING, Assignment, Intervention, Meeting
+from .models import IN_PLANNING, Assignment, Intervention, Meeting, Status
 
 # Repères montrés dans une case du mois ; au-delà, « +N » (FR-003). Quatre au bureau (un nom par
 # ligne) et au planning d'une personne ; deux rangées de quatre à la tablette, où la case a la
@@ -475,7 +475,8 @@ class DayView:
 def _work(intervention) -> DayWork:
     appointment = Appointment.of(intervention)
     start, end = appointment.minutes()
-    return DayWork(intervention.number, appointment.slot, start, end)
+    running = intervention.status == Status.EN_COURS
+    return DayWork(intervention.number, appointment.slot, start, end, running=running)
 
 
 def _moment(work: DayWork) -> tuple[str, str]:

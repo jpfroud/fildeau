@@ -14,8 +14,11 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.submissions import AlreadyRecordedError, already, recorded_once
+from apps.directory.pickers import parse_id
 
 from . import agenda, meetings, planning
+from .appointments import AppointmentSlot
 from .forms_meetings import MeetingForm, initial_of
 from .models import Meeting, MeetingKind
 
@@ -29,14 +32,12 @@ def _initial(request, today) -> dict:
     initial = {}
     if request.GET.get("jour"):
         initial["start_date"] = agenda.day_from(request.GET["jour"], today=today)
-    person = request.GET.get("personne", "")
-    if (
-        person.isascii()
-        and person.isdigit()
-        and len(person) <= 9  # « 9 » × 5000 ne se convertit pas (D-558)
-        and meetings.proposed_people().filter(pk=int(person)).exists()
-    ):
-        initial["people"] = [int(person)]
+    person = parse_id(request.GET.get("personne"))  # « 9 » × 5000 ne se convertit pas (D-558)
+    if person is not None and meetings.proposed_people().filter(pk=person).exists():
+        initial["people"] = [person]
+    # Case vide du planning (relecture de f4 n° 12) : le moment de la case choisie.
+    if request.GET.get("moment") in (AppointmentSlot.MATIN, AppointmentSlot.APRES_MIDI):
+        initial["slot"] = request.GET["moment"]
     if request.GET.get("sorte") == MeetingKind.OFFRE:
         initial["kind"] = MeetingKind.OFFRE
     return initial
@@ -58,25 +59,36 @@ def meeting_new(request):
         form = MeetingForm(request.POST)
         if form.is_valid():
             try:
-                saved = meetings.create_meeting(
-                    actor=request.user, people=form.cleaned_data["people"], **form.values()
-                )
+                with recorded_once(request, form):
+                    saved = meetings.create_meeting(
+                        actor=request.user, people=form.cleaned_data["people"], **form.values()
+                    )
+            except AlreadyRecordedError:
+                # Renvoyé après une réponse perdue ou parti deux fois : rien de plus (D-562).
+                messages.info(request, already("vérifiez le rendez-vous au planning"))
+                return redirect(_week_url_of(form.cleaned_data["start_date"]))
             except ValidationError as error:
                 form.add_error(None, error)
             else:
                 return _saved(request, saved, "Rendez-vous enregistré.")
     else:
         form = MeetingForm(initial=_initial(request, today))
+    day = form.initial.get("start_date") or today
     return render(
         request,
         "interventions/meetings/form.html",
-        {"form": form, "meeting": None, "tab_day": today},
+        # « Annuler » ramène à la semaine du jour choisi (C-F9, D-409 ; relecture de f4).
+        {"form": form, "meeting": None, "tab_day": today, "cancel_url": _week_url_of(day)},
     )
 
 
 def _week_url(meeting) -> str:
     """La semaine du rendez-vous au planning du bureau."""
-    return f"{reverse('planning:week')}?semaine={planning.monday_of(meeting.start_date):%Y-%m-%d}"
+    return _week_url_of(meeting.start_date)
+
+
+def _week_url_of(day) -> str:
+    return f"{reverse('planning:week')}?semaine={planning.monday_of(day):%Y-%m-%d}"
 
 
 def _gone(request):
@@ -143,9 +155,15 @@ def meeting_remove(request, meeting_id):
         raise Http404
     if request.method == "POST":
         try:
-            meetings.remove_meeting(meeting.pk, actor=request.user)
+            meetings.remove_meeting(
+                meeting.pk, actor=request.user, version=parse_id(request.POST.get("version"))
+            )
         except Meeting.DoesNotExist as error:
             raise Http404 from error
+        except ValidationError as error:
+            for text in error.messages:
+                messages.error(request, text)
+            return redirect("planning:meeting", meeting_id=meeting.pk)
         messages.success(request, "Rendez-vous retiré.")
         return redirect(_week_url(meeting))
     return render(
@@ -161,12 +179,11 @@ def meeting_handed(request, meeting_id):
     """« Rendue » ou « Pas encore rendue » pour une offre (FR-013)."""
     version = request.POST.get("version", "")
     handed = request.POST.get("rendue", "")
-    if handed not in ("0", "1") or not (version.isascii() and version.isdigit()):
+    known = parse_id(version)  # chiffres ASCII, longueur bornée : jamais 500 (relecture de f4)
+    if handed not in ("0", "1") or known is None:
         return redirect("planning:meeting", meeting_id=meeting_id)
     try:
-        meetings.set_handed(
-            meeting_id, actor=request.user, handed=handed == "1", version=int(version)
-        )
+        meetings.set_handed(meeting_id, actor=request.user, handed=handed == "1", version=known)
     except Meeting.DoesNotExist as error:
         raise Http404 from error
     except ValidationError as error:

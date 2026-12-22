@@ -431,14 +431,16 @@ def test_an_absence_shows_in_the_week_as_a_leave_without_link(page: Page):
     day += timedelta(days=(2 - day.weekday()) % 7)
     page.goto(f"{BASE_URL}/planning/absences/?jour={day.isoformat()}")
     page.get_by_label(_label("Intervenant")).select_option(label=WORKER)
-    page.get_by_label("Congé (pas déduit des vacances)", exact=True).check()
+    # Motifs en mots courts depuis la réunion des lots ; l'aide dit qu'un congé n'est pas déduit.
+    page.get_by_label("Congé", exact=True).check()
     page.get_by_role("button", name="Enregistrer l'absence").click()
     expect(page.get_by_text("Absence enregistrée.")).to_be_visible()
     try:
         # R-33 : au bureau, la liste des absences garde une colonne ; seul le jour a les quatre.
+        # Ses lignes sont celles du lot L6 (E-G6, D-429), une sous l'autre.
         page.goto(f"{BASE_URL}/planning/absences/")
-        tracks = page.locator("ul.appointments > li").first.evaluate(
-            "(li) => getComputedStyle(li).gridTemplateColumns.split(' ').length"
+        tracks = page.locator("ul.emp-lines > li.emp-line").evaluate_all(
+            "(items) => new Set(items.map((li) => Math.round(li.offsetLeft))).size"
         )
         assert tracks == 1, f"liste des absences en {tracks} colonnes"
         page.goto(f"{BASE_URL}/planning/?semaine={day.isoformat()}")
@@ -471,6 +473,9 @@ def test_sending_an_urgency_tells_each_persons_day(page: Page, worst_case: dict)
         assert rows.nth(index).locator(".urg-day-line").count() >= 1, text
         assert "Disponible" not in text, text
     # Toucher la journée choisit encore la personne : le bouton radio invisible couvre la rangée.
+    # La rangée d'abord à l'écran, comme au doigt : sinon le clic tombe sur la barre « Envoyer »
+    # collée en bas de l'écran du téléphone, qui envoie le formulaire.
+    rows.nth(1).evaluate("(row) => row.scrollIntoView({block: 'center'})")
     day = rows.nth(1).locator(".urg-day").bounding_box()
     assert day
     page.mouse.click(day["x"] + day["width"] / 2, day["y"] + day["height"] / 2)
@@ -527,7 +532,9 @@ def test_the_office_home_on_a_tablet_puts_urgent_and_today_side_by_side(
     assert quick and quick["y"] >= max(left["y"] + left["height"], right["y"] + right["height"])
     for row in page.evaluate(QUICK_ROWS_PROBE):
         assert row["left"] < 1 and row["right"] < 1, f"case vide dans « Accès rapide » : {row}"
-    for target in page.locator(".home-columns a").all():
+    # Les lignes de plus du tableau de bord (décision 30, look-c n° 11) restent cachées sur la
+    # tablette : seules les cibles qui se voient comptent.
+    for target in page.locator(".home-columns a:visible").all():
         box = target.bounding_box()
         assert box and box["height"] >= 43.95, f"cible sous 44 px : {box}"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

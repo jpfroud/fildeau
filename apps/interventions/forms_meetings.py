@@ -9,6 +9,8 @@ et ce qui y resterait n'est pas gardé (D-525).
 from django import forms
 from django.core.exceptions import ValidationError
 
+from apps.core.submissions import OnceForm
+
 from . import meetings
 from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
@@ -34,7 +36,8 @@ def _time_input():
     return forms.TimeInput(attrs={"type": "time"}, format="%H:%M")
 
 
-class MeetingForm(forms.Form):
+class MeetingForm(OnceForm):
+    # Jeton d'envoi (D-040, D-562) : un double appui sur « Enregistrer » ne note qu'un rendez-vous.
     title = forms.CharField(
         label="Titre",
         max_length=MAX_MEETING_TITLE,

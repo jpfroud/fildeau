@@ -13,8 +13,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
-from apps.interventions import meetings, planning
+from apps.interventions import closures, meetings, planning
 from apps.interventions.models import Absence, Meeting
+from apps.staff.models import LeaveRequest, LeaveStatus
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -201,6 +202,19 @@ def test_only_the_office_writes(bureau, technicien):
         with pytest.raises(PermissionDenied):
             visit(actor, [technicien])
     assert not Meeting.objects.exists()
+    # Relecture de f4 n° 11 : modifier, retirer et « Rendue » refusent aussi le terrain.
+    meeting = visit(bureau, [technicien]).meeting
+    found = offer(bureau)
+    with pytest.raises(PermissionDenied):
+        edit(meeting, technicien, [technicien], title="Autre titre")
+    with pytest.raises(PermissionDenied):
+        meetings.remove_meeting(meeting.pk, actor=technicien, version=1)
+    with pytest.raises(PermissionDenied):
+        meetings.set_handed(found.pk, actor=technicien, handed=True, version=1)
+    meeting.refresh_from_db()
+    found.refresh_from_db()
+    assert meeting.title == "Visite avant offre" and meeting.removed_at is None
+    assert not found.is_handed
 
 
 def test_a_stale_version_is_refused_and_nothing_is_written(bureau, technicien, technicien_b):
@@ -259,11 +273,26 @@ def test_remove_keeps_the_journal(bureau, technicien):
         meetings.remove_meeting(meeting.pk, actor=bureau)
 
 
+def test_remove_refuses_a_meeting_changed_since_its_page(bureau, technicien, technicien_b):
+    """FR-015 et R9 (relecture de f4) : la confirmation garde la version qu'elle a montrée."""
+    meeting = visit(bureau, [technicien]).meeting
+    edit(meeting, bureau, [technicien_b], title="Déplacée ailleurs")
+    with pytest.raises(ValidationError):
+        meetings.remove_meeting(meeting.pk, actor=bureau, version=1)
+    meeting.refresh_from_db()
+    assert meeting.removed_at is None
+    meetings.remove_meeting(meeting.pk, actor=bureau, version=2)
+    meeting.refresh_from_db()
+    assert meeting.removed_at is not None
+
+
 def test_an_offer_is_handed_and_unhanded(bureau, technicien):
     found = offer(bureau)
     meetings.set_handed(found.pk, actor=bureau, handed=True, version=1)
     found.refresh_from_db()
     assert found.is_handed and found.handed_by == bureau
+    # Second appui sur « Rendue » (relecture de f4) : déjà fait, aucun « modifié entre-temps ».
+    meetings.set_handed(found.pk, actor=bureau, handed=True, version=1)
     with pytest.raises(ValidationError):
         meetings.set_handed(found.pk, actor=bureau, handed=False, version=1)
     meetings.set_handed(found.pk, actor=bureau, handed=False, version=2)
@@ -278,6 +307,9 @@ def test_an_offer_is_handed_and_unhanded(bureau, technicien):
     other = visit(bureau, [technicien]).meeting
     with pytest.raises(Meeting.DoesNotExist):
         meetings.set_handed(other.pk, actor=bureau, handed=True, version=1)
+    # « Pas encore rendue » sur une visite (relecture de f4 n° 11) : pas une offre, 404 aussi.
+    with pytest.raises(Meeting.DoesNotExist):
+        meetings.set_handed(other.pk, actor=bureau, handed=False, version=1)
 
 
 def test_an_offer_becoming_a_visit_loses_rendue(bureau, technicien):
@@ -311,6 +343,29 @@ def test_alerts_name_what_already_takes_the_person(bureau, technicien):
     assert any("« Première visite »" in alert for alert in alerts)
 
 
+def test_alerts_name_a_closed_day_and_an_office_leave(bureau, direction):
+    """Spécification 025 (cas limites) et relecture de f4 n° 6 et 7 : un jour fermé se signale
+    comme après « Planifier » ; le congé accepté d'une personne du bureau ou de la Direction aussi
+    (le planning n'a pas son absence). Rien ne bloque."""
+    LeaveRequest.objects.create(
+        employee=direction,
+        kind="vacances",
+        start_date=DAY,
+        end_date=DAY,
+        period="journee",
+        status=LeaveStatus.ACCEPTED,
+        created_by=direction,
+        decided_by=direction,
+        decided_at=timezone.now(),
+    )
+    closed = closures.ClosedDays({DAY: "Fermeture d'hiver"})
+    with closures.use(lambda start, end: closed):
+        saved = visit(bureau, [direction])
+    assert saved.meeting.pk
+    assert "est fermé (Fermeture d'hiver)." in saved.alerts[0]
+    assert any("absence" in alert and "(congé)" in alert for alert in saved.alerts[1:])
+
+
 # Pages et droits ---------------------------------------------------------------------------------
 
 
@@ -339,11 +394,28 @@ def test_the_office_notes_a_meeting(login_client, bureau, technicien):
     assert page.status_code == 200
     assert page.context["form"].initial["people"] == [technicien.pk]
 
+    # « Annuler » ramène à la semaine du jour choisi (C-F9, D-409 ; relecture de f4).
+    assert page.context["cancel_url"] == reverse("planning:week") + "?semaine=2026-12-21"
+    assert f'href="{page.context["cancel_url"]}">Annuler</a>' in page.content.decode()
+
     response = client.post(reverse("planning:meeting_new"), form([technicien]))
     meeting = Meeting.objects.get()
     assert response.status_code == 302
     assert response["Location"] == reverse("planning:meeting", args=[meeting.pk])
     assert "Rendez-vous enregistré." in [str(m) for m in get_messages(response.wsgi_request)]
+
+
+def test_a_double_send_notes_one_meeting(login_client, bureau, technicien):
+    """D-040, D-562 (relecture de f4) : renvoyé ou parti deux fois, le formulaire ne note qu'un
+    rendez-vous, donc une seule notification par personne."""
+    client = login_client(bureau)
+    token = client.get(reverse("planning:meeting_new")).context["form"].initial["token"]
+    data = form([technicien], token=str(token))
+    client.post(reverse("planning:meeting_new"), data)
+    again = client.post(reverse("planning:meeting_new"), data)
+    assert Meeting.objects.count() == 1
+    assert again["Location"] == reverse("planning:week") + "?semaine=2026-12-21"
+    assert any("Déjà enregistré" in str(m) for m in get_messages(again.wsgi_request))
 
 
 def test_a_mistake_stays_next_to_its_field(login_client, bureau, technicien):
@@ -381,7 +453,8 @@ def test_remove_asks_then_goes_to_the_week(login_client, bureau, technicien):
     client = login_client(bureau)
     page = client.get(reverse("planning:meeting_remove", args=[meeting.pk]))
     assert "Retirer le rendez-vous" in page.content.decode()
-    response = client.post(reverse("planning:meeting_remove", args=[meeting.pk]))
+    assert f'name="version" value="{meeting.version}"' in page.content.decode()
+    response = client.post(reverse("planning:meeting_remove", args=[meeting.pk]), {"version": "1"})
     assert response["Location"] == reverse("planning:week") + "?semaine=2026-12-21"
 
     gone = client.get(reverse("planning:meeting", args=[meeting.pk]))
@@ -394,6 +467,10 @@ def test_handed_is_a_post(login_client, bureau):
     client = login_client(bureau)
     url = reverse("planning:meeting_handed", args=[found.pk])
     assert client.get(url).status_code == 405
+    # Une version de 5 000 chiffres ne se convertit pas : la fiche, jamais 500 (relecture de f4).
+    assert client.post(url, {"rendue": "1", "version": "9" * 5000}).status_code == 302
+    found.refresh_from_db()
+    assert not found.is_handed
     client.post(url, {"rendue": "1", "version": "1"})
     found.refresh_from_db()
     assert found.is_handed
@@ -422,6 +499,9 @@ def test_rights_of_each_role(login_client, make_user, bureau, direction, technic
     assert mine.get(reverse("planning:meeting", args=[found.pk])).status_code == 403
     assert mine.get(reverse("planning:meeting", args=[999999])).status_code == 403
     assert all(mine.get(url).status_code == 403 for url in writes)
+    # En POST aussi (T007 ; relecture de f4 n° 11) : rien n'est écrit.
+    assert all(mine.post(url, form([technicien])).status_code == 403 for url in writes)
+    assert Meeting.objects.filter(removed_at__isnull=True).count() == 2
     handed = reverse("planning:meeting_handed", args=[found.pk])
     assert mine.post(handed, {"rendue": "1", "version": "1"}).status_code == 403
     assert login_client(technicien_b).get(detail).status_code == 403

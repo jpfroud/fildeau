@@ -5,16 +5,18 @@ notifications : barres exactes, lignes de la semaine, jour, mois, disponibilité
 FR-003a, FR-006 à FR-010, FR-012, FR-016, R3 à R8, R12, R13.
 """
 
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.models import WorkingDay
 from apps.interventions import absences, agenda, meetings, planning
 from apps.interventions.models import Meeting
 from apps.notifications import urgent
 from apps.notifications.models import Kind, Notification
+from apps.staff.models import LeaveRequest, LeaveStatus
 from apps.worksites import provider
 from tests import factories
 
@@ -107,6 +109,25 @@ def test_a_person_without_a_planning_row_gets_one_the_weeks_of_a_meeting(bureau,
     assert all(row.worker.pk != direction.pk for row in later.rows)
 
 
+def test_an_office_row_shows_an_accepted_leave(bureau, direction):
+    """Relecture de f4 n° 7 : le congé accepté de la Direction n'a pas d'absence au planning ; sa
+    ligne, ouverte par un rendez-vous, le montre quand même, comme celui d'un intervenant."""
+    note(bureau, [direction])
+    LeaveRequest.objects.create(
+        employee=direction,
+        kind="vacances",
+        start_date=WEDNESDAY + timedelta(days=1),
+        end_date=WEDNESDAY + timedelta(days=1),
+        period="journee",
+        status=LeaveStatus.ACCEPTED,
+        created_by=direction,
+        decided_by=direction,
+        decided_at=timezone.now(),
+    )
+    bars = row_of(planning.office_week(MONDAY), direction).bars
+    assert [bar.away.label for bar in bars if bar.away] == ["Congé"]
+
+
 def test_the_phone_week_shows_a_meeting_once_with_all_its_people(bureau, technicien, direction):
     note(bureau, [technicien, direction])
     days = {day.day: day for day in planning.office_week(MONDAY).by_day}
@@ -178,6 +199,54 @@ def test_an_urgency_is_not_proposed_to_someone_in_a_meeting(bureau, technicien, 
     found = {person.pk for person in urgent.available_workers(at_eight)}
     assert technicien.pk not in found
     assert technicien_b.pk in found
+
+
+def test_an_absence_warns_about_the_meeting_it_covers(bureau, technicien):
+    """Relecture de f4 n° 8 : une absence posée sur un rendez-vous le signale, comme une
+    intervention."""
+    note(bureau, [technicien], title="Visite du toit")
+    added = absences.add_absence(
+        worker=technicien,
+        start_date=WEDNESDAY,
+        end_date=WEDNESDAY,
+        period="journee",
+        reason="formation",
+        actor=bureau,
+    )
+    assert any("« Visite du toit »" in alert for alert in added.alerts)
+
+
+def test_a_morning_meeting_takes_the_companys_morning(bureau, technicien):
+    """Relecture de f4 n° 13 : à 12:15, quand le matin de l'entreprise finit à 12:30, la personne
+    d'un rendez-vous du matin n'est pas proposée pour une urgence ; la vue du jour la dit prise."""
+    WorkingDay.objects.bulk_create(
+        WorkingDay(
+            weekday=weekday,
+            morning_start=time(7, 30),
+            morning_end=time(12, 30),
+            afternoon_start=time(13, 30),
+            afternoon_end=time(17),
+        )
+        for weekday in range(7)
+    )
+    note(bureau, [technicien], slot="matin")
+    assert technicien.pk in meetings.busy_at(WEDNESDAY, 12 * 60 + 15)
+    assert technicien.pk not in meetings.busy_at(WEDNESDAY, 12 * 60 + 45)
+
+
+def test_an_office_rows_empty_cell_opens_a_new_meeting(login_client, bureau, direction):
+    """Relecture de f4 n° 12 : le bureau et la Direction n'ont que des rendez-vous ; leur case
+    vide ouvre « Nouveau rendez-vous » pour eux, au moment choisi."""
+    note(bureau, [direction])
+    client = login_client(bureau)
+    page = client.get(reverse("planning:week"), {"semaine": "2026-12-21"}).content.decode()
+    new = reverse("planning:meeting_new")
+    assert f"{new}?jour=2026-12-23&amp;personne={direction.pk}&amp;moment=matin" in page
+    job = reverse("interventions:create")
+    assert f"{job}?jour=2026-12-23&amp;personne={direction.pk}" not in page
+    found = client.get(new, {"jour": "2026-12-23", "personne": direction.pk, "moment": "matin"})
+    assert found.context["form"].initial["people"] == [direction.pk]
+    assert found.context["form"].initial["slot"] == "matin"
 
 
 def test_planifier_warns_about_a_meeting_at_the_same_time(bureau, technicien):
@@ -294,6 +363,56 @@ def test_people_are_told_like_an_assignment(bureau, technicien, technicien_b):
     assert kinds(technicien)[-1] == Kind.MEETING_REMOVED
     # Le rendez-vous retiré : la notification reste, sans lien vers lui.
     assert not Meeting.objects.filter(pk=meeting.pk, removed_at__isnull=True).exists()
+
+
+def test_a_new_place_is_told_a_new_title_is_not(login_client, bureau, technicien, technicien_b):
+    """D-600 (session principale, 22.12.2026) : un lieu changé se dit comme un jour ou une heure
+    changés, « Rendez-vous déplacé », une fois par personne ; la cloche dit le nouveau lieu. Un
+    titre seul changé ne notifie personne."""
+    meeting = note(bureau, [technicien, technicien_b])
+    values = {name: getattr(meeting, name) for name in meetings.FIELDS}
+    values["place"] = "Route Fictive 12, Exempleville"
+    people = [technicien, technicien_b]
+    meetings.update_meeting(meeting.pk, actor=bureau, version=1, people=people, **values)
+    for person in people:
+        assert kinds(person) == [Kind.MEETING_ADDED, Kind.MEETING_MOVED]
+    bell = login_client(technicien).get(reverse("notifications:list")).content.decode()
+    assert "Route Fictive 12, Exempleville" in bell
+
+    values["title"] = "Visite renommée"
+    meetings.update_meeting(meeting.pk, actor=bureau, version=2, people=people, **values)
+    for person in people:
+        assert kinds(person) == [Kind.MEETING_ADDED, Kind.MEETING_MOVED]
+
+
+def test_a_person_taken_off_a_meeting_loses_its_title_place_and_link(
+    login_client, bureau, technicien, technicien_b
+):
+    """Relecture de f4 n° 11 : ôtée d'un rendez-vous qui continue, la personne reçoit « Rendez-vous
+    retiré » avec son jour et son moment ; sa cloche ne dit plus ni le titre, ni le lieu, ni le
+    lien (TM-100 : elle ne peut plus l'ouvrir)."""
+    meeting = note(bureau, [technicien, technicien_b], title="Séance du toit")
+    values = {name: getattr(meeting, name) for name in meetings.FIELDS}
+    meetings.update_meeting(meeting.pk, actor=bureau, version=1, people=[technicien_b], **values)
+    assert kinds(technicien) == [Kind.MEETING_ADDED, Kind.MEETING_REMOVED]
+    assert kinds(technicien_b) == [Kind.MEETING_ADDED]
+    bell = login_client(technicien).get(reverse("notifications:list")).content.decode()
+    assert "Séance du toit" not in bell and "Chemin Fictif 4" not in bell
+    assert reverse("planning:meeting", args=[meeting.pk]) not in bell
+    assert "Rendez-vous retiré" in bell and "de 10:00 à 11:30" in bell
+
+
+def test_a_visit_becoming_an_offer_tells_its_people_it_is_gone(bureau, technicien):
+    """Relecture de f4 n° 11 : une offre n'a ni personne ni moment (D-525) ; ses personnes
+    apprennent que le rendez-vous est retiré, et l'offre paraît dans « Échéances chantiers »."""
+    meeting = note(bureau, [technicien])
+    values = {name: getattr(meeting, name) for name in meetings.FIELDS}
+    values.update(kind="offre", slot="", start_time=None, end_time=None)
+    meetings.update_meeting(meeting.pk, actor=bureau, version=1, people=[], **values)
+    meeting.refresh_from_db()
+    assert meeting.is_offer and not meeting.people.exists()
+    assert kinds(technicien) == [Kind.MEETING_ADDED, Kind.MEETING_REMOVED]
+    assert [found.pk for found in meetings.open_offers()] == [meeting.pk]
 
 
 def test_a_past_meeting_tells_nobody(bureau, technicien):

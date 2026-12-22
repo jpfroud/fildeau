@@ -91,12 +91,20 @@ def _starts_at(appointment: Appointment) -> datetime:
 # Destinataires ---------------------------------------------------------------------------------
 
 
+def away_now(now: datetime) -> set[int]:
+    """Personnes absentes à ce moment (congé, maladie…), sans les rendez-vous simples : une
+    personne en séance est « En rendez-vous », jamais « absent maintenant » (FR-009 de la
+    spécification 025 ; relecture de f4)."""
+    local = timezone.localtime(now)
+    return absences.away_at(local.date(), local.hour * 60 + local.minute)
+
+
 def available_workers(now: datetime, *, exclude=None) -> list:
     """Intervenants actifs sans absence ni rendez-vous simple qui couvre ce moment (FR-017 ;
     spécification 025, R6), sauf l'auteur."""
     local = timezone.localtime(now)
     minute = local.hour * 60 + local.minute
-    away = absences.away_at(local.date(), minute) | meetings.busy_at(local.date(), minute)
+    away = away_now(now) | meetings.busy_at(local.date(), minute)
     people = (
         get_user_model()
         .objects.filter(is_active=True, is_field_worker=True)

@@ -1038,6 +1038,11 @@ def office_week(
         removed_at__isnull=True, start_date__lte=week.days[-1], end_date__gte=week.days[0]
     ):
         away.setdefault(absence.worker_id, []).append(absence)
+    # Le bureau et la Direction, sur la ligne de leurs rendez-vous : leur congé accepté aussi
+    # (relecture de f4 n° 7) ; une lecture, seulement quand la semaine montre l'un d'eux.
+    office = [row.worker.pk for row in week.rows if not row.worker.is_field_worker]
+    for absence in meetings.office_absences(office, week.days[0], week.days[-1]):
+        away.setdefault(absence.worker_id, []).append(absence)
     for row in week.rows:
         mine = spans.get(row.worker.pk, ())
         row.bars = _bars(

@@ -227,6 +227,27 @@ def suggested_workers(intervention) -> list:
     return list(found.values())
 
 
+# (personnes, premier jour, dernier jour) -> congés acceptés de celles qui n'interviennent pas sur
+# le terrain (bureau, Direction), en (personne, début, fin, période) : l'app des employés les lit ;
+# leur ligne de la semaine et les alertes d'un rendez-vous les montrent (relecture de f4 n° 7).
+# Un intervenant a déjà son absence « Congé » au planning. Aucune lecture sans personne.
+OfficeLeaveReader = Callable[..., list]
+_office_leave_readers: list[OfficeLeaveReader] = []
+
+
+def register_office_leaves(reader: OfficeLeaveReader) -> OfficeLeaveReader:
+    if reader not in _office_leave_readers:
+        _office_leave_readers.append(reader)
+    return reader
+
+
+def office_leaves(ids, start, end) -> list[tuple]:
+    ids = list(ids)
+    if not ids:
+        return []
+    return [leave for reader in _office_leave_readers for leave in reader(ids, start, end)]
+
+
 @dataclass(frozen=True)
 class FieldAction:
     """Lien d'une app du dessus dans le menu « Saisies de l'intervention » du terrain : texte,
@@ -306,11 +327,12 @@ def material_removed(line, actor) -> None:
 
 @dataclass(frozen=True)
 class MeetingSnapshot:
-    """Ce que les notifications comparent d'un rendez-vous simple : jours, moment, personnes.
-    Vide avant la création et après le retrait."""
+    """Ce que les notifications comparent d'un rendez-vous simple : jours, moment, personnes et
+    lieu (D-600). Vide avant la création et après le retrait."""
 
     span: Appointment = field(default_factory=Appointment)
     people: frozenset = field(default_factory=frozenset)
+    place: str = ""
 
 
 # (rendez-vous, avant, après, auteur) ; lève pour refuser l'enregistrement.

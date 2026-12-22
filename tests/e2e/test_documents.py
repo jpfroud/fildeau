@@ -480,7 +480,9 @@ def test_the_dashboard_shows_recent_documents_on_one_screen(page: Page):
     expect(first).to_contain_text(f"plan-{token}.pdf")
     # Le chantier ou la rue (N-F4) : rangé depuis la rubrique sans numéro, il est de l'entreprise.
     expect(first.locator(".doc-recent-place")).to_have_text("Entreprise")
-    assert 1 <= block.locator("a.doc-recent-row").count() <= 3
+    # Trois lignes à 1280 × 720 ; les deux de plus (décision 30, look-c n° 11) attendent un écran
+    # haut, cachées ici.
+    assert 1 <= block.locator("a.doc-recent-row:visible").count() <= 3
     nav = menu(page)
     expect(nav.get_by_role("link", name="Documents", exact=True)).to_be_visible()
     expect(nav.locator("#nav-a-planifier")).to_have_text(re.compile(r"^\d+ à planifier$"))

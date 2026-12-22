@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.core.models import SiteSettings, WorkingDay
-from apps.interventions import agenda, planning
+from apps.interventions import agenda, meetings, planning
 from apps.interventions.absences import add_absence
 from apps.interventions.models import Assignment, Intervention, Status
 from apps.staff.models import HALF_DAY_FIELDS, WorkSchedule
@@ -522,14 +522,41 @@ def _queries(client, name, params):
     return len(captured)
 
 
+def _meet(actor, people, day, n):
+    """Un rendez-vous simple de ces personnes, par le service (spécification 025)."""
+    meetings.create_meeting(
+        actor=actor,
+        people=people,
+        title=f"Séance {n}",
+        kind="seance",
+        start_date=day,
+        end_date=None,
+        slot="matin" if n % 2 else "apres_midi",
+        start_time=None,
+        end_time=None,
+        place="",
+        note="",
+    )
+
+
 def test_month_and_day_read_a_fixed_number_of_times(office, bureau, technicien, make_user):
+    """Avec des rendez-vous et des personnes du bureau (relecture de f4 n° 9) : la semaine, le mois
+    et le jour lisent autant de fois pour 2 personnes que pour 16."""
     set_hours()
-    pages = (("planning:month", {"mois": "2026-12"}), ("planning:day", {"jour": "2026-12-14"}))
+    pages = (
+        ("planning:month", {"mois": "2026-12"}),
+        ("planning:day", {"jour": "2026-12-14"}),
+        ("planning:week", {"semaine": "2026-12-14"}),
+    )
     _plan_directly(bureau, [technicien], 1)
+    _meet(bureau, [technicien, bureau], date(2026, 12, 14), 1)  # le jour montré a le sien
     small = [_queries(office, name, params) for name, params in pages]
     workers = [technicien] + [field_worker(make_user, n) for n in range(9)]
     _plan_directly(bureau, workers, 299)
     for worker in workers[1:4]:
         absent(worker, bureau, date(2026, 12, 21), date(2026, 12, 23))
+    desk = [make_user(f"bureau{n}", first_name="Bureau", last_name=f"N{n}") for n in range(5)]
+    for n, day in enumerate((14, 15, 16, 17, 18)):
+        _meet(bureau, [*workers[n : n + 3], *desk[n:], bureau], date(2026, 12, day), n)
     large = [_queries(office, name, params) for name, params in pages]
     assert large == small

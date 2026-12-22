@@ -192,8 +192,10 @@ journal.
   tous deux montrés ; le formulaire l'a signalé.
 - Sorte changée en « Offre à rendre » : ses personnes sont ôtées et reçoivent « Rendez-vous retiré » ;
   l'inverse demande au moins une personne (D-525).
-- Personne désactivée ou qui n'intervient plus sur le terrain : plus proposée, plus notifiée ; ses
-  rendez-vous passés restent.
+- Personne désactivée : plus proposée, plus notifiée ; ses rendez-vous passés restent. Une personne
+  active qui n'intervient plus sur le terrain reste proposée, dans le groupe du bureau (D-528 ;
+  D-529, session principale, 22.12.2026, relecture de f4 n° 16 : la phrase disait « plus
+  proposée » et contredisait D-528).
 - Rendez-vous passé : modifiable par le bureau, sans notification.
 - Titre ou lieu très longs, mot de 30 lettres, balises : écrits tels quels, coupés à la ligne, sans
   barre de défilement horizontale, jamais interprétés.
@@ -285,8 +287,9 @@ journal.
 
 - **FR-016** : Chaque personne ajoutée à un rendez-vous à venir DOIT recevoir une notification
   « Rendez-vous » (cloche, et téléphone si elle les a activées), comme une affectation ; un
-  changement de jour ou d'heure envoie « Rendez-vous déplacé », un retrait (du rendez-vous ou de la
-  liste) « Rendez-vous retiré ». La notification dit le titre, le jour et le moment, jamais un prix ;
+  changement de jour, d'heure ou de lieu envoie « Rendez-vous déplacé » (le lieu : D-600, session
+  principale, 22.12.2026, relecture de f4 n° 17 ; la cloche dit le nouveau lieu), un retrait (du
+  rendez-vous ou de la liste) « Rendez-vous retiré » ; un titre seul changé ne notifie personne. La notification dit le titre, le jour et le moment, jamais un prix ;
   un rendez-vous passé ne notifie plus ; une « Offre à rendre » ne notifie personne (D-525).
 
 **Droits et confidentialité**

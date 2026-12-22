@@ -11,6 +11,7 @@
   <p>Il quittera le planning, l'accueil et le tableau de bord. Le journal garde sa trace (qui et quand){% if not meeting.is_offer %} ; ses personnes sont prévenues s'il est à venir{% endif %}.</p>
   <form method="post">
     {% csrf_token %}
+    <input type="hidden" name="version" value="{{ meeting.version }}">
     <div class="actions">
       <button type="submit" class="danger">Retirer le rendez-vous</button>
       <a class="button secondary" href="{% url 'planning:meeting' meeting.pk %}">Annuler</a>

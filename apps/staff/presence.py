@@ -121,7 +121,12 @@ def _not_working(half, day_hours: DayHours | None) -> bool:
 
 def _moment(works: list[DayWork], minute: int) -> Presence | None:
     """L'état du moment d'une personne qui a des rendez-vous aujourd'hui (B-G12) ; rien quand ils
-    sont tous passés."""
+    sont tous passés. Une intervention « En cours » l'emporte sur l'heure prévue : commencée plus
+    tôt ou finie plus tard, la personne y est (relecture de f4, 22.12.2026)."""
+    running = [work for work in works if work.running]
+    if running:
+        ends = [work.end for work in running if work.precise and work.end > minute]
+        return Presence("En intervention", "live", f"jusqu'à {clock(max(ends))}" if ends else "")
     now = sorted((work for work in works if work.start <= minute < work.end), key=lambda w: w.start)
     timed = [work for work in now if work.precise]
     if timed:

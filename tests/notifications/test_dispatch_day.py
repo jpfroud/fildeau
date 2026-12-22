@@ -8,7 +8,7 @@ choisir. Données fictives seulement.
 """
 
 import re
-from datetime import time
+from datetime import UTC, datetime, time
 
 import pytest
 from django.urls import reverse
@@ -22,6 +22,15 @@ from apps.staff.models import Employee
 from tests import factories
 
 pytestmark = pytest.mark.django_db
+
+MOMENT = datetime(2027, 1, 12, 6, 0, tzinfo=UTC)  # un mardi, 07:00 en Suisse
+
+
+@pytest.fixture(autouse=True)
+def _fixed_clock(monkeypatch):
+    """Un mardi matin fixe, jamais la date du jour : un week-end ou un soir ne change rien aux
+    essais (règle du projet ; relecture de f4 n° 10)."""
+    monkeypatch.setattr(timezone, "now", lambda: MOMENT)
 
 
 def _absence(worker, actor, *, period="journee", reason="conge"):

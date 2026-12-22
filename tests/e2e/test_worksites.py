@@ -490,6 +490,11 @@ def test_long_words_never_scroll_sideways(page: Page):
 
 
 PHONES = ({"width": 440, "height": 956}, {"width": 390, "height": 844})
+PERIODS_ON_ONE_LINE = """[...document.querySelectorAll('.ws-step .stp-period')].every(period => {
+    const rects = period.getClientRects();
+    const line = period.closest('.ws-line').getBoundingClientRect();
+    return rects.length === 1 && rects[0].right <= line.right + 0.5;
+})"""
 
 
 def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
@@ -531,6 +536,10 @@ def test_the_current_step_shows_on_arrival_on_a_phone(page: Page):
         assert page.evaluate(
             "[...document.querySelectorAll('.ws-tab')].every(t => t.scrollWidth <= t.clientWidth)"
         )
+        # La période d'une étape tient sur une ligne (détail de s1-10) : un seul morceau de texte,
+        # qui ne dépasse pas de sa ligne, pour chacune des trois étapes.
+        expect(page.locator(".ws-step .stp-period")).to_have_count(3)
+        assert page.evaluate(PERIODS_ON_ONE_LINE), size
         assert _no_horizontal_scroll(page)
 
 

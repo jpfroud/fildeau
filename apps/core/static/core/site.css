@@ -8331,7 +8331,9 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 
 /* Moment d'une étape de chantier (spec 024, FR-009) : heures ou demi-journée écrites dans la barre
    de la semaine, d'un seul bloc. Classes stp- seulement. */
-.stp-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* La période d'une étape dans la frise (« 16.11 – 24.11.2026 », détail de s1-10) : d'un seul
+   tenant, sans coupure après le tiret ; son moment la suit, d'un bloc lui aussi. */
+.stp-when, .stp-period { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Spec 024 (T017) : moment de chaque étape proposée par « Nouveau chantier », sur sa propre
    ligne de la carte : la liste, assez large pour « Toute la journée », puis les deux heures

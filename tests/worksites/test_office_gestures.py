@@ -376,9 +376,11 @@ def test_the_office_and_the_direction_add_a_step_with_its_moment(
         "10:00",
         "15:30",
     )
-    # La frise de la fiche écrit le moment à côté des dates (FR-013).
+    # La frise de la fiche écrit le moment à côté des dates (FR-013) ; la période courte se lit à
+    # l'écran, la phrase entière par les lecteurs d'écran (détail de s1-10).
     page = pages.as_read(response.content.decode())
-    assert 'Du 14.12.2026 au 18.12.2026 · <span class="stp-when">10:00–15:30</span>' in page
+    assert '<span class="stp-period" aria-hidden="true">14.12\u00a0–\u00a018.12.2026</span>' in page
+    assert 'Du 14.12.2026 au 18.12.2026</span> · <span class="stp-when">10:00–15:30</span>' in page
 
 
 @pytest.mark.parametrize(

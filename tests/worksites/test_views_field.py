@@ -524,7 +524,7 @@ def test_the_team_reads_the_moment_beside_the_dates(frozen, field, site, bureau,
     services.update_step(step, actor=bureau, slot="matin")
     # Le « · » comme on le lit, qu'il soit écrit à la main ou par « {% dot %} » (D-407).
     page = pages.as_read(field.get(_detail(site)).content.decode())
-    assert '14.12.2026 · <span class="stp-when">Matin</span>' in page
+    assert '14.12.2026</span> · <span class="stp-when">Matin</span>' in page
 
 
 @pytest.mark.parametrize(

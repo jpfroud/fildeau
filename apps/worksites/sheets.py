@@ -242,6 +242,7 @@ class StepView:
     total: int
     label: str
     dates: str
+    span: str
     state: str
     state_label: str
     photos: tuple
@@ -878,6 +879,7 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
                 total=len(active),
                 label=step.label,
                 dates=states.step_dates(step.start_date, step.end_date),
+                span=states.step_span(step.start_date, step.end_date),
                 moment=step_moment(step),
                 state=state,
                 state_label=states.STEP_LABELS[state],

@@ -4,7 +4,7 @@
   <div class="ws-step-body">
     <h3 class="ws-step-title"><span class="ws-step-rank">Étape {{ step.position }}<span class="visually-hidden"> sur {{ step.total }}</span></span> <span class="ws-step-label">{{ step.label }}</span></h3>
     {# Dates et moment d'un seul bloc dans la ligne flexible : ils se suivent et passent à la ligne aux espaces, le moment jamais coupé (spec 024, revue design). #}
-    <p class="ws-line i-calendar"><span>{{ step.dates }}{% if step.moment %}{% dot %}<span class="stp-when">{{ step.moment }}</span>{% endif %}</span></p>
+    <p class="ws-line i-calendar"><span><span class="stp-period" aria-hidden="true">{{ step.span }}</span><span class="visually-hidden">{{ step.dates }}</span>{% if step.moment %}{% dot %}<span class="stp-when">{{ step.moment }}</span>{% endif %}</span></p>
     {% if step.announced %}
       {# Fin annoncée par un sous-traitant de l'équipe (lot F11, FR-025), pour tous ceux qui voient la fiche. #}
       <p class="ws-line ws-announced i-check">{{ step.announced }}</p>

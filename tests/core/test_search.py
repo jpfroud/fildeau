@@ -317,7 +317,7 @@ def test_every_real_group_on_one_page_with_one_read_each(login_client, bureau):
         "Interventions",
         "Chantiers",
         "Immeubles",
-        "Demandeurs",
+        "Clients et régies",
         "Personnes",
         "Employés",
         "Dépôt",

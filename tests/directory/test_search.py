@@ -41,6 +41,18 @@ def test_requesters_without_accents(bureau):
     assert hit.url == reverse("directory:requester", args=[found.pk])
 
 
+def test_a_long_name_is_shown_whole_under_clients_and_agencies(bureau, login_client):
+    """Liste t1 n° 16 (décision 23, N-G12) : le groupe « Clients et régies » ; un nom long n'est
+    pas coupé à 100 signes, deux lignes au plus à l'écran."""
+    name = "Régie " + " ".join(["Fictive"] * 16) + " Fin"
+    factories.requester(name, kind="regie")
+    page = login_client(bureau).get(reverse("search"), {"q": "fin"}).content.decode()
+    assert "Clients et régies" in page and "Demandeurs" not in page
+    assert f'<span class="row-card-title clamp-2">{name}</span>' in page
+    assert len(name) > 100
+    assert '<button type="submit">Rechercher</button>' in page
+
+
 def test_people_with_their_current_place(bureau, django_assert_max_num_queries):
     current = factories.person("Noé Courant")
     factories.person("Noé Ailleurs")

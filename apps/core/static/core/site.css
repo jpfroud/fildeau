@@ -6412,6 +6412,10 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 }
 /* Page de recherche : un groupe par carte, rangées de s1-16 (row-card), « Voir tout ». */
 .search-field .hint { margin: 0.4rem 0 0; }
+/* Le champ et « Rechercher » sur une ligne (B-F20, liste t1 n° 16) ; l'icône reste dans le champ. */
+.search-field .search-line { display: flex; align-items: stretch; gap: 0.6rem; }
+.search-field .search-line input[type="search"] { flex: 1 1 auto; min-width: 0; }
+.search-field .search-line button { flex: none; }
 .search-group { margin: 0 0 1rem; }
 .search-group .card-head { flex-wrap: wrap; }
 .search-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; min-width: 0; margin: 0; font-size: 1.15rem; }

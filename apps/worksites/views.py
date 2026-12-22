@@ -132,7 +132,12 @@ def worksite_list(request):
         {
             "cards": shown,
             "count_label": sheets.count_text(len(shown)),
-            "filters": [(name, states.FILTERS[name][0]) for name in names],
+            # Décision 16 : chaque filtre dit son nombre, compté sur les cartes déjà lues.
+            "filters": [
+                (name, label, sum(item.state in wanted_by for item in cards))
+                for name in names
+                for label, wanted_by in [states.FILTERS[name]]
+            ],
             "chosen": chosen,
             "query": query,
             "is_office": is_office,
@@ -157,8 +162,8 @@ def detail(request, number):
         "sheet": sheet,
         "tab": tab,
         "number": worksite.number,
-        # Itinéraire depuis l'adresse du chantier, par le lien des interventions (rang 12).
-        "route": route_url(worksite, request.headers.get("User-Agent", "")),
+        # Itinéraire depuis l'adresse du chantier, par le lien des interventions (rang 12, D-480).
+        "route": route_url(worksite),
         # Encadrés des apps du dessus pour l'onglet affiché : sous les plans et documents, ceux
         # de l'immeuble (lot F8, D-289) ; sous les étapes, le matériel pris au dépôt (lot F9).
         "boxes": boxes.boxes(request, worksite, tab),

@@ -1,7 +1,7 @@
 """Itinéraire et contact sur place d'un chantier (lot L5, rang 12, D-487 ; spec 011, US9).
 
-L'adresse du chantier mène à l'itinéraire par le lien des interventions (``route_url`` : Plans
-d'Apple sur iPhone et iPad, Google Maps ailleurs). Le bureau note, s'il le veut, un contact sur
+L'adresse du chantier mène à l'itinéraire par le lien des interventions (``route_url`` : Google
+Maps partout, iPhone et iPad compris, D-480). Le bureau note, s'il le veut, un contact sur
 place (nom, téléphone) ; toute l'équipe du chantier le lit et l'appelle d'un toucher
 (« Appeler »). Données fictives seulement.
 """
@@ -164,23 +164,23 @@ def test_the_address_leads_to_the_route(field, office, bureau, technicien):
     site = make.worksite(bureau, team=[technicien])
     address = str(site.building)
     google = "https://www.google.com/maps/dir/?" + urlencode({"api": "1", "destination": address})
-    apple = "https://maps.apple.com/?" + urlencode({"daddr": address})
     for client in (field, office):
         page = _detail(client, site).content.decode()
         assert _escaped(google) in page and "Itinéraire" in page
-        assert _escaped(apple) in _detail(client, site, IPHONE).content.decode()
+        # Google Maps aussi sur iPhone (D-480, rang 22 des demandes manquantes).
+        on_iphone = _detail(client, site, IPHONE).content.decode()
+        assert _escaped(google) in on_iphone and "maps.apple.com" not in on_iphone
 
 
 def test_the_route_of_an_intervention_is_unchanged(bureau, technicien):
-    """Le même lien sert l'intervention, par son lieu (D-035)."""
+    """Le même lien sert l'intervention, par son lieu (D-035, D-480)."""
     from apps.interventions.views_field import route_url
 
     mine = factories.planned(bureau, [technicien], make.today())
     address = str(mine.location.building)
-    assert route_url(mine, DESKTOP) == "https://www.google.com/maps/dir/?" + urlencode(
+    assert route_url(mine) == "https://www.google.com/maps/dir/?" + urlencode(
         {"api": "1", "destination": address}
     )
-    assert route_url(mine, IPHONE) == "https://maps.apple.com/?" + urlencode({"daddr": address})
 
 
 def test_the_service_refuses_a_contact_too_long(bureau):

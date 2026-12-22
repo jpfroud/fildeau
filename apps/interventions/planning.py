@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from apps.core.working_hours import company_hours
 
-from . import closures, extensions, sites
+from . import closures, extensions, schedules, sites
 from .access import interventions_assigned_to, worker_note
 from .appointments import (
     MONTHS,
@@ -30,7 +30,16 @@ from .appointments import (
 )
 from .availability import DayHours
 from .colors import markers
-from .models import FIELD_OPEN, IN_PLANNING, Assignment, Intervention, Priority, Status
+from .models import (
+    FIELD_OPEN,
+    IN_PLANNING,
+    Absence,
+    AbsenceReason,
+    Assignment,
+    Intervention,
+    Priority,
+    Status,
+)
 from .text import headline
 
 __all__ = ["Appointment", "overlapping_days"]
@@ -236,6 +245,12 @@ class Entry:
     order: tuple
 
     @property
+    def card_when(self) -> str:
+        """Créneau d'une carte du téléphone, espaces autour du tiret des heures : « 08:00 – 09:30 »
+        (s1-07, D-359) ; le planning du bureau garde « 08:00–09:30 », plus serré."""
+        return Appointment.of(self.intervention).when(spaced=True)
+
+    @property
     def days(self) -> str:
         """Jours du rendez-vous en abrégé : « lundi 14.12 » ou « du lundi 14.12 au mardi 15.12 »."""
         appointment = Appointment.of(self.intervention)
@@ -270,16 +285,37 @@ def day_order(item) -> tuple:
     return (start, end, 1, number, 0)
 
 
+def lead_entry(entries) -> Entry | None:
+    """En tête d'aujourd'hui (s1-07, D-359) : l'intervention en cours, sinon la prochaine à
+    démarrer, celle du bouton vert ; ``entries`` dans l'ordre des heures."""
+    for status in (Status.EN_COURS, Status.PLANIFIEE):
+        found = next((entry for entry in entries if entry.intervention.status == status), None)
+        if found is not None:
+            return found
+    return None
+
+
+def day_items(entries, cards, *, lead: bool) -> list:
+    """Cartes d'un jour du terrain : avec ``lead`` (aujourd'hui), l'intervention en tête
+    (``lead_entry``, D-359, comme s1-07) ; puis ses étapes de chantier et ses autres
+    interventions dans l'ordre de la journée (``day_order``, spec 024, R7) : une étape « Toute
+    la journée » d'abord, puis par heure (D-531)."""
+    first = lead_entry(entries) if lead else None
+    rest = [entry for entry in entries if entry is not first]
+    return [*([first] if first else []), *sorted([*cards, *rest], key=day_order)]
+
+
 def slot_label(intervention, *, today: date | None = None) -> str:
-    """Créneau d'une fiche du terrain : « 08:00–10:00 » le jour même, sinon avec ses jours."""
+    """Créneau d'une fiche du terrain : « 08:00 – 10:00 » le jour même, sinon avec ses jours ;
+    espaces autour du tiret des heures, comme s1-08 et les cartes (T-E13)."""
     appointment = Appointment.of(intervention)
     if not appointment:
         return ""
     entry = _entry(intervention)
     day = today or _current_day()
     if appointment.start_date == appointment.end_date == day:
-        return entry.when
-    return f"{entry.days} · {entry.when}"
+        return entry.card_when
+    return f"{entry.days} · {entry.card_when}"
 
 
 class Cell(list):
@@ -592,24 +628,59 @@ class SiteCard:
     span: sites.SiteSpan
     day: date | None = None
 
+    @property
+    def drawn(self) -> tuple[str, ...]:
+        """Segments dessinés (T-A9, D-359) : allumés jusqu'à l'étape de la carte, comme
+        « Étape 2 sur 3 » de s1-07 ; son étape en contour (``NEXT``) tant qu'elle n'a pas
+        commencé ; les suivantes éteintes. Une étape en retard reste rouge. Les nombres lus
+        restent les vrais états (``SiteSpan.segments_text``)."""
+        drawn = []
+        for index, state in enumerate(self.span.segments, start=1):
+            if state == sites.LATE:
+                drawn.append(state)
+            elif index > self.span.position:
+                drawn.append(sites.TODO)
+            elif index == self.span.position and state == sites.TODO:
+                drawn.append(NEXT)
+            else:
+                drawn.append(state)
+        return tuple(drawn)
+
+
+# Segment de l'étape d'une carte qui n'a pas encore commencé : dessiné en contour (T-A9).
+NEXT = "next"
+
 
 @dataclass
 class Day:
     day: date
     entries: list[Entry]
-    # Étapes de chantier qui occupent ce jour (lot F5, D-271), avant les interventions.
+    # Étapes de chantier qui occupent ce jour (lot F5, D-271).
     sites: list[SiteCard] = field(default_factory=list)
+    today: bool = False
+    # Pourquoi ce jour n'a pas de travail (T-A20) : « Fermé · Noël », « Congé »,
+    # « Formation le matin », « Non travaillé ».
+    note: str = ""
+
+    @property
+    def name(self) -> str:
+        """« Lundi 21.12.2026 » : la forme longue des dates (D-393), majuscule en début de ligne."""
+        text = long_date(self.day)
+        return text[:1].upper() + text[1:]
 
     @property
     def items(self) -> list:
-        """Ses étapes et ses interventions en une liste, dans l'ordre de la journée (R7)."""
-        return sorted([*self.sites, *self.entries], key=day_order)
+        """Cartes du jour : aujourd'hui, l'intervention en tête (D-359) ; puis ses étapes et
+        ses interventions dans l'ordre de la journée (spec 024, R7 ; D-531)."""
+        return day_items(self.entries, self.sites, lead=self.today)
 
 
 @dataclass
 class WorkerWeek:
     monday: date
-    days: list[Day]
+    days: list[Day]  # les jours qui ont une carte
+    # Chaque jour ouvré, et tout jour qui a une carte, dans l'ordre (T-A20).
+    calendar: list[Day] = field(default_factory=list)
 
     @property
     def previous(self) -> date:
@@ -622,6 +693,11 @@ class WorkerWeek:
     @property
     def label(self) -> str:
         return week_label(self.monday)
+
+    @property
+    def dates(self) -> str:
+        """« 14 au 20 décembre 2026 » : la barre de « Mes heures » (T-A7)."""
+        return week_title(self.monday).removeprefix(TITLE_LEAD)
 
 
 def shown_interventions(*, week=None, lists=None, worker_week=None, visits=()) -> list:
@@ -639,24 +715,71 @@ def shown_interventions(*, week=None, lists=None, worker_week=None, visits=()) -
 
 def worker_week(worker, monday: date, *, today: date | None = None) -> WorkerWeek:
     """Les jours de la semaine où cet intervenant a une intervention ou une étape de chantier
-    (aux jours qu'elle occupe, D-271), dans l'ordre. Horaires et jours fermés ne sont lus que
-    s'il a une étape cette semaine."""
+    (aux jours qu'elle occupe, D-271), dans l'ordre ; et son calendrier : chaque jour ouvré,
+    avec la raison d'un jour sans travail (T-A20)."""
     interventions = [
         assignment.intervention for assignment in _week_assignments(monday).filter(worker=worker)
     ]
     sunday = monday + timedelta(days=6)
-    spans = sites.provider().spans(monday, sunday, worker=worker, today=today or _current_day())
-    # Jours qu'occupe chaque étape selon son moment, ceux du bureau (spec 024, FR-008, R4).
-    occupied = opening(monday, sunday) if spans else Opening(frozenset())
+    current = today or _current_day()
+    spans = sites.provider().spans(monday, sunday, worker=worker, today=current)
+    closed = closures.closed_days(monday, sunday)
+    # Jours qu'occupe chaque étape selon son moment, ceux du bureau (spec 024, FR-008, R4) ;
+    # horaires et fermetures lus une fois pour la page.
+    occupied = opening(monday, sunday, closed.days)
+    opened = _opened(occupied.hours)
     taken = [(span, set(occupied.site_days(span.start, span.end, span.moment))) for span in spans]
-    days = []
+    notes = _day_notes(worker, monday, sunday, closed)
+    days, calendar = [], []
     for offset in range(7):
         day = monday + timedelta(days=offset)
         entries = [_entry(i) for i in interventions if Appointment.of(i).covers(day)]
         cards = [SiteCard(span) for span, its_days in taken if day in its_days]
+        entries.sort(key=_order)
+        found = Day(entries=entries, sites=cards, today=day == current, day=day)
+        found.note = notes.get(day, "")
         if entries or cards:
-            days.append(Day(day=day, entries=sorted(entries, key=_order), sites=cards))
-    return WorkerWeek(monday=monday, days=days)
+            days.append(found)
+        if entries or cards or day.weekday() in opened:
+            calendar.append(found)
+    return WorkerWeek(monday=monday, days=days, calendar=calendar)
+
+
+# Motifs neutres (FR-012), mots de « Mes heures ».
+ABSENT = {
+    AbsenceReason.CONGE: "Congé",
+    AbsenceReason.FORMATION: "Formation",
+    AbsenceReason.AUTRE: "Absence",
+}
+HALF_DAY = {AppointmentSlot.MATIN: " le matin", AppointmentSlot.APRES_MIDI: " l'après-midi"}
+
+
+def _day_notes(worker, first: date, last: date, closed: closures.ClosedDays) -> dict[date, str]:
+    """Raison d'un jour sans travail (T-A20) : le jour fermé l'emporte (« Fermé · Noël »,
+    comme le planning du bureau), puis ses absences, puis son horaire (« Non travaillé »,
+    comme « Mes heures »). Une lecture des absences ; les horaires, une lecture au plus."""
+    away: dict[date, list[str]] = {}
+    found = Absence.objects.filter(
+        worker=worker, removed_at__isnull=True, start_date__lte=last, end_date__gte=first
+    ).order_by("start_date", "pk")
+    for absence in found:
+        text = ABSENT.get(absence.reason, "Absence") + HALF_DAY.get(absence.period, "")
+        day = max(absence.start_date, first)
+        while day <= min(absence.end_date, last):
+            away.setdefault(day, []).append(text)
+            day += timedelta(days=1)
+    worked = schedules.half_days([worker.pk], first, last)
+    notes = {}
+    day = first
+    while day <= last:
+        if closed.name(day):
+            notes[day] = f"Fermé · {closed.name(day)}"
+        elif day in away:
+            notes[day] = " · ".join(dict.fromkeys(away[day]))
+        elif worked.of(worker.pk, day).none:
+            notes[day] = "Non travaillé"
+        day += timedelta(days=1)
+    return notes
 
 
 # Minute de début de chaque jour du rendez-vous, calculée par la base (ordre de « À venir »).
@@ -679,17 +802,24 @@ class WorkerLists:
     today: list[Entry]
     upcoming: list[Entry]
     late: list[Entry]
-    sites_today: list[SiteCard] = field(default_factory=list)  # avant ses interventions
+    sites_today: list[SiteCard] = field(default_factory=list)  # après celle en tête (D-359)
     sites_late: list[SiteCard] = field(default_factory=list)  # en tête de « Pas encore … »
     # « À venir » : étapes (par leur prochain jour occupé) et interventions, dans l'ordre des
     # dates, une étape avant une intervention du même jour ; UPCOMING au plus.
     coming: list = field(default_factory=list)
+    sites_url: str = ""  # liste de ses chantiers : tuile « Chantier » de l'accueil (T-A13)
 
     @property
-    def day(self) -> list:
-        """Aujourd'hui : ses étapes et ses interventions en une liste, dans l'ordre de la
-        journée (spec 024, R7)."""
-        return sorted([*self.sites_today, *self.today], key=day_order)
+    def lead(self) -> Entry | None:
+        """En tête du jour (D-359) : l'intervention en cours, sinon la prochaine à démarrer."""
+        return lead_entry(self.today)
+
+    @property
+    def today_items(self) -> list:
+        """« Aujourd'hui » dans l'ordre de s1-07 (D-359) : l'intervention en tête, puis ses
+        étapes de chantier et ses autres interventions dans l'ordre de la journée (spec 024,
+        R7 ; D-531)."""
+        return day_items(self.today, self.sites_today, lead=True)
 
     @property
     def site_count(self) -> int:
@@ -742,6 +872,7 @@ def _with_sites(lists: WorkerLists, found: sites.FieldSites, day: date) -> None:
     occupé (D-271), et celles en retard (D-272). Horaires et jours fermés ne sont lus que s'il
     a une étape à venir."""
     lists.sites_late = [SiteCard(span) for span in found.late]
+    lists.sites_url = found.list_url
     if not found.ahead:
         return
     occupied = opening(day, day + sites.AHEAD)

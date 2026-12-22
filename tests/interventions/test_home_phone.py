@@ -240,21 +240,30 @@ def test_technician_home_has_no_office_block(login_client, bureau, technicien):
 def test_add_photos_leads_to_each_intervention_in_progress(
     login_client, bureau, technicien, technicien_b
 ):
+    """FR-040 : « Ajouter des photos » dans la carte de chaque intervention en cours, comme
+    « Démarrer » dans la sienne (T-E1, D-359) ; plus rien entre les tuiles et la liste."""
     started = factories.planned(bureau, [technicien], planning.today(), "matin")
     factories.force_status(started, Status.EN_COURS)
     factories.planned(bureau, [technicien], planning.today(), "apres_midi")  # pas démarrée
+    past = factories.planned(bureau, [technicien], planning.today() - timedelta(days=3))
+    factories.force_status(past, Status.EN_COURS)  # rendez-vous passé, toujours en cours
     elsewhere = factories.planned(bureau, [technicien_b], planning.today(), "matin")
     factories.force_status(elsewhere, Status.EN_COURS)  # en cours, mais pas la sienne
     client = login_client(technicien)
-    actions = _block(_home(client), r'<div class="home-actions">.*?</div>')
-    photos = reverse("field:photos", args=[started.number])
-    assert _hrefs(actions) == [photos]
-    assert "Ajouter des photos" in actions
-    assert client.get(photos).status_code == 200
-    # Plus rien en cours : plus de bouton.
-    factories.force_status(started, Status.TERMINEE)
     page = _home(client)
-    assert "Ajouter des photos" not in page and "home-actions" not in page
+    cards = re.findall(r'<li class="job[^"]*">.*?</li>', page, flags=re.S)
+    with_photos = [card for card in cards if "Ajouter des photos" in card]
+    jobs = (started, past)
+    assert [_hrefs(card)[-1] for card in with_photos] == [
+        reverse("field:photos", args=[job.number]) for job in jobs
+    ]
+    assert all(job.number in card for job, card in zip(jobs, with_photos, strict=True))
+    assert "home-actions" not in page
+    assert client.get(reverse("field:photos", args=[started.number])).status_code == 200
+    # Plus rien en cours : plus de bouton.
+    for job in jobs:
+        factories.force_status(job, Status.TERMINEE)
+    assert "Ajouter des photos" not in _home(client)
 
 
 def test_office_worker_who_intervenes_sees_his_day_and_photos(login_client, make_user, bureau):
@@ -382,22 +391,27 @@ def _names(items) -> list:
 def test_the_day_of_a_technician_follows_the_order_of_the_day(
     monday, login_client, bureau, technicien
 ):
-    """Spec 024 (R7, FR-012) : ses étapes et ses dépannages du jour en une liste, triée par la
-    clé des rendez-vous : l'étape « Toute la journée » en tête, le dépannage de 08:00 avant
-    l'étape de 13:30 ; le moment écrit, rien pour la journée. Même ordre dans sa semaine."""
+    """Spec 024 (R7, FR-012) et D-359 réunies (D-531) : aujourd'hui, le dépannage à démarrer
+    en tête (s1-07), puis ses étapes et ses autres dépannages par la clé des rendez-vous :
+    l'étape « Toute la journée » avant l'étape de 13:30 ; le moment écrit, rien pour la
+    journée. Même ordre dans sa semaine ; un autre jour, sans tête : l'étape « Toute la
+    journée », le dépannage de 08:00, puis l'étape de 13:30."""
     day = monday
     job = _steps_and_a_job_of_the_day(bureau, technicien, day)
-    expected = ["Pose du jour", job.number, "Raccords tardifs"]
-    assert _names(planning.worker_lists(technicien, today=day).day) == expected
+    expected = [job.number, "Pose du jour", "Raccords tardifs"]
+    assert _names(planning.worker_lists(technicien, today=day).today_items) == expected
     (monday,) = planning.worker_week(technicien, day, today=day).days
     assert _names(monday.items) == expected
+    (other,) = planning.worker_week(technicien, day, today=day - timedelta(days=1)).days
+    assert _names(other.items) == ["Pose du jour", job.number, "Raccords tardifs"]
     page = _home(login_client(technicien))
-    assert page.index("Pose du jour") < page.index(job.number) < page.index("Raccords tardifs")
+    assert page.index(job.number) < page.index("Pose du jour") < page.index("Raccords tardifs")
     assert page.count('class="ws-job-moment"') == 1 and "· 13:30–16:00" in page
 
 
 def test_a_step_comes_before_a_job_of_the_same_moment(monday, bureau, technicien):
-    """R7 : à clé égale (deux « Matin »), l'étape passe avant le dépannage."""
+    """R7 : à clé égale (deux « Matin »), l'étape passe avant le dépannage ; aujourd'hui, le
+    dépannage à démarrer reste en tête (D-359, D-531)."""
     day = monday
     site = make.worksite(bureau)
     worksite_services.add_step(
@@ -410,4 +424,7 @@ def test_a_step_comes_before_a_job_of_the_same_moment(monday, bureau, technicien
         slot="matin",
     )
     job = factories.planned(bureau, [technicien], day, "matin")
-    assert _names(planning.worker_lists(technicien, today=day).day) == ["Dépose", job.number]
+    lists = planning.worker_lists(technicien, today=day)
+    assert _names(lists.today_items) == [job.number, "Dépose"]
+    (other,) = planning.worker_week(technicien, day, today=day - timedelta(days=1)).days
+    assert _names(other.items) == ["Dépose", job.number]

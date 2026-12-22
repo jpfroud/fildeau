@@ -1,13 +1,16 @@
-{# « Mon planning » de l'intervenant (D-035) : jamais de demandeur ni de facturation. #}
+{# « Mon planning » de l'intervenant (D-035) : jamais de demandeur ni de facturation. Aujourd'hui dans une colonne ; « Pas encore terminées » et « À venir » dans l'autre (TAB-G5). #}
+<div class="field-lists field-main">
 <{{ heading }} id="aujourdhui">Aujourd'hui</{{ heading }}>
 {% if field_lists.today or field_lists.sites_today %}
+  {# Même ordre que l'accueil (D-359, s1-07 ; spec 024, R7 ; D-531). #}
   <ul class="field-list">
-    {# Étapes et interventions du jour dans l'ordre de la journée (spec 024, R7). #}
-    {% for item in field_lists.day %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
+    {% for item in field_lists.today_items %}{% if item.span %}{% include "interventions/field/_site_card.html" with card=item %}{% else %}{% include "interventions/field/_entry.html" with entry=item %}{% endif %}{% endfor %}
   </ul>
 {% else %}
   <p>Rien de prévu aujourd'hui.</p>
 {% endif %}
+</div>
+<div class="field-lists field-side">
 {% if field_lists.late or field_lists.sites_late %}
   <{{ heading }} id="pas-terminees">Pas encore terminées</{{ heading }}>
   {% if field_lists.sites_late %}
@@ -31,4 +34,4 @@
 {% else %}
   <p>Rien de prévu pour l'instant.</p>
 {% endif %}
-<p><a class="button secondary" href="{% url 'field:week' %}">Voir ma semaine</a></p>
+</div>

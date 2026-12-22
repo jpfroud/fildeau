@@ -145,6 +145,11 @@ class Filters:
     def any(self) -> bool:
         return bool(self.nature or self.target or self.period or self.text)
 
+    @property
+    def active(self) -> int:
+        """Listes choisies (nature, rattachement, période) : « Filtrer (n) » au téléphone."""
+        return sum(1 for value in (self.nature, self.target, self.period) if value)
+
 
 def _null() -> Cast:
     """Clé absente, typée : PostgreSQL réunit les branches deux à deux, et deux ``NULL`` sans

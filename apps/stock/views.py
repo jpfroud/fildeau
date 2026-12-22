@@ -170,7 +170,7 @@ def article_edit(request, pk):
     page = {
         "title": "Modifier l'article",
         "back_url": reverse("stock:article", args=[item.pk]),
-        "submit": "Enregistrer les changements",
+        "submit": "Enregistrer",
         "article": item,
     }
     if request.method != "POST":
@@ -380,9 +380,16 @@ def movements(request):
     chosen = worksite.number if worksite is not None else None
     kind = types[key][0] if key else ""
     page = queries.movements(kind, worksite, _number(request.GET.get("page")))
-    filters = [("Tous", key == "", _url("stock:movements", chantier=chosen))] + [
-        (label, name == key, _url("stock:movements", type=name, chantier=chosen))
-        for name, (_, label) in types.items()
+    counts = queries.movement_counts(worksite)
+    filters = [("Tous", sum(counts.values()), key == "", _url("stock:movements", chantier=chosen))]
+    filters += [
+        (
+            label,
+            counts.get(value, 0),
+            name == key,
+            _url("stock:movements", type=name, chantier=chosen),
+        )
+        for name, (value, label) in types.items()
     ]
     context = {
         "page": page,

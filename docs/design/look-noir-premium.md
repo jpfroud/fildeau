@@ -198,7 +198,7 @@ Plus tard, avec leur lot : vraies vignettes de photos des interventions, signatu
 
 ## Accessibilité et fluidité
 
-- Contraste AA calculé pour chaque couple (tableau ci-dessus) ; focus jaune de 3 px partout ; zones tactiles d'au moins 44 px au téléphone, y compris quand la maquette est plus petite.
+- Contraste AA calculé pour chaque couple (tableau ci-dessus) ; focus jaune de 3 px partout, sauf sur un champ de saisie actif au téléphone, au bord et au halo cyan (D-403) ; curseur cyan ; zones tactiles d'au moins 44 px au téléphone, y compris quand la maquette est plus petite.
 - `prefers-reduced-motion` : aucune transition ni animation.
 - Couleurs forcées (Windows) : icônes à la couleur du texte, bordures visibles.
 - Fluidité sur un téléphone modeste : pas de `backdrop-filter`, aucun halo animé, traînées en images fixes, ombres fixes ; pas de police téléchargée.

@@ -1,12 +1,12 @@
 {% load texts %}
-{# Carte verte d'une étape de chantier (s1-07, FR-023, lot F5) : « Chantier », ses dates, le chantier et l'étape, la rue, « Étape n sur N » et un segment par étape (fait, en cours, à venir, en retard ; leurs nombres sont lus, jamais la couleur seule). Toute la carte mène à la fiche du chantier (à l'étape si ``anchor``, accueil du sous-traitant) ; jamais de prix ni de client. #}
+{# Carte verte d'une étape de chantier (s1-07, FR-023, lot F5) : « Chantier », ses dates, le chantier et l'étape, la rue, « Étape n sur N » et un segment par étape, allumés jusqu'à celle de la carte (T-A9, D-359 ; en retard en rouge ; les vrais états sont lus, jamais la couleur seule). Toute la carte mène à la fiche du chantier (à l'étape si ``anchor``, accueil du sous-traitant) ; jamais de prix ni de client. #}
 {% with span=card.span %}
 <li class="job ws-job{% if span.late %} ws-job--late{% endif %}">
   <a class="job-link" href="{{ span.url }}{% if anchor %}#etape-{{ span.key }}{% endif %}">
     <span class="job-top"><span class="job-kind"><span>Chantier</span></span> <span class="job-when i-calendar"><span>{% if card.day %}{{ card.day|date:"l d.m"|capfirst }}{% else %}{{ span.start|period:span.end|capfirst }}{% endif %}</span>{% if span.moment.when %} <span class="ws-job-moment">· {{ span.moment.when }}</span>{% endif %}</span></span>
     <span class="job-subject">{{ span.worksite }} – {{ span.step }}<span class="visually-hidden">, chantier {{ span.number }}</span></span>
     <span class="job-addr i-pin">{{ span.place }}</span>
-    <span class="ws-job-steps"><span class="ws-job-rank">{{ span.rank }}</span><span class="ws-segments" aria-hidden="true">{% for state in span.segments %}<span class="ws-segment ws-segment--{{ state }}"></span>{% endfor %}</span>{% if span.segments %}<span class="visually-hidden"> ({{ span.segments_text }})</span>{% endif %}{% if span.late %} <span class="status status--late">En retard</span>{% endif %}</span>
+    <span class="ws-job-steps"><span class="ws-job-rank">{{ span.rank }}</span><span class="ws-segments" aria-hidden="true">{% for state in card.drawn %}<span class="ws-segment ws-segment--{{ state }}"></span>{% endfor %}</span>{% if span.segments %}<span class="visually-hidden"> ({{ span.segments_text }})</span>{% endif %}{% if span.late %} <span class="status status--late">En retard</span>{% endif %}</span>
   </a>
 </li>
 {% endwith %}

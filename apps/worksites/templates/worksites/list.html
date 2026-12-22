@@ -8,9 +8,9 @@
   {# Onglets « Chantiers » et « Sous-traitants » au bureau seulement (lot F11, D-304). #}
   {% if is_office %}<div class="list-bar">{% section_tabs %}</div>{% endif %}
   <div class="list-bar ws-list-bar">
-    <nav class="tabs ws-filters" aria-label="Filtrer les chantiers par état">
-      {% for name, label in filters %}
-        <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }}</a>
+    <nav class="filter-links ws-filters" aria-label="Filtrer les chantiers par état">
+      {% for name, label, count in filters %}
+        <a href="?etat={{ name }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>
       {% endfor %}
     </nav>
     <form method="get" role="search" class="list-search list-search--bar i-search">

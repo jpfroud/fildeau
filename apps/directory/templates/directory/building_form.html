@@ -8,6 +8,9 @@
   <form method="post" class="stack" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
-    <button type="submit" class="cta i-check">Enregistrer</button>
+    <div class="actions">
+      <button type="submit" class="cta i-check">Enregistrer</button>
+      <a class="button secondary" href="{% url 'directory:building' building.pk %}">Annuler</a>
+    </div>
   </form>
 {% endblock %}

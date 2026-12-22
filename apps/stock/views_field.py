@@ -197,7 +197,12 @@ def take(request):
     known = pour if pour in offered else ""
     keep = _keep(known)
     back_url, back_label = _back(known)
+    # Pour quoi l'on prend, sous le titre (T-A2) : la même cible, prise dans ces listes.
+    target_job = next((j for j in interventions if known == f"{FOR_INTERVENTION}-{j.number}"), None)
+    target_site = next((s for s in worksites if known == f"{FOR_WORKSITE}-{s.number}"), None)
     context = {
+        "target_job": target_job,
+        "target_site": target_site,
         "form": form,
         "article": article,
         "pour": pour,

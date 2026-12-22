@@ -8,7 +8,9 @@
     <a class="back" href="{{ back_url }}"><span class="visually-hidden">{% if article %}Retour à l'article {{ article.name }}{% else %}Retour au dépôt{% endif %}</span></a>
     <h1 class="page-title i-box stock-title">{{ title }}</h1>
   </div>
-  {% if article and show_stock %}<p class="stock-form-current">Stock actuel : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>{% if article.is_archived %} · article archivé{% endif %}</p>{% endif %}
+  {# Décision 14 (D-368) : ce qui aide à décider au-dessus du formulaire au téléphone, à sa droite dès 1024 px. #}
+  <div class="form-with-aid">
+  {% if article and show_stock %}<aside class="form-aid" aria-label="Stock actuel"><p class="stock-form-current">Stock actuel : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>{% if article.is_archived %} · article archivé{% endif %}</p></aside>{% endif %}
   <form method="post" class="request-form stock-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -26,4 +28,5 @@
       <a class="button secondary" href="{{ back_url }}">Annuler</a>
     </div>
   </form>
+  </div>
 {% endblock %}

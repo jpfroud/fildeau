@@ -1,8 +1,9 @@
 // Sonde de la passe d'affichage au téléphone (D-350) : chargée dans chaque page par le relais de
 // tests/ios/safari.py, dans le vrai Safari d'iOS (simulateur d'Xcode). Elle demande au relais quoi
 // faire (aller à une adresse, se connecter, mesurer), mesure la page dans le moteur d'iOS, puis
-// demande les captures de l'écran à trois hauteurs. Même origine que l'application : la CSP
-// (« script-src 'self' », « connect-src 'self' ») l'accepte sans changement.
+// demande les captures de l'écran : le haut, le titre, le milieu écran par écran, le bas. Même
+// origine que l'application : la CSP (« script-src 'self' », « connect-src 'self' ») l'accepte
+// sans changement.
 (() => {
   'use strict';
   if (window.__iosProbe) return;
@@ -357,7 +358,7 @@
       out.header = parts;
     }
     // 13. Barres d'onglets : nombre de lignes et écart au bord droit du contenu.
-    for (const nav of visible.filter((el) => el.matches('nav.tabs, nav.segmented, .section-tabs'))) {
+    for (const nav of visible.filter((el) => el.matches('nav.tabs, nav.segmented, nav.filter-links, .section-tabs'))) {
       if (out.tabs.length >= 4) break;
       const links = [...nav.querySelectorAll('a, button')].filter(shown);
       if (links.length < 2) continue;
@@ -378,8 +379,10 @@
     return out;
   };
 
-  // Trois captures : le haut, le titre de la page juste sous la barre d'état (page défilée),
-  // le bas. Le relais prend l'écran entier par `xcrun simctl io` pendant que la page attend.
+  // Captures : le haut, le titre de la page juste sous la barre d'état (page défilée), le milieu
+  // d'une page longue écran par écran (pas de 60 % de l'écran : ce que cachent les barres du bas
+  // paraît en haut de la suivante ; huit au plus), le bas. Le relais prend l'écran entier par
+  // `xcrun simctl io` pendant que la page attend.
   // Parcours pilotés par safaridriver (tests/ios/parcours.py) : la même mesure, à la demande,
   // après un geste (menu ouvert, clavier, sélecteur de date, formulaire en erreur).
   window.__iosMeasure = () => {
@@ -395,6 +398,9 @@
     if (h1 && total > height + 40) {
       plan.push(['titre', Math.max(0, h1.getBoundingClientRect().top + window.scrollY - 24)]);
     }
+    const step = Math.max(240, Math.round(height * 0.6)), last = total - height;
+    let y = (plan.length > 1 ? plan[1][1] : 0) + step;
+    for (let n = 1; n <= 8 && y < last - step * 0.3; n++, y += step) plan.push([`milieu-${n}`, y]);
     if (total > height + 4) plan.push(['bas', total]);
     const taken = [];
     for (const [name, y] of plan) {
@@ -423,8 +429,35 @@
     return true;
   };
 
+  // Code du second facteur (sous-traitant fictif), envoyé comme le mot de passe.
+  const code = async (action) => {
+    const form = document.querySelector('form input[name=code]')?.form;
+    if (!form) return false;
+    const data = new FormData(form);
+    data.set('code', action.code);
+    const response = await fetch(form.getAttribute('action') || location.pathname, {
+      method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin', redirect: 'follow',
+    });
+    location.replace(response.redirected ? response.url : '/');
+    return true;
+  };
+
+  // Échauffement, une fois, sur la page de reprise : la bulle d'aide de Safari (« Afficher les
+  // signets… ») couvrait le bas des captures jusqu'au premier défilement d'une page longue.
+  const warmUp = async () => {
+    if (location.pathname !== '/__ios/resume' || sessionStorage.getItem('__iosWarm')) return;
+    sessionStorage.setItem('__iosWarm', '1');
+    for (const y of [400, document.documentElement.scrollHeight, 0]) {
+      window.scrollTo(0, y);
+      await frames();
+      await sleep(900);
+    }
+    await post('/__ios/shot', {id: 'echauffement', name: 'echauffement'});
+  };
+
   const run = async () => {
     await settle();
+    await warmUp();
     let action = await post('/__ios/step', {href: location.href});
     for (let guard = 0; guard < 3; guard++) {
       if (action.do === 'go') {
@@ -434,6 +467,11 @@
       if (action.do === 'login') {
         if (await login(action)) return;
         action = await post('/__ios/step', {href: location.href, error: 'formulaire absent'});
+        continue;
+      }
+      if (action.do === 'code') {
+        if (await code(action)) return;
+        action = await post('/__ios/step', {href: location.href, error: 'champ du code absent'});
         continue;
       }
       if (action.do === 'measure') {

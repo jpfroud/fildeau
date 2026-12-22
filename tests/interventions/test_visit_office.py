@@ -151,6 +151,8 @@ def test_an_office_correction_marks_the_visit_and_keeps_the_signed_summary(
     )
     assert "08:00–10:00 (2 h)" in section  # le récapitulatif signé ne change pas
     assert "08:00–11:00" not in section
+    # Ce que le client a lu et signé : « Travaux effectués », comme le rapport (D-404).
+    assert "<dt>Travaux effectués</dt>" in section and "<dt>Compte rendu</dt>" not in section
 
 
 def _report_section(page) -> str:

@@ -222,7 +222,8 @@ def test_the_report_offers_active_phrases_and_the_dictation_reminder(field, plan
     buttons = re.findall(r'<button type="submit" name="phrase" value="(\d+)"', page)
     assert buttons == [str(one.pk), str(two.pk)]
     assert "Ancienne" not in page
-    assert '<label for="id_text" class="i-mic">Dicter' in page
+    # « Dicter » est un bouton qui met le curseur dans le texte (T-A5).
+    assert '<label for="id_text" class="button secondary i-mic">Dicter</label>' in page
     # Aucun accès au micro : la dictée passe par le clavier du téléphone.
     assert "microphone=()" in response["Permissions-Policy"]
     assert "getUserMedia" not in page

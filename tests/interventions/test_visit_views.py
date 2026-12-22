@@ -125,6 +125,90 @@ def test_the_page_shows_the_summary_the_choices_and_one_button(field, planned, t
     assert 'enctype="multipart/form-data"' in page
 
 
+def _inside(page: str, opening: str, mark: str) -> bool:
+    """``mark`` vient avant la fin de la division ouverte par ``opening``."""
+    head = page[page.index(opening) : page.index(mark)]
+    return head.count("<div") > head.count("</div>")
+
+
+def test_tablet_columns_keep_the_order_of_the_mockup(field, planned):
+    """TAB-G15 (D-400) : le récapitulatif et ce qui lui manque dans une colonne ; l'issue, la
+    signature et le bouton dans l'autre, visibles ensemble. Dans la page, l'ordre de s1-09."""
+    page = field.get(_url("visit", planned)).content.decode()
+    summary = '<div class="visit-summary">'
+    inside = ('class="recap-card"', 'id="heures"', 'id="travaux"', 'id="photos-passage"')
+    for mark in (*inside, 'id="materiel"', "Aucune heure n&#x27;est saisie."):
+        assert _inside(page, summary, mark), mark
+    assert not _inside(page, summary, 'class="visit-form"')
+    marks = [
+        summary,
+        'class="recap-card"',
+        'id="materiel"',
+        'class="visit-form"',
+        'name="outcome"',
+        'name="proof"',
+        "Terminer et envoyer le rapport",
+    ]
+    places = [page.index(mark) for mark in marks]
+    assert places == sorted(places)
+
+
+def test_the_report_reads_in_the_order_and_words_of_s1_09(field, planned):
+    """D-404 : récapitulatif, « Travaux effectués », photos, matériel, puis les heures, avant
+    l'issue et la signature ; aucune ligne d'issue écrite tant qu'aucune n'est choisie."""
+    page = field.get(_url("visit", planned)).content.decode()
+    marks = [
+        'class="recap-card"',
+        '<h2 id="travaux" class="card-title i-edit">Travaux effectués</h2>',
+        'id="photos-passage"',
+        'id="materiel"',
+        'id="heures"',
+        'class="visit-form"',
+        'name="outcome"',
+    ]
+    places = [page.index(mark) for mark in marks]
+    assert places == sorted(places)
+    assert "Résultat à choisir" not in page and "outcome-none" not in page
+    assert (
+        '<p class="outcome-line"><span class="outcome-terminee">Travaux terminés</span>'
+        '<span class="outcome-a_poursuivre">Travaux à poursuivre</span></p>'
+    ) in page
+    # La page de saisie garde son nom : « Compte rendu ».
+    assert '<span class="visually-hidden">Modifier le compte rendu</span>' in page
+
+
+def test_material_and_duration_lead_to_their_entry_when_empty(field, planned):
+    """T-E6 et T-E16 : sans matériel, une rangée « Aucun matériel noté, Ajouter » mène à la saisie ;
+    sans heure, la durée dit « À saisir » et mène à la saisie des heures, retour au rapport."""
+    page = field.get(_url("visit", planned)).content.decode()
+    material = _url("material", planned) + "?retour=fin"
+    row = f'<a class="row-link" href="{material}">Aucun matériel noté<span class="row-add">'
+    assert row in page
+    hours = _url("hours", planned) + "?retour=fin"
+    assert f'<a class="duration duration-add" href="{hours}">' in _recap(page)
+    assert "À saisir" in _recap(page) and "Aucune" not in _recap(page)
+
+
+def test_the_duration_shows_the_hours_once_entered(field, planned, technicien, today):
+    _hours(planned, technicien, today)
+    recap = _recap(field.get(_url("visit", planned)).content.decode())
+    assert '<strong class="duration-value">1 h 30</strong>' in recap
+    assert "duration-add" not in recap
+
+
+def test_the_recap_writes_the_street_and_the_town(field, planned):
+    """T-E16 : la rue et la ville, comme la fiche et s1-09 ; le numéro postal coupait la ligne."""
+    building = planned.location.building
+    recap = _recap(field.get(_url("visit", planned)).content.decode())
+    assert f"{escape(building.street_line)}, {escape(building.city)}</p>" in recap
+    assert f"{building.postal_code} {escape(building.city)}" not in recap
+
+
+def test_the_signature_frame_invites_to_sign(field, planned):
+    page = field.get(_url("visit", planned)).content.decode()
+    assert '<span class="signature-placeholder" aria-hidden="true">Signer ici</span>' in page
+
+
 def test_the_page_shows_no_price_billing_or_contact(field, planned):
     page = field.get(_url("visit", planned)).content.decode()
     hidden = ("BON-7788", "Dominique", "000 333", "CHF", "Prix", "factur", "Régie")

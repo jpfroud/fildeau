@@ -79,7 +79,7 @@ class OfficeHoursForm(VersionForm, HoursForm):
     worker = WorkerChoice(
         label="Intervenant",
         queryset=get_user_model().objects.none(),
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "pick-list"}),
         empty_label=None,
         error_messages={
             "required": "Choisissez l'intervenant.",

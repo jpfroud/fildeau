@@ -81,7 +81,7 @@ def test_the_phone_home_shows_the_pill_and_no_price(login_client, technicien, ma
     # Liseré violet de la carte, comme le vert de « Chantier » ; le dépannage garde le sien.
     assert home.count('<li class="job is-maintenance') == 1
     detail = technician.get(reverse("field:detail", args=[maintenance.number])).content.decode()
-    assert '<h1><span aria-hidden="true">Entretien</span>' in detail
+    assert '<h1 class="i-wrench"><span aria-hidden="true">Entretien</span>' in detail
     assert 'class="icon-box icon-box--maintenance i-refresh"' in detail
     other = technician.get(reverse("field:detail", args=[repair.number])).content.decode()
     assert 'class="icon-box i-wrench"' in other and "icon-box--maintenance" not in other

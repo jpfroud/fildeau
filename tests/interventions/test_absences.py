@@ -145,7 +145,7 @@ def test_an_absence_during_planned_work_gives_an_alert(bureau, technicien):
     factories.force_status(done, Status.TERMINEE)
     added = add(technicien, bureau, DAY, DAY + timedelta(days=3), "matin")
     assert added.alerts == [
-        f"Attention : Tom Terrain a la demande {work.number} le mardi 15.12.2026 (matin)."
+        f"Attention : Tom Terrain a l'intervention {work.number} le mardi 15.12.2026 (matin)."
     ]
     assert afternoon.number not in " ".join(added.alerts)
     assert Absence.objects.count() == 1  # l'alerte ne bloque pas
@@ -281,9 +281,12 @@ def test_the_form_offers_active_field_workers_only(office, technicien, make_user
     page = office.get(reverse("planning:absences")).content.decode()
     assert "Tom Terrain" in page
     assert "Parti Ailleurs" not in page and "Assis Bureau" not in page
-    for reason in ("Congé", "Formation", "Autre"):
+    for reason in ("Congé (pas déduit des vacances)", "Formation", "Autre"):
         assert reason in page
     assert "maladie" not in page.lower() and "santé" in page  # le rappel, jamais un motif
+    # E-B1 (D-394) : le Bureau ne saisit pas de congé ; il sait à qui le demander.
+    assert "Des vacances ? Demandez à la Direction de les saisir dans « Congés / Vacances »" in page
+    assert reverse("staff:leave") not in page
 
 
 def test_the_day_is_prefilled(office, technicien):
@@ -297,7 +300,8 @@ def test_adding_from_the_page(office, technicien, bureau):
     assert response.status_code == 302 and response.url == reverse("planning:absences")
     page = office.get(response.url).content.decode()
     assert "Absence enregistrée." in page
-    assert f"Attention : Tom Terrain a la demande {work.number} le lundi 14.12.2026" in page
+    warning = f"Attention : Tom Terrain a l&#x27;intervention {work.number} le lundi 14.12.2026"
+    assert warning in page
     absence = Absence.objects.get()
     assert (absence.start_date, absence.end_date) == (DAY, DAY + timedelta(days=1))
 

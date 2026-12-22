@@ -30,12 +30,13 @@ def test_my_week_shows_each_day_its_items_and_the_totals(clock, worker, bureau, 
     assert [day.count.total for day in week.days] == [480, 480, 660, 0, 0, 0, 0]
     page = _page(response)
     assert "Semaine du </span>21 au 27 décembre 2026" in page
+    assert '<span class="ts-cell-day" aria-hidden="true">Lun</span>' in page  # B-F12 (D-393)
     for text in ("Travail", "Congé", "Férié · Noël", "Non travaillé", "Journée de base : 8 h"):
         assert text in page
     assert job.number in page and "10:00–11:30" in page and "20:00–23:00" in page
     assert "Dont 3 h hors des heures de travail" in page
     assert "Total de la semaine" in page and "<dd>27 h</dd>" in page
-    assert "En plus de la journée de base" in page and "<dd>3 h</dd>" in page
+    assert "<dt>Heures supplémentaires</dt>" in page and "<dd>3 h</dd>" in page
     assert "À valider" in page
     assert "?semaine=2026-12-14" in page and "?semaine=2026-12-28" in page
 
@@ -54,7 +55,7 @@ def test_the_month_card_counts_the_current_month(clock, worker, bureau, login_cl
     le lundi 28 et 30 min du mardi : 147 h 30, dont 3 h en plus."""
     fictitious_week(worker, bureau)
     page = _page(login_client(worker).get(URL, {"semaine": "2026-12-21"}))
-    assert "Heures – Décembre 2026" in page
+    assert "Heures – décembre 2026" in page
     assert "<dd>147 h 30</dd>" in page
     assert '<dd class="ts-plus">+ 3 h</dd>' in page
 

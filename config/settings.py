@@ -110,6 +110,9 @@ INSTALLED_APPS = [
     "axes",
     # HTMX 2 servi localement (fichier statique) et sa balise {% htmx_script %}.
     "django_htmx",
+    # Gabarits des formulaires de Django, en dernier : ceux d'apps/core/templates/django/forms/
+    # les remplacent (un seul gabarit de champ et la tuile des fichiers, D-364, D-367).
+    "django.forms",
 ]
 # Pas de django.contrib.admin : l'administration Django n'est pas utilisée.
 
@@ -139,6 +142,9 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+# Formulaires rendus par les moteurs de gabarits du projet, pour que le gabarit de champ et celui
+# des fichiers d'apps/core passent avant ceux de Django (D-364, D-367).
+FORM_RENDERER = "django.forms.renderers.TemplatesSetting"
 WSGI_APPLICATION = "config.wsgi.application"
 
 TEMPLATES = [

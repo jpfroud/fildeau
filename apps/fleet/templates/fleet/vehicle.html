@@ -2,8 +2,10 @@
 {% load static %}
 {% block title %}{{ vehicle.name }}{% endblock %}
 {% block content %}
-  <p class="vehicle-back"><a href="{% url 'fleet:vehicles' %}{% if vehicle.retired_at %}?retires=1{% endif %}">← {% if vehicle.retired_at %}Véhicules retirés{% else %}Véhicules{% endif %}</a></p>
-  <h1 class="page-title i-van vehicle-heading">{{ vehicle.name }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'fleet:vehicles' %}{% if vehicle.retired_at %}?retires=1{% endif %}"><span class="visually-hidden">{% if vehicle.retired_at %}Retour aux véhicules retirés{% else %}Retour aux véhicules{% endif %}</span></a>
+    <h1 class="page-title i-van vehicle-heading">{{ vehicle.name }}</h1>
+  </div>
   <link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">
   {# Fiche d'un véhicule (FR-013 à FR-017) : état des échéances en mots, conducteur, dates ; identifiant du traceur pour la Direction seulement ; retrait et remise au parc en deux gestes, sans JavaScript. #}
   <p class="detail-status">
@@ -26,7 +28,7 @@
         <form method="post" action="{% url 'fleet:vehicle_restore' vehicle.pk %}">
           {% csrf_token %}
           <p>Le véhicule revient dans la liste, les tuiles et les alertes d'échéance.</p>
-          <button type="submit">Confirmer la remise au parc</button>
+          <div class="actions"><button type="submit" class="cta i-check">Confirmer la remise au parc</button>{% include "core/_cancel.html" %}</div>
         </form>
       </details>
     {% else %}
@@ -36,7 +38,7 @@
         <form method="post" action="{% url 'fleet:vehicle_retire' vehicle.pk %}">
           {% csrf_token %}
           <p>Rien n'est effacé : le véhicule quitte la liste, les tuiles et les alertes d'échéance, reste au journal et peut être remis au parc.</p>
-          <button type="submit" class="danger">Confirmer le retrait du parc</button>
+          <div class="actions"><button type="submit" class="danger">Confirmer le retrait du parc</button>{% include "core/_cancel.html" %}</div>
         </form>
       </details>
     {% endif %}

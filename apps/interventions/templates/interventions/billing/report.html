@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Compte rendu · Demande {{ intervention.number }}{% endblock %}
+{% block title %}Compte rendu · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/billing/_back.html" %}
-  <h1>Corriger le compte rendu</h1>
+  <div class="page-head">
+    {% include "interventions/billing/_back.html" %}
+    <h1 class="i-wrench">Corriger le compte rendu</h1>
+    {% include "interventions/_head_context.html" %}
+  </div>
   {% if intervention.status == "facturee" %}<p class="notice">Cette intervention est facturée : une correction ici ne change pas la facture. Corrigez aussi la facture dans bexio.</p>{% endif %}
   {% if conflict %}
     <section class="notice" aria-labelledby="version-actuelle">
@@ -17,6 +20,6 @@
     {{ form.version }}
     <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
     <p class="hint">Le journal garde le texte d'avant et celui d'après.</p>
-    <div class="actions"><button type="submit">Enregistrer le compte rendu</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer le compte rendu</button></div>
   </form>
 {% endblock %}

@@ -3,13 +3,13 @@ précédents par 50, tout marqué lu à l'ouverture, liens sûrs, lignes d'infor
 
 import json
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.chat import services, unread
+from apps.chat import display, services, unread
 from apps.chat.models import Message
 from apps.notifications.models import Kind as NotificationKind
 from apps.notifications.models import Notification
@@ -117,6 +117,15 @@ def test_a_separator_opens_each_day(login_client, bureau, technicien, group):
     page = _page(login_client(technicien), group)
     assert page.count('class="chat-day"') == 3
     assert "Hier" in page and "Aujourd&#x27;hui" in page
+
+
+def test_an_older_day_is_written_in_the_long_form():
+    """A-F11 (D-393) : « Lundi 14.12.2026 », comme le reste de l'application."""
+    today = date(2026, 12, 21)
+    assert display.day_label(today, today) == "Aujourd'hui"
+    assert display.day_label(date(2026, 12, 20), today) == "Hier"
+    assert display.day_label(date(2026, 12, 14), today) == "Lundi 14.12.2026"
+    assert display.day_label(date(2025, 12, 31), today) == "Mercredi 31.12.2025"
 
 
 def test_a_retracted_message_and_its_menu(login_client, bureau, technicien, group):

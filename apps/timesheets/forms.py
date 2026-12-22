@@ -23,6 +23,8 @@ class SiteChoice(forms.ModelChoiceField):
 class OvertimeForm(forms.Form):
     """Heures supplémentaires d'un jour : durée, chantier facultatif, remarque (FR-025)."""
 
+    optional_fields = ("worksite",)
+
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
@@ -37,7 +39,7 @@ class OvertimeForm(forms.Form):
         required=False,
         queryset=Worksite.objects.none(),
         empty_label="Aucun",
-        help_text="Facultatif : un chantier dont une étape vous compte ce jour-là.",
+        help_text="Un chantier où vous travaillez ce jour-là.",
     )
     note = forms.CharField(
         label="Remarque",
@@ -85,10 +87,12 @@ class CorrectionForm(forms.Form):
 class AnswerForm(forms.Form):
     """Réponse de la Direction (FR-029) : facultative, elle traite la demande."""
 
+    optional_fields = ("answer",)
+
     answer = forms.CharField(
         label="Réponse",
         required=False,
         max_length=MAX_MESSAGE,
         widget=forms.Textarea(attrs={"rows": 4}),
-        help_text=f"Facultative, {MAX_MESSAGE} caractères au plus.",
+        help_text=f"{MAX_MESSAGE} caractères au plus.",
     )

@@ -1,13 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Heures de {{ person.display_name }}{% endblock %}
+{% load texts %}
+{% block title %}Heures {{ person.display_name|de }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   {# Fiche des heures d'une personne (lot F6, US2, FR-010 à FR-016) : sa semaine comme « Mes heures », l'état, l'écart avec le calcul du moment et l'historique de la semaine ; « Valider » ou « Rouvrir » pour la Direction ; le mois choisi, ses jours de travail et ses demandes de correction. #}
   <div class="page-head">
     <a class="back" href="{{ back_url }}"><span class="visually-hidden">Retour à la semaine de tous</span></a>
-    <h1 class="page-title i-clock">Heures de {{ person.display_name }}</h1>
+    <h1 class="page-title i-clock">Heures {{ person.display_name|de }}</h1>
   </div>
-  {% if not tracked %}<p class="notice">Le compte de {{ person.display_name }} est désactivé ou n'intervient plus sur le terrain : ses heures restent lisibles, sans journée de base.</p>{% endif %}
+  {% if not tracked %}<p class="notice">Le compte {{ person.display_name|de }} est désactivé ou n'intervient plus sur le terrain : ses heures restent lisibles, sans journée de base.</p>{% endif %}
+  {% if start_missing %}<p class="notice">Date d'entrée à compléter : en attendant, les heures comptent dès la création du compte, le {{ joined|date:"d.m.Y" }}. {% if direction %}<a href="{% url 'staff:edit' person.pk %}">Compléter la fiche</a>{% else %}La Direction la complète sur la fiche.{% endif %}</p>{% endif %}
   {% include "timesheets/_notices.html" with notices=week.notices %}
   {% include "timesheets/_week.html" with week=week week_url=week_url %}
   {% include "timesheets/_overtime.html" with rows=overtime add_url=overtime_add %}
@@ -27,7 +29,7 @@
         <form method="post" action="{% url 'timesheets:validate' person.pk %}">
           {% csrf_token %}
           <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
-          <button type="submit" class="button i-check">Valider la semaine</button>
+          <button type="submit" class="cta i-check">Valider la semaine</button>
         </form>
       {% endif %}
     {% elif not week.validation and not refusal %}

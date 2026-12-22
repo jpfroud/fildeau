@@ -2,8 +2,10 @@
 {% load shell %}
 {% block title %}Modifier une phrase type{% endblock %}
 {% block content %}
-  <p><a href="{% url 'phrases:list' %}">← Phrases types</a></p>
-  <h1 class="page-title i-gear">Modifier une phrase type</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'phrases:list' %}"><span class="visually-hidden">Retour aux phrases types</span></a>
+    <h1 class="page-title i-gear">Modifier une phrase type</h1>
+  </div>
   <p class="hint">Les comptes rendus déjà écrits gardent l'ancienne phrase.</p>
   <form method="post" class="phrase-add" novalidate>
     {% csrf_token %}
@@ -11,6 +13,6 @@
       <div class="errors" role="alert"><p>La phrase n'est pas modifiée : corrigez l'élément signalé.</p></div>
     {% endif %}
     <div class="field{% if form.text.errors %} has-error{% endif %}">{{ form.text.as_field_group }}</div>
-    <div class="actions"><button type="submit">Enregistrer</button> <a class="button secondary" href="{% url 'phrases:list' %}">Annuler</a></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button> <a class="button secondary" href="{% url 'phrases:list' %}">Annuler</a></div>
   </form>
 {% endblock %}

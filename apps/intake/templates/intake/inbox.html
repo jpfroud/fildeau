@@ -3,7 +3,7 @@
 {% block title %}Bons reçus{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <h1 class="page-title i-clipboard">Bons reçus</h1>
+  <h1 class="page-title i-clipboard">Bons régie / Demandes</h1>
   {# Bons des régies reçus par e-mail ou déposés (spec 009, D-097) : onglets de la rubrique, #}
   {# recherche et « Déposer un bon » en tête, comme les autres listes (M5, D-140, D-144). #}
   <div class="list-bar">
@@ -45,7 +45,7 @@
               <td class="row-who">{% if order.source == "email" %}<span class="clamp-2">{{ order.sender_name|default:order.sender|default:"Expéditeur inconnu" }}</span><span class="hint">E-mail{% if order.subject %} · {{ order.subject|truncatechars:50 }}{% endif %}</span>{% else %}<span class="clamp-2">{{ order.uploaded_by.display_name }}</span><span class="hint">Dépôt</span>{% endif %}</td>
               <td class="row-place">
                 {% if order.status == "demande" or order.status == "rattache" %}
-                  <a href="{% url 'interventions:detail' order.intervention.number %}">Demande {{ order.intervention.number }}</a>
+                  <a href="{% url 'interventions:detail' order.intervention.number %}">Intervention {{ order.intervention.number }}</a>
                 {% elif order.status == "sans_suite" %}
                   <span class="clamp-2">{{ order.dismiss_reason }}</span>
                 {% elif order.problem %}
@@ -69,7 +69,7 @@
   {% elif search %}
     <p>Aucun bon ne correspond à « {{ search }} ».</p>
   {% elif state == "a-traiter" %}
-    <p>Aucun bon à traiter. Les bons envoyés à la boîte des bons arrivent ici ; vous pouvez aussi déposer un PDF ou une photo.</p>
+    <p>Aucun bon à traiter. {% if box_on %}Les bons envoyés à la boîte des bons arrivent ici ; vous pouvez aussi déposer un PDF ou une photo.{% else %}Vous pouvez déposer un PDF ou la photo d'un bon.{% endif %}</p>
   {% else %}
     <p>Aucun bon pour le moment.</p>
   {% endif %}

@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% load intervention_ui %}
-{% block title %}Demande {{ intervention.number }}{% endblock %}
+{% load intervention_ui texts %}
+{% block title %}Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'interventions:list' %}">← Demandes</a></p>
-  <h1>Demande {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'interventions:list' %}"><span class="visually-hidden">Retour aux demandes</span></a>
+    <h1 class="i-wrench">Intervention {{ intervention.number }}{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</h1>
+  </div>
   {# Le titre (F1, FR-002) : l'objet, sinon le début de la description. #}
   <p class="detail-title">{{ intervention.title }}</p>
   <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
@@ -26,7 +28,7 @@
 
   <dl class="details">
     <dt>Rendez-vous</dt>
-    <dd>{{ intervention.appointment.label|default:"Pas encore planifiée" }}</dd>
+    <dd>{{ intervention.appointment.label|capfirst|default:"Pas encore planifiée" }}</dd>
     <dt>Intervenants</dt>
     <dd>{% for worker, note in workers %}{{ worker.display_name }}{% if note %} <span class="hint">({{ note }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</dd>
     {% if intervention.invoice_ref %}
@@ -42,12 +44,12 @@
       <dd>{{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</dd>
     {% endif %}
     <dt>Demandeur</dt>
-    <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a> <span class="hint">· {{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %} · {{ intervention.requester.phone }}{% endif %}</span></dd>
+    <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a> <span class="hint">· {{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %} · {{ intervention.requester.phone|phone_link }}{% endif %}</span></dd>
     <dt>Lieu</dt>
     <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a><br>
       <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
     <dt>Contact sur place</dt>
-    <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a> <span class="hint">· {{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %} · {{ intervention.onsite_contact.phone }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
+    <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a> <span class="hint">· {{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %} · {{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
     <dt>Description</dt>
     <dd>{{ intervention.description|linebreaksbr }}</dd>
     <dt>Priorité</dt>
@@ -66,11 +68,15 @@
     {% if timer %}
       <div class="notice ts-timer">
         <p>Chronomètre démarré par {{ timer.worker.display_name }} {{ timer.label }}.</p>
-        <form method="post" action="{% url 'interventions:timer_stop' intervention.number %}">
-          {% csrf_token %}
-          <input type="hidden" name="timer" value="{{ timer.reference }}">
-          <button type="submit" class="button secondary">Arrêter le chronomètre sans enregistrer</button>
-        </form>
+        <details class="remove">
+          <summary class="button secondary">Arrêter le chronomètre sans enregistrer</summary>
+          <form method="post" action="{% url 'interventions:timer_stop' intervention.number %}">
+            {% csrf_token %}
+            <input type="hidden" name="timer" value="{{ timer.reference }}">
+            <p>Arrêter le chronomètre {{ timer.worker.display_name|de }} sans enregistrer ? Le temps compté jusqu'ici sera perdu.</p>
+            <div class="actions"><button type="submit" class="danger">Arrêter sans enregistrer</button>{% include "core/_cancel.html" %}</div>
+          </form>
+        </details>
       </div>
     {% endif %}
     {# Durée comptée, heures facturables et dépassement : au bureau seulement (lot F6, FR-019, FR-020). #}
@@ -143,7 +149,7 @@
               {% if visit.continue_reason_kind %}<p>Motif de « À poursuivre » : {{ visit.continue_reason_display }}</p>{% endif %}
               {% if visit.is_signed %}
                 <figure class="visit-signature">
-                  <img src="{% url 'interventions:visit_signature' intervention.number visit.pk %}" alt="Signature de {{ visit.signer_name }}" width="500" height="200">
+                  <img src="{% url 'interventions:visit_signature' intervention.number visit.pk %}" alt="Signature {{ visit.signer_name|de }}" width="500" height="200">
                   <figcaption>Signé par {{ visit.signer_name }}</figcaption>
                 </figure>
               {% else %}
@@ -160,7 +166,7 @@
                     <dd>{% for line in summary.material %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% empty %}Aucun{% endfor %}</dd>
                     <dt>Photos</dt>
                     <dd>{{ summary.photos }}</dd>
-                    <dt>Travaux effectués</dt>
+                    <dt>Compte rendu</dt>
                     <dd>{{ summary.report|default:"Vide"|linebreaksbr }}</dd>
                   </dl>
                 </details>
@@ -231,7 +237,7 @@
       <div class="field{% if add_form.work_order_file.errors %} has-error{% endif %}">{{ add_form.work_order_file.as_field_group }}</div>
       <div class="field{% if add_form.work_order_ref.errors %} has-error{% endif %}">{{ add_form.work_order_ref.as_field_group }}</div>
       <div class="field{% if add_form.documents.errors %} has-error{% endif %}">{{ add_form.documents.as_field_group }}</div>
-      <div class="actions"><button type="submit">Ajouter</button></div>
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter</button></div>
     </form>
   </section>
 {% endblock %}

@@ -30,7 +30,7 @@
           <form method="post" action="{% url 'chat:retract' group.pk message.pk %}" class="chat-retract" data-retract>
             {% csrf_token %}
             <p>Retirer ce message pour tout le groupe ? Le texte et les fichiers disparaissent.</p>
-            <button type="submit" class="secondary i-trash">Retirer</button>
+            <div class="actions"><button type="submit" class="danger i-trash">Retirer</button>{% include "core/_cancel.html" %}</div>
           </form>
         </details>
       {% endif %}

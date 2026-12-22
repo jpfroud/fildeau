@@ -1,16 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{{ order.title }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'intake:inbox' %}">← Bons reçus</a></p>
-  <h1 class="page-title {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %} intake-title">{{ order.title }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'intake:inbox' %}"><span class="visually-hidden">Retour aux bons reçus</span></a>
+    <h1 class="page-title {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %} intake-title">{{ order.title }}</h1>
+  </div>
   <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span> · reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %} · traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
 
   {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}
   {% if order.is_open %}
     <div class="actions">
       {% if order.has_file %}
-        <a class="button" href="{% url 'intake:create_request' order.pk %}">Créer la demande</a>
-        <a class="button secondary" href="{% url 'intake:attach' order.pk %}">Rattacher à une demande</a>
+        <a class="button" href="{% url 'intake:create_request' order.pk %}">Créer l'intervention</a>
+        <a class="button secondary" href="{% url 'intake:attach' order.pk %}">Rattacher à une intervention</a>
       {% endif %}
       <a class="button secondary" href="{% url 'intake:dismiss' order.pk %}">Classer sans suite</a>
     </div>
@@ -20,7 +22,7 @@
       <button type="submit" class="secondary">Remettre à traiter</button>
     </form>
   {% elif order.intervention %}
-    <div class="actions"><a class="button" href="{% url 'interventions:detail' order.intervention.number %}">Voir la demande {{ order.intervention.number }}</a></div>
+    <div class="actions"><a class="button" href="{% url 'interventions:detail' order.intervention.number %}">Voir l'intervention {{ order.intervention.number }}</a></div>
   {% endif %}
 
   {% if duplicate %}
@@ -47,7 +49,7 @@
       <p><a class="button secondary" href="{% url 'intake:file' order.pk %}" target="_blank" rel="noopener">{% if order.is_pdf %}Ouvrir le PDF{% else %}Ouvrir la photo{% endif %}<span class="visually-hidden"> (nouvel onglet)</span></a> <span class="hint">{{ order.original_name }} · {{ order.size|filesizeformat }}</span></p>
     </div>
   {% elif order.attachment %}
-    <p class="hint">Le fichier est maintenant la pièce jointe « Bon de travail » de la demande {{ order.intervention.number }}.</p>
+    <p class="hint">Le fichier est maintenant la pièce jointe « Bon de travail » de l'intervention {{ order.intervention.number }}.</p>
   {% endif %}
 
   <dl class="details intake-facts">

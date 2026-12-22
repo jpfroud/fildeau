@@ -11,6 +11,8 @@ from datetime import date, datetime, timedelta
 
 from django.utils import timezone
 
+from apps.core.templatetags.texts import de
+from apps.core.working_hours import CHIPS
 from apps.interventions.appointments import MONTHS, WEEKDAYS, long_date
 from apps.interventions.availability import DayHours
 from apps.interventions.models import duration_label
@@ -25,7 +27,6 @@ FUTURE = ("À venir", "off")
 ONGOING = ("En cours", "live")
 TO_VALIDATE = ("À valider", "warn")
 VALIDATED = ("Validée", "ok")
-SHORT_DAYS = ("Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di")
 HALVES = {
     (True, True): "matin et après-midi",
     (True, False): "matin",
@@ -92,7 +93,7 @@ class DayView:
 
     @property
     def short_name(self) -> str:
-        return SHORT_DAYS[self.day.weekday()]
+        return CHIPS[self.day.weekday()]
 
     @property
     def anchor(self) -> str:
@@ -293,7 +294,7 @@ def request_row(item: CorrectionRequest, *, week_url="", answer_url="", withdraw
     """« mardi 22.12.2026 », envoyée le…, « En attente » ; la réponse et qui l'a donnée."""
     answered = ""
     if item.status == RequestStatus.ANSWERED:
-        answered = f"Réponse de {item.answered_by.display_name} le {_moment(item.answered_at)}"
+        answered = f"Réponse {de(item.answered_by.display_name)} le {_moment(item.answered_at)}"
     elif item.status == RequestStatus.WITHDRAWN:
         answered = f"Retirée le {_moment(item.withdrawn_at)}"
     return RequestRow(

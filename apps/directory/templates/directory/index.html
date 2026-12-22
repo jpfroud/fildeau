@@ -4,7 +4,7 @@
 {# Le répertoire a sa propre recherche : pas de recherche générale dans la barre du haut (D-140). #}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <h1 class="page-title i-clipboard">Répertoire</h1>
+  <h1 class="page-title i-clipboard">Bons régie / Demandes</h1>
   {# Onglet de la rubrique « Bons régie / Demandes » du menu (D-144). #}
   <div class="list-bar">{% section_tabs %}</div>
   {# Recherche et résultats en rangées, au style de la maquette « Employés » (M5, D-132) : icône ronde, nom en gras, détail, chevron. #}
@@ -14,7 +14,7 @@
       <input type="search" id="id_q" name="q" value="{{ query }}" maxlength="100" placeholder="Demandeur, adresse, personne ou entreprise…" aria-describedby="hint-q">
       <button type="submit">Rechercher</button>
     </div>
-    <p id="hint-q" class="hint">Les premières lettres des mots suffisent, sans accents ni majuscules.</p>
+    <p id="hint-q" class="hint">Tapez le début des mots ; les accents et les majuscules ne comptent pas.</p>
   </form>
 
   {% if results %}

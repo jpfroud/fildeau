@@ -90,8 +90,8 @@ def test_a_finished_site_serves_its_recap_to_the_office(office, site, step, bure
     assert "Travaux supplémentaires à facturer (1)" in page and "Vanne fictive" in page
     assert "Encore à classer (1)" in page and "Siphon fictif" in page
     assert "Non facturables (0)" in page
-    assert "CHF 3\xa0000,00" in page and "réf. AC-1" in page
-    assert "Reste à facturer sur le devis" in page and "CHF 9\xa0000,00" in page
+    assert "CHF 3&#x27;000.00" in page and "réf. AC-1" in page
+    assert "Reste à facturer sur le devis" in page and "CHF 9&#x27;000.00" in page
     assert make.CLIENT in page
     billable = page[page.index("fin-recap-billable") : page.index("fin-recap-to-classify")]
     assert "Siphon fictif" not in billable
@@ -110,7 +110,7 @@ def test_a_work_noted_after_the_invoice_is_flagged(office, site, step, bureau, t
 
 def test_the_excess_and_a_missing_quote_are_written(office, bureau):
     for quote, expected in (
-        (Decimal("1000"), "Acomptes au-delà du devis de CHF 500,00"),
+        (Decimal("1000"), "Acomptes au-delà du devis de CHF 500.00"),
         (None, "Saisissez le montant du devis pour le calculer."),
     ):
         site = make.worksite(bureau, name=f"Villa {quote}", quote_amount=quote)

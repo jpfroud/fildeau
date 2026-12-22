@@ -4,7 +4,7 @@ Une rue très longue ne cache plus la fin des listes (D-361).
 
 Pire cas fixe saisi par l'interface : une demande sur une rue de plus de soixante lettres, et un
 bon reçu (photo) à rattacher. De la tablette en portrait (820 × 1180) au portable courant
-(1366 × 768) : dans « À planifier », « Demandes » et « Rattacher à une demande », la page ne
+(1366 × 768) : dans « À planifier », « Demandes » et « Rattacher à une intervention », la page ne
 défile pas de côté et la dernière colonne de chaque rangée (bouton « Planifier », état, chevron)
 reste dans le cadre du tableau, sans le faire défiler. « Suivi » et « À facturer » (sept et huit
 colonnes) tiennent aussi, quelles que soient leurs rangées du moment ; de 1152 à 1279 px, la
@@ -84,7 +84,7 @@ def _request(page: Page, token: str) -> str:
     page.get_by_label(_label("Étage")).fill("2")
     page.get_by_label(re.compile("^N° ou désignation du logement")).fill("App. 21")
     page.get_by_label(_label("Description de la demande")).fill(f"Robinet {token} qui fuit.")
-    page.get_by_role("button", name="Enregistrer la demande").click()
+    page.get_by_role("button", name="Enregistrer l'intervention").click()
     expect(page).to_have_url(NUMBER)
     match = NUMBER.search(page.url)
     assert match is not None
@@ -92,16 +92,17 @@ def _request(page: Page, token: str) -> str:
 
 
 def _bon(page: Page, token: str) -> str:
-    """Un bon reçu (photo), puis sa page « Rattacher à une demande » : renvoie son adresse."""
+    """Un bon reçu (photo), puis sa page « Rattacher à une intervention » : renvoie son adresse."""
     menu(page).get_by_role("link", name="Bons régie / Demandes").click()
-    expect(page.get_by_role("heading", name="Bons reçus", exact=True)).to_be_visible()
+    current = page.locator("nav.section-tabs a[aria-current='page']")
+    expect(current).to_have_text(re.compile(r"^Bons reçus( \(\d+\))?$"))
     page.locator("main").get_by_role("link", name="Déposer un bon").click()
     page.locator("input[name=bons]").set_input_files(
         files=[{"name": f"bon-{token}.jpg", "mimeType": "image/jpeg", "buffer": samples.photo()}]
     )
     page.get_by_role("button", name="Déposer", exact=True).click()
     expect(page.get_by_text("Bon déposé : il est à traiter.")).to_be_visible()
-    page.locator("main").get_by_role("link", name="Rattacher à une demande").click()
+    page.locator("main").get_by_role("link", name="Rattacher à une intervention").click()
     expect(page).to_have_url(ATTACH)
     return page.url
 
@@ -128,7 +129,7 @@ def test_a_long_street_never_hides_the_end_of_the_lists(page: Page):
     pages = {
         "À planifier": (f"{BASE_URL}/a-planifier/?q={token}", number),
         "Demandes": (f"{BASE_URL}/interventions/?q={token}", number),
-        "Rattacher à une demande": (f"{attach}?q={token}", number),
+        "Rattacher à une intervention": (f"{attach}?q={token}", number),
         "Suivi": (f"{BASE_URL}/suivi/?q={token}", number),
         "À facturer": (f"{BASE_URL}/a-facturer/", None),
         "Tableaux": (f"{BASE_URL}/tableaux/heures/", None),

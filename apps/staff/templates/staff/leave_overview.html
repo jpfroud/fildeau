@@ -59,7 +59,7 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">Calculés avec les jours fériés et fermetures actuels ; un tiret : droit annuel pas encore saisi.</p>
+    <p class="hint">Les soldes tiennent compte des jours fériés et des fermetures ; un tiret veut dire que le droit annuel n'est pas encore saisi.</p>
   </section>
   {% if direction %}
     <section aria-labelledby="conservation">
@@ -68,7 +68,7 @@
       <form method="post" action="{% url 'staff:retention' %}" novalidate>
         {% csrf_token %}
         <div class="field">{{ retention_form.retention_years.as_field_group }}</div>
-        <div class="actions"><button type="submit">Enregistrer la durée</button></div>
+        <div class="actions"><button type="submit" class="cta i-check">Enregistrer la durée</button></div>
       </form>
     </section>
   {% endif %}

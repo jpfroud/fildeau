@@ -3,8 +3,10 @@
 {% block title %}{{ rule.subject }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'maintenance:list' %}">← Entretiens</a></p>
-  <h1 class="page-title i-refresh rule-heading">{{ rule.subject }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'maintenance:list' %}"><span class="visually-hidden">Retour aux entretiens</span></a>
+    <h1 class="page-title i-refresh rule-heading">{{ rule.subject }}</h1>
+  </div>
   {# Fiche d'un entretien (FR-002, FR-015) : état écrit en toutes lettres, rythme, prochaines échéances avec le jour de création de leur demande, demandes créées et journal. #}
   <p class="detail-status"><span class="status status--{{ row.status.tone }}">{{ row.status.label }}</span> · {{ row.rhythm }} · enregistré le {{ rule.created_at|date:"d.m.Y" }} par {{ rule.created_by.display_name }}</p>
   {% if rule.state != "stopped" %}
@@ -60,7 +62,7 @@
     <h2 id="demandes-creees" class="card-title">Demandes créées</h2>
     {% if occurrences %}
       <ul class="rule-requests">
-        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Demande {{ occurrence.intervention.number }}</a> · échéance du {{ occurrence.due_date|date:"d.m.Y" }} · créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }} · <span class="{{ occurrence.intervention|status_class }}">{{ occurrence.intervention.get_status_display }}</span></li>{% endfor %}
+        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Intervention {{ occurrence.intervention.number }}</a> · échéance du {{ occurrence.due_date|date:"d.m.Y" }} · créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }} · <span class="{{ occurrence.intervention|status_class }}">{{ occurrence.intervention.get_status_display }}</span></li>{% endfor %}
       </ul>
       {% if more_occurrences %}<p class="hint">Les {{ occurrences|length }} dernières seulement.</p>{% endif %}
     {% else %}

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditEntry
@@ -256,3 +257,30 @@ def test_two_simultaneous_decisions_decide_once(direction, technicien):
     )
     assert outcomes == {"first": "accepted", "second": [leave.ALREADY_DECIDED]}
     assert Absence.objects.count() == 1
+
+
+def test_the_absences_page_names_an_accepted_leave(direction, technicien, monday, login_client):
+    """E-B1 (décision 21, D-394) : seules les vacances acceptées sont déduites du solde ; la page
+    « Absences » le dit. L'absence d'un congé accepté s'y lit « Vacances » ou « Congé spécial » et
+    se retire par le congé ; un « Congé » noté sur la page dit qu'il n'est pas déduit."""
+    holiday = _request(technicien, monday)
+    leave.accept(holiday.pk, actor=direction)
+    special = _request(technicien, monday + timedelta(days=7), kind="conge")
+    leave.accept(special.pk, actor=direction)
+    noted = add_absence(
+        worker=technicien,
+        start_date=monday + timedelta(days=14),
+        end_date=monday + timedelta(days=14),
+        period="journee",
+        reason="conge",
+        actor=direction,
+    ).absence
+    page = login_client(direction).get(reverse("planning:absences")).content.decode()
+    assert "· Vacances</p>" in page and "· Congé spécial</p>" in page
+    assert "· Congé (pas déduit des vacances)</p>" in page
+    assert page.count("Se retire avec le congé, dans « Congés / Vacances ».") == 2
+    assert reverse("planning:absence_remove", args=[noted.pk]) in page
+    for item in (holiday, special):
+        item.refresh_from_db()
+        assert reverse("planning:absence_remove", args=[item.absence_id]) not in page
+    assert f'href="{reverse("staff:leave")}">« Congés / Vacances »</a>' in page

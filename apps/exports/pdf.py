@@ -408,6 +408,6 @@ def render(report: Report) -> bytes:
         lang="fr-CH",
         initialFontName=FONT,
     )
-    footer = f"Rapport établi le {report.produced_on} · Demande {report.number}"
+    footer = f"Rapport établi le {report.produced_on} · Intervention {report.number}"
     document.build(_story(report), canvasmaker=partial(_NumberedCanvas, footer=footer))
     return buffer.getvalue()

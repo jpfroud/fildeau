@@ -5,14 +5,16 @@ ni prix, ni facturation, ni « à facturer » (contrôlé aussi côté serveur, 
 """
 
 import re
+from datetime import datetime, timedelta
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
-from apps.core.templatetags.shell import initials
+from apps.core.templatetags.shell import day_and_time, initials
 from apps.interventions.context_processors import shell
 from tests import factories, files, pages
 
@@ -155,7 +157,7 @@ def test_office_menu_follows_the_final_menu_order(login_client, bureau):
     for name in DIRECTION_LINKS + TABBED_LINKS:
         assert f'href="{reverse(name)}"' not in nav, name
     assert reverse("field:planning") not in nav
-    # Plus de « Nouvelle demande » dans la barre du haut : le bouton est dans la page des demandes.
+    # Plus de « Nouvelle intervention » dans la barre du haut : le bouton est sur la liste.
     assert "new-request" not in _block(page, '<nav class="topbar"', "</details>")
     assert _hrefs(_tabbar(page)) == {
         reverse("home"),
@@ -368,6 +370,7 @@ def test_server_error_page_renders_without_context():
     assert "<h1>Une erreur est survenue</h1>" in page
     assert 'rel="stylesheet"' in page
     assert 'class="page signed-out"' in page
+    assert '<meta name="format-detection" content="telephone=no">' in page  # D-378
 
 
 @pytest.mark.django_db
@@ -413,3 +416,14 @@ def test_the_depot_section_is_in_the_menu_and_marked_open(role, name, request, l
     assert link and f'href="{reverse(name)}"' in link.group(0)
     assert 'aria-current="page"' in link.group(0)
     assert nav.index(">Documents<") < nav.index(">Dépôt<")
+
+
+def test_day_and_time_is_written_like_the_dashboard():
+    """Heure d'une notification comme au tableau de bord (N-F6) : aujourd'hui, hier, la date."""
+    now = timezone.localtime()
+    noon = now.replace(hour=12, minute=5, second=0, microsecond=0)
+    assert day_and_time(noon) == "aujourd'hui – 12:05"
+    assert day_and_time(noon - timedelta(days=1)) == "hier – 12:05"
+    old = timezone.make_aware(datetime(2026, 3, 9, 7, 30))
+    assert day_and_time(old) == "09.03.2026 – 07:30"
+    assert day_and_time(None) == ""

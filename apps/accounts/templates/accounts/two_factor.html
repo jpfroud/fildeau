@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Double authentification{% endblock %}
 {% block content %}
-  <p><a href="{% url 'accounts:profile' %}">← Profil</a></p>
-  <h1>Double authentification</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
+    <h1 class="i-user">Double authentification</h1>
+  </div>
   <section class="card" aria-label="État">
-    <p><span class="status {{ state.css }}">Activée</span> le {{ state.confirmed_at|date:"j F Y à H:i" }}</p>
+    <p><span class="status {{ state.css }}">Activée</span> le {{ state.confirmed_at|date:"d.m.Y à H:i" }}</p>
     <p>À chaque connexion sur un nouvel appareil, Fildeau demande le code de l'application après le mot de passe.</p>
     <p>Codes de secours restants : <strong>{{ codes_left }}</strong> sur 10.</p>
     <ul class="rows rows--links">

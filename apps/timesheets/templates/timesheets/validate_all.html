@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Valider la semaine pour tous{% endblock %}
+{% block top_search %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <a class="back" href="{% url 'timesheets:week' %}?semaine={{ monday|date:'Y-m-d' }}"><span class="visually-hidden">Retour aux heures de la semaine</span></a>
+    <h1 class="page-title i-check">Valider la semaine pour tous ?</h1>
+  </div>
+  {# Confirmation (D-377) : la Direction voit qui est à 0 h et qui attend une correction avant de valider tout le monde. #}
+  <section class="card ts-confirm" aria-labelledby="ts-confirm-title">
+    <h2 id="ts-confirm-title" class="card-title">Semaine du {{ dates }}</h2>
+    <p>La semaine sera validée pour {{ week.to_validate }} personne{{ week.to_validate|pluralize }}.</p>
+    {% with zero=week.at_zero asked=week.with_requests %}
+      {% if zero %}<p class="notice">Sans aucune heure notée : {% for row in zero %}{{ row.person.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+      {% if asked %}<p class="notice">Demande de correction en attente : {% for row in asked %}{{ row.person.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}. <a href="{% url 'timesheets:requests' %}">Voir les demandes</a></p>{% endif %}
+    {% endwith %}
+    <p class="hint">Pour revenir en arrière, il faudra rouvrir la semaine de chaque personne.</p>
+    <form method="post" action="{% url 'timesheets:validate_all' %}">
+      {% csrf_token %}
+      <input type="hidden" name="semaine" value="{{ monday|date:'Y-m-d' }}">
+      <div class="actions">
+        <button type="submit" class="button i-check">Valider pour {{ week.to_validate }} personne{{ week.to_validate|pluralize }}</button>
+        <a class="button secondary" href="{% url 'timesheets:week' %}?semaine={{ monday|date:'Y-m-d' }}">Annuler</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

@@ -32,7 +32,14 @@
         {% if office %}
           <a class="button secondary i-edit" href="{% url 'worksites:step_edit' number step.pk %}">Modifier<span class="visually-hidden"> l'étape {{ step.position }}</span></a>
           {% if not step.is_done and not step.photos and not step.observations and not step.has_extras %}
-            <form method="post" action="{% url 'worksites:step_remove' number step.pk %}">{% csrf_token %}<button type="submit" class="secondary i-trash">Retirer<span class="visually-hidden"> l'étape {{ step.position }}</span></button></form>
+            <details class="remove">
+              <summary class="button secondary i-trash">Retirer<span class="visually-hidden"> l'étape {{ step.position }}</span></summary>
+              <form method="post" action="{% url 'worksites:step_remove' number step.pk %}">
+                {% csrf_token %}
+                <p>Retirer l'étape {{ step.position }} « {{ step.label }} » ? Elle serait à ressaisir.</p>
+                <div class="actions"><button type="submit" class="danger">Retirer l'étape</button>{% include "core/_cancel.html" %}</div>
+              </form>
+            </details>
           {% endif %}
         {% endif %}
       </div>

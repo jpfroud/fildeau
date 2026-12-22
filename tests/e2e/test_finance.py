@@ -79,9 +79,7 @@ def _note_work(page: Page, sheet: str, text: str, step: str, photos: tuple[str, 
     page.get_by_label(_label("Description du travail")).fill(text)
     page.get_by_label(_label("Étape")).select_option(label=step)
     if photos:
-        page.get_by_label(_label("Choisir des photos (facultatif)")).set_input_files(
-            files=_photos(photos)
-        )
+        page.get_by_label(_label("Choisir des photos")).set_input_files(files=_photos(photos))
     page.get_by_role("button", name="Enregistrer le travail").click()
     expect(page.get_by_text("Travail supplémentaire enregistré.")).to_be_visible()
 
@@ -112,7 +110,7 @@ def _deposit(page: Page, sheet: str, amount: str, reference: str) -> None:
     page.get_by_role("link", name="Ajouter un acompte").click()
     expect(page.get_by_role("heading", name="Ajouter un acompte")).to_be_visible()
     page.get_by_label(_label("Montant (CHF)")).fill(amount)
-    page.get_by_label(_label("Référence bexio (facultative)")).fill(reference)
+    page.get_by_label(_label("Référence bexio (facultatif)")).fill(reference)
     page.get_by_role("button", name="Enregistrer l'acompte").click()
     expect(page.get_by_text(re.compile(r"^Acompte de CHF .+ enregistré\.$"))).to_be_visible()
 
@@ -128,7 +126,7 @@ def _set_rate(page: Page, amount: str) -> None:
     section_tab(page, "Paramètres", "Coût horaire", heading="Paramètres")
     page.get_by_label(_label("Coût horaire moyen (CHF de l'heure)")).fill(amount)
     page.get_by_role("button", name="Enregistrer").click()
-    expect(page.locator(".fin-cost-now")).to_contain_text("de l'heure")
+    expect(page.locator(".fin-cost-changes")).to_contain_text("de l'heure")
 
 
 def _finish(page: Page, sheet: str, rank: int) -> None:
@@ -188,8 +186,8 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     _deposit(page, sheet, "3'000.50", f"AC-{token}")
     card = page.locator("#suivi-financier")
     expect(card).to_contain_text(f"réf. AC-{token}")
-    expect(card).to_contain_text(re.compile(r"Total des acomptes\s*CHF 3.000,50"))
-    expect(card).to_contain_text(re.compile(r"Reste à facturer sur le devis\s*CHF 41.999,50"))
+    expect(card).to_contain_text(re.compile(r"Total des acomptes\s*CHF 3'000\.50"))
+    expect(card).to_contain_text(re.compile(r"Reste à facturer sur le devis\s*CHF 41'999\.50"))
     expect(card.locator(".fin-counts")).to_contain_text("À facturer")
     expect(card).not_to_contain_text("Rentabilité")
     _budget(page, sheet, "80")
@@ -205,7 +203,7 @@ def test_extra_works_deposits_and_profitability_of_a_worksite(page: Page, screen
     page.goto(f"{BASE_URL}{sheet}")
     profit = page.locator(".fin-profit")
     expect(profit).to_contain_text("Rentabilité")
-    expect(profit).to_contain_text("Main-d'œuvre à CHF 65,00 de l'heure")
+    expect(profit).to_contain_text("Main-d'œuvre à CHF 65.00 de l'heure")
     expect(profit).to_contain_text("% du devis")
     _screen_ok(page, sheet, screen)
     logout(page)

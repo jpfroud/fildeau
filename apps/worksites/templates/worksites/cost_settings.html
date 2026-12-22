@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}Paramètres{% endblock %}
 {% block content %}
   <h1 class="page-title i-gear">Paramètres</h1>
@@ -8,17 +8,18 @@
   <form method="post" class="card stack fin-cost" novalidate>
     {% csrf_token %}
     <div class="card-head"><h2 class="card-title i-receipt">Coût horaire moyen</h2></div>
-    <p>Un seul montant, le même pour tous les intervenants. La rentabilité d'un chantier vaut son devis moins ses heures multipliées par ce coût. Le matériel n'y entre pas.</p>
-    {% if cost %}<p class="fin-cost-now"><strong>CHF {{ cost.hourly_rate|floatformat:"2g" }} de l'heure</strong> <span class="hint">· réglé le {{ cost.updated_at|date:"d.m.Y à H:i" }} par {{ cost.updated_by.display_name }}</span></p>{% else %}<p class="notice">Coût horaire pas encore réglé : la rentabilité des chantiers ne se calcule pas.</p>{% endif %}
+    <p>Un seul montant, le même pour tous les intervenants. La rentabilité d'un chantier : son devis moins ses heures × ce coût, sans le matériel.</p>
+    {# E-F9 (D-394) : le montant une seule fois, dans le champ ; les changements disent qui et quand. #}
+    {% if not cost %}<p class="notice">Coût horaire pas encore réglé : la rentabilité des chantiers ne se calcule pas.</p>{% endif %}
     {% if form.errors %}<div class="errors" role="alert">{% for error in form.hourly_rate.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
     <div class="field narrow{% if form.hourly_rate.errors %} has-error{% endif %}">{{ form.hourly_rate.as_field_group }}</div>
-    <div class="actions"><button type="submit">Enregistrer</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
   </form>
   {% if changes %}
     <section class="card stack fin-cost-changes" aria-labelledby="fin-cost-changes">
       <div class="card-head"><h2 class="card-title i-list" id="fin-cost-changes">Changements</h2></div>
       <ul class="ws-history">
-        {% for entry in changes %}<li><span class="ws-history-text">{% if entry.old_value %}{{ entry.old_value }} → {{ entry.new_value }}{% else %}Premier réglage : {{ entry.new_value }}{% endif %}</span> <span class="hint">{{ entry.at|date:"d.m.Y à H:i" }}{% if entry.actor %} · {{ entry.actor.display_name }}{% endif %}</span></li>{% endfor %}
+        {% for entry in changes %}<li><span class="ws-history-text">{% if entry.old_value %}{{ entry.old_value }} → {{ entry.new_value }}{% else %}Premier montant : {{ entry.new_value }}{% endif %}</span> <span class="hint">modifié le {{ entry.at|date:"d.m.Y à H:i" }}{% if entry.actor %} par {{ entry.actor.display_name }}{% endif %}</span></li>{% endfor %}
       </ul>
     </section>
   {% endif %}

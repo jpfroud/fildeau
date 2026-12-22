@@ -23,6 +23,8 @@ ici au démarrage, comme les jours fermés (``closures``) et la garde des congé
 - ``material_removed`` : appelé par ``fieldwork.remove_material`` dans sa transaction, après que
   la ligne est marquée retirée ; un auditeur qui lève fait échouer le retrait (le dépôt annule
   ainsi la prise de cette ligne, lot F9, research.md R4).
+- ``presences`` : état du jour de chaque employé (D-181), pour le point vert de sa ligne au
+  tableau de bord (s1-13, lot L8), une lecture par page.
 
 Sans auditeur ni lecteur inscrit, le planning garde exactement ses règles d'avant (R11).
 """
@@ -237,6 +239,28 @@ def material_removed(line, actor) -> None:
         listener(line, actor)
 
 
+# (comptes, jour) -> état du jour (``label``, ``tone``) par identifiant de compte, en un nombre
+# fixe de requêtes, quel que soit le nombre de comptes.
+PresenceReader = Callable[..., dict]
+_presence_readers: list[PresenceReader] = []
+
+
+def register_presences(reader: PresenceReader) -> PresenceReader:
+    if reader not in _presence_readers:
+        _presence_readers.append(reader)
+    return reader
+
+
+def presences(workers: Iterable, day) -> dict[int, object]:
+    """État du jour de chaque employé ; vide sans lecteur inscrit. Un sous-traitant n'en a pas :
+    l'application ne sait pas quand il travaille."""
+    employees = [worker for worker in workers if not worker.is_subcontractor]
+    found: dict[int, object] = {}
+    for reader in _presence_readers:
+        found.update(reader(employees, day))
+    return found
+
+
 @contextmanager
 def use(
     *,
@@ -247,6 +271,7 @@ def use(
     workers: Iterable[WorkerReader] = (),
     actions: Iterable[ActionMaker] = (),
     material_listeners: Iterable[MaterialListener] = (),
+    presence_readers: Iterable[PresenceReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
     registries = (
@@ -257,9 +282,19 @@ def use(
         _worker_readers,
         _action_makers,
         _material_listeners,
+        _presence_readers,
     )
     saved = [list(registry) for registry in registries]
-    replacements = (listeners, readers, makers, tiles, workers, actions, material_listeners)
+    replacements = (
+        listeners,
+        readers,
+        makers,
+        tiles,
+        workers,
+        actions,
+        material_listeners,
+        presence_readers,
+    )
     for registry, replacement in zip(registries, replacements, strict=True):
         registry[:] = list(replacement)
     try:

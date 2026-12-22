@@ -7,8 +7,14 @@ jour-là, la personne est « En intervention ». Données fictives seulement.
 from datetime import date, time, timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import WorkingDay
+from apps.interventions import extensions
+from apps.interventions.absences import add_absence
 from apps.staff import holidays
 from apps.staff.models import HALF_DAY_FIELDS, WorkSchedule
 from apps.staff.presence import CLOSED, NOT_WORKING, PRESENT, WORKING, presences
@@ -75,3 +81,45 @@ def test_without_company_hours_only_an_empty_schedule_counts(direction, technici
         **dict.fromkeys(HALF_DAY_FIELDS, False),
     )
     assert presences([technicien], MONDAY)[technicien.pk] == NOT_WORKING
+
+
+# Point vert du tableau de bord (s1-13, lot L8) ------------------------------------------------
+
+
+def test_the_dashboard_marks_who_is_in_today(
+    monkeypatch, login_client, bureau, technicien, technicien_b
+):
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: MONDAY)
+    add_absence(
+        worker=technicien_b,
+        start_date=MONDAY,
+        end_date=MONDAY,
+        period="journee",
+        reason="autre",
+        actor=bureau,
+    )
+    office = login_client(bureau)
+    page = office.get("/").content.decode()
+    # En poste : le point, son infobulle et le mot pour les lecteurs d'écran.
+    dot = '<span class="presence-dot" title="En poste aujourd\'hui" aria-hidden="true"></span>'
+    assert page.count('class="presence-dot"') == page.count(dot) == 1
+    assert "Tom Terrain, en poste aujourd'hui</span>" in page
+    # Absente : ni point ni mot.
+    assert '<span class="visually-hidden">Lou Lavabo</span>' in page
+    factories.planned(bureau, [technicien], MONDAY)
+    assert "Tom Terrain, en intervention aujourd'hui</span>" in office.get("/").content.decode()
+    # Le planning d'une semaine n'est pas celui du jour : sans point.
+    assert "presence-dot" not in office.get(reverse("planning:week")).content.decode()
+
+
+def test_presences_are_read_once_for_the_whole_team(bureau, make_user, django_assert_num_queries):
+    team = [make_user(f"equipe.{n}.test", role="technicien") for n in range(6)]
+    with CaptureQueriesContext(connection) as alone:
+        assert extensions.presences(team[:1], MONDAY)[team[0].pk] == PRESENT
+    with django_assert_num_queries(len(alone)):
+        assert len(extensions.presences(team, MONDAY)) == 6
+    # L'application ne sait pas quand un sous-traitant travaille : elle n'en dit rien.
+    outside = factories.subcontractor(factories.company(bureau))
+    assert extensions.presences([outside], MONDAY) == {}
+    with extensions.use():
+        assert extensions.presences(team, MONDAY) == {}

@@ -29,7 +29,7 @@
       <tbody>
         {% for row in week.rows %}
           <tr>
-            <th scope="row"><span class="worker">{% if row.marker %}<span class="chip chip--{{ row.marker.color }}" aria-hidden="true">{{ row.marker.initials }}</span>{% endif %}{% if dashboard and row.marker %}<span class="worker-name" aria-hidden="true">{{ row.marker.short_name }}</span><span class="visually-hidden">{{ row.worker.display_name }}</span>{% else %}<span class="worker-name">{{ row.worker.display_name }}</span>{% endif %}</span>{% if row.note %} <span class="hint">({{ row.note }})</span>{% endif %}</th>
+            <th scope="row"><span class="worker">{% if row.marker %}<span class="chip chip--{{ row.marker.color }}" aria-hidden="true">{{ row.marker.initials }}</span>{% endif %}{% if dashboard and row.marker %}{% if row.is_present %}<span class="presence-dot" title="{{ row.presence.label }} aujourd'hui" aria-hidden="true"></span>{% endif %}<span class="worker-name" aria-hidden="true">{{ row.marker.short_name }}</span><span class="visually-hidden">{{ row.worker.display_name }}{% if row.is_present %}, {{ row.presence.label|lower }} aujourd'hui{% endif %}</span>{% else %}<span class="worker-name">{{ row.worker.display_name }}</span>{% endif %}</span>{% if row.note %} <span class="hint">({{ row.note }})</span>{% endif %}</th>
             <td class="lane days-{{ week.shown|length }}{% if week.today_column %} today-{{ week.today_column }}{% endif %}" colspan="{{ week.shown|length }}">
               {% if row.bars %}
                 <ul class="bars">

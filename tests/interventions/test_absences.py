@@ -297,7 +297,8 @@ def test_adding_from_the_page(office, technicien, bureau):
     assert response.status_code == 302 and response.url == reverse("planning:absences")
     page = office.get(response.url).content.decode()
     assert "Absence enregistrée." in page
-    assert f"Attention : Tom Terrain a l&#x27;intervention {work.number} le lundi 14.12.2026" in page
+    warning = f"Attention : Tom Terrain a l&#x27;intervention {work.number} le lundi 14.12.2026"
+    assert warning in page
     absence = Absence.objects.get()
     assert (absence.start_date, absence.end_date) == (DAY, DAY + timedelta(days=1))
 

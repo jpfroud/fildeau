@@ -10,6 +10,7 @@ from django.urls import reverse
 from apps.interventions import extensions
 from apps.interventions.extensions import Box, EmailOrder
 
+from . import services
 from .models import OrderStatus, Problem, ReceivedOrder
 
 BOX = "intake/_box.html"
@@ -27,6 +28,9 @@ def detail_boxes(request, intervention, *, for_field: bool = False) -> list[Box]
         .exclude(attachment=None)
         .order_by("processed_at", "pk")
     )
+    for order in orders:
+        order.intervention = intervention  # déjà lue
+        order.effects = services.detach_effects(order)
     return [Box(BOX, {"orders": orders})] if orders else []
 
 

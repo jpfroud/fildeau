@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.core.seen import reopen
 from apps.directory import services as directory
 from apps.directory.models import RequesterKind
 
@@ -30,9 +31,10 @@ from .models import (
 )
 from .text import clean_reference, squeeze
 
-STALE = (
-    "Cette intervention a été modifiée par quelqu'un d'autre pendant que vous la corrigiez. "
-    "Rechargez la page pour voir la dernière version, puis refaites votre correction."
+# Après un refus, un lien rouvre la page dans sa dernière version (liste C2, D-665).
+STALE = reopen(
+    "Cette intervention a été modifiée par quelqu'un d'autre pendant que vous la corrigiez : "
+    "refaites votre correction sur sa dernière version."
 )
 
 # Éléments d'une demande modifiables en L1, journalisés avec avant et après (FR-044).
@@ -49,9 +51,9 @@ EDITABLE = (
 )
 
 
-STALE_PLANNING = (
+STALE_PLANNING = reopen(
     "Cette intervention a été modifiée par quelqu'un d'autre entre-temps : rien n'est enregistré. "
-    "Rouvrez « Planifier » pour voir la dernière version, puis refaites votre planification."
+    "Refaites votre planification sur sa dernière version."
 )
 # Rendez-vous modifiable : à planifier, planifiée, en cours (D-032, D-043), ou à poursuivre,
 # pour la reprogrammer (D-044).
@@ -173,15 +175,26 @@ def create_closed_intervention(*, actor, requester, location, description, day, 
     return intervention
 
 
-def _contact(data: dict, location, actor):
-    """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble."""
+def _contact(data: dict, requester, location, actor):
+    """Contact choisi, ou repris parmi les occupants du lieu et les contacts de l'immeuble ; avec
+    « C'est le demandeur » (D-735), la personne du demandeur, sans l'écrire deux fois."""
+    known = Intervention.objects.filter(location__building=location.building).values(
+        "onsite_contact"
+    )
+    if data.get("contact_is_requester"):
+        return directory.requester_on_site(
+            requester,
+            # Le téléphone écrit ne compte que pour un demandeur écrit : c'est celui de la case.
+            phone="" if data["requester"] else data["requester_phone"],
+            chosen=data["contact"],
+            location=location,
+            also_known=known,
+            actor=actor,
+        )
     if data["contact"] is not None:
         return data["contact"]
     if not data["contact_name"]:
         return None
-    known = Intervention.objects.filter(location__building=location.building).values(
-        "onsite_contact"
-    )
     return directory.find_or_create_person(
         name=data["contact_name"],
         phone=data["contact_phone"],
@@ -228,7 +241,7 @@ def resolve_parties(data: dict, *, actor) -> dict:
             designation=data["designation"],
             actor=actor,
         )[0]
-    contact = _contact(data, location, actor)
+    contact = _contact(data, requester, location, actor)
     role = (data["contact_role"] or ContactRole.AUTRE) if contact else ""
     if contact and role == ContactRole.OCCUPANT:
         # Logement sans occupant : le contact « occupant » le devient (D-024).
@@ -293,20 +306,62 @@ def set_work_order_ref(intervention, reference: str, *, actor) -> bool:
     reference = reference.strip()
     if not reference or current.work_order_ref == reference:
         return False
-    before = current.work_order_ref
-    current.work_order_ref = reference
-    current.version += 1
-    current.save(update_fields=["work_order_ref", "version", "updated_at"])
-    record(
-        "intervention.update",
-        actor=actor,
-        object_type="intervention",
-        object_id=current.pk,
-        field="work_order_ref",
-        old_value=before,
-        new_value=reference,
-    )
+    _write(current, {"work_order_ref": reference}, actor)
     return True
+
+
+@transaction.atomic
+def set_onsite_contact(intervention, *, name: str, phone: str, role: str, actor):
+    """Contact sur place écrit par un bon reçu plus tard (recette du 22.12.2026, R06-3, D-747) : la
+    personne connue du lieu, sinon une nouvelle. Rend l'intervention relue ; le logement garde ses
+    occupants : « Détacher ce bon » défait tout ce que ce choix a fait."""
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    data = {"contact": None, "contact_name": name, "contact_phone": phone}
+    person = _contact(data, current.requester, current.location, actor)
+    if person is not None and person.pk != current.onsite_contact_id:
+        role = role or ContactRole.OCCUPANT
+        _write(current, {"onsite_contact": person, "onsite_contact_role": role}, actor)
+    return current
+
+
+@transaction.atomic
+def take_back(intervention, *, reference=("", ""), contact=(None, None, ""), actor) -> list[str]:
+    """« Détacher » un bon (recette du 22.12.2026, R06-1, D-747) : ce qu'il avait écrit s'en va et
+    ce qu'il y avait avant revient ; changé à la main depuis, rien ne bouge. Rend les champs remis.
+
+    ``reference`` : celle du bon, celle d'avant ; ``contact`` : celui du bon, celui d'avant et son
+    rôle."""
+    current = Intervention.objects.select_for_update().get(pk=intervention.pk)
+    changes: dict = {}
+    given, before = reference
+    if given and given != before and current.work_order_ref == given:
+        changes["work_order_ref"] = before
+    person, former, role = contact
+    if person is not None and current.onsite_contact_id == person.pk:
+        changes |= {"onsite_contact": former, "onsite_contact_role": role if former else ""}
+    if changes:
+        _write(current, changes, actor)
+    return list(changes)
+
+
+def _write(current, changes: dict, actor) -> None:
+    """Valeurs changées sur une intervention verrouillée, journalisées une par une."""
+    before = {name: getattr(current, name) for name in changes}
+    for name, value in changes.items():
+        setattr(current, name, value)
+    current.version += 1
+    current.save(update_fields=[*changes, "version", "updated_at"])
+    for name, value in changes.items():
+        if before[name] != value:
+            record(
+                "intervention.update",
+                actor=actor,
+                object_type="intervention",
+                object_id=current.pk,
+                field=name,
+                old_value=_shown(current, name, before[name]),
+                new_value=_shown(current, name, value),
+            )
 
 
 def _shown(intervention, name, value) -> str:
@@ -352,7 +407,8 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
 
 
 def _place_text(location) -> str:
-    return f"{location.building.street_line} ({location.place})"
+    street, place = location.building.street_line, location.place
+    return f"{street} ({place})" if place else street
 
 
 def _tell_new_place(current, old_location, actor) -> None:

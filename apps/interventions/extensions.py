@@ -331,6 +331,25 @@ def material_removed(line, actor) -> None:
         listener(line, actor)
 
 
+# Travail sur le terrain (constat R16-4, D-645) : « Démarrer », des heures notées ou la visite
+# enregistrée, par la personne connectée ; l'app des urgences y lit la réponse de l'intervenant
+# désigné. Muet sans inscription.
+FieldListener = Callable[..., None]
+_field_listeners: list[FieldListener] = []
+
+
+def register_field_listener(listener: FieldListener) -> FieldListener:
+    if listener not in _field_listeners:
+        _field_listeners.append(listener)
+    return listener
+
+
+def field_worked(intervention, actor) -> None:
+    """Prévient chaque auditeur, dans la transaction du geste (intervention verrouillée)."""
+    for listener in _field_listeners:
+        listener(intervention, actor)
+
+
 @dataclass(frozen=True)
 class MeetingSnapshot:
     """Ce que les notifications comparent d'un rendez-vous simple : jours, moment, personnes et
@@ -426,6 +445,7 @@ def use(
     actions: Iterable[ActionMaker] = (),
     material_listeners: Iterable[MaterialListener] = (),
     meeting_listeners: Iterable[MeetingListener] = (),
+    field_listeners: Iterable[FieldListener] = (),
     presence_readers: Iterable[PresenceReader] = (),
 ) -> Iterator[None]:
     """Remplace les inscriptions le temps d'un bloc : sans argument, le planning seul (tests)."""
@@ -438,6 +458,7 @@ def use(
         _action_makers,
         _material_listeners,
         _meeting_listeners,
+        _field_listeners,
         _presence_readers,
     )
     saved = [list(registry) for registry in registries]
@@ -450,6 +471,7 @@ def use(
         actions,
         material_listeners,
         meeting_listeners,
+        field_listeners,
         presence_readers,
     )
     for registry, replacement in zip(registries, replacements, strict=True):

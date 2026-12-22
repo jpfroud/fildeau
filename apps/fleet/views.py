@@ -15,7 +15,9 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -350,13 +352,30 @@ def vehicle_restore(request, pk):
     try:
         services.restore(found.pk, actor=request.user)
     except ValidationError as error:
-        text = error.messages[0]
-        if getattr(error, "code", None) == services.TRACKER_CODE and not _direction(request):
-            text = services.TRACKER_REUSED_OFFICE  # le Bureau ne voit pas le traceur (FR-013)
-        messages.error(request, text)
+        messages.error(request, _refused(request, found, error))
     else:
         messages.success(request, "Véhicule remis au parc.")
     return redirect("fleet:vehicle", pk=found.pk)
+
+
+# Recette R54-3 (D-660) : le refus mène à la case à corriger, sur la page « Modifier ».
+FIX_LINKS = {
+    services.PLATE_CODE: ("plate", "Modifier la plaque"),
+    services.TRACKER_CODE: ("tracker_id", "Modifier le traceur"),
+}
+
+
+def _refused(request, vehicle, error: ValidationError):
+    """Le refus de la remise au parc, avec le lien vers la case qui la bloque ; le Bureau ne
+    voit pas le traceur (FR-013) et voit la Direction pour lui."""
+    code = getattr(error, "code", None)
+    if code == services.TRACKER_CODE and not _direction(request):
+        return services.TRACKER_REUSED_OFFICE
+    if code not in FIX_LINKS:
+        return error.messages[0]
+    field, words = FIX_LINKS[code]
+    edit = reverse("fleet:vehicle_edit", args=[vehicle.pk])
+    return format_html('{} <a href="{}#id_{}">{}</a>', error.messages[0], edit, field, words)
 
 
 def _reception_page(request, form, status=200):

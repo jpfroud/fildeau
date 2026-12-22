@@ -175,6 +175,18 @@ def open_days(first: date, last: date) -> frozenset[date]:
     return opening(first, last).days
 
 
+def next_planned_day(intervention, today: date) -> date | None:
+    """Jour où continue un travail prévu sur plusieurs jours (recette R14-1) : le premier jour
+    ouvré après ``today`` jusqu'au dernier jour du rendez-vous ; None le dernier jour, sans
+    rendez-vous, ou sans jour ouvré restant (fériés et fermetures compris)."""
+    start = intervention.appointment_start_date
+    end = intervention.appointment_end_date or start
+    if start is None or end <= today:
+        return None
+    days = open_days(max(start, today + timedelta(days=1)), end)
+    return min(days) if days else None
+
+
 def working_day(day: date) -> bool:
     """Jour d'ouverture de l'entreprise, hors jour férié observé et fermeture (D-223). Déplacée
     des notifications par le lot F12 (revue D5), même corps : retards des chantiers, alertes des
@@ -228,6 +240,10 @@ class Conflict:
     worker: object
     other: Intervention
     day: date
+
+    def __str__(self) -> str:
+        # Affiché tel quel, il dit sa phrase, jamais le texte du programme (constat R16-1).
+        return self.message()
 
     def message(self) -> str:
         return (
@@ -1003,12 +1019,13 @@ class OfficeWeek:
         self.shown = list(self.days)
 
     @property
-    def offer_bars(self) -> list[tuple[int, int, object]]:
-        """Les offres des jours montrés : leur première demi-journée et leur colonne (1 = premier
-        jour montré), une case d'un jour dans la rangée « Offres à rendre » (R26-4)."""
+    def offer_bars(self) -> list[tuple[int, object]]:
+        """Les offres des jours montrés, chacune avec sa première demi-journée : une case d'un jour
+        dans la rangée « Offres à rendre », à la même place sur tablette (``dat-``) qu'au bureau
+        (``at-``) (R26-4)."""
         return [
-            (2 * column - 1, column, offer)
-            for column, day in enumerate(self.shown, start=1)
+            (2 * column + 1, offer)
+            for column, day in enumerate(self.shown)
             for offer in self.offers.get(day, ())
         ]
 

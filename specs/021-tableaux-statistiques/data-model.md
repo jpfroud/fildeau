@@ -18,7 +18,7 @@ Une valeur absente s'écrit « — » à l'écran et laisse la cellule vide dans
 
 ## Tableau « Chantiers » (US1, FR-003, FR-004)
 
-Une ligne par chantier visible du bureau ; par défaut les chantiers en cours, les annulés seulement avec leur filtre.
+Une ligne par chantier visible du bureau ; par défaut les chantiers actifs (en préparation, en cours), les autres avec leur filtre ou « Voir tous » (recette R55-4, D-658).
 
 | Colonne | Kind | Rôle | Source |
 |---|---|---|---|
@@ -102,10 +102,10 @@ Période : les douze derniers mois civils (par défaut) ou une année civile ; u
 
 | Série | Valeurs par mois | Règle |
 |---|---|---|
-| Interventions demandées | nombre | création de la demande dans le mois, sans les interventions importées (entrée `intervention.import`, D-477) |
-| Interventions terminées | nombre | première entrée du journal `intervention.status` vers « Terminée » dans le mois ; une intervention importée n'y est jamais comptée, même remise à facturer après l'import (D-477) |
-| Délai d'intervention | médiane en jours (au dixième) et nombre compté | de la création à la première entrée `assignment.start` (D-342) ; sans les importées (D-477) |
-| Délai de fin | médiane en jours (au dixième) et nombre compté | de la création à la première entrée vers « Terminée » (D-342) ; sans les importées (D-477) |
+| Interventions demandées | nombre | jour de la demande dans le mois, ou jour du rendez-vous s'il est plus tôt (travail saisi après coup) ; une intervention importée, le jour de son travail (D-656) |
+| Interventions terminées | nombre | jour de la première entrée du journal `intervention.status` vers « Terminée », ou dernier jour du rendez-vous s'il est plus tôt (saisie après coup, fermeture tardive) ; une intervention importée, le jour de son travail, même remise à facturer après l'import (D-656) |
+| Délai d'intervention | médiane en jours (au dixième) et nombre compté | de la création à la première entrée `assignment.start` (D-342) ; sans les importées ni les travaux saisis après coup, rendez-vous avant le jour de la demande (D-656) |
+| Délai de fin | médiane en jours (au dixième) et nombre compté | de la création à la première entrée vers « Terminée » (D-342) ; sans les importées ni les travaux saisis après coup (D-656) |
 | Heures par personne | total de la période, en minutes | heures effectuées (lot F6), comme le tableau « Heures par mois » |
 | Rentabilité des chantiers terminés | montant par chantier terminé dans la période | règle du lot F7 ; sans coût horaire : la phrase « Coût horaire pas encore réglé » remplace le graphique |
 
@@ -180,7 +180,7 @@ Sorte `interventions` (adresse du modèle : `/tableaux/import/modele/interventio
 | N° de facture | non | règle de la saisie au bureau : 40 caractères au plus, d'abord une lettre ou un chiffre, puis lettres, chiffres, espaces et - / . _ # ; jamais = + - @ en tête (D-045, D-478) |
 
 - Intervention déjà présente : même client, même immeuble, même date d'intervention (date de « Suivi ») et même description comparée sans majuscules ni accents (D-473) ; deux lectures pour tout le fichier : les clients par leur nom, puis les interventions de ces clients à ces immeubles et à ces dates ; jamais une lecture par ligne ni de toutes les interventions.
-- Lieu : la partie commune « Lieu non précisé » de l'immeuble, reprise ou créée par `find_or_create_location` (une seule fois par immeuble), montrée « Partie commune : Lieu non précisé » (D-475).
+- Lieu : l'adresse seule, en base la partie commune « Lieu non précisé » de l'immeuble, reprise ou créée par `find_or_create_location` (une seule fois par immeuble) ; à l'écran, dans les listes et le PDF, l'adresse sans rien de plus (D-475, D-737).
 - Créée par `create_closed_intervention` (`apps/interventions/services.py`, D-476), seule fonction qui crée une intervention close, appelée par l'import seulement : « Terminée » sans numéro de facture, « Facturée » avec ; numéro de l'année de la date d'intervention (`allocate_number(day)`) ; date de la demande au début du jour d'intervention (heure suisse) ; rendez-vous d'un jour, « Toute la journée », sans intervenant ; une seule entrée de journal `intervention.import` (« Importée », avec l'auteur et l'instant réel de l'import) ; ni entrée de création ni entrée de statut ; aucune notification ; aucun bon de travail joint (D-472).
 - Aperçu (D-479), sans refus : les lignes nouvelles qui ressemblent à une intervention de Fildeau (même client, même immeuble et même jour, ou même numéro de facture sans majuscules), avec leurs numéros de ligne (20 au plus, puis le nombre) ; « N interventions sans numéro de facture entreront dans « À facturer ». » ; l'attente des créations à la main, seulement si des lignes nouvelles sont de l'année en cours. Une lecture pour les ressemblances, rien gardé d'une étape à l'autre.
 - Ligne d'exemple du modèle : client et adresse fictifs (« Exemple »), date passée écrite en texte (« 05.12.2026 »), numéro de facture conforme ; consigne : n'importer que les interventions pas encore dans Fildeau.

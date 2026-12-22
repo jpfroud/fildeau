@@ -5,13 +5,14 @@ Une proposition n'est qu'un préremplissage : le bureau vérifie et corrige touj
 formulaire. Le texte lu n'est jamais gardé (FR-013). Chaque lecteur a son module : l'adresse
 (``places``), le contact, le téléphone et l'étage (``people``), le problème (``problems``), sur
 des lignes préparées une fois (``words``). Le texte du PDF passe en premier, la partie du message
-du corps de l'e-mail complète ce qu'il n'écrit pas (D-447) ; en cas de doute (deux valeurs
-différentes), rien n'est proposé (FR-003).
+du corps de l'e-mail complète ce qu'il n'écrit pas (D-447). Ce qui n'est pas sûr n'est pas rempli,
+et la page le dit (FR-003 ; recette du 22.12.2026, D-742 à D-745).
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
+from apps.core.site_settings import current_settings
 from apps.directory import normalize
 from apps.directory.models import Building, Requester, RequesterKind
 
@@ -21,17 +22,16 @@ from .people import (
     MAX_PHONES,
     Contact,
     concierge_beside,
+    elsewhere,
     joined,
     main_contact,
     phones_of,
     same_person,
     written_floor,
 )
-from .places import Address, addresses_in, choose_address
-from .problems import problem_in
-from .words import MAX_TEXT, Lines, lines_of
-
-MIN_NAME = 4
+from .places import Address, read_addresses
+from .problems import Screen, letter_in, problem_in, told_in
+from .words import LEGAL_FORMS, MAX_TEXT, MIN_NAME, Lines, lines_of, prepared, work_part
 
 # Messageries publiques : leur domaine ne désigne pas une régie (R5).
 PUBLIC_DOMAINS = frozenset({
@@ -43,8 +43,6 @@ PUBLIC_DOMAINS = frozenset({
     "tutanota.com", "vtxnet.ch", "wanadoo.fr", "web.de", "yahoo.com", "yahoo.fr",
     "yandex.com",
 })  # fmt: skip
-# Formes juridiques en fin de nom : « Régie du Lac SA » est aussi trouvée écrite « Régie du Lac ».
-LEGAL_FORMS = ("sa", "sarl", "ag", "gmbh", "snc", "cie")
 
 _REFERENCE = re.compile(
     r"\b(?:bons? de travail|ordre de travail|n[°º] de bon|no de bon|n[°º] du bon|bon n[°º]|"
@@ -64,6 +62,8 @@ class Proposal:
     reference: str = ""
     address: Address | None = None
     building: Building | None = None
+    # Plusieurs adresses possibles : chacune en un toucher (R01-1, R04-7) ; vide si une est sûre.
+    other_addresses: list[Address] = field(default_factory=list)
     contact_name: str = ""
     contact_role: str = ""
     contact_from: str = ""
@@ -187,6 +187,51 @@ def reference_in(lines: list[str]) -> str:
     return ""
 
 
+# Adresse et immeuble ---------------------------------------------------------------------
+
+
+def _starts_with(text: str, name: str) -> bool:
+    words, start = normalize.address_tokens(text), normalize.address_tokens(name)
+    return bool(start) and words[: len(start)] == start
+
+
+def _located(address: Address) -> tuple[Address, Building | None]:
+    """L'adresse avec la localité du répertoire pour ce NPA (R04-1) et l'immeuble connu ; sans
+    NPA, l'immeuble connu s'il est le seul à porter cette rue et ce numéro (R04-3)."""
+    known = Building.objects.order_by("pk")
+    if address.postal_code:
+        cities = known.filter(postal_code=address.postal_code).order_by("city")
+        names = cities.values_list("city", flat=True).distinct()
+        text = address.tail or address.city
+        if name := max((n for n in names if _starts_with(text, n)), key=len, default=""):
+            address = replace(address, city=name)
+        if building := known.filter(normalized_key=address.key).first():
+            return address, building
+        key = normalize.building_key(address.street, address.number, address.postal_code, "")
+    else:
+        key = address.street_key
+    same = [
+        building
+        for building in known.filter(normalized_key__startswith=f"{key} ")[:20]
+        if address.postal_code or building.normalized_key[len(key) + 1 :][:4].isdigit()
+    ]
+    if len(same) != 1:
+        return address, None
+    found = same[0]
+    if address.postal_code:
+        return replace(address, city=found.city), found
+    return (
+        replace(
+            address,
+            street=found.street,
+            number=found.number,
+            postal_code=found.postal_code,
+            city=found.city,
+        ),
+        found,
+    )
+
+
 # Ensemble --------------------------------------------------------------------------------
 
 
@@ -197,32 +242,58 @@ def propose(text: str, sender: str = "", body: str = "") -> Proposal:
     contact sur place, téléphone, étage et problème avec leur provenance (spéc. 026). Le corps
     n'est donné que pour un e-mail qui n'apporte que ce bon (D-447, D-449)."""
     message = message_part(clean(body, MAX_TEXT)[0]) if body else ""
-    lines, message_lines = lines_of(text), lines_of(message)
+    pdf, mail = prepared(work_part(text)), prepared(message)
     requester, provenance = _from_sender(sender)
     if requester is None:
-        for source, source_lines in ((text, lines), (message, message_lines)):
-            if source_lines and (requester := _from_text(source)):
+        for source in (text, message):
+            if source.strip() and (requester := _from_text(source)):
                 provenance = ProposedFrom.TEXT
                 break
     proposal = Proposal(requester=requester, proposed_from=provenance)
-    proposal.reference = reference_in(lines) or reference_in(message_lines)
-    proposal.address = choose_address(addresses_in(lines), requester) or choose_address(
-        addresses_in(message_lines), requester
+    proposal.reference = (
+        reference_in(pdf.lines) or reference_in(lines_of(text)) or reference_in(mail.lines)
     )
-    if proposal.address:
-        proposal.building = Building.objects.filter(normalized_key=proposal.address.key).first()
-    _read_four(proposal, Lines.of(lines), Lines.of(message_lines), requester)
-    proposal.problem, proposal.problem_from = problem_in(text), ReadFrom.PDF
+    mail = _read_address(proposal, pdf, mail, requester)
+    _read_four(proposal, pdf, mail, requester)
+    screen = Screen(
+        [requester.name] if requester else [],
+        requester.phone if requester else "",
+        requester.address if requester else "",
+    )
+    proposal.problem = problem_in(pdf, screen) or told_in(letter_in(pdf), screen)
+    proposal.problem_from = ReadFrom.PDF
     if not proposal.problem:
-        proposal.problem, proposal.problem_from = problem_in(message), ReadFrom.EMAIL
+        proposal.problem = problem_in(mail, screen) or told_in(mail, screen)
+        proposal.problem_from = ReadFrom.EMAIL
     return proposal
+
+
+def _read_address(proposal: Proposal, pdf: Lines, mail: Lines, requester) -> Lines:
+    """L'adresse du PDF, sinon celle de l'e-mail. Rend les lignes de l'e-mail à lire ensuite :
+    avec deux adresses dans l'e-mail, seulement celles de la première demande (R04-7)."""
+    site = current_settings()
+    names = {
+        "company": site.company_name if site else "",
+        "regie": requester.name if requester else "",
+        "regie_address": requester.address if requester else "",
+    }
+    choice = read_addresses(pdf, **names)
+    if choice.address is None and not choice.others:
+        choice = read_addresses(mail, mail=True, **names)
+        if choice.address is not None and len(choice.others) > 1:
+            after = [a.line for a in choice.others if a.line > choice.address.line]
+            mail = mail.part(0, min(after)) if after else mail
+    if choice.address is not None:
+        proposal.address, proposal.building = _located(choice.address)
+    proposal.other_addresses = [_located(address)[0] for address in choice.others]
+    return mail
 
 
 def _read_four(proposal: Proposal, pdf: Lines, mail: Lines, requester) -> None:
     """Contact, téléphone et étage : ceux du PDF ; ceux du corps pour ce que le PDF n'écrit
     pas du tout (une valeur douteuse du PDF n'est pas complétée, R5)."""
     contact, written = main_contact(pdf)
-    mail_contact, _ = main_contact(mail)
+    mail_contact, _ = main_contact(mail, mail=True)
     chosen, source = (contact, ReadFrom.PDF) if written else (mail_contact, ReadFrom.EMAIL)
     if chosen is not None:
         proposal.contact_name, proposal.contact_role = chosen.name, chosen.role
@@ -242,7 +313,8 @@ def _read_four(proposal: Proposal, pdf: Lines, mail: Lines, requester) -> None:
     if not numbers and mail.lines:
         allowed, holder = _body_phone_holder(contact, written, mail_contact)
         if allowed:
-            numbers, source = phones_of(mail, holder, requester, in_mail), ReadFrom.EMAIL
+            numbers = phones_of(mail, holder, requester, in_mail, mail=True)
+            source = ReadFrom.EMAIL
     if phone := joined(numbers):
         proposal.phone, proposal.phone_from = phone, source
     floor, written = written_floor(pdf)
@@ -262,5 +334,5 @@ def _body_phone_holder(contact, written: bool, mail_contact) -> tuple[bool, Cont
     if contact is None:
         return False, None
     if mail_contact is None:
-        return True, Contact(contact.name, contact.role, contact.group)
+        return True, elsewhere(contact)
     return same_person(contact, mail_contact), mail_contact

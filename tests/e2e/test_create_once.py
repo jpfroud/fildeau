@@ -193,7 +193,8 @@ def test_work_already_done_goes_to_invoicing(page: Page, screen: str):
     ).to_be_visible()
     assert page.url.endswith("?fait=1")
     page.get_by_role("link", name="Ajouter ses heures").click()
-    expect(page).to_have_url(re.compile(rf"/interventions/{number}/heures/$"))
+    # Le formulaire en tête, déjà rempli (recette R18-2).
+    expect(page).to_have_url(re.compile(rf"/interventions/{number}/heures/\?fait=1$"))
 
 
 # Page plus courte (relecture de la PR 77, SC-008, FR-020 à FR-022, D-468) ----------------------

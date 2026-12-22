@@ -33,7 +33,7 @@ from apps.accounts.models import Role
 from apps.core.audit import record
 from apps.core.submissions import USED_ELSEWHERE as FORM_USED_ELSEWHERE
 
-from . import attachments, extensions, timekeeping, visits
+from . import attachments, breaks, extensions, timekeeping, visits
 from .access import interventions_assigned_to
 from .appointments import long_date
 from .models import (
@@ -56,7 +56,7 @@ from .models import (
     VisitProof,
     VisitSignature,
 )
-from .planning import name_order, today
+from .planning import name_order, next_planned_day, today
 from .text import squeeze
 
 MAX_QUANTITY = Decimal("9999999.99")
@@ -74,6 +74,9 @@ ACCESS_REQUIRED = "Choisissez pourquoi l'accès est impossible."
 ACCESS_OTHER_REQUIRED = "Précisez pourquoi l'accès est impossible."
 OTHER_REQUIRED = "Précisez le motif."
 # Passage signé (F1, FR-007, FR-013, FR-016).
+NO_NEXT_DAY = (
+    "Ce travail n'a plus de jour prévu : choisissez « Intervention terminée » ou « À poursuivre »."
+)
 OUTCOME_REQUIRED = "Choisissez le résultat : « Intervention terminée » ou « À poursuivre »."
 PROOF_REQUIRED = "Faites signer le client, ou choisissez « Client absent » ou « Refus de signer »."
 NAME_REQUIRED = "Écrivez le nom de la personne qui signe."
@@ -312,6 +315,7 @@ def start(intervention, *, actor, token) -> Outcome:
     _journal("assignment.start", current, actor, actor.display_name, new=started)
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
+    extensions.field_worked(current, actor)
     _store_token(current, actor, token)
     return Outcome(changed=True, started_at=assignment.started_at)
 
@@ -393,15 +397,30 @@ def _minutes(start_time, end_time, duration, outside_hours=False) -> int:
     return duration
 
 
+def first_hours_day(current) -> date:
+    """Premier jour où des heures se notent (recette R18-1) : le plus ancien de la réception et
+    du premier jour planifié. Un travail planifié avant d'être noté, ou noté après coup
+    (« Travail déjà fait », dont le jour devient aussi la réception), reçoit ses heures."""
+    created = timezone.localdate(current.created_at)
+    planned = current.appointment_start_date
+    return min(created, planned) if planned else created
+
+
 def _check_day(current, day) -> None:
+    """Le jour des heures : déjà là, et pas avant ``first_hours_day`` (l'ouvrier, le bureau, le
+    chronomètre et la correction, R18-1)."""
     if day > today():
         raise ValidationError(
             "Ce jour n'est pas encore passé : saisissez les heures le jour même ou après."
         )
-    created = timezone.localdate(current.created_at)
-    if day < created:
+    first = first_hours_day(current)
+    if day < first:
+        if first == timezone.localdate(current.created_at):
+            raise ValidationError(
+                f"Ce jour est avant la réception de l'intervention, le {first:%d.%m.%Y}."
+            )
         raise ValidationError(
-            f"Ce jour est avant la réception de l'intervention, le {created:%d.%m.%Y}."
+            f"Ce jour est avant le premier jour planifié de l'intervention, le {first:%d.%m.%Y}."
         )
 
 
@@ -477,6 +496,7 @@ def record_hours(
     outside_hours=False,
     from_timer=False,
     timer="",
+    remove_break=False,
 ) -> Outcome:
     """Heures pour soi et, avec les mêmes heures, pour des collègues affectés (FR-037, D-036) ;
     une durée seule peut être marquée « en dehors des heures de travail » (lot F6, FR-004).
@@ -497,7 +517,9 @@ def record_hours(
         outside_hours=outside_hours,
         from_timer=from_timer,
         timer=timer,
+        remove_break=remove_break,
     )
+    extensions.field_worked(current, actor)
     _store_token(current, actor, token)
     return Outcome(added=tuple(entries))
 
@@ -514,9 +536,11 @@ def _add_hours(
     outside_hours=False,
     from_timer=False,
     timer="",
+    remove_break=False,
 ) -> list:
     """Les lignes d'heures et l'arrêt du chronomètre, sous le verrou déjà pris : « Enregistrer
-    les heures » et les heures du rapport (recette R10-5), dans la transaction de l'appelant."""
+    les heures » et les heures du rapport (recette R10-5), dans la transaction de l'appelant.
+    ``remove_break`` : la pause de midi comprise dans la plage en est retirée (R10-6)."""
     running = None
     if from_timer and timer:
         running = _running_assignment(current, timer)
@@ -527,22 +551,29 @@ def _add_hours(
     chosen = _locked_workers(current, workers)
     # Semaine validée d'une des personnes cochées : refus entier (lot F6, FR-014, D-266).
     timekeeping.check_open([worker.pk for worker in chosen], [day], actor=actor)
-    for worker in chosen:
-        _check_worker_day(worker, day, start_time, end_time, minutes)
+    # Pause de midi retirée (recette R10-6) : deux morceaux, chacun vérifié puis écrit, dans la
+    # même transaction ; sinon la plage entière, vérifiée pour chacun avant toute écriture.
+    parts = breaks.pieces(day, start_time, end_time, remove_break)
+    if len(parts) == 1:
+        for worker in chosen:
+            _check_worker_day(worker, day, start_time, end_time, minutes)
     entries = []
     for worker in chosen:
-        entry = TimeEntry.objects.create(
-            intervention=current,
-            worker=worker,
-            day=day,
-            start_time=start_time,
-            end_time=end_time,
-            duration_minutes=None if start_time is not None else duration_minutes,
-            outside_hours=bool(outside_hours),
-            entered_by=actor,
-        )
-        _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
-        entries.append(entry)
+        for start, end in parts:
+            if len(parts) > 1:
+                _check_worker_day(worker, day, start, end, _minutes(start, end, None))
+            entry = TimeEntry.objects.create(
+                intervention=current,
+                worker=worker,
+                day=day,
+                start_time=start,
+                end_time=end,
+                duration_minutes=None if start is not None else duration_minutes,
+                outside_hours=bool(outside_hours),
+                entered_by=actor,
+            )
+            _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
+            entries.append(entry)
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
     if running is not None:
@@ -976,7 +1007,7 @@ def _checked_end(outcome, kind, access, reason, proof, signer_name, remark, stro
     problems.update(proof_errors)
     if problems:
         raise ValidationError({field: [message] for field, message in problems.items()})
-    if outcome == VisitOutcome.TERMINEE:
+    if outcome in (VisitOutcome.TERMINEE, VisitOutcome.CONTINUE):
         return VisitEnd(outcome, checked)
     return VisitEnd(outcome, checked, kind=kind, access=access, reason=reason)
 
@@ -1043,11 +1074,19 @@ def _record_visit(intervention, *, actor, token, shown, end, photo, hours=None) 
     try:
         if end.outcome == VisitOutcome.TERMINEE:
             _set_status(current, Status.TERMINEE, actor)
+        elif end.outcome == VisitOutcome.CONTINUE:
+            # Recette R14-1 (D-756) : passage enregistré, l'intervention reste planifiée aux
+            # jours restants, pour l'ouvrier comme pour le bureau ; refusé le dernier jour.
+            if next_planned_day(current, today()) is None:
+                raise ValidationError({"outcome": [NO_NEXT_DAY]})
+            if current.status != Status.PLANIFIEE:
+                _set_status(current, Status.PLANIFIEE, actor)
         else:
             reason_photo = added[0] if added else None
             _write_reason(current, actor, end.kind, end.access, end.reason, reason_photo)
         _clear_starts(current)
         _store_visit(current, actor, end, summary, covered)
+        extensions.field_worked(current, actor)
         _store_token(current, actor, token)
     except Exception:
         # Jamais de fichier sans sa ligne : la photo de cet envoi est effacée aussitôt.

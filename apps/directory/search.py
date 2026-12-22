@@ -124,8 +124,9 @@ def persons(typed: str, *, location=None):
 
 
 def locations(building, *, floor: str = "", designation: str = ""):
-    """Lieux d'un immeuble, filtrés par l'étage et la désignation tapés."""
-    found = Location.objects.filter(building=building)
+    """Lieux d'un immeuble, filtrés par l'étage et la désignation tapés ; jamais l'adresse seule,
+    qui n'a rien à montrer (D-737)."""
+    found = Location.objects.named().filter(building=building)
     if floor_key := normalize.floor_key(floor):
         found = found.filter(floor_key__startswith=floor_key)
     if words := normalize.designation_key(designation).split():

@@ -83,8 +83,21 @@ def test_with_a_provisional_password_the_reminder_follows_the_change(make_user):
     assert "Votre mot de passe a été modifié." in content
     assert "Activez la double authentification avant le" in content
     assert 'href="/profil/double-authentification/"' in content
-    # Une fois par jour, comme après une connexion.
-    assert "Activez la double authentification" not in client.get("/").content.decode()
+    # Ailleurs qu'à l'accueil, une fois par jour, comme après une connexion.
+    elsewhere = client.get("/interventions/").content.decode()
+    assert "Activez la double authentification" not in elsewhere
+
+
+def test_the_reminder_is_said_once_wherever_the_login_leads(bureau):
+    """Une connexion qui mène ailleurs qu'à l'accueil rappelle le délai sur cette page, une seule
+    fois ; à l'accueil, la phrase n'est jamais en double."""
+    client = Client()
+    assert _password(client, bureau, next_url="/profil/").url == "/profil/"
+    assert client.get("/profil/").content.decode().count("Activez la double auth") == 1
+    assert "Activez la double auth" not in client.get("/profil/").content.decode()
+    other = Client()
+    page = other.get(_password(other, bureau).url)
+    assert len(page.context["messages"]) == 1
 
 
 def test_later_logins_keep_the_first_deadline(bureau):
@@ -105,7 +118,10 @@ def test_office_account_without_app_is_refused_after_the_deadline(bureau):
     assert _actions("auth.2fa_refused", "auth.login") == ["auth.2fa_refused"]
 
 
-def test_direction_is_refused_too_but_a_technician_never(direction, technicien):
+def test_direction_is_refused_too_but_a_technician_never(make_user, direction, technicien):
+    """Une autre personne de la Direction peut réinitialiser la sienne ; seule, elle l'active après
+    son mot de passe (``test_two_factor_alone.py``, D-720)."""
+    make_user("autre.direction", role="direction")
     past = timezone.now() - timedelta(days=1)
     TwoFactor.objects.create(user=direction, deadline=past)
     TwoFactor.objects.create(user=technicien, deadline=past)

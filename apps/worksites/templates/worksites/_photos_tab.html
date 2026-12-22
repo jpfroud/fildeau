@@ -1,12 +1,13 @@
-{% load texts %}{# Onglet « Photos » : toutes les photos du chantier, les plus récentes d'abord, avec leur étape (FR-014). #}
+{% load texts %}{# Onglet « Photos » (FR-014) : rangées par étape, dans l'ordre du chantier, le nom de l'étape en titre, la plus récente d'abord ; « Sans étape » à la fin (R33-4, D-680). Une photo s'ouvre en grand avec les autres (D-679). #}
 <section class="ws-photos-block" aria-labelledby="ws-photos-title">
   <h2 id="ws-photos-title" class="visually-hidden">Photos</h2>
-  {% if sheet.photos %}
+  {% for group in sheet.photo_groups %}
+    <h3 class="ws-sub ws-gallery-title">{{ group.title }} <span class="ws-gallery-count">({{ group.photos|length }})</span></h3>
     <ul class="ws-gallery">
-      {% for photo in sheet.photos %}
-        <li class="ws-gallery-item">
+      {% for photo in group.photos %}
+        <li class="ws-gallery-item" id="photo-{{ photo.pk }}">
           <a class="ws-thumb ws-thumb--large" href="{{ photo.url }}"><img src="{{ photo.thumb_url }}" alt="Photo {{ photo.name }}" loading="lazy" decoding="async"></a>
-          <p class="hint">{{ photo.author }}{% dot %}{{ photo.at|date:"d.m.Y" }}{% if photo.step_label %}{% dot %}étape «&nbsp;{{ photo.step_label }}&nbsp;»{% endif %}</p>
+          <p class="hint">{{ photo.author }}{% dot %}{{ photo.at|date:"d.m.Y" }}</p>
           {% if photo.can_remove and not sheet.closed %}
             <details class="remove">
               <summary class="link-button">Retirer<span class="visually-hidden"> la photo {{ photo.name }}</span></summary>
@@ -20,7 +21,7 @@
         </li>
       {% endfor %}
     </ul>
-  {% else %}
+  {% empty %}
     <p class="hint">Aucune photo pour l'instant.</p>
-  {% endif %}
+  {% endfor %}
 </section>

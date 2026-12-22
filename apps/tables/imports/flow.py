@@ -31,6 +31,7 @@ KINDS = {
     kind.slug: kind for kind in (directory.KIND, worksites.KIND, articles.KIND, interventions.KIND)
 }
 SHOWN = 200
+FIRST = 5  # lignes montrées telles qu'elles seront enregistrées (R56-6, D-733)
 SALT = "apps.tables.imports"
 MAX_AGE = 2 * 60 * 60
 NOT_VERIFIED = "Vérifiez d'abord le fichier : l'import suit son aperçu."
@@ -80,6 +81,7 @@ class Preview:
     completed: list[Line] = field(default_factory=list)  # déjà là, il manque l'adresse
     present: list[Line] = field(default_factory=list)
     announced: list[str] = field(default_factory=list)
+    first: list[tuple[str, ...]] = field(default_factory=list)  # telles qu'enregistrées (R56-6)
     stopped: bool = False  # lecture arrêtée après 1 000 lignes vides de suite
     file_error: str = ""
     token: str = ""
@@ -106,6 +108,20 @@ class Preview:
         """Les lignes que l'import écrit, dans l'ordre du fichier : la première adresse d'un
         client est la sienne."""
         return sorted([*self.new, *self.completed], key=lambda line: line.number)
+
+    @property
+    def rows(self) -> list[list[tuple[str, str]]]:
+        """Ces lignes pour la page : chaque valeur avec le titre de sa colonne."""
+        return [list(zip(self.kind.shown, row, strict=True)) for row in self.first]
+
+    @property
+    def first_title(self) -> str:
+        """« Les 5 premières lignes sur 7, telles qu'elles seront enregistrées »."""
+        shown, total = len(self.first), len(self.written)
+        if total == 1:
+            return "La ligne, telle qu'elle sera enregistrée"
+        lines = f"{shown} premières lignes sur {total}" if total > shown else f"{total} lignes"
+        return f"Les {lines}, telles qu'elles seront enregistrées"
 
     @property
     def already(self) -> int:
@@ -225,6 +241,7 @@ def verify(kind: Kind, name: str, content: bytes, user) -> Preview:
     dry_run(preview, user)
     preview.announced = kind.announce(preview.written, preview.present)
     if preview.ok:
+        preview.first = [kind.show(line) for line in preview.written[:FIRST]]
         preview.token = sign(kind, user, content, len(preview.new), preview.filled)
     return preview
 

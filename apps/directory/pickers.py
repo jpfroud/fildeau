@@ -7,7 +7,8 @@ les fragments HTMX (views_suggest) les partagent. Noms des champs envoyés :
   ``_phone``, ``_email`` (préfixes ``requester`` et ``invoice``) ;
 - immeuble : ``building_id``, ``street``, ``number``, ``postal_code``, ``city`` ;
 - lieu : ``location_id``, ``location_kind``, ``floor``, ``designation`` ;
-- contact sur place : ``contact_id``, ``contact_name``, ``contact_phone``.
+- contact sur place : ``contact_id``, ``contact_name``, ``contact_phone``, ou la case
+  ``contact_is_requester`` (« C'est le demandeur », D-735), qui les cache et les remplace.
 """
 
 from dataclasses import dataclass, field
@@ -97,11 +98,37 @@ class Picker:
         return self.values.get("kind") or LocationKind.LOGEMENT
 
     @property
+    def who(self) -> str:
+        """Le demandeur choisi ou écrit, avec son téléphone : « Mme Modèle, 079 000 60 01 »."""
+        chosen = self.selected
+        told = (
+            (chosen.name, chosen.phone)
+            if chosen
+            else (self.values.get("name"), self.values.get("phone"))
+        )
+        return ", ".join(" ".join(text.split()) for text in told if text and text.strip())
+
+    @property
+    def who_kind(self) -> str:
+        """Type du demandeur choisi ou écrit."""
+        return self.selected.kind if self.selected else self.values.get("kind", "")
+
+    @property
     def filled(self) -> bool:
         """Un choix, une valeur saisie ou une erreur : la partie repliée qui le porte s'ouvre
         (« Facturer à quelqu'un d'autre », spéc. 023, D-468)."""
         typed = any(str(value).strip() for value in self.values.values())
         return bool(self.selected or self.errors or typed)
+
+
+@dataclass(frozen=True)
+class SamePerson:
+    """La case « C'est le demandeur (Mme Modèle, 079 000 60 01) » du contact sur place (D-735)."""
+
+    ticked: bool
+    who: str
+
+    template = "directory/pickers/same_person.html"
 
 
 def requester_picker(prefix, *, selected=None, values=None, errors=None, oob=False) -> Picker:
@@ -115,9 +142,12 @@ def building_picker(*, selected=None, values=None, errors=None, oob=False) -> Pi
 
 
 def location_picker(*, building=None, selected=None, values=None, errors=None, oob=False):
-    """Lieu : choisi, ou à saisir avec les lieux connus de l'immeuble choisi."""
+    """Lieu : choisi, ou à saisir avec les lieux connus de l'immeuble choisi. Une adresse seule se
+    montre comme elle s'écrit : l'immeuble choisi, étage et logement vides (D-737)."""
     if selected is not None:
         building = selected.building
+        if selected.is_unspecified:
+            selected, values = None, {}
     options = []
     if building is not None and selected is None:
         options = [

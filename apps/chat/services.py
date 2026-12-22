@@ -40,7 +40,7 @@ NAME_TOO_LONG = f"Le nom du groupe fait {MAX_NAME} caractères au plus."
 NAME_TAKEN = "Ce nom est déjà pris par un groupe actif."
 EMPTY = "Écrivez un message ou joignez un fichier."
 TOO_LONG = f"Le message fait {MAX_TEXT} caractères au plus."
-STALE_FORM = "Cet envoi a déjà servi : rechargez la page, puis renvoyez votre message."
+STALE_FORM = "Cet envoi a déjà servi : renvoyez votre message depuis la dernière version."
 NOT_ACTIVE_ACCOUNT = "Seuls les comptes actifs peuvent être ajoutés."
 NOT_A_MEMBER = "Cette personne n'est plus membre du groupe."
 ARCHIVED = "Ce groupe est archivé : on ne peut plus y écrire."
@@ -125,6 +125,12 @@ def latest(group, *, before=None, start=None) -> Reading:
     messages = rows[:PAGE_SIZE][::-1]
     _with_days(messages, previous)
     return Reading(messages, older=older, last=messages[-1].id if messages else 0)
+
+
+def is_older(message, *, start=None) -> bool:
+    """Le message n'est plus parmi ceux que la conversation montre en s'ouvrant (``latest``)."""
+    later = _from(Message.objects.filter(group=message.group_id, id__gt=message.id), start)
+    return later[:PAGE_SIZE].count() == PAGE_SIZE
 
 
 def after(group, after_id: int, *, start=None) -> Reading:

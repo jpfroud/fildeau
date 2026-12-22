@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
-from apps.core import ranges
+from apps.core import office_files, ranges, video
 from apps.core.policies import access_policy
 from apps.directory.models import Building, Location
 from apps.interventions.models import Intervention
@@ -20,7 +20,6 @@ from apps.worksites.files import CANCELLED
 
 from . import catalog, services, targets
 from .access import documents_visible_to
-from .files import DOCUMENT_MAX_SIZE, MAX_TOTAL_SIZE, VIDEO_MAX_SIZE
 from .forms import AddForm, EditForm
 from .models import Document
 
@@ -33,9 +32,9 @@ files_policy = access_policy("office_or_field")
 _FIELD_OF = {
     services.LABEL_FOR_ONE: "libelle",
     services.LABEL_TOO_LONG: "libelle",
-    services.VIDEO_NOT_PLAN: "plan",
-    services.SPREADSHEET_NOT_PLAN: "plan",
-    services.SPREADSHEET_OFFICE_ONLY: "visibilite",
+    office_files.VIDEO_NOT_PLAN: "plan",
+    office_files.SPREADSHEET_NOT_PLAN: "plan",
+    office_files.SPREADSHEET_OFFICE_ONLY: "visibilite",
     services.PRICES_STAY_IN_OFFICE: "prix",
     services.TARGET_GONE: "rattachement",
     CANCELLED: "recherche",
@@ -117,9 +116,9 @@ def _form_page(request, form, origin: _Origin, document=None):
         "form": form,
         "origin": origin,
         "document": document,
-        "max_total": MAX_TOTAL_SIZE,
-        "max_video": VIDEO_MAX_SIZE,
-        "max_file": DOCUMENT_MAX_SIZE,
+        "max_total": video.MAX_TOTAL_SIZE,
+        "max_video": video.VIDEO_MAX_SIZE,
+        "max_file": office_files.DOCUMENT_MAX_SIZE,
     }
     return render(request, "documents/form.html", context)
 

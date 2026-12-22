@@ -8,8 +8,9 @@ import pytest
 from django.urls import reverse
 from django.utils.html import escape
 
+from apps.core.office_files import DOCUMENT_MAX_SIZE
+from apps.core.video import VIDEO_MAX_SIZE
 from apps.documents import targets, views
-from apps.documents.files import DOCUMENT_MAX_SIZE, VIDEO_MAX_SIZE
 from apps.documents.models import Document
 from tests import factories, videos
 from tests import files as test_files

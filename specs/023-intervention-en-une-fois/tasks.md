@@ -219,6 +219,16 @@ pytest tests/interventions/test_create_once.py -k "service or token or views"
 - [X] T041 [US5] Retouches de la relecture (D-468) : e-mail du demandeur seul sur sa ligne (`field wide`) et téléphone du contact de 11,5 rem dans `apps/directory/templates/directory/pickers/` (largeur revue par le lot L8 : le nom prend la plus grande part, D-468), libellé de la désignation qui suit la nature du lieu par `:has()` (et `LocationForm` de la fiche du lieu), formats une fois et qui voit chaque fichier (`AttachmentForm(formats_above=True)` dans `views.create` et `intake.views.create_request`), écart sous la rangée alignée et aucun « · » devant une pastille (`core/_head_context.html`) ; essais dans `tests/interventions/test_create_once.py`, `tests/directory/test_views.py`, `tests/core/test_head_context.py` et l'E2E de la page courte
 - [X] T042 Règle commune du lot L2 : le bouton de « Modifier l'intervention » s'appelle « Enregistrer », « Annuler » à sa droite (`request_form.html`) ; les autres règles du lot L2 (aide à droite, « Voir tout », `data-page-head`) ne touchent aucune page du lot pour l'instant, revues à la reprise d'`affichage-groupe-2`
 
+## Phase 10: Concierge de l'immeuble (demande A10, 22.12.2026)
+
+**But** : le concierge noté une fois sur l'immeuble, montré par chaque intervention de cet immeuble (US6, FR-023 à FR-027, SC-009, D-616 à D-618). T045 à T047 attendent la version des écrans de t1 (branche `l4a-ios`) dans le groupe, au signal de la session principale.
+
+- [X] T043 [US6] Essais d'abord (`tests/directory/test_concierge.py`), puis `Building.concierge` (migration `directory` 0002, ajout seul), `services.set_concierge`, sélecteur « concierge » (`pickers/concierge.html`, préfixe dans `views_suggest.py`), « Modifier l'immeuble », fiches de l'immeuble et de la personne (FR-023)
+- [X] T044 [US6] Essais d'abord (`tests/intake/test_proposals.py`, `test_views.py`, `test_services.py`), puis le concierge en plus du contact dans `apps/intake/proposals.py` (téléphone de chacun près de son nom), trois colonnes d'ajout (migration `intake` 0003) effacées au traitement, ligne « Concierge » de la fiche d'un bon (FR-024)
+- [ ] T045 [US6] « Concierge de l'immeuble » sous le contact dans « Nouvelle intervention » et sa modification (même sélecteur, prérempli par l'immeuble et par un bon via `initial_for`), rôle « Concierge » qui remplit l'immeuble sans double saisie, saisie depuis le planning comprise (FR-025)
+- [ ] T046 [US6] Ligne « Concierge » (nom, téléphone, « Appeler ») sur la carte du contact des fiches du bureau, du technicien et du sous-traitant, jamais deux fois la même personne ; carte d'urgence sans contact seulement (FR-026, maquette s1-08)
+- [ ] T047 [US6] Essais négatifs : technicien et sous-traitant ne lisent le concierge que sur leurs interventions (pages, fragments, parcours permanent `tests/two_teams.py`) (FR-027)
+
 ## Analyse (/speckit-analyze, 22.12.2026)
 
 Corrections appliquées sans question (consigne d'autonomie de JP, 18.12.2026) : C1 (FR-008, avertissements après la création : T009, T014), C2 (FR-019, `tests/interventions/test_create.py` : T014), C3 (FR-015, avis des fichiers joints : T011), U1 (chemin exact de T003), U2 (aujourd'hui à Genève : T022). Aucun problème critique ; couverture 26/26 exigences.

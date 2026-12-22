@@ -23,6 +23,12 @@
 - Q: La partie « Rendez-vous » se replie-t-elle ? → A: Non : toujours ouverte, au téléphone comme au bureau. Le client demande de tout saisir en une fois, date, heures et employé compris ; repliée, elle cachait justement ce qu'il réclame. Vide, elle ne change rien (FR-019). Une carte comme les autres, après la demande, avec la durée comptée et « Travail déjà fait » (D-467).
 - Q: La page est trop longue (3 600 px à 1280 avec le rendez-vous, 6 250 px au téléphone) : comment la raccourcir ? → A: Deux colonnes dès 1024 px, l'ordre du téléphone gardé ; « Facture » repliée sous « Facturer à quelqu'un d'autre », « Pièces jointes » repliée au téléphone ; champs appariés sur une ligne ; journée de chacun plus courte ; aides sur toute la largeur de la carte ; « Enregistrer l'intervention » collé en bas de l'écran. Au plus 2 000 px à 1280 et 4 000 px à 390, avec dix intervenants (D-468).
 
+### Demande A10 : concierge de l'immeuble (22.12.2026, session principale)
+
+- Q: Où se note le concierge ? → A: Sur l'immeuble : écrit une fois, chaque intervention de cet immeuble le montre ; un lien facultatif vers une personne du répertoire (D-616).
+- Q: Comment le bureau le choisit-il ? → A: Avec le sélecteur du contact sur place : une personne du répertoire, ou un nom et un téléphone écrits ; un nom déjà connu de l'immeuble est repris, sans doublon ; vidé, l'immeuble n'a plus de concierge (D-617).
+- Q: Un bon qui nomme un locataire et un concierge ? → A: Les deux sont proposés, chacun avec son téléphone, jamais celui de l'autre (D-618).
+
 ## User Scenarios & Testing *(mandatory)*
 
 Aujourd'hui, noter une intervention demande deux écrans et deux envois : « Nouvelle intervention », puis « Planifier » sur sa fiche pour le jour, le moment et les intervenants. La durée comptée se règle sur une troisième page, et un travail déjà fait demande encore « Marquer « Terminée » ». Le planning n'a aucun lien pour noter une intervention.
@@ -113,6 +119,26 @@ La page et son envoi restent au Bureau et à la Direction, au téléphone comme 
 
 ---
 
+### User Story 6 - Le concierge de l'immeuble, noté une fois (Priority: P2)
+
+Le client énumère, pour une nouvelle intervention, « type, priorité, régie, client, concierge, adresse, date, heures, employé » (demande A10). Le concierge appartient à l'immeuble : le bureau l'écrit une fois, sur la fiche de l'immeuble ou en saisissant une intervention, et chaque intervention de cet immeuble le montre, avec « Appeler » pour l'ouvrier.
+
+**Why this priority**: l'occupant et le concierge ne se notaient pas ensemble, et l'ouvrier n'avait pas de bouton pour appeler le second (constat R05-1 de l'essai de recette).
+
+**Independent Test**: le bureau choisit un concierge sur la fiche d'un immeuble ; les fiches de l'immeuble et de la personne le disent ; un bon qui nomme un locataire et un concierge propose les deux ; une nouvelle intervention à cette adresse montre le concierge déjà rempli ; l'ouvrier affecté voit « Appeler » pour lui, un autre ouvrier ne le voit pas.
+
+**Acceptance Scenarios**:
+
+1. **Given** un immeuble sans concierge, **When** le bureau choisit une personne du répertoire, ou écrit un nom et un téléphone, dans « Modifier l'immeuble », **Then** la fiche de l'immeuble montre « Concierge » avec son nom et son téléphone, la fiche de la personne dit « Concierge de … », et le journal de l'immeuble garde le changement sans le téléphone.
+2. **Given** un nom écrit qui est déjà le concierge ou un occupant de l'immeuble, **When** le bureau enregistre, **Then** cette personne est reprise (son téléphone complété s'il manquait), sans doublon dans le répertoire.
+3. **Given** le sélecteur vidé, **When** le bureau enregistre, **Then** l'immeuble n'a plus de concierge et la personne reste dans le répertoire.
+4. **Given** un bon reçu qui nomme un locataire (ou un contact sur place) et un concierge différent, **When** le bureau ouvre le bon, **Then** les deux sont proposés, chacun avec son téléphone lu près de son nom, jamais celui de l'autre ; deux concierges différents : aucun n'est proposé.
+5. **Given** « Nouvelle intervention » ou sa modification, **When** le bureau choisit un immeuble qui a un concierge, **Then** « Concierge de l'immeuble » est déjà rempli sous le contact sur place ; écrit ou changé là, il devient celui de l'immeuble ; un contact enregistré avec le rôle « Concierge » le devient aussi si l'immeuble n'en a pas (jamais de double saisie) ; la saisie depuis le planning passe par le même formulaire.
+6. **Given** la fiche d'une intervention, au bureau ou chez l'ouvrier, **Then** une ligne « Concierge » donne son nom, son téléphone et « Appeler », sur la carte du contact (maquette s1-08), jamais deux fois la même personne ; la carte d'urgence ne le montre que s'il n'y a pas de contact sur place.
+7. **Given** un technicien ou un sous-traitant, **Then** il ne lit le concierge que sur ses interventions, comme le contact ; le répertoire lui reste refusé (essais négatifs).
+
+---
+
 ### Edge Cases
 
 - Un intervenant désactivé entre l'ouverture de la page et l'envoi : refus comme sur « Planifier » (« … ne peut pas être affecté »), et rien n'est créé.
@@ -152,6 +178,11 @@ La page et son envoi restent au Bureau et à la Direction, au téléphone comme 
 - **FR-020**: « Nouvelle intervention » DOIT se ranger sur deux colonnes dès 1024 px, l'ordre de lecture du téléphone gardé : à gauche Demandeur, Lieu, Contact sur place, puis Pièces jointes et Facture ; à droite Demande, puis Rendez-vous, sur la hauteur des deux groupes de gauche ; dès 1280 px, la colonne de droite un peu plus large (D-468).
 - **FR-021**: La page DOIT être courte sur tous les écrans : « Facture » repliée sous « Facturer à quelqu'un d'autre » et, au téléphone, « Pièces jointes » repliée, chacune ouverte si elle a une valeur ou une erreur ; au téléphone, Rue et N°, NPA et Localité, Premier et Dernier jour sur une même ligne, les rôles du contact à la suite et les moments sur deux colonnes ; la journée de chacun en mots courts (« En intervention le matin », sans « heure non précisée »), ses rendez-vous du jour sur une ligne où chaque moment n'est dit qu'une fois (« En intervention le matin, l'après-midi ») et deux lignes identiques n'en faisant qu'une, sur « Planifier » aussi ; les aides sur toute la largeur de la carte. Pour tenir la cible (SC-008), aussi : Nom et Téléphone du contact, Étage et désignation du logement sur une ligne ; Type et Téléphone du demandeur côte à côte ; Priorité et Référence du bon côte à côte quand la carte a la place ; liste des intervenants serrée, sur deux colonnes quand elles tiennent (D-468).
 - **FR-022**: « Enregistrer l'intervention » DOIT rester visible, collé en bas de la fenêtre (au-dessus des onglets au téléphone), sans jamais cacher le champ qui a le focus (D-468).
+- **FR-023**: Un immeuble DOIT pouvoir garder un concierge (une personne du répertoire, facultatif), réglé dans « Modifier l'immeuble » avec le sélecteur du contact sur place et montré sur la fiche de l'immeuble (nom, téléphone) et sur celle de la personne (« Concierge de … ») ; un nom écrit reprend le concierge ou un occupant de l'immeuble au même nom, sinon crée la personne ; chaque changement va au journal de l'immeuble, sans téléphone (D-616, D-617, D-027).
+- **FR-024**: La lecture d'un bon DOIT proposer le concierge en plus du contact quand le bon nomme deux personnes différentes, avec sa provenance ; le téléphone de chacun est lu près de son nom, jamais celui de l'autre ; deux concierges différents : aucun ; ces propositions s'effacent au traitement comme celles du contact (D-618, D-446).
+- **FR-025**: « Nouvelle intervention » et sa modification DOIVENT montrer, sous le contact sur place, « Concierge de l'immeuble » (nom, téléphone, facultatif) avec le même sélecteur, déjà rempli par l'immeuble choisi ou par le bon ; une saisie là devient le concierge de l'immeuble, comme un contact enregistré avec le rôle « Concierge » si l'immeuble n'en a pas.
+- **FR-026**: Les fiches d'une intervention (bureau, technicien, sous-traitant) DOIVENT montrer une ligne « Concierge » (nom, téléphone, « Appeler ») sur la carte du contact, jamais deux fois la même personne ; la carte d'urgence ne le montre que sans contact sur place.
+- **FR-027**: Technicien et sous-traitant NE DOIVENT lire le concierge que sur leurs interventions, comme le contact ; le répertoire et ses fragments leur restent refusés par le serveur (essais négatifs).
 
 ### Key Entities
 
@@ -161,7 +192,10 @@ La page et son envoi restent au Bureau et à la Direction, au téléphone comme 
 - **Durée comptée** (existante, D-262) : temps à facturer, déplacement compris.
 - **Journée d'un intervenant** (lue, jamais enregistrée) : ses absences, ses rendez-vous et ses plages libres d'un jour, comme dans la vue du jour du planning.
 
-Cette spécification n'enregistre aucune donnée nouvelle.
+- **Immeuble** (existant) : gagne un concierge facultatif, une personne du répertoire (D-616).
+- **Bon reçu** (existant) : gagne le concierge proposé (nom, téléphone, provenance), effacé au traitement (D-618).
+
+Hors du concierge (FR-023, FR-024), cette spécification n'enregistre aucune donnée nouvelle.
 
 ## Success Criteria *(mandatory)*
 
@@ -175,6 +209,7 @@ Cette spécification n'enregistre aucune donnée nouvelle.
 - **SC-006**: Technicien et sous-traitant : 100 % des ouvertures et des envois refusés, rien n'est créé.
 - **SC-007**: À 390, 820, 1180, 1280 et 1440 px, aucune page ne défile de côté et « Enregistrer » est atteignable.
 - **SC-008**: Avec dix intervenants et un jour choisi, « Nouvelle intervention » mesure au plus 2 000 px de haut à 1280 px et au plus 4 000 px à 390 px (mesures de la PR 77 : 3 600 et 6 250 px).
+- **SC-009**: Le concierge d'un immeuble se note une seule fois : les interventions suivantes de cet immeuble le montrent sans nouvelle saisie (vérifié par des essais).
 
 ## Assumptions
 
@@ -183,7 +218,7 @@ Cette spécification n'enregistre aucune donnée nouvelle.
 - « Travail déjà fait » ne crée aucune heure au nom de l'intervenant : la durée comptée sert à facturer ; laissée vide, elle se règle plus tard sur la fiche, comme aujourd'hui.
 - La journée de chacun est celle du premier jour du rendez-vous, sans motif d'absence (comme la semaine et le tableau de bord, D-053).
 - Les boutons et les cases vides du planning qui ouvrent cette page sont posés par le lot L4b ; cette spécification ne change pas le planning.
-- Aucune migration n'est nécessaire.
+- Aucune migration, hors deux ajouts pour le concierge (répertoire 0002, bons reçus 0003), compatibles avec la version en service (D-071).
 
 ## Dependencies
 

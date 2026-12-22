@@ -195,13 +195,34 @@ def test_finish_offers_the_same_hours_to_the_whole_active_team(
         (technicien, 90),
     ]
     assert fieldwork.running_timer(planned) is None
-    # Temps arrêté, rapport pas encore envoyé : la grande action est le rapport, « Reprendre »
-    # vient en second (constat R10-2) ; « Ajouter des heures » reste à chacun (FR-023).
+    # Temps arrêté, rapport pas encore envoyé : la grande action est la fin du travail et la
+    # signature, « Reprendre le travail » vient en second (constats R10-1, R10-2) ; « Ajouter
+    # des heures » reste à chacun (FR-023).
     page = _page(tom.get(_url("detail", planned)))
     actions = page[page.index('class="field-actions"') :]
     assert 'class="button cta i-report"' in actions
-    assert actions.index("Rapport d'intervention") < actions.index("Reprendre")
+    assert actions.index("Terminer et faire signer") < actions.index("Reprendre le travail")
     assert "Démarrer l'intervention" not in page
+
+
+def test_finish_then_save_leads_to_the_report(clock, tom, planned, technicien):
+    """Recette R10-1 : « Terminer » puis « Enregistrer les heures » mène au rapport, avec « Heures
+    enregistrées. Il reste le rapport à envoyer. » ; sans « Terminer », la fiche comme avant."""
+    _start(tom, planned)
+    clock.set(_moment(DAY, 11, 30))
+    timer = fieldwork.running_timer(planned)
+    data = {
+        "token": _token(),
+        "day": DAY.isoformat(),
+        "from_timer": "1",
+        "timer": timer.reference,
+        "workers": [technicien.pk],
+        "start_time": "10:00",
+        "end_time": "11:30",
+    }
+    response = tom.post(f"{_url('hours', planned)}?terminer=1", data, follow=True)
+    assert response.redirect_chain[-1][0] == _url("visit", planned)
+    assert "Heures enregistrées. Il reste le rapport à envoyer." in _page(response)
 
 
 def test_a_second_finish_is_refused_and_records_nothing(
@@ -432,8 +453,9 @@ def test_a_removed_starter_takes_the_timer_away(clock, bureau, tom, lou, planned
     )
     assert fieldwork.running_timer(planned) is None
     page = _page(lou.get(_url("detail", planned)))
-    # Commencée, sans temps qui tourne : le rapport d'abord, « Reprendre » ensuite (R10-2).
-    assert "Reprendre" in page
+    # Commencée, sans temps qui tourne : le rapport d'abord, « Reprendre le travail » ensuite
+    # (constats R10-1, R10-2).
+    assert "Reprendre le travail" in page
     assert "Démarrée par" not in page
 
 

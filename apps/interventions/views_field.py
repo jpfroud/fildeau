@@ -93,6 +93,7 @@ def _intervention(request, number, *, full=False):
 # une adresse reçue (pas de redirection ouverte). Le rapport y ramène ce qu'on y a ouvert :
 # « Modifier », les photos et le matériel (D-148) ; sans le champ, ou fermée, c'est la fiche.
 RETURNS = {"fin": "field:visit"}
+FINISHED_HOURS = "Heures enregistrées. Il reste le rapport à envoyer."
 
 
 def _return_to(request) -> str:
@@ -101,10 +102,11 @@ def _return_to(request) -> str:
     return value if value in RETURNS else ""
 
 
-def _back(request, intervention, *, closed=False):
+def _back(request, intervention, *, closed=False, to=""):
     """Retour à la fiche, ou à la page de ``RETURNS`` demandée tant que l'intervention est
-    ouverte : par l'en-tête HX-Redirect pour HTMX, sinon une redirection."""
-    name = "field:detail" if closed else RETURNS.get(_return_to(request), "field:detail")
+    ouverte (``to`` : la page qui suit, comme le rapport après « Terminer », R10-1) : par
+    l'en-tête HX-Redirect pour HTMX, sinon une redirection."""
+    name = "field:detail" if closed else to or RETURNS.get(_return_to(request), "field:detail")
     url = reverse(name, args=[intervention.number])
     if request.htmx:
         return HttpResponseClientRedirect(url)
@@ -149,7 +151,7 @@ def _already(intervention, tile="") -> str:
     return ALREADY
 
 
-def _done(request, intervention, outcome, message, *, saved_anyway=False):
+def _done(request, intervention, outcome, message, *, saved_anyway=False, to=""):
     """``saved_anyway`` : un envoi sans changement dit tout de même ``message`` (le compte rendu,
     déjà gardé par une phrase type : constat R10-3)."""
     if outcome.replayed:
@@ -160,10 +162,10 @@ def _done(request, intervention, outcome, message, *, saved_anyway=False):
         messages.success(request, message)
     else:
         messages.info(request, NO_CHANGE)
-    return _back(request, intervention)
+    return _back(request, intervention, to=to)
 
 
-def _write(request, intervention, form, action, message):
+def _write(request, intervention, form, action, message, *, to=""):
     """Écriture d'un formulaire valide ; None si elle est refusée (l'erreur va au formulaire)."""
     try:
         outcome = action()
@@ -173,7 +175,7 @@ def _write(request, intervention, form, action, message):
     except ValidationError as error:
         form.add_error(None, error)
         return None
-    return _done(request, intervention, outcome, message)
+    return _done(request, intervention, outcome, message, to=to)
 
 
 def _token(form):
@@ -382,7 +384,10 @@ def hours(request, number):
                     token=_token(form),
                     **form.hours(),
                 ),
-                "Heures enregistrées.",
+                # « Terminer » mène au rapport, la suite du travail (recette R10-1) : l'ouvrier
+                # ne croit plus avoir fini quand il reste la signature et l'envoi.
+                FINISHED_HOURS if finishing else "Heures enregistrées.",
+                to="field:visit" if finishing else "",
             )
             if response:
                 return response

@@ -170,14 +170,15 @@ def test_the_office_notes_and_removes_a_meeting_on_the_phone(page: Page, width: 
     expect(people).to_be_visible()
     page.get_by_label("Offre à rendre", exact=True).check()
     expect(people).to_be_hidden()
-    expect(page.get_by_label(_label("Moment"))).to_be_hidden()
+    morning = page.get_by_label("Matin", exact=True)  # « Moment » : un bouton par moment
+    expect(morning).to_be_hidden()
     expect(page.get_by_text("paraît dans « Échéances chantiers »")).to_be_visible()
     page.get_by_label("Visite", exact=True).check()
     expect(people).to_be_visible()
 
     title = f"Visite notée {case['token']} {width}"
     page.get_by_label(_label("Titre")).fill(title)
-    page.get_by_label(_label("Moment")).select_option(label="Matin")
+    morning.check()
     people.check()
     page.get_by_label(_label("Lieu")).fill(f"Rue {WIDE} 12, Exempleville")
     page.get_by_role("button", name="Enregistrer le rendez-vous").click()

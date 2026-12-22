@@ -19,6 +19,29 @@
     });
   });
 
+  // Double authentification (D-379) : au téléphone, le code QR, fait pour un autre appareil,
+  // reste replié ; « Copier la clé » ([data-copy]) n'apparaît que si le navigateur sait copier.
+  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+    document.querySelectorAll("details.tf-qr[open]").forEach(function (details) {
+      details.open = false;
+    });
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    document.querySelectorAll("[data-copy][hidden]").forEach(function (button) {
+      button.hidden = false;
+    });
+  }
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest("[data-copy]");
+    var source = button && document.getElementById(button.getAttribute("data-copy"));
+    if (!source || !navigator.clipboard) {
+      return;
+    }
+    navigator.clipboard.writeText(source.textContent.replace(/\s+/g, "")).then(function () {
+      button.textContent = "Clé copiée";
+    });
+  });
+
   document.addEventListener("click", function (event) {
     var button = event.target.closest && event.target.closest("[data-print]");
     if (button) {

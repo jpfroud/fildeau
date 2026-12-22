@@ -5410,3 +5410,16 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 
 /* Lot L1 (relecture de l'iPhone) : un numéro de téléphone est un vrai lien « tel: » (D-378), jamais coupé. */
 .tel { white-space: nowrap; }
+
+/* Double authentification (D-379) : au téléphone, « Ajouter à mon application » d'abord, la clé
+   à copier, puis le code QR replié ; à l'ordinateur (pointeur fin), le code QR d'abord. */
+.tf-step { display: flex; flex-direction: column; }
+.tf-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.tf-qr > summary { cursor: pointer; color: var(--cyan); }
+@media (pointer: fine) {
+  .tf-step > :first-child { order: -2; }
+  .tf-step .tf-qr { order: -1; }
+  .tf-phone-only { display: none; }
+}
+/* Profil : l'échéance de la double authentification sous son nom, en pastille d'état. */
+.row-state { display: block; margin-top: 0.35rem; }

@@ -65,6 +65,8 @@
           {% include "directory/pickers/errors.html" with errors=form.errors.location %}
           {% include place.building.template with picker=place.building %}
           {% include place.location.template with picker=place.location %}
+          {# Le choix d'un immeuble renvoie aussi son concierge : un entretien n'en a pas, il reste caché. #}
+          <div hidden><div id="picker-concierge"></div></div>
           <datalist id="common-places">{% for item in common_places %}<option value="{{ item }}">{% endfor %}</datalist>
           <p><a href="{% if rule %}{% url 'maintenance:edit' rule.pk %}?changer=1{% else %}{% url 'maintenance:create' %}{% endif %}">Choisir plutôt un lieu du répertoire</a></p>
         {% else %}

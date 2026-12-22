@@ -18,6 +18,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404
 from PIL import Image, ImageFile, ImageOps, WebPImagePlugin
 
+from apps.core import decoding
 from apps.core.models import AuditEntry
 from apps.interventions import attachments, fieldwork, photos
 from apps.interventions.models import Attachment, AttachmentKind
@@ -329,7 +330,7 @@ def test_a_small_progressive_photo_is_reduced():
 def lock(monkeypatch, tmp_path):
     """Verrou du décodage propre au test : il n'attend ni ne bloque aucun autre test."""
     path = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", path)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", path)
     return path
 
 
@@ -351,9 +352,9 @@ def test_one_photo_is_decoded_at_a_time_in_the_container(monkeypatch, lock):
     held = []
 
     def load(image):
-        free = photos.DECODING.acquire(blocking=False)
+        free = decoding.DECODING.acquire(blocking=False)
         if free:
-            photos.DECODING.release()
+            decoding.DECODING.release()
         held.append((not free, _held_elsewhere(lock)))
         raise Decoding
 
@@ -363,12 +364,12 @@ def test_one_photo_is_decoded_at_a_time_in_the_container(monkeypatch, lock):
     assert held == [(True, True)]
     # Rendus après l'erreur : la photo suivante se décode.
     assert not _held_elsewhere(lock)
-    assert photos.DECODING.acquire(blocking=False)
-    photos.DECODING.release()
+    assert decoding.DECODING.acquire(blocking=False)
+    decoding.DECODING.release()
 
 
 def test_a_photo_waits_its_turn_then_gives_up_with_a_clear_message(monkeypatch, lock):
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.2)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.2)
     with open(lock, "a", encoding="utf-8") as other:
         fcntl.flock(other, fcntl.LOCK_EX)  # un autre processus décode
         started = time.monotonic()
@@ -382,19 +383,19 @@ def test_a_photo_waits_its_turn_then_gives_up_with_a_clear_message(monkeypatch, 
 
 
 def test_another_thread_decoding_makes_the_photo_wait_too(monkeypatch, lock):
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
-    assert photos.DECODING.acquire(blocking=False)  # un autre fil du processus décode
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
+    assert decoding.DECODING.acquire(blocking=False)  # un autre fil du processus décode
     try:
         with pytest.raises(ValidationError, match="Réessayez dans une minute"):
             photos.reduce(_jpeg())
     finally:
-        photos.DECODING.release()
+        decoding.DECODING.release()
     assert photos.reduce(_jpeg()).content
 
 
 def test_without_file_locks_the_process_semaphore_still_applies(monkeypatch, lock):
     """Poste Windows, sans fcntl : un seul décodage à la fois par processus."""
-    monkeypatch.setattr(photos, "fcntl", None)
+    monkeypatch.setattr(decoding, "fcntl", None)
     assert photos.reduce(_jpeg()).content
     assert not lock.exists()
 

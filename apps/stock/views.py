@@ -435,7 +435,7 @@ def movements(request):
     # G14 : recherche d'un article (nom, famille ou emplacement), gardée par les filtres.
     text = (request.GET.get("q") or "").strip()[:100]
     page = queries.movements(kind, worksite, _number(request.GET.get("page")), text)
-    counts = queries.movement_counts(worksite, text)
+    counts = page.counts
     searched = text or None
     filters = [
         (

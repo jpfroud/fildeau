@@ -1,7 +1,8 @@
 """Photos, observations, plans et documents d'un chantier (FR-014, FR-015, FR-040 à FR-042).
 
 Même chaîne que les pièces jointes des interventions (D-227) : contenu reconnu, 20 Mo au plus,
-photos réduites à 2048 px en JPEG sans métadonnées, nom généré sous ``chantiers/…``. Le
+photos réduites à 2048 px en JPEG sans métadonnées, nom généré sous ``chantiers/…``. Le bureau
+ajoute les mêmes fichiers que dans « Documents », vidéos et tableurs compris (D-694). Le
 fichier est écrit avant la ligne ; si l'enregistrement échoue, il est effacé aussitôt. Un
 retrait est doux (la ligne reste, B-77) et le fichier n'est effacé qu'après la validation.
 Les droits (voir le chantier, auteur ou bureau) sont vérifiés par la vue.
@@ -12,6 +13,7 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core import office_files
 from apps.core.audit import record
 from apps.core.uploads import generated_name, save_upload
 from apps.interventions import attachments as attachment_chain
@@ -236,14 +238,23 @@ def add_documents(
 ) -> list[Document]:
     """Plans ou documents (FR-040), tout ou rien comme dans « Documents » (C-G11) : chaque
     fichier contrôlé avant la moindre écriture, puis tous rangés ensemble ; jamais « avec prix »
-    et « visible par l'équipe » ensemble (formulaire, ici et contrainte de la base)."""
+    et « visible par l'équipe » ensemble (formulaire, ici et contrainte de la base). Le bureau :
+    les fichiers de la rubrique (D-694) ; l'équipe d'une étape (``step``) : PDF ou image."""
     if has_prices and team_visible:
         raise ValidationError("Un document qui contient des prix n'est jamais montré à l'équipe.")
-    checked = [attachment_chain.check(uploaded) for uploaded in uploads]
+    if step is None:
+        checked = office_files.check_all(uploads)
+    else:
+        checked = [attachment_chain.check(uploaded) for uploaded in uploads]
+    for item in checked:
+        office_files.check_use(
+            item.content_type, is_plan=kind == DocumentKind.PLAN, team_visible=team_visible
+        )
     saved: list[str] = []
     try:
         for item, uploaded in zip(checked, uploads, strict=True):
-            saved.append(save_upload(generated_name(DOCUMENTS, item), uploaded))
+            suffix = office_files.extension(item.content_type)
+            saved.append(save_upload(generated_name(DOCUMENTS, item, extension=suffix), uploaded))
         with transaction.atomic():
             current = locked_open(worksite)
             if step is not None:
@@ -327,6 +338,11 @@ def update_document(document: Document, *, actor, **values) -> list[str]:
         if name not in DOCUMENT_FIELDS:
             raise ValueError(name)
         setattr(locked, name, value)
+    office_files.check_use(
+        locked.content_type,
+        is_plan=locked.kind == DocumentKind.PLAN,
+        team_visible=locked.team_visible,
+    )
     locked.full_clean()
     locked.save()
     changed = []

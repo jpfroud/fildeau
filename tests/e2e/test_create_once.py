@@ -256,6 +256,9 @@ def test_the_page_is_short_and_the_button_stays_in_sight(page: Page, screen: str
         appointment = page.locator("fieldset.appointment").bounding_box()
         assert demand["x"] >= requester["x"] + requester["width"]
         assert appointment["x"] == demand["x"] and appointment["y"] > demand["y"]
+    # Chaque champ de l'adresse garde sa place sous « Lieu », même quand « Son adresse » est vide.
+    for name in ("Rue", "N°", "NPA", "Localité"):
+        assert page.get_by_label(_label(name)).bounding_box()["width"] >= 80, name
     page.evaluate(TEN_WORKERS)
     height = page.evaluate("document.documentElement.scrollHeight")
     assert height <= most, f"la page fait {height} px"

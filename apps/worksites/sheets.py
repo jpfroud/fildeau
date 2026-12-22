@@ -442,16 +442,25 @@ def count_text(count: int) -> str:
     return f"{count} chantier{'s' if count > 1 else ''}"
 
 
+# Le dessin de chaque sorte de fichier : celui de la rubrique « Documents » (D-615).
+FILE_ICONS = {"plan": "i-plan", "video": "i-video", "photo": "i-image", "document": "i-file"}
+
+
 @dataclass(frozen=True)
 class DocumentView:
     pk: int
     title: str
     original_name: str
     kind: str
+    look: str
     url: str
     at: datetime
     has_prices: bool = False  # bureau seulement
     team_visible: bool = False  # bureau seulement
+
+    @property
+    def icon(self) -> str:
+        return FILE_ICONS[self.look]
 
 
 @dataclass(frozen=True)
@@ -812,6 +821,7 @@ def _document_view(worksite: Worksite, document: Document, *, office: bool) -> D
         title=document.title,
         original_name=document.original_name,
         kind=document.kind,
+        look=document.look,
         url=reverse("worksites:document_file", args=[worksite.number, document.pk]),
         at=timezone.localtime(document.uploaded_at),
         has_prices=document.has_prices if office else False,

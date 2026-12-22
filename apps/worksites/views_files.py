@@ -10,10 +10,15 @@ enregistré qu'une fois, même renvoyé (jeton d'envoi, D-562).
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.http import (
+    require_GET,
+    require_http_methods,
+    require_POST,
+    require_safe,
+)
 from django_htmx.http import HttpResponseClientRedirect, push_url
 
-from apps.core import photo_viewer
+from apps.core import office_files, photo_viewer, ranges
 from apps.core.policies import access_policy
 from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.core.uploads import private_file
@@ -273,8 +278,22 @@ def observation_remove(request, number, observation_id):
 # Plans et documents -------------------------------------------------------------------------
 
 
+# Refus du service écrits près du champ à corriger ; les autres parlent des fichiers.
+_FIELD_OF = {
+    office_files.VIDEO_NOT_PLAN: "is_plan",
+    office_files.SPREADSHEET_NOT_PLAN: "is_plan",
+    office_files.SPREADSHEET_OFFICE_ONLY: "visibility",
+}
+
+
 def _tab_of(kind: str) -> str:
     return "plans" if kind == "plan" else "documents"
+
+
+def _refuse(form, error: ValidationError, *, elsewhere: str | None) -> None:
+    for message in error.messages:
+        name = _FIELD_OF.get(message, elsewhere)
+        form.add_error(name if name in form.fields else elsewhere, message)
 
 
 def _from_older_page(request):
@@ -312,7 +331,7 @@ def document_add(request, number):
             worksite, form.cleaned_data["uploads"], actor=request.user, **values
         )
     except ValidationError as error:
-        form.add_error("uploads", error)
+        _refuse(form, error, elsewhere="uploads")
         return _page(request, "worksites/document_form.html", worksite, form)
     if len(added) == 1:
         messages.success(request, f"« {added[0].title} » ajouté.")
@@ -379,15 +398,15 @@ def document_edit(request, number, document_id):
     document = _document(worksite, document_id, request.user)
     initial = DocumentForm.initial_for(document)
     if request.method != "POST":
-        form = DocumentForm(initial=initial)
+        form = DocumentForm(initial=initial, document=document)
         return _page(request, "worksites/document_form.html", worksite, form, document=document)
-    form = DocumentForm(_from_older_page(request)[0], initial=initial)
+    form = DocumentForm(_from_older_page(request)[0], initial=initial, document=document)
     if not form.is_valid():
         return _page(request, "worksites/document_form.html", worksite, form, document=document)
     try:
         changed = files.update_document(document, actor=request.user, **form.values())
     except ValidationError as error:
-        form.add_error(None, error)
+        _refuse(form, error, elsewhere=None)
         return _page(request, "worksites/document_form.html", worksite, form, document=document)
     if changed:
         messages.success(request, f"« {document.title} » enregistré.")
@@ -422,12 +441,17 @@ def document_remove(request, number, document_id):
 
 
 @files_policy
-@require_GET
+@require_safe
 def document_file(request, number, document_id):
     """Bureau : tous les documents non retirés ; terrain : visibles par l'équipe et sans prix,
-    sinon 404, même par l'adresse directe (FR-041)."""
+    sinon 404, même par l'adresse directe (FR-041). Servi par plages, sans quoi l'iPhone ne lit
+    pas une vidéo ; un tableur est toujours téléchargé (D-489, D-694)."""
     worksite = visible_worksite(request, number)
     document = _document(worksite, document_id, request.user)
-    return private_file(
-        document.file, content_type=document.content_type, filename=document.original_name
+    return ranges.response(
+        request,
+        document.file,
+        content_type=document.content_type,
+        filename=document.original_name,
+        download=document.is_spreadsheet,
     )

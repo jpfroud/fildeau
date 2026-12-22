@@ -1067,8 +1067,10 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   /* La ligne de la date passe sous la barre du haut, qui flotte jusqu'à 3 px plus bas qu'elle : sans
      cette marge, elle se rangeait à sa gauche et la traînée s'arrêtait avant la recherche. */
   .signed-in .page-date { display: flex; align-items: center; }
+  /* Le fondu commence 0,75 rem après la date, jamais sur son dernier chiffre (recette R39-8 : la
+     vague touchait le « 7 » de « Mardi 5 janvier 2027 » sur la tablette couchée). */
   .signed-in .page-date::after {
-    margin-inline: -5.35rem 10.6rem;
+    margin-inline: -4.35rem 9.6rem;
     -webkit-mask: linear-gradient(90deg, transparent 5.1rem, #000 6.4rem);
     mask: linear-gradient(90deg, transparent 5.1rem, #000 6.4rem);
   }
@@ -1941,7 +1943,7 @@ a.file-tile > .file-tile-label { color: inherit; }
    avec « Heures précises » seulement ; numéro d'intervention d'un document rattaché à une
    intervention seulement. */
 form:not(:has(input[name="slot"][value="heure"]:checked)) .slot-times:not(:has(.has-error)) { display: none; }
-form:not(:has(input[name="rattachement"][value="intervention"]:checked)) .doc-number:not(.has-error) { display: none; }
+form:not(:has(input[name="rattachement"][value="recherche"]:checked)) .doc-place:not(.has-error) { display: none; }
 /* Au bureau, une tuile de 26 rem suffit ; en dessous, elle a la largeur de sa carte (R-76). */
 @media (min-width: 64rem) {
   .file-tile, .field .file-tile { max-width: 26rem; }
@@ -3211,7 +3213,9 @@ fieldset.section > legend {
   font-weight: 700;
   font-size: 1.1rem;
 }
-fieldset.section > legend + * { clear: both; }
+/* Tout ce qui suit le titre, pas seulement le premier élément : une partie encore vide (« Son
+   adresse ») n'est pas affichée, et la rangée d'après perdait sa largeur à côté du titre. */
+fieldset.section > legend ~ * { clear: both; }
 /* Partie repliable d'un formulaire (« Facturer à quelqu'un d'autre », et « Pièces jointes » au
    téléphone, dans « Nouvelle intervention », spéc. 023, D-468) : une carte comme les autres
    parties, son titre est le bouton qui l'ouvre (cible de 44 px). */
@@ -3605,6 +3609,11 @@ button.suggestion {
   box-shadow: none;
 }
 @media (hover: hover) { button.suggestion:hover { background: var(--accent-soft); box-shadow: none; } }
+/* Adresse que Fildeau ne connaît pas (constat R04-9, D-740) : la phrase qui le dit prend la place de
+   l'aide de la rue ; le NPA et la suite du formulaire ne descendent pas. */
+#hint-building:has(+ .suggestions > .hint) { display: none; }
+#hint-building + .suggestions:has(> .hint) { margin-top: -0.7rem; }
+#hint-building + .suggestions > .hint { margin: 0; }
 
 /* Détails : étiquettes en bleu clair au-dessus des valeurs (M1). */
 dl.details { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: 0.75rem 1.25rem; }
@@ -3647,7 +3656,7 @@ dl.details dd { margin: 0; }
     padding-block: calc((44px - 1.1em) / 2);
   }
   main h1 > a:not(.button), .head-number a,
-  .request-form > .hint > a, .ntf-devices-hint a, .chat-subtitle a, .chosen-item a.tel {
+  .request-form > .hint > a, .ntf-devices-hint a, .chosen-item a.tel {
     padding-block: calc((44px - 1.1em) / 2);
   }
   /* Liens d'une fiche, parfois l'un sous l'autre (immeuble puis logement d'une demande, téléphone
@@ -4591,13 +4600,13 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
    d'un rendez-vous, sa forme à côté d'une intervention (spécification 025, FR-006, D-521 ;
    relecture de f4 n° 15 : une demi-journée d'une semaine de six jours la perdait). */
 @container (max-width: 5.6rem) {
-  .bar:not(.bar--urgent, .ws-bar--late, .bar--clash, .meeting-bar) > a.bar-link::before { display: none; }
+  .bar:not(.bar--urgent, .ws-bar--late, .ws-bar--done, .bar--clash, .meeting-bar) > a.bar-link::before { display: none; }
 }
 /* Barre de chantier à heures écrites, étroite (moins de 8 rem : la place des heures et de l'icône
    dans la police la plus large, celle de la CI) : l'icône cède la place aux heures, la couleur dit
    le chantier ; un chantier en retard garde son alerte (D-362 ; QA de la spec 024, ISSUE-001). */
 @container (max-width: 8rem) {
-  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late, .bar--clash) > a.bar-link::before { display: none; }
+  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late, .ws-bar--done, .bar--clash) > a.bar-link::before { display: none; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Demi-barre d'une étape du matin ou de l'après-midi, côte à côte avec les autres : sa place dans
@@ -6565,6 +6574,11 @@ button.signature-clear {
 .ntf-device-text .hint { margin: 0.15rem 0 0; }
 .ntf-device-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ntf-device-actions form { margin: 0; }
+/* « Retirer » à la taille de « Essayer », côte à côte (constat R58-4) : ici, la règle des
+   boutons l'emporte sur celle des « Retirer » (44 px, sans marge en haut ni en bas). */
+.ntf-device-actions details.remove summary { min-height: 46px; padding: 0.55rem 1.15rem; }
+/* « Cet appareil » : celui qu'on tient, dans la liste (constat R58-4). */
+.ntf-this { color: var(--cyan); }
 
 /* État d'une urgence ouverte (FR-023) : le texte dit l'état ; la teinte le double (rouge : sans
    réponse ou refusée ; ambre : en attente ; vert : prise). */
@@ -8282,50 +8296,70 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 .ws-step-picks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .ws-step-pick { min-height: 44px; max-width: 100%; padding: 0.3rem 0.9rem; font-size: 0.9375rem; font-weight: 600; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 
-/* Conversation : en-tête en carte (retour, rond, nom et membres, notifications, membres),
-   bulles (les siennes à droite, en bleu), zone d'écriture collée en bas de l'écran. */
+/* Conversation : en-tête en carte (retour, rond, nom et numéro, puis « N membres » et les
+   notifications), bulles (les siennes à droite, en bleu), zone d'écriture collée en bas. */
 .chat { display: flex; flex-direction: column; max-width: 56rem; }
+/* R53-1 (D-701) : « N membres » et « Couper les notifications » ont chacun leur boîte, dans la page
+   et sans marge négative : aucune zone de toucher n'en recouvre une autre, même quand la place
+   manque et qu'elles passent l'une sous l'autre. Au téléphone, elles sont au pied de la carte, côte
+   à côte, sur 44 px ; dès 768 px, elles suivent le numéro, sur la ligne sous le nom. */
 .chat-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
-  gap: 0.65rem;
+  column-gap: 0.65rem;
   margin: 0.35rem 0 0.75rem;
-  padding: 0.55rem 0.65rem;
+  padding: 0.55rem 0.65rem 0;
   background: var(--card);
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   box-shadow: var(--card-shadow);
 }
 .chat-head .chat-avatar { width: 2.6rem; height: 2.6rem; font-size: 0.9rem; }
-.chat-head-main { flex: 1 1 auto; min-width: 0; }
+.chat-head-main { min-width: 0; }
 /* Nom du groupe sur deux lignes au plus (« Ancien chantier Parc » se lit encore à 320 px). */
 .chat-head h1.chat-title { display: -webkit-box; margin: 0; overflow: hidden; font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .chat-subtitle { margin: 0; color: var(--muted); font-size: 0.875rem; }
-.chat-subtitle a { color: var(--sky-text); font-weight: 600; }
-/* Notifications du groupe : un bouton écrit après « N membres », de l'allure de ce lien (G16,
-   D-433) ; cible agrandie en hauteur sans changer la ligne. */
-.chat-mute { margin: 0; }
-.chat-subtitle .chat-mute-button {
-  display: inline;
-  min-width: 0;
-  min-height: 0;
-  margin: -0.3rem 0;
-  padding: 0.3rem 0;
+/* Un trait fin au-dessus de chaque commande et à sa gauche ; ceux du bord de la carte sont coupés. */
+.chat-head-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; margin: 0.5rem -0.65rem 0; padding-top: 1px; overflow: hidden; }
+.chat-head-actions > :is(a, form) { display: flex; flex: 1 1 auto; margin: 0; box-shadow: 0 -1px 0 var(--edge), -1px 0 0 var(--edge); }
+.chat-head-dot { display: none; }
+.chat-head-action, button.chat-head-action {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.6rem;
   color: var(--sky-text);
-  font: inherit;
+  font-size: 0.9375rem;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.2;
   text-decoration: underline;
   text-underline-offset: 0.18em;
   background: none;
   border: 0;
   border-radius: 0;
-  box-shadow: none;
 }
-@media (hover: hover) { .chat-subtitle .chat-mute-button:hover { color: #9fe0ff; text-decoration-thickness: 2px; } }
-/* Au doigt, 44 px de haut sans changer la ligne (décision 17, I-23), comme les liens de l'en-tête. */
-@media (max-width: 47.99rem), (pointer: coarse) {
-  .chat-subtitle .chat-mute-button { padding-block: calc((44px - 1lh) / 2); margin-block: calc((1lh - 44px) / 2); }
+button.chat-head-action { box-shadow: none; }
+.chat-head-action:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .chat-head-action:hover, button.chat-head-action:hover { color: #9fe0ff; text-decoration-thickness: 2px; } }
+@media (min-width: 48rem) {
+  .chat-head { grid-template-columns: auto auto auto minmax(0, 1fr); column-gap: 0; padding: 0.55rem 0.65rem; }
+  .chat-head > :is(.back, .chat-avatar) { grid-row: 1 / 3; margin-right: 0.65rem; }
+  .chat-head-main { display: contents; }
+  .chat-title { grid-column: 3 / -1; }
+  .chat-subtitle { grid-area: 2 / 3; }
+  .chat-head-actions { grid-area: 2 / 4; align-items: center; margin: 0; padding: 0; overflow: visible; color: var(--muted); font-size: 0.875rem; }
+  .chat-head-actions > :is(a, form) { flex: 0 0 auto; box-shadow: none; }
+  .chat-head-dot { display: inline; white-space: pre; }
+  .chat-head-action, button.chat-head-action { min-height: 0; padding: 0; font-size: inherit; }
+}
+/* Tablette : 44 px au doigt ; la rangée prend un peu de la place vide sous le nom et sous elle. */
+@media (min-width: 48rem) and (pointer: coarse) {
+  .chat-head-actions { margin-block: -0.4rem; }
+  .chat-head-action, button.chat-head-action { min-height: 44px; }
 }
 .chat-muted-hint { margin: 0 0 0.6rem; font-size: 0.875rem; }
 .chat-notice {
@@ -8610,7 +8644,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .chat-compose { background: Canvas; }
 }
 @media print {
-  .chat-compose, .chat-mute-sep, .chat-mute-button, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }
+  .chat-compose, .chat-head-dot, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }
   .chat-bubble, .chat-msg--mine .chat-bubble { color: #000000; background: #ffffff; border: 1px solid #9aa3ad; box-shadow: none; }
 }
 
@@ -9215,6 +9249,16 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   .doc-row, .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
   .doc-row-flags { grid-column: 2; }
 }
+/* « Rattaché à » en tapant (R52-2, D-692) : la liste d'aide de « Nouvelle intervention », où chaque
+   ligne dit ce qu'elle est : icône ronde, nom, puis la sorte et la rue dessous. */
+button.place-line { gap: 0.7rem; min-height: 3.5rem; padding: 0.45rem 0.8rem; line-height: 1.3; }
+.place-line .row-icon { width: 2.2rem; height: 2.2rem; margin-right: 0; }
+.place-line .row-name { gap: 0.1rem; overflow-wrap: anywhere; }
+.place-line .hint { margin: 0; font-weight: 400; }
+.place-title { font-weight: 600; }
+.doc-place > .picker { margin-bottom: 1.1rem; }
+.doc-place > .picker.chosen .hint { display: block; margin: 0.1rem 0 0; }
+.doc-place .suggestions > .hint:last-child { margin: 0.45rem 0 0; }
 /* Fiche : le rond de la nature dans le carré bleu de la carte d'en-tête (C2). */
 .doc-head h1 { overflow-wrap: anywhere; }
 .doc-card .job-title { flex-wrap: wrap; }
@@ -9941,7 +9985,16 @@ details.hint-more > summary { color: var(--muted); font-size: 0.9rem; cursor: po
 }
 .i-meeting { --icon: var(--i-meeting); }
 /* Barre de la semaine, du tableau de bord et de la vue du jour : ses demi-journées exactes. */
-.bar.meeting-bar, a.day-item--meeting { background: var(--meeting-tube); border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+.bar.meeting-bar, a.day-item--meeting, a.day-item--offer { background: var(--meeting-tube); border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
+/* Heures du travail encore en marche sur le rapport (recette R10-5) : début et fin côte à côte. */
+.report-hours { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.report-hours .hint { margin: 0; }
+.report-hours-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.report-hours-pair .field { margin: 0; }
+/* Offres à rendre dans la semaine (recette R26-4) : la teinte des rendez-vous et l'icône du
+   document, dans une rangée à elles en tête de la grille et en tête de chaque jour au téléphone. */
+.offers-row .offers-head { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.offers-row .offers-head::before { flex: none; width: 1.1rem; height: 1.1rem; background-color: var(--meeting-edge); }
 @media (hover: hover) { .bar.meeting-bar:hover { border-color: #b6fff4; box-shadow: 0 0 14px rgba(40, 220, 200, 0.8), inset 0 0 6px rgba(160, 255, 240, 0.3); } }
 .meeting-tag { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.6rem; color: #dcfff9; font-size: 0.8125rem; font-weight: 600; background: rgba(10, 90, 80, 0.6); border: 1px solid rgba(111, 240, 222, 0.65); border-radius: 999px; }
 .meeting-tag::before { width: 0.95rem; height: 0.95rem; }
@@ -10005,7 +10058,7 @@ a.my-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem
 .meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-not-offer { display: none; }
 .meeting-form:has(input[name="kind"][value="offre"]:checked) .meeting-offer-hint { display: block; }
 @media (forced-colors: active) {
-  .bar.meeting-bar, a.day-item--meeting, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
+  .bar.meeting-bar, a.day-item--meeting, a.day-item--offer, .meeting-tag, .meeting-kind span { border: 1px solid CanvasText; }
 }
 
 /* Moment d'une étape de chantier (spec 024, FR-009) : heures ou demi-journée écrites dans la barre
@@ -10197,3 +10250,20 @@ div.bx-picks .status { min-height: 1.4rem; padding: 0 0.6rem; font-size: 0.8rem;
 @media (pointer: coarse) {
   .bx-link { min-height: 2.75rem; }
 }
+
+/* ---------------------------------------------------------------------------------------- */
+/* Paramètres, connexion et profil (recette du 22.12.2026, D-711 à D-725).                  */
+/* ---------------------------------------------------------------------------------------- */
+
+/* Des faits dans une carte (« Effacements », « Boîte des bons ») : pas de second cadre. */
+.card > dl.details.facts { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.card > dl.details.facts:not(:last-child) { margin-bottom: 1rem; }
+/* Une question posée sur sa page : sa première phrase suit des champs cachés, sans vide au-dessus. */
+form.card > input[type="hidden"] + p { margin-top: 0; }
+/* Connexion bloquée (D-713) : l'état, sa raison et « Débloquer », en tête de la carte des accès. */
+.login-blocked { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.5rem; margin: 0 0 1rem; }
+.login-blocked p { margin: 0; }
+.login-blocked .status { max-width: 100%; padding-block: 0.2rem; line-height: 1.25; white-space: normal; }
+.info-body > .login-blocked { margin-block: 0.4rem 0.75rem; }
+/* Horaires de l'entreprise : le total des horaires enregistrés, sous les horaires habituels (D-714). */
+.hours-total { margin: 0.35rem 0 0; font-weight: 700; }

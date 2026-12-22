@@ -153,7 +153,11 @@ def create(request):
                 []
                 if created.replayed
                 else attachments.add_all(
-                    created.intervention, files.cleaned_data["files"], actor=request.user
+                    created.intervention,
+                    files.cleaned_data["files"],
+                    actor=request.user,
+                    shown=files.cleaned_data["shown"],
+                    has_prices=files.cleaned_data["has_prices"],
                 )
             )
             _report_created(request, created, len(added))

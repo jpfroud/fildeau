@@ -1,5 +1,5 @@
-"""Tableurs de la rubrique « Documents » (lot L5, rang 18, D-489, TM-103) : contrôlés sans être
-ouverts comme classeurs.
+"""Tableurs de « Documents » et des chantiers (lot L5, rang 18, D-489, TM-103 ; D-694) : contrôlés
+sans être ouverts comme classeurs.
 
 .xlsx : une archive ZIP bornée d'après son répertoire (2 000 éléments, 300 Mo une fois ouverte),
 dont « [Content_Types].xml » (1 Mo au plus, lu par defusedxml : ni DTD ni entités) déclare un
@@ -21,14 +21,15 @@ from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 from django.core.exceptions import ValidationError
 
-from apps.core.uploads import CheckedFile, safe_name
-from apps.core.video import content_sha256
+from .uploads import MEGABYTE, CheckedFile, safe_name
+from .video import content_sha256
 
-from .files import CONTENT_TYPES, CSV, XLSX
-
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+CSV = "text/csv"
+MAX_SIZE = 20 * MEGABYTE
 MAX_MEMBERS = 2_000
-MAX_UNZIPPED = 300 * 1024 * 1024
-MAX_TYPES = 1024 * 1024
+MAX_UNZIPPED = 300 * MEGABYTE
+MAX_TYPES = MEGABYTE
 # Seules méthodes de compression qu'Excel et LibreOffice écrivent (stocké, deflate).
 PLAIN_METHODS = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
 SUFFIXES = frozenset({".xlsx", ".csv", ".xls", ".xlsm", ".xltm", ".xlam", ".xlsb"})
@@ -164,7 +165,7 @@ def check(uploaded) -> CheckedFile:
     size = uploaded.size or 0
     if size == 0:
         raise ValidationError(f"Le fichier « {name} » est vide.")
-    if size > CONTENT_TYPES[kind].max_size:
+    if size > MAX_SIZE:
         raise ValidationError(f"Le fichier « {name} » dépasse 20 Mo.")
     if kind == CSV:
         _check_csv(uploaded, name)

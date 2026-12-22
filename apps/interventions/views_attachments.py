@@ -46,7 +46,13 @@ def add(request, number):
     services.set_work_order_ref(
         intervention, form.cleaned_data["work_order_ref"], actor=request.user
     )
-    added = attachments.add_all(intervention, form.cleaned_data["files"], actor=request.user)
+    added = attachments.add_all(
+        intervention,
+        form.cleaned_data["files"],
+        actor=request.user,
+        shown=form.cleaned_data["shown"],
+        has_prices=form.cleaned_data["has_prices"],
+    )
     messages.success(
         request, f"Intervention {intervention.number} complétée{with_attachments(len(added))}."
     )
@@ -139,7 +145,9 @@ def visibility(request, pk):
     """Case « visible par le technicien » (D-020), journalisée."""
     attachment = _attachment(request, pk)
     visible = request.POST.get("visible") == "1"
-    if attachments.set_visibility(attachment, visible, actor=request.user):
+    if visible and attachment.has_prices:
+        messages.error(request, attachments.PRICES_STAY)
+    elif attachments.set_visibility(attachment, visible, actor=request.user):
         state = "visible" if visible else "non visible"
         messages.success(request, f"« {attachment.original_name} » : {state} par le technicien.")
     return _back_to(attachment)

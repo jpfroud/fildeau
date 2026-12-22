@@ -289,8 +289,8 @@ Un employé quitte l'entreprise : la Direction désactive son compte en sachant 
 
 **Conservation (US5)**
 
-- **FR-019**: La Direction DOIT pouvoir choisir la durée de conservation (2, 3, 5 ou 10 ans) ; sans choix, rien NE DOIT être effacé.
-- **FR-020**: La purge de chaque nuit DOIT effacer les demandes de congé, les absences du planning (retirées ou non) dont le dernier jour est plus ancien que la durée, et les droits annuels des années terminées depuis plus longtemps ; elle DOIT noter les nombres au journal, sans autre donnée.
+- **FR-019**: La Direction DOIT pouvoir choisir la durée de conservation (2, 3, 5 ou 10 ans) ; sans choix, rien NE DOIT être effacé. Une durée qui efface quelque chose dès la prochaine nuit NE DOIT être enregistrée qu'après une question qui dit combien de congés, d'absences, de droits annuels et de documents partiront pour toujours ; ces nombres DOIVENT être ceux de la purge de la nuit (FR-020, FR-032), relus à la réponse (D-711).
+- **FR-020**: La purge de chaque nuit DOIT effacer les demandes de congé, les absences du planning (retirées ou non) dont le dernier jour est plus ancien que la durée, et les droits annuels des années terminées depuis plus longtemps ; elle DOIT noter les nombres au journal, sans autre donnée. L'écran de la durée DOIT toujours dire ce que la prochaine nuit effacera et ce que la dernière a effacé, en nombres seulement (D-711).
 
 **E-mail et date de retour (US7, lot L6)**
 

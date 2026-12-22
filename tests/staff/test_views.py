@@ -6,18 +6,20 @@ compte désactivé (404, revue R10).
 """
 
 import re
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.interventions.models import WorkerColor
 from apps.staff import holidays, hours, leave
 from apps.staff.forms import PHONE_HELP
 from apps.staff.models import Closure, Employee, LeaveRequest
+from tests import factories
 from tests.staff.conftest import leave_data
 
 pytestmark = pytest.mark.django_db
@@ -164,6 +166,32 @@ def test_the_office_never_sees_a_deactivated_employee(login_client, bureau, dire
     page = boss.get(reverse("staff:list")).content.decode()
     row = page[page.index(technicien.display_name) :]
     assert 'status status--off">Désactivé<' in row[: row.index("</li>")]
+
+
+def test_the_list_and_the_page_say_the_state_of_the_moment(
+    login_client, monkeypatch, bureau, technicien
+):
+    """B-G12 (look-c n° 6) : pendant le rendez-vous, « En intervention » et sa fin en petit
+    dessous, sur la liste comme sur la fiche ; plus « En intervention » toute la journée."""
+    day = date(2027, 1, 11)
+    factories.planned(
+        bureau, [technicien], day, "heure", start_time=time(10), end_time=time(11, 30)
+    )
+    pill = (
+        '<span class="status status--live status--moment"><span class="status-moment">'
+        "En intervention <small>jusqu&#x27;à 11:30</small></span></span>"
+    )
+    # 10:15 à Genève ; la connexion après l'horloge, sinon la session aurait expiré.
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2027, 1, 11, 9, 15, tzinfo=UTC))
+    client = login_client(bureau)
+    page = client.get(reverse("staff:list")).content.decode()
+    row = page[page.index(technicien.display_name) :]
+    assert pill in row[: row.index("</li>")]
+    assert pill in client.get(reverse("staff:detail", args=[technicien.pk])).content.decode()
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2027, 1, 11, 18, 0, tzinfo=UTC))
+    page = login_client(bureau).get(reverse("staff:list")).content.decode()
+    row = page[page.index(technicien.display_name) :]
+    assert "En intervention" not in row[: row.index("</li>")]
 
 
 def test_the_list_follows_the_mockup_with_fixed_reads(login_client, direction, make_user):

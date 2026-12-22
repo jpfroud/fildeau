@@ -283,4 +283,6 @@ def test_the_absences_page_names_an_accepted_leave(direction, technicien, monday
     for item in (holiday, special):
         item.refresh_from_db()
         assert reverse("planning:absence_remove", args=[item.absence_id]) not in page
-    assert f'href="{reverse("staff:leave")}">« Congés / Vacances »</a>' in page
+    # La saisie s'ouvre par « Ajouter une absence » quand la liste en a (R-33, R-118).
+    adding = login_client(direction).get(reverse("planning:absences") + "?ajouter").content.decode()
+    assert f'href="{reverse("staff:leave")}">« Congés / Vacances »</a>' in adding

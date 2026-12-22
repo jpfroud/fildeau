@@ -1958,6 +1958,12 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
   box-shadow: 0 0 6px currentColor;
 }
 .status--ok { color: var(--green-text); background: var(--green-fill); border-color: rgba(52, 226, 74, 0.8); box-shadow: 0 0 8px rgba(52, 226, 74, 0.35); }
+/* L'état du moment (B-G12, look-c n° 6) : l'état, puis le moment en petit dessous, pour tenir
+   dans la colonne de la pastille des rangées « Employés » et de l'envoi d'une urgence ; à 320 px,
+   « aujourd'hui, après-midi » passe à la ligne dans la pastille plutôt que de sortir de l'écran. */
+.status.status--moment { max-width: 100%; min-height: 2.6rem; padding-block: 0.2rem; border-radius: 1.3rem; white-space: normal; }
+.status-moment { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.status-moment small { font-size: 0.8125rem; font-weight: 600; }
 .status--ok::before { background: var(--green); }
 .status--warn { color: var(--amber-text); background: var(--amber-fill); border-color: rgba(245, 196, 0, 0.8); box-shadow: 0 0 8px rgba(245, 196, 0, 0.3); }
 .status--warn::before { background: var(--amber); }
@@ -4558,6 +4564,17 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
    notifications » en ambre ; son numéro, au-dessus du bouton radio de la rangée, sur 44 px. */
 .urg-day { display: grid; gap: 0.05rem; margin: 0.2rem 0 0; color: #d4e0e9; font-size: 0.875rem; line-height: 1.3; overflow-wrap: anywhere; }
 .urg-nopush { color: #ffd27a; font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
+/* N-G8 (look-c n° 6 de la recette finale) : dès 1280 px, envoyée à un intervenant, les personnes
+   à gauche, l'heure, la durée et le message à droite, sur la largeur des formulaires de deux
+   colonnes ; proposée à l'équipe, la seule carte qui reste garde la largeur d'un formulaire. Dans
+   la colonne des personnes, la rangée prend la forme du téléphone : la pastille sous le nom, la
+   journée sur toute la largeur. */
+@media (min-width: 80rem) {
+  .content form.urg-form:not(:has(input[name="mode"][value="team"]:checked)) { max-width: 93rem; }
+  .urg-form:not(:has(input[name="mode"][value="team"]:checked)) .urg-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 1rem; align-items: start; }
+  .urg-columns .person--pick { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 3.4rem 0.55rem 1rem; }
+  .urg-columns .person--pick .status { grid-column: 2; }
+}
 .urg-tel a { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; font-size: 0.9375rem; }
 .urg-tel a::before { flex: none; width: 1rem; height: 1rem; background-color: var(--cyan); }
 

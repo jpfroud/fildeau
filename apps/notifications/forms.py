@@ -117,6 +117,7 @@ class DispatchForm(forms.Form):
             },
         )
         super().__init__(*args, **kwargs)
+        self.now = now
         self.today = now.date()
         available = {person.pk for person in available_workers(now)}
         people = get_user_model().objects.filter(is_active=True, is_field_worker=True)
@@ -127,13 +128,13 @@ class DispatchForm(forms.Form):
         field.away = frozenset(person.pk for person in field.queryset if person.pk not in available)
 
     def worker_rows(self) -> list[WorkerRow]:
-        """Rangées du choix (D-204) : photo ou initiales, nom, fonction, pastille du jour de la
-        liste « Employés » (même source, ``presence``), « absent maintenant » s'il l'est ; un
-        nombre de lectures fixe, quel que soit le nombre d'intervenants."""
+        """Rangées du choix (D-204) : photo ou initiales, nom, fonction, pastille de la liste
+        « Employés » à ce moment (même source, ``presence`` ; B-G12), « absent maintenant » s'il
+        l'est ; un nombre de lectures fixe, quel que soit le nombre d'intervenants."""
         field = self.fields["worker"]
         bound = self["worker"]
         people = list(field.queryset)
-        states = presence.presences(people, self.today)
+        states = presence.presences(people, self.today, at=self.now)
         days = workday.day_texts(people, self.today)
         receiving = set(Device.objects.filter(user__in=people).values_list("user_id", flat=True))
         chosen = str(bound.value() or "")

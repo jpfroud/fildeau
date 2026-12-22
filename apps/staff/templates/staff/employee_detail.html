@@ -22,7 +22,7 @@
       <p class="emp-job">{{ employee.job_title|default:person.get_role_display }}</p>
       {% if employee.work_phone %}<p class="emp-phone i-phone"><a href="{{ employee.work_phone|tel_href }}">{{ employee.work_phone }}</a></p>{% endif %}
     </div>
-    <p class="emp-state"><span class="status status--{{ state.tone }}">{{ state.label }}</span></p>
+    <p class="emp-state">{% include "staff/_presence.html" with state=state %}</p>
     <dl class="emp-facts">
       <div><dt>Taux d'activité</dt><dd class="i-calendar">{{ employee.activity_rate }} %</dd></div>
       <div><dt>Entrée en fonction</dt><dd class="i-calendar">{% if employee.start_date %}{{ employee.start_date|date:"d.m.Y" }}{% else %}–{% endif %}</dd></div>

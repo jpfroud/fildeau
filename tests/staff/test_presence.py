@@ -1,17 +1,21 @@
 """État du jour des employés et jours de travail (lot F6, spec 015, US6, D-268, FR-031).
 
 « Ne travaille pas » (ton « off ») après « Fermé » et avant « En poste » ; appelée en urgence ce
-jour-là, la personne est « En intervention ». Données fictives seulement.
+jour-là, la personne est « En intervention ». Aujourd'hui, l'état du moment (B-G12, look-c n° 6
+de la recette finale). Données fictives seulement.
 """
 
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
+from django.utils import timezone
 
 from apps.core.models import WorkingDay
+from apps.interventions import meetings
+from apps.interventions.models import Status
 from apps.staff import holidays
-from apps.staff.models import HALF_DAY_FIELDS, WorkSchedule
-from apps.staff.presence import CLOSED, NOT_WORKING, PRESENT, WORKING, presences
+from apps.staff.models import HALF_DAY_FIELDS, LeaveRequest, LeaveStatus, WorkSchedule
+from apps.staff.presence import CLOSED, NOT_WORKING, PRESENT, WORKING, Presence, presences
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -75,3 +79,80 @@ def test_without_company_hours_only_an_empty_schedule_counts(direction, technici
         **dict.fromkeys(HALF_DAY_FIELDS, False),
     )
     assert presences([technicien], MONDAY)[technicien.pk] == NOT_WORKING
+
+
+def _at(day: date, hour: int, minute: int = 0) -> datetime:
+    return timezone.make_aware(datetime.combine(day, time(hour, minute)))
+
+
+def _state(person, day: date, hour: int, minute: int = 0) -> Presence:
+    return presences([person], day, at=_at(day, hour, minute))[person.pk]
+
+
+def test_the_state_of_the_moment_follows_the_hours(company_hours, bureau, technicien):
+    """B-G12 : plus « En intervention » toute la journée, le soir compris."""
+    factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(10), end_time=time(11, 30)
+    )
+    assert _state(technicien, MONDAY, 8) == Presence("Libre", "ok", "jusqu'à 10:00")
+    assert _state(technicien, MONDAY, 10, 15) == Presence(
+        "En intervention", "live", "jusqu'à 11:30"
+    )
+    assert _state(technicien, MONDAY, 11, 30) == PRESENT
+    assert _state(technicien, MONDAY, 19) == PRESENT
+    # Sans le moment, ou un autre jour : l'état du jour, comme avant.
+    assert presences([technicien], MONDAY)[technicien.pk] == WORKING
+    assert presences([technicien], MONDAY, at=_at(FRIDAY, 10))[technicien.pk] == WORKING
+
+
+def test_an_appointment_without_hours_says_its_moment(company_hours, bureau, technicien):
+    factories.planned(bureau, [technicien], MONDAY, "apres_midi")
+    afternoon = Presence("Rendez-vous", "live", "aujourd'hui, après-midi")
+    assert _state(technicien, MONDAY, 9) == afternoon
+    assert _state(technicien, MONDAY, 14) == afternoon
+
+
+def test_a_finished_visit_frees_the_person(company_hours, bureau, technicien):
+    done = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(10), end_time=time(11, 30)
+    )
+    later = factories.planned(
+        bureau, [technicien], MONDAY, "heure", start_time=time(14), end_time=time(15)
+    )
+    factories.force_status(done, Status.TERMINEE)
+    assert _state(technicien, MONDAY, 10, 15) == Presence("Libre", "ok", "jusqu'à 14:00")
+    factories.force_status(later, Status.A_POURSUIVRE)
+    assert _state(technicien, MONDAY, 14, 30) == PRESENT
+
+
+def test_a_simple_meeting_is_a_rendez_vous(company_hours, bureau, technicien):
+    meetings.create_meeting(
+        actor=bureau,
+        people=[technicien],
+        title="Séance fictive",
+        kind="seance",
+        start_date=MONDAY,
+        end_date=None,
+        slot="heure",
+        start_time=time(14),
+        end_time=time(15),
+        place="",
+        note="",
+    )
+    assert _state(technicien, MONDAY, 14, 30) == Presence("En rendez-vous", "live", "jusqu'à 15:00")
+
+
+def test_leave_still_comes_first(company_hours, bureau, direction, technicien):
+    factories.planned(bureau, [technicien], MONDAY, "heure", start_time=time(10), end_time=time(11))
+    LeaveRequest.objects.create(
+        employee=technicien,
+        kind="vacances",
+        start_date=MONDAY,
+        end_date=MONDAY,
+        period="journee",
+        status=LeaveStatus.ACCEPTED,
+        created_by=technicien,
+        decided_by=direction,
+        decided_at=timezone.now(),
+    )
+    assert _state(technicien, MONDAY, 10, 15).label == "En congé"

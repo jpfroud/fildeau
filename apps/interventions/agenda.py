@@ -110,6 +110,24 @@ def working_on(day: date) -> set[int]:
     return set(_in_planning(day, day).values_list("worker_id", flat=True))
 
 
+def busy_on(day: date) -> dict[int, list[DayWork]]:
+    """Les rendez-vous de chacun ce jour, avec leurs heures, pour l'état du moment (B-G12 : liste
+    « Employés », fiche, envoi d'une urgence) : interventions à faire ou en cours (la visite
+    terminée ou « à poursuivre » est finie pour ce jour, comme dans « Interventions du jour ») et
+    rendez-vous simples (spécification 025). Deux lectures."""
+    found: dict[int, list[DayWork]] = defaultdict(list)
+    left = _in_planning(day, day).filter(intervention__status__in=planning.BUSY)
+    for assignment in left.select_related("intervention"):
+        found[assignment.worker_id].append(_work(assignment.intervention))
+    for meeting in meetings.occupying(day, day):
+        span = meeting.span()
+        start, end = span.minutes()
+        work = DayWork("", span.slot, start, end, meeting.get_kind_display())
+        for person in meeting.people.all():
+            found[person.pk].append(work)
+    return found
+
+
 def _hours() -> dict[int, DayHours]:
     """Horaires de chaque jour de la semaine ; vide tant que la Direction ne les a pas saisis."""
     days = company_hours()

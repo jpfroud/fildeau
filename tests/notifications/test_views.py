@@ -431,6 +431,24 @@ def test_the_form_says_who_is_away_now(login_client, bureau, technicien, open_re
     assert ">Absent</span>" in page
 
 
+def test_the_page_says_the_real_delay_and_puts_the_time_beside_the_people(
+    login_client, bureau, technicien, open_request
+):
+    """N-F12 et N-G8 (look-c n° 6) : le délai réglé par la Direction en minutes ; l'heure, la
+    durée et le message dans leur carte, à droite des personnes dès 1280 px."""
+    urgent.set_alert_delay(15, actor=bureau)
+    page = (
+        login_client(bureau)
+        .get(reverse("notifications:dispatch", args=[open_request.number]))
+        .content.decode()
+    )
+    assert "Sans réponse après 15 minutes, tout le bureau est alerté." in page
+    assert "délai réglé par la Direction, tout" not in page
+    people, details = page.index('class="section urg-designated"'), page.index("urg-details")
+    assert page.index('class="urg-columns"') < people < details
+    assert 'class="field narrow urg-for-designated' in page[details : page.index("Durée estimée")]
+
+
 def test_a_finished_request_is_no_longer_sent(login_client, bureau, open_request):
     factories.force_status(open_request, "terminee")
     response = login_client(bureau).get(

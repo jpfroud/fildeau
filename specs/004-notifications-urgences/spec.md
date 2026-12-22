@@ -213,6 +213,7 @@ Le bloc « Interventions urgentes » du tableau de bord liste les urgences ouver
 - **FR-028**: Les nouveaux écrans DOIVENT rester utilisables au téléphone (aucun défilement horizontal, cibles de 44 px), au style du lot look, et accessibles (la cloche et l'état des urgences sont lisibles sans couleur et par les lecteurs d'écran).
 - **FR-029**: La mise à jour NE DOIT ni interrompre le travail ni modifier les données existantes (D-071) ; les clés nécessaires aux notifications des appareils DOIVENT être créées sur le serveur, hors du dépôt, sans action de JP.
 - **FR-030**: Les données fictives locales DOIVENT couvrir ces parcours (urgences dans chaque état, notifications, appareils de test).
+- **FR-031** (recette finale, look-c n° 6 ; N-G8, N-F12, B-G12) : dès 1280 px, envoyée à un intervenant, la page d'envoi DOIT montrer les personnes à gauche et l'heure de début, la durée et le message à droite (proposée à l'équipe, la seule carte qui reste garde la largeur d'un formulaire) ; la phrase sous le formulaire DOIT dire le vrai délai réglé par la Direction, « Sans réponse après 10 minutes, tout le bureau est alerté », et la pastille de chacun l'état du moment de la liste « Employés » (FR-003 de la spécification 010).
 
 ### Key Entities *(include if feature involves data)*
 

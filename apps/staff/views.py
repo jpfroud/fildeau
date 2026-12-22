@@ -103,7 +103,8 @@ def employee_list(request):
     # Même règle que le groupe « Employés » de la recherche globale (lot F8, R5).
     search = (request.GET.get("q") or "").strip()[:100]
     users = list(searched(employees_for(request.user), search, direction=direction))
-    states = presence.presences(users, _today())
+    # L'état du moment (B-G12) : « En intervention jusqu'à 11:30 », « Libre jusqu'à 14:00 »…
+    states = presence.presences(users, _today(), at=timezone.localtime())
     # Rangées de la maquette (D-201) : identifiant, connexion et double authentification sont
     # dans « Compte et accès ».
     rows = [Row(user, employee_of(user), states[user.pk]) for user in users]
@@ -131,7 +132,7 @@ def employee_detail(request, pk):
             "person": user,
             "employee": employee,
             "photo_url": photos.url(employee),
-            "state": presence.presence(user, today),
+            "state": presence.presence(user, today, at=timezone.localtime()),
             "direction": _is_direction(request),
             "balance": balance.balance(user.pk, today.year),
             "pending_rows": _rows(pending.select_related("employee").order_by("start_date", "pk")),

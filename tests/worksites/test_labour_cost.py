@@ -35,8 +35,8 @@ def test_the_rate_is_set_then_changed_and_only_changes_are_journaled(direction):
     assert finance.set_rate(Decimal("72.50"), actor=direction) is True
     assert finance.current_rate() == Decimal("72.50")
     assert _journal() == [
-        ("", "CHF 65,00 de l'heure"),
-        ("CHF 65,00 de l'heure", "CHF 72,50 de l'heure"),
+        ("", "CHF 65.00 de l'heure"),
+        ("CHF 65.00 de l'heure", "CHF 72.50 de l'heure"),
     ]
     entry = AuditEntry.objects.filter(action="labour_cost.update").first()
     assert (entry.object_type, entry.object_id, entry.actor) == ("labour_cost", "1", direction)
@@ -49,14 +49,14 @@ def test_the_direction_reads_and_sets_the_rate_in_its_tab(login_client, directio
     assert "Coût horaire pas encore réglé" in page
     assert f'href="{URL}"' in page  # onglet « Coût horaire » de Paramètres
     response = client.post(URL, {"hourly_rate": "1'065.00"})
-    assert escape("Le coût horaire ne dépasse pas CHF 999,99 de l'heure.") in (
+    assert escape("Le coût horaire ne dépasse pas CHF 999.99 de l'heure.") in (
         response.content.decode()
     )
     response = client.post(URL, {"hourly_rate": "65,50"}, follow=True)
     page = response.content.decode()
-    assert escape("Coût horaire enregistré : CHF 65,50 de l'heure.") in page
-    assert "<strong>CHF 65,50 de l'heure</strong>" in page
-    assert "Premier réglage : CHF 65,50 de l&#x27;heure" in page
+    assert escape("Coût horaire enregistré : CHF 65.50 de l'heure.") in page
+    assert "<strong>CHF 65.50 de l'heure</strong>" in page
+    assert "Premier réglage : CHF 65.50 de l&#x27;heure" in page
     assert direction.display_name in page
     assert 'value="65.50"' in page  # le montant réaffiché se relit tel quel
     page = client.post(URL, {"hourly_rate": "65.50"}, follow=True).content.decode()

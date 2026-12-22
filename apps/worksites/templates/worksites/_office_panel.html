@@ -7,7 +7,7 @@
   </div>
   <dl class="ws-facts">
     <div><dt>Client</dt><dd>{{ office.client }}{% if office.client_phone %}<br><a href="{{ office.client_phone|tel_href }}">{{ office.client_phone }}</a>{% endif %}</dd></div>
-    <div><dt>Devis (bexio)</dt><dd>{{ office.quote_reference|default:"—" }}{% if office.quote_amount is not None %}<br>CHF {{ office.quote_amount|floatformat:"2g" }}{% endif %}</dd></div>
+    <div><dt>Devis (bexio)</dt><dd>{{ office.quote_reference|default:"—" }}{% if office.quote_amount is not None %}<br>{{ office.quote_amount|chf }}{% endif %}</dd></div>
     <div><dt>Responsable</dt><dd>{{ office.manager|default:"—" }}</dd></div>
     <div><dt>Équipe par défaut</dt><dd>{{ office.team|default:"—" }}</dd></div>
   </dl>

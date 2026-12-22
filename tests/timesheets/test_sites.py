@@ -12,11 +12,13 @@ from datetime import time, timedelta
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
 from apps.core.models import WorkingDay
 from apps.timesheets import overtime, sites, weeks
 from apps.worksites import hours as registry
 from apps.worksites import services as worksites
+from tests import factories
 from tests.worksites import make
 
 from .conftest import AFTER_WEEK, WEEK, at, entered, fictitious_week, hours_entry
@@ -97,6 +99,36 @@ def test_a_cancelled_site_counts_until_its_cancellation(clock, site, bureau, wor
     assert _hours(site).total == "20 h"  # 4 h + 8 h + 8 h
 
 
+def test_a_step_finished_early_counts_no_day_after(clock, site, bureau, worker):
+    """Recette du 22.12.2026 (R37-2, D-672) : terminée le lundi au lieu du mercredi, l'étape
+    comptait encore le mardi et le mercredi ; budget et rentabilité étaient faux. L'autre chantier
+    reçoit alors toute la journée de Tom."""
+    other = make.worksite(bureau, name="Atelier Suivant")
+    make.step(other, bureau, start=MONDAY, end=WEDNESDAY, team=[worker])
+    assert (_hours(site).total, _hours(other).total) == ("12 h", "12 h")
+    clock(at(MONDAY, 7, 37))
+    step = site.steps.get()
+    make.finish(step, bureau)
+    clock(AFTER_WEEK)
+    assert _hours(site) == registry.WorksiteHours("4 h", (("Tom Terrain", "4 h"),), minutes=4 * 60)
+    assert _hours(other).total == "20 h"  # 4 h + 8 h + 8 h
+    worksites.reopen_step(step, actor=bureau)  # rouverte, elle reprend ses dates
+    assert (_hours(site).total, _hours(other).total) == ("12 h", "12 h")
+
+
+def test_a_step_finished_late_or_before_its_start(clock, site, bureau, worker):
+    """Finie après sa date : ses jours prévus, sans un de plus. Finie avant de commencer : son
+    premier jour, jamais un jour d'avant."""
+    clock(AFTER_WEEK)
+    make.finish(site.steps.get(), bureau)
+    assert _hours(site).total == "24 h"
+    early = make.worksite(bureau, name="Atelier Avancé")
+    clock(at(MONDAY, 9))
+    make.finish(make.step(early, bureau, start=TUESDAY, end=WEDNESDAY, team=[worker]), bureau)
+    clock(AFTER_WEEK)
+    assert _hours(early).total == "4 h"  # mardi seulement, partagé avec la villa
+
+
 def test_today_counts_the_elapsed_base_only(clock, site, worker):
     assert _hours(site, at(MONDAY, 10)).total == "2 h 30"
     assert _hours(site, at(MONDAY, 7)).total == "0 h"
@@ -151,6 +183,51 @@ def test_an_intervention_during_the_ranges_never_counts_twice(clock, site, burea
 def test_a_person_who_starts_later_counts_from_her_first_day(clock, site, worker):
     entered(worker, TUESDAY)
     assert _hours(site).total == "16 h"
+
+
+def _created(person, day):
+    """Compte créé ce jour-là, sans date d'entrée sur sa fiche."""
+    person.date_joined = at(day)
+    person.save(update_fields=["date_joined"])
+    return entered(person, None)
+
+
+def test_days_before_an_account_without_an_entry_date_are_told(clock, site, worker):
+    """R37-1 : sans date d'entrée, les heures comptent dès la création du compte (voulu) ; le
+    chantier dit de qui il laisse des jours de côté, avec la fiche à compléter."""
+    _created(worker, TUESDAY)
+    found = _hours(site)
+    assert found.total == "16 h"
+    [left] = found.left_out
+    assert left.text == (
+        "Les jours de Tom Terrain avant le 22.12.2026 ne sont pas comptés : "
+        "sa date d'entrée manque."
+    )
+    assert left.edit_url == reverse("staff:edit", args=[worker.pk])
+    entered(worker, MONDAY)
+    assert _hours(site).total == "24 h" and _hours(site).left_out == ()
+
+
+def test_nothing_is_told_when_no_planned_day_is_left_out(
+    clock, site, bureau, worker, worker_b, make_user
+):
+    """Entrée notée plus tard : ses jours d'avant ne comptent pas, à raison. Compte créé avant le
+    chantier : rien ne manque. Un sous-traitant n'a pas d'heures dans Fildeau."""
+    entered(worker, TUESDAY)
+    _created(worker_b, MONDAY)
+    guest = factories.subcontractor(factories.company(bureau))
+    _created(guest, WEDNESDAY)
+    make.step(site, bureau, label="Finitions", start=MONDAY, end=TUESDAY, team=[worker_b, guest])
+    found = _hours(site)
+    assert found.left_out == ()
+    assert [name for name, _text in found.people] == ["Lou Lavabo", "Tom Terrain"]
+
+
+def test_each_person_is_told_once_by_name(clock, site, bureau, worker, worker_b):
+    for person in (worker, worker_b):
+        _created(person, WEDNESDAY)
+    make.step(site, bureau, label="Finitions", start=MONDAY, end=TUESDAY, team=[worker, worker_b])
+    assert [left.name for left in _hours(site).left_out] == ["Lou Lavabo", "Tom Terrain"]
 
 
 def _queries(site) -> int:

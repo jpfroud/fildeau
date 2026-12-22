@@ -2,6 +2,7 @@
 T017 à T020 ; contracts/routes.md). Tests négatifs : chacun ne voit que ce qui le concerne.
 """
 
+import hashlib
 import json
 import re
 from datetime import date, datetime, time, timedelta
@@ -14,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
+from apps.directory.models import Building
 from apps.interventions import billing, meetings
 from apps.interventions.models import Absence
 from apps.notifications import urgent, views, views_urgent
@@ -221,6 +223,36 @@ def test_devices_page_lists_ones_own_devices(login_client, technicien, technicie
     assert "Recevez sur cet appareil" in page
     assert page.count('class="card ntf-device"') == 1
     assert "Activer sur cet appareil" in page
+
+
+def test_devices_page_gives_only_digests_of_ones_own_devices(
+    login_client, technicien, technicien_b, push_keys
+):
+    """Constat R58-1 : le script reconnaît l'appareil qu'on tient, déjà inscrit, et le dit à la
+    place du bouton ; la page n'en donne que les empreintes, et seulement celles de la personne."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    page = login_client(technicien).get(reverse("notifications:devices")).content.decode()
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    assert f'data-endpoints="{digest}"' in page
+    assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+    assert mine.endpoint not in page and other.endpoint not in page
+    assert 'data-state="active"' in page and "Cet appareil reçoit les notifications" in page
+
+
+def test_the_lists_name_the_device_in_hand(login_client, technicien, technicien_b):
+    """Constat R58-4 : chaque appareil de la liste porte l'empreinte de son adresse, et le lien de
+    la cloche celles des appareils de la personne : le script nomme « Cet appareil » et cache le
+    lien sur l'appareil qui reçoit déjà. Jamais les adresses, ni rien d'un autre compte."""
+    mine, other = _device(technicien), _device(technicien_b, 2)
+    client = login_client(technicien)
+    digest = hashlib.sha256(mine.endpoint.encode()).hexdigest()
+    devices = client.get(reverse("notifications:devices")).content.decode()
+    assert f'data-endpoint="{digest}"' in devices and "Cet appareil</span>" in devices
+    bell = client.get(reverse("notifications:list")).content.decode()
+    assert f'class="hint ntf-devices-hint" data-endpoints="{digest}"' in bell
+    for page in (devices, bell):
+        assert hashlib.sha256(other.endpoint.encode()).hexdigest() not in page
+        assert mine.endpoint not in page and other.endpoint not in page
 
 
 def test_subscribe_creates_the_device_and_sends_a_test(
@@ -552,6 +584,35 @@ def test_the_card_shows_the_contact_only_to_who_sees_the_sheet(
     page = login_client(technicien).get(url).content.decode()
     assert "Déjà prise par Lou L." in page
     assert "Camille Contact" not in page
+
+
+def test_the_card_shows_the_concierge_only_without_a_contact(
+    login_client, bureau, technicien, technicien_b, request_for
+):
+    """Sans contact sur place, le concierge de l'immeuble, aux mêmes conditions que le contact :
+    rien dans une proposition encore ouverte (spéc. 023, FR-026)."""
+    concierge = factories.person(name="Paul Concierge", phone="000 333 33 33")
+
+    def at_building_with_concierge(**extra):
+        job = request_for(**extra)
+        Building.objects.filter(pk=job.location.building_id).update(concierge=concierge)
+        return job
+
+    sent = _send(at_building_with_concierge(subject="Robinet qui fuit"), technicien, bureau)
+    page = login_client(technicien).get(reverse("notifications:card", args=[sent.pk]))
+    page = page.content.decode()
+    assert "Paul Concierge" in page
+    assert 'href="tel:0003333333"' in page
+    contact = factories.person(name="Camille Contact")
+    extra = {"onsite_contact": contact, "onsite_contact_role": "occupant"}
+    sent = _send(at_building_with_concierge(subject="Inondation", **extra), technicien_b, bureau)
+    page = login_client(technicien_b).get(reverse("notifications:card", args=[sent.pk]))
+    page = page.content.decode()
+    assert "Camille Contact" in page
+    assert "Paul Concierge" not in page
+    proposal = _propose(at_building_with_concierge(subject="Fuite"), bureau)
+    page = login_client(technicien).get(reverse("notifications:card", args=[proposal.pk]))
+    assert b"Paul Concierge" not in page.content
 
 
 def test_the_card_slot_is_the_planned_one(login_client, bureau, technicien, request_for):

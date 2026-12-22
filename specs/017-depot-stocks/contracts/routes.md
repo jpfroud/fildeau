@@ -54,7 +54,7 @@ Règles communes :
 
 ### `apps/stock/notify.py`
 
-- `Taken(actor_id: int, text: str)` : texte composé « 2 pce Joint 40 mm (Lou F.) » ; `Low(article_id: int, text: str)` : « À racheter : Joint 40 mm, 4 pce » ou « Stock négatif : Joint 40 mm, −2 pce » ; jamais émis pour un article archivé (revue R7).
+- `Taken(actor_id: int, text: str)` : texte composé « 2 pce Joint 40 mm (Lou F.) » ; `Low(article_id: int)` : `alert(article_id)` lit l'article à la livraison et rend « À racheter : Joint 40 mm, il en reste 4 (seuil 5) » ou « Stock négatif : Joint 40 mm, −2 pce » ; jamais émis pour un article archivé (revue R7). Depuis D-686 et D-687 : `Taken` porte aussi `take_id` ; `Cancelled(take_id, text)` et `Changed(article_id)` mettent à jour la ligne déjà reçue, sans envoi.
 - `register(event, listener)` (`event` : `taken`, `low`) ; `taken(event)`, `low(event)` : appelés après la validation (`transaction.on_commit`) ; une erreur d'un auditeur est journalisée (son type seulement) et n'est jamais propagée.
 
 ## Notifications (`apps/notifications`)

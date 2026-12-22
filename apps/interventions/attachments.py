@@ -44,7 +44,22 @@ def attachments_visible_to(user):
     return queryset.filter(visible_to_field=True, removed_at__isnull=True)
 
 
-def add_attachment(intervention, uploaded, *, kind, actor, checked=None, label="") -> Attachment:
+PRICES_STAY = "Un document qui contient des prix reste au bureau."
+
+
+def _visible(kind, shown, has_prices) -> bool:
+    """Bon et autres documents « Bureau seulement » d'avance, photos montrées (D-020, D-643) ;
+    un document qui contient des prix n'est jamais montré au technicien."""
+    if has_prices:
+        return False
+    if shown is None:
+        return kind == AttachmentKind.PHOTO
+    return bool(shown)
+
+
+def add_attachment(
+    intervention, uploaded, *, kind, actor, checked=None, label="", shown=None, has_prices=False
+) -> Attachment:
     checked = checked or check(uploaded)
     if label not in LABELS or (label and kind != AttachmentKind.PHOTO):
         raise ValidationError(UNKNOWN_LABEL)
@@ -59,8 +74,8 @@ def add_attachment(intervention, uploaded, *, kind, actor, checked=None, label="
                 size=checked.size,
                 sha256=checked.sha256,
                 kind=kind,
-                # Bon réservé au bureau par défaut, autres documents visibles (D-020).
-                visible_to_field=kind != AttachmentKind.BON,
+                visible_to_field=_visible(kind, shown, has_prices),
+                has_prices=has_prices,
                 uploaded_by=actor,
                 label=label,
             )
@@ -78,14 +93,29 @@ def add_attachment(intervention, uploaded, *, kind, actor, checked=None, label="
     return attachment
 
 
-def add_all(intervention, checked_files, *, actor, label="") -> list[Attachment]:
-    """Fichiers déjà contrôlés ; un échec efface aussi ceux de cet envoi déjà écrits."""
+def add_all(
+    intervention, checked_files, *, actor, label="", shown=None, has_prices=False
+) -> list[Attachment]:
+    """Fichiers déjà contrôlés ; un échec efface aussi ceux de cet envoi déjà écrits. « Montré au
+    technicien » et « Contient des prix » valent pour les autres documents de l'envoi, jamais
+    pour le bon ni une photo (D-643)."""
     added: list[Attachment] = []
     try:
         for kind, uploaded, checked in checked_files:
+            chosen = (
+                {"shown": shown, "has_prices": has_prices}
+                if kind == AttachmentKind.DOCUMENT
+                else {}
+            )
             added.append(
                 add_attachment(
-                    intervention, uploaded, kind=kind, actor=actor, checked=checked, label=label
+                    intervention,
+                    uploaded,
+                    kind=kind,
+                    actor=actor,
+                    checked=checked,
+                    label=label,
+                    **chosen,
                 )
             )
     except Exception:
@@ -101,6 +131,8 @@ def set_visibility(attachment, visible: bool, *, actor) -> bool:
     attachment = Attachment.objects.select_for_update().get(pk=attachment.pk)
     if attachment.is_removed or attachment.visible_to_field == visible:
         return False
+    if visible and attachment.has_prices:
+        return False  # « Contient des prix » : il reste au bureau (D-643)
     before = attachment.visible_to_field
     attachment.visible_to_field = visible
     attachment.save(update_fields=["visible_to_field"])

@@ -9,7 +9,7 @@
     <h1 class="page-title i-bell">Notifications sur mes appareils</h1>
   </div>
 
-  <section class="card ntf-activate" aria-labelledby="cet-appareil" id="ntf-activate" data-key="{{ public_key }}" data-subscribe="{% url 'notifications:subscribe' %}" data-worker="{% url 'notifications:service_worker' %}">
+  <section class="card ntf-activate" aria-labelledby="cet-appareil" id="ntf-activate" data-key="{{ public_key }}" data-endpoints="{{ endpoints }}" data-subscribe="{% url 'notifications:subscribe' %}" data-worker="{% url 'notifications:service_worker' %}">
     <h2 id="cet-appareil">Cet appareil</h2>
     {% if public_key %}<p>Recevez sur cet appareil les urgences, les affectations et les changements de vos interventions, même quand Fildeau est fermé. La cloche en haut de chaque page reste la référence.</p>{% endif %}
     {% csrf_token %}
@@ -31,6 +31,7 @@
         <p>Pour les redonner : sur Android, touchez le cadenas à côté de l'adresse, puis « Autorisations » et « Notifications » ; sur iPhone, ouvrez Réglages, puis Notifications et Fildeau ; sur ordinateur, cliquez sur le cadenas à côté de l'adresse. Revenez ensuite sur cette page.</p>
       </div>
       <p class="notice" data-state="error" role="alert" hidden></p>
+      <p class="notice" data-state="active" role="status" hidden>Cet appareil reçoit les notifications de Fildeau. Pour les arrêter, retirez-le de « Mes appareils » ci-dessous.</p>
       <div class="actions" data-state="ready" hidden>
         <button type="button" class="cta i-bell" data-activate>Activer sur cet appareil</button>
       </div>
@@ -43,9 +44,9 @@
     {% if devices %}
       <ul class="ntf-devices">
         {% for device in devices %}
-          <li class="card ntf-device">
+          <li class="card ntf-device" data-endpoint="{{ device.endpoint_digest }}">
             <div class="ntf-device-text">
-              <p class="ntf-device-name">{{ device.name }}</p>
+              <p class="ntf-device-name">{{ device.name }}<span class="ntf-this" data-this hidden>{% dot %}Cet appareil</span></p>
               <p class="hint">Activé le {{ device.activated_at|date:"d.m.Y à H:i" }}{% if device.failing %}{% dot %}le dernier envoi n'est pas arrivé{% endif %}</p>
             </div>
             <div class="ntf-device-actions">

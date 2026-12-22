@@ -10,6 +10,18 @@ CADDY_PEER = "172.18.0.2"
 ORIGIN = "203.0.113.10"
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    """Tout essai de ``tests/e2e`` est un parcours dans un navigateur, même sans la marque ``e2e``.
+
+    Un fichier qui l'oubliait partait avec les essais unitaires : le navigateur y laissait une
+    boucle ouverte, et tous les essais de base de données suivants échouaient.
+    """
+    for item in items:
+        if "tests/e2e/" in item.path.as_posix():
+            item.add_marker(pytest.mark.e2e)
+
+
 @pytest.fixture(autouse=True)
 def _plain_static_storage(settings):
     """Les tests n'exécutent pas collectstatic : stockage statique simple."""

@@ -15,11 +15,11 @@ from django.utils import timezone
 
 from apps.core.search import containing, enough
 from apps.interventions.access import interventions_assigned_to
-from apps.interventions.models import FIELD_OPEN
+from apps.interventions.models import FIELD_OPEN, Intervention
 from apps.interventions.planning import START_MINUTE
 from apps.worksites import states
 from apps.worksites.access import worksites_visible_to
-from apps.worksites.models import Worksite
+from apps.worksites.models import Step, Worksite
 
 from .models import Article, Family, Kind, Movement
 from .services import LINE_GONE, UNIT_CHANGED_SINCE, day_bounds  # noqa: F401 (lus par les tests)
@@ -69,27 +69,47 @@ def field_families() -> list[Family]:
     return list(Family.objects.filter(Exists(active)).order_by("name"))
 
 
-def open_interventions(actor):
-    """Interventions proposées : affectées à la personne, « Planifiées » ou « En cours », dans
-    l'ordre de son planning (numéro, objet, rue, rendez-vous)."""
-    return (
+def open_interventions(actor) -> list[Intervention]:
+    """Interventions proposées : affectées à la personne, « Planifiées » ou « En cours » ; celles
+    du jour d'abord, dans l'ordre du planning, puis celles à venir, puis celles dont la date est
+    passée, le jour le plus proche en tête (D-688)."""
+    today = timezone.localdate()
+
+    def nearest(job) -> tuple:
+        appointment = job.appointment
+        if not appointment:
+            return 3, 0, 0, job.number
+        if appointment.covers(today):
+            rank, days = 0, 0
+        elif appointment.start_date > today:
+            rank, days = 1, (appointment.start_date - today).days
+        else:
+            rank, days = 2, (today - appointment.end_date).days
+        return rank, days, job.start_minute, job.number
+
+    found = (
         interventions_assigned_to(actor)
         .filter(status__in=FIELD_OPEN)
         .select_related("location__building")
         .annotate(start_minute=START_MINUTE)
-        .order_by("appointment_start_date", "start_minute", "number")
     )
+    return sorted(found, key=nearest)
 
 
 def open_worksites(actor) -> list[Worksite]:
     """Chantiers proposés : ceux que la personne peut ouvrir, « En préparation » ou « En cours »
-    (nom, rue), par nom ; l'état se lit en une requête (``with_progress``)."""
+    (nom, rue) ; ceux dont une étape court aujourd'hui d'abord (``is_today``, D-688), puis par
+    nom ; l'état se lit en une requête (``with_progress``)."""
     today = timezone.localdate()
+    current = Step.objects.active().filter(
+        worksite=OuterRef("pk"), done_at__isnull=True, start_date__lte=today, end_date__gte=today
+    )
     rows = (
         worksites_visible_to(actor)
         .with_progress(today)
+        .annotate(is_today=Exists(current))
         .select_related("building")
-        .order_by("name", "number")
+        .order_by("-is_today", "name", "number")
     )
     return [row for row in rows if states.summary(row, today).is_active]
 
@@ -117,12 +137,11 @@ def todays_takes(actor) -> list[TodayTake]:
     annulation, ou dont l'unité de l'article a changé, reste affichée sans « Annuler », avec sa
     raison (FR-015, FR-017)."""
     start, end = day_bounds()
-    cancelled = Movement.objects.filter(cancels=OuterRef("pk"))
     rows = (
         Movement.objects.filter(
             actor=actor, kind=Kind.TAKE, created_at__gte=start, created_at__lt=end
         )
-        .filter(~Exists(cancelled))
+        .exclude(undone())
         .select_related("article", "intervention", "material_line", "worksite")
         .order_by("-created_at", "-pk")
     )
@@ -172,13 +191,16 @@ def list_filter(key: str) -> Q:
 
 @dataclass(frozen=True)
 class Page:
-    """Une page de rangées et ses voisines ; ``counts`` : nombre de chaque filtre (liste)."""
+    """Une page de rangées et ses voisines ; ``counts`` : nombre de chaque filtre (liste) ou de
+    chaque type (mouvements) ; ``kept`` : mouvements qui comptent, sans les prises annulées
+    (fiche d'un article, D-686)."""
 
     rows: list
     total: int = 0
     number: int = 1
     pages: int = 1
     counts: dict | None = None
+    kept: int = 0
 
     @property
     def has_previous(self) -> bool:
@@ -216,15 +238,26 @@ def _slice(number: int) -> slice:
     return slice((number - 1) * LIST_SIZE, number * LIST_SIZE)
 
 
+def _office_articles(text: str, family: Family | None):
+    """Articles cherchés par le bureau, par famille puis par nom."""
+    articles = searched(Article.objects.all(), text)
+    if family is not None:
+        # Le lien d'une famille montre cette famille exactement, pas une recherche de son nom (F7).
+        articles = articles.filter(family=family)
+    return articles.select_related("family").order_by("family__name", "family_id", "name", "pk")
+
+
+def shopping_list(text: str = "", family: Family | None = None) -> list[Article]:
+    """La liste « À racheter » entière, sans pages : la feuille imprimée (D-691)."""
+    return list(_office_articles(text, family).filter(list_filter("a-racheter")))
+
+
 def office_list(
     text: str = "", key: str = DEFAULT_FILTER, number: int = 1, family: Family | None = None
 ) -> Page:
     """Liste du bureau, par famille puis par nom : les nombres des quatre filtres en une
     lecture (la recherche comprise), puis la page demandée (SC-007)."""
-    articles = searched(Article.objects.all(), text)
-    if family is not None:
-        # Le lien d'une famille montre cette famille exactement, pas une recherche de son nom (F7).
-        articles = articles.filter(family=family)
+    articles = _office_articles(text, family)
     counted = articles.aggregate(
         **{_COUNTED[name]: Count("pk", filter=list_filter(name)) for name, _ in FILTERS}
     )
@@ -233,42 +266,79 @@ def office_list(
     number, pages = _bounds(total, number)
     rows = []
     if total:
-        rows = list(
-            articles.filter(list_filter(key))
-            .select_related("family")
-            .order_by("family__name", "family_id", "name", "pk")[_slice(number)]
-        )
+        rows = list(articles.filter(list_filter(key))[_slice(number)])
     return Page(rows, total, number, pages, counts)
+
+
+# Lecture des mouvements (D-686) ---------------------------------------------------------------
+#
+# Une prise annulée reste dans la liste, barrée, avec « annulée le … par … » ; elle ne compte dans
+# aucun total. Son annulation parle d'elle : même chantier, même intervention. Le stock, lui, est
+# toujours la somme de tous les mouvements.
+#
+# Le lien d'une annulation à sa prise ne se lit jamais par une jointure de la table avec elle-même
+# ni par une recherche à chaque ligne : quand PostgreSQL n'a pas ses statistiques (base restaurée,
+# envoi en masse), il croit la table presque vide et relit alors tout un index par mouvement,
+# 20 secondes pour 10 000. Un ensemble lu une fois reste rapide, statistiques ou non
+# (tests/stock/test_performance.py).
+
+
+def undone() -> Q:
+    """La prise a été annulée : son numéro est parmi ceux que les annulations visent."""
+    return Q(pk__in=Movement.objects.filter(cancels__isnull=False).values("cancels"))
+
+
+def _read(found, rows: slice) -> list[Movement]:
+    """Une page de mouvements, du plus récent au plus ancien ; chaque prise annulée porte son
+    annulation (``cancellation`` : quand, par qui), et chaque annulation la prise qu'elle vise.
+    Trois lectures, quel que soit leur nombre : les numéros de la page, ses lignes, puis les
+    mouvements qui leur sont liés."""
+    keys = list(found.order_by("-created_at", "-pk").values_list("pk", flat=True)[rows])
+    moves = list(
+        Movement.objects.filter(pk__in=keys)
+        .select_related("article", "actor", "intervention", "worksite")
+        .order_by("-created_at", "-pk")
+    )
+    takes = [move.cancels_id for move in moves if move.cancels_id]
+    linked = Movement.objects.filter(Q(pk__in=takes) | Q(cancels__in=keys)).select_related(
+        "actor", "intervention", "worksite"
+    )
+    by_number = {move.pk: move for move in linked}
+    cancellations = {move.cancels_id: move for move in by_number.values() if move.cancels_id}
+    for move in moves:
+        move.cancellation = cancellations.get(move.pk)
+        if move.cancels_id:
+            move.cancels = by_number[move.cancels_id]
+    return moves
 
 
 # Fiche d'un article (décision 9) : les dix derniers mouvements, les autres derrière « Voir tout ».
 LATEST = 10
 
 
+def _article_totals(article: Article) -> tuple[int, int]:
+    """Lignes de l'historique d'un article, et combien comptent (sans les prises annulées)."""
+    found = Movement.objects.filter(article=article).aggregate(
+        rows=Count("pk"), kept=Count("pk", filter=~undone())
+    )
+    return found["rows"], found["kept"]
+
+
 def latest_article_movements(article: Article) -> Page:
     """Les dix derniers mouvements d'un article et leur nombre (fiche, décision 9) ; le même
     nombre de lectures quel que soit l'historique."""
-    found = Movement.objects.filter(article=article)
-    rows = list(
-        found.select_related("actor", "intervention", "worksite").order_by("-created_at", "-pk")[
-            :LATEST
-        ]
-    )
-    return Page(rows, found.count())
+    moves = _read(Movement.objects.filter(article=article), slice(0, LATEST))
+    total, kept = _article_totals(article)
+    return Page(moves, total, kept=kept)
 
 
 def article_movements(article: Article, number: int = 1) -> Page:
     """Mouvements d'un article, du plus récent au plus ancien, par pages (« Voir tout » de la
     fiche, FR-020)."""
-    found = Movement.objects.filter(article=article)
-    total = found.count()
+    total, kept = _article_totals(article)
     number, pages = _bounds(total, number)
-    rows = list(
-        found.select_related("actor", "intervention", "worksite").order_by("-created_at", "-pk")[
-            _slice(number)
-        ]
-    )
-    return Page(rows, total, number, pages)
+    moves = _read(Movement.objects.filter(article=article), _slice(number))
+    return Page(moves, total, number, pages, kept=kept)
 
 
 def families_with_counts() -> list[Family]:
@@ -294,32 +364,34 @@ MOVEMENT_TYPES = (
 
 
 def _moved(worksite=None, text: str = ""):
-    """Mouvements d'un chantier et des articles cherchés (G14 : nom, famille ou emplacement)."""
+    """Mouvements d'un chantier et des articles cherchés (G14 : nom, famille ou emplacement) ;
+    l'annulation d'une prise du chantier est au chantier, comme elle (D-686). Les articles
+    cherchés sont lus d'abord : une liste de numéros, jamais une jointure (voir plus haut)."""
     found = Movement.objects.all()
     if worksite is not None:
-        found = found.filter(worksite=worksite)
+        takes = Movement.objects.filter(worksite=worksite)
+        found = found.filter(Q(worksite=worksite) | Q(cancels__in=takes))
     if text.split():
-        found = found.filter(article__in=searched(Article.objects.all(), text))
+        articles = searched(Article.objects.all(), text)
+        found = found.filter(article__in=list(articles.values_list("pk", flat=True)))
     return found
 
 
 def movements(kind: str = "", worksite=None, number: int = 1, text: str = "") -> Page:
     """Tous les mouvements, du plus récent au plus ancien, par pages de 50 ; filtrés par type,
-    par chantier (encadré de la fiche d'un chantier) et par article. Lectures fixes (SC-007)."""
+    par chantier (encadré de la fiche d'un chantier) et par article. ``counts`` : le nombre de
+    chaque type, pour les filtres (décision 16), où une prise annulée ne compte pas, comme sur la
+    fiche du chantier (D-686). Lectures fixes (SC-007)."""
     found = _moved(worksite, text)
+    types = {
+        row["kind"]: row
+        for row in found.order_by()
+        .values("kind")
+        .annotate(rows=Count("pk"), kept=Count("pk", filter=~undone()))
+    }
     if kind:
         found = found.filter(kind=kind)
-    total = found.count()
+    total = sum(row["rows"] for name, row in types.items() if kind in ("", name))
     number, pages = _bounds(total, number)
-    rows = list(
-        found.select_related("article", "actor", "intervention", "worksite").order_by(
-            "-created_at", "-pk"
-        )[_slice(number)]
-    )
-    return Page(rows, total, number, pages)
-
-
-def movement_counts(worksite=None, text: str = "") -> dict[str, int]:
-    """Nombre de mouvements de chaque type, pour les filtres (décision 16) : une lecture."""
-    found = _moved(worksite, text)
-    return dict(found.order_by().values_list("kind").annotate(total=Count("pk")))
+    counts = {name: row["kept"] for name, row in types.items()}
+    return Page(_read(found, _slice(number)), total, number, pages, counts)

@@ -242,15 +242,26 @@ def meeting_alerts(span: Appointment, names: dict[int, str], *, exclude=None) ->
     if exclude is not None:
         links = links.exclude(meeting_id=exclude)
     alerts = []
+    hours = weekday_hours()
     for link in links:
         other = link.meeting.span()
-        days = overlapping_days(span, other)
+        days = overlapping_days(span, other, hours)
         if days:
             alerts.append(
                 f"Attention : {names[link.user_id]} a le rendez-vous « {link.meeting.title} » "
                 f"{days_phrase(days)} ({other.when()})."
             )
     return alerts
+
+
+def weekday_hours() -> dict[int, DayHours]:
+    """Horaires de l'entreprise par jour de la semaine (vide tant qu'ils ne sont pas saisis) :
+    deux travaux ne se croisent que pendant les heures de travail d'une journée entière (recette
+    R26-9, D-628) ; une lecture."""
+    days = company_hours()
+    if len(days) != 7:
+        return {}
+    return {day.weekday: DayHours.of(day) for day in days}
 
 
 def office_absences(ids, start: date, end: date) -> list[Absence]:
@@ -312,9 +323,10 @@ def alerts(meeting: Meeting, people) -> list[str]:
         .select_related("intervention")
         .order_by("intervention__appointment_start_date", "intervention__number", "worker_id")
     )
+    hours = weekday_hours()
     for assignment in assignments:
         appointment = Appointment.of(assignment.intervention)
-        days = overlapping_days(span, appointment)
+        days = overlapping_days(span, appointment, hours)
         if days:
             found.append(
                 f"Attention : {names[assignment.worker_id]} a l'intervention "
@@ -336,7 +348,9 @@ def _snapshot(meeting: Meeting, people) -> extensions.MeetingSnapshot:
     if meeting.is_offer:
         return extensions.MeetingSnapshot()
     people_ids = frozenset(person.pk for person in people)
-    return extensions.MeetingSnapshot(meeting.span(), people_ids, meeting.place)
+    return extensions.MeetingSnapshot(
+        meeting.span(), people_ids, meeting.place, title=meeting.title
+    )
 
 
 def _ids(people) -> str:

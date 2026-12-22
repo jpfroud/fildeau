@@ -24,8 +24,8 @@ MARK = (
 )
 # Aide et pastilles écrites dans le gabarit : l'apostrophe reste telle quelle.
 WHO_SEES = (
-    "Montré à l'équipe : pour l'entreprise, tous les techniciens ; pour une intervention, ceux "
-    "qui y travaillent."
+    "Montré à l'équipe : pour notre entreprise, tous les techniciens ; sinon, ceux qui "
+    "travaillent à cet endroit."
 )
 
 

@@ -72,7 +72,10 @@ def _open(page: Page, number: str) -> None:
 
 
 def _menu(page: Page, name: str, heading: str) -> None:
-    page.get_by_role("link", name=name, exact=True).click()
+    # Une tuile des saisies : depuis le constat R10-2 (D-621), « Rapport d'intervention » est aussi
+    # la grande action d'une intervention commencée, sous le même nom.
+    menu = page.get_by_role("navigation", name="Saisies de l'intervention")
+    menu.get_by_role("link", name=name, exact=True).click()
     expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
     assert _no_horizontal_scroll(page)
     _accessible(page)
@@ -192,7 +195,10 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     expect(minutes).to_have_value("30")
     expect(phone.get_by_label(f"{TECHNICIAN} (vous)")).to_be_checked()
     phone.get_by_role("button", name="Enregistrer les heures").click()
-    _message(phone, "Heures enregistrées.")
+    # « Terminer » mène au rapport, la suite du travail (recette R10-1).
+    _message(phone, "Heures enregistrées. Il reste le rapport à envoyer.")
+    expect(phone.get_by_role("heading", name="Rapport d'intervention", exact=True)).to_be_visible()
+    _open(phone, first)
     expect(phone.locator("#etat-heures")).to_have_text("1 h 30")  # dans la tuile (T-E3)
 
     # Matériel, puis une photo choisie dans la galerie, puis le compte rendu.
@@ -296,9 +302,9 @@ def test_the_technician_works_on_the_phone_and_the_office_sees_it(new_context, t
     phone.get_by_label("À poursuivre", exact=True).check()
     phone.get_by_label("Client absent", exact=True).check()
     phone.get_by_role("button", name="Terminer et envoyer le rapport").click()
-    # Sous le champ, et dans le bandeau en lien vers la carte du résultat (R-97).
+    # Sous le titre du groupe refusé (D-609), et dans le bandeau en lien vers la carte (R-97).
     expect(
-        phone.get_by_role("group", name="Motif").get_by_text("Choisissez le motif.")
+        phone.get_by_role("radiogroup", name="Motif").get_by_text("Choisissez le motif.")
     ).to_be_visible()
     link = phone.get_by_role("alert").get_by_role("link", name="Choisissez le motif.")
     expect(link).to_have_attribute("href", "#resultat")

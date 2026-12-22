@@ -13,6 +13,7 @@ from django.utils.html import escape
 from apps.chat import display, services, unread
 from apps.chat.forms import write_to
 from apps.chat.models import Message
+from apps.interventions.models import MAX_ATTACHMENT_SIZE
 from apps.notifications.models import Kind as NotificationKind
 from apps.notifications.models import Notification
 from tests import factories
@@ -32,6 +33,14 @@ def _page(client, group, **params) -> str:
     assert response.status_code == 200
     assert response["Cache-Control"] == "no-store"
     return response.content.decode()
+
+
+def test_the_file_field_gives_its_limit_to_the_script(login_client, technicien, group):
+    """Constat R52-1 : un fichier trop lourd est dit dès son choix, avant l'envoi, avec les
+    limites de L7 (vidéos et total compris) ; le serveur refait le contrôle."""
+    page = _page(login_client(technicien), group)
+    assert f'data-max-file="{MAX_ATTACHMENT_SIZE}"' in page
+    assert 'data-max-video="' in page and 'data-max-total="' in page
 
 
 def test_opening_shows_the_last_50_and_marks_everything_read(
@@ -177,8 +186,7 @@ def test_the_head_has_one_way_to_the_members_and_a_written_mute_button(
     members = reverse("chat:members", args=[group.pk])
     assert page.count(f'href="{members}"') == 1
     assert 'title="Retour aux groupes"' in page
-    assert 'form="chat-mute"' in page
-    assert 'id="chat-mute"' in page
+    assert page.count(f'action="{reverse("chat:mute", args=[group.pk])}"') == 1
     assert 'Couper les notifications<span class="visually-hidden"> de ce groupe</span>' in page
     assert "chat-tool" not in page  # plus de cloche du groupe comme la cloche générale
     assert f'placeholder="{escape(write_to(group.name))}"' in page

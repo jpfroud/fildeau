@@ -539,7 +539,7 @@
 
     /* Tailles contrôlées avant l'envoi (revue R10, D-516) : limites et messages viennent du
        serveur, dans le champ ; rien ne part au-delà, le texte reste. Le serveur refait tout. */
-    var tooLarge = function () {
+    var tooLarge = function (atChoice) {
       if (!files || !files.files.length) {
         return [];
       }
@@ -551,6 +551,12 @@
       }
       var videoTypes = (files.getAttribute("data-video-types") || "").split(",");
       var chosenFiles = Array.prototype.slice.call(files.files);
+      if (atChoice) {
+        // Au choix, une photo ne compte pas encore : le téléphone la réduit avant l'envoi.
+        chosenFiles = chosenFiles.filter(function (file) {
+          return !(file.type && file.type.indexOf("image/") === 0);
+        });
+      }
       var sum = chosenFiles.reduce(function (total, file) { return total + file.size; }, 0);
       if (sum > maxTotal) {
         return [files.getAttribute("data-too-large-total")];
@@ -584,6 +590,13 @@
       }
     };
 
+    /* Un fichier trop lourd est dit dès son choix, avant tout envoi (constat R52-1), vidéos et
+       total compris, avec les limites et les messages de ``tooLarge`` ; pas une photo, que le
+       téléphone réduit avant l'envoi. Le serveur refait le contrôle. */
+    var heavy = function () {
+      return tooLarge(true);
+    };
+
     var showChosen = function () {
       if (!chosen || !files) {
         return;
@@ -611,10 +624,10 @@
     };
 
     if (files) {
-      files.addEventListener("change", showChosen);
       files.addEventListener("change", function () {
-        showErrors([]);  // les refus d'avant parlaient d'un autre choix
+        showErrors(heavy());  // dit dès le choix ; les refus d'avant parlaient d'un autre choix
       });
+      files.addEventListener("change", showChosen);
     }
 
     /* Entrée envoie au pointeur fin (souris) ; Maj+Entrée va à la ligne ; au téléphone,

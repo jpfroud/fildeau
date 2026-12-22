@@ -42,6 +42,8 @@
     <section class="info-card i-shield" aria-labelledby="sub-access">
       <div class="info-body">
         <h2 id="sub-access" class="info-label">Accès</h2>
+        {% url 'subcontractors:unlock' person.pk as unlock_url %}
+        {% include "accounts/_blocked.html" with until=blocked_until action=unlock_url %}
         <p>Identifiant : {{ person.username }}</p>
         <p>Le dernier jour est inclus ; le lendemain à 0 h, il ne peut plus se connecter.</p>
         {% if person.provisional_until %}<p>Mot de passe provisoire{% if person.provisional_ended %} :{% else %},{% endif %} {% include "accounts/_provisional.html" with person=person only %}</p>{% endif %}

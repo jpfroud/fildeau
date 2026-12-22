@@ -313,6 +313,41 @@ def test_a_photo_from_the_phone_is_prepared_then_sent(page: Page, tmp_path):
     _no_csp_violation(page)
 
 
+def test_a_file_too_large_is_said_as_soon_as_it_is_chosen(page: Page, tmp_path):
+    """Constat R52-1 : dans un groupe, un fichier de plus de 20 Mo est dit dès son choix, et
+    « Envoyer » ne l'envoie pas : il reste choisi, rien n'est parti."""
+    token = _token()
+    name = f"devis-{token}.pdf"
+    big = tmp_path / name
+    with big.open("wb") as file:
+        file.write(b"%PDF-1.4\n")
+        file.seek(21 * 1024 * 1024)
+        file.write(b"\0")
+    with _browser(page.context.browser, "bureau.demo") as office:
+        _create_group(office, f"Lourd {token}", TECHNICIAN)
+    _login(page, "technicien.demo")
+    page.goto(f"{BASE_URL}/discussions/")
+    page.locator("a.chat-row", has_text=f"Lourd {token}").click()
+    posts = []
+    page.on(
+        "request",
+        lambda request: (
+            posts.append(request)
+            if request.method == "POST" and request.url.endswith("/envoyer/")
+            else None
+        ),
+    )
+    page.get_by_label(_label(ATTACH)).set_input_files(big)
+    errors = page.locator("[data-errors]")
+    expect(errors).to_have_text(f"Le fichier « {name} » dépasse 20 Mo.")
+    send = page.get_by_role("button", name="Envoyer", exact=True)
+    expect(send).to_be_enabled(timeout=15_000)
+    send.click()
+    expect(errors).to_have_text(f"Le fichier « {name} » dépasse 20 Mo.")
+    expect(page.locator("[data-chosen]")).to_contain_text(name)
+    assert posts == []
+
+
 @PHONE
 def test_retract_then_archive_reach_the_open_conversation(page: Page):
     """US3 et US4 : l'auteur retire son message, qui devient « Message retiré » chez les
@@ -448,12 +483,10 @@ def test_the_group_name_stays_on_screen_while_reading(browser: Browser):
         page.get_by_role("button", name="Rétablir les notifications de ce groupe").click()
         mute = page.get_by_role("button", name="Couper les notifications de ce groupe")
         expect(mute).to_be_visible()
-        # Au doigt (décision 17, I-23) : 44 px de haut, sans changer la ligne de l'en-tête.
+        # Au doigt (décision 17, I-23) : 44 px de haut (tests/e2e/test_chat_phone.py, D-701).
         page.set_viewport_size({"width": 390, "height": 844})
-        line = page.locator(".chat-subtitle").bounding_box()
         box = mute.bounding_box()
         assert box and box["height"] >= 44 - 0.5, box
-        assert line and line["height"] < 44, line
         _no_csp_violation(page)
     _read_by_the_technician(browser, url, name)
 

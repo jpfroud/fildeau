@@ -12,6 +12,7 @@ Le nombre total est la somme des comptages des branches, avec les mêmes filtres
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
@@ -32,6 +33,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core import search
+from apps.core.office_files import IMAGES, SPREADSHEETS, VIDEOS
 from apps.core.uploads import PDF
 from apps.directory.models import Building, Location
 from apps.interventions.attachments import attachments_visible_to
@@ -44,7 +46,6 @@ from apps.worksites.models import Worksite
 
 from . import targets
 from .access import documents_visible_to
-from .files import IMAGES, SPREADSHEETS, VIDEOS
 from .models import Nature
 
 DOC, ATT, WSDOC, WSPHOTO = "doc", "att", "wsdoc", "wsphoto"
@@ -372,6 +373,13 @@ def _attachments_aligned(found, *, place: bool = False):
     )
 
 
+WORKSITE_TYPES = {
+    Nature.VIDEO: VIDEOS,
+    Nature.PHOTO: IMAGES,
+    Nature.DOCUMENT: {PDF, *SPREADSHEETS},
+}
+
+
 def _worksite_documents(user, filters: Filters):
     """Plans et documents des chantiers que la personne voit, avec la règle de
     ``worksites.access.field_documents`` : au terrain, montrés à l'équipe et sans prix."""
@@ -382,10 +390,13 @@ def _worksite_documents(user, filters: Filters):
     )
     if not user.allows("office"):
         found = found.filter(team_visible=True, has_prices=False)
+    # Les sortes de la rubrique (D-694) : le même fichier a le même nom et la même icône, rangé ici
+    # ou sur un chantier.
     if filters.nature == Nature.PLAN:
         found = found.filter(kind=WorksiteKind.PLAN)
-    elif filters.nature == Nature.DOCUMENT:
-        found = found.filter(kind=WorksiteKind.DOCUMENT)
+    elif filters.nature in WORKSITE_TYPES:
+        types = WORKSITE_TYPES[filters.nature]
+        found = found.filter(kind=WorksiteKind.DOCUMENT, content_type__in=sorted(types))
     elif filters.nature:
         return None
     return _text(_since(found, filters), filters, user=user, source=WSDOC, with_label=True)
@@ -401,6 +412,8 @@ def _worksite_documents_aligned(found, *, place: bool = False):
         row_type=F("content_type"),
         row_nature=Case(
             When(kind=WorksiteKind.PLAN, then=Value(Nature.PLAN.value)),
+            When(content_type__in=sorted(VIDEOS), then=Value(Nature.VIDEO.value)),
+            When(content_type__in=sorted(IMAGES), then=Value(Nature.PHOTO.value)),
             default=Value(Nature.DOCUMENT.value),
             output_field=CharField(),
         ),
@@ -544,6 +557,24 @@ class Page:
     @property
     def has_next(self) -> bool:
         return self.number < self.pages
+
+    # Les noms de la page de Django : le gabarit commun des pages (D-606,
+    # ``interventions/billing/_pages.html``) sert aussi cette liste.
+    @property
+    def has_other_pages(self) -> bool:
+        return self.pages > 1
+
+    @property
+    def previous_page_number(self) -> int:
+        return self.number - 1
+
+    @property
+    def next_page_number(self) -> int:
+        return self.number + 1
+
+    @property
+    def paginator(self) -> SimpleNamespace:
+        return SimpleNamespace(num_pages=self.pages)
 
 
 def _branches(user, filters: Filters):

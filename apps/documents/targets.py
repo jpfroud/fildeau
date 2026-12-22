@@ -3,17 +3,20 @@
 Un document est rattaché à l'entreprise (aucun objet), à un immeuble, à un lieu (logement ou
 partie commune) ou à une intervention. Depuis une fiche, on choisit l'objet ou l'un de ses
 parents, sans rien retaper : une intervention propose elle-même, son lieu et son immeuble ; un
-lieu, lui-même et son immeuble ; un chantier, son immeuble seulement (ses plans et documents
-restent dans le chantier, D-289).
+lieu, lui-même et son immeuble. Depuis la rubrique, on tape un numéro, une rue ou un nom
+(``places``, D-692) ; un chantier s'y choisit aussi, mais le document est alors rangé par les
+chantiers, avec leurs droits, jamais dans la table de la rubrique (D-289).
 """
 
 from django.urls import reverse
 
 from apps.directory.models import Building, Location
 from apps.interventions.models import Intervention
+from apps.worksites.models import Worksite
 
 COMPANY = "entreprise"
-NUMBER = "intervention"  # depuis la rubrique : « Intervention (n°) », numéro tapé
+SEARCH = "recherche"  # depuis la rubrique : l'objet trouvé en tapant (``places``)
+OLD_NUMBER = "intervention"  # « Intervention (n°) » d'une page ouverte avant D-692 (D-071)
 
 
 def key(target) -> str:
@@ -26,11 +29,14 @@ def key(target) -> str:
         return f"lieu-{target.pk}"
     if isinstance(target, Building):
         return f"immeuble-{target.pk}"
+    if isinstance(target, Worksite):
+        return f"chantier-{target.pk}"
     raise TypeError(target)
 
 
 def fields(target) -> dict:
-    """Champs du modèle pour ce rattachement ; tous vides pour l'entreprise."""
+    """Champs du modèle pour ce rattachement ; tous vides pour l'entreprise. Jamais un chantier :
+    il garde ses documents lui-même (D-289)."""
     found = {"building": None, "location": None, "intervention": None}
     if isinstance(target, Intervention):
         found["intervention"] = target
@@ -51,6 +57,8 @@ def label(target) -> str:
         return f"Intervention {target.number}"
     if isinstance(target, Location):
         return f"Lieu : {target}"
+    if isinstance(target, Worksite):
+        return f"Chantier {target.number} · {target.name}"
     return f"Immeuble : {target}"
 
 

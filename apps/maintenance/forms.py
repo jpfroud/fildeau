@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from apps.directory import normalize, pickers
 from apps.directory import services as directory
+from apps.directory.forms import PhoneField
 from apps.directory.models import Building, Location, LocationKind, Requester, RequesterKind
 from apps.interventions.forms import DirectoryChoices, RequestForm
 from apps.interventions.models import MAX_SUBJECT
@@ -75,7 +76,7 @@ class RuleForm(DirectoryChoices, forms.Form):
     requester_id = forms.IntegerField(required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
-    requester_phone = forms.CharField(required=False, max_length=50)
+    requester_phone = PhoneField(required=False, max_length=50)
     requester_email = forms.EmailField(required=False)
     subject = forms.CharField(
         label="Objet",

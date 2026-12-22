@@ -16,8 +16,57 @@
   </div>
   {% if view.holiday %}<p class="notice">Entreprise fermée ce jour : {{ view.holiday }}.</p>{% elif view.closed %}<p class="notice">Jour fermé selon les horaires de l'entreprise.</p>{% endif %}
 
-  {# Décision 26 (N-G2, TAB-G9) : « Qui est disponible » en haut, puis les rendez-vous ; dès 80rem, à droite des rendez-vous. #}
+  {# Recette R24-2 (D-636, change la décision 26) : au téléphone et à la tablette, la liste du jour d'abord, « Qui est disponible » après ; dès 80rem, à droite des rendez-vous. #}
   <div class="day-sections">
+  <section class="day-visits" aria-labelledby="rendez-vous">
+    <h2 id="rendez-vous">Rendez-vous</h2>
+    {% if view.offers %}
+      {# Offres à rendre ce jour (spécification 025, R8) : avant les rendez-vous, sans heure ni personne ; « Rendue » écrit quand elle l'est. #}
+      <ul class="meeting-offers">
+        {% for offer in view.offers %}
+          <li><a class="meeting-offer-link i-file" href="{% url 'planning:meeting' offer.pk %}"><span class="meeting-offer-what">Offre à rendre – {{ offer.title }}</span>{% if offer.is_handed %} <span class="status status--ok">Rendue</span>{% endif %}</a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if view.visits %}
+      {# Une rangée par rendez-vous, avec la barre de la semaine et du tableau de bord (D-137) : l'heure, la barre « Dépannage – rue » ou « Entretien – rue » (lot F14 ; rouge et alerte si urgente) qui mène à la demande, son numéro, sa pastille d'état, puis les intervenants. #}
+      <ol class="appointments">
+        {% for visit in view.visits %}
+          {% if visit.site %}
+            {# Étape de chantier du jour (recette R25-2) : en vert comme à la semaine, à son moment, son numéro, son rang (« Terminée », « En retard » ou « Fermé : à déplacer » d'abord), puis toute son équipe. #}
+            {% with site=visit.site %}
+            <li class="visit--site">
+              <span class="when"><strong>{{ visit.when }}</strong></span>
+              <span class="bar visit-bar ws-bar{% if site.late or visit.site_closed %} ws-bar--late{% endif %}"><a class="bar-link {% if site.late or visit.site_closed %}i-alert{% elif site.done %}i-check-circle{% else %}i-helmet{% endif %}" href="{{ site.url }}" title="Chantier {{ site.worksite }} – {{ site.step }} · {{ site.number }} · {{ site.rank }}"><span class="bar-place"><span class="bar-kind">Chantier<span class="bar-dash"> </span></span><span class="bar-street">{{ site.worksite }} – {{ site.step }}</span></span><span class="visit-num">{{ site.number }}</span></a></span>
+              <span class="visit-state">{% if visit.site_closed %}<strong class="bar-urgent">Fermé : à déplacer</strong> {% elif site.done %}<span class="status status--ok">Terminée</span> {% elif site.late %}<strong class="bar-urgent">En retard</strong> {% endif %}<span class="meeting-tag">{{ site.rank }}</span></span>
+              {% include "interventions/planning/_visit_people.html" %}
+            </li>
+            {% endwith %}
+          {% elif visit.meeting %}
+            {# Rendez-vous simple (spécification 025) : à son heure, sa barre propre « Séance – titre » qui mène à sa fiche, le lieu dessous (il passe à la ligne, jamais en largeur comme un numéro), « Rendez-vous » à la place de l'état, puis ses personnes. #}
+            <li{% if visit.clashes or visit.away %} class="visit--clash"{% endif %}>
+              <span class="when"><strong>{{ visit.when }}</strong>{% if visit.when_note %} <span class="when-note">{{ visit.when_note }}</span>{% endif %}</span>
+              <span class="bar visit-bar meeting-bar"><a class="bar-link i-meeting" href="{% url 'planning:meeting' visit.meeting.pk %}" title="{{ visit.meeting.get_kind_display }} – {{ visit.meeting.title }}{% if visit.meeting.place %} · {{ visit.meeting.place }}{% endif %}"><span class="bar-place"><span class="bar-kind">{{ visit.meeting.get_kind_display }}<span class="bar-dash"> – </span></span><span class="bar-street">{{ visit.meeting.title }}</span></span>{% if visit.meeting.place %}<span class="meeting-where">{{ visit.meeting.place }}</span>{% endif %}</a></span>
+              <span class="visit-state"><span class="meeting-tag">Rendez-vous</span></span>
+              {% include "interventions/planning/_visit_people.html" %}
+            </li>
+          {% else %}
+          {% with intervention=visit.intervention %}
+            <li{% if visit.clashes or visit.away %} class="visit--clash"{% endif %}>
+              <span class="when"><strong>{{ visit.when }}</strong>{% if visit.when_note %} <span class="when-note">{{ visit.when_note }}</span>{% endif %}</span>
+              <span class="bar visit-bar{% if intervention.is_urgent %} bar--urgent{% elif intervention.is_maintenance %} bar--maintenance{% endif %}"><a class="bar-link {% if intervention.is_urgent %}i-alert{% elif intervention.is_maintenance %}i-refresh{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="{{ intervention.kind_label }} – {{ intervention.location.building.street_line }} · {{ intervention.number }} · {{ intervention.title }}"><span class="bar-place"><span class="bar-kind">{{ intervention.kind_label }}<span class="bar-dash"> – </span></span><span class="bar-street">{{ intervention.location.building.street_line|keep_number }}</span></span><span class="visit-num">{{ intervention.number }}</span></a></span>
+              <span class="visit-state">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% with state=urgent_states|urgent_of:intervention %}{% if state %}<span class="urg-state urg-state--{{ state.tone }}" title="{{ state.text }}"><span aria-hidden="true">{{ state.short|default:state.text }}</span><span class="visually-hidden">{{ state.text }}</span></span> {% endif %}{% endwith %}<span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></span>
+              {% include "interventions/planning/_visit_people.html" %}
+            </li>
+          {% endwith %}
+          {% endif %}
+        {% endfor %}
+      </ol>
+    {% elif not view.offers %}
+      <p class="hint">Aucun rendez-vous ce jour.</p>
+    {% endif %}
+  </section>
+
   <section class="day-who" aria-labelledby="disponibilites">
     <h2 id="disponibilites">Qui est disponible</h2>
     {% if not view.hours_set %}
@@ -34,7 +83,7 @@
             <p class="who">{% with marker=worker.marker %}{% include "interventions/planning/_chip.html" %} <strong>{{ marker.name }}</strong>{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}{% endwith %}</p>
             <ul>
               {% for line in worker.lines %}
-                <li class="{{ line.kind }}">{% if line.url %}{{ line.text }}{% dot %}<a href="{{ line.url }}">{{ line.number }}</a>{% elif line.number %}{{ line.text }}{% dot %}<a href="{% url 'interventions:detail' line.number %}">{{ line.number }}</a>{% else %}{{ line.text }}{% endif %}{% if line.plannable %}{% with name=worker.marker.name %} <a class="free-add i-plus" href="{% url 'interventions:create' %}?jour={{ view.day|date:'Y-m-d' }}&amp;personne={{ worker.marker.worker.pk }}{% if line.free %}&amp;moment=heure&amp;debut={{ line.free_start }}&amp;fin={{ line.free_end }}{% endif %}" title="Nouvelle intervention : {{ name }}{% if line.free %}, {{ line.free_start }}–{{ line.free_end }}{% endif %}"><span class="visually-hidden">Nouvelle intervention : {{ name }}{% if line.free %}, {{ line.free_start }}–{{ line.free_end }}{% endif %}</span></a>{% endwith %}{% endif %}</li>
+                <li class="{{ line.kind }}">{% if line.free %}{# Une plage, son « + » (recette R24-4, D-630). #}Disponible {% for from, to in line.spans %}{% with name=worker.marker.name %}<span class="free-span">{{ from }}–{{ to }} <a class="free-add i-plus" href="{% url 'interventions:create' %}?jour={{ view.day|date:'Y-m-d' }}&amp;personne={{ worker.marker.worker.pk }}&amp;moment=heure&amp;debut={{ from }}&amp;fin={{ to }}" title="Nouvelle intervention : {{ name }}, {{ from }}–{{ to }}"><span class="visually-hidden">Nouvelle intervention : {{ name }}, {{ from }}–{{ to }}</span></a></span>{% endwith %}{% if not forloop.last %}, {% endif %}{% endfor %}{% elif line.url %}{{ line.text }}{% dot %}<a href="{{ line.url }}">{{ line.number }}</a>{% elif line.number %}{{ line.text }}{% dot %}<a href="{% url 'interventions:detail' line.number %}">{{ line.number }}</a>{% else %}{{ line.text }}{% endif %}{% if line.plannable and not line.free %}{% with name=worker.marker.name %} <a class="free-add i-plus" href="{% url 'interventions:create' %}?jour={{ view.day|date:'Y-m-d' }}&amp;personne={{ worker.marker.worker.pk }}" title="Nouvelle intervention : {{ name }}"><span class="visually-hidden">Nouvelle intervention : {{ name }}</span></a>{% endwith %}{% endif %}</li>
               {% endfor %}
             </ul>
           </li>
@@ -44,45 +93,6 @@
       <p>Aucun intervenant pour le moment : un compte figure ici quand la Direction indique qu'il «&nbsp;intervient sur le terrain&nbsp;», dans <a href="{% url 'staff:list' %}">Employés</a>.</p>
     {% endif %}
     <p class="actions"><a class="button secondary" href="{% url 'planning:absences' %}?jour={{ view.day|date:'Y-m-d' }}">Ajouter une absence</a></p>
-  </section>
-
-  <section class="day-visits" aria-labelledby="rendez-vous">
-    <h2 id="rendez-vous">Rendez-vous</h2>
-    {% if view.offers %}
-      {# Offres à rendre ce jour (spécification 025, R8) : avant les rendez-vous, sans heure ni personne ; « Rendue » écrit quand elle l'est. #}
-      <ul class="meeting-offers">
-        {% for offer in view.offers %}
-          <li><a class="meeting-offer-link i-file" href="{% url 'planning:meeting' offer.pk %}"><span class="meeting-offer-what">Offre à rendre – {{ offer.title }}</span>{% if offer.is_handed %} <span class="status status--ok">Rendue</span>{% endif %}</a></li>
-        {% endfor %}
-      </ul>
-    {% endif %}
-    {% if view.visits %}
-      {# Une rangée par rendez-vous, avec la barre de la semaine et du tableau de bord (D-137) : l'heure, la barre « Dépannage – rue » ou « Entretien – rue » (lot F14 ; rouge et alerte si urgente) qui mène à la demande, son numéro, sa pastille d'état, puis les intervenants. #}
-      <ol class="appointments">
-        {% for visit in view.visits %}
-          {% if visit.meeting %}
-            {# Rendez-vous simple (spécification 025) : à son heure, sa barre propre « Séance – titre » qui mène à sa fiche, le lieu dessous (il passe à la ligne, jamais en largeur comme un numéro), « Rendez-vous » à la place de l'état, puis ses personnes. #}
-            <li{% if visit.clashes %} class="visit--clash"{% endif %}>
-              <span class="when"><strong>{{ visit.when }}</strong>{% if visit.when_note %} <span class="when-note">{{ visit.when_note }}</span>{% endif %}</span>
-              <span class="bar visit-bar meeting-bar"><a class="bar-link i-meeting" href="{% url 'planning:meeting' visit.meeting.pk %}" title="{{ visit.meeting.get_kind_display }} – {{ visit.meeting.title }}{% if visit.meeting.place %} · {{ visit.meeting.place }}{% endif %}"><span class="bar-place"><span class="bar-kind">{{ visit.meeting.get_kind_display }}<span class="bar-dash"> – </span></span><span class="bar-street">{{ visit.meeting.title }}</span></span>{% if visit.meeting.place %}<span class="meeting-where">{{ visit.meeting.place }}</span>{% endif %}</a></span>
-              <span class="visit-state"><span class="meeting-tag">Rendez-vous</span></span>
-              {% include "interventions/planning/_visit_people.html" %}
-            </li>
-          {% else %}
-          {% with intervention=visit.intervention %}
-            <li{% if visit.clashes %} class="visit--clash"{% endif %}>
-              <span class="when"><strong>{{ visit.when }}</strong>{% if visit.when_note %} <span class="when-note">{{ visit.when_note }}</span>{% endif %}</span>
-              <span class="bar visit-bar{% if intervention.is_urgent %} bar--urgent{% elif intervention.is_maintenance %} bar--maintenance{% endif %}"><a class="bar-link {% if intervention.is_urgent %}i-alert{% elif intervention.is_maintenance %}i-refresh{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="{{ intervention.kind_label }} – {{ intervention.location.building.street_line }} · {{ intervention.number }} · {{ intervention.title }}"><span class="bar-place"><span class="bar-kind">{{ intervention.kind_label }}<span class="bar-dash"> – </span></span><span class="bar-street">{{ intervention.location.building.street_line|keep_number }}</span></span><span class="visit-num">{{ intervention.number }}</span></a></span>
-              <span class="visit-state">{% if intervention.is_urgent %}<span class="badge urgent">Urgent</span> {% endif %}{% with state=urgent_states|urgent_of:intervention %}{% if state %}<span class="urg-state urg-state--{{ state.tone }}" title="{{ state.text }}"><span aria-hidden="true">{{ state.short|default:state.text }}</span><span class="visually-hidden">{{ state.text }}</span></span> {% endif %}{% endwith %}<span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></span>
-              {% include "interventions/planning/_visit_people.html" %}
-            </li>
-          {% endwith %}
-          {% endif %}
-        {% endfor %}
-      </ol>
-    {% elif not view.offers %}
-      <p class="hint">Aucun rendez-vous ce jour.</p>
-    {% endif %}
   </section>
   </div>
 {% endblock %}

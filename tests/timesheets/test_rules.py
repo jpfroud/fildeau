@@ -137,6 +137,34 @@ def test_at_most_sixteen_hours_are_counted_and_the_surplus_is_shown():
     assert (day.total, day.surplus, day.extra) == (960, 480 + 649 - 960, 480)
 
 
+# Horaires d'une faute de frappe, enregistrés avant qu'ils soient refusés (recette R57-2).
+ABSURD = DayHours((0, m("12:00")), (m("13:00"), m("23:59")))
+
+
+@pytest.mark.parametrize(
+    ("facts", "surplus"),
+    [
+        ({}, 1379 - 960),
+        ({"entries": (duration(60, outside=True),)}, 1379 + 60 - 960),
+        ({"overtime": 90}, 1379 + 90 - 960),
+        ({"entries": (entry("09:00", "11:00"),)}, 1379 - 960),
+    ],
+)
+def test_a_base_above_sixteen_hours_never_makes_negative_overtime(facts, surplus):
+    """Recette R57-2 (D-714) : 23 h d'horaires et 16 h comptées donnaient « -7 h »."""
+    day = count(hours=ABSURD, **facts)
+    assert (day.base, day.total, day.extra, day.surplus) == (960, 960, 0, surplus)
+
+
+def test_a_week_validated_with_such_a_base_reads_back_without_negative_overtime():
+    """Le relevé gardé n'est pas réécrit : il se lit avec la même limite, sans écart inventé."""
+    day = count(hours=ABSURD)
+    (saved, *_) = rules.snapshot([day] * 7, hours_set=True, holidays_known=True)["days"]
+    before = saved | {"base": 1379}  # écrit par la version d'avant
+    assert rules.from_snapshot(before) == day
+    assert rules.from_snapshot(before).extra == 0
+
+
 def test_noted_overtime_counts_in_the_day_and_in_extra():
     day = count(overtime=90, overtime_items=(Item("", "Heures supplémentaires 1 h 30"),))
     assert (day.overtime, day.total, day.extra) == (90, 570, 90)

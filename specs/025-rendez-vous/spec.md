@@ -289,7 +289,7 @@ journal.
   « Rendez-vous » (cloche, et téléphone si elle les a activées), comme une affectation ; un
   changement de jour, d'heure ou de lieu envoie « Rendez-vous déplacé » (le lieu : D-600, session
   principale, 22.12.2026, relecture de f4 n° 17 ; la cloche dit le nouveau lieu), un retrait (du
-  rendez-vous ou de la liste) « Rendez-vous retiré » ; un titre seul changé ne notifie personne. La notification dit le titre, le jour et le moment, jamais un prix ;
+  rendez-vous ou de la liste) « Rendez-vous retiré » ; un titre seul changé ne notifie personne. La notification dit le titre, le jour et le moment, jamais un prix ; la cloche garde le titre et le lieu tels que la personne les connaissait à l'envoi : « Rendez-vous déplacé » dit le nouveau jour et moment, ou « nouveau lieu », et la personne ôtée garde l'ancien titre et l'ancien lieu, jamais les nouveaux, sans lien (D-625, recette du 22.12.2026) ;
   un rendez-vous passé ne notifie plus ; une « Offre à rendre » ne notifie personne (D-525).
 
 **Droits et confidentialité**

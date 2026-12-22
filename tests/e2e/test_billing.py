@@ -102,6 +102,13 @@ def _detail(page: Page, number: str) -> None:
     expect(page.get_by_role("heading", name=re.compile(rf"{re.escape(number)}"))).to_be_visible()
 
 
+def _report(page: Page):
+    """« Rapport d'intervention » dans les saisies de la fiche du technicien : depuis le constat
+    R10-2 (D-621), c'est aussi la grande action d'une intervention commencée, sous le même nom."""
+    menu = page.get_by_role("navigation", name="Saisies de l'intervention")
+    return menu.get_by_role("link", name="Rapport d'intervention", exact=True)
+
+
 def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     token = _token()
     reference = f"FA-{token}"
@@ -122,10 +129,10 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     type_duration(phone, "Ou une durée", "1", "30")
     phone.get_by_role("button", name="Enregistrer les heures").click()
     _message(phone, "Heures enregistrées.")
-    phone.get_by_role("link", name="Rapport d'intervention", exact=True).click()
+    _report(phone).click()
     _finish(phone)
     _open(phone, second)
-    phone.get_by_role("link", name="Rapport d'intervention", exact=True).click()
+    _report(phone).click()
     _finish(phone, kind="Pièce manquante", reason=f"Vanne {token}")
 
     # Le bureau la trouve dans « À facturer » ; la seconde n'y est pas.
@@ -164,8 +171,9 @@ def test_from_the_field_to_the_invoice_then_rescheduling(new_context):
     # Visible dans la vue de suivi, filtrée par état et par référence.
     _interventions(office)
     office.get_by_label(_label("État")).select_option("facturee")
-    office.get_by_role("searchbox", name="Rechercher une intervention").fill(reference)
-    office.get_by_role("searchbox", name="Rechercher une intervention").press("Enter")  # D-399
+    search = office.get_by_label("Rechercher une intervention")  # la barre de la liste (V8)
+    search.fill(reference)
+    search.press("Enter")  # le choix agit seul (D-399)
     expect(office.get_by_role("status")).to_contain_text("1 intervention")
     expect(office.locator("tbody tr")).to_have_count(1)
     expect(_row(office, first)).to_contain_text("Facturée")

@@ -11,6 +11,7 @@ from apps.core.audit import record
 from apps.core.policies import access_policy, public_view, reads_anonymous_body
 
 from . import limits, two_factor
+from .auth import axes_username
 from .forms import LoginForm, NewPasswordForm
 from .models import REFUSED_CODE
 from .sessions import passive_view
@@ -59,7 +60,7 @@ class LimitedLoginView(LoginView):
 
     def form_invalid(self, form):
         response = super().form_invalid(form)
-        if limits.was_limited(self.request):
+        if limits.limited_until(self.request) is not None:
             response.status_code = 429
         elif form.has_error(NON_FIELD_ERRORS, REFUSED_CODE):
             # Compte qui n'entre plus, après un mot de passe juste (D-303, D-556).
@@ -68,6 +69,14 @@ class LimitedLoginView(LoginView):
 
 
 login_view = reads_anonymous_body(public_view(LimitedLoginView.as_view()))
+
+
+def locked_out(request, response, credentials):
+    """« Connexion bloquée » : la réponse de django-axes au cinquième échec et aux essais suivants
+    (``AXES_LOCKOUT_CALLABLE``), avec l'heure de la fin, que le compte existe ou non (D-713)."""
+    until = limits.blocked_until(request, axes_username(request, credentials))
+    return render(request, "accounts/lockout.html", {"until": until}, status=429)
+
 
 logout_view = access_policy("authenticated")(LogoutView.as_view())
 

@@ -1,1 +1,1 @@
-{% if errors %}<ul class="errorlist"{% if error_id %} id="{{ error_id }}"{% endif %}>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+{% if errors %}<ul class="errorlist"{% if error_for %} id="id_{% if error_prefix %}{{ error_prefix }}_{% endif %}{{ error_for }}_error"{% endif %}>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}

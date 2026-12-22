@@ -67,7 +67,7 @@ Toutes les tables sont nouvelles, dans l'app `stock` (`stock/0001_initial`). Auc
 - Colonne `stock_article` : clé vers `stock.Article`, à vide permis, `SET_NULL`, sans nom inverse.
 - Index unique partiel : (`recipient`) quand `kind = stock_taken` et `read_at` vide (une ligne de prises non lue par personne, D-293).
 - Étiquette de l'appareil : `fildeau-<id>-<nombre>` pour `stock_taken`, comme pour les messages d'un groupe (types regroupés `GROUPED`) : chaque prise alerte (revue R5).
-- Textes de la cloche (enregistrés à la création, ni prix ni adresse) : « Prise au dépôt : 2 pce Joint 40 mm (Lou F.) », « 3 prises au dépôt » ; « À racheter : Joint 40 mm, 4 pce », « Stock négatif : Joint 40 mm, −2 pce ». Appareil : « Prise au dépôt », « Stock à racheter ».
+- Textes de la cloche (enregistrés à la création, ni prix ni adresse) : « Prise au dépôt : 2 pce Joint 40 mm (Lou F.) », « 3 prises au dépôt », « 3 prises au dépôt, et 2 annulées » (D-686 ; table de liens `stock_takes` vers les prises annoncées) ; « À racheter : Joint 40 mm, il en reste 4 (seuil 5) », « Stock négatif : Joint 40 mm, −2 pce », tenus à jour tant que la ligne n'est pas lue (D-687). Appareil : « Prise au dépôt », « Stock à racheter ».
 
 ## Journal (`core.AuditEntry`, aucune table de plus)
 

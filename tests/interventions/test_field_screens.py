@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from PIL import Image, ImageFile
 
+from apps.core import decoding
 from apps.core.submissions import ALREADY
 from apps.interventions import attachments, closures, fieldwork, photos, planning
 from apps.interventions.models import (
@@ -657,8 +658,8 @@ def test_a_busy_server_is_explained_once_for_the_whole_sending(
     vient pas, l'envoi est refusé avec un message sous le champ, après une seule attente pour
     toutes ses photos, et rien n'est enregistré."""
     lock = tmp_path / "decodage.lock"
-    monkeypatch.setattr(photos, "DECODING_LOCK", lock)
-    monkeypatch.setattr(photos, "DECODING_WAIT", 0.1)
+    monkeypatch.setattr(decoding, "DECODING_LOCK", lock)
+    monkeypatch.setattr(decoding, "DECODING_WAIT", 0.1)
     reduce, tried = photos.reduce, []
 
     def counted(uploaded):
@@ -733,6 +734,19 @@ def test_report_is_saved(field, technicien, planned):
     assert planned.report == "Fuite réparée."
 
 
+def test_a_report_already_kept_by_a_phrase_says_it_is_saved(field, planned):
+    """Une phrase type enregistre déjà le texte : l'envoi suivant, sans changement, dit
+    « Compte rendu enregistré. », jamais « Aucune modification. » (constat R10-3)."""
+    page = _page(field.get(_url("report", planned)))
+    base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)
+    _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    base = fieldwork.fingerprint("Fuite réparée.")
+    response = _post(field, "report", planned, {"text": "Fuite réparée.", "base": base})
+    shown = _messages(field, response)
+    assert "Compte rendu enregistré." in shown
+    assert "Aucune modification." not in shown
+
+
 def test_simultaneous_report_keeps_my_text(field, technicien_b, planned):
     page = _page(field.get(_url("report", planned)))
     base = re.search(r'name="base" value="([0-9a-f]{64})"', page).group(1)
@@ -770,11 +784,12 @@ def test_end_page_warns_then_finishes(field, planned):
     assert "vous ne pouvez plus la modifier" in detail
 
 
-def test_end_page_names_a_colleague_who_started_without_hours(
+def test_end_page_fills_the_hours_of_a_colleague_who_started(
     field, technicien, technicien_b, planned, today
 ):
-    """« Terminée » efface les démarrages de tous : celui d'un collègue qui n'a pas saisi ses
-    heures est signalé, sans rien empêcher (D-035 ; revue de la PR 11)."""
+    """« Terminée » efface les démarrages de tous (D-035 ; revue de la PR 11). Depuis la recette
+    R10-5, le travail encore en marche donne ses heures au rapport, pour qui n'en a pas encore :
+    le collègue qui a démarré est nommé à la place du rappel ; rien n'est empêché."""
     fieldwork.start(planned, actor=technicien_b, token=uuid.uuid4())
     fieldwork.record_hours(
         planned,
@@ -787,8 +802,10 @@ def test_end_page_names_a_colleague_who_started_without_hours(
     started = Assignment.objects.get(intervention=planned, worker=technicien_b).started_at
     page = _page(field.get(_url("visit", planned)))
     assert (
-        f"Lou Lavabo a démarré à {timezone.localtime(started):%H:%M} sans saisir ses heures" in page
-    )
+        f"Démarré à {timezone.localtime(started):%H:%M} : ces heures partent avec le rapport, "
+        "pour Lou Lavabo"
+    ) in page
+    assert "sans saisir ses heures" not in page
     assert "Vous avez démarré" not in page
     assert _end(field, planned, {"outcome": "terminee"}).status_code == 302
 

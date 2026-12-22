@@ -124,7 +124,9 @@ def test_a_count_crossing_the_threshold_alerts_once(bureau, django_capture_on_co
     with notify.use(low=[heard.append]), django_capture_on_commit_callbacks(execute=True):
         count(article, bureau, "4")
         count(article, bureau, "3")
-    assert [event.text for event in heard] == ["À racheter : Joint, 4 pce"]
+    # Une seule alerte ; la ligne déjà reçue dit le dernier nombre (D-687).
+    assert heard == [notify.Low(article_id=article.pk)]
+    assert notify.alert(article.pk).text == "À racheter : Joint, il en reste 3 (seuil 5)"
 
 
 def test_an_archived_article_is_counted_without_alert(bureau, django_capture_on_commit_callbacks):

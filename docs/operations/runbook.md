@@ -359,7 +359,7 @@ Rien de nouveau ne tourne sur le serveur : ni service, ni réglage, ni minuterie
 
 - **Création** : « Chantiers » → onglet « Sous-traitants » → « Ajouter un sous-traitant », par le Bureau ou la Direction : nom, prénom, entreprise du répertoire (ou une entreprise nouvelle par son nom et son métier), date de fin d'accès (au plus 366 jours) et mot de passe provisoire à lui transmettre, valable 30 jours (D-556 ; sa fiche dit jusqu'à quand). À sa première connexion, il change ce mot de passe puis active la double authentification ; aucune autre page ne s'ouvre avant. Il voit ses chantiers dès qu'il est dans l'équipe d'une étape ; le groupe du chantier le suit tout seul.
 - **Fin d'accès** : à la date choisie, son accès se ferme le lendemain à 0 h (heure de Genève) : connexion refusée avec « Votre accès a pris fin le … », session fermée à la requête suivante, plus aucune notification. « Mettre fin à l'accès » sur sa fiche le fait tout de suite et retire ses appareils. Pour le rouvrir, donner une nouvelle date sur sa fiche.
-- **Réinitialisations** : sur sa fiche, « Nouveau mot de passe provisoire » ou « Réinitialiser la double authentification » (ses sessions sont fermées, son appareil reconnu oublié) ; chaque geste va au journal, sans mot de passe ni secret.
+- **Réinitialisations** : sur sa fiche, « Nouveau mot de passe provisoire » ou « Réinitialiser la double authentification » (ses sessions sont fermées, son appareil reconnu oublié), et « Débloquer » après trop de mots de passe faux ; chaque geste va au journal, sans mot de passe ni secret.
 - **Retour arrière vers une version d'avant F11** : premier geste, désactiver chaque compte de sous-traitant depuis « Employés » → fiche du compte → « Désactiver le compte » (une version d'avant F11 les montre dans cette liste), jusqu'au retour de F11. Une version d'avant F11 ne connaît pas ce rôle : leurs comptes resteraient ouverts sans la liste fermée de leurs pages. Risque restant d'ici là : leur seul mot de passe. Les données (entreprises, fins d'accès, groupes des chantiers) restent en base ; la migration de F11 est additive et compatible avec la version précédente (D-071).
 
 ## Heures (lot F6, D-260 à D-269)
@@ -446,9 +446,9 @@ Rien de nouveau ne tourne sur le serveur : aucune tâche, aucun minuteur, aucune
 
 **Premier usage, par la Direction** (gestes dans l'application, aucune commande) : « Paramètres › Coût horaire », saisir le coût horaire moyen (salaire et charges d'une heure, le même pour tous). Sans lui, la carte « Suivi financier » écrit ce qui manque, avec le lien vers cet onglet.
 
-**Classer un travail supplémentaire** : fiche du chantier › onglet « Étapes » › bloc « Travaux supplémentaires » : « À facturer » ou « Non facturable » ; le classement se change jusqu'à la facture. Un travail ne se modifie pas : on le retire et on le note de nouveau.
+**Classer un travail supplémentaire** : fiche du chantier › onglet « Étapes » › bloc « Travaux supplémentaires » : « Classer à facturer » ou « Classer non facturable » ; le classement se change jusqu'à la facture. Sur un chantier facturé, un travail noté ou décidé après la facture se classe encore, aussi « Compris dans la facture » (D-673). Un travail ne se modifie pas : on le retire et on le note de nouveau.
 
-**Rouvrir la facturation** (classer un travail noté après la facture, retirer un acompte d'un chantier facturé) : effacer la référence de la facture sur la fiche (le chantier revient dans « À facturer »), faire le geste, puis saisir de nouveau la référence. Chaque geste reste au journal et dans l'historique du chantier.
+**Rouvrir la facturation** (corriger un travail classé avant la facture, retirer un acompte d'un chantier facturé) : effacer la référence de la facture sur la fiche (le chantier revient dans « À facturer »), faire le geste, puis saisir de nouveau la même référence : elle garde sa date (D-673). Chaque geste reste au journal et dans l'historique du chantier.
 
 **Acomptes** : carte « Suivi financier » › « Ajouter un acompte » (montant en saisie suisse, date, référence bexio en simple texte, sans échange avec bexio) ; « Retirer » le sort des totaux, il reste au journal.
 
@@ -644,6 +644,8 @@ sudo -iu deploy /srv/fildeau/bin/fildeau compose run --rm --no-deps app \
 Rôles : `direction`, `bureau`, `technicien` ; `--provisional` impose un changement de mot de passe à la première connexion, dans les 30 jours. Les autres comptes se créent ensuite dans l'application : « Employés », « Ajouter un employé » ; le compte d'un employé s'ouvre depuis sa fiche, bouton « Compte et accès » (lot F4, D-180).
 
 **Mot de passe provisoire** (D-556) : valable 30 jours ; la fiche du compte dit jusqu'à quand, ou qu'il en faut un nouveau (« Nouveau mot de passe provisoire »). Pour les comptes créés avant la mise en ligne de cette règle, les 30 jours partent de la mise en ligne. **Rôle changé** pour Bureau ou Direction (D-551) : la personne est déconnectée et se reconnecte ; sans double authentification, elle a alors 7 jours pour l'activer.
+
+**Connexion bloquée** (D-712, D-713) : cinq mots de passe faux bloquent un compte 15 minutes depuis cette adresse ; la page dit jusqu'à quelle heure, et réessayer ne prolonge rien. Pour ne pas attendre : « Débloquer » dans « Compte et accès » (Direction) ou sur la fiche d'un sous-traitant (bureau), ou un nouveau mot de passe provisoire. Rien à faire sur le serveur.
 
 **Double authentification** (D-166) : la Direction la réinitialise depuis la fiche du compte (« Réinitialiser la double authentification »), jamais pour son propre compte. Sans autre compte Direction (le seul a perdu son téléphone et ses codes de secours), sur le serveur :
 

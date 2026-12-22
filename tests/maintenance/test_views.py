@@ -96,6 +96,22 @@ def test_without_a_place_the_page_asks_for_one(login_client, bureau, place, toda
     assert "Aucun immeuble du répertoire" in nothing.content.decode()
 
 
+def test_the_places_show_while_typing(login_client, bureau, place, today):
+    """Constat R08-1 : les lieux s'affichent pendant la frappe, sans Entrée. Le champ redemande
+    la page et en garde la liste des lieux ; sans script, Entrée la montre comme avant."""
+    office = login_client(bureau)
+    url = reverse("maintenance:create")
+    page = office.get(url).content.decode()
+    assert f'hx-get="{url}"' in page
+    assert 'hx-trigger="input changed delay:300ms"' in page
+    assert 'hx-select="#lieux"' in page and '<div id="lieux">' in page
+    found = office.get(
+        url, {"adresse": place.building.street_line}, headers={"HX-Request": "true"}
+    ).content.decode()
+    places = found.split('<div id="lieux">', 1)[1]
+    assert f'href="?lieu={place.pk}"' in places
+
+
 @pytest.mark.parametrize(
     ("changes", "field", "message"),
     [
@@ -329,6 +345,7 @@ def test_the_search_offers_to_add_an_address_or_a_place(login_client, bureau, pl
         reverse("maintenance:create"), {"nouvelle": "1", "adresse": "Rue des Bains 12"}
     ).content.decode()
     assert 'id="picker-building"' in form and 'id="picker-location"' in form
+    assert '<div hidden><div id="picker-concierge"></div></div>' in form  # rendu avec l'immeuble
     assert 'name="street" value="Rue des Bains"' in form
     assert 'name="number" value="12"' in form
     assert '<input type="hidden" name="nouvelle" value="1">' in form

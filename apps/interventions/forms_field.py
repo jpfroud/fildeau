@@ -351,6 +351,7 @@ class VisitForm(FieldForm):
     # Bandeau d'un envoi refusé : chaque faute, avec un lien vers sa carte (relecture du Safari
     # d'iPhone, R-97) ; le jeton et l'affichage gardent leurs lignes.
     CARDS = (
+        ("heures-rapport", ("hours_start", "hours_end")),
         ("resultat", ("outcome", "kind", "access", "reason", "photo")),
         ("signature", ("proof", "strokes", "signer_name", "remark")),
     )
@@ -426,9 +427,30 @@ class VisitForm(FieldForm):
         max_length=64,
         error_messages={"required": INCOMPLETE, "max_length": INCOMPLETE},
     )
+    # Heures du travail encore en marche (recette R10-5) : déjà remplies depuis « Démarrer »,
+    # corrigeables, enregistrées avec le rapport. Le champ ``hours_timer`` ne vient que quand
+    # la page les montre ; alors le début et la fin sont obligatoires.
+    # Dans la carte « Heures » du récapitulatif, hors de la balise du formulaire : ``form``.
+    hours_timer = forms.CharField(
+        required=False, max_length=80, widget=forms.HiddenInput(attrs={"form": "rapport"})
+    )
+    hours_start = forms.TimeField(
+        label="Début",
+        required=False,
+        widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
+    )
+    hours_end = forms.TimeField(
+        label="Fin",
+        required=False,
+        widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
+    )
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get("hours_timer"):
+            for field in ("hours_start", "hours_end"):
+                if cleaned.get(field) is None and field not in self.errors:
+                    self.add_error(field, "Indiquez l'heure, ou corrigez-la.")
         if cleaned.get("outcome") == VisitOutcome.A_POURSUIVRE:
             kind = cleaned.get("kind", "")
             if kind != ContinueReason.ACCES_IMPOSSIBLE:

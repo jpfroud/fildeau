@@ -2,13 +2,16 @@
 
 from django.urls import path
 
-from . import views
+from . import views, views_suggest
 
 app_name = "documents"
 
 urlpatterns = [
     path("", views.documents, name="list"),
     path("ajouter/", views.add, name="add"),
+    # « Rattaché à » en tapant (D-692) : propositions, puis ligne choisie.
+    path("rattacher/", views_suggest.suggest, name="suggest"),
+    path("rattacher/choix/", views_suggest.choose, name="choose"),
     path("<int:pk>/", views.detail, name="detail"),
     path("<int:pk>/fichier/", views.file, name="file"),
     path("<int:pk>/modifier/", views.edit, name="edit"),

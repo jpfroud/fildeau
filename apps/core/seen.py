@@ -12,6 +12,8 @@ personnes qui écrivent la même chose, n'effacent rien : ils passent.
     requester = locked(request, Requester.objects.all(), pk=pk)
     form = RequesterForm(request.POST or None, instance=requester)
 
+Une page de « Paramètres » prend sa seule ligne par ``locked_row(request, StaffSettings)``.
+
 Le formulaire reçoit les valeurs enregistrées (``instance`` ou ``initial``) à l'envoi aussi : c'est
 à elles que l'empreinte se compare, sous le verrou de ``locked``. Une page ouverte avant la mise à
 jour n'a pas d'empreinte : sa saisie passe comme avant (D-071). Essai commun : ``tests/seen.py``.
@@ -68,6 +70,15 @@ def locked(request, queryset, **lookup):
     if request.method == "POST":
         queryset = queryset.select_for_update(of=("self",))
     return get_object_or_404(queryset, **lookup)
+
+
+def locked_row(request, model):
+    """Un réglage de l'entreprise : sa seule ligne (pk = 1), verrouillée pour un envoi comme par
+    ``locked`` ; une ligne neuve, pas enregistrée, tant que personne ne l'a réglé."""
+    rows = model.objects.filter(pk=1)
+    if request.method == "POST":
+        rows = rows.select_for_update()
+    return rows.first() or model(pk=1)
 
 
 def _plain(value) -> str:

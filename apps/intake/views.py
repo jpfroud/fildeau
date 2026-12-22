@@ -307,6 +307,9 @@ def initial_for(order: ReceivedOrder) -> dict:
         ("contact_name", order.proposed_contact_name),
         ("contact_role", order.proposed_contact_role),
         ("contact_phone", order.proposed_contact_phone),
+        # Concierge lu sur le bon, en plus du contact (spéc. 023, FR-024, FR-025, D-618).
+        ("concierge_name", order.proposed_concierge_name),
+        ("concierge_phone", order.proposed_concierge_phone),
         ("floor", order.proposed_floor),
         ("description", description),
     ):
@@ -330,7 +333,12 @@ def create_request(request, pk):
         had_file = order.has_file
         try:
             intervention, added = services.create_request(
-                order, form.cleaned_data, files.cleaned_data["files"], actor=request.user
+                order,
+                form.cleaned_data,
+                files.cleaned_data["files"],
+                actor=request.user,
+                shown=files.cleaned_data["shown"],
+                has_prices=files.cleaned_data["has_prices"],
             )
         except ValidationError as error:
             if error.code in (services.PROCESSED, services.NO_FILE):

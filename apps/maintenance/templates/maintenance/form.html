@@ -16,8 +16,11 @@
       <form method="get" role="search" class="list-search list-search--bar i-search">
         {% if rule %}<input type="hidden" name="changer" value="1">{% endif %}
         <label class="visually-hidden" for="id_adresse">Adresse de l'immeuble</label>
-        <input type="search" id="id_adresse" name="adresse" value="{{ typed }}" maxlength="100" placeholder="Rue et numéro…" aria-describedby="hint-adresse">
+        <input type="search" id="id_adresse" name="adresse" value="{{ typed }}" maxlength="100" placeholder="Rue et numéro…" aria-describedby="hint-adresse"
+          hx-get="{{ request.path }}" hx-include="closest form" hx-trigger="input changed delay:300ms" hx-target="#lieux" hx-select="#lieux" hx-swap="outerHTML" hx-sync="this:replace">
       </form>
+      {# Les lieux s'affichent pendant la frappe (constat R08-1), comme les propositions des autres sélecteurs ; sans script, Entrée les montre. #}
+      <div aria-live="polite"><div id="lieux">
       {% if typed %}
         {% if places %}
           <ul class="place-list">
@@ -40,6 +43,7 @@
         {% endif %}
         <div class="actions"><a class="button secondary" href="?{% if rule %}changer=1&amp;{% endif %}nouvelle=1&amp;adresse={{ typed|urlencode }}">Ajouter cette adresse</a></div>
       {% endif %}
+      </div></div>
       {% if rule %}<div class="actions"><a class="button secondary" href="{% url 'maintenance:edit' rule.pk %}">Garder le lieu actuel</a></div>{% endif %}
     </section>
   {% else %}
@@ -61,6 +65,8 @@
           {% include "directory/pickers/errors.html" with errors=form.errors.location %}
           {% include place.building.template with picker=place.building %}
           {% include place.location.template with picker=place.location %}
+          {# Le choix d'un immeuble renvoie aussi son concierge : un entretien n'en a pas, il reste caché. #}
+          <div hidden><div id="picker-concierge"></div></div>
           <datalist id="common-places">{% for item in common_places %}<option value="{{ item }}">{% endfor %}</datalist>
           <p><a href="{% if rule %}{% url 'maintenance:edit' rule.pk %}?changer=1{% else %}{% url 'maintenance:create' %}{% endif %}">Choisir plutôt un lieu du répertoire</a></p>
         {% else %}

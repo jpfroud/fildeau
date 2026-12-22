@@ -25,7 +25,7 @@ from apps.interventions.extensions import MORE_ROWS, Box
 from apps.interventions.sites import AHEAD, FieldSites, OfficeSites, SiteSpan
 
 from . import finance, sheets, states
-from .models import Step, Worksite
+from .models import Step, Worksite, step_last_day
 
 # Lignes des blocs du tableau de bord (FR-051, FR-052) ; trois échéances, comme s1-13, pour que
 # la colonne de droite tienne à côté du planning sur 1280 × 720 (D-207, D-138).
@@ -78,7 +78,8 @@ def _spans(links, today: date) -> list[SiteSpan]:
                 key=step.pk,
                 worker_id=link.user_id,
                 start=step.start_date,
-                end=step.end_date,
+                # Terminée avant sa date : les jours suivants sont libres (R33-10, D-672).
+                end=step.last_day,
                 worksite=worksite.name,
                 step=step.label,
                 number=worksite.number,
@@ -88,6 +89,7 @@ def _spans(links, today: date) -> list[SiteSpan]:
                 total=total,
                 segments=marks.get(worksite.pk, ()),
                 late=state == states.LATE,
+                done=step.done_at is not None,
                 moment=StepMoment.of(step),
                 worker=link.user,
             )
@@ -114,7 +116,12 @@ class Provider:
         """Étapes qui touchent la période, sur la ligne de chaque intervenant de leur équipe
         (de ``worker`` seulement s'il est donné) ; les jours qu'elles occupent vraiment se
         calculent au planning (D-271)."""
-        links = _links().filter(step__start_date__lte=end, step__end_date__gte=start)
+        # Jusqu'à son dernier jour qui compte : terminée plus tôt, elle libère la suite (R33-10).
+        links = (
+            _links()
+            .alias(counted_until=step_last_day("step__"))
+            .filter(step__start_date__lte=end, counted_until__gte=start)
+        )
         if worker is not None:
             links = links.filter(user=worker)
         return _spans(links, today)
@@ -162,9 +169,11 @@ class Provider:
     def field(self, user, today: date) -> FieldSites:
         """Ses étapes d'aujourd'hui à ``AHEAD`` et ses étapes en retard (équipes dont il fait
         partie, D-272), lues ensemble : deux requêtes, quel que soit leur nombre."""
-        ahead = Q(step__start_date__lte=today + AHEAD, step__end_date__gte=today)
+        # Terminée avant sa date, une étape ne tient plus les jours suivants (R33-10, D-672).
+        ahead = Q(step__start_date__lte=today + AHEAD, counted_until__gte=today)
         late = Q(step__done_at__isnull=True, step__end_date__lt=today)
-        found = _spans(_links().filter(ahead | late, user=user), today)
+        links = _links().alias(counted_until=step_last_day("step__"))
+        found = _spans(links.filter(ahead | late, user=user), today)
         overdue = sorted(
             (span for span in found if span.end < today),
             key=lambda span: (span.end, span.start, span.key),

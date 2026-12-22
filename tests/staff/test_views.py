@@ -470,6 +470,27 @@ def test_a_refusal_shows_its_reason_to_the_employee(login_client, direction, tec
     assert reverse("staff:my_leave_cancel", args=[pending.pk]) not in page
 
 
+def test_a_withdrawal_shows_its_reason_to_the_employee(
+    login_client, direction, technicien, pending
+):
+    """Constat R46-6 (D-641) : retirer un congé accepté, avec un motif facultatif, lu par la
+    personne sur « Mes congés » comme celui d'un refus ; jamais au journal."""
+    leave.accept(pending.pk, actor=direction)
+    head = login_client(direction)
+    listed = reverse("staff:employee_leave", args=[technicien.pk])
+    year = {"annee": pending.start_date.year}
+    assert "Motif du retrait" in head.get(listed, year).content.decode()
+    head.post(
+        reverse("staff:leave_withdraw", args=[pending.pk]),
+        {"note": "Chantier imprévu", "back": "employee"},
+    )
+    pending.refresh_from_db()
+    assert pending.status == "withdrawn" and pending.decision_note == "Chantier imprévu"
+    page = login_client(technicien).get(reverse("staff:my_leave"), year).content.decode()
+    assert "Retirée" in page and "Motif : Chantier imprévu" in page
+    assert not AuditEntry.objects.filter(new_value__contains="imprévu").exists()
+
+
 def test_only_the_employee_and_the_direction_read_a_refusal_reason(
     login_client, bureau, direction, technicien, pending
 ):

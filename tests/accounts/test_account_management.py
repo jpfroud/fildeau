@@ -53,7 +53,9 @@ def test_account_pages_are_refused_to_other_roles(request, login_client, path, r
     assert "Accès refusé" in response.content.decode()
 
 
-@pytest.mark.parametrize("action", ["desactiver", "reactiver", "mot-de-passe", "fermer-sessions"])
+@pytest.mark.parametrize(
+    "action", ["desactiver", "reactiver", "mot-de-passe", "fermer-sessions", "debloquer"]
+)
 def test_account_actions_are_refused_to_the_office(bureau, technicien, login_client, action):
     response = login_client(bureau).post(f"/comptes/{technicien.pk}/{action}/")
     assert response.status_code == 403

@@ -20,6 +20,7 @@ from . import absences, extensions, planning
 from .access import check_office
 from .appointments import Appointment, AppointmentSlot
 from .models import (
+    FIELD_OPEN,
     Assignment,
     ContactRole,
     Intervention,
@@ -252,16 +253,36 @@ def resolve_parties(data: dict, *, actor) -> dict:
     }
 
 
+def keep_concierge(data: dict, parties: dict, *, actor) -> bool:
+    """Concierge de l'immeuble (spéc. 023, FR-025, D-616) : celui du formulaire, sinon le
+    contact enregistré avec le rôle « Concierge » si l'immeuble n'en a pas. Un champ vide ne le
+    retire pas : cela se fait dans « Modifier l'immeuble ». Vrai si l'immeuble a changé."""
+    building = parties["location"].building
+    person, name = data.get("concierge"), data.get("concierge_name", "")
+    if person is None and not name:
+        contact = parties["onsite_contact"]
+        if contact is None or building.concierge_id:
+            return False
+        if parties["onsite_contact_role"] != ContactRole.CONCIERGE:
+            return False
+        person = contact
+    return directory.set_concierge(
+        building, actor=actor, person=person, name=name, phone=data.get("concierge_phone", "")
+    )
+
+
 @transaction.atomic
 def submit_request(data: dict, *, actor) -> Intervention:
     """Nouvelle demande saisie sur un seul écran (FR-021, FR-024)."""
+    parties = resolve_parties(data, actor=actor)
+    keep_concierge(data, parties, actor=actor)
     return create_intervention(
         actor=actor,
         description=data["description"],
         priority=data["priority"],
         work_order_ref=data["work_order_ref"],
         subject=data.get("subject", ""),
-        **resolve_parties(data, actor=actor),
+        **parties,
     )
 
 
@@ -300,6 +321,8 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
         raise StaleVersionError(STALE)
     before = {name: getattr(current, name) for name in EDITABLE}
     changes = resolve_parties(data, actor=actor)
+    # Le concierge est celui de l'immeuble : changé seul, la correction est tout de même faite.
+    concierge = keep_concierge(data, changes, actor=actor)
     changes.update(
         work_order_ref=data["work_order_ref"].strip(),
         subject=squeeze(data.get("subject", "")),
@@ -310,7 +333,7 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
         setattr(current, name, value)
     changed = [name for name in EDITABLE if getattr(current, name) != before[name]]
     if not changed:
-        return []
+        return ["concierge"] if concierge else []
     current.version += 1
     current.save()
     for name in changed:
@@ -323,7 +346,28 @@ def update_request(intervention, data: dict, *, version: int, actor) -> list[str
             old_value=_shown(current, name, before[name]),
             new_value=_shown(current, name, getattr(current, name)),
         )
+    if "location" in changed and current.status in FIELD_OPEN:
+        _tell_new_place(current, before["location"], actor)
     return changed
+
+
+def _place_text(location) -> str:
+    return f"{location.building.street_line} ({location.place})"
+
+
+def _tell_new_place(current, old_location, actor) -> None:
+    """Lieu d'une intervention planifiée ou en cours changé : ses intervenants l'apprennent
+    comme un rendez-vous déplacé, avec le nouveau lieu (constat R27-2, même règle que D-600 ;
+    D-622). La description, le contact et la personne à facturer ne préviennent personne."""
+    workers = frozenset(current.assignments.values_list("worker_id", flat=True))
+    appointment = Appointment.of(current)
+    status = current.status
+    extensions.planning_changed(
+        current,
+        extensions.PlanningSnapshot(status, appointment, workers, _place_text(old_location)),
+        extensions.PlanningSnapshot(status, appointment, workers, _place_text(current.location)),
+        actor,
+    )
 
 
 @dataclass(frozen=True)

@@ -56,11 +56,11 @@
   <div id="doc-results">
   <p class="doc-count" id="doc-count">{{ count_label }}</p>
   {% if page.rows %}
-    {% include "documents/_pages.html" with at_top=True %}
+    {% include "interventions/billing/_pages.html" with query=page_query at_top=True %}
     <ul class="doc-list" aria-describedby="doc-count">
       {% for row in page.rows %}{% include "documents/_row.html" with row=row office=office %}{% endfor %}
     </ul>
-    {% include "documents/_pages.html" %}
+    {% include "interventions/billing/_pages.html" with query=page_query %}
   {% elif filters.any %}
     <p>Aucun fichier ne correspond à ces filtres. <a href="{{ clear_url }}">Tout afficher</a></p>
   {% elif office %}

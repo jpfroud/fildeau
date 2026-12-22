@@ -14,7 +14,9 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from apps.accounts.forms import AccountCreateForm, propose_username, require_names
+from apps.core.seen import SeenMixin
 from apps.core.working_hours import SHORT_DAYS, company_hours
+from apps.directory.forms import PhoneField
 from apps.interventions import photos as field_photos
 from apps.interventions.appointments import WEEKDAYS as DAY_NAMES
 from apps.interventions.colors import initials
@@ -58,7 +60,7 @@ class CardFields(forms.Form):
     optional_fields = ("job_title", "work_phone", "work_email", "start_date")
 
     job_title = forms.CharField(label="Fonction", max_length=60, required=False)
-    work_phone = forms.CharField(
+    work_phone = PhoneField(
         label="Téléphone professionnel",
         max_length=30,
         required=False,
@@ -103,7 +105,7 @@ def _color_choices(person, *, chosen: bool) -> list[tuple[str, str]]:
     return choices if chosen else [("", "Automatique"), *choices]
 
 
-class EmployeeForm(CardFields):
+class EmployeeForm(SeenMixin, CardFields):
     """« Modifier la fiche » (Direction, FR-005) : la fiche, la couleur de planning d'un intervenant
     et la photo, avec l'accord de la personne (FR-006) ; un seul enregistrement (E-G10, D-427)."""
 
@@ -296,8 +298,9 @@ PART_TIME_RIGHT = (
 )
 
 
-class EntitlementForm(forms.Form):
-    """Droit annuel et report d'une année (Direction, FR-017)."""
+class EntitlementForm(SeenMixin, forms.Form):
+    """Droit annuel et report d'une année (Direction, FR-017) ; une correction n'efface plus celle
+    d'une autre Direction (recette R46-13, D-661), sur chaque ligne de « Droits annuels » aussi."""
 
     year = forms.IntegerField(min_value=YEARS[0], max_value=YEARS[1], widget=forms.HiddenInput)
     days = forms.DecimalField(
@@ -430,9 +433,12 @@ class ClosureForm(forms.Form):
         return cleaned
 
 
-class RetentionForm(forms.Form):
+class RetentionForm(SeenMixin, forms.Form):
     """Durée de conservation (FR-019, FR-032) : absences et congés comptés depuis leur dernier
-    jour, documents d'un employé depuis la désactivation de son compte."""
+    jour, documents d'un employé depuis la désactivation de son compte. ``confirmed`` : les
+    nombres lus sur la question d'une durée qui efface (D-711)."""
+
+    not_seen = ("confirmed",)
 
     retention_years = forms.TypedChoiceField(
         label="Durée de conservation",
@@ -443,6 +449,7 @@ class RetentionForm(forms.Form):
         + [(years, f"{years} ans") for years in RETENTION_YEARS],
         help_text="Tant qu'aucune durée n'est choisie, rien n'est effacé.",
     )
+    confirmed = forms.CharField(required=False, widget=forms.HiddenInput)
 
 
 def year_from(value, *, today: date | None = None) -> int:
@@ -455,10 +462,12 @@ def year_from(value, *, today: date | None = None) -> int:
     return today.year
 
 
-class WorkScheduleForm(forms.Form):
+class WorkScheduleForm(SeenMixin, forms.Form):
     """Jours de travail d'une personne à partir d'une date (Direction, FR-030, D-268) :
     « à partir du » et quatorze cases, cochées comme le réglage en vigueur."""
 
+    # Proposée d'après le jour : jamais comparée (recette R46-13, D-661).
+    not_seen = ("valid_from",)
     valid_from = forms.DateField(
         label="À partir du",
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),

@@ -21,6 +21,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.seen import SeenMixin
 from apps.interventions.text import squeeze
 
 from .models import CANTONS, NAME_LENGTH, TRACKER_LENGTH, TRACKER_PATTERN, Vehicle
@@ -82,7 +83,7 @@ class DriverField(forms.ModelChoiceField):
         return name if user.is_active else f"{name} ({INACTIVE})"
 
 
-class VehicleForm(forms.Form):
+class VehicleForm(SeenMixin, forms.Form):
     optional_fields = ("driver", "service_due", "inspection_due", "tracker_id")
     name = forms.CharField(
         label="Nom",

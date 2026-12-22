@@ -51,7 +51,8 @@ def test_office_adds_a_plan_shown_to_the_team(office, field, site):
     assert "plan-sous-sol.pdf" in field.get(detail, {"onglet": "plans"}).content.decode()
     response = field.get(_file_url(site, document))
     assert response.status_code == 200
-    assert response["Cache-Control"] == "no-store"
+    # Servi par plages, comme une vidéo (D-694) : jamais gardé ni transformé en chemin.
+    assert response["Cache-Control"] == "no-store, no-transform"
     assert response["X-Content-Type-Options"] == "nosniff"
     assert AuditEntry.objects.filter(action="worksite.document_add").count() == 1
 
@@ -186,8 +187,9 @@ def test_both_add_forms_ask_the_same_things_in_the_same_order(office, site):
         assert "Bureau seulement" in page and "Montré à l&#x27;équipe" in page
         assert "Un document qui contient des prix reste au bureau." in page
         assert f'data-office-only="{group}"' in page
-    # La tuile du chantier : ses formats en une ligne (D-409).
-    assert "Classer dans" not in on_site and "PDF ou image, 20 Mo au plus." in on_site
+        # Les mêmes fichiers des deux côtés, en une ligne (D-409, D-694).
+        assert "PDF, photo, tableur, ou vidéo de 50 Mo au plus." in page
+    assert "Classer dans" not in on_site
 
 
 def test_several_files_are_added_at_once_or_not_at_all(office, site):

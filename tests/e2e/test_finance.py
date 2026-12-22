@@ -52,7 +52,8 @@ OFFICE_ONLY = (
     "À classer",
     "À décider",
     "Noté après la facture",
-    "ajoutés après la facture",
+    "ompris dans la facture",
+    "Classer",
     "Acompte",
     "Budget",
     "Rentabilité",
@@ -152,13 +153,10 @@ def _field_safe(page: Page) -> None:
     assert "fin-" not in page.content(), page.url
 
 
-def _classify(page: Page, sheet: str, text: str, label: str = "À facturer") -> None:
+def _classify(page: Page, sheet: str, text: str) -> None:
     page.goto(f"{BASE_URL}{sheet}?onglet=etapes")
-    button = page.get_by_role(
-        "button", name=re.compile(rf"^Classer « {label} » : {re.escape(text)}")
-    )
-    button.click()
-    expect(page.get_by_text(re.compile(rf"classé « {label} »"))).to_be_visible()
+    page.get_by_role("button", name=re.compile(rf"^Classer à facturer : {re.escape(text)}")).click()
+    expect(page.get_by_text(re.compile("classé « À facturer »"))).to_be_visible()
 
 
 def _deposit(page: Page, sheet: str, amount: str, reference: str) -> None:

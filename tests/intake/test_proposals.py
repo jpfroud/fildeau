@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from apps.intake import proposals
+from apps.intake import proposals, words
 from apps.intake.models import ProposedFrom, ReadFrom, SenderMemory
 from tests import factories
 
@@ -102,7 +102,7 @@ def test_only_regies_are_proposed():
     ],
 )
 def test_reference(line, reference):
-    assert proposals.reference_in(proposals.lines_of(line)) == reference
+    assert proposals.reference_in(words.lines_of(line)) == reference
 
 
 @pytest.mark.django_db
@@ -307,7 +307,7 @@ def test_fields_keep_each_value_within_its_column():
 
 @pytest.mark.parametrize("text", ["Straße", "İstanbul", "ﬁchier", "Œuvre", "àé😀ß"])
 def test_folding_keeps_one_character_for_one_character(text):
-    assert len(proposals.fold(text)) == len(text)
+    assert len(words.fold(text)) == len(text)
 
 
 @pytest.mark.parametrize(
@@ -326,3 +326,138 @@ def test_the_four_readers_stay_fast_on_crafted_text(text):
     start = time.perf_counter()
     proposals.propose(text, "", body=text)
     assert time.perf_counter() - start < 5
+
+
+# Concierge nommé en plus du contact (demande A10, D-618) -----------------------------------
+CONCIERGE = "M. Jean Fictif"
+CONCIERGE_PHONE = "079 000 00 08"
+
+
+def _concierge(proposal) -> tuple:
+    return (proposal.concierge_name, proposal.concierge_phone, proposal.concierge_from)
+
+
+@pytest.mark.django_db
+def test_a_tenant_and_a_concierge_are_both_proposed():
+    text = (
+        f"Locataire : {samples.TENANT}, tél. {samples.TENANT_PHONE}\n"
+        f"Concierge : {CONCIERGE}, natel {CONCIERGE_PHONE}"
+    )
+    proposal = proposals.propose(text, "")
+    assert (proposal.contact_name, proposal.contact_role, proposal.phone) == (
+        samples.TENANT,
+        "occupant",
+        samples.TENANT_PHONE,
+    )
+    assert _concierge(proposal) == (CONCIERGE, CONCIERGE_PHONE, ReadFrom.PDF)
+    fields = proposal.fields()
+    assert (fields["proposed_concierge_name"], fields["proposed_concierge_phone"]) == (
+        CONCIERGE,
+        CONCIERGE_PHONE,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"Locataire : {samples.TENANT}\nConcierge : {CONCIERGE}\nTél. {CONCIERGE_PHONE}",
+        f"Locataire : {samples.TENANT}\nTél. concierge : {CONCIERGE_PHONE}\n"
+        f"Concierge : {CONCIERGE}",
+        f"Concierge : {CONCIERGE}\nTél. {CONCIERGE_PHONE}\nLocataire : {samples.TENANT}",
+    ],
+    ids=["sous-le-concierge", "qualifie", "concierge-d-abord"],
+)
+def test_the_concierge_phone_is_never_the_tenant_phone(text):
+    proposal = proposals.propose(text, "")
+    assert (proposal.contact_name, proposal.phone) == (samples.TENANT, "")
+    assert _concierge(proposal) == (CONCIERGE, CONCIERGE_PHONE, ReadFrom.PDF)
+
+
+@pytest.mark.django_db
+def test_the_tenant_phone_is_never_the_concierge_phone():
+    text = f"Concierge : {CONCIERGE}\nLocataire : {samples.TENANT}\nTél. {samples.TENANT_PHONE}"
+    proposal = proposals.propose(text, "")
+    assert (proposal.contact_name, proposal.phone) == (samples.TENANT, samples.TENANT_PHONE)
+    assert _concierge(proposal) == (CONCIERGE, "", ReadFrom.PDF)
+
+
+@pytest.mark.django_db
+def test_a_concierge_read_in_the_body_never_takes_the_tenant_number():
+    """Locataire lu dans le PDF ; concierge et locataire dans le corps : le numéro écrit sous le
+    locataire est le sien (revue de recette-corrections, n° 2)."""
+    body = f"Concierge : {CONCIERGE}\nLocataire : {samples.TENANT}\nTél. {samples.TENANT_PHONE}"
+    proposal = proposals.propose(f"Locataire : {samples.TENANT}", "", body=body)
+    assert (proposal.contact_name, proposal.phone) == (samples.TENANT, samples.TENANT_PHONE)
+    assert _concierge(proposal) == (CONCIERGE, "", ReadFrom.EMAIL)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("first", ["locataire", "concierge"])
+def test_two_qualified_numbers_on_one_line_stay_apart(first):
+    """« Tél. locataire : … Tél. concierge : … » sur une ligne, dans les deux ordres (n° 3)."""
+    parts = {
+        "locataire": f"Tél. locataire : {samples.TENANT_PHONE}",
+        "concierge": f"Tél. concierge : {CONCIERGE_PHONE}",
+    }
+    second = "concierge" if first == "locataire" else "locataire"
+    text = (
+        f"Locataire : {samples.TENANT}\nConcierge : {CONCIERGE}\n{parts[first]}   {parts[second]}"
+    )
+    proposal = proposals.propose(text, "")
+    assert proposal.phone == samples.TENANT_PHONE
+    assert _concierge(proposal) == (CONCIERGE, CONCIERGE_PHONE, ReadFrom.PDF)
+
+
+@pytest.mark.django_db
+def test_a_name_stops_at_the_word_of_another_role():
+    """« Locataire : … Concierge : …, tél. » sur une ligne, en deux colonnes (n° 4)."""
+    text = f"Locataire : {samples.TENANT}    Concierge : {CONCIERGE}, {CONCIERGE_PHONE}"
+    proposal = proposals.propose(text, "")
+    assert (proposal.contact_name, proposal.phone) == (samples.TENANT, "")
+    assert _concierge(proposal) == (CONCIERGE, CONCIERGE_PHONE, ReadFrom.PDF)
+
+
+@pytest.mark.django_db
+def test_on_one_line_each_keeps_its_own_number():
+    text = (
+        f"Locataire : {samples.TENANT}, tél. {samples.TENANT_PHONE}, "
+        f"concierge : {CONCIERGE}, tél. {CONCIERGE_PHONE}"
+    )
+    proposal = proposals.propose(text, "")
+    assert proposal.phone == samples.TENANT_PHONE
+    assert _concierge(proposal) == (CONCIERGE, CONCIERGE_PHONE, ReadFrom.PDF)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"Concierge : {CONCIERGE}, natel {CONCIERGE_PHONE}",
+        f"Contact sur place : {CONCIERGE}\nConcierge : {CONCIERGE}",
+        f"Locataire : {samples.TENANT}\nConcierge : {CONCIERGE}\nConcierge : Mme Rose Fictif",
+    ],
+    ids=["seul-contact", "meme-personne", "deux-concierges"],
+)
+def test_no_second_concierge_proposal(text):
+    """Le concierge seul est le contact ; la même personne ou deux noms : pas de concierge."""
+    assert _concierge(proposals.propose(text, "")) == ("", "", "")
+
+
+@pytest.mark.django_db
+def test_the_body_names_the_concierge_the_pdf_does_not():
+    body = f"Bonjour,\nConcierge : {CONCIERGE}, {CONCIERGE_PHONE}\n"
+    proposal = proposals.propose(f"Locataire : {samples.TENANT}", "", body=body)
+    assert (proposal.contact_name, proposal.contact_from) == (samples.TENANT, ReadFrom.PDF)
+    assert _concierge(proposal) == (CONCIERGE, CONCIERGE_PHONE, ReadFrom.EMAIL)
+
+
+def test_the_concierge_fields_keep_within_their_columns():
+    proposal = proposals.Proposal(
+        concierge_name="N" * 300, concierge_phone="0" * 60, concierge_from=ReadFrom.PDF
+    )
+    fields = proposal.fields()
+    assert len(fields["proposed_concierge_name"]) == 200
+    assert fields["proposed_concierge_phone"] == ""
+    assert fields["concierge_read_from"] == ReadFrom.PDF
+    assert proposals.Proposal().fields()["concierge_read_from"] == ""

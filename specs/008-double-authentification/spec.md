@@ -45,7 +45,7 @@ Consigne de JP du 18.12.2026 : l'agent applique l'option recommandée sans atten
 2. **Given** la page « Double authentification » d'un compte sans application, **When** elle s'affiche, **Then** elle montre un code QR produit par le serveur, la clé en clair à recopier, un lien « Ajouter à l'application » et un champ pour le code ; recharger la page garde le même code QR.
 3. **Given** le code QR affiché, **When** la personne saisit le code juste de son application, **Then** la double authentification est active, 10 codes de secours s'affichent une seule fois, et l'activation est au journal ; **When** le code est faux, **Then** rien n'est activé et un message dit quoi vérifier (l'heure du téléphone).
 4. **Given** un compte Bureau sans application dont la date limite est passée, **When** son mot de passe juste est saisi, **Then** la connexion est refusée avec « demandez à la direction de rouvrir l'accès », et le refus est au journal.
-5. **Given** une session ouverte pendant le délai, **When** la date limite passe, **Then** toute page renvoie vers l'activation (seules l'activation, le changement de mot de passe et la déconnexion restent permises), jusqu'à l'activation.
+5. **Given** une session ouverte pendant le délai, **When** la date limite passe, **Then** toute page renvoie vers l'activation (seules l'activation, le changement de mot de passe et la déconnexion restent permises ; le logo de l'en-tête s'affiche), jusqu'à l'activation.
 
 ---
 

@@ -13,10 +13,11 @@ from . import sessions, two_factor
 
 LOGIN_AT_KEY = "fildeau_login_at"
 MAX_SESSION_AGE = timedelta(days=30)
-PASSWORD_CHANGE_ALLOWED_VIEWS = frozenset({"accounts:password_change", "accounts:logout"})
-TWO_FACTOR_ALLOWED_VIEWS = frozenset(
-    {"accounts:two_factor", "accounts:password_change", "accounts:logout"}
+# Avec le logo de l'en-tête : la page imposée le montre comme les autres (sinon, une image cassée).
+PASSWORD_CHANGE_ALLOWED_VIEWS = frozenset(
+    {"accounts:password_change", "accounts:logout", "site_logo"}
 )
+TWO_FACTOR_ALLOWED_VIEWS = PASSWORD_CHANGE_ALLOWED_VIEWS | {"accounts:two_factor"}
 
 
 def _login_time(request) -> datetime | None:
@@ -87,7 +88,8 @@ class SessionPolicyMiddleware:
 
 
 class PasswordChangeRequiredMiddleware:
-    """Impose le changement du mot de passe provisoire avant toute autre page."""
+    """Impose le changement du mot de passe provisoire avant toute autre page (le logo de
+    l'en-tête s'ouvre : la page imposée le porte)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -113,7 +115,7 @@ class TwoFactorPolicyMiddleware:
     Ne concerne que les sessions ouvertes par mot de passe pendant le délai (repère de
     session) : rappel au plus une fois par jour, jamais dans une réponse partielle ; passé la
     date limite et toujours sans application, seules l'activation, le changement de mot de
-    passe, la déconnexion et les pages publiques restent ouvertes.
+    passe, la déconnexion, le logo de l'en-tête et les pages publiques restent ouverts.
     """
 
     def __init__(self, get_response):

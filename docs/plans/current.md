@@ -719,7 +719,7 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
 - **Reste** : décisions D-290 à D-299 à valider au premier usage. L'apostrophe typographique (’) n'est pas lue dans une quantité par la V1 (comme avant F9).
 - **Tests** : section « État des tests et CI ».
 
-## Sous-traitants (19.12.2026, lot F11, spécification 018, D-300 à D-309) — en livraison
+## Sous-traitants (19.12.2026, lot F11, spécification 018, D-300 à D-309) — en ligne
 
 Lot du programme complet, mené dans sa propre session et sa copie de travail (branche `f11-sous-traitants`, depuis `main`, puis `main` fusionnée après F9 : commit `efa876a`, suite complète verte sur la fusion, 6552 tests). Spécification : `specs/018-sous-traitants/spec.md`, clarifiée par l'agent (D-300 à D-309) ; plan revu par `/gstack-plan-eng-review` ; checklist « sécurité et droits » ; tâches T001 à T064 en neuf tranches ; analyse Spec Kit faite.
 
@@ -749,6 +749,15 @@ Lot du programme complet, mené dans sa propre session et sa copie de travail (b
 - **Étape du serveur `files` de F12** (faite par la session principale le 20.12.2026 à 23:24, heure suisse, sans recréer de service ; relevé transmis par message) : sauvegarde avant `RESULT backup ok 8acdc130362b… offsite=ok durations=backup=16,offsite=8`, aucune ligne interdite dans le `.env` (compte : 0) ; empreintes avant : caddy `3d025561eee9…`, db `9831facf3c30…` ; étape `files` de `4cda7910454e8b71b70f62a8ba743a901da123de` (commande en tête de `bootstrap.sh`) : `RESULT files ok 4cda7910454e8b71b70f62a8ba743a901da123de`, code 0 ; elle couvre aussi `seed_demo_hours` (F6, `8473e5f`) et `seed_demo_fleet` ; empreintes après : identiques pour caddy et db ; sauvegarde après `RESULT backup ok de4ee64cbadf… offsite=ok durations=backup=16,offsite=6` ; minuteries `fildeau-*` présentes (5 lignes) ; sonde extérieure `/healthz` : 200. `config/trackers.env` non créé : étape de JP (procédure « Positions des véhicules : activation » du runbook).
 - **Alerte de l'effacement de la nuit** (21.12.2026, suite de la revue de sécurité, avant l'activation des positions) : `fildeau-backup.service` lance désormais `fildeau purge` (toujours avant la sauvegarde, qu'il n'empêche pas), qui note l'heure de chaque effacement réussi dans `state/nightly-purge` et sort en code 15 si une application échoue (lignes de nombres et applications en cause au journal `-t fildeau`) ; motif « effacement » de `fildeau watch` au-delà de 50 heures (deux nuits manquées, 2 heures de marge comme le motif « entretiens »), essai `fildeau watch --essai effacement` ; le cas sans positions (réception coupée) compte comme un effacement réussi. Tests : `tests/ops/test_purge.py` et `tests/fleet/test_purge.py`. Reste : étape du serveur `files` après la fusion (nouvelle commande et unité modifiée ; `files` recharge systemd et relance `fildeau-watch`), sans coupure, à toute heure ; l'alerte ne part qu'après 50 heures sans effacement réussi noté.
 - **Tests** : section « État des tests et CI ».
+
+## Passe d'affichage au téléphone (21.12.2026, D-350 à D-354) — en livraison
+
+Demande de JP (21.12.2026) : « pas mal de problèmes d'affichage sur la version mobile ». Il regarde sur un iPhone (440 × 956 px, moteur de Safari) ; le WebKit de Playwright ne montrait pas ses défauts (ni champs natifs d'iOS, ni barre d'état). Session de la passe, copie de travail à part ; le bureau et la tablette (768 px et plus) sont menés en parallèle par une autre session.
+
+- **Outil (D-350)** : vrai Safari d'iOS dans le simulateur d'Xcode, sur un exécuteur macOS standard de GitHub Actions (gratuit pour un dépôt public), application et données de démonstration sur l'exécuteur, aucun secret ; workflow `ios-safari.yml`, branches `ios-safari/*`. Preuve sur `e36153e` : il retrouve les défauts de JP (dates et heures qui dépassent de 29 px, menus de 41 px). Audit complet de `e36153e` : bureau 111 pages sur 111, technicien 42 sur 43 (Direction : relevé à compléter).
+- **Corrections, une PR par groupe** : en-tête, zone de l'heure et barres d'onglets (D-351, D-352) ; aides et choix des formulaires, filtres du Suivi (D-353, D-354) ; l'outil (D-350). Champs de date, d'heure, menus déroulants et nom de compte : autre session (PR 66, D-370 à D-374), vérifiée dans Safari d'iOS (plus aucun débordement, champs de 48 px).
+- **Défauts relevés, à traiter ensuite** : champs de recherche à 15 px (Safari agrandit la page au toucher), cibles de moins de 44 px (liens « ← Retour », numéros des tableaux, cases de l'équipe d'un chantier), remplissage automatique sur fond sombre, mots coupés au milieu (planning du mois et de la semaine, actions d'un chantier), encoche en paysage. Liste classée et captures hors du dépôt (notes de la session principale).
+- **Relevé D-078** : au début du lot suivant, pour chaque PR de la passe.
 
 ## Tableaux, statistiques et reprise des fichiers Excel (21.12.2026, lot F15, spécification 021, D-340 à D-349) — PR 65 ouverte, fusion automatique armée
 

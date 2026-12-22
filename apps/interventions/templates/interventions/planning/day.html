@@ -12,6 +12,7 @@
       {% if view.next %}<a class="week-step i-chevron-right" href="{% url 'planning:day' %}?jour={{ view.next|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Jour suivant</span></a>{% endif %}
     </nav>
     {% if not view.is_today %}<a class="today-link" href="{% url 'planning:day' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Aujourd'hui</a>{% endif %}
+    {% include "interventions/planning/_new_intervention.html" with place="head" new_day=view.day %}
   </div>
   {% if view.holiday %}<p class="notice">Entreprise fermée ce jour : {{ view.holiday }}.</p>{% elif view.closed %}<p class="notice">Jour fermé selon les horaires de l'entreprise.</p>{% endif %}
 

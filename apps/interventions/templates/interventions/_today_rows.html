@@ -1,0 +1,14 @@
+{# Lignes des interventions du jour (M4, s1-13) : au tableau de bord, et sur tablette sous les chiffres de l'accueil (R-112 de la relecture sur le vrai iPad, D-527). #}
+<ul class="dash-rows dash-rows--today">
+  {% for line in today_lines %}
+    {% with intervention=line.intervention %}
+      <li>
+        <a class="dash-row i-pin" href="{% url 'interventions:detail' intervention.number %}">
+          <span class="dash-row-title">{{ intervention.location.building.street_line }}, {{ intervention.location.building.city }}</span>
+          <span class="dash-row-when">{{ line.when|capfirst }}</span>
+          <span class="state-dot state-dot--{{ line.tone }}"><span class="visually-hidden">{{ intervention.number }}, {{ intervention.get_status_display }}{% if intervention.is_urgent %}, urgente{% endif %}</span></span>
+        </a>
+      </li>
+    {% endwith %}
+  {% endfor %}
+</ul>

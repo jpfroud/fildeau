@@ -1,0 +1,6 @@
+{% comment %}
+« Nouvelle intervention » du planning (rang 3, spéc. 023), réglée sur le jour montré et sur la personne du planning.
+   ``place`` : « bar », dans la barre des vues ; « head », sur la rangée de la date, où le bouton se montre de 768
+   à 1023 px au lieu d'une deuxième rangée sous les onglets (R-118 de la relecture sur le vrai iPad, D-527).
+{% endcomment %}
+<a class="button i-plus {{ place }}-add" href="{% url 'interventions:create' %}{% if new_day %}?jour={{ new_day|date:'Y-m-d' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}{% elif person_keep %}?{{ person_keep }}{% endif %}">Nouvelle intervention</a>

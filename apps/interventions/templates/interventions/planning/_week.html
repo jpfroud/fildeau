@@ -15,6 +15,7 @@
   {% elif not week.is_current %}
     <a class="today-link" href="{% url 'planning:week' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Cette semaine</a>
   {% endif %}
+  {% if not dashboard %}{% include "interventions/planning/_new_intervention.html" with place="head" %}{% endif %}
 </div>
 {% if week.rows %}
   <div class="table-wrap">
@@ -38,7 +39,7 @@
                   {% for bar in row.bars %}
                     {% if bar.away %}
                       {# Absence (rang 13, D-481) : barre grise en pointillé sur ses demi-journées, sans lien ; « Congé » ou « Absent », jamais le motif (FR-012, D-462) ; les jours et le moment sont lus par les lecteurs d'écran, écrits au téléphone et dans l'infobulle. #}
-                      <li class="bar away-bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}" title="{{ bar.label }} · {{ bar.away.days }}, {{ bar.away.when }}"><span class="away-in"><span class="bar-place">{{ bar.label }}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{{ bar.away.days }}, {{ bar.away.when }}</span></span></li>
+                      <li class="bar away-bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}" title="{{ bar.label }} · {{ bar.away.days }}, {{ bar.away.when }}"><span class="away-in"><span class="bar-place">{{ bar.label }}</span><span class="bar-time" aria-hidden="true">{{ bar.away.when }}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{{ bar.away.days }}, {{ bar.away.when }}</span></span></li>
                     {% elif bar.site %}
                       {# Étape de chantier (lot F5, FR-020) : barre verte sur ses jours occupés, lien vers la fiche ; en retard (FR-030) : rouge et le triangle d'alerte des urgences, jamais la couleur seule, « En retard » écrit dans l'info-bulle, pour les lecteurs d'écran et sous la barre au téléphone. #}
                       <li class="bar ws-bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}{% if bar.site.late %} ws-bar--late{% endif %}">
@@ -47,7 +48,7 @@
                     {% else %}
                     {% with intervention=bar.entry.intervention state=urgent_states|urgent_of:bar.entry.intervention %}
                       <li class="bar at-{{ bar.start }} span-{{ bar.span }}{% if bar.before %} bar--before{% endif %}{% if bar.after %} bar--after{% endif %}{% if intervention.is_urgent %} bar--urgent{% elif intervention.is_maintenance %} bar--maintenance{% endif %}">
-                        <a class="bar-link {% if intervention.is_urgent %}i-alert{% elif intervention.is_maintenance %}i-refresh{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="{{ bar.label }} · {{ intervention.number }} · {{ intervention.title }} · {{ bar.entry.days }}, {{ bar.entry.when }}{% if state %} · {{ state.text }}{% endif %}"><span class="bar-place"><span class="bar-kind">{{ bar.kind }} – </span><span class="bar-street">{{ bar.place }}</span>{% with short=bar.short_place %}{% if short != bar.place %}<span class="bar-short" aria-hidden="true">{{ short }}</span>{% endif %}{% endwith %}</span><span class="bar-meta"><span class="visually-hidden"> · </span>{% if state %}<strong class="bar-urgent">{{ state.short }}</strong><span class="visually-hidden"> ({{ state.text }})</span> · {% elif intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong> · {% endif %}<span class="bar-num">{{ intervention.number }}</span> · {{ bar.entry.days }}, {{ bar.entry.when }}</span></a>
+                        <a class="bar-link {% if intervention.is_urgent %}i-alert{% elif intervention.is_maintenance %}i-refresh{% else %}i-wrench{% endif %}" href="{% url 'interventions:detail' intervention.number %}" title="{{ bar.label }} · {{ intervention.number }} · {{ intervention.title }} · {{ bar.entry.days }}, {{ bar.entry.when }}{% if state %} · {{ state.text }}{% endif %}"><span class="bar-place"><span class="bar-kind">{{ bar.kind }} – </span><span class="bar-street">{{ bar.place }}</span>{% with short=bar.short_place %}{% if short != bar.place %}<span class="bar-short" aria-hidden="true">{{ short }}</span>{% endif %}{% endwith %}</span>{% with time=bar.entry.time_parts %}<span class="bar-time" aria-hidden="true">{{ time.0 }}{% if time.1 %}<span class="bar-time-end">{{ time.1 }}</span>{% endif %}</span>{% endwith %}<span class="bar-meta"><span class="visually-hidden"> · </span>{% if state %}<strong class="bar-urgent">{{ state.short }}</strong><span class="visually-hidden"> ({{ state.text }})</span> · {% elif intervention.is_urgent %}<strong class="bar-urgent">Urgent</strong> · {% endif %}<span class="bar-num">{{ intervention.number }}</span> · {{ bar.entry.days }}, {{ bar.entry.when }}</span></a>
                       </li>
                     {% endwith %}
                     {% endif %}

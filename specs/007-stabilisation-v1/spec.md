@@ -185,6 +185,7 @@ Sur un téléphone, l'accueil montre les chiffres du jour, un « Accès rapide �
 - **FR-041**: Pour le bureau seulement : « Nouvelle intervention » et « Dernières activités » (dix derniers événements des interventions : demande reçue, planifiée, démarrée, terminée, mise « À poursuivre », facturée…), sans données de facturation pour qui n'est pas du bureau.
 - **FR-042**: Un technicien NE DOIT voir ni rubrique, ni bouton, ni activité du bureau ; contrôlé côté serveur (les blocs ne sont pas produits), tests négatifs.
 - **FR-043**: Sur grand écran, le tableau de bord du bureau DOIT rester celui de la maquette de référence (s1-13).
+- **FR-044** (lot L4b, relecture du vrai iPad à 820 px du groupe 2, décision 13 de la passe tablette, TAB-G6, D-527) : De 768 à 1023 px, l'accueil du bureau et de la Direction DOIT montrer sous les chiffres, sur deux colonnes de même hauteur, « Interventions urgentes » et « Interventions du jour » avec les lignes du tableau de bord (44 px au doigt, « Voir tout ») ; puis « Nouvelle intervention », l'« Accès rapide » sans case vide (cinq tuiles par rangée, six dès onze) et « Dernières activités ». Au téléphone, l'accueil reste celui de s1-07 ; dès 1024 px, le tableau de bord (FR-043) (R-112 : aucune urgence ni intervention du jour n'était nommée, et les raccourcis laissaient un trou de deux cases).
 
 ### Key Entities *(include if feature involves data)*
 

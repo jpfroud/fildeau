@@ -1,4 +1,4 @@
-"""Planning : relecture du vrai Safari d'iPhone (lot L4b ; R-12, R-13, R-32, R-33, R-36).
+"""Planning : relecture du vrai Safari d'iPhone (lot L4b ; R-12, R-13, R-32, R-33, R-36 ; R-118).
 
 Spécification 002 (FR-003, FR-007, FR-015, FR-030), D-521 et D-522. Données fictives. La mise en
 page au téléphone (chiffres du mois, état et intervenants sur une rangée, titre de la semaine) est
@@ -178,32 +178,45 @@ def test_the_day_puts_morning_hours_before_the_whole_day(
     ]
 
 
-# R-33 : la liste des absences d'abord, la saisie repliée ------------------------------------
+# R-33 : la liste des absences d'abord ; la saisie s'ouvre par son bouton, à droite des onglets
+# (R-118 de la relecture sur le vrai iPad, D-527) --------------------------------------------
+
+ADD_ABSENCE = (
+    '<a class="button i-plus" href="/planning/absences/?ajouter#ajouter">Ajouter une absence</a>'
+)
+ADD_FORM = '<section class="add-absence" aria-labelledby="ajouter">'
 
 
-def test_the_absence_form_folds_behind_its_button(office, bureau, technicien):
+def test_the_absence_form_opens_from_its_button_next_to_the_tabs(office, bureau, technicien):
     _away(technicien, bureau, MONDAY)
     page = office.get(reverse("planning:absences")).content.decode()
-    assert '<details class="add-fold">' in page
-    assert '<summary class="button i-plus" id="ajouter">Ajouter une absence</summary>' in page
-    assert page.index('<details class="add-fold">') < page.index('id="liste"')
+    bar = page[page.index('<div class="planning-bar">') :]
+    bar = bar[: bar.index("</div>")]
+    assert bar.index('<nav class="tabs"') < bar.index(ADD_ABSENCE)
+    assert ADD_FORM not in page and 'name="start_date"' not in page
     assert "{#" not in page and "R-33" not in page  # aucun commentaire du gabarit à l'écran
+    page = office.get(reverse("planning:absences"), {"ajouter": ""}).content.decode()
+    assert page.index(ADD_FORM) < page.index('name="start_date"') < page.index('id="liste"')
+    # Une absence est listée : « Annuler » referme la saisie.
+    assert '<a class="button secondary" href="/planning/absences/">Annuler</a>' in page
 
 
 def test_the_absence_form_is_open_from_a_day(office, bureau, technicien):
     _away(technicien, bureau, MONDAY)
     page = office.get(reverse("planning:absences"), {"jour": "2026-12-15"}).content.decode()
-    assert '<details class="add-fold" open>' in page
+    assert ADD_FORM in page
 
 
 def test_the_absence_form_is_open_after_an_error(office, bureau, technicien):
     _away(technicien, bureau, MONDAY)
     page = office.post(reverse("planning:absences"), {}).content.decode()
-    assert '<details class="add-fold" open>' in page
+    assert ADD_FORM in page
     assert "L'absence n'est pas enregistrée" in page
 
 
 def test_the_absence_form_is_open_when_nothing_is_listed(office):
     page = office.get(reverse("planning:absences")).content.decode()
-    assert '<details class="add-fold" open>' in page
+    assert ADD_FORM in page
     assert "Aucune absence en cours ni à venir." in page
+    # Rien à refermer : sans absence listée, la saisie reste ouverte.
+    assert ">Annuler</a>" not in page

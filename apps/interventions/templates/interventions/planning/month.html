@@ -12,6 +12,7 @@
       {% if month.next %}<a class="week-step i-chevron-right" href="{% url 'planning:month' %}?mois={{ month.next|date:'Y-m' }}{% if person_keep %}&amp;{{ person_keep }}{% endif %}"><span class="visually-hidden">Mois suivant</span></a>{% endif %}
     </nav>
     {% if not month.is_current %}<a class="today-link" href="{% url 'planning:month' %}{% if person_keep %}?{{ person_keep }}{% endif %}">Mois en cours</a>{% endif %}
+    {% include "interventions/planning/_new_intervention.html" with place="head" %}
   </div>
   {% if not month.holidays_known %}{% include "interventions/planning/_holidays_notice.html" %}{% endif %}
   <table class="month">

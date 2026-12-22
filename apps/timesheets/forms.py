@@ -23,7 +23,7 @@ class SiteChoice(forms.ModelChoiceField):
 class OvertimeForm(forms.Form):
     """Heures supplémentaires d'un jour : durée, chantier facultatif, remarque (FR-025)."""
 
-    optional_fields = ("worksite",)
+    optional_fields = ("worksite", "note")
 
     day = forms.DateField(
         label="Jour", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")

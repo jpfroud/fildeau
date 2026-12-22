@@ -31,7 +31,7 @@ from apps.staff.employees import check_direction
 
 from . import days, guard, rules
 from .models import CorrectionRequest, RequestStatus, WeekValidation
-from .pages import DayView, WeekState, week_state
+from .pages import DayView, WeekState, plus_text, week_state
 
 # Codes des refus : la page y ajoute le lien qui règle la cause.
 ONGOING = "ongoing"
@@ -309,7 +309,13 @@ class Row:
 
     @property
     def extra(self) -> str:
+        """« 3 h » : « 27 h, dont 3 h supplémentaires » (téléphone et tablette)."""
         return rules.hours_text(self.totals.extra)
+
+    @property
+    def plus(self) -> str:
+        """« + 3 h » : la colonne des heures supplémentaires du bureau."""
+        return plus_text(self.totals.extra)
 
     @property
     def to_validate(self) -> bool:

@@ -7,6 +7,7 @@ La semaine passée s'affiche par défaut : c'est celle qui se valide.
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -137,7 +138,7 @@ def person(request, pk):
     now = _now()
     monday = _shown_week(request, now)
     month = agenda.month_from(request.GET.get("mois"), today=now.date())
-    found = pages.person_week(person, monday, now=now, month=month)
+    found = pages.person_week(person, monday, viewer=request.user, now=now, month=month)
     refusal = None
     if found.validation is None:
         common = weeks.common_refusals(
@@ -177,7 +178,7 @@ def person(request, pk):
             "overtime_add": reverse("timesheets:overtime_add", args=[person.pk]),
             # Ses demandes de correction (US5, FR-011) : en attente d'abord ; « Répondre » pour
             # la Direction ; le retrait reste à la personne.
-            "requests": _person_requests(person, direction=request.user.allows("direction")),
+            "requests": _person_requests(person, viewer=request.user, now=now),
         },
     )
 
@@ -186,9 +187,9 @@ def person(request, pk):
 PERSON_REQUESTS = 10
 
 
-def _person_requests(person, *, direction: bool) -> list:
+def _person_requests(person, *, viewer, now) -> list:
     found = _pending_first(CorrectionRequest.objects.filter(worker=person))
-    return _request_rows(found[:PERSON_REQUESTS], direction=direction)
+    return _request_rows(found[:PERSON_REQUESTS], viewer=viewer, now=now)
 
 
 def _report(request, outcomes) -> None:
@@ -263,7 +264,8 @@ def validate(request, pk):
 @access_policy("direction")
 @require_POST
 def reopen(request, pk):
-    """Rouvre la semaine validée d'une personne (au journal)."""
+    """Rouvre la semaine validée d'une personne (au journal) ; depuis une demande de correction,
+    on y revient (E-G3)."""
     person = _person(pk)
     monday = _posted_week(request)
     if monday is None:
@@ -277,21 +279,50 @@ def reopen(request, pk):
         )
     else:
         messages.error(request, refusal.text)
-    return redirect(_week_url("timesheets:person", monday, person.pk))
+    asked = _asked_from(request.POST, person)
+    return redirect(asked or _week_url("timesheets:person", monday, person.pk))
+
+
+def _asked_from(data, person) -> str:
+    """L'adresse de la demande de correction d'où l'on vient (``demande``), si c'est une demande
+    en attente de cette personne ; "" sinon."""
+    value = data.get("demande", "")
+    if not (value.isascii() and value.isdigit() and len(value) < 19):
+        return ""
+    found = CorrectionRequest.objects.filter(
+        pk=int(value), worker=person, status=RequestStatus.PENDING
+    )
+    return reverse("timesheets:request_answer", args=[int(value)]) if found.exists() else ""
 
 
 # Heures supplémentaires notées (US4, FR-025, FR-026) ----------------------------------------
 
 
+def asked_day(value, today: date) -> date:
+    """Le jour demandé (``?jour=``) s'il est valable et passé, sinon aujourd'hui."""
+    try:
+        day = date.fromisoformat(value or "")
+    except ValueError:
+        return today
+    return day if day.year in planning.YEARS and day <= today else today
+
+
+def form_day(request, form, today: date) -> date:
+    """Le jour dont la journée se lit à côté du formulaire (décision 14) : celui du champ. Le
+    champ redemande ce morceau de page à chaque changement (``?day=``)."""
+    if form.is_bound:
+        return asked_day(request.POST.get("day"), today)
+    return asked_day(request.GET.get("day") or request.GET.get("jour"), today)
+
+
 def overtime_page(request, person, *, action: str, back_url: str, title: str, done):
     """Formulaire des heures supplémentaires, commun au bureau et à « Mes heures » ; ``done``
     donne l'adresse du retour d'après le lundi de la semaine notée."""
-    today = timezone.localdate()
-    form = OvertimeForm(
-        request.POST or None,
-        sites=overtime.site_choices(person, today),
-        initial={"day": today},
-    )
+    now = _now()
+    today = now.date()
+    form = OvertimeForm(request.POST or None, sites=overtime.site_choices(person, today))
+    day = form_day(request, form, today)
+    form.initial["day"] = day
     if request.method == "POST" and form.is_valid():
         try:
             entry = overtime.add(person, actor=request.user, **form.values())
@@ -307,6 +338,7 @@ def overtime_page(request, person, *, action: str, back_url: str, title: str, do
         "back_url": back_url,
         "title": title,
         "own": person.pk == request.user.pk,
+        "counted": pages.day_view(person, day, viewer=request.user, now=now),
     }
     return render(request, "timesheets/overtime_form.html", context)
 
@@ -327,15 +359,18 @@ def removed_message(request, remove) -> None:
 @access_policy("office")
 @require_http_methods(["GET", "POST"])
 def overtime_add(request, pk):
-    """Le bureau note des heures supplémentaires pour une personne suivie (FR-026)."""
+    """Le bureau note des heures supplémentaires pour une personne suivie (FR-026) ; depuis une
+    demande de correction, la Direction y revient (E-G3)."""
     person = _person(pk)
+    asked = _asked_from(request.GET, person) if request.user.allows("direction") else ""
+    action = reverse("timesheets:overtime_add", args=[person.pk])
     return overtime_page(
         request,
         person,
-        action=reverse("timesheets:overtime_add", args=[person.pk]),
-        back_url=reverse("timesheets:person", args=[person.pk]),
+        action=f"{action}?{urlencode({'demande': request.GET['demande']})}" if asked else action,
+        back_url=asked or reverse("timesheets:person", args=[person.pk]),
         title=f"Heures supplémentaires {de(person.display_name)}",
-        done=lambda monday: _week_url("timesheets:person", monday, person.pk),
+        done=lambda monday: asked or _week_url("timesheets:person", monday, person.pk),
     )
 
 
@@ -372,13 +407,18 @@ def _pending_first(found):
     )
 
 
-def _request_rows(items, *, direction: bool) -> list:
-    """Rangées du bureau : « Voir la semaine », et « Répondre » pour la Direction."""
+def _request_rows(items, *, viewer, now) -> list:
+    """Rangées du bureau : la journée concernée tant que la demande attend, « Voir la semaine »,
+    et « Répondre » pour la Direction."""
+    items = list(items)
+    direction = viewer.allows("direction")
+    counted = pages.request_days(items, viewer=viewer, now=now)
     return [
         pages.request_row(
             item,
             week_url=_request_week_url(item),
             answer_url=reverse("timesheets:request_answer", args=[item.pk]) if direction else "",
+            counted=counted.get((item.worker_id, item.day)) if item.is_pending else None,
         )
         for item in items
     ]
@@ -391,7 +431,7 @@ def requests(request):
     page). Le Bureau les lit ; seule la Direction y répond."""
     found = _pending_first(CorrectionRequest.objects.all())
     page = Paginator(found, REQUESTS_PER_PAGE).get_page(request.GET.get("page"))
-    rows = _request_rows(page, direction=request.user.allows("direction"))
+    rows = _request_rows(page, viewer=request.user, now=_now())
     context = {
         "page": page,
         "rows": rows,
@@ -419,5 +459,18 @@ def request_answer(request, pk):
         else:
             messages.success(request, f"Réponse envoyée à {item.worker.display_name}.")
         return redirect("timesheets:requests")
-    context = {"form": form, "row": pages.request_row(item, week_url=_request_week_url(item))}
+    # La journée concernée et les gestes qui la corrigent, à côté de la réponse (E-G3, D-429).
+    now = _now()
+    counted = pages.request_days([item], viewer=request.user, now=now)[item.worker_id, item.day]
+    monday = planning.monday_of(item.day)
+    note_url = reverse("timesheets:overtime_add", args=[item.worker_id])
+    context = {
+        "form": form,
+        "person": item.worker,
+        "row": pages.request_row(item, week_url=_request_week_url(item)),
+        "counted": counted,
+        "monday": monday,
+        "validated": counted.count.validated,
+        "note_url": f"{note_url}?{urlencode({'jour': item.day.isoformat(), 'demande': item.pk})}",
+    }
     return render(request, "timesheets/answer_form.html", context)

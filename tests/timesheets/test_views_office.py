@@ -40,10 +40,12 @@ def test_the_week_shows_each_tracked_person_with_the_past_week_by_default(
     fictitious_week(worker, direction)
     page = _page(login_client(bureau).get(WEEK_URL))
     assert "Semaine du </span>21 au 27 décembre 2026" in page
-    assert page.count('<li class="ts-row">') == 2
+    assert page.count('<tbody class="ts-row" role="rowgroup">') == 2
     # Ordre des noms : Lavabo, puis Terrain.
     assert page.index("Lou Lavabo") < page.index("Tom Terrain")
-    assert "27 h, dont 3 h en plus" in page
+    assert "27 h, dont 3 h suppl." in page
+    assert '<td role="cell" class="ts-num ts-total">27 h</td>' in page
+    assert '<td role="cell" class="ts-num ts-extra ts-plus">+ 3 h</td>' in page
     assert f'href="/heures/{worker.pk}/?semaine=2026-12-21"' in page
     assert page.count(">À valider<") == 2
     # Le Bureau lit sans valider.
@@ -82,7 +84,7 @@ def test_everyone_is_validated_only_after_a_confirmation(
     client = login_client(direction)
     page = _page(client.get(WEEK_URL))
     link = f'href="{ALL_URL}?semaine=2026-12-21"'
-    assert page.index('<ul class="ts-people">') < page.index(link)
+    assert page.index('<table class="ts-people ts-people--valid"') < page.index(link)
     assert f'action="{ALL_URL}"' not in page
     confirm = _page(client.get(f"{ALL_URL}?semaine=2026-12-21"))
     assert "Valider la semaine pour tous ?" in confirm
@@ -129,7 +131,7 @@ def test_the_person_page_shows_the_gap_after_a_later_change(clock, login_client,
     page = _page(client.get(_person_url(worker), {"semaine": "2026-12-21"}))
     assert "Écart avec le calcul du moment : mardi." in page
     # Le relevé reste affiché : le mardi garde sa journée de base.
-    assert page.count("<dd>32 h</dd>") == 1
+    assert page.count('ts-day-total">32 h</td>') == 1
     week_page = _page(client.get(WEEK_URL))
     assert "Écart avec le calcul du moment : mardi." in week_page
 
@@ -195,8 +197,9 @@ def test_a_pending_request_shows_next_to_the_button(clock, login_client, directi
     week_page = _page(login_client(direction).get(WEEK_URL))
     # Le compte mène aux demandes (US5) ; le nom de la personne est lu par les lecteurs d'écran.
     assert (
-        '<a href="/heures/demandes/">1 demande de correction en attente'
-        '<span class="visually-hidden"> de Tom Terrain</span></a>'
+        '<a class="ts-asks" href="/heures/demandes/">'
+        '<span class="badge ts-waiting">1 demande</span>'
+        '<span class="visually-hidden"> de correction en attente de Tom Terrain</span></a>'
     ) in week_page
 
 
@@ -351,3 +354,28 @@ def test_a_missing_entry_date_is_said_on_the_person_page(
     entered(technicien)
     page = _page(login_client(direction).get(_person_url(technicien)))
     assert "Date d'entrée à compléter" not in page
+
+
+def test_an_intervention_leads_to_its_hours_at_the_office(
+    clock, login_client, bureau, direction, worker
+):
+    """E-G3, D-425 : le numéro d'une intervention mène à la page où ses heures se corrigent."""
+    job = fictitious_week(worker, direction)
+    target = reverse("interventions:hours", args=[job.number])
+    client = login_client(bureau)
+    page = _page(client.get(_person_url(worker)))
+    assert page.count(f'<a class="ts-item-number" href="{target}">') == 2  # mardi et mercredi
+    assert client.get(target).status_code == 200
+
+
+def test_the_week_and_the_person_page_have_real_table_headers(clock, login_client, bureau, worker):
+    """FR-037, D-425 : colonnes et lignes ont leur en-tête, et leurs rôles, que la mise en page
+    en grille ne retire pas aux lecteurs d'écran."""
+    client = login_client(bureau)
+    week = _page(client.get(WEEK_URL))
+    assert '<span class="visually-hidden">lundi 21.12.2026</span></th>' in week
+    assert week.count('role="columnheader"') == 11  # employé, sept jours, total, suppl., état
+    assert week.count('role="rowheader"') == 1
+    person = _page(client.get(_person_url(worker)))
+    assert person.count('role="columnheader"') == 6
+    assert person.count('role="rowheader"') == 8  # sept jours et le total

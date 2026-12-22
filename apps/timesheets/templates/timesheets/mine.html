@@ -10,8 +10,15 @@
   {% include "timesheets/_notices.html" with notices=week.notices %}
   {% url 'timesheets:mine' as week_url %}
   {% include "timesheets/_week.html" with week=week week_url=week_url %}
-  {% include "timesheets/_overtime.html" with rows=overtime add_url=overtime_add %}
-  {% include "timesheets/_requests_mine.html" %}
-  {% include "timesheets/_month.html" with month=week.month %}
-  {% include "timesheets/_schedule.html" with schedule=week.schedule %}
+  {# Dès 768 px, deux colonnes de cartes (TAB-G5, décision 13). #}
+  <div class="ts-columns">
+    <div class="ts-column">
+      {% include "timesheets/_overtime.html" with rows=overtime add_url=overtime_add %}
+      {% include "timesheets/_requests_mine.html" %}
+    </div>
+    <div class="ts-column">
+      {% include "timesheets/_month.html" with month=week.month %}
+      {% include "timesheets/_schedule.html" with schedule=week.schedule %}
+    </div>
+  </div>
 {% endblock %}

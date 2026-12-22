@@ -147,7 +147,7 @@ def _download(page: Page, link: str, folder) -> tuple[str, bytes]:
 def _row(page: Page, name: str) -> Locator:
     """La rangée de ``name`` dans la semaine de tous (« Démo Technicien 2 » n'y répond pas)."""
     title = page.locator(".person-title", has_text=re.compile(rf"^{re.escape(name)}$"))
-    return page.locator("ul.ts-people a.person").filter(has=title)
+    return page.locator(".ts-people a.ts-person").filter(has=title)
 
 
 def _week_of_all(page: Page) -> None:
@@ -171,7 +171,7 @@ def _person_pk(page: Page, name: str) -> int:
 def test_the_office_reads_the_week_a_sheet_and_exports_the_month(page: Page, screen: str, tmp_path):
     _login(page, "bureau.demo")
     _week_of_all(page)
-    people = page.locator("ul.ts-people")
+    people = page.locator(".ts-people")
     expect(people).to_contain_text(TECHNICIAN)
     expect(people).to_contain_text(COLLEAGUE)
     # Le bureau lit les semaines, la Direction les valide (FR-012).
@@ -189,7 +189,7 @@ def test_the_office_reads_the_week_a_sheet_and_exports_the_month(page: Page, scr
     _checked(page)
 
     # L'export du mois (FR-033) : de vraies dates, des heures en nombres, puis le total.
-    name, content = _download(page, "Exporter en tableur (.xlsx)", tmp_path)
+    name, content = _download(page, "Exporter vers Excel", tmp_path)
     assert re.fullmatch(r"heures-\d{4}-\d{2}\.xlsx", name), name
     sheet = load_workbook(io.BytesIO(content)).active
     rows = list(sheet.iter_rows(values_only=True))

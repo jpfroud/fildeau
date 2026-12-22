@@ -844,6 +844,35 @@ Demandé par la session principale d'après les relectures de JP (iPhone simulé
   motif, à la semaine et au tableau de bord ; FR-026 et FR-027 de la spécification 002, D-481 et D-482). Prochain :
   rang 15 (planning d'un seul employé), puis N-G1 (« Envoyer » une urgence), puis E2E, captures, revue et PR.
 
+## Lot L8 : lumière et police des maquettes (22.12.2026, D-450 à D-459) — branche locale, sans PR
+
+Demandé par la session principale : au premier coup d'œil, chaque écran doit ressembler à sa maquette (s1-13 et s1-16
+au bureau, s1-08 à s1-10 au téléphone). Branche `look-lumiere` (copie `fildeau-lumiere`) depuis `affichage-groupe`
+(`ab29343`) ; elle contient `affichage-groupe-2` (`394f6c7` : L1, L2, L3 et L5). Ce lot est seul à tenir l'aspect :
+les autres lots y seront fusionnés, puis une dernière passe portera sur l'ensemble.
+
+- **Fait** : police « Fildeau Sans » tirée d'Inter, en deux largeurs, avec sa recette rejouable (D-450, D-451) ;
+  tailles du bureau et place des barres du planning (D-452) ; lumière du bureau, du téléphone et de la tablette
+  (D-453, D-455 à D-457) ; aucune ligne du planning coupée à l'accueil (D-454) ; traînée jamais derrière un texte
+  (D-458) ; rangées, champ, tuiles et papier (D-459).
+- **Après la fusion du deuxième groupe** : blocs neufs de L5 redessinés ; étape de chantier en retard verte bordée de
+  rouge (B-G2) ; onglets d'« Interventions » entiers dès 360 px (I-17) ; logo clair lisible à l'impression et sur le
+  rapport PDF ; titres des cartes de l'accueil entiers sur un iPad couché ; logement et étage entiers dans les listes.
+  Défauts nés de la rencontre de deux lots, corrigés avec un essai : recherche des chantiers plus courte que les cartes
+  au téléphone (I-10), trois liens de moins de 44 px. Détail : spécification 005, partie H.
+- **Vérifié** : captures relues à côté des maquettes et sur les pages des lots réunis (320 à 1440 px, souris et doigt,
+  Direction et technicien, impression, couleurs forcées), sans débordement ; 1 515 unitaires (socle, chantiers,
+  documents, rapport PDF, tableau de bord, barres du planning) et, après la dernière fusion, 57 E2E des écrans touchés
+  dans les polices de la CI ; ruff, `makemigrations --check`, Gitleaks. Pas encore : suite complète, vrai Safari, revue
+  indépendante.
+- **Vu, laissé au lot de l'écran** : au téléphone, numéro de l'occupant de 17 px de haut sur la fiche du bureau (L4a)
+  et numéros du planning du jour de 20 px (L4b) ; à 320 px, « Intervention 2026-0017 » coupé après le tiret (L4a).
+- **Suite** : L6, L4a, L4b, L7, les horaires de chantier (024) et F13 fusionnés dans cette branche, dernière passe,
+  puis suite complète, Safari réel, revue et PR. À redessiner alors : barres d'absence et cases vides de L4b, groupes
+  repliés de L4a, blocs d'accueil de L6, choix de F13.
+- **Reprendre** : kit `.local/kit-lumiere/` (port 8812 : `look.sh start`, `reload`, `stop` ; `serie.sh` pour une série
+  de captures, `DOIGT=1` pour un écran tactile ; `e2e-run.sh` comme la CI).
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

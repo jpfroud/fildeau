@@ -302,6 +302,35 @@ def test_the_logo_is_given_as_png(done, company):
         assert image.size == (400, 160)
 
 
+CLEAR, PAPER = (0, 0, 0, 0), (255, 255, 255, 255)
+WHITE, INK, BLUE = (255, 255, 255, 255), (20, 24, 30, 255), (20, 130, 250, 255)
+
+
+@pytest.mark.parametrize(
+    ("ground", "marks", "printed"),
+    [
+        # Lettres blanches, goutte bleue, fond transparent : le blanc sort en noir, le bleu en bleu.
+        (CLEAR, (WHITE, BLUE), ((0, 0, 0, 255), (5, 115, 235, 255))),
+        # Une seule couleur, ou des lettres sombres : elles se lisent déjà sur du papier.
+        (CLEAR, (BLUE, BLUE), (BLUE, BLUE)),
+        (CLEAR, (INK, INK), (INK, INK)),
+        # Un fond à lui, blanc comme la page : rien ne change.
+        (PAPER, (INK, BLUE), (INK, BLUE)),
+    ],
+)
+def test_a_logo_made_for_a_dark_screen_is_readable_on_paper(done, company, ground, marks, printed):
+    """D-459 : le logo clair des écrans sortait blanc sur blanc dans le rapport."""
+    logo, stored = Image.new("RGBA", (400, 160), ground), io.BytesIO()
+    for top, colour in zip((20, 100), marks, strict=True):
+        logo.paste(colour, (40, top, 360, top + 30))
+    logo.save(stored, format="PNG")
+    SiteSettings.objects.filter(pk=1).update(logo=_stored(stored.getvalue(), "png", "reglages"))
+    data = report.build(done, produced_at=PRODUCED)
+    with Image.open(io.BytesIO(data.logo)) as image:
+        assert image.getpixel((5, 5))[3] == ground[3]  # la transparence reste
+        assert tuple(image.getpixel((200, y)) for y in (35, 115)) == printed
+
+
 @pytest.mark.parametrize(
     ("content", "reason"),
     [

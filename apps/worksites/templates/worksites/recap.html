@@ -5,11 +5,14 @@
   <p class="fin-recap-back"><a href="{% url 'worksites:detail' card.number %}">← Chantier {{ card.number }} · {{ card.name }}</a></p>
   <div class="page-head fin-recap-head">
     <h1 class="page-title i-file">Récapitulatif du chantier</h1>
-    <button type="button" class="secondary fin-print" data-print>Imprimer</button>
   </div>
 
+  {# Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier, dans la première carte, plus sur la traînée de l'en-tête. #}
   <section class="card fin-recap-card" aria-labelledby="fin-recap-site">
-    <h2 id="fin-recap-site" class="card-title i-helmet">{{ card.name }}</h2>
+    <div class="fin-recap-site-head">
+      <h2 id="fin-recap-site" class="card-title i-helmet">{{ card.name }}</h2>
+      <button type="button" class="secondary fin-print" data-print>Imprimer</button>
+    </div>
     <dl class="ws-facts">
       <div><dt>Numéro</dt><dd>{{ card.number }}</dd></div>
       <div><dt>Lieu</dt><dd>{{ card.place }}</dd></div>
@@ -56,6 +59,7 @@
       <p class="hint">Aucun acompte.</p>
     {% endif %}
     {% include "worksites/_balance.html" with balance=recap.balance %}
+    {% if recap.billable %}<p class="fin-recap-extra i-alert">En plus du devis : {% if recap.billable|length == 1 %}1 travail supplémentaire à facturer, listé plus haut.{% else %}{{ recap.billable|length }} travaux supplémentaires à facturer, listés plus haut.{% endif %}</p>{% endif %}
   </section>
   <p class="hint fin-recap-date">Récapitulatif établi le {{ today|date:"d.m.Y" }}.</p>
 {% endblock %}

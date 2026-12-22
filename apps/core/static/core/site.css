@@ -4282,6 +4282,18 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .fin-recap-card h2.card-title { overflow-wrap: anywhere; }
 .fin-recap-card--warn { border-color: rgba(255, 191, 71, 0.55); }
 .fin-recap-ref { margin-left: 0.4rem; overflow-wrap: anywhere; }
+/* Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier. */
+.fin-recap-site-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
+.fin-recap-site-head h2.card-title { flex: 1 1 14rem; margin: 0; }
+.fin-recap-site-head .fin-print { flex: none; }
+/* Lot L5 (C-G4) : acomptes, total et reste sur 28 rem, chaque montant aligné à droite sur le
+   total ; la référence sous sa ligne. Puis le travail en plus du devis, rappelé (C-G14). */
+.fin-recap-card .fin-deposits, .fin-recap-card .fin-balance { max-width: 28rem; }
+.fin-recap-card .fin-deposit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 1rem; }
+.fin-recap-card .fin-deposit-amount { justify-self: end; }
+.fin-recap-card .fin-deposit-ref { grid-column: 1 / -1; }
+.fin-recap-extra { display: flex; align-items: center; gap: 0.45rem; max-width: 28rem; margin: 0.75rem 0 0; color: var(--amber-text); font-weight: 600; }
+.fin-recap-extra::before { flex: none; width: 1rem; height: 1rem; background-color: var(--amber); }
 .fin-works { list-style: none; display: grid; gap: 0.6rem; margin: 0; padding: 0; }
 .fin-work { padding: 0.6rem 0.75rem; background: rgba(2, 12, 20, 0.55); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
 .fin-work-text { margin: 0 0 0.2rem; overflow-wrap: anywhere; }

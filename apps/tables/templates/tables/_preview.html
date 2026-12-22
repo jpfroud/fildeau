@@ -1,4 +1,7 @@
 {# Aperçu de l'import (US6, research.md R4) : refus, fichier illisible, nombres, annonces, erreurs ligne par ligne (200 montrées avec leur total), puis « Importer » seulement sans erreur. #}
+{# Aucun fichier, ou un fichier vide (constat P43-4) : la tuile revient à sa place avec son message ; rien d'autre n'est à montrer. #}
+{% if request.htmx and form.fichier.errors %}<div class="field has-error" id="champ-fichier" hx-swap-oob="true">{{ form.fichier.as_field_group }}</div>{% endif %}
+{% if request.htmx %}{% for reason in form.sorte.errors %}<p class="tbl-empty" role="alert">{{ reason }}</p>{% endfor %}{% endif %}
 {% if error %}<p class="tbl-empty" role="alert">{{ error }}</p>{% endif %}
 {% if preview %}
   {% if preview.refusal %}<p class="tbl-empty" role="alert">{{ preview.refusal }}</p>{% endif %}

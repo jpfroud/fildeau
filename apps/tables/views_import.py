@@ -27,14 +27,27 @@ CHOOSE_AGAIN = "Pour importer, choisissez de nouveau le même fichier, puis « I
 READ_AGAIN = "Un import ne s'annule pas : relisez ces lignes."
 
 
+NO_KIND = "Choisissez la sorte de fichier."
+
+
 class ImportForm(forms.Form):
     sorte = forms.ChoiceField(
-        label="Sorte de fichier", choices=[(slug, kind.title) for slug, kind in flow.KINDS.items()]
+        label="Sorte de fichier",
+        choices=[(slug, kind.title) for slug, kind in flow.KINDS.items()],
+        error_messages={"required": NO_KIND, "invalid_choice": NO_KIND},
     )
     fichier = forms.FileField(
-        label="Fichier (Excel ou CSV)", widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"})
+        label="Fichier (Excel ou CSV)",
+        widget=forms.FileInput(attrs={"accept": ".xlsx,.csv"}),
+        error_messages={"required": "Choisissez un fichier.", "empty": "Ce fichier est vide."},
     )
     jeton = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def clean(self):
+        """Une tuile en rouge prend le clavier : la faute se voit et se corrige là (P43-4)."""
+        if "fichier" in self.errors:
+            self.fields["fichier"].widget.attrs["autofocus"] = True
+        return super().clean()
 
 
 FORMAT_NAMES = {"xlsx": "Excel", "csv": "CSV"}

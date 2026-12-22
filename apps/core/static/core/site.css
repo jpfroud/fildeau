@@ -9693,6 +9693,9 @@ legend + .take-group { margin-top: 0; }
 .tbl-import-counts { margin: 1rem 0; }
 
 /* Tuiles des statistiques (planche T046) : les dessins communs, comme au tableau de bord. Le mois
+/* « Choisissez un fichier. » s'efface dès qu'un fichier est choisi (constat P43-4). */
+.tbl-import-form .has-error:has(input[type="file"]:valid) .errorlist { display: none; }
+.tbl-import-form .has-error:has(input[type="file"]:valid) .file-tile { border-color: rgba(34, 211, 245, 0.55); }
    au-dessus, une fois ; l'unité d'un délai après son nombre, plus petite (relecture du
    22.12.2026). */
 .tbl-tiles-month { margin: 0 0 0.6rem; font-size: 1.0625rem; }

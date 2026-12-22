@@ -251,6 +251,22 @@ def test_only_an_unsupported_attachment_makes_a_line(connect, box):
     assert ReceivedOrder.objects.get().problem == Problem.UNSUPPORTED
 
 
+def test_a_dropped_attachment_keeps_neither_the_text_nor_its_proposals(connect, box):
+    """D-449 : une photo HEIC ou un type non lu est le vrai bon ; le corps ne sert à rien."""
+    box.add(samples.message(("photo.heic", samples.heic(), "image/heic"), body=MARKED_BODY))
+    box.add(
+        samples.message(
+            ("archive.zip", b"PK\x03\x04" + b"\x00" * 30_000, "application/zip"),
+            message_id="<zip@regie-fictive.test>",
+            body=MARKED_BODY,
+        )
+    )
+    run(connect)
+    for line in ReceivedOrder.objects.all():
+        assert line.problem in (Problem.HEIC, Problem.UNSUPPORTED)
+        assert (line.message_text, line.proposed_contact_name, line.can_create) == ("", "", False)
+
+
 def test_more_than_ten_bons_in_one_email(connect, box):
     bons = [
         (f"bon-{index}.pdf", samples.bon_pdf(f"BT-{index:04d}"), "application/pdf")

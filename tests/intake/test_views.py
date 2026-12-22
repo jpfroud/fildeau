@@ -20,7 +20,7 @@ from apps.intake.models import (
     ReceivedOrder,
     Source,
 )
-from apps.intake.views import initial_for
+from apps.intake.views import created_message, initial_for
 from apps.interventions.models import (
     Attachment,
     AttachmentKind,
@@ -296,6 +296,148 @@ def test_line_without_file_has_no_file_and_only_dismiss(office):
     assert reverse("intake:create_request", args=[line.pk]) not in page
     response = office.get(reverse("intake:create_request", args=[line.pk]))
     assert response.status_code == 302
+
+
+# E-mail sans pièce jointe (spéc. 026, US2, D-445, D-449).
+
+NO_ATTACHMENT_BODY = (
+    "Bonjour,\nLocataire : Mme Rose Fictif, tél. 079 000 00 09\n"
+    "Problème : porte du garage bloquée.\n\nCordialement,\nLa régie"
+)
+
+
+def _line(problem=Problem.NO_ATTACHMENT, key="m", body=NO_ATTACHMENT_BODY, **fields):
+    line = services.store_problem(
+        problem, envelope=services.Envelope(message_key=key * 64), body=body
+    )
+    if fields:
+        ReceivedOrder.objects.filter(pk=line.pk).update(**fields)
+        line.refresh_from_db()
+    return line
+
+
+def test_a_line_without_any_attachment_becomes_an_intervention(office):
+    """Contrat R9 (pendant « aucune pièce jointe » de l'essai HEIC ci-dessus) : « Créer
+    l'intervention », jamais « Rattacher » ; le fichier reste 404 ; le formulaire montre le
+    texte de l'e-mail, sans « Ouvrir le bon » ni ligne « Bon de travail »."""
+    line = _line()
+    assert office.get(reverse("intake:file", args=[line.pk])).status_code == 404
+    page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
+    assert reverse("intake:create_request", args=[line.pk]) in page
+    assert reverse("intake:attach", args=[line.pk]) not in page
+    assert "Créez l'intervention d'après le texte de l'e-mail" in page
+    assert "Texte de l'e-mail" in page and "porte du garage bloquée." in page
+    url = reverse("intake:create_request", args=[line.pk])
+    response = office.get(url)
+    assert response.status_code == 200
+    form = response.content.decode()
+    assert "Ouvrir le bon" not in form and "Bon de travail :" not in form
+    assert 'name="work_order_file"' not in form
+    assert re.search(r'<details class="fold" open>\s*<summary[^>]*>Texte de l\'e-mail<', form)
+    assert "Prérempli d'après l'e-mail" in form
+    assert 'value="Mme Rose Fictif"' in form and "porte du garage bloquée." in form
+    response = office.post(url, PHONE_CALL, follow=True)
+    intervention = Intervention.objects.get()
+    assert f"Intervention {intervention.number} enregistrée.<" in response.content.decode()
+    assert not Attachment.objects.filter(intervention=intervention).exists()
+    line.refresh_from_db()
+    assert line.status == OrderStatus.DEMANDE and line.intervention == intervention
+
+
+def test_a_line_with_documents_says_how_many_joined(office):
+    line = _line(key="j")
+    url = reverse("intake:create_request", args=[line.pk])
+    response = office.post(url, PHONE_CALL | {"documents": [files.image("plan.png")]}, follow=True)
+    intervention = Intervention.objects.get()
+    text = f"Intervention {intervention.number} enregistrée, avec 1 document en pièce jointe."
+    assert text in response.content.decode()
+    joined = Attachment.objects.filter(intervention=intervention)
+    assert list(joined.values_list("kind", flat=True)) == [AttachmentKind.DOCUMENT]
+
+
+@pytest.mark.parametrize(
+    ("others", "with_bon", "text"),
+    [
+        (0, False, "Intervention 2026-0001 enregistrée."),
+        (1, False, "Intervention 2026-0001 enregistrée, avec 1 document en pièce jointe."),
+        (2, False, "Intervention 2026-0001 enregistrée, avec 2 documents en pièces jointes."),
+        (0, True, "Intervention 2026-0001 enregistrée, avec le bon en pièce jointe."),
+        (
+            1,
+            True,
+            "Intervention 2026-0001 enregistrée, avec le bon et 1 autre document en pièces "
+            "jointes.",
+        ),
+    ],
+)
+def test_the_success_message_follows_the_file_of_the_bon(others, with_bon, text):
+    """R6 : sans fichier, aucune pièce n'est le bon."""
+    assert created_message("2026-0001", others, with_bon) == text
+
+
+def test_a_dropped_attachment_is_neither_created_nor_attached(office):
+    """D-449 : une ligne dont la pièce a été écartée ne peut être que classée sans suite ; une
+    ligne « aucune pièce jointe » ne se rattache pas : elle se crée. Création forgée : rien."""
+    heic = _line(Problem.HEIC, "h", body="")
+    for name in ("intake:create_request", "intake:attach"):
+        response = office.get(reverse(name, args=[heic.pk]), follow=True)
+        assert escape(services.ONLY_DISMISS_MESSAGE) in response.content.decode(), name
+    response = office.post(reverse("intake:create_request", args=[heic.pk]), PHONE_CALL)
+    assert response.status_code == 302 and not Intervention.objects.exists()
+    line = _line(key="a")
+    response = office.get(reverse("intake:attach", args=[line.pk]), follow=True)
+    assert escape(services.NO_FILE_MESSAGE) in response.content.decode()
+    response = office.post(reverse("intake:attach", args=[line.pk]), {"demande": "2026-0001"})
+    line.refresh_from_db()
+    assert response.status_code == 302 and line.status == OrderStatus.A_TRAITER
+
+
+def test_a_line_shows_the_interventions_nearby(office, bureau, regie):
+    """R13 : même immeuble d'abord, puis même régie, cinq au plus, avec lien ; rien sinon."""
+    building = factories.building(samples.STREET, samples.NUMBER, samples.POSTAL_CODE, samples.CITY)
+    same = [
+        factories.intervention(
+            bureau, location_=factories.location(building, designation=f"App. {n}")
+        )
+        for n in range(6)
+    ]
+    elsewhere = factories.intervention(bureau)
+    line = _line(key="b", proposed_building=building)
+    page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
+    assert "Déjà une intervention ?" in page
+    assert len([one for one in same if one.number in page]) == 5
+    assert elsewhere.number not in page
+    assert reverse("interventions:detail", args=[same[-1].number]) in page
+    managed = factories.intervention(bureau, requester_=regie)
+    line = _line(key="r", proposed_requester=regie)
+    page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
+    assert managed.number in page and elsewhere.number not in page
+    alone = _line(key="z", proposed_requester=None)
+    page = office.get(reverse("intake:detail", args=[alone.pk])).content.decode()
+    assert "Déjà une intervention ?" not in page
+
+
+def test_the_text_of_the_email_is_shown_as_plain_text(office):
+    """TM-016 : balises montrées comme du texte, lien inactif, sens d'écriture forcé retiré."""
+    body = 'Fuite <b>au salon</b>, <a href="https://exemple.test/x">voir</a> ici\u202e.'
+    line = _line(key="e", body=body)
+    page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
+    assert "Fuite &lt;b&gt;au salon&lt;/b&gt;" in page
+    assert 'href="https://exemple.test/x"' not in page
+    assert "\u202e" not in page
+
+
+def test_a_line_turned_into_an_intervention_cannot_be_detached(office, bureau):
+    """Aucune pièce « Bon de travail » : « Détacher ce bon » absent, envoi forgé refusé."""
+    line = _line(key="d")
+    office.post(reverse("intake:create_request", args=[line.pk]), PHONE_CALL)
+    line.refresh_from_db()
+    assert line.status == OrderStatus.DEMANDE
+    page = office.get(reverse("intake:detail", args=[line.pk])).content.decode()
+    assert "Détacher ce bon" not in page
+    response = office.post(reverse("intake:detach", args=[line.pk]))
+    line.refresh_from_db()
+    assert response.status_code == 302 and line.status == OrderStatus.DEMANDE
 
 
 def test_processed_bon_is_never_changed_again(office, deposit, bureau):

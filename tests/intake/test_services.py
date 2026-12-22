@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.intake import services
+from apps.intake.body import KEPT
 from apps.intake.models import (
     OrderStatus,
     Problem,
@@ -253,12 +254,70 @@ def test_dismiss_needs_a_reason_and_restore_brings_it_back(deposit, bureau):
         services.restore(order, actor=bureau)
 
 
-def test_line_without_file_cannot_become_a_request(bureau):
-    line = services.store_problem("no_attachment", envelope=services.Envelope(message_key="k" * 64))
+def _line(problem, key: str, body: str = ""):
+    return services.store_problem(
+        problem, envelope=services.Envelope(message_key=key * 64), body=body
+    )
+
+
+def test_a_line_without_any_attachment_becomes_a_request_without_a_bon(bureau):
+    """Contrat de non-régression (R9, D-449) : une ligne « aucune pièce jointe » devient une
+    intervention sans pièce « Bon de travail » ; une ligne dont une pièce a été écartée reste
+    refusée ; « Rattacher » refuse toute ligne sans fichier (``NO_FILE``)."""
+    line = _line(Problem.NO_ATTACHMENT, "k", "Fuite au salon.")
+    intervention, added = services.create_request(line, _request_data(), actor=bureau)
+    assert added == []
+    assert not Attachment.objects.filter(intervention=intervention).exists()
+    line.refresh_from_db()
+    assert line.status == OrderStatus.DEMANDE and line.intervention == intervention
+    assert line.attachment is None and not line.file
+    heic = _line(Problem.HEIC, "h")
+    with pytest.raises(ValidationError) as refused:
+        services.create_request(heic, _request_data(), actor=bureau)
+    assert refused.value.code == services.NO_FILE
+    assert refused.value.messages == [services.ONLY_DISMISS_MESSAGE]
+    other = factories.intervention(bureau)
+    for order, message in (
+        (heic, services.ONLY_DISMISS_MESSAGE),
+        (_line(Problem.NO_ATTACHMENT, "n"), services.NO_FILE_MESSAGE),
+    ):
+        with pytest.raises(ValidationError) as refused:
+            services.attach(order, other, actor=bureau)
+        assert refused.value.code == services.NO_FILE
+        assert refused.value.messages == [message]
+    services.dismiss(heic, "Rien à faire", actor=bureau)
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        Problem.HEIC,
+        Problem.TOO_LARGE,
+        Problem.UNSUPPORTED,
+        Problem.TOO_MANY,
+        Problem.MESSAGE_TOO_LARGE,
+        Problem.UNREADABLE_MESSAGE,
+    ],
+)
+def test_a_line_with_a_dropped_attachment_keeps_no_text_and_is_not_created(problem, bureau):
+    """D-449, R12 : la pièce écartée est le vrai bon ; la ligne garde la règle de la spéc. 009."""
+    line = _line(problem, "p")
+    assert (line.message_text, line.message_cut, line.can_create) == ("", False, False)
     with pytest.raises(ValidationError) as refused:
         services.create_request(line, _request_data(), actor=bureau)
     assert refused.value.code == services.NO_FILE
-    services.dismiss(line, "Rien à faire", actor=bureau)
+    line.refresh_from_db()
+    assert line.status == OrderStatus.A_TRAITER
+
+
+def test_the_text_of_a_line_without_attachment_is_kept_clean_and_cut():
+    """FR-006 : texte nettoyé (caractères invisibles retirés), coupé à 5 000 caractères."""
+    line = _line(Problem.NO_ATTACHMENT, "c", "Fuite\u202e au salon.\n" + "x" * 6000)
+    assert line.can_create and line.message_cut
+    assert line.message_text.startswith("Fuite au salon.\n")
+    assert len(line.message_text) <= KEPT
+    short = _line(Problem.NO_ATTACHMENT, "s", "Fuite au salon.")
+    assert (short.message_text, short.message_cut) == ("Fuite au salon.", False)
 
 
 def test_dismissed_bons_are_erased_after_90_days(

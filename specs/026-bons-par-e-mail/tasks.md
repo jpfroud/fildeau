@@ -63,15 +63,15 @@ Application Django existante : `apps/intake/` (code), `tests/intake/` (essais), 
 
 ### Tests for User Story 2
 
-- [ ] T017 [US2] Appliquer le contrat de non-régression de plan.md (R9 ; T9) : réécrire tests/intake/test_services.py:214 et tests/intake/test_mailbox.py:57 ; garder tests/intake/test_views.py:222 pour sa ligne HEIC et ajouter son pendant « aucune pièce jointe »
-- [ ] T018 [P] [US2] Essais dans tests/intake/test_mailbox.py et tests/intake/test_services.py : ligne « aucune pièce jointe » → `ReceivedOrder.message_text` et `ReceivedOrder.message_cut` remplis (data-model.md) ; lignes HEIC, trop grande, type non lu, e-mail trop grand ou illisible → aucun texte et création refusée (D-449, R12)
-- [ ] T019 [P] [US2] Essais dans tests/intake/test_views.py : création sans fichier (`NO_FILE_MESSAGE` pour une ligne écartée, rattachement refusé), trois messages de réussite (R6), interventions proches (immeuble, régie, aucune ; R13), texte échappé (balise, lien inactif, caractères bidirectionnels retirés), « Détacher ce bon » absent et envoi forgé refusé
+- [X] T017 [US2] Appliquer le contrat de non-régression de plan.md (R9 ; T9) : réécrire tests/intake/test_services.py:214 et tests/intake/test_mailbox.py:57 ; garder tests/intake/test_views.py:222 pour sa ligne HEIC et ajouter son pendant « aucune pièce jointe »
+- [X] T018 [P] [US2] Essais dans tests/intake/test_mailbox.py et tests/intake/test_services.py : ligne « aucune pièce jointe » → `ReceivedOrder.message_text` et `ReceivedOrder.message_cut` remplis (data-model.md) ; lignes HEIC, trop grande, type non lu, e-mail trop grand ou illisible → aucun texte et création refusée (D-449, R12)
+- [X] T019 [P] [US2] Essais dans tests/intake/test_views.py : création sans fichier (`NO_FILE_MESSAGE` pour une ligne écartée, rattachement refusé), trois messages de réussite (R6), interventions proches (immeuble, régie, aucune ; R13), texte échappé (balise, lien inactif, caractères bidirectionnels retirés), « Détacher ce bon » absent et envoi forgé refusé
 
 ### Implementation for User Story 2
 
-- [ ] T020 [US2] Dans apps/intake/services.py : `NO_FILE_MESSAGE`, création selon `ReceivedOrder.can_create`, `create_request` sans `_move_file` quand le bon n'a pas de fichier, `_require_file` pour `attach` ; `ReceivedOrder.message_text` et `ReceivedOrder.message_cut` (data-model.md) remplis par `store_problem` pour la seule ligne « aucune pièce jointe » (R7, R12 ; T6)
-- [ ] T021 [US2] Dans apps/intake/views.py : `_open_order(request, pk, need_file=...)`, `had_file` avant l'appel et message de réussite (R6 ; T7), interventions proches par `_candidates`, cinq au plus (R13 ; T8)
-- [ ] T022 [US2] Gabarits apps/intake/templates/intake/detail.html (carte « Texte de l'e-mail », conseil de la raison, « Déjà une intervention ? », « Créer l'intervention » selon `can_create`) et apps/intake/templates/intake/create_request.html (repli ouvert « Texte de l'e-mail », sans « Ouvrir le bon ») ; règle `.message-text` dans apps/core/static/core/site.css selon contracts/pages.md
+- [X] T020 [US2] Dans apps/intake/services.py : `NO_FILE_MESSAGE`, création selon `ReceivedOrder.can_create`, `create_request` sans `_move_file` quand le bon n'a pas de fichier, `_require_file` pour `attach` ; `ReceivedOrder.message_text` et `ReceivedOrder.message_cut` (data-model.md) remplis par `store_problem` pour la seule ligne « aucune pièce jointe » (R7, R12 ; T6)
+- [X] T021 [US2] Dans apps/intake/views.py : `_open_order(request, pk, need_file=...)`, `had_file` avant l'appel et message de réussite (R6 ; T7), interventions proches par `_candidates`, cinq au plus (R13 ; T8)
+- [X] T022 [US2] Gabarits apps/intake/templates/intake/detail.html (carte « Texte de l'e-mail », conseil de la raison, « Déjà une intervention ? », « Créer l'intervention » selon `can_create`) et apps/intake/templates/intake/create_request.html (repli ouvert « Texte de l'e-mail », sans « Ouvrir le bon ») ; règle `.message-text` dans apps/core/static/core/site.css selon contracts/pages.md
 
 **Checkpoint**: US1 et US2 essayées seules.
 
@@ -183,3 +183,7 @@ Choix faits en codant, sans question (consigne d'autonomie de JP du 18.12.2026) 
 - Un téléphone de plus de 50 caractères n'est pas coupé : rien n'est proposé (`Proposal.fields`).
 - `Received.body` n'apparaît pas dans la représentation de l'objet (`repr=False`) : le texte ne peut pas sortir dans un journal d'erreur.
 - `store_problem` lit les propositions dans le texte gardé (nettoyé, 5 000 caractères) : ce que le bureau voit et ce qui est proposé viennent du même texte.
+- Deux messages de refus au lieu d'un (précise R7 après R12) : `NO_FILE_MESSAGE` (« créez l'intervention ou classez-le sans suite ») pour une ligne « aucune pièce jointe » qu'on voudrait rattacher ; `ONLY_DISMISS_MESSAGE`, le message d'aujourd'hui (« il ne peut être que classé sans suite »), pour une ligne dont une pièce a été écartée, qu'on ne peut ni créer ni rattacher ; `services.no_file_message(order)` choisit.
+- Le conseil d'une ligne « aucune pièce jointe » reçue avant ce changement (sans texte gardé) renvoie à la boîte des bons : « Lisez cet e-mail dans la boîte des bons : créez l'intervention, ou classez-le sans suite. »
+- « Déjà une intervention ? » est montré pour toute ligne sans fichier à traiter qui a un immeuble ou une régie proposés (une relance HEIC aussi) ; le groupe « Autres interventions » de « Rattacher » n'y est jamais.
+- Le texte de l'e-mail au-dessus du formulaire défile dans sa partie repliable : la zone peut recevoir le focus (`tabindex="0"`, `role="region"`), pour le clavier.

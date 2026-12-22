@@ -33,6 +33,10 @@ ORPHAN_AGE = timedelta(days=2)
 OBJECT_TYPE = "received_order"
 PROCESSED = "processed"
 NO_FILE = "no_file"
+# Bon sans fichier (D-449) : une ligne « aucune pièce jointe » devient une intervention, une
+# ligne dont la pièce a été écartée (le vrai bon) ne peut être que classée sans suite.
+NO_FILE_MESSAGE = "Ce bon n'a pas de fichier : créez l'intervention ou classez-le sans suite."
+ONLY_DISMISS_MESSAGE = "Ce bon n'a pas de fichier : il ne peut être que classé sans suite."
 ALREADY_PROCESSED = "Ce bon a déjà été traité ({status}) : rien n'a été changé."
 NOT_ATTACHED = "not_attached"
 NOT_ATTACHED_MESSAGE = "Ce bon n'est plus joint à une intervention : rien n'a été changé."
@@ -198,11 +202,21 @@ def _locked(order: ReceivedOrder, *expected: str) -> ReceivedOrder:
     return current
 
 
+def no_file_message(order: ReceivedOrder) -> str:
+    """Refus d'une action qui demande un fichier, selon ce que la ligne permet encore."""
+    return NO_FILE_MESSAGE if order.can_create else ONLY_DISMISS_MESSAGE
+
+
 def _require_file(order: ReceivedOrder) -> None:
+    """« Rattacher » demande un fichier : il devient la pièce jointe « Bon de travail »."""
     if not order.has_file:
-        raise ValidationError(
-            "Ce bon n'a pas de fichier : il ne peut être que classé sans suite.", code=NO_FILE
-        )
+        raise ValidationError(no_file_message(order), code=NO_FILE)
+
+
+def _require_creatable(order: ReceivedOrder) -> None:
+    """« Créer l'intervention » : un fichier, ou une ligne « aucune pièce jointe » (D-449)."""
+    if not order.can_create:
+        raise ValidationError(ONLY_DISMISS_MESSAGE, code=NO_FILE)
 
 
 def _close(order: ReceivedOrder, status: str, *, actor, intervention=None, reason="") -> None:
@@ -278,9 +292,10 @@ def _move_file(order: ReceivedOrder, intervention, *, actor, documents=()) -> li
 def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
     """« Créer la demande » (FR-016) : demande, bon traité, expéditeur retenu, pièces jointes.
 
-    Retourne la demande et les pièces jointes ajoutées (le bon d'abord)."""
+    Retourne la demande et les pièces jointes ajoutées (le bon d'abord, s'il a un fichier ; une
+    ligne « aucune pièce jointe » n'en a pas, D-449)."""
     order = _locked(order, OrderStatus.A_TRAITER)
-    _require_file(order)
+    _require_creatable(order)
     intervention = interventions.submit_request(data, actor=actor)
     _close(order, OrderStatus.DEMANDE, actor=actor, intervention=intervention)
     remember_sender(order, intervention.requester)
@@ -291,6 +306,8 @@ def create_request(order: ReceivedOrder, data: dict, documents=(), *, actor):
         object_id=order.pk,
         new_value=intervention.number,
     )
+    if not order.has_file:
+        return intervention, attachments.add_all(intervention, documents, actor=actor)
     return intervention, _move_file(order, intervention, actor=actor, documents=documents)
 
 

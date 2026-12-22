@@ -57,11 +57,10 @@ def locked_rule(pk) -> MaintenanceRule:
     return MaintenanceRule.objects.select_for_update(of=("self",)).get(pk=pk)
 
 
-def served_dates(rule) -> set[date]:
-    """Échéances déjà servies depuis le jour du décompte (R2)."""
-    return set(
-        rule.occurrences.filter(due_date__gte=rule.counts_from).values_list("due_date", flat=True)
-    )
+def served_dates(rule, since: date | None = None) -> set[date]:
+    """Échéances déjà servies depuis le jour du décompte (R2), ou depuis ``since``."""
+    served = rule.occurrences.filter(due_date__gte=since or rule.counts_from)
+    return set(served.values_list("due_date", flat=True))
 
 
 def served_by_rule(rules) -> dict[int, set[date]]:
@@ -93,6 +92,21 @@ def next_due(rule, served: set[date] | None = None) -> date | None:
     """Prochaine échéance sans demande ; ``None`` : l'entretien est terminé."""
     found = upcoming(rule, served, count=1)
     return found[0].due if found else None
+
+
+def last_served(rule) -> date | None:
+    """Dernière échéance servie, d'avant un changement de rythme comprise ; ``None`` : aucune."""
+    dues = rule.occurrences.order_by("-due_date").values_list("due_date", flat=True)
+    return dues.first()
+
+
+def restart(rule, *, every: int, unit: str, today: date) -> schedule.Restart | None:
+    """Prochaine échéance si le rythme devient celui-ci (R08-2, D-776) ; ``None`` : rythme
+    inchangé, ou aucune échéance encore servie (la première prévue reste la première)."""
+    last = None if (every, unit) == (rule.every, rule.unit) else last_served(rule)
+    if last is None:
+        return None
+    return schedule.restart(schedule.Rhythm.of(rule), every, unit, last, today)
 
 
 def _check(rule, version: int) -> None:

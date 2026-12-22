@@ -372,10 +372,16 @@ class Row:
     cells: list[Cell]
     marker: object = None  # couleur et initiales en tête de ligne (FR-022 de 002)
     bars: list[Bar] = field(default_factory=list)
+    presence: object = None  # état du jour (D-181), lu pour le tableau de bord seulement
 
     @property
     def note(self) -> str:
         return worker_note(self.worker)
+
+    @property
+    def is_present(self) -> bool:
+        """« En poste » ou « En intervention » aujourd'hui : le point vert de s1-13 (lot L8)."""
+        return self.presence is not None and self.presence.tone in ("ok", "live")
 
 
 @dataclass
@@ -504,6 +510,15 @@ def office_week(
     # Sous-traitant (lot F11, R8) : une ligne seulement si une de ses étapes occupe un jour
     # montré ; une étape sur des jours cachés seulement (samedi, jour férié) n'en donne aucune.
     week.rows = [row for row in week.rows if row.bars or row.worker.pk in workers]
+    return week
+
+
+def with_presences(week: OfficeWeek) -> OfficeWeek:
+    """Ajoute à chaque ligne l'état du jour de l'employé (point vert du tableau de bord), lu en
+    une fois pour toute la semaine : jamais une requête par personne."""
+    states = extensions.presences([row.worker for row in week.rows], week.today)
+    for row in week.rows:
+        row.presence = states.get(row.worker.pk)
     return week
 
 

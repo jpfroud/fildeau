@@ -11,11 +11,12 @@ class StaffConfig(AppConfig):
         # Le planning (002) lit les jours fermés et protège l'absence d'un congé accepté sans
         # importer cette app (tests/test_boundaries.py) : elle s'y inscrit au démarrage.
         from apps.core import search
-        from apps.interventions import absences, closures, schedules
+        from apps.interventions import absences, closures, extensions, schedules
 
         from . import signals  # noqa: F401  (une fiche pour chaque compte créé)
         from .holidays import closed_days
         from .leave import removal_guard
+        from .presence import presences
         from .schedules import half_days
         from .search import EmployeeSearch
 
@@ -23,6 +24,8 @@ class StaffConfig(AppConfig):
         absences.register_removal_guard(removal_guard)
         # Jours de travail des temps partiels (lot F6, D-268) : lus par le planning du jour.
         schedules.register(half_days)
+        # État du jour (D-181) : le point vert des employés au tableau de bord (s1-13, lot L8).
+        extensions.register_presences(presences)
         # Groupe « Employés » de la recherche globale (lot F8, R6).
         search.register("employes", EmployeeSearch())
 

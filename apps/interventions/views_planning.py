@@ -63,7 +63,8 @@ def home(request):
         context["to_invoice"] = context["summary"]["a_facturer"] + context["sites"].to_invoice
         # Rubrique « Documents » (lot F8, s1-13) : troisième tuile et bloc « Documents récents ».
         context["library"] = library.provider().office(user, today)
-        context["week"] = planning.office_week(monday)
+        # Avec l'état du jour de chaque employé (D-181) : le point vert de s1-13 (lot L8).
+        context["week"] = planning.with_presences(planning.office_week(monday))
         context["urgent"] = planning.urgent_open(visible, today=today)
         context["today_lines"] = planning.today_interventions(visible, today=today)
         # Au téléphone, l'accueil du bureau (D-119, FR-041) : ses dernières activités.

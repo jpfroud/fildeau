@@ -47,6 +47,7 @@ from .models import (
     MAX_PHONE,
     MAX_REFERENCE,
     DocumentKind,
+    ExtraWorkState,
 )
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -228,8 +229,10 @@ class PersonField(forms.ModelChoiceField):
         return person_name(obj)
 
 
-class WorksiteForm(DirectoryChoices, forms.Form):
-    """Fiche d'un chantier (FR-002) : création et modification par le bureau."""
+class WorksiteForm(SeenMixin, DirectoryChoices, forms.Form):
+    """Fiche d'un chantier (FR-002) : création et modification par le bureau. À la modification,
+    la page porte l'empreinte de ce qu'elle montre (D-661, D-671) : un devis corrigé entre-temps
+    par quelqu'un d'autre n'est jamais remis à son ancienne valeur."""
 
     optional_fields = (
         *("contact_name", "contact_phone", "quote_reference", "quote_amount", "hours_budget"),
@@ -245,12 +248,13 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         error_messages={"required": "Indiquez le nom du chantier."},
         help_text="Par exemple « Immeuble Les Tilleuls – colonnes ».",
     )
-    requester_id = forms.IntegerField(required=False, min_value=1)
+    # Libellés des légendes de la page : le message d'une page dépassée nomme ce qui a changé.
+    requester_id = forms.IntegerField(label="Client", required=False, min_value=1)
     requester_name = forms.CharField(required=False, max_length=200)
     requester_kind = forms.ChoiceField(required=False, choices=KIND_CHOICES)
     requester_phone = forms.CharField(required=False, max_length=50)
     requester_email = forms.EmailField(required=False)
-    building_id = forms.IntegerField(required=False, min_value=1)
+    building_id = forms.IntegerField(label="Lieu", required=False, min_value=1)
     street = forms.CharField(required=False, max_length=200)
     number = forms.CharField(required=False, max_length=20)
     postal_code = forms.CharField(required=False, max_length=10)
@@ -439,9 +443,10 @@ TEAM_READS = (
 )
 
 
-class StepForm(forms.Form):
+class StepForm(SeenMixin, forms.Form):
     """Étape datée avec son équipe (FR-005) et son moment (spec 024) ; l'équipe par défaut est
-    proposée à l'ajout."""
+    proposée à l'ajout. ``initial_for`` : l'étape telle qu'elle est enregistrée, à l'envoi aussi
+    (D-661)."""
 
     optional_fields = ("team",)
 
@@ -514,6 +519,18 @@ class StepForm(forms.Form):
                 "Choisissez ci-dessous une étape habituelle pas encore créée, ou tapez un autre "
                 "nom. " + TEAM_READS
             )
+
+    @staticmethod
+    def initial_for(step) -> dict:
+        return {
+            "label": step.label,
+            "start_date": step.start_date,
+            "end_date": step.end_date,
+            "slot": step.slot,
+            "start_time": step.start_time,
+            "end_time": step.end_time,
+            "team": [person.pk for person in step.team.all()],
+        }
 
     def clean_label(self) -> str:
         label = " ".join(self.cleaned_data["label"].split())
@@ -667,7 +684,7 @@ def planned_steps(data=None, labels=()):
     return PlannedSteps(data, prefix=PLANNED_PREFIX)
 
 
-class UsualStepsForm(forms.Form):
+class UsualStepsForm(SeenMixin, forms.Form):
     """Étapes habituelles, une par ligne (lot L5, rang 10, D-485) ; le contrôle est celui du
     service (``usual.clean``)."""
 
@@ -679,15 +696,19 @@ class UsualStepsForm(forms.Form):
     )
 
 
-class InvoiceForm(forms.Form):
+class InvoiceForm(SeenMixin, forms.Form):
     """Référence de facture bexio d'un chantier terminé (FR-061) ; vide : effacée."""
 
     invoice_reference = forms.CharField(
         label="Référence de la facture (bexio)", required=False, max_length=MAX_REFERENCE
     )
 
+    @staticmethod
+    def initial_for(worksite) -> dict:
+        return {"invoice_reference": worksite.invoice_reference}
 
-class AnnounceForm(forms.Form):
+
+class AnnounceForm(SeenMixin, forms.Form):
     """Fin annoncée d'une de ses étapes par un sous-traitant (lot F11, FR-025) : de aujourd'hui
     à 366 jours, remarque facultative de 200 caractères au plus."""
 
@@ -853,6 +874,13 @@ class ExtraWorkForm(PhotosMixin, OnceForm):
         return cleaned
 
 
+class ExtraStateForm(SeenMixin, forms.Form):
+    """L'état d'un travail tel que le bureau l'a lu sur la fiche (D-671) : classé entre-temps par
+    quelqu'un d'autre, le travail n'est ni reclassé ni retiré sans le dire."""
+
+    state = forms.ChoiceField(required=False, choices=ExtraWorkState.choices)
+
+
 class LabourCostForm(SeenMixin, forms.Form):
     """Coût horaire moyen (spec 020, FR-017, D-334) : de CHF 0.01 à CHF 999.99 de l'heure, le
     même pour toute l'équipe ; réglé par la Direction."""
@@ -868,11 +896,17 @@ class LabourCostForm(SeenMixin, forms.Form):
 FIRST_DEPOSIT_DAY = date(2000, 1, 1)
 
 
-class DepositForm(forms.Form):
+class DepositForm(SeenMixin, forms.Form):
     """Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse, date
-    (aujourd'hui proposé, ni après aujourd'hui ni avant 2000), référence bexio facultative."""
+    (aujourd'hui proposé, ni après aujourd'hui ni avant 2000), référence bexio facultative.
+
+    La page montre ce qui est « Déjà versé » (``paid``, jamais envoyé) : un acompte noté ou retiré
+    entre-temps se lit avant d'en ajouter un, pour ne pas le compter deux fois (D-671)."""
 
     optional_fields = ("reference",)
+    not_seen = ("day",)  # le jour proposé change à minuit, sans que personne ne corrige rien
+
+    paid = forms.CharField(label="Déjà versé", required=False, widget=forms.HiddenInput)
 
     amount = AmountField(label="Montant (CHF)")
     day = forms.DateField(
@@ -888,8 +922,8 @@ class DepositForm(forms.Form):
         help_text="Par exemple le numéro de la facture d'acompte dans bexio.",
     )
 
-    def __init__(self, *args, today: date, **kwargs):
-        kwargs.setdefault("initial", {"day": today})
+    def __init__(self, *args, today: date, paid: Decimal = Decimal(0), **kwargs):
+        kwargs.setdefault("initial", {"day": today, "paid": paid})
         super().__init__(*args, **kwargs)
         self.today = today
 
@@ -913,7 +947,7 @@ DOCUMENT_TYPES = "application/pdf,image/jpeg,image/png,image/webp"
 DOCUMENT_HINT = "PDF ou image, 20 Mo au plus."
 
 
-class DocumentForm(forms.Form):
+class DocumentForm(SeenMixin, forms.Form):
     """Plan ou document du bureau (FR-040) : mêmes champs, mêmes mots et même ordre que
     « Ajouter un document » de la rubrique (C-G11) ; jamais « avec prix » et montré."""
 

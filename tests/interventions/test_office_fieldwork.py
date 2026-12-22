@@ -82,7 +82,8 @@ def _detail(client, intervention):
 def test_office_sees_hours_with_totals(office, worked):
     page = _detail(office, worked)
     assert "08:00–10:30" in page
-    assert "45 min" in page
+    # Une durée ne se coupe pas à l'écran (liste t1, V1) : « 45 min » avec une espace insécable.
+    assert "45\u00a0min" in page
     # 2 h 30 chacun le matin, puis 45 min pour Lou : 3 h 15 pour Lou, 5 h 45 en tout.
     assert re.search(r"Lou Lavabo\s*</t[hd]>\s*<td[^>]*>\s*3 h 15", page)
     assert re.search(r"Tom Terrain\s*</t[hd]>\s*<td[^>]*>\s*2 h 30", page)

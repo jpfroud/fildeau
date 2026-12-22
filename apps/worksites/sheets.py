@@ -21,7 +21,7 @@ from . import extras as extra_works
 from . import finance, states
 from . import hours as site_hours
 from .access import author_name, can_act_on_step, can_remove
-from .forms import person_name, team_names
+from .forms import ExtraStateForm, person_name, team_names
 from .models import (
     Document,
     DocumentKind,
@@ -230,6 +230,7 @@ class OfficeExtraWorkView(ExtraWorkView):
     excerpt: str = ""
     classify_url: str = ""
     choices: tuple = ()
+    seen: str = ""  # empreinte de l'état lu, envoyée par ses boutons (D-671)
 
     @property
     def tone(self) -> str:
@@ -781,6 +782,7 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
         after_invoice=work.after_invoice,
         excerpt=extra_works.excerpt(work.text),
         classify_url=reverse("worksites:extra_classify", args=[worksite.number, work.pk]),
+        seen=ExtraStateForm(initial={"state": work.state})["seen"].value(),
         choices=tuple(
             ClassChoice(state.value, state.label)
             for state in extra_works.CLASSES

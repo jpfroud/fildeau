@@ -1,8 +1,7 @@
-"""Deux personnes corrigent la même fiche (D-661) : un véhicule, les horaires de l'entreprise et
-le coût horaire. La seconde, page ouverte avant l'enregistrement de la première, est avertie ;
-la correction de la première reste. Mécanisme commun : ``apps/core/seen.py``. Données fictives."""
-
-from decimal import Decimal
+"""Deux personnes corrigent la même fiche (D-661) : un véhicule et les horaires de l'entreprise
+(le coût horaire : tests/worksites/test_stale_forms.py). La seconde, page ouverte avant
+l'enregistrement de la première, est avertie ; la correction de la première reste. Mécanisme
+commun : ``apps/core/seen.py``. Données fictives."""
 
 import pytest
 from django.urls import reverse
@@ -10,8 +9,6 @@ from django.urls import reverse
 from apps.core.working_hours import LABELS, initial_values
 from apps.fleet.forms import VehicleForm
 from apps.fleet.models import Vehicle
-from apps.worksites import finance
-from apps.worksites.models import LabourCost
 from tests.seen import second_one_is_told
 
 pytestmark = pytest.mark.django_db
@@ -53,16 +50,3 @@ def test_company_hours_keep_the_change_just_saved(directions):
         label=LABELS["morning_start"],
     )
     assert str(initial_values()["morning_start"]).startswith("06:45")
-
-
-def test_hourly_cost_keeps_the_amount_just_saved(directions, direction):
-    finance.set_rate(Decimal("60.00"), actor=direction)
-    url = reverse("hourly_cost:settings")
-    second_one_is_told(
-        *directions,
-        url,
-        change={"hourly_rate": "61.00"},
-        other={"hourly_rate": "59.00"},
-        label="Coût horaire moyen",
-    )
-    assert LabourCost.objects.get(pk=1).hourly_rate == Decimal("61.00")

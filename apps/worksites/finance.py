@@ -261,15 +261,22 @@ def add_deposit(worksite: Worksite, *, actor, amount: Decimal, day: date, refere
     return deposit
 
 
+def _paid_amounts(worksite) -> list[Decimal]:
+    found = Deposit.objects.filter(worksite=worksite, removed_at__isnull=True)
+    return list(found.values_list("amount", flat=True))
+
+
+def paid(worksite) -> Decimal:
+    """Ce qui est déjà versé : la somme des acomptes gardés."""
+    return sum(_paid_amounts(worksite), Decimal(0))
+
+
 def deposit_context(worksite) -> list[str]:
     """À côté d'un nouvel acompte (lot L5, C-G17 ; à droite du formulaire dès 1024 px, décision
     14), bureau seulement, une ligne chacun : « Devis CHF 38'400.00 », « Déjà versé
     CHF 10'000.00 », « Reste CHF 28'400.00 ». Dépasser le devis reste permis (D-332) :
     l'excédent est écrit à la place du reste."""
-    amounts = Deposit.objects.filter(worksite=worksite, removed_at__isnull=True).values_list(
-        "amount", flat=True
-    )
-    found = balance(worksite.quote_amount, amounts)
+    found = balance(worksite.quote_amount, _paid_amounts(worksite))
 
     def whole(amount: Decimal) -> str:  # « CHF » jamais séparé de son nombre à la ligne
         return chf(amount).replace(" ", "\xa0", 1)

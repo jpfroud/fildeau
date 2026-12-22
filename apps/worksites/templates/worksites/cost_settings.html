@@ -11,7 +11,7 @@
     <p>Un seul montant, le même pour toute l'équipe. La rentabilité d'un chantier&nbsp;: le devis, moins le coût des heures, sans le matériel.</p>
     {# E-F9 (D-394) : le montant une seule fois, dans le champ ; les changements disent qui et quand. #}
     {% if not cost %}<p class="notice">Coût horaire pas encore réglé : la rentabilité des chantiers ne se calcule pas.</p>{% endif %}
-    {% if form.errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% empty %}<p>Le montant n'est pas enregistré.</p>{% endfor %}</div>{% endif %}
+    {% if form.non_field_errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% elif form.errors %}<div class="errors" role="alert"><p>Le montant n'est pas enregistré.</p></div>{% endif %}
     <div class="field narrow{% if form.hourly_rate.errors %} has-error{% endif %}">{{ form.hourly_rate.as_field_group }}</div>
     <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
   </form>

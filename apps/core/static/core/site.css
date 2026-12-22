@@ -4101,15 +4101,15 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   @media (hover: hover) { .dash-planning :is(.segmented a, .today-link):hover { border-color: rgba(8, 226, 250, 0.7); } }
 }
 .dash-planning .table-wrap { margin: 0 -0.2rem; }
-/* « Voir tout » des urgentes (D-207) : le chevron seul, à droite du titre ; le mot reste lu. Le
-   titre reste sur une ligne : ses mots se coupent au besoin, jamais le nombre. */
+/* « Voir tout » des urgentes (D-207) : le chevron seul, à droite du titre ; le mot reste lu. */
 .dash-urgent .card-head { gap: 0.25rem; }
 .dash-see-all { flex: none; justify-content: flex-end; min-width: 1.5rem; margin-right: -0.4rem; }
-/* Titres des cartes du tableau de bord sur une ligne (D-207) : avec une police plus large que
-   celle de la maquette, leurs mots se coupent (…), jamais le nombre ; la carte garde sa hauteur. */
-.dashboard h2.dash-title { min-width: 0; gap: 0; white-space: nowrap; }
+/* Titres des cartes du tableau de bord : toujours entiers (P43-1, D-730). Sur une ligne, comme
+   s1-13 ; quand la place manque (écran étroit, police plus large que celle de la maquette), sur
+   deux, le nombre à côté du dernier mot. */
+.dashboard h2.dash-title { min-width: 0; gap: 0; }
 .dashboard h2.dash-title::before { margin-right: 0.6rem; }
-.dash-title-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dash-title-words { min-width: 0; text-wrap: balance; }
 
 /* Lignes des cartes du tableau de bord : icône, texte, badge ou état ; chevron pour ouvrir. */
 .dash-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
@@ -10004,12 +10004,9 @@ p.hint.tbl-more { max-width: none; margin: 0 0 0.4rem; text-align: right; }
     .dash-bottom .card-head { padding-left: 0; }
   }
   /* Au-delà de deux urgentes, le chevron « Voir tout » s'ajoute à leur titre, au-dessus de celui des
-     échéances ; sous 1264 px, le titre prend deux lignes, son nombre à côté. */
+     échéances. Sous 1264 px, un titre qui passe sur deux lignes (P43-1) les a serrées. */
   .dash-urgent .dash-see-all { margin-right: 0; }
-  @media (max-width: 78.99rem) {
-    .dash-urgent .card-head:has(.dash-see-all) .dash-title { line-height: 1.1; white-space: normal; }
-    .dash-urgent .card-head:has(.dash-see-all) .dash-title-words { width: min-content; }
-  }
+  @media (max-width: 78.99rem) { .dashboard .card h2.dash-title { line-height: 1.1; } }
 }
 
 /* Lot L1 (relecture de l'iPhone) : un numéro de téléphone est un vrai lien « tel: » (D-378), jamais coupé. */

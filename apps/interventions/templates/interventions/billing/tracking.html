@@ -60,7 +60,7 @@
                 <td><span class="clamp-2">{{ cells.2 }}</span></td>
                 <td>{{ cells.3 }}</td>
                 <td>{{ cells.4|linebreaksbr }}</td>
-                <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span></td>
+                <td><span class="{{ intervention|status_class }}">{{ cells.5 }}</span>{% include "interventions/_overdue.html" %}</td>
                 <td class="row-end">{{ cells.6 }}{% include "interventions/_row_go.html" %}</td>
               </tr>
             {% endfor %}

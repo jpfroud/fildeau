@@ -20,7 +20,7 @@
               <td>{{ intervention.created_at|date:"d.m.Y" }}</td>
               {% if show_place %}<td>{{ intervention.location.place }}</td>{% endif %}
               <td>{{ intervention.title }}</td>
-              <td><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span></td>
+              <td><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}</td>
             </tr>
           {% endfor %}
         </tbody>

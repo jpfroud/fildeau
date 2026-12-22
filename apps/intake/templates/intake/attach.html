@@ -36,7 +36,7 @@
                   <td class="number"><div class="row-lead"><input type="radio" name="demande" value="{{ intervention.number }}" id="demande-{{ forloop.counter }}"{% if form.demande.value == intervention.number %} checked{% endif %}><span class="row-name"><label for="demande-{{ forloop.counter }}">{{ intervention.number }}</label><span class="hint">Reçue le {{ intervention.created_at|date:"d.m.Y" }}</span></span></div></td>
                   <td class="row-place"><span class="row-street">{{ intervention.location.building.street_line }}</span><span class="hint">{{ intervention.location.place }}</span></td>
                   <td class="row-who"><span class="clamp-2">{{ intervention.requester.name }}</span></td>
-                  <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% if intervention.work_order_ref %}<span class="hint">réf. {{ intervention.work_order_ref }}</span>{% endif %}</td>
+                  <td class="row-end"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.work_order_ref %}<span class="hint">réf. {{ intervention.work_order_ref }}</span>{% endif %}</td>
                 </tr>
               {% endfor %}
             </tbody>

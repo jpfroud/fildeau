@@ -1970,6 +1970,9 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
 .status--warn::before { background: var(--amber); }
 .status--late { color: var(--danger-text); background: #2a0709; border-color: rgba(255, 90, 90, 0.8); box-shadow: 0 0 8px rgba(255, 60, 60, 0.3); }
 .status--late::before { background: #ff4b4b; }
+/* Rendez-vous passé (N-B1, D-440) : orange, entre l'attente (jaune) et le retard (rouge). */
+.status--overdue { color: #ffc48a; background: #2a1604; border-color: rgba(255, 150, 50, 0.85); box-shadow: 0 0 8px rgba(255, 140, 40, 0.3); }
+.status--overdue::before { background: #ff9a3c; }
 .status--off { color: var(--muted); background: #0d1a24; border-color: rgba(180, 196, 210, 0.45); box-shadow: none; }
 .status--off::before { box-shadow: none; }
 /* « En cours » : bleu électrique, comme la rubrique ouverte du menu (D-087). */

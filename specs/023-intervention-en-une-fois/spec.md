@@ -218,7 +218,7 @@ Hors du concierge (FR-023, FR-024), cette spécification n'enregistre aucune don
 - « Travail déjà fait » ne crée aucune heure au nom de l'intervenant : la durée comptée sert à facturer ; laissée vide, elle se règle plus tard sur la fiche, comme aujourd'hui.
 - La journée de chacun est celle du premier jour du rendez-vous, sans motif d'absence (comme la semaine et le tableau de bord, D-053).
 - Les boutons et les cases vides du planning qui ouvrent cette page sont posés par le lot L4b ; cette spécification ne change pas le planning.
-- Aucune migration, hors deux ajouts pour le concierge (répertoire 0002, bons reçus 0003), compatibles avec la version en service (D-071).
+- Aucune migration, hors deux ajouts pour le concierge (répertoire 0002, bons reçus 0004), compatibles avec la version en service (D-071).
 
 ## Dependencies
 

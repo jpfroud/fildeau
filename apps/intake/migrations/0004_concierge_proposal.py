@@ -5,7 +5,7 @@ class Migration(migrations.Migration):
     """Concierge lu dans un bon en plus du contact (demande A10, D-618) : colonnes ajoutées avec
     une valeur par défaut en base, que la version encore en service ignore (D-071)."""
 
-    dependencies = [("intake", "0002_message_text")]
+    dependencies = [("intake", "0003_heic_label")]
 
     operations = [
         migrations.AddField(

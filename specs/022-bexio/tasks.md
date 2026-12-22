@@ -408,6 +408,7 @@
   - ruff, Bandit (commande complète de la CI), `makemigrations --check` ;
   - suite complète avec une couverture d'au moins 85 % ; E2E ; Gitleaks ;
   - `docs/plans/current.md` à jour.
+  - fait le 22.12.2026 : `/speckit-converge` (T055, T056) ; ruff, Bandit (commande de la CI), `makemigrations --check` (aucun changement) ; essais de `tests/bexio`, des sauvegardes, des frontières, de l'inventaire des accès et de la sûreté des migrations ; E2E complet au kit (116 réussis ; les 2 de bexio réussis après R1) ; Gitleaks. Reste : la suite complète avec la couverture, dans la CI de la PR (le poste est à 100 %).
 - [ ] T053 Revue et QA :
   - revue GStack du diff (`/gstack-review`) et corrections ;
   - revue de sécurité dédiée et indépendante (agent `enterprise-security-reviewer`, en lecture seule) : autorisation et retour, jetons, adresses fixes, droits, journaux et messages (constitution, « Cycle de développement » : droits, secrets, exposition réseau) ;
@@ -530,4 +531,5 @@ Une seule session écrit (fichiers partagés) ; la revue GStack et la QA viennen
 ## Phase 12: Convergence
 
 - [X] T055 Dire, dans la page « bexio : activation » de docs/operations/runbook.md, comment constater la réussite des étapes 2 (utilisateur bexio), 4 (droits 600 root:root et deux lignes `BEXIO_CLIENT_` du fichier config/bexio.env, sans afficher aucune valeur) et 7 (article montré dans l'onglet) per SC-009 (partial)
+  - depuis la revue de sécurité dédiée (C3) : droits `600 deploy:deploy`, Compose lisant le fichier avec les droits de `deploy`.
 - [X] T056 Prendre le verrou du faux bexio servi dans les adresses de contrôle `/_kit/mode`, `/_kit/status` et `/_kit/invoices` de tests/bexio_fake.py, comme `/_kit/contact` et les appels transmis, pour que l'E2E et le kit ne lisent jamais un état à moitié changé per plan : faux bexio du kit et de l'E2E, T048 (partial)

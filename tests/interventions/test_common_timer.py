@@ -16,7 +16,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.models import AuditEntry
+from apps.core.models import AuditEntry, WorkingDay
 from apps.interventions import billing, fieldwork, services
 from apps.interventions.models import Assignment, ContinueReason, Status, TimeEntry
 from apps.interventions.planning import Appointment
@@ -305,6 +305,32 @@ def test_the_report_fills_the_running_hours_and_sends_them(
     }
     assert all(entry.visit_id is not None for entry in entries)
     assert fieldwork.running_timer(planned) is None
+
+
+def test_the_report_removes_the_lunch_break_when_ticked(clock, tom, planned, technicien):
+    """Recette R10-6 sur le rapport : la plage contient toute la pause de midi de l'entreprise ;
+    « Retirer la pause » cochée, deux lignes d'heures pour chacun."""
+    WorkingDay.objects.update_or_create(
+        weekday=DAY.weekday(),
+        defaults={
+            "morning_start": time(7, 30),
+            "morning_end": time(12),
+            "afternoon_start": time(13),
+            "afternoon_end": time(17),
+        },
+    )
+    _start(tom, planned)
+    clock.set(_moment(DAY, 14, 30))
+    reference = fieldwork.running_timer(planned).reference
+    data = _report(
+        planned, hours_timer=reference, hours_start="10:00", hours_end="14:30", hours_break="on"
+    )
+    assert tom.post(_url("visit", planned), data).status_code == 302
+    mine = TimeEntry.objects.filter(intervention=planned, worker=technicien).order_by("start_time")
+    assert [(e.start_time, e.end_time) for e in mine] == [
+        (time(10), time(12)),
+        (time(13), time(14, 30)),
+    ]
 
 
 @pytest.mark.parametrize(

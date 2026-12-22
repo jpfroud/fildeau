@@ -375,6 +375,7 @@ def _report_hours(data, now, team) -> dict | None:
         "end_time": data["hours_end"],
         "from_timer": True,
         "timer": data["hours_timer"],
+        "remove_break": data["hours_break"],
     }
 
 

@@ -97,6 +97,9 @@ class HoursForm(forms.Form):
     # elle est marquée ainsi ; une intervention de nuit se note en une durée marquée, au jour
     # de son début. Avec un début et une fin, la journée se compte seule : pas de marque.
     outside_hours = forms.BooleanField(label="En dehors des heures de travail", required=False)
+    # Recette R10-6 : la pause de midi comprise dans la plage, retirée si la case est cochée ; la
+    # page la montre et la coche d'elle-même quand la plage contient toute la pause (hours.js).
+    remove_break = forms.BooleanField(label="Retirer la pause", required=False)
 
     def clean_duration(self) -> int | None:
         return parse_minutes(
@@ -134,6 +137,7 @@ class HoursForm(forms.Form):
             "end_time": data["end_time"],
             "duration_minutes": data["duration"],
             "outside_hours": data["outside_hours"],
+            "remove_break": data["remove_break"],
         }
 
 
@@ -439,6 +443,11 @@ class VisitForm(FieldForm):
         label="Fin",
         required=False,
         widget=forms.TimeInput(attrs={"type": "time", "form": "rapport"}, format="%H:%M"),
+    )
+    hours_break = forms.BooleanField(
+        label="Retirer la pause",
+        required=False,
+        widget=forms.CheckboxInput(attrs={"form": "rapport"}),
     )
 
     def clean(self):

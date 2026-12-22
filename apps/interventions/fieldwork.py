@@ -33,7 +33,7 @@ from apps.accounts.models import Role
 from apps.core.audit import record
 from apps.core.submissions import USED_ELSEWHERE as FORM_USED_ELSEWHERE
 
-from . import attachments, extensions, timekeeping, visits
+from . import attachments, breaks, extensions, timekeeping, visits
 from .access import interventions_assigned_to
 from .appointments import long_date
 from .models import (
@@ -492,6 +492,7 @@ def record_hours(
     outside_hours=False,
     from_timer=False,
     timer="",
+    remove_break=False,
 ) -> Outcome:
     """Heures pour soi et, avec les mêmes heures, pour des collègues affectés (FR-037, D-036) ;
     une durée seule peut être marquée « en dehors des heures de travail » (lot F6, FR-004).
@@ -512,6 +513,7 @@ def record_hours(
         outside_hours=outside_hours,
         from_timer=from_timer,
         timer=timer,
+        remove_break=remove_break,
     )
     _store_token(current, actor, token)
     return Outcome(added=tuple(entries))
@@ -529,9 +531,11 @@ def _add_hours(
     outside_hours=False,
     from_timer=False,
     timer="",
+    remove_break=False,
 ) -> list:
     """Les lignes d'heures et l'arrêt du chronomètre, sous le verrou déjà pris : « Enregistrer
-    les heures » et les heures du rapport (recette R10-5), dans la transaction de l'appelant."""
+    les heures » et les heures du rapport (recette R10-5), dans la transaction de l'appelant.
+    ``remove_break`` : la pause de midi comprise dans la plage en est retirée (R10-6)."""
     running = None
     if from_timer and timer:
         running = _running_assignment(current, timer)
@@ -542,22 +546,29 @@ def _add_hours(
     chosen = _locked_workers(current, workers)
     # Semaine validée d'une des personnes cochées : refus entier (lot F6, FR-014, D-266).
     timekeeping.check_open([worker.pk for worker in chosen], [day], actor=actor)
-    for worker in chosen:
-        _check_worker_day(worker, day, start_time, end_time, minutes)
+    # Pause de midi retirée (recette R10-6) : deux morceaux, chacun vérifié puis écrit, dans la
+    # même transaction ; sinon la plage entière, vérifiée pour chacun avant toute écriture.
+    parts = breaks.pieces(day, start_time, end_time, remove_break)
+    if len(parts) == 1:
+        for worker in chosen:
+            _check_worker_day(worker, day, start_time, end_time, minutes)
     entries = []
     for worker in chosen:
-        entry = TimeEntry.objects.create(
-            intervention=current,
-            worker=worker,
-            day=day,
-            start_time=start_time,
-            end_time=end_time,
-            duration_minutes=None if start_time is not None else duration_minutes,
-            outside_hours=bool(outside_hours),
-            entered_by=actor,
-        )
-        _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
-        entries.append(entry)
+        for start, end in parts:
+            if len(parts) > 1:
+                _check_worker_day(worker, day, start, end, _minutes(start, end, None))
+            entry = TimeEntry.objects.create(
+                intervention=current,
+                worker=worker,
+                day=day,
+                start_time=start,
+                end_time=end,
+                duration_minutes=None if start is not None else duration_minutes,
+                outside_hours=bool(outside_hours),
+                entered_by=actor,
+            )
+            _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
+            entries.append(entry)
     if current.status == Status.PLANIFIEE:
         _set_status(current, Status.EN_COURS, actor)
     if running is not None:

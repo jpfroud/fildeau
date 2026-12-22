@@ -546,7 +546,14 @@ def _phones(text: _Lines, contact: Contact | None, requester, others=()) -> list
     for group in groups:
         for index, folded in enumerate(text.folded):
             if match := _QUALIFIED[group].search(folded):
-                take(index, match.end())
+                # Une ligne qualifiée s'arrête au mot qualifié d'un autre groupe (« Tél.
+                # locataire : … Tél. concierge : … » ; revue de recette-corrections, n° 3).
+                after = [
+                    found.start()
+                    for other in range(len(_QUALIFIED))
+                    if other != group and (found := _QUALIFIED[other].search(folded, match.end()))
+                ]
+                take(index, match.end(), min(after) if after else None)
         if numbers:
             break
     return list(numbers.values())

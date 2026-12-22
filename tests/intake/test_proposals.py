@@ -393,6 +393,23 @@ def test_a_concierge_read_in_the_body_never_takes_the_tenant_number():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("first", ["locataire", "concierge"])
+def test_two_qualified_numbers_on_one_line_stay_apart(first):
+    """« Tél. locataire : … Tél. concierge : … » sur une ligne, dans les deux ordres (n° 3)."""
+    parts = {
+        "locataire": f"Tél. locataire : {samples.TENANT_PHONE}",
+        "concierge": f"Tél. concierge : {CONCIERGE_PHONE}",
+    }
+    second = "concierge" if first == "locataire" else "locataire"
+    text = (
+        f"Locataire : {samples.TENANT}\nConcierge : {CONCIERGE}\n{parts[first]}   {parts[second]}"
+    )
+    proposal = proposals.propose(text, "")
+    assert proposal.phone == samples.TENANT_PHONE
+    assert _concierge(proposal) == (CONCIERGE, CONCIERGE_PHONE, ReadFrom.PDF)
+
+
+@pytest.mark.django_db
 def test_on_one_line_each_keeps_its_own_number():
     text = (
         f"Locataire : {samples.TENANT}, tél. {samples.TENANT_PHONE}, "

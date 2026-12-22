@@ -96,10 +96,29 @@ def test_the_account_page_says_who_and_in_plain_words(direction, technicien, log
     assert technicien.display_name in head and ">Actif</span>" in head
     assert "Pas activée (facultative)" in page
     assert 'role="search"' not in page
+    assert "Déconnecter tous ses appareils" in page
     technicien.is_active = False
     technicien.save(update_fields=["is_active"])
     page = client.get(f"/comptes/{technicien.pk}/").content.decode()
     assert '<span class="status status--off">Désactivé</span>' in page
+    # Un compte désactivé n'est ouvert nulle part : rien à déconnecter.
+    assert "Déconnecter tous ses appareils" not in page
+
+
+def test_the_account_keeps_a_name(direction, technicien, login_client):
+    """D-427 : un nom vidé ferait lire l'identifiant partout. La page le dit sous chaque champ et
+    garde en tête le nom enregistré."""
+    client = login_client(direction)
+    named = technicien.display_name
+    sent = {"first_name": " ", "last_name": "", "role": "technicien"}
+    response = client.post(f"/comptes/{technicien.pk}/", sent)
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert "Indiquez le prénom." in page and "Indiquez le nom de famille." in page
+    head = page[page.index('<div class="page-head">') : page.index('<div class="emp-two">')]
+    assert named in head and technicien.username not in head
+    technicien.refresh_from_db()
+    assert technicien.display_name == named
 
 
 def test_the_former_creation_address_leads_to_the_new_page(direction, login_client):

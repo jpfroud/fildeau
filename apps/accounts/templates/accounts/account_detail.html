@@ -48,14 +48,17 @@
         {% if account.pk != user.pk and two_factor_state.kind != "optional" and two_factor_state.kind != "not_asked" %}
           <a class="button secondary" href="{% url 'accounts:two_factor_reset' account.pk %}">Réinitialiser la double authentification</a>
         {% endif %}
-        <details class="remove">
-          <summary class="button secondary">Déconnecter tous ses appareils</summary>
-          <form method="post" action="{% url 'accounts:close_sessions' account.pk %}">
-            {% csrf_token %}
-            <p>Déconnecter ce compte de tous les appareils où il est ouvert ? Il faudra se reconnecter avec le mot de passe.</p>
-            <div class="actions"><button type="submit" class="danger">Déconnecter tous ses appareils</button>{% include "core/_cancel.html" %}</div>
-          </form>
-        </details>
+        {# Un compte désactivé n'est ouvert nulle part : rien à déconnecter. #}
+        {% if account.is_active %}
+          <details class="remove">
+            <summary class="button secondary">Déconnecter tous ses appareils</summary>
+            <form method="post" action="{% url 'accounts:close_sessions' account.pk %}">
+              {% csrf_token %}
+              <p>Déconnecter ce compte de tous les appareils où il est ouvert ? Il faudra se reconnecter avec le mot de passe.</p>
+              <div class="actions"><button type="submit" class="danger">Déconnecter tous ses appareils</button>{% include "core/_cancel.html" %}</div>
+            </form>
+          </details>
+        {% endif %}
         {% if account.pk != user.pk %}
           {% if account.is_active %}
             <details class="remove">

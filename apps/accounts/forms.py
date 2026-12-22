@@ -129,6 +129,16 @@ def propose_username(first_name: str, last_name: str) -> str:
     return next(name for name in candidates if name not in taken)
 
 
+def require_names(form) -> None:
+    """Prénom et nom obligatoires (D-427) : sans eux, l'identifiant se lirait partout."""
+    for name, missing in (
+        ("first_name", "Indiquez le prénom."),
+        ("last_name", "Indiquez le nom de famille."),
+    ):
+        form.fields[name].required = True
+        form.fields[name].error_messages["required"] = missing
+
+
 class AccountCreateForm(forms.ModelForm):
     class Meta:
         model = User
@@ -209,6 +219,7 @@ class AccountUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        require_names(self)
         self.fields["role"].choices = STAFF_ROLE_CHOICES
         if editor is not None and editor.pk == self.instance.pk:
             # La Direction ne peut pas retirer son propre rôle.

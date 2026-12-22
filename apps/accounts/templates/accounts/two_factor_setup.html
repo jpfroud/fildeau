@@ -9,14 +9,15 @@
     <p>Installez l'application sur le nouveau téléphone. L'ancien reste valable jusqu'à ce que le nouveau donne un code juste.</p>
   {% else %}
     <div class="page-head">
-      <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
+      {# Obligatoire et pas encore faite : aucune autre page ne s'ouvre, donc ni retour ni « Annuler ». #}
+      {% if not locked %}<a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>{% endif %}
       <h1 class="i-user">Double authentification</h1>
     </div>
     {% if user.is_subcontractor %}
       {# Lot F11 (D-307) : aucun délai pour un sous-traitant, l'activation d'abord. #}
       <div class="notice" role="alert"><p>Activez la double authentification pour continuer.</p></div>
     {% elif state.kind == "overdue" %}
-      <div class="notice" role="alert"><p>Le délai est dépassé : activez la double authentification pour continuer.</p></div>
+      <div class="notice" role="alert"><p>Le délai est dépassé&nbsp;: activez la double authentification pour continuer.</p></div>
     {% elif state.kind == "due" %}
       <div class="notice"><p>À activer avant le {{ state.deadline|date:"d.m.Y à H:i" }} : après cette date, la connexion sera refusée sans elle.</p></div>
     {% elif state.kind == "optional" %}
@@ -47,7 +48,10 @@
           {% csrf_token %}
           <input type="hidden" name="action" value="activate">
           {% include "core/form.html" %}
-          <button type="submit" class="cta i-check">{% if replace %}Enregistrer le nouveau téléphone{% else %}Activer{% endif %}</button>
+          <div class="actions">
+            <button type="submit" class="cta i-check">{% if replace %}Enregistrer le nouveau téléphone{% else %}Activer{% endif %}</button>
+            {% if replace %}<a class="button secondary" href="{% url 'accounts:two_factor' %}">Annuler</a>{% elif not locked %}<a class="button secondary" href="{% url 'accounts:profile' %}">Annuler</a>{% endif %}
+          </div>
         </form>
       </li>
     </ol>

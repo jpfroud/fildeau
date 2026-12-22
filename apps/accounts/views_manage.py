@@ -60,6 +60,10 @@ def account_detail(request, pk):
             )
         messages.success(request, "Compte enregistré.")
         return redirect("accounts:detail", pk=account.pk)
+    if form.is_bound:
+        # Saisie refusée : elle est écrite dans l'objet du formulaire. L'en-tête et la carte
+        # « Connexion et sécurité » montrent le compte enregistré.
+        account = _account(pk)
     return render(
         request,
         "accounts/account_detail.html",

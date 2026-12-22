@@ -176,6 +176,9 @@ def test_after_the_deadline_an_open_session_only_reaches_the_activation(login_cl
     page = client.get(TWO_FACTOR_URL)
     assert page.status_code == 200
     assert "Le délai est dépassé" in page.content.decode()
+    # Aucune autre page ne s'ouvre : ni retour ni « Annuler » (comme le mot de passe provisoire).
+    assert "Annuler" not in page.content.decode()
+    assert 'class="back"' not in page.content.decode()
     assert client.get("/mot-de-passe/").status_code == 200
     assert client.post("/deconnexion/").status_code == 302
 
@@ -342,6 +345,26 @@ def test_new_recovery_codes_replace_all_the_old_ones(clock, login_client, enroll
     new = two_factor.normalize_recovery_code(new_codes[0])
     assert two_factor.check_code(bureau, new, two_factor.RECOVERY).ok
     assert AuditEntry.objects.filter(action="account.2fa_recovery_codes").count() == 1
+
+
+def _cancel(url: str) -> str:
+    return f'<a class="button secondary" href="{url}">Annuler</a>'
+
+
+def test_each_page_can_be_left_without_changing_anything(clock, login_client, enroll, bureau):
+    """D-368 : « Annuler » à droite du bouton principal, là où mène le retour de l'en-tête."""
+    client = login_client(bureau)
+    page = client.get(TWO_FACTOR_URL).content.decode()
+    assert '<a class="back" href="/profil/">' in page and _cancel("/profil/") in page
+    enrolled = enroll(bureau)
+    back = f'<a class="back" href="{TWO_FACTOR_URL}">'
+    for url in (REPLACE_URL, CODES_URL):  # le code récent demandé d'abord
+        page = client.get(url).content.decode()
+        assert back in page and _cancel(TWO_FACTOR_URL) in page, url
+    client.post(REPLACE_URL, {"action": "confirm", "code": enrolled.code()})
+    for url in (REPLACE_URL, CODES_URL):  # puis la page elle-même
+        page = client.get(url).content.decode()
+        assert back in page and _cancel(TWO_FACTOR_URL) in page, url
 
 
 def test_profile_shows_the_state(login_client, bureau, enroll):

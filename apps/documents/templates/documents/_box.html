@@ -5,7 +5,7 @@
     {% if add_url %}<a class="button secondary i-plus" href="{{ add_url }}">{{ add_label }}</a>{% endif %}
   </div>
   {% if rows %}
-    <ul class="doc-list">
+    <ul class="doc-list{% if office %} doc-list--flags{% endif %}">
       {% for row in rows %}{% include "documents/_row.html" with row=row office=office %}{% endfor %}
     </ul>
     {% if total > shown %}<p class="hint">Les {{ shown }} plus récents sur {{ total }} : les autres sont dans la rubrique « Documents ».</p>{% endif %}

@@ -618,6 +618,33 @@ def _narrow(
         small.append((path or page.url, found))
 
 
+def test_the_rows_are_even_on_a_tablet_and_at_the_desk(page: Page):
+    """R52-6, D-698 : « Bureau seulement » et « Prix » côte à côte, dans la même colonne, et des
+    rangées de même hauteur ; sur la tablette, les onglets, la recherche et « Ajouter un document »
+    tiennent sur une rangée."""
+    token = _token()
+    _login(page, "bureau.demo")
+    _add(page, [_pdf(f"tarif-{token}.pdf")], prices=True)
+    _add(page, [_pdf(f"consigne-{token}.pdf")], team=True)
+    for width in (820, 1280):
+        page.set_viewport_size({"width": width, "height": 1000})
+        page.goto(f"{BASE_URL}/documents/?q={token}")
+        expect(page.locator("a.doc-row")).to_have_count(2)
+        rows = [row.bounding_box() for row in page.locator("a.doc-row").all()]
+        flags = [pill.bounding_box() for pill in page.locator("a.doc-row .doc-row-flags").all()]
+        assert abs(rows[0]["height"] - rows[1]["height"]) <= 1, (width, rows)
+        assert abs(flags[0]["x"] - flags[1]["x"]) <= 1, (width, flags)
+        price = page.locator("a.doc-row .doc-price-mark").bounding_box()
+        assert abs(price["y"] - flags[1]["y"]) <= 4, (width, price, flags)
+        bar = [
+            page.locator(selector).bounding_box()
+            for selector in (".doc-views", ".doc-list-bar .list-search--bar", ".doc-list-bar > a")
+        ]
+        middles = [box["y"] + box["height"] / 2 for box in bar]
+        assert max(middles) - min(middles) <= 2, (width, bar)
+    logout(page)
+
+
 @pytest.mark.browser_context_args(viewport=NARROW)
 def test_long_words_never_scroll_sideways(page: Page, new_context):
     """T043, pire cas : un mot de 30 lettres larges dans la demande, son immeuble, les noms et

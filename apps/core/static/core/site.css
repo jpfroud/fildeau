@@ -9014,6 +9014,12 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   .doc-list-bar .list-search--bar input[type="search"],
   .doc-list-bar .list-search-clear { min-height: 44px; }
 }
+/* Tablette (R52-6, D-698) : onglets, recherche avec son texte d'aide entier et « Ajouter un
+   document » sur la même rangée, comme s1-16 ; le bouton passait seul dessous. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .doc-list-bar { --search-text: 12.5rem; column-gap: 0.75rem; }
+  .doc-list-bar .tabs a { padding-inline: 0.7rem; }
+}
 /* Ajout, modification, retrait : un nom ou une adresse d'un seul long mot passe à la ligne
    (titre, retour, choix du rattachement) au lieu de faire défiler la page de côté à 320 px. */
 .doc-page { overflow-wrap: anywhere; }
@@ -9036,9 +9042,6 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 #doc-search-keep, #doc-search-clear { display: contents; }
 .doc-count { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.875rem; }
 .doc-list { display: grid; gap: 0.33rem; margin: 0; padding: 0; list-style: none; }
-/* Colonne de la visibilité de largeur fixe, pastille calée à gauche : la colonne ne bouge pas
-   d'une rangée à l'autre (lot L5, C-F3) ; elle tient « Bureau seulement » et la marque « Prix »
-   (C-G2), qui passe dessous si la police est plus large. */
 .doc-row {
   position: relative;
   display: grid;
@@ -9065,15 +9068,27 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
   background: var(--chevron) center / var(--chevron-size) no-repeat;
 }
 @media (hover: hover) { .doc-row:hover { border-color: rgba(34, 211, 245, 0.5); } }
-/* Relecture iOS du groupe 2 (R-8, D-538) : la colonne de la pastille n'existe que pour le
-   bureau, seul à la voir ; dans une liste plus étroite que 52 rem (tablette), elle passe sous le
-   titre comme au téléphone, plutôt que de couper la date à côté d'une place vide. */
+/* Pastilles du bureau, seul à les voir (R-8, D-538). Étroit : sous le texte. Dès 38 rem (tablette
+   comprise, R52-6, D-698) : une colonne à droite, comme s1-16, à la largeur de la plus longue, la
+   même pour toute la liste (« subgrid » ; largeur fixe là où il manque) ; « Bureau seulement » et
+   « Prix » toujours côte à côte, et une rangée d'une ou de deux lignes a la même hauteur. */
 .doc-list { container-type: inline-size; }
-.doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr) 14rem; }
-@container (max-width: 52rem) {
-  .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding-block: 0.55rem; }
-  .doc-row--flags .doc-row-flags { grid-column: 2; }
+.doc-list--flags { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1.3rem; }
+.doc-list--flags > li { grid-column: 1 / -1; min-width: 0; }
+.doc-row--flags { row-gap: 0.3rem; padding-block: 0.55rem; }
+.doc-row--flags > .doc-row-flags { grid-column: 2; }
+@container (min-width: 38rem) {
+  .doc-list--flags > li, .doc-list--flags > li > .doc-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 3.05rem minmax(0, 1fr) 16rem;
+    grid-template-columns: subgrid;
+    column-gap: 1.3rem;
+  }
+  .doc-list--flags > li > .doc-row { min-height: 4.5rem; padding-block: 0.1rem; }
+  .doc-row--flags > .doc-row-flags { flex-wrap: nowrap; grid-column: 3; white-space: nowrap; }
 }
+@container (min-width: 60rem) { .doc-list--flags > li > .doc-row { min-height: 3.3rem; } }
 /* Vignette d'une photo (R-7) : le rond de la nature, rempli par l'image. */
 .doc-thumb { object-fit: cover; padding: 0; background: #0a2437; }
 .doc-tile {
@@ -9103,9 +9118,8 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 /* Marque « Prix » d'un document « Bureau seulement » (lot L5, C-G2) : ambre, mot écrit, à la taille
    de la pastille « Bureau seulement », partout (R-62, D-539, D-615). */
 .doc-price-mark { display: inline-flex; align-items: center; min-height: 1.9rem; padding: 0 0.8rem; color: var(--amber-text); font-size: 0.9375rem; font-weight: 600; line-height: 1.2; border: 1px solid currentColor; border-radius: 999px; }
-@media (max-width: 48rem) {
-  .doc-row, .doc-row--flags { grid-template-columns: 3.05rem minmax(0, 1fr); row-gap: 0.3rem; padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
-  .doc-row-flags { grid-column: 2; }
+@media (max-width: 47.99rem) {
+  .doc-row { padding: 0.55rem 2.6rem 0.55rem 0.8rem; column-gap: 0.85rem; }
 }
 /* « Rattaché à » en tapant (R52-2, D-692) : la liste d'aide de « Nouvelle intervention », où chaque
    ligne dit ce qu'elle est : icône ronde, nom, puis la sorte et la rue dessous. */

@@ -144,8 +144,10 @@ def test_the_card_names_only_the_works_left_to_classify(office, site, bureau, te
     words = "1 travail supplémentaire : à facturer ou non ?"
     link = f'<a href="?onglet=etapes#ws-extras-title">{words}</a>'
     assert f'<span class="status status--warn">À décider</span> {link}' in card
-    assert "1 travail supplémentaire noté après la facture." in card
-    assert "En plus du devis : 2 travaux supplémentaires à facturer, sans prix" in card
+    # Classés avant la facture : elle les comprend, plus rien « en plus » (R38-4, D-673).
+    included = '2 travaux supplémentaires compris dans la facture <span class="doc-ref">'
+    assert f"{included}FA-ESSAI-22</span>." in card
+    assert "En plus" not in card
     assert "Non facturable" not in card and "fin-count" not in card
     assert "Vanne fictive" not in card  # ni texte ni prix : des nombres
 
@@ -182,11 +184,12 @@ def test_an_invoiced_site_writes_its_invoice_instead_of_a_rest(office, site, bur
     services.set_invoice(site, "FA-ESSAI-24", actor=bureau)
     card = _card(office, site)
     assert "Reste à facturer" not in card
-    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in pages.as_read(card)
+    invoiced = '<dt>Facturé</dt><dd><span class="doc-ref">FA-ESSAI-24</span> · 15.12.2026</dd>'
+    assert invoiced in pages.as_read(card)
     assert "<dt>Acomptes</dt><dd>CHF 2&#x27;400.00</dd>" in card
     recap = office.get(reverse("worksites:recap", args=[site.number])).content.decode()
     assert "Reste à facturer" not in recap
-    assert "<dt>Facturé</dt><dd>FA-ESSAI-24 · 15.12.2026</dd>" in pages.as_read(recap)
+    assert invoiced in pages.as_read(recap)
 
 
 def test_a_cancelled_site_keeps_its_card_frozen(office, site, bureau):

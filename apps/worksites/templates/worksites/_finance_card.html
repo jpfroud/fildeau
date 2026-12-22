@@ -18,11 +18,12 @@
   {% endif %}
   {% if card.add_url %}<p class="fin-add"><a class="button secondary i-plus" href="{{ card.add_url }}">Ajouter un acompte</a></p>{% endif %}
   {% include "worksites/_balance.html" with balance=card.balance invoice=card.invoice %}
-  {% if card.billable %}<p class="fin-extra-more">En plus du devis : {{ card.billable_text }}, sans prix (à chiffrer dans bexio).</p>{% endif %}
+  {# Chantier facturé (D-673) : ce que la facture comprend, sans jaune ; en jaune, ce qui reste à facturer en plus d'elle. #}
+  {% if card.included %}<p class="hint">{{ card.included_text }} <span class="doc-ref">{{ card.invoice.reference }}</span>.</p>{% endif %}
+  {% if card.billable %}<p class="fin-extra-more">En plus {% if card.invoice %}de la facture <span class="doc-ref">{{ card.invoice.reference }}</span>{% else %}du devis{% endif %} : {{ card.billable_text }}, sans prix (à chiffrer dans bexio).</p>{% endif %}
 
   {# Lot L5 (C-G16) : la liste des travaux est dans l'onglet « Étapes » ; ici, seulement ceux qui restent à classer, avec le lien vers eux. #}
   {% if card.to_classify %}<p class="fin-to-classify"><span class="status status--warn">À décider</span> <a href="?onglet=etapes#ws-extras-title">{% if card.to_classify == 1 %}1 travail supplémentaire : à facturer ou non ?{% else %}{{ card.to_classify }} travaux supplémentaires : à facturer ou non ?{% endif %}</a></p>{% endif %}
-  {% if card.after_invoice %}<p class="hint">{% if card.after_invoice == 1 %}1 travail supplémentaire noté{% else %}{{ card.after_invoice }} travaux supplémentaires notés{% endif %} après la facture.</p>{% endif %}
   {% if card.recap_url %}<p><a class="fin-recap-link i-file" href="{{ card.recap_url }}">Récapitulatif</a></p>{% endif %}
 
   {% if card.profit %}

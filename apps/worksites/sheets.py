@@ -48,11 +48,13 @@ STATE_TONES = {
 }
 STEP_TONES = {states.DONE: "ok", states.CURRENT: "live", states.TODO: "off", states.LATE: "late"}
 # Pastilles des travaux supplémentaires, au bureau seulement (lot F7) : toujours avec leur mot.
-# « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, qui précise la décision 19).
+# « À facturer » en vert-jaune, comme la tuile de l'accueil (rang 21, qui précise la décision 19) ;
+# « Compris dans la facture … » neutre, comme « Facturé » (R38-4, D-673).
 EXTRA_TONES = {
     ExtraWorkState.TO_CLASSIFY: "warn",
     ExtraWorkState.BILLABLE: "due",
     ExtraWorkState.NOT_BILLABLE: "off",
+    extra_works.INCLUDED: "off",
 }
 STEP_ICONS = {
     states.DONE: "i-check",
@@ -221,12 +223,14 @@ class ClassChoice:
 
 @dataclass(frozen=True)
 class OfficeExtraWorkView(ExtraWorkView):
-    """Réservée au bureau (D-330, D-331) : l'état écrit, « Noté après la facture » et les
-    boutons de classement. Jamais construite pour une page du terrain."""
+    """Réservée au bureau (D-330, D-331, D-673) : l'état écrit, « Compris dans la facture … »
+    compris, « Noté après la facture » et les boutons de classement. Jamais construite pour une
+    page du terrain."""
 
     state: str = ""
     state_label: str = ""
-    after_invoice: bool = False
+    reference: str = ""  # de la facture qui le comprend
+    note: str = ""
     excerpt: str = ""
     classify_url: str = ""
     choices: tuple = ()
@@ -494,7 +498,7 @@ class Sheet:
     # Travaux supplémentaires (lot F7), du plus récent au plus ancien : vues du terrain
     # (``ExtraWorkView``) ou du bureau (``OfficeExtraWorkView``) selon la personne.
     extras: list = field(default_factory=list)
-    extras_frozen: str = ""  # bureau : le refus écrit d'un chantier facturé (D-331)
+    extras_frozen: str = ""  # bureau : pourquoi des travaux ne changent plus (D-673)
     # Où en est le chantier et ce qui suit (lot L5, C-B1), pour tous : jamais de prix.
     outlook: tuple = field(default_factory=tuple)
     # Contact sur place (lot L5, rang 12, D-487), pour toute l'équipe : ni prix ni régie.
@@ -774,19 +778,19 @@ def _extra_view(worksite: Worksite, work: ExtraWork, user, steps: dict, photos: 
     }
     if not office:
         return ExtraWorkView(**common)
-    open_ = not (worksite.is_cancelled or worksite.is_invoiced)
+    state = extra_works.reading(worksite, work)
     return OfficeExtraWorkView(
         **common,
-        state=work.state,
-        state_label=work.get_state_display(),
-        after_invoice=work.after_invoice,
+        state=state,
+        state_label=extra_works.LABELS[state],
+        reference=worksite.invoice_reference if state == extra_works.INCLUDED else "",
+        note=extra_works.note(worksite, work),
         excerpt=extra_works.excerpt(work.text),
         classify_url=reverse("worksites:extra_classify", args=[worksite.number, work.pk]),
-        seen=ExtraStateForm(initial={"state": work.state})["seen"].value(),
+        seen=ExtraStateForm(initial={"state": state})["seen"].value(),
         choices=tuple(
-            ClassChoice(state.value, state.label)
-            for state in extra_works.CLASSES
-            if open_ and state != work.state
+            ClassChoice(choice, extra_works.GESTURES[choice])
+            for choice in extra_works.choices(worksite, work)
         ),
     )
 
@@ -943,7 +947,9 @@ def sheet(worksite: Worksite, user, today: date, documents, *, history_all: bool
             for work in current_works
             if not user.is_subcontractor
         ],
-        extras_frozen=extra_works.INVOICED if office and worksite.is_invoiced else "",
+        extras_frozen=extra_works.INVOICED
+        if office and any(extra_works.settled(worksite, work) for work in current_works)
+        else "",
         can_send_document=can_send_document,
         contact_name=worksite.contact_name,
         contact_phone=worksite.contact_phone,

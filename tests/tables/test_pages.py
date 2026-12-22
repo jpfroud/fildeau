@@ -70,6 +70,20 @@ def test_pages_hold_fifty_rows_and_keep_the_query(office, trial):
     assert "Page 2 sur 3" in page
     assert 'href="?etat=&amp;page=3"' in page
     assert "Le fichier contient toute la liste filtrée (120 lignes)" in page
+    # Décision 9 : le même changement de page aussi au-dessus de la liste.
+    assert page.count('<nav class="pagination"') == 2
+    top = page.index('<nav class="pagination" aria-label="Pages, en haut de la liste">')
+    assert top < page.index("<table") < page.index('<nav class="pagination" aria-label="Pages">')
+
+
+def test_one_page_has_no_page_links_and_no_general_search(office, boss, trial):
+    """Décision 9 : rien au-dessus d'une seule page ; décision 15 (D-140) : la page a sa
+    recherche, pas celle de l'en-tête."""
+    trial(10)
+    page = office.get(URL).content.decode()
+    assert 'class="pagination"' not in page
+    assert 'id="recherche-globale"' not in page
+    assert 'id="recherche-globale"' in boss.get(reverse("tables:stats")).content.decode()
 
 
 def test_an_empty_table_says_so_without_export(office, trial):

@@ -64,7 +64,7 @@ Une ligne par personne suivie qui a des heures dans le mois choisi, plus une lig
 |---|---|---|
 | Personne | text | employé, lien vers ses heures (lot F6) |
 | Heures effectuées | minutes | total du mois, comme la carte « Heures » du mois de la personne (`rules.totals`) |
-| Heures en plus | minutes | heures au-delà de la journée de base, même source |
+| Heures supplémentaires (« Suppl. » au téléphone, décision 23) | minutes | heures au-delà de la journée de base, même source |
 | Semaines validées | text | « 3 sur 4 » : semaines du mois validées sur les semaines du mois qui ont des heures |
 
 Une semaine à cheval sur deux mois compte dans les deux ; ses heures, jour par jour, dans le mois de chaque jour. Mois futur : le mois en cours.

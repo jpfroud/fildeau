@@ -1,0 +1,1 @@
+{# Titre d'une colonne ; au téléphone, son titre court s'il en a un (décision 23 : « Suppl. »), le titre entier restant lu. #}{% if head.column.short_label %}<span class="tbl-head-long">{{ head.column.label }}</span><abbr class="tbl-head-short" title="{{ head.column.label }}">{{ head.column.short_label }}</abbr>{% else %}{{ head.column.label }}{% endif %}

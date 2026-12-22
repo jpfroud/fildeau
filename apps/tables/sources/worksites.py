@@ -43,7 +43,7 @@ TABLE = Table(
         Column("place", "Lieu", wide=True),
         Column("manager", "Responsable"),
         Column("state", "État"),
-        Column("progress", "Avancement"),
+        Column("progress", "Avancement", nowrap=True),  # « 2 étapes sur 4 » jamais coupé
         Column("due", "Échéance", "date"),
         Column("late", "Retard", "days", tone="late"),
         Column("quote", "Devis", "money"),

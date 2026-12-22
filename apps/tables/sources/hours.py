@@ -31,7 +31,7 @@ TABLE = Table(
     columns=(
         Column("person", "Personne", "link"),
         Column("worked", "Heures effectuées", "minutes"),
-        Column("extra", "Heures en plus", "minutes"),
+        Column("extra", "Heures supplémentaires", "minutes", short_label="Suppl."),  # décision 23
         Column("weeks", "Semaines validées"),
     ),
     sort="person",
@@ -110,7 +110,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
             {
                 "person": Link(person.display_name, reverse("timesheets:person", args=[person.pk])),
                 "worked": totals.total,
-                # « Heures en plus » de la carte : rien quand le mois reste sous la base.
+                # « Heures supplémentaires » de la carte : rien quand le mois reste sous la base.
                 "extra": max(totals.extra, 0),
                 "weeks": f"{validated} sur {counted}",
                 "validated": validated,

@@ -71,6 +71,9 @@ def _check(client, *rows, **extra):
 def test_the_import_page_shows_each_kind_and_its_templates(boss):
     page = boss.get(reverse("tables:import")).content.decode()
     assert "Interventions sans bon" in page  # quatrième sorte (lot L7, FR-030)
+    # Décision 5 (D-366) : la pilule bleue avec la coche ; la phrase rassurante sous elle.
+    assert re.search(r'<button type="submit" class="cta i-check" [^>]*>Vérifier</button>', page)
+    assert "Rien n'est encore enregistré à cette étape." in page
     # Titre sans nombre (T061) : il reste juste quand une sorte s'ajoute.
     assert '<h2 id="import-sortes">Fichiers à importer</h2>' in page
     assert "Trois sortes" not in page and "Quatre sortes" not in page
@@ -93,6 +96,9 @@ def test_check_shows_each_error_and_no_import_button(boss):
 def test_check_then_import_creates_the_lines_and_says_so(boss):
     page = _check(boss, *ROWS).content.decode()
     assert "Importer</button>" in page and escape(views_text("choose")) in page
+    assert re.search(
+        r'<button type="submit" class="cta i-check" formaction="[^"]+">Importer<', page
+    )
     token = re.search(r'name="jeton" value="([^"]+)"', page)[1]
     data = {"sorte": "articles", "fichier": _articles(*ROWS), "jeton": token}
     response = boss.post(reverse("tables:import_run"), data, follow=True)

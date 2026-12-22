@@ -1,4 +1,6 @@
 {% extends "tables/base.html" %}
+{# Décision 15 (D-140) : pas de recherche générale sur une page qui a la sienne. #}
+{% block top_search %}{% endblock %}
 {% block table %}
   {# Un tableau du bureau (lot F15, FR-009, FR-010) : filtres et recherche dans l'adresse, nombre de lignes filtrées, tableau trié par ses titres, pages de 50 lignes, exports de toute la liste filtrée. #}
   {# Téléphone et tablette, jusqu'à 1023 px (R-17, D-354, décision 13, R-113 : la règle commune des listes) : filtres repliés derrière « Filtrer », avec le nombre de filtres appliqués (une valeur invalide est remplacée, jamais signalée). Dès 1024 px, toujours affichés (site.css). #}
@@ -21,6 +23,7 @@
     <p role="status">{% if page.paginator.count %}<strong>{{ count }}</strong>{% else %}{{ empty }}{% endif %}{% if filtered %} · <a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>
   </div>
   {% if page.paginator.count %}
+    {% include "interventions/billing/_pages.html" with at_top=True %}
     {% include "tables/_table.html" %}
     {% for note in notes %}<p class="hint tbl-note">{{ note }}</p>{% endfor %}
     {% if table.related %}<p class="tbl-related"><a href="{% url table.related.0 %}">{{ table.related.1 }}</a></p>{% endif %}

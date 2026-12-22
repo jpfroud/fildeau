@@ -17,7 +17,7 @@
       </div>
       <p class="tbl-hint">{{ limits }}</p>
       {# F15 : on ose vérifier, rien n'est enregistré à cette étape. #}
-      <div class="actions"><button type="submit" hx-post="{% url 'tables:import_check' %}" hx-target="#apercu">Vérifier <span class="tbl-import-safe">(rien n'est encore enregistré)</span></button></div>
+      <div class="actions"><button type="submit" class="cta i-check" hx-post="{% url 'tables:import_check' %}" hx-target="#apercu" aria-describedby="import-safe">Vérifier</button><p class="hint tbl-import-safe" id="import-safe">Rien n'est encore enregistré à cette étape.</p></div>
       <div id="apercu" aria-live="polite">{% include "tables/_preview.html" %}</div>
     </form>
   </section>

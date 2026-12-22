@@ -6827,6 +6827,12 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 .tbl :is(th, td) { padding-inline: 0.6rem; }
 .tbl td.tbl-text, .tbl td.tbl-link { overflow-wrap: break-word; }
 .tbl td.tbl-nowrap { white-space: nowrap; }
+/* Titre court d'une colonne au téléphone (décision 23 : « Suppl. ») ; le titre entier ailleurs. */
+.tbl-head-short { display: none; text-decoration: none; }
+@media (max-width: 47.99rem) {
+  .tbl-head-long { display: none; }
+  .tbl-head-short { display: inline; }
+}
 /* Un tableau de chiffres (« Heures par mois ») reste un tableau à toute taille, sa première
    colonne fixe ; une liste l'est dès 1024 px, en cartes en dessous (décision 13, R-113). */
 .tbl:not(.tbl-cards) :is(th, td):first-child { position: sticky; z-index: 1; left: 0; background-color: var(--surface-2); box-shadow: inset -1px 0 0 var(--edge); }

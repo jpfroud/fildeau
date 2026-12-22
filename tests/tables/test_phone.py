@@ -27,9 +27,15 @@ def test_lists_are_cards_and_the_hours_stay_a_table():
 def test_each_cell_carries_the_title_of_its_column(office, team_hours):
     page = office.get(reverse("tables:hours"), {"mois": "2026-11"}).content.decode()
     assert '<table class="tbl">' in page  # « Heures par mois » : un tableau, pas des cartes
-    heads = re.findall(r'<th scope="col"[^>]*>(?:<a [^>]*>)?([^<]+)<', page)
+    heads = [
+        re.sub(r"<abbr [^>]*>.*?</abbr>|<[^>]+>", "", head)
+        for head in re.findall(r'<th scope="col"[^>]*>(.*?)</th>', page)
+    ]
     labels = re.findall(r'<td class="[^"]*" data-label="([^"]*)">', page)
     assert heads and labels[: len(heads)] == heads
+    # Décision 23 : « Heures supplémentaires », « Suppl. » au téléphone (le titre entier reste lu).
+    assert "Heures supplémentaires" in heads and "Heures en plus" not in page
+    assert '<abbr class="tbl-head-short" title="Heures supplémentaires">Suppl.</abbr>' in page
     assert '<tr class="tbl-total"><td class="tbl-link" data-label="Personne">Total</td>' in page
 
 

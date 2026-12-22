@@ -8,6 +8,8 @@ Chacune a un technicien, un sous-traitant et un objet de chaque sorte que leurs 
   ``Team.first`` : l'essai ouvre ceux de l'autre équipe sans savoir quelle sorte d'objet attend
   une page. Une page nouvelle qui ouvre une sorte d'objet nouvelle demande d'en ajouter un ici ;
   l'essai le dit.
+- Le compte bexio (faux service, ``tests/bexio_fake.py``) est commun aux deux équipes, comme dans
+  l'entreprise ; chaque texte de ce compte contient le mot « bexio ».
 
 Données fictives seulement.
 """
@@ -24,6 +26,9 @@ from django.urls.converters import IntConverter
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.bexio import contacts, sync
+from apps.bexio.connection import set_article
+from apps.bexio.models import Draft, DraftState
 from apps.chat import services as chat
 from apps.directory.models import Occupancy
 from apps.documents import services as documents
@@ -40,17 +45,20 @@ from apps.worksites import extras, files, finance
 from apps.worksites import services as worksites
 from tests import factories
 from tests import files as test_files
+from tests.bexio.helpers import connect
 from tests.subcontractors.conftest import activate_two_factor
 from tests.worksites import make
 
 # Ce que dit chaque texte. PRIX : montant, devis, facture, document « Contient des prix ».
 # CLIENT : demandeur, destinataire de la facture, référence du bon. BUREAU : ce que le bureau
-# garde pour lui (remarques, documents cachés). SUPPLEMENT : travail supplémentaire d'un
-# chantier. PERSONNEL : congés, heures, appareil et coordonnées du technicien.
+# garde pour lui (remarques, documents cachés). BEXIO : contact et factures relus dans bexio.
+# SUPPLEMENT : travail supplémentaire d'un chantier. PERSONNEL : congés, heures, appareil et
+# coordonnées du technicien.
 KINDS = (
     "PRIX",
     "CLIENT",
     "BUREAU",
+    "BEXIO",
     "OCCUPANT",
     "INTERVENTION",
     "CHANTIER",
@@ -59,6 +67,7 @@ KINDS = (
     "PERSONNEL",
 )
 QUOTE, DEPOSIT, HOURLY_RATE = Decimal("48763.20"), Decimal("6789.15"), Decimal("87.35")
+READ_IN_BEXIO = Decimal("5432.10")  # facture d'un acompte, d'un autre montant dans bexio
 # Premier numéro des objets communs, puis de ceux de chaque équipe : bien au-dessus de ce que les
 # autres essais et les migrations ont pu créer.
 SHARED, FIRST = 1_000_001, {"A": 3_000_001, "B": 2_000_001}
@@ -84,13 +93,14 @@ class Team:
         return [number for number in self.numbers if re.fullmatch(converter.regex, number)]
 
 
-def build(make_user) -> dict[str, Team]:
+def build(make_user, bexio) -> dict[str, Team]:
     """Les deux équipes, sous le même bureau. La seconde existe la première : une urgence proposée
-    à toute l'équipe ne va ainsi qu'à son technicien."""
+    à toute l'équipe ne va ainsi qu'à son technicien. ``bexio`` : le faux service."""
     _number_from(SHARED)
     chief = make_user("direction.test", role="direction", first_name="Dana", last_name="Exemple")
     office = make_user("bureau.test", role="bureau", first_name="Basile", last_name="Exemple")
     finance.set_rate(HOURLY_RATE, actor=chief)
+    account = _bexio_account(bexio, chief)
     article = factories.article(office, quantity="100")
     teams = {}
     for letter in ("B", "A"):
@@ -99,9 +109,11 @@ def build(make_user) -> dict[str, Team]:
         _accounts(team, make_user, office)
         _own_file(team, chief)
         _group(team, office)
-        intervention, client = _interventions(team, office)
-        site = _worksites(team, office, client)
+        interventions, client = _interventions(team, office)
+        sites = _worksites(team, office, client)
+        intervention, site = interventions[0], sites[0]
         _documents(team, office, intervention, site)
+        _in_bexio(team, office, bexio, account, client, interventions, sites)
         for target in ({"intervention": intervention}, {"worksite": site}):
             stock.take(
                 actor=team.worker,
@@ -111,6 +123,7 @@ def build(make_user) -> dict[str, Team]:
                 token=uuid.uuid4(),
                 **target,
             )
+    sync.run(sync.NIGHT)
     return teams
 
 
@@ -241,7 +254,7 @@ def _interventions(team, office):
         offered, duration=60, message=text, version=offered.version, actor=office
     )
     team.numbers += [current.number, billed.number]
-    return current, client
+    return done, client
 
 
 def _work(team, office, item, day) -> None:
@@ -329,7 +342,7 @@ def _worksites(team, office, client):
         token=uuid.uuid4(),
     )
     team.numbers += [site.number for site in sites]
-    return sites[0]
+    return sites
 
 
 def _group(team, office) -> None:
@@ -337,6 +350,41 @@ def _group(team, office) -> None:
     group = chat.create_group(actor=office, name=text, members=[team.worker])
     for author in (team.worker, office):
         chat.post(group, author=author, text=text, uploads=[_image(text)], token=uuid.uuid4())
+
+
+def _bexio_account(bexio, chief):
+    """Le compte de l'entreprise, relié par la Direction, et l'article des heures."""
+    bexio.company["name"] = "Compte bexio fictif"
+    account = connect(bexio, chief)
+    set_article(chief, account, bexio.articles[501] | {"intern_name": "Heures bexio fictives"})
+    return account
+
+
+def _in_bexio(team, office, bexio, account, client, interventions, sites) -> None:
+    """Le client relié à son contact ; dans bexio, une facture envoyée pour chaque intervention et
+    chaque chantier, et celle de leurs acomptes, d'un autre montant. ``build`` les fait relire
+    comme la nuit : c'est l'application qui note ce que le bureau verra."""
+    text = team.says("BEXIO")
+    contact = bexio.add_contact(text)
+    contact["nr"] = text
+    contacts.link(client, contacts.read(account, contact["id"]), connection=account, actor=office)
+    for field_name, items in (("intervention", interventions), ("worksite", sites)):
+        for item in items:
+            invoice = bexio.add_invoice(document_nr=text, status=8)  # envoyée
+            Draft.objects.create(
+                **{field_name: item},
+                api_reference=f"{text}-{invoice['id']}",
+                company_id=account.company_id,
+                state=DraftState.DRAFT,
+                bexio_id=invoice["id"],
+                document_nr=text,
+                prepared_by=office,
+                prepared_at=timezone.now(),
+            )
+    paid = bexio.add_invoice(  # payée en partie
+        document_nr=team.says("PRIX"), status=16, total=str(READ_IN_BEXIO)
+    )
+    bexio.add_payment(paid["id"], make.today().isoformat())
 
 
 def _documents(team, office, intervention, site) -> None:

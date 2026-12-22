@@ -11,6 +11,9 @@ est prise d'elle-même, avec les objets de l'autre équipe.
    facturation ni un client, jamais un occupant ni une intervention pour le sous-traitant, et
    rien de l'autre équipe.
 
+bexio est relié (lot F13), avec un contact, des factures et des acomptes pour chaque équipe : le
+terrain n'en lit pas même le nom. Un second essai montre que le bureau, lui, les lit tous.
+
 Les règles plus fines (étape d'un collègue, accès terminé, valeurs d'un formulaire) restent
 prouvées dans les essais de chaque app ; le visiteur sans compte, dans
 ``tests/test_access_inventory.py``. Données fictives seulement.
@@ -28,6 +31,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.interventions import closures
 from apps.notifications import push
 from tests import two_teams
@@ -44,10 +48,11 @@ READS = {
     "subcontractor": {"CHANTIER"},
 }
 MARK = re.compile(rf"\b(?:{'|'.join(two_teams.KINDS)})-[AB]\b", re.IGNORECASE)
-# Devis, acompte et coût horaire de l'essai, quel que soit le séparateur ; mots du bureau.
+# Devis, acompte, acompte relu dans bexio et coût horaire de l'essai, quel que soit le
+# séparateur ; mots du bureau.
 MONEY = re.compile(
-    r"48.{0,8}763|6.{0,8}789[.,]15|87[.,]35"
-    r"|\bCHF\b|\bprix\b|factur|devis|acompte|rentabilit|demandeur",
+    r"48.{0,8}763|6.{0,8}789[.,]15|5.{0,8}432[.,]10|87[.,]35"
+    r"|\bCHF\b|\bprix\b|factur|devis|acompte|rentabilit|demandeur|bexio",
     re.IGNORECASE,
 )
 # Onglets, filtres, semaines et pages suivantes que propose une page.
@@ -55,15 +60,16 @@ LINK = re.compile(r'\b(?:href|src|hx-get)="([^"]*\?[^"]*)"')
 
 
 @pytest.fixture
-def teams(make_user, settings, tmp_path, monkeypatch):
-    """Un mardi matin de travail, sans calendrier de l'entreprise ni envoi aux appareils."""
+def teams(make_user, settings, tmp_path, monkeypatch, bexio_on, bexio_fake):
+    """Un mardi matin de travail, bexio relié (faux service), sans calendrier de l'entreprise ni
+    envoi aux appareils."""
     settings.MEDIA_ROOT = tmp_path / "media"
     moment = datetime(2026, 12, 15, 9, 0, tzinfo=UTC)
     monkeypatch.setattr(timezone, "now", lambda: moment)
     # Un bon millier de refus attendus : leurs traces ne disent rien et ralentissent l'essai.
     monkeypatch.setattr(logging.getLogger("django.request"), "disabled", True)
     with closures.use(), push.inline():
-        yield two_teams.build(make_user)
+        yield two_teams.build(make_user, bexio_fake)
 
 
 class Reader:
@@ -163,3 +169,35 @@ def test_everyone_opens_and_reads_only_his_own(teams, login_client, role):
     surplus = {word: where for word, where in reader.read.items() if word not in allowed}
     assert not surplus, "Lu sans en avoir le droit"
     assert reader.read.keys() == allowed, "Des pages de la personne n'ont pas été ouvertes"
+
+
+@pytest.mark.parametrize("role", ["bureau", "direction"])
+def test_the_office_reads_in_bexio_what_the_ground_never_does(teams, login_client, role):
+    """Sans quoi le silence du terrain ne prouverait rien : contact, factures et acomptes relus
+    sont là pour les deux équipes. Les réglages de bexio s'ouvrent à la Direction seule."""
+    person = User.objects.get(role=role)
+    client = login_client(person)
+
+    def page(name, *args) -> str:
+        return html.unescape(_text(client.get(reverse(name, args=args))))
+
+    for name, pattern in ROUTES:
+        if name.startswith("bexio:"):
+            allowed = person.allows(pattern.callback.access_policy)
+            for team in teams.values():
+                opened = [_opens(client, url) for url, _ in _addresses(name, pattern, team)]
+                assert any(opened) is allowed, (name, team.letter)
+
+    to_check = page("billing:to_invoice")
+    for team in teams.values():
+        intervention, _, site, invoiced = team.numbers
+        assert team.says("BEXIO") in page("directory:requester", team.first)
+        for title in (f"Intervention {intervention}", f"Chantier {site}"):
+            shown = rf"{title}</span>.{{0,120}}facture bexio n° {team.says('BEXIO')}"
+            assert re.search(shown, to_check), title
+        for number in (site, invoiced):
+            assert "5'432.10" in page("worksites:detail", number)
+    if role == "direction":
+        settings_page = page("bexio:settings")
+        assert "Compte bexio fictif" in settings_page
+        assert "Heures bexio fictives" in settings_page

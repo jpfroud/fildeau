@@ -14,7 +14,9 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.directory.models import Requester
 from apps.worksites.models import Worksite
+from tests.bexio.helpers import connect
 from tests.test_access_inventory import ROUTES, _sample
 from tests.worksites import make
 
@@ -43,20 +45,31 @@ def site(bureau, technicien):
     return site
 
 
+@pytest.fixture
+def bexio(bexio_on, bexio_fake, direction):
+    """bexio relié (faux service) et le demandeur n° 1 de l'inventaire : éteint, ses pages ne
+    répondraient que « Page introuvable », sans rien lire."""
+    connect(bexio_fake, direction)
+    Requester.objects.get_or_create(pk=1, defaults={"name": "Régie Fictive SA", "kind": "regie"})
+
+
 def test_the_names_read_by_the_code_are_found():
     assert {"etape", "annee", "q", "page", "jour", "semaine"} <= set(NAMES)
 
 
 @pytest.mark.parametrize("value", [SUPERSCRIPT, "9" * 5000], ids=["exposants", "5000 chiffres"])
-def test_no_page_fails_on_an_unexpected_number(site, direction, login_client, value):
+def test_no_page_fails_on_an_unexpected_number(site, bexio, direction, login_client, value):
     client = login_client(direction)
     client.raise_request_exception = False
-    failed = []
+    failed, opened = [], set()
     for name, _pattern in ROUTES:
-        response = client.get(_address(name), dict.fromkeys(NAMES, value))
-        if response.status_code >= 500:
+        status = client.get(_address(name), dict.fromkeys(NAMES, value)).status_code
+        if status >= 500:
             failed.append(name)
+        elif status == 200:
+            opened.add(name)
     assert failed == []
+    assert {"worksites:detail", "bexio:articles", "bexio:contact_search"} <= opened
 
 
 @pytest.mark.parametrize("name", ["photo_add", "observation_add"])

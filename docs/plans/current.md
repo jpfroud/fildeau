@@ -1116,6 +1116,55 @@ quelles.
   provisoire déjà donné vaut 30 jours à partir de la mise en ligne (D-556). Sans `config/bexio.env`, bexio reste
   éteint.
 
+## Branche de réunion des lots, `affichage-groupe-3` (22.12.2026) — branche locale, sans PR
+
+Demandée par la session principale : les lots encore ouverts s'y réunissent ; chaque session la fusionne d'abord dans
+sa branche. Copie `fildeau-groupe-3`, depuis `look-lumiere` (`17244fa` : lots L8, L4a et L6).
+
+- **Fusions** : `livraison-2` (`6f9b87e`, PR 84) en `8c171fb` ; le dernier commit de `l6-employes` (`622b2e5`, une
+  durée) en `3c06eb1` ; celui de `livraison-2` (`c6a0c9a`, un parcours d'essai) en `c34234a` ; celui de `look-lumiere`
+  (`9c7b13c`, D-604 à D-608) en `8dd7851`. Règle des heurts : affichage, la structure de `look-lumiere` l'emporte et ce
+  que bexio ajoute s'y range ; comportement, les deux côtés ; documents, les deux textes, par numéro. Une seule feuille
+  de migrations par application.
+- **Choix, comptes** : le mot de passe provisoire (jusqu'à quand, ou « Plus valable ») est une ligne de « Connexion et
+  sécurité » ; un nouveau rôle ferme les sessions et donne un seul message, avec les groupes de discussion encore lus
+  (D-549, D-551). Les appareils gardent alors leurs notifications : D-541 les retire pour un téléphone perdu, une
+  désactivation ou un mot de passe provisoire (essai dans `tests/notifications/test_lost_phone.py`).
+- **Choix, employés** : les documents d'un employé sont rangés sans le lieu ni les détails que le téléphone ajoute à
+  une photo (D-554, TM-106, TM-115), avec un cas de plus dans `tests/test_stored_images.py` et un document par équipe
+  dans le parcours permanent des droits (`tests/two_teams.py`).
+- **Choix, bexio** : ses pages suivent D-405, D-407, D-409 et D-607 ; la note d'« À facturer » est une ligne sous sa
+  rangée, dans le même cadre, et s'éclaire avec elle à la souris ; avec « bexio », « Paramètres » a onze pages : une
+  ligne à déplier au téléphone, deux rangées d'onglets dès 768 px, une seule dès 1400 px (D-406).
+- **Pas de changement** : un formulaire renvoyé cite les tuiles par leur nom à l'écran, « Saisir des heures »,
+  « Matériel » et « Compte rendu » (D-566).
+- **Regardé** après la dernière fusion (données fictives, 440 et 1280 px, mesuré aussi à 320 et 768 px) : connexion,
+  mot de passe provisoire dépassé (employé, sous-traitant) ou à changer, fiche d'un compte, changement de rôle,
+  « Paramètres » menu fermé et déplié, matériel, heures supplémentaires et observation renvoyés, puis 44 états de
+  bexio, allumé et éteint : aucune page ne défile de côté, rien n'est coupé hors de « Vu et laissé ».
+- **Vérifié**, en local : toute la suite hors navigateur en trois séries au fil des trois premières fusions (15 essais
+  ignorés faute de `psql`, que la CI lance ; quatre échecs, corrigés et rejoués), puis 3 899 essais sur `8dd7851`, des
+  applications touchées par la dernière ; 110 parcours dans le navigateur sur `8dd7851` (21 fichiers, polices de la CI :
+  connexion, comptes, employés, rapport signé, envois renvoyés, chantiers, heures, « À facturer », bexio), réussis ; un
+  parcours tapait une durée dans l'ancien champ unique : corrigé. ruff, `makemigrations --check`, contrôles Django,
+  contrôles du socle, Bandit et Gitleaks (contenu des fusions compris), propres. **Pas fait** : les autres parcours, vrai
+  Safari d'iOS, revue GStack de l'assemblage, CI (rien n'est poussé).
+- **Vu et laissé** : dans la police, l'apostrophe des milliers touche un 7 (« 48'763.20 », « 17'700.00 ») et ne se voit
+  presque plus au téléphone. Le crénage d'Inter les rapproche ; `scripts/build_fonts.py` l'ôte déjà autour du point des
+  dates (`date_pairs`, D-605) : y ajouter l'apostrophe, refaire les deux fichiers. Avec un nom de trente lettres
+  larges, bexio allumé ou éteint, les lieux d'« À facturer » sont coupés après deux lignes à 1280 px, et le client d'un
+  chantier l'est sur la fiche d'un demandeur au téléphone (à 320 px, un nom ordinaire aussi).
+- **Pour un lot qui la fusionne** : d'abord la liste « En fusionnant `look-lumiere` » du lot L8, plus haut ; en plus,
+  ces essais échouent exprès tant que le lot n'est pas rangé.
+  - Une vue neuve : `tests/test_access_inventory.py`. Une adresse qui ouvre un objet neuf : `tests/two_teams.py`, avec
+    cet objet pour chaque équipe.
+  - Un fichier reçu : `check_file(…, strip_details=True)` et un cas dans `tests/test_stored_images.py`.
+  - Colonnes d'« À facturer » : le `colspan` de la note les compte (`tests/bexio/test_invoice_notes.py`) ; garder
+    `{% invoice_header %}` et `{% invoice_notes %}`.
+  - Migrations de `notifications` : `0009_crew_kinds` (spécification 024), `0010_hours_changed` (ici) et
+    `0011_meetings` (spécification 025) dépendent toutes de `0008_vehicles` ; les mettre à la suite, chacune avec les
+    types des précédentes, et ranger les types neufs dans `tests/notifications/test_role_change.py`.
+
 ## Objectif : scénario de bout en bout (demande de JP, 12.12.2026)
 
 JP : « je veux lui donner une version qui va vraiment lui servir de bout en bout, pas un bout de fonctionnalité dont il ne fera rien […] je veux un scénario métier de bout en bout qu'il peut mener avec l'app donc stp travaille en autonomie jusqu'à arriver à ce résultat, merge les pr toi même si ok, crée les sessions intermédiaires nécessaires et ne me pose pas de question sauf si vraiment tu ne peux pas avancer sans moi ».

@@ -92,3 +92,13 @@ Les tâches ci-dessus restent ; la revue y ajoute ces exigences (origine : plan.
 - [x] T044 [US8] Conservation : `inactive_since` tenue par la purge, effacement des documents au-delà de la durée, texte du réglage ; tests
 - [x] T045 Politique de données, modèle de menaces (TM-105 et suivantes), contrôles, runbook, décisions D-420 à D-423, guide du look
 - [x] T046 E2E : ajouter, ouvrir et retirer un document ; l'employé le retrouve dans « Profil » ; pages sans défilement de côté (320 px) et sans défaut axe
+
+## Phase 11: Lot L6 - les écrans (22.12.2026 ; US9)
+
+- [x] T047 [US9] Fiche : cartes de s1-14 dans leur ordre, ce qui manque dit en clair, un nom long passe à la ligne (D-424)
+- [x] T048 [US9] Congés : ce qu'il restera sous chaque demande et à côté des formulaires, « Saisir un congé » et « Droits annuels » de l'équipe, un solde par ligne, retour à l'année du congé ; tests dont tout ou rien et droits (D-426, FR-035, FR-036)
+- [x] T049 [US9] Absences et fermetures : une ligne chacune, ajout depuis la fiche, « Voir le congé » ; tests (D-429, FR-037)
+- [x] T050 [US9] Paramètres : onglet « Conservation », jours fériés alignés avec leur jour, canton jamais remis à vide, horaires de chaque jour, une ligne par phrase type ; tests écrits d'abord pour le canton (D-428, FR-038, FR-039)
+- [x] T051 [US9] « Ajouter un employé » et « Modifier la fiche » d'une page, « Compte et accès » et « Jours de travail » en deux cartes, liste au téléphone ; anciennes adresses gardées ; tests (D-427, FR-033, FR-034)
+- [x] T052 [US9] E2E `tests/e2e/test_staff_forms.py` : ajouter, corriger une erreur, compléter la fiche et la photo, jours de travail, désactiver ; axe, 320 px avec le pire cas
+- [x] T053 [US9] « Compte et accès » : prénom et nom gardés, gestes d'un compte actif seulement ; « Annuler » sur les pages du mot de passe et de la double authentification, sauf imposées ; tests écrits d'abord (D-427, FR-033)

@@ -6,7 +6,7 @@
 
 **Status**: Spécifiée et planifiée ; construite sur la branche du lot (état réel : « Suites », en fin de document).
 
-**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423).
+**Complément du 22.12.2026** (lot L6, branche `l6-employes`) : e-mail professionnel, date de retour d'un congé, documents d'un employé (US7 et US8, FR-025 à FR-032, D-420 à D-423) ; puis les écrans des employés, des congés, des absences, des comptes et de Paramètres (US9, FR-033 à FR-039, D-424 et D-426 à D-429). Les heures : spécification 015.
 
 **Input**: Lot F4 du programme (`docs/plans/backlog.md`, section « F4 — Employés, congés et jours fériés ») : fiche de chaque employé, couleur de planning choisie par la Direction, droits annuels, demandes de congé et leur décision, jours fériés du canton choisi et fermetures, solde annuel avec demi-journées et fériés, effacement des absences anciennes selon la durée réglée par la Direction (rien n'est effacé tant qu'elle ne l'a pas fixée, D-075). Besoins B-43 (congés et absences) et B-52 (fiche employé). Écrans : « Employés » (maquette s1-16, la référence), « Fiche détaillée d'un employé » (s1-14, en plus simple), « Profil » (mes congés).
 
@@ -38,6 +38,8 @@ Contrôle des demandes du client (rang 16 du plan) : la maquette s1-14 montre un
 - Q: Comment dire la fin d'un congé ? → A: « En congé jusqu'au 24.12 », dernier jour compris, partout où l'état du jour paraît. Le dernier jour : « En congé aujourd'hui » ; une demi-journée : « En congé ce matin » ou « En congé cet après-midi » ; deux congés qui se suivent n'en font qu'un. « Absent » reçoit la même date, pour la même question (D-421).
 - Q: Quels documents, et pour qui ? → A: Quatre sortes : contrat, permis, attestation, certificat de formation. La Direction ajoute, ouvre et retire ; la personne ouvre les siens depuis « Profil », sans rien changer. Personne d'autre ne sait même qu'ils existent, le Bureau non plus (D-422).
 - Q: Et les certificats médicaux ? → A: Jamais dans l'application : « Pas de certificat médical ni de document de santé. » est écrit au-dessus du bouton d'ajout, et aucune sorte ne leur correspond (D-422).
+- Q: Comment ajouter un employé ? → A: D'une page : la personne et ce que l'on sait de sa fiche, puis sa connexion ; l'identifiant est proposé d'après le prénom et le nom (« prenom.nom », un nombre s'il est pris) et reste modifiable ; la photo vient ensuite, avec l'accord (D-427).
+- Q: Que faut-il voir avant d'accepter un congé ? → A: Ce qu'il restera après, année par année : « Restant 2027 : 25 jours, 15 après ce congé », en ambre s'il manque des jours. La Direction reste libre d'accepter (D-426).
 - Q: Quand un document est-il effacé ? → A: Tout de suite quand la Direction le retire. Après un départ, avec la durée de conservation que la Direction a choisie (2, 3, 5 ou 10 ans, D-186), comptée depuis la désactivation du compte ; tant qu'aucune durée n'est choisie, rien ne s'efface seul (D-423).
 
 ## User Scenarios & Testing *(mandatory)*
@@ -182,6 +184,25 @@ La Direction range le contrat, le permis, une attestation ou un certificat de fo
 
 ---
 
+### User Story 9 - Travailler d'une page, sans rien perdre (Priority: P2)
+
+La Direction ajoute une personne, complète sa fiche et sa photo, décide d'un congé, note une absence et règle Paramètres sans chercher où agir, sans refaire deux fois le même choix et sans perdre ce qu'elle a écrit.
+
+**Why this priority**: relecture des écrans du 22.12.2026 ; les fonctions existent, mais une page en efface une autre, un bouton répond toujours non, et l'information qui décide est ailleurs.
+
+**Independent Test**: ajouter une personne avec une erreur dans le mot de passe, puis sa photo sans l'accord : rien de ce qui est écrit ne disparaît. Une demande de vacances du 28 décembre au 8 janvier montre le restant des deux années avant « Accepter ».
+
+**Acceptance Scenarios**:
+
+1. **Given** la Direction sur « Ajouter un employé », **When** elle écrit « Élodie » et « de l'Essai », **Then** l'identifiant proposé est « elodie.de-l-essai » ; s'il est pris, il reçoit un nombre ; si elle l'a changé, il reste tel quel ; **When** les deux mots de passe diffèrent, **Then** tout reste écrit, sauf les mots de passe.
+2. **Given** « Modifier la fiche », **When** elle change la fonction et choisit une photo sans cocher l'accord, **Then** rien n'est enregistré, la fonction écrite reste, et la page demande de choisir à nouveau la photo.
+3. **Given** une demande de vacances à cheval sur deux années, **When** la Direction ouvre « Congés / Vacances », **Then** elle lit sous la demande ce qu'il restera de chaque année, avant « Accepter ».
+4. **Given** l'absence d'un congé accepté, **When** le bureau ouvre « Absences », **Then** il trouve « Voir le congé », pas un « Retirer » qui serait refusé.
+5. **Given** un canton choisi, **When** la Direction enregistre la liste vide, **Then** le champ répond « Choisissez un canton. » et aucun jour férié ne change.
+6. **Given** « Modifier la fiche » ouverte avant une mise en ligne, **When** l'ancien bouton « Ajouter la photo » est touché, **Then** rien ne change et un message dit où la photo se choisit maintenant.
+
+---
+
 ### Edge Cases
 
 - Demande dont tous les jours sont un week-end, un férié ou une fermeture : acceptée, elle compte 0 jour (le nombre de jours comptés est affiché avant l'envoi de la décision).
@@ -199,6 +220,8 @@ La Direction range le contrat, le permis, une attestation ou un certificat de fo
 - Document ajouté après le départ (attestation de travail) : gardé au moins toute la durée choisie depuis son ajout.
 - Deux retraits du même document en même temps : le second apprend qu'il était déjà retiré.
 - Fichier disparu du serveur : 404 à l'ouverture ; la Direction peut toujours retirer le document.
+- Nom sans lettre latine : aucun identifiant n'est proposé, la Direction l'écrit.
+- Jour férié qui ne tombe pas l'année montrée (report neuchâtelois) : son choix « travaillé » ou non est gardé quand on enregistre cette année-là.
 
 ## Requirements *(mandatory)*
 
@@ -253,6 +276,16 @@ La Direction range le contrat, le permis, une attestation ou un certificat de fo
 - **FR-031**: Retirer un document DOIT effacer sa ligne tout de suite et son fichier dès l'enregistrement du retrait ; un effacement de fichier manqué DOIT être signalé dans les journaux techniques. Les copies chiffrées des sauvegardes gardent le fichier jusqu'à leur rotation (politique de données).
 - **FR-032**: Avec une durée de conservation choisie (FR-019), la purge de la nuit DOIT effacer les documents d'un compte désactivé depuis plus longtemps que cette durée, et ajoutés depuis plus longtemps qu'elle ; elle DOIT noter leur nombre au journal, sans autre donnée. Sans durée choisie, ou si le compte est actif, elle NE DOIT rien effacer. L'écran où la durée se choisit DOIT dire qu'elle vaut aussi pour ces documents.
 
+**Écrans du lot L6 (US9)**
+
+- **FR-033**: « Ajouter un employé » DOIT demander d'une page la personne (prénom et nom obligatoires ; fonction, téléphone, e-mail et date d'entrée facultatifs) et sa connexion (rôle, identifiant, mot de passe provisoire). Le serveur DOIT proposer l'identifiant quand il est laissé vide ; la page le montre pendant la saisie. Le compte et la fiche DOIVENT être créés ensemble ou pas du tout. L'ancienne adresse DOIT y renvoyer sans perdre un envoi en cours. « Compte et accès » DOIT refuser un prénom ou un nom vide et garder en tête le compte enregistré, pas la saisie refusée.
+- **FR-034**: « Modifier la fiche » DOIT enregistrer la fiche, la couleur de planning et la photo d'un seul geste ; une erreur NE DOIT rien enregistrer ni rien effacer de ce qui est écrit. Une photo sans l'accord, ou l'accord sans photo, DOIT être refusée. Un envoi de l'ancienne page NE DOIT pas échouer en silence.
+- **FR-035**: Sous chaque demande de vacances et à côté de chaque formulaire de congé, l'écran DOIT dire, pour chaque année touchée, ce qu'il reste et ce qu'il resterait après ce congé, ou que le droit de l'année est à saisir. La personne ne lit que le sien.
+- **FR-036**: La Direction DOIT pouvoir saisir un congé depuis « Congés / Vacances » en choisissant la personne, et les droits de toute l'équipe pour une année d'un seul enregistrement, tout ou rien. Après une saisie ou une décision, la page DOIT montrer l'année du congé. Les congés acceptés de toute l'année DOIVENT se lire sur cette page.
+- **FR-037**: Une absence DOIT pouvoir s'ajouter depuis la page de la personne, déjà choisie, avec retour à cette page. Pour l'absence d'un congé accepté, l'écran DOIT mener au congé au lieu de proposer un retrait refusé (FR-010).
+- **FR-038**: Une fois un canton choisi, le système DOIT refuser de le remettre à vide ; le choix d'un jour férié que l'année montrée n'a pas DOIT être gardé. Chaque jour férié DOIT être montré avec son jour de la semaine.
+- **FR-039**: La durée de conservation (FR-019) DOIT se choisir dans Paramètres, onglet « Conservation », Direction seule.
+
 **Commun**
 
 - **FR-021**: Toutes les nouvelles adresses DOIVENT déclarer leur politique d'accès (Direction, bureau, ou connecté pour « Mes congés » et la photo avec contrôle de l'objet) ; un technicien NE DOIT jamais voir la page d'un autre employé, une demande d'un autre, ni aucun prix.
@@ -284,6 +317,8 @@ La Direction range le contrat, le permis, une attestation ou un certificat de fo
 - **SC-008**: Le Bureau répond « il revient le … » depuis la liste, sans ouvrir une autre page : la date est juste pour un congé simple, une demi-journée, deux congés qui se suivent et le dernier jour (tests).
 - **SC-009**: Pour chaque adresse des documents d'un employé, un essai négatif par rôle : Bureau, autre technicien, intervenant du bureau, sous-traitant, personne non connectée ; aucun n'apprend le nom, le nombre ni le contenu (tests).
 - **SC-010**: Le nom d'un document d'employé n'est trouvé par aucune recherche ni aucune liste de documents de l'application, et n'est écrit dans aucune ligne du journal (tests).
+- **SC-011**: Aucune saisie n'est perdue par une erreur sur « Ajouter un employé », « Modifier la fiche », « Droits annuels » ni « Jours fériés » : tout reste écrit, sauf un mot de passe et un fichier (tests).
+- **SC-012**: Chaque écran du lot tient sans défilement de côté à 320 px avec un mot de 30 lettres larges, et se lit sans défaut d'accessibilité grave au téléphone et au bureau (E2E).
 
 ## Assumptions
 

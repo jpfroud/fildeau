@@ -1,10 +1,14 @@
 """Les personnes d'une page (spec 002, FR-011 ; D-547)."""
 
 from django import template
+from django.utils.html import format_html
 
 from apps.accounts.initials import team_initials
 
 register = template.Library()
+
+# Au-delà, une pastille s'écrit plus petit : « MDub » touchait le bord de son cadre rond.
+FULL_SIZE = 3
 
 
 @register.simple_tag(takes_context=True)
@@ -17,4 +21,5 @@ def person_initials(context, person) -> str:
         team = team_initials()
         if request is not None:
             request.team_initials = team
-    return team[person.pk]
+    mark = team[person.pk]
+    return format_html("<small>{}</small>", mark) if len(mark) > FULL_SIZE else mark

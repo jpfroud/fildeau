@@ -1968,6 +1968,11 @@ table.planning thead th.emp-closed { background-image: repeating-linear-gradient
 .emp-after--short, .emp-after--short strong { color: var(--amber-text); font-weight: 600; }
 .emp-wide { width: 100%; margin-top: 0.75rem; justify-content: center; }
 .emp-balance + .emp-wide { margin-top: 0.25rem; }
+/* « Saisir le droit annuel » (R-78, D-548) : à 16 px de ce qui l'entoure. */
+.emp-balance:has(+ .emp-right-missing) { margin-bottom: 0; }
+.emp-balance + .emp-right-missing { margin-block: 1rem; }
+.emp-right-missing + * { margin-top: 0; }
+.emp-panels form > .hint:has(+ .field-row) { margin-bottom: 0.75rem; }
 /* Ce qui manque sur la fiche (E-G4) : en clair, souligné quand la Direction peut le compléter. */
 .emp-phone a.emp-missing, .emp-facts a.emp-missing { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.2em; }
 span.emp-missing { color: var(--muted); }
@@ -1980,6 +1985,8 @@ span.emp-missing { color: var(--muted); }
   .emp-facts dd::before { display: none; }
   .emp-phone { white-space: normal; }
 }
+/* Quatre initiales ou plus (« MDub », D-547) restent dans leur cadre. */
+:is(.person-avatar, .emp-portrait) small { font-size: 0.7em; }
 /* Liste (B-G15, B-F4) : au téléphone, les quatre tuiles avant la liste et la recherche sur toute la
    largeur ; un nom ou une fonction longs passent à la ligne au lieu d'être coupés. */
 .staff-list :is(.person-title, .person-role) { overflow-wrap: anywhere; white-space: normal; }
@@ -1991,6 +1998,14 @@ span.emp-missing { color: var(--muted); }
 @media (pointer: coarse) { .emp-list-bar input[type="search"] { min-height: 44px; } }
 /* Un titre long passe à la ligne à côté du retour, pas sous lui, quand une ligne de contexte suit. */
 .page-head:has(> .back + h1 + .head-context) > h1 { flex-basis: 0; }
+/* Double authentification : l'état et sa date (R-74, D-548) ; au profil, la pastille à 12 px du
+   bord de sa ligne (R-107). */
+.tf-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+.rows .row-link--state { padding-block: 0.75rem; }
+/* « Logo actuel » au-dessus du logo (R-77, D-548), comme le libellé d'un champ. */
+.logo-now { margin: 0 0 1.1rem; }
+.logo-now figcaption { margin-bottom: 0.35rem; color: #e6eef5; font-weight: 700; }
+.logo-now .logo-preview { display: block; }
 /* Double authentification : « Avec un autre appareil » se touche sur 44 px. */
 @media (pointer: coarse) { .tf-qr > summary { margin-block: -0.3rem; padding-block: 0.65rem; } }
 /* Deux cartes de même rang (E-G5, E-G14, D-427) : l'une sous l'autre, côte à côte dès 1024 px. */
@@ -2152,6 +2167,15 @@ a.emp-line-name:hover { color: var(--cyan); }
 .other-days summary::before { width: 0.8rem; height: 0.8rem; }
 .other-days details[open] > summary::before { transform: rotate(90deg); }
 .other-days summary .hours { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Le début et la fin d'une demi-journée (R-84, D-548) : les libellés au même niveau, puis les deux
+   heures, puis leurs erreurs, chacune sur la largeur des deux. Matin et après-midi sur les mêmes
+   rangées : une erreur ou un libellé sur deux lignes ne décale pas l'autre demi-journée. */
+.hour-pair { display: grid; grid-column: span 2; grid-row: span 5; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: subgrid; gap: 0 1rem; }
+.hour-pair::after { content: ""; grid-row: 5; height: 0.6rem; } /* une marge ne compte pas dans Safari */
+.hour-pair > .field { display: contents; }
+.hour-pair label { grid-row: 1; align-self: end; }
+.hour-pair input { grid-row: 2; }
+.hour-pair .errorlist { grid-column: 1 / -1; }
 /* Phrases types (B-G18, D-428) : une ligne chacune. La phrase ouvre sa page ; ses deux flèches de
    44 px restent à la même place, même quand la première ou la dernière n'en a qu'une. */
 .phrase-list { margin: 0; padding: 0; list-style: none; }

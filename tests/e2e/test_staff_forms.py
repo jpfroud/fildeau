@@ -167,6 +167,32 @@ def test_an_account_that_leaves_the_office_leaves_a_group(page: Page, screen: st
     logout(page)
 
 
+# Marge à gauche et à droite d'une longue pastille d'initiales, écrite par l'essai lui-même.
+MARK_ROOM = """(frame) => {
+  const mark = document.createElement('small');
+  mark.textContent = 'MDum';
+  frame.replaceChildren(mark);
+  const box = frame.getBoundingClientRect(), text = mark.getBoundingClientRect();
+  return [text.left - box.left, box.right - text.right];
+}"""
+
+
+@pytest.mark.parametrize("screen", VIEWPORTS)
+def test_a_long_mark_stays_clear_of_its_round_frame(page: Page, screen: str):
+    """D-547 : « MDum », quatre signes larges, ne touche pas le bord, dans la liste, dans les heures
+    et sur la fiche, même dans la police de la CI, plus large que celles des appareils."""
+    _login(page, "bureau.demo")
+    for address in ("/employes/", "/heures/"):
+        page.goto(f"{BASE_URL}{address}")
+        room = page.locator(".person-avatar:not(:has(img))").first.evaluate(MARK_ROOM)
+        assert min(room) >= 1.5, (address, room)
+    page.goto(f"{BASE_URL}/employes/")
+    page.locator(".staff-list a.person:not(:has(img))").first.click()
+    room = page.locator(".emp-portrait").evaluate(MARK_ROOM)
+    assert min(room) >= 1.5, room
+    logout(page)
+
+
 @pytest.mark.parametrize("screen", ["telephone"])
 def test_the_four_tiles_come_first_on_a_phone(page: Page, screen: str):
     """B-G15, B-F4 : au téléphone, les tuiles avant la liste et la recherche sur toute la largeur ;

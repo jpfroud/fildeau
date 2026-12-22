@@ -82,6 +82,21 @@ def test_a_number_in_the_name_stays_in_the_mark(login_client, direction, make_us
         assert _marks(client, url) >= {"DT", "DT2"}, url
 
 
+def test_a_long_mark_is_smaller_in_its_round_frame(login_client, direction, jean, make_user):
+    """« JDup » et « JDub » : quatre signes touchaient le bord de la pastille ronde. Celle du
+    planning s'élargit d'elle-même. Mesuré dans tests/e2e/test_staff_forms.py."""
+    make_user("jules", role="technicien", first_name="Jules", last_name="Dubois")
+    client = login_client(direction)
+    page = client.get(reverse("staff:list")).content.decode()
+    for mark in ("JDup", "JDub"):
+        framed = f'<span class="person-avatar" aria-hidden="true"><small>{mark}</small></span>'
+        assert framed in page, mark
+    assert '<span class="person-avatar" aria-hidden="true">DD</span>' in page
+    card = client.get(reverse("staff:detail", args=[jean.pk])).content.decode()
+    assert '<span aria-hidden="true"><small>JDup</small></span>' in card
+    assert _marks(client, reverse("planning:week")) >= {"JDup", "JDub"}
+
+
 def test_everyone_counts_even_deactivated_or_subcontractor(direction, julie, make_user):
     """Une pastille ne change pas quand quelqu'un part : le planning d'hier montre encore les
     deux, et celui d'aujourd'hui montre aussi les sous-traitants."""

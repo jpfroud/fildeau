@@ -334,13 +334,14 @@ def test_my_leave_lights_the_profile_tab(login_client, technicien, name):
 def test_a_missing_entitlement_tells_the_direction_where_to_enter_it(
     login_client, direction, bureau, technicien
 ):
-    """B-G8 (D-394) : la Direction lit « Droit annuel … à saisir », qui mène au formulaire ; le
-    Bureau lit qui le saisit."""
+    """B-G8 (D-394), R-78 (D-548) : la Direction a un bouton, « Saisir le droit annuel … », qui mène
+    au formulaire ; le Bureau lit qui le saisit."""
     url = reverse("staff:detail", args=[technicien.pk])
     leaves = reverse("staff:employee_leave", args=[technicien.pk])
     target = f"{leaves}?annee={date.today().year}#droit"
     page = login_client(direction).get(url).content.decode()
-    assert f'<a href="{target}">Droit annuel' in page and "à saisir</a>" in page
+    button = f'<a class="button secondary emp-wide emp-right-missing i-pen" href="{target}">'
+    assert f"{button}Saisir le droit annuel {date.today().year}</a>" in page
     page = login_client(bureau).get(url).content.decode()
     assert "pas encore saisi par la Direction" in page and target not in page
 

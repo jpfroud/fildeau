@@ -49,7 +49,7 @@
           <input type="hidden" name="action" value="activate">
           {% include "core/form.html" %}
           <div class="actions">
-            <button type="submit" class="cta i-check">{% if replace %}Enregistrer le nouveau téléphone{% else %}Activer{% endif %}</button>
+            <button type="submit" class="cta i-check">{% if replace %}Changer de téléphone{% else %}Activer{% endif %}</button>
             {% if replace %}<a class="button secondary" href="{% url 'accounts:two_factor' %}">Annuler</a>{% elif not locked %}<a class="button secondary" href="{% url 'accounts:profile' %}">Annuler</a>{% endif %}
           </div>
         </form>

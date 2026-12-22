@@ -270,6 +270,19 @@ def test_last_recovery_codes_invite_to_make_new_ones(enroll, bureau):
     assert 'href="/profil/double-authentification/codes-de-secours/"' in content
 
 
+def test_the_last_recovery_code_says_that_none_is_left(enroll, bureau):
+    """R-74 (D-548) : jamais « que 0 »."""
+    enrolled = enroll(bureau)
+    for code in enrolled.codes[:9]:
+        two_factor.check_code(bureau, two_factor.normalize_recovery_code(code), "recovery")
+    client = Client()
+    post_login(client, "bureau.test", PASSWORD)
+    response = client.post(RECOVERY_URL, {"code": enrolled.codes[9]}, follow=True)
+    content = response.content.decode()
+    assert "Code de secours accepté ; c'était le dernier." in content
+    assert 'href="/profil/double-authentification/codes-de-secours/"' in content
+
+
 def test_used_recovery_code_is_refused(enroll, bureau):
     enrolled = enroll(bureau)
     two_factor.check_code(bureau, two_factor.normalize_recovery_code(enrolled.codes[0]), "recovery")

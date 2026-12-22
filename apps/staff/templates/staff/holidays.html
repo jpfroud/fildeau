@@ -26,7 +26,7 @@
       <div class="field emp-canton{% if form.canton.errors %} has-error{% endif %}">{{ form.canton.as_field_group }}</div>
       {% if canton %}
         <div class="field{% if form.observed.errors %} has-error{% endif %}">{{ form.observed.as_field_group }}</div>
-        <p class="hint">Un jour décoché vaut chaque année ; le planning le traite comme un jour ouvré.</p>
+        <p class="hint">Un jour décoché est travaillé, cette année et les suivantes.</p>
       {% endif %}
       <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
     </form>

@@ -301,6 +301,19 @@ def test_the_error_of_the_open_days_is_below_them(boss):
     assert page.index('id="days-errors"') < page.index('name="morning_start"')
 
 
+def test_the_two_hours_of_a_half_day_stay_together(boss):
+    """R-84 (D-548) : une demi-journée est une paire, début et fin ; l'erreur de l'une se lit sous
+    les deux, sur toute leur largeur (tests/e2e/test_phone_forms.py la mesure)."""
+    page = boss.post(URL, week((0,), ("07:30", "", "", ""))).content.decode()
+    pairs = page.split('<div class="hour-pair">')[1:]
+    assert len(pairs) == 2 + 2 * 7  # les horaires habituels, puis chaque jour
+    names = [re.findall(r'<input type="time" name="([^"]+)"', pair) for pair in pairs]
+    assert names[0] == ["morning_start", "morning_end"]
+    assert names[1] == ["afternoon_start", "afternoon_end"]
+    assert names[-1] == ["6-afternoon_start", "6-afternoon_end"]
+    assert BOTH_MORNING in pairs[0] and BOTH_MORNING not in pairs[1]
+
+
 def test_one_wrong_day_saves_none_of_the_others(boss):
     response = boss.post(URL, STANDARD | {"6-afternoon_start": "14:00"})
     assert response.status_code == 200

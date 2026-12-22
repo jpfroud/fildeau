@@ -1,6 +1,9 @@
 """Mot de passe provisoire imposé et règles de mot de passe (FR-006, FR-008)."""
 
+import re
+
 import pytest
+from django.conf import settings
 
 from apps.core.models import AuditEntry
 from tests.conftest import PASSWORD
@@ -64,6 +67,24 @@ def test_weak_passwords_are_refused(technicien, login_client, candidate, reason)
     assert response.status_code == 200, reason
     technicien.refresh_from_db()
     assert technicien.check_password(PASSWORD)
+
+
+def test_the_rules_fit_in_one_line_and_a_refusal_says_which_one_is_missing(
+    technicien, login_client
+):
+    """R-72 (D-548) : au téléphone, clavier ouvert, quatre règles cachaient la confirmation. La
+    longueur écrite est celle des réglages."""
+    (minimum,) = (
+        rule["OPTIONS"]["min_length"]
+        for rule in settings.AUTH_PASSWORD_VALIDATORS
+        if rule["NAME"].endswith("MinimumLengthValidator")
+    )
+    client = login_client(technicien)
+    help_text = re.compile(r'id="id_new_password1_helptext">(.*?)</div>', re.DOTALL)
+    (shown,) = help_text.findall(client.get("/mot-de-passe/").content.decode())
+    assert shown == f"{minimum} caractères au moins, pas un mot de passe courant."
+    page = _change(client, PASSWORD, "Court-1!").content.decode()
+    assert "Ce mot de passe est trop court." in page and shown in page
 
 
 def test_provisional_password_cannot_be_kept_at_the_forced_change(make_user, login_client):

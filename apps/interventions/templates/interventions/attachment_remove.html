@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Retirer une pièce jointe{% endblock %}
 {% block content %}
-  <p><a href="{% url 'interventions:detail' attachment.intervention.number %}">← Intervention {{ attachment.intervention.number }}</a></p>
-  <h1>Retirer « {{ attachment.original_name }} » ?</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'interventions:detail' attachment.intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ attachment.intervention.number }}</span></a>
+    <h1 class="i-wrench">Retirer « {{ attachment.original_name }} » ?</h1>
+  </div>
   <p>Le fichier sera effacé. L'intervention gardera la trace de son ajout et de son retrait (qui et quand).</p>
   <form method="post">
     {% csrf_token %}

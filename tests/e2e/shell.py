@@ -31,7 +31,8 @@ def requests_list(page: Page) -> None:
     « Bons reçus », puis son onglet « Demandes » (D-144, spec 009) ; onglet du bas au téléphone."""
     if _phone(page):
         page.locator(".tabbar").get_by_role("link", name="Demandes", exact=True).click()
-        expect(page.get_by_role("heading", name="Demandes", exact=True)).to_be_visible()
+        heading = page.get_by_role("heading", name="Bons régie / Demandes", exact=True)
+        expect(heading).to_be_visible()
     else:
         section_tab(page, "Bons régie / Demandes", "Demandes")
 
@@ -46,11 +47,15 @@ def new_request(page: Page) -> None:
 def section_tab(page: Page, section: str, tab: str, heading: str | None = None) -> None:
     """Rubrique du menu, puis son onglet (D-144), comme « À planifier » sous les demandes.
 
-    Un onglet peut porter son nombre (« À planifier (3) », spec 009) : il est accepté."""
+    Le titre est le nom de la rubrique, l'onglet ouvert dit le reste (D-365). Un onglet peut
+    porter son nombre (« À planifier (3) », spec 009) : il est accepté."""
     menu(page).get_by_role("link", name=section).click()
     name = re.compile(rf"^{re.escape(tab)}( \(\d+\))?$")
-    page.locator("nav.section-tabs").get_by_role("link", name=name).click()
-    expect(page.get_by_role("heading", name=heading or tab, exact=True)).to_be_visible()
+    tabs = page.locator("nav.section-tabs")
+    tabs.get_by_role("link", name=name).click()
+    # Le nom accessible, pas le texte : la pastille rouge du nombre suit le libellé (D-220).
+    expect(tabs.get_by_role("link", name=name)).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("heading", name=heading or section, exact=True)).to_be_visible()
 
 
 def logout(page: Page) -> None:

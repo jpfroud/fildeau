@@ -13,7 +13,7 @@
     {% if not cost %}<p class="notice">Coût horaire pas encore réglé : la rentabilité des chantiers ne se calcule pas.</p>{% endif %}
     {% if form.errors %}<div class="errors" role="alert">{% for error in form.hourly_rate.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
     <div class="field narrow{% if form.hourly_rate.errors %} has-error{% endif %}">{{ form.hourly_rate.as_field_group }}</div>
-    <div class="actions"><button type="submit">Enregistrer</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer</button></div>
   </form>
   {% if changes %}
     <section class="card stack fin-cost-changes" aria-labelledby="fin-cost-changes">

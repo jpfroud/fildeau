@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Matériel · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/billing/_back.html" %}
-  <h1>Corriger le matériel</h1>
+  <div class="page-head">
+    {% include "interventions/billing/_back.html" %}
+    <h1 class="i-wrench">Corriger le matériel</h1>
+    {% include "interventions/_head_context.html" %}
+  </div>
   {% include "interventions/billing/_invoiced.html" %}
   <section aria-labelledby="notes">
     <h2 id="notes">Matériel noté</h2>
@@ -29,12 +32,12 @@
       {% include "interventions/billing/_errors.html" %}
       {{ form.version }}
       <div class="field-row">
+        <div class="field grow{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
         <div class="field narrow{% if form.quantity.errors %} has-error{% endif %}">{{ form.quantity.as_field_group }}</div>
         <div class="field narrow{% if form.unit.errors %} has-error{% endif %}">{{ form.unit.as_field_group }}</div>
-        <div class="field grow{% if form.label.errors %} has-error{% endif %}">{{ form.label.as_field_group }}</div>
       </div>
       {% include "interventions/billing/_datalists.html" %}
-      <div class="actions"><button type="submit">Ajouter le matériel</button></div>
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button></div>
     </form>
   </section>
 

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ order.title }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'intake:inbox' %}">← Bons reçus</a></p>
-  <h1 class="page-title {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %} intake-title">{{ order.title }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'intake:inbox' %}"><span class="visually-hidden">Retour aux bons reçus</span></a>
+    <h1 class="page-title {% if order.problem %}i-alert{% elif order.is_photo %}i-image{% else %}i-file{% endif %} intake-title">{{ order.title }}</h1>
+  </div>
   <p class="detail-status"><span class="status status--{{ order.tone }}">{{ order.get_status_display }}</span> · reçu le {{ order.received_at|date:"d.m.Y à H:i" }}{% if order.processed_by %} · traité le {{ order.processed_at|date:"d.m.Y" }} par {{ order.processed_by.display_name }}{% endif %}</p>
 
   {# Actions possibles (FR-016 à FR-018) : un bon traité n'en a plus, sauf « Remettre à traiter ». #}

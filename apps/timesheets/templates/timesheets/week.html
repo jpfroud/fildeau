@@ -28,7 +28,7 @@
       </ul>
       {# Après la liste, et une page de confirmation d'abord (D-377) : un toucher trop rapide ne valide plus la semaine de tout le monde. #}
       {% if can_validate and week.to_validate %}
-        <p class="ts-validate-all"><a class="button i-check" href="{% url 'timesheets:validate_all' %}?semaine={{ week.monday|date:'Y-m-d' }}">Valider la semaine pour tous ({{ week.to_validate }})</a></p>
+        <p class="ts-validate-all"><a class="button cta i-check" href="{% url 'timesheets:validate_all' %}?semaine={{ week.monday|date:'Y-m-d' }}">Valider la semaine pour tous ({{ week.to_validate }})</a></p>
       {% endif %}
     {% else %}
       <p class="hint">Personne n'intervient sur le terrain pour le moment.</p>

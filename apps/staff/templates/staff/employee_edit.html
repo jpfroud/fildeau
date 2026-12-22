@@ -5,7 +5,7 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'staff:detail' person.pk %}"><span class="visually-hidden">Retour à la fiche {{ person.display_name|de }}</span></a>
-    <h1>Modifier la fiche</h1>
+    <h1 class="i-users">Modifier la fiche</h1>
   </div>
   <p>{{ person.display_name }} · {{ person.get_role_display }}{% if not person.is_active %} · <span class="status status--off">Désactivé</span>{% endif %}</p>
   <form method="post" class="stack card" novalidate>
@@ -22,7 +22,7 @@
       <div class="field{% if form.activity_rate.errors %} has-error{% endif %}">{{ form.activity_rate.as_field_group }}</div>
     </div>
     {% if form.color %}<div class="field{% if form.color.errors %} has-error{% endif %}">{{ form.color.as_field_group }}</div>{% endif %}
-    <div class="actions"><button type="submit">Enregistrer la fiche</button></div>
+    <div class="actions"><button type="submit" class="cta i-check">Enregistrer la fiche</button></div>
   </form>
 
   <section aria-labelledby="photo">
@@ -40,7 +40,7 @@
       {% endif %}
       <div class="field{% if photo_form.photo.errors %} has-error{% endif %}">{{ photo_form.photo.as_field_group }}</div>
       <div class="field checkbox{% if photo_form.consent.errors %} has-error{% endif %}">{{ photo_form.consent.as_field_group }}</div>
-      <div class="actions"><button type="submit">{% if photo_url %}Remplacer la photo{% else %}Ajouter la photo{% endif %}</button></div>
+      <div class="actions"><button type="submit" class="cta {% if photo_url %}i-check{% else %}i-plus{% endif %}">{% if photo_url %}Remplacer la photo{% else %}Ajouter la photo{% endif %}</button></div>
     </form>
     {% if photo_url %}
       <details class="remove">

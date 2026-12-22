@@ -115,7 +115,7 @@ def _send(page: Page, number: str, *, team: bool, message: str | None) -> None:
     un (SC-001)."""
     page.locator(".urg-box").get_by_role("link", name="Envoyer en urgence").click()
     expect(page.get_by_role("heading", name="Envoyer en urgence", exact=True)).to_be_visible()
-    expect(page.get_by_role("link", name=f"← Intervention {number}")).to_be_visible()
+    expect(page.get_by_role("link", name=f"Retour à l'intervention {number}")).to_be_visible()
     if team:
         page.get_by_label("Proposer à l'équipe : le premier qui répond la prend").check()
     else:

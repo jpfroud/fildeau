@@ -14,6 +14,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Case, Q, When
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
@@ -161,6 +162,26 @@ class PeopleField(forms.ModelMultipleChoiceField):
         return obj.display_name
 
 
+class PhotoChoice(forms.RadioSelect):
+    """Photo affichée d'un chantier (B-G17, D-369) : une vignette par photo, à choisir, au lieu
+    d'un menu de noms de fichiers ; « La plus récente » d'abord. Le nom du fichier reste pour les
+    lecteurs d'écran."""
+
+    option_template_name = "worksites/widgets/photo_option.html"
+
+    def __init__(self, *args, number="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.number = number
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        photo = getattr(value, "instance", None)
+        option["thumb"] = (
+            reverse("worksites:photo_thumb", args=[self.number, photo.pk]) if photo else ""
+        )
+        return option
+
+
 class PersonField(forms.ModelChoiceField):
     def label_from_instance(self, obj) -> str:
         return obj.display_name
@@ -168,6 +189,8 @@ class PersonField(forms.ModelChoiceField):
 
 class WorksiteForm(DirectoryChoices, forms.Form):
     """Fiche d'un chantier (FR-002) : création et modification par le bureau."""
+
+    optional_fields = ("hours_budget", "manager")
 
     REQUESTER_MISSING = "Indiquez le client."
     REQUESTER_KIND_MISSING = "Choisissez le type de client."
@@ -200,7 +223,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         error_messages={"negative": "Le montant du devis ne peut pas être négatif."},
     )
     hours_budget = forms.IntegerField(
-        label="Budget d'heures (facultatif)",
+        label="Budget d'heures",
         required=False,
         min_value=1,
         max_value=99999,
@@ -213,7 +236,7 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         },
     )
     manager = PersonField(
-        label="Responsable (facultatif)",
+        label="Responsable",
         required=False,
         queryset=get_user_model().objects.none(),
         empty_label="Aucun",
@@ -222,13 +245,15 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         label="Équipe par défaut",
         required=False,
         queryset=get_user_model().objects.none(),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
         help_text="Elle est proposée pour chaque nouvelle étape, qui peut en changer.",
     )
+    # Tuile de la maquette s1-09 (D-367) : « Photo du chantier » à la création, « Ajouter une
+    # autre photo » ensuite, sous les vignettes de « Photo affichée » (B-G17).
     cover_upload = forms.FileField(
-        label="Photo du chantier (facultatif)",
+        label="Photo du chantier",
         required=False,
-        widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
     )
 
     def __init__(self, *args, worksite=None, **kwargs):
@@ -243,11 +268,14 @@ class WorksiteForm(DirectoryChoices, forms.Form):
         if worksite is not None:
             photos = worksite.photos.filter(removed_at__isnull=True).order_by("-uploaded_at")
             self.fields["cover"] = forms.ModelChoiceField(
-                label="Photo du chantier",
+                label="Photo affichée",
                 required=False,
+                blank=True,
                 queryset=photos,
-                empty_label="La plus récente de ses photos",
+                empty_label="La plus récente",
+                widget=PhotoChoice(attrs={"class": "photo-pick"}, number=worksite.number),
             )
+            self.fields["cover_upload"].label = "Ajouter une autre photo"
             self.order_fields([*self.fields])
 
     @staticmethod
@@ -324,7 +352,7 @@ class StepForm(forms.Form):
         label="Équipe de l'étape",
         required=False,
         queryset=get_user_model().objects.none(),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
     )
 
     def __init__(self, *args, keep=(), **kwargs):
@@ -357,9 +385,11 @@ class AnnounceForm(forms.Form):
     """Fin annoncée d'une de ses étapes par un sous-traitant (lot F11, FR-025) : de aujourd'hui
     à 366 jours, remarque facultative de 200 caractères au plus."""
 
+    optional_fields = ("remarque",)
+
     fin = forms.DateField(label="Fin prévue de vos travaux", widget=DATE_INPUT)
     remarque = forms.CharField(
-        label="Remarque (facultatif)",
+        label="Remarque",
         required=False,
         max_length=MAX_ANNOUNCE_NOTE,
         widget=forms.Textarea(attrs={"rows": 3}),
@@ -463,8 +493,8 @@ class ObservationForm(PhotosMixin, forms.Form):
         error_messages={"required": "Écrivez l'observation."},
         help_text="Le micro du clavier permet de la dicter.",
     )
-    camera = _camera("Prendre une photo (facultatif)")
-    gallery = _gallery("Choisir des photos (facultatif)")
+    camera = _camera("Prendre une photo")
+    gallery = _gallery("Choisir des photos")
 
     def __init__(self, *args, worksite, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -494,8 +524,8 @@ class ExtraWorkForm(PhotosMixin, forms.Form):
         error_messages={"required": "Décrivez le travail."},
         help_text="Le micro du clavier permet de la dicter.",
     )
-    camera = _camera("Prendre une photo (facultatif)")
-    gallery = _gallery("Choisir des photos (facultatif)")
+    camera = _camera("Prendre une photo")
+    gallery = _gallery("Choisir des photos")
 
     def __init__(self, *args, worksite, **kwargs):
         super().__init__(*args, **kwargs)
@@ -532,6 +562,8 @@ class DepositForm(forms.Form):
     """Acompte d'un chantier (spec 020, FR-012, D-332) : montant en saisie suisse, date
     (aujourd'hui proposé, ni après aujourd'hui ni avant 2000), référence bexio facultative."""
 
+    optional_fields = ("reference",)
+
     amount = AmountField(label="Montant (CHF)")
     day = forms.DateField(
         label="Date",
@@ -540,7 +572,7 @@ class DepositForm(forms.Form):
     )
     # Espaces de bord retirés par le champ lui-même (data-model.md).
     reference = forms.CharField(
-        label="Référence bexio (facultatif)",
+        label="Référence bexio",
         required=False,
         max_length=MAX_REFERENCE,
         help_text="Par exemple le numéro de la facture d'acompte dans bexio.",
@@ -563,6 +595,8 @@ class DepositForm(forms.Form):
 class DocumentForm(forms.Form):
     """Plan ou document ajouté par le bureau (FR-040) : jamais « avec prix » et visible."""
 
+    optional_fields = ("label",)
+
     kind = forms.ChoiceField(
         label="Classer dans",
         choices=DocumentKind.choices,
@@ -570,7 +604,7 @@ class DocumentForm(forms.Form):
         widget=forms.RadioSelect(attrs={"class": "radios"}),
     )
     label = forms.CharField(
-        label="Libellé (facultatif)",
+        label="Libellé",
         required=False,
         max_length=MAX_LABEL,
         help_text="Sans libellé, on affiche le nom du fichier.",

@@ -2,7 +2,11 @@
 {% block title %}Groupes de discussion{% endblock %}
 {% block content %}
   {# Liste des groupes (spec 012, FR-006) : rangées comme la liste des employés (s1-16) au bureau, cartes au téléphone (C2) ; du plus récemment actif au plus ancien ; « Groupes archivés » repliés. #}
-  <h1 class="page-title i-chat">Groupes de discussion</h1>
+  <div class="page-head">
+    {# Terrain : retour à l'accueil, comme ses autres pages ; le bureau y arrive par son menu. #}
+    {% if not user.is_office %}<a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>{% endif %}
+    <h1 class="page-title i-chat">Groupes de discussion</h1>
+  </div>
   {% if user.is_office %}
     <div class="chat-bar">
       <a class="button i-plus" href="{% url 'chat:create' %}">Nouveau groupe</a>

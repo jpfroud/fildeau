@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Journal · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
-  {% include "interventions/billing/_back.html" %}
-  <h1>Journal de l'intervention {{ intervention.number }}</h1>
+  <div class="page-head">
+    {% include "interventions/billing/_back.html" %}
+    <h1 class="i-wrench">Journal de l'intervention {{ intervention.number }}</h1>
+  </div>
   <p class="hint">Toutes les modifications de l'intervention et de ses pièces jointes, la plus récente d'abord. Rien ne s'y efface.</p>
   {% if rows %}
     <div class="table-wrap" tabindex="0" role="region" aria-label="Journal, défilement horizontal">

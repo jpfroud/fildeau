@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Ajouter un employé{% endblock %}
 {% block content %}
-  <h1>Ajouter un employé</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'staff:list' %}"><span class="visually-hidden">Retour à la liste des employés</span></a>
+    <h1 class="i-users">Ajouter un employé</h1>
+  </div>
   <p class="hint">Son compte de connexion est créé avec sa fiche ; la fonction, le téléphone et la photo se complètent ensuite sur la fiche.</p>
   <form method="post" class="stack card" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
     <p class="who">Un technicien est enregistré comme intervenant sur le terrain ; c'est modifiable ensuite.</p>
     <div class="actions">
-      <button type="submit">Créer le compte</button>
+      <button type="submit" class="cta i-plus">Créer le compte</button>
       <a class="button secondary" href="{% url 'staff:list' %}">Annuler</a>
     </div>
   </form>

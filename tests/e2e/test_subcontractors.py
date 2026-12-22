@@ -84,7 +84,7 @@ def _add_subcontractor(
     """« Chantiers » → « Sous-traitants » → « Ajouter un sous-traitant » ; rend l'adresse de la
     fiche. Avec ``trade`` : une entreprise nouvelle, sinon celle du répertoire."""
     page.goto(f"{BASE_URL}/chantiers/sous-traitants/")
-    expect(page.get_by_role("heading", name="Sous-traitants", exact=True)).to_be_visible()
+    expect(page.locator("nav.section-tabs a[aria-current='page']")).to_have_text("Sous-traitants")
     page.locator("main").get_by_role("link", name="Ajouter un sous-traitant").first.click()
     expect(page.get_by_role("heading", name="Ajouter un sous-traitant")).to_be_visible()
     page.get_by_label(_label("Prénom")).fill(first)

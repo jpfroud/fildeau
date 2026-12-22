@@ -31,7 +31,7 @@
           <div class="field{% if entitlement_form.days.errors %} has-error{% endif %}">{{ entitlement_form.days.as_field_group }}</div>
           <div class="field{% if entitlement_form.carryover.errors %} has-error{% endif %}">{{ entitlement_form.carryover.as_field_group }}</div>
         </div>
-        <div class="actions"><button type="submit">Enregistrer le droit {{ year }}</button></div>
+        <div class="actions"><button type="submit" class="cta i-check">Enregistrer le droit {{ year }}</button></div>
       </form>
     </section>
   {% endif %}

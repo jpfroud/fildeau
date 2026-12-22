@@ -107,6 +107,8 @@ class PhotoForm(forms.Form):
 class LeaveForm(forms.Form):
     """Demande de congé : celle de l'employé pour lui-même, ou la saisie de la Direction."""
 
+    optional_fields = ("note",)
+
     kind = forms.ChoiceField(
         label="Type",
         choices=list(KIND_LABELS.items()),
@@ -134,7 +136,7 @@ class LeaveForm(forms.Form):
         max_length=200,
         required=False,
         widget=forms.Textarea(attrs={"rows": 2}),
-        help_text="Facultative, 200 caractères au plus. Jamais de raison de santé.",
+        help_text="200 caractères au plus. Jamais de raison de santé.",
     )
 
     def __init__(self, *args, own: bool = True, **kwargs):
@@ -160,8 +162,9 @@ class LeaveForm(forms.Form):
 
 
 class RefuseForm(forms.Form):
+    optional_fields = ("note",)
     note = forms.CharField(
-        label="Motif (facultatif)",
+        label="Motif",
         max_length=200,
         required=False,
         help_text="Visible par l'employé, jamais écrit au journal.",

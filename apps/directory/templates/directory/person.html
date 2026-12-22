@@ -2,8 +2,10 @@
 {% load texts %}
 {% block title %}{{ person.name }}{% endblock %}
 {% block content %}
-  <p><a href="{% url 'directory:index' %}">← Répertoire</a></p>
-  <h1>{{ person.name }}</h1>
+  <div class="page-head">
+    <a class="back" href="{% url 'directory:index' %}"><span class="visually-hidden">Retour au répertoire</span></a>
+    <h1 class="i-clipboard">{{ person.name }}</h1>
+  </div>
 
   {% if occupancies %}
     <h2>Logements</h2>
@@ -19,7 +21,7 @@
   <form method="post" class="stack" novalidate>
     {% csrf_token %}
     {% include "core/form.html" %}
-    <button type="submit">Enregistrer</button>
+    <button type="submit" class="cta i-check">Enregistrer</button>
   </form>
 
   <h2>Effacer les coordonnées</h2>

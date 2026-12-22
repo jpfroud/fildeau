@@ -5,8 +5,8 @@
 {% block content %}
   <div class="page-head">
     <a class="back" href="{% url 'staff:employee_leave' person.pk %}"><span class="visually-hidden">Retour aux congés {{ person.display_name|de }}</span></a>
-    <h1>Saisir un congé</h1>
+    <h1 class="i-users">Saisir un congé</h1>
   </div>
   <p>{{ person.display_name }} : le congé est accepté d'emblée{% if person.is_field_worker %} et s'inscrit au planning{% endif %}.</p>
-  {% include "staff/_leave_form.html" with submit="Enregistrer le congé" %}
+  {% include "staff/_leave_form.html" with submit="Enregistrer le congé" submit_icon="i-check" %}
 {% endblock %}

@@ -49,13 +49,13 @@ class PlanForm(forms.Form):
         widget=forms.RadioSelect(attrs={"class": "radios"}),
         help_text="Le même créneau pour chaque jour du rendez-vous.",
     )
-    start_time = forms.TimeField(label="Heure de début", required=False, widget=_time_input())
-    end_time = forms.TimeField(label="Heure de fin", required=False, widget=_time_input())
+    start_time = forms.TimeField(label="Début", required=False, widget=_time_input())
+    end_time = forms.TimeField(label="Fin", required=False, widget=_time_input())
     workers = WorkerChoiceField(
         label="Intervenants",
         required=False,
         queryset=get_user_model().objects.none(),
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "radios"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "pick-list"}),
     )
     version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 

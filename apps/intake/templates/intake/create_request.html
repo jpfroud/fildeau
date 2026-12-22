@@ -1,6 +1,7 @@
 {% extends "interventions/request_form.html" %}
 {# Formulaire de la V1, prérempli d'après le bon (FR-016, R3) : le bon devient la pièce jointe #}
 {# « Bon de travail » de la demande ; seuls d'autres documents peuvent s'y ajouter. #}
+{% block back_link %}<a class="back" href="{% url 'intake:detail' order.pk %}"><span class="visually-hidden">Retour au bon {{ order.title }}</span></a>{% endblock %}
 {% block form_intro %}
   <div class="notice" role="note">
     <p>Prérempli d'après le bon <a href="{% url 'intake:detail' order.pk %}">{{ order.title }}</a> : vérifiez chaque champ, puis complétez le lieu, le contact et la description.

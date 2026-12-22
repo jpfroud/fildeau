@@ -123,7 +123,7 @@ def _csp_errors(page: Page) -> list[str]:
 def _family(page: Page, name: str) -> None:
     """Onglet « Familles » de la rubrique « Dépôt » : la famille est ajoutée sur la même page."""
     page.goto(f"{BASE_URL}/depot/familles/")
-    expect(page.get_by_role("heading", name="Familles", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Dépôt", exact=True)).to_be_visible()
     page.get_by_label(_label("Nom de la famille")).fill(name)
     page.get_by_role("button", name="Ajouter la famille").click()
     expect(page.get_by_text(f"Famille « {name} » ajoutée.")).to_be_visible()
@@ -138,8 +138,8 @@ def _article(page: Page, family: str, name: str, *, start: str, threshold: str, 
     page.get_by_label(_label("Nom")).fill(name)
     page.get_by_label(_label("Unité")).fill("pce")
     page.get_by_label(_label("Stock de départ")).fill(start)
-    page.get_by_label(_label("Seuil d'alerte")).fill(threshold)
-    page.get_by_label(_label("Emplacement")).fill(place)
+    page.get_by_label(_label("Seuil d'alerte (facultatif)")).fill(threshold)
+    page.get_by_label(_label("Emplacement (facultatif)")).fill(place)
     page.get_by_role("button", name="Enregistrer l'article").click()
     expect(page).to_have_url(ARTICLE)
     expect(page.get_by_text("Article enregistré.")).to_be_visible()

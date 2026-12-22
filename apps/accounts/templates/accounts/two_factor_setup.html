@@ -2,12 +2,16 @@
 {% block title %}{% if replace %}Changer de téléphone{% else %}Double authentification{% endif %}{% endblock %}
 {% block content %}
   {% if replace %}
-    <p><a href="{% url 'accounts:two_factor' %}">← Double authentification</a></p>
-    <h1>Changer de téléphone</h1>
+    <div class="page-head">
+      <a class="back" href="{% url 'accounts:two_factor' %}"><span class="visually-hidden">Retour à la double authentification</span></a>
+      <h1 class="i-user">Changer de téléphone</h1>
+    </div>
     <p>Installez l'application sur le nouveau téléphone. L'ancien reste valable jusqu'à ce que le nouveau donne un code juste.</p>
   {% else %}
-    <p><a href="{% url 'accounts:profile' %}">← Profil</a></p>
-    <h1>Double authentification</h1>
+    <div class="page-head">
+      <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
+      <h1 class="i-user">Double authentification</h1>
+    </div>
     {% if user.is_subcontractor %}
       {# Lot F11 (D-307) : aucun délai pour un sous-traitant, l'activation d'abord. #}
       <div class="notice" role="alert"><p>Activez la double authentification pour continuer.</p></div>
@@ -43,7 +47,7 @@
           {% csrf_token %}
           <input type="hidden" name="action" value="activate">
           {% include "core/form.html" %}
-          <button type="submit">{% if replace %}Enregistrer le nouveau téléphone{% else %}Activer{% endif %}</button>
+          <button type="submit" class="cta i-check">{% if replace %}Enregistrer le nouveau téléphone{% else %}Activer{% endif %}</button>
         </form>
       </li>
     </ol>

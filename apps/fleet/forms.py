@@ -60,6 +60,7 @@ class DriverField(forms.ModelChoiceField):
 
 
 class VehicleForm(forms.Form):
+    optional_fields = ("driver", "service_due", "inspection_due", "tracker_id")
     name = forms.CharField(
         label="Nom",
         max_length=NAME_LENGTH,
@@ -81,28 +82,25 @@ class VehicleForm(forms.Form):
         queryset=get_user_model().objects.none(),
         required=False,
         empty_label="Aucun",
-        help_text="Facultatif.",
         error_messages={"invalid_choice": "Choisissez un compte actif."},
     )
     service_due = forms.DateField(
         label="Prochain service",
         required=False,
         widget=_date_input(),
-        help_text="Facultatif.",
         error_messages={"invalid": "Indiquez une date valide."},
     )
     inspection_due = forms.DateField(
         label="Prochaine expertise",
         required=False,
         widget=_date_input(),
-        help_text="Facultatif.",
         error_messages={"invalid": "Indiquez une date valide."},
     )
     tracker_id = forms.CharField(
         label="Identifiant du traceur",
         max_length=TRACKER_LENGTH,
         required=False,
-        help_text="Facultatif : celui que le fournisseur des traceurs donne à ce véhicule.",
+        help_text="Celui que le fournisseur des traceurs donne à ce véhicule.",
         widget=forms.TextInput(attrs={"autocomplete": "off", "spellcheck": "false"}),
         error_messages={
             "max_length": f"L'identifiant du traceur fait {TRACKER_LENGTH} caractères au plus."

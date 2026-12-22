@@ -1,1 +1,2 @@
-<p><a href="{% url 'interventions:detail' intervention.number %}">← Intervention {{ intervention.number }}</a></p>
+{# Retour à la fiche de l'intervention : bouton carré de l'en-tête de page, dans son « page-head ». #}
+<a class="back" href="{% url 'interventions:detail' intervention.number %}"><span class="visually-hidden">Retour à l'intervention {{ intervention.number }}</span></a>

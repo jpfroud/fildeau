@@ -10,15 +10,15 @@
     <div class="field-row">
       <div class="field grow{% if picker.errors.street %} has-error{% endif %}">
         <label for="id_street">Rue</label>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.street %}
         <input type="text" id="id_street" name="street" value="{{ picker.values.street }}" maxlength="200" autocomplete="off" aria-describedby="hint-building"{% if picker.errors.street %} aria-invalid="true"{% endif %}
           hx-get="{% url 'directory:suggest' 'immeubles' %}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-building" hx-sync="this:replace">
+        {% include "directory/pickers/errors.html" with errors=picker.errors.street %}
       </div>
       <div class="field narrow{% if picker.errors.number %} has-error{% endif %}">
         <label for="id_number">N°</label>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.number %}
         <input type="text" id="id_number" name="number" value="{{ picker.values.number }}" maxlength="20" autocomplete="off"
           hx-get="{% url 'directory:suggest' 'immeubles' %}" hx-include="closest .picker" hx-trigger="input changed delay:300ms" hx-target="#suggest-building" hx-sync="this:replace">
+        {% include "directory/pickers/errors.html" with errors=picker.errors.number %}
       </div>
     </div>
     <p id="hint-building" class="hint">Tapez l'adresse : les immeubles connus sont proposés.</p>
@@ -26,13 +26,13 @@
     <div class="field-row">
       <div class="field narrow{% if picker.errors.postal_code %} has-error{% endif %}">
         <label for="id_postal_code">NPA</label>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.postal_code %}
         <input type="text" id="id_postal_code" name="postal_code" value="{{ picker.values.postal_code }}" maxlength="10" inputmode="numeric" autocomplete="off"{% if picker.errors.postal_code %} aria-invalid="true"{% endif %}>
+        {% include "directory/pickers/errors.html" with errors=picker.errors.postal_code %}
       </div>
       <div class="field grow{% if picker.errors.city %} has-error{% endif %}">
         <label for="id_city">Localité</label>
-        {% include "directory/pickers/errors.html" with errors=picker.errors.city %}
         <input type="text" id="id_city" name="city" value="{{ picker.values.city }}" maxlength="100" autocomplete="off"{% if picker.errors.city %} aria-invalid="true"{% endif %}>
+        {% include "directory/pickers/errors.html" with errors=picker.errors.city %}
       </div>
     </div>
   {% endif %}

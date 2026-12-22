@@ -12,6 +12,7 @@
   <p class="hint">Ces interventions ne sont pas finies : fixez un nouveau rendez-vous. Reprogrammées avec un jour et au moins un intervenant, elles repassent «&nbsp;Planifiée&nbsp;».</p>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
+    {% include "interventions/billing/_pages.html" with top=True %}
     <div class="table-wrap">
       <table class="row-table">
         <thead>

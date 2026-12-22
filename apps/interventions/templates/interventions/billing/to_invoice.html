@@ -16,6 +16,7 @@
   {% if rows %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} urgentes d'abord, puis les plus anciennes.</p>
     {# Colonnes de la relecture du bureau (G9, G17, D-443, complète D-049 et D-262) : le travail et son lieu dans une cellule ; « Facturer à », le demandeur dessous seulement s'il est autre ; la durée à facturer à droite, ce qui dépasse la durée comptée dessous en orange, « Aucune heure » en orange (rien à facturer) ; « Facturer » mène à la référence de la facture. #}
+    {% include "interventions/billing/_pages.html" with top=True %}
     <div class="table-wrap">
       <table class="row-table invoice-table">
         <thead>

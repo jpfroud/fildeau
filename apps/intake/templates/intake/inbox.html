@@ -28,6 +28,7 @@
   </nav>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : l{% else %}L{% endif %}{% if state == "a-traiter" %}es bons les plus anciens d'abord.{% elif state == "tous" %}es bons de tous les états, les plus récents d'abord.{% else %}es derniers traités d'abord.{% endif %}</p>
+    {% include "interventions/billing/_pages.html" with top=True %}
     <div class="table-wrap">
       <table class="row-table intake-table">
         <thead>

@@ -12,6 +12,7 @@
   </div>
   {% if page.object_list %}
     <p class="hint">{% if search %}Résultats pour « {{ search }} » : les{% else %}Les{% endif %} interventions pas encore planifiées, urgentes d'abord, puis les plus anciennes ; les autres sont dans <a href="{% url 'billing:tracking' %}">Suivi</a>.</p>
+    {% include "interventions/billing/_pages.html" with top=True %}
     <div class="table-wrap">
       <table class="row-table">
         <thead>

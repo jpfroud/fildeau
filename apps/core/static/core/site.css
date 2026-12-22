@@ -2615,6 +2615,8 @@ dl.details dd { margin: 0; }
   margin: 1rem 0;
 }
 .week-nav { justify-content: space-between; margin-top: 0; }
+/* Les pages une seconde fois au-dessus d'une longue liste (liste t1 n° 12) : collées à la liste. */
+.pagination--top { margin: 0 0 0.6rem; }
 .pagination a, .week-nav a, .tabs a {
   display: inline-flex;
   align-items: center;

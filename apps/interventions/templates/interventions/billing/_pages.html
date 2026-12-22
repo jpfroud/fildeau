@@ -1,5 +1,6 @@
-{% if page.has_other_pages %}
-  <nav class="pagination" aria-label="Pages">
+{% comment %}Pages d'une liste ; « top » : le même, une seconde fois au-dessus de la liste (liste t1 n° 12),
+seulement quand il y a plus d'une page, comme dessous.{% endcomment %}{% if page.has_other_pages %}
+  <nav class="pagination{% if top %} pagination--top{% endif %}" aria-label="{% if top %}Pages, en haut de la liste{% else %}Pages{% endif %}">
     {% if page.has_previous %}<a href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">← Précédente</a>{% endif %}
     <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
     {% if page.has_next %}<a href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}">Suivante →</a>{% endif %}

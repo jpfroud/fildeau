@@ -200,6 +200,19 @@ def test_without_filters_the_file_follows_the_default_state(office, world, url, 
     _same_list(read(office.get(url)), screen)
 
 
+def test_the_pages_are_also_above_a_long_list(office, many):
+    """Liste t1 n° 12 : plus d'une page, les pages aussi au-dessus de la liste ; une seule page,
+    aucune."""
+    page = office.get(TRACKING, {"etat": "toutes"}).content.decode()
+    assert page.count('<nav class="pagination') == 2
+    top = page.index(
+        '<nav class="pagination pagination--top" aria-label="Pages, en haut de la liste">'
+    )
+    assert top < page.index("<table") < page.index('<nav class="pagination" aria-label="Pages">')
+    single = office.get(TRACKING, {"etat": "toutes", "q": "Fictive 07"}).content.decode()
+    assert "<table" in single and '<nav class="pagination' not in single
+
+
 def test_a_formula_typed_in_a_name_or_an_address_stays_text(office, world):
     filters = {"etat": "terminee", "q": world["urgent"]}
     screen = _screen(office, filters)

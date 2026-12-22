@@ -2,8 +2,8 @@
 
 La troisième tuile compte les documents rangés des sept derniers jours et mène à la vue
 « Documents » ainsi filtrée (même nombre) ; le bloc montre les trois derniers documents rangés
-avec « Ajouté aujourd'hui – 10:14 », « hier » ou la date ; les photos des rapports ne sont pas
-des documents rangés ; deux lectures de plus au plus.
+avec le chantier ou la rue (N-F4 de la recette finale, à la place de l'heure d'ajout) ; les
+photos des rapports ne sont pas des documents rangés ; deux lectures de plus au plus.
 """
 
 import re
@@ -15,13 +15,16 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.documents import boxes, catalog
+from apps.documents import catalog
 from apps.documents.models import Document
 from apps.interventions import library, planning
 from apps.interventions.attachments import add_attachment
 from apps.interventions.models import AttachmentKind
+from apps.worksites import files as worksite_files
+from apps.worksites.models import DocumentKind
 from tests import factories
 from tests import files as test_files
+from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
 
@@ -63,7 +66,7 @@ def test_report_photos_are_not_filed_documents(office, bureau, technicien):
     assert [line["row"].title for line in provided.recent_box.context["lines"]] == ["notice.pdf"]
 
 
-def test_the_block_shows_the_three_last_with_when_they_were_added(office, bureau):
+def test_the_block_shows_the_three_last_with_their_place(office, bureau):
     today = timezone.localdate()
     morning = timezone.make_aware(datetime.combine(today, datetime.min.time())) + timedelta(
         hours=10, minutes=14
@@ -75,9 +78,9 @@ def test_the_block_shows_the_three_last_with_when_they_were_added(office, bureau
     box = _box(office.get("/").content.decode())
     assert box.count("<li>") == 3
     assert "Le plus ancien" not in box
-    assert "Plan des colonnes" in box and "Ajouté aujourd&#x27;hui – 10:14" in box
-    assert "Ajouté hier – 16:32" in box
-    assert f"Ajouté le {(morning - timedelta(days=5)):%d.%m.%Y}" in box
+    assert "Plan des colonnes" in box
+    assert box.count('<span class="doc-recent-place">Entreprise</span>') == 3
+    assert "Ajouté" not in box
     assert f'href="{reverse("documents:list")}"' in box
     assert box.index("Plan des colonnes") < box.index("Devis") < box.index("Schéma")
 
@@ -142,11 +145,52 @@ def test_rows_lead_to_their_place(bureau, technicien):
     )
 
 
-def test_added_says_today_yesterday_or_the_date():
-    today = timezone.localdate()
-    at = timezone.make_aware(datetime.combine(today, datetime.min.time())) + timedelta(hours=9)
-    assert boxes.added(at, today) == "Ajouté aujourd'hui – 09:00"
-    assert boxes.added(at - timedelta(days=1), today) == "Ajouté hier – 09:00"
-    assert boxes.added(at - timedelta(days=2), today) == (
-        f"Ajouté le {(at - timedelta(days=2)):%d.%m.%Y}"
+def test_the_block_says_the_worksite_or_the_street(office, bureau, technicien):
+    """N-F4 (recette finale, décision 30) : de quel chantier ou de quelle rue vient le document,
+    plus l'heure d'ajout ; « Chantier » est lu, pas écrit ; deux lectures, toujours."""
+    job = factories.planned(bureau, [technicien], planning.today())
+    street = job.location.building.street_line
+    site = make.worksite(bureau, name="Villa des Essais")
+    _at(factories.document(bureau, label="De l'entreprise"), timezone.now() - timedelta(hours=3))
+    add_attachment(job, test_files.pdf("notice.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau)
+    worksite_files.add_document(
+        site,
+        test_files.pdf("plan-execution.pdf"),
+        actor=bureau,
+        kind=DocumentKind.PLAN,
+        label="Plan d'exécution",
+        has_prices=False,
+        team_visible=False,
     )
+    box = _box(office.get("/").content.decode())
+    assert (
+        '<span class="doc-recent-place"><span class="visually-hidden">Chantier </span>'
+        "Villa des Essais</span>"
+    ) in box
+    assert f'<span class="doc-recent-place">{street}</span>' in box
+    assert '<span class="doc-recent-place">Entreprise</span>' in box
+    assert "Ajouté" not in box
+
+
+def test_latest_reads_the_place_of_each_kind(bureau, technicien):
+    job = factories.planned(bureau, [technicien], planning.today())
+    building = job.location.building
+    site = make.worksite(bureau, name="Villa des Essais")
+    factories.document(bureau, label="Sur l'immeuble", building=building)
+    factories.document(bureau, label="Sur le lieu", location=job.location)
+    factories.document(bureau, label="Sur l'intervention", intervention=job)
+    factories.document(bureau, label="De l'entreprise")
+    add_attachment(job, test_files.pdf("piece.pdf"), kind=AttachmentKind.DOCUMENT, actor=bureau)
+    photo = make.photo(site, bureau, name="dalle.png")
+    rows = catalog.latest(bureau, catalog.Filters(view=catalog.VIEW_ALL), 10)
+    places = {row.title: (row.place, row.on_worksite) for row in rows}
+    street = building.street_line
+    assert street and places["Sur l'immeuble"] == (street, False)
+    assert places["Sur le lieu"] == (street, False)
+    assert places["Sur l'intervention"] == (street, False)
+    assert places["De l'entreprise"] == ("Entreprise", False)
+    assert places["piece.pdf"] == (street, False)
+    assert places[photo.original_name] == ("Villa des Essais", True)
+    # La liste ne lit pas le lieu : aucune jointure de plus pour ses 25 rangées.
+    listed = catalog.page(bureau, catalog.Filters(view=catalog.VIEW_ALL)).rows
+    assert len(listed) == 6 and all(row.place == "" for row in listed)

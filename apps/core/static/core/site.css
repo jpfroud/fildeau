@@ -6103,7 +6103,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 .doc-actions .button::before { width: 1.15rem; height: 1.15rem; }
 /* Tableau de bord (s1-13, lot F8) : tuile « Documents récents » (icône de document sur le carré
    bleu) ; bloc « Documents récents » : icône de la nature sur un carré arrondi (PDF rouge,
-   photo bleue), nom, « Ajouté aujourd'hui – 10:14 » ; chaque rangée encadrée, comme la maquette,
+   photo bleue), nom, le chantier ou la rue (N-F4) ; chaque rangée encadrée, comme la maquette,
    à sa taille (44 px) : le bloc garde la hauteur des « Interventions du jour » (un écran, D-138). */
 .summary a.docs-tile { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324e0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3Cpath d='M9 9h2M9 13h6M9 17h6'/%3E%3C/svg%3E"); }
 .doc-recent-rows { list-style: none; display: grid; gap: 0.3rem; margin: 0; padding: 0; }
@@ -6151,7 +6151,7 @@ dl.details dd { min-width: 0; overflow-wrap: anywhere; }
 }
 .doc-recent-text { display: flex; flex-direction: column; min-width: 0; }
 .doc-recent-title { overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.doc-recent-when { color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; }
+.doc-recent-place { overflow: hidden; color: #d4e0e9; font-size: 0.8125rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Dépôt (lot F9, spec 017) : classes propres « stock- » (bureau) et « take- » (téléphone).  */

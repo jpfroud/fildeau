@@ -1,4 +1,4 @@
-{# « Documents récents » du tableau de bord (s1-13, lot F8) : les trois derniers documents rangés que la personne peut ouvrir, l'icône de leur sorte de fichier (PDF rouge, image bleue, comme s1-13), leur nom et « Ajouté aujourd'hui – 10:14 », « hier » ou la date ; « Voir tout » vers la vue « Documents ». #}
+{# « Documents récents » du tableau de bord (s1-13, lot F8) : les trois derniers documents rangés que la personne peut ouvrir, l'icône de leur sorte de fichier (PDF rouge, image bleue, comme s1-13), leur nom et le chantier ou la rue (N-F4 de la recette finale ; « Entreprise » pour un document de l'entreprise, « Chantier » lu seulement) ; « Voir tout » vers la vue « Documents ». #}
 <section class="card doc-recent" aria-labelledby="documents-recents">
   <div class="card-head">
     <h2 id="documents-recents" class="card-title i-file dash-title"><span class="dash-title-words">Documents récents</span></h2>
@@ -12,7 +12,7 @@
             {% with kind=line.row.file_kind %}<span class="doc-recent-icon doc-recent-icon--{{ kind }}{% if kind == 'image' %} i-image{% elif kind == 'video' %} i-video{% endif %}" aria-hidden="true">{% if kind == 'pdf' %}PDF{% endif %}</span>{% endwith %}
             <span class="doc-recent-text">
               <span class="doc-recent-title"><span class="visually-hidden">{{ line.row.nature_label }} : </span>{{ line.row.title }}</span>
-              <span class="doc-recent-when">{{ line.added }}</span>
+              <span class="doc-recent-place">{% if line.row.on_worksite %}<span class="visually-hidden">Chantier </span>{% endif %}{{ line.row.place }}</span>
             </span>
           </a>
         </li>

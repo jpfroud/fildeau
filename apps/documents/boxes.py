@@ -6,12 +6,11 @@ au démarrage dans leurs registres (``DocumentsConfig.ready``). Chaque bloc ne m
 que la personne peut ouvrir (``documents_visible_to``), comme la liste et la fiche.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date
 
 from django.db.models import Exists, OuterRef, Q
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.safestring import SafeString
 
 from apps.directory.models import Location
@@ -125,20 +124,11 @@ def intervention_tiles(request, intervention, *, for_field: bool = False) -> lis
     return tiles
 
 
-def added(at: datetime, today: date) -> str:
-    """« Ajouté aujourd'hui – 10:14 », « Ajouté hier – 16:32 », sinon « Ajouté le 12.12.2026 »."""
-    local = timezone.localtime(at)
-    if local.date() == today:
-        return f"Ajouté aujourd'hui – {local:%H:%M}"
-    if local.date() == today - timedelta(days=1):
-        return f"Ajouté hier – {local:%H:%M}"
-    return f"Ajouté le {local:%d.%m.%Y}"
-
-
 class Library:
     """Tuile et bloc « Documents récents » du tableau de bord (``interventions.library``) :
     deux lectures, le nombre de la vue « Documents » des sept derniers jours (celle où mène la
-    tuile) et ses trois dernières rangées, sans rattachement ni auteur."""
+    tuile) et ses trois dernières rangées, avec le chantier ou la rue, sans rattachement ni auteur
+    (N-F4 : l'heure d'ajout ne disait pas d'où venait le document)."""
 
     def office(self, user, today: date) -> OfficeLibrary:
         week = catalog.Filters(view=catalog.VIEW_DOCUMENTS, period="7j")
@@ -146,7 +136,7 @@ class Library:
         box = Box(
             "documents/_recent_box.html",
             {
-                "lines": [{"row": row, "added": added(row.at, today)} for row in rows],
+                "lines": [{"row": row} for row in rows],
                 "list_url": reverse("documents:list"),
             },
         )

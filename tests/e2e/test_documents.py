@@ -400,7 +400,8 @@ def test_the_dashboard_shows_recent_documents_on_one_screen(page: Page):
     expect(block.get_by_role("heading", name="Documents récents")).to_be_visible()
     first = block.locator("a.doc-recent-row").first
     expect(first).to_contain_text(f"plan-{token}.pdf")
-    expect(first).to_contain_text(re.compile(r"Ajouté aujourd'hui – \d\d:\d\d"))
+    # Le chantier ou la rue (N-F4) : rangé depuis la rubrique sans numéro, il est de l'entreprise.
+    expect(first.locator(".doc-recent-place")).to_have_text("Entreprise")
     assert 1 <= block.locator("a.doc-recent-row").count() <= 3
     nav = menu(page)
     expect(nav.get_by_role("link", name="Documents", exact=True)).to_be_visible()

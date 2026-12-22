@@ -26,7 +26,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Cast, Coalesce, NullIf
+from django.db.models.functions import Cast, Coalesce, Concat, NullIf, Trim
 from django.urls import reverse
 from django.utils import timezone
 
@@ -81,6 +81,7 @@ COLUMNS = (
     "row_team",
     "row_prices",
     "row_filed",
+    "row_place",
 )
 # Nature d'une rangée : son icône (R11 : une icône par nature, pas de vignette) et son nom.
 ICONS = {
@@ -151,6 +152,20 @@ def _null() -> Cast:
     return Cast(Value(None), output_field=BigIntegerField())
 
 
+def _street(path: str) -> Trim:
+    """Rue et numéro de l'immeuble lu par ``path`` (« Rue du Lac 12 »), comme ``street_line``."""
+    return Trim(
+        Concat(F(f"{path}__street"), Value(" "), F(f"{path}__number"), output_field=CharField())
+    )
+
+
+def _place(expression, *, place: bool):
+    """Colonne ``row_place`` : le chantier ou la rue d'un fichier (« Documents récents », recette
+    finale N-F4), lue avec les dernières rangées seulement ; la liste n'en a pas besoin et ne
+    fait aucune jointure de plus (vide)."""
+    return expression if place else Value("", output_field=CharField())
+
+
 def _title(*, with_label: bool):
     if with_label:
         return Coalesce(NullIf(F("label"), Value("")), F("original_name"), output_field=CharField())
@@ -208,7 +223,7 @@ def _documents(user, filters: Filters):
     return _text(_since(found, filters), filters, with_label=True)
 
 
-def _documents_aligned(found):
+def _documents_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(DOC, output_field=CharField()),
@@ -232,6 +247,16 @@ def _documents_aligned(found):
         row_number=Value("", output_field=CharField()),
         row_team=F("team_visible"),
         row_prices=F("has_prices"),
+        row_place=_place(
+            Case(
+                When(intervention__isnull=False, then=_street("intervention__location__building")),
+                When(location__isnull=False, then=_street("location__building")),
+                When(building__isnull=False, then=_street("building")),
+                default=Value("Entreprise"),
+                output_field=CharField(),
+            ),
+            place=place,
+        ),
         row_filed=Value(True, output_field=BooleanField()),
     )
 
@@ -256,7 +281,7 @@ def _attachments(user, filters: Filters):
     return _text(_since(found, filters), filters, with_label=False)
 
 
-def _attachments_aligned(found):
+def _attachments_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(ATT, output_field=CharField()),
@@ -279,6 +304,7 @@ def _attachments_aligned(found):
         row_number=F("intervention__number"),
         row_team=F("visible_to_field"),
         row_prices=Value(False, output_field=BooleanField()),
+        row_place=_place(_street("intervention__location__building"), place=place),
         row_filed=Case(
             When(kind=AttachmentKind.DOCUMENT, then=Value(True)),
             default=Value(False),
@@ -306,7 +332,7 @@ def _worksite_documents(user, filters: Filters):
     return _text(_since(found, filters), filters, with_label=True)
 
 
-def _worksite_documents_aligned(found):
+def _worksite_documents_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(WSDOC, output_field=CharField()),
@@ -328,6 +354,7 @@ def _worksite_documents_aligned(found):
         row_number=F("worksite__number"),
         row_team=F("team_visible"),
         row_prices=F("has_prices"),
+        row_place=_place(F("worksite__name"), place=place),
         row_filed=Value(True, output_field=BooleanField()),
     )
 
@@ -344,7 +371,7 @@ def _worksite_photos(user, filters: Filters):
     return _text(_since(found, filters), filters, with_label=False)
 
 
-def _worksite_photos_aligned(found):
+def _worksite_photos_aligned(found, *, place: bool = False):
     return _aligned(
         found,
         row_source=Value(WSPHOTO, output_field=CharField()),
@@ -363,6 +390,7 @@ def _worksite_photos_aligned(found):
         row_number=F("worksite__number"),
         row_team=Value(True, output_field=BooleanField()),
         row_prices=Value(False, output_field=BooleanField()),
+        row_place=_place(F("worksite__name"), place=place),
         row_filed=Value(False, output_field=BooleanField()),
     )
 
@@ -397,6 +425,11 @@ class Row:
     team_visible: bool = False
     has_prices: bool = False
     content_type: str = ""
+    place: str = ""  # le chantier ou la rue (dernières rangées seulement)
+
+    @property
+    def on_worksite(self) -> bool:
+        return self.source in (WSDOC, WSPHOTO)
 
     @property
     def icon(self) -> str:
@@ -525,12 +558,13 @@ def rows(user, found: list[dict]) -> list[Row]:
 
 
 def latest(user, filters: Filters, size: int) -> list[Row]:
-    """Les derniers fichiers de la liste, en une lecture : titre, nature, date et adresse,
-    sans rattachement ni auteur (tableau de bord, « Documents récents »)."""
+    """Les derniers fichiers de la liste, en une lecture : titre, nature, date, adresse et le
+    chantier ou la rue (« Entreprise » pour un document de l'entreprise), sans rattachement ni
+    auteur (tableau de bord, « Documents récents »)."""
     branches = list(_branches(user, filters))
     if not branches:
         return []
-    aligned = [align(found) for found, align in branches]
+    aligned = [align(found, place=True) for found, align in branches]
     combined = aligned[0].union(*aligned[1:], all=True) if len(aligned) > 1 else aligned[0]
     office = user.allows("office")
     return [
@@ -549,6 +583,7 @@ def latest(user, filters: Filters, size: int) -> list[Row]:
             ),
             target_label="",
             content_type=item["row_type"],
+            place=item["row_place"],
         )
         for item in combined.order_by("-row_at", "-row_source", "-row_id")[:size]
     ]

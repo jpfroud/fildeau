@@ -3648,7 +3648,7 @@ dl.details dd { margin: 0; }
     padding-block: calc((44px - 1.1em) / 2);
   }
   main h1 > a:not(.button), .head-number a,
-  .request-form > .hint > a, .ntf-devices-hint a, .chat-subtitle a, .chosen-item a.tel {
+  .request-form > .hint > a, .ntf-devices-hint a, .chosen-item a.tel {
     padding-block: calc((44px - 1.1em) / 2);
   }
   /* Liens d'une fiche, parfois l'un sous l'autre (immeuble puis logement d'une demande, téléphone
@@ -8176,50 +8176,70 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
 .ws-step-picks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .ws-step-pick { min-height: 44px; max-width: 100%; padding: 0.3rem 0.9rem; font-size: 0.9375rem; font-weight: 600; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 
-/* Conversation : en-tête en carte (retour, rond, nom et membres, notifications, membres),
-   bulles (les siennes à droite, en bleu), zone d'écriture collée en bas de l'écran. */
+/* Conversation : en-tête en carte (retour, rond, nom et numéro, puis « N membres » et les
+   notifications), bulles (les siennes à droite, en bleu), zone d'écriture collée en bas. */
 .chat { display: flex; flex-direction: column; max-width: 56rem; }
+/* R53-1 (D-701) : « N membres » et « Couper les notifications » ont chacun leur boîte, dans la page
+   et sans marge négative : aucune zone de toucher n'en recouvre une autre, même quand la place
+   manque et qu'elles passent l'une sous l'autre. Au téléphone, elles sont au pied de la carte, côte
+   à côte, sur 44 px ; dès 768 px, elles suivent le numéro, sur la ligne sous le nom. */
 .chat-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
-  gap: 0.65rem;
+  column-gap: 0.65rem;
   margin: 0.35rem 0 0.75rem;
-  padding: 0.55rem 0.65rem;
+  padding: 0.55rem 0.65rem 0;
   background: var(--card);
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   box-shadow: var(--card-shadow);
 }
 .chat-head .chat-avatar { width: 2.6rem; height: 2.6rem; font-size: 0.9rem; }
-.chat-head-main { flex: 1 1 auto; min-width: 0; }
+.chat-head-main { min-width: 0; }
 /* Nom du groupe sur deux lignes au plus (« Ancien chantier Parc » se lit encore à 320 px). */
 .chat-head h1.chat-title { display: -webkit-box; margin: 0; overflow: hidden; font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .chat-subtitle { margin: 0; color: var(--muted); font-size: 0.875rem; }
-.chat-subtitle a { color: var(--sky-text); font-weight: 600; }
-/* Notifications du groupe : un bouton écrit après « N membres », de l'allure de ce lien (G16,
-   D-433) ; cible agrandie en hauteur sans changer la ligne. */
-.chat-mute { margin: 0; }
-.chat-subtitle .chat-mute-button {
-  display: inline;
-  min-width: 0;
-  min-height: 0;
-  margin: -0.3rem 0;
-  padding: 0.3rem 0;
+/* Un trait fin au-dessus de chaque commande et à sa gauche ; ceux du bord de la carte sont coupés. */
+.chat-head-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; margin: 0.5rem -0.65rem 0; padding-top: 1px; overflow: hidden; }
+.chat-head-actions > :is(a, form) { display: flex; flex: 1 1 auto; margin: 0; box-shadow: 0 -1px 0 var(--edge), -1px 0 0 var(--edge); }
+.chat-head-dot { display: none; }
+.chat-head-action, button.chat-head-action {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.6rem;
   color: var(--sky-text);
-  font: inherit;
+  font-size: 0.9375rem;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.2;
   text-decoration: underline;
   text-underline-offset: 0.18em;
   background: none;
   border: 0;
   border-radius: 0;
-  box-shadow: none;
 }
-@media (hover: hover) { .chat-subtitle .chat-mute-button:hover { color: #9fe0ff; text-decoration-thickness: 2px; } }
-/* Au doigt, 44 px de haut sans changer la ligne (décision 17, I-23), comme les liens de l'en-tête. */
-@media (max-width: 47.99rem), (pointer: coarse) {
-  .chat-subtitle .chat-mute-button { padding-block: calc((44px - 1lh) / 2); margin-block: calc((1lh - 44px) / 2); }
+button.chat-head-action { box-shadow: none; }
+.chat-head-action:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .chat-head-action:hover, button.chat-head-action:hover { color: #9fe0ff; text-decoration-thickness: 2px; } }
+@media (min-width: 48rem) {
+  .chat-head { grid-template-columns: auto auto auto minmax(0, 1fr); column-gap: 0; padding: 0.55rem 0.65rem; }
+  .chat-head > :is(.back, .chat-avatar) { grid-row: 1 / 3; margin-right: 0.65rem; }
+  .chat-head-main { display: contents; }
+  .chat-title { grid-column: 3 / -1; }
+  .chat-subtitle { grid-area: 2 / 3; }
+  .chat-head-actions { grid-area: 2 / 4; align-items: center; margin: 0; padding: 0; overflow: visible; color: var(--muted); font-size: 0.875rem; }
+  .chat-head-actions > :is(a, form) { flex: 0 0 auto; box-shadow: none; }
+  .chat-head-dot { display: inline; white-space: pre; }
+  .chat-head-action, button.chat-head-action { min-height: 0; padding: 0; font-size: inherit; }
+}
+/* Tablette : 44 px au doigt ; la rangée prend un peu de la place vide sous le nom et sous elle. */
+@media (min-width: 48rem) and (pointer: coarse) {
+  .chat-head-actions { margin-block: -0.4rem; }
+  .chat-head-action, button.chat-head-action { min-height: 44px; }
 }
 .chat-muted-hint { margin: 0 0 0.6rem; font-size: 0.875rem; }
 .chat-notice {
@@ -8504,7 +8524,7 @@ button.chat-chosen-clear { min-height: 2.25rem; padding: 0.2rem 0.8rem; color: v
   .chat-compose { background: Canvas; }
 }
 @media print {
-  .chat-compose, .chat-mute-sep, .chat-mute-button, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }
+  .chat-compose, .chat-head-dot, .chat-mute, .chat-actions, .chat-bar, .chat-jump { display: none; }
   .chat-bubble, .chat-msg--mine .chat-bubble { color: #000000; background: #ffffff; border: 1px solid #9aa3ad; box-shadow: none; }
 }
 

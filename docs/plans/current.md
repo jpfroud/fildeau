@@ -867,7 +867,9 @@ seront fusionnés, puis une dernière passe portera sur l'ensemble.
   (D-407) ; titres et numéros jamais coupés (D-408) ; ordre des listes, « Annuler », 44 px sur tout écran tactile
   (D-409). Rencontres de lots réglées : durée comptée de « Nouvelle intervention » en deux cases (D-545) ; « À
   facturer » en vert-jaune partout (D-456) et « Facturer » à côté de la durée dès 390 px (D-443) ; nom du contact plus
-  large que son téléphone (D-468) ; « Corriger les heures » en liste, ses gestes ne sortent plus du cadre au téléphone.
+  large que son téléphone (D-468) ; « Corriger les heures » en liste, ses gestes ne sortent plus du cadre au téléphone ;
+  « Mes heures » : les interventions d'un jour côte à côte, chacune dans sa cible de 44 px (au doigt, toucher le bas
+  d'un numéro ouvrait le suivant, D-357).
 - **Vérifié** : captures relues à côté des maquettes et sur les pages des lots réunis (320 à 1440 px, souris et doigt,
   Direction et technicien, impression, couleurs forcées), sans débordement ; 1 515 unitaires (socle, chantiers,
   documents, rapport PDF, tableau de bord, barres du planning) et, après la dernière fusion, 57 E2E des écrans touchés

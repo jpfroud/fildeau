@@ -254,12 +254,13 @@ def test_every_new_office_screen(page: Page, screen: str):
     page.get_by_label(_label("Article")).fill(f"Joint {token}")
     page.get_by_role("button", name="Ajouter le matériel").click()
     _message(page, "Matériel ajouté.")
-    page.get_by_role("link", name=re.compile(rf"^Corriger 1 pce Joint {token}")).click()
+    page.get_by_role("link", name=re.compile(rf"^Corriger 1 pce · Joint {token}")).click()
     _checked(page, "Corriger du matériel")
     page.get_by_label(_label("Quantité")).fill("2")
     page.get_by_role("button", name="Enregistrer la correction").click()
     _message(page, "Matériel corrigé.")
-    # Le « · » entre la quantité et l'article est dessiné, pas écrit (D-407).
+    # Le « · » entre la quantité et l'article est dessiné, pas écrit (D-407) ; le nom caché des
+    # boutons « Corriger » et « Retirer », que personne ne voit, le garde.
     expect(page.locator(".attachments .name")).to_contain_text(f"2 pce Joint {token}")
     expect(page.locator("section[aria-labelledby=retire]")).to_contain_text(f"1 pce Joint {token}")
 

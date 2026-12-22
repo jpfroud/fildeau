@@ -290,12 +290,19 @@ ROWS = """(buttons) => {
   return Object.values(rows).map((heights) => heights.size);
 }"""
 
+# Largeur laissée au contenu de la page, sans ses marges.
+ROOM = """(main) => {
+  const style = getComputedStyle(main);
+  return main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+}"""
+
 
 def test_entries_depot_and_profile_fit_the_tablet(new_context):
     """TAB-G7 : heures, matériel et photos d'une intervention en deux colonnes dès 768 px, saisir
     à gauche, déjà noté à droite. TAB-F4 : « J'ai pris au dépôt » aussi (chercher et choisir,
     « Mes prises du jour ») ; les familles d'une rangée, de noms courts ou longs, à la même
-    hauteur. TAB-F6 : le profil à la largeur de lecture (46 rem)."""
+    hauteur. TAB-F6 : le profil à la largeur de lecture (46 rem) à l'ordinateur ; sur tablette, il
+    va jusqu'au bord, comme l'en-tête (I-24)."""
     token = _token()
     office = new_context(viewport={"width": 1280, "height": 800}).new_page()
     _login(office, "bureau.demo")
@@ -315,7 +322,11 @@ def test_entries_depot_and_profile_fit_the_tablet(new_context):
     assert found == {"beside": True, "gap": 0}, found
     assert set(page.locator(".take-family").evaluate_all(ROWS)) == {1}
     page.goto(f"{BASE_URL}/profil/")
-    assert page.locator(".profile-card").evaluate("(el) => el.offsetWidth") <= 46 * 16
+    card = page.locator(".profile-card")
+    room = page.locator("main").evaluate(ROOM)
+    assert card.evaluate("(el) => el.offsetWidth") >= room - 1, room
+    page.set_viewport_size({"width": 1280, "height": 800})
+    assert card.evaluate("(el) => el.offsetWidth") <= 46 * 16
 
 
 LABEL_CHOICES = """() => [...document.querySelectorAll('div.choice-row label')].map((label) => {
@@ -376,8 +387,10 @@ CARD = """() => {
     address: end('.job-addr'),
   };
 }"""
-# Une journée de quatre cartes ordinaires, la première avec son bouton, comme s1-07.
+# Une journée de quatre cartes ordinaires, la première avec son bouton, comme s1-07 ; sans l'urgence
+# qu'un autre parcours a pu laisser en haut de la page.
 DAY = """() => {
+  document.querySelector('.field-boxes')?.remove();
   const list = document.querySelector('.field-main .field-list');
   const first = list.querySelector('li.has-action');
   const plain = list.querySelector('li.job:not(.has-action, .ws-job)');

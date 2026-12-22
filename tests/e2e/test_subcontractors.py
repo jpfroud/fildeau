@@ -224,10 +224,10 @@ def test_a_subcontractor_from_his_arrival_to_the_end_of_his_access(browser: Brow
         # Tableau de bord : la semaine en cours ; une étape qui n'y occupe aucun jour montré
         # (commencée un samedi) n'y donne aucune ligne (T065).
         expect(office.locator(".home-desk").get_by_text(f"{first} {last}").first).to_be_attached()
-    size = office.evaluate(
-        "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]"
-    )
-    assert size[0] <= DESK["width"] and size[1] <= DESK["height"], size
+    # La largeur seule : au-delà de six lignes, la carte du planning grandit et la page défile,
+    # aucune ligne n'est coupée (D-454). La hauteur se mesure dans tests/e2e/test_dashboard.py.
+    width = office.evaluate("document.documentElement.scrollWidth")
+    assert width <= DESK["width"], width
 
     # T052 : première connexion au téléphone.
     _login(phone, username, provisional)

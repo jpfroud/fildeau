@@ -12,6 +12,9 @@ from apps.core.sections import SECTION_NAMES, TAB_ALERTS, TAB_COUNTS, TABS, sect
 
 register = template.Library()
 
+# Onglets d'une rubrique qui se lisent tous à la fois au téléphone, sur deux rangées au plus (D-406).
+MAX_TABS_IN_VIEW = 5
+
 
 @register.simple_tag(takes_context=True)
 def nav_section(context) -> str:
@@ -27,7 +30,9 @@ def section_tabs(context) -> dict:
     Un onglet de TAB_COUNTS porte son nombre (« Bons reçus (3) », spec 009, D-175), lu dans le
     contexte : core n'importe pas les apps qui le calculent. Celui d'un onglet de TAB_ALERTS
     est une pastille rouge (« À reprogrammer », lot F5, D-220), lue « (3) » de même. Un onglet
-    dont le rôle ne peut pas ouvrir la page n'est pas montré (lot F15, D-345).
+    dont le rôle ne peut pas ouvrir la page n'est pas montré (lot F15, D-345). Plus de
+    MAX_TABS_IN_VIEW onglets : au téléphone, une ligne au nom de la page ouverte les déplie
+    (« Paramètres », « Tableaux » ; D-406).
     """
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
@@ -36,17 +41,24 @@ def section_tabs(context) -> dict:
     if match is None or not getattr(user, "is_office", False) or section not in TABS:
         return {"tabs": ()}
     tabs = []
+    opened = ""
     for tab in TABS[section]:
         if not user.allows(tab.policy):
             continue
         count = context.get(TAB_COUNTS.get(tab.view, ""))
         current = match.view_name in (tab.view, *tab.also)
+        opened = tab.label if current else opened
         if tab.view in TAB_ALERTS:
             tabs.append((reverse(tab.view), tab.label, current, count or 0))
             continue
         label = f"{tab.label} ({count})" if count else tab.label
         tabs.append((reverse(tab.view), label, current, 0))
-    return {"tabs": tabs, "label": SECTION_NAMES[section]}
+    return {
+        "tabs": tabs,
+        "label": SECTION_NAMES[section],
+        "opened": opened,
+        "folded": len(tabs) > MAX_TABS_IN_VIEW,
+    }
 
 
 @register.filter

@@ -2573,18 +2573,6 @@ a.emp-line-name:hover { color: var(--cyan); }
 /* Profil, notifications et double authentification : la largeur de lecture des formulaires, la même
    pour toutes leurs cartes (TAB-F6, R-76). */
 .profile-card, .tf-card, :is(p, .notice):has(~ .tf-card), .ntf-alone, .ntf-activate, .ntf-activate + section { max-width: var(--form-width); }
-/* Au téléphone, neuf onglets défilent de côté : une lueur au bord dit qu'il en reste. Un fond de la
-   couleur de la barre, qui défile avec les onglets, la cache au bout de la course. */
-@media (max-width: 47.99rem) {
-  .list-bar > .section-tabs {
-    background:
-      linear-gradient(90deg, #020d17 60%, rgba(2, 13, 23, 0)) left / 2.2rem 100% no-repeat local,
-      linear-gradient(270deg, #020d17 60%, rgba(2, 13, 23, 0)) right / 2.2rem 100% no-repeat local,
-      radial-gradient(farthest-side at 0 50%, rgba(34, 211, 245, 0.55), rgba(34, 211, 245, 0)) left / 0.9rem 100% no-repeat scroll,
-      radial-gradient(farthest-side at 100% 50%, rgba(34, 211, 245, 0.55), rgba(34, 211, 245, 0)) right 1px top 0 / 0.9rem 100% no-repeat scroll,
-      #020d17;
-  }
-}
 /* Horaires de l'entreprise (E-F5, D-428) : à droite de chaque jour, ce qu'il suit. */
 .other-days > .hint { margin-bottom: 0.75rem; }
 .other-days summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; list-style: none; }
@@ -2694,6 +2682,9 @@ button.phrase-move { width: 44px; min-width: 44px; min-height: 44px; padding: 0;
   table.row-table tbody tr:last-child > * { padding: 0.15rem 0.9rem; background: none; border: 0; border-radius: 0; }
   table.row-table tbody tr:hover > * { background: none; }
   table.row-table td.row-end { position: static; padding-right: 3rem; }
+  /* La flèche est au milieu de la carte : toutes ses lignes lui laissent la place, pas seulement la
+     dernière (R-2). */
+  table.row-table tbody tr:has(a.row-go) > td { padding-right: 3rem; }
   a.row-go { top: 50%; right: 0.4rem; }
 }
 
@@ -6271,6 +6262,42 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 @media (max-width: 21.99rem) {
   .section-tabs a { padding: 0 0.2rem; font-size: 0.8125rem; }
 }
+/* Cinq onglets au téléphone (« Bons régie / Demandes » ; R-10, D-406) : trois, puis deux ; tout se
+   voit et s'ouvre en un toucher. Un onglet ne descend jamais sous la largeur de son texte. */
+@media (max-width: 41.99rem) {
+  .section-tabs:has(> :nth-child(5):last-child) { flex-wrap: wrap; }
+  .section-tabs:has(> :nth-child(5):last-child) > a { flex: 1 1 30%; }
+  .section-tabs:has(> :nth-child(5):last-child) > a:nth-child(n + 4) { flex-basis: 45%; }
+}
+/* Plus de cinq pages dans une rubrique (« Paramètres », « Tableaux » ; I-22, D-406). Au téléphone,
+   une ligne au nom de la page ouverte déplie les autres, en deux colonnes ; elles ne défilent plus de
+   côté. Dès 768 px, la même barre d'onglets que partout : dix y tiennent sur deux rangées, une seule
+   à 1280 px. Un navigateur qui ne sait pas ouvrir « details » par le style garde la ligne. */
+.section-menu { flex: 1 1 100%; min-width: 0; background: rgba(1, 12, 21, 0.7); border: 1px solid var(--edge-strong); border-radius: 12px; }
+.section-menu > summary { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; padding: 0.3rem 0.9rem 0.3rem calc(0.8rem + 4px); color: var(--cyan); font-size: 1.0625rem; font-weight: 700; line-height: 1.2; list-style: none; cursor: pointer; }
+.section-menu > summary::-webkit-details-marker { display: none; }
+.section-menu > summary::after {
+  content: "";
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  background-color: var(--text);
+  -webkit-mask: var(--i-chevron-down) center / contain no-repeat;
+  mask: var(--i-chevron-down) center / contain no-repeat;
+}
+.section-menu[open] > summary::after { transform: rotate(180deg); }
+.section-menu-count { margin-left: auto; color: var(--muted); font-size: 0.9rem; font-weight: 400; white-space: nowrap; }
+@media (max-width: 47.99rem) {
+  .section-menu > .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 3px 3px; background: none; border: 0; }
+  .section-menu > .tabs a { justify-content: flex-start; min-width: 0; padding: 0.3rem 0.8rem; font-size: 0.95rem; line-height: 1.2; white-space: normal; }
+}
+@media (min-width: 48rem) {
+  @supports selector(::details-content) {
+    .section-menu { flex: 0 1 auto; background: none; border: 0; }
+    .section-menu > summary { display: none; }
+    .section-menu::details-content { display: block; content-visibility: visible; }
+  }
+}
 /* « Chantiers terminés » et « Travaux ajoutés après la facture » au téléphone (retouche du
    22.12.2026) : le nom entier et sa pastille sur la première rangée, le détail dessous sur toute
    la largeur, au lieu d'un texte serré à côté de la pastille. */
@@ -6377,7 +6404,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
   .content, .signed-in .content { padding: 0; }
   h1 { margin-right: 0; }
   /* Rien à toucher sur une feuille : ni onglets, ni vues, ni flèches de période, ni « Voir tout ». */
-  .tabs, .ws-tabs, nav.segmented, .today-link, .week-nav a, .see-all { display: none; }
+  .tabs, .section-menu, .ws-tabs, nav.segmented, .today-link, .week-nav a, .see-all { display: none; }
 }
 
 /* ---------------------------------------------------------------------------------------- */

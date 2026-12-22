@@ -53,6 +53,23 @@ def test_settings_have_their_two_tabs(login_client, direction):
     assert f'href="{reverse("site_settings")}">Entreprise</a>' in tabs
 
 
+def test_more_than_five_pages_unfold_from_a_line_with_the_open_one(login_client, direction):
+    """I-22, D-406 : au téléphone, une ligne au nom de la page ouverte ; ailleurs, cachée (site.css)."""
+    page = login_client(direction).get(reverse("working_hours")).content.decode()
+    menu = page[page.index('<details class="section-menu">') : page.index("</nav>\n  </details>")]
+    line = menu[: menu.index("</summary>")]
+    links = menu.count("<a href=")
+    assert "Page ouverte : </span>Horaires<" in line and f"{links} pages" in line and links > 5
+    assert '<nav class="tabs section-tabs" aria-label="Paramètres">' in menu
+
+
+def test_five_pages_stay_in_view(login_client, direction):
+    """R-10, D-406 : « Bons régie / Demandes » montre ses cinq onglets, sans ligne à déplier."""
+    page = login_client(direction).get(reverse("directory:index")).content.decode()
+    assert _tabs(page).count("<a href=") == 5
+    assert "section-menu" not in page
+
+
 def test_the_depot_settings_tab_comes_after_notifications(login_client, direction):
     """Lot F9 (spec 017, D-293) : « Dépôt » après « Notifications », ouvert sur sa page."""
     tabs = _tabs(login_client(direction).get(reverse("stock:settings")).content.decode())

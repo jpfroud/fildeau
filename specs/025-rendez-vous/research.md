@@ -35,17 +35,21 @@ de produit sont D-523 à D-528.
 
 ## R4. Barres de la semaine
 
-- **Choix** : `planning.Bar` gagne `meeting` ; `_bars()` place les rendez-vous comme les
-  interventions (demi-journées, allongement pour le libellé, flèches avant et après) ; libellé
-  « Séance – titre », lieu en deuxième ligne sur tablette (R-111), icône propre (`i-meeting`) et
+- **Choix** : `planning.Bar` gagne `meeting` ; `_bars()` place un rendez-vous comme une absence :
+  ses demi-journées exactes, sans allongement dans la place libre (revue technique, constat 1 :
+  une visite d'une heure ne prend pas la journée, la demi-journée libre reste une case qui ouvre
+  « Nouvelle intervention », rang 3) ; libellé « Séance – titre » abrégé par « … » (lu en entier et
+  dans l'infobulle), lieu en deuxième ligne sur tablette (R-111), icône propre (`i-meeting`) et
   bord distinct : jamais la couleur seule (D-521). Le lien mène à la fiche du rendez-vous.
-- **Raison** : mêmes règles de place que les interventions ; le pire cas (titre de 120 lettres)
+- **Raison** : la règle des absences garde la place des autres ; le pire cas (titre de 120 lettres)
   s'abrège par « … » comme une rue longue.
 
 ## R5. Mois et alertes
 
 - **Choix** : `agenda.month` compte les personnes d'un rendez-vous parmi les personnes prises
-  (repère plein, chiffre plein ; légende « en intervention ou en rendez-vous ») ; une offre écrit
+  (repère plein, chiffre plein ; légende « en intervention ou en rendez-vous ») et les écrit dans
+  leur propre liste de la case, « en rendez-vous : … », à côté de « en intervention : … » (revue
+  technique, constat 2) ; une offre écrit
   « Offre » sur la case de son jour. Après l'enregistrement d'un rendez-vous, une alerte par
   personne déjà prise ce jour-là (absence, intervention, autre rendez-vous), comme
   `planning.find_conflicts` pour « Planifier », qui signale aussi les rendez-vous.
@@ -105,3 +109,14 @@ de produit sont D-523 à D-528.
   téléphone il passe sous les onglets comme l'autre. L'accueil du bureau montre « Mes
   rendez-vous » (aujourd'hui et les 14 jours suivants, cinq au plus) à qui y figure, au bureau et
   au téléphone, sauf s'il intervient aussi sur le terrain (son accueil du terrain les montre déjà).
+
+## R13. Semaine du téléphone, jour par jour
+
+- **Choix** : depuis R-135 (FR-034 de la spécification 002), la semaine du téléphone se lit jour
+  par jour (`OfficeWeek.by_day`). Un rendez-vous y paraît une fois par jour qu'il occupe, à son
+  heure dans l'ordre de la vue du jour (matin, « journée », après-midi), avec son icône,
+  « Rendez-vous » écrit, son titre et le repère et le prénom de chacune de ses personnes ; le
+  résumé d'un jour replié compte « 1 rendez-vous ». Lu sur les barres des lignes (`bar.meeting`),
+  comme les étapes de chantier : aucune lecture de plus (revue technique, constat 3).
+- **Raison** : la semaine du téléphone ne montre plus la grille ; sans cela, un rendez-vous n'y
+  paraîtrait pas.

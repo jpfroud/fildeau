@@ -25,5 +25,5 @@ Essais automatiques (sur le poste, seulement ceux des écrans touchés) :
 
 ```bash
 pytest -m "not e2e" tests/interventions/test_meetings_*.py tests/notifications tests/worksites
-e2e-pr.sh -k "test_meetings or test_planning or test_dashboard or test_home_phone"
+pytest -m e2e tests/e2e/test_meetings.py tests/e2e/test_planning_l4b.py tests/e2e/test_home_phone.py
 ```

@@ -13,6 +13,9 @@
    - L'envoi part sur l'évènement « submit » du formulaire (jamais le clic), et seulement s'il
      n'a pas été arrêté avant : la garde de core/field.js retient l'envoi pendant la
      préparation des photos ; le FormData est construit au moment de l'envoi.
+   - À l'ouverture, on arrive au premier message non lu, sous la ligne « Nouveaux messages »
+     (R40-2, D-706) ; de même au retour sur une page restée ouverte, cachée entre-temps (téléphone
+     verrouillé). Page visible : les messages arrivent en bas, comme avant.
    - Un envoi abouti ne vide que ce qui est parti : le texte écrit ou les fichiers choisis
      pendant l'envoi restent (revue GStack).
    - Chaque fichier choisi se voit avant l'envoi, avec sa croix (R53-3, D-703) ; l'aperçu d'une
@@ -48,6 +51,8 @@
   var compose = root.querySelector("[data-compose]");
   var last = Number(root.getAttribute("data-last")) || 0;
   var oldest = Number(root.getAttribute("data-oldest")) || 0;
+  var read = Number(root.getAttribute("data-read")) || 0;  // lu avant l'ouverture (ligne affichée)
+  var returning = false;  // page cachée depuis le dernier rafraîchissement
   var lastUse = Date.now();
   var timer = null;
   var polling = false;
@@ -90,6 +95,35 @@
     }
     var limit = compose ? compose.getBoundingClientRect().top : window.innerHeight;
     return newest.getBoundingClientRect().bottom > limit + 1;
+  }
+
+  /* « Nouveaux messages » devant le premier message d'une autre personne arrivé après ``read``, son
+     séparateur de jour compris. */
+  function placeNew(line) {
+    var found = Array.prototype.find.call(list.querySelectorAll("li.chat-msg[data-id]"), function (item) {
+      return Number(item.getAttribute("data-id")) > read && !item.classList.contains("chat-msg--mine") &&
+        !item.classList.contains("chat-msg--retracted");
+    });
+    if (!found) {
+      return;
+    }
+    var before = found.previousElementSibling;
+    list.insertBefore(line, before && before.hasAttribute("data-day") ? before : found);
+  }
+
+  /* Arrivée dans la conversation : au premier message non lu, sous sa ligne ; tout lu, au dernier
+     message. Rien ne bouge si tout est à l'écran, ni si la ligne est déjà dans sa moitié haute
+     (l'en-tête du groupe reste alors visible au téléphone). */
+  function arrive() {
+    if (!newestHidden()) {
+      return;
+    }
+    var line = list.querySelector("[data-new]");
+    if (!line) {
+      toEnd();
+    } else if (line.getBoundingClientRect().top > window.innerHeight / 2) {
+      line.scrollIntoView({block: "start"});
+    }
   }
 
   /* Un changement au-dessus des messages : au bureau, l'en-tête reste en haut et l'on lit plus
@@ -167,9 +201,11 @@
     return found.length ? found[found.length - 1] : null;
   }
 
-  /* Nouveaux messages en bas ; un séparateur de jour déjà présent n'est pas répété. */
-  function add(html, newLast) {
+  /* Nouveaux messages en bas ; un séparateur de jour déjà présent n'est pas répété. ``back`` : la
+     page revient à l'écran, ils prennent la ligne « Nouveaux messages ». */
+  function add(html, newLast, back) {
     var kept = nodes(html);
+    var seen = last;
     if (typeof newLast === "number" && newLast > last) {
       last = newLast;
     }
@@ -188,7 +224,18 @@
       }
       list.appendChild(item);
     });
-    if (follow) {
+    if (back && others) {
+      read = seen;
+      var line = list.querySelector("[data-new]") || element("li", "chat-new");
+      if (!line.firstChild) {
+        line.setAttribute("data-new", "");
+        line.appendChild(element("span", "", "Nouveaux messages"));
+      }
+      placeNew(line);
+    }
+    if (follow && back && others) {
+      arrive();
+    } else if (follow) {
       toEnd();
     }
     if (others) {
@@ -207,6 +254,10 @@
     var page = document.documentElement;
     var height = page.scrollHeight;
     var top = window.scrollY;
+    var line = list.querySelector("[data-new]");
+    if (line) {
+      line.remove();
+    }
     var first = list.firstElementChild;
     var lastAdded = null;
     kept.forEach(function (item) {
@@ -217,6 +268,9 @@
     });
     if (first && first.hasAttribute("data-day") && lastAdded && dateOf(lastAdded) === first.getAttribute("data-day")) {
       first.remove();
+    }
+    if (line) {
+      placeNew(line);  // plus de 50 non-lus : elle remonte avec les précédents
     }
     window.scrollTo(0, top + page.scrollHeight - height);
   }
@@ -326,7 +380,8 @@
         return;
       }
       var data = result.body;
-      add(data.html, data.last);
+      add(data.html, data.last, returning);
+      returning = false;
       (data.retracted || []).forEach(retract);
       if (data.thumbs) {
         refreshThumbs(data.thumbs, sentAt);
@@ -424,6 +479,7 @@
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") {
       lastUse = Date.now();
+      returning = true;
       refresh();
     } else {
       away();
@@ -897,8 +953,8 @@
     });
   }
 
-  if (!window.location.hash && newestHidden()) {
-    toEnd();
+  if (!window.location.hash) {
+    arrive();
   }
   schedule();
 })();

@@ -154,6 +154,18 @@ def _message(page: Page, index: int):
     return page.locator(".chat-msg", has_text=f"Message {index} sur la salle de bains.")
 
 
+def _screen(page: Page, state: str) -> None:
+    """L'écran du téléphone s'éteint (« hidden ») ou se rallume (« visible »)."""
+    page.evaluate(
+        """(state) => {
+          const get = () => state;
+          Object.defineProperty(document, 'visibilityState', {configurable: true, get});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""",
+        state,
+    )
+
+
 def _members_shown(page: Page, text: str) -> None:
     """Les données fictives n'ont que trois comptes : le nombre de membres est écrit à la main."""
     link = page.locator(".chat-head a:not(.back)")
@@ -342,6 +354,74 @@ def test_ten_chosen_files_fit_the_smallest_phone(browser: Browser):
         remove = document.get_by_role("button", name=f"Retirer {long_name}")
         box, tile = remove.bounding_box(), document.bounding_box()
         assert box and tile and box["x"] + box["width"] <= tile["x"] + tile["width"] + 1
+        _no_csp_violation(office)
+
+
+def test_one_arrives_at_the_first_unread_message(browser: Browser):
+    """R40-2 : dix non-lus ouvraient tout en bas, sans dire où ils commençaient. On arrive au
+    premier, sous la ligne « Nouveaux messages » ; tout lu, au dernier, comme avant ; une
+    conversation courte garde son en-tête à l'écran. Au retour sur une page restée ouverte
+    (téléphone verrouillé), pareil ; page visible, les messages arrivent en bas, comme avant."""
+    with (
+        _browser(browser, "bureau.demo") as office,
+        _touch(browser, "technicien.demo", width=390, height=844) as phone,
+    ):
+        url = _group(office, f"Non lus {_token()}", TECHNICIAN)
+        _post(office, url, 1, 2)
+        phone.goto(url)
+        line = phone.locator(".chat-new")
+        expect(line).to_have_text("Nouveaux messages")
+        assert phone.evaluate("window.scrollY") == 0  # courte : tout est à l'écran
+        _post(office, url, 3, 25)
+        phone.goto(url)
+        phone.goto(url)  # tout est lu
+        expect(line).to_have_count(0)
+        expect(_message(phone, 25)).to_be_in_viewport()
+
+        _post(office, url, 26, 40)
+        phone.goto(url)
+        expect(line).to_have_count(1)
+        top, first = line.bounding_box(), _message(phone, 26).bounding_box()
+        assert top and first and 0 <= top["y"] <= 40, top
+        assert 0 <= first["y"] - (top["y"] + top["height"]) <= 24, (top, first)
+        expect(_message(phone, 25)).not_to_be_in_viewport()
+        expect(_message(phone, 40)).not_to_be_in_viewport()
+
+        # Téléphone verrouillé, tout en bas ; quinze messages plus tard, il est rallumé.
+        phone.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        _screen(phone, "hidden")
+        _post(office, url, 41, 55)
+        _screen(phone, "visible")
+        expect(_message(phone, 55)).to_be_attached()
+        expect(line).to_have_count(1)
+        top, first = line.bounding_box(), _message(phone, 41).bounding_box()
+        assert top and first and 0 <= top["y"] <= 40, top
+        assert 0 <= first["y"] - (top["y"] + top["height"]) <= 24, (top, first)
+        _no_csp_violation(phone)
+
+        # Plus de cinquante non-lus : la ligne remonte avec les messages précédents.
+        _post(office, url, 56, 115)
+        phone.goto(url)
+        expect(_message(phone, 66)).to_be_in_viewport()
+        phone.get_by_role("link", name="Messages précédents").tap()
+        expect(_message(phone, 56)).to_be_attached()
+        expect(line).to_have_count(1)
+        order = "(line) => line.nextElementSibling.textContent"
+        assert "Message 56 sur" in line.evaluate(order)
+
+    with _browser(browser, "bureau.demo", viewport={"width": 1280, "height": 600}) as office:
+        # Au bureau, l'en-tête reste en haut : la ligne s'arrête sous lui.
+        with _touch(browser, "technicien.demo") as phone:
+            phone.goto(url)
+            phone.evaluate(
+                POST, [f"Message {index} sur la salle de bains." for index in range(116, 131)]
+            )
+        office.goto(url)
+        head, top = (
+            office.locator(".chat-head").bounding_box(),
+            office.locator(".chat-new").bounding_box(),
+        )
+        assert head and top and 0 <= top["y"] - (head["y"] + head["height"]) <= 40, (head, top)
         _no_csp_violation(office)
 
 

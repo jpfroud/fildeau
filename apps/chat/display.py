@@ -85,9 +85,11 @@ def event_text(message) -> str:
     return who
 
 
-def decorate(messages, *, viewer, people=()) -> list:
+def decorate(messages, *, viewer, people=(), read=None) -> list:
     """Prépare chaque message pour ``chat/_message.html`` : le sien ou non, nom court, initiales
-    (distinctes parmi les personnes du groupe), jour, heure, ligne d'information."""
+    (distinctes parmi les personnes du groupe), jour, heure, ligne d'information. ``read`` : le
+    dernier message lu avant cette ouverture ; la ligne « Nouveaux messages » précède le premier
+    non lu d'après lui (R40-2, D-706), avec la règle des non-lus de ``unread``."""
     authors = {message.author_id: message.author for message in messages}
     authors.update({person.pk: person for person in people})
     badges = initials(authors.values())
@@ -100,10 +102,15 @@ def decorate(messages, *, viewer, people=()) -> list:
         message.time = local.strftime("%H:%M")
         message.day = day_label(local.date(), today) if getattr(message, "opens_day", False) else ""
         message.line = event_text(message) if message.is_event else ""
+        message.opens_new = False
     shown = [m for m in messages if not m.is_event and not m.is_retracted]
     states = thumbs([m.pk for m in shown], viewer=viewer)
     for message in shown:
         message.thumbs = states.get(message.pk, NO_THUMBS)
+    if read is not None:
+        new = next((m for m in shown if m.pk > read and not m.mine), None)
+        if new is not None:
+            new.opens_new = True
     return list(messages)
 
 

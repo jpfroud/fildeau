@@ -8129,6 +8129,10 @@ button.chat-head-action { box-shadow: none; }
 .chat-messages { display: flex; flex-direction: column; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
 .chat-day { display: flex; justify-content: center; margin: 0.55rem 0 0.15rem; }
 .chat-day span { padding: 0.15rem 0.8rem; color: #dbe6ee; font-size: 0.8125rem; font-weight: 600; background: rgba(126, 170, 196, 0.14); border: 1px solid var(--edge); border-radius: 999px; }
+/* R40-2 (D-706) : où commencent les messages pas encore lus ; on arrive sur cette ligne, sous la
+   bande qui couvre l'encoche du téléphone. */
+.chat-new { display: flex; align-items: center; gap: 0.7rem; margin: 0.65rem 0 0.15rem; color: var(--sky-text); font-size: 0.8125rem; font-weight: 700; scroll-margin-top: calc(max(8px, env(safe-area-inset-top)) + 0.3rem); }
+.chat-new::before, .chat-new::after { content: ""; flex: 1 1 0; border-top: 1px solid rgba(77, 224, 254, 0.5); }
 .chat-event { display: flex; justify-content: center; text-align: center; }
 .chat-event span { max-width: 92%; color: var(--muted); font-size: 0.8125rem; }
 .chat-msg { display: flex; align-items: flex-end; gap: 0.5rem; max-width: min(85%, 36rem); }

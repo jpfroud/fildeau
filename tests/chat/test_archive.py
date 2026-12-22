@@ -68,7 +68,11 @@ def test_the_direction_adds_itself_then_reads(login_client, direction, bureau, g
     factories.chat_message(group, bureau, text="Message d'avant")
     client = login_client(direction)
     page = client.get(reverse("chat:all")).content.decode()
-    assert "M'ajouter" in page
+    # F11 (D-439) : la rangée d'un groupe dont elle n'est pas membre mène à ses réglages.
+    settings = reverse("chat:members", args=[group.pk])
+    assert f'href="{settings}">' in page and "Pas membre" in page
+    page = client.get(settings).content.decode()
+    assert "M&#x27;ajouter" in page or "M'ajouter" in page
     response = client.post(reverse("chat:join", args=[group.pk]))
     assert response["Location"] == reverse("chat:conversation", args=[group.pk])
     assert Membership.objects.filter(group=group, user=direction).exists()
@@ -93,3 +97,34 @@ def test_the_nightly_purge_keeps_every_group_and_message(media, direction, techn
     call_command("purge_expired", stdout=io.StringIO())
     assert (Group.objects.count(), Message.objects.count(), MessageFile.objects.count()) == before
     assert (media / posted.files.get().file.name).exists()
+
+
+def test_the_two_lists_are_tabs_of_the_same_section(login_client, direction, bureau, group):
+    """F11 (D-439) : « Mes groupes » et « Tous les groupes » en onglets, la même rangée dans les
+    deux listes ; le Bureau n'a que « Mes groupes »."""
+    mine, every = reverse("chat:groups"), reverse("chat:all")
+    client = login_client(direction)
+    page = client.get(mine).content.decode()
+    assert f'href="{mine}" aria-current="page">Mes groupes</a>' in page
+    assert f'href="{every}">Tous les groupes</a>' in page
+    page = client.get(every).content.decode()
+    assert f'href="{every}" aria-current="page">Tous les groupes</a>' in page
+    assert 'class="chat-row"' in page and "3 membres : " in page
+    office = login_client(bureau).get(mine).content.decode()
+    assert ">Mes groupes</a>" in office and every not in office
+
+
+def test_the_group_page_is_named_after_what_it_offers(
+    login_client, direction, bureau, technicien, group
+):
+    """F11 (D-439) : « Réglages du groupe » pour qui ajoute, renomme ou archive ; « Membres »
+    pour qui ne peut que lire la liste. Quitter le groupe dit comment revenir (décision 11)."""
+    url = reverse("chat:members", args=[group.pk])
+    office = login_client(bureau).get(url).content.decode()
+    assert "<title>Réglages du groupe · Secrétariat" in office or "Réglages du groupe" in office
+    assert ">Réglages du groupe</h1>" in office
+    assert "seule la Direction ou un autre membre du bureau pourra vous y remettre" in office
+    field = login_client(technicien).get(url).content.decode()
+    assert ">Membres</h1>" in field and "Réglages du groupe" not in field
+    outside = login_client(direction).get(url).content.decode()
+    assert ">Réglages du groupe</h1>" in outside and 'id="rejoindre"' in outside

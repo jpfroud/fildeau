@@ -1,14 +1,26 @@
 {% extends "base.html" %}
 {% load chat shell %}
-{% block title %}Membres · {{ group.name }}{% endblock %}
+{% block title %}{% if manager or user.role == "direction" %}Réglages du groupe{% else %}Membres{% endif %} · {{ group.name }}{% endblock %}
 {% block content %}
   {# Membres d'un groupe (FR-002, FR-002a, FR-020) : visibles des membres et de la Direction ; ajout, retrait et nom changés par le bureau du groupe ou la Direction, groupe actif seulement ; archivage et réactivation : Direction. #}
   <div class="page-head">
     <a class="back" href="{% if membership %}{% url 'chat:conversation' group.pk %}{% else %}{% url 'chat:all' %}{% endif %}"><span class="visually-hidden">{% if membership %}Retour à la conversation{% else %}Retour à tous les groupes{% endif %}</span></a>
-    <h1 class="page-title i-users">Membres</h1>
+    {# F11 (D-439) : la page sert aussi à ajouter, renommer et archiver ; elle s'appelle « Membres » pour qui ne peut que les lire. #}
+    {% if manager or user.role == "direction" %}<h1 class="page-title i-gear">Réglages du groupe</h1>{% else %}<h1 class="page-title i-users">Membres</h1>{% endif %}
   </div>
   <p class="chat-group-name"><span class="chat-avatar" aria-hidden="true">{{ group.name|group_initials }}</span> <strong>{{ group.name }}</strong>{% if not group.is_active %} <span class="chat-tag">Archivé</span>{% endif %}</p>
   {% if not group.is_active %}<p class="hint">Ce groupe est archivé : ses membres et son nom ne changent plus, et on ne peut plus y écrire.</p>{% endif %}
+  {% if not membership and group.is_active and user.role == "direction" %}
+    {# « M'ajouter » (FR-002a) : depuis la rangée d'un groupe dont la Direction n'est pas membre (F11, D-439). #}
+    <section class="card chat-manage" aria-labelledby="rejoindre">
+      <h2 id="rejoindre">Lire la conversation</h2>
+      <p class="hint">Vous n'êtes pas membre de ce groupe. En vous ajoutant, vous lisez ses messages, et le groupe lit « a rejoint le groupe ».</p>
+      <form method="post" action="{% url 'chat:join' group.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="button i-plus">M'ajouter</button>
+      </form>
+    </section>
+  {% endif %}
   <ul class="chat-members">
     {% for item in memberships %}
       <li class="chat-member{% if not item.user.is_active %} chat-member--off{% endif %}">
@@ -25,7 +37,7 @@
               {% csrf_token %}
               <input type="hidden" name="action" value="remove">
               <input type="hidden" name="user" value="{{ item.user.pk }}">
-              <p>{% if item.user.pk == user.pk %}Quitter le groupe ? Vous ne verrez plus ses messages.{% else %}Retirer {{ item.user.display_name }} du groupe ? Cette personne ne verra plus ses messages.{% endif %}</p>
+              <p>{% if item.user.pk == user.pk %}Quitter le groupe ? Vous ne verrez plus ses messages{% if user.role == "direction" %} ; « M'ajouter » vous y ramène.{% else %}, et seule la Direction ou un autre membre du bureau pourra vous y remettre.{% endif %}{% else %}Retirer {{ item.user.display_name }} du groupe ? Cette personne ne verra plus ses messages.{% endif %}</p>
               <div class="actions"><button type="submit" class="danger">{% if item.user.pk == user.pk %}Quitter le groupe{% else %}Retirer<span class="visually-hidden"> {{ item.user.display_name }}</span> du groupe{% endif %}</button>{% include "core/_cancel.html" %}</div>
             </form>
           </details>

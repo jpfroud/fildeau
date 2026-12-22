@@ -1647,6 +1647,12 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
   .list-search--bar { min-width: 10rem; }
   .list-bar > .list-search--bar { flex: 1 1 10rem; max-width: 24rem; }
 }
+/* Tablette (TAB-F8, D-439) : la recherche rétrécit avant que le bouton passe seul à la ligne ;
+   au dépôt, onglets, recherche et bouton tiennent sur une rangée de 792 px. Une rubrique de
+   quatre onglets ou plus garde la recherche et le bouton ensemble sur la rangée suivante. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .list-bar:not(:has(> .section-tabs > :nth-child(4))) > .list-search--bar { flex: 1 1 10rem; min-width: 10rem; max-width: 24rem; }
+}
 .list-bar .search { flex: 1 1 22rem; max-width: 40rem; margin: 0; }
 .list-bar > .button { flex: none; margin-left: auto; }
 .list-bar .button::before { width: 1.2rem; height: 1.2rem; }
@@ -3616,7 +3622,8 @@ a.mini-tile:hover { border-color: rgba(34, 211, 245, 0.5); }
   .quick-link { padding-inline: 0.1rem; font-size: 0.7rem; overflow-wrap: anywhere; }
 }
 .quick-link:hover { border-color: rgba(34, 211, 245, 0.5); }
-.quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: #e3303a; border-radius: 999px; }
+/* Fond --red : blanc à 5,06:1 (WCAG 1.4.3) ; #e3303a donnait 4,42:1 (lot L7). */
+.quick-badge { position: absolute; top: 0.3rem; right: 0.3rem; min-width: 1.35rem; padding: 0 0.3rem; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem; background: var(--red); border-radius: 999px; }
 @media (min-width: 40rem) {
   .quick-grid { grid-template-columns: repeat(4, minmax(0, 11rem)); gap: 0.75rem; }
   .quick-link { font-size: 0.85rem; }

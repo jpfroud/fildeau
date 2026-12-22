@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load shell %}
 {% block title %}Groupes de discussion{% endblock %}
 {% block content %}
   {# Liste des groupes (spec 012, FR-006) : rangées comme la liste des employés (s1-16) au bureau, cartes au téléphone (C2) ; du plus récemment actif au plus ancien ; « Groupes archivés » repliés. #}
@@ -7,10 +8,11 @@
     {% if not user.is_office %}<a class="back" href="{% url 'home' %}"><span class="visually-hidden">Retour à l'accueil</span></a>{% endif %}
     <h1 class="page-title i-chat">Groupes de discussion</h1>
   </div>
+  {# F11 (D-439) : onglets « Mes groupes » et « Tous les groupes » (Direction), comme les autres rubriques du bureau. #}
   {% if user.is_office %}
-    <div class="chat-bar">
+    <div class="list-bar chat-bar">
+      {% section_tabs %}
       <a class="button i-plus" href="{% url 'chat:create' %}">Nouveau groupe</a>
-      {% if user.role == "direction" %}<a class="button secondary i-list" href="{% url 'chat:all' %}">Tous les groupes</a>{% endif %}
     </div>
   {% endif %}
   {% if active %}

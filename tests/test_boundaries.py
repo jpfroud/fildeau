@@ -415,7 +415,8 @@ DOCUMENT_LINKS = {
 # Liens des couches inférieures vers les groupes (spec 012) : le menu, la rubrique et la tuile
 # « Groupes de discussion » de l'accueil du téléphone, avec sa pastille (D-119, FR-025).
 CHAT_LINKS = {
-    "core/sections.py": ["chat:groups"],
+    # F11 de la relecture du bureau (D-439) : onglets « Mes groupes » et « Tous les groupes ».
+    "core/sections.py": ["chat:all", "chat:groups"],
     "core/templates/base.html": ["chat:groups"],
     "interventions/templates/interventions/_home_quick.html": ["chat:groups"],
 }

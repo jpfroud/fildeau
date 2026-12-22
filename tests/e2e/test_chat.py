@@ -310,15 +310,16 @@ def test_retract_then_archive_reach_the_open_conversation(page: Page):
     page.locator("form.chat-compose textarea").fill(draft)
     with _browser(browser, "direction.demo") as direction:
         direction.goto(f"{BASE_URL}/discussions/tous/")
-        item = direction.locator(".chat-all-item", has_text=name)
+        item = direction.locator(".chat-all .chat-row", has_text=name)
         expect(item).not_to_contain_text("À retirer")  # jamais un message (FR-002a)
-        item.get_by_role("link", name="Membres").click()
+        item.click()  # pas membre : la rangée mène aux réglages du groupe (F11, D-439)
+        expect(direction.get_by_role("heading", name="Réglages du groupe")).to_be_visible()
         direction.get_by_role("button", name="Archiver le groupe").click()
         # Non membre, la Direction revient à « Tous les groupes », où le groupe est marqué.
         expect(
             direction.get_by_text("Groupe archivé : il reste lisible par ses membres.")
         ).to_be_visible()
-        expect(direction.locator(".chat-all-item", has_text=name)).to_contain_text("Archivé")
+        expect(direction.locator(".chat-all .chat-row", has_text=name)).to_contain_text("Archivé")
 
     expect(page.locator(".chat-notice", has_text=ARCHIVED)).to_be_visible(
         timeout=ARRIVAL_BUDGET_S * 1000

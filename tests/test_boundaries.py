@@ -480,7 +480,8 @@ USUAL_STEPS_LINKS = {"core/sections.py": ["usual_steps:settings"]}
 # Liens des autres apps vers les entretiens (spec 014) : l'onglet « Entretiens » de la rubrique
 # « Demandes ». L'encadré de la fiche et le bloc de la fiche d'un lieu viennent de l'app elle-même.
 MAINTENANCE_LINKS = {"core/sections.py": ["maintenance:list"]}
-# Lot F9 (spec 017) : le menu, les rubriques et l'accès rapide du téléphone (US6).
+# Lot F9 (spec 017) : le menu, les rubriques et l'accès rapide du téléphone (US6). Et l'import des
+# articles, qui crée par les fonctions du dépôt : « Voir les articles créés » (R56-6, D-733).
 STOCK_LINKS = {
     "core/sections.py": [
         "stock:families",
@@ -490,6 +491,7 @@ STOCK_LINKS = {
         "stock:take",
     ],
     "core/templates/base.html": ["stock:index", "stock:take"],
+    "tables/imports/articles.py": ["stock:index"],
 }
 
 # Liens des autres apps vers la géolocalisation (lot F12, D-319) : le menu, la rubrique ouverte,
@@ -654,8 +656,8 @@ def test_other_apps_name_only_these_fleet_routes():
 
 
 def test_other_apps_name_only_these_stock_routes():
-    """Aucune app du dessous n'importe ``stock`` ; seuls le menu et les rubriques nomment ses
-    routes (contracts/routes.md, « Rubriques, menu et tuile »)."""
+    """Aucune app du dessous n'importe ``stock`` ; seuls le menu, les rubriques et l'import de ses
+    articles nomment ses routes (contracts/routes.md, « Rubriques, menu et tuile »)."""
     others = sorted(set(FORBIDDEN) - TOP - {"stock", "notifications"})
     assert _named(others, r"stock:\w+") == STOCK_LINKS
 

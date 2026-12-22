@@ -20,16 +20,17 @@ from django.utils import timezone
 from apps.directory import normalize
 from apps.directory import services as directory_services
 from apps.directory.models import LocationKind, Requester, RequesterKind
-from apps.interventions.models import Intervention
+from apps.interventions.models import Intervention, Status
 from apps.interventions.services import create_closed_intervention
 from apps.interventions.text import clean_reference
 
 from . import values
-from .base import NEW, PRESENT, Column, Kind, Line, Problem, line_numbers
+from .base import NEW, PRESENT, Column, Kind, Line, Problem, address_text, line_numbers
 from .directory import NAMESAKES, client_kind, place, postal_code
-from .worksites import UNKNOWN_CLIENT
+from .worksites import UNKNOWN_CLIENT, client_name
 
 MAX_WORK = 5000  # comme la description d'une demande saisie (apps/interventions/forms.py)
+SHOWN_WORK = 100  # le début du travail, à l'aperçu
 FIRST_YEAR = 2000
 DAY_TITLE = "Date d'intervention"
 FUTURE = "La date d'intervention ne peut pas être à venir."
@@ -111,6 +112,11 @@ class Interventions(Kind):
         f"Au plus {max_rows:_} lignes par fichier : partagez un fichier plus long, puis importez "
         "les parties l'une après l'autre.".replace("_", "\u202f"),
     )
+    shown = ("Client", "Adresse", "Travail", "Date", "N° de facture", "État")
+    created_link = "Voir les interventions créées"
+    list_route = "tables:no_order"
+    # Sans ces filtres, « Sans bon reçu » cache les closes et les particuliers (D-471).
+    list_filters = "?etat=toutes&clients=tous"
 
     def rules(self, line: Line) -> None:
         day = line.values.get("day")
@@ -221,6 +227,17 @@ class Interventions(Kind):
             if self.key(line.values)[:4] in visits
             or line.values["invoice_ref"].lower() in invoices - {""}
         ]
+
+    def show(self, line: Line) -> tuple[str, ...]:
+        row = line.values
+        return (
+            client_name(row),
+            address_text(row),
+            values.cut(values.text(row["description"]), SHOWN_WORK),
+            f"{row['day']:%d.%m.%Y}",
+            row["invoice_ref"],
+            (Status.FACTUREE if row["invoice_ref"] else Status.TERMINEE).label,
+        )
 
     def create(self, row: dict, *, actor) -> None:
         matches = list(

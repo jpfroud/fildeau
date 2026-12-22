@@ -22,6 +22,17 @@
       </div>
     {% elif preview.token %}
       <input type="hidden" name="jeton" value="{{ preview.token }}">
+      {# R56-6 : ce qui sera écrit, tel que Fildeau l'écrira ; en cartes sous 1024 px. #}
+      {% if preview.first %}
+        <p class="notice">{{ read_again }}</p>
+        <div class="table-wrap tbl-frame" role="region" aria-labelledby="apercu-lignes" tabindex="0">
+        <table class="tbl tbl-cards tbl-import-first">
+          <caption id="apercu-lignes">{{ preview.first_title }}</caption>
+          <thead><tr>{% for title in preview.kind.shown %}<th scope="col">{{ title }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in preview.rows %}<tr>{% for title, text in row %}<td data-label="{{ title }}"{% if not text %} class="tbl-absent"{% endif %}>{{ text|default:"—" }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+        </div>
+      {% endif %}
       {% if not request.htmx %}<p>{{ choose_again }}</p>{% endif %}
       <div class="actions"><button type="submit" class="cta i-check" formaction="{% url 'tables:import_run' %}">Importer</button></div>
     {% endif %}

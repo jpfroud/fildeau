@@ -132,5 +132,5 @@ def export(request, table: str, extension: str):
         return redirect(f"{url}?{query}" if query else url)
     data = exporting.content(listing, reading, extension)
     exporting.journal(listing, reading, extension, request.user)
-    name = exporting.filename(listing, extension, timezone.localdate())
+    name = exporting.filename(listing, extension, timezone.localdate(), reading.filters)
     return exporting.download(data, extension, name)

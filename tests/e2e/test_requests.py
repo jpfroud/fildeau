@@ -153,7 +153,7 @@ def test_phone_request_then_same_place_by_suggestions(page: Page, screen: str):
 
 
 @pytest.mark.parametrize("screen", VIEWPORTS)
-def test_the_address_of_a_private_client_is_proposed_under_the_building(page: Page, screen: str):
+def test_the_address_of_a_private_client_is_proposed_above_the_street(page: Page, screen: str):
     """Constat R56-1 (D-731) : l'adresse de la fiche se choisit d'un geste, dans « Nouvelle
     intervention » ; elle remplit les champs, puis prend l'immeuble une fois connu."""
     token = "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
@@ -190,6 +190,9 @@ def test_the_address_of_a_private_client_is_proposed_under_the_building(page: Pa
     page.locator("main").get_by_role("link", name="Nouvelle intervention").click()
     address = f"Son adresse : {street} 3, 1212 Exempleville"
     expect(own.get_by_role("button")).to_contain_text(address)
+    # Avant les champs qu'elle remplit : on la voit avant de taper.
+    first = page.get_by_label(_label("Rue"))
+    assert own.bounding_box()["y"] < first.bounding_box()["y"]
     assert _no_horizontal_scroll(page)
     _accessible(page)
     expect(page.get_by_label(_label("Rue"))).to_have_value("")  # jamais remplie d'office

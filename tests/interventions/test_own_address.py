@@ -1,6 +1,6 @@
 """« Nouvelle intervention » pour un client privé dont la fiche a une adresse (R56-1, D-731).
 
-La page la propose sous « Immeuble », aussi en venant de sa fiche ; elle ne la remplit jamais
+La page la propose en tête de « Lieu », aussi en venant de sa fiche ; elle ne la remplit jamais
 d'office, et ne la propose plus une fois un immeuble choisi, ou la même adresse écrite.
 """
 
@@ -41,16 +41,17 @@ def _own(page: str) -> str:
     return re.search(r'<div id="own-address".*?</div>', page, re.S)[0]
 
 
-def test_from_the_sheet_his_address_is_proposed_under_the_building(office, owner):
+def test_from_the_sheet_his_address_is_proposed_above_the_fields_it_fills(office, owner):
     page = _page(office, history.new_link(requester=owner))
     assert "Son adresse : Chemin du Modèle 3, 1212 Exempleville" in _own(page)
     choose = reverse("directory:choose", args=["immeubles"])
     assert f'hx-get="{choose}?demandeur={owner.pk}" hx-target="#picker-building"' in _own(page)
-    # Sous l'immeuble, avant le lieu ; les champs restent vides.
+    # Juste au-dessus de « Rue » : on la voit avant de taper ; les champs restent vides.
     assert (
-        page.index('id="picker-building"')
+        page.index("<legend>Lieu</legend>")
         < page.index('id="own-address"')
-        < page.index('id="picker-location"')
+        < page.index('id="picker-building"')
+        < page.index('for="id_street"')
     )
     assert 'name="street" value=""' in page and 'name="building_id" value=""' in page
 

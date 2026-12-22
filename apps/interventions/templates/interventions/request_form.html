@@ -37,8 +37,9 @@
 
       <fieldset class="section">
         <legend>Lieu</legend>
-        {% include pickers.building.template with picker=pickers.building %}
+        {# Avant les champs qu'elle remplit : on la voit avant de commencer à taper. #}
         {% include pickers.own_address.template with picker=pickers.own_address %}
+        {% include pickers.building.template with picker=pickers.building %}
         {% include pickers.location.template with picker=pickers.location %}
       </fieldset>
 

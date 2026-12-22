@@ -67,7 +67,7 @@ def _key(address: str) -> str:
     return normalize.building_key(**read) if read else normalize.text(address)
 
 
-# « Son adresse » sous « Immeuble » (« Nouvelle intervention ») ------------------------------------
+# « Son adresse » en tête de « Lieu » (« Nouvelle intervention ») ----------------------------------
 
 
 @dataclass(frozen=True)

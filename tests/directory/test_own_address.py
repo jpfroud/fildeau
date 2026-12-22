@@ -1,4 +1,4 @@
-"""« Son adresse » : l'adresse d'un client privé, proposée sous « Immeuble » (R56-1, D-731).
+"""« Son adresse » : l'adresse d'un client privé, proposée en tête de « Lieu » (R56-1, D-731).
 
 Écrite toujours de la même façon sur la fiche, relue en trois morceaux quand elle se lit sûrement,
 proposée jamais remplie d'office ; une régie n'a jamais cette proposition.
@@ -80,7 +80,7 @@ def test_an_address_that_is_not_surely_read_is_not_guessed(text):
     assert addresses.parts(text) is None
 
 
-# La proposition sous « Immeuble » ----------------------------------------------------------------
+# La proposition en tête de « Lieu » --------------------------------------------------------------
 
 pytestmark = pytest.mark.django_db
 

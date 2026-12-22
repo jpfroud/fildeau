@@ -1618,14 +1618,16 @@ a.row-card:hover { border-color: rgba(34, 211, 245, 0.45); }
 .list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 0 0 1.1rem; }
 .list-bar .tabs { margin: 0; }
 @media (min-width: 64rem) {
-  /* Au bureau, une seule ligne (la recherche rétrécit) ; onglets de la hauteur de la
-     recherche et du bouton (40 px), à la marge intérieure du sélecteur « Semaine / Mois /
-     Aujourd'hui » de la maquette s1-13 (0,64 em) : la recherche garde la place de son texte
-     d'aide (D-200). */
-  .list-bar { flex-wrap: nowrap; }
+  /* Au bureau, une seule ligne tant que tout tient : la recherche rétrécit d'abord (10 rem au
+     plus étroit, son texte d'aide finit alors par des points de suspension, D-200), puis ce qui
+     ne tient plus passe à la ligne ; la page ne défile jamais de côté, quelle que soit la police
+     (« Nouvelle intervention », D-390). Onglets de la hauteur de la recherche et du bouton
+     (40 px), à la marge intérieure du sélecteur « Semaine / Mois / Aujourd'hui » de la maquette
+     s1-13 (0,64 em). */
   .list-bar .tabs { flex: none; }
   .list-bar .tabs a { min-height: 32px; padding: 0 0.6rem; font-size: 0.9375rem; }
   .list-search--bar { min-width: 10rem; }
+  .list-bar > .list-search--bar { flex: 1 1 10rem; max-width: 24rem; }
 }
 .list-bar .search { flex: 1 1 22rem; max-width: 40rem; margin: 0; }
 .list-bar > .button { flex: none; margin-left: auto; }

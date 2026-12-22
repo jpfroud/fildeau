@@ -248,6 +248,23 @@ def test_the_document_properties_name_no_person():
         assert private not in values
 
 
+def test_reports_are_written_one_at_a_time(monkeypatch):
+    """Les polices de ReportLab servent à tous les fils, et l'écriture d'un PDF lit leur fichier
+    avec une position commune : chaque rapport s'écrit sous le verrou du module (D-375). Sans
+    lui, deux rapports simultanés mêlaient leurs lectures (IndexError dans makeSubset)."""
+    held = []
+    save = pdf._NumberedCanvas.save
+
+    def watched(canvas):
+        held.append(pdf._BUILD_LOCK.locked())
+        save(canvas)
+
+    monkeypatch.setattr(pdf._NumberedCanvas, "save", watched)
+    assert "Demande 2026-0145" in text(read(pdf.render(report(number="2026-0145"))))
+    assert held == [True]
+    assert not pdf._BUILD_LOCK.locked()
+
+
 def test_reports_made_at_the_same_time_stay_apart():
     numbers = [f"2026-{n:04d}" for n in range(1, 7)]
     with ThreadPoolExecutor(max_workers=3) as pool:

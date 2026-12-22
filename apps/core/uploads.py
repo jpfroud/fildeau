@@ -222,15 +222,20 @@ def save_upload(name: str, uploaded) -> str:
         raise
 
 
-def private_file(stored, *, content_type: str, filename: str) -> FileResponse:
+def private_file(
+    stored, *, content_type: str, filename: str, download: bool = False
+) -> FileResponse:
     """Fichier servi après le contrôle des droits (pièces jointes, photos et documents des
     chantiers ; revue du plan F5, R5) : type reconnu à l'envoi, jamais deviné par le
-    navigateur (``nosniff``), jamais gardé en cache (``no-store``) ; 404 s'il manque."""
+    navigateur (``nosniff``), jamais gardé en cache (``no-store``) ; 404 s'il manque.
+    ``download`` : enregistré sous son nom au lieu d'être affiché (« Télécharger »)."""
     try:
         handle = stored.open("rb")
     except FileNotFoundError:
         raise Http404 from None
-    response = FileResponse(handle, content_type=content_type, filename=filename)
+    response = FileResponse(
+        handle, content_type=content_type, filename=filename, as_attachment=download
+    )
     response["Cache-Control"] = "no-store"
     response["X-Content-Type-Options"] = "nosniff"
     return response

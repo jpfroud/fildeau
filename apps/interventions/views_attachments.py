@@ -53,11 +53,15 @@ def add(request, number):
 @access_policy("office_or_field")
 @require_GET
 def serve(request, pk):
+    """La pièce, affichée ou enregistrée (``?telecharger=1``, la fiche de « Documents »)."""
     attachment = _attachment(request, pk)
     if attachment.is_removed:
         raise Http404
     return private_file(
-        attachment.file, content_type=attachment.content_type, filename=attachment.original_name
+        attachment.file,
+        content_type=attachment.content_type,
+        filename=attachment.original_name,
+        download=request.GET.get("telecharger") == "1",
     )
 
 

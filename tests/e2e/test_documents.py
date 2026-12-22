@@ -327,6 +327,7 @@ def test_a_half_typed_place_never_loses_the_chosen_files(page: Page):
     page.get_by_role("button", name="Ajouter", exact=True).click()
     expect(page.locator(".doc-place .errorlist")).to_contain_text("vérifiez ce que vous avez tapé")
     assert files.evaluate("(input) => input.files.length") == 1
+    page.goto(f"{BASE_URL}/documents/")  # le champ a le clavier : barre d'onglets cachée
     logout(page)
 
 
@@ -426,25 +427,41 @@ def test_the_list_keeps_its_filters_and_opens_each_kind(page: Page, screen: str,
     expect(page.locator("#doc-count")).to_have_text("30 fichiers")
     _screen_ok(page, screen)
 
-    # Une rangée de chaque sorte mène à sa place.
+    # Une rangée de chaque sorte ouvre son fichier (R52-5, D-696).
     page.get_by_label("Rechercher un document").fill(f"photo-{token}")
     page.get_by_label("Rechercher un document").press("Enter")
     # Trouvée par le nom de son fichier, titrée par son étape (relecture iOS R-7, D-538).
     _rows(page, f"Photo de l'étape « {step} »").click()
-    expect(page).to_have_url(re.compile(rf"/chantiers/{site}/\?onglet=photos$"))
-    for text, place in (
-        (f"Plan {token}", rf"/chantiers/{site}/\?onglet=plans$"),
-        (f"notice-{token}", rf"/interventions/{number}/#pieces-jointes$"),
-        (f"consigne-{token}", r"/documents/\d+/$"),
+    expect(page).to_have_url(re.compile(r"/documents/photos/\d+/$"))
+    expect(page.locator(".doc-image")).to_be_visible()
+    for text, place, target in (
+        (f"Plan {token}", r"/documents/chantiers/\d+/$", rf"/chantiers/{site}/\?onglet=plans$"),
+        (
+            f"notice-{token}",
+            r"/documents/pieces-jointes/\d+/$",
+            rf"/interventions/{number}/#pieces-jointes$",
+        ),
+        (f"consigne-{token}", r"/documents/\d+/$", None),
     ):
         # Chacune par sa propre recherche : la pièce jointe, la plus ancienne, est en page 2.
-        page.goto(f"{BASE_URL}/documents/?vue=tous&q={text}")
+        listed = f"{BASE_URL}/documents/?vue=tous&q={text}"
+        page.goto(listed)
         _rows(page, text).click()
         expect(page).to_have_url(re.compile(place))
+        _screen_ok(page, screen)
+        if target is not None:
+            # « ‹ » rend la liste avec sa recherche ; « Rattaché à » mène où il est gardé.
+            page.locator("a.back").click()
+            expect(page).to_have_url(listed.replace(" ", "%20"))
+            _rows(page, text).click()
+            page.locator(".doc-facts a").click()
+            expect(page).to_have_url(re.compile(target))
     expect(page.get_by_role("heading", name=f"consigne-{token}.pdf")).to_be_visible()
-    # La fiche en deux cartes (point 1 de f4) : « Rattaché à » est une ligne de ses faits.
+    # La fiche en deux cartes (point 1 de f4) : « Rattaché à » est une ligne de ses faits, avec la
+    # rue (R52-5).
     target = page.locator("xpath=//dt[normalize-space()='Rattaché à']/following-sibling::dd[1]")
-    expect(target).to_have_text(f"Intervention {number}")
+    expect(target.get_by_role("link")).to_have_text(f"Intervention {number}")
+    expect(target).to_contain_text("Rue ")
     _screen_ok(page, screen)
     logout(page)
 

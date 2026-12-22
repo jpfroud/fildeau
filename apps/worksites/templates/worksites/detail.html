@@ -6,7 +6,7 @@
   <div class="page-head field-head ws-head">
     <a class="back" href="{% url 'worksites:list' %}"><span class="visually-hidden">Retour aux chantiers</span></a>
     <h1 class="ws-title"><span class="ws-title-icon i-helmet" aria-hidden="true"></span><span aria-hidden="true">Chantier</span><span class="visually-hidden">Chantier {{ card.name }}, {{ card.number }}</span></h1>
-    <span class="status status--{{ card.tone }} ws-state">{{ card.state_label }}</span>
+    <span class="status status--{{ card.tone }} ws-state ws-state--{{ card.state }}">{{ card.state_label }}</span>
   </div>
   {% if office.is_cancelled %}<p class="notice">Chantier annulé {{ office.cancelled }} : il reste lisible, rien ne s'y ajoute avant sa réactivation.</p>{% endif %}
 

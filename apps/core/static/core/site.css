@@ -3924,12 +3924,13 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .ws-step-state .status--ok { --ws-state-icon: var(--i-check); }
 .ws-step-state .status--live { --ws-state-icon: var(--i-play); }
 .ws-step-state .status--off { --ws-state-icon: var(--i-clock); }
+/* Chantier : « En cours » avec la lecture, « En préparation » avec l'horloge, « Terminé » avec
+   la coche, comme l'étape terminée ; tous deux en vert (décision 19, lot L5, C-G15) : l'icône
+   suit l'état, pas la couleur. Le retard garde son alerte. */
+.ws-head .ws-state--running { --ws-state-icon: var(--i-play); }
+.ws-head .ws-state--preparation { --ws-state-icon: var(--i-clock); }
+.ws-head .ws-state--finished { --ws-state-icon: var(--i-check); }
 :is(.ws-head, .ws-step-state) .status--late { --ws-state-icon: var(--i-alert); }
-/* Chantier : « En cours » (vert) avec la lecture, « En préparation » avec l'horloge,
-   « Terminé » (bleu) avec la coche. */
-.ws-head .status--ok { --ws-state-icon: var(--i-play); }
-.ws-head .status--warn { --ws-state-icon: var(--i-clock); }
-.ws-head .status--live { --ws-state-icon: var(--i-check); }
 
 /* Carte du chantier : photo (ou illustration) à gauche, nom, lieu, dates ; avancement dessous. */
 .content section.ws-card { padding: 0.75rem 0.85rem 0.8rem; }

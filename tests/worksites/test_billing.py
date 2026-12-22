@@ -86,7 +86,7 @@ def test_reopening_a_step_takes_it_out_of_to_invoice(office, finished, bureau):
     home = office.get(reverse("home")).content.decode()
     assert '<span class="count">0</span> <span class="label">À facturer</span>' in home
     sheet = office.get(reverse("worksites:detail", args=[finished.number])).content.decode()
-    assert '<span class="status status--ok ws-state">En cours</span>' in sheet
+    assert '<span class="status status--ok ws-state ws-state--running">En cours</span>' in sheet
 
 
 def test_invoice_view_and_its_messages(office, finished):

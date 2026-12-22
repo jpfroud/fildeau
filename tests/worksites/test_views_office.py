@@ -348,7 +348,7 @@ def test_a_late_worksite_says_so_on_the_list_and_the_sheet(office, bureau, monke
     late = "Fin prévue le 11.12, 4 jours de retard"
     assert f'<span class="ws-row-late i-alert">{late}</span>' in page
     sheet = office.get(_detail(site)).content.decode()
-    assert '<span class="status status--late ws-state">En retard</span>' in sheet
+    assert '<span class="status status--late ws-state ws-state--running">En retard</span>' in sheet
     late = "En retard : Colonnes, fin prévue le 11.12.2026 (4 jours de retard)."
     assert f'<li class="ws-outlook-late i-alert">{late}</li>' in sheet
 
@@ -425,7 +425,7 @@ def test_the_office_reads_states_and_classifies(office, bureau, technicien):
         assert name in block, label
     extras.classify(work, "billable", actor=bureau)
     block = _extras_block(office.get(_detail(site)).content.decode())
-    assert '<span class="status status--live">À facturer</span>' in block
+    assert '<span class="status status--ok">À facturer</span>' in block
     assert "Classer « </span>À facturer" not in block  # déjà son état
     assert "Classer « </span>Non facturable" in block
     assert "Retirer<span" in block  # le bureau retire tant que ce n'est pas facturé
@@ -469,3 +469,16 @@ def test_the_history_reads_each_gesture_on_a_work(office, bureau, technicien):
     assert f"Travail supplémentaire « {text} » classé : À facturer → Non facturable" in page
     assert f"Travail supplémentaire retiré : {text}" in page
     assert ExtraWork.objects.get().removed_at is not None
+
+
+def test_a_finished_worksite_reads_in_green_with_its_check(office, bureau, monkeypatch):
+    """Décision 19 du plan du bureau (lot L5, C-G15) : « Terminé » en vert comme l'étape
+    terminée ; l'icône suit l'état (classe ws-state--finished), jamais la couleur seule."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 15, 9, 0, tzinfo=UTC))
+    site = make.worksite(bureau, name="Villa Finie")
+    step = make.step(site, bureau, label="Tout", start=date(2026, 12, 7), end=date(2026, 12, 11))
+    make.finish(step, bureau)
+    sheet = office.get(_detail(site)).content.decode()
+    assert '<span class="status status--ok ws-state ws-state--finished">Terminé</span>' in sheet
+    rows = office.get(reverse("worksites:list"), {"etat": "termines"}).content.decode()
+    assert '<span class="status status--ok ws-state">Terminé</span>' in rows

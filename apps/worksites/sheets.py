@@ -35,11 +35,13 @@ from .models import (
 
 ILLUSTRATION = "worksites/chantier.svg"
 THUMBS_SHOWN = 2
-# Pastilles d'état (classes ``status--*`` du look) : toujours avec leur mot (FR-030).
+# Pastilles d'état (classes ``status--*`` du look) : toujours avec leur mot (FR-030). Décision 19 du
+# plan du bureau (lot L5, C-G15) : « Terminé », « Terminée » et « À facturer » en vert, « En cours »
+# d'une étape en bleu, retard en rouge ; l'icône de la fiche suit l'état, pas la couleur.
 STATE_TONES = {
     states.PREPARATION: "warn",
     states.RUNNING: "ok",
-    states.FINISHED: "live",
+    states.FINISHED: "ok",
     states.INVOICED: "off",
     states.CANCELLED: "off",
 }
@@ -47,7 +49,7 @@ STEP_TONES = {states.DONE: "ok", states.CURRENT: "live", states.TODO: "off", sta
 # Pastilles des travaux supplémentaires, au bureau seulement (lot F7) : toujours avec leur mot.
 EXTRA_TONES = {
     ExtraWorkState.TO_CLASSIFY: "warn",
-    ExtraWorkState.BILLABLE: "live",
+    ExtraWorkState.BILLABLE: "ok",
     ExtraWorkState.NOT_BILLABLE: "off",
 }
 STEP_ICONS = {

@@ -3483,12 +3483,21 @@ form.filters .filter-grid .field > label { align-self: end; }
   @media (scripting: enabled) {
     .filter-grid > .more-toggle { display: inline-flex; grid-area: 2 / 4; align-self: center; white-space: nowrap; }
     .filter-grid > .more-filters:not(.is-open) > .field { display: none; }
+    /* Même marge sous les champs qu'au-dessus (liste t1, V7) : le bouton « Filtrer » caché ne
+       garde pas sa rangée, ni « Plus de filtres » fermé sa rangée d'écart. */
+    form.filters { padding-bottom: 0.85rem; }
+    form.filters > .actions { margin: 0; }
+    form.filters .filter-grid:has(> .more-filters:not(.is-open)) { grid-template-rows: repeat(4, auto); }
   }
 }
 /* « Effacer les filtres » (liste t1, V7) : sous les champs ; dès 1280 px, au bout de leur rangée,
    où l'état choisi se lit en entier. */
 .filter-grid > #filters-clear { grid-column: 1 / -1; grid-row: -1; justify-self: end; margin-top: 0.4rem; }
 .filter-grid > #filters-clear:empty { display: none; }
+/* Les dates prennent toute leur colonne : le même écart entre tous les champs (liste t1, V7). */
+.filter-grid .field input[type="date"] { max-width: none; }
+/* Sans recherche, son « Effacer » vide ne garde pas d'écart : le champ va jusqu'au bord (V8). */
+.list-search > #search-clear:empty { display: none; }
 @media (min-width: 80rem) {
   form.filters .filter-grid { grid-template-columns: minmax(13rem, 1fr) repeat(2, minmax(0, 1fr)) auto auto; }
   .filter-grid > #filters-clear { grid-area: 2 / 5; align-self: center; margin-top: 0; }

@@ -187,3 +187,26 @@ def test_the_current_year_stops_at_the_current_month():
     assert chosen.months == (date(2027, 1, 1), date(2027, 2, 1), date(2027, 3, 1))
     assert chosen.last == date(2027, 3, 31)
     assert len(stats.period("2026", march).months) == 12
+
+
+def test_delays_are_said_in_plain_words(bureau, direction):
+    """G11 : « Délai avant le début, en général – Novembre 2026 (2 interventions) » et non une
+    médiane ; deux colonnes de nombres aux titres distincts ; une phrase au lieu d'un graphique
+    vide."""
+    for day in (2, 3):
+        request = _request(bureau, _at(2026, 11, day))
+        _journal(request, stats.STATUS, _at(2026, 11, day + 2), "Terminée")
+    chosen = stats.period("2026", TODAY)
+    found = stats.page(direction, chosen, TODAY, timezone.now())
+    end = found["tiles"][3]
+    assert end.label.startswith("Délai jusqu'à la fin, en général – ")
+    assert "médiane" not in " ".join(tile.label for tile in found["tiles"])
+    delays = next(card for card in found["cards"] if card.title == "Délais par mois")
+    assert delays.figures.headers[2:5:2] == ("Comptées pour le début", "Comptées pour la fin")
+    november = stats.Delay(Decimal("2.0"), 2)
+    assert stats._counted(november) == " (2 interventions)"
+    assert stats._counted(stats.Delay(None, 0)) == ""
+    empty = stats.page(direction, stats.period("2025", TODAY), TODAY, timezone.now())
+    assert next(card for card in empty["cards"] if card.title == "Délais par mois").note == (
+        stats.NO_DELAY
+    )

@@ -255,11 +255,24 @@ def _delay_text(delay: Delay) -> str:
     return charts.ABSENT if delay.median is None else days_text(delay.median)
 
 
+def _counted(delay: Delay) -> str:
+    """« (12 interventions) » après le mois d'un délai (G11) ; rien sans intervention."""
+    if not delay.count:
+        return ""
+    return f" ({delay.count} intervention{'s' if delay.count > 1 else ''})"
+
+
+# Sans aucun délai sur la période, une phrase à la place d'un graphique vide (G11).
+NO_DELAY = (
+    "Aucune intervention démarrée ou terminée sur la période : pas encore de délai à montrer."
+)
+
+
 def _interventions_cards(months: list[Month], span: str) -> list[Card]:
     labels = [f"{SHORT_MONTHS[month.first.month - 1]} {month.first:%y}" for month in months]
     counts = "Interventions par mois"
     delays = "Délais par mois"
-    return [
+    cards = [
         Card(
             counts,
             charts.columns(
@@ -284,31 +297,31 @@ def _interventions_cards(months: list[Month], span: str) -> list[Card]:
             charts.columns(
                 "stat-delais",
                 delays,
-                f"Barres par mois de la demande, {span} : médiane en jours jusqu'au premier "
-                "« Démarrer », et en hachures jusqu'au passage à « Terminée ». Les chiffres "
-                "suivent dans le tableau.",
+                f"Barres par mois de la demande, {span} : délai en général (la valeur du milieu), "
+                "en jours, avant le premier « Démarrer », et en hachures jusqu'au passage à "
+                "« Terminée ». Les chiffres suivent dans le tableau.",
                 labels,
                 [
                     charts.Series(
-                        "Jusqu'au premier « Démarrer »",
+                        "Avant le début",
                         tuple(month.start_delay.median for month in months),
                         days_text,
                     ),
                     charts.Series(
-                        "Jusqu'à « Terminée »",
+                        "Jusqu'à la fin",
                         tuple(month.end_delay.median for month in months),
                         days_text,
                     ),
                 ],
             ),
             charts.Figures(
-                f"{delays} (médianes en jours), {span}",
+                f"{delays} en jours, en général, {span}",
                 (
                     "Mois de la demande",
-                    "Jusqu'au premier « Démarrer »",
-                    "Interventions comptées",
-                    "Jusqu'à « Terminée »",
-                    "Interventions comptées",
+                    "Avant le début",
+                    "Comptées pour le début",
+                    "Jusqu'à la fin",
+                    "Comptées pour la fin",
                 ),
                 tuple(
                     (
@@ -323,6 +336,9 @@ def _interventions_cards(months: list[Month], span: str) -> list[Card]:
             ),
         ),
     ]
+    if all(month.start_delay.median is None and month.end_delay.median is None for month in months):
+        cards[-1] = Card(delays, note=NO_DELAY)
+    return cards
 
 
 def _hours_card(found: list[tuple[str, int]], span: str) -> Card:
@@ -395,11 +411,13 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
         Tile(str(latest.finished), f"Terminées – {latest.label}", "tbl-tile--finished"),
         Tile(
             _delay_text(latest.start_delay),
-            "Jours jusqu'au premier « Démarrer » (médiane)",
+            f"Délai avant le début, en général – {latest.label}{_counted(latest.start_delay)}",
             "tbl-tile--start",
         ),
         Tile(
-            _delay_text(latest.end_delay), "Jours jusqu'à « Terminée » (médiane)", "tbl-tile--end"
+            _delay_text(latest.end_delay),
+            f"Délai jusqu'à la fin, en général – {latest.label}{_counted(latest.end_delay)}",
+            "tbl-tile--end",
         ),
     ]
     cards = [

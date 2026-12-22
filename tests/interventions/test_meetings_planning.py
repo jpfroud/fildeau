@@ -92,7 +92,7 @@ def test_a_bar_covers_exactly_its_half_days(bureau, technicien):
 
 def test_a_lengthened_intervention_bar_keeps_its_real_length_in_full(bureau, technicien):
     """Décision 28 : deux heures le lundi matin ne prennent pas l'air d'une demi-journée de plus ;
-    la rallonge du libellé est marquée (``fill``), la page la dessine en contour pâle."""
+    la rallonge du libellé est marquée (``fill``), la page n'y dessine que le texte (D-633)."""
     factories.planned(bureau, [technicien], MONDAY, "heure", start_time=time(8), end_time=time(10))
     bar = row_of(planning.office_week(MONDAY), technicien).bars[0]
     assert (bar.start, bar.length, bar.fill) == (1, 1, 1)

@@ -1,8 +1,7 @@
-"""Initiales d'une personne (spec 002, FR-011 ; D-074, D-547) : la seule façon de les écrire."""
+"""Initiales et nom court d'une personne (spec 002, FR-011 ; D-074, D-547, D-768) : la seule façon
+de les écrire."""
 
-import pytest
-
-from apps.core.initials import distinct_initials, own_initials
+from apps.core.initials import distinct_initials, distinct_short_names
 
 
 class Person:
@@ -65,17 +64,60 @@ def test_initials_with_only_one_name():
     assert distinct_initials([Person(1, "Tom")]) == {1: "TO"}
 
 
-@pytest.mark.parametrize(
-    ("first", "last", "username", "mark"),
-    [
-        ("Camille", "Exemple", "camille", "CE"),
-        ("émile", "zola", "emile", "ÉZ"),
-        ("Démo", "Technicien 2", "technicien.demo2", "DT2"),
-        ("Noé", "", "noe", "NO"),
-        ("", "", "bureau.demo", "BU"),
-        ("", "", "", "?"),
-    ],
-)
-def test_my_own_mark_is_the_short_one(first, last, username, mark):
-    """Sa propre pastille est à côté de son nom entier : rien à distinguer."""
-    assert own_initials(Person(1, first, last, username)) == mark
+def test_initials_of_one_person_alone():
+    alone = [
+        (("Camille", "Exemple", "camille"), "CE"),
+        (("émile", "zola", "emile"), "ÉZ"),
+        (("Noé", "", "noe"), "NO"),
+        (("", "", "bureau.demo"), "BU"),
+    ]
+    for person, mark in alone:
+        assert distinct_initials([Person(1, *person)]) == {1: mark}, person
+
+
+# Noms courts --------------------------------------------------------------------------------
+
+
+def test_a_short_name_is_the_first_name_and_one_letter():
+    assert distinct_short_names(
+        [
+            Person(1, "Tom", "terrain"),
+            Person(2, username="compte.seul"),
+            Person(3, last="Seul"),
+            Person(4, "Anne", "de la Tour"),
+            Person(5, "Léo", "3"),
+        ]
+    ) == {1: "Tom T.", 2: "compte.seul", 3: "Seul", 4: "Anne D.", 5: "Léo 3"}
+
+
+def test_two_people_never_share_a_short_name():
+    """R24-6 : « Démo T. » disait deux personnes ; une lettre de plus, ou le chiffre du nom."""
+    found = distinct_short_names(
+        [
+            Person(1, "Démo", "Technicien"),
+            Person(2, "Démo", "Technicien 2"),
+            Person(3, "Jean", "Dupont"),
+            Person(4, "Jean", "Droz"),
+            Person(5, "Julie", "Droz"),
+        ]
+    )
+    assert found == {
+        1: "Démo T.",
+        2: "Démo T. 2",
+        3: "Jean Du.",
+        4: "Jean Dr.",
+        5: "Julie D.",
+    }
+
+
+def test_short_names_grow_up_to_the_whole_name():
+    found = distinct_short_names([Person(1, "Jean", "Martin"), Person(2, "Jean", "Martinet")])
+    assert found == {1: "Jean Martin", 2: "Jean Martinet"}
+    found = distinct_short_names([Person(1, "Marie", "Le Gall"), Person(2, "Marie", "Le Goff")])
+    assert found == {1: "Marie Le Ga.", 2: "Marie Le Go."}
+
+
+def test_homonyms_carry_the_number_of_their_initials():
+    twins = [Person(1, "Léa", "Roux", "lea.roux"), Person(2, "Léa", "Roux", "lea.r")]
+    assert distinct_short_names(twins) == {1: "Léa R. 2", 2: "Léa R. 1"}
+    assert distinct_initials(twins) == {1: "LR2", 2: "LR1"}

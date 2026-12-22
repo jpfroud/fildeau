@@ -4432,6 +4432,7 @@ table.planning tbody th[scope="row"] { padding: 0.3rem 0.5rem; font-size: 0.875r
 table.planning tbody tr:last-child > * { border-bottom: 0; }
 @media (hover: hover) { table.planning tbody tr:hover > * { background: none; } }
 .worker { display: inline-flex; align-items: center; gap: 0.55rem; }
+.worker-name { text-wrap: balance; }
 /* Repère rond de l'intervenant, à sa couleur (D-073), comme l'avatar de la maquette. */
 table.planning th[scope="row"] .chip {
   flex: none;
@@ -4448,6 +4449,10 @@ table.planning th[scope="row"] .chip {
 /* Quatre signes (« SamE », D-547) étaient coupés aux deux bouts du rond (D-608) : dans chaque
    pastille du planning, la semaine, le jour et le mois (réunion de 024 et de 025). */
 .chip small { font-size: 0.75em; }
+/* Trois signes (« DDr », « DT2 ») touchaient le bord des plus petits ronds : plus petits là, à leur
+   taille dans les autres cadres (R25-5, D-768). */
+:is(.avatar, table.planning th[scope="row"] .chip) .three { font-size: 0.77em; }
+:is(.avatar, table.planning th[scope="row"] .chip) small { font-size: 0.66em; }
 /* Au bureau (s1-13) : disque noir éclairé par le haut, initiales blanches ; la couleur de la
    personne (D-073) en fait le tour, en fin anneau. La ligne garde ses 36 px. */
 @media (min-width: 64rem) {

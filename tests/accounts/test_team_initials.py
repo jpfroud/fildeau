@@ -1,4 +1,5 @@
-"""La pastille d'une personne, la même sur toutes les pages (R-35, FR-011 de 002, D-547).
+"""La pastille et le nom court d'une personne, les mêmes sur toutes les pages (R-35, FR-011 de 002,
+D-547, D-768).
 
 Calculées pour les seules personnes d'une page, deux personnes portaient « DT » dans « Employés »
 et dans l'envoi d'une urgence, « DT » et « DT2 » au planning.
@@ -13,7 +14,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.initials import team_initials
+from apps.accounts.initials import short_name, team_initials
 from apps.interventions import planning
 from apps.interventions.models import WorkerColor
 from tests import factories
@@ -23,8 +24,13 @@ pytestmark = pytest.mark.django_db
 # Pastilles d'une page : listes et fiche, planning, messages d'un groupe.
 MARK = re.compile(
     r'<span class="(?:person-avatar|chip chip--\w+|chat-who)[^"]*" aria-hidden="true">'
-    r"(?:<small>)?([^<]+)<"
+    r'(?:<small>|<span class="three">)?([^<]+)<'
 )
+
+
+def _three(mark) -> str:
+    """Trois signes, plus petits dans les petits ronds seulement (D-768)."""
+    return f'<span class="three">{mark}</span>'
 
 
 @pytest.fixture
@@ -73,7 +79,7 @@ def test_the_same_mark_on_every_page_even_alone(login_client, direction, jean, j
         shown = _marks(client, url)
         assert "JDr" in shown and "JD" not in shown, url
     card = client.get(reverse("staff:detail", args=[julie.pk])).content.decode()
-    assert '<span aria-hidden="true">JDr</span>' in card
+    assert f'<span aria-hidden="true">{_three("JDr")}</span>' in card
 
 
 def test_a_number_in_the_name_stays_in_the_mark(login_client, direction, make_user):
@@ -122,7 +128,8 @@ def test_the_round_frame_wears_the_planning_colour_everywhere(login_client, dire
     client.get(reverse("staff:list"))
     assert not WorkerColor.objects.exists()
     WorkerColor.objects.create(worker=jean, color="pink")
-    ringed = '<span class="person-avatar person-ring chip--pink" aria-hidden="true">JDu</span>'
+    mark = _three("JDu")
+    ringed = f'<span class="person-avatar person-ring chip--pink" aria-hidden="true">{mark}</span>'
     request = factories.intervention(direction)
     for url in (
         reverse("staff:list"),
@@ -134,11 +141,11 @@ def test_the_round_frame_wears_the_planning_colour_everywhere(login_client, dire
         assert ringed in page, url
         assert page.count("person-ring chip--") == 1, url
     page = client.get(reverse("staff:list")).content.decode()
-    assert '<span class="person-avatar person-ring" aria-hidden="true">JDr</span>' in page
+    assert f'<span class="person-avatar person-ring" aria-hidden="true">{_three("JDr")}<' in page
     card = client.get(reverse("staff:detail", args=[jean.pk])).content.decode()
     assert '<span class="emp-portrait person-ring chip--pink">' in card
     talk = client.get(reverse("chat:conversation", args=[group.pk])).content.decode()
-    assert '<span class="chat-who person-ring chip--pink" aria-hidden="true">JDu</span>' in talk
+    assert f'<span class="chat-who person-ring chip--pink" aria-hidden="true">{mark}<' in talk
     assert WorkerColor.objects.count() == 1
 
 
@@ -155,12 +162,25 @@ def test_everyone_counts_even_deactivated_or_subcontractor(direction, julie, mak
     assert marks == ["JDr", "JDu", "JDa", "DD"]
 
 
-def test_my_own_mark_stays_short(login_client, jean, julie):
-    """En haut de l'écran et dans « Profil », à côté de mon nom entier : rien à distinguer, et
-    aucune lecture de plus à chaque page."""
+def test_my_own_mark_is_the_one_others_see(login_client, jean, julie):
+    """En haut de l'écran et dans « Profil » (R23-2) : « JDr », comme dans les listes ; « JD » y
+    disait deux personnes."""
     page = login_client(julie).get(reverse("accounts:profile")).content.decode()
-    assert '<span class="avatar" aria-hidden="true">JD</span>' in page
-    assert '<span class="avatar avatar--lg" aria-hidden="true">JD</span>' in page
+    assert f'<span class="avatar" aria-hidden="true">{_three("JDr")}</span>' in page
+    assert f'<span class="avatar avatar--lg" aria-hidden="true">{_three("JDr")}</span>' in page
+
+
+def test_two_people_never_share_a_short_name(login_client, direction, jean, make_user):
+    """R24-6 : « Jean D. » disait deux personnes au tableau de bord et dans les alertes. Le nom
+    court suit un compte ajouté ou renommé, sans attendre."""
+    assert short_name(jean) == "Jean D."
+    other = make_user("jean.droz", role="technicien", first_name="Jean", last_name="Droz")
+    assert (short_name(jean), short_name(other)) == ("Jean Du.", "Jean Dr.")
+    page = login_client(direction).get(reverse("home")).content.decode()
+    assert ">Jean Du.</span>" in page and ">Jean Dr.</span>" in page and "Jean D." not in page
+    other.last_name = "Martin"
+    other.save()
+    assert (short_name(jean), short_name(other)) == ("Jean D.", "Jean M.")
 
 
 def test_a_list_reads_the_team_once(login_client, direction, jean, julie, make_user):

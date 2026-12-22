@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static chat %}
+{% load chat static texts %}
 {% block title %}{{ group.name }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -11,7 +11,7 @@
       <div class="chat-head-main">
         <h1 class="chat-title">{{ group.name|group_title }}</h1>
         {# Un seul accès aux membres ; les notifications du groupe se coupent par un bouton écrit, loin de la cloche générale, qui se lisait comme elle (G16, D-433). Le bouton envoie le formulaire d'à côté (attribut form) : un formulaire ne va pas dans un paragraphe. #}
-        <p class="chat-subtitle">{% with number=group.name|group_number %}{% if number %}<span class="chat-number">{{ number }}</span> · {% endif %}{% endwith %}<a href="{% url 'chat:members' group.pk %}">{{ people }} membre{{ people|pluralize }}</a>{% if not group.is_active %} · <span class="chat-tag">Archivé</span>{% endif %}<span class="chat-mute-sep"> · </span><button type="submit" form="chat-mute" class="chat-mute-button">{% if membership.muted %}Rétablir les notifications{% else %}Couper les notifications{% endif %}<span class="visually-hidden"> de ce groupe</span></button></p>
+        <p class="chat-subtitle">{% with number=group.name|group_number %}{% if number %}<span class="chat-number">{{ number }}</span>{% dot %}{% endif %}{% endwith %}<a href="{% url 'chat:members' group.pk %}">{{ people }} membre{{ people|pluralize }}</a>{% if not group.is_active %}{% dot %}<span class="chat-tag">Archivé</span>{% endif %}<span class="chat-mute-sep">{% dot %}</span><button type="submit" form="chat-mute" class="chat-mute-button">{% if membership.muted %}Rétablir les notifications{% else %}Couper les notifications{% endif %}<span class="visually-hidden"> de ce groupe</span></button></p>
         <form method="post" action="{% url 'chat:mute' group.pk %}" id="chat-mute" class="chat-mute">
           {% csrf_token %}
           <input type="hidden" name="muted" value="{{ membership.muted|yesno:'0,1' }}">

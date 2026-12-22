@@ -8,7 +8,7 @@
     <h1 class="i-wrench sheet-title"><span>{{ intervention.title }}</span><span class="visually-hidden">, intervention {{ intervention.number }}</span>{% if intervention.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% if intervention.is_maintenance %} {% include "interventions/_kind_pill.html" %}{% endif %}</h1>
     <span class="head-number" aria-hidden="true">{{ intervention.number }}</span>
   </div>
-  <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.invoice_ref %} · facture {{ intervention.invoice_ref }}{% endif %} · reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
+  <p class="detail-status"><span class="{{ intervention|status_class }}">{{ intervention.get_status_display }}</span>{% include "interventions/_overdue.html" %}{% if intervention.invoice_ref %}{% dot %}facture {{ intervention.invoice_ref }}{% endif %}{% dot %}reçue le {{ intervention.created_at|date:"d.m.Y à H:i" }} par {{ intervention.created_by.display_name }}</p>
   {# Deux colonnes dès 1280 px (décision 29, G7) : à gauche les faits et l'urgence, à droite le travail fait et les pièces jointes ; les boutons au-dessus. Au téléphone et à la tablette, l'une sous l'autre : les faits d'abord (R-133). #}
   <div class="sheet-grid">
     <div class="sheet-facts">
@@ -21,7 +21,7 @@
       <dd><a href="{% url 'directory:building' intervention.location.building.pk %}">{{ intervention.location.building }}</a><br>
         <a href="{% url 'directory:location' intervention.location.pk %}">{{ intervention.location.place }}</a></dd>
       <dt>Contact sur place</dt>
-      <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a> <span class="hint">· {{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %} · {{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
+      <dd>{% if intervention.onsite_contact %}<a href="{% url 'directory:person' intervention.onsite_contact.pk %}">{{ intervention.onsite_contact.name }}</a><span class="hint">{% dot %}{{ intervention.get_onsite_contact_role_display }}{% if intervention.onsite_contact.phone %}{% dot %}{{ intervention.onsite_contact.phone|phone_link }}{% endif %}</span>{% else %}Aucun{% endif %}</dd>
       {% if intervention.continue_reason_kind %}
         <dt>{% if intervention.status == "a_poursuivre" %}Motif de « À poursuivre »{% else %}Dernier motif de « À poursuivre »{% endif %}</dt>
         <dd>{{ intervention.continue_reason_display }}{% include "interventions/_continue_photo.html" %}</dd>
@@ -29,9 +29,9 @@
       <dt>Description</dt>
       <dd>{{ intervention.description|linebreaksbr }}</dd>
       <dt>Demandeur</dt>
-      <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a> <span class="hint">· {{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %} · {{ intervention.requester.phone|phone_link }}{% endif %}</span></dd>
+      <dd><a href="{% url 'directory:requester' intervention.requester.pk %}">{{ intervention.requester.name }}</a><span class="hint">{% dot %}{{ intervention.requester.get_kind_display }}{% if intervention.requester.phone %}{% dot %}{{ intervention.requester.phone|phone_link }}{% endif %}</span></dd>
       <dt>Facture à</dt>
-      <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a> <span class="hint">· {{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
+      <dd>{% if intervention.invoice_recipient %}<a href="{% url 'directory:requester' intervention.invoice_recipient.pk %}">{{ intervention.invoice_recipient.name }}</a><span class="hint">{% dot %}{{ intervention.invoice_recipient.get_kind_display }}</span>{% else %}Le demandeur{% endif %}</dd>
       <dt>Priorité</dt>
       <dd>{{ intervention.get_priority_display }}</dd>
       <dt>Référence du bon</dt>
@@ -147,7 +147,7 @@
       <h2 id="materiel">Matériel</h2>
       <p><a href="{% url 'interventions:material' intervention.number %}">Corriger le matériel</a></p>
       {% if material %}
-        <ul class="plain-list">{% for line in material %}<li>{{ line }} <span class="hint">· noté par {{ line.added_by.display_name }}</span>{% if has_visits and not line.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</li>{% endfor %}</ul>
+        <ul class="plain-list">{% for line in material %}<li>{{ line|dotted }}<span class="hint">{% dot %}noté par {{ line.added_by.display_name }}</span>{% if has_visits and not line.visit_id %} <span class="badge after-visit">Ajouté après le dernier passage</span>{% endif %}</li>{% endfor %}</ul>
       {% else %}
         <p>Aucun matériel noté.</p>
       {% endif %}
@@ -201,7 +201,7 @@
           {% for row in visit_rows %}
             {% with visit=row.visit summary=row.summary %}
               <li class="visit-item">
-                <p class="visit-head"><strong>{{ visit.recorded_at|date:"d.m.Y à H:i" }}</strong> · {{ visit.get_outcome_display }} · enregistré par {{ visit.recorded_by.display_name }}</p>
+                <p class="visit-head"><strong>{{ visit.recorded_at|date:"d.m.Y à H:i" }}</strong>{% dot %}{{ visit.get_outcome_display }}{% dot %}enregistré par {{ visit.recorded_by.display_name }}</p>
                 {% if visit.continue_reason_kind %}<p>Motif de « À poursuivre » : {{ visit.continue_reason_display }}</p>{% endif %}
                 {% if visit.is_signed %}
                   <figure class="visit-signature">
@@ -217,9 +217,9 @@
                     <summary>Récapitulatif montré au client</summary>
                     <dl class="details">
                       <dt>Heures</dt>
-                      <dd>{% for hour in summary.hours %}{{ hour.worker }} · {{ hour.label }}<br>{% empty %}Aucune<br>{% endfor %}Durée : {{ summary.total }}</dd>
+                      <dd>{% for hour in summary.hours %}{{ hour.worker }}{% dot %}{{ hour.label }}<br>{% empty %}Aucune<br>{% endfor %}Durée : {{ summary.total }}</dd>
                       <dt>Matériel</dt>
-                      <dd>{% for line in summary.material %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% empty %}Aucun{% endfor %}</dd>
+                      <dd>{% for line in summary.material %}{{ line|dotted }}{% if not forloop.last %}<br>{% endif %}{% empty %}Aucun{% endfor %}</dd>
                       <dt>Photos</dt>
                       <dd>{{ summary.photos }}</dd>
                       <dt>Travaux effectués</dt>
@@ -250,7 +250,7 @@
             {% else %}
               <li>
                 <a class="name" href="{% url 'attachments:serve' attachment.pk %}">{{ attachment.original_name }}</a>
-                <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %} · {{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %} · ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %} · {{ attachment.size|filesizeformat }} · {% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
+                <span class="hint">{{ attachment.get_kind_display }}{% if attachment.label %}{% dot %}{{ attachment.get_label_display }}{% endif %}{% if attachment.kind == "photo" %}{% dot %}ajoutée par {{ attachment.uploaded_by.display_name }}{% endif %}{% dot %}{{ attachment.size|filesizeformat }}{% dot %}{% if attachment.visible_to_field %}Visible par le technicien{% else %}Non visible par le technicien{% endif %}</span>
                 {% if attachment.kind == "photo" %}{% url 'attachments:label' attachment.pk as label_url %}{% include "interventions/_photo_label.html" with url=label_url photo=attachment %}{% endif %}
                 <form method="post" action="{% url 'attachments:visibility' attachment.pk %}">
                   {% csrf_token %}

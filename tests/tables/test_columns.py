@@ -14,6 +14,7 @@ from django.http import QueryDict
 
 from apps.tables import columns
 from apps.tables.columns import Column, Link, Ordering, Table
+from tests import pages
 
 NUMBER = Column("number", "Numéro", "link")
 CLIENT = Column("client", "Client")
@@ -259,7 +260,7 @@ def test_clear_the_filters_shows_only_with_a_filter(boss):
     """G7 : « Effacer les filtres » seulement quand un filtre ou une recherche est choisi."""
     page = boss.get("/tableaux/chantiers/").content.decode()
     assert "Effacer les filtres" not in page and 'class="filter-submit">Filtrer<' in page
-    page = boss.get("/tableaux/chantiers/", {"q": "essai"}).content.decode()
+    page = pages.as_read(boss.get("/tableaux/chantiers/", {"q": "essai"}).content.decode())
     assert '· <a href="/tableaux/chantiers/">Effacer les filtres</a>' in page
 
 

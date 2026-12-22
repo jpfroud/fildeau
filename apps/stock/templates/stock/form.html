@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load l10n static stock_ui %}
+{% load l10n static stock_ui texts %}
 {% block title %}{{ title }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -11,7 +11,7 @@
   {# Décision 14 (D-368) : ce qui aide à décider au-dessus du formulaire au téléphone, à sa droite dès 1024 px. #}
   <div class="form-with-aid">
   {# Stock avant et après l'ajout ou la correction, mis à jour pendant la saisie (F8, movement.js). #}
-  {% if article and show_stock %}<aside class="form-aid" aria-label="Stock actuel" data-stock-current="{{ article.quantity|unlocalize }}" data-stock-unit="{{ article.unit }}" data-stock-mode="{{ stock_mode }}"><p class="stock-form-current">Stock actuel : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>{% if article.is_archived %} · article archivé{% endif %}</p><p class="stock-form-after" data-stock-after aria-live="polite"></p></aside>
+  {% if article and show_stock %}<aside class="form-aid" aria-label="Stock actuel" data-stock-current="{{ article.quantity|unlocalize }}" data-stock-unit="{{ article.unit }}" data-stock-mode="{{ stock_mode }}"><p class="stock-form-current">Stock actuel : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>{% if article.is_archived %}{% dot %}article archivé{% endif %}</p><p class="stock-form-after" data-stock-after aria-live="polite"></p></aside>
   {% elif article %}<aside class="form-aid" aria-label="Stock"><p class="stock-form-current">Stock : <strong>{{ article.quantity|qty }} {{ article.unit }}</strong>. Il se change avec « Ajouter du stock » et « Corriger le stock », sur la fiche de l'article.</p></aside>{% endif %}
   <form method="post" class="request-form stock-form" novalidate>
     {% csrf_token %}
@@ -20,7 +20,7 @@
     {% elif form.errors %}
       <div class="errors" role="alert"><p>Rien n'est enregistré : corrigez les éléments signalés.</p></div>
     {% endif %}
-    {% if no_family %}<p class="notice">Un article se range dans une famille, et il n'y en a encore aucune. <a href="{% url 'stock:families' %}">Créer une famille</a> d'abord.</p>{% endif %}
+    {% if no_family %}<p class="notice stock-no-family">Un article se range dans une famille, et il n'y en a encore aucune. <a href="{% url 'stock:families' %}">Créer une famille</a> d'abord.</p>{% endif %}
     {% for field in form.hidden_fields %}{{ field }}{% endfor %}
     {% for field in form.visible_fields %}
       <div class="field{% if field.errors %} has-error{% endif %}">{{ field.as_field_group }}</div>

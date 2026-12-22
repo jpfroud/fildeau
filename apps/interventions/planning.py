@@ -270,7 +270,7 @@ class Cell(list):
 
 
 # Type de voie et article qu'une barre étroite du planning n'écrit pas (G7, D-362) : « Rue de
-# Lausanne 42 » devient « Lausanne 42 ». Formes entières et abréviations courantes à Genève.
+# l'Exemple 42 » devient « Exemple 42 ». Formes entières et abréviations courantes à Genève.
 _ROAD = re.compile(
     r"^(?:rue|ruelle|route|chemin|avenue|boulevard|place|quai|rampe|impasse|allée|promenade|"
     r"passage|sentier|esplanade|square|cours|clos|cité|pont|parc|port|voie|"
@@ -312,7 +312,7 @@ class Bar:
 
     @property
     def label(self) -> str:
-        """« Dépannage – Rue de Lausanne 42 » : la nature, puis la rue (M4) ; pour une étape,
+        """« Dépannage – Rue de l'Exemple 42 » : la nature, puis la rue (M4) ; pour une étape,
         « Chantier Villa Les Pins – Gros œuvre » (FR-020)."""
         if self.site:
             return self.site.title
@@ -320,9 +320,16 @@ class Bar:
 
     @property
     def short_place(self) -> str:
-        """« Lausanne 42 » : ce qu'écrit une barre de moins de 13 rem, où « Rue de » prenait la
-        place du nom (G7, D-362) ; le libellé entier reste lu et dans l'infobulle."""
+        """« Exemple 42 » : ce qu'écrit une barre trop courte pour la rue entière, où « Rue de l' »
+        prenait la place du nom (G7, D-362, D-452) ; le libellé entier reste lu et dans
+        l'infobulle."""
         return short_street(self.place)
+
+    @property
+    def is_long_place(self) -> bool:
+        """Une rue de plus de ``LONG_STREET`` caractères : elle s'abrège plus tôt que les autres,
+        pour que son numéro ne se perde jamais derrière « … » (D-452)."""
+        return len(self.place) > LONG_STREET
 
     @property
     def order(self) -> tuple:
@@ -334,14 +341,20 @@ class Bar:
 
 # Une étape de chantier est un « Chantier » (F5) ; une intervention porte sa propre nature (F14).
 SITE_LABEL = "Chantier"
-# Largeur d'un libellé de barre au corps de la maquette (12,5 px, demi-gras) : marges, bord,
-# icône et espace (48 px), puis environ 6,6 px par caractère.
+# Largeur d'un libellé de barre dans la police de l'application (« Fildeau Sans » resserrée,
+# D-451), la même sur tous les ordinateurs : marges, bord, icône et espace (48 px), puis 6 px par
+# caractère ; 5,3 px en moyenne, 5,8 pour les libellés les plus larges, vérifiés dans le navigateur
+# (tests/e2e/test_dashboard.py). Trop petit, le numéro de la rue se perd derrière « … » ; trop
+# grand, la barre s'allonge pour rien.
 BAR_CHROME_PX = 48
-BAR_CHAR_PX = 6.6
+BAR_CHAR_PX = 6.0
 # Largeur des jours (sans la colonne des noms) sur un écran de 1280 px : tableau de bord et page
-# de la semaine. Plus large, la barre garde de la place ; plus étroit, le libellé finit par « … ».
+# de la semaine. Plus large, la barre garde de la place ; plus étroit, le libellé s'abrège.
 DASHBOARD_LANE_PX = 600
-WEEK_LANE_PX = 860
+WEEK_LANE_PX = 840
+# Une rue de 20 caractères tient dans une barre de 9,75 rem (site.css, « @container ») ; plus
+# longue, elle s'abrège dès 14 rem.
+LONG_STREET = 20
 
 
 def label_halves(label: str, days: int, lane_px: int) -> int:
@@ -407,10 +420,24 @@ class Row:
     cells: list[Cell]
     marker: object = None  # couleur et initiales en tête de ligne (FR-022 de 002)
     bars: list[Bar] = field(default_factory=list)
+    presence: object = None  # état du jour (D-181), lu pour le tableau de bord seulement
 
     @property
     def note(self) -> str:
         return worker_note(self.worker)
+
+    @property
+    def is_present(self) -> bool:
+        """« En poste » ou « En intervention » aujourd'hui : le point vert de s1-13 (lot L8)."""
+        return self.presence is not None and self.presence.tone in ("ok", "live")
+
+    @property
+    def away(self) -> str:
+        """« En congé jusqu'au 24.12 » ou « Absent aujourd'hui » (spec 010, FR-026, lot L6), sous le
+        nom au tableau de bord ; vide sinon."""
+        if self.presence is None or self.presence.tone != "warn":
+            return ""
+        return self.presence.label
 
 
 @dataclass
@@ -539,6 +566,15 @@ def office_week(
     # Sous-traitant (lot F11, R8) : une ligne seulement si une de ses étapes occupe un jour
     # montré ; une étape sur des jours cachés seulement (samedi, jour férié) n'en donne aucune.
     week.rows = [row for row in week.rows if row.bars or row.worker.pk in workers]
+    return week
+
+
+def with_presences(week: OfficeWeek) -> OfficeWeek:
+    """Ajoute à chaque ligne l'état du jour de l'employé (point vert du tableau de bord), lu en
+    une fois pour toute la semaine : jamais une requête par personne."""
+    states = extensions.presences([row.worker for row in week.rows], week.today)
+    for row in week.rows:
+        row.presence = states.get(row.worker.pk)
     return week
 
 

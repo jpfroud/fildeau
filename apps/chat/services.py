@@ -343,12 +343,14 @@ def add_members(group, *, actor, users) -> list[Membership]:
 
 
 @transaction.atomic
-def remove_member(group, *, actor, user) -> None:
+def remove_member(group, *, actor, user, even_archived=False) -> None:
     """Membre retiré (FR-002) : sa ligne d'appartenance est effacée ; la ligne d'information et
     le journal gardent la trace. Le dernier membre du bureau peut partir : la Direction peut
-    toujours gérer les membres de tout groupe."""
+    toujours gérer les membres de tout groupe. ``even_archived`` : depuis le compte de la personne
+    (FR-031), où ce qu'elle peut encore relire compte aussi."""
     group = _lock(group)
-    _require_active(group)
+    if not even_archived:
+        _require_active(group)
     _require_manager(actor, group)
     if user.is_subcontractor:
         raise ValidationError(SUBCONTRACTOR_LEAVES_BY_STEPS)
@@ -641,6 +643,20 @@ def retract(group, message_id, *, actor) -> bool:
 # Pouce (lot L7, US7 ; FR-028 à FR-030, D-511, D-517) ------------------------------------------
 
 
+def _thumbable(group, membership):
+    """Messages du groupe que ce membre peut marquer : son historique, sans les lignes
+    d'information."""
+    return _from(Message.objects.filter(group=group), history_start(membership)).filter(
+        kind=Kind.MESSAGE
+    )
+
+
+def can_thumb(membership, message_id) -> bool:
+    """Le message existe pour ce membre (lecture seule, avant tout autre contrôle) : un message
+    d'un autre groupe ou d'avant son arrivée répond 404, comme dans l'historique (D-565)."""
+    return _thumbable(membership.group, membership).filter(pk=message_id).exists()
+
+
 @transaction.atomic
 def set_thumbs_up(membership, message_id, *, on: bool) -> bool:
     """Pouce d'un membre sur le message d'un autre : la demande porte l'état voulu (un renvoi ne
@@ -655,8 +671,7 @@ def set_thumbs_up(membership, message_id, *, on: bool) -> bool:
     _require_active(group)
     if not Membership.objects.filter(group=group, user_id=membership.user_id).exists():
         raise PermissionDenied  # retiré du groupe entre-temps
-    visible = _from(Message.objects.filter(group=group), history_start(membership))
-    message = visible.filter(pk=message_id, kind=Kind.MESSAGE).first()
+    message = _thumbable(group, membership).filter(pk=message_id).first()
     if message is None:
         raise Message.DoesNotExist
     if message.is_retracted:

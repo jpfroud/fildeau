@@ -10,16 +10,11 @@
   <section class="card ts-requests" aria-labelledby="ts-requests-title">
     <h2 id="ts-requests-title" class="ts-card-title i-send">{% if waiting %}{{ waiting }} demande{{ waiting|pluralize }} en attente{% else %}Aucune demande en attente{% endif %}</h2>
     {% if rows %}
+      {% include "interventions/billing/_pages.html" with at_top=True %}
       <ul class="ts-request-list">
         {% for row in rows %}{% include "timesheets/_request.html" with show_person=True %}{% endfor %}
       </ul>
-      {% if page.has_other_pages %}
-        <nav class="pagination" aria-label="Pages">
-          {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Précédente</a>{% endif %}
-          <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
-          {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivante →</a>{% endif %}
-        </nav>
-      {% endif %}
+      {% include "interventions/billing/_pages.html" %}
     {% else %}
       <p class="hint">Aucune demande de correction pour le moment.</p>
     {% endif %}

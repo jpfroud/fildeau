@@ -63,7 +63,8 @@ def choices(today: date) -> list[tuple[str, str]]:
 
 def period(value: str, today: date) -> Period:
     """La période demandée ; mal écrite, future ou trop ancienne : les douze derniers mois.
-    L'année en cours s'arrête au mois en cours : pas de mois à venir à zéro (G12)."""
+    L'année en cours s'arrête au mois en cours (V-G12) : en janvier, ni onze mois à venir à zéro
+    ni « Demandes – Décembre : 0 » dans les tuiles."""
     if value != DEFAULT and value in dict(choices(today)):
         year = int(value)
         last = today.month if year == today.year else 12
@@ -418,7 +419,10 @@ def page(user, chosen: Period, today: date, now: datetime) -> dict:
     """Ce que montre l'onglet « Statistiques » pour cette période."""
     months = interventions(user, chosen)
     first, last = months[0].first, months[-1].first
-    span = f"de {MONTHS[first.month - 1]} {first.year} à {MONTHS[last.month - 1]} {last.year}"
+    if first == last:
+        span = f"en {MONTHS[first.month - 1]} {first.year}"
+    else:
+        span = f"de {MONTHS[first.month - 1]} {first.year} à {MONTHS[last.month - 1]} {last.year}"
     latest = months[-1]
     # Relecture du 22.12.2026 : le mois une fois, au-dessus des tuiles ; des titres courts.
     tiles = [

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Matériel · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -22,7 +23,7 @@
       <datalist id="unites">{% for unit in units %}<option value="{{ unit }}">{% endfor %}</datalist>
       <datalist id="libelles">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
       {% include "interventions/field/_send.html" %}
-      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button></div>
+      <div class="actions"><button type="submit" class="cta i-plus">Ajouter le matériel</button> {% include "interventions/field/_cancel.html" %}</div>
     </form>
     </div>
     <section class="entry-noted" aria-labelledby="lignes">
@@ -31,7 +32,7 @@
         <ul class="attachments">
           {% for line, removable in lines %}
             <li>
-              <span class="name">{{ line }}</span>
+              <span class="name">{{ line|dotted }}</span>
               {% if removable %}{% url 'field:material_remove' intervention.number line.pk as remove_url %}{% include "interventions/field/_remove.html" with url=remove_url label=line.label %}{% endif %}
             </li>
           {% endfor %}

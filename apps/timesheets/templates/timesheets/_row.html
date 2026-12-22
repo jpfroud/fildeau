@@ -1,25 +1,35 @@
-{% load texts %}{# Une personne dans la semaine de tous (s1-16) : la rangée mène à sa fiche des heures ; dessous, ses sept jours (libellés courts, nom complet caché), l'écart, ses demandes en attente (FR-013) et « Valider ». #}
-<li class="ts-row">
-  <a class="person" href="{% url 'timesheets:person' row.person.pk %}?semaine={{ week.monday|date:'Y-m-d' }}">
-    {% include "staff/_avatar.html" with person=row.person url=photo_url %}
-    <span class="person-name"><span class="person-title">{{ row.person.display_name }}</span><span class="person-role">{{ row.total }}{% if row.totals.extra %}, dont {{ row.extra }} en plus{% endif %}</span></span>
-    <span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span>
-  </a>
-  <ul class="ts-strip" aria-label="Jours {{ row.person.display_name|de }}">
-    {% for day in row.days %}<li class="ts-strip-day{% if day.count.total %} has-hours{% endif %}"><span class="ts-strip-name" aria-hidden="true">{{ day.short_name }}</span><span class="visually-hidden">{{ day.full_name }} : </span><span class="ts-strip-value">{{ day.count.short }}</span></li>{% endfor %}
-  </ul>
-  {% if row.differs or row.pending or refusal or can_validate and row.to_validate %}
-    <div class="ts-row-foot">
-      {% if row.differs %}<p class="hint ts-differs">Écart avec le calcul du moment : {{ row.differs|join:", " }}.</p>{% endif %}
-      {% if row.pending %}<p class="hint"><a href="{% url 'timesheets:requests' %}">{{ row.pending }} demande{{ row.pending|pluralize }} de correction en attente<span class="visually-hidden"> {{ row.person.display_name|de }}</span></a></p>{% endif %}
-      {% if refusal %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
-      {% if can_validate and row.to_validate %}
-        <form method="post" action="{% url 'timesheets:validate' row.person.pk %}">
-          {% csrf_token %}
-          <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
-          <button type="submit" class="button secondary i-check">Valider<span class="visually-hidden"> la semaine {{ row.person.display_name|de }}</span></button>
-        </form>
-      {% endif %}
-    </div>
+{% load texts %}{# Une personne dans la semaine de tous (D-425) : une seule carte, une seule ligne au bureau (jours, total, heures supplémentaires, état, « Valider » toujours dans la dernière colonne) ; dessous s'il le faut, l'écart ou ce qui empêche de valider (FR-013). Les rôles ARIA gardent le tableau aux lecteurs d'écran quand la mise en page change. #}
+<tbody class="ts-row{% if can_validate and row.to_validate %} ts-row--waits{% endif %}" role="rowgroup">
+  <tr role="row">
+    <th scope="row" role="rowheader" class="ts-who">
+      <a class="ts-person" href="{% url 'timesheets:person' row.person.pk %}?semaine={{ week.monday|date:'Y-m-d' }}">
+        {% include "staff/_avatar.html" with person=row.person url=photo_url %}
+        <span class="person-name"><span class="person-title">{{ row.person.display_name }}</span><span class="person-role">{{ row.total }}{% if row.totals.extra %}, dont {{ row.extra }} suppl.{% endif %}</span></span>
+      </a>
+      {% if row.pending %}<a class="ts-asks" href="{% url 'timesheets:requests' %}"><span class="badge ts-waiting">{{ row.pending }} demande{{ row.pending|pluralize }}</span><span class="visually-hidden"> de correction en attente {{ row.person.display_name|de }}</span></a>{% endif %}
+    </th>
+    {% for day in row.days %}<td role="cell" class="ts-num ts-strip-day{% if day.count.total %} has-hours{% endif %}{% if day.today %} is-today{% endif %}"><span class="ts-strip-name" aria-hidden="true">{{ day.short_name }}</span><span class="ts-strip-value">{{ day.count.short }}</span></td>{% endfor %}
+    <td role="cell" class="ts-num ts-total">{{ row.total }}</td>
+    <td role="cell" class="ts-num ts-extra{% if row.totals.extra %} ts-plus{% endif %}">{% if row.totals.extra %}{{ row.plus }}{% else %}—{% endif %}</td>
+    <td role="cell" class="ts-state"><span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span></td>
+    {% if can_validate %}
+      <td role="cell" class="ts-do">
+        {% if row.to_validate %}
+          <form method="post" action="{% url 'timesheets:validate' row.person.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="semaine" value="{{ week.monday|date:'Y-m-d' }}">
+            <button type="submit" class="button secondary i-check">Valider<span class="visually-hidden"> la semaine {{ row.person.display_name|de }}</span></button>
+          </form>
+        {% endif %}
+      </td>
+    {% endif %}
+  </tr>
+  {% if row.differs or refusal %}
+    <tr role="row" class="ts-row-note">
+      <td role="cell" colspan="12">
+        {% if row.differs %}<p class="hint ts-differs">Écart avec le calcul du moment : {{ row.differs|join:", " }}.</p>{% endif %}
+        {% if refusal %}<p class="hint ts-refusal">{{ refusal.text }}{% if refusal.url %} <a href="{{ refusal.url }}">{{ refusal.link }}</a>{% endif %}</p>{% endif %}
+      </td>
+    </tr>
   {% endif %}
-</li>
+</tbody>

@@ -17,6 +17,7 @@ from apps.chat import notify
 from apps.chat import services as chat
 from apps.chat.models import Event, Group, Membership, Message
 from apps.core.models import AuditEntry
+from tests import pages
 
 pytestmark = pytest.mark.django_db
 
@@ -121,6 +122,7 @@ def test_the_members_page_shows_his_company_without_a_remove_button(
         actor=bureau, name="CH-2099-004 · Villa Une", members=[technicien, subcontractor]
     )
     page = login_client(bureau).get(reverse("chat:members", args=[group.pk])).content.decode()
+    page = pages.as_read(page)
     assert f"Sous-traitant · {firm.name}" in page
     assert f'name="user" value="{subcontractor.pk}"' not in page
     assert f'name="user" value="{technicien.pk}"' in page

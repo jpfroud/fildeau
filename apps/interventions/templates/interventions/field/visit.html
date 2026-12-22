@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Rapport · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   {# Rapport d'intervention (F1, D-194) comme la maquette (s1-09, D-148) : récapitulatif pour le client, travaux effectués, photos en vignettes avec la corbeille des siennes, matériel utilisé, puis l'issue, la preuve et un seul bouton. « Modifier », les photos et le matériel ramènent ici (« retour »). Pour dicter, le micro du clavier du téléphone. Réglage fin à la maquette : T026. #}
@@ -84,7 +85,7 @@
           <a class="see-all" href="{% url 'field:hours' intervention.number %}?retour=fin">Saisir<span class="visually-hidden"> des heures</span></a>
         </div>
         {% if summary.hours %}
-          <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }} · {{ row.label }}</li>{% endfor %}</ul>
+          <ul class="hour-rows">{% for row in summary.hours %}<li>{{ row.worker }}{% dot %}{{ row.label }}</li>{% endfor %}</ul>
           {% if summary.totals|length > 1 %}
             <ul class="hour-rows visit-totals">{% for row in summary.totals %}<li>{{ row.worker }} : {{ row.duration }}</li>{% endfor %}</ul>
           {% endif %}
@@ -131,7 +132,7 @@
             <span class="signature-placeholder" aria-hidden="true">Signer ici</span>
             <button type="button" class="signature-clear i-trash" data-signature-clear><span class="visually-hidden">Effacer la signature</span></button>
           </div>
-          <p id="signature-consigne" class="hint">Le client signe dans le cadre, au doigt. Sinon : « Client absent » ou « Refus de signer ».</p>
+          <p id="signature-consigne" class="hint">Le client signe dans le cadre, au doigt. Sinon&nbsp;: «&nbsp;Client absent&nbsp;» ou «&nbsp;Refus de signer&nbsp;».</p>
           {{ form.strokes.errors }}
           <noscript><p class="notice">La signature au doigt demande JavaScript : choisissez « Client absent » ou « Refus de signer ».</p></noscript>
           <div class="field{% if form.signer_name.errors %} has-error{% endif %}">{{ form.signer_name.as_field_group }}</div>

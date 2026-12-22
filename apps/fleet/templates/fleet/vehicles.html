@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static shell %}
+{% load shell static texts %}
 {% block title %}{% if retired %}Véhicules retirés{% else %}Véhicules{% endif %}{% endblock %}
 {% block head_styles %}<link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">{% endblock %}
 {% block content %}
@@ -34,7 +34,7 @@
         <li><a class="tile vehicle-tile--overdue" href="?echeances=depassees"{% if chosen == "depassees" %} aria-current="true"{% endif %}><span class="count">{{ tiles.overdue }}</span> <span class="label">Échéances dépassées</span><span class="visually-hidden"> : véhicules dont une échéance est passée</span></a></li>
       </ul>
     </section>
-    {% if chosen %}<p class="vehicle-filter">{{ chosen_heading }} : {{ rows|length }} véhicule{{ rows|length|pluralize }} · <a href="{% url 'fleet:vehicles' %}">Tous les véhicules</a></p>{% endif %}
+    {% if chosen %}<p class="vehicle-filter">{{ chosen_heading }} : {{ rows|length }} véhicule{{ rows|length|pluralize }}{% dot %}<a href="{% url 'fleet:vehicles' %}">Tous les véhicules</a></p>{% endif %}
     {% if rows %}
       {# Les plus urgents d'abord : dépassées, proches, à jour, sans échéance ; la date la plus proche en tête (G4). #}
       <ul class="staff-list vehicle-list" aria-label="{% if chosen %}{{ chosen_heading }}{% else %}Véhicules du parc{% endif %}">
@@ -46,6 +46,6 @@
       <div class="card empty-state"><span class="row-icon i-van" aria-hidden="true"></span><p>Aucun véhicule au parc pour l'instant.</p><a class="button secondary" href="{% url 'fleet:vehicle_add' %}">Ajouter un véhicule</a></div>
     {% endif %}
     {% if retired_count %}<p class="vehicle-retired-link"><a href="?retires=1">Véhicules retirés ({{ retired_count }})</a></p>{% endif %}
-    {% if direction %}<p class="vehicle-retired-link"><a href="{% url 'fleet:reception' %}">Positions des véhicules</a> · {% if receiving %}réception activée{% else %}réception coupée{% endif %}</p>{% endif %}
+    {% if direction %}<p class="vehicle-retired-link"><a href="{% url 'fleet:reception' %}">Positions des véhicules</a>{% dot %}{% if receiving %}réception activée{% else %}réception coupée{% endif %}</p>{% endif %}
   {% endif %}
 {% endblock %}

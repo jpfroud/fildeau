@@ -169,5 +169,6 @@ def test_leaving_a_form_says_nothing_is_saved(office, bureau):
     job = factories.intervention(bureau)
     page = office.get(reverse("interventions:update", args=[job.number])).content.decode()
     detail = reverse("interventions:detail", args=[job.number])
-    assert f'<a class="button secondary" href="{detail}">Retour sans enregistrer</a>' in page
-    assert ">Annuler</a>" not in page
+    # « Annuler », comme sur chaque formulaire (D-409) : il ramène à la fiche sans rien enregistrer.
+    assert f'<a class="button secondary" href="{detail}">Annuler</a>' in page
+    assert "Retour sans enregistrer" not in page

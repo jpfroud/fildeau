@@ -1,0 +1,32 @@
+{% load texts %}{# Encadré « Contact bexio » de la fiche d'un demandeur (spec 022, US3), juste après ses coordonnées : sans connexion utilisable, le lien déjà là reste visible, sans action (US1, scénario 4). « Défaire le lien » demande d'abord (D-392). #}
+<section class="bx-requester" aria-labelledby="bx-requester">
+  <div class="card-head">
+    <h2 id="bx-requester">Contact bexio</h2>
+    {% if link %}<span class="status status--ok">Relié</span>{% else %}<span class="status status--off">Non relié</span>{% endif %}
+  </div>
+  {% if link %}
+    <p><strong>{{ link.contact_name|default:"Contact" }}</strong> <span class="hint">n° {{ link.contact_nr|default:link.contact_id }}{% dot %}relié le {{ link.linked_at|date:"d.m.Y" }}</span></p>
+    {% if usable %}
+      <div class="actions">
+        <a class="button secondary i-search" href="{% url 'bexio:contact_search' requester.pk %}?q={{ requester.name|urlencode }}">Changer<span class="visually-hidden"> de contact bexio</span></a>
+        <details class="remove">
+          <summary class="link-button">Défaire le lien</summary>
+          <form method="post" action="{% url 'bexio:contact_unlink' requester.pk %}">
+            {% csrf_token %}
+            <p>Défaire le lien avec le contact bexio « {{ link.contact_name|default:"Contact" }} »&nbsp;? Rien ne change dans bexio&nbsp;; il faudra relier un contact pour préparer la prochaine facture.</p>
+            <div class="actions"><button type="submit" class="danger">Défaire le lien</button>{% include "core/_cancel.html" %}</div>
+          </form>
+        </details>
+      </div>
+    {% endif %}
+  {% elif usable %}
+    {% if other_company %}<p class="notice">Le lien noté concerne une autre entreprise bexio : reliez de nouveau ce demandeur.</p>{% endif %}
+    <p class="hint">Les factures préparées dans bexio ont besoin du contact.</p>
+    <div class="actions">
+      <a class="button secondary i-search" href="{% url 'bexio:contact_search' requester.pk %}?q={{ requester.name|urlencode }}">Relier à un contact bexio</a>
+      <a class="button secondary i-plus" href="{% url 'bexio:contact_create' requester.pk %}">Créer dans bexio</a>
+    </div>
+  {% else %}
+    <p class="hint">bexio est à reconnecter par la Direction (Paramètres, onglet « bexio »).</p>
+  {% endif %}
+</section>

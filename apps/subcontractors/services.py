@@ -153,7 +153,8 @@ def remove_ended_devices(today: date | None = None) -> int:
 
 @transaction.atomic
 def reset_password(person, password: str, *, actor) -> None:
-    """Nouveau mot de passe provisoire : à changer, sessions fermées (journal sans valeur)."""
+    """Nouveau mot de passe provisoire : à changer, sessions fermées et appareils retirés des
+    notifications (D-541 ; journal sans valeur)."""
     _locked(person).set_provisional_password(password)
     record("subcontractor.password_reset", actor=actor, object_type="account", object_id=person.pk)
 

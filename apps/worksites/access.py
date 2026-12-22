@@ -57,7 +57,7 @@ def can_act_on_step(user, step: Step, *, worksite: Worksite | None = None) -> bo
 
 def closed_to_subcontractors(worksite: Worksite) -> bool:
     """Chantier terminé ou facturé (toutes ses étapes, au moins une, terminées) : le
-    sous-traitant n'y ajoute plus rien (lot F11, FR-023) ; une lecture."""
+    sous-traitant n'y ajoute ni n'y retire plus rien (lot F11, FR-023, D-561) ; une lecture."""
     counts = Step.objects.filter(worksite=worksite, removed_at__isnull=True).aggregate(
         total=Count("pk"), done=Count("pk", filter=Q(done_at__isnull=False))
     )

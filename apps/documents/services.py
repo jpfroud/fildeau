@@ -59,11 +59,14 @@ logger = logging.getLogger(__name__)
 def _check(uploaded):
     """Fichier accepté (``CheckedFile``) ou ValidationError : un tableur par son nom (.xlsx, .csv
     et les formats refusés, ``spreadsheet``, D-489), sinon la règle du socle (vidéo par sa
-    structure, sinon PDF ou image par la règle de la V1 ; ``core.video``, D-518) ; un type
-    inconnu nomme aussi les tableurs."""
+    structure, sinon PDF ou image par la règle de la V1 ; ``core.video``, D-518), une image
+    rangée sans le lieu ni les détails du téléphone (D-554) ; un type inconnu nomme aussi les
+    tableurs."""
     if spreadsheet.is_spreadsheet_name(safe_name(uploaded.name)):
         return spreadsheet.check(uploaded)
-    return video.check_upload(uploaded, max_size=DOCUMENT_MAX_SIZE, unknown=UNKNOWN)
+    return video.check_upload(
+        uploaded, max_size=DOCUMENT_MAX_SIZE, unknown=UNKNOWN, strip_details=True
+    )
 
 
 def check_spreadsheet(content_type: str, *, team_visible: bool, is_plan: bool) -> None:

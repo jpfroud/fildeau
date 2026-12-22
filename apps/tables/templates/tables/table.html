@@ -1,5 +1,5 @@
 {% extends "tables/base.html" %}
-{# Décision 15 (D-140) : pas de recherche générale sur une page qui a la sienne. #}
+{% load texts %}{# Décision 15 (D-140) : pas de recherche générale sur une page qui a la sienne. #}
 {% block top_search %}{% endblock %}
 {% block table %}
   {# Un tableau du bureau (lot F15, FR-009, FR-010) : filtres et recherche dans l'adresse, nombre de lignes filtrées, tableau trié par ses titres, pages de 50 lignes, exports de toute la liste filtrée. #}
@@ -20,7 +20,7 @@
   <div class="list-head">
     {# « Effacer les filtres » seulement s'il y en a un (G7), dans la région mise à jour au choix. #}
     {# F12 : une seule phrase quand rien ne correspond, au lieu de « 0 entretien » et d'une phrase. #}
-    <p role="status">{% if page.paginator.count %}<strong>{{ count }}</strong>{% else %}{{ empty }}{% endif %}{% if filtered %} · <a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>
+    <p role="status">{% if page.paginator.count %}<strong>{{ count }}</strong>{% else %}{{ empty }}{% endif %}{% if filtered %}{% dot %}<a href="{{ request.path }}">Effacer les filtres</a>{% endif %}</p>
   </div>
   {% if page.paginator.count %}
     {% include "interventions/billing/_pages.html" with at_top=True %}

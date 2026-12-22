@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load stock_ui %}
+{% load stock_ui texts %}
 {% block title %}J'ai pris au dépôt{% endblock %}
 {% block content %}
   {# Écran du téléphone comme s1-07 et s1-08 : chercher, toucher l'article, saisir la quantité, dire pour quoi (FR-008, SC-002). Aucun prix (FR-027). #}
@@ -15,7 +15,7 @@
   {% if article %}
     <section class="take-chosen" aria-labelledby="take-article">
       <div class="job-title take-title"><span class="icon-box i-box" aria-hidden="true"></span><h2 id="take-article" class="take-name">{{ article.name }}</h2></div>
-      <p class="take-meta">{{ article.family.name }}{% if article.location %} · {{ article.location }}{% endif %}</p>
+      <p class="take-meta">{{ article.family.name }}{% if article.location %}{% dot %}{{ article.location }}{% endif %}</p>
       <p class="take-stock{% if article.is_negative %} is-negative{% endif %}">{% if article.is_negative %}Stock négatif : {% else %}Reste {% endif %}{{ article.quantity|qty }} {{ article.unit }}</p>
       {% if form.article.errors %}<p class="field-error" id="take-article-error" role="alert">{{ form.article.errors.0 }}</p>{% endif %}
       <a class="take-change" href="{{ change_url }}">Changer d'article</a>
@@ -33,15 +33,15 @@
         <legend>Pour</legend>
         {% if form.pour.errors %}<p class="field-error" id="take-pour-error">{{ form.pour.errors.0 }}</p>{% endif %}
         {% for job in interventions %}{% with value="intervention-"|add:job.number %}
-          <label class="take-choice"><input type="radio" name="pour" value="{{ value }}"{% if pour == value %} checked{% endif %}> <span class="take-choice-text"><span class="take-choice-title">{{ job.title|default:job.number }}</span><span class="take-choice-meta">Intervention {{ job.number }} · {{ job.location.building.street_line }}{% if job.appointment %} · {{ job.appointment.label }}{% endif %}</span></span></label>
+          <label class="take-choice"><input type="radio" name="pour" value="{{ value }}"{% if pour == value %} checked{% endif %}> <span class="take-choice-text"><span class="take-choice-title">{{ job.title|default:job.number }}</span><span class="take-choice-meta">Intervention {{ job.number }}{% dot %}{{ job.location.building.street_line }}{% if job.appointment %}{% dot %}{{ job.appointment.label }}{% endif %}</span></span></label>
         {% endwith %}{% endfor %}
         {% for site in worksites %}{% with value="chantier-"|add:site.number %}
-          <label class="take-choice"><input type="radio" name="pour" value="{{ value }}"{% if pour == value %} checked{% endif %}> <span class="take-choice-text"><span class="take-choice-title">{{ site.name }}</span><span class="take-choice-meta">Chantier · {{ site.building.street_line }}</span></span></label>
+          <label class="take-choice"><input type="radio" name="pour" value="{{ value }}"{% if pour == value %} checked{% endif %}> <span class="take-choice-text"><span class="take-choice-title">{{ site.name }}</span><span class="take-choice-meta">Chantier{% dot %}{{ site.building.street_line }}</span></span></label>
         {% endwith %}{% endfor %}
         <label class="take-choice"><input type="radio" name="pour" value="{{ nothing }}"{% if pour == nothing %} checked{% endif %}> <span class="take-choice-text"><span class="take-choice-title">Rien de précis</span></span></label>
       </fieldset>
       {% include "interventions/field/_send.html" %}
-      <div class="actions"><button type="submit" class="cta i-check">Enregistrer la prise</button></div>
+      <div class="actions"><button type="submit" class="cta i-check">Enregistrer la prise</button> <a class="button secondary" href="{{ back_url }}" hx-boost="false">Annuler</a></div>
     </form>
   {% else %}
     {% if form.errors %}<div class="errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}{% for error in form.article.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}

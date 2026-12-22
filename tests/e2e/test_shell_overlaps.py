@@ -36,9 +36,20 @@ DESKTOPS = [
 # À la hauteur des maquettes, la traînée se voit en entier sans faire défiler le menu.
 MOCKUP_SIZES = {(1280, 720), (1024, 576)}
 # Téléphones (s1-07, s1-08 : 390 × 844), du plus étroit à la tablette.
-PHONES = [(320, 640), (360, 740), (375, 812), (390, 844), (414, 896), (768, 1024), (1023, 768)]
+PHONES = [
+    (320, 640),
+    (360, 740),
+    (375, 812),
+    (390, 844),
+    (414, 896),
+    (440, 956),
+    (768, 1024),
+    (1023, 768),
+]
 # Écart minimal entre deux boîtes, en pixels CSS : elles ne se touchent pas.
 CLEARANCE = 4
+# Entre un logo large et la loupe de la Direction et du bureau (I-12) : 8 px au moins.
+SEARCH_CLEARANCE = 8
 # Écart toléré entre le milieu du logo et celui de l'écran, en pixels CSS.
 CENTERED = 1.5
 # Dernière rubrique du menu de chaque compte du bureau.
@@ -102,13 +113,13 @@ def _server_configured():
     pytest.skip(message)
 
 
-def _apart(a: dict, b: dict) -> bool:
-    """Vrai si les deux boîtes sont séparées d'au moins CLEARANCE sur un axe."""
+def _apart(a: dict, b: dict, clearance: float = CLEARANCE) -> bool:
+    """Vrai si les deux boîtes sont séparées d'au moins « clearance » sur un axe."""
     return (
-        a["right"] + CLEARANCE <= b["left"]
-        or b["right"] + CLEARANCE <= a["left"]
-        or a["bottom"] + CLEARANCE <= b["top"]
-        or b["bottom"] + CLEARANCE <= a["top"]
+        a["right"] + clearance <= b["left"]
+        or b["right"] + clearance <= a["left"]
+        or a["bottom"] + clearance <= b["top"]
+        or b["bottom"] + clearance <= a["top"]
     )
 
 
@@ -172,4 +183,5 @@ def test_header_buttons_never_touch_the_logo(page: Page, username: str):
             middle = (brand["left"] + brand["right"]) / 2
             assert abs(middle - screen / 2) <= CENTERED, f"{where} : logo pas au milieu ({middle})"
             for button in found["buttons"]:
-                assert _apart(brand, button), f"{where} : {button['name']} touche le logo"
+                near = SEARCH_CLEARANCE if "search-link" in button["name"] else CLEARANCE
+                assert _apart(brand, button, near), f"{where} : {button['name']} touche le logo"

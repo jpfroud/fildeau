@@ -289,6 +289,7 @@ def test_the_only_possible_worker_is_checked_and_the_day_says_its_help(office, b
 def test_office_hours_correction_page(office, planned, entry):
     page = _page(office.get(_url("hours_correct", planned, entry.pk)))
     assert 'value="2026-12-14"' in page and 'value="08:00"' in page
+    assert f'<a class="button secondary" href="{_url("hours", planned)}">Annuler</a>' in page
     response = office.post(
         _url("hours_correct", planned, entry.pk),
         {

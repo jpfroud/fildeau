@@ -6,23 +6,20 @@
     <a class="back" href="{% url 'accounts:profile' %}"><span class="visually-hidden">Retour au profil</span></a>
     <h1 class="page-title i-plane">Mes congés</h1>
   </div>
-  <div class="card-head">
-    <h2>Solde {{ year }}</h2>
-    <nav class="week-nav" aria-label="Années">
-      <a href="?annee={{ year|add:'-1' }}">{{ year|add:"-1" }}</a>
-      <a href="?annee={{ year|add:'1' }}">{{ year|add:"1" }}</a>
-    </nav>
+  <div class="emp-panels">
+    {# Le solde et, dans la même carte, la nouvelle demande, comme s1-14 (E-F6). #}
+    <section aria-labelledby="solde">
+      <div class="week-head emp-year-head">{% include "staff/_year_nav.html" with title="Solde" anchor="solde" %}</div>
+      {% include "staff/_balance.html" %}
+      <a class="button i-plus emp-wide" href="{% url 'staff:my_leave_new' %}">{% if user.role == "direction" %}Saisir un congé{% else %}Nouvelle demande de congé{% endif %}</a>
+    </section>
+    <section aria-labelledby="mes-demandes">
+      <h2 id="mes-demandes" class="ts-card-title i-clock">Mes demandes et congés {{ year }}</h2>
+      {% if rows %}
+        {% include "staff/_leave_list.html" with show_note=True own=True %}
+      {% else %}
+        <p class="hint">Aucune demande en {{ year }}.</p>
+      {% endif %}
+    </section>
   </div>
-  <section aria-label="Solde {{ year }}">
-    {% include "staff/_balance.html" %}
-  </section>
-  <div class="actions"><a class="button i-plus" href="{% url 'staff:my_leave_new' %}">{% if user.role == "direction" %}Saisir un congé{% else %}Nouvelle demande de congé{% endif %}</a></div>
-  <section aria-labelledby="mes-demandes">
-    <h2 id="mes-demandes">Mes demandes</h2>
-    {% if rows %}
-      {% include "staff/_leave_list.html" with show_note=True own=True %}
-    {% else %}
-      <p class="hint">Aucune demande en {{ year }}.</p>
-    {% endif %}
-  </section>
 {% endblock %}

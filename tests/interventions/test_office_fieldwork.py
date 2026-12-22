@@ -16,7 +16,7 @@ from django.utils import timezone
 from apps.interventions import fieldwork, photos, planning, services
 from apps.interventions.models import ContinueAccess, ContinueReason, Status
 from apps.interventions.planning import Appointment
-from tests import factories, field_ends, files
+from tests import factories, field_ends, files, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -75,7 +75,8 @@ def worked(bureau, technicien, technicien_b, today):
 
 
 def _detail(client, intervention):
-    return client.get(reverse("interventions:detail", args=[intervention.number])).content.decode()
+    response = client.get(reverse("interventions:detail", args=[intervention.number]))
+    return pages.as_read(response.content.decode())
 
 
 def test_office_sees_hours_with_totals(office, worked):

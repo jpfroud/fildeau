@@ -1,0 +1,12 @@
+[Unit]
+Description=Fildeau : relecture des factures dans bexio chaque jour à 05:30
+
+[Timer]
+# Heure suisse (serveur réglé sur Europe/Zurich) : après la sauvegarde (02:30), la restauration
+# d'essai du dimanche (03:30) et le redémarrage automatique (04:30), avant la journée (7 h 30).
+OnCalendar=*-*-* 05:30:00
+# Serveur arrêté à l'heure prévue : relecture au démarrage suivant (checklist CHK046).
+Persistent=true
+
+[Install]
+WantedBy=timers.target

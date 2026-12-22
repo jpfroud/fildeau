@@ -199,8 +199,24 @@ jobs:
           uv run python manage.py seed_demo
           uv run python manage.py seed_demo_planning
           uv run python manage.py collectstatic --noinput -v 0
+          # bexio (lot F13, T023, T049) : le faux bexio du dépôt et une seconde application reliée à
+          # lui, sur 8001 ; seul tests/e2e/test_bexio.py s'y adresse, l'application de 8000 reste
+          # sans bexio. Identifiants visiblement factices, jamais un vrai secret.
+          nohup uv run python tests/bexio_fake.py 8810 > "$RUNNER_TEMP/bexio-fake.log" 2>&1 &
+          BEXIO_CLIENT_ID=identifiant-factice \
+          BEXIO_CLIENT_SECRET="factice-$(printf 'z%.0s' $(seq 1 20))" \
+          BEXIO_KIT_ORIGIN=http://127.0.0.1:8810 BEXIO_KIT_BROWSER_ORIGIN=http://127.0.0.1:8810 \
+            uv run gunicorn config.wsgi:application --bind 127.0.0.1:8001 --workers 1 --daemon \
+            --worker-class gthread --threads 8 --pid "$RUNNER_TEMP/gunicorn-bexio.pid" \
+            --error-logfile "$RUNNER_TEMP/gunicorn-bexio.log" --no-control-socket
+          for _ in $(seq 1 30); do
+            curl -fsS -o /dev/null -H "Host: localhost" http://127.0.0.1:8001/healthz && break
+            sleep 1
+          done
+          curl -fsS -o /dev/null -H "Host: localhost" http://127.0.0.1:8001/healthz \
+            || { echo "L'application reliée au faux bexio ne répond pas." >&2; exit 1; }
           uv run gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --daemon \
-            --worker-class gthread --threads 4 \
+            --worker-class gthread --threads 8 \
             --pid "$RUNNER_TEMP/gunicorn.pid" --error-logfile "$RUNNER_TEMP/gunicorn.log" --no-control-socket
           for _ in $(seq 1 30); do
             curl -fsS -H "Host: localhost" http://127.0.0.1:8000/healthz && exit 0
@@ -212,10 +228,14 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:8000
           E2E_REQUIRED: "1"
+          E2E_BEXIO_URL: http://localhost:8001
+          E2E_BEXIO_FAKE_URL: http://127.0.0.1:8810
         run: uv run pytest tests/e2e -m e2e --tracing retain-on-failure --output test-results
       - name: Journal du serveur
         if: failure()
-        run: tail -n 100 "$RUNNER_TEMP/gunicorn.log"
+        run: |
+          tail -n 100 "$RUNNER_TEMP/gunicorn.log"
+          tail -n 40 "$RUNNER_TEMP/gunicorn-bexio.log" "$RUNNER_TEMP/bexio-fake.log" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -246,12 +266,12 @@ jobs:
           uv run pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
       - name: Analyse statique de sécurité (Bandit)
         # Code du projet seulement : les scripts du socle (scripts/*.py hors smoke_image.py,
-        # deploy_probe.py, codeql_threshold.py et trivy_exceptions.py) sont exclus comme pour
-        # ruff et vérifiés par les contrôles du socle.
+        # deploy_probe.py, codeql_threshold.py, trivy_exceptions.py et build_fonts.py) sont exclus
+        # comme pour ruff et vérifiés par les contrôles du socle.
         run: >-
           uv run bandit -c pyproject.toml -r apps config scripts/smoke_image.py
           scripts/deploy_probe.py scripts/codeql_threshold.py scripts/trivy_exceptions.py
-          deploy/bin -q
+          scripts/build_fonts.py deploy/bin -q
       - name: Secrets dans tout l'historique (Gitleaks)
         run: |
           docker run --rm -v "$PWD:/repo" \

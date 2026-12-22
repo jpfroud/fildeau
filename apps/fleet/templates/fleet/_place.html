@@ -1,10 +1,10 @@
-{# Un lieu du jour (FR-003, FR-005, FR-006) : nature, titre (lien vers la fiche), adresse, plage et intervenants, état en mots ; « Pas placé sur la carte » quand son adresse n'y est pas ; « Sur la carte » ouvre son repère (montré par map.js). #}
+{% load texts %}{# Un lieu du jour (FR-003, FR-005, FR-006) : nature, titre (lien vers la fiche), adresse, plage et intervenants, état en mots ; « Pas placé sur la carte » quand son adresse n'y est pas ; « Sur la carte » ouvre son repère (montré par map.js). #}
 <li class="day-place" id="{{ place.id }}" data-kind="{% if place.is_step %}step{% else %}job{% endif %}">
   <span class="day-place-icon {% if place.is_step %}i-helmet{% else %}i-wrench{% endif %}" aria-hidden="true"></span>
   <span class="day-place-text">
     <a class="day-place-title" href="{{ place.url }}">{{ place.title }}</a>
     <span class="day-place-line day-place-address">{{ place.address }}</span>
-    <span class="day-place-line"><span class="day-place-when">{{ place.when }}</span>{% if place.workers %} · {{ place.workers|join:", " }}{% endif %}</span>
+    <span class="day-place-line"><span class="day-place-when">{{ place.when }}</span>{% if place.workers %}{% dot %}{{ place.workers|join:", " }}{% endif %}</span>
     {# Adresse déjà connue comme introuvable ou en échec : la raison et la suite (G5) ; sinon map.js le dit après la recherche. #}
     <span class="day-place-unplaced"{% if outcome != "not_found" and outcome != "failed" %} hidden{% endif %}>{% if outcome == "not_found" %}Adresse introuvable : <a href="{% url 'directory:building_update' place.building.pk %}">corriger l'adresse</a>{% elif outcome == "failed" %}Recherche de l'adresse en échec : nouvel essai plus tard{% else %}Pas placé sur la carte{% endif %}</span>
   </span>

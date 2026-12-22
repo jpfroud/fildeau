@@ -65,6 +65,15 @@ def test_the_week_and_the_dashboard_read_the_kind_of_each_request(
         assert page.count("bar--maintenance") == 1
 
 
+def test_a_long_street_is_marked_to_shorten_early(login_client, bureau, technicien, day):
+    # Plus de 20 caractères (D-452) : la feuille l'abrège dès 14 rem, son numéro reste lisible.
+    place = _place("Chemin des Deux-Fontaines", "14")
+    factories.planned(bureau, [technicien], day, location_=place)
+    page = login_client(bureau).get(reverse("home")).content.decode()
+    assert '<span class="bar-street bar-street--long">Chemin des Deux-Fontaines 14</span>' in page
+    assert '<span class="bar-short" aria-hidden="true">Deux-Fontaines 14</span>' in page
+
+
 def test_the_day_view_writes_entretien(login_client, bureau, maintenance, repair, day):
     page = login_client(bureau).get(reverse("planning:day"), {"jour": day.isoformat()})
     content = page.content.decode()

@@ -127,13 +127,17 @@ def test_fetch_does_nothing_without_configuration(in_service, capsys):
     assert not intake_calls(in_service)
 
 
-def test_fetch_relays_the_numbers_only(in_service, server_root, capsys):
+@pytest.mark.parametrize(
+    "result",
+    # Entre parenthèses : le type de l'erreur d'un e-mail signalé sans être lu (D-553).
+    ["ok emails=2 bons=3 lignes=1", "ok (DataError) emails=2 bons=1 lignes=1"],
+    ids=["tout-lu", "un-signalé"],
+)
+def test_fetch_relays_the_result_line_only(in_service, server_root, capsys, result):
     write_settings(server_root)
-    in_service.intake_answers = [
-        (0, "Avertissement quelconque\nRESULT intake ok emails=2 bons=3 lignes=1\n")
-    ]
+    in_service.intake_answers = [(0, f"Avertissement quelconque\nRESULT intake {result}\n")]
     assert run("intake-fetch", server=in_service) == 0
-    assert result_line(capsys) == "RESULT intake-fetch ok emails=2 bons=3 lignes=1"
+    assert result_line(capsys) == f"RESULT intake-fetch {result}"
     ((call, env),) = intake_calls(in_service)
     assert env[ENV] == PASSWORD
     assert_password_never_in_arguments(in_service)

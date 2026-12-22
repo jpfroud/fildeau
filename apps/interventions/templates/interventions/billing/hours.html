@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load texts %}
 {% block title %}Heures · Intervention {{ intervention.number }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -10,27 +11,17 @@
   <section aria-labelledby="saisies">
     <h2 id="saisies">Heures saisies</h2>
     {% if entries %}
-      <div class="table-wrap">
-        <table>
-          <caption class="visually-hidden">Heures de l'intervention {{ intervention.number }}</caption>
-          <thead><tr><th scope="col">Intervenant</th><th scope="col">Jour</th><th scope="col">Heures</th><th scope="col">Saisi par</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-          <tbody>
-            {% for entry in entries %}
-              <tr>
-                <td>{{ entry.worker.display_name }}</td>
-                <td>{{ entry.day|date:"d.m.Y" }}</td>
-                <td>{{ entry.hours_label }}</td>
-                <td>{{ entry.entered_by.display_name }}</td>
-                <td class="row-actions">
-                  <a class="button secondary" href="{% url 'interventions:hours_correct' intervention.number entry.pk %}">Corriger<span class="visually-hidden"> {{ entry.worker.display_name }}, {{ entry.label }}</span></a>
-                  {% url 'interventions:hours_remove' intervention.number entry.pk as remove_url %}
-                  {% with label=entry.worker.display_name|add:", "|add:entry.label %}{% include "interventions/billing/_remove.html" with url=remove_url %}{% endwith %}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {# La même liste que « Corriger le matériel » : en tableau, « Corriger » et « Retirer » sortaient du cadre au téléphone. #}
+      <ul class="attachments">
+        {% for entry in entries %}
+          <li>
+            <span class="name">{{ entry.worker.display_name }}{% dot %}{{ entry.label|unbroken }}<span class="hint">{% dot %}saisi par {{ entry.entered_by.display_name }}</span></span>
+            <a class="button secondary" href="{% url 'interventions:hours_correct' intervention.number entry.pk %}">Corriger<span class="visually-hidden"> {{ entry.worker.display_name }}, {{ entry.label }}</span></a>
+            {% url 'interventions:hours_remove' intervention.number entry.pk as remove_url %}
+            {% with label=entry.worker.display_name|add:", "|add:entry.label %}{% include "interventions/billing/_remove.html" with url=remove_url told=True %}{% endwith %}
+          </li>
+        {% endfor %}
+      </ul>
     {% else %}
       <p>Aucune heure saisie.</p>
     {% endif %}
@@ -72,7 +63,8 @@
         </div>
         <div class="field{% if form.duration.errors %} has-error{% endif %}">{{ form.duration.as_field_group }}</div>
         <div class="field check{% if form.outside_hours.errors %} has-error{% endif %}">{{ form.outside_hours.as_field_group }}</div>
-        <div class="actions"><button type="submit" class="cta i-plus">Ajouter les heures</button></div>
+        <p class="hint">La personne est prévenue.</p>
+        <div class="actions"><button type="submit" class="cta i-plus">Ajouter les heures</button> <a class="button secondary" href="{% url 'interventions:detail' intervention.number %}">Annuler</a></div>
       </form>
     {% else %}
       <p>Aucun intervenant n'est affecté : planifiez d'abord l'intervention.</p>
@@ -83,7 +75,7 @@
     <section aria-labelledby="retirees">
       <h2 id="retirees">Heures retirées ou corrigées</h2>
       <ul class="plain-list">
-        {% for entry in removed %}<li class="removed">{{ entry.worker.display_name }} · {{ entry.label }} <span class="hint">· retirées le {{ entry.removed_at|date:"d.m.Y à H:i" }} par {{ entry.removed_by.display_name }}</span></li>{% endfor %}
+        {% for entry in removed %}<li class="removed">{{ entry.worker.display_name }}{% dot %}{{ entry.label }}<span class="hint">{% dot %}retirées le {{ entry.removed_at|date:"d.m.Y à H:i" }} par {{ entry.removed_by.display_name }}</span></li>{% endfor %}
       </ul>
     </section>
   {% endif %}

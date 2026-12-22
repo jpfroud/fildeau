@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static texts %}
 {% block title %}Positions des véhicules{% endblock %}
 {% block head_styles %}<link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">{% endblock %}
 {% block content %}
@@ -10,7 +10,7 @@
   {# Réglage de la réception (US4, FR-024, D-311) : Direction seule. Deux clés : le secret du fournisseur posé sur le serveur (dit « posé » ou « absent », jamais montré) et l'activation ici, avec la date de l'information écrite des employés et le règlement. #}
   <p class="detail-status">
     {% if settings.reception_on and secret %}<span class="status status--ok">Réception activée</span>{% else %}<span class="status status--off">Réception coupée</span>{% endif %}
-    {% if settings.changed_at %} · {% if settings.reception_on %}activée{% else %}coupée{% endif %} le {{ settings.changed_at|date:"d.m.Y à H:i" }}{% if settings.changed_by %} par {{ settings.changed_by.display_name }}{% endif %}{% endif %}
+    {% if settings.changed_at %}{% dot %}{% if settings.reception_on %}activée{% else %}coupée{% endif %} le {{ settings.changed_at|date:"d.m.Y à H:i" }}{% if settings.changed_by %} par {{ settings.changed_by.display_name }}{% endif %}{% endif %}
   </p>
   <section class="card reception-card" aria-labelledby="reception-cles">
     <h2 id="reception-cles" class="card-title">Ce qu'il faut pour recevoir les positions</h2>

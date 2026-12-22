@@ -18,6 +18,7 @@ from apps.core.models import AuditEntry
 from apps.worksites import finance, services
 from apps.worksites.forms import DepositForm
 from apps.worksites.models import Deposit, Worksite
+from tests import pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -252,7 +253,7 @@ def test_the_form_shows_the_quote_what_is_paid_and_what_is_left(office, site, bu
     (permis, D-332), l'excédent à la place du reste ; sans devis, « Devis à saisir »."""
     day = date(2026, 12, 1)
     finance.add_deposit(site, actor=bureau, amount=Decimal("3000"), day=day, reference="")
-    page = office.get(_add_url(site)).content.decode()
+    page = pages.as_read(office.get(_add_url(site)).content.decode())
     # Montants « CHF 12'000.00 » (lot L1, D-391), l'apostrophe échappée dans la page.
     line = (
         "Devis CHF\xa012&#x27;000.00 · déjà versé CHF\xa03&#x27;000.00 · reste CHF\xa09&#x27;000.00"
@@ -260,10 +261,10 @@ def test_the_form_shows_the_quote_what_is_paid_and_what_is_left(office, site, bu
     assert f'<p class="fin-deposit-context" id="acompte-contexte">{line}</p>' in page
     assert page.index("acompte-contexte") < page.index('name="amount"')
     finance.add_deposit(site, actor=bureau, amount=Decimal("9500"), day=day, reference="")
-    page = office.get(_add_url(site)).content.decode()
+    page = pages.as_read(office.get(_add_url(site)).content.decode())
     assert "déjà versé CHF\xa012&#x27;500.00 · CHF\xa0500.00 de plus que le devis" in page
     bare = make.worksite(bureau, name="Villa Sans Devis", quote_amount=None)
-    page = office.get(_add_url(bare)).content.decode()
+    page = pages.as_read(office.get(_add_url(bare)).content.decode())
     assert "Devis à saisir · déjà versé CHF\xa00.00" in page
 
 

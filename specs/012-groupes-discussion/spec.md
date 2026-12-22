@@ -24,7 +24,11 @@ Consigne de la session principale du 19.12.2026 : l'agent applique l'option reco
 - Q: Combien de lignes un groupe met-il dans la cloche ? → A: Une seule par groupe tant qu'elle n'est pas lue (« n nouveaux messages »), remise en haut à chaque message ; l'appareil, lui, est prévenu à chaque message (D-235).
 - Q: Que montre la notification sur l'écran du téléphone ? → A: « Nouveau message » seulement : ni nom du groupe (il peut contenir une adresse), ni auteur, ni texte, comme la règle de F2 (le type seulement) ; le toucher ouvre la conversation. À revoir avec le client (« Questions pour le client ») (D-235).
 
-### Session 2026-12-22
+### Session 2026-12-22 (lot L6)
+
+- Q: Que deviennent les groupes d'un compte qui quitte le Bureau ou la Direction ? → A: La Direction décide, groupe par groupe, dès qu'elle enregistre le nouveau rôle : Fildeau ne sait pas quels groupes concernent encore la personne, et la retirer de tous lui ferait perdre ceux de son équipe (FR-031, D-549).
+
+### Session 2026-12-22 (lot L7)
 
 Demandes du client relevées par la recette finale (`couverture-demandes.md`, K4 et K5 ; plan des manques, rang 19) : elles tranchent la question « Faut-il pouvoir envoyer des vidéos ? » et lèvent l'exclusion des réactions (D-107). L'agent du lot L7 applique l'option recommandée sans attendre ; chaque choix est consigné comme décision « proposé (agent), à valider au premier usage ».
 
@@ -155,6 +159,7 @@ Un membre approuve le message d'un collègue d'un pouce, au lieu d'écrire « ok
 
 ### Edge Cases
 
+- Un compte change de rôle : il reste membre de ses groupes tant que la Direction ne l'en retire pas. Un groupe n'est jamais réservé à un rôle, seulement à ses membres (FR-031).
 - Deux membres envoient un message au même instant : les deux s'affichent chez tous, dans le même ordre, sans doublon ni oubli au rafraîchissement.
 - Le même message part deux fois (réseau faible, nouvel essai, même au même instant) : un seul message est créé, sans erreur.
 - Deux personnes créent un groupe du même nom au même instant : un seul est créé ; l'autre voit « Ce nom est déjà pris par un groupe actif ».
@@ -194,8 +199,9 @@ Un membre approuve le message d'un collègue d'un pouce, au lieu d'écrire « ok
 - **FR-002a**: La Direction DOIT voir la liste de tous les groupes (« Tous les groupes » : nom, membres, date du dernier message, jamais le contenu d'un message) et pouvoir s'ajouter à un groupe ; cette liste et la page des membres (FR-020) sont ses seuls accès à un groupe dont elle n'est pas membre, jamais à ses messages.
 - **FR-002b**: Un nouveau membre DOIT voir toute la conversation, messages d'avant son arrivée compris ; ceux-ci NE DOIVENT PAS compter comme non lus pour lui.
 - **FR-003**: Un technicien NE DOIT NI créer, NI renommer un groupe, NI en changer les membres (403).
-- **FR-004**: La Direction DOIT pouvoir archiver un groupe et le réactiver ; un groupe archivé DOIT rester lisible par ses membres et refuser tout envoi, tout retrait et tout changement de membres ou de nom ; archivage et réactivation DOIVENT s'écrire dans la conversation et au journal.
+- **FR-004**: La Direction DOIT pouvoir archiver un groupe et le réactiver ; un groupe archivé DOIT rester lisible par ses membres et refuser tout envoi, tout retrait et tout changement de membres ou de nom, sauf le retrait d'une personne depuis son compte (FR-031) ; archivage et réactivation DOIVENT s'écrire dans la conversation et au journal.
 - **FR-005**: Aucun groupe ni message NE DOIT être supprimé dans ce lot, sauf le retrait d'un message par son auteur (FR-012).
+- **FR-031** (lot L6, 22.12.2026, D-549): Quand la Direction enregistre pour un compte un rôle qui a moins de droits (de la Direction au Bureau, de l'un des deux au terrain), l'écran DOIT aussitôt le dire et montrer les groupes dont ce compte est encore membre, archivés compris, avec leurs autres membres et « Retirer » pour chacun. Rien NE DOIT être retiré sans ce geste, réservé à la Direction ; il s'écrit dans la conversation et au journal comme tout retrait (FR-002). La même liste DOIT s'ouvrir depuis « Compte et accès », et se montrer avant et après une désactivation (010, FR-040).
 
 **Lire et écrire (US2)**
 

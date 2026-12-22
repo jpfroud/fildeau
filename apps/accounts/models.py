@@ -1,14 +1,16 @@
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models, transaction
 from django.db.models import Q
-from django.db.models.functions import Lower
+from django.db.models.functions import Lower, Now
 from django.utils import timezone
 
 from apps.core.audit import record
 from apps.core.normalize import NAME_KEY_LENGTH, name_key
+
+from . import devices
 
 
 class Role(models.TextChoices):
@@ -22,14 +24,22 @@ class Role(models.TextChoices):
 # Rôles des employés : les formulaires et la commande des comptes ne proposent que ceux-ci ;
 # un sous-traitant se crée par ses pages (apps/subcontractors), jamais par un compte (FR-005).
 STAFF_ROLES = (Role.DIRECTION, Role.BUREAU, Role.TECHNICIEN)
+# Rôles du bureau : politique « office », et sessions fermées pour qui reçoit l'un d'eux (D-551).
+OFFICE_ROLES = frozenset({Role.DIRECTION, Role.BUREAU})
 
 # Politiques ouvertes à un sous-traitant dont l'accès court (D-306) ; toute autre lui est
 # fermée, et toutes le sont quand son accès a pris fin (D-303).
 SUBCONTRACTOR_POLICIES = frozenset({"authenticated", "subcontractor", "worksite"})
 
-# Fin d'accès (D-303, FR-011) : refus de la connexion et fermeture de la session.
-ACCESS_ENDED_CODE = "access_ended"
+# Compte qui n'entre plus, même avec le bon mot de passe (``User.refusal``) : connexion refusée et
+# session fermée. Fin d'accès (D-303, FR-011) ou mot de passe provisoire pas changé à temps (D-556).
+REFUSED_CODE = "refused"
 ACCESS_ENDED = "Votre accès a pris fin le {}. Demandez au bureau de le prolonger."
+PROVISIONAL_AGE = timedelta(days=30)
+PROVISIONAL_ENDED = (
+    "Votre mot de passe provisoire n'est plus valable : il fallait le changer dans les "
+    f"{PROVISIONAL_AGE.days} jours. Demandez-en un nouveau {{}}."
+)
 
 COMPANY_NAME_TAKEN = "Une autre entreprise porte déjà ce nom."
 COMPANY_NAME_EMPTY = "Indiquez le nom de l'entreprise."
@@ -75,6 +85,21 @@ class User(AbstractUser):
         help_text="Peut être affecté aux interventions.",
     )
     must_change_password = models.BooleanField("doit changer son mot de passe", default=False)
+    # D-556 : la base date elle-même les comptes déjà créés (le délai part de la mise en ligne) et
+    # ceux que la version précédente crée pendant un déploiement.
+    provisional_since = models.DateTimeField(
+        "mot de passe provisoire donné le",
+        default=timezone.now,
+        db_default=Now(),
+        help_text="Ne compte que tant que le mot de passe est à changer.",
+    )
+    # D-555 : essais du mot de passe actuel, demandé pour le changer (``waiting``).
+    password_failures = models.PositiveSmallIntegerField(
+        "mots de passe actuels faux de suite", default=0, db_default=0
+    )
+    last_password_failure_at = models.DateTimeField(
+        "dernier mot de passe actuel faux le", null=True, blank=True
+    )
     sessions_revoked_at = models.DateTimeField(
         "sessions fermées le",
         null=True,
@@ -154,6 +179,28 @@ class User(AbstractUser):
         """« Votre accès a pris fin le 31.12.2026. Demandez au bureau de le prolonger. »"""
         return ACCESS_ENDED.format(self.access_ends_on.strftime("%d.%m.%Y"))
 
+    @property
+    def provisional_until(self) -> datetime | None:
+        """Fin du délai pour changer un mot de passe provisoire (D-556) ; ``None`` sinon."""
+        return self.provisional_since + PROVISIONAL_AGE if self.must_change_password else None
+
+    @property
+    def provisional_ended(self) -> bool:
+        until = self.provisional_until
+        return until is not None and timezone.now() >= until
+
+    def provisional_ended_message(self) -> str:
+        """Dit à qui en demander un nouveau : à la Direction, qui seule en donne un à un employé
+        (FR-006), ou au bureau, qui gère les sous-traitants (D-300)."""
+        return PROVISIONAL_ENDED.format("au bureau" if self.is_subcontractor else "à la direction")
+
+    def refusal(self) -> str:
+        """Pourquoi ce compte n'entre plus, même avec le bon mot de passe ; vide s'il entre. Dit
+        après un mot de passe juste seulement, ou à la personne dont la session se ferme."""
+        if not self.access_open():
+            return self.access_ended_message()
+        return self.provisional_ended_message() if self.provisional_ended else ""
+
     def allows(self, policy: str) -> bool:
         """Politique d'accès d'une vue (apps.core.policies), vérifiée côté serveur."""
         if not self.is_active:
@@ -165,7 +212,7 @@ class User(AbstractUser):
         if policy == "direction":
             return self.role == Role.DIRECTION
         if policy == "office":
-            return self.role in {Role.DIRECTION, Role.BUREAU}
+            return self.role in OFFICE_ROLES
         if policy == "field":
             return self.is_field_worker
         if policy == "office_or_field":
@@ -176,13 +223,31 @@ class User(AbstractUser):
             return self.allows("office_or_field")
         return False
 
+    def close_sessions(self, *changed: str) -> None:
+        """Ferme toute session ouverte de ce compte et retire ses appareils des notifications
+        (téléphone perdu, D-541), en un seul enregistrement avec les champs ``changed``. À
+        appeler dans une transaction."""
+        self.sessions_revoked_at = timezone.now()
+        self.save(update_fields=[*changed, "sessions_revoked_at"])
+        devices.forget(self)
+
     def set_provisional_password(self, password: str) -> None:
         """Mot de passe provisoire donné par le bureau ou la Direction : à changer à la
-        connexion suivante ; toute session ouverte est fermée (revue technique R1)."""
+        connexion suivante, dans les 30 jours (D-556) ; toute session ouverte est fermée (revue
+        technique R1), les appareils quittent les notifications (D-541) et l'attente du mot de
+        passe actuel, s'il y en a une, est levée (D-555)."""
         self.set_password(password)
         self.must_change_password = True
-        self.sessions_revoked_at = timezone.now()
-        self.save(update_fields=["password", "must_change_password", "sessions_revoked_at"])
+        self.provisional_since = timezone.now()
+        self.password_failures = 0
+        self.last_password_failure_at = None
+        self.close_sessions(
+            "password",
+            "must_change_password",
+            "provisional_since",
+            "password_failures",
+            "last_password_failure_at",
+        )
 
     @property
     def is_office(self) -> bool:

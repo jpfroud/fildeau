@@ -12,6 +12,9 @@ ordre, dans une transaction :
 Corriger une ligne la marque retirée et la remplace par une nouvelle, en une seule entrée de
 journal ; rien n'est jamais supprimé. Le bureau ne change pas le statut en corrigeant.
 
+Heures : la personne est prévenue de chaque changement après l'enregistrement, sauf des siens
+(lot L6, D-543, ``timekeeping.changed``).
+
 Lignes couvertes par un passage signé (F1, FR-016, R13) : la nouvelle ligne reprend le passage
 de l'ancienne ; le passage n'est jamais écrit, sa marque « corrigé par le bureau après la
 signature » se calcule à la lecture (``visits.corrections``) d'après la ligne retirée.
@@ -144,6 +147,7 @@ def add_hours(
     )
     _journal("time_entry.add", current, actor, worker.display_name, new=entry.label)
     _bump(current)
+    timekeeping.changed(worker.pk, [day], timekeeping.ADDED, actor=actor)
     return entry
 
 
@@ -196,6 +200,7 @@ def correct_hours(
     )
     _journal("time_entry.update", current, actor, worker.display_name, old.label, new.label)
     _bump(current)
+    timekeeping.changed(worker.pk, [old.day, day], timekeeping.CORRECTED, actor=actor)
     return new
 
 
@@ -208,6 +213,7 @@ def remove_hours(intervention, entry_id, *, actor, version) -> None:
     _remove(entry, actor)
     _journal("time_entry.remove", current, actor, entry.worker.display_name, old=entry.label)
     _bump(current)
+    timekeeping.changed(entry.worker_id, [entry.day], timekeeping.REMOVED, actor=actor)
 
 
 # Durée comptée et chronomètre (lot F6, D-262, D-263, research.md R4, R5) ---------------------

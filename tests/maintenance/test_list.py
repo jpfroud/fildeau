@@ -10,7 +10,7 @@ from django.urls import reverse
 from apps.core.audit import record
 from apps.maintenance import services
 from apps.maintenance.models import State
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -23,7 +23,7 @@ def _row(page: str, rule) -> str:
 
 
 def _list(client, **params) -> str:
-    return client.get(reverse("maintenance:list"), params).content.decode()
+    return pages.as_read(client.get(reverse("maintenance:list"), params).content.decode())
 
 
 def test_actives_by_default_sorted_by_next_due(login_client, bureau, today):

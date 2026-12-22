@@ -2,7 +2,7 @@
 
 Depuis le lot F4 (D-180), la liste des comptes est la page « Employés » (``staff:list``) ;
 chaque compte garde ici sa page « Compte et accès » (rôle, mot de passe, sessions, double
-authentification, désactivation).
+authentification, désactivation). Un compte se crée avec sa fiche (``staff:new``, D-427).
 """
 
 from django.contrib import messages
@@ -13,11 +13,23 @@ from django.views.decorators.http import require_http_methods, require_POST
 from apps.core.audit import record
 from apps.core.policies import access_policy
 
-from . import two_factor
-from .forms import AccountCreateForm, AccountUpdateForm, ProvisionalPasswordForm
-from .models import User
+from . import open_work, roles, two_factor
+from .forms import AccountUpdateForm, ProvisionalPasswordForm
+from .models import OFFICE_ROLES, User
 
 direction_only = access_policy("direction")
+SAVED = "Compte enregistré."
+# Rôle du bureau donné (D-551) : la personne se reconnecte pour s'en servir.
+SAVED_AND_CLOSED = (
+    "Compte enregistré et sessions fermées. La personne doit se reconnecter pour utiliser son "
+    "nouveau rôle."
+)
+# Compte qui quitte le Bureau ou la Direction (D-549) : dit dès le nouveau rôle enregistré,
+# au-dessus de la liste de ses groupes. De la Direction au Bureau, les deux se disent.
+STILL_READS = (
+    "{name} reste membre de ses groupes de discussion et lit encore leurs messages : retirez ce "
+    "compte de ceux qui ne le concernent plus."
+)
 
 
 def _account(pk) -> User:
@@ -35,24 +47,9 @@ def account_list(request):
 @direction_only
 @require_http_methods(["GET", "POST"])
 def account_create(request):
-    form = AccountCreateForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        account = form.save()
-        record(
-            "account.create",
-            actor=request.user,
-            object_type="account",
-            object_id=account.pk,
-            new_value=f"{account.username} ({account.get_role_display()})",
-        )
-        messages.success(
-            request,
-            f"Compte « {account.username} » créé. Communiquez le mot de passe provisoire de vive "
-            "voix : il devra être changé à la première connexion.",
-        )
-        # Sa fiche d'employé est créée avec le compte (lot F4) : on la complète ensuite.
-        return redirect("staff:detail", pk=account.pk)
-    return render(request, "accounts/account_create.html", {"form": form})
+    """Ancienne adresse d'« Ajouter un employé » (D-427), qui remplit aussi sa fiche. Un envoi
+    parti d'une page ouverte avant la mise à jour la suit avec sa saisie (307, D-071)."""
+    return redirect("staff:new", preserve_request=request.method == "POST")
 
 
 @direction_only
@@ -62,6 +59,11 @@ def account_detail(request, pk):
     before = {name: getattr(account, name) for name in AccountUpdateForm.Meta.fields}
     form = AccountUpdateForm(request.POST or None, instance=account, editor=request.user)
     if request.method == "POST" and form.is_valid():
+        # Un rôle du bureau s'utilise après une nouvelle connexion, qui suit les règles du
+        # bureau (double authentification, D-551).
+        new_office_role = "role" in form.changed_data and account.role in OFFICE_ROLES
+        if new_office_role:
+            account.sessions_revoked_at = timezone.now()
         form.save()
         for name in form.changed_data:
             record(
@@ -73,8 +75,18 @@ def account_detail(request, pk):
                 old_value=before[name],
                 new_value=getattr(account, name),
             )
-        messages.success(request, "Compte enregistré.")
+        saved = SAVED_AND_CLOSED if new_office_role else SAVED
+        lost = "role" in form.changed_data and roles.changed(account, before["role"])
+        if lost and account.is_active and any(group.reads for group in open_work.of(account)):
+            still_reads = STILL_READS.format(name=account.display_name)
+            messages.warning(request, f"{saved} {still_reads}")
+            return redirect("accounts:open_work", pk=account.pk)
+        messages.success(request, saved)
         return redirect("accounts:detail", pk=account.pk)
+    if form.is_bound:
+        # Saisie refusée : elle est écrite dans l'objet du formulaire. L'en-tête et la carte
+        # « Connexion et sécurité » montrent le compte enregistré.
+        account = _account(pk)
     return render(
         request,
         "accounts/account_detail.html",
@@ -83,7 +95,25 @@ def account_detail(request, pk):
             "form": form,
             "two_factor_state": two_factor.state(account),
             "two_factor_reset": two_factor.last_reset(account),
+            # Départ (D-540) : ce qui est encore à son nom, dans la confirmation, puis sur la page
+            # d'un compte désactivé ; ses groupes de discussion, à côté de ses autres accès (D-549).
+            # Son propre compte ne se désactive pas : rien à lire.
+            "open_work": open_work.of(account) if account.pk != request.user.pk else (),
         },
+    )
+
+
+@direction_only
+@require_http_methods(["GET"])
+def account_open_work(request, pk):
+    """« Encore à son nom » (D-540) : chaque chose et la page où elle se règle, en lecture. Ce
+    qu'un compte actif lit encore passe d'abord (D-549)."""
+    account = _account(pk)
+    groups = sorted(
+        open_work.of(account), key=lambda group: not (account.is_active and group.reads)
+    )
+    return render(
+        request, "accounts/account_open_work.html", {"account": account, "open_work": groups}
     )
 
 
@@ -103,8 +133,8 @@ def account_two_factor_reset(request, pk):
         two_factor.reset(account, actor=request.user)
         messages.success(
             request,
-            "Double authentification réinitialisée et sessions du compte fermées. À sa "
-            "prochaine connexion, le compte pourra l'activer à nouveau.",
+            "Double authentification réinitialisée, sessions fermées et appareils retirés des "
+            "notifications. À sa prochaine connexion, le compte pourra l'activer à nouveau.",
         )
         return redirect("accounts:detail", pk=account.pk)
     return render(
@@ -122,12 +152,14 @@ def account_deactivate(request, pk):
         messages.error(request, "Vous ne pouvez pas désactiver votre propre compte.")
     elif account.is_active:
         account.is_active = False
-        account.sessions_revoked_at = timezone.now()
-        account.save(update_fields=["is_active", "sessions_revoked_at"])
+        account.close_sessions("is_active")
         record(
             "account.deactivate", actor=request.user, object_type="account", object_id=account.pk
         )
-        messages.success(request, "Compte désactivé : il ne peut plus se connecter.")
+        messages.success(
+            request,
+            "Compte désactivé : il ne peut plus se connecter et ne reçoit plus de notification.",
+        )
     return redirect("accounts:detail", pk=account.pk)
 
 
@@ -160,8 +192,8 @@ def account_password_reset(request, pk):
         )
         messages.success(
             request,
-            "Mot de passe provisoire enregistré et sessions fermées. Il devra être changé à la "
-            "prochaine connexion.",
+            "Mot de passe provisoire enregistré, sessions fermées et appareils retirés des "
+            "notifications. Il devra être changé à la prochaine connexion.",
         )
         return redirect("accounts:detail", pk=account.pk)
     return render(
@@ -173,10 +205,12 @@ def account_password_reset(request, pk):
 @require_POST
 def account_close_sessions(request, pk):
     account = _account(pk)
-    account.sessions_revoked_at = timezone.now()
-    account.save(update_fields=["sessions_revoked_at"])
+    account.close_sessions()
     record(
         "account.sessions_closed", actor=request.user, object_type="account", object_id=account.pk
     )
-    messages.success(request, "Le compte est déconnecté de tous ses appareils.")
+    messages.success(
+        request,
+        "Le compte est déconnecté de tous ses appareils, qui ne reçoivent plus de notification.",
+    )
     return redirect("accounts:detail", pk=account.pk)

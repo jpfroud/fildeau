@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static shell %}
+{% load shell static texts %}
 {% block title %}Carte du jour{% endblock %}
 {# R-110 : dans l'en-tête, la carte est mesurée une fois ses styles appliqués (iPad : 52 px dessinés sur 432 quand ils étaient dans le corps). #}
 {% block head_styles %}
@@ -57,7 +57,7 @@
                     <span class="day-place-icon i-van" aria-hidden="true"></span>
                     <span class="day-place-text">
                       <a class="day-place-title day-vehicle-name" href="{% url 'fleet:vehicle' position.vehicle_id %}">{{ position.vehicle.name }}</a>
-                      <span class="day-place-line day-vehicle-line"><span class="vehicle-plate">{{ position.vehicle.plate }}</span> · position de {{ position.measured_at|time:"H:i" }}</span>
+                      <span class="day-place-line day-vehicle-line"><span class="vehicle-plate">{{ position.vehicle.plate }}</span>{% dot %}position de {{ position.measured_at|time:"H:i" }}</span>
                     </span>
                   </li>
                 {% endfor %}
@@ -72,6 +72,7 @@
     <script src="{% static 'fleet/leaflet/leaflet.js' %}" defer></script>
     <script src="{% static 'fleet/map.js' %}" defer></script>
   {% else %}
-    <p class="day-map-empty">Aucun lieu prévu aujourd'hui au planning de l'équipe. <a href="{% url 'planning:day' %}">Voir le planning du jour</a></p>
+    {# Journée sans lieu : la carte commune d'une liste vide, avec l'action suivante (D-606). #}
+    <div class="card empty-state"><span class="row-icon i-pin" aria-hidden="true"></span><p>Aucun lieu prévu aujourd'hui au planning de l'équipe.</p><a class="button secondary" href="{% url 'planning:day' %}">Voir le planning du jour</a></div>
   {% endif %}
 {% endblock %}

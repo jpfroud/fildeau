@@ -19,7 +19,7 @@ from django.urls import resolve, reverse
 from apps.interventions import planning
 from apps.subcontractors.models import WorksiteGroup
 from apps.subcontractors.scope import OPEN_TO_SUBCONTRACTORS
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -91,6 +91,7 @@ def test_the_same_steps_and_split_as_a_technician_of_the_team(
 def test_greeting_figures_and_today(client, subcontractor, steps):
     page = home(client)
     assert "Bonjour Sam" in page
+    assert '<p class="page-date">Lundi 21 décembre 2026</p>' in page  # en toutes lettres (D-604)
     assert re.search(r'<span class="count">1</span> <span class="label">Chantier</span>', page)
     assert re.search(r'<span class="count">1</span> <span class="label">Pas terminées</span>', page)
     for absent in ('<span class="label">Interventions</span>', "Heures du jour", "Démarrer"):
@@ -193,7 +194,7 @@ def test_his_menu_and_tabs_without_search(client):
 
 
 def test_his_profile_shows_his_company_and_access_end(client, subcontractor, firm):
-    page = client.get(reverse("accounts:profile")).content.decode()
+    page = pages.as_read(client.get(reverse("accounts:profile")).content.decode())
     assert subcontractor.display_name in page
     assert f"Sous-traitant · {firm.name}" in page
     assert f"Accès jusqu'au {subcontractor.access_ends_on:%d.%m.%Y}" in page

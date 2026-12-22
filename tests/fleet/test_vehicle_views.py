@@ -13,6 +13,7 @@ from django.utils import timezone
 from apps.core.models import AuditEntry
 from apps.fleet import services
 from apps.fleet.models import FleetSettings, Vehicle
+from tests import pages
 
 pytestmark = pytest.mark.django_db
 
@@ -31,7 +32,7 @@ def _vehicle(name="Fourgon 1", plate="GE 1", **fields) -> Vehicle:
 def _page(client, name="fleet:vehicles", *args, **query) -> str:
     response = client.get(reverse(name, args=args), query)
     assert response.status_code == 200
-    return response.content.decode()
+    return pages.as_read(response.content.decode())
 
 
 def _row(page: str, vehicle: Vehicle) -> str:

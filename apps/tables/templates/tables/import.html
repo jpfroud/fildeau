@@ -1,5 +1,5 @@
 {% extends "tables/base.html" %}
-{% block table %}
+{% load texts %}{% block table %}
   {# Import des fichiers actuels (US6, FR-018 à FR-026), Direction seulement : chaque sorte de flow.KINDS avec leurs modèles et leurs limites ; « Vérifier » montre l'aperçu, « Importer » n'existe que sans erreur. #}
   {# F15 : le fichier d'abord, dans une carte ; l'aperçu juste dessous, puis les explications. #}
   {% if waiting %}
@@ -28,7 +28,7 @@
         <li class="card tbl-import-card">
           <h3>{{ card.kind.title }}</h3>
           <ul>{% for note in card.notes %}<li>{{ note }}</li>{% endfor %}</ul>
-          <p>Modèle à remplir : {% for fmt, url, name in card.links %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+          <p class="tbl-models">Modèle à remplir : {% for fmt, url, name in card.links %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %}{% dot %}{% endif %}{% endfor %}</p>
         </li>
       {% endfor %}
     </ul>

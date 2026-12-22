@@ -53,6 +53,23 @@ def test_settings_have_their_two_tabs(login_client, direction):
     assert f'href="{reverse("site_settings")}">Entreprise</a>' in tabs
 
 
+def test_more_than_five_pages_unfold_from_a_line_with_the_open_one(login_client, direction):
+    """I-22, D-406 : au téléphone, une ligne au nom de la page ouverte ; ailleurs, cachée."""
+    page = login_client(direction).get(reverse("working_hours")).content.decode()
+    menu = page[page.index('<details class="section-menu">') : page.index("</nav>\n  </details>")]
+    line = menu[: menu.index("</summary>")]
+    links = menu.count("<a href=")
+    assert "Page ouverte : </span>Horaires<" in line and f"{links} pages" in line and links > 5
+    assert '<nav class="tabs section-tabs" aria-label="Paramètres">' in menu
+
+
+def test_five_pages_stay_in_view(login_client, direction):
+    """R-10, D-406 : « Bons régie / Demandes » montre ses cinq onglets, sans ligne à déplier."""
+    page = login_client(direction).get(reverse("directory:index")).content.decode()
+    assert _tabs(page).count("<a href=") == 5
+    assert "section-menu" not in page
+
+
 def test_the_depot_settings_tab_comes_after_notifications(login_client, direction):
     """Lot F9 (spec 017, D-293) : « Dépôt » après « Notifications », ouvert sur sa page."""
     tabs = _tabs(login_client(direction).get(reverse("stock:settings")).content.decode())
@@ -102,11 +119,14 @@ def test_search_without_result_says_so(login_client, bureau):
 
 
 def test_pages_keep_the_search(login_client, bureau, monkeypatch):
-    for _ in range(3):
+    # Les numéros portent l'année du jour (« 2027-0001 » en janvier 2027) : on cherche cette
+    # année, jamais une année écrite en dur.
+    year = factories.intervention(bureau).number[:4]
+    for _ in range(2):
         factories.intervention(bureau)
     monkeypatch.setattr(intervention_views, "PAGE_SIZE", 2)
-    page = login_client(bureau).get(reverse("interventions:list"), {"q": "2026"}).content
-    assert "?q=2026&amp;page=2" in page.decode()
+    page = login_client(bureau).get(reverse("interventions:list"), {"q": year}).content
+    assert f"?q={year}&amp;page=2" in page.decode()
 
 
 # --- Employés (Direction) ------------------------------------------------------------------
@@ -137,7 +157,7 @@ def test_employees_page_shows_who_is_away_today(login_client, direction, technic
     )
     page = login_client(direction).get(reverse("staff:list")).content.decode()
     assert "<h1" in page and ">Employés</h1>" in page
-    assert 'status status--warn">En congé<' in _row(page, technicien.display_name)
+    assert 'status status--warn">En congé aujourd&#x27;hui<' in _row(page, technicien.display_name)
     assert 'status status--ok">En poste<' in _row(page, technicien_b.display_name)
     for name in ("planning:month", "timesheets:week", "staff:leave", "planning:absences"):
         assert f'href="{reverse(name)}"' in page, name
@@ -155,7 +175,7 @@ def test_leave_wins_over_another_absence_the_same_day(login_client, direction, t
             created_by=direction,
         )
     page = login_client(direction).get(reverse("staff:list")).content.decode()
-    assert 'status status--warn">En congé<' in _row(page, technicien.display_name)
+    assert 'status status--warn">En congé cet après-midi<' in _row(page, technicien.display_name)
 
 
 def test_a_disabled_account_says_so(login_client, direction, technicien):

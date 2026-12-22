@@ -259,6 +259,10 @@ def thumbs_up(request, pk, message_id):
     qui fermerait la conversation (revue R4, D-517) ; groupe archivé : 409. Ni notification ni
     journal (FR-030)."""
     membership = membership_or_403(request.user, pk)
+    # Message d'un autre groupe ou hors de son historique : 404 avant de lire la demande, qui
+    # ne dit donc rien de lui (parcours des deux équipes, D-565). Revérifié sous le verrou.
+    if not services.can_thumb(membership, message_id):
+        raise Http404
     wanted = request.POST.get("pouce")
     if wanted not in ("0", "1"):
         return HttpResponseBadRequest("pouce=1 ou pouce=0")

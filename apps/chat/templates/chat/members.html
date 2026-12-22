@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load chat shell %}
+{% load chat intervention_ui people shell texts %}
 {% block title %}{% if manager or user.role == "direction" %}Réglages du groupe{% else %}Membres{% endif %} · {{ group.name }}{% endblock %}
 {% block content %}
   {# Membres d'un groupe (FR-002, FR-002a, FR-020) : visibles des membres et de la Direction ; ajout, retrait et nom changés par le bureau du groupe ou la Direction, groupe actif seulement ; archivage et réactivation : Direction. #}
@@ -24,10 +24,10 @@
   <ul class="chat-members">
     {% for item in memberships %}
       <li class="chat-member{% if not item.user.is_active %} chat-member--off{% endif %}">
-        <span class="person-avatar" aria-hidden="true">{{ item.user|initials }}</span>
+        <span class="person-avatar {% person_ring item.user %}" aria-hidden="true">{% person_initials item.user %}</span>
         <span class="chat-member-main">
           <span class="chat-member-name">{{ item.user.display_name }}{% if item.user.pk == user.pk %} (vous){% endif %}{% if not item.user.is_active %} <span class="chat-tag">compte désactivé</span>{% endif %}</span>
-          <span class="chat-member-role">{% if item.user.is_subcontractor %}Sous-traitant · {{ item.user.company.name }}{% if manager %} · il entre et sort tout seul{% if member_reason %}, {{ member_reason }}{% endif %}{% endif %}{% else %}{{ item.user.get_role_display }}{% endif %} · {% if not item.added_by_id %}a créé le groupe{% elif item.added_by_id == item.user_id %}a rejoint le groupe{% else %}ajouté par {{ item.added_by|short }}{% endif %} le {{ item.added_at|date:"d.m.Y" }}</span>
+          <span class="chat-member-role">{% if item.user.is_subcontractor %}Sous-traitant{% dot %}{{ item.user.company.name }}{% if manager %}{% dot %}il entre et sort tout seul{% if member_reason %}, {{ member_reason }}{% endif %}{% endif %}{% else %}{{ item.user.get_role_display }}{% endif %}{% dot %}{% if not item.added_by_id %}a créé le groupe{% elif item.added_by_id == item.user_id %}a rejoint le groupe{% else %}ajouté par {{ item.added_by|short }}{% endif %} le {{ item.added_at|date:"d.m.Y" }}</span>
         </span>
         {% if manager and not item.user.is_subcontractor %}
           {# Un sous-traitant quitte le groupe par les étapes de ses chantiers (lot F11, FR-028). #}

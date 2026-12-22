@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.stock import queries, services
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -21,7 +21,7 @@ URL = reverse("stock:movements")
 def page(client, **params) -> str:
     response = client.get(URL, params)
     assert response.status_code == 200
-    return response.content.decode()
+    return pages.as_read(response.content.decode())
 
 
 def _take(actor, article, quantity="1", **target):
@@ -152,9 +152,12 @@ def test_more_than_one_page_has_its_page_links_above_too(office, bureau, item):
     for _ in range(queries.LIST_SIZE):
         services.entry(item, actor=bureau, quantity=Decimal("1"), unit="pce")
     html = page(office)
-    top = html.index('<nav class="pagination" aria-label="Pages, en haut de la liste">')
+    top = html.index(
+        '<nav class="pagination pagination--top pagination--first" '
+        'aria-label="Pages, en haut de la liste">'
+    )
     assert top < html.index('class="stock-move-table"') < html.index('aria-label="Pages">')
-    assert 'class="pagination"' not in page(office, type="prises")
+    assert 'class="pagination' not in page(office, type="prises")
 
 
 def test_an_inventory_shows_its_gap_and_the_counted_stock_after(office, bureau, item):
@@ -220,7 +223,7 @@ def test_the_sheet_shows_the_ten_latest_movements_then_see_all(office, bureau, i
     assert "Mouvements (12)" in html  # le stock de départ compris
     assert html.count('<tr class="stock-move">') == queries.LATEST
     assert "Livraison 11" in html and "Livraison 02" in html and "Livraison 01" not in html
-    assert 'class="pagination"' not in html
+    assert 'class="pagination' not in html
     see_all = f'<a class="see-all" href="{url}?mouvements=tout#stock-moves-title">Voir tout'
     assert see_all in html
     everything = office.get(url, {"mouvements": "tout"}).content.decode()
@@ -241,8 +244,12 @@ def test_see_all_pages_by_fifty_with_page_links_above_and_below(office, bureau, 
     url = reverse("stock:article", args=[item.pk])
     first = office.get(url, {"mouvements": "tout"}).content.decode()
     assert first.count('<tr class="stock-move">') == queries.LIST_SIZE
-    top = first.index('<nav class="pagination" aria-label="Pages, en haut de la liste">')
+    top = first.index(
+        '<nav class="pagination pagination--top pagination--first" '
+        'aria-label="Pages, en haut de la liste">'
+    )
     assert top < first.index('class="stock-move-table"') < first.index('aria-label="Pages">')
     assert f'href="{url}?mouvements=tout&amp;page=2"' in first
     second = office.get(url, {"mouvements": "tout", "page": "2"}).content.decode()
     assert second.count('<tr class="stock-move">') == 1 and "Page 2 sur 2" in second
+    assert '<nav class="pagination pagination--top" aria-label="Pages, en haut' in second

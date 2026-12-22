@@ -59,8 +59,12 @@ RUN echo 'fildeau:x:10001:10001::/nonexistent:/usr/sbin/nologin' >> /rootfs/etc/
 
 FROM distroless AS runtime
 ARG FILDEAU_VERSION=unknown
+# MALLOC_ARENA_MAX : la glibc tient sinon une réserve de mémoire par fil, et chacune garde la place
+# des photos déjà traitées. 24 envois de dix photos ensemble : 600 Mio au plus, contre 1,6 Gio
+# (D-550).
 ENV PATH="/app/.venv/bin:${PATH}" \
     LANG=C.UTF-8 \
+    MALLOC_ARENA_MAX=2 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     FILDEAU_VERSION=${FILDEAU_VERSION} \
@@ -84,11 +88,13 @@ LABEL org.opencontainers.image.title="fildeau" \
 USER 10001:10001
 EXPOSE 8000
 # Fils d'exécution (gthread) : l'envoi lent d'un fichier de 20 Mo depuis un téléphone n'arrête
-# pas le processus au bout du délai (D-028) ; 3 processus × 4 fils. Signes de vie des processus
-# en mémoire (/dev/shm) : /tmp est sur le disque (D-067), conseil de gunicorn pour Docker.
+# pas le processus au bout du délai (D-028) ; 3 processus × 8 fils : douze envois lents ensemble
+# laissent des fils aux autres pages (D-550). Chaque fil garde sa connexion à la base : 24, et 48
+# avec les deux copies d'un déploiement, sur les 100 que PostgreSQL accepte. Signes de vie des
+# processus en mémoire (/dev/shm) : /tmp est sur le disque (D-067), conseil de gunicorn pour Docker.
 # Arrêt demandé (SIGTERM, déploiement sans interruption, D-071) : plus aucune nouvelle requête,
 # celles en cours, envois lents compris, ont 120 s pour finir (stop_grace_period de Compose
 # au-delà).
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", \
-     "--worker-class", "gthread", "--threads", "4", "--worker-tmp-dir", "/dev/shm", \
+     "--worker-class", "gthread", "--threads", "8", "--worker-tmp-dir", "/dev/shm", \
      "--timeout", "60", "--graceful-timeout", "120", "--no-control-socket"]

@@ -1,4 +1,4 @@
-{% load stock_ui %}
+{% load stock_ui texts %}
 {# Mouvements en tableau (G14) au bureau, dès 1024 px ; jusqu'à 1023 px, une carte par mouvement, l'article en titre, puis la sorte et la quantité, puis la date et la personne (site.css, relecture du 22.12.2026) : fiche d'un article et page des mouvements. Une ligne courte par mouvement : date, type en pastille, article (page des mouvements), quantité signée, stock après, personne et sa note, chantier ou intervention (sauf quand la liste est celle d'un chantier). Un inventaire : son écart ; le compté est le « Stock après ». Aucun prix (FR-027). #}
 <div class="table-wrap stock-move-frame" role="region" aria-labelledby="{{ labelled_by }}" tabindex="0">
   <table class="stock-move-table">
@@ -22,7 +22,7 @@
           <td class="stock-move-num stock-move-qty">{% if move.kind == "count" %}écart {{ move.quantity|signed }} {{ move.unit }}{% elif move.kind == "start" %}{{ move.quantity|qty }} {{ move.unit }}{% else %}{{ move.quantity|signed }} {{ move.unit }}{% endif %}</td>
           <td class="stock-move-num stock-move-after" data-label="Stock après">{{ move.balance|qty }} {{ move.unit }}</td>
           <td class="stock-move-who">{{ move.actor|short_name }}{% if move.note %}<span class="stock-move-note">{{ move.note }}</span>{% endif %}</td>
-          {% if show_target %}<td class="stock-move-target{% if not move.intervention_id and not move.worksite_id %} stock-move-target--none{% endif %}">{% if move.intervention_id %}<a href="{% url 'interventions:detail' move.intervention.number %}">Intervention <span class="stock-move-number">{{ move.intervention.number }}</span></a>{% elif move.worksite_id %}<a href="{% url 'worksites:detail' move.worksite.number %}" title="{{ move.worksite.number }} · {{ move.worksite.name }}">{{ move.worksite.number }} · {{ move.worksite.name }}</a>{% else %}—{% endif %}</td>{% endif %}
+          {% if show_target %}<td class="stock-move-target{% if not move.intervention_id and not move.worksite_id %} stock-move-target--none{% endif %}">{% if move.intervention_id %}<a href="{% url 'interventions:detail' move.intervention.number %}">Intervention <span class="stock-move-number">{{ move.intervention.number }}</span></a>{% elif move.worksite_id %}<a href="{% url 'worksites:detail' move.worksite.number %}" title="{{ move.worksite.number }} · {{ move.worksite.name }}">{{ move.worksite.number }}{% dot %}{{ move.worksite.name }}</a>{% else %}—{% endif %}</td>{% endif %}
         </tr>
       {% endfor %}
     </tbody>

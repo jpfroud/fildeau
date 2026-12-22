@@ -21,7 +21,7 @@ from apps.accounts.models import Company, Role, User
 from apps.core.models import AuditEntry
 from apps.core.sections import TABS, Tab, section_of
 from apps.worksites import services as worksite_services
-from tests import factories
+from tests import factories, pages
 from tests.accounts.test_account_management import PROVISIONAL
 from tests.subcontractors.conftest import activate_two_factor
 from tests.worksites import make
@@ -52,7 +52,7 @@ def shown(value) -> str:
 
 def page_text(response) -> str:
     """Texte de la page, entités décodées : Django échappe l'apostrophe des messages."""
-    return html.unescape(response.content.decode())
+    return pages.as_read(html.unescape(response.content.decode()))
 
 
 def rows(response) -> list[int]:
@@ -194,7 +194,7 @@ def test_create_with_a_company_of_the_directory(office, bureau, firm):
     assert shown(day(90)) in entry.new_value
     for entry in AuditEntry.objects.all():
         assert PROVISIONAL not in f"{entry.field}{entry.old_value}{entry.new_value}"
-    assert f"{firm.name} · {firm.trade}" in office.get(LIST).content.decode()
+    assert f"{firm.name} · {firm.trade}" in page_text(office.get(LIST))
 
 
 def test_create_with_a_new_company_by_its_name_and_trade(office, bureau):

@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.core.middleware import CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY
 from apps.fleet.models import GeocodedAddress, Outcome
 from apps.fleet.views import TILES
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -84,7 +84,7 @@ def test_the_list_of_the_day_is_in_the_page_and_nothing_goes_out(
         bureau, [technicien, technicien_b], MONDAY, "matin", subject="Fuite fictive"
     )
     response = login_client(bureau).get(reverse("fleet:map"))
-    page = response.content.decode()
+    page = pages.as_read(response.content.decode())
     assert geocoder.requests == []  # aucune conversion pendant la page (FR-011)
     row = _place(page, f"lieu-i-{planned.number}")
     assert f'href="{reverse("interventions:detail", args=[planned.number])}"' in row
@@ -144,7 +144,10 @@ def test_a_known_unplaced_address_is_marked_at_once(login_client, bureau, techni
 def test_a_day_without_place_says_so_with_a_link_to_the_planning(login_client, bureau, on_monday):
     page = login_client(bureau).get(reverse("fleet:map")).content.decode()
     assert "Aucun lieu prévu aujourd'hui au planning de l'équipe." in page
-    assert f'<a href="{reverse("planning:day")}">Voir le planning du jour</a>' in page
+    # Carte commune d'une liste vide (D-606) : la phrase, puis l'action suivante en bouton.
+    assert '<div class="card empty-state"><span class="row-icon i-pin"' in page
+    planning = reverse("planning:day")
+    assert f'<a class="button secondary" href="{planning}">Voir le planning du jour</a>' in page
     assert "map.js" not in page and 'id="carte"' not in page
 
 

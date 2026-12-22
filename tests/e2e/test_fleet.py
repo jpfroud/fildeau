@@ -200,6 +200,9 @@ def _login(page: Page, username: str) -> None:
     page.get_by_label(_label("Identifiant")).fill(username)
     page.get_by_label(_label("Mot de passe")).fill(DEMO_PASSWORD)
     page.get_by_role("button", name="Se connecter").click()
+    # L'accueil chargé, feuille de style comprise : avant elle, ses deux titres (téléphone et
+    # grand écran) sont visibles ensemble (essais au PC chargé, D-375).
+    page.wait_for_url(lambda url: "/connexion/" not in url)
     home = page.get_by_role("heading", name=re.compile("^(Bonjour|Tableau de bord)"))
     expect(home).to_be_visible()
 
@@ -502,7 +505,8 @@ def test_a_vehicle_is_added_postponed_retired_and_restored(page: Page, screen: s
 
     _open_vehicles(page)
     row = page.get_by_role("link", name=re.compile(re.escape(name)))
-    expect(row).to_contain_text(f"GE {digits} · Démo Technicien")
+    # Le « · » entre deux informations est dessiné, pas écrit (D-407).
+    expect(row).to_contain_text(f"GE {digits} Démo Technicien")
     expect(row).to_contain_text("À jour")
     page.set_viewport_size(NARROW)
     assert _no_horizontal_scroll(page)
@@ -632,9 +636,8 @@ def test_a_test_position_is_received_shown_then_refused_after_the_cut(
         row = page.locator(f"#vehicule-{state['vehicle']}")
         expect(page.get_by_role("heading", name="Véhicules (positions du jour)")).to_be_visible()
         expect(row).to_contain_text(name)
-        expect(row).to_contain_text(
-            f"GE {digits} · position de {measured.astimezone(GENEVA):%H:%M}"
-        )
+        # Le « · » est dessiné, pas écrit (D-407) : il ne fait pas partie du texte.
+        expect(row).to_contain_text(f"GE {digits} position de {measured.astimezone(GENEVA):%H:%M}")
         marker = page.locator(f'.leaflet-marker-icon[title="{name}"]')
         expect(marker).to_be_visible()
         marker.click()

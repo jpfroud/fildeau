@@ -146,14 +146,18 @@ def is_video(uploaded) -> bool:
     return sniff(uploaded) is not None or PurePosixPath(name.lower()).suffix in VIDEO_EXTENSIONS
 
 
-def check_upload(uploaded, *, max_size: int, unknown: str = UNKNOWN) -> CheckedFile:
+def check_upload(
+    uploaded, *, max_size: int, unknown: str = UNKNOWN, strip_details: bool = False
+) -> CheckedFile:
     """Fichier accepté : une vidéo par sa structure, sinon un PDF ou une image par la règle de
     la V1 (``max_size`` : sa taille maximale) ; un type inconnu reçoit le message ``unknown``
-    (par défaut celui qui nomme les vidéos ; « Documents » nomme aussi les tableurs)."""
+    (par défaut celui qui nomme les vidéos ; « Documents » nomme aussi les tableurs) ;
+    ``strip_details`` : comme ``check_file``, une image rangée telle quelle perd le lieu et les
+    détails du téléphone (D-554)."""
     if is_video(uploaded):
         return check(uploaded)
     try:
-        return check_file(uploaded, max_size=max_size)
+        return check_file(uploaded, max_size=max_size, strip_details=strip_details)
     except ValidationError as error:
         if error.code == UNKNOWN_TYPE:
             raise ValidationError(unknown.format(name=safe_name(uploaded.name))) from None

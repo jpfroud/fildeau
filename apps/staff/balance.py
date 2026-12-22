@@ -1,39 +1,55 @@
-"""Solde annuel des vacances (D-184, FR-017, FR-018, research.md R7).
+"""Solde annuel des vacances (D-184, D-542, FR-017, FR-018, FR-042, research.md R7).
 
 Calculé à la lecture, jamais enregistré : droit + report − jours pris. Jours pris : du lundi au
 vendredi des « Vacances » acceptées de l'année, hors jours fériés observés et fermetures
-actuels, 1 par jour en Journée et 0,5 le matin ou l'après-midi ; une demande à cheval sur deux
-années compte dans chacune pour ses jours. Les demandes en attente sont comptées à part. Un
-« Congé » ne compte pas. Lectures en nombre fixe, quel que soit le nombre d'employés.
+actuels, 0,5 par demi-journée travaillée : 1 par jour en Journée et 0,5 le matin ou l'après-midi,
+sauf ce que la personne ne travaille pas d'après ses jours de travail (temps partiel, D-268) ;
+une demande à cheval sur deux années compte dans chacune pour ses jours. Les demandes en attente
+sont comptées à part. Un « Congé » ne compte pas. Lectures en nombre fixe, quel que soit le
+nombre d'employés.
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
 from apps.interventions.models import AppointmentSlot
+from apps.interventions.schedules import HalfDays
 
-from . import holidays
+from . import holidays, schedules
 from .models import LeaveEntitlement, LeaveKind, LeaveRequest, LeaveStatus
 
-ONE, HALF, ZERO = Decimal("1"), Decimal("0.5"), Decimal("0")
+HALF, ZERO = Decimal("0.5"), Decimal("0")
 FRIDAY = 4
+
+# Les demi-journées travaillées d'une personne, jour par jour (``Schedules.works``).
+Works = Callable[[date], HalfDays]
 
 
 def counted_days(
-    start: date, end: date, period: str, closed: Mapping[date, str], *, year: int | None = None
+    start: date,
+    end: date,
+    period: str,
+    closed: Mapping[date, str],
+    works: Works,
+    *,
+    year: int | None = None,
 ) -> Decimal:
-    """Jours comptés d'une demande (dans l'année ``year`` si elle est donnée)."""
+    """Jours comptés d'une demande (dans l'année ``year`` si elle est donnée). ``works`` est
+    obligatoire : un temps partiel ne prend que ses demi-journées travaillées (D-542)."""
     if year is not None:
         start, end = max(start, date(year, 1, 1)), min(end, date(year, 12, 31))
-    weight = ONE if period == AppointmentSlot.JOURNEE else HALF
     total = ZERO
     day = start
     while day <= end:
         if day.weekday() <= FRIDAY and day not in closed:
-            total += weight
+            half = works(day)
+            if half.morning and period != AppointmentSlot.APRES_MIDI:
+                total += HALF
+            if half.afternoon and period != AppointmentSlot.MATIN:
+                total += HALF
         day += timedelta(days=1)
     return total
 
@@ -69,17 +85,24 @@ def year_closed_days(year: int):
     return holidays.closed_days(date(year, 1, 1), date(year, 12, 31))
 
 
-def balances(employee_ids: Iterable[int], year: int, *, closed=None) -> dict[int, Balance]:
-    """Solde de chaque employé pour l'année : quatre requêtes au plus, pour tous."""
-    ids = list(employee_ids)
-    closed = closed or year_closed_days(year)
-    first, last = date(year, 1, 1), date(year, 12, 31)
+def balances_by_year(
+    employee_ids: Iterable[int], years: Iterable[int], *, closed=None
+) -> dict[tuple[int, int], Balance]:
+    """Solde de chaque employé pour chaque année, rangé par (employé, année) : cinq requêtes au
+    plus, quel que soit le nombre d'employés et d'années. ``closed`` : les jours fermés de toutes
+    ces années, s'ils sont déjà lus."""
+    ids, years = list(employee_ids), sorted(set(years))
+    if not ids or not years:
+        return {}
+    first, last = date(years[0], 1, 1), date(years[-1], 12, 31)
+    closed = closed or holidays.closed_days(first, last)
+    worked = schedules.half_days(ids, first, last)
     rights = {
-        row.employee_id: row
-        for row in LeaveEntitlement.objects.filter(year=year, employee_id__in=ids)
+        (row.employee_id, row.year): row
+        for row in LeaveEntitlement.objects.filter(year__in=years, employee_id__in=ids)
     }
-    taken: dict[int, Decimal] = defaultdict(lambda: ZERO)
-    pending: dict[int, Decimal] = defaultdict(lambda: ZERO)
+    taken: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
+    pending: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
     requests = LeaveRequest.objects.filter(
         employee_id__in=ids,
         kind=LeaveKind.VACANCES,
@@ -88,32 +111,90 @@ def balances(employee_ids: Iterable[int], year: int, *, closed=None) -> dict[int
         end_date__gte=first,
     ).values_list("employee_id", "status", "start_date", "end_date", "period")
     for employee_id, status, start, end, period in requests:
-        days = counted_days(start, end, period, closed.days, year=year)
-        if status == LeaveStatus.ACCEPTED:
-            taken[employee_id] += days
-        else:
-            pending[employee_id] += days
+        counted = taken if status == LeaveStatus.ACCEPTED else pending
+        for year in years:
+            if start.year <= year <= end.year:
+                counted[employee_id, year] += counted_days(
+                    start, end, period, closed.days, worked.works(employee_id), year=year
+                )
     return {
-        pk: Balance(
-            year=year,
-            entitlement=rights[pk].days if pk in rights else None,
-            carryover=rights[pk].carryover if pk in rights else ZERO,
-            taken=taken[pk],
-            pending=pending[pk],
+        key: Balance(
+            year=key[1],
+            entitlement=rights[key].days if key in rights else None,
+            carryover=rights[key].carryover if key in rights else ZERO,
+            taken=taken[key],
+            pending=pending[key],
             holidays_known=closed.known,
         )
-        for pk in ids
+        for key in ((pk, year) for pk in ids for year in years)
     }
+
+
+def balances(employee_ids: Iterable[int], year: int, *, closed=None) -> dict[int, Balance]:
+    """Solde de chaque employé pour l'année : cinq requêtes au plus, pour tous."""
+    found = balances_by_year(employee_ids, [year], closed=closed)
+    return {employee_id: item for (employee_id, _), item in found.items()}
 
 
 def balance(employee_id: int, year: int, *, closed=None) -> Balance:
     return balances([employee_id], year, closed=closed)[employee_id]
 
 
+@dataclass(frozen=True)
+class YearAfter:
+    """Une année touchée par un congé : son solde, les jours de ce congé et ce qu'il en reste
+    après (E-G2, D-426). Ce qui attend encore une décision n'est jamais déduit."""
+
+    balance: Balance
+    days: Decimal = ZERO
+
+    @property
+    def year(self) -> int:
+        return self.balance.year
+
+    @property
+    def after(self) -> Decimal | None:
+        if self.balance.remaining is None:
+            return None
+        return self.balance.remaining - self.days
+
+    @property
+    def missing(self) -> Decimal:
+        """Les jours qui manquent pour ce congé, ou 0."""
+        return max(-self.after, ZERO) if self.after is not None else ZERO
+
+
+def years_after(
+    found: Mapping[tuple[int, int], Balance],
+    employee_id: int,
+    start: date,
+    end: date,
+    period: str,
+    closed: Mapping[date, str],
+    works: Works,
+) -> list[YearAfter]:
+    """Les années où ce congé prend des jours, d'après les soldes déjà lus."""
+    lines = []
+    for year in range(start.year, end.year + 1):
+        days = counted_days(start, end, period, closed, works, year=year)
+        if days and (employee_id, year) in found:
+            lines.append(YearAfter(found[employee_id, year], days))
+    return lines
+
+
+def plain(value: Decimal) -> Decimal:
+    """Sans zéro inutile, pour un champ : 25 et non 25.0, 4.5 et non 4.50."""
+    return Decimal(f"{value.normalize():f}")
+
+
+def days_number(value: Decimal | None) -> str:
+    """« 4,5 », « 25 » ; tiret si rien n'est saisi."""
+    return "–" if value is None else str(plain(value)).replace(".", ",")
+
+
 def days_label(value: Decimal | None) -> str:
     """« 4,5 jours », « 1 jour », « 0 jour » ; tiret si rien n'est saisi."""
     if value is None:
         return "–"
-    number = f"{value.normalize():f}".replace(".", ",")
     unit = "jour" if abs(value) <= 1 else "jours"
-    return f"{number} {unit}"
+    return f"{days_number(value)} {unit}"

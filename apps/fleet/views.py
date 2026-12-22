@@ -20,7 +20,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.middleware import content_security_policy
-from apps.core.policies import access_policy, public_view
+from apps.core.policies import access_policy, public_view, reads_anonymous_body
 from apps.interventions.appointments import long_date
 
 from . import deadlines, geocoding, places, services, tracking
@@ -402,6 +402,7 @@ def reception_off(request):
     return redirect("fleet:reception")
 
 
+@reads_anonymous_body
 @csrf_exempt
 @public_view
 @transaction.non_atomic_requests

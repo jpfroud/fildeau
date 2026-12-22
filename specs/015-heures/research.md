@@ -176,7 +176,7 @@ Absences, congés, jours fériés, fermetures, horaires et jours de travail ne l
 - refus si l'intervention est « Facturée » ;
 - journal `intervention.counted`, avec l'ancienne et la nouvelle valeur. Une valeur vide efface.
 
-La saisie accepte « 2 h 30 », « 2:30 » ou « 2.5 », comme la durée des heures, arrondi refusé hors des multiples de 5 min.
+La saisie se fait en deux cases, « h » et « min » (D-545, 22.12.2026) ; « 2.5 » et « 2 h 30 » restent acceptés dans la première. Hors des multiples de 5 min, elle est refusée.
 
 **Calcul.** `apps/interventions/counted.py` : `billable(entries, counted) -> Billable(entered, counted, billable, overrun)`.
 
@@ -258,7 +258,7 @@ Il n'est appelé que par les vues du bureau : la fiche (`detail_page`), la page 
 
 **Demandes** (`apps/timesheets/corrections.py`).
 
-- Créer : jour ≤ aujourd'hui, message de 1 à 500 caractères ; une seule en attente par jour (index unique partiel, relu comme « déjà en attente ») ; au plus cinq demandes envoyées par personne et par jour, retirées comprises. Le formulaire rappelle de ne pas écrire de détail médical.
+- Créer : jour ≤ aujourd'hui, message de 1 à 500 caractères ; une seule en attente par jour (index unique partiel, relu comme « déjà en attente ») ; au plus cinq demandes envoyées par personne et par jour, retirées comprises. Le formulaire rappelle de n'écrire aucune raison de santé (D-564).
 - Retirer : par la personne, si elle est en attente.
 - Répondre : par la Direction, 0 à 500 caractères, si elle est en attente → « Traitée ».
 - Journal `hours_request.add`, `.withdraw`, `.answer` : le jour et l'état, jamais le message ni la réponse.

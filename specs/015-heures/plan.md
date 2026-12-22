@@ -124,7 +124,7 @@ Le compteur de l'accueil reçoit son adresse de son fournisseur, sans nommer la 
   - **Plages de base** : celles des horaires du jour, limitées aux demi-journées de travail par `DayHours.limited` (`apps/interventions/availability.py`), la méthode que lit aussi le planning du jour (revue technique, R3). Le jour en retire tout dans ces cas : avant l'entrée, jour férié observé, fermeture, jour fermé ou non travaillé, absence d'une journée, ou compte désactivé ou hors du terrain pour une semaine non validée. Une absence d'une demi-journée retire sa plage. Sans date d'entrée, rien avant la création du compte ; un jour à venir ne compte rien.
   - **Heures saisies avec leurs heures** : leurs minutes hors des plages, sans la pause entre deux plages travaillées, vont dans « hors des heures ». Les minutes dans les plages vont dans « pendant les plages » (servi au total d'un chantier).
   - **Durées sans heures** : comptées entières si le jour n'a pas de plage ou si elles portent la marque. Sinon elles sont « pendant les plages ».
-  - **Total** : journée de base, plus hors des heures, plus heures supplémentaires notées, compté à 16 h au plus ; le surplus est affiché. « En plus » = total compté moins journée de base. Pour aujourd'hui, les plages s'arrêtent à l'instant (compteur de l'accueil, mois en cours).
+  - **Total** : journée de base, plus hors des heures, plus heures supplémentaires notées, compté à 16 h au plus ; le surplus est affiché. « Heures supplémentaires » = total compté moins journée de base (D-425 ; le même mot dans l'export, D-608). Pour aujourd'hui, les plages s'arrêtent à l'instant (compteur de l'accueil, mois en cours).
   - **Type du jour**, dans cet ordre : Avant l'entrée, Férié, Fermé, Non travaillé, Absence (son motif), Travail.
 - `apps/timesheets/days.py` : lecture groupée pour des personnes et une période, en un nombre fixe de requêtes.
   - Lit `core.working_hours.company_hours()`, `staff.holidays` (jours fériés observés, fermetures, canton connu), `interventions.absences`, `staff.schedules`, les heures saisies gardées, les heures supplémentaires gardées et les relevés actifs.
@@ -185,7 +185,7 @@ Le compteur de l'accueil reçoit son adresse de son fournisseur, sans nommer la 
 **Demandes de correction.**
 
 - `CorrectionRequest` : personne, jour, message (1 à 500 caractères), état (en attente, retirée, traitée), réponse (0 à 500), qui et quand.
-- Une seule en attente par personne et par jour (index unique partiel). Permise même dans une semaine validée. Au plus cinq envoyées par personne et par jour, retirées comprises ; le formulaire rappelle de ne pas écrire de détail médical ; le message et la réponse ne vont pas au journal.
+- Une seule en attente par personne et par jour (index unique partiel). Permise même dans une semaine validée. Au plus cinq envoyées par personne et par jour, retirées comprises ; le formulaire rappelle de n'écrire aucune raison de santé (D-564) ; le message et la réponse ne vont pas au journal.
 - Retrait par la personne tant qu'elle est en attente ; réponse par la Direction seulement ; au journal.
 
 **Notifications.**

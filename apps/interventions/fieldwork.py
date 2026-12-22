@@ -31,6 +31,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.core.audit import record
+from apps.core.submissions import USED_ELSEWHERE as FORM_USED_ELSEWHERE
 
 from . import attachments, extensions, timekeeping, visits
 from .access import interventions_assigned_to
@@ -58,9 +59,6 @@ from .models import (
 from .planning import name_order, today
 from .text import squeeze
 
-FORM_USED_ELSEWHERE = (
-    "Ce formulaire a déjà servi pour un autre envoi. Rechargez la page, puis recommencez."
-)
 MAX_QUANTITY = Decimal("9999999.99")
 CENTS = Decimal("0.01")
 MAX_REPORT = 10_000

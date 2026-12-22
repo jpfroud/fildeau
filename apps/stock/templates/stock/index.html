@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}Dépôt{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -11,7 +11,7 @@
     <a class="button i-plus" href="{% url 'stock:article_new' %}">Nouvel article</a>
     {% if field %}<a class="button secondary i-box" href="{% url 'stock:take' %}">J'ai pris</a>{% endif %}
   </div>
-  {% if family %}<p class="stock-family-chosen">Famille « {{ family.name }} » · <a href="{{ all_families_url }}">Toutes les familles</a></p>{% endif %}
+  {% if family %}<p class="stock-family-chosen">Famille « {{ family.name }} »{% dot %}<a href="{{ all_families_url }}">Toutes les familles</a></p>{% endif %}
   <nav class="filter-links stock-filters" aria-label="Filtrer les articles">
     {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>

@@ -1,0 +1,2 @@
+{# Note bexio d'un acompte de la carte « Suivi financier » (spec 022, US7, FR-042, D-383) : la dernière lecture gardée, jamais d'appel à bexio pour s'afficher ; jamais pour le terrain. #}
+<span class="bx-deposit">bexio : {{ text }}{% if amount_read %} <span class="bx-flag">Montant différent dans bexio : {{ amount_read }}</span>{% endif %} <span class="bx-when">(lu le {{ check.read_at|date:"d.m.Y" }})</span></span>

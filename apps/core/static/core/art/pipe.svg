@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="140" viewBox="0 0 84 140">
+  <!-- Tuyau coudé, dessin maison (cartes du terrain, D-457) : plus haut que la carte, qui le coupe. -->
+  <defs>
+    <linearGradient id="v" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#0d1318"/><stop offset=".12" stop-color="#46525a"/><stop offset=".3" stop-color="#7d8b94"/><stop offset=".47" stop-color="#eef5f8"/><stop offset=".58" stop-color="#c3ced4"/><stop offset=".78" stop-color="#56626a"/><stop offset=".93" stop-color="#1b2329"/><stop offset="1" stop-color="#515d65"/></linearGradient>
+    <linearGradient id="h" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#525e66"/><stop offset=".08" stop-color="#2a343b"/><stop offset=".24" stop-color="#a8b5bc"/><stop offset=".4" stop-color="#f3f8fa"/><stop offset=".54" stop-color="#aab6bd"/><stop offset=".74" stop-color="#59656d"/><stop offset=".92" stop-color="#20292f"/><stop offset="1" stop-color="#0d1318"/></linearGradient>
+    <linearGradient id="s" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#0a0f13"/><stop offset=".2" stop-color="#2c363d"/><stop offset=".5" stop-color="#84929b"/><stop offset=".68" stop-color="#46525a"/><stop offset="1" stop-color="#0c1216"/></linearGradient>
+    <radialGradient id="e" gradientUnits="userSpaceOnUse" cx="56" cy="32" r="17.5"><stop offset=".05" stop-color="#3c4850"/><stop offset=".22" stop-color="#5b6870"/><stop offset=".42" stop-color="#c5d0d6"/><stop offset=".53" stop-color="#eef5f8"/><stop offset=".68" stop-color="#7f8c95"/><stop offset=".88" stop-color="#39454d"/><stop offset="1" stop-color="#0d1318"/></radialGradient>
+    <radialGradient id="b" gradientUnits="userSpaceOnUse" cx="72" cy="36" r="62"><stop offset="0" stop-color="#0a5f94" stop-opacity=".34"/><stop offset=".55" stop-color="#0a4a78" stop-opacity=".14"/><stop offset="1" stop-color="#0a4a78" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="url(#b)" d="M0 0h84v140H0z"/>
+  <path stroke="#2f9fe0" stroke-opacity=".35" stroke-width=".4" d="M52 59.500h32M81.500 14v20M79 19h5"/>
+  <path fill="url(#s)" d="M25.500 0h12.500v40h-12.500z"/>
+  <path fill="url(#v)" d="M24 40h15.500v5.500H24zM24.500 52h15v7.500h-15zM25.500 59.500h13V140h-13z"/>
+  <path fill="url(#v)" stroke="#0a0f13" stroke-width=".5" d="M22.300 45.500h18.900l1 1.500v4l-1 1.500H22.300l-1-1.500v-4z"/>
+  <path stroke="#0a0f13" stroke-opacity=".55" stroke-width=".7" d="M28 45.700v6.600M36 45.700v6.600M24 45.300h15.500M24.500 59.500h15"/>
+  <path fill="url(#v)" d="M39.500 8h15.500v18H39.500z"/>
+  <path fill="url(#v)" stroke="#0a0f13" stroke-width=".5" d="M38.500-1h17.500v9H38.500zM37.500 26h19.500v6.500H37.500z"/>
+  <path fill="url(#e)" d="M38.700 32.500h16.800v.5A16.800 16.800 0 0 0 56 33v16.500A17.300 17.300 0 0 1 38.700 32.500z"/>
+  <path fill="url(#h)" d="M60 31.500h24V47.500H60z"/>
+  <path fill="url(#h)" stroke="#0a0f13" stroke-width=".5" d="M52 30.300q2.500-.8 4.500-.8t4.500.8v18.600q-2.500.8-4.500.8t-4.500-.8zM61 30.800h3.200v17.400H61z"/>
+  <path stroke="#ffffff" stroke-opacity=".55" stroke-width=".5" d="M37.800 26.400h18.900M38.800 7.700h17"/>
+</svg>

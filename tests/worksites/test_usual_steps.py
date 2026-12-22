@@ -19,7 +19,7 @@ from django.utils import timezone
 from apps.core.models import AuditEntry
 from apps.worksites import services, usual
 from apps.worksites.models import Step, UsualSteps, Worksite
-from tests import factories
+from tests import factories, pages
 from tests.worksites import make
 
 pytestmark = pytest.mark.django_db
@@ -229,11 +229,16 @@ def test_a_page_opened_before_the_change_is_read_by_its_dates(office):
     assert list(Step.objects.values_list("label", flat=True)) == ["Dépose"]
 
 
+def _step_page(office, worksite) -> str:
+    response = office.get(reverse("worksites:step_add", args=[worksite.number]))
+    return pages.as_read(response.content.decode())
+
+
 def test_add_step_proposes_the_usual_names_not_yet_used(office, bureau):
     worksite = make.worksite(bureau)
     make.step(worksite, bureau, label="Dépose")
     services.remove_step(make.step(worksite, bureau, label="Appareillage"), actor=bureau)
-    page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
+    page = _step_page(office, worksite)
     assert 'list="ws-usual-steps"' in page
     options = re.findall(r'<option value="([^"]*)"></option>', page)
     assert options == ["Colonnes et dérivations", "Appareillage"]
@@ -245,7 +250,7 @@ def test_add_step_proposes_the_usual_names_not_yet_used(office, bureau):
 def test_usual_names_typed_in_the_settings_are_escaped_on_the_add_step_page(office, bureau):
     usual.save("<b>Pose</b>\nDépose", actor=bureau)
     worksite = make.worksite(bureau)
-    page = office.get(reverse("worksites:step_add", args=[worksite.number])).content.decode()
+    page = _step_page(office, worksite)
     assert "<b>Pose</b>" not in page
     assert "&lt;b&gt;Pose&lt;/b&gt; · Dépose" in page
 

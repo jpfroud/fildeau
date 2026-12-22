@@ -8,7 +8,7 @@ from apps.chat import services as chat
 from apps.chat.forms import NAME_REQUIRED
 from apps.chat.models import Group
 from apps.chat.templatetags.chat import group_initials, group_number, group_title, split_name
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -103,6 +103,6 @@ def test_a_subcontractor_member_says_why_he_has_no_remove_button(client, bureau)
     worker = factories.subcontractor(firm, first_name="Noa", last_name="Essai")
     group = chat.linked_create(actor=bureau, name=SITE, members=[worker])
     client.force_login(bureau)
-    page = client.get(reverse("chat:members", args=[group.pk])).content.decode()
+    page = pages.as_read(client.get(reverse("chat:members", args=[group.pk])).content.decode())
     assert "il entre et sort tout seul · ajouté par" in page
     assert 'class="card chat-manage chat-add"' in page

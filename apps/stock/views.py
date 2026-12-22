@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.policies import access_policy
+from apps.core.submissions import ALREADY, AlreadyRecordedError, recorded_once
 from apps.worksites.models import Worksite
 
 from . import display, forms, queries, services
@@ -363,13 +364,17 @@ def entry(request, pk):
     if form.is_valid():
         data = form.cleaned_data
         try:
-            services.entry(
-                item,
-                actor=request.user,
-                quantity=data["quantity"],
-                unit=data["unit"],
-                note=data["note"],
-            )
+            with recorded_once(request, form):
+                services.entry(
+                    item,
+                    actor=request.user,
+                    quantity=data["quantity"],
+                    unit=data["unit"],
+                    note=data["note"],
+                )
+        except AlreadyRecordedError:
+            messages.info(request, ALREADY)
+            return redirect("stock:article", pk=item.pk)
         except ValidationError as error:
             item.refresh_from_db()
             form = _renewed(forms.EntryForm, request, item, error)

@@ -36,6 +36,8 @@ def access_rule(today) -> str:
 class SubcontractorForm(forms.Form):
     """Noms, coordonnées, entreprise et fin d'accès (ajout et modification)."""
 
+    optional_fields = ("telephone", "email", "metier")
+
     prenom = forms.CharField(
         label="Prénom", max_length=150, widget=forms.TextInput(attrs=NAME_ATTRS)
     )

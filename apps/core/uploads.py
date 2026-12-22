@@ -18,6 +18,8 @@ from django.http import FileResponse, Http404
 from django.utils import timezone
 from PIL import Image
 
+from . import image_details
+
 MEGABYTE = 1024 * 1024
 PDF = "application/pdf"
 IMAGES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
@@ -56,6 +58,12 @@ class CheckedFile:
         return EXTENSIONS[self.content_type][0]
 
 
+def image_type(image: Image.Image) -> str | None:
+    """Type admis d'une image ouverte par Pillow, ou None. « MPO » : le JPEG d'un téléphone qui
+    y range une seconde image (contraste étendu) ; la première est la photo (D-554)."""
+    return IMAGES.get("JPEG" if image.format == "MPO" else image.format)
+
+
 def _sniff(uploaded, name: str, *, images_only: bool) -> str | None:
     """Type reconnu sur le contenu ; les images ne sont jamais décodées (en-têtes seulement)."""
     uploaded.seek(0)
@@ -70,7 +78,7 @@ def _sniff(uploaded, name: str, *, images_only: bool) -> str | None:
             # le signale seulement par un avertissement ; ici, c'est un refus explicite.
             if image.width * image.height > Image.MAX_IMAGE_PIXELS:
                 raise too_large
-            found = image.format
+            found = image_type(image)
             image.verify()
     except Image.DecompressionBombError:
         raise too_large from None
@@ -80,7 +88,7 @@ def _sniff(uploaded, name: str, *, images_only: bool) -> str | None:
         return None
     finally:
         uploaded.seek(0)
-    return IMAGES.get(found)
+    return found
 
 
 def _is_heif(uploaded) -> bool:
@@ -134,13 +142,22 @@ def _with_extension(name: str, content_type: str) -> str:
 
 
 def check_file(
-    uploaded, *, max_size: int, images_only: bool = False, fix_extension: bool = False
+    uploaded,
+    *,
+    max_size: int,
+    images_only: bool = False,
+    fix_extension: bool = False,
+    strip_details: bool = False,
 ) -> CheckedFile:
     """Fichier accepté, ou ValidationError en français simple.
 
     ``fix_extension`` : pièce jointe d'un e-mail (spec 009) ; une extension absente ou fausse
     est remplacée dans le nom affiché par celle du contenu reconnu, au lieu d'un refus. Un
     envoi depuis l'application garde le refus : la personne a choisi un mauvais fichier.
+
+    ``strip_details`` : à demander pour toute image qui sera enregistrée telle quelle ; la
+    position et les informations du téléphone sont retirées de l'envoi, sans toucher à l'image
+    (``image_details``, D-554 ; liste tenue par tests/test_stored_images.py).
     """
     name = safe_name(uploaded.name)
     size = uploaded.size or 0
@@ -166,6 +183,15 @@ def check_file(
                 f"({'PDF' if content_type == PDF else 'image'}) : vérifiez le fichier choisi."
             )
         name = _with_extension(name, content_type)
+    if strip_details and content_type != PDF:
+        try:
+            image_details.strip(uploaded, content_type)
+        except image_details.Damaged:
+            raise ValidationError(
+                f"L'image « {name} » est abîmée ou incomplète : reprenez-la ou choisissez-en "
+                "une autre."
+            ) from None
+        size = uploaded.size
     return CheckedFile(content_type, size, _digest(uploaded), name)
 
 

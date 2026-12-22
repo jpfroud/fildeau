@@ -31,6 +31,7 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p>Aucune famille pour l'instant : ajoutez la première ci-dessus.</p>
+    {# Aucune famille : la carte commune d'une liste vide (D-606) ; l'ajout est juste au-dessus. #}
+    <div class="card empty-state"><span class="row-icon i-box" aria-hidden="true"></span><p>Aucune famille pour l'instant : ajoutez la première ci-dessus.</p></div>
   {% endif %}
 {% endblock %}

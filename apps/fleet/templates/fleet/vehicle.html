@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static texts %}
 {% block title %}{{ vehicle.name }}{% endblock %}
 {% block head_styles %}<link rel="stylesheet" href="{% static 'fleet/fleet.css' %}">{% endblock %}
 {% block content %}
@@ -9,7 +9,7 @@
   </div>
   {# Fiche d'un véhicule (FR-013 à FR-017) : état des échéances en mots, conducteur, dates ; identifiant du traceur pour la Direction seulement ; retrait et remise au parc en deux gestes, sans JavaScript. #}
   <p class="detail-status">
-    {% if vehicle.retired_at %}<span class="status status--off">Retiré du parc</span> · le {{ vehicle.retired_at|date:"d.m.Y" }}{% else %}<span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span>{% if row.state.due %} · {{ row.state.what }} le {{ row.state.due|date:"d.m.Y" }}{% endif %}{% endif %}
+    {% if vehicle.retired_at %}<span class="status status--off">Retiré du parc</span>{% dot %}le {{ vehicle.retired_at|date:"d.m.Y" }}{% else %}<span class="status status--{{ row.state.tone }}">{{ row.state.label }}</span>{% if row.state.due %}{% dot %}{{ row.state.what }} le {{ row.state.due|date:"d.m.Y" }}{% endif %}{% endif %}
   </p>
   {# Actions sur la ligne de l'état, comme un article ou un entretien (F4). #}
   <div class="actions">
@@ -41,8 +41,8 @@
     <dl class="details vehicle-details">
       <dt>Plaque</dt><dd class="vehicle-plate">{{ vehicle.plate }}</dd>
       <dt>Conducteur habituel</dt><dd>{% if vehicle.driver %}{{ vehicle.driver.display_name }}{% if not vehicle.driver.is_active %} (compte désactivé){% endif %}{% else %}Aucun{% endif %}</dd>
-      <dt>Prochain service</dt><dd{% if late.service and not vehicle.retired_at %} class="vehicle-date--late"{% endif %}>{{ vehicle.service_due|date:"d.m.Y"|default:"Pas saisi" }}{% if late.service and not vehicle.retired_at %} · dépassé{% endif %}</dd>
-      <dt>Prochaine expertise</dt><dd{% if late.inspection and not vehicle.retired_at %} class="vehicle-date--late"{% endif %}>{{ vehicle.inspection_due|date:"d.m.Y"|default:"Pas saisie" }}{% if late.inspection and not vehicle.retired_at %} · dépassée{% endif %}</dd>
+      <dt>Prochain service</dt><dd{% if late.service and not vehicle.retired_at %} class="vehicle-date--late"{% endif %}>{{ vehicle.service_due|date:"d.m.Y"|default:"Pas saisi" }}{% if late.service and not vehicle.retired_at %}{% dot %}dépassé{% endif %}</dd>
+      <dt>Prochaine expertise</dt><dd{% if late.inspection and not vehicle.retired_at %} class="vehicle-date--late"{% endif %}>{{ vehicle.inspection_due|date:"d.m.Y"|default:"Pas saisie" }}{% if late.inspection and not vehicle.retired_at %}{% dot %}dépassée{% endif %}</dd>
       {% if direction %}<dt>Identifiant du traceur</dt><dd>{{ vehicle.tracker_id|default:"Aucun" }}</dd>{% endif %}
     </dl>
   </section>

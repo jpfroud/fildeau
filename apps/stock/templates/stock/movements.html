@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load shell %}
+{% load shell texts %}
 {% block title %}Mouvements du dépôt{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -14,7 +14,7 @@
     {% include "core/_list_search.html" with label="Rechercher un article" placeholder="Rechercher un article…" %}
   </div>
   {# G14 : depuis un chantier, son numéro une fois ; il n'est pas répété à chaque ligne. #}
-  {% if worksite %}<p class="stock-move-scope">Mouvements du chantier {{ worksite.number }} · <a href="{{ all_url }}">Tous les mouvements</a></p>{% endif %}
+  {% if worksite %}<p class="stock-move-scope">Mouvements du chantier {{ worksite.number }}{% dot %}<a href="{{ all_url }}">Tous les mouvements</a></p>{% endif %}
   <nav class="filter-links stock-filters stock-move-filters" aria-label="Type de mouvement">
     {% for label, count, selected, url in filters %}<a href="{{ url }}"{% if selected %} aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>{% endfor %}
   </nav>

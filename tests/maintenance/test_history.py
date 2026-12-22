@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.core.audit import record
 from apps.interventions.models import Intervention, Kind, Status
 from apps.maintenance import generate, services
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -53,7 +53,7 @@ def test_the_detail_lists_created_requests_and_the_journal(login_client, bureau,
         new_value="2028-01-15",
     )
     later = factories.occurrence(served, D(2028, 1, 15)).intervention
-    page = (
+    page = pages.as_read(
         login_client(bureau).get(reverse("maintenance:detail", args=[served.pk])).content.decode()
     )
     created = f"{timezone.localtime(job.created_at):%d.%m.%Y}"

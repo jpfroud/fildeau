@@ -11,7 +11,7 @@ from apps.directory.models import Building, Location, LocationKind, Requester
 from apps.maintenance import services
 from apps.maintenance.forms import RuleForm
 from apps.maintenance.models import MaintenanceRule, State
-from tests import factories
+from tests import factories, pages
 
 pytestmark = pytest.mark.django_db
 
@@ -60,7 +60,7 @@ def test_the_office_saves_a_rule_from_the_location_page(login_client, bureau, pl
     assert response["Location"] == reverse("maintenance:detail", args=[rule.pk])
     assert (rule.first_due, rule.counts_from, rule.created_by) == (D(2027, 9, 15), today, bureau)
     assert (rule.location, rule.requester, rule.state) == (place, agency, State.ACTIVE)
-    detail = office.get(response["Location"]).content.decode()
+    detail = pages.as_read(office.get(response["Location"]).content.decode())
     assert "Tous les ans" in detail
     assert "Échéance le <strong>15.09.2027</strong> · demande prévue le 16.08.2027" in detail
     assert "Entretien enregistré" in detail  # journal
@@ -76,7 +76,7 @@ def test_the_detail_says_tomorrow_morning_for_a_creation_day_already_come(
     suivant du serveur (spec, cas limites), la fiche ne montre pas une date passée."""
     rule = factories.maintenance_rule(bureau, first_due=D(2027, 7, 20), counts_from=today)
     url = reverse("maintenance:detail", args=[rule.pk])
-    detail = login_client(bureau).get(url).content.decode()
+    detail = pages.as_read(login_client(bureau).get(url).content.decode())
     assert "Échéance le <strong>20.07.2027</strong> · demande au plus tard demain matin" in detail
     assert "prévue le 20.06.2027" not in detail
 
@@ -448,7 +448,7 @@ def test_the_rule_sheet_reads_once_and_marks_the_final_gesture(login_client, bur
     """F10 : le rythme une fois, « Demandeur » en lien, une deuxième carte titrée,
     « Arrêter définitivement » en contour rouge, une icône de calendrier."""
     office = login_client(bureau)
-    page = office.get(reverse("maintenance:detail", args=[rule.pk])).content.decode()
+    page = pages.as_read(office.get(reverse("maintenance:detail", args=[rule.pk])).content.decode())
     requester = reverse("directory:requester", args=[rule.requester.pk])
     assert f'<a href="{requester}">{rule.requester.name}</a>' in page
     assert '<h2 id="entretien-details" class="card-title">Entretien</h2>' in page

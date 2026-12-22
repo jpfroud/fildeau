@@ -12,6 +12,7 @@ import re
 import pytest
 from playwright.sync_api import Page, Route, expect
 
+from tests.e2e.shell import REAL_LETTERS
 from tests.e2e.test_field import PHONE, _field_url, _message, _posts, _send_error
 from tests.e2e.test_planning import _accessible, _label, _login, _no_horizontal_scroll
 from tests.e2e.test_stabilisation import _planned_today, _token
@@ -27,7 +28,8 @@ SIGNING_HIDDEN = (".menu-button", ".tabbar", ".field-head .back", ".report-edit"
 
 
 def _line(page: Page, start: str):
-    """Ligne d'un passage sur la fiche du terrain : « <issue> · <preuve> … »."""
+    """Ligne d'un passage sur la fiche du terrain : « <issue> · <preuve> … », le « · » dessiné et
+    non écrit (D-407)."""
     return page.get_by_text(re.compile(rf"^{re.escape(start)}"))
 
 
@@ -98,6 +100,11 @@ def _small_targets(page: Page, scope: str = "main") -> list[str]:
     )
 
 
+def _gap_below(page: Page, card: str) -> str:
+    """Marge sous la première carte de ce nom."""
+    return page.locator(card).first.evaluate("card => getComputedStyle(card).marginBottom")
+
+
 def _lose_response(route: Route) -> None:
     route.fetch()  # le serveur enregistre, mais la réponse n'arrive jamais
     route.abort()
@@ -129,10 +136,19 @@ def test_the_client_signs_with_a_finger(new_context):
     phone.goto(_field_url(number, "compte-rendu/"))
     expect(phone.locator("button.phrase-choice").first).to_be_visible()
     assert not _small_targets(phone, ".phrase-choices"), _small_targets(phone, ".phrase-choices")
+    phone.goto(_field_url(number))
+    gap = _gap_below(phone, ".job-card")
     phone.goto(_field_url(number, "terminer/"))
     expect(phone.get_by_role("heading", name="Rapport d'intervention")).to_be_visible()
     assert _no_horizontal_scroll(phone)
     _accessible(phone)
+    # Cartes aussi rapprochées que sur la fiche, les deux issues sur une rangée (s1-09, D-455) :
+    # la signature et le bouton remontent.
+    for card in (".recap-card", ".report-card", ".visit-hours", ".visit-outcome"):
+        assert _gap_below(phone, card) == gap, card
+    phone.evaluate(REAL_LETTERS)
+    rows = phone.locator(".visit-outcome .radios > div")
+    assert rows.nth(0).bounding_box()["y"] == rows.nth(1).bounding_box()["y"]
     # Aucune ligne d'issue tant qu'aucune n'est choisie (D-404).
     expect(phone.locator(".outcome-line")).to_be_hidden()
     phone.get_by_label("Intervention terminée", exact=True).check()
@@ -196,8 +212,12 @@ def test_the_client_signs_with_a_finger(new_context):
     assert len(_strokes(phone)) == 1  # saisies et traits restent pour le renvoi
     phone.unroute_all()
     phone.get_by_role("button", name=SEND).click()
-    _message(phone, "Déjà enregistré : cet envoi était bien arrivé.")
-    expect(_line(phone, f"Intervention terminée · Signé par {SIGNER} le ")).to_have_count(1)
+    _message(
+        phone,
+        "Déjà enregistré : votre premier envoi était bien arrivé. Si vous avez changé quelque "
+        "chose depuis, vérifiez ici et dites au bureau ce qui manque.",
+    )
+    expect(_line(phone, f"Intervention terminée Signé par {SIGNER} le ")).to_have_count(1)
     _accessible(phone)
 
 
@@ -215,14 +235,14 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label(_label("Remarque (facultatif)")).fill("Avis laissé dans la boîte")
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, "Intervention terminée · Client absent, le ")).to_be_visible()
+    expect(_line(phone, "Intervention terminée Client absent, le ")).to_be_visible()
 
     phone.goto(_field_url(refusal, "terminer/"))
     phone.get_by_label("Intervention terminée", exact=True).check()
     phone.get_by_label("Refus de signer", exact=True).check()
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, "Intervention terminée · Refus de signer, le ")).to_be_visible()
+    expect(_line(phone, "Intervention terminée Refus de signer, le ")).to_be_visible()
 
     phone.goto(_field_url(later, "terminer/"))
     phone.get_by_label("À poursuivre", exact=True).check()
@@ -233,7 +253,7 @@ def test_absent_refusal_and_a_signed_continuation(new_context):
     phone.get_by_label(_label("Nom de la personne qui signe")).fill(SIGNER)
     phone.get_by_role("button", name=SEND).click()
     _message(phone, "Rapport envoyé au bureau.")
-    expect(_line(phone, f"À poursuivre · Signé par {SIGNER} le ")).to_be_visible()
+    expect(_line(phone, f"À poursuivre Signé par {SIGNER} le ")).to_be_visible()
 
 
 def test_without_javascript_the_two_mentions_remain(new_context):

@@ -14,7 +14,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.templatetags.shell import day_and_time, initials
+from apps.core.templatetags.shell import day_and_time
 from apps.interventions.context_processors import shell
 from tests import factories, files, pages
 
@@ -34,7 +34,7 @@ DIRECTION_LINKS = ("site_settings",)
 # « Employés » mène à la page des employés pour tout le bureau (lot F4, D-180).
 OFFICE_MENU = (
     ("home", "Tableau de bord"),
-    ("intake:inbox", "Bons régie / Demandes"),
+    ("intake:inbox", "Bons régie&nbsp;/ Demandes"),  # la barre oblique jamais seule à la ligne
     ("billing:tracking", "Interventions"),
     ("worksites:list", "Chantiers"),
     ("planning:month", "Planning"),
@@ -197,6 +197,37 @@ def test_current_section_is_marked(login_client, bureau):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("names", "tab"),
+    [
+        (
+            (
+                "intake:inbox",
+                "interventions:list",
+                "planning:to_plan",
+                "maintenance:list",
+                "directory:index",
+            ),
+            "interventions:list",
+        ),
+        (
+            ("planning:month", "planning:week", "planning:day", "planning:absences"),
+            "planning:month",
+        ),
+        (("billing:tracking", "worksites:list", "documents:list"), None),
+    ],
+)
+def test_the_bottom_tab_of_the_office_follows_its_section(login_client, bureau, names, tab):
+    """R-129 : « Demandes » s'allume sur toute sa rubrique, comme le menu (D-145) ; une rubrique
+    sans onglet n'en allume aucun."""
+    client = login_client(bureau)
+    for name in names:
+        tabs = _tabbar(client.get(reverse(name)).content.decode())
+        marked = re.findall(r'<a class="tab [^"]+" href="([^"]+)" aria-current="page"', tabs)
+        assert marked == ([reverse(tab)] if tab else []), name
+
+
+@pytest.mark.django_db
 def test_menu_badge_counts_orders_to_process(login_client, bureau):
     """Pastille du menu : bons à traiter (FR-028, spec 009) ; les traités ne comptent pas."""
     client = login_client(bureau)
@@ -336,18 +367,6 @@ def test_logo_replaces_the_name_that_screen_readers_still_get(
     assert '<img class="brand-logo"' in shown and 'alt=""' in shown
     assert f'<span class="brand-name visually-hidden">{name}</span>' in shown
     assert "brand-mark" not in shown
-
-
-def test_initials():
-    class Person:
-        def __init__(self, first="", last="", username=""):
-            self.first_name, self.last_name, self.username = first, last, username
-
-    assert initials(Person("Camille", "Exemple")) == "CE"
-    assert initials(Person("émile", "zola")) == "ÉZ"
-    assert initials(Person("Noé")) == "N"
-    assert initials(Person(username="bureau.demo")) == "BU"
-    assert initials(Person()) == "?"
 
 
 # --- Pages d'erreur dans le look (D-133) -------------------------------------------------------

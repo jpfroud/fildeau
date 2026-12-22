@@ -17,7 +17,7 @@ from datetime import date
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.shell import new_request
+from tests.e2e.shell import REAL_LETTERS, new_request
 from tests.e2e.test_create_once import (
     BASE_URL,
     NUMBER,
@@ -136,6 +136,7 @@ def _invoice_row(page: Page, screen: str, number: str) -> None:
     expect(row).to_have_count(1)
     duration = row.locator("td.num .ts-overrun")
     expect(duration).to_have_text("Aucune heure")
+    page.evaluate(REAL_LETTERS)
     text = duration.bounding_box()
     cell = row.locator("td.num").bounding_box()
     button = row.get_by_role("link", name=re.compile("^Facturer")).bounding_box()
@@ -144,6 +145,13 @@ def _invoice_row(page: Page, screen: str, number: str) -> None:
     below = button["y"] >= text["y"] + text["height"] - 0.5
     assert beside or below, (text, button)
     assert text["x"] + text["width"] <= cell["x"] + cell["width"] + 0.5, (text, cell)
+    if screen != "1280":
+        assert duration.evaluate(ONE_LINE) == 1
+    if screen == "390":
+        assert beside, (text, button)  # côte à côte : une rangée de moins par carte (lot L8)
+    if screen == "320":
+        # La durée ne laisse pas la place du bouton : il passe à la ligne, le texte reste entier.
+        assert button["y"] >= cell["y"] + cell["height"] - 0.5, (cell, button)
     _no_side_scroll(page)
 
 

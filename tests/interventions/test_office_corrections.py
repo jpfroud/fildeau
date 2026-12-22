@@ -496,7 +496,12 @@ def test_invoiced_intervention_is_corrected_with_a_bexio_reminder(
     planned.refresh_from_db()
     response = login_client(bureau).post(
         reverse("interventions:hours_correct", args=[planned.number, entry.pk]),
-        {"version": planned.version, "day": "2026-12-14", "duration": "1:30"},
+        {
+            "version": planned.version,
+            "day": "2026-12-14",
+            "duration_h": "1",
+            "duration_min": "30",
+        },
         follow=True,
     )
     page = response.content.decode()

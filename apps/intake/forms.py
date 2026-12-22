@@ -8,17 +8,15 @@ from apps.interventions.attachments import MAX_FILES
 from apps.interventions.forms import AttachmentForm, MultipleFileField
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
-UPLOAD_HINT = (
-    "PDF ou photo JPEG, PNG ou WebP ; 20 Mo au plus par fichier, 10 fichiers au plus. "
-    "Au téléphone, prenez le bon en photo ou choisissez-le dans la galerie."
-)
+# Une ligne, même au téléphone (R-63, D-409) ; le nombre et les types sont dits au refus.
+UPLOAD_HINT = "PDF ou photos, 20 Mo au plus par fichier."
 
 
 class UploadForm(forms.Form):
     """Dépôt d'un ou plusieurs bons (FR-001) : chaque fichier devient un bon à traiter."""
 
     bons = MultipleFileField(
-        label="Bons à déposer",
+        label="Choisir des fichiers",
         help_text=UPLOAD_HINT,
         error_messages={"required": "Choisissez au moins un fichier."},
     )

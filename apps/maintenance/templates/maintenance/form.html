@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}{% endblock %}
+{% load texts %}{% block title %}{% if rule %}Modifier l'entretien{% else %}Nouvel entretien{% endif %}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -23,7 +23,7 @@
           <ul class="place-list">
             {% for building, locations in places %}
               <li>
-                <p class="place-building"><strong>{{ building }}</strong>{% if building.managing_agency %}<span class="hint"> · Régie : {{ building.managing_agency }}</span>{% endif %}</p>
+                <p class="place-building"><strong>{{ building }}</strong>{% if building.managing_agency %}<span class="hint">{% dot %}Régie : {{ building.managing_agency }}</span>{% endif %}</p>
                 {% if locations %}
                   <ul class="suggestion-list">
                     {% for place in locations %}<li><a class="suggestion" href="?lieu={{ place.pk }}">{{ place.place }}</a></li>{% endfor %}
@@ -65,7 +65,7 @@
           <p><a href="{% if rule %}{% url 'maintenance:edit' rule.pk %}?changer=1{% else %}{% url 'maintenance:create' %}{% endif %}">Choisir plutôt un lieu du répertoire</a></p>
         {% else %}
         <div class="picker chosen">
-          <p class="chosen-item"><strong>{{ location.place }}</strong><span class="hint"> · {{ location.building }}</span></p>
+          <p class="chosen-item"><strong>{{ location.place }}</strong><span class="hint">{% dot %}{{ location.building }}</span></p>
           {% include "directory/pickers/errors.html" with errors=form.errors.location %}
           <a class="button secondary" href="{% if rule %}{% url 'maintenance:edit' rule.pk %}?changer=1{% else %}{% url 'maintenance:create' %}{% endif %}">Changer<span class="visually-hidden"> de lieu</span></a>
         </div>

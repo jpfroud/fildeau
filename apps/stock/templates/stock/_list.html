@@ -1,9 +1,9 @@
-{% load stock_ui %}
+{% load stock_ui texts %}
 {# Articles proposés au terrain (R7) : nom, famille et emplacement, stock et unité ; jamais un prix (D-290). Toucher un article ouvre le formulaire de la prise avec son unité. Sans recherche, les familles en boutons. #}
 {% if results %}
   <ul class="take-results">
     {% for item, url in results %}
-      <li><a class="take-item" href="{{ url }}"><span class="take-name">{{ item.name }}</span><span class="take-meta">{{ item.family.name }}{% if item.location %} · {{ item.location }}{% endif %}</span><span class="take-stock{% if item.is_negative %} is-negative{% endif %}">{% if item.is_negative %}Stock négatif : {% else %}Reste {% endif %}{{ item.quantity|qty }} {{ item.unit }}</span></a></li>
+      <li><a class="take-item" href="{{ url }}"><span class="take-name">{{ item.name }}</span><span class="take-meta">{{ item.family.name }}{% if item.location %}{% dot %}{{ item.location }}{% endif %}</span><span class="take-stock{% if item.is_negative %} is-negative{% endif %}">{% if item.is_negative %}Stock négatif : {% else %}Reste {% endif %}{{ item.quantity|qty }} {{ item.unit }}</span></a></li>
     {% endfor %}
   </ul>
 {% elif families %}

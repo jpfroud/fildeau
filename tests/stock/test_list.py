@@ -111,10 +111,15 @@ def test_fifty_rows_a_page_with_neighbours(office, bureau):
     first = page(office, q="piece")
     assert first.count('class="person stock-row') == queries.LIST_SIZE
     assert "Page 1 sur 2" in first and 'href="/depot/?q=piece&amp;page=2"' in first
-    # Décision 9 : le même changement de page aussi au-dessus de la liste.
-    top = first.index('<nav class="pagination" aria-label="Pages, en haut de la liste">')
+    # Décision 9 : le même changement de page aussi au-dessus de la liste ; en page 1, caché au
+    # téléphone et à la tablette (classes du gabarit commun, D-606).
+    top = first.index(
+        '<nav class="pagination pagination--top pagination--first" '
+        'aria-label="Pages, en haut de la liste">'
+    )
     assert top < first.index('class="person stock-row') < first.index('aria-label="Pages">')
     second = page(office, q="piece", page="2")
+    assert '<nav class="pagination pagination--top" aria-label="Pages, en haut' in second
     assert second.count('class="person stock-row') == 1 and "Pièce d&#x27;essai 050" in second
     assert "Page 2 sur 2" in page(office, q="piece", page="99")
 
@@ -147,7 +152,7 @@ def test_an_empty_shelf_invites_to_add_the_first_article(office):
         f'{CARD}<p>Aucun article pour l\'instant.</p><a class="button secondary" '
         f'href="{new}">Nouvel article</a></div>'
     ) in html
-    assert 'class="pagination"' not in html
+    assert 'class="pagination' not in html
 
 
 @pytest.mark.parametrize(

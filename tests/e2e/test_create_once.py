@@ -13,7 +13,7 @@ from datetime import date, timedelta
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.shell import new_request
+from tests.e2e.shell import REAL_LETTERS, duration_boxes, new_request, type_duration
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
@@ -160,6 +160,10 @@ def test_entered_and_planned_in_one_send(page: Page, screen: str):
         page.goto(f"{BASE_URL}/interventions/{number}/journal/")
         erased = page.locator("table.journal tbody td:nth-child(5):not(:empty) + td:empty").first
         assert "(vide)" in erased.evaluate("cell => getComputedStyle(cell, '::before').content")
+        # Sur tablette aussi, un changement par bloc : plus de colonne étroite qui coupait
+        # « Intervenan / t » (R-114).
+        page.set_viewport_size({"width": 1023, "height": 768})
+        assert when.bounding_box()["y"] < action.bounding_box()["y"] < after.bounding_box()["y"]
     _no_side_scroll(page)
 
 
@@ -175,7 +179,7 @@ def test_work_already_done_goes_to_invoicing(page: Page, screen: str):
     expect(page.locator("#workers-day-hint")).to_contain_text(_long_day(today))
     page.locator("#workers-day input[name='workers']").first.check()
     page.get_by_label("Toute la journée", exact=True).check()
-    page.get_by_label(_label("Durée comptée")).fill("1 h 30")
+    type_duration(page, "Durée comptée", "1", "30")
     page.get_by_label("Travail déjà fait").check()
     _no_side_scroll(page)
     page.get_by_role("button", name="Enregistrer l'intervention").click()
@@ -256,16 +260,22 @@ def test_the_page_is_short_and_the_button_stays_in_sight(page: Page, screen: str
     # Au clavier, le champ suivant la liste ne passe pas sous le bouton (FR-022).
     page.locator("#workers-day input[name='workers']").last.focus()
     page.keyboard.press("Tab")
-    expect(page.get_by_label(_label("Durée comptée"))).to_be_focused()
+    expect(duration_boxes(page, "Durée comptée")[0]).to_be_focused()
     page.wait_for_function(CLEAR_OF_BUTTON)
     expect(save).to_be_in_viewport()
 
-    # Retouches de la relecture (D-468) : l'e-mail du demandeur seul sur sa ligne ; le téléphone du
-    # contact large de 11,5 rem, sur la ligne du nom ; le libellé du logement suit la nature.
+    # Retouches de la relecture (D-468) : l'e-mail du demandeur seul sur sa ligne ; le nom du
+    # contact prend plus de place que son téléphone, à côté de lui, et le numéro se lit en entier ;
+    # le libellé du logement suit la nature.
     kind, email = (page.locator(f"#id_requester_{field}").bounding_box() for field in BELOW)
     assert email["y"] > kind["y"] + kind["height"], "l'e-mail suit le type et le téléphone"
+    page.evaluate(REAL_LETTERS)
+    number = page.locator("#id_contact_phone")
+    number.fill("079 000 00 08")
     name, phone = (page.locator(f"#id_contact_{field}").bounding_box() for field in BESIDE)
-    assert phone["width"] >= 11.5 * 16 - 1 and abs(phone["y"] - name["y"]) < 1, (name, phone)
+    assert name["width"] > 1.3 * phone["width"], (name, phone)
+    assert abs(phone["y"] - name["y"]) < 1, (name, phone)
+    assert number.evaluate("el => el.scrollWidth <= el.clientWidth"), "le numéro est coupé"
     # Le libellé porte les deux mots, l'un caché par la feuille de style : le nom lu par un lecteur
     # d'écran (nom accessible) ne garde que le mot montré, ce que ``get_by_label`` ne voit pas.
     designation = page.locator("#id_designation")

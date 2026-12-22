@@ -1,4 +1,4 @@
-{% load stock_ui %}
+{% load stock_ui texts %}
 {# Encadré « Matériel pris au dépôt » de la fiche d'un chantier (FR-028) : quantité, unité, article, personne, jour ; aucun prix (FR-027). L'information d'abord, puis « J'ai pris au dépôt » (relecture du 22.12.2026). #}
 <section class="stock-box" aria-labelledby="stock-box-title">
   <div class="stock-box-head">
@@ -7,7 +7,7 @@
   {% if takes %}
     <ul class="stock-box-list">
       {% for movement in takes %}
-        <li><span class="stock-box-what">{{ movement.quantity|negated|qty }} {{ movement.unit }} {{ movement.article.name }}</span><span class="stock-box-meta">{{ movement.actor|short_name }} · {{ movement.created_at|date:"d.m.Y" }}</span></li>
+        <li><span class="stock-box-what">{{ movement.quantity|negated|qty }} {{ movement.unit }} {{ movement.article.name }}</span><span class="stock-box-meta">{{ movement.actor|short_name }}{% dot %}{{ movement.created_at|date:"d.m.Y" }}</span></li>
       {% endfor %}
     </ul>
     {% if total > shown %}<p class="hint">Les {{ shown }} dernières prises sur {{ total }}.</p>{% endif %}

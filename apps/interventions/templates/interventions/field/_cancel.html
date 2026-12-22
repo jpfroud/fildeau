@@ -1,0 +1,2 @@
+{# « Annuler » des saisies du terrain (R-70) : au même endroit que le retour de l'en-tête, sans rien enregistrer. Un simple lien, jamais envoyé par HTMX (« hx-boost » vaut aussi pour les liens du formulaire) : sans réseau, il ne parle pas d'un envoi qui n'a pas eu lieu. #}
+<a class="button secondary" href="{% if retour == "fin" %}{% url 'field:visit' intervention.number %}{% else %}{% url 'field:detail' intervention.number %}{% endif %}" hx-boost="false">Annuler</a>

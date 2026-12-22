@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from . import agenda, creation, extensions, planning
-from .absences import CONGE_NOT_COUNTED, NOT_A_WORKER
+from .absences import NOT_A_WORKER
 from .access import worker_note
 from .appointments import Appointment, AppointmentSlot
 from .counted import parse_counted
@@ -38,8 +38,8 @@ def _time_input():
 def field_workers(assigned=()):
     """Les intervenants actifs du terrain, plus ceux déjà affectés (même désactivés).
 
-    Une seule liste pour « Planifier », la partie « Rendez-vous » de « Nouvelle intervention » et
-    la journée de chacun (spéc. 023, D-464, revue technique R4).
+    Une seule liste pour « Planifier », la partie « Rendez-vous » de « Nouvelle intervention »,
+    la journée de chacun (spéc. 023, D-464, revue technique R4) et la saisie d'une absence.
     """
     users = get_user_model().objects.filter(
         Q(is_active=True, is_field_worker=True) | Q(pk__in=assigned)
@@ -291,14 +291,14 @@ class AbsenceForm(forms.Form):
         label="Dernier jour",
         required=False,
         widget=_date_input(),
-        help_text="Laissez vide pour un seul jour.",
+        help_text="Vide : un seul jour.",
         error_messages={"invalid": "Indiquez le dernier jour."},
     )
     period = forms.ChoiceField(
         label="Moment",
         choices=ABSENCE_PERIODS,
         initial=AppointmentSlot.JOURNEE,
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
         help_text="Le même moment pour chaque jour de l'absence.",
         error_messages={
             "required": "Choisissez le moment.",
@@ -307,12 +307,14 @@ class AbsenceForm(forms.Form):
     )
     reason = forms.ChoiceField(
         label="Motif",
-        choices=[
-            (value, CONGE_NOT_COUNTED if value == AbsenceReason.CONGE else label)
-            for value, label in AbsenceReason.choices
-        ],
-        widget=forms.RadioSelect(attrs={"class": "radios"}),
-        help_text="Jamais de motif de santé : « Autre » suffit.",
+        # Mots courts, sur une ligne au téléphone ; l'aide dit la règle que les listes écrivent
+        # dans le libellé (absences.CONGE_NOT_COUNTED, D-394).
+        choices=AbsenceReason.choices,
+        widget=forms.RadioSelect(attrs={"class": "radios inline"}),
+        help_text=(
+            "Jamais de motif de santé : « Autre » suffit. "
+            "Un congé noté ici n'est pas déduit des vacances."
+        ),
         error_messages={
             "required": "Choisissez un motif.",
             "invalid_choice": "Choisissez un motif.",
@@ -321,11 +323,7 @@ class AbsenceForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["worker"].queryset = (
-            get_user_model()
-            .objects.filter(is_active=True, is_field_worker=True)
-            .order_by("last_name", "first_name", "username")
-        )
+        self.fields["worker"].queryset = field_workers()
 
     def clean(self):
         cleaned = super().clean()

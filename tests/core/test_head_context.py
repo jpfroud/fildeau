@@ -1,7 +1,9 @@
-"""Ligne de contexte de l'en-tête (N-G16, D-365) : aucun « · » devant une pastille, pour qu'une
-ligne qui passe à la ligne ne finisse jamais sur un point seul (relecture de la PR 77, D-468)."""
+"""Ligne de contexte de l'en-tête (N-G16, D-365) : aucun « · » devant une pastille (D-468), et un
+séparateur qui disparaît quand la ligne se coupe là, jamais seul à son bout (I-20, D-407)."""
 
 from django.template.loader import render_to_string
+
+from apps.core.templatetags.texts import dot
 
 PILL = "status status--planned"
 
@@ -18,10 +20,10 @@ def test_no_dot_before_the_pills():
         state_class=PILL,
         late="Date passée",
     )
-    assert line.count('<span aria-hidden="true">·</span>') == 1  # entre le travail et la rue
-    assert f'<span>Rue Fictive 1</span><span class="{PILL}">Planifiée</span>' in line
+    assert "·" not in line and line.count(dot()) == 1  # entre le travail et la rue
+    assert f'<span>Rue Fictive 1</span> <span class="{PILL}">Planifiée</span>' in line
 
 
 def test_a_plain_state_keeps_its_dot():
     line = _line(work="Dépannage", state="Planifiée")
-    assert '<span aria-hidden="true">·</span><span>Planifiée</span>' in line
+    assert f"<span>Dépannage</span>{dot()}<span>Planifiée</span>" in line

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load intervention_ui %}
+{% load intervention_ui texts %}
 {% block title %}{{ rule.subject }}{% endblock %}
 {% block top_search %}{% endblock %}
 {% block content %}
@@ -8,7 +8,7 @@
     <h1 class="page-title i-calendar rule-heading">{{ rule.subject }}</h1>
   </div>
   {# Fiche d'un entretien (FR-002, FR-015) : état écrit en toutes lettres, rythme, prochaines échéances avec le jour de création de leur demande, demandes créées et journal. #}
-  <p class="detail-status"><span class="status status--{{ row.status.tone }}">{{ row.status.label }}</span> · enregistré le {{ rule.created_at|date:"d.m.Y" }} par {{ rule.created_by.display_name }}</p>
+  <p class="detail-status"><span class="status status--{{ row.status.tone }}">{{ row.status.label }}</span>{% dot %}enregistré le {{ rule.created_at|date:"d.m.Y" }} par {{ rule.created_by.display_name }}</p>
   {% if rule.state != "stopped" %}
     <div class="actions">
       <a class="button" href="{% url 'maintenance:edit' rule.pk %}">Modifier</a>
@@ -30,7 +30,7 @@
     {% if rule.state == "active" %}
       {% if steps %}
         <ol class="rule-steps">
-          {% for step in steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong> · {% if step.created <= today %}demande au plus tard demain matin{% else %}demande prévue le {{ step.created|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
+          {% for step in steps %}<li>Échéance le <strong>{{ step.due|date:"d.m.Y" }}</strong>{% dot %}{% if step.created <= today %}demande au plus tard demain matin{% else %}demande prévue le {{ step.created|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
         </ol>
       {% else %}
         <p>Terminé : plus aucune échéance{% if rule.ends_on %} après le {{ rule.ends_on|date:"d.m.Y" }}{% endif %}.</p>
@@ -46,7 +46,7 @@
   <h2 id="entretien-details" class="card-title">Entretien</h2>
   <dl class="details rule-details">
     <dt>Lieu</dt>
-    <dd><a href="{% url 'directory:location' rule.location.pk %}">{{ rule.location.place }}</a><span class="hint"> · {{ rule.location.building }}</span></dd>
+    <dd><a href="{% url 'directory:location' rule.location.pk %}">{{ rule.location.place }}</a><span class="hint">{% dot %}{{ rule.location.building }}</span></dd>
     <dt>Demandeur</dt>
     <dd><a href="{% url 'directory:requester' rule.requester.pk %}">{{ rule.requester.name }}</a></dd>
     <dt>Rythme</dt>
@@ -66,7 +66,7 @@
     <h2 id="demandes-creees" class="card-title">Demandes créées</h2>
     {% if occurrences %}
       <ul class="rule-requests">
-        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Intervention {{ occurrence.intervention.number }}</a> · échéance du {{ occurrence.due_date|date:"d.m.Y" }} · créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }} · <span class="{{ occurrence.intervention|billing_status_class }}">{{ occurrence.intervention|billing_status_label }}</span></li>{% endfor %}
+        {% for occurrence in occurrences %}<li><a href="{% url 'interventions:detail' occurrence.intervention.number %}">Intervention {{ occurrence.intervention.number }}</a>{% dot %}échéance du {{ occurrence.due_date|date:"d.m.Y" }}{% dot %}créée le {{ occurrence.intervention.created_at|date:"d.m.Y" }}{% dot %}<span class="{{ occurrence.intervention|billing_status_class }}">{{ occurrence.intervention|billing_status_label }}</span></li>{% endfor %}
       </ul>
       {# Décision 9 : les dix dernières, puis « Voir tout ». #}
       {% if more_occurrences %}<p class="rule-more"><a class="see-all" href="{{ all_requests_url }}">Voir tout<span class="visually-hidden"> : les demandes créées</span></a></p>{% endif %}
@@ -78,7 +78,7 @@
   <section class="card" aria-labelledby="journal-entretien">
     <h2 id="journal-entretien" class="card-title">Journal</h2>
     <ul class="rule-journal">
-      {% for entry in journal %}<li><span class="hint">{{ entry.at|date:"d.m.Y à H:i" }}</span> · {{ entry.what }}{% if entry.detail %} : {{ entry.detail }}{% endif %}{% if entry.actor %} · {{ entry.actor.display_name }}{% else %} · Système{% endif %}</li>{% endfor %}
+      {% for entry in journal %}<li><span class="hint">{{ entry.at|date:"d.m.Y à H:i" }}</span>{% dot %}{{ entry.what }}{% if entry.detail %} : {{ entry.detail }}{% endif %}{% if entry.actor %}{% dot %}{{ entry.actor.display_name }}{% else %}{% dot %}Système{% endif %}</li>{% endfor %}
     </ul>
     {% if more_journal %}<p class="rule-more"><a class="see-all" href="{{ all_journal_url }}">Voir tout<span class="visually-hidden"> : le journal de l'entretien</span></a></p>{% endif %}
   </section>

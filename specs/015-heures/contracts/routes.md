@@ -9,7 +9,7 @@ Application `timesheets` (`app_name = "timesheets"`), incluse dans `config/urls.
 
 **Formulaires**
 
-- Chaque POST porte le jeton CSRF.
+- Chaque POST porte le jeton CSRF. Les deux formulaires des heures supplémentaires portent aussi un jeton d'envoi caché (`token`) : renvoyé, le même formulaire ne compte qu'une fois (« Déjà enregistré », D-562).
 - Un envoi refusé par une règle rend la page avec le message (200), sans rien changer.
 - Un geste interdit au rôle rend 403. Un objet d'une autre personne pour un technicien rend 404.
 
@@ -28,7 +28,7 @@ Application `timesheets` (`app_name = "timesheets"`), incluse dans `config/urls.
 | GET | `/heures/<id>/mois.csv` | `timesheets:month_csv` | office + objet | `?mois=` ; fichier `heures-AAAA-MM.csv` ; journal `export.hours` |
 | GET | `/heures/demandes/` | `timesheets:requests` | office | en attente d'abord, puis traitées et retirées (50 par page) |
 | GET, POST | `/heures/demandes/<pk>/repondre/` | `timesheets:request_answer` | direction | GET : 403 pour le Bureau ; demande en attente seulement (sinon message et retour à la liste) |
-| GET | `/profil/heures/` | `timesheets:mine` | field | « Mes heures » : semaine (en cours par défaut), mois en cours, jours de travail, ses demandes |
+| GET | `/profil/heures/` | `timesheets:mine` | field | « Mes heures » : semaine (en cours par défaut), `?mois=` (mois en cours par défaut), jours de travail, ses demandes |
 | GET, POST | `/profil/heures/supplementaires/` | `timesheets:my_overtime_add` | field | pour soi seulement ; chantier parmi les siens |
 | POST | `/profil/heures/supplementaires/<pk>/retirer/` | `timesheets:my_overtime_remove` | field + objet | ce qu'il a noté lui-même (sinon 404) |
 | GET, POST | `/profil/heures/correction/` | `timesheets:my_request_new` | field | `?jour=` préremplit le jour ; message de 1 à 500 caractères ; au plus cinq demandes envoyées par jour |
@@ -65,7 +65,7 @@ Dans `interventions` :
 | `/employes/` | `staff:list` | tuile « Heures » → `timesheets:week` ; état « Ne travaille pas » |
 | `/employes/<id>/` | `staff:detail` | tuile « Heures » → `timesheets:person` ; carte « Heures – <mois> » ; lien « Jours de travail » (Direction) |
 | `/profil/` | `accounts:profile` | « Mes heures » pour une personne suivie |
-| `/notifications/` | `notifications:list` | types `hours_request` et `hours_answer`, et leurs liens |
+| `/notifications/` | `notifications:list` | types `hours_request` et `hours_answer`, et leurs liens ; depuis le lot L6, `hours_changed` ouvre « Mes heures » sur la semaine changée |
 | `/heures/` | `soon:heures` | route « Bientôt » retirée, comme celle des chantiers au lot F5 : l'adresse sert désormais `timesheets:week` |
 
 Les noms exacts des routes existantes sont relus dans `apps/*/urls*.py` à l'implémentation ; ce tableau dit seulement ce qui change.

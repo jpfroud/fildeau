@@ -1,0 +1,7 @@
+# Outils de scripts/build_fonts.py, versions et sommes fixées (le même outil rend les mêmes
+# octets). Hors de l'application et de son image : ils ne servent qu'à refaire la police.
+fonttools==4.69.1 \
+    --hash=sha256:20e9dfac71694d9eeae48bb53c877bdf43b914794d69a769940728a1929cc835
+brotli==1.2.1 \
+    --hash=sha256:a998857af4fcd19920bdf5f30f0f1a23f38472a703d33e49168cd4fd32438377 \
+    --hash=sha256:a3942e2d365f009e5e7839114fa315e1a2bcfea12b52064a28f1a7281862a2a7

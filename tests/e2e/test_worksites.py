@@ -161,8 +161,8 @@ def _create(page: Page, token: str, name: str) -> str:
     page.get_by_label(_label("N°")).fill("3")
     page.get_by_label(_label("NPA")).fill("1000")
     page.get_by_label(_label("Localité")).fill("Exempleville")
-    page.get_by_label(_label("Référence du devis (bexio)")).fill(f"DEV-{token}")
-    page.get_by_label(_label("Montant du devis (CHF)")).fill("45000")
+    page.get_by_label(_label("Référence du devis (bexio) (facultatif)")).fill(f"DEV-{token}")
+    page.get_by_label(_label("Montant du devis (CHF) (facultatif)")).fill("45000")
     for member in TEAM:
         page.get_by_label(member, exact=True).check()
     _accessible(page)
@@ -275,7 +275,12 @@ def test_a_worksite_from_its_steps_to_its_invoice(page: Page, screen: str):
     _screen_ok(page, f"/planning/jour/?jour={day.isoformat()}", screen)
     _screen_ok(page, f"/planning/mois/?mois={day:%Y-%m}", screen)
     expect(page.get_by_text("Repère vert : sur chantier.")).to_be_attached()
-    assert page.locator("a.day-link .ws-chip").count() >= 1
+    # La phrase du jour, et non un repère vert visible : le planning de démonstration remplit
+    # chaque jour du mois en cours (seed_demo_planning) et la case montre d'abord qui est en
+    # intervention ; le vert passe alors dans « +n ». Le premier mois qui finit un dimanche
+    # (janvier 2027, sans jour du mois suivant dans la grille) en était vide (D-375).
+    cell = page.locator(f'a.day-link[href$="?jour={day.isoformat()}"]')
+    expect(cell).to_contain_text("sur chantier :")
     logout(page)
 
     # Chacun le trouve dans son onglet « Chantiers », sans le client ni le devis (D-221).
@@ -368,7 +373,7 @@ def _photo(page: Page, sheet: str, step: str) -> None:
 
 def _document(page: Page, sheet: str, word: str) -> None:
     page.goto(f"{BASE_URL}{sheet}documents/ajouter/?nature=plan")
-    page.get_by_label(_label("Fichier (PDF ou image)")).set_input_files(
+    page.get_by_label(_label("Choisir un fichier")).set_input_files(
         files=[{"name": f"{word}.pdf", "mimeType": "application/pdf", "buffer": PDF}]
     )
     page.get_by_label(_label("Libellé (facultatif)")).fill(f"Plan {word}")

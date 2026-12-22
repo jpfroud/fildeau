@@ -20,7 +20,7 @@ from apps.core.models import AuditEntry
 from apps.notifications.models import Notification
 from apps.subcontractors import groups, services
 from apps.subcontractors.models import CompanyGroup, WorksiteGroup
-from tests import factories
+from tests import factories, pages
 from tests.accounts.test_account_management import PROVISIONAL
 from tests.locks import race
 from tests.worksites import make
@@ -229,11 +229,14 @@ def test_the_members_page_says_why_he_comes_and_goes(login_client, bureau, direc
     worker = create(bureau, firm, "lou.fontaine.test")
     client = login_client(bureau)
     url = reverse("chat:members", args=[link_of(firm).group.pk])
-    assert "il entre et sort tout seul, avec son compte · " in client.get(url).content.decode()
+    # Le « · » est dessiné ({% dot %}, D-407) : la page se lit comme on la voit.
+    assert "il entre et sort tout seul, avec son compte · " in pages.as_read(
+        client.get(url).content.decode()
+    )
     site = make.worksite(bureau, name="Villa Deux", manager=direction)
     make.step(site, bureau, label="Carrelage", team=[worker])
     group = WorksiteGroup.objects.get(worksite=site).group
-    page = client.get(reverse("chat:members", args=[group.pk])).content.decode()
+    page = pages.as_read(client.get(reverse("chat:members", args=[group.pk])).content.decode())
     assert "il entre et sort tout seul, selon ses étapes · " in page
 
 

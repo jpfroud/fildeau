@@ -25,12 +25,12 @@ COLUMNS = (
     "Hors des heures",
     "Heures supplémentaires notées",
     "Total",
-    "En plus",
+    "Heures supplémentaires",
     "Au-delà de 16 h",
     "Semaine validée",
     "Personne",
 )
-WIDTHS = (12, 10, 30, 16, 16, 18, 10, 10, 14, 44, 28)
+WIDTHS = (12, 10, 30, 16, 16, 18, 10, 18, 14, 44, 28)
 MONTH_TOTAL = "Total du mois"
 EXTENSIONS = {
     "xlsx": spreadsheet.XLSX_TYPE,

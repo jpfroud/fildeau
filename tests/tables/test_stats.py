@@ -60,6 +60,26 @@ def test_the_period_is_twelve_months_or_a_calendar_year(value, first, key):
     assert chosen.last == date(chosen.first.year, 12, 31)
 
 
+def test_january_reads_january_only(direction):
+    """V-G12 (relecture du bureau) : en janvier 2027, « Année 2027 » montrait douze mois, dont
+    onze à venir à zéro, et la tuile « Demandes – Décembre 2027 : 0 ». Elle s'arrête au mois en
+    cours ; une année passée garde ses douze mois. Le mois se lit une fois, au-dessus des tuiles
+    (G11)."""
+    january = date(2027, 1, 4)
+    chosen = stats.period("2027", january)
+    assert chosen.months == (date(2027, 1, 1),)
+    assert (chosen.first, chosen.last) == (date(2027, 1, 1), date(2027, 1, 31))
+    assert len(stats.period("2026", january).months) == 12
+    assert len(stats.period("2026", TODAY).months) == 12  # en décembre : toute l'année
+    # La page elle-même, sans avancer l'horloge de la connexion (session, double authentification).
+    shown = stats.page(direction, chosen, january, timezone.make_aware(datetime(2027, 1, 4, 10)))
+    assert shown["month"] == "Janvier 2027"
+    assert [tile.label for tile in shown["tiles"]][:2] == ["Demandes", "Terminées"]
+    cards = repr(shown["cards"])
+    assert "écembre 2027" not in cards
+    assert "en janvier 2027" in cards
+
+
 def test_requested_and_finished_by_swiss_month(bureau, direction):
     for day in range(5):
         _request(bureau, _at(2026, 10, 1 + day))

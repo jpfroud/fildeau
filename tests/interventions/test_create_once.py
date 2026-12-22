@@ -616,7 +616,7 @@ def test_the_lodging_label_follows_the_kind_without_script(office):
 
 def test_the_email_has_its_own_line_and_the_phone_its_width(office):
     page = office.get(URL).content.decode()
-    assert re.search(r'<div class="field wide">\s*<label for="id_requester_email">E-mail<', page)
+    assert re.search(r'<div class="field wide">\s*<label for="id_requester_email">E-mail ', page)
     assert '<div class="field tel">' in page
 
 
@@ -629,7 +629,9 @@ def test_the_edit_page_saves_with_a_short_button(office, bureau):
     actions = actions[: actions.index("</div>")]
     button = '<button type="submit" class="cta i-check">Enregistrer</button>'
     assert re.search(rf'{re.escape(button)}\s*<a class="button secondary"', actions)
-    assert "Enregistrer l'intervention</button>" in office.get(URL).content.decode()
+    page = office.get(URL).content.decode()
+    label = '<span>Enregistrer<span class="label-more"> l\'intervention</span></span>'
+    assert f"{label}</button>" in page
 
 
 def test_files_are_who_sees_them_after_saving(office):

@@ -2578,8 +2578,9 @@ a.row-card::after {
 .ws-form .field label,
 table.planning th[scope="row"] .hint,
 .availability .who strong, .availability .who .hint,
+.people li, .people li .hint,
 .legend li { min-width: 0; overflow-wrap: anywhere; }
-.availability .who, .legend li { flex-wrap: wrap; max-width: 100%; }
+.availability .who, .people li, .legend li { flex-wrap: wrap; max-width: 100%; }
 
 /* Employés, congés et jours fériés (lot F4, spec 010, FR-023) : classes propres « emp- », les
    composants partagés (person, staff-tiles, status, notice…) gardent leurs noms. */

@@ -5138,7 +5138,10 @@ div.photo-pick img { display: block; width: 100%; height: 5.25rem; object-fit: c
    « Lire » ; le lien en dessous (nom, « Vidéo », taille) ouvre le fichier. */
 .chat-video { flex: 1 1 100%; display: grid; gap: 0.3rem; margin: 0; max-width: 18rem; }
 .chat-video-player { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #02070c; border: 1px solid var(--edge-strong); border-radius: 10px; }
-.chat-video .chat-doc { width: 100%; }
+/* Sous la vidéo, la boîte est étroite (180 px au téléphone) : l'icône à gauche, le nom en entier
+   puis « Vidéo, taille » en dessous, au lieu d'une ligne qui écraserait le nom. */
+.chat-video .chat-doc { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.45rem; row-gap: 0.1rem; width: 100%; }
+.chat-video .chat-doc::before { grid-row: 1 / span 2; }
 /* Pouce (lot L7, FR-028, FR-029) : au bas de la bulle, à gauche de l'heure ; enfoncé : le sien
    est mis ; les noms (deux au plus) à côté, qui passent à la ligne plutôt que d'élargir. */
 .chat-bubble > .chat-thumbs { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.45rem; margin: 0.15rem 0 0; }

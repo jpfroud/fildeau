@@ -579,11 +579,16 @@ def _day(value: str) -> str:
         return value
 
 
+def _from_to(entry: AuditEntry) -> str:
+    """« avant → après » ; une première valeur se lit seule, une valeur effacée se lit « vide » :
+    jamais un tiret à la place d'un mot (relecture iOS du groupe 3, constat 21, D-615)."""
+    if not entry.old_value:
+        return entry.new_value
+    return f"{entry.old_value} → {entry.new_value or 'vide'}"
+
+
 def _change(entry: AuditEntry) -> str:
-    name = FIELD_NAMES.get(entry.field, entry.field)
-    old = entry.old_value or "—"
-    new = entry.new_value or "—"
-    return f"{name} : {old} → {new}"
+    return f"{FIELD_NAMES.get(entry.field, entry.field)} : {_from_to(entry)}"
 
 
 EXTRA_ACTIONS = ("worksite.extra_add", "worksite.extra_classify", "worksite.extra_remove")
@@ -619,8 +624,7 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         text = f"{STEP_ACTIONS[action]} : {label}"
         if action == "worksite.step_update" and entry.field == "moment":
             # Spec 024, FR-007 : « Moment de l'étape « Dépose » modifié : … → … ».
-            old, new = entry.old_value or "—", entry.new_value or "—"
-            text = f"Moment de l'étape « {label} » modifié : {old} → {new}"
+            text = f"Moment de l'étape « {label} » modifié : {_from_to(entry)}"
         elif action == "worksite.step_update":
             text = f"Étape « {label} », {_change(entry)}"
         if action == "worksite.step_done" and entry.field == "sans_photo":
@@ -637,14 +641,11 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
             else f"Référence de facture effacée ({entry.old_value})"
         ),
         "worksite.photo_add": f"Photo ajoutée : {entry.new_value}",
-        "worksite.photo_remove": f"Photo retirée : {entry.old_value}",
+        "worksite.photo_remove": "Photo retirée",  # jamais le nom du fichier (D-615)
         "worksite.observation_add": "Observation ajoutée",
         "worksite.observation_remove": "Observation retirée",
         "worksite.document_add": f"Document ajouté : {entry.new_value}",
-        "worksite.document_update": (
-            f"Document modifié, {FIELD_NAMES.get(entry.field, entry.field)} : "
-            f"{entry.old_value} → {entry.new_value}"
-        ),
+        "worksite.document_update": f"Document modifié, {_change(entry)}",
         "worksite.document_remove": f"Document retiré : {entry.old_value}",
         "worksite.deposit_add": f"Acompte ajouté : {entry.new_value}",
         "worksite.deposit_remove": f"Acompte retiré : {entry.old_value}",

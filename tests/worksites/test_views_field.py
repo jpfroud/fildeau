@@ -459,7 +459,8 @@ def _tiles(page):
 def test_three_tiles_on_the_phone_of_the_team_four_at_the_office(field, office, site, bureau):
     assert _tiles(field.get(_detail(site)).content.decode()) == ["photo", "note", "extra"]
     page = office.get(_detail(site)).content.decode()
-    assert _tiles(page) == ["photo", "doc", "note", "extra"]
+    # Au bureau, la même rangée à ses deux places, dont une seule se montre (D-610).
+    assert _tiles(page) == ["photo", "doc", "note", "extra"] * 2
     url = reverse("worksites:extra_add", args=[site.number])
     assert f'href="{url}">Travaux supplé&shy;mentaires</a>' in page
     services.cancel(site, actor=bureau)

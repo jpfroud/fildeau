@@ -143,3 +143,18 @@ def test_no_office_or_team_gesture_is_offered(subcontractor_client, site, his_st
         assert subcontractor_client.post(url(site, name, *args)).status_code == 403, name
     his_step.refresh_from_db()
     assert not his_step.is_done
+
+
+def test_he_never_sets_the_moment_of_his_step(subcontractor_client, site, his_step, subcontractor):
+    """Spec 024, FR-003 : même sur son étape, le moment n'est réglé que par le bureau."""
+    data = {
+        "label": "Carrelage",
+        "start_date": his_step.start_date.isoformat(),
+        "end_date": his_step.end_date.isoformat(),
+        "slot": "matin",
+        "team": [subcontractor.pk],
+    }
+    assert subcontractor_client.post(url(site, "step_edit", his_step.pk), data).status_code == 403
+    assert subcontractor_client.post(url(site, "step_add"), data).status_code == 403
+    his_step.refresh_from_db()
+    assert his_step.slot == "journee"

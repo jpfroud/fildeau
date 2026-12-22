@@ -3,9 +3,11 @@ rappel sans photo et réouverture ; photos et observations ; jamais le devis, le
 facturation ni le journal."""
 
 import re
+from datetime import UTC, datetime
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.notifications.models import Notification
@@ -480,3 +482,40 @@ def test_the_team_reads_the_works_newest_first_without_any_state(
     shown = response.context["sheet"].extras
     assert all(type(work) is sheets.ExtraWorkView for work in shown)
     assert not any(hasattr(work, name) for work in shown for name in OFFICE_ONLY_FIELDS)
+
+
+# Moment de l'étape (spec 024, FR-003, FR-021) : réglé par la Direction et le Bureau seulement.
+
+
+@pytest.fixture
+def frozen(monkeypatch):
+    # 9 h à Zurich, un lundi : dates et heures fixes, celles des objets créés comprises.
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 14, 8, 0, tzinfo=UTC))
+
+
+def test_the_team_never_sets_the_moment_and_nothing_changes(frozen, field, site, step, technicien):
+    data = {
+        "label": "Colonnes",
+        "start_date": step.start_date.isoformat(),
+        "end_date": step.end_date.isoformat(),
+        "slot": "heure",
+        "start_time": "10:00",
+        "end_time": "15:30",
+        "team": [technicien.pk],
+    }
+    edit = reverse("worksites:step_edit", args=[site.number, step.pk])
+    add = reverse("worksites:step_add", args=[site.number])
+    assert field.get(edit).status_code == 403
+    assert field.post(edit, data).status_code == 403
+    assert field.post(add, data).status_code == 403
+    step.refresh_from_db()
+    assert (step.slot, step.start_time, step.end_time) == ("journee", None, None)
+    assert Step.objects.filter(worksite=site).count() == 1
+    assert not AuditEntry.objects.filter(action="worksite.step_update").exists()
+
+
+def test_the_team_reads_the_moment_beside_the_dates(frozen, field, site, bureau, technicien):
+    step = make.step(site, bureau, label="Dépose", team=[technicien])
+    services.update_step(step, actor=bureau, slot="matin")
+    page = field.get(_detail(site)).content.decode()
+    assert "14.12.2026 · Matin" in page

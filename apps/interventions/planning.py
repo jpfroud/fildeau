@@ -94,12 +94,22 @@ def week_title(monday: date) -> str:
 WORKWEEK = frozenset(range(5))
 
 
+def _weekday_hours(rows) -> dict[int, DayHours]:
+    """Horaires de chaque jour de la semaine ; vide tant qu'ils ne sont pas saisis."""
+    if len(rows) != 7:
+        return {}
+    return {row.weekday: DayHours.of(row) for row in rows}
+
+
+def _opened(hours: dict[int, DayHours]) -> frozenset[int]:
+    if not hours:
+        return WORKWEEK
+    return frozenset(weekday for weekday, day in hours.items() if not day.closed)
+
+
 def open_weekdays() -> frozenset[int]:
     """Jours de la semaine ouverts selon les horaires de l'entreprise (0 pour lundi)."""
-    days = company_hours()
-    if len(days) != 7:
-        return WORKWEEK
-    return frozenset(day.weekday for day in days if not DayHours.of(day).closed)
+    return _opened(_weekday_hours(company_hours()))
 
 
 # Jours occupés par une étape de chantier (lot F5, D-271) ----------------------------------
@@ -117,10 +127,37 @@ def working_days(first: date, last: date, opened, closed) -> frozenset[date]:
     return frozenset(found)
 
 
+@dataclass(frozen=True)
+class Opening:
+    """Jours ouvrés d'une période et horaires de chaque jour de la semaine, d'une seule lecture
+    (spec 024, R4, revue technique RV8) : les jours qu'occupe une étape selon son moment."""
+
+    days: frozenset[date]
+    hours: dict[int, DayHours] = field(default_factory=dict)
+
+    def hours_of(self, day: date) -> DayHours | None:
+        """Horaires de ce jour de la semaine ; None tant qu'ils ne sont pas saisis."""
+        return self.hours.get(day.weekday()) if self.hours else None
+
+    def site_days(self, start: date, end: date, moment=None) -> list[date]:
+        """Jours qu'une étape occupe parmi ceux de la période (D-271), selon son moment (R4)."""
+        days = site_days(start, end, self.days)
+        if moment is None or moment.all_day or not self.hours:
+            return days
+        return [day for day in days if moment.occupies(self.hours_of(day))]
+
+
+def opening(first: date, last: date) -> Opening:
+    """Jours ouvrés d'une période et horaires de la semaine, lus une fois par page : horaires de
+    l'entreprise, puis jours fériés et fermetures (``closures``, lot F4)."""
+    hours = _weekday_hours(company_hours())
+    closed = closures.closed_days(first, last).days
+    return Opening(working_days(first, last, _opened(hours), closed), hours)
+
+
 def open_days(first: date, last: date) -> frozenset[date]:
-    """Jours ouvrés d'une période, lus une fois par page : horaires de l'entreprise, puis jours
-    fériés et fermetures (``closures``, lot F4)."""
-    return working_days(first, last, open_weekdays(), closures.closed_days(first, last).days)
+    """Jours ouvrés d'une période, lus une fois par page (``opening``)."""
+    return opening(first, last).days
 
 
 def working_day(day: date) -> bool:

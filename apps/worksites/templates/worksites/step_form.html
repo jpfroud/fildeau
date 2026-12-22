@@ -12,6 +12,13 @@
       <div class="field{% if form.start_date.errors %} has-error{% endif %}">{{ form.start_date.as_field_group }}</div>
       <div class="field{% if form.end_date.errors %} has-error{% endif %}">{{ form.end_date.as_field_group }}</div>
     </div>
+    {# Moment de l'étape (spec 024) : les mots et la forme du créneau d'un rendez-vous ; aide des jours passés dès que l'étape a commencé (FR-002). #}
+    <div class="field{% if form.slot.errors %} has-error{% endif %}">{{ form.slot.as_field_group }}</div>
+    <div class="field-row">
+      <div class="field narrow{% if form.start_time.errors %} has-error{% endif %}">{{ form.start_time.as_field_group }}</div>
+      <div class="field narrow{% if form.end_time.errors %} has-error{% endif %}">{{ form.end_time.as_field_group }}</div>
+    </div>
+    <p class="hint">Seulement avec « Heures précises ».</p>
     <div class="field{% if form.team.errors %} has-error{% endif %}">{{ form.team.as_field_group }}</div>
     <div class="actions">
       <button type="submit">{% if step %}Enregistrer l'étape{% else %}Ajouter l'étape{% endif %}</button>

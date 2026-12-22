@@ -20,6 +20,7 @@ from apps.accounts.models import Role
 from apps.core.search import containing
 from apps.directory.models import Building
 from apps.interventions import photos as photo_chain
+from apps.interventions.appointments import AppointmentSlot, StepMoment, slot_errors
 from apps.interventions.attachments import MAX_FILES
 from apps.interventions.forms import (
     KIND_CHOICES,
@@ -42,6 +43,14 @@ from .models import (
 )
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+TIME_INPUT = forms.TimeInput(attrs={"type": "time"}, format="%H:%M")
+# Moment d'une étape (spec 024, contracts/ui.md) : aides sous les champs.
+MOMENT_FIELDS = ("slot", "start_time", "end_time")
+MOMENT_HELP = "Il vaut pour chaque jour de l'étape."
+STARTED_HELP = (
+    "Ce changement vaut aussi pour les jours déjà passés. Pour ne changer que la suite, "
+    "terminez l'étape hier, puis ajoutez la suite avec le nouveau moment."
+)
 # Séparateurs des milliers admis (research.md R4) : apostrophes droite et typographique,
 # espaces, espaces insécables (fine et normale).
 GROUPING = str.maketrans("", "", "'’ \u00a0\u202f\u2009")
@@ -298,13 +307,17 @@ class WorksiteForm(DirectoryChoices, forms.Form):
 
 
 class StepForm(forms.Form):
-    """Étape datée avec son équipe (FR-005) ; l'équipe par défaut est proposée à l'ajout."""
+    """Étape datée avec son équipe (FR-005) et son moment (spec 024) ; l'équipe par défaut est
+    proposée à l'ajout."""
 
     label = forms.CharField(
         label="Libellé de l'étape",
         max_length=MAX_LABEL,
         error_messages={"required": "Indiquez le libellé de l'étape."},
-        help_text="Par exemple « Dépose des appareils sanitaires ».",
+        help_text=(
+            "Par exemple « Dépose des appareils sanitaires ». Lu par l'équipe et dans ses "
+            "messages : ni nom ni adresse."
+        ),
     )
     start_date = forms.DateField(
         label="Début",
@@ -319,6 +332,27 @@ class StepForm(forms.Form):
         widget=DATE_INPUT,
         error_messages={"required": "Indiquez la date de fin.", "invalid": "Date de fin invalide."},
     )
+    slot = forms.ChoiceField(
+        label="Moment",
+        required=False,
+        choices=AppointmentSlot.choices,
+        initial=AppointmentSlot.JOURNEE.value,
+        widget=forms.RadioSelect(attrs={"class": "radios"}),
+        help_text=MOMENT_HELP,
+        error_messages={"invalid_choice": "Choisissez un moment."},
+    )
+    start_time = forms.TimeField(
+        label="Heure de début",
+        required=False,
+        widget=TIME_INPUT,
+        error_messages={"invalid": "Heure de début invalide."},
+    )
+    end_time = forms.TimeField(
+        label="Heure de fin",
+        required=False,
+        widget=TIME_INPUT,
+        error_messages={"invalid": "Heure de fin invalide."},
+    )
     team = PeopleField(
         label="Équipe de l'étape",
         required=False,
@@ -326,9 +360,14 @@ class StepForm(forms.Form):
         widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
     )
 
-    def __init__(self, *args, keep=(), **kwargs):
+    def __init__(self, *args, keep=(), moment=None, started=False, **kwargs):
+        """``moment`` : celui de l'étape modifiée, gardé si l'envoi ne le porte pas (page ouverte
+        avant la mise en ligne du moment, D-071) ; ``started`` : l'étape a commencé (FR-002)."""
         super().__init__(*args, **kwargs)
         self.fields["team"].queryset = step_people(keep)
+        self.kept_moment = moment or StepMoment()
+        if started:
+            self.fields["slot"].help_text = f"{MOMENT_HELP} {STARTED_HELP}"
 
     def clean_label(self) -> str:
         label = " ".join(self.cleaned_data["label"].split())
@@ -341,6 +380,15 @@ class StepForm(forms.Form):
         start, end = cleaned.get("start_date"), cleaned.get("end_date")
         if start and end and end < start:
             self.add_error("end_date", ORDER_FIRST)
+        if self.add_prefix("slot") not in self.data:
+            # Page ouverte avant la mise en ligne du moment (D-071) : il ne change pas.
+            kept = self.kept_moment
+            cleaned.update(slot=kept.slot, start_time=kept.start_time, end_time=kept.end_time)
+            return cleaned
+        if not any(name in self.errors for name in MOMENT_FIELDS):
+            moment = (cleaned.get("slot", ""), cleaned.get("start_time"), cleaned.get("end_time"))
+            for name, message in slot_errors(*moment, noun="moment").items():
+                self.add_error(name, message)
         return cleaned
 
 

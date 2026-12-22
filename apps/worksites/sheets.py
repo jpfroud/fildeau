@@ -358,10 +358,19 @@ FIELD_NAMES = {
     "label": "libellé",
     "start_date": "début",
     "end_date": "fin",
+    "moment": "moment",
     "kind": "classement",
     "has_prices": "contient des prix",
     "team_visible": "visible par l'équipe",
 }
+
+
+def step_when(step: Step) -> str:
+    """Dates de la frise, avec le moment s'il n'est pas « Toute la journée » (spec 024, FR-013) :
+    « 14.12 – 18.12.2026 · Matin », « 14.12.2026 · 10:00–15:30 »."""
+    dates = states.step_dates(step.start_date, step.end_date)
+    moment = step.moment
+    return dates if moment.all_day else f"{dates} · {moment.when}"
 
 
 def announced_text(step: Step) -> str:
@@ -428,7 +437,11 @@ def history_text(entry: AuditEntry, steps: dict, works: dict | None = None) -> s
         step = steps.get(int(entry.object_id)) if entry.object_id.isdigit() else None
         label = step.label if step else (entry.new_value or entry.old_value)
         text = f"{STEP_ACTIONS[action]} : {label}"
-        if action == "worksite.step_update":
+        if action == "worksite.step_update" and entry.field == "moment":
+            # Spec 024, FR-007 : « Moment de l'étape « Dépose » modifié : … → … ».
+            old, new = entry.old_value or "—", entry.new_value or "—"
+            text = f"Moment de l'étape « {label} » modifié : {old} → {new}"
+        elif action == "worksite.step_update":
             text = f"Étape « {label} », {_change(entry)}"
         if action == "worksite.step_done" and entry.field == "sans_photo":
             text += " (sans photo)"
@@ -643,7 +656,7 @@ def sheet(worksite: Worksite, user, today: date, documents) -> Sheet:
                 position=position,
                 total=len(active),
                 label=step.label,
-                dates=states.step_dates(step.start_date, step.end_date),
+                dates=step_when(step),
                 state=state,
                 state_label=states.STEP_LABELS[state],
                 photos=tuple(shown[:THUMBS_SHOWN]),

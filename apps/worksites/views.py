@@ -355,15 +355,26 @@ def step_edit(request, number, step_id):
     worksite = visible_worksite(request, number)
     step = active_step(worksite, step_id)
     team = list(step.team.all())
+    # Moment (spec 024) : gardé si la page a été ouverte avant sa mise en ligne ; aide des jours
+    # passés dès que l'étape a commencé (FR-002, début ≤ aujourd'hui).
+    options = {
+        "keep": team,
+        "moment": step.moment,
+        "started": step.start_date <= timezone.localdate(),
+    }
     if request.method != "POST":
         initial = {
             "label": step.label,
             "start_date": step.start_date,
             "end_date": step.end_date,
+            "slot": step.slot,
+            "start_time": step.start_time,
+            "end_time": step.end_time,
             "team": [person.pk for person in team],
         }
-        return _step_page(request, StepForm(initial=initial, keep=team), worksite, step=step)
-    form = StepForm(request.POST, keep=team)
+        form = StepForm(initial=initial, **options)
+        return _step_page(request, form, worksite, step=step)
+    form = StepForm(request.POST, **options)
     if not form.is_valid():
         return _step_page(request, form, worksite, step=step)
     data = form.cleaned_data
@@ -375,6 +386,9 @@ def step_edit(request, number, step_id):
             label=data["label"],
             start_date=data["start_date"],
             end_date=data["end_date"],
+            slot=data["slot"],
+            start_time=data["start_time"],
+            end_time=data["end_time"],
         )
     except ValidationError as error:
         refused(request, error)

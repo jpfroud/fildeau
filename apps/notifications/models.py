@@ -64,6 +64,13 @@ class Kind(models.TextChoices):
     # Direction.
     VEHICLE_SOON = "vehicle_soon", "Échéance proche"
     VEHICLE_OVERDUE = "vehicle_overdue", "Échéance dépassée"
+    # Équipes des étapes de chantier (spec 024, D-494, D-495) : un message par personne et par
+    # enregistrement, aussi pour un sous-traitant de l'équipe.
+    CREW_ADDED = "crew_added", "Ajout à une étape"
+    CREW_REMOVED = "crew_removed", "Retrait d'une étape"
+    CREW_MOVED = "crew_moved", "Étape déplacée"
+    SITE_CANCELLED = "site_cancelled", "Chantier annulé"
+    SITE_RESTORED = "site_restored", "Chantier réactivé"
 
 
 # Page ouverte par une notification, si la personne y a encore accès (FR-003, FR-013).
@@ -176,7 +183,36 @@ KINDS = {
     # plaque, échéance et date) ; vers l'appareil, le libellé seulement, aucun nom.
     Kind.VEHICLE_SOON: KindInfo("{facts}", "Échéance proche d'un véhicule", TO_VEHICLE),
     Kind.VEHICLE_OVERDUE: KindInfo("{facts}", "Échéance dépassée d'un véhicule", TO_VEHICLE),
+    # Équipes des étapes de chantier (spec 024, FR-018, D-095, D-495) : vers l'appareil, le type
+    # et le numéro seulement ; à la cloche, les étapes concernées composées par ``worksites``
+    # (rang, libellé, dates, moment), jamais un nom, une adresse ni un prix.
+    Kind.CREW_ADDED: KindInfo(
+        "Ajout à une étape, chantier n° {number} : {facts}",
+        "Ajout à une étape, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.CREW_REMOVED: KindInfo(
+        "Retrait d'une étape, chantier n° {number} : {facts}",
+        "Retrait d'une étape, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.CREW_MOVED: KindInfo(
+        "Étape déplacée, chantier n° {number} : {facts}",
+        "Étape déplacée, chantier n° {number}",
+        TO_WORKSITE,
+    ),
+    Kind.SITE_CANCELLED: KindInfo(
+        "Chantier annulé n° {number} : {facts}", "Chantier annulé n° {number}", TO_WORKSITE
+    ),
+    Kind.SITE_RESTORED: KindInfo(
+        "Chantier réactivé n° {number} : {facts}", "Chantier réactivé n° {number}", TO_WORKSITE
+    ),
 }
+# Messages des équipes de chantier (spec 024) : les seuls, avec ceux des groupes, qu'un
+# sous-traitant reçoit ; la liste ne leur ajoute ni le nom ni la rue du chantier (D-495).
+CREW_KINDS = frozenset(
+    {Kind.CREW_ADDED, Kind.CREW_REMOVED, Kind.CREW_MOVED, Kind.SITE_CANCELLED, Kind.SITE_RESTORED}
+)
 # Types regroupés en une ligne non lue par personne (nombre + 1) : chaque élément alerte
 # l'appareil, étiquette ``fildeau-<id>-<nombre>`` (spec 012, research.md R4 ; spec 017, revue R5).
 GROUPED = frozenset({Kind.CHAT_MESSAGE, Kind.STOCK_TAKEN})

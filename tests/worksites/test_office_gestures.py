@@ -3,13 +3,14 @@ D-224) : pages pré-remplies, « Aucun changement », refus annoncés par leur r
 changer. Comptes et données fictifs."""
 
 import re
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from html import escape
+from html import escape, unescape
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.worksites import files, services
@@ -322,3 +323,127 @@ def test_an_unknown_tab_shows_the_steps(office, bureau):
     site = make.worksite(bureau)
     page = office.get(_detail(site), {"onglet": "inconnu"}).content.decode()
     assert 'href="?onglet=etapes" aria-current="page"' in page
+
+
+# Moment de l'étape (spec 024, FR-001 à FR-007) ----------------------------------------------
+
+MONDAY = date(2026, 12, 14)
+FRIDAY = date(2026, 12, 18)
+STARTED = "Ce changement vaut aussi pour les jours déjà passés."
+
+
+@pytest.fixture
+def frozen(monkeypatch):
+    # 9 h à Zurich, un lundi : dates et heures fixes, celles des objets créés comprises.
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 14, 8, 0, tzinfo=UTC))
+
+
+def _step_data(start=MONDAY, end=FRIDAY, **moment) -> dict:
+    data = {"label": "Gros œuvre", "start_date": start.isoformat(), "end_date": end.isoformat()}
+    return {**data, **moment}
+
+
+def _checked_slot(page: str) -> list[str]:
+    return re.findall(r'name="slot" value="(\w+)"[^>]*checked', page)
+
+
+@pytest.mark.parametrize("role", ["bureau", "direction"])
+def test_the_office_and_the_direction_add_a_step_with_its_moment(
+    frozen, request, login_client, bureau, role
+):
+    client = login_client(request.getfixturevalue(role))
+    site = make.worksite(bureau)
+    url = reverse("worksites:step_add", args=[site.number])
+    page = unescape(client.get(url).content.decode())
+    assert _checked_slot(page) == ["journee"]
+    assert "Il vaut pour chaque jour de l'étape." in page
+    assert "Seulement avec « Heures précises »." in page
+    assert "ni nom ni adresse" in page
+    assert STARTED not in page
+
+    data = _step_data(slot="heure", start_time="10:00", end_time="15:30")
+    response = client.post(url, data, follow=True)
+    assert response.redirect_chain[-1][0] == _detail(site)
+    assert _said(response, "Étape « Gros œuvre » ajoutée.")
+    step = Step.objects.get(worksite=site)
+    assert (step.slot, f"{step.start_time:%H:%M}", f"{step.end_time:%H:%M}") == (
+        "heure",
+        "10:00",
+        "15:30",
+    )
+    # La frise de la fiche écrit le moment à côté des dates (FR-013).
+    assert "14.12 – 18.12.2026 · 10:00–15:30" in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    ("moment", "field", "message"),
+    [
+        ({"slot": "heure", "start_time": "10:00"}, "start_time", "Indiquez l'heure de début"),
+        (
+            {"slot": "heure", "start_time": "10:00", "end_time": "09:00"},
+            "end_time",
+            "L'heure de fin doit suivre l'heure de début.",
+        ),
+        (
+            {"slot": "matin", "start_time": "08:00"},
+            "start_time",
+            "effacez-les ou choisissez ce moment",
+        ),
+        ({"slot": "soir"}, "slot", "Choisissez un moment."),
+        ({"slot": "heure", "start_time": "25:00", "end_time": "26:00"}, "start_time", "invalide"),
+    ],
+)
+def test_a_wrong_moment_is_said_under_its_field_and_the_entry_is_kept(
+    frozen, office, bureau, moment, field, message
+):
+    site = make.worksite(bureau)
+    url = reverse("worksites:step_add", args=[site.number])
+    response = office.post(url, _step_data(**moment))
+    page = unescape(response.content.decode())
+    assert response.status_code == 200
+    assert message in page
+    tag = re.search(rf'<input[^>]*name="{field}"[^>]*>', page)
+    assert tag and 'aria-invalid="true"' in tag.group(0)
+    assert 'value="Gros œuvre"' in page
+    assert not Step.objects.filter(worksite=site).exists()
+
+
+def test_a_started_step_says_the_change_also_counts_for_past_days(frozen, office, bureau):
+    site = make.worksite(bureau)
+    coming = make.step(site, bureau, label="Finitions", start=date(2026, 12, 15), end=FRIDAY)
+    started = make.step(site, bureau, label="Gros œuvre", start=MONDAY, end=FRIDAY)
+    coming_page = office.get(reverse("worksites:step_edit", args=[site.number, coming.pk]))
+    started_page = office.get(reverse("worksites:step_edit", args=[site.number, started.pk]))
+    assert STARTED not in unescape(coming_page.content.decode())
+    assert STARTED in unescape(started_page.content.decode())
+    assert "terminez l'étape hier" in unescape(started_page.content.decode())
+
+
+def test_the_moment_is_changed_journaled_and_read_in_the_history(frozen, office, bureau):
+    site = make.worksite(bureau)
+    step = make.step(site, bureau, label="Gros œuvre", start=MONDAY, end=FRIDAY)
+    url = reverse("worksites:step_edit", args=[site.number, step.pk])
+    assert _checked_slot(office.get(url).content.decode()) == ["journee"]
+
+    response = office.post(url, _step_data(slot="matin"), follow=True)
+    assert _said(response, "Étape « Gros œuvre » enregistrée.")
+    step.refresh_from_db()
+    assert step.slot == "matin"
+    assert _checked_slot(office.get(url).content.decode()) == ["matin"]
+    history = office.get(_detail(site)).content.decode()
+    assert escape("Moment de l'étape « Gros œuvre » modifié : toute la journée → le matin") in (
+        history
+    )
+    assert _said(office.post(url, _step_data(slot="matin"), follow=True), "Aucun changement.")
+
+
+def test_a_page_opened_before_the_moment_existed_keeps_it(frozen, office, bureau):
+    """Envoi sans les champs du moment (page ouverte avant la mise en ligne, D-071)."""
+    site = make.worksite(bureau)
+    step = make.step(site, bureau, label="Gros œuvre", start=MONDAY, end=FRIDAY)
+    services.update_step(step, actor=bureau, slot="apres_midi")
+    url = reverse("worksites:step_edit", args=[site.number, step.pk])
+    response = office.post(url, _step_data(end=MONDAY + timedelta(days=3)), follow=True)
+    assert _said(response, "Étape « Gros œuvre » enregistrée.")
+    step.refresh_from_db()
+    assert (step.slot, step.end_date) == ("apres_midi", date(2026, 12, 17))

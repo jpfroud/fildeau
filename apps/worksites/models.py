@@ -12,12 +12,14 @@ revue du plan R4). Aucun total d'argent n'est stocké : tout se calcule (``finan
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Count, F, Max, Min, Q
 from django.utils import timezone
 
 from apps.core.uploads import EXTENSIONS
 from apps.directory.models import Building, Requester
+from apps.interventions.appointments import AppointmentSlot, StepMoment, slot_errors
 from apps.interventions.models import MAX_ATTACHMENT_SIZE
 
 MAX_NAME = 120
@@ -265,6 +267,17 @@ class Step(models.Model):
         related_name="removed_worksite_steps+",
     )
     created_at = models.DateTimeField("créée le", default=timezone.now)
+    # Moment de l'étape (spec 024, D-497, R1) : le même chaque jour, aux mots des rendez-vous ;
+    # « Toute la journée » pour les étapes d'avant et pour la version en service (D-071).
+    slot = models.CharField(
+        "moment",
+        max_length=10,
+        choices=AppointmentSlot.choices,
+        default=AppointmentSlot.JOURNEE.value,
+        db_default=AppointmentSlot.JOURNEE.value,
+    )
+    start_time = models.TimeField("heure de début", null=True, blank=True)
+    end_time = models.TimeField("heure de fin", null=True, blank=True)
 
     objects = StepQuerySet.as_manager()
 
@@ -310,10 +323,38 @@ class Step(models.Model):
                 ),
                 name="worksites_step_announce_complete",
             ),
+            models.CheckConstraint(
+                condition=Q(slot__in=AppointmentSlot.values),
+                name="worksites_step_slot_known",
+            ),
+            # Heures précises : début et fin, la fin après le début ; aucun autre moment n'en a.
+            # Chaque partie est testée sans NULL, comme le rendez-vous d'une intervention.
+            models.CheckConstraint(
+                condition=(
+                    Q(slot=AppointmentSlot.HEURE)
+                    & Q(start_time__isnull=False, end_time__isnull=False)
+                    & Q(end_time__gt=F("start_time"))
+                )
+                | (
+                    ~Q(slot=AppointmentSlot.HEURE)
+                    & Q(start_time__isnull=True, end_time__isnull=True)
+                ),
+                name="worksites_step_slot_times",
+            ),
         ]
 
     def __str__(self) -> str:
         return self.label
+
+    def clean(self):
+        """Moment et heures : les règles et les messages du créneau d'un rendez-vous (R2)."""
+        errors = slot_errors(self.slot, self.start_time, self.end_time, noun="moment")
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def moment(self) -> StepMoment:
+        return StepMoment.of(self)
 
     @property
     def is_done(self) -> bool:

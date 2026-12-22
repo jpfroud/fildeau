@@ -14,6 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import record
+from apps.interventions.appointments import AppointmentSlot
 
 from . import signals, states
 from .models import Step, Worksite, WorksiteCounter
@@ -59,6 +60,17 @@ STEP_FIELDS = {"label": "Libellé", "start_date": "Début", "end_date": "Fin"}
 TEAM = "team"
 WITHOUT_PHOTO = "sans_photo"
 TEAM_LABEL = "Équipe"
+# Moment de l'étape (spec 024, FR-007) : une entrée au journal pour les trois champs ensemble,
+# ancien et nouveau moment en toutes lettres.
+MOMENT_FIELDS = ("slot", "start_time", "end_time")
+MOMENT = "moment"
+MOMENT_LABEL = "Moment"
+ALL_DAY_WORDS = "toute la journée"
+
+
+def _moment_text(moment) -> str:
+    """« toute la journée », « le matin », « l'après-midi », « de 10:00 à 15:30 »."""
+    return moment.in_a_sentence or ALL_DAY_WORDS
 
 
 def allocate_number(day: date | None = None) -> str:
@@ -282,35 +294,60 @@ def _locked_step(step: Step) -> tuple[Worksite, Step]:
     return worksite, current
 
 
-def add_step(worksite: Worksite, *, actor, label, start_date, end_date, team) -> Step:
-    """Étape datée avec son équipe (FR-005) ; refusée sur un chantier facturé ou annulé."""
+def add_step(
+    worksite: Worksite,
+    *,
+    actor,
+    label,
+    start_date,
+    end_date,
+    team,
+    slot=AppointmentSlot.JOURNEE.value,
+    start_time=None,
+    end_time=None,
+) -> Step:
+    """Étape datée avec son équipe (FR-005) et son moment (spec 024 ; « Toute la journée » sans
+    précision) ; refusée sur un chantier facturé ou annulé."""
     current = _locked(worksite)
     _check_steps_open(current)
-    step = Step(worksite=current, label=label, start_date=start_date, end_date=end_date)
+    step = Step(
+        worksite=current,
+        label=label,
+        start_date=start_date,
+        end_date=end_date,
+        slot=slot,
+        start_time=start_time,
+        end_time=end_time,
+    )
     step.full_clean(exclude=["team"])
     step.save()
     step.team.set(team)
+    when = states.step_dates(start_date, end_date)
+    if not step.moment.all_day:
+        when = f"{when}, {step.moment.in_a_sentence}"
     record(
         "worksite.step_add",
         actor=actor,
         object_type="worksite_step",
         object_id=step.pk,
-        new_value=f"{label} ({states.step_dates(start_date, end_date)})",
+        new_value=f"{label} ({when})",
     )
     _team_changed(current, actor)
     return step
 
 
 def update_step(step: Step, *, actor, team=None, **values) -> list[str]:
-    """Libellé, dates et équipe d'une étape non retirée ; au journal, élément par élément."""
+    """Libellé, dates, moment et équipe d'une étape non retirée ; au journal, élément par
+    élément (le moment en une entrée)."""
     worksite, current = _locked_step(step)
     _check_steps_open(worksite)
     if current.removed_at is not None:
         raise ValidationError(STEP_GONE)
-    unknown = set(values) - set(STEP_FIELDS)
+    unknown = set(values) - set(STEP_FIELDS) - set(MOMENT_FIELDS)
     if unknown:
         raise ValueError(sorted(unknown))
-    before = {name: getattr(current, name) for name in values}
+    before = {name: getattr(current, name) for name in values if name in STEP_FIELDS}
+    moment_before = current.moment
     for name, value in values.items():
         setattr(current, name, value)
     current.full_clean(exclude=["team"])
@@ -323,6 +360,17 @@ def update_step(step: Step, *, actor, team=None, **values) -> list[str]:
         action="worksite.step_update",
         object_type="worksite_step",
     )
+    if current.moment != moment_before:
+        record(
+            "worksite.step_update",
+            actor=actor,
+            object_type="worksite_step",
+            object_id=current.pk,
+            field=MOMENT,
+            old_value=_moment_text(moment_before),
+            new_value=_moment_text(current.moment),
+        )
+        changed.append(MOMENT_LABEL)
     if team is not None and _set_team(
         current, team, actor=actor, action="worksite.step_update", object_type="worksite_step"
     ):

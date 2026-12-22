@@ -1,12 +1,13 @@
 """Étapes (FR-005, FR-012, FR-013) : ajout, modification, retrait doux, fin et réouverture,
-chacune au journal ; deux fins simultanées n'en font qu'une."""
+chacune au journal ; deux fins simultanées n'en font qu'une. Moment de l'étape (spec 024)."""
 
 import threading
-from datetime import timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
 
 from apps.core.models import AuditEntry
 from apps.worksites import extras, files, services, sheets
@@ -173,3 +174,128 @@ def test_photos_of_a_work_count_for_its_step_and_show_with_it(site, bureau, tech
     assert view.has_extras
     [work] = shown.extras
     assert [photo.name for photo in work.photos] == ["vanne.jpg"]
+
+
+# Moment de l'étape (spec 024, FR-001, FR-004, FR-007) ----------------------------------------
+
+MONDAY = date(2026, 12, 14)
+FRIDAY = MONDAY + timedelta(days=4)
+
+
+@pytest.fixture
+def frozen(monkeypatch):
+    # 9 h à Zurich, un lundi : dates et heures fixes, celles des objets créés comprises.
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 14, 8, 0, tzinfo=UTC))
+
+
+def _with_moment(site, bureau, slot, start_time=None, end_time=None, **dates):
+    return services.add_step(
+        site,
+        actor=bureau,
+        label="Gros œuvre",
+        start_date=dates.get("start", MONDAY),
+        end_date=dates.get("end", FRIDAY),
+        team=[],
+        slot=slot,
+        start_time=start_time,
+        end_time=end_time,
+    )
+
+
+def test_a_step_created_without_a_moment_is_a_whole_day(frozen, site, bureau):
+    step = make.step(site, bureau, start=MONDAY)
+    step.refresh_from_db()
+    assert (step.slot, step.start_time, step.end_time) == ("journee", None, None)
+    assert step.moment.all_day
+    assert _journal("worksite.step_add", step).get().new_value == "Gros œuvre (14.12.2026)"
+
+
+def test_a_row_inserted_by_the_previous_version_is_a_whole_day(frozen, site, bureau):
+    """La version d'avant ignore les colonnes du moment : la base pose « journee » sans heures."""
+    model = make.step(site, bureau, start=MONDAY)
+    table = Step._meta.db_table
+    skipped = {"id", "slot", "start_time", "end_time"}
+    columns = [field.column for field in Step._meta.concrete_fields if field.column not in skipped]
+    names = ", ".join(connection.ops.quote_name(column) for column in columns)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"INSERT INTO {table} ({names}) "  # noqa: S608 (noms tirés du modèle)
+            f"SELECT {names} FROM {table} WHERE id = %s RETURNING id",
+            [model.pk],
+        )
+        (new_id,) = cursor.fetchone()
+    inserted = Step.objects.get(pk=new_id)
+    assert (inserted.slot, inserted.start_time, inserted.end_time) == ("journee", None, None)
+
+
+def test_the_moment_is_kept_and_journaled_with_the_dates(frozen, site, bureau):
+    morning = _with_moment(site, bureau, "matin")
+    precise = _with_moment(site, bureau, "heure", time(10), time(15, 30), end=MONDAY)
+    morning.refresh_from_db()
+    assert morning.moment.when == "Matin"
+    assert _journal("worksite.step_add", morning).get().new_value == (
+        "Gros œuvre (14.12 – 18.12.2026, le matin)"
+    )
+    assert _journal("worksite.step_add", precise).get().new_value == (
+        "Gros œuvre (14.12.2026, de 10:00 à 15:30)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("slot", "times", "field"),
+    [
+        ("soir", (None, None), "slot"),
+        ("heure", (time(10), None), "start_time"),
+        ("heure", (time(10), time(9)), "end_time"),
+        ("matin", (time(8), None), "start_time"),
+    ],
+)
+def test_a_wrong_moment_is_refused_by_the_rules_of_an_appointment(
+    frozen, site, bureau, slot, times, field
+):
+    with pytest.raises(ValidationError) as refused:
+        _with_moment(site, bureau, slot, *times)
+    assert field in refused.value.message_dict
+    assert not Step.objects.filter(label="Gros œuvre", worksite=site).exists()
+
+
+def test_the_database_refuses_hours_without_precise_hours(frozen, site, bureau):
+    step = make.step(site, bureau, start=MONDAY)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Step.objects.filter(pk=step.pk).update(start_time=time(8), end_time=time(9))
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Step.objects.filter(pk=step.pk).update(slot="heure")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Step.objects.filter(pk=step.pk).update(slot="soir")
+
+
+def test_a_moment_change_is_one_journal_entry_in_words(frozen, site, bureau):
+    step = make.step(site, bureau, start=MONDAY, end=FRIDAY)
+    changed = services.update_step(step, actor=bureau, slot="matin")
+    assert changed == ["Moment"]
+    entry = _journal("worksite.step_update", step).get()
+    assert (entry.field, entry.old_value, entry.new_value) == (
+        "moment",
+        "toute la journée",
+        "le matin",
+    )
+    changed = services.update_step(
+        step, actor=bureau, slot="heure", start_time=time(10), end_time=time(15, 30)
+    )
+    assert changed == ["Moment"]
+    assert _journal("worksite.step_update", step).order_by("pk").last().new_value == (
+        "de 10:00 à 15:30"
+    )
+    assert (
+        services.update_step(
+            step, actor=bureau, slot="heure", start_time=time(10), end_time=time(15, 30)
+        )
+        == []
+    )
+
+
+def test_the_history_says_the_moment_changed(frozen, site, bureau):
+    step = make.step(site, bureau, label="Dépose", start=MONDAY, end=FRIDAY)
+    services.update_step(step, actor=bureau, slot="apres_midi")
+    texts = [line.text for line in sheets.history(site, {step.pk: step})]
+    assert "Moment de l'étape « Dépose » modifié : toute la journée → l'après-midi" in texts

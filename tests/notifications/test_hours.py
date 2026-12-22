@@ -13,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.interventions.planning import monday_of
 from apps.notifications import push
 from apps.notifications import services as notifications
 from apps.notifications.models import KINDS, TO_HOURS_REVIEW, TO_MY_HOURS, Kind, Notification
@@ -108,7 +109,9 @@ def test_links_while_the_page_is_reachable(committed, asked, direction, technici
     note = _notes(Kind.HOURS_REQUEST)[0]
     assert notifications.rows(direction, [note])[0].url == reverse("timesheets:requests")
     note = _notes(Kind.HOURS_ANSWER)[0]
-    assert notifications.rows(technicien, [note])[0].url == reverse("timesheets:mine")
+    # Constat R42-4 : la semaine du jour corrigé, pas la semaine en cours.
+    week = f"?semaine={monday_of(asked.day):%Y-%m-%d}"
+    assert notifications.rows(technicien, [note])[0].url == reverse("timesheets:mine") + week
 
 
 def test_no_link_once_the_access_is_lost(committed, asked, direction, technicien):

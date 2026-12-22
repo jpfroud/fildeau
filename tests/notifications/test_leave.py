@@ -71,8 +71,12 @@ def test_decisions_go_to_the_employee(committed, direction, technicien, monday):
         f"Congé retiré : le {monday:%d.%m.%Y}",
     ]
     assert not Notification.objects.filter(text__contains="monde").exists()
-    note = Notification.objects.filter(recipient=technicien).first()
-    assert services.rows(technicien, [note])[0].url == reverse("staff:my_leave")
+    # Constat R44-2 : l'alerte ouvre l'année du congé (fin décembre, le suivant est en janvier).
+    notes = list(Notification.objects.filter(recipient=technicien).order_by("pk"))
+    years = [first.start_date.year, second.start_date.year, first.start_date.year]
+    assert [row.url for row in services.rows(technicien, notes)] == [
+        f"{reverse('staff:my_leave')}?annee={year}" for year in years
+    ]
 
 
 def test_an_added_leave_and_a_cancelled_request(committed, direction, technicien, monday):

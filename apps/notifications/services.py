@@ -475,7 +475,9 @@ def link(
     if target == TO_LEAVE_REVIEW and user.allows("direction"):
         return reverse("staff:leave")
     if target == TO_MY_LEAVE:
-        return reverse("staff:my_leave")
+        # L'année du congé : un congé de janvier saisi en décembre (constat R44-2).
+        year = f"?annee={note.leave.start_date.year}" if note.leave_id else ""
+        return f"{reverse('staff:my_leave')}{year}"
     if target == TO_ORDERS and user.allows("office"):
         return reverse("intake:inbox")
     # Entretiens périodiques (spec 014, revue technique R3) : bureau seulement.
@@ -551,14 +553,14 @@ def rows(user, notes) -> list[Row]:
 
 def page_of(user, number):
     notes = Notification.objects.filter(recipient=user).select_related(
-        "intervention__location__building", "worksite__building", "meeting"
+        "intervention__location__building", "worksite__building", "meeting", "leave"
     )
     return Paginator(notes, PAGE_SIZE).get_page(number)
 
 
 def open_notification(user, pk: int) -> tuple[Notification, str]:
     """Marque lue et rend l'adresse de la page liée, vide si l'accès n'existe plus."""
-    note = Notification.objects.select_related("intervention", "worksite", "meeting").get(
+    note = Notification.objects.select_related("intervention", "worksite", "meeting", "leave").get(
         pk=pk, recipient=user
     )
     if note.read_at is None:

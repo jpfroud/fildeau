@@ -27,7 +27,14 @@ def on_hours_event(request, event: str, actor) -> None:
             facts=f" : {services.name_of(request.worker)}, {day}",
         )
     elif event == "answer":
-        services.notify([request.worker], Kind.HOURS_ANSWER, actor=actor, facts=f" : {day}")
+        # Le toucher ouvre la semaine du jour corrigé (constat R42-4).
+        services.notify(
+            [request.worker],
+            Kind.HOURS_ANSWER,
+            actor=actor,
+            hours_day=request.day,
+            facts=f" : {day}",
+        )
 
 
 def on_hours_changed(change, actor) -> None:

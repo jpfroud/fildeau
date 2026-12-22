@@ -83,14 +83,32 @@ def test_case_3_free_ranges_around_an_intervention():
     ]
 
 
-@pytest.mark.parametrize("slot", ["matin", "apres_midi", "journee"])
-def test_case_4_unspecified_time_is_never_available(slot):
+@pytest.mark.parametrize(
+    "slot, free",
+    [
+        ("matin", "Disponible 13:00–17:00"),
+        ("apres_midi", "Disponible 07:30–12:00"),
+    ],
+)
+def test_case_4_a_half_day_without_hours_leaves_the_other_half(slot, free):
+    """Recette R24-1 (D-630) : une intervention « Matin » sans heure prend tout le matin et laisse
+    l'après-midi libre, et inversement ; jamais « Disponible » dans son moment."""
     found = state(works=[slot_work(slot)])
-    assert all(kind != AVAILABLE for kind, _ in found)
     assert found[0][1].endswith("· heure non précisée")
-    # Même avec une autre intervention à heures précises ce jour-là.
-    assert all(
-        kind != AVAILABLE for kind, _ in state(works=[slot_work(slot), work("08:00", "09:00")])
+    assert found[1] == (AVAILABLE, free)
+
+
+def test_case_4_a_whole_day_without_hours_leaves_nothing():
+    found = state(works=[slot_work("journee")])
+    assert found[0][1].endswith("· heure non précisée")
+    assert all(kind != AVAILABLE for kind, _ in found)
+    assert found[-1] == (FULL, NO_FREE_RANGE)
+
+
+def test_case_4_precise_hours_in_the_free_half_still_count():
+    assert state(works=[slot_work("apres_midi"), work("08:00", "09:00")])[-1] == (
+        AVAILABLE,
+        "Disponible 07:30–08:00, 09:00–12:00",
     )
 
 
@@ -384,12 +402,12 @@ def test_steps_and_interventions_follow_the_order_of_the_day():
     [
         (None, True, []),  # horaires de l'entreprise pas saisis
         (MONDAY, False, []),  # absences pas confirmées
-        (MONDAY, True, [DayWork("2026-0002", "apres_midi", m("12:00"), m("24:00"))]),
+        (MONDAY, True, [DayWork("2026-0002", "journee", m("00:00"), m("24:00"))]),
     ],
 )
 def test_a_morning_step_is_available_only_where_it_would_be_without_it(hours, tracked, works):
     """SC-002 : « Disponible » l'après-midi dans tous les cas où la personne le serait sans
-    l'étape, jamais ailleurs (sans horaires, absences non confirmées, rendez-vous sans heure)."""
+    l'étape, jamais ailleurs (sans horaires, absences non confirmées, journée sans heure)."""
     without = lines_for(absences=[], works=works, hours=hours, tracked=tracked)
     with_step = lines_for(
         absences=[], works=works, hours=hours, tracked=tracked, sites=[site("matin")]
@@ -397,6 +415,18 @@ def test_a_morning_step_is_available_only_where_it_would_be_without_it(hours, tr
     assert not any(line.kind == AVAILABLE for line in without)
     assert not any(line.kind == AVAILABLE for line in with_step)
     assert f"Sur chantier le matin : {SITE_TITLE}" in line_texts(with_step)
+
+
+def test_a_morning_step_and_an_afternoon_job_without_hours_leave_nothing():
+    """Recette R24-1 (D-630) : l'intervention de l'après-midi sans heure prend l'après-midi,
+    l'étape le matin : plus de plage libre."""
+    works = [DayWork("2026-0002", "apres_midi", m("12:00"), m("24:00"))]
+    without = lines_for(absences=[], works=works, hours=MONDAY, tracked=True)
+    assert line_texts(without)[-1] == "Disponible 07:30–12:00"
+    with_step = lines_for(
+        absences=[], works=works, hours=MONDAY, tracked=True, sites=[site("matin")]
+    )
+    assert (with_step[-1].kind, with_step[-1].text) == (FULL, NO_FREE_RANGE)
 
 
 def test_half_days_of_a_part_time_worker_still_count():

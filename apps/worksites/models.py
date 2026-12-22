@@ -452,6 +452,15 @@ class ExtraWorkState(models.TextChoices):
     NOT_BILLABLE = "not_billable", "Non facturable"
 
 
+class ExtraWorkQuerySet(models.QuerySet):
+    def left_to_invoice(self):
+        """« À facturer » et dans aucune facture (D-673) : chantier pas encore facturé, ou travail
+        que sa facture ne comprend pas."""
+        return self.filter(removed_at__isnull=True, state=ExtraWorkState.BILLABLE).filter(
+            Q(worksite__invoice_reference="") | Q(after_invoice=True)
+        )
+
+
 class ExtraWork(models.Model):
     """Travail supplémentaire (spec 020, D-330, D-331) : décrit par l'équipe ou le bureau,
     classé par le bureau « À facturer » ou « Non facturable ».
@@ -496,7 +505,8 @@ class ExtraWork(models.Model):
         on_delete=models.PROTECT,
         related_name="classified_worksite_extra_works+",
     )
-    # Noté sur un chantier déjà facturé (D-331) : signalé au bureau, même une fois classé.
+    # La facture du chantier ne le comprend pas (D-331, D-673) : noté après elle, ou décidé « À
+    # facturer » après elle. « À facturer » sans cette marque : compris dans la facture.
     after_invoice = models.BooleanField("noté après la facture", default=False, db_default=False)
     removed_at = models.DateTimeField("retiré le", null=True, blank=True)
     removed_by = models.ForeignKey(
@@ -507,6 +517,8 @@ class ExtraWork(models.Model):
         on_delete=models.PROTECT,
         related_name="removed_worksite_extra_works+",
     )
+
+    objects = ExtraWorkQuerySet.as_manager()
 
     class Meta:
         verbose_name = "travail supplémentaire"

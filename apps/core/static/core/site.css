@@ -4562,12 +4562,9 @@ a.bar-link::before { width: 1.15rem; height: 1.15rem; background-color: var(--ba
 }
 a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .bar-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Barre de chantier : le moment écrit (des heures précises) passe avant le nom, qui seul prend
-   les points de suspension et emporte le « · » qui l'annonce ; trop étroite même pour elles, la
-   barre coupe les heures à leur tour, par des points de suspension (QA de la spec 024, ISSUE-001). */
-.bar-place:has(> .bar-site) { display: flex; column-gap: 0.3em; }
-.bar-place > .bar-when { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.bar-place > .bar-site { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Barre de chantier : le chantier d'abord, son moment ensuite, partout (recette R23-11, D-634) ;
+   trop étroite, la ligne perd d'abord les heures, puis la fin du nom, par des points de
+   suspension. */
 /* Rue sans son type de voie : seulement dans une barre courte, ci-dessous (G7, D-362). */
 .bar-short { display: none; }
 /* Barre courte (place prise par la suivante, fin de semaine, écran étroit) : l'adresse garde la
@@ -4593,13 +4590,13 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
    d'un rendez-vous, sa forme à côté d'une intervention (spécification 025, FR-006, D-521 ;
    relecture de f4 n° 15 : une demi-journée d'une semaine de six jours la perdait). */
 @container (max-width: 5.6rem) {
-  .bar:not(.bar--urgent, .ws-bar--late, .meeting-bar) > a.bar-link::before { display: none; }
+  .bar:not(.bar--urgent, .ws-bar--late, .bar--clash, .meeting-bar) > a.bar-link::before { display: none; }
 }
 /* Barre de chantier à heures écrites, étroite (moins de 8 rem : la place des heures et de l'icône
    dans la police la plus large, celle de la CI) : l'icône cède la place aux heures, la couleur dit
    le chantier ; un chantier en retard garde son alerte (D-362 ; QA de la spec 024, ISSUE-001). */
 @container (max-width: 8rem) {
-  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late) > a.bar-link::before { display: none; }
+  .bar:has(.bar-when:not(.bar-when--half)):not(.ws-bar--late, .bar--clash) > a.bar-link::before { display: none; }
 }
 .bar-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Demi-barre d'une étape du matin ou de l'après-midi, côte à côte avec les autres : sa place dans
@@ -4614,27 +4611,46 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 /* Une barre qui vient de la semaine précédente ou continue la suivante touche le bord. */
 .bar--before { margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .bar--after { margin-right: 0; border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-/* Décision 28 : une barre rallongée pour que son libellé tienne garde sa vraie durée en plein ;
-   la rallonge (la place du texte, pas du temps pris) est un contour pâle. ``fill-N`` : sa vraie
-   durée, ``span-M`` : sa longueur ; le voile pâle commence à N/M de la barre (marges des barres
-   comprises). Au téléphone, chaque barre est une rangée entière : rien à distinguer. */
-@media (min-width: 48rem) {
-  .bar.bar--extended { position: relative; box-shadow: none; }
-  .bar.bar--extended > a.bar-link { position: relative; z-index: 1; }
-  .bar.bar--extended::after {
+/* Décision 28, changée d'après la recette (R25-1, R23-6, D-633) : une barre rallongée pour que
+   son libellé tienne garde sa vraie durée en plein ; la rallonge n'a ni cadre ni fond : seul le
+   texte déborde sur les demi-journées libres, comme dans un tableur, et elles restent à toucher
+   (la case dessous ouvre « Nouvelle intervention »). ``fill-N`` : sa vraie durée, ``span-M`` : sa
+   longueur ; le tube n'est dessiné que sur ses N premières demi-journées (marges comprises), par
+   « ::before », avec le fond, le trait et la lueur de la barre ; seul ce morceau ouvre la fiche
+   (« ::after » du lien). Sous 1024 px, une barre prend ses jours entiers, sans rallonge (R24-8) ;
+   au téléphone, chaque barre est une rangée entière. */
+@media (min-width: 64rem) {
+  .lane .bars > .bar.bar--extended {
+    position: relative;
+    z-index: 0;
+    padding: 1.6px;
+    background-size: 0 0;
+    border-width: 0;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .lane .bars > .bar.bar--extended::before,
+  .lane .bars > .bar.bar--extended > a.bar-link::after {
     content: "";
     position: absolute;
-    top: -1.5px;
-    right: -1.5px;
-    bottom: -1.5px;
-    left: calc((100% + 0.4rem + 3px) * var(--fill) / var(--span) - 0.2rem - 1.5px);
-    border: 1.5px solid rgba(190, 215, 255, 0.45);
-    border-left: 1.5px solid;
-    border-left-color: inherit;
-    border-radius: 0 6px 6px 0;
-    background: rgba(4, 12, 26, 0.88);
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: calc((100% + 0.4rem) * var(--fill) / var(--span) - 0.4rem);
   }
-  .bar--after.bar--extended::after { right: 0; border-right: 0; border-radius: 0; }
+  .lane .bars > .bar.bar--extended::before {
+    z-index: -1;
+    background: inherit;
+    background-size: auto;
+    border: 1.6px solid transparent;
+    border-radius: inherit;
+    box-shadow: 0 0 5px rgba(var(--bar-near), 0.45), inset 0 0 4px rgba(var(--bar-near), 0.4);
+  }
+  .lane .bars > .bar.bar--extended > a.bar-link::after { pointer-events: auto; }
+  .lane .bars > .bar--before.bar--extended::before { border-left-width: 0; }
+  .lane .bars > .bar.ws-bar--late.bar--extended::before { border: 2px solid #ff5a64; box-shadow: 0 0 7px rgba(var(--bar-near), 0.7), inset 0 0 4px rgba(60, 200, 0, 0.4); }
+  .lane .bars > .bar.bar--clash.bar--extended::before { border-top-width: 2px; border-bottom-width: 2px; box-shadow: 0 0 7px rgba(var(--bar-near), 0.7); }
+  .lane .bars > .bar.meeting-bar.bar--extended::before { border-color: var(--meeting-edge); box-shadow: 0 0 8px var(--meeting-glow), inset 0 0 6px rgba(160, 255, 240, 0.3); }
   .fill-1 { --fill: 1; }
   .fill-2 { --fill: 2; }
   .fill-3 { --fill: 3; }
@@ -4661,6 +4677,30 @@ a.bar-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
   .bar--extended.span-12 { --span: 12; }
   .bar--extended.span-13 { --span: 13; }
   .bar--extended.span-14 { --span: 14; }
+  /* Barre étroite, même rallongée : le texte sur deux lignes dans la même hauteur (R25-1). */
+  .bars > .bar.bar--tight .bar-place {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: 0.7rem;
+    line-height: 0.97;
+    white-space: normal;
+    hyphens: auto;
+  }
+}
+@media (min-width: 64rem) and (hover: hover) {
+  .lane .bars > .bar.bar--extended:hover::before { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(var(--bar-near), 0.6); }
+}
+/* Au doigt (iPad compris), une barre fait au moins 40 px de haut, 6 px de l'une à l'autre : le doigt
+   n'en couvre qu'une (recette R24-11, D-635) ; une barre étroite garde ses deux lignes, en grand. */
+@media (min-width: 48rem) and (pointer: coarse) {
+  .bars { row-gap: 0.375rem; }
+}
+@media (min-width: 64rem) and (pointer: coarse) {
+  .bars { min-height: 2.5rem; }
+  .bars > .bar { height: 2.5rem; }
+  .bars > .bar.bar--tight .bar-place { font-size: 0.78rem; line-height: 1.15; }
 }
 /* Rang 13 : une absence à la semaine et au tableau de bord, en barre grise en pointillé comme le
    repère « absent » du mois (.chip--absent) : « Congé » ou « Absent », jamais le motif ; ni lien,
@@ -4735,7 +4775,6 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   .bar { container-type: normal; }
   a.bar-link { flex-wrap: wrap; column-gap: 0.4rem; row-gap: 0; min-height: 44px; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
   .bar-place { flex: 1 1 0; white-space: normal; }
-  .bar-place:has(> .bar-site) { display: block; }
   .bar-when--half { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .bar-meta { position: static; flex: 1 0 100%; width: auto; height: auto; overflow: visible; clip-path: none; color: #d7e9ff; font-size: 0.8rem; font-weight: 400; white-space: normal; }
   .content > .table-wrap:has(table.planning), .card .table-wrap:has(table.planning) { border: 0; background: none; box-shadow: none; }
@@ -4809,8 +4848,26 @@ table.planning.planning--compact thead th:first-child { line-height: 1.15; white
   table.planning .bar-time { display: block; grid-area: time; min-width: 0; overflow: hidden; color: #d7e9ff; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
   table.planning .away-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "place" "time"; }
   table.planning .away-bar .bar-time { color: var(--muted); }
-  table.planning .ws-bar a.bar-link { grid-template-areas: "icon place"; }
-  table.planning .ws-bar .bar-place { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  table.planning .ws-bar a.bar-link:not(:has(> .bar-time)) { grid-template-areas: "icon place"; }
+  table.planning .ws-bar a.bar-link:not(:has(> .bar-time)) .bar-place { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; hyphens: auto; }
+  table.planning .ws-bar .bar-when { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Recette R24-8 (D-634) : une demi-journée prend toute la largeur de son jour, son moment écrit
+     en deuxième ligne ; la demi-case n'est dessinée que dès 1024 px. */
+  table.planning .bars > .bar { grid-column: var(--dat) / span var(--dsp); }
+  .dat-1 { --dat: 1; }
+  .dat-3 { --dat: 3; }
+  .dat-5 { --dat: 5; }
+  .dat-7 { --dat: 7; }
+  .dat-9 { --dat: 9; }
+  .dat-11 { --dat: 11; }
+  .dat-13 { --dat: 13; }
+  .dsp-2 { --dsp: 2; }
+  .dsp-4 { --dsp: 4; }
+  .dsp-6 { --dsp: 6; }
+  .dsp-8 { --dsp: 8; }
+  .dsp-10 { --dsp: 10; }
+  .dsp-12 { --dsp: 12; }
+  .dsp-14 { --dsp: 14; }
 }
 @container (max-width: 5.6rem) {
   .bar-time-end { display: none; }
@@ -7243,7 +7300,7 @@ p > .fin-recap-link { padding-inline: 0; }
 /* Titre en flex (icône) : un nom fait d'un seul mot très long se coupe au lieu de faire défiler la page à 320 px, comme le titre de la fiche (.ws-card-text h2). */
 .fin-recap-card h2.card-title { overflow-wrap: anywhere; }
 .fin-recap-card--warn { border-color: rgba(255, 191, 71, 0.55); }
-.fin-recap-ref { margin-left: 0.4rem; overflow-wrap: anywhere; }
+.fin-recap-ref { margin-left: 0.4rem; }
 /* Lot L5 (C-G14) : « Imprimer » à droite du nom du chantier. */
 .fin-recap-site-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.6rem; }
 .fin-recap-site-head h2.card-title { flex: 1 1 14rem; margin: 0; }
@@ -7543,6 +7600,23 @@ p > .fin-recap-link { padding-inline: 0; }
   border-bottom-width: 2px;
   box-shadow: 0 0 7px rgba(var(--bar-near), 0.7), inset 0 0 4px rgba(60, 200, 0, 0.4);
 }
+/* Travail posé sur une absence (recette R28-6, R46-3, D-626) : la barre garde sa couleur, bordée
+   de rouge avec l'alerte, comme un chantier en retard ; la phrase est dans l'infobulle, lue par les
+   lecteurs d'écran et écrite au téléphone. */
+.bars > .bar.bar--clash {
+  --bar-rim: linear-gradient(180deg, #ff8086, #ff3a46 55%, #ff2f3c);
+  --bar-near: 255, 40, 50;
+  border-top-width: 2px;
+  border-bottom-width: 2px;
+  box-shadow: 0 0 7px rgba(var(--bar-near), 0.7);
+}
+/* Étape dont tous les jours sont fermés (recette R28-2, D-629) : hachurée comme un jour fermé,
+   « Fermé » écrit en tête, jamais la couleur seule. */
+.bars > .ws-bar.ws-bar--closed { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0 6px, transparent 6px 12px); opacity: 0.85; }
+.bar-closed { font-weight: 800; }
+.bar-absent { display: block; color: #ff8a92; font-weight: 700; }
+.day-item-absent, .absent-line { display: flex; align-items: center; gap: 0.35rem; margin: 0.25rem 0 0; color: #ff8a92; font-size: 0.875rem; font-weight: 700; }
+.day-item-absent::before, .absent-line::before { width: 1rem; height: 1rem; background-color: #ff5a64; }
 @media (hover: hover) { .ws-bar.ws-bar--late:hover { box-shadow: 0 0 12px rgba(var(--bar-near), 0.85), inset 0 0 7px rgba(60, 200, 0, 0.6); } }
 .chip.ws-chip { border-color: var(--ws-edge); }
 .availability .ws-site { color: #c6ff9a; }
@@ -7575,6 +7649,34 @@ p > .fin-recap-link { padding-inline: 0; }
 /* L'étape de la carte, pas encore commencée : en contour (T-A9, D-359). */
 .ws-segment--next { background: transparent; box-shadow: inset 0 0 0 2px #7ee23f; }
 .ws-job-steps .status { min-height: 1.3rem; padding: 0 0.5rem; font-size: 0.75rem; }
+
+/* ------------------------------------------------------------------ */
+/* Recette des chantiers, 22.12.2026 (D-671 à D-685) : règles ensemble */
+/* ------------------------------------------------------------------ */
+
+/* Une référence (facture, devis, acompte) ou un numéro passe entier à la ligne ; il ne se coupe que
+   s'il est plus long qu'une ligne (R38-10). */
+.doc-ref { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+/* « Compris dans la facture … » : la pastille passe à la ligne, jamais hors de l'écran (R38-4). */
+.fin-extra-state .status { max-width: 100%; min-width: 0; padding-block: 0.2rem; white-space: normal; }
+.fin-extra-state .status > span { min-width: 0; }
+/* Jours prévus que les heures d'un chantier laissent de côté : un triangle et la phrase, avec la fiche
+   à compléter (R37-1). */
+.fin-left-out { display: grid; gap: 0.35rem; margin: 0.6rem 0; padding: 0; list-style: none; color: var(--amber-text); }
+.fin-left-out > li { display: flex; align-items: flex-start; gap: 0.45rem; }
+.fin-left-out > li::before { flex: none; width: 1.05rem; height: 1.05rem; margin-top: 0.2rem; background-color: var(--amber); }
+.fin-left-out > li > span { min-width: 0; overflow-wrap: anywhere; }
+.fin-left-out a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #9fe0ff; font-weight: 600; }
+/* « Modifier le chantier » d'un chantier facturé : le devis et le budget d'heures se lisent, avec un
+   cadenas et la phrase qui dit comment les rouvrir (R38-2). */
+.fin-settled { display: grid; gap: 0.35rem; margin: 0 0 0.5rem; padding: 0.7rem 0.85rem; background: var(--frame); border: 1px solid var(--edge); border-radius: var(--radius-sm); }
+.fin-settled > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 1rem; }
+.fin-settled dt { color: var(--label); font-weight: 600; }
+.fin-settled dd { min-width: 0; margin: 0 0 0 auto; font-weight: 600; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fin-settled-note { display: flex; align-items: flex-start; gap: 0.45rem; }
+.fin-settled-note::before { flex: none; width: 1.05rem; height: 1.05rem; margin-top: 0.15rem; background-color: currentColor; }
+
+/* ------------------------------------------------------------------ */
 
 /* Onglets d'une rubrique : le nombre rouge « À reprogrammer » à côté du mot (D-220). Au téléphone,
    les trois d'« Interventions » tiennent sans défiler, nombres à deux chiffres compris (I-17) : la
@@ -7636,7 +7738,7 @@ p > .fin-recap-link { padding-inline: 0; }
 @media (min-width: 48rem) and (max-width: 52rem) {
   .section-menu > .tabs a { padding: 0 0.8rem; }
 }
-/* « Chantiers terminés » et « Travaux ajoutés après la facture » au téléphone (retouche du
+/* « Chantiers terminés » et « Travaux pas compris dans la facture » au téléphone (retouche du
    22.12.2026) : le nom entier et sa pastille sur la première rangée, le détail dessous sur toute
    la largeur, au lieu d'un texte serré à côté de la pastille. */
 @media (max-width: 47.99rem) {

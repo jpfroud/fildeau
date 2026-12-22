@@ -121,7 +121,7 @@ KINDS = {
         TO_INTERVENTION,
     ),
     Kind.REMOVED: KindInfo(
-        "Retiré de l'intervention n° {number}", "Retrait n° {number}", TO_INTERVENTION
+        "Retiré de l'intervention n° {number}{facts}", "Retrait n° {number}", TO_INTERVENTION
     ),
     Kind.MOVED: KindInfo(
         "Intervention n° {number} déplacée{facts}",
@@ -129,7 +129,9 @@ KINDS = {
         TO_INTERVENTION,
     ),
     Kind.CANCELLED: KindInfo(
-        "Intervention n° {number} annulée", "Intervention annulée n° {number}", TO_INTERVENTION
+        "Intervention n° {number} annulée{facts}",
+        "Intervention annulée n° {number}",
+        TO_INTERVENTION,
     ),
     Kind.REOPENED: KindInfo(
         "Intervention n° {number} rouverte{facts}",
@@ -231,7 +233,8 @@ KINDS = {
     Kind.MEETING_REMOVED: KindInfo("Rendez-vous retiré{facts}", "Rendez-vous retiré", TO_MEETING),
 }
 # Messages des équipes de chantier (spec 024) : les seuls, avec ceux des groupes, qu'un
-# sous-traitant reçoit ; la liste ne leur ajoute ni le nom ni la rue du chantier (D-495).
+# sous-traitant reçoit. La cloche leur ajoute le nom et la rue du chantier, comme pour une
+# intervention (D-625, qui remplace D-495 dans la cloche) ; l'appareil, le type et le numéro.
 CREW_KINDS = frozenset(
     {Kind.CREW_ADDED, Kind.CREW_REMOVED, Kind.CREW_MOVED, Kind.SITE_CANCELLED, Kind.SITE_RESTORED}
 )
@@ -384,6 +387,15 @@ class Notification(models.Model):
     # jour.
     hours_day = models.DateField("jour des heures", null=True, blank=True)
     text = models.CharField("texte", max_length=MAX_TEXT)
+    # Ce que la personne savait à l'envoi (D-625) : objet et rue de l'intervention, titre et lieu
+    # du rendez-vous, nom et rue du chantier ; montrés à la place des valeurs du moment, même
+    # quand elle n'y a plus accès ; jamais vers l'appareil.
+    title = models.CharField(
+        "objet à l'envoi", max_length=MAX_TEXT, blank=True, default="", db_default=""
+    )
+    place = models.CharField(
+        "lieu à l'envoi", max_length=MAX_TEXT, blank=True, default="", db_default=""
+    )
     created_at = models.DateTimeField("créée le", default=timezone.now)
     read_at = models.DateTimeField("lue le", null=True, blank=True)
 

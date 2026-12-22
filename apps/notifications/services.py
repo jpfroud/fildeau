@@ -90,6 +90,37 @@ def name_of(user) -> str:
 GROUP_KINDS = frozenset({Kind.CHAT_MESSAGE, Kind.CHAT_ADDED})
 
 
+# Ce que la personne sait à l'envoi (D-625) : planning des interventions, rendez-vous simples et
+# équipes de chantier ; les autres lignes se lisent comme avant.
+KNOWN_KINDS = frozenset(
+    {
+        Kind.ASSIGNED,
+        Kind.REMOVED,
+        Kind.MOVED,
+        Kind.CANCELLED,
+        Kind.REOPENED,
+        Kind.MEETING_ADDED,
+        Kind.MEETING_MOVED,
+        Kind.MEETING_REMOVED,
+    }
+    | CREW_KINDS
+)
+
+
+def _known(kind, *, intervention, meeting, worksite) -> tuple[str, str]:
+    """Objet et lieu tels que la personne les lit à l'envoi, gardés pour le jour où elle n'y aura
+    plus accès (retrait, annulation : constats R27-3, R26-6, R32-2) ; jamais vers l'appareil."""
+    if kind not in KNOWN_KINDS:
+        return "", ""
+    if intervention is not None:
+        return intervention.title, intervention.location.building.street_line
+    if meeting is not None:
+        return meeting.title, meeting.place
+    if worksite is not None:
+        return worksite.name, worksite.building.street_line
+    return "", ""
+
+
 def notify(
     recipients,
     kind,
@@ -104,6 +135,7 @@ def notify(
     meeting=None,
     hours_day=None,
     facts: str = "",
+    known: tuple[str, str] | None = None,
 ) -> list[Notification]:
     """Une notification par destinataire actif, jamais pour l'auteur du geste (FR-001, FR-009),
     ni pour un sous-traitant dont l'accès a pris fin ; à un sous-traitant, seulement les
@@ -117,6 +149,9 @@ def notify(
     else:
         number = worksite.number if worksite is not None else ""
     text = KINDS[kind].bell.format(number=number, facts=facts)[:MAX_TEXT]
+    if known is None:
+        known = _known(kind, intervention=intervention, meeting=meeting, worksite=worksite)
+    title, place = known[0][:MAX_TEXT], known[1][:MAX_TEXT]
     users = get_user_model().objects.reachable(timezone.localdate()).filter(pk__in=ids)
     if kind in CREW_KINDS:
         # Une étape n'est lue que par ceux qui interviennent encore sur le terrain (spec 024,
@@ -139,6 +174,8 @@ def notify(
                 meeting=meeting,
                 hours_day=hours_day,
                 text=text,
+                title=title,
+                place=place,
             )
             for user in users
         )
@@ -437,8 +474,8 @@ def mark_all_read(user) -> int:
 
 @dataclass(frozen=True)
 class Row:
-    """Ligne de la liste (FR-003) : détails lus seulement si la personne voit l'intervention
-    (ou le chantier, lot F5)."""
+    """Ligne de la liste (FR-003) : objet et lieu gardés à l'envoi (D-625) ; pour une ligne
+    plus ancienne, lus seulement si la personne voit l'intervention (ou le chantier, lot F5)."""
 
     notification: Notification
     url: str
@@ -522,7 +559,9 @@ def link(
     if target == TO_LEAVE_REVIEW and user.allows("direction"):
         return reverse("staff:leave")
     if target == TO_MY_LEAVE:
-        return reverse("staff:my_leave")
+        # L'année du congé : un congé de janvier saisi en décembre (constat R44-2).
+        year = f"?annee={note.leave.start_date.year}" if note.leave_id else ""
+        return f"{reverse('staff:my_leave')}{year}"
     if target == TO_ORDERS and user.allows("office"):
         return reverse("intake:inbox")
     # Entretiens périodiques (spec 014, revue technique R3) : bureau seulement.
@@ -581,10 +620,12 @@ def rows(user, notes) -> list[Row]:
             continue
         shown = note.intervention_id in visible or note.dispatch_id in offers
         intervention = note.intervention if shown else None
-        if intervention is not None:
+        if note.title or note.place:
+            # Ce que la personne savait à l'envoi (D-625), qu'elle y ait encore accès ou non.
+            title, place = note.title, note.place
+        elif intervention is not None:
             title, place = intervention.title, intervention.location.building.street_line
-        elif note.worksite_id in sites and note.kind not in CREW_KINDS:
-            # Équipes de chantier (D-495) : ni le nom ni la rue, le numéro suffit.
+        elif note.worksite_id in sites:
             title, place = note.worksite.name, note.worksite.building.street_line
         elif note.meeting_id in meetings:
             title, place = note.meeting.title, note.meeting.place
@@ -596,14 +637,14 @@ def rows(user, notes) -> list[Row]:
 
 def page_of(user, number):
     notes = Notification.objects.filter(recipient=user).select_related(
-        "intervention__location__building", "worksite__building", "meeting"
+        "intervention__location__building", "worksite__building", "meeting", "leave"
     )
     return Paginator(notes, PAGE_SIZE).get_page(number)
 
 
 def open_notification(user, pk: int) -> tuple[Notification, str]:
     """Marque lue et rend l'adresse de la page liée, vide si l'accès n'existe plus."""
-    note = Notification.objects.select_related("intervention", "worksite", "meeting").get(
+    note = Notification.objects.select_related("intervention", "worksite", "meeting", "leave").get(
         pk=pk, recipient=user
     )
     if note.read_at is None:

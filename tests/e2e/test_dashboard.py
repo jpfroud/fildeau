@@ -8,6 +8,7 @@ grand en copiant ses lignes dans la page (comme tests/e2e/test_exports.py). La p
 pas et le planning montre six employés en entier ; avec plus d'employés, sa carte grandit et rien
 n'est coupé (D-454). La colonne de droite garde la hauteur du planning et montre ses lignes en
 entier ; le titre des urgentes tient sur une ligne avec son nombre, à côté du chevron « Voir tout ».
+Imprimée, la page est en noir sur blanc (D-459).
 """
 
 import re
@@ -87,6 +88,11 @@ MEASURE = """() => {
     }),
   };
 }"""
+# Sur papier : les éléments visibles dont le texte n'est pas noir, ou garde son ombre.
+NOT_BLACK = """() => [...document.querySelectorAll('main *')].filter((el) => {
+  const style = getComputedStyle(el);
+  return el.checkVisibility() && (style.color !== 'rgb(0, 0, 0)' || style.textShadow !== 'none');
+}).map((el) => el.outerHTML.slice(0, 80))"""
 
 
 def _token() -> str:
@@ -153,6 +159,13 @@ def test_the_full_dashboard_fits_one_screen_and_checkboxes_fill_their_row(page: 
     sizes = page.evaluate(MEASURE)
     assert sizes["rows"] <= sizes["planning"][1] and sizes["hidden"] <= 1, sizes
     assert sizes["side"] == pytest.approx(sizes["planning"], abs=1), sizes
+
+    # Imprimé, le planning se lit : texte noir, sans menu ni rien à toucher (D-459).
+    page.emulate_media(media="print")
+    assert page.evaluate(NOT_BLACK) == []
+    for screen_only in (".site-nav", ".home-desk .segmented", ".home-desk .today-link"):
+        expect(page.locator(screen_only)).to_be_hidden()
+    page.emulate_media(media="screen")
 
     # Formulaire de document d'un chantier au téléphone (D-208) : chaque case à cocher sur une
     # rangée de 44 px, comme les autres commandes tactiles (FR-025), que tout le libellé coche.

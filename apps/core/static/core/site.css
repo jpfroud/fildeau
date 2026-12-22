@@ -82,7 +82,6 @@
   --success: #7dff8a;
   --success-soft: rgba(52, 226, 74, 0.12);
   --lime: #9af02a;
-  --lime-fill: #0c2c05;
   --amber: #f5c400;
   --amber-fill: #2a1f04;
   --amber-text: #ffd85a;
@@ -147,6 +146,11 @@
   --tile-glow: inset 0 0 1rem rgba(0, 120, 200, 0.28);
   /* Barre du haut du bureau (recherche, cloche, compte) : bord gris clair en haut, bleu-vert en bas. */
   --bar-light: linear-gradient(#010a11, #010a11) padding-box, linear-gradient(180deg, #b6bcbe, #74838f 45%, #5f95a9) border-box;
+  /* Choix ouvert (s1-13, « Semaine ») : bleu nuit derrière le texte, éclairé par le haut et le bas,
+     cerné de cyan vif. */
+  --choice:
+    linear-gradient(180deg, #0078e6 0, #0058bc 12%, #003f8c 26%, #001d4a 46%, #00173c 58%, #002f6e 76%, #0056b0 91%, #0070cc 100%) padding-box,
+    linear-gradient(180deg, #4ef6fe, #08b2f2 48%, #02d2f8) border-box;
   --font: "Fildeau Sans", "Fildeau Sans Windows", "Fildeau Sans Android", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* Icônes (24 × 24, trait de 2 px, bouts ronds) : la couleur vient de background-color. Celles
@@ -969,14 +973,14 @@ body { min-height: 100svh; padding-left: env(safe-area-inset-left); padding-righ
   }
   /* Écran peu haut (« Employés » : 576 px) : traînée plus petite et plus basse, comme sur sa
      maquette (D-136) ; logo et rubriques serrés comme elle, 0,9 rem sous le logo et rubriques au
-     pas de 38 px ; avec une rubrique de plus que la maquette, la traînée rétrécit encore pour
-     tenir en entier sous la dernière (D-209). */
+     pas de 38 px, deux lignes de texte à 18 px l'une de l'autre ; avec une rubrique de plus que la
+     maquette, la traînée rétrécit encore pour tenir en entier sous la dernière (D-209). */
   @media (max-height: 44rem) {
     .signed-in .site-header { gap: 0.9rem; padding-bottom: 0.6rem; }
     .side-streak { flex-basis: 4.4rem; min-height: 2.5rem; width: 11rem; margin-top: -0.5rem; }
-    .nav-link { min-height: 37px; }
+    .nav-link { min-height: 37px; line-height: 1.05; }
     .nav-link[aria-current="page"] { min-height: 41px; }
-    .nav-link--two { min-height: 43px; }
+    .nav-link--two { min-height: 43px; padding-top: 0; padding-bottom: 0; }
     .nav-link--two[aria-current="page"] { min-height: 47px; }
     /* Lot F9 : avec « Dépôt », le menu de la Direction a douze rubriques, deux de plus que la
        maquette ; elles se serrent de 3 px (pas de 35 px) pour que la traînée tienne encore en
@@ -2523,6 +2527,9 @@ dl.details dd { margin: 0; }
   table.row-table td.number a, .row-name a { min-height: 44px; margin-block: -6px; }
   table.row-table .button { min-height: 44px; }
   a.row-go { width: 44px; min-height: 44px; margin-top: -22px; }
+  /* Refus d'une semaine : le lien qui le règle (« Choisir le canton ») dépasse sa ligne de 11 px,
+     sans toucher la première rangée. */
+  p.ts-refusal { margin-bottom: 0.85rem; }
   .ts-request-actions a { display: inline-flex; align-items: center; min-height: 44px; }
   .ts-month-head a.week-step {
     display: inline-flex;
@@ -2816,9 +2823,7 @@ h2.card-title::before { flex: none; width: 1.4rem; height: 1.4rem; background-co
   .dash-planning .segmented a[aria-current] {
     margin: -1.6px;
     color: #2df4fe;
-    background:
-      linear-gradient(180deg, #0078e6 0, #0058bc 12%, #003f8c 26%, #001d4a 46%, #00173c 58%, #002f6e 76%, #0056b0 91%, #0070cc 100%) padding-box,
-      linear-gradient(180deg, #4ef6fe, #08b2f2 48%, #02d2f8) border-box;
+    background: var(--choice);
     border: 1.6px solid transparent;
     box-shadow: 0 0 8px rgba(0, 128, 226, 0.7), inset 0 0 7px rgba(0, 122, 234, 0.75);
   }
@@ -3222,13 +3227,16 @@ table.planning td.lane {
 /* Barre de la maquette (s1-13, mesures du lot L8) : du verre sombre au centre, éclairé en haut et
    en bas, cerné d'un trait vif à deux éclats blancs. Chaque genre ne change que ses couleurs :
    « --bar-core » le verre, « --bar-rim » le trait, « --bar-near » (r, v, b) la lueur, « --bar-ink »
-   l'icône. Toute la barre est le lien : icône, « Dépannage – rue » sur une ligne, jamais coupé au
-   milieu d'un mot ; le numéro et le créneau sont lus par les lecteurs d'écran (et dans l'infobulle). */
-.bar {
+   l'icône ; au mois, le nom d'une personne a les mêmes. Toute la barre est le lien : icône,
+   « Dépannage – rue » sur une ligne, jamais coupé au milieu d'un mot ; le numéro et le créneau sont
+   lus par les lecteurs d'écran (et dans l'infobulle). */
+.bar, table.month .chip {
   --bar-core: linear-gradient(180deg, #0068f8 0, #0058e0 8%, #0044b4 18%, #003690 30%, #002c70 46%, #00286a 62%, #002f7c 78%, #003ea4 90%, #0050c8 100%);
   --bar-rim: linear-gradient(180deg, #08ccf4, #06a8f6);
   --bar-near: 0, 112, 255;
   --bar-ink: #c9f3ff;
+}
+.bar {
   min-width: 0;
   height: 1.5625rem;
   margin: 0 0.2rem;
@@ -3490,10 +3498,10 @@ table.month td.today { background: rgba(0, 120, 255, 0.12); box-shadow: inset 0 
     gap: 0.35rem;
     height: 1.45rem;
     padding: 0 0.4rem 0 0.2rem;
-    background: linear-gradient(180deg, #0a6ff0 0%, #0a4cc2 22%, #062e84 50%, #0a43b0 78%, #0b62e0 100%);
-    border: 1.5px solid #2a9bff;
+    background: var(--bar-core) padding-box, var(--bar-rim) border-box;
+    border: 1.5px solid transparent;
     border-radius: 6px;
-    box-shadow: 0 0 8px rgba(0, 140, 255, 0.7), inset 0 0 6px rgba(80, 180, 255, 0.35);
+    box-shadow: 0 0 5px rgba(var(--bar-near), 0.45), inset 0 0 4px rgba(var(--bar-near), 0.4);
     color: #ffffff;
     font-size: 0.78rem;
     font-weight: 600;
@@ -4725,14 +4733,15 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 .urg-delay input[type="number"] { max-width: 10rem; }
 
 /* « Envoyer en urgence » (D-204) : le mode en contrôle segmenté, au style de « Aujourd'hui /
-   À venir » ; l'intervenant dans des rangées de la liste « Employés » (s1-16), le bouton radio
+   À venir », sombre derrière un choix qui passe sur deux lignes au téléphone (4,5:1) ;
+   l'intervenant dans des rangées de la liste « Employés » (s1-16), le bouton radio
    invisible sur toute la rangée, la rangée choisie allumée et cochée à la place du chevron.
    Proposée à l'équipe, la partie de l'intervenant choisi se cache (:has, comme D-151). */
 .urg-switch { max-width: 34rem; margin: 0 0 0.6rem; }
 .urg-switch-item { position: relative; display: flex; }
 .urg-switch-item input, .urg-person > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .urg-switch-item label { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 44px; padding: 0.2rem 0.9rem; color: #eef5fb; font-size: 1.05rem; font-weight: 600; line-height: 1.2; text-align: center; border-radius: 999px; }
-.urg-switch-item input:checked + label { color: #ffffff; background: linear-gradient(180deg, #136ad8, #0a4aa8); box-shadow: 0 0 14px rgba(0, 140, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.urg-switch-item input:checked + label { margin: calc(-0.15rem - 1px); color: #ffffff; background: var(--choice); border: 1px solid transparent; box-shadow: 0 0 10px rgba(0, 130, 230, 0.5); }
 .urg-switch-item:hover input:not(:checked) + label { background: rgba(120, 180, 230, 0.08); }
 .urg-switch-item input:focus-visible + label, .urg-person > input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
 .urg-form:has(input[name="mode"][value="team"]:checked) :is(.urg-designated, .urg-for-designated) { display: none; }
@@ -4780,7 +4789,6 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 :root {
   --ws-tube: linear-gradient(180deg, #24ac02 0, #1c9a02 7%, #107800 16%, #0a5a00 26%, #064800 38%, #023800 52%, #003200 64%, #003c00 78%, #035200 90%, #086600 100%);
   --ws-edge: #7ee23f;
-  --ws-glow: rgba(120, 230, 50, 0.55);
   --ws-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23041019' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E");
 }
 .i-check { --icon: var(--i-check); }
@@ -5208,8 +5216,7 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 @media print {
   .fin-print, .fin-recap-back { display: none; }
   .fin-recap-card { break-inside: avoid-page; border: 1px solid #9aa3ad; box-shadow: none; }
-  .fin-work { break-inside: avoid; background: #ffffff; border-color: #9aa3ad; }
-  .fin-excess dt, .fin-excess dd { color: #7a5200; }
+  .fin-work { break-inside: avoid; }
 }
 
 /* Onglets Photos, Plans, Documents. */
@@ -5364,14 +5371,11 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
 
 /* Planning : barre verte d'une étape (semaine, tableau de bord), rouge si elle est en retard ;
    pastille verte au mois ; « Sur chantier » au jour. */
-.ws-bar {
+.ws-bar, table.month .chip.ws-chip {
   --bar-core: var(--ws-tube);
   --bar-rim: linear-gradient(180deg, #98f404, #4fd405 42%, #16c400);
   --bar-near: 60, 200, 0;
   --bar-ink: #d6f62a;
-}
-@media (min-width: 64rem) {
-  table.month .chip.ws-chip { background: var(--ws-tube); border-color: var(--ws-edge); box-shadow: 0 0 8px var(--ws-glow), inset 0 0 6px rgba(170, 255, 120, 0.3); }
 }
 .chip.ws-chip { border-color: var(--ws-edge); }
 .availability .ws-site { color: #c6ff9a; }
@@ -5456,33 +5460,25 @@ table.month .month-urgent::before { flex: none; width: 0.7rem; height: 0.7rem; b
     --primary-glow: transparent;
     --shadow: none;
     --card: #ffffff;
-    --card-fill: linear-gradient(#ffffff, #ffffff) padding-box;
-    --card-low: #ffffff;
     --card-shadow: none;
-    --list: #ffffff;
-    --list-fill: none;
-    --list-corner: none;
-    --list-edge: #9aa3ad;
-    --list-left: none;
-    --list-right: none;
-    --cell-light: none;
-    --streak-head: none;
   }
-  body { background: #ffffff; }
-  /* Leur bord est une lumière du fond, qu'une page imprimée laisse de côté : un trait gris à la place. */
-  .status, .urg-state, .slot, .duration, .job-kind span, .report-box, .report-plain .rows > li,
-  html :is(.button, button, .staff-tile, .take-family, .emp-facts, .emp-balance, .ws-step, .ws-action) { color: #000000; background: #ffffff; border-color: #9aa3ad; box-shadow: none; }
-  /* L'anneau blanc d'une étape disparaîtrait sur le papier ; sa pastille écrit déjà son état. */
-  html .ws-step .ws-step-mark { background: #ffffff; border-color: #5c6670; box-shadow: none; }
-  html .ws-step:not(:last-child)::after { background: #9aa3ad; box-shadow: none; }
+  /* L'écran écrit en clair sur des fonds sombres et trace ses bords avec leur lumière ; le papier n'a
+     ni les uns ni l'autre : tout en noir, bords gris, sans fond, ombre ni halo. Les photos et les
+     graphiques gardent leurs couleurs. */
+  *, *::before, *::after {
+    color: #000000 !important;
+    background: none !important;
+    border-color: #9aa3ad !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+  }
   .page.signed-in { display: block; }
   .site-nav, .site-nav[popover], .topbar, .tabbar, .menu-button, .skip, .site-header::after, .side-streak { display: none; }
   .site-header, .signed-in .site-header { position: static; height: auto; padding: 0 0 1rem; border: 0; background: none; }
   .content, .signed-in .content { padding: 0; }
   h1 { margin-right: 0; }
-  h1, .page-date, html :is(.person-role, .chat-row-preview, .doc-row-sub, .ws-line, .ws-step .ws-step-rank) { color: #000000; }
-  .chip { border-color: #000000; background: #ffffff; color: #000000; }
-  .tabs, .ws-tabs { display: none; }
+  /* Rien à toucher sur une feuille : ni onglets, ni vues, ni flèches de période, ni « Voir tout ». */
+  .tabs, .ws-tabs, nav.segmented, .today-link, .week-nav a, .see-all { display: none; }
 }
 
 /* ---------------------------------------------------------------------------------------- */
@@ -6674,6 +6670,12 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
   .nav-link, .dashboard { text-shadow: 0 0 3px #000000, 0 1px 2px rgba(0, 0, 0, 0.9); }
   .nav-link { font-size: 1.13rem; font-weight: 450; letter-spacing: -0.02em; }
   .nav-link[aria-current="page"] { font-weight: 500; }
+  /* Écran peu haut (1024 × 576) : la taille du menu de s1-16, 17 px ; « Groupes de discussion » y
+     tient sur une ligne, comme sur elle, tant qu'aucune pastille ne le suit. */
+  @media (max-height: 44rem) {
+    .nav-link { font-size: 1.0625rem; }
+    .nav-link.i-chat { letter-spacing: -0.032em; }
+  }
   .summary .label { color: #ffffff; font-size: 1.0875rem; font-weight: 500; letter-spacing: -0.01em; }
   .summary .count { color: #ffffff; font-size: 1.7625rem; font-weight: 700; line-height: 0.95; }
   .dashboard .card h2 { color: #ffffff; font-size: 1.1rem; font-weight: 650; letter-spacing: 0.01em; }

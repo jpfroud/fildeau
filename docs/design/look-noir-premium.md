@@ -51,7 +51,7 @@ Mesures (bureau : M4 et M5 ; téléphone : M1 et M2) et jetons retenus (`:root` 
 | Barre « chantier » du planning | vert sombre au centre, vert vif aux bords | les mêmes, aux couleurs de `.ws-bar` |
 | Focus clavier | — | `--focus: #ffbf47` (11,7:1), visible sur tous les fonds |
 
-Bordure des champs : `--line: #2f86a3` (4,3 à 4,8:1, au-dessus de 3:1 requis). Les repères colorés des intervenants (`.chip--*`, D-073) gardent leurs couleurs et leur test de contraste ; au planning du bureau, la couleur fait le tour d'un disque noir (D-453).
+Bordure des champs : `--line: #2f86a3` (4,3 à 4,8:1, au-dessus de 3:1 requis). Les repères colorés des intervenants (`.chip--*`, D-073) gardent leurs couleurs et leur test de contraste ; au bureau, au tableau de bord et à la semaine, la couleur fait le tour d'un disque noir (D-453).
 
 ## Lumière : dégradés, halos, traînées
 
@@ -66,6 +66,7 @@ Bordure des champs : `--line: #2f86a3` (4,3 à 4,8:1, au-dessus de 3:1 requis). 
   - au téléphone, à la tablette et à la connexion, sous l'en-tête : vague large et vive aux deux bouts (bleu à gauche, vert à droite), fine au milieu, son halo sur la page (D-455).
 - **Halos** : ombres portées colorées (`box-shadow`), jamais animées : bouton principal 11 px, grosse pilule 12 et 30 px, rubrique active 13 px, pastilles d'état 8 px, carré d'icône 9 px, barres du planning 5 px. Une ombre intérieure floue éclaire le bord d'un bouton sans toucher au texte.
 - Pas de `backdrop-filter` (coûteux sur un téléphone modeste), pas d'animation, pas de `color-mix`.
+- **Sur papier**, aucune lumière (D-459) : une seule règle du bloc d'impression met tout texte en noir, sans fond, ombre ni halo, et les bords en gris. Un nouveau composant n'a rien à prévoir, sauf cacher ce qui ne sert qu'à toucher.
 
 ## Formes et espacements
 
@@ -110,7 +111,7 @@ Tailles en px CSS et graisse. Au bureau, elles viennent des maquettes, mesurées
 | Lignes du tableau de bord ; barres du planning | 14,2 / 420 ; 14,5 / 450 | — |
 | Texte | 16 / 400 | 16 / 400 |
 | Étiquette | 14 / 600, `--label` | 14 / 600 |
-| Menu | 18 / 450, 500 pour la rubrique ouverte | 17 / 600 |
+| Menu | 18 / 450, 500 pour la rubrique ouverte ; 17 sur un écran de 704 px de haut au plus (M5) | 17 / 600 |
 | Onglets du téléphone | — | 13 / 500, 650 pour l'onglet ouvert |
 
 ## Icônes
@@ -145,7 +146,7 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Champs | `input`, `select`, `textarea` | fond profond, bordure cyan, 48 px |
 | Tableau | `.table-wrap > table` | en-têtes discrets, lignes séparées |
 | Onglets de page | `.tabs` (`aria-current`) | Mois, Semaine, Jour, Absences, en sélecteur arrondi (D-134) |
-| Planning | `table.planning` ; mois et jour : `.entry` ; `.chip` (repère de la personne), `.presence-dot` | barres bleues, vertes (chantier), violettes (entretien), rouges (urgence) ; cartes au téléphone ; au bureau, disque noir à anneau de la couleur de la personne, et au tableau de bord un point vert si elle est en poste ou en intervention, avec le mot pour les lecteurs d'écran (D-453) |
+| Planning | `table.planning` ; mois et jour : `.entry` ; `.chip` (repère de la personne), `.presence-dot` | barres bleues, vertes (chantier), violettes (entretien), rouges (urgence) ; cartes au téléphone ; au bureau, à la semaine et au tableau de bord, disque noir à anneau de la couleur de la personne ; au tableau de bord, un point vert si elle est en poste ou en intervention, avec le mot pour les lecteurs d'écran (D-453) |
 | Messages | `ul.messages`, `.notice`, `div.errors`, `.send-error` | retours après envoi |
 | Carte d'un travail (M1) | `.job-card`, `.job-title` (carré d'icône, titre, badge), `.job-meta` (pastille, `.slot`), `.job-note`, `.job-people`, `.route-row.i-pin` | en tête d'une fiche ; l'adresse est une ligne à chevron qui ouvre l'itinéraire |
 | Carte d'information | `section.info-card.i-*`, `.info-body`, `h2.info-label` | contact (avec `.button.call`), description : icône à gauche, étiquette, texte |
@@ -163,7 +164,7 @@ Icônes : une classe `.i-<nom>` sur un lien, un bouton ou un titre ajoute l'icô
 | Fiche d'un employé (F4) | `.emp-head` (`.emp-portrait`, `.emp-identity`, `.emp-job`, `.emp-phone.i-phone`, `.emp-state`), `dl.emp-facts`, `.emp-panels`, `.person-avatar.emp-avatar--photo` avec `img.emp-photo`, `.emp-photo-current`, `.emp-photo-preview` | en-tête de la fiche (s1-14 simplifiée, D-187 : nom, fonction et téléphone sur une ligne chacun), puis les cartes « Congés / Vacances » et « Demandes en attente » de la colonne de droite de s1-14 (`.emp-panels`, sous les tuiles) ; la barre du haut de la fiche porte la recherche des employés, comme s1-14 ; photo ronde dans la liste « Employés » (`.staff-list`, `.staff-tiles` de C1) |
 | Congés (F4) | `.emp-balance` (`.emp-balance-cell`, `.emp-balance-label`, `.emp-taken`, `.emp-left`), `ul.emp-leaves > li.emp-leave` (`.emp-leave-head`, `.emp-leave-kind`), `form.emp-refuse`, `table.row-table.emp-balances` avec `.emp-cell-label` | solde en trois chiffres comme la carte « Congés / Vacances » de s1-14 (Solde annuel, Pris, Restant) ; demandes et décisions ; soldes de tous ; le libellé de cellule n'apparaît qu'au téléphone |
 | Jours fermés (F4) | `th.emp-closed`, `.emp-closed-label`, `.emp-holiday` | jour férié ou fermeture : en-tête de la semaine, case du mois (« Fermé · Ascension », deux lignes au plus) |
-| Chantiers : fiche (F5) | `.ws-head` (`.ws-title`, `.ws-title-icon`, `.ws-state`), `.ws-card` (`.ws-card-top`, `.ws-photo`, `.ws-number`, `.ws-line`, `.ws-overall`, `.ws-late-note`), `.ws-progress` (`--late`), `.ws-percent`, `.ws-tabs > .ws-tab`, `.ws-actions > .ws-action` ; variables `--ws-tube`, `--ws-edge`, `--ws-glow`, `--ws-check` | fiche de s1-10 dessinée comme s1-08 (D-229) : retour, casque cyan et « Chantier », état écrit avec son icône à droite (il passe dessous à 320 px) ; carte du chantier (photo, nom, numéro, lieu, dates, avancement global, retard écrit) ; onglets Étapes, Photos, Plans, Documents ; gros boutons « Ajouter des photos » (bleu) et « Observation / Remarque » (vert) |
+| Chantiers : fiche (F5) | `.ws-head` (`.ws-title`, `.ws-title-icon`, `.ws-state`), `.ws-card` (`.ws-card-top`, `.ws-photo`, `.ws-number`, `.ws-line`, `.ws-overall`, `.ws-late-note`), `.ws-progress` (`--late`), `.ws-percent`, `.ws-tabs > .ws-tab`, `.ws-actions > .ws-action` ; variables `--ws-tube`, `--ws-edge`, `--ws-check` | fiche de s1-10 dessinée comme s1-08 (D-229) : retour, casque cyan et « Chantier », état écrit avec son icône à droite (il passe dessous à 320 px) ; carte du chantier (photo, nom, numéro, lieu, dates, avancement global, retard écrit) ; onglets Étapes, Photos, Plans, Documents ; gros boutons « Ajouter des photos » (bleu) et « Observation / Remarque » (vert) |
 | Chantiers : étapes (F5) | `.ws-steps-block`, `.ws-step` (`--current`, `--late`, `--done`), `.ws-step-mark`, `.ws-step-body`, `.ws-step-title` (`.ws-step-rank`, `.ws-step-label`), `.ws-step-state`, `.ws-step-actions`, `button.ws-done`, `.ws-step-photos`, `.ws-thumb`, `.ws-more`, `.ws-notes > .ws-note`, `.ws-inline-form`, `.ws-add-step`, `.ws-reminder` | frise des étapes (D-457) : disque vert coché (terminée), sinon anneau blanc au cœur gris (à venir), bleu (en cours) ou rouge (en retard) ; fil vertical de 4 px, vert derrière les étapes terminées, qui passe d'une couleur à l'autre entre deux étapes ; l'étape en cours est un cadre éclairé en bleu ; photos de l'étape à droite du texte, gestes et observations dessous ; au terrain, seule l'étape en cours ou en retard garde sa rangée de gestes, une étape terminée ou à venir n'a que « Rouvrir » ou « Terminer » en lien souligné à côté de son état (D-276) ; « Retirer » en lien souligné ; page de rappel sans photo |
 | Chantiers : photos, plans et documents (F5) | `.ws-gallery`, `.ws-docs > .ws-doc` (`.ws-doc-link`, `.ws-doc-title`, `.ws-doc-flags`, `.ws-doc-actions`) | galerie des photos ; un fichier par ligne (icône, titre, date et nom dessous au téléphone, à droite sur grand écran) ; au bureau, « Contient des prix », « Visible par l'équipe » ou « Bureau seulement » écrits |
 | Chantiers : bureau (F5) | `.ws-facts`, `.ws-invoice`, `.ws-office-actions`, `.ws-history` | panneau du bureau sous la fiche : client, devis, responsable, équipe par défaut, référence de facture, annulation, historique |

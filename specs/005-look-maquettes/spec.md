@@ -327,11 +327,12 @@ Demande de la session principale : à côté de sa maquette, le tableau de bord 
 |---|---|---|
 | Tuiles, barres, rubrique ouverte et onglet du jour pleins de couleur | Corrigé (D-453) : sombres au centre, éclairés par leurs bords | — |
 | Icônes du menu et des tuiles un tiers plus petites | Corrigé (D-453) : dessins et tailles de s1-13 | — |
-| Disques pastel des intervenants, sans point vert | Corrigé (D-453) : disque noir à anneau de leur couleur, point vert quand c'est vrai | — |
+| Disques pastel des intervenants, sans point vert | Corrigé (D-453) au tableau de bord et à la semaine : disque noir à anneau de leur couleur ; au tableau de bord, point vert quand c'est vrai | Aucune maquette du mois ni du jour : repères pastel gardés |
 | Sixième ligne du planning coupée à 1280 × 720 | Corrigé (D-454) : six employés en entier ; au-delà, la carte grandit | — |
 | Traînée derrière la ligne de contexte (« Planifier ») | Corrigé (D-458) : elle part après le texte, ou s'éteint | — |
 | Titre « Employés » plus grand sur s1-16 (32 px contre 28 px) | Gardé | Une seule taille pour toutes les pages ; s1-13 prime (D-136) |
-| « Groupes de discussion » sur deux lignes dans le menu | Gardé | Rubrique absente de s1-13 ; à la taille de ses textes, elle ne tient pas sur une ligne |
+| Menu plus gros que sur s1-16, qui poussait la traînée hors d'un écran de 576 px de haut (essai de bout en bout) | Corrigé (D-452) : 17 px sur un écran de 704 px de haut au plus, « Groupes de discussion » sur une ligne | — |
+| « Groupes de discussion » sur deux lignes dans le menu d'un écran plus haut, ou suivi de sa pastille | Gardé | Rubrique absente de s1-13 ; à la taille de ses textes, elle ne tient pas sur une ligne |
 
 **Téléphone et tablette** (s1-07 à s1-10)
 

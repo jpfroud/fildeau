@@ -222,7 +222,9 @@ class NewAppointmentForm(AppointmentFields):
         label="Travail déjà fait",
         required=False,
         help_text=(
-            "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est prévenu."
+            "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est "
+            "prévenu. Les heures de l'intervenant ne sont pas ajoutées à sa semaine : "
+            "ajoutez-les ensuite."
         ),
     )
     token = forms.UUIDField(

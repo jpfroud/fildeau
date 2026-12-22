@@ -159,6 +159,8 @@ class Report:
     hours: tuple[HoursRow, ...] = ()
     hour_totals: tuple[Total, ...] = ()
     hours_total: str = ""
+    counted: str = ""
+    counted_workers: tuple[str, ...] = ()
     material: tuple[MaterialRow, ...] = ()
     report: str = ""
     photos: tuple[Photo, ...] = ()
@@ -260,6 +262,13 @@ def _added(text: str, added_after: bool) -> str:
 
 
 def _hours(report: Report) -> list:
+    if report.counted:
+        # La durée comptée seule, celle de la facture (cahier de recette, V4).
+        shown = []
+        if report.counted_workers:
+            shown.append(_paragraph(f"Intervenants : {', '.join(report.counted_workers)}"))
+        shown.append(_paragraph(f"Durée : {report.counted}, trajet compris", TOTAL_ALL))
+        return _section("Heures", *shown)
     if not report.hours:
         return _section("Heures", _paragraph("Aucune heure saisie."))
     table = _table(

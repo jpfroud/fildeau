@@ -309,3 +309,13 @@ def test_filters_open_when_one_is_invalid(office, world):
     page = office.get(URL, {"priorite": "inconnue"}).content.decode()
     assert '<details class="filters-fold" open>' in page
     assert "corrigez le filtre signalé" in page
+
+
+def test_an_empty_list_says_whether_filters_hide_it(office):
+    # Cahier de recette : sans filtre, rien n'est à traiter ; avec un filtre, rien n'y correspond.
+    page = office.get(URL).content.decode()
+    assert "Aucune intervention à traiter pour l'instant." in page
+    assert "ne correspond à ces filtres" not in page
+    page = office.get(URL, {"q": "introuvable"}).content.decode()
+    assert "Aucune intervention ne correspond à ces filtres." in page
+    assert "à traiter pour l'instant" not in page

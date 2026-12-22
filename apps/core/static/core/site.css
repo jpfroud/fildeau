@@ -1568,6 +1568,10 @@ table.row-table.invoice-table th.num { white-space: normal; }
   table.row-table.invoice-table .row-icon { display: none; }
   table.row-table.invoice-table td.row-action .button { padding-right: 0.8rem; padding-left: 0.8rem; }
 }
+/* « Facturer » : 44 px au toucher, du téléphone à la tablette couchée (mesuré à 40 px). */
+@media (max-width: 79.99rem) {
+  table.row-table.invoice-table td.row-action .button { min-height: 44px; }
+}
 /* Écran de moins de 1280 px : l'état et le chevron restent toujours visibles (D-149). La date
    sous l'état passe à la ligne ; sous 1152 px, la colonne secondaire marquée (le demandeur des
    « Demandes ») s'efface : elle reste sur la fiche. Au téléphone, les rangées sont des cartes. */

@@ -245,6 +245,27 @@ def test_hours_stay_with_a_worker_no_longer_assigned(done, company, technicien_b
     assert pdf.Total("Lou Lavabo", "1 h 30") in data.hour_totals
 
 
+def test_a_counted_duration_is_the_only_duration_of_the_report(done, company):
+    # Cahier de recette, V4 : la régie lit la durée de la facture, pas deux durées.
+    Intervention.objects.filter(pk=done.pk).update(counted_minutes=150)
+    done.refresh_from_db()
+    data = report.build(done, produced_at=PRODUCED)
+    assert (data.counted, data.counted_workers) == ("2 h 30", ("Lou Lavabo", "Tom Terrain"))
+    text = _text(PdfReader(io.BytesIO(pdf.render(data))))
+    assert "Intervenants : Lou Lavabo, Tom Terrain" in text
+    assert "Durée : 2 h 30, trajet compris" in text
+    assert "Total :" not in text
+    assert "Total Tom Terrain" not in text
+
+
+def test_without_a_counted_duration_the_hours_stay(done, company):
+    data = report.build(done, produced_at=PRODUCED)
+    assert data.counted == ""
+    text = _text(PdfReader(io.BytesIO(pdf.render(data))))
+    assert "Total : 6 h" in text
+    assert "trajet compris" not in text
+
+
 def test_only_photos_shown_to_the_field_are_in_the_report(done, company):
     data = report.build(done, produced_at=PRODUCED)
     assert [photo.caption for photo in data.photos] == [
@@ -473,13 +494,15 @@ def test_many_time_ranges_on_one_day_still_give_the_report(office, bureau, techn
         assert expected in content, expected
 
 
-def test_the_report_keeps_the_entered_hours_whatever_the_counted_duration(office, done, company):
-    """Lot F6 (FR-019) : le rapport garde les heures saisies ; la durée comptée, les heures
-    facturables et le dépassement restent au bureau."""
+def test_a_counted_duration_replaces_the_entered_hours_in_the_report(office, done, company):
+    """Lot F6 (FR-019), précisé par le cahier de recette (V4, 22.12.2026) : une durée comptée
+    est la seule durée du rapport, trajet compris ; les heures facturables et le dépassement
+    restent au bureau."""
     Intervention.objects.filter(pk=done.pk).update(counted_minutes=150)
     content = _text(_pdf(office.get(_url(done))))
-    assert "Total : 6 h" in content
-    for hidden in ("Durée comptée", "2 h 30", "facturable", "Dépassement", "Durée à facturer"):
+    assert "Durée : 2 h 30, trajet compris" in content
+    assert "Total : 6 h" not in content
+    for hidden in ("Durée comptée", "facturable", "Dépassement", "Durée à facturer"):
         assert hidden not in content, hidden
 
 

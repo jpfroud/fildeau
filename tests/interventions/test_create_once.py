@@ -316,6 +316,41 @@ def test_saving_work_already_done_says_where_it_went(office, technicien, geneva_
     assert _messages(response) == [
         f"Intervention {job.number} enregistrée et terminée : elle est dans « À facturer »."
     ]
+    # Cahier de recette, V3 : ses heures ne sont pas créées, la fiche propose de les ajouter.
+    assert response.url == f"/interventions/{job.number}/?fait=1"
+    page = office.get(response.url).content.decode()
+    assert (
+        f"Travail déjà fait : les heures de {technicien.display_name} ne sont pas ajoutées à sa "
+        "semaine."
+    ) in page
+    assert f'href="/interventions/{job.number}/heures/">Ajouter ses heures</a>' in page
+
+
+def test_the_hours_prompt_speaks_of_each_worker_and_leaves_with_hours(
+    office, technicien, technicien_b, geneva_today
+):
+    response = _post(
+        office,
+        start_date="2026-12-21",
+        slot="matin",
+        workers=[technicien.pk, technicien_b.pk],
+        already_done="on",
+    )
+    job = Intervention.objects.get(description=PHONE_CALL["description"])
+    page = office.get(response.url).content.decode()
+    assert "ne sont pas ajoutées à leur semaine." in page
+    assert "Ajouter leurs heures</a>" in page
+    # Sans l'enregistrement, ou une fois une heure saisie, la fiche n'en parle plus.
+    plain = office.get(f"/interventions/{job.number}/").content.decode()
+    assert "Travail déjà fait : les heures" not in plain
+    TimeEntry.objects.create(
+        intervention=job,
+        worker=technicien,
+        day=date(2026, 12, 21),
+        duration_minutes=120,
+        entered_by=technicien,
+    )
+    assert "Travail déjà fait : les heures" not in office.get(response.url).content.decode()
 
 
 # Vues : « Nouvelle intervention » passe toujours par create_and_plan (US1, T011, R3) -----------
@@ -556,7 +591,8 @@ def test_short_choices_and_helps(office):
     assert 'class="radios inline"' in page  # rôle du contact, à la suite
     assert 'class="radios two-columns"' in page  # créneau, deux colonnes au téléphone
     assert (
-        "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est prévenu."
+        "L'intervention est « Terminée » et va dans « À facturer » ; personne n'est prévenu. "
+        "Les heures de l'intervenant ne sont pas ajoutées à sa semaine : ajoutez-les ensuite."
     ) in page
 
 

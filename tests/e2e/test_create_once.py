@@ -18,7 +18,8 @@ from tests.e2e.shell import new_request
 BASE_URL = os.environ.get("E2E_BASE_URL", "").rstrip("/")
 DEMO_PASSWORD = os.environ.get("FILDEAU_DEMO_PASSWORD", "")
 REQUIRED = os.environ.get("E2E_REQUIRED") == "1"
-NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/$")
+# « ?fait=1 » : après un travail déjà fait, la fiche propose d'ajouter les heures (V3).
+NUMBER = re.compile(r"/interventions/(\d{4}-\d{4,})/(?:\?fait=1)?$")
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 # Nombre de lignes qu'occupe le texte d'un élément.
 ONE_LINE = """el => {
@@ -185,6 +186,9 @@ def test_work_already_done_goes_to_invoicing(page: Page, screen: str):
             f"Intervention {number} enregistrée et terminée : elle est dans « À facturer »."
         )
     ).to_be_visible()
+    assert page.url.endswith("?fait=1")
+    page.get_by_role("link", name="Ajouter ses heures").click()
+    expect(page).to_have_url(re.compile(rf"/interventions/{number}/heures/$"))
 
 
 # Page plus courte (relecture de la PR 77, SC-008, FR-020 à FR-022, D-468) ----------------------

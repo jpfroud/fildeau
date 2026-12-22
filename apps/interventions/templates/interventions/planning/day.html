@@ -16,36 +16,8 @@
   </div>
   {% if view.holiday %}<p class="notice">Entreprise fermée ce jour : {{ view.holiday }}.</p>{% elif view.closed %}<p class="notice">Jour fermé selon les horaires de l'entreprise.</p>{% endif %}
 
-  {# Décision 26 (N-G2, TAB-G9) : « Qui est disponible » en haut, puis les rendez-vous ; dès 80rem, à droite des rendez-vous. #}
+  {# Recette R24-2 (D-636, change la décision 26) : au téléphone et à la tablette, la liste du jour d'abord, « Qui est disponible » après ; dès 80rem, à droite des rendez-vous. #}
   <div class="day-sections">
-  <section class="day-who" aria-labelledby="disponibilites">
-    <h2 id="disponibilites">Qui est disponible</h2>
-    {% if not view.hours_set %}
-      <p class="notice">Horaires non renseignés : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Saisir les horaires</a>{% else %}La Direction les saisit dans « Paramètres ».{% endif %}</p>
-    {% elif not view.tracked %}
-      <p class="notice">Absences non confirmées : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Confirmer dans les paramètres</a>{% else %}La Direction le confirme dans « Paramètres ».{% endif %}</p>
-    {% elif not view.holidays_known %}
-      {% include "interventions/planning/_holidays_notice.html" %}
-    {% endif %}
-    {% if view.workers %}
-      <ul class="availability">
-        {% for worker in view.workers %}
-          <li>
-            <p class="who">{% with marker=worker.marker %}{% include "interventions/planning/_chip.html" %} <strong>{{ marker.name }}</strong>{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}{% endwith %}</p>
-            <ul>
-              {% for line in worker.lines %}
-                <li class="{{ line.kind }}">{% if line.free %}{# Une plage, son « + » (recette R24-4, D-630). #}Disponible {% for from, to in line.spans %}{% with name=worker.marker.name %}<span class="free-span">{{ from }}–{{ to }} <a class="free-add i-plus" href="{% url 'interventions:create' %}?jour={{ view.day|date:'Y-m-d' }}&amp;personne={{ worker.marker.worker.pk }}&amp;moment=heure&amp;debut={{ from }}&amp;fin={{ to }}" title="Nouvelle intervention : {{ name }}, {{ from }}–{{ to }}"><span class="visually-hidden">Nouvelle intervention : {{ name }}, {{ from }}–{{ to }}</span></a></span>{% endwith %}{% if not forloop.last %}, {% endif %}{% endfor %}{% elif line.url %}{{ line.text }}{% dot %}<a href="{{ line.url }}">{{ line.number }}</a>{% elif line.number %}{{ line.text }}{% dot %}<a href="{% url 'interventions:detail' line.number %}">{{ line.number }}</a>{% else %}{{ line.text }}{% endif %}{% if line.plannable and not line.free %}{% with name=worker.marker.name %} <a class="free-add i-plus" href="{% url 'interventions:create' %}?jour={{ view.day|date:'Y-m-d' }}&amp;personne={{ worker.marker.worker.pk }}" title="Nouvelle intervention : {{ name }}"><span class="visually-hidden">Nouvelle intervention : {{ name }}</span></a>{% endwith %}{% endif %}</li>
-              {% endfor %}
-            </ul>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p>Aucun intervenant pour le moment : un compte figure ici quand la Direction indique qu'il «&nbsp;intervient sur le terrain&nbsp;», dans <a href="{% url 'staff:list' %}">Employés</a>.</p>
-    {% endif %}
-    <p class="actions"><a class="button secondary" href="{% url 'planning:absences' %}?jour={{ view.day|date:'Y-m-d' }}">Ajouter une absence</a></p>
-  </section>
-
   <section class="day-visits" aria-labelledby="rendez-vous">
     <h2 id="rendez-vous">Rendez-vous</h2>
     {% if view.offers %}
@@ -83,6 +55,34 @@
     {% elif not view.offers %}
       <p class="hint">Aucun rendez-vous ce jour.</p>
     {% endif %}
+  </section>
+
+  <section class="day-who" aria-labelledby="disponibilites">
+    <h2 id="disponibilites">Qui est disponible</h2>
+    {% if not view.hours_set %}
+      <p class="notice">Horaires non renseignés : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Saisir les horaires</a>{% else %}La Direction les saisit dans « Paramètres ».{% endif %}</p>
+    {% elif not view.tracked %}
+      <p class="notice">Absences non confirmées : « Disponible » ne s'affiche pas. {% if user.role == "direction" %}<a href="{% url 'working_hours' %}">Confirmer dans les paramètres</a>{% else %}La Direction le confirme dans « Paramètres ».{% endif %}</p>
+    {% elif not view.holidays_known %}
+      {% include "interventions/planning/_holidays_notice.html" %}
+    {% endif %}
+    {% if view.workers %}
+      <ul class="availability">
+        {% for worker in view.workers %}
+          <li>
+            <p class="who">{% with marker=worker.marker %}{% include "interventions/planning/_chip.html" %} <strong>{{ marker.name }}</strong>{% if marker.note %} <span class="hint">({{ marker.note }})</span>{% endif %}{% endwith %}</p>
+            <ul>
+              {% for line in worker.lines %}
+                <li class="{{ line.kind }}">{% if line.free %}{# Une plage, son « + » (recette R24-4, D-630). #}Disponible {% for from, to in line.spans %}{% with name=worker.marker.name %}<span class="free-span">{{ from }}–{{ to }} <a class="free-add i-plus" href="{% url 'interventions:create' %}?jour={{ view.day|date:'Y-m-d' }}&amp;personne={{ worker.marker.worker.pk }}&amp;moment=heure&amp;debut={{ from }}&amp;fin={{ to }}" title="Nouvelle intervention : {{ name }}, {{ from }}–{{ to }}"><span class="visually-hidden">Nouvelle intervention : {{ name }}, {{ from }}–{{ to }}</span></a></span>{% endwith %}{% if not forloop.last %}, {% endif %}{% endfor %}{% elif line.url %}{{ line.text }}{% dot %}<a href="{{ line.url }}">{{ line.number }}</a>{% elif line.number %}{{ line.text }}{% dot %}<a href="{% url 'interventions:detail' line.number %}">{{ line.number }}</a>{% else %}{{ line.text }}{% endif %}{% if line.plannable and not line.free %}{% with name=worker.marker.name %} <a class="free-add i-plus" href="{% url 'interventions:create' %}?jour={{ view.day|date:'Y-m-d' }}&amp;personne={{ worker.marker.worker.pk }}" title="Nouvelle intervention : {{ name }}"><span class="visually-hidden">Nouvelle intervention : {{ name }}</span></a>{% endwith %}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun intervenant pour le moment : un compte figure ici quand la Direction indique qu'il «&nbsp;intervient sur le terrain&nbsp;», dans <a href="{% url 'staff:list' %}">Employés</a>.</p>
+    {% endif %}
+    <p class="actions"><a class="button secondary" href="{% url 'planning:absences' %}?jour={{ view.day|date:'Y-m-d' }}">Ajouter une absence</a></p>
   </section>
   </div>
 {% endblock %}

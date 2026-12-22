@@ -286,6 +286,18 @@ def _removable_entries(intervention, user):
     return [(entry, user.pk in (entry.entered_by_id, entry.worker_id)) for entry in entries]
 
 
+def _reminder_links(intervention, user) -> list[tuple[str, str]]:
+    """Chaque rappel de la page de fin, avec le lien de la page qui le règle ; on y revient
+    après l'envoi (relecture du Safari d'iPhone, R-101)."""
+    hours = reverse("field:hours", args=[intervention.number])
+    pages = {
+        "finish": f"{hours}?terminer=1&retour=fin",
+        "hours": f"{hours}?retour=fin",
+        "report": reverse("field:report", args=[intervention.number]) + "?retour=fin",
+    }
+    return [(text, pages[target]) for text, target in fieldwork.end_reminders(intervention, user)]
+
+
 def _finish_values(timer, now) -> tuple[dict, bool]:
     """« Terminer » (lot F6, R4) : démarré aujourd'hui, le début et la fin ; un jour précédent,
     le jour du démarrage, la durée réellement écoulée (24 h au plus) et la marque « en dehors
@@ -685,7 +697,7 @@ def visit(request, number):
         "summary": summary,
         "photos": [(photo, photo.uploaded_by_id == request.user.pk) for photo in shown_photos],
         "has_visits": intervention.visits.exists(),
-        "warnings": fieldwork.end_warnings(intervention, request.user),
+        "warnings": _reminder_links(intervention, request.user),
     }
     return _form_page(request, "interventions/field/visit.html", context)
 

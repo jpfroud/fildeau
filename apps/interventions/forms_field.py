@@ -369,6 +369,21 @@ class VisitForm(FieldForm):
 
     optional_fields = ("photo", "remark")
 
+    # Bandeau d'un envoi refusé : chaque faute, avec un lien vers sa carte (relecture du Safari
+    # d'iPhone, R-97) ; le jeton et l'affichage gardent leurs lignes.
+    CARDS = (
+        ("resultat", ("outcome", "kind", "access", "reason", "photo")),
+        ("signature", ("proof", "strokes", "signer_name", "remark")),
+    )
+
+    def error_links(self) -> list[tuple[str, str]]:
+        return [
+            (anchor, str(error))
+            for anchor, names in self.CARDS
+            for name in names
+            for error in self.errors.get(name, ())
+        ]
+
     outcome = forms.ChoiceField(
         label="Résultat",
         choices=VisitOutcome.choices,

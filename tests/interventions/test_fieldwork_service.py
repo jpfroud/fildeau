@@ -532,6 +532,17 @@ def test_locked_message_never_shows_a_billing_status(planned, technicien):
     assert "Terminée" in message and "Factur" not in message
 
 
+def test_each_end_reminder_names_the_page_that_settles_it(planned, technicien):
+    assert fieldwork.end_reminders(planned, technicien) == [
+        ("Aucune heure n'est saisie.", "hours"),
+        (fieldwork.REPORT_EMPTY, "report"),
+    ]
+    fieldwork.start(planned, actor=technicien, token=_token())
+    planned.refresh_from_db()
+    # Son propre démarrage se règle par « Terminer », qui reprend le chronomètre.
+    assert fieldwork.end_reminders(planned, technicien)[0][1] == "finish"
+
+
 def test_end_warnings(planned, technicien):
     assert fieldwork.end_warnings(planned, technicien) == [
         "Aucune heure n'est saisie.",

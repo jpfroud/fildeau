@@ -2166,6 +2166,13 @@ dl.details dd { margin: 0; }
 
 .plain-list { padding-left: 1.25rem; }
 .plain-list li { margin: 0.25rem 0; }
+/* Rapport du technicien (relecture du Safari d'iPhone, R-97, R-101) : chaque faute du bandeau
+   et chaque rappel mènent à leur carte ou à leur page, des cibles de 44 px ; la carte visée
+   ne se cache pas sous l'en-tête. */
+.errors a.error-link { color: inherit; }
+:is(.errors a.error-link, .end-reminders .plain-list a) { display: inline-flex; align-items: center; min-height: 44px; }
+.visit-form :is(.visit-outcome, .visit-proof) { scroll-margin-top: 5.5rem; }
+.end-reminders-title { margin: 0.25rem 0; font-weight: 700; }
 .plain-list .removed { color: var(--muted); }
 
 /* Téléphone : cibles d'au moins 44 px au doigt (D-357). Relevé du vrai Safari d'iOS du

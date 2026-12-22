@@ -47,6 +47,7 @@ class Column:
     card_label: str = ""  # titre dans la carte jusqu'à 1023 px, s'il dit plus que la colonne
     short_label: str = ""  # titre au téléphone, s'il faut plus court (décision 23, « Suppl. »)
     export_label: str = ""  # titre de l'export, s'il a été décidé autrement (D-470)
+    export_key: str = ""  # valeur de l'export, si elle reste celle d'avant (D-586, D-470)
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -281,7 +282,10 @@ def file_value(column: Column, value) -> str | date | Decimal:
 
 
 def file_rows(rows: Sequence[dict], columns: Sequence[Column]) -> list[list]:
-    return [[file_value(column, row.get(column.key)) for column in columns] for row in rows]
+    return [
+        [file_value(column, row.get(column.export_key or column.key)) for column in columns]
+        for row in rows
+    ]
 
 
 @dataclass(frozen=True)

@@ -17,7 +17,7 @@ from apps.interventions.counted import billable
 from apps.interventions.models import Status
 from apps.maintenance.models import MaintenanceRule
 from apps.maintenance.models import State as MaintenanceState
-from apps.tables.columns import Link, Note, Pill
+from apps.tables.columns import Column, Link, Note, Pill, file_rows
 from apps.tables.sources import hours as month_hours
 from apps.tables.sources import maintenance as upcoming
 from apps.tables.sources import no_order, to_invoice
@@ -244,6 +244,9 @@ def test_no_order_shows_the_date_the_work_and_the_invoice_number(bureau, orders)
     assert waiting["work"] == orders.waiting.title
     assert waiting["invoice"] == ""
     assert found[orders.written.number]["date"] is None
+    # L'export garde la date de « Suivi » (D-470) : sans rendez-vous, le jour de la réception.
+    written = timezone.localdate(orders.written.created_at)
+    assert found[orders.written.number]["tracked"] == written
     assert found[orders.private.number]["work"] == "Chauffe-eau à détartrer"
     assert found[orders.invoiced.number]["invoice"] == factories.INVOICE_REF
     columns = [column.key for column in no_order.TABLE.columns]
@@ -422,3 +425,14 @@ def test_upcoming_maintenance_in_the_chosen_period(bureau, upkeep):
     assert row["state"] == Pill("Actif", "ok")  # G13 : pastille de la liste des entretiens
     assert row["rhythm"] == "Tous les 6 mois"
     assert row["created"] <= row["due"]
+
+
+def test_the_file_takes_the_value_kept_for_the_export():
+    """D-586 : la page montre « Intervention » (le rendez-vous, rien sans rendez-vous) ; le
+    fichier garde « Date » et sa valeur, la date de « Suivi » (D-470), lue sous ``export_key``."""
+    day = date(2026, 12, 8)
+    page = Column("date", "Intervention", "date", export_label="Date", export_key="tracked")
+    plain = Column("date", "Date", "date")
+    work = Column("work", "Travail")
+    kept = file_rows([{"date": None, "tracked": day, "work": "Fuite"}], [page, work])
+    assert kept == file_rows([{"date": day, "work": "Fuite"}], [plain, work])

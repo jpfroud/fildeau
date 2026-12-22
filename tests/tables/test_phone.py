@@ -35,7 +35,10 @@ def test_each_cell_carries_the_title_of_its_column(office, team_hours):
     assert heads and labels[: len(heads)] == heads
     # Décision 23 : « Heures supplémentaires », « Suppl. » au téléphone (le titre entier reste lu).
     assert "Heures supplémentaires" in heads and "Heures en plus" not in page
-    assert '<abbr class="tbl-head-short" title="Heures supplémentaires">Suppl.</abbr>' in page
+    assert (
+        '<span class="tbl-head-long">Heures supplémentaires</span><abbr class="tbl-head-short" '
+        'aria-hidden="true" title="Heures supplémentaires">Suppl.</abbr>'
+    ) in page
     assert '<tr class="tbl-total"><td class="tbl-link" data-label="Personne">Total</td>' in page
 
 

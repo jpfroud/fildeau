@@ -1,9 +1,10 @@
 """Tableau « Sans bon reçu » (US2, FR-005, data-model.md « Tableau Sans bon reçu »).
 
 Les interventions que le bureau voit, sauf les annulées, sans aucune pièce jointe « Bon de
-travail » gardée : une référence du bon écrite sans fichier joint ne suffit pas. « Depuis » :
-jours depuis la réception de la demande, comptés en heure suisse. Les colonnes de son tableau
-Excel (rang 8, D-470) : date d'intervention (celle de « Suivi »), travail, numéro de facture.
+travail » gardée : une référence du bon écrite sans fichier joint ne suffit pas.
+« Reçue depuis » : jours depuis la réception de la demande, comptés en heure suisse. Les
+colonnes de son tableau Excel (rang 8, D-470) : date d'intervention (celle de « Suivi »),
+travail, numéro de facture ; à l'écran, « Intervention » ne montre que le rendez-vous (D-586).
 Par défaut, ni les particuliers, qui n'envoient jamais de bon, ni les interventions closes
 (facturées, non facturables) : deux filtres les font revoir (D-471). Requêtes en nombre fixe :
 les interventions, puis leurs intervenants en une lecture des affectations.
@@ -32,8 +33,8 @@ TABLE = Table(
     columns=(
         Column("number", "Numéro", "link", nowrap=True),
         # D-586 : le jour de l'intervention et le temps depuis la demande, dits comme tels ;
-        # l'export garde « Date » (D-470).
-        Column("date", "Intervention", "date", export_label="Date"),
+        # l'export garde « Date » et sa valeur, la date de « Suivi » (D-470).
+        Column("date", "Intervention", "date", export_label="Date", export_key="tracked"),
         Column("since", "Reçue depuis", "days", card_label="Demande reçue depuis"),
         Column("client", "Demandeur"),  # F12 : le mot des pages des interventions
         Column("place", "Lieu", wide=True),
@@ -80,6 +81,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         interventions_visible_to(user)
         .exclude(status=Status.ANNULEE)
         .filter(~Exists(kept_orders))
+        .annotate(intervention_date=tracking.INTERVENTION_DATE)
         .select_related("requester", "location__building")
         .prefetch_related(
             Prefetch("assignments", queryset=Assignment.objects.select_related("worker"))
@@ -111,6 +113,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
                     reverse("interventions:detail", args=[intervention.number]),
                 ),
                 "date": intervention.appointment_start_date,  # D-586 : « — » sans rendez-vous
+                "tracked": intervention.intervention_date,  # export : sinon la réception
                 "since": since,
                 "client": intervention.requester.name,
                 "place": intervention_place(intervention.location),

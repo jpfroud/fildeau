@@ -6874,7 +6874,8 @@ fieldset.take-for legend { margin: 0 0 0.4rem; padding: 0; font-weight: 600; }
 /* Titre court d'une colonne au téléphone (décision 23 : « Suppl. ») ; le titre entier ailleurs. */
 .tbl-head-short { display: none; text-decoration: none; }
 @media (max-width: 47.99rem) {
-  .tbl-head-long { display: none; }
+  /* Caché à l'écran seulement : les lecteurs d'écran lisent le titre entier (revue GStack). */
+  .tbl-head-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .tbl-head-short { display: inline; }
 }
 /* Un tableau de chiffres (« Heures par mois ») reste un tableau à toute taille, sa première

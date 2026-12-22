@@ -46,8 +46,8 @@ Une ligne par intervention visible du bureau, non annulée, sans aucune pièce j
 | Colonne | Kind | Source |
 |---|---|---|
 | Numéro | link | fiche de l'intervention ; première colonne fixe (D-437) |
-| Date | date | date d'intervention de « Suivi » : le rendez-vous, sinon la réception de la demande (D-470) |
-| Depuis | days | jours depuis la création de la demande (heure suisse) ; pour une intervention importée, la demande date du jour d'intervention (D-476) |
+| Intervention (export : Date) | date | à l'écran, le jour du rendez-vous, « — » sans rendez-vous (D-586) ; dans l'export, la date d'intervention de « Suivi » : le rendez-vous, sinon la réception de la demande (D-470) |
+| Reçue depuis | days | « Demande reçue depuis » dans la carte (D-586) ; jours depuis la création de la demande (heure suisse) ; pour une intervention importée, la demande date du jour d'intervention (D-476) |
 | Demandeur, Lieu | text | fiche ; « Demandeur », le mot des pages des interventions (D-437) |
 | Travail | text | objet, sinon début de la description, comme « Suivi » (D-470) |
 | État | text | libellé français |

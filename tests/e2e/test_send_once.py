@@ -23,7 +23,7 @@ import pytest
 from playwright.sync_api import Page, Route, expect
 
 from tests.e2e.test_chat import _compose, _create_group, _send
-from tests.e2e.test_field import TECHNICIAN, _field_url, _menu, _message, _posts, _send_error
+from tests.e2e.test_field import _field_url, _menu, _message, _posts, _send_error
 from tests.e2e.test_planning import _label, _login
 from tests.e2e.test_signed_report import _lose_response
 from tests.e2e.test_stabilisation import _phone, _planned_today, _token
@@ -196,7 +196,9 @@ def test_a_discussion_keeps_the_message_being_written(page: Page):
     """Elle envoie sans quitter la page et reçoit un jeton neuf à chaque message (spec 012) : le
     retour en arrière ne la recharge pas."""
     _login(page, "bureau.demo")
-    _create_group(page, f"Brouillon {_token()}", f"{TECHNICIAN} · Technicien")
+    # Un groupe sans autre membre : aucun message non lu ne reste dans le menu d'un compte que les
+    # autres parcours regardent.
+    _create_group(page, f"Brouillon {_token()}")
     token = _send_token(page).input_value()
     _send(page, "Premier message")
     expect(_send_token(page)).not_to_have_value(token)

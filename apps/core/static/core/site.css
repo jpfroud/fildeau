@@ -1985,8 +1985,13 @@ dl.details dd { margin: 0; }
    grandit, la ligne ne bouge pas (cette marge ne compte pas dans la hauteur d'une ligne). Un lien
    posé en bloc passe à 44 px ; une marge négative lui garde sa place quand la mise en page de la
    maquette ne doit pas bouger. Les liens « ← Retour » deviennent le bouton carré de l'en-tête de
-   page, à toutes les tailles (lot L2, hors de cette règle). */
+   page, à toutes les tailles (lot L2) : la règle du lien seul d'un paragraphe est sans poids
+   (:where), le style propre de ce bouton l'emporte. */
 @media (max-width: 47.99rem) {
+  :where(main > p > a:only-child:not(.button), main section > p > a:only-child:not(.button),
+    .doc-page > p > a:only-child:not(.button)) {
+    padding-block: calc((44px - 1.1em) / 2);
+  }
   main h1 > a:not(.button), .head-number a,
   .ts-item-number a, a.ts-day-request, .ts-row-foot .hint a, .ntf-devices-hint a {
     padding-block: calc((44px - 1.1em) / 2);
@@ -1996,6 +2001,9 @@ dl.details dd { margin: 0; }
   dl.details dd > a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; }
   .checks > div > label { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
   .plain-list li > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Pièces jointes et documents rangés d'une demande (24 px) : 8 px de marge négative, autant que
+     l'écart avec un bouton « Retirer » passé à la ligne, et la rangée ne grandit que de 4 px. */
+  .attachments a.name:not(.photo-name) { display: flex; align-items: center; min-height: 44px; margin-block: -8px; }
   table.row-table td.number a, .row-name a { min-height: 44px; margin-block: -6px; }
   table.row-table .button { min-height: 44px; }
   a.row-go { width: 44px; min-height: 44px; margin-top: -22px; }
@@ -3400,7 +3408,13 @@ h2.day, h3.day { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 }
 /* Tuiles du bureau : des liens, comme celles du tableau de bord ; « dont N urgentes » en rouge. */
 .mini-tiles > li { display: flex; }
-a.mini-tile { flex: 1 1 auto; color: var(--text); text-decoration: none; }
+/* Une tuile lien reste dans sa colonne (D-359) : sans min-width à 0, « Interventions » l'élargissait
+   et elle couvrait sa voisine à 320 px ; à cette taille, le nom se coupe dans sa tuile. */
+a.mini-tile { flex: 1 1 auto; min-width: 0; color: var(--text); text-decoration: none; }
+@media (max-width: 22rem) {
+  .mini-tile { padding-inline: 0.1rem; }
+  .mini-tile .label { overflow-wrap: anywhere; hyphens: auto; }
+}
 a.mini-tile:hover { border-color: rgba(34, 211, 245, 0.5); }
 .mini-tile .tile-flag { margin-top: 0.15rem; padding: 0 0.35rem; color: #ffffff; font-size: 0.6rem; font-weight: 700; line-height: 1.35; background: #c81e2a; border-radius: 999px; }
 /* Actions de l'accueil : « Nouvelle intervention » (bureau), « Ajouter des photos » (en cours). */

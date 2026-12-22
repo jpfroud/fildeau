@@ -4,7 +4,9 @@ Relevé du vrai Safari d'iOS (iPhone 17 Pro Max, 21.12.2026) : numéros des list
 leurs flèches à 36 px, cases de l'équipe d'un chantier à 30 px, choix segmentés à 38 px, flèches
 du mois des heures à 26 px, liens des jours du relevé d'heures à 18 px. Mesures à la taille du
 téléphone de JP et à celle du plus petit ; aucune cible n'en recouvre une autre (la marge
-intérieure d'un lien dans le texte ne déborde ni sur un champ ni sur un bouton voisin).
+intérieure d'un lien dans le texte ne déborde ni sur un champ ni sur un bouton voisin). Ne
+comptent pas : ce que la page cache (filtres repliés derrière « Filtrer »), ni une barre qui
+reste à l'écran (le bouton « Démarrer » de la fiche) devant ce qui défile dessous.
 
 Ailleurs : les onglets (D-352), les recherches et leur « Effacer » (D-355,
 ``test_phone_fields.py``) ; les menus déroulants ne sont pas des liens. Les liens « ← Retour »
@@ -52,11 +54,13 @@ PAGES = {
         ("/interventions/", (r"/interventions/\d{4}-\d{4}/", r"/repertoire/immeubles/\d+/"), ""),
         "/chantiers/nouveau/",
         "/documents/ajouter/",
+        "/",
     ],
     "technicien.demo": [
         "/profil/heures/",
         "/notifications/",
         "/mes-interventions/",
+        "/",
     ],
 }
 
@@ -71,8 +75,15 @@ MEASURE = """() => {
   const targets = all.filter((el) => {
     const box = el.getBoundingClientRect();
     return !el.matches(skip) && !back(el) && box.width > 1 && box.height > 1
-      && getComputedStyle(el).visibility !== 'hidden';
+      && el.checkVisibility({visibilityProperty: true});
   });
+  // Barre collée à l'écran (sticky, fixed) : elle passe devant ce qui défile, par dessin.
+  const floating = (el) => {
+    for (let node = el; node && node !== document.body; node = node.parentElement) {
+      if (['sticky', 'fixed'].includes(getComputedStyle(node).position)) return true;
+    }
+    return false;
+  };
   const name = (el) => (el.textContent || el.getAttribute('aria-label') || el.className)
     .trim().replace(/\\s+/g, ' ').slice(0, 40);
   const small = [];
@@ -86,7 +97,7 @@ MEASURE = """() => {
     for (let j = i + 1; j < boxes.length; j++) {
       const [a, ra] = boxes[i];
       const [b, rb] = boxes[j];
-      if (a.contains(b) || b.contains(a)) continue;
+      if (a.contains(b) || b.contains(a) || floating(a) !== floating(b)) continue;
       const wide = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
       const high = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
       if (wide > 1 && high > 1) overlaps.push([name(a), name(b), Math.round(high)]);

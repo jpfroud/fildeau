@@ -236,14 +236,14 @@ def test_no_order_filters(bureau, orders):
 
 
 def test_no_order_shows_the_date_the_work_and_the_invoice_number(bureau, orders):
-    """Rang 8 (D-470) : les colonnes de son tableau Excel ; la date est celle du rendez-vous,
-    sinon celle de la demande (comme « Suivi ») ; « — » tant qu'aucune facture n'est notée."""
+    """Rang 8 (D-470, D-586) : les colonnes de son tableau Excel ; « Intervention » est le jour
+    du rendez-vous, rien sans rendez-vous ; « — » tant qu'aucune facture n'est notée."""
     found = _orders(bureau, etat="toutes", clients="tous")
     waiting = found[orders.waiting.number]
     assert waiting["date"] == make.worksite_make.today()
     assert waiting["work"] == orders.waiting.title
     assert waiting["invoice"] == ""
-    assert found[orders.written.number]["date"] == timezone.localdate(orders.written.created_at)
+    assert found[orders.written.number]["date"] is None
     assert found[orders.private.number]["work"] == "Chauffe-eau à détartrer"
     assert found[orders.invoiced.number]["invoice"] == factories.INVOICE_REF
     columns = [column.key for column in no_order.TABLE.columns]

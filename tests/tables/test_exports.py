@@ -53,6 +53,15 @@ def test_the_csv_is_the_shared_excel_csv(office, trial):
     assert rows[1] == ["E-00001", "'+Sacha Exemple", "1.50"]
 
 
+def test_the_no_order_file_keeps_the_titles_decided_with_its_columns(office):
+    """D-470 et D-586 : la page dit « Intervention » et « Reçue depuis » ; le fichier garde
+    « Date », décidée avec ses colonnes, et dit « Reçue depuis » comme la page."""
+    response = office.get(reverse("tables:export", args=["sans-bon", "csv"]))
+    titles = make.csv_rows(response.content)[0]
+    assert titles[1:3] == ["Date", "Reçue depuis"]
+    assert "Intervention" not in titles
+
+
 def test_the_file_holds_every_page(office, trial):
     trial(120)
     rows = make.sheet_rows(_export(office).content)

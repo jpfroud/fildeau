@@ -43,7 +43,7 @@ TYPES = [("", "Tous"), ("interventions", "Interventions"), ("chantiers", "Chanti
 
 
 class Filters(FilterForm):
-    search_help = "Numéro, client, lieu ou objet."
+    search_help = "Numéro, demandeur ou client, lieu ou objet."  # V-F12 : le mot de la colonne
     type = choice("Type", TYPES)
 
 

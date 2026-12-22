@@ -44,6 +44,8 @@ class Column:
     tone: str | None = None  # valeur montrée dans une pastille de cette couleur (G10, « Retard »)
     wide: bool = False  # nom ou lieu : 16 rem au moins, coupé entre les mots (G8)
     nowrap: bool = False  # numéro : sur une ligne, jamais coupé à ses tirets
+    card_label: str = ""  # titre dans la carte jusqu'à 1023 px, s'il dit plus que la colonne
+    export_label: str = ""  # titre de l'export, s'il a été décidé autrement (D-470)
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -252,7 +254,12 @@ def display_rows(rows: Sequence[dict], columns: Sequence[Column]) -> list[list[C
 
 
 def _shown(column: Column, value) -> Cell:
-    return replace(cell(column, value), wide=column.wide, nowrap=column.nowrap, label=column.label)
+    return replace(
+        cell(column, value),
+        wide=column.wide,
+        nowrap=column.nowrap,
+        label=column.card_label or column.label,
+    )
 
 
 def file_value(column: Column, value) -> str | date | Decimal:

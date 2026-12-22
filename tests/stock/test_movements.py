@@ -1,6 +1,7 @@
 """Page des mouvements du dépôt (spec 017, US4, T029 ; FR-020) : du plus récent au plus ancien,
 pages de 50, filtres par type et par chantier, lectures fixes. Données fictives, aucun prix."""
 
+import re
 import uuid
 from decimal import Decimal
 
@@ -148,6 +149,12 @@ def test_the_types_also_come_as_a_list_that_keeps_the_search(office, technicien,
     assert '<option value="depart">Stock de départ (1)</option>' in form
     assert 'name="chantier"' not in form
     assert '<button type="submit" class="button secondary">Afficher</button>' in form
+
+
+def test_a_movement_date_reads_like_every_other(office, technicien, item):
+    """Décision 8 (D-393) : « 22.12.2026 à 14:05 », comme partout ailleurs."""
+    _take(technicien, item, "1")
+    assert re.search(r'class="stock-move-when">\d\d\.\d\d\.\d{4} à \d\d:\d\d<', page(office))
 
 
 def test_the_list_of_types_keeps_the_worksite(office, technicien, item, site):

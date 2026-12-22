@@ -10,6 +10,8 @@ from django.urls import reverse
 
 from apps.tables import columns
 from apps.tables.sources import hours, maintenance, no_order, to_invoice, worksites
+from tests import factories
+from tests.tables import make
 
 pytestmark = pytest.mark.django_db
 
@@ -29,6 +31,17 @@ def test_each_cell_carries_the_title_of_its_column(office, team_hours):
     labels = re.findall(r'<td class="[^"]*" data-label="([^"]*)">', page)
     assert heads and labels[: len(heads)] == heads
     assert '<tr class="tbl-total"><td class="tbl-link" data-label="Personne">Total</td>' in page
+
+
+def test_no_order_says_what_its_date_and_its_days_count(office, bureau):
+    """D-586 : « Intervention » et « Reçue depuis » en tête de colonne ; dans la carte,
+    « Demande reçue depuis », qui ne se lit pas comme un écart avec la date."""
+    make.created_days_ago(factories.intervention(bureau), 15)
+    page = office.get(reverse("tables:no_order")).content.decode()
+    heads = re.findall(r'<th scope="col"[^>]*>\s*(?:<a [^>]*>)?\s*([^<]+)', page)
+    assert [head.strip() for head in heads[1:3]] == ["Intervention", "Reçue depuis"]
+    assert 'data-label="Demande reçue depuis">15 jours<' in page
+    assert 'data-label="Intervention">—</td>' in page  # sans rendez-vous
 
 
 def test_an_absent_value_is_marked_so_the_card_can_leave_it_out():

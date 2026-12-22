@@ -31,8 +31,10 @@ TABLE = Table(
     title="Sans bon reçu",
     columns=(
         Column("number", "Numéro", "link", nowrap=True),
-        Column("date", "Date", "date"),
-        Column("since", "Depuis", "days"),
+        # D-586 : le jour de l'intervention et le temps depuis la demande, dits comme tels ;
+        # l'export garde « Date » (D-470).
+        Column("date", "Intervention", "date", export_label="Date"),
+        Column("since", "Reçue depuis", "days", card_label="Demande reçue depuis"),
         Column("client", "Demandeur"),  # F12 : le mot des pages des interventions
         Column("place", "Lieu", wide=True),
         Column("work", "Travail"),
@@ -78,7 +80,6 @@ def rows(user, filters: dict, today: date) -> list[dict]:
         interventions_visible_to(user)
         .exclude(status=Status.ANNULEE)
         .filter(~Exists(kept_orders))
-        .annotate(intervention_date=tracking.INTERVENTION_DATE)
         .select_related("requester", "location__building")
         .prefetch_related(
             Prefetch("assignments", queryset=Assignment.objects.select_related("worker"))
@@ -109,7 +110,7 @@ def rows(user, filters: dict, today: date) -> list[dict]:
                     intervention.number,
                     reverse("interventions:detail", args=[intervention.number]),
                 ),
-                "date": intervention.intervention_date,
+                "date": intervention.appointment_start_date,  # D-586 : « — » sans rendez-vous
                 "since": since,
                 "client": intervention.requester.name,
                 "place": intervention_place(intervention.location),

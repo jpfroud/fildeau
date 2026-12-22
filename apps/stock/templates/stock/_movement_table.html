@@ -16,7 +16,7 @@
     <tbody>
       {% for move in page.rows %}
         <tr class="stock-move">
-          <td class="stock-move-when">{{ move.created_at|date:"d.m.Y H:i" }}</td>
+          <td class="stock-move-when">{{ move.created_at|date:"d.m.Y à H:i" }}</td>
           <td class="stock-move-kind"><span class="status status--{{ move|move_tone }}">{{ move.get_kind_display }}</span></td>
           {% if show_article %}<td class="stock-move-article"><a href="{% url 'stock:article' move.article_id %}" title="{{ move.article.name }}">{{ move.article.name }}</a></td>{% endif %}
           <td class="stock-move-num stock-move-qty">{% if move.kind == "count" %}écart {{ move.quantity|signed }} {{ move.unit }}{% elif move.kind == "start" %}{{ move.quantity|qty }} {{ move.unit }}{% else %}{{ move.quantity|signed }} {{ move.unit }}{% endif %}</td>

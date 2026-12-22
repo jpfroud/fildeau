@@ -14,11 +14,12 @@
       <a class="button i-plus emp-wide" href="{% url 'staff:my_leave_new' %}">{% if user.role == "direction" %}Saisir un congé{% else %}Nouvelle demande de congé{% endif %}</a>
     </section>
     <section aria-labelledby="mes-demandes">
-      <h2 id="mes-demandes" class="ts-card-title i-clock">Mes demandes et congés {{ year }}</h2>
+      {# Une demande en attente est montrée quelle que soit son année : le titre de la page de la Direction (D-612). #}
+      <h2 id="mes-demandes" class="ts-card-title i-clock">Demandes en attente et congés {{ year }}</h2>
       {% if rows %}
         {% include "staff/_leave_list.html" with show_note=True own=True %}
       {% else %}
-        <p class="hint">Aucune demande en {{ year }}.</p>
+        <p class="hint">Aucune demande en attente, aucun congé en {{ year }}.</p>
       {% endif %}
     </section>
   </div>

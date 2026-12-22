@@ -415,10 +415,11 @@ def test_a_technician_chooses_it_and_cannot_turn_it_off_alone(login_client, tech
 def test_on_a_phone_the_account_is_added_to_the_app_first(login_client, technicien):
     """D-379 (relecture de l'iPhone, A-G10, T-A31) : on ne scanne pas l'écran de son propre
     téléphone. « Ajouter à mon application » d'abord, puis la clé et « Copier la clé » ; le code
-    QR, pour un autre appareil, dans un bloc qui se replie au téléphone."""
+    QR, pour un autre appareil, dans un bloc qui se replie au téléphone. Un « + » pour ajouter,
+    pas le combiné d'un appel (constat 43, D-615)."""
     content = login_client(technicien).get(TWO_FACTOR_URL).content.decode()
     key = two_factor.group_key(pending_secret(technicien))
-    add = content.index('<a class="button i-phone" href="otpauth://totp/')
+    add = content.index('<a class="button i-plus" href="otpauth://totp/')
     assert add < content.index(key) < content.index('<details class="tf-qr" open>')
     assert ">Ajouter à mon application</a>" in content
     assert f'<code class="secret-key" id="tf-key">{key}</code>' in content

@@ -253,8 +253,10 @@ def test_the_hours_budget_is_saved_changed_and_cleared(office, bureau):
         ("80", "99999"),
         ("99999", ""),
     ]
-    page = office.get(_detail(site)).content.decode()
-    assert "budget d&#x27;heures : — → 80" in page
+    # Des mots (D-615) : une première valeur seule, une valeur effacée « vide », jamais « — ».
+    page = unescape(office.get(_detail(site)).content.decode())
+    assert "budget d'heures : 80</span>" in page and "budget d'heures : 99999 → vide</span>" in page
+    assert "— →" not in page and "→ —" not in page
 
 
 def test_a_photo_removed_meanwhile_is_not_chosen_as_the_cover(bureau):

@@ -39,7 +39,7 @@
         {% if history %}
           <ul class="ts-history">{% for event in history %}<li>{{ event.text }}</li>{% endfor %}</ul>
         {% else %}
-          <p class="hint">Pas encore validée.</p>
+          <p class="hint">{% if week.state.due %}Pas encore validée.{% else %}Rien à valider.{% endif %}</p>
         {% endif %}
       </section>
     </div>

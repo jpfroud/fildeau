@@ -1,11 +1,12 @@
 {% comment %}
 Onglets d'une rubrique du menu (D-144) : même bouton segmenté que les vues du planning. Plus de cinq
-onglets (« Paramètres », « Tableaux » ; D-406) : au téléphone, une ligne au nom de la page ouverte les
-déplie, sans script ; sur tablette et au bureau, la même barre, toujours ouverte (site.css).
+onglets (« Paramètres », « Tableaux » ; D-406) : au téléphone, une ligne au nom de la page ouverte et
+au nombre de choix (« 10 réglages ») les déplie, sans script ; sur tablette et au bureau, la même
+barre, toujours ouverte (site.css).
 {% endcomment %}
 {% if tabs %}
   {% if folded %}<details class="section-menu">
-    <summary><span class="visually-hidden">Page ouverte : </span>{{ opened|default:"Choisir une page" }}<span class="section-menu-count">{{ tabs|length }} pages</span></summary>
+    <summary><span class="visually-hidden">Page ouverte : </span>{{ opened|default:"Choisir une page" }}<span class="section-menu-count">{{ tabs|length }} {{ counted }}</span></summary>
   {% endif %}
   <nav class="tabs section-tabs" aria-label="{{ label }}">
     {% for href, text, current, alert in tabs %}<a href="{{ href }}"{% if current %} aria-current="page"{% endif %}>{{ text }}{% if alert %}<span class="visually-hidden"> ({{ alert }})</span><span class="nav-badge" aria-hidden="true">{{ alert }}</span>{% endif %}</a>{% endfor %}

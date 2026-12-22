@@ -22,7 +22,7 @@
     </section>
     <section class="ts-column" aria-labelledby="a-venir">
       {% if whole_year %}
-        <div class="week-head emp-year-head">{% include "staff/_year_nav.html" with title="Congés" anchor="a-venir" keep="&conges=annee" nav_label="Années des congés" %}</div>
+        <div class="week-head emp-year-head">{% include "staff/_year_nav.html" with title="Congés" anchor="a-venir" keep="&conges=annee" nav_label="Années des congés et des soldes" %}</div>
       {% else %}
         <h2 id="a-venir" class="ts-card-title i-plane">Congés des deux prochains mois</h2>
       {% endif %}
@@ -35,8 +35,9 @@
     </section>
   </div>
   <section class="emp-balances-card" aria-labelledby="soldes">
+    {# Un seul choix d'année par page (D-612) : avec les congés de toute l'année, celui de leur carte, juste au-dessus, change aussi les soldes. #}
     <div class="week-head emp-year-head">
-      {% include "staff/_year_nav.html" with title="Soldes" anchor="soldes" nav_label="Années des soldes" %}
+      {% if whole_year %}<h2 id="soldes" class="week-title">Soldes {{ year }}</h2>{% else %}{% include "staff/_year_nav.html" with title="Soldes" anchor="soldes" nav_label="Années des soldes" %}{% endif %}
       {% if direction %}<a class="see-all" href="{% url 'staff:entitlements' %}?annee={{ year }}">Droits annuels {{ year }}</a>{% endif %}
     </div>
     {% if not holidays_known %}<p class="notice">Jours fériés pas encore réglés : ils ne sont pas déduits des jours pris. {% if direction %}<a href="{% url 'staff:holidays' %}">Choisir le canton</a>{% else %}La Direction choisit le canton dans « Paramètres ».{% endif %}</p>{% endif %}

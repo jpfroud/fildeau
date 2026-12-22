@@ -141,7 +141,7 @@ def person(request, pk):
     month = agenda.month_from(request.GET.get("mois"), today=now.date())
     found = pages.person_week(person, monday, viewer=request.user, now=now, month=month)
     refusal = None
-    if found.validation is None:
+    if found.validation is None and found.state.due:
         common = weeks.common_refusals(
             monday, found.today, hours_set=found.hours_set, holidays_known=found.holidays_known
         )
@@ -203,7 +203,7 @@ def _report(request, outcomes) -> None:
     for outcome in outcomes:
         if outcome.refusal is None:
             continue
-        if outcome.refusal.code == weeks.ALREADY:
+        if outcome.refusal.code in (weeks.ALREADY, weeks.NOT_DUE):
             messages.info(request, outcome.refusal.text)
         else:
             messages.error(request, f"{outcome.person.display_name} : {outcome.refusal.text}")
@@ -225,7 +225,15 @@ def validate_all(request):
         return redirect("timesheets:week")
     people = [person.pk for person in weeks.tracked_people()]
     outcomes = weeks.validate(people, monday, actor=request.user)
-    _report(request, outcomes)
+    # Avant l'entrée ou après le départ, la semaine n'était pas proposée : rien à en dire (D-611).
+    _report(
+        request,
+        [
+            outcome
+            for outcome in outcomes
+            if outcome.refusal is None or outcome.refusal.code != weeks.NOT_DUE
+        ],
+    )
     return redirect(_week_url("timesheets:week", monday))
 
 

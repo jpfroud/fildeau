@@ -4135,6 +4135,12 @@ form.htmx-request .sending { display: block; }
 .visit-signature { margin: 0.5rem 0; }
 .visit-signature img { display: block; width: 100%; max-width: 20rem; height: auto; border-radius: 0.5rem; background: #ffffff; }
 .visit-summary summary { min-height: 44px; cursor: pointer; font-weight: 600; }
+/* La flèche de l'application, pas le triangle du navigateur (A-F18, liste t1 n° 24) : vers le bas
+   fermé, vers le haut ouvert. */
+.visit-summary > summary { display: flex; align-items: center; gap: 0.4rem; list-style: none; }
+.visit-summary > summary::-webkit-details-marker { display: none; }
+.visit-summary > summary::after { content: ""; flex: none; width: 1.1rem; height: 1.1rem; background-color: currentColor; -webkit-mask: var(--i-chevron-down) center / contain no-repeat; mask: var(--i-chevron-down) center / contain no-repeat; }
+.visit-summary[open] > summary::after { transform: rotate(180deg); }
 .badge.after-visit { font-size: 0.8rem; }
 /* Phrases types (F1, Paramètres) : une ligne par phrase, ses actions à la suite. */
 .phrase-list { margin: 0; padding: 0; list-style: none; }
